@@ -48,7 +48,7 @@ function OrderActions({ order, busy, run }: ActionsProps) {
       </View>
     );
   }
-  if (order.status === 'BALANCE_REQUIRED') {
+  if (order.status === 'BALANCE_REQUIRED' && order.balance_option !== 'FULL') {
     return (
       <View style={{ gap: spacing.sm }}>
         <Button mode="contained" disabled={busy} onPress={() => run(() => selectBalanceOption(order.id, 'FULL'))}>
@@ -124,7 +124,7 @@ export default function ClientExportOrderDetailScreen() {
     >
       <ExportOrderHero order={order} />
       {error ? <Text style={{ color: colors.error.main }}>{error}</Text> : null}
-      <ExportOrderNextStepCard status={order.status}>
+      <ExportOrderNextStepCard status={order.status} balanceOption={order.balance_option}>
         <OrderActions order={order} busy={busy} run={run} />
       </ExportOrderNextStepCard>
       <ExportOrderItemsCard lines={order.lines ?? []} />

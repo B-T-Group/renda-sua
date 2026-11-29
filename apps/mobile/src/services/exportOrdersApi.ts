@@ -23,6 +23,7 @@ export interface ExportOrderRow {
 
 export interface ExportOrderDetail extends ExportOrderRow {
   documents?: ExportOrderDocument[];
+  balance_option?: string | null;
 }
 
 export interface ExportOrderPage {

@@ -51,18 +51,26 @@ export function exportOrderProgressIndex(status: string): number {
 }
 
 export interface ExportNextStepHint {
+  i18nKey: string;
   icon: string;
   title: string;
   body: string;
 }
 
-const REVIEW_HINT: ExportNextStepHint = {
+const REVIEW_HINT = {
   icon: 'clipboard-search-outline',
   title: "We're reviewing your request",
   body: 'Our export team checks the item, quantity and destination. You will hear from us if anything needs to change.',
 };
 
-const HINT_BY_STATUS: Record<string, ExportNextStepHint> = {
+const WAITING_WIRE_HINT: ExportNextStepHint = {
+  i18nKey: 'BALANCE_REQUIRED_FULL',
+  icon: 'bank-transfer',
+  title: 'Waiting for your balance payment',
+  body: 'Pay the remaining balance by CAD wire. Shipping starts after our finance team records it.',
+};
+
+const HINT_BY_STATUS: Record<string, { icon: string; title: string; body: string }> = {
   SUBMITTED: REVIEW_HINT,
   IN_REVIEW: REVIEW_HINT,
   CHANGES_REQUESTED: {
@@ -157,8 +165,15 @@ const HINT_BY_STATUS: Record<string, ExportNextStepHint> = {
   },
 };
 
-export function exportOrderNextStepHint(status: string): ExportNextStepHint | null {
-  return HINT_BY_STATUS[status] ?? null;
+export function exportOrderNextStepHint(
+  status: string,
+  balanceOption?: string | null
+): ExportNextStepHint | null {
+  if (status === 'BALANCE_REQUIRED' && balanceOption === 'FULL') {
+    return WAITING_WIRE_HINT;
+  }
+  const hint = HINT_BY_STATUS[status];
+  return hint ? { i18nKey: status, ...hint } : null;
 }
 
 const DOC_LABELS: Record<string, string> = {

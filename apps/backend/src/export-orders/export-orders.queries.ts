@@ -236,6 +236,31 @@ export const UPDATE_EXPORT_ORDER = `
   }
 `;
 
+export const CLAIM_BALANCE_OPTION = `
+  mutation ClaimExportBalanceOption(
+    $id: uuid!
+    $from: String!
+    $option: String!
+    $updatedAt: timestamptz!
+  ) {
+    update_export_orders(
+      where: {
+        id: { _eq: $id }
+        status: { _eq: $from }
+        balance_option: { _is_null: true }
+      }
+      _set: { balance_option: $option, updated_at: $updatedAt }
+    ) {
+      affected_rows
+      returning {
+        id
+        status
+        balance_option
+      }
+    }
+  }
+`;
+
 export const INSERT_AUDIT = `
   mutation InsertExportAudit($object: export_audit_log_insert_input!) {
     insert_export_audit_log_one(object: $object) { id }

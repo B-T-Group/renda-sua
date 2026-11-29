@@ -9,15 +9,17 @@ import { exportOrderNeedsAction } from '../../utils/exportOrders/exportOrderStat
 
 interface ExportOrderNextStepCardProps {
   status: string;
+  balanceOption?: string | null;
   children?: React.ReactNode;
 }
 
 export const ExportOrderNextStepCard: React.FC<ExportOrderNextStepCardProps> = ({
   status,
+  balanceOption,
   children,
 }) => {
   const { t } = useTranslation();
-  const hint = exportOrderNextStepHint(status);
+  const hint = exportOrderNextStepHint(status, balanceOption);
   if (!hint) return <>{children}</>;
   const tone = exportOrderIsStopped(status)
     ? 'error'
@@ -46,10 +48,10 @@ export const ExportOrderNextStepCard: React.FC<ExportOrderNextStepCardProps> = (
           {t('exportOrders.nextStep', 'What happens next')}
         </Typography>
         <Typography variant="h6">
-          {t(`exportOrders.next.${status}.title`, hint.title)}
+          {t(`exportOrders.next.${hint.i18nKey}.title`, hint.title)}
         </Typography>
         <Typography color="text.secondary">
-          {t(`exportOrders.next.${status}.body`, hint.body)}
+          {t(`exportOrders.next.${hint.i18nKey}.body`, hint.body)}
         </Typography>
         {children}
       </Stack>

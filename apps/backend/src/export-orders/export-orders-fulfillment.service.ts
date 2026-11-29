@@ -6,7 +6,9 @@ import {
   RecordShipmentDto,
 } from './dto/admin-export-order.dto';
 import { EXPORT_EVENTS } from './export-order.statuses';
+import { hasRecordedBalance } from './export-order-balance.util';
 import { ExportOrdersTransitionService } from './export-orders-transition.service';
+import type { ExportOrderRow } from './export-orders.types';
 import {
   COUNT_SUPPLIER_BALANCE,
   INSERT_MFR_QUOTE,
@@ -102,6 +104,7 @@ export class ExportOrdersFulfillmentService {
         HttpStatus.BAD_REQUEST
       );
     }
+    this.assertClientBalancePaid(order);
     const bal = await this.hasura.executeQuery<{
       export_supplier_payments_aggregate: { aggregate: { count: number } };
     }>(COUNT_SUPPLIER_BALANCE, { orderId });
@@ -129,6 +132,15 @@ export class ExportOrdersFulfillmentService {
       actorUserId: user.id,
       actorRole: 'admin',
     });
+  }
+
+  private assertClientBalancePaid(order: ExportOrderRow): void {
+    if (order.status !== 'PAID_IN_FULL') return;
+    if (hasRecordedBalance(order)) return;
+    throw new HttpException(
+      'Client balance must be recorded before SHIPPED',
+      HttpStatus.BAD_REQUEST
+    );
   }
 
   async processExpiries() {

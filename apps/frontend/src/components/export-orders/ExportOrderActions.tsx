@@ -6,6 +6,7 @@ type BalanceOption = 'FULL' | 'FINANCED_30' | 'FINANCED_60';
 
 interface ExportOrderActionsProps {
   status: string;
+  balanceOption?: string | null;
   busy: boolean;
   onApprove: () => void;
   onRequestAdjustment: (notes: string) => void;
@@ -15,6 +16,7 @@ interface ExportOrderActionsProps {
 
 export const ExportOrderActions: React.FC<ExportOrderActionsProps> = ({
   status,
+  balanceOption,
   busy,
   onApprove,
   onRequestAdjustment,
@@ -45,7 +47,7 @@ export const ExportOrderActions: React.FC<ExportOrderActionsProps> = ({
       </Stack>
     );
   }
-  if (status === 'BALANCE_REQUIRED') {
+  if (status === 'BALANCE_REQUIRED' && balanceOption !== 'FULL') {
     return (
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
         <Button
