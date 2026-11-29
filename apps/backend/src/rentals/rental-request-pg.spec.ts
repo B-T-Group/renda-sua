@@ -1,41 +1,12 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { Client } from 'pg';
-import { parse as parsePgConnection } from 'pg-connection-string';
 import { listingTimeZone } from './inspection/listing-time-zone';
 import { earlyStartReturnDue } from './return-due';
+import { assertDisposableQaDatabase, RENTAL_QA_URL } from './rental-qa-db.test-util';
 
-const url = process.env.RENTAL_QA_DATABASE_URL || 'postgres://rental_qa:rental_qa@127.0.0.1:5432/rental_qa';
+const url = RENTAL_QA_URL;
 const root = join(__dirname, '../../../hasura/migrations/Rendasua');
-
-export function assertDisposableQaDatabase(connectionString: string): void {
-  const endpoint = pgEndpoint(connectionString);
-  const local = isLocalPgHost(endpoint.host, endpoint.port);
-  const optedIn = process.env.RENTAL_QA_ALLOW_DROP === '1';
-  if (local && isQaDatabaseName(endpoint.database) && optedIn) return;
-  throw new Error('Refusing to drop schema: RENTAL_QA_DATABASE_URL is not a disposable database');
-}
-
-function pgEndpoint(connectionString: string): { host: string; port: string; database: string } {
-  const parsed = parsePgConnection(connectionString);
-  return {
-    host: String(parsed.host ?? ''),
-    port: String(parsed.port ?? ''),
-    database: String(parsed.database ?? ''),
-  };
-}
-
-function isLocalPgHost(host: string, port: string): boolean {
-  if (port !== '' && !/^\d+$/.test(port)) return false;
-  const parts = host.split(',').map((part) => part.trim().replace(/^\[|\]$/g, '')).filter(Boolean);
-  if (parts.length === 0) return false;
-  return parts.every((part) => part === 'localhost' || part === '127.0.0.1' || part === '::1');
-}
-
-function isQaDatabaseName(name: string): boolean {
-  if (!name || name.toLowerCase() === 'postgres') return false;
-  return /(^|[^a-z0-9])(qa|test)([^a-z0-9]|$)/i.test(name);
-}
 
 describe('N14 disposable database guard', () => {
   const allow = 'RENTAL_QA_ALLOW_DROP';

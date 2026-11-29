@@ -52,6 +52,8 @@ import { DeclineConditionDto, DeclinePhotoPresignDto } from './pickup-decline/pi
 import { RentalConditionPhotosService } from './pickup-decline/rental-condition-photos.service';
 import { RentalPickupDeclineService } from './pickup-decline/rental-pickup-decline.service';
 import { BusinessRentalItemActivityQueryDto } from './dto/business-rental-item-activity.dto';
+import { RentalDefaultBufferHoursDto } from './dto/rental-buffer-hours.dto';
+import { RentalBuffersConfigService } from './rental-buffers-config.service';
 
 @ApiTags('rentals')
 @ApiBearerAuth('access-token')
@@ -66,7 +68,8 @@ export class RentalsController {
     private readonly renterReturns: RentalRenterReturnService,
     private readonly inspectionOptIn: InspectionOptInService,
     private readonly pickupDecline: RentalPickupDeclineService,
-    private readonly conditionPhotos: RentalConditionPhotosService
+    private readonly conditionPhotos: RentalConditionPhotosService,
+    private readonly buffersConfig: RentalBuffersConfigService
   ) {}
 
   @Public()
@@ -384,6 +387,34 @@ export class RentalsController {
   async getBusinessReturnConfirmations() {
     const bookings = await this.renterReturns.listForBusiness();
     return { success: true, data: { bookings } };
+  }
+
+  @Get('business/settings')
+  @ApiOperation({
+    summary:
+      'Rental pickup window and return buffer: flag, platform/country defaults, business defaults and each location (with the resolved value and where it comes from)',
+  })
+  @ApiResponse({ status: 200, description: 'Settings returned' })
+  @ApiResponse({ status: 403, description: 'Not a business user' })
+  async getBusinessRentalSettings() {
+    const settings = await this.buffersConfig.getBusinessSettings();
+    return { success: true, data: { settings } };
+  }
+
+  @Patch('business/settings')
+  @HttpCode(HttpStatus.OK)
+  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  @ApiOperation({
+    summary:
+      'Update business-wide rental pickup window and return buffer defaults (null resets to the platform/country default)',
+  })
+  @ApiBody({ type: RentalDefaultBufferHoursDto })
+  @ApiResponse({ status: 200, description: 'Settings updated and returned' })
+  @ApiResponse({ status: 400, description: 'Hours out of range' })
+  @ApiResponse({ status: 403, description: 'Not a business user' })
+  async updateBusinessRentalSettings(@Body() dto: RentalDefaultBufferHoursDto) {
+    const settings = await this.buffersConfig.updateBusinessSettings(dto);
+    return { success: true, data: { settings } };
   }
 
   @Post('business/items')

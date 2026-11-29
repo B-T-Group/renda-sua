@@ -26,6 +26,7 @@ import { RentalRenterReturnService } from './renter-return/rental-renter-return.
 import { RentalsService } from './rentals.service';
 import { RentalSearchService } from './rental-search.service';
 import { RentalAvailabilityService } from './rental-availability.service';
+import { RentalBuffersConfigService } from './rental-buffers-config.service';
 import { RentalConditionPhotosService } from './pickup-decline/rental-condition-photos.service';
 import { RentalDeclineCountsService } from './pickup-decline/rental-decline-counts.service';
 import { RentalMomoRefundService } from './pickup-decline/rental-momo-refund.service';
@@ -51,6 +52,7 @@ import { DeclineRankingService } from './decline-ranking/decline-ranking.service
     RentalsService,
     RentalSearchService,
     RentalAvailabilityService,
+    RentalBuffersConfigService,
     RentalsCronService,
     RentalPaymentCallbackHandler,
     RentalStartPinShareService,
