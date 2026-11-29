@@ -1,4 +1,5 @@
-import type { MyDedicatedAssignment } from '../types/dedicatedAgents';
+import type { MyDedicatedAssignment, SlotKey, SlotPreferences } from '../types/dedicatedAgents';
+import { postingMatchesPrefs } from './slotPrefs';
 
 export interface DedicatedHomeStore {
   locationId: string;
@@ -23,15 +24,26 @@ export function sortDedicatedSlotKeys(keys: string[]): string[] {
 
 export type BusinessesHubTab = 'dedicated' | 'referred';
 
-/** Openings the agent can still apply to. Applied and blocked rows do not count. */
+/**
+ * Openings the agent can still apply to and whose times they have turned on.
+ * Applied, blocked and out-of-preference rows do not count. Without loaded
+ * preferences every open row counts.
+ */
 export function countApplicableDedicatedOpenings(
   opportunities:
-    | Array<{ disabledReason?: string | null; application?: unknown }>
+    | Array<{
+        disabledReason?: string | null;
+        application?: unknown;
+        slots?: Array<{ slotKey: SlotKey }>;
+      }>
     | null
-    | undefined
+    | undefined,
+  prefs?: SlotPreferences | null
 ): number {
-  return (opportunities ?? []).filter((row) => !row.disabledReason && !row.application)
-    .length;
+  return (opportunities ?? []).filter(
+    (row) =>
+      !row.disabledReason && !row.application && postingMatchesPrefs(row.slots ?? [], prefs)
+  ).length;
 }
 
 /**

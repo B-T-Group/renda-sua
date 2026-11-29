@@ -41,6 +41,17 @@ describe('countApplicableDedicatedOpenings', () => {
     expect(countApplicableDedicatedOpenings(null)).toBe(0);
     expect(countApplicableDedicatedOpenings(undefined)).toBe(0);
   });
+
+  it('skips openings with a time the agent turned off', () => {
+    const rows = [
+      { slots: [{ slotKey: 'morning' as const }] },
+      { slots: [{ slotKey: 'morning' as const }, { slotKey: 'evening' as const }] },
+      { slots: [{ slotKey: 'afternoon' as const }] },
+    ];
+    const prefs = { morning: true, afternoon: false, evening: false };
+    expect(countApplicableDedicatedOpenings(rows, prefs)).toBe(1);
+    expect(countApplicableDedicatedOpenings(rows, null)).toBe(3);
+  });
 });
 
 describe('resolveBusinessesHubTab', () => {

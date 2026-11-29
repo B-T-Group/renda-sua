@@ -30,7 +30,6 @@ import { shouldShowGate, shouldHideOnError, dedicatedApiError } from '../../util
 import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { useSlotPreferences } from '../../hooks/useSlotPreferences';
 import { DesignatedListSection } from '../../components/dedicated/DesignatedListSection';
-import PreferredSlotsHint from '../../components/agent/PreferredSlotsHint';
 import PreferredSlotsToggles from '../../components/agent/PreferredSlotsToggles';
 import { canResume, isSlotOffPause, missingPreferredSlots } from '../../utils/slotPrefs';
 import { formatKm } from '../../utils/formatKm';
@@ -307,12 +306,6 @@ export default function DedicatedHubScreen({ route, navigation }: Props) {
           </Button>
         </View>
       ) : null}
-      {segment === 'opportunities' && (
-        <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.sm }}>
-          <PreferredSlotsHint onPress={() => navigation.navigate('AgentAvailability')} />
-        </View>
-      )}
-
       <ScrollView
         contentContainerStyle={[
           styles.content,

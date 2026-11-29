@@ -5505,21 +5505,18 @@
       "tabDedicated": "Dédiés",
       "tabReferred": "Parrainés",
       "dedicatedStoresTitle": "Vos magasins dédiés",
+      "dedicatedStoresSubtitle": "Les magasins qui vous envoient les commandes en priorité",
+      "dedicatedEmptyNoOpenings": "Vous n’êtes dédié à aucun magasin pour le moment. Nous afficherons ici les ouvertures dès que des magasins près de vous recruteront.",
+      "slotsTitle": "Quand pouvez-vous livrer ?",
+      "manage": "Gérer",
+      "slotOff": "{{slot}} · désactivé",
       "dedicatedEmpty": "Vous n’êtes dédié à aucun magasin pour le moment. Postulez aux ouvertures ci-dessous.",
       "browseOpportunities": "Voir les ouvertures",
       "manageStores": "Gérer les magasins",
       "openDedicatedHub": "Ouvrir le hub dédié",
-      "explainerTitle": "Deux choses sur cet onglet",
-      "ordersExplainerTitle": "Commandes dédiées",
-      "ordersExplainerBody": "Livraisons de vos magasins dédiés que vous pouvez prendre maintenant",
-      "hubExplainerTitle": "Hub dédié",
-      "hubExplainerBody": "Où postuler à de nouvelles ouvertures de magasins ou gérer ceux que vous couvrez déjà",
       "openingsTitleCount": "{{count}} ouverture de magasin à postuler",
       "openingsTitleCount_plural": "{{count}} ouvertures de magasins à postuler",
-      "openingsTitleEmpty": "Voir les ouvertures de magasins",
-      "openingsSubtitle": "Nouveaux postes de livraison dédiée près de vous — postulez pour rejoindre",
-      "hubManageTitle": "Hub dédié",
-      "hubManageSubtitle": "Gérez vos magasins et voyez toutes les ouvertures au même endroit"
+      "openingsSubtitle": "Nouveaux postes de livraison dédiée près de vous — postulez pour rejoindre"
     }
   },
   "agentOrder": {
