@@ -90,6 +90,23 @@ export function rentalNoticeZone(countryCode?: string | null): string | null {
   return marketTimeZone(countryCode);
 }
 
+export interface RentalPickupDeadlineNotice {
+  /** Frozen pickup deadline, listing wall clock. */
+  at: string;
+  hours: number;
+  timeZone?: string | null;
+}
+
+/** Client copy: "Pick up within 2h of the start (by …)." Empty when no deadline was frozen. */
+function pickupDeadlineSentence(language: string | null | undefined, pickup?: RentalPickupDeadlineNotice | null): string {
+  if (!pickup?.at) return '';
+  const by = formatRentalNoticeDue(pickup.at, pickup.timeZone ?? null, language);
+  if (!by) return '';
+  return normalizeLocale(language) === 'fr'
+    ? ` Retirez l’article dans les ${pickup.hours}\u00A0h suivant le début (avant ${by}).`
+    : ` Pick up within ${pickup.hours}h of the start (by ${by}).`;
+}
+
 export function buildRentalRequestAcceptedPush(params: {
   rentalItemName: string;
   preferredLanguage?: string | null;
@@ -162,22 +179,24 @@ export function buildRentalBookingConfirmedPush(params: {
   preferredLanguage?: string | null;
   /** Inspected bookings mention the condition report. Every booking starts in the app. */
   inspected?: boolean;
+  pickupDeadline?: RentalPickupDeadlineNotice | null;
 }): { title: string; body: string } {
   const fr = normalizeLocale(params.preferredLanguage) === 'fr';
   const item = `${params.rentalItemName} (${params.bookingNumber})`;
+  const pickup = pickupDeadlineSentence(params.preferredLanguage, params.pickupDeadline);
   if (params.inspected) {
     return {
       title: fr ? 'Location confirmée' : 'Rental confirmed',
-      body: fr
+      body: (fr
         ? `${item} est confirmée. Au retrait, l'entreprise partagera un état des lieux à accepter.`
-        : `${item} is confirmed. At pickup, the business will share a condition report for you to accept.`,
+        : `${item} is confirmed. At pickup, the business will share a condition report for you to accept.`) + pickup,
     };
   }
   return {
     title: fr ? 'Location confirmée' : 'Rental confirmed',
-    body: fr
+    body: (fr
       ? `${item} est confirmée. Le jour du retrait, appuyez sur Démarrer la location chez le commerce.`
-      : `${item} is confirmed. On the pickup day, tap Start rental at the business.`,
+      : `${item} is confirmed. On the pickup day, tap Start rental at the business.`) + pickup,
   };
 }
 
@@ -185,8 +204,24 @@ export function buildRentalPeriodEndedPush(params: {
   rentalItemName: string;
   forBusiness: boolean;
   preferredLanguage?: string | null;
+  /** Formatted end of the penalty-free return grace, when the booking has one. */
+  graceEnd?: string | null;
+  /** Hourly listing: a late fee follows the grace. Daily-only listings have none. */
+  lateFees?: boolean;
 }): { title: string; body: string } {
   const fr = normalizeLocale(params.preferredLanguage) === 'fr';
+  if (!params.forBusiness && params.graceEnd) {
+    return {
+      title: fr ? 'Période de location terminée' : 'Rental period ended',
+      body: params.lateFees
+        ? fr
+          ? `La période de location de ${params.rentalItemName} est terminée. Retournez l’article avant ${params.graceEnd} sans frais de retard.`
+          : `The rental period for ${params.rentalItemName} has ended. Return it by ${params.graceEnd} to avoid late fees.`
+        : fr
+          ? `La période de location de ${params.rentalItemName} est terminée. Retournez l’article avant ${params.graceEnd}.`
+          : `The rental period for ${params.rentalItemName} has ended. Please return it by ${params.graceEnd}.`,
+    };
+  }
   if (params.forBusiness) {
     return {
       title: fr ? 'Retour de location' : 'Rental return due',
@@ -210,9 +245,11 @@ export function buildRentalBookingReservedPush(params: {
   preferredLanguage?: string | null;
   /** Client copy only. Business reserved copy does not change. */
   inspected?: boolean;
+  pickupDeadline?: RentalPickupDeadlineNotice | null;
 }): { title: string; body: string } {
   const fr = normalizeLocale(params.preferredLanguage) === 'fr';
   const item = `${params.rentalItemName} (${params.bookingNumber})`;
+  const pickup = pickupDeadlineSentence(params.preferredLanguage, params.pickupDeadline);
   if (params.forBusiness) {
     return {
       title: fr ? 'Location réservée' : 'Rental reserved',
@@ -224,16 +261,16 @@ export function buildRentalBookingReservedPush(params: {
   if (params.inspected) {
     return {
       title: fr ? 'Location réservée' : 'Rental reserved',
-      body: fr
+      body: (fr
         ? `${item} est réservée. Payez lorsque vous acceptez l'état des lieux au retrait.`
-        : `${item} is reserved. Pay when you accept the condition report at pickup.`,
+        : `${item} is reserved. Pay when you accept the condition report at pickup.`) + pickup,
     };
   }
   return {
     title: fr ? 'Location réservée' : 'Rental reserved',
-    body: fr
+    body: (fr
       ? `${item} est réservé. Payez au retrait pour commencer.`
-      : `${item} is reserved. Pay at pickup to start.`,
+      : `${item} is reserved. Pay at pickup to start.`) + pickup,
   };
 }
 
@@ -242,14 +279,31 @@ export function buildRentalBookingCancelledPush(params: {
   bookingNumber: string;
   cancelledBy: 'client' | 'business' | 'system';
   preferredLanguage?: string | null;
+  /** Set when the business kept the reservation fee. */
+  keptFee?: { amount: number; currency: string } | null;
+  /** The frozen pickup window closed before the rental started. */
+  pickupMissed?: boolean;
+  /** The item was still out on an earlier rental when this booking ended: cancelled, everything refunded. */
+  itemNotReturned?: boolean;
 }): { title: string; body: string } {
   const fr = normalizeLocale(params.preferredLanguage) === 'fr';
+  if (params.cancelledBy === 'system' && params.itemNotReturned) {
+    const item = `${params.rentalItemName} (${params.bookingNumber})`;
+    return {
+      title: fr ? 'Location annulée' : 'Rental cancelled',
+      body: fr
+        ? `${item} a été annulée : l’article précédent n’a pas été rendu à temps. Tout paiement est remboursé.`
+        : `${item} was cancelled because the earlier rental of this item was not returned in time. Any payment is refunded.`,
+    };
+  }
   if (params.cancelledBy === 'system') {
+    const item = `${params.rentalItemName} (${params.bookingNumber})`;
+    const why = params.pickupMissed
+      ? (fr ? `La réservation de ${item} a expiré car le créneau de retrait est terminé.` : `The reservation for ${item} expired because the pickup window ended.`)
+      : (fr ? `La réservation de ${item} a expiré car le paiement n’a pas été effectué au retrait.` : `The reservation for ${item} expired because payment was not completed at pickup.`);
     return {
       title: fr ? 'Réservation expirée' : 'Reservation expired',
-      body: fr
-        ? `La réservation de ${params.rentalItemName} (${params.bookingNumber}) a expiré car le paiement n'a pas été effectué au retrait. Aucun frais.`
-        : `The reservation for ${params.rentalItemName} (${params.bookingNumber}) expired because payment was not completed at pickup. No charge.`,
+      body: `${why} ${keptFeeSentence(fr, params.keptFee)}`,
     };
   }
   const byClient = params.cancelledBy === 'client';
@@ -518,29 +572,98 @@ export function buildRentalNoShowNotice(params: {
   rentalItemName: string;
   bookingNumber: string;
   preferredLanguage?: string | null;
+  keptFee?: { amount: number; currency: string } | null;
+  /** The frozen pickup window closed before the rental started. */
+  pickupMissed?: boolean;
+}): { title: string; body: string } {
+  const fr = normalizeLocale(params.preferredLanguage) === 'fr';
+  const item = `${params.rentalItemName || 'Rental'} (${params.bookingNumber || '—'})`;
+  const why = params.pickupMissed
+    ? (fr ? `La location de ${item} a été annulée car elle n’a pas démarré avant la fin du créneau de retrait.` : `The rental of ${item} was cancelled because it was not started before the pickup window ended.`)
+    : (fr ? `La location de ${item} a été annulée car elle n’a pas démarré.` : `The rental of ${item} was cancelled because it was not started.`);
+  return {
+    title: fr ? 'Location annulée' : 'Rental cancelled',
+    body: `${why} ${keptFeeSentence(fr, params.keptFee)}`,
+  };
+}
+
+function keptFeeSentence(fr: boolean, kept?: { amount: number; currency: string } | null): string {
+  if (!kept) return fr ? 'Aucun frais.' : 'No charge.';
+  const fee = formatRentalAmount(kept.amount, kept.currency, fr ? 'fr' : 'en');
+  return fr
+    ? `Les frais de réservation de ${fee} ont été conservés par le commerce.`
+    : `The ${fee} reservation fee was kept by the business.`;
+}
+
+export function buildRentalPickupClosingPush(params: {
+  rentalItemName: string;
+  /** Formatted pickup deadline on the listing clock. */
+  deadline: string;
+  forBusiness: boolean;
+  preferredLanguage?: string | null;
 }): { title: string; body: string } {
   const fr = normalizeLocale(params.preferredLanguage) === 'fr';
   const item = params.rentalItemName || 'Rental';
-  const booking = params.bookingNumber || '—';
+  if (params.forBusiness) {
+    return {
+      title: fr ? 'Fin du créneau de retrait proche' : 'Pickup window ends soon',
+      body: fr
+        ? `${item} n’a pas encore été retiré. La réservation sera annulée si la location ne démarre pas avant ${params.deadline}.`
+        : `${item} has not been picked up yet. The booking is cancelled if the rental does not start by ${params.deadline}.`,
+    };
+  }
   return {
-    title: fr ? 'Location annulée' : 'Rental cancelled',
+    title: fr ? 'Fin du créneau de retrait proche' : 'Pickup window ends soon',
     body: fr
-      ? `La location de ${item} (${booking}) a été annulée car elle n'a pas démarré. Aucun frais.`
-      : `The rental of ${item} (${booking}) was cancelled because it was not started. No charge.`,
+      ? `Retirez ${item} avant ${params.deadline}, sinon votre réservation sera annulée.`
+      : `Pick up ${item} by ${params.deadline} or your booking will be cancelled.`,
+  };
+}
+
+export function buildRentalPastGracePush(params: {
+  rentalItemName: string;
+  forBusiness: boolean;
+  preferredLanguage?: string | null;
+  /** Hourly listing: late fees now apply. Daily-only listings have none. */
+  lateFees?: boolean;
+}): { title: string; body: string } {
+  const fr = normalizeLocale(params.preferredLanguage) === 'fr';
+  const item = params.rentalItemName || 'Rental';
+  if (params.forBusiness) {
+    return {
+      title: fr ? 'Location en retard' : 'Rental overdue',
+      body: fr
+        ? `${item} a dépassé son délai de grâce de retour et n’a pas été signalé comme retourné.`
+        : `${item} has passed its return grace period and has not been reported returned.`,
+    };
+  }
+  return {
+    title: fr ? 'Location en retard' : 'Rental overdue',
+    body: params.lateFees
+      ? fr
+        ? `Le délai de grâce pour ${item} est terminé. Des frais horaires s’appliquent jusqu’au retour.`
+        : `The grace period for ${item} has ended. Hourly late fees now apply until you return it.`
+      : fr
+        ? `Le délai de retour de ${item} est dépassé. Retournez l’article dès que possible.`
+        : `The return time for ${item} has passed. Please return it as soon as you can.`,
   };
 }
 
 export function buildRentalStartDayReminder(params: {
   rentalItemName: string;
   preferredLanguage?: string | null;
+  /** Client copy only. */
+  pickupDeadline?: RentalPickupDeadlineNotice | null;
+  persona?: 'client' | 'business';
 }): { title: string; body: string } {
   const fr = normalizeLocale(params.preferredLanguage) === 'fr';
   const item = params.rentalItemName || 'Rental';
+  const pickup = params.persona === 'business' ? '' : pickupDeadlineSentence(params.preferredLanguage, params.pickupDeadline);
   return {
     title: fr ? "Retrait aujourd'hui" : 'Pickup today',
-    body: fr
+    body: (fr
       ? `Le retrait de ${item} est aujourd'hui. Chez le commerce, appuyez sur Démarrer la location.`
-      : `Pickup is today for ${item}. At the business, tap Start rental.`,
+      : `Pickup is today for ${item}. At the business, tap Start rental.`) + pickup,
   };
 }
 

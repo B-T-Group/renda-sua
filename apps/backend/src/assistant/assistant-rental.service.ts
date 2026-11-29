@@ -35,7 +35,7 @@ import {
   presentRentalSearch,
 } from './assistant-rental-present';
 import { quoteDayTotal, quoteHourlyWindow } from './assistant-rental-quote';
-import { rentalAnswerGrounded, rentalQuestionSay, rentalQuestionTopic } from './assistant-rental-questions';
+import { rentalAnswerGrounded, rentalQuestionSay, rentalQuestionTopic, type RentalBufferFacts } from './assistant-rental-questions';
 import { rentalSearchTerms } from './assistant-rental-query';
 import { buildZeroResultDraft, rentalDayBucket } from './assistant-rental-zero-results';
 
@@ -172,7 +172,8 @@ export class AssistantRentalService {
     const allow = await this.inspectionFlags.allowSelfBooking(country);
     const ref = refFor(call, listing.id);
     const window = await this.search.cardWindow(listingCountryCode(listing, country), readLatestCardEndAt(listing));
-    const presented = withQuestionSay(call, listing, presentRentalDetails({
+    const buffers = await this.bufferFacts(listing.id);
+    const presented = withQuestionSay(call, listing, buffers, presentRentalDetails({
       listing,
       locale,
       signedIn: !!call.identity.userId,
@@ -181,8 +182,18 @@ export class AssistantRentalService {
       ref,
       window,
     }));
-    this.emitQuestion(call, listing);
+    this.emitQuestion(call, listing, buffers);
     return presented;
+  }
+
+  private async bufferFacts(listingId: string): Promise<RentalBufferFacts> {
+    if (!this.rentals.listingBufferHours) return null;
+    try {
+      return await this.rentals.listingBufferHours(listingId);
+    } catch (error: any) {
+      this.logger.warn(`rental buffer facts ${listingId}: ${error?.message ?? error}`);
+      return null;
+    }
   }
 
   private async quote(call: AssistantRentalCall): Promise<AssistantToolResult> {
@@ -596,9 +607,9 @@ export class AssistantRentalService {
     });
   }
 
-  private emitQuestion(call: AssistantRentalCall, listing: PublicRentalListingRow): void {
+  private emitQuestion(call: AssistantRentalCall, listing: PublicRentalListingRow, buffers?: RentalBufferFacts): void {
     const topic = call.name === 'quote_rental' ? 'price' : rentalQuestionTopic(call.turn?.userText || '');
-    const grounded = rentalAnswerGrounded(listing, topic);
+    const grounded = rentalAnswerGrounded(listing, topic, buffers);
     emitServerSiteEvent(this.siteEvents, 'assistant.rental.question', {
       intent: 'question',
       channel: call.turn?.channel || 'app',
@@ -832,11 +843,12 @@ function filterPrice(hits: RentalSearchHit[], max?: number) {
 function withQuestionSay(
   call: AssistantRentalCall,
   listing: PublicRentalListingRow,
+  buffers: RentalBufferFacts,
   presented: AssistantToolResult,
 ): AssistantToolResult {
   const locale = call.locale === 'fr' ? 'fr' : 'en';
   const topic = call.name === 'quote_rental' ? 'price' : rentalQuestionTopic(call.turn?.userText || '');
-  const say = rentalQuestionSay(listing, topic, locale);
+  const say = rentalQuestionSay(listing, topic, locale, buffers);
   return say ? { ...presented, content: mergeSay(presented.content, say) } : presented;
 }
 

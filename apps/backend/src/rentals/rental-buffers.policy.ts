@@ -106,3 +106,52 @@ export function listingBufferFields(dto: ListingBufferFields): ListingBufferFiel
   }
   return set;
 }
+
+const HOUR_MS = 3_600_000;
+
+/** Values were frozen at accept (every booking made after the buffers migration). */
+export function hasFrozenBuffers(booking: { pickup_window_hours?: number | null } | null | undefined): boolean {
+  return booking?.pickup_window_hours != null;
+}
+
+/** End of the penalty-free return grace: the due instant plus the frozen buffer. */
+export function returnGraceEndMs(dueMs: number, bufferHours: number | null | undefined): number {
+  return dueMs + Math.max(0, Number(bufferHours) || 0) * HOUR_MS;
+}
+
+/** Whole hours (rounded up) past the grace end; 0 inside the grace. */
+export function overtimeHoursPastGrace(returnedMs: number, dueMs: number, bufferHours: number | null | undefined): number {
+  const late = returnedMs - returnGraceEndMs(dueMs, bufferHours);
+  return Number.isFinite(late) ? Math.max(0, Math.ceil(late / HOUR_MS)) : 0;
+}
+
+/** Hourly rate that overtime bills at: the pricing snapshot first, else the listing's hourly price. */
+export function bookingHourlyRate(booking: any): number {
+  const snap = booking?.rental_pricing_snapshot;
+  const hourlyLine = (snap?.lines ?? []).find((l: any) => l?.kind === 'hourly');
+  const fromSnapshot = Number(hourlyLine?.ratePerHour) || Number(snap?.ratePerHour);
+  if (Number.isFinite(fromSnapshot) && fromSnapshot > 0) return fromSnapshot;
+  return Math.max(0, Number(booking?.rental_location_listing?.base_price_per_hour) || 0);
+}
+
+/**
+ * Late fees are hourly only: a daily-only listing (no hourly rate) never bills
+ * overtime, so no late-fee wording may be shown for it.
+ */
+export function lateFeesApply(hourlyRate: number | null | undefined): boolean {
+  return Number(hourlyRate) > 0;
+}
+
+export interface KeptReservationFee {
+  amount: number;
+  currency: string;
+}
+
+/** The reservation fee amount the business kept, for notice copy. */
+export function keptReservationFee(
+  booking: { reservation_fee_amount?: unknown; currency?: string | null } | null | undefined
+): KeptReservationFee | null {
+  const amount = Number(booking?.reservation_fee_amount);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  return { amount, currency: booking?.currency ?? '' };
+}
