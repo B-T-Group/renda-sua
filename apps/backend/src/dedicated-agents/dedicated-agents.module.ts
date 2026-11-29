@@ -13,7 +13,8 @@ import { StripePaymentsModule } from '../stripe-payments/stripe-payments.module'
 import { DedicatedAdminPostingsController, DedicatedAdminViewsController } from './dedicated-admin-views.controller';
 import { DedicatedAdminViewsService } from './dedicated-admin-views.service';
 import { DedicatedAgentsAdminController } from './dedicated-agents-admin.controller';
-import { DedicatedAgentsAgentController } from './dedicated-agents-agent.controller';
+import { DedicatedAgentsAgentController, DedicatedAgentsAgentLeaveController } from './dedicated-agents-agent.controller';
+import { OrdersModule } from '../orders/orders.module';
 import { DedicatedAgentsBusinessController } from './dedicated-agents-business.controller';
 import { DedicatedAgentsConfigModule } from './dedicated-agents-config.module';
 import { DedicatedAssignmentsService } from './dedicated-assignments.service';
@@ -48,6 +49,7 @@ import { DedicatedPostingsService } from './dedicated-postings.service';
     DelegationsModule,
     AdminAuthModule,
     SiteEventsModule,
+    forwardRef(() => OrdersModule),
   ],
   controllers: [
     DedicatedAgentsAdminController,
@@ -55,6 +57,7 @@ import { DedicatedPostingsService } from './dedicated-postings.service';
     DedicatedAdminPostingsController,
     DedicatedAgentsBusinessController,
     DedicatedAgentsAgentController,
+    DedicatedAgentsAgentLeaveController,
     AgentSlotPrefsController,
     DedicatedPostingsBusinessController,
     DedicatedOpportunitiesController,

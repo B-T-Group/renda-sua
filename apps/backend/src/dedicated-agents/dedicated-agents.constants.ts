@@ -21,6 +21,10 @@ export const DEDICATED_ASSIGNMENT_SOURCES = ['superuser_assign', 'posting'] as c
 export type DedicatedAssignmentSource =
   (typeof DEDICATED_ASSIGNMENT_SOURCES)[number];
 
+/** Who ended a dedicated assignment. Null on legacy rows that cannot be inferred. */
+export const DEDICATED_REMOVED_CAUSES = ['agent', 'business', 'admin'] as const;
+export type DedicatedRemovedCause = (typeof DEDICATED_REMOVED_CAUSES)[number];
+
 export const DEDICATED_POSTING_STATUSES = ['open', 'filled', 'closed', 'expired'] as const;
 export type DedicatedPostingStatus = (typeof DEDICATED_POSTING_STATUSES)[number];
 

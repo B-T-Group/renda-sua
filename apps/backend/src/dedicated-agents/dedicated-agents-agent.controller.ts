@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Param, Patch, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post, UnauthorizedException } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { HasuraUserService } from '../hasura/hasura-user.service';
 import { DedicatedAssignmentsService } from './dedicated-assignments.service';
-import type { SetOffTodayDto } from './dedicated-assignments.dto';
+import type { RemoveDedicatedAssignmentDto, SetOffTodayDto } from './dedicated-assignments.dto';
 
 /** #594 agent side: My stores (AC-A5) and the Off today switch. */
 @ApiTags('dedicated-agents')
@@ -32,3 +32,28 @@ export class DedicatedAgentsAgentController {
     return userId;
   }
 }
+
+/** Agent leaves every live assignment at one store. */
+@ApiTags('dedicated-agents')
+@Controller('agents/me/dedicated-locations')
+@ApiBearerAuth()
+export class DedicatedAgentsAgentLeaveController {
+  constructor(
+    private readonly service: DedicatedAssignmentsService,
+    private readonly hasuraUserService: HasuraUserService
+  ) {}
+
+  @Post(':locationId/leave')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Leave a store: end every dedicated assignment there' })
+  async leave(@Param('locationId') locationId: string, @Body() body?: RemoveDedicatedAssignmentDto) {
+    return { success: true, ...(await this.service.leaveLocation(this.requireUserId(), locationId, body?.reason)) };
+  }
+
+  private requireUserId(): string {
+    const userId = this.hasuraUserService.getUserId();
+    if (!userId || userId === 'anonymous') throw new UnauthorizedException('User not authenticated');
+    return userId;
+  }
+}
+
