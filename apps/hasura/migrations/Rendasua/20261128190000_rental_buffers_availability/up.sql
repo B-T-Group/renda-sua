@@ -7,8 +7,9 @@
 --   Bookings freeze the resolved values when the business accepts.
 -- * Ongoing rentals (active, awaiting_return) hold their units on every date
 --   until the return is confirmed.
--- Everything is behind rentals_buffers_enabled (seeded false). With the flag off
--- the capacity functions keep their previous results and the guard trigger is a no-op.
+-- No feature flag: the rules apply to every booking. Bookings that existed before
+-- this migration keep return_buffer_hours = 0 and pickup_window_hours NULL, so their
+-- blocked windows and start rules stay what they were.
 -- Idempotent.
 
 ALTER TABLE public.businesses
@@ -71,7 +72,7 @@ COMMENT ON COLUMN public.rental_location_listings.pickup_window_hours IS
 COMMENT ON COLUMN public.rental_location_listings.return_buffer_hours IS
   'Listing override of the return buffer. NULL = location, then business, then platform default.';
 COMMENT ON COLUMN public.rental_bookings.pickup_window_hours IS
-  'Pickup window frozen when the business accepted. NULL = booking accepted before rentals_buffers_enabled (legacy start rules).';
+  'Pickup window frozen when the business accepted. NULL = booking accepted before the pickup window existed (legacy start rules).';
 COMMENT ON COLUMN public.rental_bookings.pickup_deadline_at IS
   'Last moment to start the rental, frozen at accept. Listing wall clock written as UTC components, like start_at. NULL = legacy rules.';
 COMMENT ON COLUMN public.rental_bookings.return_buffer_hours IS
@@ -94,21 +95,6 @@ COMMENT ON COLUMN public.rental_booking_windows.blocked_end_at IS
 
 CREATE INDEX IF NOT EXISTS idx_rental_booking_windows_blocked_range
   ON public.rental_booking_windows (start_at, blocked_end_at);
-
-INSERT INTO public.application_configurations (
-  config_key, config_name, description, data_type, boolean_value,
-  country_code, status, version, tags
-)
-SELECT
-  'rentals_buffers_enabled',
-  'Rental pickup window and return buffer',
-  'Pickup window after the start, return buffer after the due time, and ongoing rentals holding their units. Country row first, then global row, default false.',
-  'boolean', false, NULL, 'active', 1,
-  ARRAY['rentals', 'feature-flag']
-WHERE NOT EXISTS (
-  SELECT 1 FROM public.application_configurations
-  WHERE config_key = 'rentals_buffers_enabled' AND country_code IS NULL
-);
 
 INSERT INTO public.application_configurations (
   config_key, config_name, description, data_type, number_value, min_value, max_value,
@@ -168,17 +154,6 @@ AS $$
      AND (c.country_code IS NULL OR c.country_code = public.rental_country_code(p_country))
    ORDER BY (c.country_code IS NULL), c.version DESC
    LIMIT 1;
-$$;
-
-CREATE OR REPLACE FUNCTION public.rental_buffers_enabled(p_listing_id uuid)
-RETURNS boolean
-LANGUAGE sql
-STABLE
-AS $$
-  SELECT COALESCE(
-    (public.rental_config_row('rentals_buffers_enabled', public.rental_booking_country(p_listing_id))).boolean_value,
-    false
-  );
 $$;
 
 -- Whole hours in [p_min, 24] from a config row, else the fallback.
@@ -246,10 +221,9 @@ AS $$
      AND b.id IS DISTINCT FROM p_exclude_booking_id;
 $$;
 
--- Peak held units over [p_start, p_end). Flag off: the previous rule (all held
--- statuses, [start_at, end_at)). Flag on: ongoing units on every date, plus the
--- scheduled holds over [start_at, blocked_end_at), with the candidate extended by
--- the listing's return buffer.
+-- Peak held units over [p_start, p_end): ongoing units (active, awaiting_return) on
+-- every date, plus the scheduled holds over [start_at, blocked_end_at), with the
+-- candidate extended by the listing's return buffer.
 CREATE OR REPLACE FUNCTION public.rental_peak_units_core(
   p_listing_id uuid,
   p_start timestamptz,
@@ -262,19 +236,14 @@ LANGUAGE plpgsql
 STABLE
 AS $$
 DECLARE
-  v_on boolean := public.rental_buffers_enabled(p_listing_id);
-  v_end timestamptz := p_end;
-  v_ongoing integer := 0;
+  v_end timestamptz := p_end + make_interval(hours => COALESCE(public.rental_effective_return_buffer_hours(p_listing_id), 0));
+  v_ongoing integer := public.rental_ongoing_units(p_listing_id, p_exclude_booking_id);
   v_peak integer;
 BEGIN
-  IF v_on THEN
-    v_end := p_end + make_interval(hours => COALESCE(public.rental_effective_return_buffer_hours(p_listing_id), 0));
-    v_ongoing := public.rental_ongoing_units(p_listing_id, p_exclude_booking_id);
-  END IF;
   WITH windows AS (
     SELECT
       GREATEST(w.start_at, p_start) AS s,
-      LEAST(CASE WHEN v_on THEN w.blocked_end_at ELSE w.end_at END, v_end) AS e,
+      LEAST(w.blocked_end_at, v_end) AS e,
       GREATEST(COALESCE(b.units_booked, 1), 1) AS units
     FROM public.rental_booking_windows w
     JOIN public.rental_bookings b ON b.id = w.rental_booking_id
@@ -282,10 +251,9 @@ BEGIN
       AND (p_exclude_request_id IS NULL OR b.rental_request_id IS DISTINCT FROM p_exclude_request_id)
       AND (p_exclude_booking_id IS NULL OR b.id <> p_exclude_booking_id)
       AND w.start_at < v_end
-      AND (CASE WHEN v_on THEN w.blocked_end_at ELSE w.end_at END) > p_start
+      AND w.blocked_end_at > p_start
       AND (
         (b.status::text IN ('reserved', 'confirmed'))
-        OR (NOT v_on AND b.status::text IN ('active', 'awaiting_return'))
         OR (b.status::text = 'proposed' AND b.contract_expires_at > p_now)
       )
   ),
@@ -370,7 +338,7 @@ CREATE TRIGGER rental_booking_buffer_sync
 -- Capacity guard for a booking that takes new units. Locks the listing row so
 -- concurrent writers for the same listing run one at a time, then checks every
 -- window of the booking: ongoing units + peak scheduled units (this booking
--- included) must fit units_available. No-op while the flag is off.
+-- included) must fit units_available.
 CREATE OR REPLACE FUNCTION public.rental_assert_booking_capacity(p_booking_id uuid)
 RETURNS void
 LANGUAGE plpgsql
@@ -386,8 +354,7 @@ BEGIN
   SELECT * INTO v_booking FROM public.rental_bookings WHERE id = p_booking_id;
   IF NOT FOUND
      OR v_booking.status::text IN ('active', 'awaiting_return')
-     OR NOT public.rental_status_holds_units(v_booking.status::text, v_booking.contract_expires_at, now())
-     OR NOT public.rental_buffers_enabled(v_booking.rental_location_listing_id) THEN
+     OR NOT public.rental_status_holds_units(v_booking.status::text, v_booking.contract_expires_at, now()) THEN
     RETURN;
   END IF;
   SELECT GREATEST(COALESCE(units_available, 1), 1) INTO v_cap

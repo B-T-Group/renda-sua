@@ -61,7 +61,7 @@ export function reservedUnpaidDue(input: {
   pickupInspectionPending: boolean;
   /** The renter flagged the pickup check and the business hasn't fixed it: expire anyway (mockup 07). */
   pickupCheckFlagged?: boolean;
-  /** Frozen pickup deadline (rentals_buffers_enabled at accept), listing wall clock. */
+  /** Frozen pickup deadline (frozen at accept), listing wall clock. */
   pickupDeadlineAt?: Date | null;
 }): boolean {
   if (Number.isNaN(input.startAt.getTime())) return false;

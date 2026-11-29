@@ -117,6 +117,7 @@ import {
   listingZoneFor,
   reservedUnpaidDue,
   START_WINDOW_CODE,
+  wallClockReached,
   startOpensAt,
   startWindowState,
 } from './simple-start/simple-start.policy';
@@ -143,11 +144,10 @@ import { isActivePersona } from '../users/persona.util';
 import { RentalCommissionService } from '../rental-commission/rental-commission.service';
 import { casUpdateRentalBooking } from './rental-booking-cas';
 import {
-  hasFrozenBuffers,
+  bookingHourlyRate,
   keptReservationFee,
   ListingBufferFields,
   listingBufferFields,
-  overtimeHourlyRate,
   overtimeHoursPastGrace,
   type KeptReservationFee,
 } from './rental-buffers.policy';
@@ -3554,8 +3554,9 @@ export class RentalsService {
   }
 
   /** Reserved expiry (cron): a flagged, unresolved pickup check refunds; plain unpaid keeps the fee. */
-  async settleReservationFeeAfterExpiry(booking: any): Promise<'refund' | 'forfeit' | 'none'> {
+  async settleReservationFeeAfterExpiry(booking: any, itemNotReturned = false): Promise<'refund' | 'forfeit' | 'none'> {
     if (!booking || booking.reservation_fee_status !== 'paid') return 'none';
+    if (itemNotReturned) return this.settleReservationFeeOnCancel(booking, 'business_cancel');
     const flagged = await this.pickupCheckFlagged(booking.id);
     return this.settleReservationFeeOnCancel(booking, flagged ? 'unresolved_flag' : 'unpaid_expired');
   }
@@ -5367,25 +5368,12 @@ export class RentalsService {
   }
 
   private overtimeRate(booking: any): number {
-    const perDay = booking.rental_location_listing?.base_price_per_day;
-    return overtimeHourlyRate(this.resolveBookingHourlyRate(booking), perDay, hasFrozenBuffers(booking));
+    // Hourly listings only: a daily-only listing has no hourly rate, so it never bills overtime.
+    return this.resolveBookingHourlyRate(booking);
   }
 
   private resolveBookingHourlyRate(booking: any): number {
-    const snap = booking.rental_pricing_snapshot as
-      | RentalPricingSnapshotDto
-      | undefined;
-    const hourlyLine = (snap?.lines ?? []).find(
-      (l): l is RentalPricingLine & { ratePerHour: number } =>
-        l.kind === 'hourly'
-    );
-    const fromSnapshot =
-      Number(hourlyLine?.ratePerHour) || Number(snap?.ratePerHour);
-    if (Number.isFinite(fromSnapshot) && fromSnapshot > 0) return fromSnapshot;
-    return Math.max(
-      0,
-      Number(booking.rental_location_listing?.base_price_per_hour) || 0
-    );
+    return bookingHourlyRate(booking);
   }
 
   /** Capture contract + capped overtime from the Stripe authorization; ledger the proceeds. */
@@ -6303,7 +6291,7 @@ export class RentalsService {
     return sweepPeakUnits(windows, start.getTime(), end.getTime());
   }
 
-  /** Effective pickup window and return buffer for a listing; null while rentals_buffers_enabled is off. */
+  /** Effective pickup window and return buffer for a listing; null when the listing is unknown. */
   async listingBufferHours(listingId: string): Promise<PublicListingBuffers | null> {
     return publicListingBuffers(await this.bufferContext(listingId));
   }
@@ -7691,13 +7679,40 @@ export class RentalsService {
     );
   }
 
-  /** Confirmed booking that nobody started by end_at. Free cancel. */
+  /**
+   * Confirmed booking that nobody started by its pickup deadline. While the unit is
+   * still out on an earlier rental the booking waits (the deadline moves when the
+   * unit is back); if its whole window passed that way it is cancelled with a full
+   * refund, never as a no-show.
+   */
   async cancelNoShowBooking(bookingId: string): Promise<boolean> {
     const booking = await this.fetchBooking(bookingId);
     if (!booking || !this.bookingIsNoShow(booking)) return false;
+    const hold = await this.unitHold(booking);
+    if (hold === 'wait') return false;
     const won = await this.claimNoShow(booking);
     if (!won) return false;
-    return this.finishNoShow(booking);
+    return this.finishNoShow(booking, hold === 'unavailable');
+  }
+
+  /**
+   * Late previous renter: 'wait' while the unit is still out and the booking window
+   * is open (no no-show, no forfeit), 'unavailable' once the window is over and the
+   * unit is still out (cancel and refund everything), else 'free'.
+   */
+  async unitHold(booking: any, now = new Date()): Promise<'free' | 'wait' | 'unavailable'> {
+    if (!(await this.unitStillOut(booking))) return 'free';
+    const zone = listingZoneFor(this.bookingCountry(booking));
+    return wallClockReached(new Date(booking.end_at), now, zone) ? 'unavailable' : 'wait';
+  }
+
+  /** An `active` / `awaiting_return` rental still holds the units this booking needs. */
+  async unitStillOut(booking: any): Promise<boolean> {
+    const ctx = await this.bufferContext(booking?.rental_location_listing_id);
+    if (!ctx) return false;
+    const capacity = Math.max(1, Number(booking.rental_location_listing?.units_available) || 1);
+    const units = Math.max(1, Number(booking.units_booked) || 1);
+    return ctx.ongoingUnits + units > capacity;
   }
 
   unpaidReservationDue(booking: any, now = new Date(), pickupCheckFlagged = false): boolean {
@@ -7732,15 +7747,16 @@ export class RentalsService {
     });
   }
 
-  private async finishNoShow(booking: any): Promise<boolean> {
+  private async finishNoShow(booking: any, itemNotReturned = false): Promise<boolean> {
     let fee: 'refund' | 'forfeit' | 'none';
     try {
-      fee = await this.releaseNoShowFunds(booking);
+      fee = await this.releaseNoShowFunds(booking, itemNotReturned);
     } catch (error) {
       await this.restoreConfirmed(booking);
       throw error;
     }
-    await this.recordNoShow(booking, fee);
+    if (itemNotReturned) await this.recordItemNotReturned(booking);
+    else await this.recordNoShow(booking, fee);
     return true;
   }
 
@@ -7752,9 +7768,9 @@ export class RentalsService {
     });
   }
 
-  private async releaseNoShowFunds(booking: any): Promise<'refund' | 'forfeit' | 'none'> {
+  private async releaseNoShowFunds(booking: any, itemNotReturned = false): Promise<'refund' | 'forfeit' | 'none'> {
     await this.releaseFreeCancelFunds(booking);
-    const fee = await this.settleReservationFeeOnCancel(booking, 'no_show');
+    const fee = await this.settleReservationFeeOnCancel(booking, itemNotReturned ? 'business_cancel' : 'no_show');
     if (await this.momoWasCollected(booking)) {
       this.logger?.log(`no-show ${booking.id}: Mobile Money returned to the renter wallet`);
     }
@@ -7777,6 +7793,39 @@ export class RentalsService {
     await this.logHistory(booking.id, 'cancelled', 'confirmed', null, 'system', noShowNote(booking, fee));
     await this.deliveryPinService.clearPinForOrder(booking.id);
     await this.notifyNoShow(booking, fee === 'forfeit' ? keptReservationFee(booking) : null);
+  }
+
+  private async recordItemNotReturned(booking: any): Promise<void> {
+    await this.logHistory(
+      booking.id,
+      'cancelled',
+      'confirmed',
+      null,
+      'system',
+      'Cancelled: the item was not returned from the earlier rental before this booking ended (everything refunded)'
+    );
+    await this.deliveryPinService.clearPinForOrder(booking.id);
+    await this.notifyItemNotReturned(booking);
+  }
+
+  /** Reserved (unpaid) twin of recordItemNotReturned, called from the expiry cron. */
+  async notifyItemNotReturned(booking: any): Promise<void> {
+    const item = booking.rental_location_listing?.rental_item?.name ?? 'Rental';
+    for (const userId of [booking.client?.user_id, booking.business?.user_id]) {
+      if (!userId) continue;
+      try {
+        await this.notificationsService.sendRentalBookingCancelledPush({
+          recipientUserId: userId,
+          rentalItemName: item,
+          bookingId: booking.id,
+          bookingNumber: booking.booking_number ?? '',
+          cancelledBy: 'system',
+          itemNotReturned: true,
+        });
+      } catch (error: any) {
+        this.logger?.warn(`notifyItemNotReturned ${booking.id}: ${error?.message ?? error}`);
+      }
+    }
   }
 
   private async notifyNoShow(booking: any, keptFee: KeptReservationFee | null): Promise<void> {

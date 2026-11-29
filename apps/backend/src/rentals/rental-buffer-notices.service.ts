@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { rentalNoticeZone, type RentalPickupDeadlineNotice } from '../notifications/rental-push.messages';
-import { returnGraceEndMs } from './rental-buffers.policy';
+import { bookingHourlyRate, lateFeesApply, returnGraceEndMs } from './rental-buffers.policy';
 import { resolveItemCountry } from '../mobile-payments/item-country.util';
 import { bookingReturnDueAt } from './return-due';
 import { listingZoneFor, pickupClosingSoon, wallClockReached } from './simple-start/simple-start.policy';
@@ -20,15 +20,17 @@ export interface BufferNoticeRow {
   return_due_at?: string | null;
   pickup_deadline_at?: string | null;
   return_buffer_hours?: number | null;
+  rental_pricing_snapshot?: unknown;
   client?: { user_id?: string | null } | null;
   business?: { user_id?: string | null } | null;
   rental_location_listing?: {
+    base_price_per_hour?: number | string | null;
     rental_item?: { name?: string | null } | null;
     business_location?: { address?: { country?: string | null } | null } | null;
   } | null;
 }
 
-/** Pickup-closing and return-grace-ended notices for bookings frozen under rentals_buffers_enabled. */
+/** Pickup-closing and return-grace-ended notices for bookings with a frozen pickup deadline. */
 @Injectable()
 export class RentalBufferNoticesService {
   private readonly logger = new Logger(RentalBufferNoticesService.name);
@@ -91,6 +93,7 @@ export class RentalBufferNoticesService {
       bookingId: row.id,
       rentalItemName: row.rental_location_listing?.rental_item?.name ?? 'Rental',
       timeZone: rentalNoticeZone(resolveItemCountry(rowCountry(row))),
+      lateFees: lateFeesApply(bookingHourlyRate(row)),
     };
   }
 
@@ -150,9 +153,11 @@ const NOTICE_FIELDS = `
   return_due_at
   pickup_deadline_at
   return_buffer_hours
+  rental_pricing_snapshot
   client { user_id }
   business { user_id }
   rental_location_listing {
+    base_price_per_hour
     rental_item { name }
     business_location { address { country } }
   }

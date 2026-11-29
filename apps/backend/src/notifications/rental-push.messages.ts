@@ -206,14 +206,20 @@ export function buildRentalPeriodEndedPush(params: {
   preferredLanguage?: string | null;
   /** Formatted end of the penalty-free return grace, when the booking has one. */
   graceEnd?: string | null;
+  /** Hourly listing: a late fee follows the grace. Daily-only listings have none. */
+  lateFees?: boolean;
 }): { title: string; body: string } {
   const fr = normalizeLocale(params.preferredLanguage) === 'fr';
   if (!params.forBusiness && params.graceEnd) {
     return {
       title: fr ? 'Période de location terminée' : 'Rental period ended',
-      body: fr
-        ? `La période de location de ${params.rentalItemName} est terminée. Retournez l’article avant ${params.graceEnd} sans frais de retard.`
-        : `The rental period for ${params.rentalItemName} has ended. Return it by ${params.graceEnd} to avoid late fees.`,
+      body: params.lateFees
+        ? fr
+          ? `La période de location de ${params.rentalItemName} est terminée. Retournez l’article avant ${params.graceEnd} sans frais de retard.`
+          : `The rental period for ${params.rentalItemName} has ended. Return it by ${params.graceEnd} to avoid late fees.`
+        : fr
+          ? `La période de location de ${params.rentalItemName} est terminée. Retournez l’article avant ${params.graceEnd}.`
+          : `The rental period for ${params.rentalItemName} has ended. Please return it by ${params.graceEnd}.`,
     };
   }
   if (params.forBusiness) {
@@ -277,8 +283,19 @@ export function buildRentalBookingCancelledPush(params: {
   keptFee?: { amount: number; currency: string } | null;
   /** The frozen pickup window closed before the rental started. */
   pickupMissed?: boolean;
+  /** The item was still out on an earlier rental when this booking ended: cancelled, everything refunded. */
+  itemNotReturned?: boolean;
 }): { title: string; body: string } {
   const fr = normalizeLocale(params.preferredLanguage) === 'fr';
+  if (params.cancelledBy === 'system' && params.itemNotReturned) {
+    const item = `${params.rentalItemName} (${params.bookingNumber})`;
+    return {
+      title: fr ? 'Location annulée' : 'Rental cancelled',
+      body: fr
+        ? `${item} a été annulée : l’article précédent n’a pas été rendu à temps. Tout paiement est remboursé.`
+        : `${item} was cancelled because the earlier rental of this item was not returned in time. Any payment is refunded.`,
+    };
+  }
   if (params.cancelledBy === 'system') {
     const item = `${params.rentalItemName} (${params.bookingNumber})`;
     const why = params.pickupMissed
@@ -607,6 +624,8 @@ export function buildRentalPastGracePush(params: {
   rentalItemName: string;
   forBusiness: boolean;
   preferredLanguage?: string | null;
+  /** Hourly listing: late fees now apply. Daily-only listings have none. */
+  lateFees?: boolean;
 }): { title: string; body: string } {
   const fr = normalizeLocale(params.preferredLanguage) === 'fr';
   const item = params.rentalItemName || 'Rental';
@@ -620,9 +639,13 @@ export function buildRentalPastGracePush(params: {
   }
   return {
     title: fr ? 'Location en retard' : 'Rental overdue',
-    body: fr
-      ? `Le délai de grâce pour ${item} est terminé. Des frais horaires s’appliquent jusqu’au retour.`
-      : `The grace period for ${item} has ended. Hourly late fees now apply until you return it.`,
+    body: params.lateFees
+      ? fr
+        ? `Le délai de grâce pour ${item} est terminé. Des frais horaires s’appliquent jusqu’au retour.`
+        : `The grace period for ${item} has ended. Hourly late fees now apply until you return it.`
+      : fr
+        ? `Le délai de retour de ${item} est dépassé. Retournez l’article dès que possible.`
+        : `The return time for ${item} has passed. Please return it as soon as you can.`,
   };
 }
 

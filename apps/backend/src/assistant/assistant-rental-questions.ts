@@ -48,7 +48,7 @@ export function rentalArea(listing: ListingFacts): string | null {
   return city || state || null;
 }
 
-/** Effective pickup window and return grace; null while rentals_buffers_enabled is off. */
+/** Effective pickup window and return grace; null when the listing is unknown. */
 export type RentalBufferFacts = { pickupWindowHours: number; returnBufferHours: number } | null | undefined;
 
 export function rentalAnswerGrounded(
@@ -73,7 +73,7 @@ export function rentalQuestionSay(
 ): string | null {
   const fr = locale.toLowerCase().startsWith('fr');
   if (topic === 'pickup') return withPickupWindow(pickupSay(listing, fr), listing, buffers, fr);
-  if (topic === 'return' && buffers && !hasText(listing.dropoff_instructions)) return returnGraceSay(buffers.returnBufferHours, fr);
+  if (topic === 'return' && buffers && !hasText(listing.dropoff_instructions)) return returnGraceSay(buffers.returnBufferHours, fr, Number(listing.base_price_per_hour) > 0);
   if (topic === 'other' || topic === 'price') return null;
   return rentalAnswerGrounded(listing, topic, buffers) ? null : emptyFieldReply(fr);
 }
@@ -91,11 +91,17 @@ function pickupWindowSay(hours: number, fr: boolean): string {
     : `Start the rental within ${hours} hours of the booked start time, or the booking is cancelled.`;
 }
 
-function returnGraceSay(hours: number, fr: boolean): string {
+function returnGraceSay(hours: number, fr: boolean, lateFees: boolean): string {
   if (hours <= 0) {
+    if (!lateFees) return fr ? 'Retournez l’article à l’heure de fin.' : 'Return the item by the end time.';
     return fr
       ? "Retournez l’article à l’heure de fin. Des frais horaires s’appliquent après."
       : 'Return the item by the end time. Hourly late fees apply after that.';
+  }
+  if (!lateFees) {
+    return fr
+      ? `Vous avez ${hours}\u00A0h après l’heure de fin pour retourner l’article.`
+      : `You have ${hours} hours after the end time to return the item.`;
   }
   return fr
     ? `Vous avez ${hours}\u00A0h après l’heure de fin pour retourner l’article sans frais de retard. Des frais horaires s’appliquent ensuite.`

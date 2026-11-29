@@ -632,6 +632,7 @@ export const GET_RENTAL_BOOKING_FULL = `
       business { id user_id name }
       rental_location_listing {
         business_location_id
+        units_available
         base_price_per_hour
         base_price_per_day
         rental_item { name }

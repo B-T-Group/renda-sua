@@ -87,7 +87,7 @@ With a card, a rental must end by the latest end time, rounded down to the hour 
 
 Renters pay no Rendasua service fee on a rental: the price shown is the price paid. The platform commission is taken from the merchant's payout.
 
-If a rental shows a pickup window and the renter does not start it in time, the booking is cancelled: prepaid rental money is returned, and a paid reservation fee is kept by the business, with no commission. Rental late fees start only after the return grace period shown on the booking, if there is one.`;
+If a rental shows a pickup window and the renter does not start it in time, the booking is cancelled: prepaid rental money is returned, and a paid reservation fee is kept by the business, with no commission. Rental late fees apply to hourly rentals only and start only after the return grace period shown on the booking, if there is one. If the previous renter returns the item late, the pickup window starts when the item is back.`;
 
   const credits =
     locale === 'fr'

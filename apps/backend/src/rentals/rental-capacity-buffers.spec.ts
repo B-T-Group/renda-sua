@@ -12,7 +12,6 @@ import { availabilityForListing, parseSearchDateRange } from './rental-search.da
 const H = 3_600_000;
 const t = (iso: string) => Date.parse(iso);
 const on = (over: Partial<BufferCapacityContext> = {}): BufferCapacityContext => ({
-  enabled: true,
   returnBufferHours: 2,
   ongoingUnits: 0,
   ...over,
@@ -29,15 +28,23 @@ describe('buffer-aware capacity windows', () => {
   const scheduled = row('confirmed', '2030-03-10T10:00:00Z', '2030-03-10T14:00:00Z', '2030-03-10T16:00:00Z');
   const ongoing = row('active', '2030-03-01T10:00:00Z', '2030-03-01T12:00:00Z');
 
-  it('flag off keeps every row on its booked end, ongoing included', () => {
-    expect(capacityWindowsFor([scheduled, ongoing], { ...on(), enabled: false })).toEqual([
+  it('without a context (config lookup unavailable) keeps every row on its booked end', () => {
+    expect(capacityWindowsFor([scheduled, ongoing])).toEqual([
       { startMs: t('2030-03-10T10:00:00Z'), endMs: t('2030-03-10T14:00:00Z'), units: 1 },
       { startMs: t('2030-03-01T10:00:00Z'), endMs: t('2030-03-01T12:00:00Z'), units: 1 },
     ]);
-    expect(capacityWindowsFor([scheduled])).toHaveLength(1);
   });
 
-  it('flag on holds scheduled rows to blocked_end_at and ongoing units on every date', () => {
+  it('a 1-3 PM booking blocks 3-5 PM and allows a 5 PM start', () => {
+    const windows = capacityWindowsFor([row('confirmed', '2030-03-10T13:00:00Z', '2030-03-10T15:00:00Z', '2030-03-10T17:00:00Z')], on());
+    const free = (start: string, end: string) =>
+      unitsStillFree(1, windows, t(start), t(end) + candidateBufferMs(on({ returnBufferHours: 0 })));
+    expect(free('2030-03-10T15:00:00Z', '2030-03-10T16:00:00Z')).toBe(false);
+    expect(free('2030-03-10T16:59:00Z', '2030-03-10T18:00:00Z')).toBe(false);
+    expect(free('2030-03-10T17:00:00Z', '2030-03-10T18:00:00Z')).toBe(true);
+  });
+
+  it('holds scheduled rows to blocked_end_at and ongoing units on every date', () => {
     const windows = capacityWindowsFor([scheduled, ongoing], on({ ongoingUnits: 1 }));
     expect(windows[0]).toEqual({ startMs: t('2030-03-10T10:00:00Z'), endMs: t('2030-03-10T16:00:00Z'), units: 1 });
     expect(windows[1]).toEqual({ startMs: -Infinity, endMs: Infinity, units: 1 });
@@ -50,9 +57,9 @@ describe('buffer-aware capacity windows', () => {
     expect(capacityWindowsFor([scheduled], on(), 'confirmed')).toEqual([]);
   });
 
-  it('adds the candidate buffer only when the flag is on', () => {
+  it('adds the candidate buffer whenever a context exists', () => {
     expect(candidateBufferMs(on({ returnBufferHours: 3 }))).toBe(3 * H);
-    expect(candidateBufferMs({ ...on(), enabled: false })).toBe(0);
+    expect(candidateBufferMs(on({ returnBufferHours: 0 }))).toBe(0);
     expect(candidateBufferMs(null)).toBe(0);
   });
 

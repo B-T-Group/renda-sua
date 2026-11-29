@@ -28,7 +28,9 @@ ALTER TABLE public.rental_bookings
 CREATE FUNCTION public.rental_wall_now(p_at timestamptz, p_country text)
 RETURNS timestamptz LANGUAGE sql IMMUTABLE AS $$ SELECT p_at $$;
 CREATE FUNCTION public.rental_start_opens_at(p_start timestamptz, p_country text)
-RETURNS timestamptz LANGUAGE sql IMMUTABLE AS $$ SELECT date_trunc('day', p_start) $$;
+RETURNS timestamptz LANGUAGE sql IMMUTABLE AS $$ SELECT date_trunc('day', p_start AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' $$;
+CREATE FUNCTION public.rental_end_of_start_day(p_start timestamptz, p_country text)
+RETURNS timestamptz LANGUAGE sql IMMUTABLE AS $$ SELECT (date_trunc('day', p_start AT TIME ZONE 'UTC') + interval '1 day') AT TIME ZONE 'UTC' $$;
 CREATE FUNCTION public.rental_early_start_return_due(
   p_start timestamptz, p_end timestamptz, p_snapshot jsonb, p_at timestamptz, p_country text
 ) RETURNS timestamptz LANGUAGE sql IMMUTABLE AS $$ SELECT p_end $$;
@@ -49,10 +51,6 @@ describe('rental buffer enforcement SQL on Postgres', () => {
 
   const one = async <T = any>(text: string, params: unknown[] = []): Promise<T> =>
     (await db.query(text, params)).rows[0] as T;
-
-  async function setFlag(on: boolean): Promise<void> {
-    await db.query(`UPDATE application_configurations SET boolean_value = $1 WHERE config_key = 'rentals_buffers_enabled'`, [on]);
-  }
 
   async function seedListing(units: number): Promise<void> {
     const { id: addressId } = await one(`INSERT INTO addresses (country) VALUES ('CM') RETURNING id`);
@@ -108,20 +106,10 @@ describe('rental buffer enforcement SQL on Postgres', () => {
     await db.query(
       'TRUNCATE rental_booking_windows, rental_bookings, rental_requests, rental_location_listings, rental_items, business_locations, businesses, addresses CASCADE'
     );
-    await setFlag(false);
     await seedListing(1);
   });
 
-  it('flag off freezes nothing and starts like before', async () => {
-    const b = await book('confirmed', at('10:00'), at('18:00'));
-    expect(b.pickup_window_hours).toBeNull();
-    expect(b.pickup_deadline_at).toBeNull();
-    expect(b.return_buffer_hours).toBe(0);
-    expect((await start(b.id, at('16:00'))).rows).toEqual([{ id: b.id, status: 'active' }]);
-  });
-
-  it('flag on freezes the effective hours and the hourly pickup deadline', async () => {
-    await setFlag(true);
+  it('freezes the effective hours and the hourly pickup deadline on every new booking', async () => {
     await db.query('UPDATE rental_location_listings SET pickup_window_hours = 3, return_buffer_hours = 1 WHERE id = $1', [listingId]);
     const b = await book('confirmed', at('10:00'), at('18:00'));
     expect(b.pickup_window_hours).toBe(3);
@@ -132,42 +120,60 @@ describe('rental buffer enforcement SQL on Postgres', () => {
     expect(frozen.pickup_window_hours).toBe(3);
   });
 
-  it('caps the deadline at end_at and keeps end_at for an all-day first window', async () => {
-    await setFlag(true);
+  it('defaults to a 2h pickup window and a 2h return buffer', async () => {
+    const b = await book('confirmed', at('10:00'), at('18:00'));
+    expect(b.pickup_window_hours).toBe(2);
+    expect(b.return_buffer_hours).toBe(2);
+    expect(b.pickup_deadline_at?.toISOString()).toBe('2030-03-10T12:00:00.000Z');
+  });
+
+  it('caps the deadline at end_at; an all-day first window closes at the end of the first day, not the booking', async () => {
     const short = await book('confirmed', at('10:00'), at('11:00'));
     expect(short.pickup_deadline_at?.toISOString()).toBe('2030-03-10T11:00:00.000Z');
     await db.query('TRUNCATE rental_booking_windows, rental_bookings CASCADE');
-    const allDay = await book('confirmed', at('00:00'), at('00:00', '2030-03-12'), 'all_day');
-    expect(allDay.pickup_deadline_at?.toISOString()).toBe('2030-03-12T00:00:00.000Z');
+    const multiDay = await book('confirmed', at('00:00'), at('00:00', '2030-03-12'), 'all_day');
+    expect(multiDay.pickup_deadline_at?.toISOString()).toBe('2030-03-11T00:00:00.000Z');
+    await db.query('TRUNCATE rental_booking_windows, rental_bookings CASCADE');
+    const oneDay = await book('confirmed', at('00:00', '2030-03-20'), at('00:00', '2030-03-21'), 'all_day');
+    expect(oneDay.pickup_deadline_at?.toISOString()).toBe('2030-03-21T00:00:00.000Z');
   });
 
   it('allows an early start on the pickup day and refuses one after the deadline', async () => {
-    await setFlag(true);
     const b = await book('confirmed', at('10:00'), at('18:00'));
     const late = await start(b.id, at('12:00')).catch((e) => e);
     expect(late.message).toBe('rental_pickup_window_closed');
     expect((await start(b.id, at('07:00'))).rows[0].status).toBe('active');
   });
 
-  it('keeps enforcing a frozen deadline after the flag is turned off', async () => {
-    await setFlag(true);
+  it('keeps the frozen deadline when the listing hours change later', async () => {
     const b = await book('confirmed', at('10:00'), at('18:00'));
-    await setFlag(false);
+    await db.query('UPDATE rental_location_listings SET pickup_window_hours = 12 WHERE id = $1', [listingId]);
     await expect(start(b.id, at('12:30'))).rejects.toThrow('rental_pickup_window_closed');
   });
 
-  it('refuses a start while the unit is still out on an earlier rental', async () => {
-    await setFlag(true);
+  /** Next booking made first, then the earlier rental goes out: the unit is late for the next renter. */
+  async function lateEarlier(): Promise<{ earlier: Booked; next: Booked }> {
+    const next = await book('confirmed', at('10:00'), at('18:00'));
     const earlier = await book('confirmed', at('06:00', '2030-03-09'), at('08:00', '2030-03-09'));
     await db.query(`UPDATE rental_bookings SET status = 'awaiting_return' WHERE id = $1`, [earlier.id]);
-    const next = await book('confirmed', at('10:00'), at('18:00')).catch((e) => e);
-    expect(next.message).toBe('rental_request_unavailable');
-    await setFlag(false);
-    const legacy = await book('confirmed', at('10:00'), at('18:00'));
-    await setFlag(true);
-    await expect(start(legacy.id, at('10:30'))).rejects.toThrow('rental_unit_still_in_use');
+    return { earlier, next };
+  }
+
+  it('refuses a start while the unit is still out on an earlier rental, even after the pickup deadline', async () => {
+    const { earlier, next } = await lateEarlier();
+    await expect(start(next.id, at('10:30'))).rejects.toThrow('rental_unit_still_in_use');
+    // 14:00 is past the 12:00 deadline, but the renter is told the unit is out, not that the window closed
+    await expect(start(next.id, at('14:00'))).rejects.toThrow('rental_unit_still_in_use');
     await db.query(`UPDATE rental_bookings SET status = 'completed' WHERE id = $1`, [earlier.id]);
-    expect((await start(legacy.id, at('10:30'))).rows[0].status).toBe('active');
+    await expect(start(next.id, at('10:30'))).resolves.toBeTruthy();
+  });
+
+  it('refuses a new booking inside the buffer of another one', async () => {
+    await book('confirmed', at('13:00'), at('15:00'));
+    const inside = await book('confirmed', at('15:00'), at('16:00')).catch((e) => e);
+    expect(inside.message).toBe('rental_request_unavailable');
+    const atFive = await book('confirmed', at('17:00'), at('18:00'));
+    expect(atFive.pickup_deadline_at?.toISOString()).toBe('2030-03-10T18:00:00.000Z');
   });
 
   it('down removes the freeze and restores the previous start function; up applies again', async () => {

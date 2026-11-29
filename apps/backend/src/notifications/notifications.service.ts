@@ -165,6 +165,8 @@ interface RentalBufferNoticeParams {
   bookingId: string;
   persona: 'client' | 'business';
   timeZone: string | null;
+  /** Hourly listing: late fees apply after the grace. Daily-only listings never bill overtime. */
+  lateFees?: boolean;
 }
 import {
   buildItemAiProposalPushMessage,
@@ -3084,6 +3086,7 @@ export class NotificationsService {
       forBusiness: false,
       preferredLanguage: clientLang,
       graceEnd: formatRentalNoticeDue(payload.graceEndsAt, payload.timeZone, clientLang) || null,
+      lateFees: payload.lateFees === true,
     });
     const businessMsg = buildRentalPeriodEndedPush({
       rentalItemName: payload.rentalItemName,
@@ -4541,6 +4544,7 @@ export class NotificationsService {
       rentalItemName: params.rentalItemName,
       forBusiness: params.persona === 'business',
       preferredLanguage,
+      lateFees: params.lateFees === true,
     });
     return this.deliverRentalBufferNotice(params, 'RENTAL_PAST_GRACE', 'rental_past_grace', msg);
   }
@@ -4778,6 +4782,7 @@ export class NotificationsService {
     cancelledBy: 'client' | 'business' | 'system';
     keptFee?: { amount: number; currency: string } | null;
     pickupMissed?: boolean;
+    itemNotReturned?: boolean;
   }): Promise<void> {
     const uid = params.recipientUserId?.trim();
     if (!uid) return;
@@ -4790,6 +4795,7 @@ export class NotificationsService {
       preferredLanguage: u?.preferred_language,
       keptFee: params.keptFee,
       pickupMissed: params.pickupMissed,
+      itemNotReturned: params.itemNotReturned,
     });
     await this.sendPushNotificationByUserId(uid, msg.title, msg.body, {
       type: 'rental_booking_cancelled',

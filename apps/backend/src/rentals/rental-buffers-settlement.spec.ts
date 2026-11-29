@@ -1,7 +1,8 @@
 import { RentalsService } from './rentals.service';
 import {
   keptReservationFee,
-  overtimeHourlyRate,
+  lateFeesApply,
+  bookingHourlyRate,
   overtimeHoursPastGrace,
   returnGraceEndMs,
 } from './rental-buffers.policy';
@@ -60,7 +61,7 @@ describe('overtime after the return grace (D3)', () => {
     );
   });
 
-  it('daily-only frozen bookings bill a twelfth of the day rate; legacy daily-only stays at 0', () => {
+  it('daily-only listings never bill overtime, frozen or legacy', () => {
     const daily = {
       rental_pricing_snapshot: { total: 45000, currency: 'XAF', lines: [{ kind: 'daily' }] },
       rental_location_listing: {
@@ -70,8 +71,10 @@ describe('overtime after the return grace (D3)', () => {
       },
     };
     const frozen = booking({ ...daily, pickup_window_hours: 2, return_buffer_hours: 1 });
-    expect(settle(frozen, '2026-11-26T18:30:00.000Z').overtimeAmount).toBe(2000);
-    expect(settle(booking(daily), '2026-11-26T18:30:00.000Z').overtimeAmount).toBe(0);
+    expect(settle(frozen, '2026-11-26T22:30:00.000Z')).toEqual(
+      expect.objectContaining({ overtimeHours: 5, overtimeAmount: 0 })
+    );
+    expect(settle(booking(daily), '2026-11-26T22:30:00.000Z').overtimeAmount).toBe(0);
   });
 });
 
@@ -84,11 +87,13 @@ describe('buffer policy helpers', () => {
     expect(overtimeHoursPastGrace(NaN, 0, 2)).toBe(0);
   });
 
-  it('hourly rate fallback only for frozen bookings without an hourly rate', () => {
-    expect(overtimeHourlyRate(500, 24000, true)).toBe(500);
-    expect(overtimeHourlyRate(0, 25000, true)).toBe(2083);
-    expect(overtimeHourlyRate(0, 25000, false)).toBe(0);
-    expect(overtimeHourlyRate(0, null, true)).toBe(0);
+  it('late fees apply to hourly rates only', () => {
+    expect(lateFeesApply(500)).toBe(true);
+    expect(lateFeesApply(0)).toBe(false);
+    expect(lateFeesApply(null)).toBe(false);
+    expect(bookingHourlyRate({ rental_location_listing: { base_price_per_hour: 0, base_price_per_day: 25000 } })).toBe(0);
+    expect(bookingHourlyRate({ rental_pricing_snapshot: { lines: [{ kind: 'hourly', ratePerHour: 700 }] } })).toBe(700);
+    expect(bookingHourlyRate({ rental_location_listing: { base_price_per_hour: 500 } })).toBe(500);
   });
 
   it('kept fee needs a positive amount', () => {
