@@ -34,6 +34,9 @@ import PreferredSlotsHint from '../../components/agent/PreferredSlotsHint';
 import PreferredSlotsToggles from '../../components/agent/PreferredSlotsToggles';
 import { canResume, isSlotOffPause, missingPreferredSlots } from '../../utils/slotPrefs';
 import { formatKm } from '../../utils/formatKm';
+import { groupAssignmentsByStore } from '../../utils/dedicatedStoresHome';
+import { useLeaveDedicatedStore } from '../../hooks/useLeaveDedicatedStore';
+import LeaveStoreSheet from '../../components/dedicated/LeaveStoreSheet';
 
 type Props = NativeStackScreenProps<AgentRootStackParamList, 'DedicatedHub'>;
 
@@ -70,6 +73,11 @@ export default function DedicatedHubScreen({ route, navigation }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [gateReason, setGateReason] = useState<OpportunityIneligibleReason | null>(null);
   const [snackMessage, setSnackMessage] = useState<string | null>(null);
+  const leave = useLeaveDedicatedStore(async () => {
+    const res = await dedicatedAgentsService.getMyAssignments();
+    setAssignments(res.assignments);
+  });
+
   const [offTodayOptimistic, setOffTodayOptimistic] = useState<Record<string, boolean>>({});
   const [showNoAddressPrompt, setShowNoAddressPrompt] = useState(false);
   const { isOffline } = useNetworkStatus();
@@ -492,17 +500,36 @@ export default function DedicatedHubScreen({ route, navigation }: Props) {
             )}
           </View>
         ) : (
-          assignments.map((assignment) => {
+          groupAssignmentsByStore(assignments).map((store) => (
+            <View key={store.locationId} style={{ marginBottom: spacing.md }}>
+              <View style={styles.storeLeaveRow}>
+                <Text variant="titleMedium" style={{ fontWeight: '600', flex: 1 }}>
+                  🏪 {store.storeName}
+                </Text>
+                <Button
+                  testID={`leave-store-${store.locationId}`}
+                  mode="text"
+                  textColor={colors.error.main}
+                  compact
+                  onPress={() =>
+                    leave.openConfirm(
+                      store.locationId,
+                      store.storeName,
+                      store.assignments.map((a) => a.slotKey)
+                    )
+                  }
+                >
+                  {t('dedicatedAgents.agent.leaveStore', 'Leave this store')}
+                </Button>
+              </View>
+              {store.assignments.map((assignment) => {
             const currentOffToday = offTodayOptimistic[assignment.assignmentId] ?? assignment.offToday;
             return (
-              <Card key={assignment.assignmentId} style={{ marginBottom: spacing.md }}>
+              <Card key={assignment.assignmentId} style={{ marginBottom: spacing.sm }}>
                 <Card.Content>
                   <View style={styles.storeHeader}>
                     <View style={{ flex: 1 }}>
-                      <Text variant="titleMedium" style={{ fontWeight: '600' }}>
-                        🏪 {assignment.storeName}
-                      </Text>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: spacing.xs }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                         <MaterialCommunityIcons 
                           name={SLOT_ICONS[assignment.slotKey] as any} 
                           size={16} 
@@ -588,16 +615,27 @@ export default function DedicatedHubScreen({ route, navigation }: Props) {
                 </Card.Content>
               </Card>
             );
-          })
+              })}
+            </View>
+          ))
         )}
       </ScrollView>
 
+      <LeaveStoreSheet
+        sheet={leave.sheet}
+        submitting={leave.submitting}
+        onClose={leave.close}
+        onConfirm={() => void leave.confirm()}
+      />
       <Snackbar
-        visible={!!snackMessage}
-        onDismiss={() => setSnackMessage(null)}
+        visible={!!(snackMessage || leave.snack)}
+        onDismiss={() => {
+          setSnackMessage(null);
+          leave.setSnack(null);
+        }}
         duration={3000}
       >
-        {snackMessage}
+        {snackMessage || leave.snack}
       </Snackbar>
     </View>
   );
@@ -638,6 +676,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
+  },
+  storeLeaveRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.xs,
   },
   offTodaySwitch: {
     alignItems: 'flex-end',

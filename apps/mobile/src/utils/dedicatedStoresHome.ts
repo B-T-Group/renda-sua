@@ -62,3 +62,35 @@ export function groupDedicatedHomeStores(assignments: MyDedicatedAssignment[] | 
     .map((s) => ({ ...s, slotKeys: sortDedicatedSlotKeys(s.slotKeys) }))
     .sort((x, y) => x.storeName.localeCompare(y.storeName));
 }
+
+export interface DedicatedStoreGroup {
+  locationId: string;
+  storeName: string;
+  assignments: MyDedicatedAssignment[];
+}
+
+/** My stores: live assignments grouped by store, slots in morning → evening order. */
+export function groupAssignmentsByStore(
+  assignments: MyDedicatedAssignment[] | null | undefined
+): DedicatedStoreGroup[] {
+  const byStore = new Map<string, DedicatedStoreGroup>();
+  for (const a of assignments ?? []) {
+    if ((a.status as string) === 'removed') continue;
+    const row = byStore.get(a.locationId) ?? {
+      locationId: a.locationId,
+      storeName: a.storeName,
+      assignments: [],
+    };
+    row.assignments.push(a);
+    byStore.set(a.locationId, row);
+  }
+  return [...byStore.values()]
+    .map((s) => ({
+      ...s,
+      assignments: [...s.assignments].sort((x, y) => {
+        const ordered = sortDedicatedSlotKeys([x.slotKey, y.slotKey]);
+        return ordered.indexOf(x.slotKey) - ordered.indexOf(y.slotKey);
+      }),
+    }))
+    .sort((x, y) => x.storeName.localeCompare(y.storeName));
+}

@@ -9959,7 +9959,21 @@
         "seeOpportunities": "Voir les opportunités",
         "emptyInternal": "RendaSua vous affectera à des boutiques"
       },
-      "removedByStore": "Cette boutique vous a retiré"
+      "removedByStore": "Cette boutique vous a retiré",
+
+      "leaveStore": "Quitter cette boutique",
+      "leaveConfirmTitle": "Quitter {{store}} ?",
+      "leaveConfirmBody": "Vous ne serez plus livreur dédié de cette boutique. Les commandes planifiées qui vous sont encore assignées seront proposées à d’autres livreurs. Vous pourrez postuler de nouveau si la boutique publie une nouvelle offre.",
+      "leaveConfirmSlots": "Cela concerne les créneaux suivants : {{slots}}.",
+      "leaveConfirmHint": "Si vous avez seulement besoin d’une courte pause, utilisez plutôt Absent aujourd’hui.",
+      "leaveConfirmCta": "Quitter la boutique",
+      "leaveConfirmStay": "Rester",
+      "leaveBlockedTitle": "Terminez d’abord votre livraison en cours",
+      "leaveBlockedBody": "Vous avez une commande en cours pour cette boutique ({{orderNumber}}). Vous pourrez la quitter une fois la livraison terminée.",
+      "leaveBlockedBodyMany": "Vous avez des commandes en cours pour cette boutique ({{orderNumbers}}). Vous pourrez la quitter une fois les livraisons terminées.",
+      "leaveSuccess": "Vous avez quitté {{store}}",
+      "leaveFailed": "Impossible de quitter cette boutique. Réessayez, ou contactez le support si le problème continue.",
+      "leaveOk": "OK"
     },
     "admin": {
       "assign": "Affecter",
@@ -9991,6 +10005,8 @@
       "agent_ineligible": "Ce livreur ne peut pas être accepté pour le moment",
       "pickup_time_outside_slot": "Choisissez une heure entre {{start}} et {{end}}",
       "assignment_removed": "Cette affectation a été supprimée",
+      "orders_in_progress": "Terminez votre livraison en cours avant de quitter cette boutique.",
+      "leave_failed": "Impossible de quitter cette boutique. Réessayez, ou contactez le support si le problème continue.",
       "assignment_changed": "Cette affectation a changé",
       "query_too_short": "La requête de recherche est trop courte",
       "agent_not_verified": "Ce livreur n'est pas vérifié",

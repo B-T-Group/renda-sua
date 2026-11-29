@@ -17,6 +17,7 @@ import type {
   CreateAssignmentRequest,
   DedicatedAgentsCapabilityResponse,
   AdminCapabilityResponse,
+  MyDedicatedAssignmentsResponse,
 } from '../types/dedicatedAgents';
 
 export const useDedicatedAgents = () => {
@@ -292,6 +293,23 @@ export const useDedicatedAgents = () => {
     [apiClient]
   );
 
+
+  const getMyAssignments = useCallback(async (): Promise<MyDedicatedAssignmentsResponse> => {
+    const response = await apiClient.get<MyDedicatedAssignmentsResponse>('/agents/me/dedicated-assignments');
+    return response.data;
+  }, [apiClient]);
+
+  const leaveStore = useCallback(
+    async (locationId: string): Promise<{ success: true; assignments: unknown[]; reassignedOrderIds: string[] }> => {
+      const response = await apiClient.post<{ success: true; assignments: unknown[]; reassignedOrderIds: string[] }>(
+        `/agents/me/dedicated-locations/${locationId}/leave`,
+        {}
+      );
+      return response.data;
+    },
+    [apiClient]
+  );
+
   return useMemo(
     () => ({
         getCapability,
@@ -315,6 +333,8 @@ export const useDedicatedAgents = () => {
         createAdminAssignment,
         updateAdminAssignment,
         deleteAdminAssignment,
+        getMyAssignments,
+        leaveStore,
     }),
     [
       getCapability,
@@ -338,6 +358,8 @@ export const useDedicatedAgents = () => {
       createAdminAssignment,
       updateAdminAssignment,
       deleteAdminAssignment,
+      getMyAssignments,
+      leaveStore,
     ]
   );
 };

@@ -21,6 +21,8 @@ export type DedicatedAgentsErrorCode =
   | 'slot_disabled'
   | 'assignment_removed'
   | 'assignment_changed'
+  | 'orders_in_progress'
+  | 'leave_failed'
   | 'slot_has_dedicated_agents'
   // Slot/form errors
   | 'pickup_time_outside_slot'
@@ -52,6 +54,8 @@ export function mapDedicatedAgentsErrorCode(code: string): string {
     slot_disabled: 'dedicatedAgents.errors.slot_disabled',
     assignment_removed: 'dedicatedAgents.errors.assignment_removed',
     assignment_changed: 'dedicatedAgents.errors.assignment_changed',
+    orders_in_progress: 'dedicatedAgents.errors.orders_in_progress',
+    leave_failed: 'dedicatedAgents.errors.leave_failed',
     slot_has_dedicated_agents: 'dedicatedAgents.errors.slot_has_dedicated_agents',
     // Form validation
     pickup_time_outside_slot: 'dedicatedAgents.errors.pickup_time_outside_slot',
@@ -71,12 +75,17 @@ export function extractDedicatedAgentsError(error: any): {
   code: string | null;
   message: string;
   agentsToPause?: number;
+  orderNumbers?: string[];
 } {
-  const code = error?.response?.data?.code || null;
-  const message = error?.response?.data?.message || 'An error occurred';
-  const agentsToPause = error?.response?.data?.agentsToPause;
+  const data = error?.response?.data ?? error?.data ?? null;
+  const code = data?.code || error?.code || null;
+  const message = data?.message || 'An error occurred';
+  const agentsToPause = data?.agentsToPause;
+  const orderNumbers = Array.isArray(data?.orderNumbers)
+    ? data.orderNumbers.map((n: unknown) => String(n).trim()).filter(Boolean)
+    : undefined;
 
-  return { code, message, agentsToPause };
+  return { code, message, agentsToPause, orderNumbers };
 }
 
 /**
