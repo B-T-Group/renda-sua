@@ -37,6 +37,12 @@ export interface OrderRatingEligibilityItem {
   rated: boolean;
 }
 
+export interface OrderRatingAgentProfile {
+  firstName: string;
+  lastName: string;
+  profilePictureUrl: string | null;
+}
+
 export interface OrderRatingEligibility {
   canRateAgent: boolean;
   canRateItem: boolean;
@@ -44,6 +50,8 @@ export interface OrderRatingEligibility {
   /** When client_to_item ratings unlock; null until the order is completed. */
   itemRatingUnlocksAt: string | null;
   agentId: string | null;
+  /** Assigned agent's public profile; only returned to the order's client. */
+  agent?: OrderRatingAgentProfile | null;
   clientId: string | null;
   items: OrderRatingEligibilityItem[];
 }

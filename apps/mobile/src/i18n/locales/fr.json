@@ -6057,6 +6057,8 @@
     "rateAgentTitle": "Évaluez votre livreur",
     "rateItemsTitle": "Évaluez vos articles",
     "rateAgentHint": "Comment s'est passée votre livraison ?",
+    "agentFallbackName": "Votre agent de livraison",
+    "agentSubtitle": "Votre agent de livraison",
     "orderRef": "Commande n°{{orderNumber}}",
     "commentLabel": "Commentaire (facultatif)",
     "allItemsRated": "Vous avez déjà évalué tous les articles de cette commande.",
