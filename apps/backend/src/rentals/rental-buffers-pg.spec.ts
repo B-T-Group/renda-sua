@@ -62,15 +62,6 @@ describe('rental buffers SQL on Postgres', () => {
     return rows[0].id;
   }
 
-  async function setFlag(on: boolean, country: string | null = null): Promise<void> {
-    await db.query(`DELETE FROM application_configurations WHERE config_key = 'rentals_buffers_enabled' AND country_code IS NOT DISTINCT FROM $1`, [country]);
-    await db.query(
-      `INSERT INTO application_configurations (config_key, data_type, boolean_value, country_code, status, version)
-       VALUES ('rentals_buffers_enabled', 'boolean', $1, $2, 'active', 1)`,
-      [on, country]
-    );
-  }
-
   const peak = async (listingId: string, start: string, end: string): Promise<number> =>
     (await one<{ p: number }>('SELECT rental_peak_units_held($1, $2, $3, now()) AS p', [listingId, start, end])).p;
 
@@ -91,17 +82,17 @@ describe('rental buffers SQL on Postgres', () => {
 
   beforeEach(async () => {
     await db.query('TRUNCATE rental_booking_windows, rental_bookings, rental_location_listings, rental_items, business_locations, businesses, addresses CASCADE');
-    await setFlag(false);
-    await db.query(`DELETE FROM application_configurations WHERE config_key = 'rentals_buffers_enabled' AND country_code IS NOT NULL`);
   });
 
-  it('seeds the flag off and both defaults at 2h with their ranges', async () => {
+  it('seeds both defaults at 2h with their ranges and no feature flag', async () => {
     const rows = (
       await db.query(
         `SELECT config_key, boolean_value, number_value::int AS n, min_value::int AS min, max_value::int AS max
            FROM application_configurations WHERE config_key LIKE 'rental%_hours' ORDER BY config_key`
       )
     ).rows;
+    const flag = await db.query(`SELECT 1 FROM application_configurations WHERE config_key = 'rentals_buffers_enabled'`);
+    expect(flag.rowCount).toBe(0);
     expect(rows).toEqual([
       { config_key: 'rental_pickup_window_hours', boolean_value: null, n: 2, min: 1, max: 24 },
       { config_key: 'rental_return_buffer_hours', boolean_value: null, n: 2, min: 0, max: 24 },
@@ -118,31 +109,13 @@ describe('rental buffers SQL on Postgres', () => {
     expect(await blocked()).toBe('2030-03-10T14:00:00.000Z');
   });
 
-  it('flag off keeps the legacy peak and the guard does nothing', async () => {
+  it('blocks the return buffer on both sides of a booking', async () => {
     const { listingId } = await seed(1);
-    await book(db, listingId, 'confirmed', [[day('10:00'), day('14:00')]]);
-    expect(await peak(listingId, day('14:00'), day('18:00'))).toBe(0);
-    expect(await peak(listingId, day('12:00'), day('13:00'))).toBe(1);
-    await expect(book(db, listingId, 'confirmed', [[day('12:00'), day('13:00')]])).resolves.toBeTruthy();
-  });
-
-  it('flag on blocks the return buffer on both sides of a booking', async () => {
-    const { listingId } = await seed(1);
-    await setFlag(true);
     await book(db, listingId, 'confirmed', [[day('16:00'), day('20:00')]], { buffer: 2 });
     expect(await peak(listingId, day('12:00'), day('15:00'))).toBe(1);
     expect(await peak(listingId, day('10:00'), day('14:00'))).toBe(0);
     expect(await peak(listingId, day('21:00'), day('23:00'))).toBe(1);
     expect(await peak(listingId, day('22:00'), day('23:00'))).toBe(0);
-  });
-
-  it('a country row turns the flag on over a global off', async () => {
-    const cm = await seed(1, 'Cameroun');
-    const ca = await seed(1, 'CA');
-    await setFlag(true, 'CM');
-    const on = async (id: string) => (await one<{ v: boolean }>('SELECT rental_buffers_enabled($1) AS v', [id])).v;
-    expect(await on(cm.listingId)).toBe(true);
-    expect(await on(ca.listingId)).toBe(false);
   });
 
   it('resolves listing > location > business > country > global > 2', async () => {
@@ -182,7 +155,6 @@ describe('rental buffers SQL on Postgres', () => {
 
   it('an ongoing rental holds its unit on every date until completed', async () => {
     const { listingId } = await seed(1);
-    await setFlag(true);
     const ongoing = await book(db, listingId, 'awaiting_return', [[day('08:00', '2030-03-01'), day('10:00', '2030-03-01')]]);
     expect(await peak(listingId, day('10:00', '2030-04-20'), day('12:00', '2030-04-20'))).toBe(1);
     await db.query(`UPDATE rental_bookings SET status = 'completed' WHERE id = $1`, [ongoing]);
@@ -191,7 +163,6 @@ describe('rental buffers SQL on Postgres', () => {
 
   it('the guard rejects a booking inside another booking buffer', async () => {
     const { listingId } = await seed(1);
-    await setFlag(true);
     await book(db, listingId, 'confirmed', [[day('10:00'), day('14:00')]], { buffer: 2 });
     const err = await book(db, listingId, 'proposed', [[day('15:00'), day('17:00')]]).catch((e) => e);
     expect(err.message).toBe('rental_request_unavailable');
@@ -201,7 +172,6 @@ describe('rental buffers SQL on Postgres', () => {
 
   it('the guard counts units on multi-unit listings and ongoing rentals', async () => {
     const { listingId } = await seed(2);
-    await setFlag(true);
     await book(db, listingId, 'active', [[day('08:00', '2030-03-01'), day('10:00', '2030-03-01')]]);
     await expect(book(db, listingId, 'confirmed', [[day('10:00'), day('12:00')]])).resolves.toBeTruthy();
     await expect(book(db, listingId, 'confirmed', [[day('11:00'), day('12:00')]])).rejects.toThrow('rental_request_unavailable');
@@ -210,7 +180,6 @@ describe('rental buffers SQL on Postgres', () => {
 
   it('the guard blocks reviving a cancelled booking into a full slot but not an earlier booking starting', async () => {
     const { listingId } = await seed(1);
-    await setFlag(true);
     const first = await book(db, listingId, 'confirmed', [[day('08:00'), day('10:00')]], { buffer: 0 });
     const later = await book(db, listingId, 'confirmed', [[day('12:00'), day('14:00')]], { buffer: 0 });
     await expect(db.query(`UPDATE rental_bookings SET status = 'active' WHERE id = $1`, [first])).resolves.toBeTruthy();
@@ -224,7 +193,6 @@ describe('rental buffers SQL on Postgres', () => {
 
   it('serializes two concurrent bookings for the last unit: exactly one commits', async () => {
     const { listingId } = await seed(1);
-    await setFlag(true);
     const a = new Client({ connectionString: url });
     const b = new Client({ connectionString: url });
     await Promise.all([a.connect(), b.connect()]);
@@ -249,13 +217,13 @@ describe('rental buffers SQL on Postgres', () => {
     expect(n).toBe(1);
   });
 
-  it('flag off matches the legacy peak exactly; down restores it and up applies again', async () => {
+  it('with zero buffers the peak equals the previous rule; down restores it and up applies again', async () => {
     const { listingId } = await seed(5);
-    await book(db, listingId, 'confirmed', [[day('08:00'), day('12:00')], [day('14:00'), day('16:00')]], { units: 2 });
-    await book(db, listingId, 'active', [[day('09:00'), day('11:00')]]);
-    await book(db, listingId, 'awaiting_return', [[day('06:00', '2030-03-09'), day('07:00', '2030-03-09')]]);
-    await book(db, listingId, 'cancelled', [[day('09:00'), day('10:00')]], { units: 3 });
-    await book(db, listingId, 'proposed', [[day('11:00'), day('15:00')]]);
+    await db.query('UPDATE rental_location_listings SET return_buffer_hours = 0 WHERE id = $1', [listingId]);
+    const zero = { buffer: 0 };
+    await book(db, listingId, 'confirmed', [[day('08:00'), day('12:00')], [day('14:00'), day('16:00')]], { units: 2, ...zero });
+    await book(db, listingId, 'cancelled', [[day('09:00'), day('10:00')]], { units: 3, ...zero });
+    await book(db, listingId, 'proposed', [[day('11:00'), day('15:00')]], zero);
     const ranges: Win[] = [
       [day('00:00'), day('23:59')],
       [day('09:30'), day('10:30')],
@@ -265,7 +233,7 @@ describe('rental buffers SQL on Postgres', () => {
     ];
     const all = () => Promise.all(ranges.map(([s, e]) => peak(listingId, s, e)));
     const current = await all();
-    expect(current).toEqual([3, 3, 1, 2, 1]);
+    expect(current).toEqual([3, 2, 1, 2, 0]);
     await db.query(readFileSync(join(migration, 'down.sql'), 'utf8'));
     const { n } = await one<{ n: number }>(
       `SELECT count(*)::int AS n FROM pg_proc WHERE proname IN ('rental_peak_units_core', 'rental_assert_booking_capacity')`
@@ -274,7 +242,6 @@ describe('rental buffers SQL on Postgres', () => {
     expect(await all()).toEqual(current);
     await db.query('TRUNCATE rental_booking_windows, rental_bookings CASCADE');
     await applyUp();
-    await setFlag(false);
     const cols = await one<{ n: number }>(
       `SELECT count(*)::int AS n FROM information_schema.columns WHERE column_name = 'blocked_end_at'`
     );

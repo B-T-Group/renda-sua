@@ -395,7 +395,7 @@ export class RentalsController {
   @Get('business/settings')
   @ApiOperation({
     summary:
-      'Rental pickup window and return buffer: flag, platform/country defaults, business defaults and each location (with the resolved value and where it comes from)',
+      'Rental pickup window and return buffer: platform/country defaults, business defaults and each location (with the resolved value and where it comes from)',
   })
   @ApiResponse({ status: 200, description: 'Settings returned' })
   @ApiResponse({ status: 403, description: 'Not a business user' })
