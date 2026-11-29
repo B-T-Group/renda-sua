@@ -9,8 +9,11 @@ const table = (name: string) =>
   readFileSync(join(hasura, `metadata/databases/Rendasua/tables/public_${name}.yaml`), 'utf8');
 
 describe('rental buffers migration', () => {
-  it('seeds the rollout flag off on the global row only', () => {
-    expect(up).toMatch(/'rentals_buffers_enabled',[\s\S]*?'boolean', false, NULL, 'active'/);
+  it('ships without a feature flag and seeds only the two hour defaults', () => {
+    expect(up).not.toContain('rentals_buffers_enabled');
+    expect(up).not.toContain('rental_buffers_enabled');
+    expect(up).toContain("'rental_pickup_window_hours'");
+    expect(up).toContain("'rental_return_buffer_hours'");
   });
 
   it('keeps the legacy peak function signatures so existing callers keep working', () => {
@@ -33,7 +36,7 @@ describe('rental buffers migration', () => {
       'rental_config_row',
       'blocked_end_at',
       'pickup_deadline_at',
-      'rentals_buffers_enabled',
+      'rental_pickup_window_hours',
     ]) {
       expect(down).toContain(name);
     }

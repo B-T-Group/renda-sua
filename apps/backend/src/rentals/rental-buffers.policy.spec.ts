@@ -6,23 +6,20 @@ import {
   RENTAL_PICKUP_WINDOW_RANGE,
   RENTAL_RETURN_BUFFER_KEY,
   RENTAL_RETURN_BUFFER_RANGE,
-  RENTALS_BUFFERS_FLAG,
   resolveBufferHours,
 } from './rental-buffers.policy';
 
 const rows = [
-  { config_key: RENTALS_BUFFERS_FLAG, country_code: null, boolean_value: false },
-  { config_key: RENTALS_BUFFERS_FLAG, country_code: 'CM', boolean_value: true },
   { config_key: RENTAL_PICKUP_WINDOW_KEY, country_code: null, number_value: 2 },
   { config_key: RENTAL_PICKUP_WINDOW_KEY, country_code: 'CM', number_value: '4' },
   { config_key: RENTAL_RETURN_BUFFER_KEY, country_code: null, number_value: 3 },
 ];
 
 describe('rental buffers config precedence', () => {
-  it('country row wins over the global row for the flag', () => {
-    expect(pickBufferConfig(rows, RENTALS_BUFFERS_FLAG, 'cm')?.boolean_value).toBe(true);
-    expect(pickBufferConfig(rows, RENTALS_BUFFERS_FLAG, 'CA')?.boolean_value).toBe(false);
-    expect(pickBufferConfig(rows, RENTALS_BUFFERS_FLAG, null)?.boolean_value).toBe(false);
+  it('country row wins over the global row, matched case-insensitively', () => {
+    expect(pickBufferConfig(rows, RENTAL_PICKUP_WINDOW_KEY, 'cm')?.number_value).toBe('4');
+    expect(pickBufferConfig(rows, RENTAL_PICKUP_WINDOW_KEY, 'CA')?.number_value).toBe(2);
+    expect(pickBufferConfig(rows, RENTAL_PICKUP_WINDOW_KEY, null)?.number_value).toBe(2);
   });
 
   it('reads country, then global, then the 2h fallback', () => {
