@@ -1409,7 +1409,7 @@ function BrowseCatalogScreenInner({
             ? hasFilters
               ? t('foods.empty.noMatches', 'No dishes match your search')
               : t('foods.empty.noDishes', 'No restaurants near you yet')
-            : exportOnly
+            : exportOnly && !hasFilters
               ? t('exportCatalog.emptyTitle', 'No export items for your market yet')
               : t('public.items.emptyTitle', 'No items found')}
         </Text>
