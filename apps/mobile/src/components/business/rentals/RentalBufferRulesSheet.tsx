@@ -47,7 +47,7 @@ function HoursInputs({ pair, defaults, onChange }: { pair: Pair; defaults: Hours
         dense
         style={styles.input}
         keyboardType="number-pad"
-        label={t('business.rentals.buffers.pickupLabel', 'Pickup window (hours after start)')}
+        label={t('business.rentals.buffers.pickupLabel', 'Pickup window (h after start)')}
         placeholder={t('business.rentals.buffers.defaultHours', 'Default ({{hours}}h)', { hours: defaults.pickup })}
         value={pair.pickup}
         onChangeText={(pickup) => onChange({ ...pair, pickup })}
@@ -57,7 +57,7 @@ function HoursInputs({ pair, defaults, onChange }: { pair: Pair; defaults: Hours
         dense
         style={styles.input}
         keyboardType="number-pad"
-        label={t('business.rentals.buffers.bufferLabel', 'Return grace (hours after end)')}
+        label={t('business.rentals.buffers.bufferLabel', 'Return grace (h after end)')}
         placeholder={t('business.rentals.buffers.defaultHours', 'Default ({{hours}}h)', { hours: defaults.buffer })}
         value={pair.buffer}
         onChangeText={(buffer) => onChange({ ...pair, buffer })}

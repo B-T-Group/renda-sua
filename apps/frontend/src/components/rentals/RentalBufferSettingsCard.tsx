@@ -22,7 +22,7 @@ function HoursPair({ value, defaults, onChange }: PairProps) {
   return (
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
       <TextField
-        label={t('business.rentals.buffers.pickupLabel', 'Pickup window (hours after start)')}
+        label={t('business.rentals.buffers.pickupLabel', 'Pickup window (h after start)')}
         placeholder={t('business.rentals.buffers.defaultHours', 'Default ({{hours}}h)', { hours: defaults.pickup })}
         value={value.pickup}
         onChange={(e) => onChange({ ...value, pickup: e.target.value })}
@@ -32,7 +32,7 @@ function HoursPair({ value, defaults, onChange }: PairProps) {
         fullWidth
       />
       <TextField
-        label={t('business.rentals.buffers.bufferLabel', 'Return grace (hours after end)')}
+        label={t('business.rentals.buffers.bufferLabel', 'Return grace (h after end)')}
         placeholder={t('business.rentals.buffers.defaultHours', 'Default ({{hours}}h)', { hours: defaults.buffer })}
         value={value.buffer}
         onChange={(e) => onChange({ ...value, buffer: e.target.value })}

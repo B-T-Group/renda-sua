@@ -2847,8 +2847,8 @@
       },
       "buffers": {
         "title": "Pickup & return rules",
-        "pickupLabel": "Pickup window (hours after start)",
-        "bufferLabel": "Return grace (hours after end)",
+        "pickupLabel": "Pickup window (h after start)",
+        "bufferLabel": "Return grace (h after end)",
         "defaultHours": "Default ({{hours}}h)",
         "invalid": "Pickup window is 1–24 hours and return grace is 0–24 hours.",
         "saved": "Rental rules saved",
