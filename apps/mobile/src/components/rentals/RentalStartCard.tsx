@@ -22,6 +22,7 @@ import { payBreakdown } from '../../utils/rentals/payBreakdown';
 import { PayBreakdownView, PayFooter } from './PayBreakdownView';
 import { payLabelStyle } from '../../utils/rentals/payButtonLabel';
 import { pickupPlaceLink } from '../../utils/rentals/openPickupDirections';
+import { pickupDeadlineOf } from '../../utils/rentals/rentalBuffers';
 
 export interface StartCardBooking {
   status: string;
@@ -41,6 +42,8 @@ export interface StartCardBooking {
   accept_start_preview?: StartMoneyBooking['accept_start_preview'];
   return_due_at?: string | null;
   rental_pricing_snapshot?: unknown;
+  pickup_window_hours?: number | null;
+  pickup_deadline_at?: string | null;
 }
 
 export interface RentalStartCardProps {
@@ -86,6 +89,7 @@ function cardPhase(props: RentalStartCardProps): PickupPhase {
     startOpensAt: props.booking.start_opens_at,
     timeZone: props.timeZone,
     started,
+    pickupDeadlineAt: pickupDeadlineOf(props.booking),
   });
 }
 
@@ -227,12 +231,16 @@ function confirmLabel(props: RentalStartCardProps, t: (key: string, fallback: st
 function LateLine(props: RentalStartCardProps & { phase: PickupPhase }) {
   const { t, i18n } = useTranslation();
   const { colors, typography } = useTheme();
-  if (props.phase !== 'late') return null;
+  const deadline = pickupDeadlineOf(props.booking);
+  const showsDeadline = deadline && (props.phase === 'before' || props.phase === 'today' || props.phase === 'late');
+  if (props.phase !== 'late' && !showsDeadline) return null;
   const booked = formatZonedTime(props.booking.start_at, BOOKING_CLOCK, i18n.language, props.timeZone);
-  const until = formatZonedWhen(props.booking.end_at, BOOKING_CLOCK, i18n.language, props.timeZone);
+  const until = formatZonedWhen(deadline || props.booking.end_at, BOOKING_CLOCK, i18n.language, props.timeZone);
   return (
-    <Text style={[typography.body2, { color: colors.text.primary }]}>
-      {t('rentals.start.lateStill', 'Booked for {{time}} · you can still start until {{until}}', { time: booked, until })}
+    <Text testID={deadline ? 'rental-pickup-deadline' : undefined} style={[typography.body2, { color: colors.text.primary }]}>
+      {deadline
+        ? t('rentals.start.pickUpBy', 'Booked for {{time}} · pick up by {{until}}', { time: booked, until })
+        : t('rentals.start.lateStill', 'Booked for {{time}} · you can still start until {{until}}', { time: booked, until })}
     </Text>
   );
 }

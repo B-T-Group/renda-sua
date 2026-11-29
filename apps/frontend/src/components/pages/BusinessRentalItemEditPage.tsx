@@ -38,6 +38,8 @@ import SEOHead from '../seo/SEOHead';
 import { depositOnSave, showsCardDeposit } from '../../utils/rentals/cardDeposit';
 import { formatConfirmationMoney } from '../../utils/rentals/confirmationFormat';
 import { listingReservationFee } from '../../utils/rentals/reservationFee';
+import { bufferHoursText, parseBufferHours } from '../../utils/rentals/rentalBufferInputs';
+import { ListingBufferOverrideFields } from '../rentals/ListingBufferOverrideFields';
 
 function rentalDeleteErrorMessage(error: unknown, fallback: string): string {
   const err = error as { response?: { data?: { message?: string | string[] } } };
@@ -57,6 +59,8 @@ interface ListingFormState {
   min_rental_hours: string;
   max_rental_hours: string;
   units_available: string;
+  pickup_window_hours: string;
+  return_buffer_hours: string;
   pickup_instructions: string;
   dropoff_instructions: string;
   is_active: boolean;
@@ -84,6 +88,8 @@ function listingFormsFromDetail(
       min_rental_hours: String(l.min_rental_hours),
       max_rental_hours: l.max_rental_hours != null ? String(l.max_rental_hours) : '',
       units_available: String(l.units_available),
+      pickup_window_hours: bufferHoursText(l.pickup_window_hours),
+      return_buffer_hours: bufferHoursText(l.return_buffer_hours),
       pickup_instructions: l.pickup_instructions ?? '',
       dropoff_instructions: l.dropoff_instructions ?? '',
       is_active: l.is_active,
@@ -116,7 +122,9 @@ function buildListingUpdateBody(
   currency: string
 ): UpdateBusinessRentalListingBody | null {
   const parsed = parsePriceFields(f, currency);
-  if (!parsed) return null;
+  const pickupWindow = parseBufferHours(f.pickup_window_hours, 1);
+  const returnBuffer = parseBufferHours(f.return_buffer_hours, 0);
+  if (!parsed || pickupWindow === undefined || returnBuffer === undefined) return null;
   if (!f.offers_daily && !f.offers_hourly) return null;
   if (f.offers_hourly && !(parsed.base_price_per_hour > 0)) return null;
   if (f.offers_daily && !(parsed.base_price_per_day > 0)) return null;
@@ -129,6 +137,8 @@ function buildListingUpdateBody(
     dropoff_instructions: f.dropoff_instructions.trim(),
     is_active: f.is_active,
     weekly_availability: f.weekly_availability,
+    pickup_window_hours: pickupWindow,
+    return_buffer_hours: returnBuffer,
   };
 }
 
@@ -749,6 +759,17 @@ const BusinessRentalItemEditPage: React.FC = () => {
                   )}
                   required
                   fullWidth
+                />
+                <ListingBufferOverrideFields
+                  locationId={l.business_location_id}
+                  pickup={f.pickup_window_hours}
+                  buffer={f.return_buffer_hours}
+                  onChange={(next) =>
+                    patchListingForm(l.id, {
+                      pickup_window_hours: next.pickup,
+                      return_buffer_hours: next.buffer,
+                    })
+                  }
                 />
                 <TextField
                   label={t('rentals.pickupInstructions', 'Pickup instructions')}

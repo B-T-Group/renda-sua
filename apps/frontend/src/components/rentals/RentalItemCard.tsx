@@ -42,6 +42,8 @@ export interface RentalCardAvailability {
   totalForDates: number | null;
   dayCount: number | null;
   rangeLabel: string | null;
+  /** Every unit is out on a started rental; shown when no dates are picked. */
+  hasOngoingRental?: boolean;
 }
 
 export interface RentalItemCardProps {
@@ -71,6 +73,7 @@ export const RentalItemCard: React.FC<RentalItemCardProps> = ({
         inspectionLabel={t('rentals.catalog.inspection', 'Inspection')}
         freeLabel={(range) => t('rentals.catalog.freeRange', 'Available {{range}}', { range })}
         waitLabel={(date) => t('rentals.catalog.availableFrom', 'Available from {{date}}', { date })}
+        outLabel={t('rentals.searchFirst.currentlyOut', 'Currently rented out · see dates')}
         totalLabel={(amount, count) =>
           t('rentals.catalog.totalFor', 'Total · {{amount}} for {{count}} days', { amount, count })
         }
@@ -320,6 +323,7 @@ function DailyRentalCard({
   inspectionLabel,
   freeLabel,
   waitLabel,
+  outLabel,
   totalLabel,
 }: {
   listing: RentalListingRow;
@@ -330,6 +334,7 @@ function DailyRentalCard({
   inspectionLabel: string;
   freeLabel: (range: string) => string;
   waitLabel: (date: string) => string;
+  outLabel: string;
   totalLabel: (amount: string, count: number) => string;
 }) {
   const item = listing.rental_item;
@@ -372,6 +377,9 @@ function DailyRentalCard({
           ) : null}
           {availability?.available === false ? (
             <Chip label={waitLabel(formatRentalDay(availability.nextAvailableDate ?? '', locale))} size="small" sx={waitChipSx} />
+          ) : null}
+          {availability?.available == null && availability?.hasOngoingRental ? (
+            <Chip label={outLabel} size="small" sx={waitChipSx} data-testid="rental-currently-out" />
           ) : null}
           {total ? <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{total}</Typography> : null}
         </CardContent>

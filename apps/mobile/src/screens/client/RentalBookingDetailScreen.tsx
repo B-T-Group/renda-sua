@@ -60,6 +60,9 @@ import {
   formatRequestAmount,
 } from '../../utils/rentals/rentalRequestFormat';
 import { clientInspectionAction, reportReadyToReview } from '../../utils/rentals/rentalInspection';
+import { startErrorMessage } from '../../utils/rentals/startErrors';
+import { ReturnGraceNotice } from '../../components/rentals/ReturnGraceNotice';
+import { pickupDeadlineOf } from '../../utils/rentals/rentalBuffers';
 import {
   confirmationTimeZone,
   confirmationZoneDefault,
@@ -301,6 +304,7 @@ export default function RentalBookingDetailScreen() {
         endAt: booking.end_at,
         startOpensAt: booking.start_opens_at,
         timeZone: startZone,
+        pickupDeadlineAt: pickupDeadlineOf(booking),
       })
     : null;
   // Weekday dates (S6): "Sat 28 Nov" / "sam. 28 nov.".
@@ -390,7 +394,7 @@ export default function RentalBookingDetailScreen() {
       if (outcome !== 'cancelled' && outcome !== 'failed') void refetch();
     } catch (e: unknown) {
       setStartOpen(false);
-      setSnack(e instanceof Error ? e.message : t('rentals.requestFailed', 'Request failed'));
+      setSnack(startErrorMessage(e, t) ?? (e instanceof Error ? e.message : t('rentals.requestFailed', 'Request failed')));
     }
   }, [cardAtPickup, payWithSheet, refetch, startRental, startSheetDismiss, t]);
 
@@ -741,6 +745,7 @@ export default function RentalBookingDetailScreen() {
           </View>
         ) : null}
 
+        {booking ? <ReturnGraceNotice booking={booking} timeZone={startZone} /> : null}
         {showReturnReport && booking ? (
           <RenterReturnCard
             phase={returnPhase as Exclude<typeof returnPhase, 'hidden'>}
