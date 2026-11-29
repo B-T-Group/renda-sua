@@ -844,6 +844,7 @@ function world() {
       balance?: number;
       slot?: string;
       locale?: string | null;
+      autoAssign?: boolean;
     } = {}
   ) => {
     state.agents.set(id, {
@@ -853,6 +854,7 @@ function world() {
       is_internal: over.internal === true,
       status: 'active',
       focus: 'delivery',
+      dedicated_auto_assign: over.autoAssign === true,
       preferred_language: over.locale === undefined ? 'en' : over.locale,
     });
     state.assignments.push({
@@ -998,9 +1000,11 @@ describe('#594 PR 5 dedicated fallback at the scheduled dispatch gate', () => {
     // Next step waits for the offers, not the 30 s standard round gap.
     expect(w.schedule.scheduleDispatchRound).toHaveBeenCalledWith(
       ORDER,
-      2,
+      1,
       120
     );
+    // Round 1 (nearby agents) is held back until the dedicated agents answer or lapse.
+    expect(w.state.order.dispatch_round).toBe(0);
 
     await w.accept('zed');
     expect(w.state.order).toMatchObject({
@@ -1184,21 +1188,64 @@ describe('#594 PR 5 dedicated fallback at the scheduled dispatch gate', () => {
     expect(w.dedicatedOffers()).toHaveLength(0);
   });
 
-  it('an order not placed on dedicated coverage (no coverage_slot_key, no backfill): no dedicated call', async () => {
+  it('an order never stamped with coverage_slot_key still gets its dedicated agent first', async () => {
     const w = world();
     w.addAgent('int', { internal: true });
     w.state.order.coverage_slot_key = null;
     await w.offersService.runDispatchRound(ORDER, 1);
-    expect(w.claimer.claimOrderForAgent).not.toHaveBeenCalled();
-    expect(w.state.mutations).not.toContain('UpsertDedicatedOffers');
-    // The gate doesn't even load the dedicated view of the order.
-    expect(w.queries()).not.toContain('DedicatedDispatchOrder');
-    // Called directly, the fallback refuses it too.
-    await expect(w.dispatch.fallback(ORDER)).resolves.toEqual({ kind: 'none' });
-    expect(w.claimer.claimOrderForAgent).not.toHaveBeenCalled();
+    expect(w.claimer.claimOrderForAgent).toHaveBeenCalledTimes(1);
+    expect(w.state.order.assigned_agent_id).toBe('int');
   });
 
-  it('nearby agents found: standard offers only, the dedicated fallback waits', async () => {
+  it('a sole independent agent is auto-assigned only when they opted in', async () => {
+    const optedIn = world();
+    optedIn.addAgent('ind', { balance: 50000, autoAssign: true });
+    await optedIn.offersService.runDispatchRound(ORDER, 1);
+    expect(optedIn.state.order).toMatchObject({ assigned_agent_id: 'ind', assignment_source: 'dedicated_auto' });
+    expect(optedIn.dedicatedOffers()).toHaveLength(0);
+
+    const optedOut = world();
+    optedOut.addAgent('ind', { balance: 50000 });
+    await optedOut.offersService.runDispatchRound(ORDER, 1);
+    expect(optedOut.claimer.claimOrderForAgent).not.toHaveBeenCalled();
+    expect(optedOut.dedicatedOffers().map((o) => o.agent_id)).toEqual(['ind']);
+  });
+
+  it('two eligible agents both get an offer even when one opted in to auto-assign', async () => {
+    const w = world();
+    w.addAgent('amy', { balance: 50000, autoAssign: true });
+    w.addAgent('zed', { balance: 50000 });
+    await w.offersService.runDispatchRound(ORDER, 1);
+    expect(w.claimer.claimOrderForAgent).not.toHaveBeenCalled();
+    expect(w.dedicatedOffers().map((o) => o.agent_id)).toEqual(['amy', 'zed']);
+  });
+
+  it('nearby agents are offered after every dedicated agent declines, and never before', async () => {
+    const w = world();
+    w.addAgent('a1', { balance: 50000 });
+    w.addAgent('a2', { balance: 50000 });
+    w.nearby.push({ agentId: 'near', userId: 'u-near', distanceKm: 1 });
+    await w.offersService.runDispatchRound(ORDER, 1);
+    expect(w.state.offers.filter((o) => o.offer_kind === 'standard')).toHaveLength(0);
+    await w.offersService.declineOffer(ORDER, 'a1', null);
+    expect(w.state.offers.filter((o) => o.offer_kind === 'standard')).toHaveLength(0);
+    await w.offersService.declineOffer(ORDER, 'a2', null);
+    expect(w.state.offers.filter((o) => o.offer_kind === 'standard').map((o) => o.agent_id)).toEqual(['near']);
+  });
+
+  it('a dedicated offer that lapses unanswered is treated like a decline: nearby agents follow', async () => {
+    const w = world();
+    w.addAgent('a1', { balance: 50000 });
+    w.nearby.push({ agentId: 'near', userId: 'u-near', distanceKm: 1 });
+    await w.offersService.runDispatchRound(ORDER, 1);
+    jest.setSystemTime(new Date(NOW.getTime() + 121_000));
+    await w.offersService.runDispatchRound(ORDER, 1); // attempt 2 re-sent
+    jest.setSystemTime(new Date(NOW.getTime() + 300_000));
+    await w.offersService.runDispatchRound(ORDER, 1);
+    expect(w.state.offers.filter((o) => o.offer_kind === 'standard').map((o) => o.agent_id)).toEqual(['near']);
+  });
+
+  it('nearby agents found: the dedicated agent is auto-assigned first, no standard offers', async () => {
     const w = world();
     w.addAgent('int', { internal: true });
     w.nearby.push({ agentId: 'near', userId: 'u-near', distanceKm: 1 });
@@ -1218,7 +1265,8 @@ describe('#594 PR 5 dedicated fallback at the scheduled dispatch gate', () => {
       )
       .mockResolvedValue(undefined);
     await w.offersService.runDispatchRound(ORDER, 1);
-    expect(w.claimer.claimOrderForAgent).not.toHaveBeenCalled();
+    expect(w.claimer.claimOrderForAgent).toHaveBeenCalledTimes(1);
+    expect(w.state.order.assigned_agent_id).toBe('int');
     expect(w.dedicatedOffers()).toHaveLength(0);
   });
 
@@ -1707,17 +1755,17 @@ describe('#594 PR 5 dedicated fallback at the scheduled dispatch gate', () => {
   });
 
   describe("#664 'Can't take this': a dedicated decline releases the order to fallback dispatch at once", () => {
-    it('the only dedicated agent declines in round 1: round 2 runs immediately, the decline reason is stored', async () => {
+    it('the only dedicated agent declines: round 1 runs immediately, the decline reason is stored', async () => {
       const w = world();
       w.addAgent('a1', { balance: 50000 });
       await w.offersService.runDispatchRound(ORDER, 1);
-      expect(w.state.order.dispatch_round).toBe(1);
+      expect(w.state.order.dispatch_round).toBe(0);
       w.schedule.scheduleDispatchRound.mockClear();
       await w.offersService.declineOffer(ORDER, 'a1', 'busy');
-      expect(w.state.order.dispatch_round).toBe(2);
+      expect(w.state.order.dispatch_round).toBe(1);
       expect(w.dedicatedOffers().map((o) => [o.status, o.decline_reason])).toEqual([['declined', 'busy']]);
-      // Round 2 found nobody (the decliner is excluded) and queued the exhaustion check.
-      expect(w.schedule.scheduleDispatchRound).toHaveBeenCalledWith(ORDER, 3, expect.any(Number));
+      // Round 1 found nobody (the decliner is excluded) and queued round 2.
+      expect(w.schedule.scheduleDispatchRound).toHaveBeenCalledWith(ORDER, 2, expect.any(Number));
       expect(w.notifications.sendOrderOfferPush).toHaveBeenCalledTimes(1);
       // The scheduled callbacks that come later are harmless no-ops.
       await w.offersService.runDispatchRound(ORDER, 2);
@@ -1744,9 +1792,9 @@ describe('#594 PR 5 dedicated fallback at the scheduled dispatch gate', () => {
       w.addAgent('a2', { balance: 50000 });
       await w.offersService.runDispatchRound(ORDER, 1);
       await w.offersService.declineOffer(ORDER, 'a1', 'too_far');
-      expect(w.state.order.dispatch_round).toBe(1);
+      expect(w.state.order.dispatch_round).toBe(0);
       await w.offersService.declineOffer(ORDER, 'a2', null);
-      expect(w.state.order.dispatch_round).toBe(2);
+      expect(w.state.order.dispatch_round).toBe(1);
     });
 
     it('a standard decline never advances dispatch', async () => {
@@ -2281,12 +2329,11 @@ describe('#594 PR 5 dedicated fallback at the scheduled dispatch gate', () => {
       );
     });
 
-    it("an order not placed on dedicated coverage keeps today's standard rounds (no exclusion lookup)", async () => {
+    it("an order with no dedicated agent keeps today's standard rounds", async () => {
       const w = world();
       w.state.order.coverage_slot_key = null;
       w.nearby.push({ agentId: 'near', userId: 'u-near', distanceKm: 1 });
       await w.offersService.runDispatchRound(ORDER, 1);
-      expect(w.queries()).not.toContain('DedicatedDeclinedAgents');
       expect(w.state.offers.map((o) => o.agent_id)).toEqual(['near']);
     });
 

@@ -8,7 +8,7 @@ import { RentalListingRequestSection } from './RentalListingRequestSection';
 const mockCreateRequest = jest.fn();
 const mockApi = {
   createRequest: (...args: unknown[]) => mockCreateRequest(...args),
-  fetchListingBookedWindows: jest.fn().mockResolvedValue([]),
+  fetchListingBookedWindows: jest.fn().mockResolvedValue({ windows: [], buffers: null }),
 };
 const mockNavigate = jest.fn();
 

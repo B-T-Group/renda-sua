@@ -2844,6 +2844,30 @@
       "reservationFee": {
         "label": "Ask for a reservation fee",
         "help": "{{amount}} when the renter reserves. It counts toward the total."
+      },
+      "buffers": {
+        "title": "Pickup & return rules",
+        "pickupLabel": "Pickup window (h after start)",
+        "bufferLabel": "Return grace (h after end)",
+        "defaultHours": "Default ({{hours}}h)",
+        "invalid": "Pickup window is 1–24 hours and return grace is 0–24 hours.",
+        "saved": "Rental rules saved",
+        "illustration": "Timeline: the renter picks up within {{pickup}} hours of the start, and the item is free again {{buffer}} hours after the return is due.",
+        "pickupCaption": "Pickup window",
+        "rentalCaption": "Rental",
+        "bufferCaption": "Grace & turnaround",
+        "body": "A booking not picked up in the pickup window is cancelled; a paid reservation fee stays with you. Late fees apply to hourly listings only, after the return grace. Between two rentals the item stays unavailable for the return grace, so you can receive and check it. If an earlier rental comes back late, the next pickup window starts when the item is back.",
+        "businessTitle": "All locations",
+        "businessHint": "Leave empty to use the platform default ({{pickup}}h pickup, {{buffer}}h grace).",
+        "locationHint": "Overrides the business default for this location. A listing can override it again.",
+        "listingHint": "Leave empty to use the location rule.",
+        "listingPickup": "Pickup window override (h)",
+        "listingBuffer": "Return grace override (h)",
+        "blockedUntil": "Blocked until {{time}} ({{hours}}h buffer)",
+        "pickupBy": "Pickup by {{time}}",
+        "inGrace": "In grace until {{time}}",
+        "overdue": "Overdue",
+        "freeAt": "+ {{hours}}h buffer · free at {{time}}"
       }
     },
     "orders": {
@@ -6106,7 +6130,15 @@
       "title": "Select Marketplace",
       "allStates": "All of {{name}}",
       "rentalsCount": "{{count}} rentals",
-      "itemsCount": "{{count}} items"
+      "itemsCount": "{{count}} items",
+      "a11y": {
+        "rentals": "{{formatted}} rental",
+        "rentals_plural": "{{formatted}} rentals",
+        "exports": "{{formatted}} export",
+        "exports_plural": "{{formatted}} exports",
+        "items": "{{formatted}} item",
+        "items_plural": "{{formatted}} items"
+      }
     },
     "switchBanner": {
       "title": "You appear to be in {{flag}} {{name}}",
@@ -6142,6 +6174,8 @@
     "rateAgentTitle": "Rate your delivery agent",
     "rateItemsTitle": "Rate your items",
     "rateAgentHint": "How was your delivery experience?",
+    "agentFallbackName": "Your delivery agent",
+    "agentSubtitle": "Your delivery agent",
     "orderRef": "Order #{{orderNumber}}",
     "commentLabel": "Comment (optional)",
     "allItemsRated": "You have already rated all items in this order.",
@@ -6405,7 +6439,8 @@
       "price": "Price",
       "sort": "Sort",
       "takeHome": "Take-home",
-      "datesFromSearch": "Dates from your search — change them if needed. Nothing is charged until the business accepts."
+      "datesFromSearch": "Dates from your search — change them if needed. Nothing is charged until the business accepts.",
+      "currentlyOut": "Currently rented out · see dates"
     },
     "requestRental": "Request this rental",
     "cardWindow": {
@@ -6734,7 +6769,11 @@
       "pickupOpens": "Pickup opens {{day}}",
       "stickyPickupAt": "Pickup at",
       "directionsTo": "Get directions to {{name}}",
-      "bookedDay": "Booked {{day}} · {{range}}"
+      "bookedDay": "Booked {{day}} · {{range}}",
+      "pickUpBy": "Booked for {{time}} · pick up by {{until}}",
+      "pickupExpired": "Pickup window ended",
+      "unitInUse": "The item hasn’t been returned from an earlier rental yet. Ask the business when it will be ready.",
+      "pickupClosedBody": "The pickup window for this rental has closed."
     },
     "business": {
       "waitingTitle": "Waiting for {{name}} to start",
@@ -6989,11 +7028,16 @@
       "cancellationFree": "Free",
       "payTodayNone": "No payment now",
       "payAtPickup": "Pay at pickup",
-      "payAtPickupFeeSub": "After you check the item · fee already deducted",
       "plusDeposit": "+ {{deposit}} deposit hold",
+      "detailsLineFree": "Nothing is charged until you’ve seen the item",
+      "detailsButton": "Details",
+      "detailsTitle": "How this reservation works",
       "payAtPickupSub": "After you check the item",
       "fullDay": "Full day",
-      "offerFrom": "Offer accepted by {{business}}"
+      "offerFrom": "Offer accepted by {{business}}",
+      "graceIncluded": "{{hours}}h return grace included",
+      "feeKeptWindow": "Pick up within {{hours}}h of start time, or the reservation is cancelled and the fee is kept by the business.",
+      "freePickupWindow": "Pick up within {{hours}}h of start time so your reservation isn’t cancelled."
     },
     "pay": {
       "rentalHours": "Rental · {{hours}} h",
@@ -7013,7 +7057,27 @@
       "keep": "It’s the pickup day, so the business keeps the {{fee}} reservation fee. Nothing else is charged.",
       "keepBooking": "Keep booking"
     },
-    "renter": "The renter"
+    "renter": "The renter",
+    "grace": {
+      "returnBy": "Return by {{due}}",
+      "graceUntil": "+ {{hours}}h grace until {{graceEnd}}",
+      "windowUntil": "Grace window until {{graceEnd}}",
+      "noFeeNow": "No late fee if returned now",
+      "overdueSince": "Overdue since {{graceEnd}}",
+      "lateFees": "Hourly late fees apply until the return is confirmed.",
+      "returnedOnTime": "Returned on time",
+      "withinGrace": "Within {{hours}}h grace · no late fee",
+      "pastGrace": "{{hours}}h past grace · late fee applies",
+      "overdueNoFee": "Please return the item as soon as you can.",
+      "withinGraceNoFee": "Within {{hours}}h grace",
+      "pastGraceNoFee": "{{hours}}h past grace"
+    },
+    "buffers": {
+      "pickupWithin": "Pick up within {{hours}}h of start time",
+      "returnGrace": "{{hours}}h penalty-free return grace",
+      "returnGraceNoFee": "{{hours}}h after the end time to return it",
+      "betweenRentals": "Times next to another booking include a {{hours}}h return buffer between rentals."
+    }
   },
   "admin": {
     "reels": {
@@ -8457,7 +8521,9 @@
     "sectionSubtitle": "Goods listed from Canada — request interest to import",
     "seeAll": "See all exports",
     "badge": "Export",
-    "chip": "Exports"
+    "chip": "Exports",
+    "emptyTitle": "No export items for your market yet",
+    "emptyBody": "Check back soon as more goods become available to export."
   },
   "assistant": {
     "launcher": {
@@ -8858,6 +8924,7 @@
       },
       "removedByStore": "This store removed you",
       "offerBadge": "Dedicated · {{store}}",
+      "offerPriority": "Priority",
       "payChip": "Standard pay",
       "daysLabel": "Days",
       "cantTake": "Can't take this",
@@ -9030,7 +9097,13 @@
     "a11yOn": "{{slot}}, on",
     "a11yOff": "{{slot}}, off",
     "saveError": "Couldn't save. Please try again.",
-    "loadError": "Couldn't load your preferred times."
+    "loadError": "Couldn't load your preferred times.",
+    "autoAssign": {
+      "title": "Assign me directly when I'm the only dedicated agent",
+      "helper": "If you're the only dedicated agent for a store and time, scheduled orders go straight to you instead of arriving as an offer. With two or more dedicated agents, everyone gets an offer.",
+      "toastOn": "Direct assignment turned on",
+      "toastOff": "Direct assignment turned off"
+    }
   },
   "buyerProtection": {
     "badge": "Delivery confirmed by you",
@@ -9528,9 +9601,11 @@
     "breadcrumbExports": "Exports",
     "seoTitle": "Exports from {{place}} | Rendasua",
     "seoTitleUnknown": "Exports | Rendasua",
-    "seoDescription": "{{count}} products exported from {{place}} by {{businesses}} businesses to {{markets}}. Browse and send interest, no account needed.",
+    "seoDescription": "{{count}} products exported from {{place}} by {{businesses}} to {{markets}}. Browse and send interest, no account needed.",
     "seoMarkets": "{{count}} market",
     "seoMarkets_plural": "{{count}} markets",
+    "seoBusinesses": "{{count}} business",
+    "seoBusinesses_plural": "{{count}} businesses",
     "loading": "Loading exports…",
     "loadError": "We couldn’t load these exports. Try again in a moment.",
     "pickCountry": "Choose a country",

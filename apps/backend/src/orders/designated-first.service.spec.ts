@@ -41,7 +41,7 @@ const order = (over: Partial<DesignatedOrder> = {}): DesignatedOrder => ({
 });
 
 function setup(cfg: Partial<typeof DEFAULT_DEDICATED_AGENTS_CONFIG> = {}) {
-  const config = { ...DEFAULT_DEDICATED_AGENTS_CONFIG, enabled: true, designatedFirstEnabled: true, ...cfg };
+  const config = { ...DEFAULT_DEDICATED_AGENTS_CONFIG, enabled: true, ...cfg };
   const mutations: Array<{ q: string; v: any }> = [];
   const hasura = {
     executeQuery: jest.fn(async (q: string) => {
@@ -80,7 +80,7 @@ function setup(cfg: Partial<typeof DEFAULT_DEDICATED_AGENTS_CONFIG> = {}) {
   };
   const coverage = {
     resolveSlot: jest.fn(async () => ({ slotKey: 'morning', date: '2026-11-10', startTime: '09:00', endTime: '11:00', timeZone: 'Africa/Douala' })),
-    evaluate: jest.fn(async () => ({ eligible: [{ agentId: 'a1', userId: 'u1', isInternal: false, assignmentId: 'as1' }] })),
+    evaluate: jest.fn(async () => ({ eligible: [{ agentId: 'a1', userId: 'u1', isInternal: false, autoAssign: false, assignmentId: 'as1' }] })),
   };
   const notifications = {
     sendOrderOfferPush: jest.fn(async () => undefined),
@@ -240,7 +240,7 @@ describe('DesignatedFirstService', () => {
   });
 
   it('auto-assigns the only internal agent, and offers if that claim fails or the user is missing', async () => {
-    const internal = [{ agentId: 'a1', userId: 'u1', isInternal: true, assignmentId: 'as1' }];
+    const internal = [{ agentId: 'a1', userId: 'u1', isInternal: true, autoAssign: false, assignmentId: 'as1' }];
     const assigned = setup();
     assigned.coverage.evaluate.mockResolvedValue({ eligible: internal });
     jest.spyOn(assigned.service, 'load').mockResolvedValue({ order: order(), offers: [] });
@@ -273,8 +273,41 @@ describe('DesignatedFirstService', () => {
     expect(noUser.claimOrderForAgent).not.toHaveBeenCalled();
   });
 
-  it('is dark when the flag is off, and skipped once the gate passed', async () => {
-    const off = setup({ designatedFirstEnabled: false });
+  it('offers an order that was never stamped with a coverage slot (no coverage_slot_key needed)', async () => {
+    const t = setup();
+    jest.spyOn(t.service, 'load').mockResolvedValue({ order: order({ coverage_slot_key: null }), offers: [] });
+    expect(await t.service.offerAtReady('o1', NOW)).toEqual({ kind: 'offered', agentIds: ['a1'] });
+  });
+
+  it('auto-assigns a sole independent agent only when they opted in', async () => {
+    const solo = (autoAssign: boolean) => [{ agentId: 'a1', userId: 'u1', isInternal: false, autoAssign, assignmentId: 'as1' }];
+    const optedIn = setup();
+    optedIn.coverage.evaluate.mockResolvedValue({ eligible: solo(true) });
+    jest.spyOn(optedIn.service, 'load').mockResolvedValue({ order: order(), offers: [] });
+    expect(await optedIn.service.offerAtReady('o1', NOW)).toEqual({ kind: 'auto_assigned', agentId: 'a1' });
+
+    const optedOut = setup();
+    optedOut.coverage.evaluate.mockResolvedValue({ eligible: solo(false) });
+    jest.spyOn(optedOut.service, 'load').mockResolvedValue({ order: order(), offers: [] });
+    expect(await optedOut.service.offerAtReady('o1', NOW)).toEqual({ kind: 'offered', agentIds: ['a1'] });
+    expect(optedOut.claimOrderForAgent).not.toHaveBeenCalled();
+  });
+
+  it('offers every eligible dedicated agent when there are two, even if one opted in', async () => {
+    const t = setup();
+    t.coverage.evaluate.mockResolvedValue({
+      eligible: [
+        { agentId: 'a1', userId: 'u1', isInternal: true, autoAssign: true, assignmentId: 'as1' },
+        { agentId: 'a2', userId: 'u2', isInternal: false, autoAssign: false, assignmentId: 'as2' },
+      ],
+    });
+    jest.spyOn(t.service, 'load').mockResolvedValue({ order: order(), offers: [] });
+    expect(await t.service.offerAtReady('o1', NOW)).toEqual({ kind: 'offered', agentIds: ['a1', 'a2'] });
+    expect(t.claimOrderForAgent).not.toHaveBeenCalled();
+  });
+
+  it('is skipped when dedicated agents are off, and once the gate passed', async () => {
+    const off = setup({ enabled: false });
     jest.spyOn(off.service, 'load').mockResolvedValue({ order: order(), offers: [] });
     expect(await off.service.offerAtReady('o1', NOW)).toEqual({ kind: 'skipped', reason: 'flag_off' });
     const late = setup();
@@ -794,8 +827,8 @@ describe('DesignatedFirstService', () => {
     expect(refresh?.q).not.toMatch(/status: \{ _in: \[[^\]]*declined/);
   });
 
-  it('ensure works when designated_first is off but dedicated agents are on', async () => {
-    const t = setup({ designatedFirstEnabled: false });
+  it('ensure works for an order with no dispatch mode yet', async () => {
+    const t = setup();
     jest.spyOn(t.service, 'load').mockResolvedValue({
       order: order({ dispatch_mode: null }),
       offers: [],

@@ -70,6 +70,8 @@ insert_permissions:
         - max_rental_hours
         - units_available
         - is_active
+        - pickup_window_hours
+        - return_buffer_hours
 select_permissions:
   - role: anonymous
     permission:
@@ -92,6 +94,8 @@ select_permissions:
         - deleted_at
         - created_at
         - updated_at
+        - pickup_window_hours
+        - return_buffer_hours
       filter:
         _and:
           - moderation_status:
@@ -139,6 +143,8 @@ select_permissions:
         - ai_reviewed_at
         - ai_review_version
         - moderation_source
+        - pickup_window_hours
+        - return_buffer_hours
       filter:
         rental_item:
           business:
@@ -166,6 +172,8 @@ select_permissions:
         - deleted_at
         - created_at
         - updated_at
+        - pickup_window_hours
+        - return_buffer_hours
       filter:
         _and:
           - moderation_status:
@@ -203,6 +211,8 @@ update_permissions:
         - units_available
         - is_active
         - deleted_at
+        - pickup_window_hours
+        - return_buffer_hours
       filter:
         rental_item:
           business:

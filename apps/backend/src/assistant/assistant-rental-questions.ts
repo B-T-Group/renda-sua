@@ -48,21 +48,64 @@ export function rentalArea(listing: ListingFacts): string | null {
   return city || state || null;
 }
 
-export function rentalAnswerGrounded(listing: ListingFacts, topic: RentalQuestionTopic): boolean {
+/** Effective pickup window and return grace; null when the listing is unknown. */
+export type RentalBufferFacts = { pickupWindowHours: number; returnBufferHours: number } | null | undefined;
+
+export function rentalAnswerGrounded(
+  listing: ListingFacts,
+  topic: RentalQuestionTopic,
+  buffers?: RentalBufferFacts
+): boolean {
   if (topic === 'deposit') return hasDeposit(listing);
   if (topic === 'price') return hasAmount(listing.base_price_per_day) || hasAmount(listing.base_price_per_hour);
-  if (topic === 'pickup') return Boolean(rentalArea(listing)) || hasText(listing.pickup_instructions);
-  if (topic === 'return') return hasText(listing.dropoff_instructions);
+  if (topic === 'pickup') return Boolean(rentalArea(listing)) || hasText(listing.pickup_instructions) || buffers != null;
+  if (topic === 'return') return hasText(listing.dropoff_instructions) || buffers != null;
   if (topic === 'hours') return listing.min_rental_hours != null || listing.max_rental_hours != null;
   return hasText(listing.rental_item?.description);
 }
 
 /** Exact reply when the area answers pickup, or when the asked field is empty. */
-export function rentalQuestionSay(listing: ListingFacts, topic: RentalQuestionTopic, locale: string): string | null {
+export function rentalQuestionSay(
+  listing: ListingFacts,
+  topic: RentalQuestionTopic,
+  locale: string,
+  buffers?: RentalBufferFacts
+): string | null {
   const fr = locale.toLowerCase().startsWith('fr');
-  if (topic === 'pickup') return pickupSay(listing, fr);
+  if (topic === 'pickup') return withPickupWindow(pickupSay(listing, fr), listing, buffers, fr);
+  if (topic === 'return' && buffers && !hasText(listing.dropoff_instructions)) return returnGraceSay(buffers.returnBufferHours, fr, Number(listing.base_price_per_hour) > 0);
   if (topic === 'other' || topic === 'price') return null;
-  return rentalAnswerGrounded(listing, topic) ? null : emptyFieldReply(fr);
+  return rentalAnswerGrounded(listing, topic, buffers) ? null : emptyFieldReply(fr);
+}
+
+function withPickupWindow(say: string | null, listing: ListingFacts, buffers: RentalBufferFacts, fr: boolean): string | null {
+  if (!buffers) return say;
+  const window = pickupWindowSay(buffers.pickupWindowHours, fr);
+  if (say && say !== emptyFieldReply(fr)) return `${say} ${window}`;
+  return hasText(listing.pickup_instructions) && !say ? null : window;
+}
+
+function pickupWindowSay(hours: number, fr: boolean): string {
+  return fr
+    ? `Démarrez la location dans les ${hours}\u00A0h suivant l’heure de début réservée, sinon la réservation est annulée.`
+    : `Start the rental within ${hours} hours of the booked start time, or the booking is cancelled.`;
+}
+
+function returnGraceSay(hours: number, fr: boolean, lateFees: boolean): string {
+  if (hours <= 0) {
+    if (!lateFees) return fr ? 'Retournez l’article à l’heure de fin.' : 'Return the item by the end time.';
+    return fr
+      ? "Retournez l’article à l’heure de fin. Des frais horaires s’appliquent après."
+      : 'Return the item by the end time. Hourly late fees apply after that.';
+  }
+  if (!lateFees) {
+    return fr
+      ? `Vous avez ${hours}\u00A0h après l’heure de fin pour retourner l’article.`
+      : `You have ${hours} hours after the end time to return the item.`;
+  }
+  return fr
+    ? `Vous avez ${hours}\u00A0h après l’heure de fin pour retourner l’article sans frais de retard. Des frais horaires s’appliquent ensuite.`
+    : `You have ${hours} hours after the end time to return the item with no late fee. Hourly late fees apply after that.`;
 }
 
 function hasDeposit(listing: ListingFacts): boolean {

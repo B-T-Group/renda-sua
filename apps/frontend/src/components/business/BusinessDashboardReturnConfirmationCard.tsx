@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { BusinessReturnConfirmationRow } from '../../hooks/useRentalApi';
 import { buildReturnCardModel } from '../../utils/dashboardReturnConfirmations';
 import { RentalItemThumb } from './RentalItemThumb';
+import { ReportedReturnTimingChip } from '../rentals/ReturnGraceNotice';
 
 export function BusinessDashboardReturnConfirmationCard({
   row,
@@ -58,6 +59,7 @@ export function BusinessDashboardReturnConfirmationCard({
           <Typography variant="body2" color="text.secondary">
             {t('business.dashboard.rentalReturns.reported', 'Renter reported the return · {{time}}', { time: model.reportedStamp })}
           </Typography>
+          <ReportedReturnTimingChip booking={row} timeZone={model.timeZone} />
         </Box>
       </Box>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ flexShrink: 0 }}>

@@ -397,6 +397,7 @@ function toCard(
     city: hit.listing.business_location?.address?.city || '',
     inspection: hit.inspection_enabled === true,
     catalog,
+    currentlyOut: !range && hit.hasOngoingRental === true,
   };
 }
 

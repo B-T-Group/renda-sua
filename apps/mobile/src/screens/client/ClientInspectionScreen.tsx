@@ -34,6 +34,7 @@ import {
 } from '../../utils/rentals/confirmationFormat';
 import { startMoney, startMoneyLines } from '../../utils/rentals/startMoney';
 import { CORRECTION_REASON_CODES, allUnitsReviewed, classifyInspectionError, damageRail, returnHasDamage } from '../../utils/rentals/rentalInspection';
+import { pickupDeadlineOf } from '../../utils/rentals/rentalBuffers';
 
 type Route = RouteProp<ClientRootStackParamList, 'ClientInspection'>;
 
@@ -276,6 +277,7 @@ export default function ClientInspectionScreen() {
           endAt={model.booking?.end_at ?? ''}
           pricingSnapshot={model.booking?.rental_pricing_snapshot}
           startOpensAt={model.booking?.start_opens_at}
+          pickupDeadlineAt={pickupDeadlineOf(model.booking)}
           pay={payAtStep}
           breakdown={breakdown}
           busy={model.busy}

@@ -32,12 +32,25 @@ interface OrderData {
   created_at: string;
   completed_at?: string | null;
   order_items?: Array<{ item_id: string; item_name: string }>;
+  assigned_agent?: {
+    user?: {
+      first_name?: string | null;
+      last_name?: string | null;
+      profile_picture_url?: string | null;
+    } | null;
+  } | null;
 }
 
 export interface OrderRatingEligibilityItem {
   id: string;
   name: string;
   rated: boolean;
+}
+
+export interface OrderRatingAgentProfile {
+  firstName: string;
+  lastName: string;
+  profilePictureUrl: string | null;
 }
 
 export interface OrderRatingEligibility {
@@ -47,6 +60,8 @@ export interface OrderRatingEligibility {
   /** When client_to_item ratings unlock; null until the order is completed. */
   itemRatingUnlocksAt: string | null;
   agentId: string | null;
+  /** Public profile of the assigned agent; only exposed to the order's client. */
+  agent: OrderRatingAgentProfile | null;
   clientId: string | null;
   items: OrderRatingEligibilityItem[];
 }
@@ -736,8 +751,19 @@ export class RatingsService {
         isComplete && isAgentRater && !hasRated('agent_to_client'),
       itemRatingUnlocksAt: unlocksAt ? unlocksAt.toISOString() : null,
       agentId: order.assigned_agent_id ?? null,
+      agent: isClientRater ? this.toAgentProfile(order) : null,
       clientId: order.client_id ?? null,
       items,
+    };
+  }
+
+  private toAgentProfile(order: OrderData): OrderRatingAgentProfile | null {
+    const user = order.assigned_agent?.user;
+    if (!user) return null;
+    return {
+      firstName: user.first_name ?? '',
+      lastName: user.last_name ?? '',
+      profilePictureUrl: user.profile_picture_url ?? null,
     };
   }
 
@@ -766,6 +792,13 @@ export class RatingsService {
           order_items {
             item_id
             item_name
+          }
+          assigned_agent {
+            user {
+              first_name
+              last_name
+              profile_picture_url
+            }
           }
         }
       }

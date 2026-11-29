@@ -11,7 +11,7 @@ import {
   type DedicatedEligibleAgent,
   type ResolvedDedicatedSlot,
 } from '../dedicated-agents/dedicated-coverage.service';
-import { isDedicatedEligibleOrder } from '../dedicated-agents/dedicated-eligibility.util';
+import { isDedicatedEligibleOrder, shouldAutoAssignSole } from '../dedicated-agents/dedicated-eligibility.util';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import {
   buildDesignatedEarlyOfferMessage,
@@ -417,9 +417,9 @@ export interface DesignatedOfferPayload {
 
 /**
  * Designated agent first (plan designated-agent-first-plan.md). Behind
- * `designated_first_enabled` (and `dedicated_agents_enabled`): a covered,
- * confirmed scheduled order is OFFERED to its designated agent(s) as soon as it
- * is ready (offer valid until the dispatch gate), instead of the soft heads-up.
+ * `dedicated_agents_enabled`: a confirmed scheduled order whose slot has eligible
+ * dedicated agents is OFFERED to them as soon as it is ready (offer valid until
+ * the dispatch gate), instead of the soft heads-up.
  * An accept assigns right away (free release until the cutoff, then reminders);
  * no answer by the gate keeps the designated agent in round 1 with nearby agents.
  * Never throws on the dispatch paths: a failure falls back to today's flow.
@@ -440,12 +440,6 @@ export class DesignatedFirstService {
     @Optional()
     private readonly siteEventsService?: SiteEventsService
   ) {}
-
-  /** Whether the designated-first flow applies to orders of this country right now. */
-  async isActive(country: string | null): Promise<boolean> {
-    const config = await this.dedicatedConfig.getConfig(country);
-    return config.enabled && config.designatedFirstEnabled;
-  }
 
   async load(orderId: string): Promise<{ order: DesignatedOrder | null; offers: DesignatedOfferRow[] }> {
     const res = await this.hasura.executeQuery<{
@@ -469,7 +463,6 @@ export class DesignatedFirstService {
       }
       const window = order.delivery_time_windows?.[0];
       if (
-        !order.coverage_slot_key ||
         !isDedicatedEligibleOrder({
           fulfillmentTiming: order.fulfillment_timing,
           hasDeliveryWindow: !!window?.slot_id && !!window?.preferred_date,
@@ -481,7 +474,7 @@ export class DesignatedFirstService {
       }
       const country = isoCountryCode(order.business_location?.address?.country);
       const config = await this.dedicatedConfig.getConfig(country);
-      if (!config.enabled || !config.designatedFirstEnabled) return { kind: 'skipped', reason: 'flag_off' };
+      if (!config.enabled) return { kind: 'skipped', reason: 'flag_off' };
       const gateAt = order.dispatch_ready_at ? new Date(order.dispatch_ready_at) : null;
       if (!gateAt || gateAt.getTime() <= now.getTime()) return { kind: 'skipped', reason: 'gate_open' };
       const slot = await this.coverage.resolveSlot({
@@ -501,8 +494,8 @@ export class DesignatedFirstService {
         return { kind: 'fallback' };
       }
       await this.stampMode(order.id, 'designated_first');
-      if (offers.length === 0 && reachable.length === 1 && reachable[0].isInternal && config.autoAssignInternal) {
-        const ok = await this.autoAssignInternal(order, slot, reachable[0], config);
+      if (offers.length === 0 && reachable.length === 1 && shouldAutoAssignSole(reachable[0], config.autoAssignInternal)) {
+        const ok = await this.autoAssignSole(order, slot, reachable[0], config);
         if (ok) return { kind: 'auto_assigned', agentId: reachable[0].agentId };
       }
       const sent = await this.sendEarlyOffers(order, slot, reachable, gateAt, config, now, offers);
@@ -1040,6 +1033,7 @@ export class DesignatedFirstService {
       userId,
       assignmentId: row.id,
       isInternal: false,
+      autoAssign: false,
       activeOrders: 0,
       outstandingDedicatedOffers: 0,
       holdAmount: 0,
@@ -1094,6 +1088,7 @@ export class DesignatedFirstService {
       agentId: money.agentId,
       userId,
       isInternal: false,
+      autoAssign: false,
       assignmentId: money.assignmentId,
       activeOrders: 0,
       outstandingDedicatedOffers: 0,
@@ -1438,7 +1433,7 @@ export class DesignatedFirstService {
     return sent.map((a) => a.agentId);
   }
 
-  private async autoAssignInternal(
+  private async autoAssignSole(
     order: DesignatedOrder,
     slot: ResolvedDedicatedSlot,
     agent: DedicatedEligibleAgent,

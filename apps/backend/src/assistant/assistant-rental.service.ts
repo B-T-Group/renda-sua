@@ -12,7 +12,6 @@ import {
   type CardWindowOffer,
 } from '../rentals/rental-card-window';
 import { RentalInspectionFlags } from '../rentals/inspection/rental-inspection-flags.service';
-import { unitsStillFree, type CapacityWindow } from '../rentals/rental-capacity';
 import { RentalSearchService, type RentalSearchHit } from '../rentals/rental-search.service';
 import { RentalsService, type PublicRentalListingRow } from '../rentals/rentals.service';
 import { emitServerSiteEvent } from '../site-events/server-site-events.helper';
@@ -36,7 +35,7 @@ import {
   presentRentalSearch,
 } from './assistant-rental-present';
 import { quoteDayTotal, quoteHourlyWindow } from './assistant-rental-quote';
-import { rentalAnswerGrounded, rentalQuestionSay, rentalQuestionTopic } from './assistant-rental-questions';
+import { rentalAnswerGrounded, rentalQuestionSay, rentalQuestionTopic, type RentalBufferFacts } from './assistant-rental-questions';
 import { rentalSearchTerms } from './assistant-rental-query';
 import { buildZeroResultDraft, rentalDayBucket } from './assistant-rental-zero-results';
 
@@ -173,7 +172,8 @@ export class AssistantRentalService {
     const allow = await this.inspectionFlags.allowSelfBooking(country);
     const ref = refFor(call, listing.id);
     const window = await this.search.cardWindow(listingCountryCode(listing, country), readLatestCardEndAt(listing));
-    const presented = withQuestionSay(call, listing, presentRentalDetails({
+    const buffers = await this.bufferFacts(listing.id);
+    const presented = withQuestionSay(call, listing, buffers, presentRentalDetails({
       listing,
       locale,
       signedIn: !!call.identity.userId,
@@ -182,8 +182,18 @@ export class AssistantRentalService {
       ref,
       window,
     }));
-    this.emitQuestion(call, listing);
+    this.emitQuestion(call, listing, buffers);
     return presented;
+  }
+
+  private async bufferFacts(listingId: string): Promise<RentalBufferFacts> {
+    if (!this.rentals.listingBufferHours) return null;
+    try {
+      return await this.rentals.listingBufferHours(listingId);
+    } catch (error: any) {
+      this.logger.warn(`rental buffer facts ${listingId}: ${error?.message ?? error}`);
+      return null;
+    }
   }
 
   private async quote(call: AssistantRentalCall): Promise<AssistantToolResult> {
@@ -378,23 +388,10 @@ export class AssistantRentalService {
   }
 
   private async unitsFree(listing: PublicRentalListingRow, range: { startDate: string; endDate: string }): Promise<number> {
-    const windows = await this.windows(listing.id, range.startDate, range.endDate);
-    const startMs = Date.parse(`${range.startDate}T00:00:00.000Z`);
-    const endMs = Date.parse(`${range.endDate}T00:00:00.000Z`);
-    const ok = unitsStillFree(listing.units_available, windows, startMs, endMs, 1);
-    return ok ? listing.units_available : 0;
-  }
-
-  private async windows(id: string, start: string, end: string): Promise<CapacityWindow[]> {
-    const res = await this.hasura.executeQuery<{ rental_booking_windows: Array<{ start_at: string; end_at: string; rental_booking?: { units_booked?: number } }> }>(
-      WINDOWS,
-      { id, start: `${start}T00:00:00.000Z`, end: `${end}T00:00:00.000Z`, now: new Date().toISOString() }
-    );
-    return (res.rental_booking_windows ?? []).map((row) => ({
-      startMs: Date.parse(row.start_at),
-      endMs: Date.parse(row.end_at),
-      units: Math.max(1, Number(row.rental_booking?.units_booked) || 1),
-    }));
+    const start = new Date(`${range.startDate}T00:00:00.000Z`);
+    const end = new Date(`${range.endDate}T00:00:00.000Z`);
+    const free = await this.rentals.unitsFreeForRange(listing.id, listing.units_available, start, end);
+    return free >= 1 ? listing.units_available : 0;
   }
 
   private rangeFrom(call: AssistantRentalCall, zone: string): ResolvedRentalRange | null {
@@ -610,9 +607,9 @@ export class AssistantRentalService {
     });
   }
 
-  private emitQuestion(call: AssistantRentalCall, listing: PublicRentalListingRow): void {
+  private emitQuestion(call: AssistantRentalCall, listing: PublicRentalListingRow, buffers?: RentalBufferFacts): void {
     const topic = call.name === 'quote_rental' ? 'price' : rentalQuestionTopic(call.turn?.userText || '');
-    const grounded = rentalAnswerGrounded(listing, topic);
+    const grounded = rentalAnswerGrounded(listing, topic, buffers);
     emitServerSiteEvent(this.siteEvents, 'assistant.rental.question', {
       intent: 'question',
       channel: call.turn?.channel || 'app',
@@ -846,11 +843,12 @@ function filterPrice(hits: RentalSearchHit[], max?: number) {
 function withQuestionSay(
   call: AssistantRentalCall,
   listing: PublicRentalListingRow,
+  buffers: RentalBufferFacts,
   presented: AssistantToolResult,
 ): AssistantToolResult {
   const locale = call.locale === 'fr' ? 'fr' : 'en';
   const topic = call.name === 'quote_rental' ? 'price' : rentalQuestionTopic(call.turn?.userText || '');
-  const say = rentalQuestionSay(listing, topic, locale);
+  const say = rentalQuestionSay(listing, topic, locale, buffers);
   return say ? { ...presented, content: mergeSay(presented.content, say) } : presented;
 }
 
@@ -1000,24 +998,6 @@ function quoteTool(): Tool {
     },
   };
 }
-
-const WINDOWS = `
-  query AssistantRentalWindows($id: uuid!, $start: timestamptz!, $end: timestamptz!, $now: timestamptz!) {
-    rental_booking_windows(
-      where: {
-        start_at: { _lt: $end }
-        end_at: { _gt: $start }
-        rental_booking: {
-          rental_location_listing_id: { _eq: $id }
-          _or: [
-            { status: { _in: [reserved, confirmed, active, awaiting_return] } }
-            { _and: [{ status: { _eq: proposed } }, { contract_expires_at: { _gt: $now } }] }
-          ]
-        }
-      }
-    ) { start_at end_at rental_booking { units_booked } }
-  }
-`;
 
 const INSERT_ZERO = `
   mutation InsertAssistantRentalZero($object: assistant_rental_zero_results_insert_input!) {

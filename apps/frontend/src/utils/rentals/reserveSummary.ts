@@ -24,7 +24,13 @@ export interface ReserveSummaryInput {
   mode: ReserveMode;
   windows: ReserveWindow[];
   quote: ReserveQuote | null;
-  booking?: { reservation_fee_amount?: number | string | null; inspection_policy_version?: number | null } | null;
+  booking?: {
+    reservation_fee_amount?: number | string | null;
+    inspection_policy_version?: number | null;
+    /** Frozen at accept; null on legacy bookings. */
+    pickup_window_hours?: number | null;
+    return_buffer_hours?: number | null;
+  } | null;
   listingZone?: string | null;
   country?: string | null;
   placeName?: string | null;
@@ -58,6 +64,8 @@ export interface ReserveSummary {
   /** "Reservation fee · 150 FCFA" box (fee mode) or "Nothing to pay today" box. */
   box: { kind: 'fee' | 'free'; title: string; lines: Array<{ icon: 'check' | 'refund' | 'warn' | 'card'; text: string; warn?: boolean }> };
   cancelLine: string;
+  /** The one short rule shown beside the Details link in the sticky footer. */
+  detailsLine: string;
   footer: { today: ReserveFooterLine; pickup: ReserveFooterLine };
   button: string;
 }
@@ -139,6 +147,35 @@ export function reserveZone(input: Pick<ReserveSummaryInput, 'listingZone' | 'co
   return input.listingZone || confirmationTimeZone(input.country, input.quote?.currency);
 }
 
+function pickupHours(input: ReserveSummaryInput): number | null {
+  const hours = input.booking?.pickup_window_hours;
+  return hours == null ? null : Number(hours);
+}
+
+/** "2h return grace included" under Dates when the booking carries a return buffer. */
+function graceSub(input: ReserveSummaryInput): string | undefined {
+  if (pickupHours(input) == null) return undefined;
+  const hours = Number(input.booking?.return_buffer_hours) || 0;
+  return hours > 0 ? input.t('rentals.reserve.graceIncluded', '{{hours}}h return grace included', { hours: String(hours) }) : undefined;
+}
+
+function feeKeptText(input: ReserveSummaryInput): string {
+  const hours = pickupHours(input);
+  if (hours == null) return input.t('rentals.reserve.feeKept', 'Kept by the business if you don’t come to pick up.');
+  return input.t(
+    'rentals.reserve.feeKeptWindow',
+    'Pick up within {{hours}}h of start time, or the reservation is cancelled and the fee is kept by the business.',
+    { hours: String(hours) }
+  );
+}
+
+function freePickupLine(input: ReserveSummaryInput): ReserveSummary['box']['lines'] {
+  const hours = pickupHours(input);
+  if (hours == null) return [];
+  const text = input.t('rentals.reserve.freePickupWindow', 'Pick up within {{hours}}h of start time so your reservation isn’t cancelled.', { hours: String(hours) });
+  return [{ icon: 'warn', warn: true, text }];
+}
+
 export function buildReserveSummary(input: ReserveSummaryInput): ReserveSummary {
   const { t, language, quote } = input;
   const currency = quote?.currency ?? 'XAF';
@@ -154,7 +191,7 @@ export function buildReserveSummary(input: ReserveSummaryInput): ReserveSummary 
   const rows: ReserveRow[] = [];
   if (first && last) {
     if (input.windows.length === 1) {
-      rows.push({ key: 'dates', icon: 'calendar', label: t('rentals.reserve.dates', 'Dates'), value: windowLabel(first, language, zone) });
+      rows.push({ key: 'dates', icon: 'calendar', label: t('rentals.reserve.dates', 'Dates'), value: windowLabel(first, language, zone), sub: graceSub(input) });
     } else {
       input.windows.forEach((w, i) =>
         rows.push({
@@ -213,23 +250,28 @@ export function buildReserveSummary(input: ReserveSummaryInput): ReserveSummary 
           lines: [
             { icon: 'check', text: t('rentals.reserve.feeCounts', 'Counts toward your total · Pay at pickup {{due}}, after you check the item.', { due: money(due) }) },
             { icon: 'refund', text: t('rentals.reserve.feeRefunded', 'Refunded if you cancel before {{day}}, or if the business cancels or the item doesn’t match.', { day: startDay }) },
-            { icon: 'warn', warn: true, text: t('rentals.reserve.feeKept', 'Kept by the business if you don’t come to pick up.') },
+            { icon: 'warn', warn: true, text: feeKeptText(input) },
             ...(cardLine ? [cardLine] : []),
           ],
         }
       : {
           kind: 'free',
           title: t('rentals.reserve.nothingTitle', 'Nothing to pay today'),
-          lines: [cardLine ?? { icon: 'check', text: t('rentals.reserve.nothingBody', 'You pay at the shop, after you’ve seen the item and it matches the photos.') }],
+          lines: [
+            cardLine ?? { icon: 'check', text: t('rentals.reserve.nothingBody', 'You pay at the shop, after you’ve seen the item and it matches the photos.') },
+            ...freePickupLine(input),
+          ],
         };
+  const cancelLine =
+    input.mode === 'fee' && first
+      ? t('rentals.reserve.freeCancelUntil', 'Free cancellation until {{day}} · {{deadline}}', { day: dayBefore(first.start_at, language), deadline: dayEndDeadline(language, zone) })
+      : '';
   const rail = card ? t('rentals.reserve.railCard', 'Card') : t('rentals.reserve.railMomo', 'Mobile Money');
   return {
     rows,
     box,
-    cancelLine:
-      input.mode === 'fee' && first
-        ? t('rentals.reserve.freeCancelUntil', 'Free cancellation until {{day}} · {{deadline}}', { day: dayBefore(first.start_at, language), deadline: dayEndDeadline(language, zone) })
-        : '',
+    cancelLine,
+    detailsLine: cancelLine || t('rentals.reserve.detailsLineFree', 'Nothing is charged until you’ve seen the item'),
     footer: {
       today: {
         title: t('rentals.reserve.payToday', 'Pay today'),
@@ -238,7 +280,7 @@ export function buildReserveSummary(input: ReserveSummaryInput): ReserveSummary 
       },
       pickup: {
         title: t('rentals.reserve.payAtPickup', 'Pay at pickup'),
-        sub: pickupSub({ deposit, fee: input.mode === 'fee', money, t }),
+        sub: pickupSub({ deposit, money, t }),
         amount: money(due),
       },
     },
@@ -249,10 +291,8 @@ export function buildReserveSummary(input: ReserveSummaryInput): ReserveSummary 
   };
 }
 
-function pickupSub(p: { deposit: number; fee: boolean; money: (n: number) => string; t: Translate }): string {
-  const base = p.fee
-    ? p.t('rentals.reserve.payAtPickupFeeSub', 'After you check the item · fee already deducted')
-    : p.t('rentals.reserve.payAtPickupSub', 'After you check the item');
+function pickupSub(p: { deposit: number; money: (n: number) => string; t: Translate }): string {
+  const base = p.t('rentals.reserve.payAtPickupSub', 'After you check the item');
   if (p.deposit <= 0) return base;
   return `${base} · ${p.t('rentals.reserve.plusDeposit', '+ {{deposit}} deposit hold', { deposit: p.money(p.deposit) })}`;
 }

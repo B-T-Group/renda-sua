@@ -8,6 +8,7 @@ export interface ReturnCardModel {
   renterName: string;
   place: string;
   reportedStamp: string;
+  timeZone: string;
 }
 
 /** Rows the business still has to confirm, oldest report first. */
@@ -32,5 +33,6 @@ export function buildReturnCardModel(row: BusinessReturnConfirmationRow, languag
     renterName: [user?.first_name, user?.last_name].filter(Boolean).join(' '),
     place: listing.business_location?.name?.trim() || '',
     reportedStamp: formatReturnStamp(row.renter_reported_returned_at, language, zone),
+    timeZone: zone,
   };
 }
