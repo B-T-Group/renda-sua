@@ -27,6 +27,8 @@ import { requestWindowIso } from '../../utils/rentals/rentalSearchPreset';
 import { formatRequestAmount } from '../../utils/rentals/rentalRequestFormat';
 import { fromHourlyPrice, pickerLang } from '../../utils/rentals/dayHoursCopy';
 import { withRateUnit } from '../../utils/rentals/moneyRateUnit';
+import { ListingBufferPolicy } from '../../components/rentals/ListingBufferPolicy';
+import { bufferedCardEnd } from '../../utils/rentals/rentalBuffers';
 
 type RequestRoute = { RentalRequest: RentalRequestParams };
 
@@ -39,7 +41,7 @@ export default function RentalRequestScreen() {
   const { auth } = useStore();
   const { flags } = useClientFlags();
   const listingId = route.params?.listingId;
-  const { listing, bookedWindows, loading, error, refetch } = useRentalListingDetail(listingId);
+  const { listing, bookedWindows, buffers, loading, error, refetch } = useRentalListingDetail(listingId);
   const dates = useRentalRequestDates(
     listing,
     route.params?.startDate,
@@ -56,7 +58,7 @@ export default function RentalRequestScreen() {
   });
   const guardOn = flags.rentals_card_window_guard_enabled;
   const cardOn = listing?.payment_rail === 'stripe';
-  const latest = guardOn ? effectiveCardEnd(listing, cardOn) : null;
+  const latest = guardOn ? bufferedCardEnd(effectiveCardEnd(listing, cardOn), buffers) : null;
   const endIso = selectionEndIso(picker.rows ?? dates.presetSelections);
   const unfit = cardEndMisses(endIso, latest);
   const zone = listing?.timezone || dates.timeZone || 'Africa/Douala';
@@ -106,6 +108,7 @@ export default function RentalRequestScreen() {
         style={styles.fill}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
+        <ListingBufferPolicy buffers={buffers} hourlyLateFees={Number(listing?.base_price_per_hour) > 0} />
         <RentalSlotPicker
           key={selectionKey}
           listingId={listing.id}

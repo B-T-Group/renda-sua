@@ -27,6 +27,7 @@ import {
 } from '../../utils/rentals/earlyReturn';
 import { BusinessDeclineBanner } from '../../components/rentals/DeclinePickupScreens';
 import { RentalPhaseBanner } from '../../components/rentals/RentalPhaseBanner';
+import { MerchantEarningsCard } from '../../components/rentals/MerchantEarningsCard';
 import { useClientFlags } from '../../contexts/ClientFlagsContext';
 import { InspectionTimeline } from '../../components/rentals/inspection/InspectionTimeline';
 import { PickupDayCallout } from '../../components/rentals/inspection/PickupPhotoChrome';
@@ -59,6 +60,8 @@ import {
   formatConfirmationMoney,
 } from '../../utils/rentals/confirmationFormat';
 import { reservationFee } from '../../utils/rentals/reservationFee';
+import { pickupDeadlineOf } from '../../utils/rentals/rentalBuffers';
+import { ReportedReturnTimingChip, ReturnGraceNotice } from '../../components/rentals/ReturnGraceNotice';
 import { formatStoredPhone } from '../../utils/phoneLoginUsername';
 import { formatReturnStamp } from '../../utils/rentals/renterReturnPhase';
 import {
@@ -294,6 +297,7 @@ export default function BusinessRentalBookingDetailScreen() {
     startOpensAt: booking.start_opens_at,
     timeZone: listingZone,
     started: booking.status === 'active' || Boolean(booking.actual_start_at),
+    pickupDeadlineAt: pickupDeadlineOf(booking),
   });
   const pickupDay = formatZonedDay(booking.start_at, BOOKING_CLOCK, i18n.language);
   const feeAmount = reservationFee(booking);
@@ -543,6 +547,13 @@ export default function BusinessRentalBookingDetailScreen() {
             <Text style={{ color: colors.text.secondary }}>{client.email}</Text>
           ) : null}
         </View>
+
+        {booking.merchant_earnings ? <MerchantEarningsCard earnings={booking.merchant_earnings} /> : null}
+
+        <ReturnGraceNotice booking={booking} timeZone={listingZone} />
+        {showRenterReport && booking.renter_reported_returned_at ? (
+          <ReportedReturnTimingChip booking={booking} timeZone={listingZone} />
+        ) : null}
 
         {earlyPending && booking.renter_reported_returned_at ? (
           <View>

@@ -61,25 +61,51 @@ export function reservedUnpaidDue(input: {
   pickupInspectionPending: boolean;
   /** The renter flagged the pickup check and the business hasn't fixed it: expire anyway (mockup 07). */
   pickupCheckFlagged?: boolean;
+  /** Frozen pickup deadline (frozen at accept), listing wall clock. */
+  pickupDeadlineAt?: Date | null;
 }): boolean {
   if (Number.isNaN(input.startAt.getTime())) return false;
   if (input.policyVersion != null && input.pickupInspectionPending && !input.pickupCheckFlagged) return false;
-  const deadline = endOfStartDay(input.startAt, input.timeZone);
+  const frozen = !input.pickupCheckFlagged ? validDate(input.pickupDeadlineAt) : null;
+  const deadline = frozen ?? endOfStartDay(input.startAt, input.timeZone);
   if (Number.isNaN(deadline.getTime())) return false;
   return wallNow(input.now, input.timeZone).getTime() >= deadline.getTime();
 }
 
-/** Confirmed, never started, and the listing clock has reached end_at. */
+/**
+ * Confirmed, never started, and the listing clock has reached the frozen pickup
+ * deadline (else end_at). An open pickup inspection holds the cutoff at end_at.
+ */
 export function isNoShow(input: {
   status: string;
   actualStartAt: string | null | undefined;
   endAt: Date;
   now: Date;
   timeZone: string;
+  pickupDeadlineAt?: Date | null;
+  pickupInspectionPending?: boolean;
 }): boolean {
   if (input.status !== 'confirmed' || input.actualStartAt) return false;
-  if (Number.isNaN(input.endAt.getTime())) return false;
-  return wallNow(input.now, input.timeZone).getTime() >= input.endAt.getTime();
+  const cutoff = noShowCutoff(input);
+  if (Number.isNaN(cutoff.getTime())) return false;
+  return wallNow(input.now, input.timeZone).getTime() >= cutoff.getTime();
+}
+
+function noShowCutoff(input: { endAt: Date; pickupDeadlineAt?: Date | null; pickupInspectionPending?: boolean }): Date {
+  const frozen = input.pickupInspectionPending ? null : validDate(input.pickupDeadlineAt);
+  return frozen ?? input.endAt;
+}
+
+/** True once a deadline was frozen and the listing clock is within `leadMs` before it. */
+export function pickupClosingSoon(deadline: Date | null | undefined, now: Date, timeZone: string, leadMs: number): boolean {
+  const at = validDate(deadline);
+  if (!at) return false;
+  const wall = wallNow(now, timeZone).getTime();
+  return wall >= at.getTime() - leadMs && wall < at.getTime();
+}
+
+function validDate(value: Date | null | undefined): Date | null {
+  return value && !Number.isNaN(value.getTime()) ? value : null;
 }
 
 /** True when today on the listing clock is the stored start date. */

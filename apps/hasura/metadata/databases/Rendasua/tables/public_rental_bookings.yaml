@@ -87,6 +87,9 @@ select_permissions:
         - reservation_fee_settled_at
         - created_at
         - updated_at
+        - pickup_window_hours
+        - pickup_deadline_at
+        - return_buffer_hours
       filter:
         business:
           user:
@@ -139,6 +142,9 @@ select_permissions:
         - reservation_fee_settled_at
         - created_at
         - updated_at
+        - pickup_window_hours
+        - pickup_deadline_at
+        - return_buffer_hours
       filter:
         client:
           user:

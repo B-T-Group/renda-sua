@@ -1,4 +1,5 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { NavigationContext } from '@react-navigation/native';
+import { memo, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Divider, IconButton, Text } from 'react-native-paper';
@@ -37,6 +38,10 @@ import { FoodAvailabilityChip } from '../food/FoodAvailabilityChip';
 import { LOW_STOCK_THRESHOLD } from '../../constants/stock';
 import { isFoodOrderBlocked, isFoodCatalogItem } from '../../utils/foodAvailability';
 import { formatDistanceKm } from '../../utils/formatDistanceKm';
+import { useExportViewer } from '../../hooks/useExportViewer';
+import { useExportOrderForInventory } from '../../hooks/useExportOrderForInventory';
+import { ExportOnlyBadge } from '../exports/ExportOnlyBadge';
+import { ExportDestinationsLine } from '../exports/ExportViewerNote';
 
 function formatMoney(amount: number, currency: string): string {
   try {
@@ -83,6 +88,10 @@ function InventoryCatalogCardInner({
   const { t } = useTranslation();
   const { colors, typography, borderRadius, spacing } = useTheme();
   const exportAvailable = item.item.export_available === true;
+  // I’m interested only for a destination-market viewer; origin / third markets get like + share.
+  const exportViewer = useExportViewer(item);
+  const navigation = useContext(NavigationContext);
+  const existingExportOrderId = useExportOrderForInventory(item.id, exportViewer.canSendInterest);
   const distanceKm = exportAvailable ? null : formatDistanceKm(item.distance_value);
   const defaultLabel = t('orders.variant.defaultOption', 'Default');
   const variantOptionCount = useMemo(
@@ -266,6 +275,7 @@ function InventoryCatalogCardInner({
               </Text>
             </View>
           )}
+          {exportAvailable ? <ExportOnlyBadge variant="overlay" /> : null}
           {hasMultiple ? (
             <View
               style={[
@@ -389,9 +399,10 @@ function InventoryCatalogCardInner({
               <View style={styles.priceRow}>
                 {exportAvailable ? (
                   <Text
+                    testID="export-price-on-request"
                     style={[
                       typography.subtitle2,
-                      { color: colors.text.secondary, fontWeight: '600' },
+                      { color: colors.text.primary, fontWeight: '700' },
                     ]}
                   >
                     {t(
@@ -619,15 +630,38 @@ function InventoryCatalogCardInner({
             </Text>
           </View>
         ) : null}
-        {exportAvailable || !buyDisabled ? (
+        {exportAvailable ? (
+          <ExportDestinationsLine destinations={exportViewer.destinations} max={5} />
+        ) : null}
+        {exportViewer.canSendInterest || (!exportAvailable && !buyDisabled) ? (
         <>
         <Divider style={{ marginTop: spacing.sm }} />
 
         <View style={[styles.ctaRow, { marginTop: spacing.xs }]}>
-          {exportAvailable ? (
+          {exportAvailable && existingExportOrderId ? (
             <Button
+              testID="export-view-order-cta"
               mode="contained"
-              icon="hand-wave-outline"
+              icon="clipboard-text-outline"
+              onPress={() =>
+                (navigation as { navigate: (name: string, params?: object) => void } | undefined)?.navigate(
+                  'ClientExportOrderDetail',
+                  { orderId: existingExportOrderId }
+                )
+              }
+              buttonColor={colors.primary.main}
+              textColor={colors.primary.contrast}
+              style={{ flex: 1, minWidth: 0 }}
+              contentStyle={styles.ctaContent}
+              labelStyle={styles.ctaLabel}
+            >
+              {t('productInterest.viewOrder', 'View order details')}
+            </Button>
+          ) : exportAvailable ? (
+            <Button
+              testID="export-interest-cta"
+              mode="contained"
+              icon="hand-back-right-outline"
               onPress={() => {
                 if (onItemPress) {
                   onItemPress(item.id);
@@ -635,14 +669,14 @@ function InventoryCatalogCardInner({
                 }
                 onPrimaryPress(selectionId);
               }}
-              accessibilityLabel={t('productInterest.cta', "I'm interested")}
+              accessibilityLabel={t('productInterest.cta', 'I’m interested')}
               buttonColor={colors.primary.main}
               textColor={colors.primary.contrast}
               style={{ flex: 1, minWidth: 0 }}
               contentStyle={styles.ctaContent}
               labelStyle={styles.ctaLabel}
             >
-              {t('productInterest.cta', "I'm interested")}
+              {t('productInterest.cta', 'I’m interested')}
             </Button>
           ) : (
             <>

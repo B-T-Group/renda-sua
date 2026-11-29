@@ -73,6 +73,16 @@ import { trackDiscoveryEvent } from '../../utils/discoveryAnalytics';
 import { DashboardComposingOverlay } from '../../components/feedback/DashboardComposingOverlay';
 import { useDashboardComposingSession } from '../../hooks/useDashboardComposingSession';
 import { CatalogEmptyIllustration } from '../../components/illustrations/CatalogEmptyIllustration';
+import { ExportsFromEmptyState } from '../../components/exports/ExportsFromEmptyState';
+import {
+  ExportsDirectionSwitch,
+  type ExportsDirection,
+} from '../../components/exports/ExportsDirectionSwitch';
+import { useExportOrigins } from '../../hooks/useExportOrigins';
+import { useExportSellers } from '../../hooks/useExportSellers';
+import { ExportSellersCarousel } from '../../components/exports/ExportSellersCarousel';
+import { EXPORT_SELLERS_CAROUSEL_MAX, type ExportSellersContext } from '../../utils/exportSellers';
+import { trackExportSellerEvent } from '../../utils/exportSellersAnalytics';
 import { CatalogFeedStop } from '../../components/browse/CatalogFeedStop';
 import { CATALOG_SORT_OPTIONS } from '../../constants/catalogSortOptions';
 import { FOOD_CATEGORY_NAME } from '../../utils/foodAvailability';
@@ -203,7 +213,7 @@ export interface BrowseCatalogScreenProps {
   nearbyAgentsCount?: number;
   /** When true, catalog list + facets use authenticated GET /inventory-items (Bearer + persona). */
   inventoryRequestsWithAuth?: boolean;
-  /** Optional control rendered beside the sticky search bar (e.g. notification bell). */
+  /** Optional control rendered beside the sticky search bar (e.g. My orders and cart). */
   headerTrailing?: React.ReactNode;
   /**
    * When false, skip top safe-area inset (parent already applied it — e.g. client home
@@ -227,6 +237,12 @@ export interface BrowseCatalogScreenProps {
     | ((ctx: { foodOnly: boolean; exportOnly: boolean }) => React.ReactNode);
   /** Shop and Food open the full search screen. Omitted on the in-place catalog search. */
   onSearchBarPress?: () => void;
+  /** Exports lane: open the all-sellers list in the current Into / From context. */
+  onOpenExportSellers?: (ctx: ExportSellersContext) => void;
+  /** Exports lane: open the export-only seller page. */
+  onOpenExportSeller?: (
+    ctx: ExportSellersContext & { businessLocationId: string; name: string }
+  ) => void;
 }
 
 function BrowseCatalogScreenInner({
@@ -256,6 +272,8 @@ function BrowseCatalogScreenInner({
   categoryRequestId,
   discoveryExtra,
   onSearchBarPress,
+  onOpenExportSellers,
+  onOpenExportSeller,
 }: BrowseCatalogScreenProps) {
   const { t, i18n } = useTranslation();
   const { flags } = useClientFlags();
@@ -378,6 +396,43 @@ function BrowseCatalogScreenInner({
 
   const { origin: catalogOrigin } = useCatalogOrigin(catalogReady);
 
+  // Exports lane: Into [my market] (default, unchanged) / From [country].
+  // The origin is browse-only state: it never touches the shopping market.
+  const [exportsDirection, setExportsDirection] = useState<ExportsDirection>('into');
+  const [pickedExportOrigin, setPickedExportOrigin] = useState<string | null>(null);
+  useEffect(() => {
+    if (!forcedExportOnly) {
+      setExportsDirection('into');
+      setPickedExportOrigin(null);
+    }
+  }, [forcedExportOnly]);
+  const exportsFrom = forcedExportOnly && exportsDirection === 'from';
+  const exportOriginCountry = exportsFrom
+    ? (pickedExportOrigin ?? catalogCountryCode ?? '').trim().toUpperCase() || undefined
+    : undefined;
+  const {
+    origins: exportOrigins,
+    loading: exportOriginsLoading,
+  } = useExportOrigins(forcedExportOnly && catalogReady);
+  // Sellers carousel: same Into / From context as the grid, at most 10 cards.
+  const exportSellersCtx = useMemo<ExportSellersContext>(
+    () => ({
+      direction: exportsFrom ? 'from' : 'into',
+      marketCode: catalogCountryCode?.trim().toUpperCase() || null,
+      originCode: exportOriginCountry ?? null,
+    }),
+    [exportsFrom, catalogCountryCode, exportOriginCountry]
+  );
+  const {
+    sellers: exportSellers,
+    total: exportSellersTotal,
+    loading: exportSellersLoading,
+  } = useExportSellers({
+    ...exportSellersCtx,
+    limit: EXPORT_SELLERS_CAROUSEL_MAX,
+    enabled: forcedExportOnly && catalogReady,
+  });
+
   const { facetItems, facetLoading, refetchFacets } = useInventoryCatalogFacets({
     withAuth: inventoryRequestsWithAuth,
     countryCode: catalogCountryCode,
@@ -438,6 +493,7 @@ function BrowseCatalogScreenInner({
     collection: foodOnly ? undefined : catalogFilters.collection,
     food_only: foodOnly || undefined,
     export_only: exportOnly || undefined,
+    origin_country: exportOriginCountry,
     withAuth: inventoryRequestsWithAuth,
     enabled: catalogReady && !showAllRestaurants,
     includeUnavailable: discoveryOn,
@@ -496,7 +552,7 @@ function BrowseCatalogScreenInner({
 
   // Empty-result recovery (#342 §2): only when the list returned total = 0.
   useEffect(() => {
-    if (!discoveryOn || total !== 0 || loading || correction) {
+    if (!discoveryOn || total !== 0 || loading || correction || exportsFrom) {
       setRecovery(null);
       return;
     }
@@ -566,6 +622,7 @@ function BrowseCatalogScreenInner({
     catalogState,
     foodOnly,
     exportOnly,
+    exportsFrom,
   ]);
 
   // search.results_shown: once per settled result set for a search query.
@@ -1015,6 +1072,22 @@ function BrowseCatalogScreenInner({
             <MarketSwitchBanner />
           </View>
         ) : null}
+        {forcedExportOnly ? (
+          <ExportsDirectionSwitch
+            direction={exportsDirection}
+            marketCode={catalogCountryCode ?? null}
+            originCode={exportOriginCountry ?? pickedExportOrigin ?? catalogCountryCode ?? null}
+            origins={exportOrigins}
+            originsLoading={exportOriginsLoading}
+            total={!loading && debouncedSearch.length === 0 ? total : undefined}
+            sellerTotal={exportSellersLoading ? undefined : exportSellersTotal}
+            onChangeDirection={setExportsDirection}
+            onPickOrigin={(code) => {
+              setPickedExportOrigin(code);
+              setExportsDirection('from');
+            }}
+          />
+        ) : null}
         <BrowseCatalogListHeader
           scrollY={scrollY}
           theme={theme}
@@ -1029,7 +1102,38 @@ function BrowseCatalogScreenInner({
           onSeeAllHomeOrders={onSeeAllHomeOrders}
           nearbyAgentsCount={nearbyAgentsCount}
           onHeroSlidePress={onHeroSlidePress}
-          nudgeSlot={foodOnly ? undefined : <BrowseFtueNudge />}
+          nudgeSlot={foodOnly || forcedExportOnly ? undefined : <BrowseFtueNudge />}
+          exportsLane={forcedExportOnly}
+          exportsSlot={
+            forcedExportOnly ? (
+              <ExportSellersCarousel
+                sellers={exportSellers}
+                total={exportSellersTotal}
+                loading={exportSellersLoading}
+                onViewed={(shown, all) =>
+                  trackExportSellerEvent('exports_sellers_carousel_viewed', exportSellersCtx, {
+                    seller_count: shown,
+                    total: all,
+                  })
+                }
+                onPressSeller={(seller, position) => {
+                  trackExportSellerEvent('exports_seller_card_tapped', exportSellersCtx, {
+                    position,
+                    location_id: seller.business_location_id,
+                  });
+                  onOpenExportSeller?.({
+                    ...exportSellersCtx,
+                    businessLocationId: seller.business_location_id,
+                    name: seller.name,
+                  });
+                }}
+                onSeeAll={(source) => {
+                  trackExportSellerEvent('exports_sellers_more_tapped', exportSellersCtx, { source });
+                  onOpenExportSellers?.(exportSellersCtx);
+                }}
+              />
+            ) : null
+          }
           discoverySlot={
             categoryRail.items.length > 0 ? (
               <CatalogCategoryRail
@@ -1165,6 +1269,21 @@ function BrowseCatalogScreenInner({
       onToggleExportOnly,
       onClearExportOnly,
       discoveryExtra,
+      forcedExportOnly,
+      exportsDirection,
+      catalogCountryCode,
+      exportOriginCountry,
+      pickedExportOrigin,
+      exportOrigins,
+      exportOriginsLoading,
+      exportsFrom,
+      loading,
+      exportSellers,
+      exportSellersTotal,
+      exportSellersLoading,
+      exportSellersCtx,
+      onOpenExportSeller,
+      onOpenExportSellers,
     ]
   );
 
@@ -1176,8 +1295,9 @@ function BrowseCatalogScreenInner({
         .join('|'),
       homeOrdersTotalActive,
       homeOrderCtaBusyId,
+      exportSellersSig: `${exportSellersTotal}:${exportSellers.map((x) => x.business_location_id).join(',')}`,
     }),
-    [homeOrderCtaBusyId, homeOrders, homeOrdersTotalActive]
+    [homeOrderCtaBusyId, homeOrders, homeOrdersTotalActive, exportSellers, exportSellersTotal]
   );
 
   const feedRowCount = showAllRestaurants ? 0 : feedRows.length;
@@ -1276,6 +1396,10 @@ function BrowseCatalogScreenInner({
       );
     }
 
+    if (exportsFrom && debouncedSearch.length === 0) {
+      return <ExportsFromEmptyState originCode={exportOriginCountry} />;
+    }
+
     const hasFilters = userFilterCount > 0 || debouncedSearch.length > 0;
     return (
       <View style={styles.centerPad}>
@@ -1335,6 +1459,9 @@ function BrowseCatalogScreenInner({
     t,
     typography.body2,
     typography.caption,
+    exportsFrom,
+    exportOriginCountry,
+    i18n.language,
   ]);
 
   if (showComposing) {
@@ -1359,7 +1486,7 @@ function BrowseCatalogScreenInner({
           },
         ]}
       >
-        <View style={styles.searchRow}>
+        <View style={styles.searchRow} testID="catalog-search-row">
           <View style={styles.searchFlex}>
             <CatalogBrowseSearchBar
               theme={theme}

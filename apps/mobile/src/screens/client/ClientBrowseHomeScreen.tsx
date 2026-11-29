@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomOverlaySnackbar } from '../../components/feedback/BottomOverlaySnackbar';
 import { useTabBarGeometry } from '../../navigation/tabBarGeometry';
 import { BrowseCatalogScreen } from '../shared/BrowseCatalogScreen';
+import type { ExportSellersContext } from '../../utils/exportSellers';
 import ClientRentalsHomeScreen from './ClientRentalsHomeScreen';
 import { CatalogVariantPickerDialog } from '../../components/browse/CatalogVariantPickerDialog';
 import type { CatalogInventoryItem } from '../../types/inventoryCatalog';
@@ -47,6 +48,7 @@ import { selectClientHomeOrders } from '../../utils/selectClientHomeOrders';
 import { purchaseCreditShopTarget } from '../../utils/purchaseCredits';
 import { useClientHomeOrderCta } from '../../hooks/useClientHomeOrderCta';
 import type { Order } from '../../types/agent';
+import { CatalogLaneShortcut } from '../../components/browse/CatalogLaneShortcut';
 
 /** Client browse tab: catalog + navigation to item detail on the root stack. */
 function ClientBrowseHomeScreenBase() {
@@ -135,6 +137,20 @@ function ClientBrowseHomeScreenBase() {
     [rootNav]
   );
 
+  const onOpenExportSellers = useCallback(
+    (ctx: ExportSellersContext) => {
+      rootNav?.navigate('ExportSellers', ctx);
+    },
+    [rootNav]
+  );
+
+  const onOpenExportSeller = useCallback(
+    (ctx: ExportSellersContext & { businessLocationId: string; name: string }) => {
+      rootNav?.navigate('ExportSeller', ctx);
+    },
+    [rootNav]
+  );
+
   const onSeeAllStores = useCallback(() => {
     rootNav?.navigate('StoresList');
   }, [rootNav]);
@@ -172,6 +188,14 @@ function ClientBrowseHomeScreenBase() {
   const lane: HomeLane = laneFromSegment(route.params?.segment);
   const foodOnly = lane === 'food';
   const exportOnly = lane === 'exports';
+
+  const onOpenLaneOrders = useCallback(() => {
+    if (lane === 'exports') {
+      rootNav?.navigate('ClientExportOrders');
+      return;
+    }
+    tabNav.navigate('ClientOrders');
+  }, [lane, rootNav, tabNav]);
   const { items: actionsNeededItems, dismissAll } = useActionsNeeded(
     isClientAuthenticated ? 'client' : null
   );
@@ -228,6 +252,7 @@ function ClientBrowseHomeScreenBase() {
     <HomeLaneHeader
       value={lane}
       onChange={onLaneChange}
+      besideMarket={notificationBell}
       trailing={
         hideAssistantHeaderButton ? undefined : (
           <AssistantIconButton
@@ -303,10 +328,14 @@ function ClientBrowseHomeScreenBase() {
         onCollectionPress={onCollectionPress}
         onStorePress={onStorePress}
         onSeeAllStores={onSeeAllStores}
+        onOpenExportSellers={onOpenExportSellers}
+        onOpenExportSeller={onOpenExportSeller}
         headerTrailing={
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }} testID="catalog-search-trailing">
+            {isClientAuthenticated ? (
+              <CatalogLaneShortcut lane={lane} onPress={onOpenLaneOrders} />
+            ) : null}
             <HomeCartButton />
-            {notificationBell}
           </View>
         }
         discoveryExtra={({ foodOnly: foodSurface, exportOnly: exportSurface }) => (

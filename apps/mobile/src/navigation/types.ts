@@ -153,6 +153,20 @@ export type StoreDetailParams = {
   foodOnly?: boolean;
 };
 
+/** Exports seller directory: the Into / From context the list was opened from. */
+export type ExportSellersParams = {
+  direction: 'into' | 'from';
+  marketCode?: string | null;
+  originCode?: string | null;
+};
+
+/** Export-only seller page (one business location, export items only). */
+export type ExportSellerParams = ExportSellersParams & {
+  businessLocationId: string;
+  /** Shown while the header loads. */
+  name?: string;
+};
+
 export type StoresListParams = {
   partnersOnly?: boolean;
   businessId?: string;
@@ -172,6 +186,8 @@ export type GuestRootStackParamList = {
   CollectionDetail: CollectionDetailParams;
   StoresList: StoresListParams | undefined;
   StoreDetail: StoreDetailParams;
+  ExportSellers: ExportSellersParams;
+  ExportSeller: ExportSellerParams;
   Cart:
     | {
         reorderBanner?: 'business_closed' | 'address_invalid';
@@ -213,7 +229,7 @@ export type ClientMainTabParamList = {
     | undefined;
   ClientSearch: undefined;
   ClientReels: undefined;
-  ClientRentals: { segment?: 'action_needed' | 'upcoming' | 'past' } | undefined;
+  ClientRentals: { segment?: 'action_needed' | 'upcoming' | 'active' | 'past' } | undefined;
   ClientOrders: undefined;
   ClientMenu: undefined;
 };
@@ -229,6 +245,8 @@ export type ClientRootStackParamList = {
   CollectionDetail: CollectionDetailParams;
   StoresList: StoresListParams | undefined;
   StoreDetail: StoreDetailParams;
+  ExportSellers: ExportSellersParams;
+  ExportSeller: ExportSellerParams;
   PlaceOrder: PlaceOrderParams;
   Cart:
     | {
@@ -262,6 +280,9 @@ export type ClientRootStackParamList = {
   FollowingStores: undefined;
   ClientProductInterest: undefined;
   ProductInterestSuccess: undefined;
+  ClientExportOrders: undefined;
+  ClientExportOrderDetail: { orderId: string };
+  ExportOrderSubmitted: { orderId: string; bcNumber?: string };
   NotificationPreferences: undefined;
   SavedAccounts: { mode?: 'continue' | 'switch' };
   AccountManagement: undefined;
@@ -290,7 +311,7 @@ export type ClientRootStackParamList = {
   RentalReserved: { bookingId: string };
   ModifyRentalRequest: { requestId: string };
   ClientMyRentals:
-    | { notice?: 'updated'; segment?: 'action_needed' | 'upcoming' | 'past' }
+    | { notice?: 'updated'; segment?: 'action_needed' | 'upcoming' | 'active' | 'past' }
     | undefined;
   RentalBookingDetail: { bookingId: string };
   ClientInspection: { bookingId: string; stage: 'pickup' | 'return' };

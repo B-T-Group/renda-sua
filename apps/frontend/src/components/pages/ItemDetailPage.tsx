@@ -6,6 +6,8 @@ import {
   ChevronRight as ChevronRightIcon,
   Close as CloseIcon,
   Inventory2 as SpecsIcon,
+  AssignmentOutlined,
+  PanToolOutlined,
   ShoppingCart,
   Verified,
 } from '@mui/icons-material';
@@ -36,7 +38,6 @@ import {
 import { alpha } from '@mui/material/styles';
 import { useAuthGate } from '../../contexts/AuthGateContext';
 import { useAuthFunnelTracking } from '../../hooks/useAuthFunnelTracking';
-import { useSnackbar } from 'notistack';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -50,9 +51,13 @@ import { useCart } from '../../contexts/CartContext';
 import { useSessionAuth } from '../../contexts/SessionAuthContext';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { useInventoryItem } from '../../hooks/useInventoryItem';
+import { useExportViewer } from '../../hooks/useExportViewer';
+import ExportOnlyBadge from '../exports/ExportOnlyBadge';
+import ExportedToBox from '../exports/ExportedToBox';
+import ExportViewerNote from '../exports/ExportViewerNote';
 import { catalogStorePath } from '../../constants/food';
 import { useIsStripeRail } from '../../hooks/useIsStripeRail';
-import { useProductInterest } from '../../hooks/useProductInterest';
+import { useExportOrderForInventory } from '../../hooks/useExportOrderForInventory';
 import { ProductInterestDialog } from '../product-interest/ProductInterestDialog';
 import { useListingVariantSelection } from '../../hooks/useListingVariantSelection';
 import { toCartVariantId } from '../../utils/shopperVariantSelection';
@@ -475,16 +480,18 @@ export default function ItemDetailPage() {
   const trackAddToCart = useMetaAddToCartTrack();
   const [anonBuyNowOpen, setAnonBuyNowOpen] = React.useState(false);
   const [interestOpen, setInterestOpen] = React.useState(false);
-  const [interestSubmitting, setInterestSubmitting] = React.useState(false);
   const [imageLightboxOpen, setImageLightboxOpen] = React.useState(false);
   const [selectedImageIndex, setSelectedImageIndex] = React.useState(0);
   const [marketPickerOpen, setMarketPickerOpen] = React.useState(false);
   const [orderBarHeight, setOrderBarHeight] = React.useState(0);
-  const { enqueueSnackbar } = useSnackbar();
-  const { submitInterest } = useProductInterest();
   const { selectedMarket, markets, setMarket } = useMarket();
 
   const { inventoryItem, loading, error } = useInventoryItem(id || null);
+  const exportViewer = useExportViewer(inventoryItem);
+  const existingExportOrderId = useExportOrderForInventory(
+    inventoryItem?.id,
+    isAuthenticated && exportViewer.canSendInterest
+  );
   const { isStripeRail } = useIsStripeRail();
   const defaultVariantLabel = t('orders.variant.defaultOption', 'Default');
   const variantSel = useListingVariantSelection(
@@ -1321,12 +1328,9 @@ export default function ItemDetailPage() {
               {item.name}
             </Typography>
             {exportAvailable ? (
-              <Chip
-                size="small"
-                color="secondary"
-                label={t('exportCatalog.badge', 'Export')}
-                sx={{ fontWeight: 700, alignSelf: 'flex-start', mb: 1 }}
-              />
+              <Box sx={{ alignSelf: 'flex-start', mb: 1 }}>
+                <ExportOnlyBadge />
+              </Box>
             ) : null}
 
             <ItemDetailRatingSummary
@@ -1407,6 +1411,15 @@ export default function ItemDetailPage() {
                   />
                 ) : null}
               </Paper>
+            ) : exportAvailable ? (
+              <Typography
+                variant="h5"
+                color="primary.main"
+                fontWeight={700}
+                data-testid="export-price-on-request"
+              >
+                {t('productInterest.priceNotApplicable', 'Price on request')}
+              </Typography>
             ) : (
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                 {hasDeal && (
@@ -1455,7 +1468,7 @@ export default function ItemDetailPage() {
               formatCurrency={formatCurrency}
             />
 
-            {!foodAvailability ? (
+            {!foodAvailability && !exportAvailable ? (
               <ItemDetailAvailabilityCheck
                 inventoryId={inventoryItem.id}
                 itemName={item.name}
@@ -1463,10 +1476,13 @@ export default function ItemDetailPage() {
               />
             ) : null}
 
-            <ItemDetailTrustStrip
-              isVerifiedSeller={Boolean(business?.is_verified)}
-              isStripeRail={isStripeRail}
-            />
+            {/* Checkout trust copy (MoMo, buyer help) does not apply to export-only items. */}
+            {!exportAvailable ? (
+              <ItemDetailTrustStrip
+                isVerifiedSeller={Boolean(business?.is_verified)}
+                isStripeRail={isStripeRail}
+              />
+            ) : null}
 
             {location && business && (
               <Box>
@@ -1523,9 +1539,10 @@ export default function ItemDetailPage() {
               statsLoading={orderStatsLoading}
             />
 
-            <ItemDetailHowItWorks />
+            {!exportAvailable ? <ItemDetailHowItWorks /> : null}
 
             {/* Delivery Expectations Card (pre-checkout) */}
+            {!exportAvailable ? (
             <DeliveryExpectationsCard
               estimate={deliveryEstimate}
               loading={deliveryEstimateLoading}
@@ -1535,6 +1552,7 @@ export default function ItemDetailPage() {
               areaId={selectedMarket?.stateCode || undefined}
               onAreaChange={() => setMarketPickerOpen(true)}
             />
+            ) : null}
 
             {showMobileStickyOrderBar ? (
               <Typography
@@ -1613,13 +1631,42 @@ export default function ItemDetailPage() {
               </Box>
             )}
 
+            {exportAvailable ? (
+              <ExportedToBox
+                destinations={exportViewer.destinations}
+                marketCode={exportViewer.marketCode}
+              />
+            ) : null}
+
             {showOrderCtaStack ? (
               <Stack direction="column" spacing={1} sx={{ pt: 1, width: '100%', minWidth: 0 }}>
-                {exportAvailable ? (
+                {exportAvailable && !exportViewer.canSendInterest ? (
+                  <ExportViewerNote
+                    variant="pdp"
+                    role={exportViewer.role}
+                    marketCode={exportViewer.marketCode}
+                    destinations={exportViewer.destinations}
+                  />
+                ) : exportAvailable && existingExportOrderId ? (
                   <Button
                     variant="contained"
                     size="medium"
                     fullWidth
+                    startIcon={<AssignmentOutlined />}
+                    data-testid="export-view-order-cta"
+                    sx={{ bgcolor: '#0A4FB5', '&:hover': { bgcolor: '#083F91' } }}
+                    onClick={() => navigate(`/export-orders/${existingExportOrderId}`)}
+                  >
+                    {t('productInterest.viewOrder', 'View order details')}
+                  </Button>
+                ) : exportAvailable ? (
+                  <Button
+                    variant="contained"
+                    size="medium"
+                    fullWidth
+                    startIcon={<PanToolOutlined />}
+                    data-testid="export-interest-cta"
+                    sx={{ bgcolor: '#0A4FB5', '&:hover': { bgcolor: '#083F91' } }}
                     onClick={() => {
                       if (!isAuthenticated) {
                         if (flagOn) {
@@ -2040,31 +2087,9 @@ export default function ItemDetailPage() {
       />
       <ProductInterestDialog
         open={interestOpen}
+        businessInventoryId={inventoryItem.id}
         itemName={item.name}
-        submitting={interestSubmitting}
         onClose={() => setInterestOpen(false)}
-        onSubmit={async (note) => {
-          setInterestSubmitting(true);
-          try {
-            await submitInterest(inventoryItem.id, note);
-            setInterestOpen(false);
-            enqueueSnackbar(
-              t(
-                'productInterest.success',
-                'Interest sent. The seller will contact you.'
-              ),
-              { variant: 'success' }
-            );
-          } catch (e: any) {
-            enqueueSnackbar(
-              e?.response?.data?.message ||
-                t('productInterest.error', 'Could not send interest'),
-              { variant: 'error' }
-            );
-          } finally {
-            setInterestSubmitting(false);
-          }
-        }}
       />
       <AnonymousBuyNowDialog
         open={anonBuyNowOpen}

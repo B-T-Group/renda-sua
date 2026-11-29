@@ -2844,6 +2844,30 @@
       "reservationFee": {
         "label": "Ask for a reservation fee",
         "help": "{{amount}} when the renter reserves. It counts toward the total."
+      },
+      "buffers": {
+        "title": "Pickup & return rules",
+        "pickupLabel": "Pickup window (h after start)",
+        "bufferLabel": "Return grace (h after end)",
+        "defaultHours": "Default ({{hours}}h)",
+        "invalid": "Pickup window is 1–24 hours and return grace is 0–24 hours.",
+        "saved": "Rental rules saved",
+        "illustration": "Timeline: the renter picks up within {{pickup}} hours of the start, and the item is free again {{buffer}} hours after the return is due.",
+        "pickupCaption": "Pickup window",
+        "rentalCaption": "Rental",
+        "bufferCaption": "Grace & turnaround",
+        "body": "A booking not picked up in the pickup window is cancelled; a paid reservation fee stays with you. Late fees apply to hourly listings only, after the return grace. Between two rentals the item stays unavailable for the return grace, so you can receive and check it. If an earlier rental comes back late, the next pickup window starts when the item is back.",
+        "businessTitle": "All locations",
+        "businessHint": "Leave empty to use the platform default ({{pickup}}h pickup, {{buffer}}h grace).",
+        "locationHint": "Overrides the business default for this location. A listing can override it again.",
+        "listingHint": "Leave empty to use the location rule.",
+        "listingPickup": "Pickup window override (h)",
+        "listingBuffer": "Return grace override (h)",
+        "blockedUntil": "Blocked until {{time}} ({{hours}}h buffer)",
+        "pickupBy": "Pickup by {{time}}",
+        "inGrace": "In grace until {{time}}",
+        "overdue": "Overdue",
+        "freeAt": "+ {{hours}}h buffer · free at {{time}}"
       }
     },
     "orders": {
@@ -6106,7 +6130,15 @@
       "title": "Select Marketplace",
       "allStates": "All of {{name}}",
       "rentalsCount": "{{count}} rentals",
-      "itemsCount": "{{count}} items"
+      "itemsCount": "{{count}} items",
+      "a11y": {
+        "rentals": "{{formatted}} rental",
+        "rentals_plural": "{{formatted}} rentals",
+        "exports": "{{formatted}} export",
+        "exports_plural": "{{formatted}} exports",
+        "items": "{{formatted}} item",
+        "items_plural": "{{formatted}} items"
+      }
     },
     "switchBanner": {
       "title": "You appear to be in {{flag}} {{name}}",
@@ -6156,6 +6188,23 @@
     "loadMoreReviews": "Load more reviews"
   },
   "rentals": {
+    "commission": {
+      "breakdownTitle": "What you earn on this rental",
+      "subtotal": "Rental subtotal",
+      "fee": "Rendasua commission ({{rate}}%)",
+      "youReceive": "You receive",
+      "noRenterFee": "The renter pays no extra fee. The commission comes out of your payout, only when the rental is completed.",
+      "promo": "Early-adopter rate until {{date}}",
+      "rateChanged": "The commission changed. Review the new numbers, then accept again.",
+      "loadFailed": "Could not load the commission. Try again.",
+      "illustrationLabel": "Rental total split between you and Rendasua",
+      "earningsTitle": "Your earnings",
+      "statusQuoted": "Paid to you when the rental is completed",
+      "statusEarned": "Paid to your account",
+      "statusReversed": "Commission refunded",
+      "statusWaived": "No commission: this booking did not go ahead",
+      "clientNoFees": "No Rendasua service fee for renters. The price you see is the price you pay."
+    },
     "earlyReturn": {
       "addMeridiem": "Add AM or PM",
       "returnBy": "Return by {{time}}",
@@ -6388,7 +6437,8 @@
       "price": "Price",
       "sort": "Sort",
       "takeHome": "Take-home",
-      "datesFromSearch": "Dates from your search — change them if needed. Nothing is charged until the business accepts."
+      "datesFromSearch": "Dates from your search — change them if needed. Nothing is charged until the business accepts.",
+      "currentlyOut": "Currently rented out · see dates"
     },
     "requestRental": "Request this rental",
     "cardWindow": {
@@ -6630,12 +6680,15 @@
       "toDo": "To do",
       "actionNeeded": "To do",
       "upcoming": "Upcoming",
+      "active": "Active",
       "past": "Past",
       "emptyActionNeeded": "Nothing needs your attention right now.",
       "emptyUpcoming": "No upcoming rentals",
       "emptyUpcomingHint": "Request a rental and it will show up here.",
+      "emptyActive": "No rentals in progress.",
       "emptyPast": "No past rentals yet.",
-      "emptyAll": "You have no rental requests or bookings yet."
+      "emptyAll": "You have no rental requests or bookings yet.",
+      "openCard": "Open {{name}}"
     },
     "modify": {
       "action": "Modify",
@@ -6714,7 +6767,11 @@
       "pickupOpens": "Pickup opens {{day}}",
       "stickyPickupAt": "Pickup at",
       "directionsTo": "Get directions to {{name}}",
-      "bookedDay": "Booked {{day}} · {{range}}"
+      "bookedDay": "Booked {{day}} · {{range}}",
+      "pickUpBy": "Booked for {{time}} · pick up by {{until}}",
+      "pickupExpired": "Pickup window ended",
+      "unitInUse": "The item hasn’t been returned from an earlier rental yet. Ask the business when it will be ready.",
+      "pickupClosedBody": "The pickup window for this rental has closed."
     },
     "business": {
       "waitingTitle": "Waiting for {{name}} to start",
@@ -6969,11 +7026,16 @@
       "cancellationFree": "Free",
       "payTodayNone": "No payment now",
       "payAtPickup": "Pay at pickup",
-      "payAtPickupFeeSub": "After you check the item · fee already deducted",
       "plusDeposit": "+ {{deposit}} deposit hold",
+      "detailsLineFree": "Nothing is charged until you’ve seen the item",
+      "detailsButton": "Details",
+      "detailsTitle": "How this reservation works",
       "payAtPickupSub": "After you check the item",
       "fullDay": "Full day",
-      "offerFrom": "Offer accepted by {{business}}"
+      "offerFrom": "Offer accepted by {{business}}",
+      "graceIncluded": "{{hours}}h return grace included",
+      "feeKeptWindow": "Pick up within {{hours}}h of start time, or the reservation is cancelled and the fee is kept by the business.",
+      "freePickupWindow": "Pick up within {{hours}}h of start time so your reservation isn’t cancelled."
     },
     "pay": {
       "rentalHours": "Rental · {{hours}} h",
@@ -6993,7 +7055,27 @@
       "keep": "It’s the pickup day, so the business keeps the {{fee}} reservation fee. Nothing else is charged.",
       "keepBooking": "Keep booking"
     },
-    "renter": "The renter"
+    "renter": "The renter",
+    "grace": {
+      "returnBy": "Return by {{due}}",
+      "graceUntil": "+ {{hours}}h grace until {{graceEnd}}",
+      "windowUntil": "Grace window until {{graceEnd}}",
+      "noFeeNow": "No late fee if returned now",
+      "overdueSince": "Overdue since {{graceEnd}}",
+      "lateFees": "Hourly late fees apply until the return is confirmed.",
+      "returnedOnTime": "Returned on time",
+      "withinGrace": "Within {{hours}}h grace · no late fee",
+      "pastGrace": "{{hours}}h past grace · late fee applies",
+      "overdueNoFee": "Please return the item as soon as you can.",
+      "withinGraceNoFee": "Within {{hours}}h grace",
+      "pastGraceNoFee": "{{hours}}h past grace"
+    },
+    "buffers": {
+      "pickupWithin": "Pick up within {{hours}}h of start time",
+      "returnGrace": "{{hours}}h penalty-free return grace",
+      "returnGraceNoFee": "{{hours}}h after the end time to return it",
+      "betweenRentals": "Times next to another booking include a {{hours}}h return buffer between rentals."
+    }
   },
   "admin": {
     "reels": {
@@ -8221,9 +8303,191 @@
       "checkBack": "Check back soon as restaurants join the platform."
     }
   },
+  "exportOrders": {
+    "nav": {
+      "client": "My export orders",
+      "agent": "Export orders",
+      "business": "Export orders",
+      "businessDescription": "Export orders placed on your products: confirm when goods are ready to ship.",
+      "admin": "Export orders",
+      "adminDescription": "Review export requests, issue proformas, and record payments"
+    },
+    "myOrders": "My export orders",
+    "myOrdersHint": "Track your purchase order, proforma approval, and delivery.",
+    "empty": "No export orders yet.",
+    "browse": "Browse exports",
+    "detailHint": "Documents and next actions for this export.",
+    "documents": "Documents",
+    "notes": "Notes",
+    "lines": "Items",
+    "approveProforma": "Approve proforma",
+    "requestAdjustment": "Request adjustment",
+    "payFull": "Pay in full",
+    "finance30": "Finance 30 days",
+    "finance60": "Finance 60 days",
+    "confirmDelivery": "Confirm delivery",
+    "loadError": "Could not load your export orders",
+    "actionError": "That action did not go through. Try again.",
+    "orderNumber": "Order {{bc}}",
+    "open": "Open",
+    "purchaseOrder": "Purchase order",
+    "moreItems": "+{{count}} more",
+    "progress": {
+      "title": "Progress",
+      "review": "Review",
+      "proforma": "Proforma",
+      "deposit": "Deposit",
+      "production": "Production",
+      "balance": "Balance",
+      "shipping": "Shipping",
+      "delivered": "Delivered"
+    },
+    "docTypes": {
+      "BC": "Purchase order",
+      "PRO": "Proforma invoice",
+      "FAC": "Invoice",
+      "REC": "Receipt"
+    },
+    "next": {
+      "SUBMITTED": {
+        "title": "We're reviewing your request",
+        "body": "Our export team checks the item, quantity and destination. You will hear from us if anything needs to change."
+      },
+      "IN_REVIEW": {
+        "title": "We're reviewing your request",
+        "body": "Our export team checks the item, quantity and destination. You will hear from us if anything needs to change."
+      },
+      "CHANGES_REQUESTED": {
+        "title": "We need a change to your request",
+        "body": "Our export team asked for a change and will be in touch with the details."
+      },
+      "MFR_QUOTE": {
+        "title": "Confirming your price",
+        "body": "We are confirming the quote with the manufacturer. Your proforma follows."
+      },
+      "PROFORMA_ISSUED": {
+        "title": "Your proforma is ready",
+        "body": "Review it and approve to continue, or ask for an adjustment."
+      },
+      "INVOICED": {
+        "title": "Your invoice is issued",
+        "body": "Once your deposit is received, production starts."
+      },
+      "DEPOSIT_REQUIRED": {
+        "title": "Pay your deposit",
+        "body": "Once your deposit is received, production starts."
+      },
+      "DEPOSIT_RECEIVED": {
+        "title": "Deposit received",
+        "body": "Thank you. Your order moves to production next."
+      },
+      "IN_PRODUCTION": {
+        "title": "Your order is being made",
+        "body": "The manufacturer is producing your goods. We will update you when they are ready."
+      },
+      "READY": {
+        "title": "Your goods are ready",
+        "body": "Next comes the balance payment, then shipping."
+      },
+      "BALANCE_REQUIRED": {
+        "title": "Choose how to pay the balance",
+        "body": "Pay in full or pick a financing option. Shipping follows."
+      },
+      "PAID_IN_FULL": {
+        "title": "Balance settled",
+        "body": "Your goods will ship soon."
+      },
+      "FINANCED_30": {
+        "title": "Financing in place",
+        "body": "Your goods will ship soon."
+      },
+      "FINANCED_60": {
+        "title": "Financing in place",
+        "body": "Your goods will ship soon."
+      },
+      "SHIPPED": {
+        "title": "Your goods are on the way",
+        "body": "Confirm delivery once they arrive."
+      },
+      "DELIVERED": {
+        "title": "Delivered",
+        "body": "Your export order is complete."
+      },
+      "CLOSED": {
+        "title": "Order closed",
+        "body": "Your export order is complete."
+      },
+      "REVIEWED": {
+        "title": "Order closed",
+        "body": "Your export order is complete."
+      },
+      "REJECTED": {
+        "title": "This request was declined",
+        "body": "Contact support if you have questions about this order."
+      },
+      "CANCELLED": {
+        "title": "This order was cancelled",
+        "body": "Contact support if you have questions about this order."
+      }
+    },
+    "status": {
+      "SUBMITTED": "Submitted",
+      "IN_REVIEW": "Under review",
+      "CHANGES_REQUESTED": "Changes requested",
+      "REJECTED": "Declined",
+      "MFR_QUOTE": "Preparing your quote",
+      "PROFORMA_ISSUED": "Proforma ready",
+      "INVOICED": "Invoiced",
+      "DEPOSIT_REQUIRED": "Deposit due",
+      "DEPOSIT_RECEIVED": "Deposit received",
+      "CANCELLED": "Cancelled",
+      "IN_PRODUCTION": "In production",
+      "READY": "Ready",
+      "BALANCE_REQUIRED": "Balance due",
+      "PAID_IN_FULL": "Paid in full",
+      "FINANCED_30": "Financed (30 days)",
+      "FINANCED_60": "Financed (60 days)",
+      "SHIPPED": "Shipped",
+      "DELIVERED": "Delivered",
+      "CLOSED": "Closed",
+      "REVIEWED": "Reviewed"
+    },
+    "submitted": {
+      "title": "Request received",
+      "bcLabel": "Purchase order {{bc}}",
+      "intro": "We issued your purchase order. Here is what happens next.",
+      "illustration": "Purchase order received",
+      "keepBrowsing": "Keep browsing",
+      "viewOrder": "View my order",
+      "steps": {
+        "review": {
+          "title": "We review your request",
+          "body": "Our export team checks the item, quantity and destination. We may ask you for changes."
+        },
+        "proforma": {
+          "title": "You receive a proforma",
+          "body": "We confirm the manufacturer quote and send you a proforma invoice to approve."
+        },
+        "deposit": {
+          "title": "Approve and pay the deposit",
+          "body": "Once you approve the proforma, pay the deposit to start production."
+        },
+        "delivery": {
+          "title": "Pay the balance and receive your goods",
+          "body": "After production you settle the balance and we ship your order to you."
+        }
+      }
+    }
+  },
   "productInterest": {
-    "cta": "I'm interested",
-    "dialogTitle": "I'm interested",
+    "viewOrder": "View order details",
+    "order": {
+      "noteHelp": "Your request for {{name}} goes to our export team. We issue a purchase order and prepare a proforma for your approval.",
+      "submit": "Send request",
+      "snackbar": "Export request {{bc}} received."
+    },
+    "cta": "I’m interested",
+    "dialogTitle": "I’m interested",
     "noteLabel": "Message (optional)",
     "noteHelp": "Tell the seller about {{name}}. They will contact you outside the app.",
     "submit": "Send interest",
@@ -8469,7 +8733,8 @@
       "details": "Additional details (optional)",
       "submit": "Submit report",
       "blockMerchant": "Block this store"
-    }
+    },
+    "viewProduct": "View product"
   },
   "restockAlerts": {
     "bellOn": "We'll tell you when it's back",
@@ -9294,5 +9559,103 @@
     "pushBodyEn": "Marie declined the condition of JBL PartyBox 310 (RB-25496259). The booking is cancelled and the unit is free. No charge.",
     "pushTitleFr": "Le locataire a refusé l’état des lieux",
     "pushBodyFr": "Marie a refusé l’état des lieux de JBL PartyBox 310 (RB-25496259). La réservation est annulée et l’article est libre. Aucun frais."
+  },
+  "exportsOrigin": {
+    "switchLabel": "Export direction",
+    "into": "Into {{place}}",
+    "intoMyMarket": "Into my market",
+    "intoPageTitle": "Exports into {{place}}",
+    "intoPageTitleFallback": "Exports into my market",
+    "from": "From {{place}}",
+    "fromCountry": "From a country",
+    "pickerTitle": "Exported from",
+    "pickerHelp": "See what each market exports. Your market stays {{place}}.",
+    "pickerHelpNoMarket": "See what each market exports.",
+    "noOrigins": "No exports yet",
+    "copyLink": "Copy link",
+    "copyPublicLink": "Copy public link",
+    "linkCopied": "Link copied",
+    "share": "Share",
+    "shareMessage": "Exports from {{place}} on Rendasua: {{url}}",
+    "pageTitle": "Exports from {{place}}",
+    "pageSubtitle": "Products exported from {{place}} on Rendasua, and where each one ships. Open to anyone, no account needed.",
+    "shipsTo": "Ships to",
+    "all": "All",
+    "seeAll": "See all {{count}} ›",
+    "showLess": "Show less",
+    "otherCategory": "Other",
+    "emptyTitle": "No exports from {{place}} yet",
+    "emptyUnknown": "We don’t know the country code “{{code}}”.",
+    "emptyBody": "Browse what is exported into your market instead.",
+    "emptyFromMarket": "No business in {{place}} exports on Rendasua yet. Pick another country.",
+    "emptyCta": "Go to Exports",
+    "breadcrumbExports": "Exports",
+    "seoTitle": "Exports from {{place}} | Rendasua",
+    "seoTitleUnknown": "Exports | Rendasua",
+    "seoDescription": "{{count}} products exported from {{place}} by {{businesses}} to {{markets}}. Browse and send interest, no account needed.",
+    "seoMarkets": "{{count}} market",
+    "seoMarkets_plural": "{{count}} markets",
+    "seoBusinesses": "{{count}} business",
+    "seoBusinesses_plural": "{{count}} businesses",
+    "loading": "Loading exports…",
+    "loadError": "We couldn’t load these exports. Try again in a moment.",
+    "pickCountry": "Choose a country",
+    "itemsCount": "{{count}} item",
+    "itemsCount_plural": "{{count}} items",
+    "summary": "{{count}} product · ships to {{markets}} markets",
+    "summary_plural": "{{count}} products · ships to {{markets}} markets",
+    "statProducts": "product",
+    "statProducts_plural": "products",
+    "statBusinesses": "business",
+    "statBusinesses_plural": "businesses",
+    "statDestinations": "destination market",
+    "statDestinations_plural": "destination markets"
+  },
+  "exportItem": {
+    "badge": "Export only",
+    "exportedTo": "Exported to",
+    "exportedToLine": "Exported to: {{codes}}",
+    "soldForExportOnly": "This item is sold for export only. It can’t be bought in the app.",
+    "originLine": "Exported from your market. It isn’t sold here. You can still like or share it.",
+    "thirdLine": "Not exported to your market ({{code}}). You can still like or share it.",
+    "yourMarket": "Your market",
+    "partnerHelp": "You’re sending a partner inquiry about {{name}} to the business. They’ll contact you outside the app.",
+    "notExportedError": "This item isn’t exported to your market.",
+    "checkoutBlocked": "{{name}} is export only. Remove it to check out.",
+    "cartRemoved": "{{count}} item was removed: it’s export only.",
+    "cartRemoved_plural": "{{count}} items were removed: they’re export only."
+  },
+  "catalogShortcut": {
+    "myOrders": "My orders",
+    "myExports": "My exports"
+  },
+  "exportSellers": {
+    "title": "Sellers",
+    "seeAll": "See all",
+    "more": "More",
+    "allTitle": "All sellers",
+    "searchPlaceholder": "Search sellers",
+    "sellerSearchPlaceholder": "Search this seller",
+    "itemsCount": "{{count}} item",
+    "itemsCount_plural": "{{count}} items",
+    "exportItemsCount": "{{count}} export item",
+    "exportItemsCount_plural": "{{count}} export items",
+    "sellersCount": "{{count}} seller",
+    "sellersCount_plural": "{{count}} sellers",
+    "productsCount": "{{count}} product",
+    "productsCount_plural": "{{count}} products",
+    "shipsTo": "ships to {{count}} market",
+    "shipsTo_plural": "ships to {{count}} markets",
+    "shipsToOneProduct": "ships to {{count}} market",
+    "shipsToOneProduct_plural": "ships to {{count}} markets",
+    "noMatchTitle": "No sellers match your search",
+    "noMatchHint": "Try another seller name.",
+    "noSellers": "No sellers in this view yet.",
+    "sellerEmpty": "No export items at this seller in this view.",
+    "itemsNoMatchTitle": "No items match your search",
+    "itemsNoMatchHint": "Try another word.",
+    "openSeller": "Open {{name}}",
+    "loadError": "We couldn’t load sellers. Try again.",
+    "backToExports": "Back to exports"
   }
 }

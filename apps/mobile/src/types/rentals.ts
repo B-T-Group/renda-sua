@@ -1,3 +1,5 @@
+import type { ListingBuffers } from '../utils/rentals/rentalBuffers';
+
 /** Client/guest + business rentals types mirroring web useRentalApi / useRentalListings. */
 
 export type RentalOperationMode = 'business_operated' | 'take_home';
@@ -55,6 +57,12 @@ export interface RentalTakenWindow {
   startAt: string;
   endAt: string;
   unitsBooked?: number;
+}
+
+export interface ListingBookedAvailability {
+  windows: RentalTakenWindow[];
+  /** Null when the listing has none. */
+  buffers: ListingBuffers | null;
 }
 
 export interface RentalSelectionWindow {
@@ -188,6 +196,13 @@ export interface ClientRentalRequestRow {
       currency: string;
       business?: { name?: string | null } | null;
       rental_category?: { name?: string | null } | null;
+      rental_item_images?: Array<{
+        id: string;
+        image_url: string;
+        display_url?: string | null;
+        thumbnail?: string | null;
+        alt_text?: string | null;
+      }>;
     };
   } | null;
   rental_booking?: {
@@ -203,6 +218,9 @@ export interface ClientRentalRequestRow {
     reservation_fee_rail?: 'card' | 'wallet' | 'mobile_money' | string | null;
     reservation_fee_settled_at?: string | null;
     renter_reported_returned_at?: string | null;
+    /** Frozen at accept; null on legacy bookings. */
+    pickup_window_hours?: number | null;
+    return_buffer_hours?: number | null;
   } | null;
 }
 
@@ -214,6 +232,9 @@ export interface ClientRentalBookingRow {
   end_at: string;
   /** Return due set at start (hourly early start); listing wall clock like end_at. */
   return_due_at?: string | null;
+  pickup_window_hours?: number | null;
+  pickup_deadline_at?: string | null;
+  return_buffer_hours?: number | null;
   total_amount: number;
   currency: string;
   contract_expires_at?: string | null;
@@ -231,13 +252,19 @@ export interface ClientRentalBookingRow {
     rental_item?: {
       name: string;
       currency?: string;
-      rental_item_images?: Array<{ id: string; image_url: string; display_url?: string | null }>;
+      rental_item_images?: Array<{
+        id: string;
+        image_url: string;
+        display_url?: string | null;
+        thumbnail?: string | null;
+      }>;
     } | null;
   } | null;
 }
 
 export interface RentalBookingDetail {
   id: string;
+  merchant_earnings?: RentalMerchantEarnings | null;
   booking_number?: string | null;
   status: RentalBookingStatus | string;
   start_at: string;
@@ -264,6 +291,9 @@ export interface RentalBookingDetail {
   actual_start_at?: string | null;
   /** Return due set at start (hourly early start); listing wall clock like end_at. */
   return_due_at?: string | null;
+  pickup_window_hours?: number | null;
+  pickup_deadline_at?: string | null;
+  return_buffer_hours?: number | null;
   paid_at?: string | null;
   created_at?: string | null;
   actual_end_at?: string | null;
@@ -415,6 +445,9 @@ export interface BusinessRentalListingDetail {
   min_rental_hours: number;
   max_rental_hours: number | null;
   units_available: number;
+  /** Listing override; null inherits the location / business / platform value. */
+  pickup_window_hours?: number | null;
+  return_buffer_hours?: number | null;
   is_active: boolean;
   deleted_at?: string | null;
   moderation_status?: string;
@@ -495,6 +528,9 @@ export interface UpdateBusinessRentalListingBody {
   units_available?: number;
   is_active?: boolean;
   weekly_availability?: RentalWeeklyAvailabilityRow[];
+  /** null inherits the location / business / platform default. */
+  pickup_window_hours?: number | null;
+  return_buffer_hours?: number | null;
 }
 
 export type UnavailableRentalReasonCode =
@@ -512,6 +548,31 @@ export interface RespondRentalRequestBody {
   unavailableReasonCode?: UnavailableRentalReasonCode;
   businessResponseNote?: string;
   expectedVersion?: number;
+  /** Rate (basis points) the business saw in the commission preview; the server rejects a stale one. */
+  acknowledgedCommissionRateBps?: number;
+}
+
+export interface RentalCommissionPreview {
+  enabled: boolean;
+  currency: string;
+  base_amount: number;
+  rate_bps: number;
+  commission_amount: number;
+  merchant_payout_amount: number;
+  source?: string;
+  campaign_code?: string | null;
+  promo_ends_at?: string | null;
+}
+
+/** Business-only booking earnings. Never present for the renter. */
+export interface RentalMerchantEarnings {
+  status: 'quoted' | 'earned' | 'reversed' | 'waived';
+  currency: string;
+  rate_bps: number | null;
+  base_amount: number | null;
+  commission_amount: number | null;
+  merchant_payout_amount: number | null;
+  commission_campaign_code: string | null;
 }
 
 export interface BusinessRentalRequestRow {
@@ -577,6 +638,9 @@ export interface BusinessRentalRequestRow {
     actual_start_at?: string | null;
     /** Return due set at start (hourly early start); listing wall clock like end_at. */
     return_due_at?: string | null;
+    pickup_window_hours?: number | null;
+    pickup_deadline_at?: string | null;
+    return_buffer_hours?: number | null;
     inspection_policy_version?: number | null;
   } | null;
 }
@@ -589,6 +653,9 @@ export interface BusinessReturnConfirmationRow {
   start_at?: string | null;
   end_at?: string | null;
   return_due_at?: string | null;
+  pickup_window_hours?: number | null;
+  pickup_deadline_at?: string | null;
+  return_buffer_hours?: number | null;
   actual_start_at?: string | null;
   renter_reported_returned_at: string;
   security_deposit_amount?: number | string | null;
@@ -598,6 +665,7 @@ export interface BusinessReturnConfirmationRow {
     user?: { first_name?: string | null; last_name?: string | null } | null;
   } | null;
   rental_location_listing: {
+    base_price_per_hour?: number | string | null;
     business_location?: {
       name?: string | null;
       address?: { country?: string | null } | null;
@@ -621,11 +689,17 @@ export interface BusinessRentalScheduleRow {
   status: string;
   start_at: string;
   end_at: string;
+  actual_start_at?: string | null;
+  return_due_at?: string | null;
+  pickup_window_hours?: number | null;
+  pickup_deadline_at?: string | null;
+  return_buffer_hours?: number | null;
+  renter_reported_returned_at?: string | null;
   total_amount: number;
   currency: string;
   rental_location_listing?: {
     id: string;
-    business_location?: { id: string; name: string } | null;
+    business_location?: { id: string; name: string; address?: { country?: string | null } | null } | null;
     rental_item?: { id: string; name: string } | null;
   } | null;
   rental_request?: {

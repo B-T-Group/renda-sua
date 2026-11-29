@@ -29,6 +29,8 @@ export interface RentalSearchCardModel {
   city?: string;
   inspection?: boolean;
   catalog?: boolean;
+  /** No dates picked and every unit is out on a started rental. */
+  currentlyOut?: boolean;
 }
 
 export function RentalSearchResultCard({
@@ -92,6 +94,11 @@ export function RentalSearchResultCard({
             {t('rentals.searchFirst.availableFrom', 'Available from {{date}}', {
               date: formatRentalDay(card.nextAvailableDate ?? '', i18n.language),
             })}
+          </Text>
+        ) : null}
+        {card.currentlyOut ? (
+          <Text testID={`rental-search-out-${card.id}`} style={[styles.badge, { backgroundColor: '#FEF3C7', color: colors.warning.dark }]}>
+            {t('rentals.searchFirst.currentlyOut', 'Currently rented out · see dates')}
           </Text>
         ) : null}
         <Text testID={`rental-search-price-${card.id}`} style={{ color: colors.text.primary, fontWeight: '700', marginTop: 6 }}>

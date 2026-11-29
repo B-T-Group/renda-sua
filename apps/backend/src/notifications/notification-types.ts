@@ -72,6 +72,11 @@ export interface RentalPeriodEndedEmailPayload {
   endAt: string;
   clientUserId: string;
   businessUserId: string;
+  /** End of the penalty-free return grace (listing wall clock), when the booking has one. */
+  graceEndsAt?: string | null;
+  /** The listing has an hourly rate, so late fees follow the grace. */
+  lateFees?: boolean;
+  timeZone?: string | null;
 }
 
 export interface RentalListingModerationEmailPayload {
@@ -127,6 +132,10 @@ export interface BusinessProductInterestNotificationPayload {
   clientPhone?: string | null;
   clientNote?: string | null;
   inventoryId: string;
+  /** 'public_export_catalog' marks a partner inquiry from the public /exports/{cc} page. */
+  source?: 'in_app' | 'public_export_catalog';
+  /** Browsing market of the sender (ISO-2). */
+  viewerCountryCode?: string | null;
 }
 
 export interface ClientRentalRequestAcceptedEmailPayload {

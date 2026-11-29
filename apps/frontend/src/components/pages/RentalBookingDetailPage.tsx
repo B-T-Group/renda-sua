@@ -30,6 +30,7 @@ import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { useRentalBookingUnreadCount } from '../../hooks/useRentalBookingUnreadCount';
 import { useRentalInspection } from '../../hooks/useRentalInspection';
 import { RentalMessagesButton } from '../rentals/RentalMessagesButton';
+import { MerchantEarningsCard } from '../rentals/MerchantEarningsCard';
 import LoadingPage from '../common/LoadingPage';
 import { UserMessagesComponent } from '../common/UserMessagesComponent';
 import {
@@ -75,6 +76,9 @@ import { cardHoldLines, holdPresentation, showsCardDeposit, type HoldPresentatio
 import { bookingDetailPeriodLines, formatRentalPeriod } from '../../utils/rentalRequestFormat';
 import { formatReturnStamp, renterReturnPhase } from '../../utils/renterReturnPhase';
 import { dateTimeLocalToInstantIso, listingDateTimeLocal } from '../../utils/rentals/returnClock';
+import { pickupDeadlineOf } from '../../utils/rentals/rentalBuffers';
+import { startErrorMessage } from '../../utils/rentals/startErrors';
+import { ReportedReturnTimingChip, ReturnGraceNotice } from '../rentals/ReturnGraceNotice';
 import {
   REPORT_REVIEW_STEP,
   bookingDetailStatusLabelKey,
@@ -550,6 +554,7 @@ const RentalBookingDetailPage: React.FC = () => {
     startOpensAt: booking.start_opens_at,
     timeZone: listingZone,
     started: status === 'active' || Boolean(booking.actual_start_at),
+    pickupDeadlineAt: pickupDeadlineOf(booking),
   });
   const windowLabel = windowStatusLabel({
     phase: windowPhase,
@@ -894,6 +899,7 @@ const RentalBookingDetailPage: React.FC = () => {
               hold={depositLabel && authorizedAmount > 0 ? formatDetailMoney(authorizedAmount) : ''}
             />
           ) : null}
+          <ReturnGraceNotice booking={{ ...booking, status }} timeZone={listingZone} />
           {showReturnReport && bookingId ? (
             <RenterReturnPanel
               phase={returnPhase as Exclude<typeof returnPhase, 'hidden'>}
@@ -925,6 +931,7 @@ const RentalBookingDetailPage: React.FC = () => {
                   time: formatReturnStamp(booking.renter_reported_returned_at, i18n.language, listingZone),
                 })}
               </Typography>
+              <ReportedReturnTimingChip booking={{ ...booking, status }} timeZone={listingZone} />
               <Typography variant="body2" sx={{ mt: 0.5 }}>
                 {t(
                   'rentals.returnReport.businessBody',
@@ -1060,7 +1067,7 @@ const RentalBookingDetailPage: React.FC = () => {
                   }
                   void load();
                 }).catch((e: unknown) => {
-                  setError(e instanceof Error ? e.message : t('rentals.requestFailed', 'Request failed'));
+                  setError(startErrorMessage(e, t) ?? (e instanceof Error ? e.message : t('rentals.requestFailed', 'Request failed')));
                 });
               }}
             />
@@ -1238,6 +1245,10 @@ const RentalBookingDetailPage: React.FC = () => {
                 </Box>
               </Stack>
             </Paper>
+
+            {isBusiness && booking.merchant_earnings ? (
+              <MerchantEarningsCard earnings={booking.merchant_earnings} />
+            ) : null}
 
             {isBusiness && booking.client?.user ? (
               <Paper

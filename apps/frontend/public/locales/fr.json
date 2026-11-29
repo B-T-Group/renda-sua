@@ -3457,6 +3457,29 @@
       "reservationFee": {
         "label": "Demander des frais de réservation",
         "help": "{{amount}} à la réservation, déduits du total."
+      },
+      "buffers": {
+        "title": "Règles de retrait et de retour",
+        "pickupLabel": "Retrait (h après le début)",
+        "bufferLabel": "Grâce au retour (h après la fin)",
+        "defaultHours": "Par défaut ({{hours}} h)",
+        "invalid": "Le délai de retrait va de 1 à 24 heures et le délai de grâce de 0 à 24 heures.",
+        "saved": "Règles de location enregistrées",
+        "illustration": "Frise : le locataire retire l’article dans les {{pickup}} heures suivant le début, et l’article est de nouveau libre {{buffer}} heures après l’heure de retour prévue.",
+        "pickupCaption": "Retrait",
+        "rentalCaption": "Location",
+        "bufferCaption": "Marge de retour",
+        "body": "Une réservation non retirée dans le délai de retrait est annulée ; les frais de réservation payés vous restent acquis. Les frais de retard ne concernent que les annonces à l’heure et ne commencent qu’après le délai de grâce. Entre deux locations, l’article reste indisponible pendant le délai de grâce, pour que vous puissiez le récupérer et le vérifier. Si une location précédente revient en retard, le délai de retrait suivant commence au retour de l’article.",
+        "businessTitle": "Tous les points de vente",
+        "businessHint": "Laissez vide pour utiliser la valeur de la plateforme ({{pickup}} h de retrait, {{buffer}} h de grâce).",
+        "locationHint": "Remplace la valeur de l’entreprise pour ce point de vente. Une annonce peut encore la remplacer.",
+        "listingHint": "Laissez vide pour utiliser la règle du point de vente.",
+        "listingPickup": "Délai de retrait spécifique (h)",
+        "listingBuffer": "Délai de grâce spécifique (h)",
+        "blockedUntil": "Bloqué jusqu’à {{time}} (marge de {{hours}} h)",
+        "pickupBy": "Retrait avant {{time}}",
+        "inGrace": "En délai de grâce jusqu’à {{time}}",
+        "overdue": "En retard"
       }
     },
     "failedDeliveries": {
@@ -4059,7 +4082,6 @@
       "mainImageUpdated": "Image principale mise à jour",
       "secondaryImageUpdated": "Cette image est maintenant secondaire.",
       "imagesCount": "Nombre d’images",
-      "cardGalleryPhotosBadge": "{{count}} photos",
       "cardGalleryClickEnlarge": "Cliquer pour agrandir",
       "cardGalleryClickForNext": "Cliquez sur la photo pour la suivante",
       "cardGalleryPrevious": "Photo précédente",
@@ -4300,7 +4322,9 @@
       "initialDepositPercentHelp": "Nombre entier de 1 à 25.",
       "initialDepositPercentInvalid": "Saisissez un pourcentage d'acompte de 1 à 25.",
       "preparationMinutes": "Temps de préparation (minutes)",
-      "preparationMinutesHelp": "Environ combien de temps ce plat prend à cuisiner."
+      "preparationMinutesHelp": "Environ combien de temps ce plat prend à cuisiner.",
+      "cardGalleryPhotosBadge_one": "{{count}} photo",
+      "cardGalleryPhotosBadge_other": "{{count}} photos"
     },
     "variants": {
       "sectionTitle": "Variantes",
@@ -6639,7 +6663,7 @@
       "remindError": "Impossible d’envoyer le rappel",
       "loadError": "Impossible de charger les options de retrait",
       "feeLine": "Frais {{fee}} {{currency}} ({{percent}} % des articles). Vous recevez {{share}} {{currency}}. Le client récupère {{refund}} {{currency}}.",
-      "depositLine": "Aucuns frais. L'acompte de réservation du client ({{amount}} {{currency}}) est conservé par Rendasua comme pénalité d'absence.",
+      "depositLine": "Aucun frais. L'acompte de réservation du client ({{amount}} {{currency}}) est conservé par Rendasua comme pénalité d'absence.",
       "cancelledDeposit": "Retrait annulé. L'acompte de réservation du client est conservé comme pénalité d'absence.",
       "wait": "Vous pouvez annuler pour absence après {{hours}} heures au statut prêt.",
       "cancel": "Annuler — le client n’est pas venu",
@@ -6884,12 +6908,38 @@
     },
     "picker": {
       "title": "Choisir un marché",
-      "allStates": "Tout {{name}}",
-      "itemsShort": "articles",
-      "rentalsShort": "locations"
+      "allStates": "Tout le pays",
+      "a11y": {
+        "rentals_one": "{{formatted}} location",
+        "rentals_many": "{{formatted}} locations",
+        "rentals_other": "{{formatted}} locations",
+        "exports_one": "{{formatted}} export",
+        "exports_many": "{{formatted}} exports",
+        "exports_other": "{{formatted}} exports",
+        "items_one": "{{formatted}} article",
+        "items_many": "{{formatted}} articles",
+        "items_other": "{{formatted}} articles"
+      }
     }
   },
   "rentals": {
+    "commission": {
+      "breakdownTitle": "Ce que vous gagnez sur cette location",
+      "subtotal": "Sous-total de la location",
+      "fee": "Commission Rendasua ({{rate}} %)",
+      "youReceive": "Vous recevez",
+      "noRenterFee": "Le locataire ne paie aucun frais supplémentaire. La commission est prélevée sur votre paiement, uniquement à la fin de la location.",
+      "promo": "Tarif pionnier jusqu'au {{date}}",
+      "rateChanged": "La commission a changé. Vérifiez les nouveaux montants, puis acceptez à nouveau.",
+      "loadFailed": "Impossible de charger la commission. Réessayez.",
+      "illustrationLabel": "Total de la location réparti entre vous et Rendasua",
+      "earningsTitle": "Vos gains",
+      "statusQuoted": "Versé sur votre compte à la fin de la location",
+      "statusEarned": "Versé sur votre compte",
+      "statusReversed": "Commission remboursée",
+      "statusWaived": "Aucune commission : cette réservation n'a pas eu lieu",
+      "clientNoFees": "Aucun frais de service Rendasua pour les locataires. Le prix affiché est le prix que vous payez."
+    },
     "earlyReturn": {
       "addMeridiem": "Ajoutez AM ou PM",
       "returnBy": "À rendre avant {{time}}",
@@ -7306,7 +7356,11 @@
       "pickupOpens": "Retrait dès le {{day}}",
       "stickyPickupAt": "Retrait chez",
       "directionsTo": "Obtenir l’itinéraire vers {{name}}",
-      "bookedDay": "Réservé le {{day}} · {{range}}"
+      "bookedDay": "Réservé le {{day}} · {{range}}",
+      "pickUpBy": "Réservé pour {{time}} · retrait avant {{until}}",
+      "pickupExpired": "Délai de retrait dépassé",
+      "unitInUse": "L’article n’a pas encore été rendu après une location précédente. Demandez à l’entreprise quand il sera prêt.",
+      "pickupClosedBody": "Le délai de retrait de cette location est dépassé."
     },
     "business": {
       "waitingTitle": "En attente que {{name}} démarre",
@@ -7340,11 +7394,14 @@
       "toDo": "À faire",
       "actionNeeded": "Action requise",
       "upcoming": "À venir",
+      "active": "En cours",
       "past": "Passées",
       "emptyActionNeeded": "Rien ne nécessite votre attention pour le moment.",
       "emptyUpcoming": "Aucune location à venir",
+      "emptyActive": "Aucune location en cours.",
       "emptyPast": "Aucune location passée.",
-      "emptyAll": "Vous n’avez encore aucune demande ni réservation."
+      "emptyAll": "Vous n’avez encore aucune demande ni réservation.",
+      "openCard": "Ouvrir {{name}}"
     },
     "actions": {
       "bookOffer": "Réserver l’offre",
@@ -7589,11 +7646,16 @@
       "cancellationFree": "Gratuite",
       "payTodayNone": "Aucun paiement maintenant",
       "payAtPickup": "À payer au retrait",
-      "payAtPickupFeeSub": "Après le contrôle de l’article · frais déjà déduits",
       "plusDeposit": "+ {{deposit}} de dépôt bloqué",
+      "detailsLineFree": "Rien n’est débité avant que vous ayez vu l’article",
+      "detailsButton": "Détails",
+      "detailsTitle": "Comment fonctionne cette réservation",
       "payAtPickupSub": "Après le contrôle de l’article",
       "fullDay": "Journée complète",
-      "offerFrom": "Offre acceptée par {{business}}"
+      "offerFrom": "Offre acceptée par {{business}}",
+      "graceIncluded": "{{hours}} h de grâce au retour incluses",
+      "feeKeptWindow": "Retirez l’article dans les {{hours}} h suivant le début, sinon la réservation est annulée et les frais restent acquis à l’entreprise.",
+      "freePickupWindow": "Retirez l’article dans les {{hours}} h suivant le début pour que votre réservation ne soit pas annulée."
     },
     "pay": {
       "rentalHours": "Location · {{hours}} h",
@@ -7613,7 +7675,30 @@
       "keep": "C’est le jour du retrait, le commerce garde donc les frais de réservation de {{fee}}. Rien d’autre n’est débité.",
       "keepBooking": "Garder la réservation"
     },
-    "renter": "Le locataire"
+    "renter": "Le locataire",
+    "grace": {
+      "returnBy": "Retour avant {{due}}",
+      "graceUntil": "+ {{hours}} h de grâce jusqu’à {{graceEnd}}",
+      "windowUntil": "Délai de grâce jusqu’à {{graceEnd}}",
+      "noFeeNow": "Aucuns frais de retard si l’article est rendu maintenant",
+      "overdueSince": "En retard depuis {{graceEnd}}",
+      "lateFees": "Des frais de retard à l’heure s’appliquent jusqu’à la confirmation du retour.",
+      "returnedOnTime": "Rendu à l’heure",
+      "withinGrace": "Dans le délai de grâce de {{hours}} h · sans frais de retard",
+      "pastGrace": "{{hours}} h après le délai de grâce · frais de retard",
+      "overdueNoFee": "Retournez l’article dès que possible.",
+      "withinGraceNoFee": "Dans le délai de grâce de {{hours}} h",
+      "pastGraceNoFee": "{{hours}} h après le délai de grâce"
+    },
+    "buffers": {
+      "pickupWithin": "Retrait dans les {{hours}} h suivant le début",
+      "returnGrace": "{{hours}} h de grâce au retour, sans pénalité",
+      "returnGraceNoFee": "{{hours}} h après la fin pour rendre l’article",
+      "betweenRentals": "Les créneaux proches d’une autre réservation incluent une marge de retour de {{hours}} h entre les locations."
+    },
+    "searchFirst": {
+      "currentlyOut": "Actuellement loué · voir les dates"
+    }
   },
   "profile": {
     "accountOverview": "Aperçu du Compte",
@@ -9315,7 +9400,188 @@
       "description": "Parcourez les plats préparés par les restaurants près de vous et commandez pendant les heures de service."
     }
   },
+  "exportOrders": {
+    "nextStep": "La suite",
+    "progress": {
+      "title": "Progression",
+      "review": "Examen",
+      "proforma": "Proforma",
+      "deposit": "Acompte",
+      "production": "Production",
+      "balance": "Solde",
+      "shipping": "Expédition",
+      "delivered": "Livré"
+    },
+    "docTypes": {
+      "BC": "Bon de commande",
+      "PRO": "Facture proforma",
+      "FAC": "Facture",
+      "REC": "Reçu"
+    },
+    "next": {
+      "SUBMITTED": {
+        "title": "Nous examinons votre demande",
+        "body": "Notre équipe export vérifie l’article, la quantité et la destination. Nous vous contacterons si un changement est nécessaire."
+      },
+      "CHANGES_REQUESTED": {
+        "title": "Nous avons besoin d’une modification",
+        "body": "Notre équipe export a demandé une modification et vous contactera avec les détails."
+      },
+      "MFR_QUOTE": {
+        "title": "Confirmation de votre prix",
+        "body": "Nous confirmons le devis avec le fabricant. Votre proforma suivra."
+      },
+      "PROFORMA_ISSUED": {
+        "title": "Votre proforma est prête",
+        "body": "Consultez-la et approuvez pour continuer, ou demandez un ajustement."
+      },
+      "INVOICED": {
+        "title": "Votre facture est émise",
+        "body": "Dès réception de votre acompte, la production démarre."
+      },
+      "DEPOSIT_REQUIRED": {
+        "title": "Payez votre acompte",
+        "body": "Dès réception de votre acompte, la production démarre."
+      },
+      "DEPOSIT_RECEIVED": {
+        "title": "Acompte reçu",
+        "body": "Merci. Votre commande passe ensuite en production."
+      },
+      "IN_PRODUCTION": {
+        "title": "Votre commande est en fabrication",
+        "body": "Le fabricant produit vos marchandises. Nous vous informerons dès qu’elles sont prêtes."
+      },
+      "READY": {
+        "title": "Vos marchandises sont prêtes",
+        "body": "Vient ensuite le paiement du solde, puis l’expédition."
+      },
+      "BALANCE_REQUIRED": {
+        "title": "Choisissez comment payer le solde",
+        "body": "Payez en totalité ou choisissez un financement. L’expédition suit."
+      },
+      "PAID_IN_FULL": {
+        "title": "Solde réglé",
+        "body": "Vos marchandises seront bientôt expédiées."
+      },
+      "FINANCED_30": {
+        "title": "Financement en place",
+        "body": "Vos marchandises seront bientôt expédiées."
+      },
+      "FINANCED_60": {
+        "title": "Financement en place",
+        "body": "Vos marchandises seront bientôt expédiées."
+      },
+      "SHIPPED": {
+        "title": "Vos marchandises sont en route",
+        "body": "Confirmez la livraison à leur arrivée."
+      },
+      "DELIVERED": {
+        "title": "Livré",
+        "body": "Votre commande d’exportation est terminée."
+      },
+      "CLOSED": {
+        "title": "Commande clôturée",
+        "body": "Votre commande d’exportation est terminée."
+      },
+      "REJECTED": {
+        "title": "Cette demande a été refusée",
+        "body": "Contactez le support si vous avez des questions sur cette commande."
+      },
+      "CANCELLED": {
+        "title": "Cette commande a été annulée",
+        "body": "Contactez le support si vous avez des questions sur cette commande."
+      },
+      "IN_REVIEW": {
+        "title": "Nous examinons votre demande",
+        "body": "Notre équipe export vérifie l’article, la quantité et la destination. Nous vous contacterons si un changement est nécessaire."
+      },
+      "REVIEWED": {
+        "title": "Commande clôturée",
+        "body": "Votre commande d’exportation est terminée."
+      }
+    },
+    "nav": {
+      "client": "Mes commandes export",
+      "agent": "Commandes export",
+      "business": "Commandes export",
+      "businessDescription": "Commandes export passées sur vos produits : confirmez quand la marchandise est prête à expédier.",
+      "admin": "Commandes export",
+      "adminDescription": "Examinez les demandes export, émettez les proformas et enregistrez les paiements"
+    },
+    "myOrders": "Mes commandes export",
+    "myOrdersHint": "Suivez votre bon de commande, l’approbation de la proforma et la livraison.",
+    "empty": "Aucune commande export pour le moment.",
+    "browse": "Parcourir les exports",
+    "detailHint": "Documents et prochaines actions pour cet export.",
+    "documents": "Documents",
+    "notes": "Notes",
+    "lines": "Articles",
+    "approveProforma": "Approuver la proforma",
+    "requestAdjustment": "Demander un ajustement",
+    "payFull": "Payer en totalité",
+    "finance30": "Financer à 30 jours",
+    "finance60": "Financer à 60 jours",
+    "confirmDelivery": "Confirmer la livraison",
+    "loadError": "Impossible de charger vos commandes export",
+    "actionError": "Cette action n’a pas abouti. Réessayez.",
+    "orderNumber": "Commande {{bc}}",
+    "open": "Ouvrir",
+    "status": {
+      "SUBMITTED": "Envoyée",
+      "IN_REVIEW": "En cours d’examen",
+      "CHANGES_REQUESTED": "Modifications demandées",
+      "REJECTED": "Refusée",
+      "MFR_QUOTE": "Devis en préparation",
+      "PROFORMA_ISSUED": "Proforma prête",
+      "INVOICED": "Facturée",
+      "DEPOSIT_REQUIRED": "Acompte à payer",
+      "DEPOSIT_RECEIVED": "Acompte reçu",
+      "CANCELLED": "Annulée",
+      "IN_PRODUCTION": "En production",
+      "READY": "Prête",
+      "BALANCE_REQUIRED": "Solde à payer",
+      "PAID_IN_FULL": "Payée en totalité",
+      "FINANCED_30": "Financée (30 jours)",
+      "FINANCED_60": "Financée (60 jours)",
+      "SHIPPED": "Expédiée",
+      "DELIVERED": "Livrée",
+      "CLOSED": "Clôturée",
+      "REVIEWED": "Évaluée"
+    },
+    "submitted": {
+      "title": "Demande reçue",
+      "bcLabel": "Bon de commande {{bc}}",
+      "intro": "Nous avons émis votre bon de commande. Voici la suite.",
+      "illustration": "Bon de commande reçu",
+      "keepBrowsing": "Continuer à parcourir",
+      "viewOrder": "Voir ma commande",
+      "steps": {
+        "review": {
+          "title": "Nous examinons votre demande",
+          "body": "Notre équipe export vérifie l’article, la quantité et la destination. Nous pouvons vous demander des modifications."
+        },
+        "proforma": {
+          "title": "Vous recevez une proforma",
+          "body": "Nous confirmons le devis du fabricant et vous envoyons une facture proforma à approuver."
+        },
+        "deposit": {
+          "title": "Approuvez et payez l’acompte",
+          "body": "Une fois la proforma approuvée, payez l’acompte pour lancer la production."
+        },
+        "delivery": {
+          "title": "Payez le solde et recevez votre marchandise",
+          "body": "Après la production, vous réglez le solde et nous expédions votre commande."
+        }
+      }
+    }
+  },
   "productInterest": {
+    "viewOrder": "Voir les détails de la commande",
+    "order": {
+      "noteHelp": "Votre demande pour {{name}} est transmise à notre équipe export. Nous émettons un bon de commande et préparons une proforma pour votre approbation.",
+      "submit": "Envoyer la demande",
+      "snackbar": "Demande export {{bc}} reçue."
+    },
     "cta": "Je suis intéressé(e)",
     "dialogTitle": "Je suis intéressé(e)",
     "noteLabel": "Message (optionnel)",
@@ -10284,5 +10550,111 @@
     "businessCount": "Refus du commerce (90 jours)",
     "renterCount": "Refus du locataire (90 jours)",
     "booking": "Réservation"
+  },
+  "exportsOrigin": {
+    "switchLabel": "Sens de l’export",
+    "into": "Vers {{place}}",
+    "intoMyMarket": "Vers mon marché",
+    "intoPageTitle": "Exports vers {{place}}",
+    "intoPageTitleFallback": "Exports vers mon marché",
+    "from": "Depuis {{place}}",
+    "fromCountry": "Depuis un pays",
+    "pickerTitle": "Exporté depuis",
+    "pickerHelp": "Voyez ce que chaque marché exporte. Votre marché reste {{place}}.",
+    "pickerHelpNoMarket": "Voyez ce que chaque marché exporte.",
+    "itemsCount_one": "{{count}} article",
+    "itemsCount_other": "{{count}} articles",
+    "summary_one": "{{count}} produit · expédié vers {{markets}} marchés",
+    "summary_other": "{{count}} produits · expédiés vers {{markets}} marchés",
+    "noOrigins": "Aucun export pour le moment",
+    "copyLink": "Copier le lien",
+    "copyPublicLink": "Copier le lien public",
+    "linkCopied": "Lien copié",
+    "share": "Partager",
+    "shareMessage": "Exports {{ofPlace}} sur Rendasua : {{url}}",
+    "pageTitle": "Exports {{ofPlace}}",
+    "pageSubtitle": "Produits exportés depuis {{place}} sur Rendasua, et leurs destinations. Ouvert à tous, sans compte.",
+    "shipsTo": "Expédié vers",
+    "all": "Tous",
+    "seeAll": "Tout voir ({{count}}) ›",
+    "showLess": "Voir moins",
+    "otherCategory": "Autres",
+    "emptyTitle": "Aucun export depuis {{place}} pour le moment",
+    "emptyUnknown": "Nous ne connaissons pas le code pays « {{code}} ».",
+    "emptyBody": "Parcourez plutôt les exports vers votre marché.",
+    "emptyFromMarket": "Aucune entreprise de ce pays n’exporte encore sur Rendasua. Choisissez un autre pays.",
+    "emptyCta": "Aller aux exports",
+    "breadcrumbExports": "Exports",
+    "seoTitle": "Exports {{ofPlace}} | Rendasua",
+    "seoTitleUnknown": "Exports | Rendasua",
+    "seoDescription": "{{count}} produits exportés depuis {{place}} par {{businesses}} vers {{markets}}. Parcourez et manifestez votre intérêt, sans compte.",
+    "seoMarkets_one": "{{count}} marché",
+    "seoMarkets_other": "{{count}} marchés",
+    "seoBusinesses_one": "{{count}} entreprise",
+    "seoBusinesses_other": "{{count}} entreprises",
+    "loading": "Chargement des exports…",
+    "loadError": "Nous n’avons pas pu charger ces exports. Réessayez dans un instant.",
+    "pickCountry": "Choisissez un pays",
+    "statProducts_one": "produit",
+    "statProducts_other": "produits",
+    "statBusinesses_one": "entreprise",
+    "statBusinesses_other": "entreprises",
+    "statDestinations_one": "marché de destination",
+    "statDestinations_other": "marchés de destination"
+  },
+  "exportItem": {
+    "badge": "Export uniquement",
+    "exportedTo": "Exporté vers",
+    "exportedToLine": "Exporté vers : {{codes}}",
+    "soldForExportOnly": "Cet article est réservé à l’export. Vous ne pouvez pas l’acheter dans l’application.",
+    "originLine": "Exporté depuis votre marché, non vendu ici. Vous pouvez l’aimer ou le partager.",
+    "thirdLine": "Non exporté vers votre marché ({{code}}). Vous pouvez l’aimer ou le partager.",
+    "yourMarket": "Votre marché",
+    "cartRemoved_one": "{{count}} article retiré : il est réservé à l’export.",
+    "cartRemoved_other": "{{count}} articles retirés : ils sont réservés à l’export.",
+    "partnerHelp": "Vous envoyez une demande partenaire pour {{name}} à l’entreprise. Elle vous contactera en dehors de l’application.",
+    "notExportedError": "Cet article n’est pas exporté vers votre marché.",
+    "checkoutBlocked": "{{name}} est réservé à l’export. Retirez-le pour payer."
+  },
+  "catalogShortcut": {
+    "myOrders": "Mes commandes",
+    "myExports": "Mes exportations"
+  },
+  "exportSellers": {
+    "title": "Vendeurs",
+    "seeAll": "Voir tout",
+    "more": "Voir tout",
+    "allTitle": "Tous les vendeurs",
+    "searchPlaceholder": "Rechercher des vendeurs",
+    "sellerSearchPlaceholder": "Rechercher chez ce vendeur",
+    "itemsCount_one": "{{count}} article",
+    "itemsCount_other": "{{count}} articles",
+    "exportItemsCount_one": "{{count}} article d’export",
+    "exportItemsCount_other": "{{count}} articles d’export",
+    "sellersCount_one": "{{count}} vendeur",
+    "sellersCount_other": "{{count}} vendeurs",
+    "productsCount_one": "{{count}} produit",
+    "productsCount_other": "{{count}} produits",
+    "shipsTo_one": "expédiés vers {{count}} marché",
+    "shipsTo_other": "expédiés vers {{count}} marchés",
+    "shipsToOneProduct_one": "expédié vers {{count}} marché",
+    "shipsToOneProduct_other": "expédié vers {{count}} marchés",
+    "noMatchTitle": "Aucun vendeur ne correspond à votre recherche",
+    "noMatchHint": "Essayez un autre nom de vendeur.",
+    "noSellers": "Aucun vendeur dans cette vue pour le moment.",
+    "sellerEmpty": "Aucun article d’export chez ce vendeur dans cette vue.",
+    "itemsNoMatchTitle": "Aucun article ne correspond à votre recherche",
+    "itemsNoMatchHint": "Essayez un autre mot.",
+    "openSeller": "Ouvrir {{name}}",
+    "loadError": "Nous n’avons pas pu charger les vendeurs. Réessayez.",
+    "backToExports": "Retour aux exports",
+    "listSeoTitle": "Vendeurs à l’export {{ofPlace}} | Rendasua",
+    "listSeoDescription_one": "{{count}} vendeur exporte depuis {{place}} sur Rendasua. Parcourez chaque catalogue d’export et envoyez votre intérêt, sans compte.",
+    "listSeoDescription_other": "{{count}} vendeurs exportent depuis {{place}} sur Rendasua. Parcourez chaque catalogue d’export et envoyez votre intérêt, sans compte.",
+    "sellerSeoTitle": "{{name}} : exports {{ofPlace}} | Rendasua",
+    "sellerSeoDescription_one": "{{count}} article d’export de {{name}} ({{place}}) sur Rendasua. Prix sur demande. Envoyez votre intérêt, sans compte.",
+    "sellerSeoDescription_other": "{{count}} articles d’export de {{name}} ({{place}}) sur Rendasua. Prix sur demande. Envoyez votre intérêt, sans compte.",
+    "sellerNotFound": "Nous n’avons pas trouvé ce vendeur.",
+    "showMore": "Afficher plus de vendeurs"
   }
 }

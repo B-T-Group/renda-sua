@@ -25,6 +25,9 @@ import UserLikesScreen from '../screens/shared/UserLikesScreen';
 import FollowingStoresScreen from '../screens/client/FollowingStoresScreen';
 import ClientProductInterestScreen from '../screens/client/ClientProductInterestScreen';
 import ProductInterestSuccessScreen from '../screens/client/ProductInterestSuccessScreen';
+import ClientExportOrdersScreen from '../screens/client/ClientExportOrdersScreen';
+import ClientExportOrderDetailScreen from '../screens/client/ClientExportOrderDetailScreen';
+import ExportOrderSubmittedScreen from '../screens/client/ExportOrderSubmittedScreen';
 import SavedAccountsScreen from '../screens/shared/SavedAccountsScreen';
 import DeliveryConfirmScreen from '../screens/client/DeliveryConfirmScreen';
 import AccountManagementScreen from '../screens/shared/AccountManagementScreen';
@@ -50,6 +53,8 @@ import CollectionDetailScreen from '../screens/shared/CollectionDetailScreen';
 import CategoriesBrowseScreen from '../screens/shared/CategoriesBrowseScreen';
 import StoresListScreen from '../screens/shared/StoresListScreen';
 import StoreDetailScreen from '../screens/shared/StoreDetailScreen';
+import ExportSellersScreen from '../screens/shared/ExportSellersScreen';
+import ExportSellerScreen from '../screens/shared/ExportSellerScreen';
 import PlaceOrderScreen from '../screens/client/PlaceOrderScreen';
 import OrderPlacedSuccessScreen from '../screens/client/OrderPlacedSuccessScreen';
 import MobileMoneyAwaitingPaymentScreen from '../screens/client/MobileMoneyAwaitingPaymentScreen';
@@ -407,6 +412,20 @@ export function ClientRootNavigator() {
           }}
         />
         <ClientRootStack.Screen
+          name="ExportSellers"
+          component={ExportSellersScreen as never}
+          options={{
+            title: t('exportSellers.allTitle', 'All sellers'),
+          }}
+        />
+        <ClientRootStack.Screen
+          name="ExportSeller"
+          component={ExportSellerScreen as never}
+          options={{
+            title: t('exportSellers.title', 'Sellers'),
+          }}
+        />
+        <ClientRootStack.Screen
           name="StoreDetail"
           component={StoreDetailScreen}
           options={{
@@ -601,6 +620,21 @@ export function ClientRootNavigator() {
           options={{
             title: t('productInterest.clientTitle', 'My interest requests'),
           }}
+        />
+        <ClientRootStack.Screen
+          name="ClientExportOrders"
+          component={ClientExportOrdersScreen}
+          options={{ title: t('exportOrders.myOrders', 'My export orders') }}
+        />
+        <ClientRootStack.Screen
+          name="ClientExportOrderDetail"
+          component={ClientExportOrderDetailScreen}
+          options={{ title: t('exportOrders.myOrders', 'My export orders') }}
+        />
+        <ClientRootStack.Screen
+          name="ExportOrderSubmitted"
+          component={ExportOrderSubmittedScreen}
+          options={{ title: t('exportOrders.submitted.title', 'Request received') }}
         />
         <ClientRootStack.Screen
           name="ProductInterestSuccess"

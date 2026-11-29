@@ -51,6 +51,17 @@ import {
   type SortControlState,
 } from './discovery/discovery-sort.util';
 import { DiscoverySignalsService } from './discovery/discovery-signals.service';
+import {
+  type ExportOriginSummary,
+  normalizeExportOriginCountry,
+  summarizeExportOrigins,
+} from './export-origins.util';
+import {
+  aggregateExportStoreRows,
+  compareExportStores,
+  type ExportStoreRow,
+  type ExportStoresPage,
+} from './export-stores.util';
 import { listingRankSignals } from '../catalog-experience/catalog-listing-rank';
 import { scoreCatalogCandidate } from '../catalog-experience/catalog-ranking.weights';
 
@@ -286,6 +297,12 @@ export interface GetInventoryItemsQuery {
    * (no home-location country filter).
    */
   export_only?: boolean;
+  /**
+   * With `export_only`: list export items whose home listing (business location address)
+   * is in this ISO-2 country, whatever the viewer market ("From {country}" view and the
+   * public /exports/{cc} page). Absent leaves the destination-market behaviour unchanged.
+   */
+  origin_country?: string;
   /**
    * #342: set by the controller only when `discovery_sort_v1` is on for the market. Absent means
    * the pre-existing code path runs untouched.
@@ -556,6 +573,37 @@ const CATALOG_INVENTORY_LIST_GQL = `
 `;
 
 /** One page of distinct export items — avoids fetch-all + in-memory slice. */
+const EXPORT_ORIGIN_ROWS_MAX = 5000;
+
+const EXPORT_ORIGIN_ROWS_GQL = `
+  query ExportOriginRows($where: business_inventory_bool_exp!, $limit: Int!) {
+    business_inventory(where: $where, limit: $limit) {
+      item_id
+      business_location {
+        business_id
+        address {
+          country
+        }
+      }
+      item {
+        export_markets {
+          country_code
+        }
+      }
+    }
+  }
+`;
+
+const EXPORT_STORE_ROWS_GQL = `
+  query ExportStoreRows($where: business_inventory_bool_exp!, $lim: Int!, $off: Int!) {
+    business_inventory(where: $where, limit: $lim, offset: $off, order_by: { id: asc }) {
+      item_id
+      business_location_id
+      created_at
+    }
+  }
+`;
+
 const CATALOG_EXPORT_PAGE_GQL = `
   query CatalogExportPage($where: business_inventory_bool_exp!, $limit: Int!, $offset: Int!) {
     items(
@@ -862,6 +910,10 @@ export class InventoryItemsService {
     ownerPreview?: boolean;
     /** Only export items for the viewer market (no location-country filter). */
     export_only?: boolean;
+    /** With export_only: export items whose home location is in this country (ISO-2). */
+    origin_country?: string;
+    /** With export_only: every live export item with at least one destination (origin picker). */
+    exportAnyOrigin?: boolean;
     /**
      * Include export_available listings without the default exclude filter
      * (store pages, wishlist).
@@ -893,6 +945,8 @@ export class InventoryItemsService {
       food_only,
       ownerPreview,
       export_only = false,
+      origin_country,
+      exportAnyOrigin = false,
       includeExportListings = false,
       includeExportInSearch = false,
     } = params;
@@ -1034,7 +1088,13 @@ export class InventoryItemsService {
       }
     }
 
-    if (export_only) {
+    if (export_only && (exportAnyOrigin || origin_country?.trim())) {
+      const origin = normalizeExportOriginCountry(origin_country);
+      if (!exportAnyOrigin && !origin) {
+        return { unsupported: true };
+      }
+      whereConditions.push(this.exportOriginItemFilter(exportAnyOrigin ? undefined : origin));
+    } else if (export_only) {
       const code = country_code?.trim().toUpperCase();
       if (!code || !(await this.validateExportMarket(code))) {
         return { unsupported: true };
@@ -1060,12 +1120,7 @@ export class InventoryItemsService {
       whereConditions.push({
         _or: [
           { _and: localAnd },
-          {
-            item: {
-              export_available: { _eq: true },
-              export_markets: { country_code: { _eq: code } },
-            },
-          },
+          this.exportMarketItemFilter(code),
         ],
       });
     } else if (skipCallerGeo || includeExportListings) {
@@ -1437,6 +1492,7 @@ export class InventoryItemsService {
         is_active: boolean;
         is_storefront_visible: boolean;
         logo_url: string | null;
+        reliability_tier?: string;
         latitude?: number | null;
         longitude?: number | null;
         country?: string | null;
@@ -1664,6 +1720,108 @@ export class InventoryItemsService {
     }));
   }
 
+  /**
+   * Exports seller directory (GET /inventory-items/stores?export_only=true).
+   * Business locations with at least one live export item in the Into / From context,
+   * counting export items only. Separate from the generic directory so that path is unchanged.
+   */
+  async getExportStores(query: {
+    limit: number;
+    offset?: number;
+    search?: string;
+    /** Into: viewer market (required when origin_country is absent). */
+    country_code?: string;
+    /** From: home-location country of the seller (ISO-2). */
+    origin_country?: string;
+    /** Restrict to one location (seller page header). */
+    business_location_id?: string;
+  }): Promise<ExportStoresPage> {
+    const origin = normalizeExportOriginCountry(query.origin_country);
+    const market = normalizeExportOriginCountry(query.country_code);
+    const country = origin ?? market ?? null;
+    const empty: ExportStoresPage = { stores: [], total: 0, country };
+    const locationId = query.business_location_id?.trim();
+    if (locationId && !isUuid(locationId)) return empty;
+    const built = await this.buildInventoryCatalogWhere({
+      is_active: true,
+      include_unavailable: false,
+      export_only: true,
+      ...(origin ? { origin_country: origin } : { country_code: market }),
+      ...(locationId && { business_location_id: locationId }),
+    });
+    if ('unsupported' in built) return empty;
+    const aggregates = aggregateExportStoreRows(
+      await this.scanExportStoreRows(built.where)
+    );
+    if (aggregates.size === 0) return empty;
+    const byId = await this.fetchStoreLocationDetailsByIds([...aggregates.keys()]);
+    const counts = new Map<string, number>();
+    const demoted = new Set(['demote', 'restrict', 'suspend']);
+    for (const [id, agg] of aggregates) {
+      const loc = byId.get(id);
+      if (!loc || demoted.has(loc.reliability_tier || 'ok')) {
+        byId.delete(id);
+        continue;
+      }
+      counts.set(id, agg.item_count);
+    }
+    await this.applyStoreDirectoryFilters(counts, byId, { search: query.search });
+    const ranked: ExportStoreRow[] = [...counts.keys()]
+      .map((id) => {
+        const loc = byId.get(id);
+        const agg = aggregates.get(id);
+        return {
+          business_location_id: id,
+          business_id: loc?.business_id ?? '',
+          name: loc?.name ?? '',
+          city: loc?.city ?? null,
+          country: normalizeExportOriginCountry(loc?.country) ?? null,
+          logo_url: loc?.logo_url ?? null,
+          item_count: agg?.item_count ?? 0,
+          latest_export_at: agg?.latest_export_at ?? null,
+          is_verified: loc?.is_verified === true,
+          can_accept_orders: loc?.can_accept_orders === true,
+          is_storefront_visible: loc?.is_storefront_visible === true,
+          distance_meters: null,
+        };
+      })
+      .sort(compareExportStores);
+    const offset = Math.max(query.offset ?? 0, 0);
+    const page = ranked.slice(offset, offset + query.limit);
+    if (page.length === 0) return { stores: [], total: ranked.length, country };
+    const partnerIds = await this.activePartnerBusinessIds();
+    return {
+      stores: page.map((row) => ({
+        ...row,
+        is_partner: partnerIds.has(row.business_id),
+      })),
+      total: ranked.length,
+      country,
+    };
+  }
+
+  /** Pages export inventory rows (item, location, listing date) for the seller directory. */
+  private async scanExportStoreRows(where: Record<string, unknown>): Promise<
+    Array<{ item_id?: string; business_location_id?: string; created_at?: string }>
+  > {
+    const out: Array<{
+      item_id?: string;
+      business_location_id?: string;
+      created_at?: string;
+    }> = [];
+    const chunk = 1000;
+    for (let offset = 0; offset < INVENTORY_CATALOG_FETCH_MAX; offset += chunk) {
+      const res = await this.hasuraSystemService.executeQuery(
+        EXPORT_STORE_ROWS_GQL,
+        { where, lim: chunk, off: offset }
+      );
+      const rows = res?.business_inventory ?? [];
+      out.push(...rows);
+      if (rows.length < chunk) break;
+    }
+    return out;
+  }
+
   private async applyStoreDirectoryFilters(
     counts: Map<string, number>,
     byId: Map<
@@ -1832,6 +1990,7 @@ export class InventoryItemsService {
       food_only = false,
       owner_preview: ownerPreviewRequested = false,
       export_only = false,
+      origin_country,
     } = query;
     const limit = this.clampInventoryListLimit(query.limit);
 
@@ -1893,6 +2052,7 @@ export class InventoryItemsService {
       requireCanAcceptOrders: sort === 'deals' || sort === 'top_rated',
       ownerPreview,
       export_only: export_only === true,
+      origin_country,
       includeExportListings: Boolean(business_location_id?.trim()),
       includeExportInSearch: hasSearch && export_only !== true,
     };
@@ -2412,6 +2572,7 @@ export class InventoryItemsService {
       collection: query.collection,
       food_only: query.food_only ?? false,
       export_only: query.export_only === true,
+      origin_country: query.origin_country,
       includeExportInSearch:
         Boolean(query.search?.trim()) && query.export_only !== true,
     });
@@ -3664,12 +3825,57 @@ export class InventoryItemsService {
     }
   }
 
-  /** Export destinations are active countries even when local delivery is off. */
+  /**
+   * "From {country}": export items with at least one destination whose home listing is in
+   * `origin` (omit for every origin). Viewer market is deliberately not applied.
+   */
+  private exportOriginItemFilter(origin?: string): Record<string, unknown> {
+    const itemFilter = {
+      item: {
+        export_available: { _eq: true },
+        export_markets: { country_code: { _is_null: false } },
+      },
+    };
+    if (!origin) return itemFilter;
+    return {
+      _and: [
+        itemFilter,
+        { business_location: { address: { country: { _eq: origin } } } },
+      ],
+    };
+  }
+
+  /**
+   * Origin picker: countries with at least one live export item, with item, business and
+   * destination counts. Same visibility rules as the export list (approved, active, visible
+   * storefront, sellable stock).
+   */
+  async getExportOrigins(): Promise<ExportOriginSummary[]> {
+    const built = await this.buildInventoryCatalogWhere({
+      is_active: true,
+      include_unavailable: false,
+      export_only: true,
+      exportAnyOrigin: true,
+    });
+    if ('unsupported' in built) return [];
+    const res = await this.hasuraSystemService.executeQuery(
+      EXPORT_ORIGIN_ROWS_GQL,
+      { where: built.where, limit: EXPORT_ORIGIN_ROWS_MAX }
+    );
+    return summarizeExportOrigins(res?.business_inventory ?? []);
+  }
+
+  /** Export destinations are active countries even when local delivery is off.
+   * Seller location must be outside the destination country (exports INTO a
+   * market never include local sellers). */
   private exportMarketItemFilter(code: string): Record<string, unknown> {
     return {
       item: {
         export_available: { _eq: true },
         export_markets: { country_code: { _eq: code } },
+      },
+      business_location: {
+        address: { country: { _neq: code } },
       },
     };
   }

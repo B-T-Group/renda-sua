@@ -73,6 +73,7 @@ export function availabilityForListing(input: {
   range: SearchDateRange;
   nowMs: number;
   pricePerDay: number;
+  bufferMs?: number;
 }): {
   available: boolean;
   nextAvailableDate: string | null;
@@ -85,7 +86,7 @@ export function availabilityForListing(input: {
       input.unitsAvailable,
       input.windows,
       input.range.startMs,
-      input.range.endMs
+      input.range.endMs + (input.bufferMs ?? 0)
     );
   if (free) {
     return {
@@ -101,6 +102,7 @@ export function availabilityForListing(input: {
     startMs: input.range.startMs,
     endMs: input.range.endMs,
     nowMs: input.nowMs,
+    bufferMs: input.bufferMs,
   });
   return {
     available: false,

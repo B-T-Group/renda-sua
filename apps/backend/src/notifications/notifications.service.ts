@@ -134,6 +134,8 @@ import {
   buildRentalInspectionNotice,
   buildItemNotCollectedSupport,
   buildRentalNoShowNotice,
+  buildRentalPastGracePush,
+  buildRentalPickupClosingPush,
   buildRentalStartDayReminder,
   buildRentalStartedBusinessNotice,
   buildRentalStartedClientPush,
@@ -154,7 +156,18 @@ import {
   buildConditionDeclinedNotice,
   buildConditionRefundRenterNotice,
   buildConditionRefundSupportNotice,
+  type RentalPickupDeadlineNotice,
 } from './rental-push.messages';
+
+interface RentalBufferNoticeParams {
+  recipientUserId: string;
+  rentalItemName: string;
+  bookingId: string;
+  persona: 'client' | 'business';
+  timeZone: string | null;
+  /** Hourly listing: late fees apply after the grace. Daily-only listings never bill overtime. */
+  lateFees?: boolean;
+}
 import {
   buildItemAiProposalPushMessage,
   buildRentalListingAiProposalPushMessage,
@@ -3072,6 +3085,8 @@ export class NotificationsService {
       rentalItemName: payload.rentalItemName,
       forBusiness: false,
       preferredLanguage: clientLang,
+      graceEnd: formatRentalNoticeDue(payload.graceEndsAt, payload.timeZone, clientLang) || null,
+      lateFees: payload.lateFees === true,
     });
     const businessMsg = buildRentalPeriodEndedPush({
       rentalItemName: payload.rentalItemName,
@@ -3615,7 +3630,15 @@ export class NotificationsService {
     const contact =
       [payload.clientPhone, payload.clientEmail].filter(Boolean).join(' · ') ||
       'see app';
-    const note = (payload.clientNote || '').trim() || '—';
+    const partner = payload.source === 'public_export_catalog';
+    const partnerLabel = partner
+      ? productInterestPartnerLabel(
+          normalizeLanguage(u?.preferred_language) === 'fr',
+          payload.viewerCountryCode
+        )
+      : '';
+    const rawNote = (payload.clientNote || '').trim() || '—';
+    const note = partner ? `${partnerLabel} ${rawNote}` : rawNote;
     if (u?.email) {
       const locale = normalizeLanguage(u.preferred_language);
       const links = this.deepLinkService.productInterest();
@@ -3652,9 +3675,13 @@ export class NotificationsService {
         ...(pushEnabled
           ? {
               push: {
-                title: fr
-                  ? 'Nouveau manifeste d’intérêt'
-                  : 'New product interest',
+                title: partner
+                  ? fr
+                    ? 'Nouvelle demande partenaire'
+                    : 'New partner inquiry'
+                  : fr
+                    ? 'Nouveau manifeste d’intérêt'
+                    : 'New product interest',
                 body: fr
                   ? `${payload.clientName} s’intéresse à ${payload.itemName}.`
                   : `${payload.clientName} is interested in ${payload.itemName}.`,
@@ -4385,6 +4412,7 @@ export class NotificationsService {
     bookingNumber: string;
     preferredLanguage?: string | null;
     inspected?: boolean;
+    pickupDeadline?: RentalPickupDeadlineNotice | null;
   }): Promise<void> {
     if (!this.rentalPushEnabled()) return;
     try {
@@ -4475,6 +4503,8 @@ export class NotificationsService {
     rentalItemName: string;
     bookingId: string;
     bookingNumber: string;
+    keptFee?: { amount: number; currency: string } | null;
+    pickupMissed?: boolean;
   }): Promise<void> {
     const preferredLanguage = await this.languageFor(params.recipientUserId, null);
     const msg = buildRentalNoShowNotice({ ...params, preferredLanguage });
@@ -4495,11 +4525,56 @@ export class NotificationsService {
     });
   }
 
+  /** Pickup window closes soon; the in-app row is the idempotency guard per persona. */
+  async sendRentalPickupClosingNotice(params: RentalBufferNoticeParams & { deadlineAt: string }): Promise<boolean> {
+    const preferredLanguage = await this.languageFor(params.recipientUserId, null);
+    const msg = buildRentalPickupClosingPush({
+      rentalItemName: params.rentalItemName,
+      deadline: formatRentalNoticeDue(params.deadlineAt, params.timeZone, preferredLanguage),
+      forBusiness: params.persona === 'business',
+      preferredLanguage,
+    });
+    return this.deliverRentalBufferNotice(params, 'RENTAL_PICKUP_CLOSING', 'rental_pickup_closing', msg);
+  }
+
+  /** Return grace ended and the item is not reported returned. */
+  async sendRentalPastGraceNotice(params: RentalBufferNoticeParams): Promise<boolean> {
+    const preferredLanguage = await this.languageFor(params.recipientUserId, null);
+    const msg = buildRentalPastGracePush({
+      rentalItemName: params.rentalItemName,
+      forBusiness: params.persona === 'business',
+      preferredLanguage,
+      lateFees: params.lateFees === true,
+    });
+    return this.deliverRentalBufferNotice(params, 'RENTAL_PAST_GRACE', 'rental_past_grace', msg);
+  }
+
+  private async deliverRentalBufferNotice(
+    params: RentalBufferNoticeParams,
+    messageType: string,
+    pushType: string,
+    msg: { title: string; body: string }
+  ): Promise<boolean> {
+    const url = `/rentals/bookings/${params.bookingId}?persona=${params.persona}`;
+    const event = `${pushType}:${params.persona}`;
+    const inserted = await this.insertRentalUserMessage(
+      params.recipientUserId, params.bookingId, messageType, msg.body, url, event
+    );
+    if (!inserted || !this.rentalPushEnabled()) return inserted;
+    await this.sendPushNotificationByUserId(params.recipientUserId, msg.title, msg.body, {
+      type: pushType,
+      rentalBookingId: params.bookingId,
+      url,
+    });
+    return true;
+  }
+
   async sendRentalStartDayReminder(params: {
     recipientUserId: string;
     rentalItemName: string;
     bookingId: string;
     persona: 'client' | 'business';
+    pickupDeadline?: RentalPickupDeadlineNotice | null;
   }): Promise<boolean> {
     const preferredLanguage = await this.languageFor(params.recipientUserId, null);
     const msg = buildRentalStartDayReminder({ ...params, preferredLanguage });
@@ -4664,6 +4739,7 @@ export class NotificationsService {
     bookingId: string;
     bookingNumber: string;
     inspected?: boolean;
+    pickupDeadline?: RentalPickupDeadlineNotice | null;
   }): Promise<void> {
     if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
     const data = {
@@ -4685,6 +4761,7 @@ export class NotificationsService {
             forBusiness: r.forBusiness,
             preferredLanguage: u?.preferred_language,
             inspected: params.inspected,
+            pickupDeadline: params.pickupDeadline,
           });
           await this.sendPushNotificationByUserId(
             r.userId as string,
@@ -4703,6 +4780,9 @@ export class NotificationsService {
     bookingId: string;
     bookingNumber: string;
     cancelledBy: 'client' | 'business' | 'system';
+    keptFee?: { amount: number; currency: string } | null;
+    pickupMissed?: boolean;
+    itemNotReturned?: boolean;
   }): Promise<void> {
     const uid = params.recipientUserId?.trim();
     if (!uid) return;
@@ -4713,6 +4793,9 @@ export class NotificationsService {
       bookingNumber: params.bookingNumber,
       cancelledBy: params.cancelledBy,
       preferredLanguage: u?.preferred_language,
+      keptFee: params.keptFee,
+      pickupMissed: params.pickupMissed,
+      itemNotReturned: params.itemNotReturned,
     });
     await this.sendPushNotificationByUserId(uid, msg.title, msg.body, {
       type: 'rental_booking_cancelled',
@@ -7795,4 +7878,20 @@ export class NotificationsService {
       // Don't throw - this runs in background
     }
   }
+}
+
+/** Prefix for partner inquiries sent from the public /exports/{cc} page. */
+export function productInterestPartnerLabel(
+  fr: boolean,
+  viewerCountryCode?: string | null
+): string {
+  const market = viewerCountryCode?.trim().toUpperCase();
+  if (fr) {
+    return market
+      ? `[Demande partenaire depuis la page publique des exports · marché\u00a0: ${market}]`
+      : '[Demande partenaire depuis la page publique des exports]';
+  }
+  return market
+    ? `[Partner inquiry from the public exports page · market: ${market}]`
+    : '[Partner inquiry from the public exports page]';
 }

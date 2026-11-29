@@ -12,7 +12,8 @@ const EN = `In-store pickup on Rendasua:
 - Cooked-food pickup is ASAP only (no future pickup slot). Place the order during the dish's serving hours, which override the location's store hours.
 - Cooked-food pickup can be eat-in or take-out. Eat-in asks for a table and does not change pickup. The kitchen may say there is no table. The customer then approves the payment request sent after confirm to take the order out, or rejects it and the order cancels. Cooking waits until that payment, the same as other cooked-food orders.
 - Cooked-food pay-after flow: merchant confirms → you pay → kitchen prepares → ready. Complete pickup in the app when ready (primary). Cancelling at ready keeps a cancellation fee and refunds the rest. Merchants may mark failed pickup (no-show) with the same fee rule.
-- Pickup is not available for every listing; availability depends on the business location.`;
+- Pickup is not available for every listing; availability depends on the business location.
+- Rentals are not in-store order pickup: the renter starts the rental in the app at the business on the pickup day, with no PIN. If the booking shows a pickup window, the rental must start by that time or the booking is cancelled.`;
 
 const FR = `Retrait en magasin sur Rendasua :
 
@@ -26,7 +27,8 @@ const FR = `Retrait en magasin sur Rendasua :
 - Le retrait de plats cuisinés est ASAP uniquement (pas de créneau futur). Passez commande pendant les horaires de service du plat, qui priment sur les horaires du lieu.
 - Le retrait d'un plat peut être sur place ou à emporter. Sur place demande une table et reste un retrait. La cuisine peut indiquer qu'il n'y a pas de table. Le client approuve alors la demande de paiement envoyée après confirmation pour emporter, ou la refuse et la commande est annulée. La préparation attend ce paiement, comme pour les autres plats.
 - Flux plats cuisinés (paiement après confirmation) : le commerçant confirme → vous payez → préparation → prêt. Finalisez le retrait dans l'application (action principale). Une annulation une fois prêt conserve des frais d'annulation et rembourse le reste. Le commerçant peut marquer un échec de retrait (absence) avec la même règle de frais.
-- Le retrait n'est pas disponible pour tous les articles ; cela dépend de l'emplacement du commerce.`;
+- Le retrait n'est pas disponible pour tous les articles ; cela dépend de l'emplacement du commerce.
+- Une location n'est pas un retrait de commande en magasin : le locataire démarre la location dans l'application chez le commerce le jour du retrait, sans code PIN. Si la réservation affiche un créneau de retrait, la location doit démarrer avant cette heure, sinon la réservation est annulée.`;
 
 export function getPickupKnowledge(locale: KnowledgeLocale): string {
   return locale === 'fr' ? FR : EN;

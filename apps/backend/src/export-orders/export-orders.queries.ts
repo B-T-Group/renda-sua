@@ -18,6 +18,9 @@ export const GET_INVENTORY_FOR_EXPORT = `
         export_available
         moderation_status
         is_active
+        export_markets {
+          country_code
+        }
       }
     }
   }
@@ -203,16 +206,32 @@ export const LIST_EXPORT_ORDERS = `
       updated_at
       client_user { id first_name last_name email }
       business { id name }
+      lines(order_by: { sort_order: asc }) {
+        id
+        product_name
+        quantity
+        business_inventory_id
+      }
     }
   }
 `;
 
 export const UPDATE_EXPORT_ORDER = `
-  mutation UpdateExportOrder($id: uuid!, $set: export_orders_set_input!) {
-    update_export_orders_by_pk(pk_columns: { id: $id }, _set: $set) {
-      id
-      status
-      updated_at
+  mutation UpdateExportOrderIfStatus(
+    $id: uuid!
+    $from: String!
+    $set: export_orders_set_input!
+  ) {
+    update_export_orders(
+      where: { id: { _eq: $id }, status: { _eq: $from } }
+      _set: $set
+    ) {
+      affected_rows
+      returning {
+        id
+        status
+        updated_at
+      }
     }
   }
 `;
@@ -383,6 +402,17 @@ export const INSERT_REVENUE = `
 export const INSERT_COMMISSION = `
   mutation InsertCommission($object: export_commissions_insert_input!) {
     insert_export_commissions_one(object: $object) { id amount status }
+  }
+`;
+
+export const EXISTING_CREDIT_NOTE = `
+  query ExistingExportCreditNote($orderId: uuid!) {
+    export_credit_notes(
+      where: { export_order_id: { _eq: $orderId } }
+      limit: 1
+    ) {
+      id
+    }
   }
 `;
 
