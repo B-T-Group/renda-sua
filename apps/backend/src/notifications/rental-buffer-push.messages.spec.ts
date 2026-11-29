@@ -20,7 +20,7 @@ describe('rental buffer push copy (en/fr)', () => {
       `${item} (${number}) is confirmed. On the pickup day, tap Start rental at the business. Pick up within 2h of the start (by 26 Nov · 16:00 (Douala time)).`
     );
     const fr = buildRentalStartDayReminder({ rentalItemName: item, preferredLanguage: 'fr', pickupDeadline: pickup });
-    expect(fr.body).toContain("Retirez l'article dans les 2 h suivant le début (avant 26 nov. · 16:00 (heure de Douala)).");
+    expect(fr.body).toContain("Retirez l’article dans les 2\u00A0h suivant le début (avant 26 nov. · 16:00 (heure de Douala)).");
     const business = buildRentalStartDayReminder({ rentalItemName: item, persona: 'business', pickupDeadline: pickup });
     expect(business.body).toBe(`Pickup is today for ${item}. At the business, tap Start rental.`);
   });
@@ -37,7 +37,7 @@ describe('rental buffer push copy (en/fr)', () => {
       `The rental of ${item} (${number}) was cancelled because it was not started before the pickup window ended. The 150${NBSP}FCFA reservation fee was kept by the business.`
     );
     expect(buildRentalNoShowNotice({ rentalItemName: item, bookingNumber: number, preferredLanguage: 'fr' }).body).toBe(
-      `La location de ${item} (${number}) a été annulée car elle n'a pas démarré. Aucun frais.`
+      `La location de ${item} (${number}) a été annulée car elle n’a pas démarré. Aucun frais.`
     );
     const fr = buildRentalBookingCancelledPush({
       rentalItemName: item,
@@ -65,7 +65,7 @@ describe('rental buffer push copy (en/fr)', () => {
     );
     expect(buildRentalPastGracePush({ rentalItemName: item, forBusiness: false, preferredLanguage: 'fr' })).toEqual({
       title: 'Location en retard',
-      body: `Le délai de grâce pour ${item} est terminé. Des frais horaires s'appliquent jusqu'au retour.`,
+      body: `Le délai de grâce pour ${item} est terminé. Des frais horaires s’appliquent jusqu’au retour.`,
     });
     expect(buildRentalPastGracePush({ rentalItemName: item, forBusiness: true }).body).toBe(
       `${item} has passed its return grace period and has not been reported returned.`

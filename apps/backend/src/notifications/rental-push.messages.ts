@@ -103,7 +103,7 @@ function pickupDeadlineSentence(language: string | null | undefined, pickup?: Re
   const by = formatRentalNoticeDue(pickup.at, pickup.timeZone ?? null, language);
   if (!by) return '';
   return normalizeLocale(language) === 'fr'
-    ? ` Retirez l'article dans les ${pickup.hours} h suivant le début (avant ${by}).`
+    ? ` Retirez l’article dans les ${pickup.hours}\u00A0h suivant le début (avant ${by}).`
     : ` Pick up within ${pickup.hours}h of the start (by ${by}).`;
 }
 
@@ -212,7 +212,7 @@ export function buildRentalPeriodEndedPush(params: {
     return {
       title: fr ? 'Période de location terminée' : 'Rental period ended',
       body: fr
-        ? `La période de location de ${params.rentalItemName} est terminée. Retournez l'article avant ${params.graceEnd} sans frais de retard.`
+        ? `La période de location de ${params.rentalItemName} est terminée. Retournez l’article avant ${params.graceEnd} sans frais de retard.`
         : `The rental period for ${params.rentalItemName} has ended. Return it by ${params.graceEnd} to avoid late fees.`,
     };
   }
@@ -283,7 +283,7 @@ export function buildRentalBookingCancelledPush(params: {
     const item = `${params.rentalItemName} (${params.bookingNumber})`;
     const why = params.pickupMissed
       ? (fr ? `La réservation de ${item} a expiré car le créneau de retrait est terminé.` : `The reservation for ${item} expired because the pickup window ended.`)
-      : (fr ? `La réservation de ${item} a expiré car le paiement n'a pas été effectué au retrait.` : `The reservation for ${item} expired because payment was not completed at pickup.`);
+      : (fr ? `La réservation de ${item} a expiré car le paiement n’a pas été effectué au retrait.` : `The reservation for ${item} expired because payment was not completed at pickup.`);
     return {
       title: fr ? 'Réservation expirée' : 'Reservation expired',
       body: `${why} ${keptFeeSentence(fr, params.keptFee)}`,
@@ -562,8 +562,8 @@ export function buildRentalNoShowNotice(params: {
   const fr = normalizeLocale(params.preferredLanguage) === 'fr';
   const item = `${params.rentalItemName || 'Rental'} (${params.bookingNumber || '—'})`;
   const why = params.pickupMissed
-    ? (fr ? `La location de ${item} a été annulée car elle n'a pas démarré avant la fin du créneau de retrait.` : `The rental of ${item} was cancelled because it was not started before the pickup window ended.`)
-    : (fr ? `La location de ${item} a été annulée car elle n'a pas démarré.` : `The rental of ${item} was cancelled because it was not started.`);
+    ? (fr ? `La location de ${item} a été annulée car elle n’a pas démarré avant la fin du créneau de retrait.` : `The rental of ${item} was cancelled because it was not started before the pickup window ended.`)
+    : (fr ? `La location de ${item} a été annulée car elle n’a pas démarré.` : `The rental of ${item} was cancelled because it was not started.`);
   return {
     title: fr ? 'Location annulée' : 'Rental cancelled',
     body: `${why} ${keptFeeSentence(fr, params.keptFee)}`,
@@ -591,7 +591,7 @@ export function buildRentalPickupClosingPush(params: {
     return {
       title: fr ? 'Fin du créneau de retrait proche' : 'Pickup window ends soon',
       body: fr
-        ? `${item} n'a pas encore été retiré. La réservation sera annulée si la location ne démarre pas avant ${params.deadline}.`
+        ? `${item} n’a pas encore été retiré. La réservation sera annulée si la location ne démarre pas avant ${params.deadline}.`
         : `${item} has not been picked up yet. The booking is cancelled if the rental does not start by ${params.deadline}.`,
     };
   }
@@ -614,14 +614,14 @@ export function buildRentalPastGracePush(params: {
     return {
       title: fr ? 'Location en retard' : 'Rental overdue',
       body: fr
-        ? `${item} a dépassé son délai de grâce de retour et n'a pas été signalé comme retourné.`
+        ? `${item} a dépassé son délai de grâce de retour et n’a pas été signalé comme retourné.`
         : `${item} has passed its return grace period and has not been reported returned.`,
     };
   }
   return {
     title: fr ? 'Location en retard' : 'Rental overdue',
     body: fr
-      ? `Le délai de grâce pour ${item} est terminé. Des frais horaires s'appliquent jusqu'au retour.`
+      ? `Le délai de grâce pour ${item} est terminé. Des frais horaires s’appliquent jusqu’au retour.`
       : `The grace period for ${item} has ended. Hourly late fees now apply until you return it.`,
   };
 }

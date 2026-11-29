@@ -87,18 +87,18 @@ function withPickupWindow(say: string | null, listing: ListingFacts, buffers: Re
 
 function pickupWindowSay(hours: number, fr: boolean): string {
   return fr
-    ? `Démarrez la location dans les ${hours} h suivant l'heure de début réservée, sinon la réservation est annulée.`
+    ? `Démarrez la location dans les ${hours}\u00A0h suivant l’heure de début réservée, sinon la réservation est annulée.`
     : `Start the rental within ${hours} hours of the booked start time, or the booking is cancelled.`;
 }
 
 function returnGraceSay(hours: number, fr: boolean): string {
   if (hours <= 0) {
     return fr
-      ? "Retournez l'article à l'heure de fin. Des frais horaires s'appliquent après."
+      ? "Retournez l’article à l’heure de fin. Des frais horaires s’appliquent après."
       : 'Return the item by the end time. Hourly late fees apply after that.';
   }
   return fr
-    ? `Vous avez ${hours} h après l'heure de fin pour retourner l'article sans frais de retard. Des frais horaires s'appliquent ensuite.`
+    ? `Vous avez ${hours}\u00A0h après l’heure de fin pour retourner l’article sans frais de retard. Des frais horaires s’appliquent ensuite.`
     : `You have ${hours} hours after the end time to return the item with no late fee. Hourly late fees apply after that.`;
 }
 

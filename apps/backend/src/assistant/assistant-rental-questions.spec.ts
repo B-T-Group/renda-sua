@@ -42,7 +42,7 @@ describe('rental question grounding', () => {
     const blank = { rental_item: { description: '' } };
     expect(rentalAnswerGrounded(blank, 'return', buffers)).toBe(true);
     expect(rentalQuestionSay(blank, 'return', 'fr', buffers)).toBe(
-      "Vous avez 2 h après l'heure de fin pour retourner l'article sans frais de retard. Des frais horaires s'appliquent ensuite."
+      "Vous avez 2\u00A0h après l’heure de fin pour retourner l’article sans frais de retard. Des frais horaires s’appliquent ensuite."
     );
     expect(rentalQuestionSay(blank, 'return', 'en', { pickupWindowHours: 2, returnBufferHours: 0 })).toBe(
       'Return the item by the end time. Hourly late fees apply after that.'
