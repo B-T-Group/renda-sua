@@ -5,6 +5,7 @@ import { BOOKING_CLOCK, formatZonedWhen } from '../../utils/rentalStartWindow';
 import {
   type BufferBookingFields,
   graceEndIso,
+  hasHourlyLateFees,
   reportedReturnTiming,
   returnGraceHours,
   returnGraceState,
@@ -23,6 +24,7 @@ export function ReturnGraceNotice({ booking, timeZone }: Props) {
   const state = returnGraceState(booking, Date.now(), timeZone);
   const graceEnd = graceEndIso(booking);
   if (!state || !IN_PROGRESS.has(booking.status) || booking.renter_reported_returned_at) return null;
+  const lateFees = hasHourlyLateFees(booking);
   const when = (iso: string) => formatZonedWhen(iso, BOOKING_CLOCK, i18n.language, timeZone);
   const due = booking.return_due_at || booking.end_at || '';
   const end = graceEnd ? when(graceEnd) : when(due);
@@ -42,14 +44,18 @@ export function ReturnGraceNotice({ booking, timeZone }: Props) {
     return (
       <Alert severity="warning" icon={<HourglassBottom />} sx={{ mb: 2 }} data-testid="return-grace-window">
         <Typography fontWeight={700}>{t('rentals.grace.windowUntil', 'Grace window until {{graceEnd}}', { graceEnd: end })}</Typography>
-        <Typography variant="body2">{t('rentals.grace.noFeeNow', 'No late fee if returned now')}</Typography>
+        {lateFees ? <Typography variant="body2">{t('rentals.grace.noFeeNow', 'No late fee if returned now')}</Typography> : null}
       </Alert>
     );
   }
   return (
     <Alert severity="error" icon={<WarningAmber />} sx={{ mb: 2 }} data-testid="return-grace-overdue">
       <Typography fontWeight={700}>{t('rentals.grace.overdueSince', 'Overdue since {{graceEnd}}', { graceEnd: end })}</Typography>
-      <Typography variant="body2">{t('rentals.grace.lateFees', 'Hourly late fees apply until the return is confirmed.')}</Typography>
+      <Typography variant="body2">
+        {lateFees
+          ? t('rentals.grace.lateFees', 'Hourly late fees apply until the return is confirmed.')
+          : t('rentals.grace.overdueNoFee', 'Please return the item as soon as you can.')}
+      </Typography>
     </Alert>
   );
 }
@@ -59,17 +65,22 @@ export function ReportedReturnTimingChip({ booking, timeZone }: Props) {
   const { t } = useTranslation();
   const timing = reportedReturnTiming(booking, timeZone);
   if (!timing) return null;
+  const lateFees = hasHourlyLateFees(booking);
   if (timing.kind === 'onTime') {
     return <Chip size="small" color="success" label={t('rentals.grace.returnedOnTime', 'Returned on time')} data-testid="reported-return-timing" />;
   }
   if (timing.kind === 'inGrace') {
     return (
       <Chip size="small" color="success" variant="outlined" data-testid="reported-return-timing"
-        label={t('rentals.grace.withinGrace', 'Within {{hours}}h grace · no late fee', { hours: timing.hours })} />
+        label={lateFees
+          ? t('rentals.grace.withinGrace', 'Within {{hours}}h grace · no late fee', { hours: timing.hours })
+          : t('rentals.grace.withinGraceNoFee', 'Within {{hours}}h grace', { hours: timing.hours })} />
     );
   }
   return (
     <Chip size="small" color="warning" data-testid="reported-return-timing"
-      label={t('rentals.grace.pastGrace', '{{hours}}h past grace · late fee applies', { hours: timing.hours })} />
+      label={lateFees
+        ? t('rentals.grace.pastGrace', '{{hours}}h past grace · late fee applies', { hours: timing.hours })
+        : t('rentals.grace.pastGraceNoFee', '{{hours}}h past grace', { hours: timing.hours })} />
   );
 }

@@ -1,7 +1,9 @@
+import { dayInfo, keyToUtcMs, type DayHoursListing } from '../rentalDayHoursPicker';
 import { pickupPhase } from '../rentalStartWindow';
 import { parseBufferHours } from './rentalBufferInputs';
 import {
   availabilityWindows,
+  hasHourlyLateFees,
   bufferedCardEnd,
   graceEndIso,
   pickupDeadlineOf,
@@ -25,9 +27,25 @@ const frozen = {
 };
 
 describe('availabilityWindows', () => {
-  it('keeps the server windows when buffers are off', () => {
-    const windows = [{ startAt: 'a', endAt: 'b', blockedEndAt: 'b', unitsBooked: 1 }];
-    expect(availabilityWindows(windows, null)).toBe(windows);
+  it('still blocks the server buffer end when the buffer settings are unknown', () => {
+    const windows = [{ startAt: '2026-12-01T14:00:00.000Z', endAt: '2026-12-01T18:00:00.000Z', blockedEndAt: '2026-12-01T20:00:00.000Z', unitsBooked: 1 }];
+    expect(availabilityWindows(windows, null)).toEqual([
+      { startAt: '2026-12-01T14:00:00.000Z', endAt: '2026-12-01T20:00:00.000Z', unitsBooked: 1 },
+    ]);
+  });
+
+  it('a 1-3 PM booking leaves 3-5 PM unavailable and 5 PM open (2h return buffer)', () => {
+    const weekly = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, is_available: true, start_time: '08:00:00', end_time: '20:00:00' }));
+    const booked = availabilityWindows(
+      [{ startAt: '2026-12-02T13:00:00.000Z', endAt: '2026-12-02T15:00:00.000Z', blockedEndAt: '2026-12-02T17:00:00.000Z', unitsBooked: 1 }],
+      { pickupWindowHours: 2, returnBufferHours: 2, ongoingUnits: 0 }
+    );
+    const listing: DayHoursListing = { weekly, booked, units: 1, offersDaily: true, offersHourly: true, minHours: 1, maxHours: null, dayRate: 24000, hourRate: 2000 };
+    const cells = dayInfo('2026-12-02', listing, keyToUtcMs('2026-11-25')).cells;
+    const state = (hour: number) => cells.find((c) => c.hour === hour)?.state;
+    expect(state(10)).toBe('free'); // a 10-11 AM rental still leaves the 2h gap before 1 PM
+    expect([11, 12, 13, 14, 15, 16].map(state)).toEqual(Array(6).fill('booked'));
+    expect(state(17)).toBe('free');
   });
 
   it('blocks [start - buffer, blockedEnd) and holds ongoing units on every date', () => {
@@ -44,6 +62,16 @@ describe('availabilityWindows', () => {
     expect(bufferedCardEnd('2026-12-06T12:00:00.000Z', buffers)).toBe('2026-12-06T09:00:00.000Z');
     expect(bufferedCardEnd('2026-12-06T12:00:00.000Z', null)).toBe('2026-12-06T12:00:00.000Z');
     expect(bufferedCardEnd(null, buffers)).toBeNull();
+  });
+});
+
+describe('late fees are hourly only', () => {
+  it('needs an hourly rate on the snapshot or the listing', () => {
+    expect(hasHourlyLateFees({ rental_location_listing: { base_price_per_hour: 500 } })).toBe(true);
+    expect(hasHourlyLateFees({ rental_pricing_snapshot: { lines: [{ kind: 'hourly', ratePerHour: 700 }] } })).toBe(true);
+    expect(hasHourlyLateFees({ rental_location_listing: { base_price_per_hour: 0 } })).toBe(false);
+    expect(hasHourlyLateFees({ rental_pricing_snapshot: { lines: [{ kind: 'daily' }] } })).toBe(false);
+    expect(hasHourlyLateFees(null)).toBe(false);
   });
 });
 

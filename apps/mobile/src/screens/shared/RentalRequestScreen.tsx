@@ -108,7 +108,7 @@ export default function RentalRequestScreen() {
         style={styles.fill}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <ListingBufferPolicy buffers={buffers} />
+        <ListingBufferPolicy buffers={buffers} hourlyLateFees={Number(listing?.base_price_per_hour) > 0} />
         <RentalSlotPicker
           key={selectionKey}
           listingId={listing.id}

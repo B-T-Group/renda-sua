@@ -421,7 +421,7 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
                   />
                 ) : null}
 
-                <ListingBufferPolicy buffers={buffers} />
+                <ListingBufferPolicy buffers={buffers} hourlyLateFees={basePricePerHour > 0} />
 
                 <Button
                   data-testid="day-hours-open"

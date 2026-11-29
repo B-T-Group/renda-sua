@@ -140,7 +140,7 @@ export function RentalBufferSettingsCard() {
             bufferCaption={t('business.rentals.buffers.bufferCaption', 'Grace & turnaround')}
           />
           <Typography variant="body2" color="text.secondary">
-            {t('business.rentals.buffers.body', 'A booking not picked up in the pickup window is cancelled; a paid reservation fee stays with you. Late fees start only after the return grace, and the item cannot be booked again until then.')}
+            {t('business.rentals.buffers.body', 'A booking not picked up in the pickup window is cancelled; a paid reservation fee stays with you. Late fees apply to hourly listings only, after the return grace. Between two rentals the item stays unavailable for the return grace, so you can receive and check it. If an earlier rental comes back late, the next pickup window starts when the item is back.')}
           </Typography>
           <HoursSection
             testId="rental-buffer-business"

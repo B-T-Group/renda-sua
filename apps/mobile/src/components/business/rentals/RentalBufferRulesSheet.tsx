@@ -145,7 +145,7 @@ function RulesExplainer({ hours }: { hours: Hours }) {
         bufferCaption={t('business.rentals.buffers.bufferCaption', 'Grace & turnaround')}
       />
       <Text style={[typography.body2, { color: colors.text.secondary }]}>
-        {t('business.rentals.buffers.body', 'A booking not picked up in the pickup window is cancelled; a paid reservation fee stays with you. Late fees start only after the return grace, and the item cannot be booked again until then.')}
+        {t('business.rentals.buffers.body', 'A booking not picked up in the pickup window is cancelled; a paid reservation fee stays with you. Late fees apply to hourly listings only, after the return grace. Between two rentals the item stays unavailable for the return grace, so you can receive and check it. If an earlier rental comes back late, the next pickup window starts when the item is back.')}
       </Text>
     </>
   );

@@ -244,6 +244,7 @@ export interface BusinessReturnConfirmationRow {
     user?: { first_name?: string | null; last_name?: string | null } | null;
   } | null;
   rental_location_listing: {
+    base_price_per_hour?: number | string | null;
     business_location?: {
       name?: string | null;
       address?: { country?: string | null } | null;

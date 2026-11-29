@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ListingBuffers } from '../../utils/rentals/rentalBuffers';
 
 /** Pickup window and return grace for a listing; renders nothing when the listing has none. */
-export function ListingBufferPolicy({ buffers }: { buffers: ListingBuffers | null }) {
+export function ListingBufferPolicy({ buffers, hourlyLateFees = false }: { buffers: ListingBuffers | null; hourlyLateFees?: boolean }) {
   const { t } = useTranslation();
   if (!buffers) return null;
   const grace = buffers.returnBufferHours;
@@ -20,7 +20,9 @@ export function ListingBufferPolicy({ buffers }: { buffers: ListingBuffers | nul
         <Stack direction="row" spacing={1} alignItems="center">
           <HourglassBottom fontSize="small" color="primary" />
           <Typography variant="body2">
-            {t('rentals.buffers.returnGrace', '{{hours}}h penalty-free return grace', { hours: grace })}
+            {hourlyLateFees
+              ? t('rentals.buffers.returnGrace', '{{hours}}h penalty-free return grace', { hours: grace })
+              : t('rentals.buffers.returnGraceNoFee', '{{hours}}h after the end time to return it', { hours: grace })}
           </Typography>
         </Stack>
       ) : null}
