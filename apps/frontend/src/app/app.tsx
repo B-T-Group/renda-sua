@@ -994,6 +994,14 @@ function App() {
               }
             />
             <Route
+              path="/agent/dedicated-assignments"
+              element={
+                <ProtectedRoute>
+                  <LazyPages.AgentDedicatedAssignmentsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/agent/agreement"
               element={
                 <ProtectedRoute>

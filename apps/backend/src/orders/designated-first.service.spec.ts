@@ -51,7 +51,7 @@ function setup(cfg: Partial<typeof DEFAULT_DEDICATED_AGENTS_CONFIG> = {}) {
             id: 'a1',
             is_verified: true,
             is_internal: true,
-            user: { id: 'u1', first_name: 'Ada', last_name: 'Ngono' },
+            user: { id: 'u1', first_name: 'Ada', last_name: 'Ngono', preferred_language: 'en' },
           },
         };
       }
@@ -253,6 +253,18 @@ describe('DesignatedFirstService', () => {
       })
     );
     expect(assigned.mutations.some((m) => m.q.includes('insert_order_offers'))).toBe(false);
+    // The agent is told the order is theirs, with the date and window.
+    expect(assigned.notifications.sendDedicatedOrderNotice).toHaveBeenCalledTimes(1);
+    expect(assigned.notifications.sendDedicatedOrderNotice).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'u1',
+        persona: 'agent',
+        messageType: 'DEDICATED_ORDER_AUTO_ASSIGNED',
+        orderId: 'o1',
+        title: 'Delivery assigned',
+        body: expect.stringContaining('09:00-11:00'),
+      })
+    );
 
     const failed = setup();
     failed.coverage.evaluate.mockResolvedValue({ eligible: internal });
@@ -260,6 +272,7 @@ describe('DesignatedFirstService', () => {
     jest.spyOn(failed.service, 'load').mockResolvedValue({ order: order(), offers: [] });
     expect(await failed.service.offerAtReady('o1', NOW)).toEqual({ kind: 'offered', agentIds: ['a1'] });
     expect(failed.mutations.some((m) => m.q.includes('insert_order_offers'))).toBe(true);
+    expect(failed.notifications.sendDedicatedOrderNotice).not.toHaveBeenCalled();
 
     const noUser = setup();
     noUser.coverage.evaluate.mockResolvedValue({ eligible: internal });

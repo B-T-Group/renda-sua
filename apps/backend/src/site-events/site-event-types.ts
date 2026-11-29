@@ -252,6 +252,7 @@ export const SERVER_SITE_EVENT_TYPES = [
   'dedicated.application_auto_declined',
   'dedicated.photo_gate_shown',
   'dedicated.slot_full',
+  'dedicated.leave_reassigned',
   // #594 addendum: agent preferred delivery slots (metrics hooks section 8)
   'pref_slot.toggled',
   'pref_slot.all_off_state',

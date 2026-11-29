@@ -187,6 +187,58 @@ const CLEAR_DESIGNATED_STAMPS_MUTATION = `
   }
 `;
 
+/** Unassign an order when a dedicated agent leaves the store. Does not bump reassignment_count. */
+const LEAVE_DEDICATED_DROP_MUTATION = `
+  mutation LeaveDedicatedDrop($id: uuid!, $agentId: uuid!) {
+    update_orders(
+      where: {
+        _and: [
+          { id: { _eq: $id } }
+          { current_status: { _eq: "assigned_to_agent" } }
+          { assigned_agent_id: { _eq: $agentId } }
+        ]
+      }
+      _set: {
+        assigned_agent_id: null
+        current_status: "ready_for_pickup"
+        pickup_state: null
+        pickup_due_at: null
+        pickup_reminder_sent_at: null
+        pickup_at_risk_at: null
+        pickup_overdue_at: null
+        pickup_extension_minutes: 0
+        pickup_paused_at: null
+        pickup_pause_reason: null
+        pickup_pause_remaining_ms: null
+        last_agent_distance_m: null
+        last_agent_progress_at: null
+        agent_arrived_pickup_at: null
+        dispatch_round: 0
+        dispatch_exhausted_at: null
+        dispatch_ready_at: "now()"
+      }
+    ) {
+      affected_rows
+    }
+  }
+`;
+
+const CANCEL_OUTSTANDING_DEDICATED_OFFERS_MUTATION = `
+  mutation CancelOutstandingDedicatedOffers($agentId: uuid!, $locationId: uuid!, $now: timestamptz!) {
+    update_order_offers(
+      where: {
+        agent_id: { _eq: $agentId }
+        status: { _eq: "offered" }
+        offer_kind: { _eq: "dedicated" }
+        order: { business_location_id: { _eq: $locationId } }
+      }
+      _set: { status: "cancelled", responded_at: $now }
+    ) {
+      affected_rows
+    }
+  }
+`;
+
 /** The released agent's row: a declined dedicated offer, which dispatch skips (PR 6). */
 const RECORD_DEDICATED_RELEASE_MUTATION = `
   mutation RecordDedicatedRelease($object: order_offers_insert_input!) {
@@ -869,6 +921,93 @@ export class OrderReassignmentService {
       }`,
       { orderId, userId, notes }
     );
+  }
+
+
+  /**
+   * Dedicated agent left the store: drop a still-assigned, not-yet-picked-up
+   * order back to ready_for_pickup, release the hold, exclude this agent from
+   * later rounds, and restart dispatch. No reliability strike and no
+   * reassignment_count bump.
+   */
+  async releaseForDedicatedLeave(
+    orderId: string,
+    agentId: string
+  ): Promise<DedicatedReleaseResult> {
+    const order = await this.fetchAssignedOrder(orderId);
+    if (!order || order.assigned_agent_id !== agentId) {
+      return this.refuse('not_assigned', 'This order is not assigned to you, or it was already picked up');
+    }
+    const dropped = await this.leaveDrop(order);
+    if (!dropped) {
+      return this.refuse('release_failed', 'Could not reassign scheduled orders');
+    }
+    const userId = order.assigned_agent?.user_id;
+    if (userId) await this.recordDroppedAgentExclusion(order.id, agentId, userId);
+    await this.clearLeftoverDesignatedStamps(order.id);
+    if (userId) {
+      await this.insertAgentHistory(
+        order.id,
+        userId,
+        'Dedicated agent left the store; order released for reassignment (no strike)'
+      );
+    }
+    await this.orderEvents.recordEvent({
+      orderId: order.id,
+      eventType: 'reassignment_started',
+      actorType: 'agent',
+      actorId: agentId,
+      payload: { reason: 'dedicated_leave' },
+    });
+    emitServerSiteEvent(this.siteEventsService, 'dedicated.leave_reassigned', {
+      orderId: order.id,
+      agentId,
+    });
+    await this.notifyParties(order, agentId);
+    await this.redispatch(order.id);
+    return { success: true, message: 'Order released for reassignment' };
+  }
+
+  /** Cancel still-open dedicated offers to this agent at this store. */
+  async cancelOutstandingDedicatedOffers(
+    agentId: string,
+    locationId: string,
+    now = new Date()
+  ): Promise<{ cancelled: number }> {
+    const res = await runAssignmentWrite(() =>
+      this.hasura.executeMutation<{ update_order_offers: { affected_rows: number } | null }>(
+        CANCEL_OUTSTANDING_DEDICATED_OFFERS_MUTATION,
+        { agentId, locationId, now: now.toISOString() }
+      )
+    ).catch((error: unknown) => {
+      this.logger.warn(
+        `Could not cancel outstanding dedicated offers for agent ${agentId} at ${locationId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+      return null;
+    });
+    return { cancelled: res?.update_order_offers?.affected_rows ?? 0 };
+  }
+
+  private async leaveDrop(order: MonitoredPickupOrder): Promise<boolean> {
+    const result = await runAssignmentWrite(() =>
+      this.hasura.executeMutation<{ update_orders: { affected_rows: number } | null }>(
+        LEAVE_DEDICATED_DROP_MUTATION,
+        { id: order.id, agentId: order.assigned_agent_id }
+      )
+    );
+    const affected = result?.update_orders?.affected_rows ?? 0;
+    if (affected !== 1) return false;
+    const holdResult = await this.releaseHoldDetailed(order);
+    if (!holdResult.released) {
+      const restored = await this.revertSystemDrop(order);
+      if (!restored) {
+        await this.recordStrandedHold(order, holdResult.hold, 'dedicated_release');
+      }
+      return false;
+    }
+    return true;
   }
 
   async reassignOrder(

@@ -60,6 +60,8 @@ export type DedicatedAgentsErrorCode =
   | 'slot_disabled'
   | 'assignment_removed'
   | 'assignment_changed'
+  | 'orders_in_progress'
+  | 'leave_failed'
   | 'slot_has_dedicated_agents'
   // Slot/form errors
   | 'pickup_time_outside_slot'
@@ -91,6 +93,8 @@ export function mapDedicatedAgentsErrorCode(code: string): string {
     slot_disabled: 'errors.dedicated.slot_disabled',
     assignment_removed: 'errors.dedicated.assignment_removed',
     assignment_changed: 'errors.dedicated.assignment_changed',
+    orders_in_progress: 'dedicatedAgents.errors.orders_in_progress',
+    leave_failed: 'dedicatedAgents.errors.leave_failed',
     slot_has_dedicated_agents: 'errors.dedicated.slot_has_dedicated_agents',
     // Form validation
     pickup_time_outside_slot: 'errors.dedicated.pickup_time_outside_slot',

@@ -24,6 +24,7 @@ import { agentApi } from '../../services/agentApi';
 import type { OrdersStackParamList } from '../shared/orderDetail/types';
 import type { Order } from '../../types/agent';
 import { sortOrdersByModifiedDesc } from '../../utils/orderListSort';
+import { groupOrdersByLocation, type OrderLocationRow } from '../../utils/orderLocationGrouping';
 import { mergeOrderForDeliverySuccess } from '../../utils/mergeOrderForDeliverySuccess';
 import { CompleteDeliveryPinDialog } from '../../components/dialogs/CompleteDeliveryPinDialog';
 import { DeliveryCompleteSuccessModal } from '../../components/dialogs/DeliveryCompleteSuccessModal';
@@ -33,6 +34,7 @@ import { RequestPayAtDeliveryDialog } from '../../components/dialogs/RequestPayA
 import { ConfirmActionDialog } from '../../components/dialogs/ConfirmActionDialog';
 import { ActionLoadingDialog } from '../../components/feedback/ActionLoadingDialog';
 import { OrderCardActive } from '../../components/agent/OrderCardCompact';
+import { OrderLocationHeader } from '../../components/agent/OrderLocationHeader';
 import { statusToPrimaryAction } from '../../components/agent/DeliveryStatusIndicator';
 import type { ActionLoadingKind } from '../../components/feedback/actionLoadingKinds';
 import { OrdersActivityGroupedFooter } from '../../components/orders/OrdersActivityGroupedFooter';
@@ -179,6 +181,8 @@ export default function OrdersScreen({ navigation }: { navigation: Nav }) {
     ] as const,
     [allOrders.length, categorized.active.length, categorized.completed.length, t]
   );
+
+  const locationRows = useMemo(() => groupOrdersByLocation(listActive), [listActive]);
 
   const openDetail = useCallback((orderId: string) => navigation.navigate('OrderDetail', { orderId }), [navigation]);
 
@@ -369,7 +373,11 @@ export default function OrdersScreen({ navigation }: { navigation: Nav }) {
     (actionBusyOrderId !== null && completePinOrder === null && failOrder === null && requestPayOrder === null && cashOrder === null);
 
   const renderItem = useCallback(
-    ({ item }: { item: Order }) => {
+    ({ item: row }: { item: OrderLocationRow<Order> }) => {
+      if (row.kind === 'header') {
+        return <OrderLocationHeader name={row.name} city={row.city} count={row.count} />;
+      }
+      const item = row.order;
       const primaryActionLabel = statusToPrimaryAction(item.current_status, t) ?? t('common.details', 'Details');
       const primaryAction = getPrimaryAction(item);
       const isBusy = isAgentListLifecycleBusy(item.id, actionBusyOrderId, lifecycle?.orderId);
@@ -387,7 +395,8 @@ export default function OrdersScreen({ navigation }: { navigation: Nav }) {
     [actionBusyOrderId, getPrimaryAction, lifecycle?.orderId, openDetail, t]
   );
 
-  const keyExtractor = useCallback((item: Order) => item.id, []);
+  const keyExtractor = useCallback((row: OrderLocationRow<Order>) => row.key, []);
+  const getItemType = useCallback((row: OrderLocationRow<Order>) => row.kind, []);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.pageBackground }]}>
@@ -450,8 +459,9 @@ export default function OrdersScreen({ navigation }: { navigation: Nav }) {
 
       {/* List */}
       <FlashList
-        data={listActive}
+        data={locationRows}
         keyExtractor={keyExtractor}
+        getItemType={getItemType}
         renderItem={renderItem}
         style={styles.list}
         contentContainerStyle={{ paddingTop: spacing.xs, paddingBottom: listBottomPadding }}

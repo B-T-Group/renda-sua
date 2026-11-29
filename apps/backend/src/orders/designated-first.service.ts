@@ -13,7 +13,9 @@ import {
 } from '../dedicated-agents/dedicated-coverage.service';
 import { isDedicatedEligibleOrder, shouldAutoAssignSole } from '../dedicated-agents/dedicated-eligibility.util';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
+import { DEDICATED_ORDER_MESSAGE_TYPES } from '../notifications/dedicated-order-push.messages';
 import {
+  buildDesignatedAutoAssignedMessage,
   buildDesignatedEarlyOfferMessage,
   buildDesignatedOpenOfferReminderMessage,
   buildDesignatedPickupReminderMessage,
@@ -1444,10 +1446,10 @@ export class DesignatedFirstService {
         id: string;
         is_verified: boolean | null;
         is_internal: boolean | null;
-        user: { id: string; first_name: string | null; last_name: string | null } | null;
+        user: { id: string; first_name: string | null; last_name: string | null; preferred_language: string | null } | null;
       } | null;
     }>(
-      `query DesignatedAutoAgent($id: uuid!) { agents_by_pk(id: $id) { id is_verified is_internal user { id first_name last_name } } }`,
+      `query DesignatedAutoAgent($id: uuid!) { agents_by_pk(id: $id) { id is_verified is_internal user { id first_name last_name preferred_language } } }`,
       { id: agent.agentId }
     );
     const row = res?.agents_by_pk;
@@ -1481,7 +1483,35 @@ export class DesignatedFirstService {
       releaseUntil: cutoff?.toISOString() ?? null,
       atReady: true,
     });
+    await this.notifyAutoAssigned(order, slot, row.user);
     return true;
+  }
+
+  /** The agent is told when an order is assigned to them without an offer. Never throws. */
+  private async notifyAutoAssigned(
+    order: DesignatedOrder,
+    slot: ResolvedDedicatedSlot,
+    user: { id: string; preferred_language: string | null }
+  ): Promise<void> {
+    const window = order.delivery_time_windows?.[0];
+    const msg = buildDesignatedAutoAssignedMessage({
+      orderNumber: order.order_number,
+      businessName: order.business_location?.name || order.business?.name || 'the store',
+      date: slot.date,
+      window: designatedWindowLabel(window?.time_slot_start, window?.time_slot_end),
+      preferredLanguage: user.preferred_language,
+    });
+    await this.notifications
+      .sendDedicatedOrderNotice({
+        userId: user.id,
+        title: msg.title,
+        body: msg.body,
+        messageType: DEDICATED_ORDER_MESSAGE_TYPES.autoAssigned,
+        orderId: order.id,
+        event: 'dedicated.auto_assigned',
+        persona: 'agent',
+      })
+      .catch(() => undefined);
   }
 
   private async eligibleAgents(order: DesignatedOrder, slot: ResolvedDedicatedSlot): Promise<DedicatedEligibleAgent[]> {

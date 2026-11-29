@@ -106,6 +106,22 @@ const AgentDashboard: React.FC = () => {
             <AgentQuickStats summary={summary} loading={loading} error={error} />
           </Grid>
           {showDelivery ? (
+          <Grid size={{ xs: 12, md: 6 }}>
+            <Card
+              variant="outlined"
+              sx={{ cursor: 'pointer', '&:hover': { bgcolor: 'action.hover' } }}
+              onClick={() => navigate('/agent/dedicated-assignments')}
+              data-testid="agent-dashboard-my-stores"
+            >
+              <CardContent>
+                <Typography variant="subtitle1" fontWeight={600}>
+                  {t('dedicatedAgents.agent.myStores', 'My stores')}
+                </Typography>
+              </CardContent>
+            </Card>
+          </Grid>
+          ) : null}
+          {showDelivery ? (
           <Grid size={{ xs: 12 }}>
             <Card
               variant="outlined"

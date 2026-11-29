@@ -413,6 +413,11 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'icon' }) => {
     } else if (userType === 'agent') {
       submenuItems.push(
         {
+          label: t('dedicatedAgents.agent.myStores', 'My stores'),
+          path: '/agent/dedicated-assignments',
+          icon: <Assignment />,
+        },
+        {
           label: t('exportOrders.nav.agent', 'Export orders'),
           path: '/agent/export-orders',
           icon: <Assignment />,
