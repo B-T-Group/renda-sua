@@ -32,4 +32,21 @@ describe('rental question grounding', () => {
     expect(rentalQuestionSay(listing, 'pickup', 'fr')).toContain('Akwa, Douala');
     expect(rentalQuestionSay(listing, 'pickup', 'fr')).toContain('adresse exacte');
   });
+
+  it('quotes the effective pickup window and return grace when the buffer rules are on', () => {
+    const buffers = { pickupWindowHours: 3, returnBufferHours: 2 };
+    const area = { business_location: { address: { city: 'Akwa', state: 'Douala' } }, rental_item: { description: '' } };
+    expect(rentalQuestionSay(area, 'pickup', 'en', buffers)).toBe(
+      'Pickup is in Akwa, Douala. The exact address is shared once the business accepts. Start the rental within 3 hours of the booked start time, or the booking is cancelled.'
+    );
+    const blank = { rental_item: { description: '' } };
+    expect(rentalAnswerGrounded(blank, 'return', buffers)).toBe(true);
+    expect(rentalQuestionSay(blank, 'return', 'fr', buffers)).toBe(
+      "Vous avez 2 h après l'heure de fin pour retourner l'article sans frais de retard. Des frais horaires s'appliquent ensuite."
+    );
+    expect(rentalQuestionSay(blank, 'return', 'en', { pickupWindowHours: 2, returnBufferHours: 0 })).toBe(
+      'Return the item by the end time. Hourly late fees apply after that.'
+    );
+    expect(rentalQuestionSay(blank, 'return', 'en', null)).toMatch(/doesn't say/);
+  });
 });

@@ -72,6 +72,9 @@ export interface RentalPeriodEndedEmailPayload {
   endAt: string;
   clientUserId: string;
   businessUserId: string;
+  /** End of the penalty-free return grace (listing wall clock), when the booking has one. */
+  graceEndsAt?: string | null;
+  timeZone?: string | null;
 }
 
 export interface RentalListingModerationEmailPayload {

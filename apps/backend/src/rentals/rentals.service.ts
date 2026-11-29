@@ -44,6 +44,7 @@ import {
   type HeldWindowRow,
   peakConcurrentUnits as sweepPeakUnits,
 } from './rental-capacity';
+import { pickupDeadlineNotice } from './rental-buffer-notices.service';
 import { RentalBuffersConfigService, type ListingBufferContext } from './rental-buffers-config.service';
 import {
   type PublicBookedWindow,
@@ -141,7 +142,15 @@ import { RetryRentalBookingPaymentDto } from './dto/retry-rental-booking-payment
 import { isActivePersona } from '../users/persona.util';
 import { RentalCommissionService } from '../rental-commission/rental-commission.service';
 import { casUpdateRentalBooking } from './rental-booking-cas';
-import { ListingBufferFields, listingBufferFields } from './rental-buffers.policy';
+import {
+  hasFrozenBuffers,
+  keptReservationFee,
+  ListingBufferFields,
+  listingBufferFields,
+  overtimeHourlyRate,
+  overtimeHoursPastGrace,
+  type KeptReservationFee,
+} from './rental-buffers.policy';
 import { ReservationFeeLedger } from './reservation-fee/reservation-fee.ledger';
 import {
   bookingNumberFromFeeEntity,
@@ -3631,6 +3640,7 @@ export class RentalsService {
         bookingId,
         bookingNumber: booking?.booking_number ?? '',
         inspected: booking?.inspection_policy_version != null,
+        pickupDeadline: pickupDeadlineNotice(booking),
       });
     } catch (error: any) {
       this.logger.warn(
@@ -3906,6 +3916,7 @@ export class RentalsService {
         bookingId,
         bookingNumber,
         inspected: policy != null,
+        pickupDeadline: pickupDeadlineNotice(booking),
       });
     } catch (error: any) {
       this.logger.warn(
@@ -5323,9 +5334,9 @@ export class RentalsService {
   /**
    * Return-time math (per rental deposit policy):
    * - early return still pays the full contract;
-   * - late return owes ceil(hours past the return due) at the listing hourly rate.
-   *   The due is return_due_at after an hourly early start, else the booked end,
-   *   both read on the listing clock;
+   * - late return owes ceil(hours past the return due + frozen return buffer) at the
+   *   listing hourly rate. The due is return_due_at after an hourly early start, else
+   *   the booked end, both read on the listing clock. Legacy bookings have a 0 buffer;
    * - on Stripe the overtime comes out of the deposit (capped by it).
    */
   private computeRentalSettlement(
@@ -5339,11 +5350,10 @@ export class RentalsService {
     const contract = Number((Number(booking.total_amount) - cardFee).toFixed(2));
     const deposit = Math.max(0, Number(booking.security_deposit_amount) || 0);
     const units = Math.max(1, Number(booking.units_booked) || 1);
-    const hourly = this.resolveBookingHourlyRate(booking);
+    const hourly = this.overtimeRate(booking);
     // The due time is listing wall clock; the return is a real instant.
     const dueMs = bookingReturnDueInstantMs(booking, listingZoneFor(this.bookingCountry(booking)));
-    const lateMs = new Date(actualEndAtIso).getTime() - dueMs;
-    const overtimeHours = Number.isFinite(lateMs) ? Math.max(0, Math.ceil(lateMs / 3600000)) : 0;
+    const overtimeHours = overtimeHoursPastGrace(Date.parse(actualEndAtIso), dueMs, booking.return_buffer_hours);
     const overtimeAmount = Number((overtimeHours * hourly * units).toFixed(2));
     return {
       contract,
@@ -5354,6 +5364,11 @@ export class RentalsService {
         (contract + Math.min(overtimeAmount, deposit)).toFixed(2)
       ),
     };
+  }
+
+  private overtimeRate(booking: any): number {
+    const perDay = booking.rental_location_listing?.base_price_per_day;
+    return overtimeHourlyRate(this.resolveBookingHourlyRate(booking), perDay, hasFrozenBuffers(booking));
   }
 
   private resolveBookingHourlyRate(booking: any): number {
@@ -6286,6 +6301,11 @@ export class RentalsService {
     );
     const windows = capacityWindowsFor(r.rental_booking_windows ?? [], ctx, excludeBookingId);
     return sweepPeakUnits(windows, start.getTime(), end.getTime());
+  }
+
+  /** Effective pickup window and return buffer for a listing; null while rentals_buffers_enabled is off. */
+  async listingBufferHours(listingId: string): Promise<PublicListingBuffers | null> {
+    return publicListingBuffers(await this.bufferContext(listingId));
   }
 
   /** Units still free for [start, end) plus the listing return buffer; the assistant quotes this. */
@@ -7688,6 +7708,7 @@ export class RentalsService {
       policyVersion: booking?.inspection_policy_version ?? null,
       pickupInspectionPending: !!booking?.pickup_inspection_pending,
       pickupCheckFlagged,
+      pickupDeadlineAt: optionalDate(booking?.pickup_deadline_at),
     });
   }
 
@@ -7698,6 +7719,8 @@ export class RentalsService {
       endAt: new Date(booking.end_at),
       now: new Date(),
       timeZone: listingZoneFor(this.bookingCountry(booking)),
+      pickupDeadlineAt: optionalDate(booking.pickup_deadline_at),
+      pickupInspectionPending: !!booking.pickup_inspection_pending,
     });
   }
 
@@ -7710,13 +7733,14 @@ export class RentalsService {
   }
 
   private async finishNoShow(booking: any): Promise<boolean> {
+    let fee: 'refund' | 'forfeit' | 'none';
     try {
-      await this.releaseNoShowFunds(booking);
+      fee = await this.releaseNoShowFunds(booking);
     } catch (error) {
       await this.restoreConfirmed(booking);
       throw error;
     }
-    await this.recordNoShow(booking);
+    await this.recordNoShow(booking, fee);
     return true;
   }
 
@@ -7728,11 +7752,13 @@ export class RentalsService {
     });
   }
 
-  private async releaseNoShowFunds(booking: any): Promise<void> {
+  private async releaseNoShowFunds(booking: any): Promise<'refund' | 'forfeit' | 'none'> {
     await this.releaseFreeCancelFunds(booking);
-    await this.settleReservationFeeOnCancel(booking, 'no_show');
-    if (!(await this.momoWasCollected(booking))) return;
-    this.logger?.log(`no-show ${booking.id}: Mobile Money returned to the renter wallet`);
+    const fee = await this.settleReservationFeeOnCancel(booking, 'no_show');
+    if (await this.momoWasCollected(booking)) {
+      this.logger?.log(`no-show ${booking.id}: Mobile Money returned to the renter wallet`);
+    }
+    return fee;
   }
 
   private async momoWasCollected(booking: any): Promise<boolean> {
@@ -7747,27 +7773,26 @@ export class RentalsService {
     }
   }
 
-  private async recordNoShow(booking: any): Promise<void> {
-    await this.logHistory(
-      booking.id,
-      'cancelled',
-      'confirmed',
-      null,
-      'system',
-      'No-show: not started by the rental end'
-    );
+  private async recordNoShow(booking: any, fee: 'refund' | 'forfeit' | 'none'): Promise<void> {
+    await this.logHistory(booking.id, 'cancelled', 'confirmed', null, 'system', noShowNote(booking, fee));
     await this.deliveryPinService.clearPinForOrder(booking.id);
-    await this.notifyNoShow(booking);
+    await this.notifyNoShow(booking, fee === 'forfeit' ? keptReservationFee(booking) : null);
   }
 
-  private async notifyNoShow(booking: any): Promise<void> {
+  private async notifyNoShow(booking: any, keptFee: KeptReservationFee | null): Promise<void> {
     const item = booking.rental_location_listing?.rental_item?.name ?? 'Rental';
     const number = booking.booking_number ?? '';
-    await this.pushNoShow(booking, booking.client?.user_id, item, number);
-    await this.pushNoShow(booking, booking.business?.user_id, item, number);
+    await this.pushNoShow(booking, booking.client?.user_id, item, number, keptFee);
+    await this.pushNoShow(booking, booking.business?.user_id, item, number, keptFee);
   }
 
-  private async pushNoShow(booking: any, userId: string | undefined, item: string, number: string) {
+  private async pushNoShow(
+    booking: any,
+    userId: string | undefined,
+    item: string,
+    number: string,
+    keptFee: KeptReservationFee | null
+  ) {
     if (!userId) return;
     try {
       await this.notificationsService.sendRentalNoShowNotice({
@@ -7775,6 +7800,8 @@ export class RentalsService {
         rentalItemName: item,
         bookingId: booking.id,
         bookingNumber: number,
+        keptFee,
+        pickupMissed: booking.pickup_deadline_at != null,
       });
     } catch (error: any) {
       this.logger?.warn(`notifyNoShow ${booking.id}: ${error?.message ?? error}`);
@@ -7825,4 +7852,17 @@ export function readCardWindowFields(row: PublicRentalListingRow): ListingCardWi
     stripe_review_hours: row.stripe_review_hours ?? DEFAULT_STRIPE_REVIEW_HOURS,
     timezone: row.timezone,
   };
+}
+
+function optionalDate(value: unknown): Date | null {
+  if (typeof value !== 'string' || !value) return null;
+  const at = new Date(value);
+  return Number.isNaN(at.getTime()) ? null : at;
+}
+
+function noShowNote(booking: any, fee: 'refund' | 'forfeit' | 'none'): string {
+  const base = booking?.pickup_deadline_at
+    ? 'No-show: not picked up by the pickup deadline'
+    : 'No-show: not started by the rental end';
+  return fee === 'forfeit' ? `${base} (reservation fee kept by the business)` : base;
 }

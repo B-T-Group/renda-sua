@@ -76,3 +76,19 @@ describe('rental buffers enforcement migration', () => {
     expect(downSql).toContain('DROP TRIGGER IF EXISTS rental_booking_freeze_buffers');
   });
 });
+
+describe('rental buffers notices migration', () => {
+  const dir = join(hasura, 'migrations/Rendasua/20261128210000_rental_buffers_notices');
+  const upSql = readFileSync(join(dir, 'up.sql'), 'utf8');
+  const downSql = readFileSync(join(dir, 'down.sql'), 'utf8');
+
+  it('adds the two notice stamps and seeds both message types idempotently', () => {
+    expect(upSql).toMatch(/ADD COLUMN IF NOT EXISTS pickup_closing_notified_at timestamptz/);
+    expect(upSql).toMatch(/ADD COLUMN IF NOT EXISTS grace_ended_notified_at timestamptz/);
+    expect(upSql).toMatch(/'RENTAL_PICKUP_CLOSING'[\s\S]*'RENTAL_PAST_GRACE'[\s\S]*ON CONFLICT \(id\) DO NOTHING/);
+  });
+
+  it('down removes the message types before the columns', () => {
+    expect(downSql.indexOf('DELETE FROM public.message_types')).toBeLessThan(downSql.indexOf('DROP COLUMN'));
+  });
+});

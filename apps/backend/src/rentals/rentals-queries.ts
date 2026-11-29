@@ -633,6 +633,7 @@ export const GET_RENTAL_BOOKING_FULL = `
       rental_location_listing {
         business_location_id
         base_price_per_hour
+        base_price_per_day
         rental_item { name }
         business_location { address { country } }
       }
@@ -1711,7 +1712,7 @@ export const LIST_RENTAL_NO_SHOWS = `
       where: {
         status: { _eq: confirmed }
         actual_start_at: { _is_null: true }
-        end_at: { _lte: $now }
+        _or: [{ end_at: { _lte: $now } }, { pickup_deadline_at: { _lte: $now } }]
       }
     ) {
       id

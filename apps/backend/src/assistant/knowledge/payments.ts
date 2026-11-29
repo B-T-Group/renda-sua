@@ -62,7 +62,9 @@ Frais d'annulation client : un pourcentage du prix des articles après réductio
 
 Avec une carte, une location doit se terminer à l'heure limite indiquée, arrondie à l'heure inférieure, une seule fois avec la ville (heure de Toronto). Gardez les dates demandées. Si elles dépassent cette heure, dites que la location doit se terminer à cette heure. Une suggestion garde le début demandé quand cette plage convient. Une autre plage est une suggestion, pas les dates de l'annonce. Mobile Money n'est pas proposé dans un pays où seule la carte est disponible.
 
-Les locataires ne paient aucun frais de service Rendasua sur une location : le prix affiché est le prix payé. La commission de la plateforme est prélevée sur le paiement du commerçant.`
+Les locataires ne paient aucun frais de service Rendasua sur une location : le prix affiché est le prix payé. La commission de la plateforme est prélevée sur le paiement du commerçant.
+
+Si une location affiche un créneau de retrait et que le locataire ne la démarre pas à temps, la réservation est annulée : l'argent de location déjà payé est rendu, et des frais de réservation payés sont conservés par le commerce, sans commission. Les frais de retard d'une location commencent seulement après le délai de grâce de retour affiché sur la réservation, s'il y en a un.`
       : `Rendasua supports mobile money in Africa and card payments (Stripe) in Canada, the United States, and the Philippines.
 
 - Cameroon: MTN Mobile Money, Orange Money
@@ -83,7 +85,9 @@ Client cancellation fee: a percentage of the item price after discounts (deliver
 
 With a card, a rental must end by the latest end time, rounded down to the hour and named once with the city (Toronto time). Keep the dates the customer asked for. If those dates end after that time, say the rental must end by that time. A suggestion keeps the asked start when that range fits. Another range is a suggestion, not the dates on the card. Mobile Money is not offered in a card-only country.
 
-Renters pay no Rendasua service fee on a rental: the price shown is the price paid. The platform commission is taken from the merchant's payout.`;
+Renters pay no Rendasua service fee on a rental: the price shown is the price paid. The platform commission is taken from the merchant's payout.
+
+If a rental shows a pickup window and the renter does not start it in time, the booking is cancelled: prepaid rental money is returned, and a paid reservation fee is kept by the business, with no commission. Rental late fees start only after the return grace period shown on the booking, if there is one.`;
 
   const credits =
     locale === 'fr'

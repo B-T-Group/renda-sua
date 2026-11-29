@@ -21,6 +21,9 @@ import {
   type UnansweredRentalRequest,
 } from './rental-request-expiry';
 import { earliestRequestStartIso, effectiveRespondBy, type RentalRespondWindow } from './rental-respond-by';
+import { RentalBufferNoticesService, graceEndAt, pickupDeadlineNotice } from './rental-buffer-notices.service';
+import { hasFrozenBuffers, keptReservationFee } from './rental-buffers.policy';
+import { rentalNoticeZone } from '../notifications/rental-push.messages';
 import { RentalsService } from './rentals.service';
 import * as Q from './rentals-queries';
 import { isStartDay, listingZoneFor, startOpensAt, wallClockReached } from './simple-start/simple-start.policy';
@@ -47,7 +50,8 @@ export class RentalsCronService {
     private readonly inspections: RentalInspectionService,
     private readonly rentalsService: RentalsService,
     private readonly renterReturns: RentalRenterReturnService,
-    private readonly declines: RentalPickupDeclineService
+    private readonly declines: RentalPickupDeclineService,
+    private readonly bufferNotices?: RentalBufferNoticesService
   ) {}
 
   @Cron(CronExpression.EVERY_5_MINUTES)
@@ -114,6 +118,19 @@ export class RentalsCronService {
       if (n > 0) this.logger.log(`Cancelled ${n} rental no-show(s)`);
     } catch (error: any) {
       this.logger.error(`rental no-show: ${error?.message ?? error}`);
+    }
+  }
+
+  /** rentals_buffers_enabled bookings: pickup closing in 30 min, return grace ended. */
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  async handleRentalBufferNotices(): Promise<void> {
+    if (!this.bufferNotices) return;
+    try {
+      const closing = await this.bufferNotices.sendPickupClosing();
+      const pastGrace = await this.bufferNotices.sendPastGrace();
+      if (closing + pastGrace > 0) this.logger.log(`Rental buffer notices: pickup ${closing}, grace ${pastGrace}`);
+    } catch (error: any) {
+      this.logger.error(`rental buffer notices: ${error?.message ?? error}`);
     }
   }
 
@@ -297,19 +314,8 @@ export class RentalsCronService {
     );
     if (!won) return false;
     const fee = await this.settleExpiredFee(booking);
-    await this.logHistory(
-      bookingId,
-      'cancelled',
-      'reserved',
-      null,
-      'system',
-      fee === 'forfeit'
-        ? 'Reservation expired unpaid after scheduled start (reservation fee kept by the business)'
-        : flagged
-          ? 'Reservation cancelled: pickup check flag not fixed by the end of the start day (reservation fee refunded)'
-          : 'Reservation expired unpaid after scheduled start'
-    );
-    await this.notifyReservationExpired(booking);
+    await this.logHistory(bookingId, 'cancelled', 'reserved', null, 'system', reservedExpiryNote(booking, fee, flagged));
+    await this.notifyReservationExpired(booking, fee === 'forfeit', !flagged && !!booking.pickup_deadline_at);
     return true;
   }
 
@@ -327,7 +333,7 @@ export class RentalsCronService {
     }
   }
 
-  private async notifyReservationExpired(booking: any): Promise<void> {
+  private async notifyReservationExpired(booking: any, feeKept: boolean, pickupMissed: boolean): Promise<void> {
     const rentalItemName =
       booking.rental_location_listing?.rental_item?.name ?? 'Rental';
     const recipients = [
@@ -342,6 +348,8 @@ export class RentalsCronService {
           bookingId: booking.id,
           bookingNumber: booking.booking_number ?? '',
           cancelledBy: 'system',
+          keptFee: feeKept ? keptReservationFee(booking) : null,
+          pickupMissed,
         });
       } catch (error: any) {
         this.logger.warn(`notifyReservationExpired: ${error.message}`);
@@ -404,6 +412,7 @@ export class RentalsCronService {
       endAt: bookingReturnDueAt(booking) ?? booking.end_at,
       clientUserId: booking.client.user_id,
       businessUserId: booking.business.user_id,
+      ...periodEndedGrace(booking),
     });
     return true;
   }
@@ -477,6 +486,7 @@ export class RentalsCronService {
         rentalItemName: item,
         bookingId: booking.id,
         persona,
+        pickupDeadline: pickupDeadlineNotice(booking),
       });
     } catch (error: any) {
       this.logger.warn(`start day ${booking.id}: ${error?.message ?? error}`);
@@ -691,6 +701,25 @@ export class RentalsCronService {
 }
 
 const ENDING_SOON_MS = 30 * 60 * 1000;
+
+function reservedExpiryNote(booking: any, fee: 'refund' | 'forfeit' | 'none', flagged: boolean): string {
+  if (flagged && fee !== 'forfeit') {
+    return 'Reservation cancelled: pickup check flag not fixed by the end of the start day (reservation fee refunded)';
+  }
+  const base = booking?.pickup_deadline_at
+    ? 'Reservation expired unpaid: not picked up by the pickup deadline'
+    : 'Reservation expired unpaid after scheduled start';
+  return fee === 'forfeit' ? `${base} (reservation fee kept by the business)` : base;
+}
+
+/** Period-ended copy names the grace end when the booking froze a non-zero return buffer. */
+function periodEndedGrace(booking: any): { graceEndsAt?: string; timeZone?: string | null } {
+  if (!hasFrozenBuffers(booking) || !(Number(booking.return_buffer_hours) > 0)) return {};
+  const end = graceEndAt(booking);
+  if (!end) return {};
+  const country = resolveItemCountry(booking?.rental_location_listing?.business_location?.address?.country);
+  return { graceEndsAt: end.toISOString(), timeZone: rentalNoticeZone(country) };
+}
 
 /**
  * Upper bound for queries that filter wall-clock start_at / end_at with the real

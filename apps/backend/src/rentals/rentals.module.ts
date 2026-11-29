@@ -16,6 +16,7 @@ import { RentalInspectionsController } from './rental-inspections.controller';
 import { RentalsController } from './rentals.controller';
 import { RentalSearchController } from './rental-search.controller';
 import { RentalsCronService } from './rentals-cron.service';
+import { RentalBufferNoticesService } from './rental-buffer-notices.service';
 import { RentalInspectionEvidenceService } from './inspection/rental-inspection-evidence.service';
 import { InspectionOptInService } from './inspection/inspection-optin.service';
 import { PickupPhotoRulesService } from './inspection/pickup-photo-rules.service';
@@ -54,6 +55,7 @@ import { DeclineRankingService } from './decline-ranking/decline-ranking.service
     RentalAvailabilityService,
     RentalBuffersConfigService,
     RentalsCronService,
+    RentalBufferNoticesService,
     RentalPaymentCallbackHandler,
     RentalStartPinShareService,
     RentalBookingMessagingService,
