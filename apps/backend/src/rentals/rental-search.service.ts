@@ -137,7 +137,7 @@ export class RentalSearchService {
     }));
   }
 
-  /** Buffer rules per listing (rentals_buffers_enabled); a lookup failure keeps the legacy capacity. */
+  /** Buffer rules per listing; a lookup failure keeps the legacy capacity (the DB guard still enforces the gap at booking). */
   private async bufferContexts(rows: PublicRentalListingRow[]): Promise<Map<string, ListingBufferContext>> {
     if (!this.buffersConfig || !rows.length) return new Map();
     try {

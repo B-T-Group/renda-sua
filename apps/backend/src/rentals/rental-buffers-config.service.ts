@@ -7,7 +7,6 @@ import { RentalDefaultBufferHoursDto } from './dto/rental-buffer-hours.dto';
 import { BufferCapacityContext } from './rental-capacity';
 import {
   configDefaultHours,
-  pickBufferConfig,
   pickDefinedBufferFields,
   RENTAL_PICKUP_WINDOW_KEY,
   RENTAL_PICKUP_WINDOW_RANGE,
@@ -15,14 +14,12 @@ import {
   RENTAL_RETURN_BUFFER_RANGE,
   RentalBufferConfigRow,
   RentalBufferSource,
-  RENTALS_BUFFERS_FLAG,
   resolveBufferHours,
   ResolvedHours,
 } from './rental-buffers.policy';
 import * as Q from './rental-buffers.queries';
 
 export interface RentalBufferDefaults {
-  enabled: boolean;
   countryCode: string | null;
   pickup: ResolvedHours;
   buffer: ResolvedHours;
@@ -49,7 +46,6 @@ export interface RentalBufferLocationSettings extends BufferColumns {
 }
 
 export interface RentalBufferSettings {
-  enabled: boolean;
   platform_defaults: ResolvedBufferPayload;
   business: BufferColumns;
   locations: RentalBufferLocationSettings[];
@@ -111,7 +107,6 @@ function listingContext(row: ListingContextRow, defaults: RentalBufferDefaults, 
     RENTAL_RETURN_BUFFER_RANGE
   );
   return {
-    enabled: defaults.enabled,
     countryCode: defaults.countryCode,
     pickupWindowHours: pickup.hours,
     returnBufferHours: buffer.hours,
@@ -119,7 +114,7 @@ function listingContext(row: ListingContextRow, defaults: RentalBufferDefaults, 
   };
 }
 
-/** Pickup window / return buffer flag and defaults (country row wins over global), plus business defaults. */
+/** Pickup window / return buffer defaults (country row wins over global), plus business defaults. */
 @Injectable()
 export class RentalBuffersConfigService {
   constructor(
@@ -131,11 +126,10 @@ export class RentalBuffersConfigService {
     const countryCode = normalizeFeeCountryCode(country);
     const res = await this.hasuraSystem.executeQuery<{ application_configurations: RentalBufferConfigRow[] }>(
       Q.RENTAL_BUFFER_CONFIG_ROWS,
-      { keys: [RENTALS_BUFFERS_FLAG, RENTAL_PICKUP_WINDOW_KEY, RENTAL_RETURN_BUFFER_KEY], country: countryCode ?? '' }
+      { keys: [RENTAL_PICKUP_WINDOW_KEY, RENTAL_RETURN_BUFFER_KEY], country: countryCode ?? '' }
     );
     const rows = res.application_configurations ?? [];
     return {
-      enabled: pickBufferConfig(rows, RENTALS_BUFFERS_FLAG, countryCode)?.boolean_value === true,
       countryCode,
       pickup: configDefaultHours(rows, RENTAL_PICKUP_WINDOW_KEY, countryCode, RENTAL_PICKUP_WINDOW_RANGE),
       buffer: configDefaultHours(rows, RENTAL_RETURN_BUFFER_KEY, countryCode, RENTAL_RETURN_BUFFER_RANGE),
@@ -171,7 +165,6 @@ export class RentalBuffersConfigService {
       )
     );
     return {
-      enabled: defaults.enabled,
       platform_defaults: this.hoursPayload(defaults.pickup, defaults.buffer, defaults.countryCode),
       business: this.columns(business),
       locations,

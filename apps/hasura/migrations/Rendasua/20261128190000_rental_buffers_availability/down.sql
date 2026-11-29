@@ -88,12 +88,11 @@ DROP FUNCTION IF EXISTS public.rental_ongoing_units(uuid, uuid);
 DROP FUNCTION IF EXISTS public.rental_effective_pickup_window_hours(uuid);
 DROP FUNCTION IF EXISTS public.rental_effective_return_buffer_hours(uuid);
 DROP FUNCTION IF EXISTS public.rental_config_hours(text, text, integer, integer);
-DROP FUNCTION IF EXISTS public.rental_buffers_enabled(uuid);
 DROP FUNCTION IF EXISTS public.rental_config_row(text, text);
 DROP FUNCTION IF EXISTS public.rental_country_code(text);
 
 DELETE FROM public.application_configurations
- WHERE config_key IN ('rentals_buffers_enabled', 'rental_pickup_window_hours', 'rental_return_buffer_hours');
+ WHERE config_key IN ('rental_pickup_window_hours', 'rental_return_buffer_hours');
 
 DROP INDEX IF EXISTS public.idx_rental_booking_windows_blocked_range;
 ALTER TABLE public.rental_booking_windows DROP COLUMN IF EXISTS blocked_end_at;

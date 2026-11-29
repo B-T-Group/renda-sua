@@ -23,11 +23,11 @@ export function publicBookedWindows(
   rows: HeldWindowRow[],
   ctx?: BufferCapacityContext | null
 ): PublicBookedWindow[] {
-  const shown = ctx?.enabled ? rows.filter((r) => !isOngoingStatus(r.rental_booking?.status)) : rows;
+  const shown = ctx ? rows.filter((r) => !isOngoingStatus(r.rental_booking?.status)) : rows;
   return shown.map((r) => ({
     startAt: r.start_at,
     endAt: r.end_at,
-    blockedEndAt: ctx?.enabled ? r.blocked_end_at ?? r.end_at : r.end_at,
+    blockedEndAt: ctx ? r.blocked_end_at ?? r.end_at : r.end_at,
     unitsBooked: Math.max(1, Number(r.rental_booking?.units_booked) || 1),
   }));
 }
@@ -44,7 +44,7 @@ export function searchHitBufferFields(
   unitsAvailable: number | null | undefined,
   ctx?: (BufferCapacityContext & { pickupWindowHours: number }) | null
 ): SearchHitBufferFields {
-  if (!ctx?.enabled) return {};
+  if (!ctx) return {};
   const free = Math.max(0, Math.max(1, Number(unitsAvailable) || 1) - ctx.ongoingUnits);
   return {
     effectivePickupWindowHours: ctx.pickupWindowHours,
@@ -57,7 +57,7 @@ export function searchHitBufferFields(
 export function publicListingBuffers(
   ctx?: (BufferCapacityContext & { pickupWindowHours: number }) | null
 ): PublicListingBuffers | null {
-  if (!ctx?.enabled) return null;
+  if (!ctx) return null;
   return {
     pickupWindowHours: ctx.pickupWindowHours,
     returnBufferHours: ctx.returnBufferHours,

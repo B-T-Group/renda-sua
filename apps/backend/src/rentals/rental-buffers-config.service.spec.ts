@@ -2,7 +2,6 @@ import { HttpException } from '@nestjs/common';
 import { RentalBuffersConfigService } from './rental-buffers-config.service';
 
 const configRows = [
-  { config_key: 'rentals_buffers_enabled', country_code: 'CM', boolean_value: true },
   { config_key: 'rental_pickup_window_hours', country_code: null, number_value: 2 },
   { config_key: 'rental_return_buffer_hours', country_code: 'CM', number_value: 3 },
   { config_key: 'rental_return_buffer_hours', country_code: null, number_value: 2 },
@@ -37,18 +36,17 @@ describe('RentalBuffersConfigService', () => {
   it('defaultsFor maps a country name to its code and reads country then global rows', async () => {
     const { service } = setup();
     await expect(service.defaultsFor('Cameroon')).resolves.toEqual({
-      enabled: true,
       countryCode: 'CM',
       pickup: { hours: 2, source: 'default' },
       buffer: { hours: 3, source: 'country' },
     });
-    await expect(service.defaultsFor(null)).resolves.toMatchObject({ enabled: false, countryCode: null });
+    await expect(service.defaultsFor(null)).resolves.toMatchObject({ countryCode: null });
   });
 
   it('resolves each location: location > business > country > global', async () => {
     const { service, hasuraSystem } = setup();
     const settings = await service.getBusinessSettings();
-    expect(settings.enabled).toBe(true);
+    expect(settings).not.toHaveProperty('enabled');
     expect(settings.business).toEqual({ rental_pickup_window_hours: 4, rental_return_buffer_hours: null });
     expect(settings.locations[0].effective).toMatchObject({
       pickup_window_hours: 4,

@@ -4,7 +4,6 @@
  * listing > location > business > country > global > 2.
  */
 
-export const RENTALS_BUFFERS_FLAG = 'rentals_buffers_enabled';
 export const RENTAL_PICKUP_WINDOW_KEY = 'rental_pickup_window_hours';
 export const RENTAL_RETURN_BUFFER_KEY = 'rental_return_buffer_hours';
 export const RENTAL_BUFFER_FALLBACK_HOURS = 2;
