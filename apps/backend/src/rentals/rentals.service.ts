@@ -37,7 +37,21 @@ import {
 } from './dto/rental-pricing-snapshot.dto';
 import { VerifyRentalStartPinDto } from './dto/verify-rental-start-pin.dto';
 import { isRequestUuid, requestPolicyNotFound } from './rental-request-policy';
-import { peakConcurrentUnits as sweepPeakUnits } from './rental-capacity';
+import {
+  candidateBufferMs,
+  capacityWindowsFor,
+  type CapacityWindow,
+  type HeldWindowRow,
+  peakConcurrentUnits as sweepPeakUnits,
+} from './rental-capacity';
+import { pickupDeadlineNotice } from './rental-buffer-notices.service';
+import { RentalBuffersConfigService, type ListingBufferContext } from './rental-buffers-config.service';
+import {
+  type PublicBookedWindow,
+  publicBookedWindows,
+  type PublicListingBuffers,
+  publicListingBuffers,
+} from './rental-buffer-views';
 import {
   buildChangeSummary,
   classifyRentalAccept,
@@ -97,12 +111,13 @@ import {
   type PickupGateBooking,
   type SettlementGateBooking,
 } from './inspection/rental-inspection.policy';
-import { pinRetired, startWindowClosed } from './simple-start/simple-start.errors';
+import { pinRetired, startWindowClosed, unitStillInUse } from './simple-start/simple-start.errors';
 import {
   isNoShow,
   listingZoneFor,
   reservedUnpaidDue,
   START_WINDOW_CODE,
+  wallClockReached,
   startOpensAt,
   startWindowState,
 } from './simple-start/simple-start.policy';
@@ -128,6 +143,14 @@ import { RetryRentalBookingPaymentDto } from './dto/retry-rental-booking-payment
 import { isActivePersona } from '../users/persona.util';
 import { RentalCommissionService } from '../rental-commission/rental-commission.service';
 import { casUpdateRentalBooking } from './rental-booking-cas';
+import {
+  bookingHourlyRate,
+  keptReservationFee,
+  ListingBufferFields,
+  listingBufferFields,
+  overtimeHoursPastGrace,
+  type KeptReservationFee,
+} from './rental-buffers.policy';
 import { ReservationFeeLedger } from './reservation-fee/reservation-fee.ledger';
 import {
   bookingNumberFromFeeEntity,
@@ -506,6 +529,8 @@ const STORED_RENTAL_MARKET = `query StoredRentalMarket($where: supported_country
 /** Booking states a request cancel or auto-decline may release money for. */
 const RELEASABLE_REQUEST_BOOKING_STATUSES = new Set(['proposed', 'cancelled']);
 
+type HeldByListing = Map<string, { windows: CapacityWindow[]; bufferMs: number }>;
+
 @Injectable()
 export class RentalsService {
   private readonly logger = new Logger(RentalsService.name);
@@ -534,7 +559,8 @@ export class RentalsService {
     private readonly inspectionFlags: RentalInspectionFlags,
     private readonly inspectionOptIn: InspectionOptInService,
     private readonly cardWindow: RentalCardWindowService,
-    private readonly commission: RentalCommissionService
+    private readonly commission: RentalCommissionService,
+    private readonly buffersConfig: RentalBuffersConfigService
   ) {}
 
   async listPublicRentalListings(
@@ -949,8 +975,10 @@ export class RentalsService {
     return { ...row, security_deposit_amount: amount };
   }
 
+  /** The card hold must still cover the return buffer after the booked end. */
   private async rejectUnfitCardRequest(
     listing: {
+      id?: string | null;
       rental_item?: { id?: string | null } | null;
       business_location?: { address?: { country?: string | null } | null } | null;
     },
@@ -962,7 +990,9 @@ export class RentalsService {
     const inspected = (await this.optInFlag(country))
       ? await this.inspectionOptIn.stampsNewBooking(listing?.rental_item?.id)
       : undefined;
-    this.throwIfCardEndMisses(endIso, await this.stripeWindowFields(country, inspected));
+    const bufferMs = candidateBufferMs(await this.bufferContext(listing?.id));
+    const heldUntil = new Date(Date.parse(endIso) + bufferMs).toISOString();
+    this.throwIfCardEndMisses(heldUntil, await this.stripeWindowFields(country, inspected));
   }
 
   private throwIfCardEndMisses(endIso: string, fields: ListingCardWindow): void {
@@ -1049,7 +1079,8 @@ export class RentalsService {
     listingId: string,
     query: ListPublicRentalListingsQuery = {}
   ): Promise<{
-    windows: Array<{ startAt: string; endAt: string; unitsBooked: number }>;
+    windows: PublicBookedWindow[];
+    buffers: PublicListingBuffers | null;
     card: ListingCardWindow | null;
   } | null> {
     const visible = await this.getPublicRentalListingById(listingId, query);
@@ -1057,19 +1088,15 @@ export class RentalsService {
       return null;
     }
     const now = new Date().toISOString();
-    const res = await this.hasuraSystemService.executeQuery<{
-      rental_booking_windows: Array<{
-        start_at: string;
-        end_at: string;
-        rental_booking?: { units_booked?: number | null } | null;
-      }>;
-    }>(Q.LIST_TAKEN_RENTAL_BOOKING_WINDOWS, { listingId, now });
-    const windows = (res.rental_booking_windows ?? []).map((b) => ({
-      startAt: b.start_at,
-      endAt: b.end_at,
-      unitsBooked: Math.max(1, Number(b.rental_booking?.units_booked) || 1),
-    }));
-    return { windows, card: readCardWindowFields(visible) };
+    const [res, ctx] = await Promise.all([
+      this.hasuraSystemService.executeQuery<{ rental_booking_windows: HeldWindowRow[] }>(
+        Q.LIST_TAKEN_RENTAL_BOOKING_WINDOWS,
+        { listingId, now }
+      ),
+      this.bufferContext(listingId),
+    ]);
+    const windows = publicBookedWindows(res.rental_booking_windows ?? [], ctx);
+    return { windows, buffers: publicListingBuffers(ctx), card: readCardWindowFields(visible) };
   }
 
   async createRentalRequest(dto: CreateRentalRequestDto) {
@@ -1872,46 +1899,47 @@ export class RentalsService {
     return rails;
   }
 
-  private async heldWindowsByListing(rows: any[]): Promise<Map<string, Array<{ startMs: number; endMs: number; units: number }>>> {
-    const listingIds = [...new Set(rows.map((row) => row.rental_location_listing?.id).filter(Boolean))];
-    const grouped = new Map<string, Array<{ startMs: number; endMs: number; units: number }>>();
+  private async heldWindowsByListing(rows: any[]): Promise<HeldByListing> {
+    const listingIds = [...new Set(rows.map((row) => row.rental_location_listing?.id).filter(Boolean))] as string[];
+    const grouped: HeldByListing = new Map();
     if (!listingIds.length) return grouped;
-    const loaded = await this.loadHeldWindows(listingIds);
+    const [loaded, contexts] = await Promise.all([this.loadHeldWindows(listingIds), this.bufferContexts(listingIds)]);
+    const rowsByListing = new Map<string, HeldWindowRow[]>();
     for (const window of loaded) {
       const id = window.rental_booking?.rental_location_listing_id;
-      if (!id) continue;
-      const list = grouped.get(id) ?? [];
-      list.push(this.heldWindow(window));
-      grouped.set(id, list);
+      if (id) rowsByListing.set(id, [...(rowsByListing.get(id) ?? []), window]);
+    }
+    for (const id of listingIds) {
+      const ctx = contexts.get(id);
+      grouped.set(id, { windows: capacityWindowsFor(rowsByListing.get(id) ?? [], ctx), bufferMs: candidateBufferMs(ctx) });
     }
     return grouped;
-  }
-
-  private heldWindow(window: { start_at: string; end_at: string; rental_booking?: { units_booked?: number | null } | null }) {
-    return {
-      startMs: new Date(window.start_at).getTime(),
-      endMs: new Date(window.end_at).getTime(),
-      units: Math.max(1, Number(window.rental_booking?.units_booked) || 1),
-    };
   }
 
   private async loadHeldWindows(listingIds: string[]) {
     const now = new Date().toISOString();
     const r = await this.hasuraSystemService.executeQuery<{
-      rental_booking_windows: Array<{
-        start_at: string;
-        end_at: string;
-        rental_booking?: { rental_location_listing_id?: string; units_booked?: number | null } | null;
-      }>;
+      rental_booking_windows: Array<HeldWindowRow & { rental_booking?: { rental_location_listing_id?: string } | null }>;
     }>(Q.LIST_HELD_WINDOWS_FOR_LISTINGS, { listingIds, now });
     return r.rental_booking_windows ?? [];
+  }
+
+  /** Buffer rules per listing; empty (legacy capacity) when the config service is not wired. */
+  private async bufferContexts(listingIds: string[]): Promise<Map<string, ListingBufferContext>> {
+    if (!this.buffersConfig) return new Map();
+    return this.buffersConfig.listingContexts(listingIds);
+  }
+
+  private async bufferContext(listingId: string | null | undefined): Promise<ListingBufferContext | null> {
+    if (!listingId) return null;
+    return (await this.bufferContexts([listingId])).get(listingId) ?? null;
   }
 
   private async withCardFacts(
     row: any,
     flags: DashboardRequestFlagRow[],
     rails: Map<string, string | null>,
-    held: Map<string, Array<{ startMs: number; endMs: number; units: number }>>,
+    held: HeldByListing,
     ceilings: Map<string, number | null>
   ): Promise<any> {
     if (!this.rowDashboardOn(flags, row)) return row;
@@ -1950,7 +1978,7 @@ export class RentalsService {
 
   private async datesFromHeld(
     row: any,
-    held: Map<string, Array<{ startMs: number; endMs: number; units: number }>>
+    held: HeldByListing
   ): Promise<boolean | null> {
     if (row.status !== 'pending') return null;
     if (!row.rental_location_listing?.id) return null;
@@ -1963,15 +1991,15 @@ export class RentalsService {
 
   private async datesFromSpans(
     row: any,
-    held: Map<string, Array<{ startMs: number; endMs: number; units: number }>>
+    held: HeldByListing
   ): Promise<boolean> {
     const spans = this.requestSpans(row);
     if (!spans) return this.probeCapacity(row);
     const cap = Math.max(1, Number(row.rental_location_listing?.units_available) || 1);
     const want = this.normalizeUnitsRequested(row.units_requested);
-    const windows = held.get(row.rental_location_listing.id) ?? [];
+    const { windows, bufferMs } = held.get(row.rental_location_listing.id) ?? { windows: [], bufferMs: 0 };
     for (const span of spans) {
-      const used = this.peakConcurrentUnits(windows, span.start.getTime(), span.end.getTime());
+      const used = sweepPeakUnits(windows, span.start.getTime(), span.end.getTime() + bufferMs);
       if (used + want > cap) return false;
     }
     return true;
@@ -2563,6 +2591,7 @@ export class RentalsService {
         min_rental_hours: minHours,
         max_rental_hours: maxHours,
         units_available: dto.units_available,
+        ...this.listingBufferSet(dto),
         is_active: true,
         // moderation_status omitted: DB default is draft; business role cannot set it
       },
@@ -2847,7 +2876,16 @@ export class RentalsService {
     if (dto.offers_daily !== undefined) {
       out.offers_daily = dto.offers_daily;
     }
-    return out;
+    return { ...out, ...this.listingBufferSet(dto) };
+  }
+
+  /** Listing pickup window / return buffer overrides; null clears back to the location default. */
+  private listingBufferSet(dto: ListingBufferFields): ListingBufferFields {
+    const set = listingBufferFields(dto);
+    if (typeof set === 'string') {
+      throw new HttpException(set, HttpStatus.BAD_REQUEST);
+    }
+    return set;
   }
 
   /** Explicit deposit when provided. Card listings default to 8x depositHourRate. XAF and XOF stay 0. */
@@ -3516,8 +3554,9 @@ export class RentalsService {
   }
 
   /** Reserved expiry (cron): a flagged, unresolved pickup check refunds; plain unpaid keeps the fee. */
-  async settleReservationFeeAfterExpiry(booking: any): Promise<'refund' | 'forfeit' | 'none'> {
+  async settleReservationFeeAfterExpiry(booking: any, itemNotReturned = false): Promise<'refund' | 'forfeit' | 'none'> {
     if (!booking || booking.reservation_fee_status !== 'paid') return 'none';
+    if (itemNotReturned) return this.settleReservationFeeOnCancel(booking, 'business_cancel');
     const flagged = await this.pickupCheckFlagged(booking.id);
     return this.settleReservationFeeOnCancel(booking, flagged ? 'unresolved_flag' : 'unpaid_expired');
   }
@@ -3602,6 +3641,7 @@ export class RentalsService {
         bookingId,
         bookingNumber: booking?.booking_number ?? '',
         inspected: booking?.inspection_policy_version != null,
+        pickupDeadline: pickupDeadlineNotice(booking),
       });
     } catch (error: any) {
       this.logger.warn(
@@ -3877,6 +3917,7 @@ export class RentalsService {
         bookingId,
         bookingNumber,
         inspected: policy != null,
+        pickupDeadline: pickupDeadlineNotice(booking),
       });
     } catch (error: any) {
       this.logger.warn(
@@ -4618,17 +4659,28 @@ export class RentalsService {
     throw new HttpException('Check the item before starting this rental.', HttpStatus.CONFLICT);
   }
 
+  /** Start is open from 00:00 on the start date until the frozen pickup deadline (else end_at). */
   private assertBookingStartWindow(booking: any): void {
     const zone = listingZoneFor(this.bookingCountry(booking));
     const startAt = new Date(booking?.start_at);
+    const deadline: string | null = booking?.pickup_deadline_at ?? null;
     const state = startWindowState({
       now: new Date(),
       startAt,
-      endAt: new Date(booking?.end_at),
+      endAt: new Date(deadline ?? booking?.end_at),
       timeZone: zone,
     });
     if (state === 'open' || state === 'unknown') return;
-    throw startWindowClosed(startOpensAt(startAt, zone), state);
+    throw startWindowClosed(startOpensAt(startAt, zone), state, deadline);
+  }
+
+  /** rental_mark_started refusals that are not inspection or payment gates. */
+  private startGuardError(error: any, booking: any): HttpException | null {
+    const text = JSON.stringify(error?.response ?? error?.message ?? error);
+    if (text.includes('rental_unit_still_in_use')) return unitStillInUse();
+    if (!text.includes('rental_pickup_window_closed')) return null;
+    const zone = listingZoneFor(this.bookingCountry(booking));
+    return startWindowClosed(startOpensAt(new Date(booking?.start_at), zone), 'after', booking?.pickup_deadline_at);
   }
 
   private withStartOpens(booking: any, result: AcceptAndStartResult): AcceptAndStartResult {
@@ -5283,9 +5335,9 @@ export class RentalsService {
   /**
    * Return-time math (per rental deposit policy):
    * - early return still pays the full contract;
-   * - late return owes ceil(hours past the return due) at the listing hourly rate.
-   *   The due is return_due_at after an hourly early start, else the booked end,
-   *   both read on the listing clock;
+   * - late return owes ceil(hours past the return due + frozen return buffer) at the
+   *   listing hourly rate. The due is return_due_at after an hourly early start, else
+   *   the booked end, both read on the listing clock. Legacy bookings have a 0 buffer;
    * - on Stripe the overtime comes out of the deposit (capped by it).
    */
   private computeRentalSettlement(
@@ -5299,11 +5351,10 @@ export class RentalsService {
     const contract = Number((Number(booking.total_amount) - cardFee).toFixed(2));
     const deposit = Math.max(0, Number(booking.security_deposit_amount) || 0);
     const units = Math.max(1, Number(booking.units_booked) || 1);
-    const hourly = this.resolveBookingHourlyRate(booking);
+    const hourly = this.overtimeRate(booking);
     // The due time is listing wall clock; the return is a real instant.
     const dueMs = bookingReturnDueInstantMs(booking, listingZoneFor(this.bookingCountry(booking)));
-    const lateMs = new Date(actualEndAtIso).getTime() - dueMs;
-    const overtimeHours = Number.isFinite(lateMs) ? Math.max(0, Math.ceil(lateMs / 3600000)) : 0;
+    const overtimeHours = overtimeHoursPastGrace(Date.parse(actualEndAtIso), dueMs, booking.return_buffer_hours);
     const overtimeAmount = Number((overtimeHours * hourly * units).toFixed(2));
     return {
       contract,
@@ -5316,21 +5367,13 @@ export class RentalsService {
     };
   }
 
+  private overtimeRate(booking: any): number {
+    // Hourly listings only: a daily-only listing has no hourly rate, so it never bills overtime.
+    return this.resolveBookingHourlyRate(booking);
+  }
+
   private resolveBookingHourlyRate(booking: any): number {
-    const snap = booking.rental_pricing_snapshot as
-      | RentalPricingSnapshotDto
-      | undefined;
-    const hourlyLine = (snap?.lines ?? []).find(
-      (l): l is RentalPricingLine & { ratePerHour: number } =>
-        l.kind === 'hourly'
-    );
-    const fromSnapshot =
-      Number(hourlyLine?.ratePerHour) || Number(snap?.ratePerHour);
-    if (Number.isFinite(fromSnapshot) && fromSnapshot > 0) return fromSnapshot;
-    return Math.max(
-      0,
-      Number(booking.rental_location_listing?.base_price_per_hour) || 0
-    );
+    return bookingHourlyRate(booking);
   }
 
   /** Capture contract + capped overtime from the Stripe authorization; ledger the proceeds. */
@@ -5671,6 +5714,8 @@ export class RentalsService {
     } catch (error: any) {
       if (error instanceof HttpException) throw error;
       if (this.unpaidStart(error)) throw acceptStartConflict('Pay before starting this rental.');
+      const guard = this.startGuardError(error, current);
+      if (guard) throw guard;
       if (!this.missingInspectionFunction(error)) throw error;
       return this.legacyStartIfUnenrolled(policy, bookingId, at);
     }
@@ -6222,58 +6267,41 @@ export class RentalsService {
     requestedUnits: number,
     excludeBookingId?: string
   ) {
-    const used = await this.peakUnitsUsedInInterval(
-      listingId,
-      start,
-      end,
-      excludeBookingId
-    );
+    const ctx = await this.bufferContext(listingId);
+    const bufferedEnd = new Date(end.getTime() + candidateBufferMs(ctx));
+    const used = await this.peakUnitsUsedInInterval(listingId, start, bufferedEnd, ctx, excludeBookingId);
     if (used + requestedUnits > unitsAvailable) {
       throw new HttpException('No units available for these dates', HttpStatus.CONFLICT);
     }
   }
 
-  /** Peak concurrent units booked at any instant in [start, end). */
+  /** Peak concurrent units held at any instant in [start, end); buffer rules apply when ctx is enabled. */
   private async peakUnitsUsedInInterval(
     listingId: string,
     start: Date,
     end: Date,
+    ctx: ListingBufferContext | null,
     excludeBookingId?: string
   ): Promise<number> {
-    const now = new Date().toISOString();
-    const r = await this.hasuraSystemService.executeQuery<{
-      rental_booking_windows: Array<{
-        start_at: string;
-        end_at: string;
-        rental_booking?: { id?: string; units_booked?: number | null } | null;
-      }>;
-    }>(Q.LIST_OVERLAPPING_BOOKING_WINDOWS, {
-      listingId,
-      start: start.toISOString(),
-      end: end.toISOString(),
-      now,
-    });
-    const windows = (r.rental_booking_windows ?? []).filter(
-      (w) =>
-        !excludeBookingId || w.rental_booking?.id !== excludeBookingId
+    const r = await this.hasuraSystemService.executeQuery<{ rental_booking_windows: HeldWindowRow[] }>(
+      Q.LIST_OVERLAPPING_BOOKING_WINDOWS,
+      { listingId, start: start.toISOString(), end: end.toISOString(), now: new Date().toISOString() }
     );
-    return this.peakConcurrentUnits(
-      windows.map((w) => ({
-        startMs: new Date(w.start_at).getTime(),
-        endMs: new Date(w.end_at).getTime(),
-        units: Math.max(1, Number(w.rental_booking?.units_booked) || 1),
-      })),
-      start.getTime(),
-      end.getTime()
-    );
+    const windows = capacityWindowsFor(r.rental_booking_windows ?? [], ctx, excludeBookingId);
+    return sweepPeakUnits(windows, start.getTime(), end.getTime());
   }
 
-  private peakConcurrentUnits(
-    windows: Array<{ startMs: number; endMs: number; units: number }>,
-    rangeStartMs: number,
-    rangeEndMs: number
-  ): number {
-    return sweepPeakUnits(windows, rangeStartMs, rangeEndMs);
+  /** Effective pickup window and return buffer for a listing; null when the listing is unknown. */
+  async listingBufferHours(listingId: string): Promise<PublicListingBuffers | null> {
+    return publicListingBuffers(await this.bufferContext(listingId));
+  }
+
+  /** Units still free for [start, end) plus the listing return buffer; the assistant quotes this. */
+  async unitsFreeForRange(listingId: string, unitsAvailable: number, start: Date, end: Date): Promise<number> {
+    const ctx = await this.bufferContext(listingId);
+    const heldEnd = new Date(end.getTime() + candidateBufferMs(ctx));
+    const used = await this.peakUnitsUsedInInterval(listingId, start, heldEnd, ctx);
+    return Math.max(0, Math.max(1, Number(unitsAvailable) || 1) - used);
   }
 
   private async assertUnitsAvailableNotBelowCommitted(
@@ -6294,24 +6322,16 @@ export class RentalsService {
 
   private async peakCommittedUnitsForListing(listingId: string): Promise<number> {
     const now = new Date().toISOString();
-    const r = await this.hasuraSystemService.executeQuery<{
-      rental_booking_windows: Array<{
-        start_at: string;
-        end_at: string;
-        rental_booking?: { units_booked?: number | null } | null;
-      }>;
-    }>(Q.LIST_COMMITTED_RENTAL_BOOKING_WINDOWS_FOR_LISTING, { listingId, now });
+    const [r, ctx] = await Promise.all([
+      this.hasuraSystemService.executeQuery<{ rental_booking_windows: HeldWindowRow[] }>(
+        Q.LIST_COMMITTED_RENTAL_BOOKING_WINDOWS_FOR_LISTING,
+        { listingId, now }
+      ),
+      this.bufferContext(listingId),
+    ]);
     const nowMs = Date.now();
     const farFuture = nowMs + 1000 * 60 * 60 * 24 * 365 * 10;
-    return this.peakConcurrentUnits(
-      (r.rental_booking_windows ?? []).map((w) => ({
-        startMs: new Date(w.start_at).getTime(),
-        endMs: new Date(w.end_at).getTime(),
-        units: Math.max(1, Number(w.rental_booking?.units_booked) || 1),
-      })),
-      nowMs,
-      farFuture
-    );
+    return sweepPeakUnits(capacityWindowsFor(r.rental_booking_windows ?? [], ctx), nowMs, farFuture);
   }
 
   private async fetchRequest(id: string) {
@@ -7659,13 +7679,40 @@ export class RentalsService {
     );
   }
 
-  /** Confirmed booking that nobody started by end_at. Free cancel. */
+  /**
+   * Confirmed booking that nobody started by its pickup deadline. While the unit is
+   * still out on an earlier rental the booking waits (the deadline moves when the
+   * unit is back); if its whole window passed that way it is cancelled with a full
+   * refund, never as a no-show.
+   */
   async cancelNoShowBooking(bookingId: string): Promise<boolean> {
     const booking = await this.fetchBooking(bookingId);
     if (!booking || !this.bookingIsNoShow(booking)) return false;
+    const hold = await this.unitHold(booking);
+    if (hold === 'wait') return false;
     const won = await this.claimNoShow(booking);
     if (!won) return false;
-    return this.finishNoShow(booking);
+    return this.finishNoShow(booking, hold === 'unavailable');
+  }
+
+  /**
+   * Late previous renter: 'wait' while the unit is still out and the booking window
+   * is open (no no-show, no forfeit), 'unavailable' once the window is over and the
+   * unit is still out (cancel and refund everything), else 'free'.
+   */
+  async unitHold(booking: any, now = new Date()): Promise<'free' | 'wait' | 'unavailable'> {
+    if (!(await this.unitStillOut(booking))) return 'free';
+    const zone = listingZoneFor(this.bookingCountry(booking));
+    return wallClockReached(new Date(booking.end_at), now, zone) ? 'unavailable' : 'wait';
+  }
+
+  /** An `active` / `awaiting_return` rental still holds the units this booking needs. */
+  async unitStillOut(booking: any): Promise<boolean> {
+    const ctx = await this.bufferContext(booking?.rental_location_listing_id);
+    if (!ctx) return false;
+    const capacity = Math.max(1, Number(booking.rental_location_listing?.units_available) || 1);
+    const units = Math.max(1, Number(booking.units_booked) || 1);
+    return ctx.ongoingUnits + units > capacity;
   }
 
   unpaidReservationDue(booking: any, now = new Date(), pickupCheckFlagged = false): boolean {
@@ -7676,6 +7723,7 @@ export class RentalsService {
       policyVersion: booking?.inspection_policy_version ?? null,
       pickupInspectionPending: !!booking?.pickup_inspection_pending,
       pickupCheckFlagged,
+      pickupDeadlineAt: optionalDate(booking?.pickup_deadline_at),
     });
   }
 
@@ -7686,6 +7734,8 @@ export class RentalsService {
       endAt: new Date(booking.end_at),
       now: new Date(),
       timeZone: listingZoneFor(this.bookingCountry(booking)),
+      pickupDeadlineAt: optionalDate(booking.pickup_deadline_at),
+      pickupInspectionPending: !!booking.pickup_inspection_pending,
     });
   }
 
@@ -7697,14 +7747,16 @@ export class RentalsService {
     });
   }
 
-  private async finishNoShow(booking: any): Promise<boolean> {
+  private async finishNoShow(booking: any, itemNotReturned = false): Promise<boolean> {
+    let fee: 'refund' | 'forfeit' | 'none';
     try {
-      await this.releaseNoShowFunds(booking);
+      fee = await this.releaseNoShowFunds(booking, itemNotReturned);
     } catch (error) {
       await this.restoreConfirmed(booking);
       throw error;
     }
-    await this.recordNoShow(booking);
+    if (itemNotReturned) await this.recordItemNotReturned(booking);
+    else await this.recordNoShow(booking, fee);
     return true;
   }
 
@@ -7716,11 +7768,13 @@ export class RentalsService {
     });
   }
 
-  private async releaseNoShowFunds(booking: any): Promise<void> {
+  private async releaseNoShowFunds(booking: any, itemNotReturned = false): Promise<'refund' | 'forfeit' | 'none'> {
     await this.releaseFreeCancelFunds(booking);
-    await this.settleReservationFeeOnCancel(booking, 'no_show');
-    if (!(await this.momoWasCollected(booking))) return;
-    this.logger?.log(`no-show ${booking.id}: Mobile Money returned to the renter wallet`);
+    const fee = await this.settleReservationFeeOnCancel(booking, itemNotReturned ? 'business_cancel' : 'no_show');
+    if (await this.momoWasCollected(booking)) {
+      this.logger?.log(`no-show ${booking.id}: Mobile Money returned to the renter wallet`);
+    }
+    return fee;
   }
 
   private async momoWasCollected(booking: any): Promise<boolean> {
@@ -7735,27 +7789,59 @@ export class RentalsService {
     }
   }
 
-  private async recordNoShow(booking: any): Promise<void> {
+  private async recordNoShow(booking: any, fee: 'refund' | 'forfeit' | 'none'): Promise<void> {
+    await this.logHistory(booking.id, 'cancelled', 'confirmed', null, 'system', noShowNote(booking, fee));
+    await this.deliveryPinService.clearPinForOrder(booking.id);
+    await this.notifyNoShow(booking, fee === 'forfeit' ? keptReservationFee(booking) : null);
+  }
+
+  private async recordItemNotReturned(booking: any): Promise<void> {
     await this.logHistory(
       booking.id,
       'cancelled',
       'confirmed',
       null,
       'system',
-      'No-show: not started by the rental end'
+      'Cancelled: the item was not returned from the earlier rental before this booking ended (everything refunded)'
     );
     await this.deliveryPinService.clearPinForOrder(booking.id);
-    await this.notifyNoShow(booking);
+    await this.notifyItemNotReturned(booking);
   }
 
-  private async notifyNoShow(booking: any): Promise<void> {
+  /** Reserved (unpaid) twin of recordItemNotReturned, called from the expiry cron. */
+  async notifyItemNotReturned(booking: any): Promise<void> {
+    const item = booking.rental_location_listing?.rental_item?.name ?? 'Rental';
+    for (const userId of [booking.client?.user_id, booking.business?.user_id]) {
+      if (!userId) continue;
+      try {
+        await this.notificationsService.sendRentalBookingCancelledPush({
+          recipientUserId: userId,
+          rentalItemName: item,
+          bookingId: booking.id,
+          bookingNumber: booking.booking_number ?? '',
+          cancelledBy: 'system',
+          itemNotReturned: true,
+        });
+      } catch (error: any) {
+        this.logger?.warn(`notifyItemNotReturned ${booking.id}: ${error?.message ?? error}`);
+      }
+    }
+  }
+
+  private async notifyNoShow(booking: any, keptFee: KeptReservationFee | null): Promise<void> {
     const item = booking.rental_location_listing?.rental_item?.name ?? 'Rental';
     const number = booking.booking_number ?? '';
-    await this.pushNoShow(booking, booking.client?.user_id, item, number);
-    await this.pushNoShow(booking, booking.business?.user_id, item, number);
+    await this.pushNoShow(booking, booking.client?.user_id, item, number, keptFee);
+    await this.pushNoShow(booking, booking.business?.user_id, item, number, keptFee);
   }
 
-  private async pushNoShow(booking: any, userId: string | undefined, item: string, number: string) {
+  private async pushNoShow(
+    booking: any,
+    userId: string | undefined,
+    item: string,
+    number: string,
+    keptFee: KeptReservationFee | null
+  ) {
     if (!userId) return;
     try {
       await this.notificationsService.sendRentalNoShowNotice({
@@ -7763,6 +7849,8 @@ export class RentalsService {
         rentalItemName: item,
         bookingId: booking.id,
         bookingNumber: number,
+        keptFee,
+        pickupMissed: booking.pickup_deadline_at != null,
       });
     } catch (error: any) {
       this.logger?.warn(`notifyNoShow ${booking.id}: ${error?.message ?? error}`);
@@ -7813,4 +7901,17 @@ export function readCardWindowFields(row: PublicRentalListingRow): ListingCardWi
     stripe_review_hours: row.stripe_review_hours ?? DEFAULT_STRIPE_REVIEW_HOURS,
     timezone: row.timezone,
   };
+}
+
+function optionalDate(value: unknown): Date | null {
+  if (typeof value !== 'string' || !value) return null;
+  const at = new Date(value);
+  return Number.isNaN(at.getTime()) ? null : at;
+}
+
+function noShowNote(booking: any, fee: 'refund' | 'forfeit' | 'none'): string {
+  const base = booking?.pickup_deadline_at
+    ? 'No-show: not picked up by the pickup deadline'
+    : 'No-show: not started by the rental end';
+  return fee === 'forfeit' ? `${base} (reservation fee kept by the business)` : base;
 }

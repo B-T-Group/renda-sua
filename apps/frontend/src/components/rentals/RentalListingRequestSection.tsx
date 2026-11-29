@@ -51,6 +51,8 @@ import { dayHoursBlockError, dayHoursListingModel } from './dayHours/dayHoursLis
 import { fromSelectionRanges, listingNowMs } from '../../utils/rentalDayHoursPicker';
 import { submitRuleText } from '../../utils/rentalDayHoursCopy';
 import { searchPrefillRanges } from './rentalSearchPrefill';
+import { ListingBufferPolicy } from './ListingBufferPolicy';
+import { bufferedCardEnd, type ListingBuffers } from '../../utils/rentals/rentalBuffers';
 
 export const RENTAL_REQUEST_SECTION_ID = 'rental-request-section';
 
@@ -112,7 +114,8 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
   const [payingByCard, setPayingByCard] = useState<boolean | null>(null);
   const [cardFallback, setCardFallback] = useState<string | null>(null);
   const cardOn = payingByCard ?? cardWindow?.payment_rail === 'stripe';
-  const latest = guardOn ? effectiveCardEnd(cardWindow, cardOn) : null;
+  const [buffers, setBuffers] = useState<ListingBuffers | null>(null);
+  const latest = guardOn ? bufferedCardEnd(effectiveCardEnd(cardWindow, cardOn), buffers) : null;
   const navigate = useNavigate();
   const { createRequest, fetchListingBookedWindows } = useRentalApi();
   const { trackSiteEvent } = useTrackSiteEvent();
@@ -164,9 +167,12 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
 
   const loadBooked = useCallback(async () => {
     try {
-      setBooked(await fetchListingBookedWindows(listingId));
+      const availability = await fetchListingBookedWindows(listingId);
+      setBooked(availability.windows);
+      setBuffers(availability.buffers);
     } catch {
       setBooked([]);
+      setBuffers(null);
     }
   }, [fetchListingBookedWindows, listingId]);
 
@@ -414,6 +420,8 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
                     onAction={() => setCardFallback(null)}
                   />
                 ) : null}
+
+                <ListingBufferPolicy buffers={buffers} hourlyLateFees={basePricePerHour > 0} />
 
                 <Button
                   data-testid="day-hours-open"

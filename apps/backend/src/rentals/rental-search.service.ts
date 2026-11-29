@@ -6,7 +6,9 @@ import { RentalSearchQueryDto, RentalSuggestQueryDto, RentalTopCategoriesQueryDt
 import { RentalInspectionFlags } from './inspection/rental-inspection-flags.service';
 import { DEFAULT_STRIPE_REVIEW_HOURS } from './inspection/rental-inspection.policy';
 import { availabilityForListing, parseSearchDateRange, type SearchDateRange } from './rental-search.dates';
-import { type CapacityWindow } from './rental-capacity';
+import { candidateBufferMs, capacityWindowsFor, type CapacityWindow, type HeldWindowRow } from './rental-capacity';
+import { RentalBuffersConfigService, type ListingBufferContext } from './rental-buffers-config.service';
+import { searchHitBufferFields, type SearchHitBufferFields } from './rental-buffer-views';
 import {
   latestExclusiveEndDate,
   readLatestCardEndAt,
@@ -29,7 +31,7 @@ import { RentalsService, type PublicRentalListingRow } from './rentals.service';
 const DAY_MS = 86_400_000;
 const HORIZON_DAYS = 45;
 
-export interface RentalSearchHit extends Partial<CardPaymentPolicy> {
+export interface RentalSearchHit extends Partial<CardPaymentPolicy>, SearchHitBufferFields {
   listing: PublicRentalListingRow;
   available: boolean | null;
   nextAvailableDate: string | null;
@@ -58,7 +60,8 @@ export class RentalSearchService {
     private readonly hasura: HasuraSystemService,
     private readonly routing?: PaymentRoutingService,
     private readonly flags?: RentalInspectionFlags,
-    private readonly ranking?: DeclineRankingService
+    private readonly ranking?: DeclineRankingService,
+    private readonly buffersConfig?: RentalBuffersConfigService
   ) {}
 
   /** Tests pass a cache with a fake clock. Nest does not inject this. */
@@ -125,9 +128,24 @@ export class RentalSearchService {
   }
 
   private async annotate(rows: PublicRentalListingRow[], range: SearchDateRange | null) {
-    const windows = range ? await this.loadWindows(rows, range) : new Map<string, CapacityWindow[]>();
+    const contexts = await this.bufferContexts(rows);
+    const windows = range ? await this.loadWindows(rows, range, contexts) : new Map<string, CapacityWindow[]>();
     const now = Date.now();
-    return rows.map((listing, catalogIndex) => this.hit(listing, catalogIndex, windows, range, now));
+    return rows.map((listing, catalogIndex) => ({
+      ...this.hit(listing, catalogIndex, windows, range, now, contexts.get(listing.id)),
+      ...searchHitBufferFields(listing.units_available, contexts.get(listing.id)),
+    }));
+  }
+
+  /** Buffer rules per listing; a lookup failure keeps the legacy capacity (the DB guard still enforces the gap at booking). */
+  private async bufferContexts(rows: PublicRentalListingRow[]): Promise<Map<string, ListingBufferContext>> {
+    if (!this.buffersConfig || !rows.length) return new Map();
+    try {
+      return await this.buffersConfig.listingContexts(rows.map((row) => row.id));
+    } catch (error: any) {
+      this.logger.warn(`rental buffer context unavailable: ${error?.message ?? error}`);
+      return new Map();
+    }
   }
 
   private hit(
@@ -135,7 +153,8 @@ export class RentalSearchService {
     catalogIndex: number,
     windows: Map<string, CapacityWindow[]>,
     range: SearchDateRange | null,
-    now: number
+    now: number,
+    ctx?: ListingBufferContext
   ): RentalSearchHit & { catalogIndex: number } {
     const pricePerDay = Number(listing.base_price_per_day) || 0;
     if (!range) {
@@ -148,33 +167,33 @@ export class RentalSearchService {
       range,
       nowMs: now,
       pricePerDay,
+      bufferMs: candidateBufferMs(ctx),
     });
     // Hourly-only listings have no day price, so no day total either (clients show "from X / h").
     if (listing.offers_daily === false) return { listing, pricePerDay, dayCount: range.dayCount, catalogIndex, ...availability, totalForDates: null };
     return { listing, pricePerDay, dayCount: range.dayCount, catalogIndex, ...availability };
   }
 
-  private async loadWindows(rows: PublicRentalListingRow[], range: SearchDateRange) {
+  private async loadWindows(
+    rows: PublicRentalListingRow[],
+    range: SearchDateRange,
+    contexts: Map<string, ListingBufferContext>
+  ) {
     const ids = rows.map((row) => row.id);
     const grouped = new Map<string, CapacityWindow[]>();
     if (!ids.length) return grouped;
     const res = await this.hasura.executeQuery<WindowRows>(WINDOWS, {
       ids,
       start: new Date(range.startMs).toISOString(),
-      end: new Date(range.startMs + (HORIZON_DAYS + range.dayCount) * DAY_MS).toISOString(),
+      end: new Date(range.startMs + (HORIZON_DAYS + range.dayCount + 1) * DAY_MS).toISOString(),
       now: new Date().toISOString(),
     });
+    const byListing = new Map<string, HeldWindowRow[]>();
     for (const row of res.rental_booking_windows ?? []) {
       const id = row.rental_booking?.rental_location_listing_id;
-      if (!id) continue;
-      const list = grouped.get(id) ?? [];
-      list.push({
-        startMs: new Date(row.start_at).getTime(),
-        endMs: new Date(row.end_at).getTime(),
-        units: Math.max(1, Number(row.rental_booking?.units_booked) || 1),
-      });
-      grouped.set(id, list);
+      if (id) byListing.set(id, [...(byListing.get(id) ?? []), row]);
     }
+    for (const id of ids) grouped.set(id, capacityWindowsFor(byListing.get(id) ?? [], contexts.get(id)));
     return grouped;
   }
 
@@ -724,14 +743,7 @@ function rankCategories(
 }
 
 interface WindowRows {
-  rental_booking_windows: Array<{
-    start_at: string;
-    end_at: string;
-    rental_booking?: {
-      rental_location_listing_id?: string;
-      units_booked?: number | null;
-    } | null;
-  }>;
+  rental_booking_windows: Array<HeldWindowRow & { rental_booking?: { rental_location_listing_id?: string } | null }>;
 }
 
 interface SuggestRows {
@@ -760,7 +772,7 @@ const WINDOWS = `
     rental_booking_windows(
       where: {
         start_at: { _lt: $end }
-        end_at: { _gt: $start }
+        blocked_end_at: { _gt: $start }
         rental_booking: {
           rental_location_listing_id: { _in: $ids }
           _or: [
@@ -772,7 +784,8 @@ const WINDOWS = `
     ) {
       start_at
       end_at
-      rental_booking { rental_location_listing_id units_booked }
+      blocked_end_at
+      rental_booking { id status rental_location_listing_id units_booked }
     }
   }
 `;

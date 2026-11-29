@@ -55,13 +55,24 @@ describe('PATCH business-items/locations/:locationId whitelist (UAT S-9)', () =>
       auto_withdraw_commissions: true,
       logo_url: '',
       pay_at_confirm: true,
+      rental_pickup_window_hours: 3,
+      rental_return_buffer_hours: 0,
     };
+    await expect(validate(body)).resolves.toEqual(body);
+  });
+
+  it('accepts null rental buffer fields to reset them to the business default', async () => {
+    const body = { rental_pickup_window_hours: null, rental_return_buffer_hours: null };
     await expect(validate(body)).resolves.toEqual(body);
   });
 
   it.each([
     { is_active: 'yes' },
     { pay_at_confirm: 'true' },
+    { rental_pickup_window_hours: 0 },
+    { rental_pickup_window_hours: 25 },
+    { rental_return_buffer_hours: -1 },
+    { rental_return_buffer_hours: 1.5 },
     { location_type: 'castle' },
     { mobile_payment_phone_id: 'not-a-uuid' },
     { name: 123 },

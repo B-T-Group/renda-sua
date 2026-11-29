@@ -12,6 +12,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { RentalListingBufferHoursDto } from './rental-buffer-hours.dto';
 
 export class UpdateRentalWeeklyAvailabilityDto {
   @ApiProperty({ minimum: 0, maximum: 6 })
@@ -35,7 +36,7 @@ export class UpdateRentalWeeklyAvailabilityDto {
   end_time?: string | null;
 }
 
-export class UpdateBusinessRentalListingDto {
+export class UpdateBusinessRentalListingDto extends RentalListingBufferHoursDto {
   @ApiProperty({ required: false })
   @IsOptional()
   @IsString()
