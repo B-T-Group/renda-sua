@@ -6174,6 +6174,8 @@
     "rateAgentTitle": "Rate your delivery agent",
     "rateItemsTitle": "Rate your items",
     "rateAgentHint": "How was your delivery experience?",
+    "agentFallbackName": "Your delivery agent",
+    "agentSubtitle": "Your delivery agent",
     "orderRef": "Order #{{orderNumber}}",
     "commentLabel": "Comment (optional)",
     "allItemsRated": "You have already rated all items in this order.",

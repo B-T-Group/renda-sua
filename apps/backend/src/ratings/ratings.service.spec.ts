@@ -137,6 +137,44 @@ describe('RatingsService', () => {
       ]);
     });
 
+    it('exposes the assigned agent name and photo to the client only', async () => {
+      const order = {
+        ...orderBase,
+        assigned_agent: {
+          user: {
+            first_name: 'Age',
+            last_name: 'Nt',
+            profile_picture_url: 'https://cdn.example/a.jpg',
+          },
+        },
+      };
+
+      const asClient = await buildService({ order }).getOrderRatingEligibility(
+        'order-1',
+        'user-client'
+      );
+      const asAgent = await buildService({
+        order,
+        profile: agentProfile,
+      }).getOrderRatingEligibility('order-1', 'user-agent');
+
+      expect(asClient.agent).toEqual({
+        firstName: 'Age',
+        lastName: 'Nt',
+        profilePictureUrl: 'https://cdn.example/a.jpg',
+      });
+      expect(asAgent.agent).toBeNull();
+    });
+
+    it('returns a null agent profile when no agent user is loaded', async () => {
+      const eligibility = await buildService({}).getOrderRatingEligibility(
+        'order-1',
+        'user-client'
+      );
+
+      expect(eligibility.agent).toBeNull();
+    });
+
     it('only offers rate-client to the assigned agent on complete orders', async () => {
       const service = buildService({ profile: agentProfile });
 

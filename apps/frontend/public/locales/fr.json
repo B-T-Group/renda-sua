@@ -7996,6 +7996,8 @@
   "rating": {
     "dialog": {
       "agentCommentPlaceholder": "Partagez votre expérience avec l'agent de livraison...",
+      "agentFallbackName": "Votre agent de livraison",
+      "agentSubtitle": "Votre agent de livraison",
       "allItemsRated": "Vous avez déjà évalué tous les articles de cette commande.",
       "businessNotAllowed": "Les utilisateurs entreprise ne peuvent pas évaluer les commandes.",
       "clientCommentPlaceholder": "Partagez votre expérience avec le client...",

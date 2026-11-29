@@ -125,6 +125,17 @@ export class RatingsController {
               nullable: true,
             },
             agentId: { type: 'string', format: 'uuid', nullable: true },
+            agent: {
+              type: 'object',
+              nullable: true,
+              description:
+                'Assigned agent public profile; only returned to the order client',
+              properties: {
+                firstName: { type: 'string' },
+                lastName: { type: 'string' },
+                profilePictureUrl: { type: 'string', nullable: true },
+              },
+            },
             clientId: { type: 'string', format: 'uuid', nullable: true },
             items: {
               type: 'array',

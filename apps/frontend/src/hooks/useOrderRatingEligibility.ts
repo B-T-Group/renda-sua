@@ -7,12 +7,19 @@ export interface OrderRatingEligibilityItem {
   rated: boolean;
 }
 
+export interface OrderRatingAgentProfile {
+  firstName: string;
+  lastName: string;
+  profilePictureUrl: string | null;
+}
+
 export interface OrderRatingEligibility {
   canRateAgent: boolean;
   canRateItem: boolean;
   canRateClient: boolean;
   itemRatingUnlocksAt: string | null;
   agentId: string | null;
+  agent?: OrderRatingAgentProfile | null;
   clientId: string | null;
   items: OrderRatingEligibilityItem[];
 }

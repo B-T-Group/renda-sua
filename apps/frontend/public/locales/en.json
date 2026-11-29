@@ -8273,6 +8273,8 @@
   "rating": {
     "dialog": {
       "agentCommentPlaceholder": "Share your experience with the delivery agent...",
+      "agentFallbackName": "Your delivery agent",
+      "agentSubtitle": "Your delivery agent",
       "allItemsRated": "You have already rated all items in this order.",
       "businessNotAllowed": "Business users cannot rate orders.",
       "clientCommentPlaceholder": "Share your experience with the client...",
