@@ -24,7 +24,6 @@ export interface RentalBufferLocationSettings extends RentalBufferColumns {
 }
 
 export interface RentalBufferSettings {
-  enabled: boolean;
   platform_defaults: RentalBufferEffective;
   business: RentalBufferColumns;
   locations: RentalBufferLocationSettings[];

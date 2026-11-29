@@ -9,11 +9,11 @@ interface Props {
   onChange: (next: { pickup: string; buffer: string }) => void;
 }
 
-/** Optional per-listing pickup window / return grace; empty inherits the location value (rentals_buffers_enabled). */
+/** Optional per-listing pickup window / return grace; empty inherits the location value. */
 export function ListingBufferOverrideFields({ locationId, pickup, buffer, onChange }: Props) {
   const { t } = useTranslation();
   const { settings } = useRentalBufferSettings();
-  if (!settings?.enabled) return null;
+  if (!settings) return null;
   const effective = settings.locations.find((loc) => loc.id === locationId)?.effective ?? settings.platform_defaults;
   const hint = t('business.rentals.buffers.listingHint', 'Leave empty to use the location rule.');
   return (

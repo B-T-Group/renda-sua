@@ -187,8 +187,8 @@ function RulesBody({ settings, saveBusiness, saveLocation }: {
 }
 
 /**
- * Catalog header entry for the pickup window and return grace (rentals_buffers_enabled);
- * opens a sheet with business defaults and per-location overrides. Renders nothing while the flag is off.
+ * Catalog header entry for the pickup window and return grace;
+ * opens a sheet with business defaults and per-location overrides.
  */
 export function RentalBufferRulesEntry() {
   const { t } = useTranslation();
@@ -197,7 +197,7 @@ export function RentalBufferRulesEntry() {
   const { height } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   const { settings, saveBusiness, saveLocation } = useRentalBufferSettings();
-  if (!settings?.enabled) return null;
+  if (!settings) return null;
   return (
     <>
       <Pressable

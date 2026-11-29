@@ -108,11 +108,11 @@ function locationDefaults(loc: RentalBufferLocationSettings, fallback: { pickup:
   return { pickup: loc.effective.pickup_window_hours, buffer: loc.effective.return_buffer_hours };
 }
 
-/** Business defaults and location overrides for the pickup window and return grace (rentals_buffers_enabled). */
+/** Business defaults and location overrides for the pickup window and return grace. */
 export function RentalBufferSettingsCard() {
   const { t } = useTranslation();
   const { settings, saveBusiness, saveLocation } = useRentalBufferSettings();
-  if (!settings?.enabled) return null;
+  if (!settings) return null;
   const platform = {
     pickup: settings.platform_defaults.pickup_window_hours,
     buffer: settings.platform_defaults.return_buffer_hours,
