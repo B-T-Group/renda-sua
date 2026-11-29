@@ -11,6 +11,8 @@ import { ExportOrdersPdfService } from './export-orders-pdf.service';
 import { ExportOrdersTransitionService } from './export-orders-transition.service';
 import {
   ACTIVE_BANK_ACCOUNT,
+  CLAIM_BALANCE_OPTION,
+  INSERT_AUDIT,
   INSERT_INVOICE,
   UPDATE_INVOICE,
 } from './export-orders.queries';
@@ -85,28 +87,11 @@ export class ExportOrdersClientService {
         HttpStatus.BAD_REQUEST
       );
     }
+    this.assertBalanceOptionFree(order, dto.option);
     if (dto.option === 'FULL') {
-      return this.transitions.transition({
-        orderId,
-        to: 'PAID_IN_FULL',
-        eventName: EXPORT_EVENTS.balanceOptionSelected,
-        actorUserId: user.id,
-        actorRole: 'client',
-        extraSet: { balance_option: 'FULL' },
-        payload: { option: dto.option },
-      });
+      return this.choosePayInFull(order, user.id);
     }
-    const days = dto.option === 'FINANCED_30' ? 30 : 60;
-    await this.commissions.ensureFinancing(order, days, user.id);
-    return this.transitions.transition({
-      orderId,
-      to: days === 30 ? 'FINANCED_30' : 'FINANCED_60',
-      eventName: EXPORT_EVENTS.financingApproved,
-      actorUserId: user.id,
-      actorRole: 'client',
-      extraSet: { balance_option: dto.option },
-      payload: { option: dto.option },
-    });
+    return this.chooseFinancing(order, dto.option, user.id);
   }
 
   async confirmDelivery(orderId: string, dto: ConfirmDeliveryDto) {
@@ -215,6 +200,81 @@ export class ExportOrdersClientService {
     if (order.client_user_id !== userId) {
       throw new HttpException('Forbidden', HttpStatus.FORBIDDEN);
     }
+  }
+
+  private assertBalanceOptionFree(
+    order: ExportOrderRow,
+    option: 'FULL' | 'FINANCED_30' | 'FINANCED_60'
+  ) {
+    if (!order.balance_option || order.balance_option === option) return;
+    throw new HttpException(
+      'Balance option already selected',
+      HttpStatus.BAD_REQUEST
+    );
+  }
+
+  private async choosePayInFull(order: ExportOrderRow, actorUserId: string) {
+    if (order.balance_option === 'FULL') return order;
+    await this.claimBalanceOption(order.id, 'FULL', order.status);
+    await this.recordBalanceOptionAudit(order, actorUserId, 'FULL');
+    return this.transitions.getOrder(order.id);
+  }
+
+  private async chooseFinancing(
+    order: ExportOrderRow,
+    option: 'FINANCED_30' | 'FINANCED_60',
+    actorUserId: string
+  ) {
+    const days = option === 'FINANCED_30' ? 30 : 60;
+    await this.commissions.ensureFinancing(order, days, actorUserId);
+    return this.transitions.transition({
+      orderId: order.id,
+      to: option,
+      eventName: EXPORT_EVENTS.financingApproved,
+      actorUserId,
+      actorRole: 'client',
+      extraSet: { balance_option: option },
+      payload: { option },
+    });
+  }
+
+  private async claimBalanceOption(
+    orderId: string,
+    option: string,
+    from: string
+  ) {
+    const res = await this.hasura.executeMutation<{
+      update_export_orders: { affected_rows: number } | null;
+    }>(CLAIM_BALANCE_OPTION, {
+      id: orderId,
+      from,
+      option,
+      updatedAt: new Date().toISOString(),
+    });
+    if ((res.update_export_orders?.affected_rows ?? 0) !== 1) {
+      throw new HttpException(
+        'Export order status changed',
+        HttpStatus.CONFLICT
+      );
+    }
+  }
+
+  private async recordBalanceOptionAudit(
+    order: ExportOrderRow,
+    actorUserId: string,
+    option: string
+  ) {
+    await this.hasura.executeMutation(INSERT_AUDIT, {
+      object: {
+        export_order_id: order.id,
+        from_status: order.status,
+        to_status: order.status,
+        event_name: EXPORT_EVENTS.balanceOptionSelected,
+        actor_user_id: actorUserId,
+        actor_role: 'client',
+        payload: { option },
+      },
+    });
   }
 
   private async activeBank(): Promise<BankAccountSnapshot | null> {

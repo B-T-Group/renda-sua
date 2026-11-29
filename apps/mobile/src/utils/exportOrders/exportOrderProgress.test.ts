@@ -26,6 +26,12 @@ describe('exportOrderProgress', () => {
     expect(exportOrderNextStepHint('NOPE')).toBeNull();
   });
 
+  it('waits for the CAD wire after pay-in-full is chosen', () => {
+    expect(exportOrderNextStepHint('BALANCE_REQUIRED', 'FULL')?.i18nKey).toBe(
+      'BALANCE_REQUIRED_FULL'
+    );
+  });
+
   it('names document types', () => {
     expect(exportOrderDocLabel('PRO')).toBe('Proforma invoice');
     expect(exportOrderDocLabel('XYZ')).toBe('XYZ');

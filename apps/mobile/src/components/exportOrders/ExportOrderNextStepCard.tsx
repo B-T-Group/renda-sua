@@ -9,20 +9,21 @@ import { exportOrderNeedsAction, exportOrderStatusColor } from '../../utils/expo
 
 interface Props {
   status: string;
+  balanceOption?: string | null;
   children?: React.ReactNode;
 }
 
-export function ExportOrderNextStepCard({ status, children }: Props) {
+export function ExportOrderNextStepCard({ status, balanceOption, children }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
-  const hint = exportOrderNextStepHint(status);
+  const hint = exportOrderNextStepHint(status, balanceOption);
   if (!hint) return null;
   const tone = exportOrderNeedsAction(status)
     ? colors.warning
     : exportOrderStatusColor(status) === 'error'
       ? colors.error
       : colors.primary;
-  const key = `exportOrders.next.${status}`;
+  const key = `exportOrders.next.${hint.i18nKey}`;
   return (
     <View
       testID="export-next-step"

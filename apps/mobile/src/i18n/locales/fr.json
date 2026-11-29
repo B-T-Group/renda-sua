@@ -1243,7 +1243,7 @@
   },
   "public": {
     "items": {
-      "heroKicker": "Votre marketplace locale",
+      "heroKicker": "Votre marché local",
       "heroTitle": "Achetez des produits locaux près de chez vous",
       "heroSubtitle": "Découvrez des produits incroyables d'entreprises locales",
       "agentsNearby_one": "{{count}} livreur près de chez vous",
@@ -8326,6 +8326,10 @@
       "BALANCE_REQUIRED": {
         "title": "Choisissez comment payer le solde",
         "body": "Payez en totalité ou choisissez un financement. L’expédition suit."
+      },
+      "BALANCE_REQUIRED_FULL": {
+        "title": "En attente du paiement du solde",
+        "body": "Réglez le solde par virement en CAD. L’expédition commence une fois que notre équipe finance l’a enregistré."
       },
       "PAID_IN_FULL": {
         "title": "Solde réglé",

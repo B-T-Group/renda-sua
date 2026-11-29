@@ -9,6 +9,7 @@ import {
   LIST_FINANCING_DUE,
   UPSERT_FINANCING,
 } from './export-orders.queries';
+import { hasRecordedBalance } from './export-order-balance.util';
 import type { ExportOrderRow } from './export-orders.types';
 import { ExportOrdersTransitionService } from './export-orders-transition.service';
 
@@ -67,6 +68,7 @@ export class ExportOrdersCommissionService {
   }
 
   async awardPaymentCredit(order: ExportOrderRow) {
+    if (order.balance_option === 'FULL' && !hasRecordedBalance(order)) return;
     const amount = this.creditAmount(order);
     if (amount <= 0) return;
     if (await this.hasCreditNote(order.id)) return;

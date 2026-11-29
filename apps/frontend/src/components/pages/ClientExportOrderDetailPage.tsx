@@ -81,9 +81,13 @@ export default function ClientExportOrderDetailPage() {
         </Typography>
         <ExportOrderStatusChip status={order.status} />
       </Stack>
-      <ExportOrderNextStepCard status={order.status}>
+      <ExportOrderNextStepCard
+        status={order.status}
+        balanceOption={order.balance_option}
+      >
         <ExportOrderActions
           status={order.status}
+          balanceOption={order.balance_option}
           busy={busy}
           onApprove={() => run(() => proformaAction(id, 'approve'))}
           onRequestAdjustment={(notes) =>

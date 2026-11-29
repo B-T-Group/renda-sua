@@ -11,6 +11,20 @@ function order(patch: Partial<ExportOrderRow> = {}): ExportOrderRow {
     balance_amount: 200,
     balance_option: 'FULL',
     credit_rate_full: 0.05,
+    payments: [
+      {
+        id: 'pay-bal',
+        amount: 200,
+        currency: 'CAD',
+        method: 'wire',
+        reference: null,
+        value_date: '2026-11-27',
+        allocation: 'balance',
+        receipt_document_id: null,
+        voided_at: null,
+        created_at: '2026-11-27T00:00:00.000Z',
+      },
+    ],
     credit_rate_30: 0.025,
     credit_rate_60: 0.1,
     ...patch,
@@ -170,11 +184,76 @@ describe('ExportOrdersCommissionService', () => {
     expect(hasura.executeMutation).not.toHaveBeenCalled();
   });
 
+  it('does not award the full-pay credit until the balance payment is recorded', async () => {
+    await service.awardPaymentCredit(order({ payments: [] }));
+    await service.awardPaymentCredit(
+      order({
+        payments: [
+          {
+            id: 'dep',
+            amount: 200,
+            currency: 'CAD',
+            method: 'wire',
+            reference: null,
+            value_date: '2026-11-27',
+            allocation: 'deposit',
+            receipt_document_id: null,
+            voided_at: null,
+            created_at: '2026-11-27T00:00:00.000Z',
+          },
+        ],
+      })
+    );
+    expect(docNumbers.next).not.toHaveBeenCalled();
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+  });
+
   it('does not insert a second credit note for the same order', async () => {
     hasura.executeQuery.mockResolvedValue({
       export_credit_notes: [{ id: 'note-existing' }],
     });
     await service.awardPaymentCredit(order());
+    expect(docNumbers.next).not.toHaveBeenCalled();
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('inserts one credit from numeric strings and a null note list', async () => {
+    hasura.executeQuery.mockResolvedValue({ export_credit_notes: null });
+    await service.awardPaymentCredit(
+      order({
+        balance_amount: '200' as any,
+        credit_rate_full: '0.05' as any,
+      })
+    );
+    expect(hasura.executeQuery.mock.calls[0][1]).toEqual({ orderId: 'order-1' });
+    const note = hasura.executeMutation.mock.calls.find((entry) =>
+      String(entry[0]).includes('InsertCreditNote')
+    )[1].object;
+    expect(note.amount).toBe(10);
+    expect(note.reason).toBe('Credit 5% for FULL');
+    expect(docNumbers.next).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not insert when the rate or rounded amount is not a positive credit', async () => {
+    hasura.executeQuery.mockClear();
+    await service.awardPaymentCredit(order({ credit_rate_full: -0.05 }));
+    await service.awardPaymentCredit(
+      order({ credit_rate_full: '0' as any, balance_amount: 500 })
+    );
+    await service.awardPaymentCredit(
+      order({ credit_rate_full: 'nope' as any, balance_amount: 500 })
+    );
+    await service.awardPaymentCredit(order({ balance_amount: 0.09 }));
+    expect(hasura.executeQuery).not.toHaveBeenCalled();
+    expect(docNumbers.next).not.toHaveBeenCalled();
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('does not insert a credit when the existing-note lookup fails', async () => {
+    hasura.executeQuery.mockRejectedValue(new Error('notes down'));
+    await expect(service.awardPaymentCredit(order())).rejects.toThrow(
+      'notes down'
+    );
     expect(docNumbers.next).not.toHaveBeenCalled();
     expect(hasura.executeMutation).not.toHaveBeenCalled();
   });

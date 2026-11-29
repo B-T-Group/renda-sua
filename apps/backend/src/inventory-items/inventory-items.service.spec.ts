@@ -315,6 +315,47 @@ describe('InventoryItemsService.buildInventoryCatalogWhere', () => {
     expect(hasCountryEq(json, 'GA')).toBe(false);
   });
 
+  it('trims and uppercases the destination before excluding local sellers', async () => {
+    const { buildWhere, whereJson } = createService();
+    const built = await buildWhere({
+      export_only: true,
+      country_code: ' ga ',
+    });
+
+    expect(built).toHaveProperty('where');
+    const json = whereJson(built as { where: Record<string, unknown> });
+    expect(json).toContain('"export_markets":{"country_code":{"_eq":"GA"}}');
+    expect(json).toContain(
+      '"business_location":{"address":{"country":{"_neq":"GA"}}}'
+    );
+    expect(json).not.toContain(' ga ');
+    expect(json).not.toContain('"ga"');
+  });
+
+  it('returns unsupported for a blank export destination', async () => {
+    const { buildWhere } = createService();
+    await expect(
+      buildWhere({ export_only: true, country_code: '   ' })
+    ).resolves.toEqual({ unsupported: true });
+  });
+
+  it('trims the destination when local delivery is off', async () => {
+    const { buildWhere, whereJson } = createService({
+      validateLocationSupport: false,
+      exportMarket: true,
+    });
+    const built = await buildWhere({
+      includeExportInSearch: true,
+      country_code: ' cd ',
+    });
+
+    expect(built).toHaveProperty('where');
+    const json = whereJson(built as { where: Record<string, unknown> });
+    expect(json).toContain('"_neq":"CD"');
+    expect(json).toContain('"export_markets":{"country_code":{"_eq":"CD"}}');
+    expect(json).not.toContain(' cd ');
+  });
+
   it('includes matching export listings in search without dropping local stock', async () => {
     const { buildWhere, whereJson } = createService();
     const built = await buildWhere({

@@ -9461,6 +9461,10 @@
         "title": "Choisissez comment payer le solde",
         "body": "Payez en totalité ou choisissez un financement. L’expédition suit."
       },
+      "BALANCE_REQUIRED_FULL": {
+        "title": "En attente du paiement du solde",
+        "body": "Réglez le solde par virement en CAD. L’expédition commence une fois que notre équipe finance l’a enregistré."
+      },
       "PAID_IN_FULL": {
         "title": "Solde réglé",
         "body": "Vos marchandises seront bientôt expédiées."
