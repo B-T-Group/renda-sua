@@ -1255,6 +1255,8 @@ export class BusinessItemsService {
           location_type
           is_active
           is_primary
+          rental_pickup_window_hours
+          rental_return_buffer_hours
           mobile_payment_phone {
             id phone_e164 is_verified verified_at
           }

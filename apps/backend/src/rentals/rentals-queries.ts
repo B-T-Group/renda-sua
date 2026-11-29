@@ -1169,6 +1169,8 @@ export const GET_BUSINESS_RENTAL_ITEM_DETAIL = `
         min_rental_hours
         max_rental_hours
         units_available
+        pickup_window_hours
+        return_buffer_hours
         is_active
         deleted_at
         moderation_status

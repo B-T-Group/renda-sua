@@ -128,6 +128,7 @@ import { RetryRentalBookingPaymentDto } from './dto/retry-rental-booking-payment
 import { isActivePersona } from '../users/persona.util';
 import { RentalCommissionService } from '../rental-commission/rental-commission.service';
 import { casUpdateRentalBooking } from './rental-booking-cas';
+import { ListingBufferFields, listingBufferFields } from './rental-buffers.policy';
 import { ReservationFeeLedger } from './reservation-fee/reservation-fee.ledger';
 import {
   bookingNumberFromFeeEntity,
@@ -2563,6 +2564,7 @@ export class RentalsService {
         min_rental_hours: minHours,
         max_rental_hours: maxHours,
         units_available: dto.units_available,
+        ...this.listingBufferSet(dto),
         is_active: true,
         // moderation_status omitted: DB default is draft; business role cannot set it
       },
@@ -2847,7 +2849,16 @@ export class RentalsService {
     if (dto.offers_daily !== undefined) {
       out.offers_daily = dto.offers_daily;
     }
-    return out;
+    return { ...out, ...this.listingBufferSet(dto) };
+  }
+
+  /** Listing pickup window / return buffer overrides; null clears back to the location default. */
+  private listingBufferSet(dto: ListingBufferFields): ListingBufferFields {
+    const set = listingBufferFields(dto);
+    if (typeof set === 'string') {
+      throw new HttpException(set, HttpStatus.BAD_REQUEST);
+    }
+    return set;
   }
 
   /** Explicit deposit when provided. Card listings default to 8x depositHourRate. XAF and XOF stay 0. */
