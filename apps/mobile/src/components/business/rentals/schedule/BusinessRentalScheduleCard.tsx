@@ -18,6 +18,8 @@ import {
   scheduleDurationParts,
   type DurationParts,
 } from '../../../../utils/rentals/businessSchedule';
+import { confirmationTimeZone } from '../../../../utils/rentals/confirmationFormat';
+import { scheduleBufferLine } from '../../../../utils/rentals/scheduleBufferLine';
 
 export interface BusinessRentalScheduleCardProps {
   row: BusinessRentalScheduleRow;
@@ -58,6 +60,13 @@ function BusinessRentalScheduleCardInner({ row, showItemName, onPress }: Busines
   const timeLine = formatScheduleTimeLine(row.start_at, row.end_at, i18n.language);
   const price = formatRentalMoney(Number(row.total_amount), row.currency);
   const muted = { color: colors.text.secondary };
+  const buffer = scheduleBufferLine(row, {
+    now: Date.now(),
+    timeZone: confirmationTimeZone(row.rental_location_listing?.business_location?.address?.country, row.currency),
+    language: i18n.language,
+    t: t as Translate,
+  });
+  const bufferColor = buffer?.tone === 'error' ? colors.error.main : buffer?.tone === 'warning' ? colors.warning.dark : colors.text.secondary;
 
   return (
     <View
@@ -100,6 +109,13 @@ function BusinessRentalScheduleCardInner({ row, showItemName, onPress }: Busines
               {duration ? `${timeLine} · ${duration}` : timeLine}
             </Text>
           </DetailLine>
+          {buffer ? (
+            <DetailLine icon="timer-sand">
+              <Text testID="schedule-buffer-line" numberOfLines={1} style={[typography.caption, styles.lineText, { color: bufferColor }]}>
+                {buffer.text}
+              </Text>
+            </DetailLine>
+          ) : null}
           <View style={[styles.footer, { marginTop: spacing.xxs }]}>
             <Text style={[typography.h6, { color: colors.primary.main }]}>{price}</Text>
             <View style={styles.cta}>

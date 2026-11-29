@@ -1364,6 +1364,9 @@ export const GET_CLIENT_RENTAL_REQUESTS = `
         status
         end_at
         return_due_at
+        pickup_window_hours
+        pickup_deadline_at
+        return_buffer_hours
         contract_expires_at
         payment_timing
         payment_status
@@ -1633,6 +1636,12 @@ export const GET_BUSINESS_RENTAL_SCHEDULE = `
       status
       start_at
       end_at
+      actual_start_at
+      return_due_at
+      pickup_window_hours
+      pickup_deadline_at
+      return_buffer_hours
+      renter_reported_returned_at
       total_amount
       currency
       rental_location_listing {
@@ -1640,6 +1649,9 @@ export const GET_BUSINESS_RENTAL_SCHEDULE = `
         business_location {
           id
           name
+          address {
+            country
+          }
         }
         rental_item {
           id

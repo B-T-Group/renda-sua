@@ -1,3 +1,5 @@
+import type { ListingBuffers } from '../utils/rentals/rentalBuffers';
+
 /** Client/guest + business rentals types mirroring web useRentalApi / useRentalListings. */
 
 export type RentalOperationMode = 'business_operated' | 'take_home';
@@ -55,6 +57,12 @@ export interface RentalTakenWindow {
   startAt: string;
   endAt: string;
   unitsBooked?: number;
+}
+
+export interface ListingBookedAvailability {
+  windows: RentalTakenWindow[];
+  /** Null while rentals_buffers_enabled is off. */
+  buffers: ListingBuffers | null;
 }
 
 export interface RentalSelectionWindow {
@@ -210,6 +218,9 @@ export interface ClientRentalRequestRow {
     reservation_fee_rail?: 'card' | 'wallet' | 'mobile_money' | string | null;
     reservation_fee_settled_at?: string | null;
     renter_reported_returned_at?: string | null;
+    /** Frozen at accept with rentals_buffers_enabled; null on legacy bookings. */
+    pickup_window_hours?: number | null;
+    return_buffer_hours?: number | null;
   } | null;
 }
 
@@ -221,6 +232,9 @@ export interface ClientRentalBookingRow {
   end_at: string;
   /** Return due set at start (hourly early start); listing wall clock like end_at. */
   return_due_at?: string | null;
+  pickup_window_hours?: number | null;
+  pickup_deadline_at?: string | null;
+  return_buffer_hours?: number | null;
   total_amount: number;
   currency: string;
   contract_expires_at?: string | null;
@@ -277,6 +291,9 @@ export interface RentalBookingDetail {
   actual_start_at?: string | null;
   /** Return due set at start (hourly early start); listing wall clock like end_at. */
   return_due_at?: string | null;
+  pickup_window_hours?: number | null;
+  pickup_deadline_at?: string | null;
+  return_buffer_hours?: number | null;
   paid_at?: string | null;
   created_at?: string | null;
   actual_end_at?: string | null;
@@ -428,6 +445,9 @@ export interface BusinessRentalListingDetail {
   min_rental_hours: number;
   max_rental_hours: number | null;
   units_available: number;
+  /** Listing override; null inherits the location / business / platform value. */
+  pickup_window_hours?: number | null;
+  return_buffer_hours?: number | null;
   is_active: boolean;
   deleted_at?: string | null;
   moderation_status?: string;
@@ -508,6 +528,9 @@ export interface UpdateBusinessRentalListingBody {
   units_available?: number;
   is_active?: boolean;
   weekly_availability?: RentalWeeklyAvailabilityRow[];
+  /** null inherits the location / business / platform default. */
+  pickup_window_hours?: number | null;
+  return_buffer_hours?: number | null;
 }
 
 export type UnavailableRentalReasonCode =
@@ -615,6 +638,9 @@ export interface BusinessRentalRequestRow {
     actual_start_at?: string | null;
     /** Return due set at start (hourly early start); listing wall clock like end_at. */
     return_due_at?: string | null;
+    pickup_window_hours?: number | null;
+    pickup_deadline_at?: string | null;
+    return_buffer_hours?: number | null;
     inspection_policy_version?: number | null;
   } | null;
 }
@@ -627,6 +653,9 @@ export interface BusinessReturnConfirmationRow {
   start_at?: string | null;
   end_at?: string | null;
   return_due_at?: string | null;
+  pickup_window_hours?: number | null;
+  pickup_deadline_at?: string | null;
+  return_buffer_hours?: number | null;
   actual_start_at?: string | null;
   renter_reported_returned_at: string;
   security_deposit_amount?: number | string | null;
@@ -659,11 +688,17 @@ export interface BusinessRentalScheduleRow {
   status: string;
   start_at: string;
   end_at: string;
+  actual_start_at?: string | null;
+  return_due_at?: string | null;
+  pickup_window_hours?: number | null;
+  pickup_deadline_at?: string | null;
+  return_buffer_hours?: number | null;
+  renter_reported_returned_at?: string | null;
   total_amount: number;
   currency: string;
   rental_location_listing?: {
     id: string;
-    business_location?: { id: string; name: string } | null;
+    business_location?: { id: string; name: string; address?: { country?: string | null } | null } | null;
     rental_item?: { id: string; name: string } | null;
   } | null;
   rental_request?: {

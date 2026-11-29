@@ -2844,6 +2844,30 @@
       "reservationFee": {
         "label": "Ask for a reservation fee",
         "help": "{{amount}} when the renter reserves. It counts toward the total."
+      },
+      "buffers": {
+        "title": "Pickup & return rules",
+        "pickupLabel": "Pickup window (hours after start)",
+        "bufferLabel": "Return grace (hours after end)",
+        "defaultHours": "Default ({{hours}}h)",
+        "invalid": "Pickup window is 1–24 hours and return grace is 0–24 hours.",
+        "saved": "Rental rules saved",
+        "illustration": "Timeline: the renter picks up within {{pickup}} hours of the start, and the item is free again {{buffer}} hours after the return is due.",
+        "pickupCaption": "Pickup window",
+        "rentalCaption": "Rental",
+        "bufferCaption": "Grace & turnaround",
+        "body": "A booking not picked up in the pickup window is cancelled; a paid reservation fee stays with you. Late fees start only after the return grace, and the item cannot be booked again until then.",
+        "businessTitle": "All locations",
+        "businessHint": "Leave empty to use the platform default ({{pickup}}h pickup, {{buffer}}h grace).",
+        "locationHint": "Overrides the business default for this location. A listing can override it again.",
+        "listingHint": "Leave empty to use the location rule.",
+        "listingPickup": "Pickup window override (h)",
+        "listingBuffer": "Return grace override (h)",
+        "blockedUntil": "Blocked until {{time}} ({{hours}}h buffer)",
+        "pickupBy": "Pickup by {{time}}",
+        "inGrace": "In grace until {{time}}",
+        "overdue": "Overdue",
+        "freeAt": "+ {{hours}}h buffer · free at {{time}}"
       }
     },
     "orders": {
@@ -6413,7 +6437,8 @@
       "price": "Price",
       "sort": "Sort",
       "takeHome": "Take-home",
-      "datesFromSearch": "Dates from your search — change them if needed. Nothing is charged until the business accepts."
+      "datesFromSearch": "Dates from your search — change them if needed. Nothing is charged until the business accepts.",
+      "currentlyOut": "Currently rented out · see dates"
     },
     "requestRental": "Request this rental",
     "cardWindow": {
@@ -6742,7 +6767,11 @@
       "pickupOpens": "Pickup opens {{day}}",
       "stickyPickupAt": "Pickup at",
       "directionsTo": "Get directions to {{name}}",
-      "bookedDay": "Booked {{day}} · {{range}}"
+      "bookedDay": "Booked {{day}} · {{range}}",
+      "pickUpBy": "Booked for {{time}} · pick up by {{until}}",
+      "pickupExpired": "Pickup window ended",
+      "unitInUse": "The item hasn't been returned from an earlier rental yet. Ask the business when it will be ready.",
+      "pickupClosedBody": "The pickup window for this rental has closed."
     },
     "business": {
       "waitingTitle": "Waiting for {{name}} to start",
@@ -7003,7 +7032,10 @@
       "detailsTitle": "How this reservation works",
       "payAtPickupSub": "After you check the item",
       "fullDay": "Full day",
-      "offerFrom": "Offer accepted by {{business}}"
+      "offerFrom": "Offer accepted by {{business}}",
+      "graceIncluded": "{{hours}}h return grace included",
+      "feeKeptWindow": "Pick up within {{hours}}h of start time, or the reservation is cancelled and the fee is kept by the business.",
+      "freePickupWindow": "Pick up within {{hours}}h of start time so your reservation isn’t cancelled."
     },
     "pay": {
       "rentalHours": "Rental · {{hours}} h",
@@ -7023,7 +7055,23 @@
       "keep": "It’s the pickup day, so the business keeps the {{fee}} reservation fee. Nothing else is charged.",
       "keepBooking": "Keep booking"
     },
-    "renter": "The renter"
+    "renter": "The renter",
+    "grace": {
+      "returnBy": "Return by {{due}}",
+      "graceUntil": "+ {{hours}}h grace until {{graceEnd}}",
+      "windowUntil": "Grace window until {{graceEnd}}",
+      "noFeeNow": "No late fee if returned now",
+      "overdueSince": "Overdue since {{graceEnd}}",
+      "lateFees": "Hourly late fees apply until the return is confirmed.",
+      "returnedOnTime": "Returned on time",
+      "withinGrace": "Within {{hours}}h grace · no late fee",
+      "pastGrace": "{{hours}}h past grace · late fee applies"
+    },
+    "buffers": {
+      "pickupWithin": "Pick up within {{hours}}h of start time",
+      "returnGrace": "{{hours}}h penalty-free return grace",
+      "betweenRentals": "Times next to another booking include a {{hours}}h return buffer between rentals."
+    }
   },
   "admin": {
     "reels": {

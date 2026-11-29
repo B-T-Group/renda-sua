@@ -2,6 +2,11 @@ import { useCallback, useMemo } from 'react';
 import { useApiClient } from './useApiClient';
 import { useRentalCatalogGeoParams } from './useRentalCatalogGeoParams';
 import type { RentalListingRow } from './useRentalListings';
+import {
+  availabilityWindows,
+  type BookedWindowRow,
+  type ListingBuffers,
+} from '../utils/rentals/rentalBuffers';
 
 export type RentalPricingSnapshotLine =
   | {
@@ -78,6 +83,8 @@ export interface BusinessRentalListingDetail {
   min_rental_hours: number;
   max_rental_hours: number | null;
   units_available: number;
+  pickup_window_hours?: number | null;
+  return_buffer_hours?: number | null;
   is_active: boolean;
   deleted_at?: string | null;
   moderation_status?: string;
@@ -151,6 +158,9 @@ export interface UpdateBusinessRentalListingBody {
   units_available?: number;
   is_active?: boolean;
   weekly_availability?: RentalWeeklyAvailabilityRow[];
+  /** null inherits the location / business / platform default. */
+  pickup_window_hours?: number | null;
+  return_buffer_hours?: number | null;
 }
 
 export type UnavailableRentalReasonCode =
@@ -165,6 +175,15 @@ export interface RentalTakenWindow {
   endAt: string;
   unitsBooked?: number;
 }
+
+export interface ListingBookedAvailability {
+  /** Already widened for the return buffer and ongoing units (see availabilityWindows). */
+  windows: RentalTakenWindow[];
+  /** Null while rentals_buffers_enabled is off. */
+  buffers: ListingBuffers | null;
+}
+
+const EMPTY_AVAILABILITY: ListingBookedAvailability = { windows: [], buffers: null };
 
 export interface RespondRentalRequestBody {
   status: 'available' | 'unavailable';
@@ -216,6 +235,11 @@ export interface BusinessReturnConfirmationRow {
   currency?: string | null;
   renter_reported_returned_at: string;
   inspection_policy_version?: number | null;
+  end_at?: string | null;
+  return_due_at?: string | null;
+  pickup_window_hours?: number | null;
+  pickup_deadline_at?: string | null;
+  return_buffer_hours?: number | null;
   client?: {
     user?: { first_name?: string | null; last_name?: string | null } | null;
   } | null;
@@ -301,6 +325,9 @@ export interface BusinessRentalRequestRow {
     actual_start_at?: string | null;
     /** Return due set at start (hourly early start); listing wall clock like end_at. */
     return_due_at?: string | null;
+    pickup_window_hours?: number | null;
+    pickup_deadline_at?: string | null;
+    return_buffer_hours?: number | null;
     inspection_policy_version?: number | null;
     renter_reported_returned_at?: string | null;
     renter_return_escalated_at?: string | null;
@@ -347,6 +374,9 @@ export interface ClientRentalRequestRow {
     status: string;
     end_at?: string | null;
     return_due_at?: string | null;
+    pickup_window_hours?: number | null;
+    pickup_deadline_at?: string | null;
+    return_buffer_hours?: number | null;
     contract_expires_at?: string | null;
     inspection_policy_version?: number | null;
     renter_reported_returned_at?: string | null;
@@ -366,11 +396,17 @@ export interface BusinessRentalScheduleRow {
   status: string;
   start_at: string;
   end_at: string;
+  actual_start_at?: string | null;
+  return_due_at?: string | null;
+  pickup_window_hours?: number | null;
+  pickup_deadline_at?: string | null;
+  return_buffer_hours?: number | null;
+  renter_reported_returned_at?: string | null;
   total_amount: number;
   currency: string;
   rental_location_listing?: {
     id: string;
-    business_location?: { id: string; name: string } | null;
+    business_location?: { id: string; name: string; address?: { country?: string | null } | null } | null;
     rental_item?: { id: string; name: string } | null;
   } | null;
   rental_request?: {
@@ -473,6 +509,9 @@ export interface RentalBookingDetail {
   actual_start_at?: string | null;
   /** Return due set at start (hourly early start); listing wall clock like end_at. */
   return_due_at?: string | null;
+  pickup_window_hours?: number | null;
+  pickup_deadline_at?: string | null;
+  return_buffer_hours?: number | null;
   paid_at?: string | null;
   created_at?: string | null;
   actual_end_at?: string | null;
@@ -594,16 +633,17 @@ export function useRentalApi() {
   );
 
   const fetchListingBookedWindows = useCallback(
-    async (listingId: string): Promise<RentalTakenWindow[]> => {
+    async (listingId: string): Promise<ListingBookedAvailability> => {
       try {
         const { data } = await api.get<{
           success: boolean;
-          data: { windows: RentalTakenWindow[] };
+          data: { windows: BookedWindowRow[]; buffers?: ListingBuffers | null };
         }>(`/rentals/listings/${listingId}/booked-windows`, { params: rentalCatalogGeo });
-        if (!data.success) return [];
-        return data.data?.windows ?? [];
+        if (!data.success) return EMPTY_AVAILABILITY;
+        const buffers = data.data?.buffers ?? null;
+        return { windows: availabilityWindows(data.data?.windows ?? [], buffers), buffers };
       } catch {
-        return [];
+        return EMPTY_AVAILABILITY;
       }
     },
     [api, rentalCatalogGeo]

@@ -38,8 +38,18 @@ import { ReservationFeeToggle } from '../../components/business/rentals/Reservat
 import type { RentalWeeklyAvailabilityRow } from '../../types/rentals';
 import { defaultWeeklyAvailability } from '../../utils/rentals';
 import { depositInputError, depositOnSave, showsCardDeposit } from '../../utils/rentals/cardDeposit';
+import { bufferHoursText, parseBufferHours } from '../../utils/rentals/rentalBufferInputs';
+import { ListingBufferOverrideFields } from '../../components/business/rentals/ListingBufferOverrideFields';
 
 type Route = RouteProp<BusinessRootStackParamList, 'BusinessRentalItemEdit'>;
+
+/** null clears an override; undefined marks an invalid entry. */
+function listingBufferBody(edit: { pickupWindow: string; returnBuffer: string }) {
+  const pickup = parseBufferHours(edit.pickupWindow, 1);
+  const buffer = parseBufferHours(edit.returnBuffer, 0);
+  if (pickup === undefined || buffer === undefined) return null;
+  return { pickup_window_hours: pickup, return_buffer_hours: buffer };
+}
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
 
 
@@ -75,6 +85,8 @@ export default function BusinessRentalItemEditScreen() {
         deposit: string;
         reservationFee: boolean;
         units: string;
+        pickupWindow: string;
+        returnBuffer: string;
         pickup: string;
         dropoff: string;
         active: boolean;
@@ -110,6 +122,8 @@ export default function BusinessRentalItemEditScreen() {
                 : '',
             reservationFee: l.reservation_fee_enabled === true,
             units: String(l.units_available ?? 1),
+            pickupWindow: bufferHoursText(l.pickup_window_hours),
+            returnBuffer: bufferHoursText(l.return_buffer_hours),
             pickup: l.pickup_instructions ?? '',
             dropoff: l.dropoff_instructions ?? '',
             active: l.is_active,
@@ -151,6 +165,10 @@ export default function BusinessRentalItemEditScreen() {
       setSnack(t('business.rentals.rentBy.priceNeeded', 'Set a price for each way you rent.'));
       return;
     }
+    if (Object.values(listingEdits).some((edit) => !listingBufferBody(edit))) {
+      setSnack(t('business.rentals.buffers.invalid', 'Pickup window is 1–24 hours and return grace is 0–24 hours.'));
+      return;
+    }
     setBusy(true);
     try {
       await rentalsApi.updateBusinessItem(itemId, {
@@ -184,6 +202,7 @@ export default function BusinessRentalItemEditScreen() {
           dropoff_instructions: edit.dropoff.trim() || undefined,
           is_active: edit.active,
           weekly_availability: edit.weeklyHours,
+          ...listingBufferBody(edit),
         });
       }
       setSnack(t('business.rentals.saved', 'Saved'));
@@ -428,6 +447,17 @@ export default function BusinessRentalItemEditScreen() {
               keyboardType="number-pad"
               mode="outlined"
               style={styles.field}
+            />
+            <ListingBufferOverrideFields
+              locationId={listing?.business_location_id ?? ''}
+              pickup={edit.pickupWindow}
+              buffer={edit.returnBuffer}
+              onChange={(next) =>
+                setListingEdits((prev) => ({
+                  ...prev,
+                  [listingId]: { ...prev[listingId], pickupWindow: next.pickup, returnBuffer: next.buffer },
+                }))
+              }
             />
             <TextInput
               label={t('business.rentals.wizard.location.pickup', 'Pickup notes')}

@@ -6,6 +6,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import type { BusinessReturnConfirmationRow } from '../../types/rentals';
 import { buildReturnCardModel } from '../../utils/rentals/dashboardReturnConfirmations';
 import { RentalItemThumb } from './RentalItemThumb';
+import { ReportedReturnTimingChip } from '../rentals/ReturnGraceNotice';
 
 export function DashboardReturnConfirmationCard({
   row,
@@ -56,6 +57,7 @@ export function DashboardReturnConfirmationCard({
               time: model.reportedStamp,
             })}
           </Text>
+          <ReportedReturnTimingChip booking={row} timeZone={model.timeZone} />
         </View>
       </Pressable>
       <View style={[styles.actions, { gap: spacing.sm }]}>

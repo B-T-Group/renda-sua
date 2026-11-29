@@ -10,12 +10,14 @@ export interface PickupWindowInput {
   startOpensAt?: string | null;
   timeZone: string;
   started?: boolean;
+  /** Frozen pickup deadline (rentals_buffers_enabled); start closes here instead of endAt. */
+  pickupDeadlineAt?: string | null;
 }
 
 export function pickupPhase(input: PickupWindowInput): PickupPhase {
   if (input.started) return 'started';
   const start = Date.parse(input.startAt);
-  const end = Date.parse(input.endAt);
+  const end = closesAt(input);
   if (!Number.isFinite(start) || !Number.isFinite(end)) return 'before';
   const opens = opensAt(input);
   // start/end/opens are listing wall clock stored as UTC components; read now on that clock.
@@ -24,6 +26,12 @@ export function pickupPhase(input: PickupWindowInput): PickupPhase {
   if (now >= end) return 'closed';
   if (now > start) return 'late';
   return 'today';
+}
+
+/** Last moment the renter can start: the frozen pickup deadline, else the booked end. */
+export function closesAt(input: Pick<PickupWindowInput, 'endAt' | 'pickupDeadlineAt'>): number {
+  const deadline = input.pickupDeadlineAt ? Date.parse(input.pickupDeadlineAt) : NaN;
+  return Number.isFinite(deadline) ? deadline : Date.parse(input.endAt);
 }
 
 /** Booking start/end store listing wall clock in the UTC fields. */

@@ -33,6 +33,8 @@ interface Props {
   /** rental_pricing_snapshot: an hourly booking started early is due at start + booked hours. */
   pricingSnapshot?: unknown;
   startOpensAt?: string | null;
+  /** Frozen pickup deadline (rentals_buffers_enabled); start closes here instead of endAt. */
+  pickupDeadlineAt?: string | null;
   /** Reserve now, pay at pickup: the renter still pays at this step (card, MoMo or wallet). */
   pay?: boolean;
   /** Approved 05a/05b rows for the pay step (card or Mobile Money). */
@@ -333,6 +335,7 @@ function StartFooter(props: Props) {
     endAt: props.endAt,
     startOpensAt: props.startOpensAt,
     timeZone: props.timeZone,
+    pickupDeadlineAt: props.pickupDeadlineAt,
   });
   const locked = phase === 'before' || phase === 'closed';
   const payLabel =

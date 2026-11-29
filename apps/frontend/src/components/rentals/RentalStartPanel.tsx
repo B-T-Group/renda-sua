@@ -13,6 +13,7 @@ import { PayBreakdownBox, PayFooter } from './PayBreakdownBox';
 import { clockRange } from '../../utils/rentals/reserveSummary';
 import { StickyActionCard } from '../common/StickyActionCard';
 import { pickupPlaceLink } from '../../utils/pickupPlaceLink';
+import { pickupDeadlineOf } from '../../utils/rentals/rentalBuffers';
 
 export interface StartPanelBooking {
   status: string;
@@ -32,6 +33,8 @@ export interface StartPanelBooking {
   accept_start_preview?: StartMoneyBooking['accept_start_preview'];
   return_due_at?: string | null;
   rental_pricing_snapshot?: unknown;
+  pickup_window_hours?: number | null;
+  pickup_deadline_at?: string | null;
 }
 
 interface Props {
@@ -55,6 +58,7 @@ export function RentalStartPanel(props: Props) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
   const started = props.booking.status === 'active' || Boolean(props.booking.actual_start_at);
+  const deadline = pickupDeadlineOf(props.booking);
   const phase = pickupPhase({
     now: Date.now(),
     startAt: props.booking.start_at,
@@ -62,6 +66,7 @@ export function RentalStartPanel(props: Props) {
     startOpensAt: props.booking.start_opens_at,
     timeZone: props.timeZone,
     started,
+    pickupDeadlineAt: deadline,
   });
   const when = formatZonedWeekdayDay(props.booking.start_at, BOOKING_CLOCK, i18n.language);
   const time = formatZonedTime(props.booking.start_at, BOOKING_CLOCK, i18n.language, props.timeZone);
@@ -97,11 +102,19 @@ export function RentalStartPanel(props: Props) {
       </Stack>
       <Typography variant="h6" sx={{ mt: 1 }}>{title}</Typography>
       {body ? <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{body}</Typography> : null}
-      {late ? (
+      {late && !deadline ? (
         <Typography variant="body2" sx={{ mt: 0.5 }}>
           {t('rentals.start.lateStill', 'Booked for {{time}} · you can still start until {{until}}', {
             time,
             until: formatZonedWhen(props.booking.end_at, BOOKING_CLOCK, i18n.language, props.timeZone),
+          })}
+        </Typography>
+      ) : null}
+      {deadline && (phase === 'today' || phase === 'late' || phase === 'before') ? (
+        <Typography variant="body2" sx={{ mt: 0.5 }} data-testid="rental-pickup-deadline">
+          {t('rentals.start.pickUpBy', 'Booked for {{time}} · pick up by {{until}}', {
+            time,
+            until: formatZonedWhen(deadline, BOOKING_CLOCK, i18n.language, props.timeZone),
           })}
         </Typography>
       ) : null}
@@ -135,7 +148,9 @@ export function RentalStartPanel(props: Props) {
           loading={props.starting}
           onAction={() => setOpen(true)}
           actionLabel={
-            locked
+            phase === 'closed' && deadline
+              ? t('rentals.start.pickupExpired', 'Pickup window ended')
+              : locked
               ? t('rentals.start.pickupOpens', 'Pickup opens {{day}}', { day: when })
               : pays
                 ? t('rentals.payAtPickup.payAndStart', 'Pay & start · {{amount}}', { amount: props.money })
