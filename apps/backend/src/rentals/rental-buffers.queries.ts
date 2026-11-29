@@ -13,6 +13,32 @@ export const RENTAL_BUFFER_CONFIG_ROWS = `
   }
 `;
 
+export const LISTING_BUFFER_CONTEXT = `
+  query RentalListingBufferContext($ids: [uuid!]!) {
+    rental_location_listings(where: { id: { _in: $ids } }) {
+      id
+      pickup_window_hours
+      return_buffer_hours
+      business_location {
+        rental_pickup_window_hours
+        rental_return_buffer_hours
+        address { country }
+        business { rental_pickup_window_hours rental_return_buffer_hours }
+      }
+    }
+    rental_bookings(
+      where: {
+        rental_location_listing_id: { _in: $ids }
+        status: { _in: [active, awaiting_return] }
+      }
+    ) {
+      id
+      rental_location_listing_id
+      units_booked
+    }
+  }
+`;
+
 export const GET_BUSINESS_RENTAL_BUFFER_SETTINGS = `
   query BusinessRentalBufferSettings($id: uuid!) {
     businesses_by_pk(id: $id) {

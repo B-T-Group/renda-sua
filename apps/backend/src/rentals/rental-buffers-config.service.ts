@@ -4,6 +4,7 @@ import { HasuraUserService } from '../hasura/hasura-user.service';
 import { normalizeFeeCountryCode } from '../orders/fee-percent.util';
 import { isActivePersona } from '../users/persona.util';
 import { RentalDefaultBufferHoursDto } from './dto/rental-buffer-hours.dto';
+import { BufferCapacityContext } from './rental-capacity';
 import {
   configDefaultHours,
   pickDefinedBufferFields,
@@ -62,7 +63,56 @@ interface SettingsBusinessRow extends BufferColumns {
   business_locations: SettingsLocationRow[];
 }
 
+export interface ListingBufferContext extends BufferCapacityContext {
+  pickupWindowHours: number;
+  countryCode: string | null;
+}
+
+interface ListingContextRow {
+  id: string;
+  pickup_window_hours: number | null;
+  return_buffer_hours: number | null;
+  business_location?: (BufferColumns & {
+    address?: { country?: string | null } | null;
+    business?: BufferColumns | null;
+  }) | null;
+}
+
+interface ListingContextRows {
+  rental_location_listings: ListingContextRow[];
+  rental_bookings: Array<{ rental_location_listing_id: string; units_booked?: number | null }>;
+}
+
 const BUSINESS_BUFFER_FIELDS = ['rental_pickup_window_hours', 'rental_return_buffer_hours'] as const;
+
+function ongoingUnitsByListing(rows: ListingContextRows['rental_bookings']): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const row of rows) {
+    const units = Math.max(1, Number(row.units_booked) || 1);
+    out.set(row.rental_location_listing_id, (out.get(row.rental_location_listing_id) ?? 0) + units);
+  }
+  return out;
+}
+
+function listingContext(row: ListingContextRow, defaults: RentalBufferDefaults, ongoingUnits: number): ListingBufferContext {
+  const loc = row.business_location;
+  const pickup = resolveBufferHours(
+    { listing: row.pickup_window_hours, location: loc?.rental_pickup_window_hours, business: loc?.business?.rental_pickup_window_hours },
+    defaults.pickup,
+    RENTAL_PICKUP_WINDOW_RANGE
+  );
+  const buffer = resolveBufferHours(
+    { listing: row.return_buffer_hours, location: loc?.rental_return_buffer_hours, business: loc?.business?.rental_return_buffer_hours },
+    defaults.buffer,
+    RENTAL_RETURN_BUFFER_RANGE
+  );
+  return {
+    countryCode: defaults.countryCode,
+    pickupWindowHours: pickup.hours,
+    returnBufferHours: buffer.hours,
+    ongoingUnits,
+  };
+}
 
 /** Pickup window / return buffer defaults (country row wins over global), plus business defaults. */
 @Injectable()
@@ -86,14 +136,28 @@ export class RentalBuffersConfigService {
     };
   }
 
+  /** Flag, effective hours and ongoing units per listing (listing > location > business > country > global > 2). */
+  async listingContexts(ids: string[]): Promise<Map<string, ListingBufferContext>> {
+    const out = new Map<string, ListingBufferContext>();
+    const unique = [...new Set(ids.filter(Boolean))];
+    if (!unique.length) return out;
+    const res = await this.hasuraSystem.executeQuery<ListingContextRows>(Q.LISTING_BUFFER_CONTEXT, { ids: unique });
+    const ongoing = ongoingUnitsByListing(res.rental_bookings ?? []);
+    const lookup = this.defaultsLookup();
+    for (const row of res.rental_location_listings ?? []) {
+      const defaults = await lookup(row.business_location?.address?.country);
+      out.set(row.id, listingContext(row, defaults, ongoing.get(row.id) ?? 0));
+    }
+    return out;
+  }
+
+  async listingContext(id: string): Promise<ListingBufferContext | null> {
+    return (await this.listingContexts([id])).get(id) ?? null;
+  }
+
   async getBusinessSettings(): Promise<RentalBufferSettings> {
     const business = await this.loadBusiness(await this.requireBusinessId());
-    const byCountry = new Map<string, Promise<RentalBufferDefaults>>();
-    const lookup = (country?: string | null) => {
-      const key = normalizeFeeCountryCode(country) ?? '';
-      if (!byCountry.has(key)) byCountry.set(key, this.defaultsFor(key || null));
-      return byCountry.get(key) as Promise<RentalBufferDefaults>;
-    };
+    const lookup = this.defaultsLookup();
     const defaults = await lookup(business.business_locations[0]?.address?.country);
     const locations = await Promise.all(
       business.business_locations.map(async (loc) =>
@@ -114,6 +178,15 @@ export class RentalBuffersConfigService {
       await this.hasuraSystem.executeMutation(Q.UPDATE_BUSINESS_RENTAL_BUFFER_SETTINGS, { id: businessId, set });
     }
     return this.getBusinessSettings();
+  }
+
+  private defaultsLookup(): (country?: string | null) => Promise<RentalBufferDefaults> {
+    const byCountry = new Map<string, Promise<RentalBufferDefaults>>();
+    return (country) => {
+      const key = normalizeFeeCountryCode(country) ?? '';
+      if (!byCountry.has(key)) byCountry.set(key, this.defaultsFor(key || null));
+      return byCountry.get(key) as Promise<RentalBufferDefaults>;
+    };
   }
 
   private locationSettings(
