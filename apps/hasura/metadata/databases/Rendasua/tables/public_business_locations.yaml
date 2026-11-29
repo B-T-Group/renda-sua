@@ -167,6 +167,8 @@ select_permissions:
         - logo_url
         - created_at
         - updated_at
+        - rental_pickup_window_hours
+        - rental_return_buffer_hours
       filter:
         business:
           user:
@@ -229,6 +231,8 @@ update_permissions:
         - operating_hours
         - logo_url
         - updated_at
+        - rental_pickup_window_hours
+        - rental_return_buffer_hours
       filter:
         business:
           user:

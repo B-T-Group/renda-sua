@@ -5,6 +5,7 @@ import {
   hasDedicatedCapacity,
   isDedicatedEligibleOrder,
   requiresBalanceCheck,
+  shouldAutoAssignSole,
   type DedicatedAgentFacts,
   type DedicatedEligibilityContext,
 } from './dedicated-eligibility.util';
@@ -111,5 +112,17 @@ describe('isDedicatedEligibleOrder (AC-E1)', () => {
     expect(isDedicatedEligibleOrder({ ...base, windowConfirmed: null })).toBe(false);
     expect(isDedicatedEligibleOrder({ ...base, windowConfirmed: true })).toBe(true);
     expect(isDedicatedEligibleOrder({ ...base, requireConfirmedWindow: false, windowConfirmed: false })).toBe(true);
+  });
+});
+
+describe('shouldAutoAssignSole', () => {
+  it.each([
+    [{ isInternal: false, autoAssign: false }, true, false],
+    [{ isInternal: false, autoAssign: true }, false, true],
+    [{ isInternal: true, autoAssign: false }, true, true],
+    [{ isInternal: true, autoAssign: false }, false, false],
+    [{ isInternal: true, autoAssign: true }, false, true],
+  ])('%p internalAllowed=%p -> %p', (agent, internalAllowed, expected) => {
+    expect(shouldAutoAssignSole(agent, internalAllowed)).toBe(expected);
   });
 });

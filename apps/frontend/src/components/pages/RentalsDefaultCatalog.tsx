@@ -298,6 +298,7 @@ function CatalogResults({ loading, emptyMarket, city, hits, stayLabel, onOpen }:
               totalForDates: hit.totalForDates,
               dayCount: hit.dayCount,
               rangeLabel: stayLabel,
+              hasOngoingRental: hit.hasOngoingRental === true,
             }}
             onViewDetails={() => onOpen(hit.listing.id)}
             onRequestRental={() => onOpen(hit.listing.id)}

@@ -49,7 +49,6 @@ describe('resolveDedicatedAgentsConfig', () => {
       designatedReleaseCutoffMinutes: 120,
       designatedReminderMinutesBefore: 60,
       designatedEveningBeforeLocalMinutes: 1140,
-      designatedFirstEnabled: false,
       autoAssignInternal: true,
       designatedEveningBeforeEnabled: true,
       designatedUnconfirmedAutoRelease: false,
@@ -65,13 +64,12 @@ describe('resolveDedicatedAgentsConfig', () => {
       country_code: country,
     });
     const rows = [
-      bool('designated_first_enabled', false),
-      bool('designated_first_enabled', true, 'CM'),
-      bool('dedicated_auto_assign_internal', 'yes'),
+      bool('dedicated_auto_assign_internal', false, 'CM'),
+      bool('designated_evening_before_enabled', 'yes'),
     ] as any[];
-    expect(resolveDedicatedAgentsConfig(rows, 'CM').designatedFirstEnabled).toBe(true);
-    expect(resolveDedicatedAgentsConfig(rows, 'GA').designatedFirstEnabled).toBe(false);
-    expect(resolveDedicatedAgentsConfig(rows, 'CM').autoAssignInternal).toBe(true);
+    expect(resolveDedicatedAgentsConfig(rows, 'CM').autoAssignInternal).toBe(false);
+    expect(resolveDedicatedAgentsConfig(rows, 'GA').autoAssignInternal).toBe(true);
+    expect(resolveDedicatedAgentsConfig(rows, 'CM').designatedEveningBeforeEnabled).toBe(true);
   });
 
   it('lets a country row override the global row', () => {
@@ -123,7 +121,7 @@ describe('DedicatedAgentsConfigService', () => {
     expect(vars.keys).toEqual(
       expect.arrayContaining(['dedicated_agents_enabled', 'dedicated_max_active_orders', 'dedicated_offer_ttl_seconds'])
     );
-    expect(vars.keys).toHaveLength(17);
+    expect(vars.keys).toHaveLength(16);
   });
 
   it('stays off when the config query fails', async () => {

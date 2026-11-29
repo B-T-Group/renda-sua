@@ -39,7 +39,6 @@ const KEYS_SEEDED_LATER: string[] = [
   'designated_release_cutoff_minutes',
   'designated_reminder_minutes_before',
   'designated_evening_before_local_minutes',
-  'designated_first_enabled',
   'dedicated_auto_assign_internal',
   'designated_evening_before_enabled',
   'designated_unconfirmed_auto_release',

@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import type { AgentContractGateService } from '../agent-contracts/agent-contract-gate.service';
 import type { HasuraSystemService } from '../hasura/hasura-system.service';
 import type { SiteEventsService } from '../site-events/site-events.service';
-import { AgentSlotPrefsService, parseChanges } from './agent-slot-prefs.service';
+import { AgentSlotPrefsService, parseAutoAssign, parseChanges } from './agent-slot-prefs.service';
 import type { DedicatedAgentsConfigService } from './dedicated-agents-config.service';
 import type { DedicatedAssignmentsService } from './dedicated-assignments.service';
 
@@ -110,7 +110,44 @@ describe('AgentSlotPrefsService (#594 addendum PR1)', () => {
     await expect(service.get(USER)).resolves.toEqual({
       preferences: { morning: true, afternoon: true, evening: true },
       allOff: false,
+      autoAssign: false,
     });
+  });
+
+  it('GET reports the auto-assign setting', async () => {
+    const { service } = setup({ agent: { dedicated_auto_assign: true } });
+    await expect(service.get(USER)).resolves.toMatchObject({ autoAssign: true });
+  });
+
+  it('PATCH autoAssign alone saves one agent-row write, is idempotent, and leaves slots alone', async () => {
+    const { service, mutations, agent } = setup();
+    const res = await service.update(USER, { autoAssign: true });
+    expect(res).toEqual({
+      preferences: { morning: true, afternoon: true, evening: true },
+      allOff: false,
+      autoAssign: true,
+      pausedAssignmentIds: [],
+    });
+    expect(mutations).toHaveLength(1);
+    expect(mutations[0].vars).toEqual({ agentId: AGENT, prefs: { dedicated_auto_assign: true } });
+    expect(agent.dedicated_auto_assign).toBe(true);
+    await service.update(USER, { autoAssign: true });
+    expect(mutations).toHaveLength(1);
+    await expect(service.update(USER, { autoAssign: false })).resolves.toMatchObject({ autoAssign: false });
+  });
+
+  it('autoAssign with a slot change goes in the same write', async () => {
+    const { service, mutations } = setup({ agent: { pref_evening: false } });
+    const res = await service.update(USER, { evening: true, autoAssign: true });
+    expect(res).toMatchObject({ autoAssign: true, preferences: { evening: true } });
+    expect(mutations).toHaveLength(1);
+    expect(mutations[0].vars.prefs).toEqual({ pref_evening: true, dedicated_auto_assign: true });
+  });
+
+  it('a slot-off conflict writes nothing, not even the autoAssign change', async () => {
+    const { service, mutations } = setup({ rows: [{ id: 'a1', slot_key: 'morning', status: 'active' }] });
+    await expect(service.update(USER, { morning: false, autoAssign: true })).rejects.toBeInstanceOf(ConflictException);
+    expect(mutations).toHaveLength(0);
   });
 
   it('GET 404s a user without an agent persona', async () => {
@@ -135,6 +172,7 @@ describe('AgentSlotPrefsService (#594 addendum PR1)', () => {
     expect(res).toEqual({
       preferences: { morning: false, afternoon: true, evening: true },
       allOff: false,
+      autoAssign: false,
       pausedAssignmentIds: [],
     });
     expect(mutations[0].vars.offSlots).toEqual(['morning']);
@@ -197,6 +235,9 @@ describe('AgentSlotPrefsService (#594 addendum PR1)', () => {
   it('rejects bad bodies', () => {
     expect(() => parseChanges({})).toThrow(BadRequestException);
     expect(() => parseChanges({ morning: 'no' })).toThrow(BadRequestException);
+    expect(parseChanges({}, true)).toEqual({});
+    expect(() => parseAutoAssign({ autoAssign: 'yes' })).toThrow(BadRequestException);
+    expect(parseAutoAssign({})).toBeUndefined();
     expect(parseChanges({ morning: false, night: true } as Loose)).toEqual({ morning: false });
   });
 

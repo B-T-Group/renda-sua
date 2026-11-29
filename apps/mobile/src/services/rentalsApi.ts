@@ -21,7 +21,7 @@ import type {
   RentalCategory,
   RentalListingRow,
   RentalListingsPage,
-  RentalTakenWindow,
+  ListingBookedAvailability,
   RentalCommissionPreview,
   RespondRentalRequestBody,
   TopRentalLocationRow,
@@ -30,6 +30,7 @@ import type {
 } from '../types/rentals';
 import { apiRequest } from './apiClient';
 import { publicApiGet } from './publicApiClient';
+import { availabilityWindows, type BookedWindowRow, type ListingBuffers } from '../utils/rentals/rentalBuffers';
 
 type Init = { signal?: AbortSignal };
 
@@ -196,29 +197,29 @@ export async function getListing(
   }
 }
 
+type BookedWindowsResponse = {
+  success: boolean;
+  data: { windows: BookedWindowRow[]; buffers?: ListingBuffers | null };
+};
+
+const EMPTY_AVAILABILITY: ListingBookedAvailability = { windows: [], buffers: null };
+
+/** Windows come back widened for the return buffer and ongoing units (see availabilityWindows). */
 export async function getBookedWindows(
   listingId: string,
   geo?: RentalCatalogGeoParams,
   options?: Init & { withAuth?: boolean }
-): Promise<RentalTakenWindow[]> {
+): Promise<ListingBookedAvailability> {
   const path = `/rentals/listings/${encodeURIComponent(listingId)}/booked-windows${geoQuery(geo)}`;
   try {
-    const fetchWindows = options?.withAuth
-      ? () =>
-          apiRequest<{
-            success: boolean;
-            data: { windows: RentalTakenWindow[] };
-          }>(path, { method: 'GET', signal: options?.signal })
-      : () =>
-          publicApiGet<{
-            success: boolean;
-            data: { windows: RentalTakenWindow[] };
-          }>(path, undefined, { signal: options?.signal });
-    const res = await fetchWindows();
-    if (!res.success) return [];
-    return res.data?.windows ?? [];
+    const res = options?.withAuth
+      ? await apiRequest<BookedWindowsResponse>(path, { method: 'GET', signal: options?.signal })
+      : await publicApiGet<BookedWindowsResponse>(path, undefined, { signal: options?.signal });
+    if (!res.success) return EMPTY_AVAILABILITY;
+    const buffers = res.data?.buffers ?? null;
+    return { windows: availabilityWindows(res.data?.windows ?? [], buffers), buffers };
   } catch {
-    return [];
+    return EMPTY_AVAILABILITY;
   }
 }
 

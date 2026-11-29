@@ -133,9 +133,11 @@ const BUSINESS_LIST = `
       limit: 50
     ) {
       id booking_number status start_at end_at return_due_at actual_start_at
+      pickup_deadline_at pickup_window_hours return_buffer_hours
       renter_reported_returned_at security_deposit_amount currency inspection_policy_version
       client { user { first_name last_name } }
       rental_location_listing {
+        base_price_per_hour
         business_location { name address { country } }
         rental_item {
           name

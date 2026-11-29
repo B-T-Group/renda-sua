@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getBookedWindows, getListing } from '../services/rentalsApi';
 import { useStore } from '../stores/RootStore';
 import type { RentalListingRow, RentalTakenWindow } from '../types/rentals';
+import type { ListingBuffers } from '../utils/rentals/rentalBuffers';
 import { useRentalCatalogGeoParams } from './useRentalCatalogGeoParams';
 
 export function useRentalListingDetail(listingId: string | undefined) {
@@ -9,6 +10,7 @@ export function useRentalListingDetail(listingId: string | undefined) {
   const geo = useRentalCatalogGeoParams();
   const [listing, setListing] = useState<RentalListingRow | null>(null);
   const [bookedWindows, setBookedWindows] = useState<RentalTakenWindow[]>([]);
+  const [buffers, setBuffers] = useState<ListingBuffers | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -30,13 +32,14 @@ export function useRentalListingDetail(listingId: string | undefined) {
           ...(geo.country_code ? { country_code: geo.country_code } : {}),
           ...(geo.state ? { state: geo.state } : {}),
         };
-        const [row, windows] = await Promise.all([
+        const [row, availability] = await Promise.all([
           getListing(id, geoParams, opts),
           getBookedWindows(id, geoParams, opts),
         ]);
         if (controller.signal.aborted) return;
         setListing(row);
-        setBookedWindows(windows);
+        setBookedWindows(availability.windows);
+        setBuffers(availability.buffers);
         setError(row ? null : 'Listing not found');
       } catch (e: unknown) {
         if (controller.signal.aborted) return;
@@ -73,5 +76,5 @@ export function useRentalListingDetail(listingId: string | undefined) {
     if (listingId?.trim()) await load(listingId.trim());
   }, [listingId, load]);
 
-  return { listing, bookedWindows, loading, error, refetch };
+  return { listing, bookedWindows, buffers, loading, error, refetch };
 }
