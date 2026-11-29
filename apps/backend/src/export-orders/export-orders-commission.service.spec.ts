@@ -11,6 +11,20 @@ function order(patch: Partial<ExportOrderRow> = {}): ExportOrderRow {
     balance_amount: 200,
     balance_option: 'FULL',
     credit_rate_full: 0.05,
+    payments: [
+      {
+        id: 'pay-bal',
+        amount: 200,
+        currency: 'CAD',
+        method: 'wire',
+        reference: null,
+        value_date: '2026-11-27',
+        allocation: 'balance',
+        receipt_document_id: null,
+        voided_at: null,
+        created_at: '2026-11-27T00:00:00.000Z',
+      },
+    ],
     credit_rate_30: 0.025,
     credit_rate_60: 0.1,
     ...patch,
@@ -166,6 +180,30 @@ describe('ExportOrdersCommissionService', () => {
     );
     await service.awardPaymentCredit(order({ balance_amount: 'nope' as any }));
     await service.awardPaymentCredit(order({ balance_amount: 0 }));
+    expect(docNumbers.next).not.toHaveBeenCalled();
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('does not award the full-pay credit until the balance payment is recorded', async () => {
+    await service.awardPaymentCredit(order({ payments: [] }));
+    await service.awardPaymentCredit(
+      order({
+        payments: [
+          {
+            id: 'dep',
+            amount: 200,
+            currency: 'CAD',
+            method: 'wire',
+            reference: null,
+            value_date: '2026-11-27',
+            allocation: 'deposit',
+            receipt_document_id: null,
+            voided_at: null,
+            created_at: '2026-11-27T00:00:00.000Z',
+          },
+        ],
+      })
+    );
     expect(docNumbers.next).not.toHaveBeenCalled();
     expect(hasura.executeMutation).not.toHaveBeenCalled();
   });

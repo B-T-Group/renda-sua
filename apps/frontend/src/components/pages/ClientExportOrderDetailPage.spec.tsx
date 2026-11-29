@@ -12,11 +12,13 @@ jest.mock('react-i18next', () => ({
 }));
 
 let mockStatus = 'PROFORMA_ISSUED';
+let mockBalanceOption: string | null = null;
 const mockApi = {
   getOne: async () => ({
     id: 'o1',
     bc_number: 'BC-1',
     status: mockStatus,
+    balance_option: mockBalanceOption,
     lines: [{ id: 'l1', quantity: 2, product_name: 'Maple syrup' }],
     documents: [{ id: 'd1', doc_type: 'PRO', document_number: 'PRO-1' }],
   }),
@@ -40,6 +42,10 @@ const renderPage = () =>
   );
 
 describe('ClientExportOrderDetailPage', () => {
+  beforeEach(() => {
+    mockBalanceOption = null;
+  });
+
   it('explains the next step, shows progress and offers the proforma actions', async () => {
     mockStatus = 'PROFORMA_ISSUED';
     renderPage();
@@ -54,5 +60,16 @@ describe('ClientExportOrderDetailPage', () => {
     renderPage();
     expect(await screen.findByText('This order was cancelled')).toBeTruthy();
     expect(screen.queryByTestId('export-progress')).toBeNull();
+  });
+
+  it('hides pay-in-full after that option is chosen', async () => {
+    mockStatus = 'BALANCE_REQUIRED';
+    mockBalanceOption = 'FULL';
+    renderPage();
+    expect(
+      await screen.findByText('Waiting for your balance payment')
+    ).toBeTruthy();
+    expect(screen.queryByText('Pay in full')).toBeNull();
+    expect(screen.queryByText('Finance 30 days')).toBeNull();
   });
 });

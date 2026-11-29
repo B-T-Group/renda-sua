@@ -9390,6 +9390,10 @@
         "title": "Choose how to pay the balance",
         "body": "Pay in full or pick a financing option. Shipping follows."
       },
+      "BALANCE_REQUIRED_FULL": {
+        "title": "Waiting for your balance payment",
+        "body": "Pay the remaining balance by CAD wire. Shipping starts after our finance team records it."
+      },
       "PAID_IN_FULL": {
         "title": "Balance settled",
         "body": "Your goods will ship soon."

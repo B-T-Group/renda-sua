@@ -94,6 +94,21 @@ describe('ClientExportOrderDetailScreen', () => {
     expect(screen.queryByTestId('export-approve')).toBeNull();
   });
 
+  it('hides pay-in-full after that option is chosen', async () => {
+    mockParams = { orderId: 'o4' };
+    mockGetOne.mockResolvedValue({
+      id: 'o4',
+      bc_number: 'BC-0045',
+      status: 'BALANCE_REQUIRED',
+      balance_option: 'FULL',
+      lines: [],
+    });
+    await render(<ClientExportOrderDetailScreen />);
+    expect(await screen.findByText('Waiting for your balance payment')).toBeTruthy();
+    expect(screen.queryByText('Pay in full')).toBeNull();
+    expect(screen.queryByText('Finance 30 days')).toBeNull();
+  });
+
   it('shows next step guidance, progress and documents', async () => {
     mockParams = { orderId: 'o3' };
     mockGetOne.mockResolvedValue({

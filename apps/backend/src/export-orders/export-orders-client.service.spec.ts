@@ -176,6 +176,68 @@ describe('ExportOrdersClientService', () => {
     );
   });
 
+  it('records pay-in-full without marking the order paid', async () => {
+    const waiting = order({ status: 'BALANCE_REQUIRED' });
+    transitions.getOrder.mockResolvedValue(waiting);
+    hasura.executeMutation.mockResolvedValue({
+      update_export_orders: { affected_rows: 1 },
+    });
+    await service.selectBalanceOption('order-1', { option: 'FULL' });
+    expect(String(hasura.executeMutation.mock.calls[0][0])).toContain(
+      'ClaimExportBalanceOption'
+    );
+    expect(hasura.executeMutation.mock.calls[0][1]).toEqual(
+      expect.objectContaining({
+        id: 'order-1',
+        from: 'BALANCE_REQUIRED',
+        option: 'FULL',
+      })
+    );
+    expect(hasura.executeMutation.mock.calls[1][1].object).toEqual(
+      expect.objectContaining({
+        from_status: 'BALANCE_REQUIRED',
+        to_status: 'BALANCE_REQUIRED',
+        event_name: 'balance.option_selected',
+        payload: { option: 'FULL' },
+      })
+    );
+    expect(transitions.transition).not.toHaveBeenCalled();
+  });
+
+  it('is a no-op when pay-in-full is already chosen and refuses a later finance pick', async () => {
+    transitions.getOrder.mockResolvedValue(
+      order({ status: 'BALANCE_REQUIRED', balance_option: 'FULL' })
+    );
+    const again = await service.selectBalanceOption('order-1', {
+      option: 'FULL',
+    });
+    expect(again.balance_option).toBe('FULL');
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+    await expect(
+      service.selectBalanceOption('order-1', { option: 'FINANCED_30' })
+    ).rejects.toMatchObject({
+      status: 400,
+      message: 'Balance option already selected',
+    });
+    expect(commissions.ensureFinancing).not.toHaveBeenCalled();
+  });
+
+  it('returns 409 when another request already claimed the balance option', async () => {
+    transitions.getOrder.mockResolvedValue(
+      order({ status: 'BALANCE_REQUIRED' })
+    );
+    hasura.executeMutation.mockResolvedValue({
+      update_export_orders: { affected_rows: 0 },
+    });
+    await expect(
+      service.selectBalanceOption('order-1', { option: 'FULL' })
+    ).rejects.toMatchObject({
+      status: 409,
+      message: 'Export order status changed',
+    });
+    expect(hasura.executeMutation).toHaveBeenCalledTimes(1);
+  });
+
   it('does not close a disputed delivery or a delivery the re-read does not show', async () => {
     transitions.getOrder.mockResolvedValue(
       order({ status: 'READY', client_user_id: 'user-1' })

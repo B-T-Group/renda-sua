@@ -128,6 +128,39 @@ describe('ExportOrdersFulfillmentService', () => {
     hasura.executeQuery.mockResolvedValue({
       export_supplier_payments_aggregate: { aggregate: { count: 1 } },
     });
+    transitions.getOrder.mockResolvedValue(
+      order({
+        status: 'PAID_IN_FULL',
+        balance_amount: 600,
+        payments: [],
+      } as any)
+    );
+    await expect(service.ship('order-1', {})).rejects.toMatchObject({
+      status: 400,
+      message: 'Client balance must be recorded before SHIPPED',
+    });
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+
+    transitions.getOrder.mockResolvedValue(
+      order({
+        status: 'PAID_IN_FULL',
+        balance_amount: 600,
+        payments: [
+          {
+            amount: 600,
+            allocation: 'balance',
+            voided_at: null,
+          },
+        ],
+      } as any)
+    );
+    await service.ship('order-1', { trackingNumber: 'TRK-PAID' });
+    expect(transitions.transition).toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'SHIPPED', actorRole: 'admin' })
+    );
+
+    transitions.transition.mockClear();
+    hasura.executeMutation.mockClear();
     transitions.getOrder.mockResolvedValue(order({ status: 'FINANCED_60' }));
     await service.ship('order-1', { trackingNumber: 'TRK' });
     expect(hasura.executeMutation.mock.calls[0][1].object.tracking_number).toBe(
