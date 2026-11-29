@@ -8,6 +8,8 @@ const SLOT_LABELS: Record<'en' | 'fr', Record<string, string>> = {
 
 export type DedicatedNoticeEvent = 'assigned' | 'paused' | 'resumed' | 'removed';
 
+export const DEDICATED_LEFT_BUSINESS_MESSAGE_TYPE = 'DEDICATED_AGENT_LEFT';
+
 export function dedicatedSlotLabel(slotKey: string, preferredLanguage?: string | null): string {
   const locale = normalizeLanguage(preferredLanguage);
   return SLOT_LABELS[locale][slotKey] ?? slotKey;
@@ -33,6 +35,32 @@ export function buildDedicatedAssignedBusinessMessage(params: {
     };
   }
   return { title: 'Dedicated agent', body: `RendaSua assigned ${params.agentName} to ${slot}` };
+}
+
+
+/** Business owner / delegate: "{{agent}} has left {{store}} ({{slot}})". */
+export function buildDedicatedLeftBusinessMessage(params: {
+  agentName: string;
+  storeName: string;
+  slotKeys: string[];
+  preferredLanguage?: string | null;
+}): { title: string; body: string } {
+  const locale = normalizeLanguage(params.preferredLanguage);
+  const slot = dedicatedSlotList(params.slotKeys, locale);
+  const store = params.storeName;
+  const name = params.agentName;
+  if (locale === 'fr') {
+    const title = 'Livreur dédié';
+    if (params.slotKeys.length > 1) {
+      return { title, body: `${name} n’est plus livreur dédié de ${store} (${slot})` };
+    }
+    return { title, body: `${name} a quitté ${store} (${slot})` };
+  }
+  const title = 'Dedicated agent';
+  if (params.slotKeys.length > 1) {
+    return { title, body: `${name} is no longer a dedicated agent at ${store} (${slot})` };
+  }
+  return { title, body: `${name} has left ${store} (${slot})` };
 }
 
 /** Agent: assignment events for a store-slot ("You're now dedicated to {{store}} ({{slot}})"). */
