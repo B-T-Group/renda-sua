@@ -37,7 +37,20 @@ import {
 } from './dto/rental-pricing-snapshot.dto';
 import { VerifyRentalStartPinDto } from './dto/verify-rental-start-pin.dto';
 import { isRequestUuid, requestPolicyNotFound } from './rental-request-policy';
-import { peakConcurrentUnits as sweepPeakUnits } from './rental-capacity';
+import {
+  candidateBufferMs,
+  capacityWindowsFor,
+  type CapacityWindow,
+  type HeldWindowRow,
+  peakConcurrentUnits as sweepPeakUnits,
+} from './rental-capacity';
+import { RentalBuffersConfigService, type ListingBufferContext } from './rental-buffers-config.service';
+import {
+  type PublicBookedWindow,
+  publicBookedWindows,
+  type PublicListingBuffers,
+  publicListingBuffers,
+} from './rental-buffer-views';
 import {
   buildChangeSummary,
   classifyRentalAccept,
@@ -97,7 +110,7 @@ import {
   type PickupGateBooking,
   type SettlementGateBooking,
 } from './inspection/rental-inspection.policy';
-import { pinRetired, startWindowClosed } from './simple-start/simple-start.errors';
+import { pinRetired, startWindowClosed, unitStillInUse } from './simple-start/simple-start.errors';
 import {
   isNoShow,
   listingZoneFor,
@@ -507,6 +520,8 @@ const STORED_RENTAL_MARKET = `query StoredRentalMarket($where: supported_country
 /** Booking states a request cancel or auto-decline may release money for. */
 const RELEASABLE_REQUEST_BOOKING_STATUSES = new Set(['proposed', 'cancelled']);
 
+type HeldByListing = Map<string, { windows: CapacityWindow[]; bufferMs: number }>;
+
 @Injectable()
 export class RentalsService {
   private readonly logger = new Logger(RentalsService.name);
@@ -535,7 +550,8 @@ export class RentalsService {
     private readonly inspectionFlags: RentalInspectionFlags,
     private readonly inspectionOptIn: InspectionOptInService,
     private readonly cardWindow: RentalCardWindowService,
-    private readonly commission: RentalCommissionService
+    private readonly commission: RentalCommissionService,
+    private readonly buffersConfig: RentalBuffersConfigService
   ) {}
 
   async listPublicRentalListings(
@@ -950,8 +966,10 @@ export class RentalsService {
     return { ...row, security_deposit_amount: amount };
   }
 
+  /** The card hold must still cover the return buffer after the booked end. */
   private async rejectUnfitCardRequest(
     listing: {
+      id?: string | null;
       rental_item?: { id?: string | null } | null;
       business_location?: { address?: { country?: string | null } | null } | null;
     },
@@ -963,7 +981,9 @@ export class RentalsService {
     const inspected = (await this.optInFlag(country))
       ? await this.inspectionOptIn.stampsNewBooking(listing?.rental_item?.id)
       : undefined;
-    this.throwIfCardEndMisses(endIso, await this.stripeWindowFields(country, inspected));
+    const bufferMs = candidateBufferMs(await this.bufferContext(listing?.id));
+    const heldUntil = new Date(Date.parse(endIso) + bufferMs).toISOString();
+    this.throwIfCardEndMisses(heldUntil, await this.stripeWindowFields(country, inspected));
   }
 
   private throwIfCardEndMisses(endIso: string, fields: ListingCardWindow): void {
@@ -1050,7 +1070,8 @@ export class RentalsService {
     listingId: string,
     query: ListPublicRentalListingsQuery = {}
   ): Promise<{
-    windows: Array<{ startAt: string; endAt: string; unitsBooked: number }>;
+    windows: PublicBookedWindow[];
+    buffers: PublicListingBuffers | null;
     card: ListingCardWindow | null;
   } | null> {
     const visible = await this.getPublicRentalListingById(listingId, query);
@@ -1058,19 +1079,15 @@ export class RentalsService {
       return null;
     }
     const now = new Date().toISOString();
-    const res = await this.hasuraSystemService.executeQuery<{
-      rental_booking_windows: Array<{
-        start_at: string;
-        end_at: string;
-        rental_booking?: { units_booked?: number | null } | null;
-      }>;
-    }>(Q.LIST_TAKEN_RENTAL_BOOKING_WINDOWS, { listingId, now });
-    const windows = (res.rental_booking_windows ?? []).map((b) => ({
-      startAt: b.start_at,
-      endAt: b.end_at,
-      unitsBooked: Math.max(1, Number(b.rental_booking?.units_booked) || 1),
-    }));
-    return { windows, card: readCardWindowFields(visible) };
+    const [res, ctx] = await Promise.all([
+      this.hasuraSystemService.executeQuery<{ rental_booking_windows: HeldWindowRow[] }>(
+        Q.LIST_TAKEN_RENTAL_BOOKING_WINDOWS,
+        { listingId, now }
+      ),
+      this.bufferContext(listingId),
+    ]);
+    const windows = publicBookedWindows(res.rental_booking_windows ?? [], ctx);
+    return { windows, buffers: publicListingBuffers(ctx), card: readCardWindowFields(visible) };
   }
 
   async createRentalRequest(dto: CreateRentalRequestDto) {
@@ -1873,46 +1890,47 @@ export class RentalsService {
     return rails;
   }
 
-  private async heldWindowsByListing(rows: any[]): Promise<Map<string, Array<{ startMs: number; endMs: number; units: number }>>> {
-    const listingIds = [...new Set(rows.map((row) => row.rental_location_listing?.id).filter(Boolean))];
-    const grouped = new Map<string, Array<{ startMs: number; endMs: number; units: number }>>();
+  private async heldWindowsByListing(rows: any[]): Promise<HeldByListing> {
+    const listingIds = [...new Set(rows.map((row) => row.rental_location_listing?.id).filter(Boolean))] as string[];
+    const grouped: HeldByListing = new Map();
     if (!listingIds.length) return grouped;
-    const loaded = await this.loadHeldWindows(listingIds);
+    const [loaded, contexts] = await Promise.all([this.loadHeldWindows(listingIds), this.bufferContexts(listingIds)]);
+    const rowsByListing = new Map<string, HeldWindowRow[]>();
     for (const window of loaded) {
       const id = window.rental_booking?.rental_location_listing_id;
-      if (!id) continue;
-      const list = grouped.get(id) ?? [];
-      list.push(this.heldWindow(window));
-      grouped.set(id, list);
+      if (id) rowsByListing.set(id, [...(rowsByListing.get(id) ?? []), window]);
+    }
+    for (const id of listingIds) {
+      const ctx = contexts.get(id);
+      grouped.set(id, { windows: capacityWindowsFor(rowsByListing.get(id) ?? [], ctx), bufferMs: candidateBufferMs(ctx) });
     }
     return grouped;
-  }
-
-  private heldWindow(window: { start_at: string; end_at: string; rental_booking?: { units_booked?: number | null } | null }) {
-    return {
-      startMs: new Date(window.start_at).getTime(),
-      endMs: new Date(window.end_at).getTime(),
-      units: Math.max(1, Number(window.rental_booking?.units_booked) || 1),
-    };
   }
 
   private async loadHeldWindows(listingIds: string[]) {
     const now = new Date().toISOString();
     const r = await this.hasuraSystemService.executeQuery<{
-      rental_booking_windows: Array<{
-        start_at: string;
-        end_at: string;
-        rental_booking?: { rental_location_listing_id?: string; units_booked?: number | null } | null;
-      }>;
+      rental_booking_windows: Array<HeldWindowRow & { rental_booking?: { rental_location_listing_id?: string } | null }>;
     }>(Q.LIST_HELD_WINDOWS_FOR_LISTINGS, { listingIds, now });
     return r.rental_booking_windows ?? [];
+  }
+
+  /** Buffer rules per listing; empty (legacy capacity) when the config service is not wired. */
+  private async bufferContexts(listingIds: string[]): Promise<Map<string, ListingBufferContext>> {
+    if (!this.buffersConfig) return new Map();
+    return this.buffersConfig.listingContexts(listingIds);
+  }
+
+  private async bufferContext(listingId: string | null | undefined): Promise<ListingBufferContext | null> {
+    if (!listingId) return null;
+    return (await this.bufferContexts([listingId])).get(listingId) ?? null;
   }
 
   private async withCardFacts(
     row: any,
     flags: DashboardRequestFlagRow[],
     rails: Map<string, string | null>,
-    held: Map<string, Array<{ startMs: number; endMs: number; units: number }>>,
+    held: HeldByListing,
     ceilings: Map<string, number | null>
   ): Promise<any> {
     if (!this.rowDashboardOn(flags, row)) return row;
@@ -1951,7 +1969,7 @@ export class RentalsService {
 
   private async datesFromHeld(
     row: any,
-    held: Map<string, Array<{ startMs: number; endMs: number; units: number }>>
+    held: HeldByListing
   ): Promise<boolean | null> {
     if (row.status !== 'pending') return null;
     if (!row.rental_location_listing?.id) return null;
@@ -1964,15 +1982,15 @@ export class RentalsService {
 
   private async datesFromSpans(
     row: any,
-    held: Map<string, Array<{ startMs: number; endMs: number; units: number }>>
+    held: HeldByListing
   ): Promise<boolean> {
     const spans = this.requestSpans(row);
     if (!spans) return this.probeCapacity(row);
     const cap = Math.max(1, Number(row.rental_location_listing?.units_available) || 1);
     const want = this.normalizeUnitsRequested(row.units_requested);
-    const windows = held.get(row.rental_location_listing.id) ?? [];
+    const { windows, bufferMs } = held.get(row.rental_location_listing.id) ?? { windows: [], bufferMs: 0 };
     for (const span of spans) {
-      const used = this.peakConcurrentUnits(windows, span.start.getTime(), span.end.getTime());
+      const used = sweepPeakUnits(windows, span.start.getTime(), span.end.getTime() + bufferMs);
       if (used + want > cap) return false;
     }
     return true;
@@ -4629,17 +4647,28 @@ export class RentalsService {
     throw new HttpException('Check the item before starting this rental.', HttpStatus.CONFLICT);
   }
 
+  /** Start is open from 00:00 on the start date until the frozen pickup deadline (else end_at). */
   private assertBookingStartWindow(booking: any): void {
     const zone = listingZoneFor(this.bookingCountry(booking));
     const startAt = new Date(booking?.start_at);
+    const deadline: string | null = booking?.pickup_deadline_at ?? null;
     const state = startWindowState({
       now: new Date(),
       startAt,
-      endAt: new Date(booking?.end_at),
+      endAt: new Date(deadline ?? booking?.end_at),
       timeZone: zone,
     });
     if (state === 'open' || state === 'unknown') return;
-    throw startWindowClosed(startOpensAt(startAt, zone), state);
+    throw startWindowClosed(startOpensAt(startAt, zone), state, deadline);
+  }
+
+  /** rental_mark_started refusals that are not inspection or payment gates. */
+  private startGuardError(error: any, booking: any): HttpException | null {
+    const text = JSON.stringify(error?.response ?? error?.message ?? error);
+    if (text.includes('rental_unit_still_in_use')) return unitStillInUse();
+    if (!text.includes('rental_pickup_window_closed')) return null;
+    const zone = listingZoneFor(this.bookingCountry(booking));
+    return startWindowClosed(startOpensAt(new Date(booking?.start_at), zone), 'after', booking?.pickup_deadline_at);
   }
 
   private withStartOpens(booking: any, result: AcceptAndStartResult): AcceptAndStartResult {
@@ -5682,6 +5711,8 @@ export class RentalsService {
     } catch (error: any) {
       if (error instanceof HttpException) throw error;
       if (this.unpaidStart(error)) throw acceptStartConflict('Pay before starting this rental.');
+      const guard = this.startGuardError(error, current);
+      if (guard) throw guard;
       if (!this.missingInspectionFunction(error)) throw error;
       return this.legacyStartIfUnenrolled(policy, bookingId, at);
     }
@@ -6233,58 +6264,36 @@ export class RentalsService {
     requestedUnits: number,
     excludeBookingId?: string
   ) {
-    const used = await this.peakUnitsUsedInInterval(
-      listingId,
-      start,
-      end,
-      excludeBookingId
-    );
+    const ctx = await this.bufferContext(listingId);
+    const bufferedEnd = new Date(end.getTime() + candidateBufferMs(ctx));
+    const used = await this.peakUnitsUsedInInterval(listingId, start, bufferedEnd, ctx, excludeBookingId);
     if (used + requestedUnits > unitsAvailable) {
       throw new HttpException('No units available for these dates', HttpStatus.CONFLICT);
     }
   }
 
-  /** Peak concurrent units booked at any instant in [start, end). */
+  /** Peak concurrent units held at any instant in [start, end); buffer rules apply when ctx is enabled. */
   private async peakUnitsUsedInInterval(
     listingId: string,
     start: Date,
     end: Date,
+    ctx: ListingBufferContext | null,
     excludeBookingId?: string
   ): Promise<number> {
-    const now = new Date().toISOString();
-    const r = await this.hasuraSystemService.executeQuery<{
-      rental_booking_windows: Array<{
-        start_at: string;
-        end_at: string;
-        rental_booking?: { id?: string; units_booked?: number | null } | null;
-      }>;
-    }>(Q.LIST_OVERLAPPING_BOOKING_WINDOWS, {
-      listingId,
-      start: start.toISOString(),
-      end: end.toISOString(),
-      now,
-    });
-    const windows = (r.rental_booking_windows ?? []).filter(
-      (w) =>
-        !excludeBookingId || w.rental_booking?.id !== excludeBookingId
+    const r = await this.hasuraSystemService.executeQuery<{ rental_booking_windows: HeldWindowRow[] }>(
+      Q.LIST_OVERLAPPING_BOOKING_WINDOWS,
+      { listingId, start: start.toISOString(), end: end.toISOString(), now: new Date().toISOString() }
     );
-    return this.peakConcurrentUnits(
-      windows.map((w) => ({
-        startMs: new Date(w.start_at).getTime(),
-        endMs: new Date(w.end_at).getTime(),
-        units: Math.max(1, Number(w.rental_booking?.units_booked) || 1),
-      })),
-      start.getTime(),
-      end.getTime()
-    );
+    const windows = capacityWindowsFor(r.rental_booking_windows ?? [], ctx, excludeBookingId);
+    return sweepPeakUnits(windows, start.getTime(), end.getTime());
   }
 
-  private peakConcurrentUnits(
-    windows: Array<{ startMs: number; endMs: number; units: number }>,
-    rangeStartMs: number,
-    rangeEndMs: number
-  ): number {
-    return sweepPeakUnits(windows, rangeStartMs, rangeEndMs);
+  /** Units still free for [start, end) plus the listing return buffer; the assistant quotes this. */
+  async unitsFreeForRange(listingId: string, unitsAvailable: number, start: Date, end: Date): Promise<number> {
+    const ctx = await this.bufferContext(listingId);
+    const heldEnd = new Date(end.getTime() + candidateBufferMs(ctx));
+    const used = await this.peakUnitsUsedInInterval(listingId, start, heldEnd, ctx);
+    return Math.max(0, Math.max(1, Number(unitsAvailable) || 1) - used);
   }
 
   private async assertUnitsAvailableNotBelowCommitted(
@@ -6305,24 +6314,16 @@ export class RentalsService {
 
   private async peakCommittedUnitsForListing(listingId: string): Promise<number> {
     const now = new Date().toISOString();
-    const r = await this.hasuraSystemService.executeQuery<{
-      rental_booking_windows: Array<{
-        start_at: string;
-        end_at: string;
-        rental_booking?: { units_booked?: number | null } | null;
-      }>;
-    }>(Q.LIST_COMMITTED_RENTAL_BOOKING_WINDOWS_FOR_LISTING, { listingId, now });
+    const [r, ctx] = await Promise.all([
+      this.hasuraSystemService.executeQuery<{ rental_booking_windows: HeldWindowRow[] }>(
+        Q.LIST_COMMITTED_RENTAL_BOOKING_WINDOWS_FOR_LISTING,
+        { listingId, now }
+      ),
+      this.bufferContext(listingId),
+    ]);
     const nowMs = Date.now();
     const farFuture = nowMs + 1000 * 60 * 60 * 24 * 365 * 10;
-    return this.peakConcurrentUnits(
-      (r.rental_booking_windows ?? []).map((w) => ({
-        startMs: new Date(w.start_at).getTime(),
-        endMs: new Date(w.end_at).getTime(),
-        units: Math.max(1, Number(w.rental_booking?.units_booked) || 1),
-      })),
-      nowMs,
-      farFuture
-    );
+    return sweepPeakUnits(capacityWindowsFor(r.rental_booking_windows ?? [], ctx), nowMs, farFuture);
   }
 
   private async fetchRequest(id: string) {

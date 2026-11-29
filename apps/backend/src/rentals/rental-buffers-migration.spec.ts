@@ -51,3 +51,28 @@ describe('rental buffers migration', () => {
     expect(table('rental_bookings')).not.toMatch(/update_permissions[\s\S]*return_buffer_hours/);
   });
 });
+
+describe('rental buffers enforcement migration', () => {
+  const dir = join(hasura, 'migrations/Rendasua/20261128200000_rental_buffers_enforcement');
+  const upSql = readFileSync(join(dir, 'up.sql'), 'utf8');
+  const downSql = readFileSync(join(dir, 'down.sql'), 'utf8');
+  const previous = readFileSync(
+    join(hasura, 'migrations/Rendasua/20261126213000_rental_early_start_return_due/up.sql'),
+    'utf8'
+  );
+
+  it('keeps the tracked rental_mark_started signature', () => {
+    expect(upSql).toMatch(/FUNCTION public\.rental_mark_started\(p_booking_id uuid, p_at timestamptz\)\s+RETURNS SETOF public\.rental_bookings/);
+  });
+
+  it('freezes only while the flag is on and never overwrites a frozen value', () => {
+    expect(upSql).toMatch(/IF NEW\.pickup_window_hours IS NOT NULL\s+OR NOT public\.rental_buffers_enabled\(NEW\.rental_location_listing_id\)/);
+    expect(upSql).toMatch(/BEFORE INSERT ON public\.rental_bookings/);
+  });
+
+  it('down restores the previous rental_mark_started body verbatim', () => {
+    const body = (text: string) => text.slice(text.indexOf('CREATE OR REPLACE FUNCTION public.rental_mark_started'), text.indexOf('$$;', text.indexOf('CREATE OR REPLACE FUNCTION public.rental_mark_started')));
+    expect(body(downSql)).toBe(body(previous));
+    expect(downSql).toContain('DROP TRIGGER IF EXISTS rental_booking_freeze_buffers');
+  });
+});

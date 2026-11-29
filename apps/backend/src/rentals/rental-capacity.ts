@@ -41,6 +41,53 @@ export function peakConcurrentUnits(
   return sweepPeak(events);
 }
 
+export const RENTAL_ONGOING_STATUSES = ['active', 'awaiting_return'] as const;
+
+/** Per-listing inputs for the buffer rules (rentals_buffers_enabled). */
+export interface BufferCapacityContext {
+  enabled: boolean;
+  returnBufferHours: number;
+  ongoingUnits: number;
+}
+
+export interface HeldWindowRow {
+  start_at: string;
+  end_at: string;
+  blocked_end_at?: string | null;
+  rental_booking?: { id?: string; status?: string | null; units_booked?: number | null } | null;
+}
+
+export function isOngoingStatus(status: string | null | undefined): boolean {
+  return (RENTAL_ONGOING_STATUSES as readonly string[]).includes(String(status ?? ''));
+}
+
+/**
+ * Capacity windows for held rows. Flag on (mirrors rental_peak_units_core): ongoing
+ * bookings hold their units on every date as one unbounded window, and scheduled
+ * windows block until blocked_end_at. Flag off: the rows as they are.
+ */
+export function capacityWindowsFor(
+  rows: HeldWindowRow[],
+  ctx?: BufferCapacityContext | null,
+  excludeBookingId?: string
+): CapacityWindow[] {
+  const kept = rows.filter((r) => !excludeBookingId || r.rental_booking?.id !== excludeBookingId);
+  const units = (r: HeldWindowRow) => Math.max(1, Number(r.rental_booking?.units_booked) || 1);
+  if (!ctx?.enabled) {
+    return kept.map((r) => ({ startMs: Date.parse(r.start_at), endMs: Date.parse(r.end_at), units: units(r) }));
+  }
+  const scheduled = kept
+    .filter((r) => !isOngoingStatus(r.rental_booking?.status))
+    .map((r) => ({ startMs: Date.parse(r.start_at), endMs: Date.parse(r.blocked_end_at ?? r.end_at), units: units(r) }));
+  if (ctx.ongoingUnits <= 0) return scheduled;
+  return [...scheduled, { startMs: -Infinity, endMs: Infinity, units: ctx.ongoingUnits }];
+}
+
+/** A requested window also needs its own return buffer before the next renter. */
+export function candidateBufferMs(ctx?: BufferCapacityContext | null): number {
+  return ctx?.enabled ? Math.max(0, ctx.returnBufferHours) * 3_600_000 : 0;
+}
+
 export function isHeldBooking(
   status: string,
   contractExpiresAt: string | null | undefined,
@@ -92,6 +139,7 @@ export function nextFreeStartMs(input: {
   startMs: number;
   endMs: number;
   nowMs: number;
+  bufferMs?: number;
 }): number | null {
   const duration = input.endMs - input.startMs;
   if (duration <= 0) return null;
@@ -101,7 +149,7 @@ export function nextFreeStartMs(input: {
     const start = origin + i * day;
     const end = start + duration;
     if (!weekdaysOpen(input.weekly, start, end)) continue;
-    if (unitsStillFree(input.unitsAvailable, input.windows, start, end)) {
+    if (unitsStillFree(input.unitsAvailable, input.windows, start, end + (input.bufferMs ?? 0))) {
       return start;
     }
   }
