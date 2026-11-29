@@ -214,6 +214,53 @@ describe('rental buffers SQL on Postgres', () => {
     );
   });
 
+  it('a 1-3 PM booking blocks 3-5 PM and allows a start at 5 PM (default 2h return buffer)', async () => {
+    const { listingId } = await seed(1);
+    await book(db, listingId, 'confirmed', [[day('13:00'), day('15:00')]], { buffer: 2 });
+    const refused = (start: string, end: string) =>
+      book(db, listingId, 'proposed', [[start, end]], { buffer: 0 }).catch((e) => e.message);
+    expect(await refused(day('15:00'), day('16:00'))).toBe('rental_request_unavailable');
+    expect(await refused(day('16:59'), day('18:00'))).toBe('rental_request_unavailable');
+    await expect(book(db, listingId, 'proposed', [[day('17:00'), day('18:00')]], { buffer: 0 })).resolves.toBeTruthy();
+    expect(await peak(listingId, day('15:00'), day('16:30'))).toBe(1);
+    expect(await peak(listingId, day('17:00'), day('17:30'))).toBe(1); // only the new 5 PM booking
+  });
+
+  it('the gap also applies before a booking and to all-day windows', async () => {
+    const { listingId } = await seed(1);
+    await book(db, listingId, 'confirmed', [[day('17:00'), day('19:00')]], { buffer: 2 });
+    // a new booking needs its own buffer before the next one starts: 13-15 + 2h ends at 17:00
+    await expect(book(db, listingId, 'proposed', [[day('13:00'), day('15:00')]], { buffer: 2 })).resolves.toBeTruthy();
+    await expect(book(db, listingId, 'proposed', [[day('14:00'), day('16:00')]], { buffer: 2 })).rejects.toThrow(
+      'rental_request_unavailable'
+    );
+    const dayWin: Win = [day('00:00', '2030-03-20'), day('23:59', '2030-03-20')];
+    await book(db, listingId, 'confirmed', [dayWin], { buffer: 2 });
+    await expect(
+      book(db, listingId, 'proposed', [[day('00:00', '2030-03-21'), day('23:59', '2030-03-21')]], { buffer: 2 })
+    ).rejects.toThrow('rental_request_unavailable');
+    await expect(
+      book(db, listingId, 'proposed', [[day('00:00', '2030-03-22'), day('23:59', '2030-03-22')]], { buffer: 2 })
+    ).resolves.toBeTruthy();
+  });
+
+  it('rejects extending a booking into the buffer of the next booking', async () => {
+    const { listingId } = await seed(1);
+    const first = await book(db, listingId, 'confirmed', [[day('13:00'), day('15:00')]], { buffer: 2 });
+    await book(db, listingId, 'confirmed', [[day('18:00'), day('20:00')]], { buffer: 2 });
+    const extendTo = (end: string) =>
+      db.query('UPDATE rental_booking_windows SET end_at = $2 WHERE rental_booking_id = $1', [first, end]);
+    // 16:00 + 2h buffer = 18:00, exactly when the next booking starts: allowed
+    await expect(extendTo(day('16:00'))).resolves.toBeTruthy();
+    const err = await extendTo(day('16:30')).catch((e) => e);
+    expect(err.message).toBe('rental_request_unavailable');
+    expect(err.detail).toBe('rental_capacity_exceeded');
+    // a longer buffer on the booking (units or buffer increase) is held to the same gap
+    await expect(db.query('UPDATE rental_bookings SET return_buffer_hours = 3 WHERE id = $1', [first])).rejects.toThrow(
+      'rental_request_unavailable'
+    );
+  });
+
   it('an ongoing rental holds its unit on every date until completed', async () => {
     const { listingId } = await seed(1);
     const ongoing = await book(db, listingId, 'awaiting_return', [[day('08:00', '2030-03-01'), day('10:00', '2030-03-01')]]);
