@@ -27,6 +27,33 @@ describe('fetchMarketStates catalog=all', () => {
       { state: 'Centre', itemCount: 402, inventoryCount: 402, rentalCount: 11 },
     ]);
   });
+
+  it('does not copy the shop total into rentals when rental counts are absent', async () => {
+    publicApiGet.mockResolvedValue({
+      success: true,
+      states: [{ state: 'Littoral', itemCount: 640 }],
+      totalItemCount: 1240,
+    });
+    const res = await fetchMarketStates('CM', 'all');
+    expect(res.totalInventoryCount).toBe(1240);
+    expect(res.totalRentalCount).toBe(0);
+    expect(res.totalItemCount).toBe(1240);
+    expect(res.states[0]).toEqual({
+      state: 'Littoral',
+      itemCount: 640,
+      inventoryCount: 640,
+      rentalCount: 0,
+    });
+  });
+
+  it('treats a missing body as empty counts', async () => {
+    publicApiGet.mockResolvedValue(null);
+    const res = await fetchMarketStates('CM', 'all');
+    expect(res.states).toEqual([]);
+    expect(res.totalItemCount).toBe(0);
+    expect(res.totalInventoryCount).toBe(0);
+    expect(res.totalRentalCount).toBe(0);
+  });
 });
 
 describe('fetchMarketStates single catalogs (unchanged contract)', () => {
@@ -69,5 +96,16 @@ describe('fetchExportsIntoMarketCount', () => {
   it('rejects when the payload has no total, so the strip hides instead of showing 0', async () => {
     publicApiGet.mockResolvedValue({ success: true, data: {} });
     await expect(fetchExportsIntoMarketCount('CM')).rejects.toThrow();
+  });
+
+  it('rejects a string or infinite total instead of showing it as zero', async () => {
+    publicApiGet.mockResolvedValue({ data: { total: '86' } });
+    await expect(fetchExportsIntoMarketCount('CM')).rejects.toThrow(
+      'Exports count unavailable'
+    );
+    publicApiGet.mockResolvedValue({ data: { total: Number.POSITIVE_INFINITY } });
+    await expect(fetchExportsIntoMarketCount('CM')).rejects.toThrow(
+      'Exports count unavailable'
+    );
   });
 });

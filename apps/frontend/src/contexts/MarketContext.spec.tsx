@@ -108,4 +108,39 @@ describe('MarketProvider saved-state fallback', () => {
       'Ontario'
     );
   });
+
+  it('does not apply a stale market-states response after the user picks another market', async () => {
+    storeMarket('CA', 'Ontario', 'MANUAL');
+    let resolveCanada: (value: unknown) => void = () => undefined;
+    const canada = new Promise((resolve) => {
+      resolveCanada = resolve;
+    });
+    mockGet.mockImplementation(
+      (_url: string, config?: { params?: { countryCode?: string } }) => {
+        if (config?.params?.countryCode === 'CA') return canada;
+        return Promise.resolve({ data: { states: [{ state: 'Littoral' }] } });
+      }
+    );
+
+    const { result } = renderHook(() => useMarket(), { wrapper });
+    await waitFor(() => expect(mockGet).toHaveBeenCalled());
+    expect(result.current.selectedMarket?.stateCode).toBe('Ontario');
+
+    act(() => {
+      result.current.setMarket('CM', 'Littoral');
+    });
+    await act(async () => {
+      resolveCanada({ data: { states: [{ state: 'Quebec' }] } });
+      await Promise.resolve();
+    });
+
+    await waitFor(() => expect(result.current.selectedMarket?.countryCode).toBe('CM'));
+    expect(result.current.selectedMarket?.stateCode).toBe('Littoral');
+    expect(result.current.mode).toBe('MANUAL');
+    expect(JSON.parse(localStorage.getItem(MARKET_STORAGE_KEY) ?? '{}')).toEqual({
+      countryCode: 'CM',
+      stateCode: 'Littoral',
+      mode: 'MANUAL',
+    });
+  });
 });

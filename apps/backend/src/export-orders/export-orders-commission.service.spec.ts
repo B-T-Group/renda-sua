@@ -179,6 +179,47 @@ describe('ExportOrdersCommissionService', () => {
     expect(hasura.executeMutation).not.toHaveBeenCalled();
   });
 
+  it('inserts one credit from numeric strings and a null note list', async () => {
+    hasura.executeQuery.mockResolvedValue({ export_credit_notes: null });
+    await service.awardPaymentCredit(
+      order({
+        balance_amount: '200' as any,
+        credit_rate_full: '0.05' as any,
+      })
+    );
+    expect(hasura.executeQuery.mock.calls[0][1]).toEqual({ orderId: 'order-1' });
+    const note = hasura.executeMutation.mock.calls.find((entry) =>
+      String(entry[0]).includes('InsertCreditNote')
+    )[1].object;
+    expect(note.amount).toBe(10);
+    expect(note.reason).toBe('Credit 5% for FULL');
+    expect(docNumbers.next).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not insert when the rate or rounded amount is not a positive credit', async () => {
+    hasura.executeQuery.mockClear();
+    await service.awardPaymentCredit(order({ credit_rate_full: -0.05 }));
+    await service.awardPaymentCredit(
+      order({ credit_rate_full: '0' as any, balance_amount: 500 })
+    );
+    await service.awardPaymentCredit(
+      order({ credit_rate_full: 'nope' as any, balance_amount: 500 })
+    );
+    await service.awardPaymentCredit(order({ balance_amount: 0.09 }));
+    expect(hasura.executeQuery).not.toHaveBeenCalled();
+    expect(docNumbers.next).not.toHaveBeenCalled();
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('does not insert a credit when the existing-note lookup fails', async () => {
+    hasura.executeQuery.mockRejectedValue(new Error('notes down'));
+    await expect(service.awardPaymentCredit(order())).rejects.toThrow(
+      'notes down'
+    );
+    expect(docNumbers.next).not.toHaveBeenCalled();
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+  });
+
   it('sets financing due from the option length and a zero principal when the balance is missing', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-11-27T15:00:00.000Z'));
     await service.ensureFinancing(order({ balance_amount: null }), 30, 'fin-1');

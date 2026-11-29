@@ -28,6 +28,18 @@ describe('formatMarketCount', () => {
   it('treats bad input as 0', () => {
     expect(formatMarketCount(Number.NaN, 'en')).toBe('0');
     expect(formatMarketCount(-5, 'en')).toBe('0');
+    expect(formatMarketCount(Number.POSITIVE_INFINITY, 'en')).toBe('0');
+    expect(formatMarketCount(10_000, null)).toBe('10k');
+  });
+
+  it('truncates up to the million and does not round a fraction up', () => {
+    expect(formatMarketCount(999_999, 'en')).toBe('999.9k');
+    expect(formatMarketCount(1_000_000, 'en')).toBe('1M');
+    expect(formatMarketCount(1_000_000, 'fr')).toBe('1\u00a0M');
+    expect(formatMarketCount(1_250_000, 'fr')).toBe('1,2\u00a0M');
+    expect(formatMarketCount(1240.9, 'en')).toBe('1,240');
+    expect(formatMarketCountExact(1_250_000, 'fr')).toBe('1\u202f250\u202f000');
+    expect(formatMarketCountExact(-3, 'en')).toBe('0');
   });
 
   it('keeps the exact figure for accessibility labels', () => {

@@ -85,6 +85,50 @@ describe('shouldClearMissingSavedState', () => {
     ).toBe(false);
   });
 
+  it('does not clear while a successful load is still in flight or already failed', () => {
+    expect(
+      shouldClearMissingSavedState({
+        ...base,
+        loaded: true,
+        loading: true,
+        loadFailed: false,
+      })
+    ).toBe(false);
+    expect(
+      shouldClearMissingSavedState({
+        ...base,
+        loaded: true,
+        loading: false,
+        loadFailed: true,
+      })
+    ).toBe(false);
+    expect(
+      shouldClearMissingSavedState({
+        ...base,
+        stateCode: '',
+        loaded: true,
+        loading: false,
+        loadFailed: false,
+      })
+    ).toBe(false);
+  });
+
+  it('matches Cameroon codes and a lowercase country', () => {
+    expect(isSavedStateInList('ca', 'QC', ['Quebec'])).toBe(true);
+    expect(isSavedStateInList('CM', 'LT', ['Littoral'])).toBe(true);
+    expect(isSavedStateInList('cm', 'Littoral', ['LT'])).toBe(true);
+    expect(
+      shouldClearMissingSavedState({
+        countryCode: 'CM',
+        stateCode: 'North',
+        knownStates: ['South'],
+        loaded: true,
+        loading: false,
+        loadFailed: false,
+      })
+    ).toBe(true);
+  });
+
   it('clears a saved state when the successful list is empty', () => {
     expect(
       shouldClearMissingSavedState({
