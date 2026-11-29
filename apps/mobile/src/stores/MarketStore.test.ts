@@ -105,4 +105,38 @@ describe('MarketStore saved-state fallback', () => {
     expect(store.selectedStateCode).toBe('Ontario');
     expect(writeStoredMarket).not.toHaveBeenCalled();
   });
+
+  it('does not clear a newer selection when the saved-state list returns late', async () => {
+    readStoredMarket.mockResolvedValue({
+      countryCode: 'CA',
+      stateCode: 'Ontario',
+      mode: 'MANUAL',
+    });
+    let resolveSaved: (value: unknown) => void = () => undefined;
+    fetchMarketStates.mockImplementation((_country: string, catalog?: string) => {
+      if (catalog === 'all') {
+        return new Promise((resolve) => {
+          resolveSaved = resolve;
+        });
+      }
+      return Promise.resolve({ states: [], totalItemCount: 0 });
+    });
+
+    const store = new MarketStore();
+    await store.hydrate();
+    expect(store.selectedStateCode).toBe('Ontario');
+    store.selectedCountryCode = 'CM';
+    store.selectedStateCode = 'Littoral';
+
+    resolveSaved({
+      states: [{ state: 'Quebec', itemCount: 1 }],
+      totalItemCount: 1,
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(store.selectedCountryCode).toBe('CM');
+    expect(store.selectedStateCode).toBe('Littoral');
+    expect(writeStoredMarket).not.toHaveBeenCalled();
+  });
 });

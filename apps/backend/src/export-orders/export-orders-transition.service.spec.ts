@@ -99,4 +99,44 @@ describe('ExportOrdersTransitionService', () => {
     expect(hasura.executeMutation).toHaveBeenCalledTimes(1);
     expect(events.emit).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { update_export_orders: null },
+    {},
+    { update_export_orders: { affected_rows: 2 } },
+    { update_export_orders: {} },
+  ])(
+    'returns 409 when the status claim is not exactly one row (%j)',
+    async (body) => {
+      hasura.executeQuery.mockResolvedValue({ export_orders_by_pk: row });
+      hasura.executeMutation.mockResolvedValue(body);
+      await expect(
+        service.transition({
+          orderId: 'order-1',
+          to: 'IN_REVIEW',
+          eventName: 'order.review_started',
+        })
+      ).rejects.toMatchObject({
+        status: 409,
+        message: 'Export order status changed',
+      });
+      expect(hasura.executeMutation).toHaveBeenCalledTimes(1);
+      expect(events.emit).not.toHaveBeenCalled();
+    }
+  );
+
+  it('does not emit the event when the audit write fails after the claim', async () => {
+    hasura.executeQuery.mockResolvedValue({ export_orders_by_pk: row });
+    hasura.executeMutation
+      .mockResolvedValueOnce({ update_export_orders: { affected_rows: 1 } })
+      .mockRejectedValueOnce(new Error('audit down'));
+    await expect(
+      service.transition({
+        orderId: 'order-1',
+        to: 'IN_REVIEW',
+        eventName: 'order.review_started',
+      })
+    ).rejects.toThrow('audit down');
+    expect(events.emit).not.toHaveBeenCalled();
+  });
 });

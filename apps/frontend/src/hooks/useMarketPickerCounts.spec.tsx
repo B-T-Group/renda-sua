@@ -75,4 +75,86 @@ describe('useMarketPickerCounts', () => {
     expect(result.current.loading).toBe(false);
     expect(mockGet).not.toHaveBeenCalled();
   });
+
+  it('does not copy a shop count into rentals when rentalCount is omitted', async () => {
+    mockGet.mockImplementation((url: string) => {
+      if (url === '/locations/market-states') {
+        return Promise.resolve({
+          data: {
+            states: [{ state: 'Littoral', inventoryCount: 640 }],
+            totalItemCount: 1240,
+          },
+        });
+      }
+      return Promise.resolve({ data: { data: { total: 1 } } });
+    });
+    const { result } = renderHook(() => useMarketPickerCounts('CM', true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.states[0]).toEqual({
+      state: 'Littoral',
+      inventoryCount: 640,
+      rentalCount: 0,
+      itemCount: 640,
+    });
+    expect(result.current.counts).toEqual({ rentals: 0, exports: 1, shop: 1240 });
+  });
+
+  it('hides a non-numeric exports total and retries it on the next open', async () => {
+    mockGet.mockImplementation((url: string) => {
+      if (url === '/locations/market-states') {
+        return Promise.resolve({ data: statesBody });
+      }
+      return Promise.resolve({ data: { data: { total: '86' } } });
+    });
+    const first = renderHook(() => useMarketPickerCounts('CM', true));
+    await waitFor(() => expect(first.result.current.loading).toBe(false));
+    expect(first.result.current.counts).toBeNull();
+    expect(first.result.current.totals).toEqual({ rentals: 32, shop: 1240 });
+    first.unmount();
+    mockGet.mockClear();
+
+    const second = renderHook(() => useMarketPickerCounts('CM', true));
+    await waitFor(() => expect(second.result.current.loading).toBe(false));
+    expect(mockGet).toHaveBeenCalled();
+  });
+
+  it('reuses a complete answer and refetches after a failed exports count', async () => {
+    route({ exports: 86 });
+    const first = renderHook(() => useMarketPickerCounts('CM', true));
+    await waitFor(() => expect(first.result.current.counts?.exports).toBe(86));
+    first.unmount();
+    mockGet.mockClear();
+
+    const cached = renderHook(() => useMarketPickerCounts('CM', true));
+    await waitFor(() => expect(cached.result.current.counts?.exports).toBe(86));
+    expect(mockGet).not.toHaveBeenCalled();
+    cached.unmount();
+    clearMarketPickerCountsCache();
+
+    route({ exports: 'fail' });
+    const failed = renderHook(() => useMarketPickerCounts('CM', true));
+    await waitFor(() => expect(failed.result.current.loading).toBe(false));
+    expect(failed.result.current.counts).toBeNull();
+    failed.unmount();
+    mockGet.mockClear();
+
+    route({ exports: 4 });
+    const retry = renderHook(() => useMarketPickerCounts('CM', true));
+    await waitFor(() => expect(retry.result.current.counts?.exports).toBe(4));
+    expect(mockGet).toHaveBeenCalled();
+  });
+
+  it('drops the previous country while the next one is loading', async () => {
+    route({ exports: 86 });
+    const { result, rerender } = renderHook(
+      ({ code }: { code: string }) => useMarketPickerCounts(code, true),
+      { initialProps: { code: 'CM' } }
+    );
+    await waitFor(() => expect(result.current.counts?.shop).toBe(1240));
+    mockGet.mockImplementation(() => new Promise(() => undefined));
+    rerender({ code: 'GA' });
+    expect(result.current.loading).toBe(true);
+    expect(result.current.counts).toBeNull();
+    expect(result.current.states).toEqual([]);
+  });
 });
