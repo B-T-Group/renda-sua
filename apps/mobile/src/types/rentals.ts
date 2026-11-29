@@ -61,7 +61,7 @@ export interface RentalTakenWindow {
 
 export interface ListingBookedAvailability {
   windows: RentalTakenWindow[];
-  /** Null while rentals_buffers_enabled is off. */
+  /** Null when the listing has none. */
   buffers: ListingBuffers | null;
 }
 
@@ -218,7 +218,7 @@ export interface ClientRentalRequestRow {
     reservation_fee_rail?: 'card' | 'wallet' | 'mobile_money' | string | null;
     reservation_fee_settled_at?: string | null;
     renter_reported_returned_at?: string | null;
-    /** Frozen at accept with rentals_buffers_enabled; null on legacy bookings. */
+    /** Frozen at accept; null on legacy bookings. */
     pickup_window_hours?: number | null;
     return_buffer_hours?: number | null;
   } | null;

@@ -1,7 +1,7 @@
 import { listingNowMs } from './dayHoursPicker';
 
 /**
- * Pickup window and return buffer (rentals_buffers_enabled). A booking accepted with the
+ * Pickup window and return buffer. A booking accepted with the
  * flag on carries frozen pickup_window_hours / pickup_deadline_at / return_buffer_hours;
  * pickup_window_hours null means a legacy booking with the old start and overtime rules.
  * Booking times are listing wall clock written as UTC components; renter_reported_returned_at

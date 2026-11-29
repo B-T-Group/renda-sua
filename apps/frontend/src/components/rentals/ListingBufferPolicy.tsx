@@ -3,7 +3,7 @@ import { Stack, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import type { ListingBuffers } from '../../utils/rentals/rentalBuffers';
 
-/** Pickup window and return grace for a listing; renders nothing while rentals_buffers_enabled is off. */
+/** Pickup window and return grace for a listing; renders nothing when the listing has none. */
 export function ListingBufferPolicy({ buffers }: { buffers: ListingBuffers | null }) {
   const { t } = useTranslation();
   if (!buffers) return null;

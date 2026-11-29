@@ -29,7 +29,7 @@ export interface RentalSearchCardModel {
   city?: string;
   inspection?: boolean;
   catalog?: boolean;
-  /** No dates picked and every unit is out on a started rental (rentals_buffers_enabled). */
+  /** No dates picked and every unit is out on a started rental. */
   currentlyOut?: boolean;
 }
 

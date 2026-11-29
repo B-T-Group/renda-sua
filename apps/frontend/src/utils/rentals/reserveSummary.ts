@@ -27,7 +27,7 @@ export interface ReserveSummaryInput {
   booking?: {
     reservation_fee_amount?: number | string | null;
     inspection_policy_version?: number | null;
-    /** Frozen at accept with rentals_buffers_enabled; null on legacy bookings. */
+    /** Frozen at accept; null on legacy bookings. */
     pickup_window_hours?: number | null;
     return_buffer_hours?: number | null;
   } | null;

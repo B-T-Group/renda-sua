@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 import type { ListingBuffers } from '../../utils/rentals/rentalBuffers';
 
-/** Pickup window and return grace for a listing; renders nothing while rentals_buffers_enabled is off. */
+/** Pickup window and return grace for a listing; renders nothing when the listing has none. */
 export function ListingBufferPolicy({ buffers }: { buffers: ListingBuffers | null }) {
   const { t } = useTranslation();
   const { colors, typography, spacing } = useTheme();

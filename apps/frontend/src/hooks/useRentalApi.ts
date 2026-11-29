@@ -179,7 +179,7 @@ export interface RentalTakenWindow {
 export interface ListingBookedAvailability {
   /** Already widened for the return buffer and ongoing units (see availabilityWindows). */
   windows: RentalTakenWindow[];
-  /** Null while rentals_buffers_enabled is off. */
+  /** Null when the listing has none. */
   buffers: ListingBuffers | null;
 }
 

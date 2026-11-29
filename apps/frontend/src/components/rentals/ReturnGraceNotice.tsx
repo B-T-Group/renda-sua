@@ -17,7 +17,7 @@ interface Props {
 
 const IN_PROGRESS = new Set(['active', 'awaiting_return']);
 
-/** Return due → grace → overdue for a booking with a frozen return buffer (rentals_buffers_enabled). */
+/** Return due → grace → overdue for a booking with a frozen return buffer. */
 export function ReturnGraceNotice({ booking, timeZone }: Props) {
   const { t, i18n } = useTranslation();
   const state = returnGraceState(booking, Date.now(), timeZone);

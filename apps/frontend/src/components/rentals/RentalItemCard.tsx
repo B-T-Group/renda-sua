@@ -42,7 +42,7 @@ export interface RentalCardAvailability {
   totalForDates: number | null;
   dayCount: number | null;
   rangeLabel: string | null;
-  /** Every unit is out on a started rental (rentals_buffers_enabled); shown when no dates are picked. */
+  /** Every unit is out on a started rental; shown when no dates are picked. */
   hasOngoingRental?: boolean;
 }
 

@@ -33,7 +33,7 @@ interface Props {
   /** rental_pricing_snapshot: an hourly booking started early is due at start + booked hours. */
   pricingSnapshot?: unknown;
   startOpensAt?: string | null;
-  /** Frozen pickup deadline (rentals_buffers_enabled); start closes here instead of endAt. */
+  /** Frozen pickup deadline (frozen at accept); start closes here instead of endAt. */
   pickupDeadlineAt?: string | null;
   /** Reserve now, pay at pickup: the renter still pays at this step (card, MoMo or wallet). */
   pay?: boolean;

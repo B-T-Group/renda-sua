@@ -13,7 +13,7 @@ export interface RentalSearchCatalogHit {
   totalForDates: number | null;
   dayCount: number | null;
   inspection_enabled?: boolean;
-  /** Present while rentals_buffers_enabled is on. */
+  /** Present when the listing has buffer rules. */
   effectivePickupWindowHours?: number;
   effectiveReturnBufferHours?: number;
   availableUnitsNow?: number;

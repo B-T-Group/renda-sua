@@ -10,7 +10,7 @@ export interface PickupWindowInput {
   startOpensAt?: string | null;
   timeZone: string;
   started?: boolean;
-  /** Frozen pickup deadline (rentals_buffers_enabled); start closes here instead of endAt. */
+  /** Frozen pickup deadline (frozen at accept); start closes here instead of endAt. */
   pickupDeadlineAt?: string | null;
 }
 

@@ -8,7 +8,7 @@ import { graceEndIso, pickupDeadlineOf, returnGraceHours, returnGraceState } fro
 const BEFORE_START = new Set(['reserved', 'confirmed']);
 const IN_PROGRESS = new Set(['active', 'awaiting_return']);
 
-/** Buffer caption and pickup / grace / overdue chip on a schedule day card (rentals_buffers_enabled). */
+/** Buffer caption and pickup / grace / overdue chip on a schedule day card. */
 export function ScheduleBufferChips({ row }: { row: BusinessRentalScheduleRow }) {
   const { t, i18n } = useTranslation();
   const zone = confirmationTimeZone(row.rental_location_listing?.business_location?.address?.country, row.currency);

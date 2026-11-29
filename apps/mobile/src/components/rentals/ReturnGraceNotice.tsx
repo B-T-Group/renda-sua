@@ -47,7 +47,7 @@ function lines(state: ReturnGraceState, due: string, graceEnd: string, hours: nu
   };
 }
 
-/** Return due → grace → overdue for a booking with a frozen return buffer (rentals_buffers_enabled). */
+/** Return due → grace → overdue for a booking with a frozen return buffer. */
 export function ReturnGraceNotice({ booking, timeZone, now }: Props) {
   const { t, i18n } = useTranslation();
   const { colors, typography, spacing, borderRadius } = useTheme();
