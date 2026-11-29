@@ -8860,6 +8860,7 @@
       },
       "removedByStore": "Cette boutique vous a retiré",
       "offerBadge": "Dédié · {{store}}",
+      "offerPriority": "Prioritaire",
       "payChip": "Rémunération standard",
       "daysLabel": "Jours",
       "cantTake": "Je ne peux pas la prendre",
@@ -9032,7 +9033,13 @@
     "a11yOn": "{{slot}}, activé",
     "a11yOff": "{{slot}}, désactivé",
     "saveError": "Enregistrement impossible. Veuillez réessayer.",
-    "loadError": "Impossible de charger vos créneaux préférés."
+    "loadError": "Impossible de charger vos créneaux préférés.",
+    "autoAssign": {
+      "title": "Me l'attribuer directement quand je suis le seul agent dédié",
+      "helper": "Si vous êtes le seul agent dédié pour un magasin et un créneau, les commandes planifiées vous sont attribuées directement au lieu d'arriver sous forme d'offre. Avec au moins deux agents dédiés, tout le monde reçoit une offre.",
+      "toastOn": "Attribution directe activée",
+      "toastOff": "Attribution directe désactivée"
+    }
   },
   "buyerProtection": {
     "badge": "Livraison confirmée par vous",

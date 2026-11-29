@@ -32,6 +32,10 @@ export interface SlotPreferencesState {
   loading: boolean;
   error: boolean;
   savingSlot: SlotKey | null;
+  /** Dedicated auto-assign setting (agent opt-in); false until loaded. */
+  autoAssign: boolean;
+  autoAssignSaving: boolean;
+  setAutoAssign: (on: boolean) => Promise<void>;
   pending: PendingSlotOff | null;
   message: string | null;
   setSlot: (slot: SlotKey, on: boolean) => Promise<void>;
@@ -50,6 +54,8 @@ export function useSlotPreferences(opts?: { onPaused?: (ids: string[]) => void }
   const [loading, setLoading] = useState(cached === null);
   const [error, setError] = useState(false);
   const [savingSlot, setSavingSlot] = useState<SlotKey | null>(null);
+  const [autoAssign, setAutoAssignValue] = useState(false);
+  const [autoAssignSaving, setAutoAssignSaving] = useState(false);
   const [pending, setPending] = useState<PendingSlotOff | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -66,6 +72,7 @@ export function useSlotPreferences(opts?: { onPaused?: (ids: string[]) => void }
     try {
       const res = await dedicatedAgentsService.getSlotPreferences();
       publish(res.preferences);
+      setAutoAssignValue(res.autoAssign === true);
       setError(false);
     } catch {
       setError(true);
@@ -115,6 +122,25 @@ export function useSlotPreferences(opts?: { onPaused?: (ids: string[]) => void }
     [onPaused, slotLabel, t]
   );
 
+  const setAutoAssign = useCallback(
+    async (on: boolean) => {
+      const before = autoAssign;
+      setAutoAssignValue(on);
+      setAutoAssignSaving(true);
+      try {
+        const res = await dedicatedAgentsService.updateSlotPreferences({ autoAssign: on });
+        setAutoAssignValue(res.autoAssign ?? on);
+        setMessage(t(on ? 'slotPrefs.autoAssign.toastOn' : 'slotPrefs.autoAssign.toastOff'));
+      } catch {
+        setAutoAssignValue(before);
+        setMessage(t('slotPrefs.saveError'));
+      } finally {
+        setAutoAssignSaving(false);
+      }
+    },
+    [autoAssign, t]
+  );
+
   const setSlot = useCallback((slot: SlotKey, on: boolean) => save(slot, on, false), [save]);
 
   const confirmPending = useCallback(async () => {
@@ -132,6 +158,9 @@ export function useSlotPreferences(opts?: { onPaused?: (ids: string[]) => void }
     loading,
     error,
     savingSlot,
+    autoAssign,
+    autoAssignSaving,
+    setAutoAssign,
     pending,
     message,
     setSlot,

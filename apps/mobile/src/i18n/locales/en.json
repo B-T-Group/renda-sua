@@ -8924,6 +8924,7 @@
       },
       "removedByStore": "This store removed you",
       "offerBadge": "Dedicated · {{store}}",
+      "offerPriority": "Priority",
       "payChip": "Standard pay",
       "daysLabel": "Days",
       "cantTake": "Can't take this",
@@ -9096,7 +9097,13 @@
     "a11yOn": "{{slot}}, on",
     "a11yOff": "{{slot}}, off",
     "saveError": "Couldn't save. Please try again.",
-    "loadError": "Couldn't load your preferred times."
+    "loadError": "Couldn't load your preferred times.",
+    "autoAssign": {
+      "title": "Assign me directly when I'm the only dedicated agent",
+      "helper": "If you're the only dedicated agent for a store and time, scheduled orders go straight to you instead of arriving as an offer. With two or more dedicated agents, everyone gets an offer.",
+      "toastOn": "Direct assignment turned on",
+      "toastOff": "Direct assignment turned off"
+    }
   },
   "buyerProtection": {
     "badge": "Delivery confirmed by you",

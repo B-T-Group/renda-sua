@@ -167,6 +167,7 @@ select_permissions:
         - pref_morning
         - pref_afternoon
         - pref_evening
+        - dedicated_auto_assign
       filter:
         user:
           id:

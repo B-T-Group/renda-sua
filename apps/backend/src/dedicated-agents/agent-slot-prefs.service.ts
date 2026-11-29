@@ -18,6 +18,7 @@ import {
 } from './agent-slot-prefs.queries';
 import {
   AGENT_SLOT_PREF_COLUMNS,
+  autoAssignFromRow,
   isScheduledBlind,
   slotPrefsFromRow,
   type AgentSlotPrefRow,
@@ -48,6 +49,8 @@ export interface SlotPrefsUpdateInput {
   morning?: unknown;
   afternoon?: unknown;
   evening?: unknown;
+  /** Agent setting: take scheduled orders directly when the only eligible dedicated agent. */
+  autoAssign?: unknown;
   /** AC-P3/P4: the client re-sends with true after the agent confirmed "Turn off and pause". */
   confirmPause?: unknown;
 }
@@ -83,10 +86,10 @@ export class AgentSlotPrefsService {
     @Optional() private readonly siteEventsService?: SiteEventsService
   ) {}
 
-  async get(userId: string): Promise<{ preferences: AgentSlotPrefs; allOff: boolean }> {
+  async get(userId: string): Promise<{ preferences: AgentSlotPrefs; allOff: boolean; autoAssign: boolean }> {
     const agent = await this.requireAgent(userId);
     const preferences = slotPrefsFromRow(agent);
-    return { preferences, allOff: isScheduledBlind(preferences) };
+    return { preferences, allOff: isScheduledBlind(preferences), autoAssign: autoAssignFromRow(agent) };
   }
 
   /**
@@ -94,9 +97,11 @@ export class AgentSlotPrefsService {
    * ≥1 active dedicated assignment needs `confirmPause: true`; without it nothing
    * is written and a 409 `slot_has_dedicated_assignments` lists the stores, so
    * "Keep on" (no second call) leaves the toggle ON (AC-P4). Idempotent.
+   * `autoAssign` (boolean) can be sent alone or with slot changes.
    */
   async update(userId: string, input: SlotPrefsUpdateInput) {
-    const changes = parseChanges(input);
+    const autoAssign = parseAutoAssign(input);
+    const changes = parseChanges(input, autoAssign !== undefined);
     const confirmPause = input?.confirmPause === true;
     const agent = await this.requireAgent(userId);
     const before = slotPrefsFromRow(agent);
@@ -104,7 +109,13 @@ export class AgentSlotPrefsService {
     const turningOff = DEDICATED_SLOT_KEYS.filter((k) => before[k] && !after[k]);
     const turningOn = DEDICATED_SLOT_KEYS.filter((k) => !before[k] && after[k]);
     if (turningOff.length === 0 && turningOn.length === 0) {
-      return { preferences: before, allOff: isScheduledBlind(before), pausedAssignmentIds: [] as string[] };
+      const saved = await this.saveAutoAssignOnly(agent, autoAssign);
+      return {
+        preferences: before,
+        allOff: isScheduledBlind(before),
+        autoAssign: saved,
+        pausedAssignmentIds: [] as string[],
+      };
     }
 
     const affected = turningOff.length > 0 ? await this.activeAssignmentsIn(agent.id, turningOff) : [];
@@ -126,6 +137,7 @@ export class AgentSlotPrefsService {
 
     const prefs: Record<string, boolean> = {};
     for (const k of [...turningOff, ...turningOn]) prefs[AGENT_SLOT_PREF_COLUMNS[k]] = after[k];
+    if (autoAssign !== undefined) prefs.dedicated_auto_assign = autoAssign;
     const withPauses = turningOff.length > 0;
     const res = await runAssignmentWrite(() =>
       this.hasuraSystemService.executeMutation<{
@@ -188,7 +200,25 @@ export class AgentSlotPrefsService {
     if (allOff !== isScheduledBlind(before)) {
       emitServerSiteEvent(this.siteEventsService, 'pref_slot.all_off_state', { agentId: agent.id, allOff });
     }
-    return { preferences: saved, allOff, pausedAssignmentIds: paused.map((p) => p.id) };
+    return {
+      preferences: saved,
+      allOff,
+      autoAssign: autoAssign ?? autoAssignFromRow(agent),
+      pausedAssignmentIds: paused.map((p) => p.id),
+    };
+  }
+
+  /** Auto-assign toggled without a slot change: one agent-row write, none when unchanged. */
+  private async saveAutoAssignOnly(agent: AgentPrefsRow, autoAssign: boolean | undefined): Promise<boolean> {
+    const current = autoAssignFromRow(agent);
+    if (autoAssign === undefined || autoAssign === current) return current;
+    await runAssignmentWrite(() =>
+      this.hasuraSystemService.executeMutation(saveSlotPrefsMutation(false), {
+        agentId: agent.id,
+        prefs: { dedicated_auto_assign: autoAssign },
+      })
+    );
+    return autoAssign;
   }
 
   /**
@@ -290,8 +320,24 @@ const RESUME_MESSAGES: Record<ResumeRefusal, string> = {
   commercial_focus: 'Switch to delivery focus to resume',
 };
 
-/** Body -> per-slot booleans. Unknown keys ignored; a present non-boolean is a 400; at least one slot required. */
-export function parseChanges(input: SlotPrefsUpdateInput | null | undefined): Partial<AgentSlotPrefs> {
+/** Body -> auto-assign preference. Absent -> undefined; a present non-boolean is a 400. */
+export function parseAutoAssign(input: SlotPrefsUpdateInput | null | undefined): boolean | undefined {
+  const v = input?.autoAssign;
+  if (v === undefined) return undefined;
+  if (typeof v !== 'boolean') {
+    throw new BadRequestException({ code: 'invalid_slot_pref', message: 'autoAssign must be a boolean' });
+  }
+  return v;
+}
+
+/**
+ * Body -> per-slot booleans. Unknown keys ignored; a present non-boolean is a 400; at least
+ * one slot is required unless the body only changes `autoAssign` (`allowEmpty`).
+ */
+export function parseChanges(
+  input: SlotPrefsUpdateInput | null | undefined,
+  allowEmpty = false
+): Partial<AgentSlotPrefs> {
   const out: Partial<AgentSlotPrefs> = {};
   for (const k of DEDICATED_SLOT_KEYS) {
     const v = input?.[k];
@@ -301,7 +347,7 @@ export function parseChanges(input: SlotPrefsUpdateInput | null | undefined): Pa
     }
     out[k] = v;
   }
-  if (Object.keys(out).length === 0) {
+  if (Object.keys(out).length === 0 && !allowEmpty) {
     throw new BadRequestException({
       code: 'invalid_slot_pref',
       message: `Send at least one of ${DEDICATED_SLOT_KEYS.join(', ')}`,

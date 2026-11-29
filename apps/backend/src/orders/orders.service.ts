@@ -2230,8 +2230,8 @@ export class OrdersService {
 
   /**
    * Designated agent first: offer the order to its designated agent(s) now, valid
-   * until the gate. Out of scope (flag off, not covered, gate open) -> the legacy
-   * soft heads-up, which designated-first retires when it applies. Never throws.
+   * until the gate. Out of scope (dedicated agents off, unconfirmed window, gate open)
+   * -> the legacy soft heads-up, which designated-first retires when it applies. Never throws.
    */
   private async offerDesignatedOrHeadsUp(orderId: string): Promise<void> {
     try {

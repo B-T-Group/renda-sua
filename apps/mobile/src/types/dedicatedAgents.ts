@@ -148,10 +148,13 @@ export interface SlotPreferencesResponse {
   success?: boolean;
   preferences: SlotPreferences;
   allOff: boolean;
+  /** Agent setting: assign scheduled orders to me directly when I'm the only dedicated agent. */
+  autoAssign?: boolean;
   pausedAssignmentIds?: string[];
 }
 
 export interface UpdateSlotPreferencesRequest extends Partial<SlotPreferences> {
+  autoAssign?: boolean;
   confirmPause?: boolean;
 }
 
