@@ -63,19 +63,31 @@ describe('rental buffer push copy (en/fr)', () => {
     expect(buildRentalPickupClosingPush({ rentalItemName: item, deadline: '16:00', forBusiness: true, preferredLanguage: 'fr' }).title).toBe(
       'Fin du créneau de retrait proche'
     );
-    expect(buildRentalPastGracePush({ rentalItemName: item, forBusiness: false, preferredLanguage: 'fr' })).toEqual({
+    expect(buildRentalPastGracePush({ rentalItemName: item, forBusiness: false, preferredLanguage: 'fr', lateFees: true })).toEqual({
       title: 'Location en retard',
       body: `Le délai de grâce pour ${item} est terminé. Des frais horaires s’appliquent jusqu’au retour.`,
     });
+    expect(buildRentalPastGracePush({ rentalItemName: item, forBusiness: false }).body).toBe(
+      `The return time for ${item} has passed. Please return it as soon as you can.`
+    );
+    expect(buildRentalPastGracePush({ rentalItemName: item, forBusiness: false, preferredLanguage: 'fr' }).body).toBe(
+      `Le délai de retour de ${item} est dépassé. Retournez l’article dès que possible.`
+    );
     expect(buildRentalPastGracePush({ rentalItemName: item, forBusiness: true }).body).toBe(
       `${item} has passed its return grace period and has not been reported returned.`
     );
   });
 
   it('period ended copy names the grace end for the renter only', () => {
-    expect(buildRentalPeriodEndedPush({ rentalItemName: item, forBusiness: false, graceEnd: '20:00' }).body).toBe(
+    expect(buildRentalPeriodEndedPush({ rentalItemName: item, forBusiness: false, graceEnd: '20:00', lateFees: true }).body).toBe(
       `The rental period for ${item} has ended. Return it by 20:00 to avoid late fees.`
     );
+    expect(buildRentalPeriodEndedPush({ rentalItemName: item, forBusiness: false, graceEnd: '20:00' }).body).toBe(
+      `The rental period for ${item} has ended. Please return it by 20:00.`
+    );
+    expect(
+      buildRentalPeriodEndedPush({ rentalItemName: item, forBusiness: false, graceEnd: '20:00', preferredLanguage: 'fr' }).body
+    ).toBe(`La période de location de ${item} est terminée. Retournez l’article avant 20:00.`);
     expect(buildRentalPeriodEndedPush({ rentalItemName: item, forBusiness: true, graceEnd: '20:00' }).body).toBe(
       `The rental period for ${item} has ended. Confirm the return.`
     );

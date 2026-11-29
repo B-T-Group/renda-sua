@@ -22,7 +22,7 @@ import {
 } from './rental-request-expiry';
 import { earliestRequestStartIso, effectiveRespondBy, type RentalRespondWindow } from './rental-respond-by';
 import { RentalBufferNoticesService, graceEndAt, pickupDeadlineNotice } from './rental-buffer-notices.service';
-import { hasFrozenBuffers, keptReservationFee } from './rental-buffers.policy';
+import { bookingHourlyRate, hasFrozenBuffers, keptReservationFee, lateFeesApply } from './rental-buffers.policy';
 import { rentalNoticeZone } from '../notifications/rental-push.messages';
 import { RentalsService } from './rentals.service';
 import * as Q from './rentals-queries';
@@ -121,7 +121,7 @@ export class RentalsCronService {
     }
   }
 
-  /** rentals_buffers_enabled bookings: pickup closing in 30 min, return grace ended. */
+  /** Pickup closing in 30 min, return grace ended. */
   @Cron(CronExpression.EVERY_5_MINUTES)
   async handleRentalBufferNotices(): Promise<void> {
     if (!this.bufferNotices) return;
@@ -302,6 +302,10 @@ export class RentalsCronService {
     // A flagged check left unfixed at 23:59 on the start day cancels and refunds (mockup 07).
     const flagged = booking.pickup_inspection_pending ? await this.rentalsService.pickupCheckFlagged(bookingId) : false;
     if (!this.rentalsService.unpaidReservationDue(booking, new Date(), flagged)) return false;
+    // Late previous renter: wait while the unit is out; refund-cancel once the window is over.
+    const hold = await this.rentalsService.unitHold(booking);
+    if (hold === 'wait') return false;
+    const itemNotReturned = hold === 'unavailable';
     const won = await casUpdateRentalBooking(
       this.hasuraSystemService,
       bookingId,
@@ -313,17 +317,29 @@ export class RentalsCronService {
       }
     );
     if (!won) return false;
-    const fee = await this.settleExpiredFee(booking);
+    const fee = await this.settleExpiredFee(booking, itemNotReturned);
+    if (itemNotReturned) {
+      await this.logHistory(
+        bookingId,
+        'cancelled',
+        'reserved',
+        null,
+        'system',
+        'Reservation cancelled: the item was not returned from the earlier rental before this booking ended (everything refunded)'
+      );
+      await this.rentalsService.notifyItemNotReturned(booking);
+      return true;
+    }
     await this.logHistory(bookingId, 'cancelled', 'reserved', null, 'system', reservedExpiryNote(booking, fee, flagged));
     await this.notifyReservationExpired(booking, fee === 'forfeit', !flagged && !!booking.pickup_deadline_at);
     return true;
   }
 
   /** Unpaid by the end of the start day: the fee is kept, unless a flag was left unresolved. */
-  private async settleExpiredFee(booking: any): Promise<'refund' | 'forfeit' | 'none'> {
+  private async settleExpiredFee(booking: any, itemNotReturned = false): Promise<'refund' | 'forfeit' | 'none'> {
     if (!this.rentalsService?.settleReservationFeeAfterExpiry) return 'none';
     try {
-      return await this.rentalsService.settleReservationFeeAfterExpiry(booking);
+      return await this.rentalsService.settleReservationFeeAfterExpiry(booking, itemNotReturned);
     } catch (error) {
       await casUpdateRentalBooking(this.hasuraSystemService, booking.id, ['cancelled'], {
         status: 'reserved',
@@ -713,12 +729,12 @@ function reservedExpiryNote(booking: any, fee: 'refund' | 'forfeit' | 'none', fl
 }
 
 /** Period-ended copy names the grace end when the booking froze a non-zero return buffer. */
-function periodEndedGrace(booking: any): { graceEndsAt?: string; timeZone?: string | null } {
+function periodEndedGrace(booking: any): { graceEndsAt?: string; timeZone?: string | null; lateFees?: boolean } {
   if (!hasFrozenBuffers(booking) || !(Number(booking.return_buffer_hours) > 0)) return {};
   const end = graceEndAt(booking);
   if (!end) return {};
   const country = resolveItemCountry(booking?.rental_location_listing?.business_location?.address?.country);
-  return { graceEndsAt: end.toISOString(), timeZone: rentalNoticeZone(country) };
+  return { graceEndsAt: end.toISOString(), timeZone: rentalNoticeZone(country), lateFees: lateFeesApply(bookingHourlyRate(booking)) };
 }
 
 /**

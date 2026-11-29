@@ -92,6 +92,12 @@ describe('rental buffers notices migration', () => {
     expect(upSql).toMatch(/'RENTAL_PICKUP_CLOSING'[\s\S]*'RENTAL_PAST_GRACE'[\s\S]*ON CONFLICT \(id\) DO NOTHING/);
   });
 
+  it('adds the push-back trigger and down drops it before the columns', () => {
+    expect(upSql).toMatch(/CREATE TRIGGER rental_push_back_pickup_deadlines\s+AFTER UPDATE OF status ON public\.rental_bookings/);
+    expect(upSql).not.toContain('buffers_enabled');
+    expect(downSql.indexOf('DROP TRIGGER IF EXISTS rental_push_back_pickup_deadlines')).toBeLessThan(downSql.indexOf('DROP COLUMN'));
+  });
+
   it('down removes the message types before the columns', () => {
     expect(downSql.indexOf('DELETE FROM public.message_types')).toBeLessThan(downSql.indexOf('DROP COLUMN'));
   });

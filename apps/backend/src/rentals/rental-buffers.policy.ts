@@ -109,7 +109,7 @@ export function listingBufferFields(dto: ListingBufferFields): ListingBufferFiel
 
 const HOUR_MS = 3_600_000;
 
-/** Values were frozen at accept while rentals_buffers_enabled was on. */
+/** Values were frozen at accept (every booking made after the buffers migration). */
 export function hasFrozenBuffers(booking: { pickup_window_hours?: number | null } | null | undefined): boolean {
   return booking?.pickup_window_hours != null;
 }
@@ -125,11 +125,21 @@ export function overtimeHoursPastGrace(returnedMs: number, dueMs: number, buffer
   return Number.isFinite(late) ? Math.max(0, Math.ceil(late / HOUR_MS)) : 0;
 }
 
-/** Daily-only listings bill overtime at a twelfth of the day rate, for frozen bookings only. */
-export function overtimeHourlyRate(hourly: number, perDay: number | null | undefined, frozen: boolean): number {
-  if (hourly > 0 || !frozen) return hourly;
-  const day = Number(perDay) || 0;
-  return day > 0 ? Math.round(day / 12) : 0;
+/** Hourly rate that overtime bills at: the pricing snapshot first, else the listing's hourly price. */
+export function bookingHourlyRate(booking: any): number {
+  const snap = booking?.rental_pricing_snapshot;
+  const hourlyLine = (snap?.lines ?? []).find((l: any) => l?.kind === 'hourly');
+  const fromSnapshot = Number(hourlyLine?.ratePerHour) || Number(snap?.ratePerHour);
+  if (Number.isFinite(fromSnapshot) && fromSnapshot > 0) return fromSnapshot;
+  return Math.max(0, Number(booking?.rental_location_listing?.base_price_per_hour) || 0);
+}
+
+/**
+ * Late fees are hourly only: a daily-only listing (no hourly rate) never bills
+ * overtime, so no late-fee wording may be shown for it.
+ */
+export function lateFeesApply(hourlyRate: number | null | undefined): boolean {
+  return Number(hourlyRate) > 0;
 }
 
 export interface KeptReservationFee {

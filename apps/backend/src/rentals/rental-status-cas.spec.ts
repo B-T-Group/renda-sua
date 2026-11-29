@@ -206,7 +206,10 @@ describe('rental cron compare-and-set', () => {
       }),
     };
     cron.notifyReservationExpired = jest.fn();
-    cron.rentalsService = { unpaidReservationDue: jest.fn().mockReturnValue(true) };
+    cron.rentalsService = {
+      unpaidReservationDue: jest.fn().mockReturnValue(true),
+      unitHold: jest.fn().mockResolvedValue('free'),
+    };
     await cron.expireOneReservedBooking('b1');
     expect(cron.hasuraSystemService.executeMutation).toHaveBeenCalled();
     expect(cron.logHistory).not.toHaveBeenCalled();
