@@ -1,5 +1,6 @@
 import {
   countApplicableDedicatedOpenings,
+  groupAssignmentsByStore,
   groupDedicatedHomeStores,
   resolveBusinessesHubTab,
   sortDedicatedSlotKeys,
@@ -59,6 +60,21 @@ describe('sortDedicatedSlotKeys', () => {
       'morning',
       'afternoon',
       'evening',
+    ]);
+  });
+});
+
+describe('groupAssignmentsByStore', () => {
+  it('groups live assignments by store and orders slots', () => {
+    const rows = groupAssignmentsByStore([
+      a({ assignmentId: 'e', slotKey: 'evening' }),
+      a({ assignmentId: 'm', slotKey: 'morning' }),
+      a({ assignmentId: 'x', locationId: 'l2', storeName: 'A', slotKey: 'afternoon' }),
+      a({ assignmentId: 'gone', locationId: 'l3', storeName: 'C', status: 'removed' }),
+    ]);
+    expect(rows.map((s) => [s.storeName, s.assignments.map((x) => x.slotKey)])).toEqual([
+      ['A', ['afternoon']],
+      ['B', ['morning', 'evening']],
     ]);
   });
 });

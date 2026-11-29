@@ -192,6 +192,15 @@ export class DedicatedAgentsService {
     );
   }
 
+  async leaveStore(
+    locationId: string
+  ): Promise<{ success: true; assignments: unknown[]; reassignedOrderIds: string[] }> {
+    return api.post<{ success: true; assignments: unknown[]; reassignedOrderIds: string[] }>(
+      `/agents/me/dedicated-locations/${locationId}/leave`,
+      {}
+    );
+  }
+
   // #594 addendum: preferred delivery slots. PATCH turning a slot off with active
   // dedicated assignments throws 409 slot_has_dedicated_assignments (see
   // utils/slotPrefs#parseSlotOffConflict) until resent with confirmPause: true.

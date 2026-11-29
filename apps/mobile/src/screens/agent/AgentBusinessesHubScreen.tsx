@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { SegmentedButtons, Text } from 'react-native-paper';
+import { Button, SegmentedButtons, Snackbar, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -22,6 +22,8 @@ import {
 } from '../../utils/dedicatedStoresHome';
 import { useAgentFocus } from '../../hooks/useAgentFocus';
 import { spacing } from '../../theme/spacing';
+import { useLeaveDedicatedStore } from '../../hooks/useLeaveDedicatedStore';
+import LeaveStoreSheet from '../../components/dedicated/LeaveStoreSheet';
 
 type Props = NativeStackScreenProps<AgentRootStackParamList, 'AgentBusinessesHub'>;
 type Tab = BusinessesHubTab;
@@ -38,6 +40,7 @@ export default function AgentBusinessesHubScreen({ route, navigation }: Props) {
   const [openingCount, setOpeningCount] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
+
   useEffect(() => {
     const next = route.params?.tab;
     if (next === 'dedicated' || next === 'referred') setTab(next);
@@ -51,6 +54,8 @@ export default function AgentBusinessesHubScreen({ route, navigation }: Props) {
       setStores([]);
     }
   }, []);
+
+  const leave = useLeaveDedicatedStore(loadStores);
 
   const loadOpeningCount = useCallback(async () => {
     try {
@@ -122,10 +127,20 @@ export default function AgentBusinessesHubScreen({ route, navigation }: Props) {
             stores={stores}
             openingCount={openingCount}
             onOpenHub={(segment) => navigation.navigate('DedicatedHub', { segment })}
+            onLeaveStore={(store) => leave.openConfirm(store.locationId, store.storeName, store.slotKeys)}
           />
         ) : null}
         {tab === 'referred' && showCommercial ? <AgentBusinessReferralContent /> : null}
       </ScrollView>
+      <LeaveStoreSheet
+        sheet={leave.sheet}
+        submitting={leave.submitting}
+        onClose={leave.close}
+        onConfirm={() => void leave.confirm()}
+      />
+      <Snackbar visible={!!leave.snack} onDismiss={() => leave.setSnack(null)} duration={3000}>
+        {leave.snack}
+      </Snackbar>
     </View>
   );
 }
@@ -134,10 +149,12 @@ function DedicatedTab({
   stores,
   openingCount,
   onOpenHub,
+  onLeaveStore,
 }: {
   stores: DedicatedHomeStore[];
   openingCount: number | null;
   onOpenHub: (segment: HubSegment) => void;
+  onLeaveStore: (store: DedicatedHomeStore) => void;
 }) {
   const { t } = useTranslation();
   const { colors, borderRadius } = useTheme();
@@ -167,7 +184,9 @@ function DedicatedTab({
           )}
         </Text>
       ) : (
-        stores.map((store) => <StoreRow key={store.locationId} store={store} />)
+        stores.map((store) => (
+          <StoreRow key={store.locationId} store={store} onLeave={() => onLeaveStore(store)} />
+        ))
       )}
       <HubActionCard
         testID="businesses-hub-openings"
@@ -312,15 +331,26 @@ function HubActionCard({
   );
 }
 
-function StoreRow({ store }: { store: DedicatedHomeStore }) {
+function StoreRow({ store, onLeave }: { store: DedicatedHomeStore; onLeave: () => void }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const slots = sortDedicatedSlotKeys(store.slotKeys);
   return (
     <View style={[styles.store, { borderBottomColor: colors.divider }]}>
-      <Text variant="titleSmall" style={{ color: colors.text.primary, fontWeight: '600' }}>
-        {store.storeName}
-      </Text>
+      <View style={styles.storeHeader}>
+        <Text variant="titleSmall" style={{ color: colors.text.primary, fontWeight: '600', flex: 1 }}>
+          {store.storeName}
+        </Text>
+        <Button
+          testID={`leave-store-${store.locationId}`}
+          mode="text"
+          compact
+          textColor={colors.error.main}
+          onPress={onLeave}
+        >
+          {t('dedicatedAgents.agent.leaveStore', 'Leave this store')}
+        </Button>
+      </View>
       <View style={styles.chips}>
         {store.paused ? (
           <StatusPill
@@ -352,6 +382,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  storeHeader: { flexDirection: 'row', alignItems: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   explainer: {
     borderWidth: StyleSheet.hairlineWidth,

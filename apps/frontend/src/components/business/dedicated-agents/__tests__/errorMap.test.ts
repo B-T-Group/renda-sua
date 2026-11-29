@@ -19,6 +19,8 @@ describe('Dedicated Agents Error Map', () => {
     'slot_disabled',
     'assignment_removed',
     'assignment_changed',
+    'orders_in_progress',
+    'leave_failed',
     'slot_has_dedicated_agents',
     'pickup_time_outside_slot',
     'invalid_headcount',

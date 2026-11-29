@@ -19,6 +19,14 @@ function buildPaperTheme(base: typeof MD3LightTheme, palette: ThemeColors) {
       onPrimaryContainer: palette.primary.dark,
       secondary: palette.secondary.main,
       onSecondary: palette.secondary.contrast,
+      // SegmentedButtons use secondaryContainer for the selected segment.
+      // Keep it on the brand blue tint so MD3's default purple never shows.
+      secondaryContainer: palette.primaryTint,
+      onSecondaryContainer: palette.primary.dark,
+      tertiary: palette.info.main,
+      onTertiary: palette.onDark,
+      tertiaryContainer: palette.infoTint,
+      onTertiaryContainer: palette.info.dark,
       error: palette.error.main,
       onError: palette.onDark,
       background: palette.pageBackground,

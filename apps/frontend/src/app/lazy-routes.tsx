@@ -344,6 +344,9 @@ export const AgentDashboard = lazy(() =>
 export const AgentDesignatedPage = lazy(() =>
   import('../components/pages/AgentDesignatedPage')
 );
+export const AgentDedicatedAssignmentsPage = lazy(() =>
+  import('../components/pages/AgentDedicatedAssignmentsPage')
+);
 export const AgentAgreementPage = lazy(() =>
   import('../components/pages/AgentAgreementPage')
 );
