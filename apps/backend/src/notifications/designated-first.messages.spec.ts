@@ -1,4 +1,5 @@
 import {
+  buildDesignatedAutoAssignedMessage,
   buildDesignatedEarlyOfferMessage,
   buildDesignatedLateReleaseMessage,
   buildDesignatedOpenOfferReminderMessage,
@@ -56,5 +57,17 @@ describe('designated-first messages (EN/FR)', () => {
 
   it('formats the window', () => {
     expect(designatedWindowLabel('09:00:00', '11:00:00')).toContain('09:00');
+  });
+
+  it('auto-assigned shows order, store, date and window in EN and FR', () => {
+    const base = { orderNumber: '86354214', businessName: 'ACEGUARD', date: '2026-11-10', window: '09:00-11:00' };
+    const en = buildDesignatedAutoAssignedMessage({ ...base, preferredLanguage: 'en' });
+    expect(en.title).toBe('Delivery assigned');
+    expect(en.body).toContain('86354214');
+    expect(en.body).toContain('ACEGUARD');
+    expect(en.body).toContain('09:00-11:00');
+    const fr = buildDesignatedAutoAssignedMessage({ ...base, preferredLanguage: 'fr' });
+    expect(fr.title).toBe('Livraison attribuée');
+    expect(fr.body).toContain('vous est attribuée');
   });
 });

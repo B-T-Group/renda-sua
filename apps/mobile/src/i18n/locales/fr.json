@@ -5304,6 +5304,8 @@
       "sectionCompleted": "Livrées",
       "sectionCancelled": "Annulées",
       "deliveryEarnings": "Frais de Livraison",
+      "unknownLocation": "Lieu inconnu",
+      "locationOrderCount": "{{count}} commandes",
       "earningsOpportunity": "Gagnez avec cette livraison",
       "canClaim": "Réclamez cette commande et gagnez {{deliveryFee}} pour la livraison.",
       "assignedToOther": "Cette commande a été réclamée par un autre agent et n'est plus disponible.",

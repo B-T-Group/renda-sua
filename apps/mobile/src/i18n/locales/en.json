@@ -5397,6 +5397,8 @@
       "sectionCompleted": "Delivered",
       "sectionCancelled": "Cancelled",
       "deliveryEarnings": "Delivery Fee",
+      "unknownLocation": "Unknown location",
+      "locationOrderCount": "{{count}} orders",
       "earningsOpportunity": "Earn from this delivery",
       "canClaim": "Claim this order and earn {{deliveryFee}} for the delivery.",
       "assignedToOther": "This order has been claimed by another agent and is no longer available.",

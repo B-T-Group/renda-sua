@@ -29,7 +29,7 @@ export function buildDedicatedClaimAtCapacityMessage(params: {
   };
 }
 
-/** Agent: the dispatch gate assigned this order to them as the slot's only eligible internal agent. */
+/** Agent: this order was assigned to them as the slot's only eligible dedicated agent. */
 export function buildDedicatedAutoAssignedMessage(params: {
   orderNumber: string;
   storeName: string;
