@@ -283,6 +283,8 @@ select_permissions:
         - accepting_orders
         - paused_until
         - auto_decline_rolling_30d
+        - rental_pickup_window_hours
+        - rental_return_buffer_hours
       filter:
         user:
           id:

@@ -6,6 +6,7 @@ import {
   IsString,
   IsUUID,
 } from 'class-validator';
+import { RentalDefaultBufferHoursDto } from '../../rentals/dto/rental-buffer-hours.dto';
 
 export const BUSINESS_LOCATION_TYPES = [
   'store',
@@ -23,7 +24,7 @@ export const BUSINESS_LOCATION_TYPES = [
  * `BusinessItemsService.updateBusinessLocation` enforces the same allow-list again.
  * Address changes go through the addresses API.
  */
-export class UpdateBusinessLocationDto {
+export class UpdateBusinessLocationDto extends RentalDefaultBufferHoursDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
@@ -103,4 +104,6 @@ export const UPDATABLE_BUSINESS_LOCATION_FIELDS = [
   'auto_withdraw_commissions',
   'logo_url',
   'pay_at_confirm',
+  'rental_pickup_window_hours',
+  'rental_return_buffer_hours',
 ] as const satisfies ReadonlyArray<keyof UpdateBusinessLocationDto>;

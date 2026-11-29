@@ -58,6 +58,7 @@ export const DEDICATED_SLOT_ASSIGNMENTS_QUERY = `
         is_internal
         status
         focus
+        dedicated_auto_assign
         pref_morning
         pref_afternoon
         pref_evening

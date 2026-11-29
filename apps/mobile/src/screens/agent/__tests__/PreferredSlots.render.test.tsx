@@ -85,6 +85,23 @@ describe('Settings → Availability', () => {
     expect(screen.queryByText('Turn off Afternoon?')).toBeNull();
   });
 
+  it('saves the auto-assign opt-in alone, and rolls it back on failure', async () => {
+    service.getSlotPreferences.mockResolvedValue({ ...prefs(true, true, true), autoAssign: false });
+    service.updateSlotPreferences
+      .mockResolvedValueOnce({ ...prefs(true, true, true), autoAssign: true, pausedAssignmentIds: [] })
+      .mockRejectedValueOnce(new Error('offline'));
+    await render(<AgentAvailabilityScreen />);
+    const toggle = await screen.findByTestId('auto-assign-toggle');
+    expect(toggle.props.value).toBe(false);
+    await fireEvent(toggle, 'valueChange', true);
+    await waitFor(() => expect(service.updateSlotPreferences).toHaveBeenCalledWith({ autoAssign: true }));
+    expect(await screen.findByText('Direct assignment turned on')).toBeTruthy();
+    expect(screen.getByTestId('auto-assign-toggle').props.value).toBe(true);
+    await fireEvent(screen.getByTestId('auto-assign-toggle'), 'valueChange', false);
+    expect(await screen.findByText("Couldn't save. Please try again.")).toBeTruthy();
+    expect(screen.getByTestId('auto-assign-toggle').props.value).toBe(true);
+  });
+
   it('shows the all-off banner', async () => {
     service.getSlotPreferences.mockResolvedValue(prefs(false, false, false));
     await render(<AgentAvailabilityScreen />);

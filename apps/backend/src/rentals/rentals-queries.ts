@@ -444,7 +444,10 @@ export const LIST_TAKEN_RENTAL_BOOKING_WINDOWS = `
     ) {
       start_at
       end_at
+      blocked_end_at
       rental_booking {
+        id
+        status
         units_booked
       }
     }
@@ -462,7 +465,7 @@ export const LIST_OVERLAPPING_BOOKING_WINDOWS = `
     rental_booking_windows(
       where: {
         start_at: { _lt: $end }
-        end_at: { _gt: $start }
+        blocked_end_at: { _gt: $start }
         rental_booking: {
           rental_location_listing_id: { _eq: $listingId }
           _or: [
@@ -479,8 +482,10 @@ export const LIST_OVERLAPPING_BOOKING_WINDOWS = `
     ) {
       start_at
       end_at
+      blocked_end_at
       rental_booking {
         id
+        status
         units_booked
       }
     }
@@ -494,7 +499,7 @@ export const LIST_COMMITTED_RENTAL_BOOKING_WINDOWS_FOR_LISTING = `
   ) {
     rental_booking_windows(
       where: {
-        end_at: { _gt: $now }
+        blocked_end_at: { _gt: $now }
         rental_booking: {
           rental_location_listing_id: { _eq: $listingId }
           _or: [
@@ -511,7 +516,10 @@ export const LIST_COMMITTED_RENTAL_BOOKING_WINDOWS_FOR_LISTING = `
     ) {
       start_at
       end_at
+      blocked_end_at
       rental_booking {
+        id
+        status
         units_booked
       }
     }
@@ -601,6 +609,9 @@ export const GET_RENTAL_BOOKING_FULL = `
       reservation_fee_settled_at
       actual_start_at
       return_due_at
+      pickup_window_hours
+      pickup_deadline_at
+      return_buffer_hours
       actual_end_at
       renter_reported_returned_at
       pickup_inspection_pending
@@ -621,7 +632,9 @@ export const GET_RENTAL_BOOKING_FULL = `
       business { id user_id name }
       rental_location_listing {
         business_location_id
+        units_available
         base_price_per_hour
+        base_price_per_day
         rental_item { name }
         business_location { address { country } }
       }
@@ -660,6 +673,9 @@ export const GET_RENTAL_BOOKING_DETAIL_FOR_VIEWER = `
       reservation_fee_settled_at
       actual_start_at
       return_due_at
+      pickup_window_hours
+      pickup_deadline_at
+      return_buffer_hours
       actual_end_at
       renter_reported_returned_at
       renter_return_escalated_at
@@ -748,6 +764,9 @@ export const GET_RENTAL_BOOKING_FULL_BY_BOOKING_NUMBER = `
       condition_declined_at
       actual_start_at
       return_due_at
+      pickup_window_hours
+      pickup_deadline_at
+      return_buffer_hours
       actual_end_at
       rental_pricing_snapshot
       rental_start_pin_hash
@@ -1036,7 +1055,8 @@ export const LIST_HELD_WINDOWS_FOR_LISTINGS = `
     ) {
       start_at
       end_at
-      rental_booking { rental_location_listing_id units_booked }
+      blocked_end_at
+      rental_booking { id status rental_location_listing_id units_booked }
     }
   }
 `;
@@ -1169,6 +1189,8 @@ export const GET_BUSINESS_RENTAL_ITEM_DETAIL = `
         min_rental_hours
         max_rental_hours
         units_available
+        pickup_window_hours
+        return_buffer_hours
         is_active
         deleted_at
         moderation_status
@@ -1343,6 +1365,9 @@ export const GET_CLIENT_RENTAL_REQUESTS = `
         status
         end_at
         return_due_at
+        pickup_window_hours
+        pickup_deadline_at
+        return_buffer_hours
         contract_expires_at
         payment_timing
         payment_status
@@ -1365,6 +1390,9 @@ export const GET_CLIENT_RENTAL_BOOKINGS = `
       start_at
       end_at
       return_due_at
+      pickup_window_hours
+      pickup_deadline_at
+      return_buffer_hours
       total_amount
       currency
       units_booked
@@ -1536,6 +1564,9 @@ export const GET_BUSINESS_RENTAL_REQUESTS = `
         end_at
         actual_start_at
         return_due_at
+        pickup_window_hours
+        pickup_deadline_at
+        return_buffer_hours
         payment_timing
         payment_status
         total_amount
@@ -1606,6 +1637,12 @@ export const GET_BUSINESS_RENTAL_SCHEDULE = `
       status
       start_at
       end_at
+      actual_start_at
+      return_due_at
+      pickup_window_hours
+      pickup_deadline_at
+      return_buffer_hours
+      renter_reported_returned_at
       total_amount
       currency
       rental_location_listing {
@@ -1613,6 +1650,9 @@ export const GET_BUSINESS_RENTAL_SCHEDULE = `
         business_location {
           id
           name
+          address {
+            country
+          }
         }
         rental_item {
           id
@@ -1685,7 +1725,7 @@ export const LIST_RENTAL_NO_SHOWS = `
       where: {
         status: { _eq: confirmed }
         actual_start_at: { _is_null: true }
-        end_at: { _lte: $now }
+        _or: [{ end_at: { _lte: $now } }, { pickup_deadline_at: { _lte: $now } }]
       }
     ) {
       id

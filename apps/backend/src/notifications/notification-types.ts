@@ -72,6 +72,11 @@ export interface RentalPeriodEndedEmailPayload {
   endAt: string;
   clientUserId: string;
   businessUserId: string;
+  /** End of the penalty-free return grace (listing wall clock), when the booking has one. */
+  graceEndsAt?: string | null;
+  /** The listing has an hourly rate, so late fees follow the grace. */
+  lateFees?: boolean;
+  timeZone?: string | null;
 }
 
 export interface RentalListingModerationEmailPayload {

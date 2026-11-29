@@ -50,6 +50,7 @@ import {
   type BusinessActionQueue,
   type RentalModerationFilter,
 } from '../../utils/rentals';
+import { RentalBufferRulesEntry } from '../../components/business/rentals/RentalBufferRulesSheet';
 
 type Tab = 'catalog' | 'requests' | 'schedule';
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
@@ -312,6 +313,7 @@ export default function BusinessRentalsStudioScreen() {
   const catalogListHeader = (
     <View style={{ marginBottom: spacing.sm, gap: spacing.sm }}>
       {moderationBanner}
+      <RentalBufferRulesEntry />
       <Searchbar
         placeholder={t('business.rentals.catalog.searchPlaceholder', 'Search rentals')}
         value={searchDraft}

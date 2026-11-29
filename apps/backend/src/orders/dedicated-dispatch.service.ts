@@ -10,7 +10,7 @@ import {
   type DedicatedEligibleAgent,
   type ResolvedDedicatedSlot,
 } from '../dedicated-agents/dedicated-coverage.service';
-import { isDedicatedEligibleOrder } from '../dedicated-agents/dedicated-eligibility.util';
+import { isDedicatedEligibleOrder, shouldAutoAssignSole } from '../dedicated-agents/dedicated-eligibility.util';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import {
   buildDedicatedAutoAssignedMessage,
@@ -33,9 +33,9 @@ import {
 const MONEY_REASONS: ReadonlySet<string> = new Set(['negative_balance', 'insufficient_balance']);
 
 export type DedicatedFallbackOutcome =
-  /** Flag off, ASAP, unconfirmed or uncovered order, or nobody eligible: today's path continues. */
+  /** Flag off, ASAP, unconfirmed order, or nobody eligible: today's path continues. */
   | { kind: 'none' }
-  /** The only eligible agent was internal and now holds the order. */
+  /** The only eligible agent (internal, or opted in to auto-assign) now holds the order. */
   | { kind: 'auto_assigned'; agentId: string }
   /** Dedicated offers just went out; check again once they expire. */
   | { kind: 'offered'; agentIds: string[]; waitSeconds: number }
@@ -222,7 +222,7 @@ export class DedicatedDispatchService {
     const none: DedicatedFallbackOutcome = { kind: 'none' };
     try {
       const { order, offers, unavailable } = await this.loadOrder(orderId);
-      if (!order || !this.isDispatchable(order) || !order.coverage_slot_key) return none;
+      if (!order || !this.isDispatchable(order)) return none;
       const country = isoCountryCode(order.business_location?.address?.country);
       if (!(await this.dedicatedConfig.isEnabled(country))) return none;
       const window = order.delivery_time_windows?.[0];
@@ -296,7 +296,7 @@ export class DedicatedDispatchService {
       );
       if (reachable.length === 0) return resend ? { kind: 'done' } : none;
 
-      if (!resend && reachable.length === 1 && reachable[0].isInternal) {
+      if (!resend && reachable.length === 1 && shouldAutoAssignSole(reachable[0], true)) {
         const failure = await this.autoAssign(order, slot, reachable[0], country);
         if (!failure) return { kind: 'auto_assigned', agentId: reachable[0].agentId };
         this.logger.warn(

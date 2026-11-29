@@ -24,6 +24,12 @@ import { agentPrefersSlot, slotPrefsFromRow, type AgentSlotPrefRow } from '../de
 /** Final "round" value used to signal the exhaustion check rather than a real dispatch round. */
 const EXHAUSTION_CHECK_ROUND = 3;
 
+/** Dedicated agents are offered before round 1, so a decline at round 0 opens round 1 (not 2). */
+function nextRoundAfterDecline(dispatchRound: number): number {
+  if (dispatchRound < 1) return 1;
+  return dispatchRound < 2 ? 2 : EXHAUSTION_CHECK_ROUND;
+}
+
 interface OfferOrderDetails {
   id: string;
   order_number: string;
@@ -213,6 +219,7 @@ export class OrderOffersService {
       if (order.dispatch_round >= round) {
         return; // already dispatched (or beyond) this round
       }
+      if (round === 1 && (await this.holdForDedicatedFirst(order))) return;
 
       const pickup = order.business_location?.address;
       const pickupLat = pickup?.latitude ? Number(pickup.latitude) : null;
@@ -249,7 +256,7 @@ export class OrderOffersService {
         );
         // #594 PR 5: a confirmed window placed on dedicated coverage falls back
         // to its dedicated agents before the next round / exhaustion.
-        const fallback = await this.dedicatedFallback(order);
+        const fallback = await this.dedicatedAfterNoNearby(order, round);
         if (fallback.kind === 'auto_assigned') return;
         if (fallback.kind === 'offered' || fallback.kind === 'pending') {
           await this.waitAndExecuteScheduleService.scheduleDispatchRound(
@@ -368,10 +375,30 @@ export class OrderOffersService {
     await this.markDispatchExhausted(order);
   }
 
-  /** Only orders placed on dedicated coverage (PE: no backfill) reach the dedicated service. */
+  /** Confirmed scheduled orders with eligible dedicated agents reach the dedicated service. */
   private async dedicatedFallback(order: OfferOrderDetails): Promise<DedicatedFallbackOutcome> {
-    if (!this.dedicatedDispatch || !order.coverage_slot_key) return { kind: 'none' };
+    if (!this.dedicatedDispatch) return { kind: 'none' };
     return this.dedicatedDispatch.fallback(order.id);
+  }
+
+  /** Round 1 already tried the dedicated agents first (`holdForDedicatedFirst`); don't repeat it. */
+  private async dedicatedAfterNoNearby(order: OfferOrderDetails, round: number): Promise<DedicatedFallbackOutcome> {
+    if (round === 1 && order.dispatch_mode !== 'designated_first') return { kind: 'none' };
+    return this.dedicatedFallback(order);
+  }
+
+  /**
+   * Dedicated agents get the order before nearby agents. Round 1 is held back while their
+   * offer is live (or they were auto-assigned) and re-runs when it is answered or lapses.
+   * `designated_first` orders already offered them at ready; `atGate` carries those on.
+   */
+  private async holdForDedicatedFirst(order: OfferOrderDetails): Promise<boolean> {
+    if (order.dispatch_mode === 'designated_first') return false;
+    const outcome = await this.dedicatedFallback(order);
+    if (outcome.kind === 'auto_assigned') return true;
+    if (outcome.kind !== 'offered' && outcome.kind !== 'pending') return false;
+    await this.waitAndExecuteScheduleService.scheduleDispatchRound(order.id, 1, outcome.waitSeconds);
+    return true;
   }
 
   /** #594: accepting a dedicated offer re-checks eligibility and returns the assignment stamp. */
@@ -918,7 +945,7 @@ export class OrderOffersService {
   private async advanceAfterDedicatedDecline(orderId: string): Promise<void> {
     try {
       const order = await this.getOrderForOffer(orderId);
-      if (!order || !this.isDispatchable(order) || !order.coverage_slot_key) return;
+      if (!order || !this.isDispatchable(order)) return;
       const live = await this.hasuraSystemService.executeQuery<{
         order_offers: Array<{ agent_id: string }>;
       }>(
@@ -942,8 +969,8 @@ export class OrderOffersService {
         await this.runDispatchRound(orderId, 1);
         return;
       }
-      const next = order.dispatch_round < 2 ? 2 : EXHAUSTION_CHECK_ROUND;
-      await this.runDispatchRound(orderId, next);
+      if (!this.isDispatchGateOpen(order)) return;
+      await this.runDispatchRound(orderId, nextRoundAfterDecline(order.dispatch_round));
     } catch (error) {
       this.logger.warn(
         `Dispatch advance after dedicated decline failed for ${orderId}: ${
@@ -1043,9 +1070,8 @@ export class OrderOffersService {
       }
     );
 
-    // #594 PR 6: on an order placed on dedicated coverage, an agent who declined its
-    // dedicated offer or released its auto-assignment isn't offered it again.
-    const excluded = order.coverage_slot_key ? await this.dedicatedDeclinedAgentIds(order.id) : new Set<string>();
+    // #594 PR 6: an agent who declined its dedicated offer or released its auto-assignment isn't offered it again.
+    const excluded = await this.dedicatedDeclinedAgentIds(order.id);
     const eligible: CandidateAgent[] = candidates
       .filter((c) => c.userId != null && !excluded.has(c.agentId))
       .map((c) => ({
