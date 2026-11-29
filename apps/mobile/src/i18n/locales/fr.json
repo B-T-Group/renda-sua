@@ -1243,7 +1243,7 @@
   },
   "public": {
     "items": {
-      "heroKicker": "Votre marketplace locale",
+      "heroKicker": "Votre marché local",
       "heroTitle": "Achetez des produits locaux près de chez vous",
       "heroSubtitle": "Découvrez des produits incroyables d'entreprises locales",
       "agentsNearby_one": "{{count}} livreur près de chez vous",
