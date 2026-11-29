@@ -68,8 +68,9 @@ describe('rental buffers enforcement migration', () => {
     expect(upSql).toMatch(/FUNCTION public\.rental_mark_started\(p_booking_id uuid, p_at timestamptz\)\s+RETURNS SETOF public\.rental_bookings/);
   });
 
-  it('freezes only while the flag is on and never overwrites a frozen value', () => {
-    expect(upSql).toMatch(/IF NEW\.pickup_window_hours IS NOT NULL\s+OR NOT public\.rental_buffers_enabled\(NEW\.rental_location_listing_id\)/);
+  it('freezes every new booking without a flag and never overwrites a frozen value', () => {
+    expect(upSql).not.toContain('buffers_enabled');
+    expect(upSql).toMatch(/IF NEW\.pickup_window_hours IS NOT NULL THEN\s+RETURN NEW;/);
     expect(upSql).toMatch(/BEFORE INSERT ON public\.rental_bookings/);
   });
 

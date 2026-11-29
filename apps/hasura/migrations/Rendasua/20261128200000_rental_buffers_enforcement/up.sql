@@ -1,16 +1,19 @@
 -- Rental pickup window and return buffer, PR 2: freeze at accept and start rules.
 --
--- * rental_booking_freeze_buffers (BEFORE INSERT on rental_bookings): while
---   rentals_buffers_enabled is on for the listing, copies the effective pickup
---   window and return buffer onto the booking and sets pickup_deadline_at. It runs
+-- * rental_booking_freeze_buffers (BEFORE INSERT on rental_bookings): copies the
+--   effective pickup window and return buffer onto the booking and sets
+--   pickup_deadline_at (no feature flag; applies to every new booking). It runs
 --   inside reserve_proposed_rental_booking, so the windows inserted next get
 --   blocked_end_at from the frozen buffer and the capacity guard sees them.
 -- * pickup_deadline_at (D1), listing wall clock like start_at: an hourly first
 --   window gives LEAST(start_at + pickup window, end_at); an all-day first window
---   keeps end_at.
--- * rental_mark_started: start is refused once the frozen pickup_deadline_at has
---   passed (rental_pickup_window_closed), and while the unit is still out on an
---   earlier rental (rental_unit_still_in_use). Signature unchanged.
+--   gives the end of the first day (LEAST with end_at), not the end of the booking.
+-- * rental_mark_started: while the unit is still out on an earlier rental the start
+--   is refused with rental_unit_still_in_use (checked before the deadline, because
+--   a late previous renter must never cost the next renter the pickup; the deadline
+--   is pushed back when the unit comes back, see the notices migration). Once the
+--   frozen pickup_deadline_at has passed the start is refused with
+--   rental_pickup_window_closed. Signature unchanged.
 -- Idempotent.
 
 -- Billing of the earliest window in a request, read without casts so a malformed
@@ -42,7 +45,7 @@ IMMUTABLE
 AS $$
   SELECT CASE
     WHEN p_start_at IS NULL OR p_end_at IS NULL OR p_hours IS NULL THEN NULL
-    WHEN p_first_billing = 'all_day' THEN p_end_at
+    WHEN p_first_billing = 'all_day' THEN LEAST(public.rental_end_of_start_day(p_start_at, NULL), p_end_at)
     ELSE LEAST(p_start_at + make_interval(hours => p_hours), p_end_at)
   END;
 $$;
@@ -52,8 +55,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  IF NEW.pickup_window_hours IS NOT NULL
-     OR NOT public.rental_buffers_enabled(NEW.rental_location_listing_id) THEN
+  IF NEW.pickup_window_hours IS NOT NULL THEN
     RETURN NEW;
   END IF;
   NEW.pickup_window_hours := public.rental_effective_pickup_window_hours(NEW.rental_location_listing_id);
@@ -104,8 +106,22 @@ BEGIN
   v_opens := public.rental_start_opens_at(v_booking.start_at, v_country);
   -- start_at / end_at / pickup_deadline_at are listing wall clock; p_at is a real
   -- instant. Compare on the listing clock. actual_start_at keeps the real p_at.
-  IF public.rental_wall_now(p_at, v_country) < v_opens
-     OR public.rental_wall_now(p_at, v_country) >= v_booking.end_at THEN
+  IF public.rental_wall_now(p_at, v_country) < v_opens THEN
+    RAISE EXCEPTION 'rental_start_window'
+      USING ERRCODE = 'check_violation', DETAIL = v_opens::text;
+  END IF;
+  -- The unit is still out on an earlier rental: refuse before looking at the
+  -- deadline, so a late previous renter never turns into a pickup_window_closed.
+  SELECT GREATEST(COALESCE(units_available, 1), 1) INTO v_cap
+    FROM public.rental_location_listings
+   WHERE id = v_booking.rental_location_listing_id
+   FOR NO KEY UPDATE;
+  IF public.rental_ongoing_units(v_booking.rental_location_listing_id, p_booking_id)
+     + GREATEST(COALESCE(v_booking.units_booked, 1), 1) > v_cap THEN
+    RAISE EXCEPTION 'rental_unit_still_in_use'
+      USING ERRCODE = 'check_violation', DETAIL = 'rental_capacity_exceeded';
+  END IF;
+  IF public.rental_wall_now(p_at, v_country) >= v_booking.end_at THEN
     RAISE EXCEPTION 'rental_start_window'
       USING ERRCODE = 'check_violation', DETAIL = v_opens::text;
   END IF;
@@ -113,17 +129,6 @@ BEGIN
      AND public.rental_wall_now(p_at, v_country) >= v_booking.pickup_deadline_at THEN
     RAISE EXCEPTION 'rental_pickup_window_closed'
       USING ERRCODE = 'check_violation', DETAIL = v_booking.pickup_deadline_at::text;
-  END IF;
-  IF public.rental_buffers_enabled(v_booking.rental_location_listing_id) THEN
-    SELECT GREATEST(COALESCE(units_available, 1), 1) INTO v_cap
-      FROM public.rental_location_listings
-     WHERE id = v_booking.rental_location_listing_id
-     FOR NO KEY UPDATE;
-    IF public.rental_ongoing_units(v_booking.rental_location_listing_id, p_booking_id)
-       + GREATEST(COALESCE(v_booking.units_booked, 1), 1) > v_cap THEN
-      RAISE EXCEPTION 'rental_unit_still_in_use'
-        USING ERRCODE = 'check_violation', DETAIL = 'rental_capacity_exceeded';
-    END IF;
   END IF;
 
   UPDATE public.rental_bookings

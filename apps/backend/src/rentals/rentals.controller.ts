@@ -235,7 +235,7 @@ export class RentalsController {
   @ApiResponse({
     status: 200,
     description:
-      '{ success: true, data: { windows: Array<{ startAt, endAt, blockedEndAt, unitsBooked }>, buffers: { pickupWindowHours, returnBufferHours, ongoingUnits } | null } }. buffers is set only when rentals_buffers_enabled is on for the listing country; then ongoing rentals hold ongoingUnits on every date and are not listed as windows.',
+      '{ success: true, data: { windows: Array<{ startAt, endAt, blockedEndAt, unitsBooked }>, buffers: { pickupWindowHours, returnBufferHours, ongoingUnits } | null } }. Ongoing rentals hold ongoingUnits on every date and are not listed as windows; each window also blocks its return buffer (blockedEndAt).',
   })
   @ApiResponse({ status: 404, description: 'Listing not found or not visible' })
   async listListingBookedWindows(

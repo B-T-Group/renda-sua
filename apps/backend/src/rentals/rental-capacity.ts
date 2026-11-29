@@ -43,9 +43,8 @@ export function peakConcurrentUnits(
 
 export const RENTAL_ONGOING_STATUSES = ['active', 'awaiting_return'] as const;
 
-/** Per-listing inputs for the buffer rules (rentals_buffers_enabled). */
+/** Per-listing inputs for the buffer rules; absent only when the config lookup is unavailable (legacy windows). */
 export interface BufferCapacityContext {
-  enabled: boolean;
   returnBufferHours: number;
   ongoingUnits: number;
 }
@@ -62,9 +61,10 @@ export function isOngoingStatus(status: string | null | undefined): boolean {
 }
 
 /**
- * Capacity windows for held rows. Flag on (mirrors rental_peak_units_core): ongoing
- * bookings hold their units on every date as one unbounded window, and scheduled
- * windows block until blocked_end_at. Flag off: the rows as they are.
+ * Capacity windows for held rows (mirrors rental_peak_units_core): ongoing bookings
+ * hold their units on every date as one unbounded window, and scheduled windows
+ * block until blocked_end_at (end plus the return buffer). Without a context (config
+ * lookup unavailable) the rows are used as they are.
  */
 export function capacityWindowsFor(
   rows: HeldWindowRow[],
@@ -73,7 +73,7 @@ export function capacityWindowsFor(
 ): CapacityWindow[] {
   const kept = rows.filter((r) => !excludeBookingId || r.rental_booking?.id !== excludeBookingId);
   const units = (r: HeldWindowRow) => Math.max(1, Number(r.rental_booking?.units_booked) || 1);
-  if (!ctx?.enabled) {
+  if (!ctx) {
     return kept.map((r) => ({ startMs: Date.parse(r.start_at), endMs: Date.parse(r.end_at), units: units(r) }));
   }
   const scheduled = kept
@@ -85,7 +85,7 @@ export function capacityWindowsFor(
 
 /** A requested window also needs its own return buffer before the next renter. */
 export function candidateBufferMs(ctx?: BufferCapacityContext | null): number {
-  return ctx?.enabled ? Math.max(0, ctx.returnBufferHours) * 3_600_000 : 0;
+  return ctx ? Math.max(0, ctx.returnBufferHours) * 3_600_000 : 0;
 }
 
 export function isHeldBooking(
