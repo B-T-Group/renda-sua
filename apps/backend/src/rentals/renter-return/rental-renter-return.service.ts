@@ -137,6 +137,7 @@ const BUSINESS_LIST = `
       renter_reported_returned_at security_deposit_amount currency inspection_policy_version
       client { user { first_name last_name } }
       rental_location_listing {
+        base_price_per_hour
         business_location { name address { country } }
         rental_item {
           name
