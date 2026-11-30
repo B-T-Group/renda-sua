@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Button, Text, TextInput } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
@@ -198,15 +198,28 @@ export function ExportOrderManagePanel({ order, act, onChanged }: Props) {
   );
 }
 
-/** Item, quantity and buyer market at a glance. */
+type SummaryRow = { label: string; value: string; href?: string };
+
+/** Item, quantity, buyer market and how to reach the buyer. */
 export function ExportOrderManageSummary({ order }: { order: ExportOrderDetail }) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
   const buyer = [order.client_user?.first_name, order.client_user?.last_name].filter(Boolean).join(' ');
-  const rows: Array<[string, string]> = [
-    ...(order.lines ?? []).map((l) => [t('exportOrders.manage.item'), `${l.quantity} × ${l.product_name}`] as [string, string]),
-    [t('exportOrders.manage.buyerMarket'), order.country_code || '—'],
-    ...(buyer ? [[t('exportOrders.manage.buyer'), buyer] as [string, string]] : []),
+  const email = order.client_user?.email?.trim();
+  const phone = order.client_user?.phone_number?.trim();
+  const rows: SummaryRow[] = [
+    ...(order.lines ?? []).map((l) => ({
+      label: t('exportOrders.manage.item'),
+      value: `${l.quantity} × ${l.product_name}`,
+    })),
+    { label: t('exportOrders.manage.buyerMarket'), value: order.country_code || '—' },
+    ...(buyer ? [{ label: t('exportOrders.manage.buyer'), value: buyer }] : []),
+    ...(email
+      ? [{ label: t('exportOrders.manage.buyerEmail'), value: email, href: `mailto:${email}` }]
+      : []),
+    ...(phone
+      ? [{ label: t('exportOrders.manage.buyerPhone'), value: phone, href: `tel:${phone.replace(/\s+/g, '')}` }]
+      : []),
   ];
   return (
     <View
@@ -219,10 +232,21 @@ export function ExportOrderManageSummary({ order }: { order: ExportOrderDetail }
         gap: spacing.sm,
       }}
     >
-      {rows.map(([label, value], i) => (
+      {rows.map((row, i) => (
         <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md }}>
-          <Text style={{ color: colors.text.secondary }}>{label}</Text>
-          <Text style={{ fontWeight: '600', flexShrink: 1, textAlign: 'right' }}>{value}</Text>
+          <Text style={{ color: colors.text.secondary }}>{row.label}</Text>
+          <Text
+            accessibilityRole={row.href ? 'link' : undefined}
+            onPress={row.href ? () => void Linking.openURL(row.href as string) : undefined}
+            style={{
+              fontWeight: '600',
+              flexShrink: 1,
+              textAlign: 'right',
+              color: row.href ? colors.primary.main : undefined,
+            }}
+          >
+            {row.value}
+          </Text>
         </View>
       ))}
     </View>

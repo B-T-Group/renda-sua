@@ -31,6 +31,7 @@ import { useNotificationOpenedAiProposalNavigation } from './src/hooks/useNotifi
 import { useNotificationOpenedIdDocumentNavigation } from './src/hooks/useNotificationOpenedIdDocumentNavigation';
 import { useNotificationOpenedStockAvailabilityResultNavigation } from './src/hooks/useNotificationOpenedStockAvailabilityResultNavigation';
 import { useNotificationOpenedAdminOrderNavigation } from './src/hooks/useNotificationOpenedAdminOrderNavigation';
+import { useNotificationOpenedAdminExportOrderNavigation } from './src/hooks/useNotificationOpenedAdminExportOrderNavigation';
 import { useNotificationOpenedWhatsAppInboxNavigation } from './src/hooks/useNotificationOpenedWhatsAppInboxNavigation';
 import { useNotificationOpenedRestockAlertNavigation } from './src/hooks/useNotificationOpenedRestockAlertNavigation';
 import { useNotificationInterrupts } from './src/hooks/useNotificationInterrupts';
@@ -87,6 +88,7 @@ function AppContentBase() {
   useNotificationOpenedStockAvailabilityResultNavigation(navReady);
   useNotificationOpenedThreadNavigation(navReady);
   useNotificationOpenedAdminOrderNavigation(navReady);
+  useNotificationOpenedAdminExportOrderNavigation(navReady);
   useNotificationOpenedWhatsAppInboxNavigation(navReady);
   useNotificationOpenedRestockAlertNavigation(navReady);
   useNotificationInterrupts(navReady);

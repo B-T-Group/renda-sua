@@ -721,6 +721,11 @@ export function BusinessRootNavigator() {
           options={{ title: t('admin.orders.detailTitle', 'Order intervention') }}
         />
         <RootStack.Screen
+          name="AdminExportOrderDetail"
+          component={BusinessExportOrderDetailScreen}
+          options={{ title: t('exportOrders.manage.adminTitle', 'Export order') }}
+        />
+        <RootStack.Screen
           name="AdminCredits"
           component={AdminCreditsScreen}
           options={{ title: t('admin.credits.pageTitle', 'Ops follow-ups') }}

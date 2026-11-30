@@ -2,6 +2,7 @@ import {
   Alert,
   Box,
   Button,
+  Link,
   Paper,
   Stack,
   TextField,
@@ -305,13 +306,15 @@ export const ExportOrderManagePanel: React.FC<Props> = ({
   );
 };
 
-/** Item, quantity and buyer market at a glance. */
+/** Item, quantity, buyer market and how to reach the buyer. */
 export const ExportOrderManageSummary: React.FC<{
   order: ExportOrderManageOrder & {
     country_code?: string | null;
     client_user?: {
       first_name?: string | null;
       last_name?: string | null;
+      email?: string | null;
+      phone_number?: string | null;
     } | null;
   };
 }> = ({ order }) => {
@@ -319,6 +322,8 @@ export const ExportOrderManageSummary: React.FC<{
   const buyer = [order.client_user?.first_name, order.client_user?.last_name]
     .filter(Boolean)
     .join(' ');
+  const email = order.client_user?.email?.trim();
+  const phone = order.client_user?.phone_number?.trim();
   const rows: Array<[string, React.ReactNode]> = [
     ...(order.lines ?? []).map(
       (l) =>
@@ -332,6 +337,26 @@ export const ExportOrderManageSummary: React.FC<{
     [t('exportOrders.manage.buyerMarket'), order.country_code || '—'],
     ...(buyer
       ? [[t('exportOrders.manage.buyer'), buyer] as [string, React.ReactNode]]
+      : []),
+    ...(email
+      ? [
+          [
+            t('exportOrders.manage.buyerEmail'),
+            <Link href={`mailto:${email}`} underline="hover">
+              {email}
+            </Link>,
+          ] as [string, React.ReactNode],
+        ]
+      : []),
+    ...(phone
+      ? [
+          [
+            t('exportOrders.manage.buyerPhone'),
+            <Link href={`tel:${phone.replace(/\s+/g, '')}`} underline="hover">
+              {phone}
+            </Link>,
+          ] as [string, React.ReactNode],
+        ]
       : []),
   ];
   return (

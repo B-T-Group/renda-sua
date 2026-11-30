@@ -11,33 +11,44 @@ import {
   ExportOrderManageSummary,
 } from '../../components/exportOrders/ExportOrderManagePanel';
 import {
+  fetchAdminExportOrder,
   fetchBusinessExportOrder,
+  postAdminExportAction,
   postBusinessExportAction,
   type BusinessExportAction,
   type ExportOrderDetail,
 } from '../../services/exportOrdersApi';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 
-type Params = { BusinessExportOrderDetail: BusinessRootStackParamList['BusinessExportOrderDetail'] };
+type Params = {
+  BusinessExportOrderDetail: BusinessRootStackParamList['BusinessExportOrderDetail'];
+  AdminExportOrderDetail: BusinessRootStackParamList['AdminExportOrderDetail'];
+};
 
+/**
+ * Seller view of its own export order. Also mounted as `AdminExportOrderDetail`
+ * (opened from the admin "new export order" push): same panel, admin endpoints.
+ */
 export default function BusinessExportOrderDetailScreen() {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
-  const { orderId } = useRoute<RouteProp<Params, 'BusinessExportOrderDetail'>>().params;
+  const route = useRoute<RouteProp<Params, 'BusinessExportOrderDetail' | 'AdminExportOrderDetail'>>();
+  const { orderId } = route.params;
+  const asAdmin = route.name === 'AdminExportOrderDetail';
   const [order, setOrder] = useState<ExportOrderDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setOrder(await fetchBusinessExportOrder(orderId));
+      setOrder(await (asAdmin ? fetchAdminExportOrder : fetchBusinessExportOrder)(orderId));
       setError(null);
     } catch {
       setError(t('exportOrders.loadError', 'Could not load your export orders'));
     } finally {
       setLoading(false);
     }
-  }, [orderId, t]);
+  }, [asAdmin, orderId, t]);
 
   useEffect(() => {
     void load();
@@ -45,8 +56,8 @@ export default function BusinessExportOrderDetailScreen() {
 
   const act = useCallback(
     (action: BusinessExportAction, body?: Record<string, unknown>) =>
-      postBusinessExportAction(orderId, action, body),
-    [orderId]
+      (asAdmin ? postAdminExportAction : postBusinessExportAction)(orderId, action, body),
+    [asAdmin, orderId]
   );
 
   if (loading) {
@@ -62,7 +73,7 @@ export default function BusinessExportOrderDetailScreen() {
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}
     >
-      <ExportOrderHero order={order} sellerView />
+      <ExportOrderHero order={order} sellerView={!asAdmin} />
       <ExportOrderManagePanel key={order.status} order={order} act={act} onChanged={load} />
       <ExportOrderManageSummary order={order} />
       <ExportOrderProgress status={order.status} />

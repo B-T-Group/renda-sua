@@ -27,7 +27,12 @@ export interface ExportOrderRow {
 export interface ExportOrderDetail extends ExportOrderRow {
   documents?: ExportOrderDocument[];
   balance_option?: string | null;
-  client_user?: { first_name?: string | null; last_name?: string | null } | null;
+  client_user?: {
+    first_name?: string | null;
+    last_name?: string | null;
+    email?: string | null;
+    phone_number?: string | null;
+  } | null;
 }
 
 export interface ExportOrderPage {
@@ -109,3 +114,17 @@ export const postBusinessExportAction = (
   action: BusinessExportAction,
   body: Record<string, unknown> = {}
 ) => post<ExportOrderDetail>(`/business/export-orders/${id}/${action}`, body);
+
+/** Export order as the admin sees it (opened from the admin push). */
+export async function fetchAdminExportOrder(id: string): Promise<ExportOrderDetail> {
+  const res = await apiRequest<Envelope<ExportOrderDetail>>(`/admin/export-orders/${id}`, {
+    method: 'GET',
+  });
+  return res.data;
+}
+
+export const postAdminExportAction = (
+  id: string,
+  action: BusinessExportAction,
+  body: Record<string, unknown> = {}
+) => post<ExportOrderDetail>(`/admin/export-orders/${id}/${action}`, body);

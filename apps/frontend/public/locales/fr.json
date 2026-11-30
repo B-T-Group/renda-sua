@@ -9587,6 +9587,8 @@
       "needsYou": "À traiter",
       "buyerMarket": "Marché de l’acheteur",
       "buyer": "Acheteur",
+      "buyerEmail": "E-mail de l’acheteur",
+      "buyerPhone": "Téléphone de l’acheteur",
       "item": "Article",
       "quantity": "Quantité",
       "note": "Note",

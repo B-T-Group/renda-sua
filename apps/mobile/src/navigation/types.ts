@@ -390,6 +390,7 @@ export type BusinessRootStackParamList = {
   BusinessProductInterest: undefined;
   BusinessExportOrders: undefined;
   BusinessExportOrderDetail: { orderId: string };
+  AdminExportOrderDetail: { orderId: string };
   BusinessAddRentalFromImage: { returnToDashboard?: boolean } | undefined;
   BusinessRentalItemDetail: { itemId: string };
   BusinessRentalItemActivity: { itemId: string };
