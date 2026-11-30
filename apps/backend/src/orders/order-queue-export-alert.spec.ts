@@ -66,5 +66,29 @@ describe('OrderQueueService.sendExportOrderSubmittedMessage', () => {
     await expect(
       service.sendExportOrderSubmittedMessage(params)
     ).resolves.toBeUndefined();
+    send.mockRejectedValue('socket hang up');
+    await expect(
+      service.sendExportOrderSubmittedMessage(params)
+    ).resolves.toBeUndefined();
+  });
+
+  it('does not send when the queue url is blank and keeps version 0 in the dedup id', async () => {
+    const skipped = build();
+    (skipped.service as any).queueUrl = '';
+    await skipped.service.sendExportOrderSubmittedMessage(params);
+    expect(skipped.send).not.toHaveBeenCalled();
+
+    const { service, send } = build();
+    await service.sendExportOrderSubmittedMessage({
+      ...params,
+      bcVersion: 0,
+      resubmitted: false,
+    });
+    const cmd = send.mock.calls[0][0] as SendMessageCommand;
+    expect(cmd.input.MessageDeduplicationId).toBe(
+      'export_order.submitted:eo-1:v0'
+    );
+    const body = JSON.parse(String(cmd.input.MessageBody));
+    expect(body.resubmitted).toBe(false);
   });
 });
