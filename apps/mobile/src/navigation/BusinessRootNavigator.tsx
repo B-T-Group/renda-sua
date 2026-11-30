@@ -36,6 +36,8 @@ import BusinessItemFormScreen from '../screens/business/BusinessItemFormScreen';
 import BusinessItemFulfillmentScreen from '../screens/business/BusinessItemFulfillmentScreen';
 import BusinessRentalsStudioScreen from '../screens/business/BusinessRentalsStudioScreen';
 import BusinessProductInterestScreen from '../screens/business/BusinessProductInterestScreen';
+import BusinessExportOrdersScreen from '../screens/business/BusinessExportOrdersScreen';
+import BusinessExportOrderDetailScreen from '../screens/business/BusinessExportOrderDetailScreen';
 import BusinessAddRentalFromImageScreen from '../screens/business/BusinessAddRentalFromImageScreen';
 import BusinessRentalItemDetailScreen from '../screens/business/BusinessRentalItemDetailScreen';
 import BusinessRentalItemActivityScreen from '../screens/business/BusinessRentalItemActivityScreen';
@@ -499,6 +501,19 @@ export function BusinessRootNavigator() {
             title: t('productInterest.businessTitle', 'Product interest'),
             headerBackTitle: t('business.tabs.dashboard', 'Dashboard'),
           }}
+        />
+        <RootStack.Screen
+          name="BusinessExportOrders"
+          component={BusinessExportOrdersScreen}
+          options={{
+            title: t('exportOrders.manage.sellerTitle', 'Export orders'),
+            headerBackTitle: t('business.tabs.dashboard', 'Dashboard'),
+          }}
+        />
+        <RootStack.Screen
+          name="BusinessExportOrderDetail"
+          component={BusinessExportOrderDetailScreen}
+          options={{ title: t('exportOrders.manage.sellerTitle', 'Export orders') }}
         />
         <RootStack.Screen
           name="BusinessAddRentalFromImage"

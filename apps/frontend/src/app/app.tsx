@@ -1118,6 +1118,14 @@ function App() {
               }
             />
             <Route
+              path="/business/export-orders/:id"
+              element={
+                <ProtectedRoute>
+                  <LazyPages.BusinessExportOrderDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/business/rentals/schedule"
               element={
                 <ProtectedRoute>

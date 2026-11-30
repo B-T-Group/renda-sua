@@ -1,6 +1,14 @@
 import { useCallback } from 'react';
 import { useApiClient } from './useApiClient';
 
+export type ExportOrderManageScope = 'admin' | 'business';
+export type ExportOrderManageAction =
+  | 'review'
+  | 'manufacturer-quote'
+  | 'proforma'
+  | 'mark-ready'
+  | 'ship';
+
 export function useExportOrders() {
   const api = useApiClient();
 
@@ -56,7 +64,11 @@ export function useExportOrders() {
   );
 
   const proformaAction = useCallback(
-    async (id: string, action: 'approve' | 'request_adjustment', notes?: string) => {
+    async (
+      id: string,
+      action: 'approve' | 'request_adjustment',
+      notes?: string
+    ) => {
       const res = await api.post(`/export-orders/${id}/proforma-action`, {
         action,
         notes,
@@ -78,7 +90,10 @@ export function useExportOrders() {
 
   const confirmDelivery = useCallback(
     async (id: string, body?: { reserves?: string; openDispute?: boolean }) => {
-      const res = await api.post(`/export-orders/${id}/confirm-delivery`, body || {});
+      const res = await api.post(
+        `/export-orders/${id}/confirm-delivery`,
+        body || {}
+      );
       return res.data?.data;
     },
     [api]
@@ -119,7 +134,10 @@ export function useExportOrders() {
 
   const recordPayment = useCallback(
     async (id: string, body: Record<string, unknown>) => {
-      const res = await api.post(`/admin/export-finance/orders/${id}/payments`, body);
+      const res = await api.post(
+        `/admin/export-finance/orders/${id}/payments`,
+        body
+      );
       return res.data?.data;
     },
     [api]
@@ -150,8 +168,34 @@ export function useExportOrders() {
     [api]
   );
 
+  const getBusinessOne = useCallback(
+    async (id: string) => {
+      const res = await api.get(`/business/export-orders/${id}`);
+      return res.data?.data;
+    },
+    [api]
+  );
+
+  /** Pipeline steps shared by admins and the selling business (own orders only). */
+  const manage = useCallback(
+    async (
+      scope: ExportOrderManageScope,
+      id: string,
+      action: ExportOrderManageAction,
+      body: Record<string, unknown> = {}
+    ) => {
+      const base =
+        scope === 'admin' ? '/admin/export-orders' : '/business/export-orders';
+      const res = await api.post(`${base}/${id}/${action}`, body);
+      return res.data?.data;
+    },
+    [api]
+  );
+
   return {
     create,
+    getBusinessOne,
+    manage,
     getEnabled,
     listMine,
     getOne,
