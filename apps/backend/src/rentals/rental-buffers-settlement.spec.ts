@@ -3,6 +3,7 @@ import {
   keptReservationFee,
   lateFeesApply,
   bookingHourlyRate,
+  hasFrozenBuffers,
   overtimeHoursPastGrace,
   returnGraceEndMs,
 } from './rental-buffers.policy';
@@ -100,6 +101,62 @@ describe('buffer policy helpers', () => {
     expect(keptReservationFee({ reservation_fee_amount: 150, currency: 'XAF' })).toEqual({ amount: 150, currency: 'XAF' });
     expect(keptReservationFee({ reservation_fee_amount: 0 })).toBeNull();
     expect(keptReservationFee(null)).toBeNull();
+  });
+
+  it('does not start overtime inside a negative or unreadable buffer', () => {
+    expect(returnGraceEndMs(1_000, -4)).toBe(1_000);
+    expect(returnGraceEndMs(1_000, 'nope' as unknown as number)).toBe(1_000);
+    expect(returnGraceEndMs(1_000, '2' as unknown as number)).toBe(1_000 + 2 * H);
+    expect(overtimeHoursPastGrace(2 * H - 1, 0, 2)).toBe(0);
+    expect(overtimeHoursPastGrace(3 * H, 0, 2)).toBe(1);
+    expect(overtimeHoursPastGrace(3 * H + 1, 0, 2)).toBe(2);
+    expect(overtimeHoursPastGrace(5 * H, Number.NaN, 2)).toBe(0);
+  });
+
+  it('reads a string hourly rate and does not bill a negative one', () => {
+    expect(
+      bookingHourlyRate({
+        rental_pricing_snapshot: { lines: [{ kind: 'hourly', ratePerHour: '700' }] },
+      })
+    ).toBe(700);
+    expect(
+      bookingHourlyRate({
+        rental_pricing_snapshot: {
+          lines: [{ kind: 'hourly', ratePerHour: 0 }],
+          ratePerHour: 400,
+        },
+        rental_location_listing: { base_price_per_hour: 500 },
+      })
+    ).toBe(400);
+    expect(
+      bookingHourlyRate({
+        rental_pricing_snapshot: { lines: [{ kind: 'hourly', ratePerHour: -5 }] },
+        rental_location_listing: { base_price_per_hour: 500 },
+      })
+    ).toBe(500);
+    expect(
+      bookingHourlyRate({ rental_location_listing: { base_price_per_hour: -10 } })
+    ).toBe(0);
+    expect(bookingHourlyRate(null)).toBe(0);
+    expect(lateFeesApply('500' as unknown as number)).toBe(true);
+    expect(lateFeesApply('0' as unknown as number)).toBe(false);
+    expect(lateFeesApply(-1)).toBe(false);
+    expect(hasFrozenBuffers({ pickup_window_hours: 0 })).toBe(true);
+    expect(hasFrozenBuffers({ pickup_window_hours: null })).toBe(false);
+    expect(hasFrozenBuffers(undefined)).toBe(false);
+  });
+
+  it('keeps a numeric string fee and drops a non-positive one', () => {
+    expect(keptReservationFee({ reservation_fee_amount: '150' })).toEqual({
+      amount: 150,
+      currency: '',
+    });
+    expect(keptReservationFee({ reservation_fee_amount: '0', currency: 'XAF' })).toBeNull();
+    expect(keptReservationFee({ reservation_fee_amount: -1, currency: 'XAF' })).toBeNull();
+    expect(keptReservationFee({ reservation_fee_amount: 'nope', currency: 'XAF' })).toBeNull();
+    expect(
+      keptReservationFee({ reservation_fee_amount: Number.POSITIVE_INFINITY, currency: 'XAF' })
+    ).toBeNull();
   });
 });
 

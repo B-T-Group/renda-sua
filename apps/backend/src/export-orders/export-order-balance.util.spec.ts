@@ -15,7 +15,7 @@ function order(patch: Partial<ExportOrderRow> = {}): ExportOrderRow {
 }
 
 function pay(
-  amount: number,
+  amount: number | string,
   patch: { allocation?: string; voided_at?: string | null } = {}
 ) {
   return {
@@ -56,5 +56,34 @@ describe('export-order-balance.util', () => {
   it('treats a zero remaining balance as already covered', () => {
     expect(hasRecordedBalance(order({ balance_amount: 0 }))).toBe(true);
     expect(hasRecordedBalance(order({ balance_amount: null }))).toBe(true);
+  });
+
+  it('rounds each row to cents and does not let a bad row cover the balance', () => {
+    const covered = order({ payments: [pay(200.1), pay(399.9)] });
+    expect(recordedBalanceCents(covered)).toBe(60000);
+    expect(hasRecordedBalance(covered)).toBe(true);
+    expect(
+      hasRecordedBalance(order({ payments: [pay(200.1), pay(399.89)] }))
+    ).toBe(false);
+
+    const junk = order({
+      payments: [
+        pay(Number.NaN),
+        pay(Number.POSITIVE_INFINITY),
+        pay('nope'),
+        pay('600'),
+      ],
+    });
+    expect(recordedBalanceCents(junk)).toBe(60000);
+    expect(hasRecordedBalance(junk)).toBe(true);
+
+    const netted = order({ payments: [pay(600), pay(-0.01)] });
+    expect(recordedBalanceCents(netted)).toBe(59999);
+    expect(hasRecordedBalance(netted)).toBe(false);
+    expect(hasRecordedBalance(order({ payments: undefined }))).toBe(false);
+    expect(dueBalanceCents(order({ balance_amount: -50 }))).toBe(0);
+    expect(
+      hasRecordedBalance(order({ balance_amount: -50, payments: [] }))
+    ).toBe(true);
   });
 });

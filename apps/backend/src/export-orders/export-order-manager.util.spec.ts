@@ -38,6 +38,9 @@ describe('resolveExportOrderManager', () => {
   it.each([
     ['another business', { id: 'u2', business: { id: 'biz-2' } }],
     ['a user with no business', { id: 'u3' }],
+    ['an empty business id', { id: 'u4', business: { id: '' } }],
+    ['a null business id', { id: 'u5', business: { id: null } }],
+    ['a padded business id', { id: 'u6', business: { id: 'biz-1 ' } }],
   ])('refuses %s with 403', async (_label, user) => {
     const hasuraUser = { getUser: jest.fn().mockResolvedValue(user) };
     const err = await resolveExportOrderManager(
@@ -45,7 +48,7 @@ describe('resolveExportOrderManager', () => {
       transitions as any,
       'ord-1',
       'business'
-    ).catch((e) => e);
+    ).catch((e: any) => e);
     expect(err).toBeInstanceOf(HttpException);
     expect(err.getStatus()).toBe(403);
   });
