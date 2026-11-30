@@ -171,6 +171,30 @@ describe('ExportOrdersFulfillmentService', () => {
     );
   });
 
+  it('lets the selling business ship its own order and refuses another business', async () => {
+    transitions.getOrder.mockResolvedValue(order({ status: 'FINANCED_30' }));
+    await service.ship('order-1', { carrier: 'Maersk' }, 'business');
+    expect(transitions.transition).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'SHIPPED',
+        actorRole: 'business',
+        actorUserId: 'biz-user',
+      })
+    );
+
+    transitions.transition.mockClear();
+    hasura.executeMutation.mockClear();
+    hasuraUser.getUser.mockResolvedValue({
+      id: 'other',
+      business: { id: 'biz-2' },
+    });
+    await expect(
+      service.ship('order-1', { carrier: 'Maersk' }, 'business')
+    ).rejects.toMatchObject({ status: 403 });
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+    expect(transitions.transition).not.toHaveBeenCalled();
+  });
+
   it('cancels only a due deposit and keeps going after one failure', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-11-27T15:00:00.000Z'));
     const now = '2026-11-27T15:00:00.000Z';

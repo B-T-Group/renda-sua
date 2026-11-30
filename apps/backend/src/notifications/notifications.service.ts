@@ -189,6 +189,10 @@ import type {
 } from './orchestration/notification.types';
 import type { RatingType } from '../ratings/dto/create-rating.dto';
 import { maskEmailForLog, maskPhoneForLog } from '../common/utils/safe-error-log.util';
+import {
+  buildExportOrderAdminAlert,
+  type ExportOrderAdminAlertParams,
+} from './export-order-admin-alert.messages';
 
 export type {
   AgentOrderPaymentFailedEmailPayload,
@@ -6792,6 +6796,59 @@ export class NotificationsService {
         <p>Reason: ${params.reason}</p>
       `,
     });
+  }
+
+  /**
+   * Alerts export reviewers (superusers + order managers) that a buyer
+   * submitted or resubmitted an export order. Email + push, like the other
+   * superuser review alerts. Never throws.
+   */
+  async notifyAdminsExportOrderSubmitted(
+    params: ExportOrderAdminAlertParams
+  ): Promise<{ recipients: number }> {
+    try {
+      const recipients = buildOrderRiskRecipients({
+        staff: await this.rbacService.listUsersWithRoles(),
+        roleKeys: [PlatformRoles.SUPERUSER, PlatformRoles.ORDER_MANAGER],
+      });
+      const links = this.deepLinkService.adminExportOrder(params.orderId);
+      const copy = buildExportOrderAdminAlert(
+        params,
+        this.deepLinkService.webUrl(links.path)
+      );
+      for (const recipient of recipients) {
+        try {
+          if (recipient.email) {
+            await this.sendSimpleLifecycleEmail({
+              to: recipient.email,
+              subject: copy.subject,
+              html: copy.html,
+            });
+          }
+          await this.sendPushNotificationByUserId(
+            recipient.userId,
+            copy.pushTitle,
+            copy.pushBody,
+            {
+              type: 'admin_export_order_submitted',
+              exportOrderId: params.orderId,
+              bcNumber: params.bcNumber ?? '',
+              url: links.path,
+            }
+          );
+        } catch (error: any) {
+          this.logger.warn(
+            `notifyAdminsExportOrderSubmitted recipient ${recipient.userId}: ${error?.message ?? String(error)}`
+          );
+        }
+      }
+      return { recipients: recipients.length };
+    } catch (error: any) {
+      this.logger.error(
+        `notifyAdminsExportOrderSubmitted: ${error?.message ?? String(error)}`
+      );
+      return { recipients: 0 };
+    }
   }
 
   async notifySuperusersIdDocumentUploaded(params: {
