@@ -1448,6 +1448,9 @@ function BrowseCatalogScreenInner({
         extraData={listExtraData}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        /* The header and skeleton change height while the first page loads; FlashList's default
+           scroll anchoring would move the feed to keep the skeleton in place. */
+        maintainVisibleContentPosition={{ disabled: true }}
         renderItem={renderFeedRow}
         refreshControl={
           <RefreshControl
