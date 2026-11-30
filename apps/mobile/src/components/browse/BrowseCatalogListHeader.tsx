@@ -57,11 +57,6 @@ export interface BrowseCatalogListHeaderProps {
   /** Hide dish filters when browsing every restaurant. */
   showDishTools?: boolean;
   restaurantsSlot?: React.ReactNode;
-  /** Show Exports quick-pick (destination markets with export catalog). */
-  showExportsChip?: boolean;
-  exportOnly?: boolean;
-  onToggleExportOnly?: () => void;
-  onClearExportOnly?: () => void;
   /**
    * Exports lane: no marketplace hero (logo, kicker, promo carousel, trust strip, agents
    * pill, results chip). Only the active-orders strip and this slot (Sellers carousel) stay.
@@ -101,10 +96,6 @@ export const BrowseCatalogListHeader = memo(function BrowseCatalogListHeader({
   restaurantsCarousel,
   showDishTools = true,
   restaurantsSlot,
-  showExportsChip = false,
-  exportOnly = false,
-  onToggleExportOnly,
-  onClearExportOnly,
   exportsLane = false,
   exportsSlot,
 }: BrowseCatalogListHeaderProps) {
@@ -216,18 +207,6 @@ export const BrowseCatalogListHeader = memo(function BrowseCatalogListHeader({
                 {sortSummaryLabel}
               </Chip>
             )}
-            {!foodOnly && showExportsChip && onToggleExportOnly ? (
-              <Chip
-                icon="airplane"
-                mode={exportOnly ? 'flat' : 'outlined'}
-                selected={exportOnly}
-                onPress={onToggleExportOnly}
-                style={styles.sortChip}
-                elevated
-              >
-                {t('exportCatalog.chip', 'Exports')}
-              </Chip>
-            ) : null}
           </View>
 
           {discoveryBanner}
@@ -236,8 +215,6 @@ export const BrowseCatalogListHeader = memo(function BrowseCatalogListHeader({
             values={catalogFilters}
             onClearField={onClearFilterField}
             onClearAll={onClearAllFilters}
-            exportOnly={exportOnly}
-            onClearExportOnly={onClearExportOnly}
           />
 
           <Text

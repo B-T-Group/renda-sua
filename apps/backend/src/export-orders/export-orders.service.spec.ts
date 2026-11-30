@@ -97,6 +97,7 @@ describe('ExportOrdersService create, list, and resubmit', () => {
   const transitions = { getOrder: jest.fn(), transition: jest.fn() };
   const notifications = {
     sendBusinessProductInterestNotification: jest.fn(),
+    notifyAdminsExportOrderSubmitted: jest.fn(),
   };
   const pdf = { issueBc: jest.fn() };
   let service: ExportOrdersService;
@@ -153,6 +154,9 @@ describe('ExportOrdersService create, list, and resubmit', () => {
     notifications.sendBusinessProductInterestNotification.mockResolvedValue(
       undefined
     );
+    notifications.notifyAdminsExportOrderSubmitted.mockResolvedValue({
+      recipients: 1,
+    });
     transitions.getOrder.mockResolvedValue(storedOrder);
     hasura.executeMutation.mockResolvedValue({
       insert_export_order_versions_one: { id: 'ver-1' },
@@ -223,14 +227,20 @@ describe('ExportOrdersService create, list, and resubmit', () => {
       business_inventory_by_pk: null,
     });
     await expect(
-      service.createFromInterest({ businessInventoryId: 'missing', countryCode: 'CM' })
+      service.createFromInterest({
+        businessInventoryId: 'missing',
+        countryCode: 'CM',
+      })
     ).rejects.toMatchObject({ status: 404, message: 'Listing not found' });
 
     hasura.executeQuery.mockResolvedValueOnce({
       business_inventory_by_pk: { ...inventory, is_active: false },
     });
     await expect(
-      service.createFromInterest({ businessInventoryId: 'inv-1', countryCode: 'CM' })
+      service.createFromInterest({
+        businessInventoryId: 'inv-1',
+        countryCode: 'CM',
+      })
     ).rejects.toMatchObject({ status: 400, message: 'Listing is unavailable' });
 
     hasura.executeQuery.mockResolvedValueOnce({
@@ -240,7 +250,10 @@ describe('ExportOrdersService create, list, and resubmit', () => {
       },
     });
     await expect(
-      service.createFromInterest({ businessInventoryId: 'inv-1', countryCode: 'CM' })
+      service.createFromInterest({
+        businessInventoryId: 'inv-1',
+        countryCode: 'CM',
+      })
     ).rejects.toMatchObject({
       status: 400,
       message: 'Listing is not available for export orders',
@@ -281,7 +294,10 @@ describe('ExportOrdersService create, list, and resubmit', () => {
       throw new Error(query.slice(0, 48));
     });
     await expect(
-      service.createFromInterest({ businessInventoryId: 'inv-1', countryCode: 'CM' })
+      service.createFromInterest({
+        businessInventoryId: 'inv-1',
+        countryCode: 'CM',
+      })
     ).rejects.toMatchObject({
       status: 400,
       message: 'New export orders blocked: overdue financing',
@@ -358,7 +374,10 @@ describe('ExportOrdersService create, list, and resubmit', () => {
   it('returns 400 NOT_EXPORTED_TO_MARKET for a market outside the destinations', async () => {
     enable([{ boolean_value: true, country_code: null }]);
     await expect(
-      service.createFromInterest({ businessInventoryId: 'inv-1', countryCode: 'sn' })
+      service.createFromInterest({
+        businessInventoryId: 'inv-1',
+        countryCode: 'sn',
+      })
     ).rejects.toMatchObject({
       status: 400,
       response: { error: 'NOT_EXPORTED_TO_MARKET' },
@@ -489,6 +508,241 @@ describe('ExportOrdersService create, list, and resubmit', () => {
     expect(snapshot[1].object.version_number).toBe(2);
     expect(snapshot[1].object.version_kind).toBe('BC');
   });
+
+  it('alerts export admins with BC number, item, quantity, market and seller', async () => {
+    enable([{ boolean_value: true, country_code: null }]);
+    transitions.getOrder.mockResolvedValue({
+      ...storedOrder,
+      status: 'SUBMITTED',
+      bc_number: 'BC-9',
+      country_code: 'GA',
+      lines: [{ product_name: 'Widget', quantity: 3, unit: 'ea' }],
+      business: { id: 'biz-1', name: 'Biz', user_id: 'bu1' },
+    });
+    await service.createFromInterest({
+      businessInventoryId: 'inv-1',
+      countryCode: 'GA',
+      quantity: 3,
+    });
+    expect(notifications.notifyAdminsExportOrderSubmitted).toHaveBeenCalledWith(
+      {
+        orderId: 'order-1',
+        bcNumber: 'BC-9',
+        itemName: 'Widget',
+        quantity: 3,
+        unit: 'ea',
+        buyerCountryCode: 'GA',
+        sellerBusinessName: 'Biz',
+        resubmitted: false,
+      }
+    );
+  });
+
+  it('still returns the order when the admin alert throws', async () => {
+    enable([{ boolean_value: true, country_code: null }]);
+    notifications.notifyAdminsExportOrderSubmitted.mockRejectedValue(
+      new Error('push down')
+    );
+    await expect(
+      service.createFromInterest({
+        businessInventoryId: 'inv-1',
+        countryCode: 'GA',
+      })
+    ).resolves.toEqual(storedOrder);
+  });
+
+  it('alerts export admins again when the buyer resubmits', async () => {
+    hasuraUser.getUser.mockResolvedValue({
+      id: 'user-1',
+      client: { id: 'c1' },
+    });
+    await service.clientResubmitAfterChanges('order-1', 'more units');
+    expect(notifications.notifyAdminsExportOrderSubmitted).toHaveBeenCalledWith(
+      expect.objectContaining({ orderId: 'order-1', resubmitted: true })
+    );
+  });
+
+  describe('Slack alert via the order-status queue', () => {
+    const orderQueue = { sendExportOrderSubmittedMessage: jest.fn() };
+
+    beforeEach(() => {
+      orderQueue.sendExportOrderSubmittedMessage.mockReset();
+      orderQueue.sendExportOrderSubmittedMessage.mockResolvedValue(undefined);
+      service = new ExportOrdersService(
+        hasura as any,
+        hasuraUser as any,
+        transitions as any,
+        notifications as any,
+        pdf as any,
+        orderQueue as any
+      );
+    });
+
+    it('enqueues the Slack alert with the same details on submit', async () => {
+      enable([{ boolean_value: true, country_code: null }]);
+      transitions.getOrder.mockResolvedValue({
+        ...storedOrder,
+        status: 'SUBMITTED',
+        bc_number: 'BC-9',
+        country_code: 'GA',
+        lines: [{ product_name: 'Widget', quantity: 3, unit: 'ea' }],
+        business: { id: 'biz-1', name: 'Biz', user_id: 'bu1' },
+      });
+      await service.createFromInterest({
+        businessInventoryId: 'inv-1',
+        countryCode: 'GA',
+        quantity: 3,
+      });
+      expect(orderQueue.sendExportOrderSubmittedMessage).toHaveBeenCalledWith({
+        exportOrderId: 'order-1',
+        bcNumber: 'BC-9',
+        bcVersion: 1,
+        itemName: 'Widget',
+        quantity: 3,
+        unit: 'ea',
+        buyerCountryCode: 'GA',
+        sellerBusinessName: 'Biz',
+        resubmitted: false,
+      });
+    });
+
+    it('still sends email/push and returns the order when the queue throws', async () => {
+      enable([{ boolean_value: true, country_code: null }]);
+      orderQueue.sendExportOrderSubmittedMessage.mockRejectedValue(
+        new Error('sqs down')
+      );
+      await expect(
+        service.createFromInterest({
+          businessInventoryId: 'inv-1',
+          countryCode: 'GA',
+        })
+      ).resolves.toEqual(storedOrder);
+      expect(notifications.notifyAdminsExportOrderSubmitted).toHaveBeenCalled();
+    });
+
+    it('still enqueues Slack when email/push fails', async () => {
+      enable([{ boolean_value: true, country_code: null }]);
+      notifications.notifyAdminsExportOrderSubmitted.mockRejectedValue(
+        new Error('push down')
+      );
+      await service.createFromInterest({
+        businessInventoryId: 'inv-1',
+        countryCode: 'GA',
+      });
+      expect(orderQueue.sendExportOrderSubmittedMessage).toHaveBeenCalled();
+    });
+
+    it('does not invent a line, a zero quantity, or a BC version for the alert', async () => {
+      enable([{ boolean_value: true, country_code: null }]);
+      transitions.getOrder.mockResolvedValue({
+        ...storedOrder,
+        status: 'SUBMITTED',
+        bc_number: 'BC-9',
+        bc_version: 0,
+        country_code: 'GA',
+        lines: [],
+        business: undefined,
+      });
+      await service.createFromInterest({
+        businessInventoryId: 'inv-1',
+        countryCode: 'GA',
+        quantity: 3,
+      });
+      const empty = {
+        itemName: 'Export product',
+        quantity: 1,
+        unit: null,
+        sellerBusinessName: null,
+        bcVersion: 1,
+        resubmitted: false,
+      };
+      expect(orderQueue.sendExportOrderSubmittedMessage).toHaveBeenCalledWith(
+        expect.objectContaining(empty)
+      );
+      expect(notifications.notifyAdminsExportOrderSubmitted).toHaveBeenCalledWith(
+        expect.objectContaining({
+          itemName: 'Export product',
+          quantity: 1,
+          unit: null,
+          sellerBusinessName: null,
+        })
+      );
+
+      orderQueue.sendExportOrderSubmittedMessage.mockClear();
+      transitions.getOrder.mockResolvedValue({
+        ...storedOrder,
+        status: 'SUBMITTED',
+        bc_number: 'BC-9',
+        bc_version: 4,
+        country_code: 'GA',
+        lines: [{ product_name: '   ', quantity: 0, unit: 'kg' }],
+        business: { name: 'Biz' },
+      });
+      await service.createFromInterest({
+        businessInventoryId: 'inv-1',
+        countryCode: 'GA',
+      });
+      expect(orderQueue.sendExportOrderSubmittedMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          quantity: 0,
+          itemName: '   ',
+          unit: 'kg',
+          bcVersion: 4,
+        })
+      );
+
+      orderQueue.sendExportOrderSubmittedMessage.mockClear();
+      transitions.getOrder.mockResolvedValue({
+        ...storedOrder,
+        status: 'SUBMITTED',
+        bc_number: 'BC-9',
+        country_code: 'GA',
+        lines: [{ product_name: 'Widget', quantity: '4', unit: 'ea' }],
+      });
+      await service.createFromInterest({
+        businessInventoryId: 'inv-1',
+        countryCode: 'GA',
+      });
+      expect(orderQueue.sendExportOrderSubmittedMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ quantity: 4, itemName: 'Widget' })
+      );
+
+      orderQueue.sendExportOrderSubmittedMessage.mockClear();
+      transitions.getOrder.mockResolvedValue({
+        ...storedOrder,
+        status: 'SUBMITTED',
+        bc_number: 'BC-9',
+        country_code: 'GA',
+        lines: [{ product_name: 'Widget', quantity: 'nope', unit: 'ea' }],
+      });
+      await service.createFromInterest({
+        businessInventoryId: 'inv-1',
+        countryCode: 'GA',
+      });
+      expect(orderQueue.sendExportOrderSubmittedMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ quantity: Number.NaN, itemName: 'Widget' })
+      );
+    });
+
+    it('uses the new BC version on resubmit so the alert is not deduped away', async () => {
+      hasuraUser.getUser.mockResolvedValue({
+        id: 'user-1',
+        client: { id: 'c1' },
+      });
+      transitions.transition.mockImplementation(async (params: any) => ({
+        ...storedOrder,
+        status: params.to,
+      }));
+      await service.clientResubmitAfterChanges('order-1', 'more units');
+      expect(orderQueue.sendExportOrderSubmittedMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exportOrderId: 'order-1',
+          bcVersion: 2,
+          resubmitted: true,
+        })
+      );
+    });
+  });
 });
 
 describe('ExportOrdersService.getByIdForActor', () => {
@@ -502,10 +756,7 @@ describe('ExportOrdersService.getByIdForActor', () => {
     business_id: 'biz-a',
   };
 
-  function serviceFor(user: {
-    id: string;
-    business?: { id?: string } | null;
-  }) {
+  function serviceFor(user: { id: string; business?: { id?: string } | null }) {
     const hasuraUser = { getUser: jest.fn().mockResolvedValue(user) };
     const transitions = { getOrder: jest.fn().mockResolvedValue(order) };
     return {
@@ -521,9 +772,7 @@ describe('ExportOrdersService.getByIdForActor', () => {
     };
   }
 
-  async function expectForbidden(
-    run: () => Promise<unknown>
-  ): Promise<void> {
+  async function expectForbidden(run: () => Promise<unknown>): Promise<void> {
     try {
       await run();
       fail('expected Forbidden');
@@ -582,7 +831,9 @@ describe('ExportOrdersService.getByIdForActor', () => {
   });
 
   it('does not hide a missing order behind Forbidden', async () => {
-    const hasuraUser = { getUser: jest.fn().mockResolvedValue({ id: 'client-a' }) };
+    const hasuraUser = {
+      getUser: jest.fn().mockResolvedValue({ id: 'client-a' }),
+    };
     const missing = new HttpException(
       'Export order not found',
       HttpStatus.NOT_FOUND

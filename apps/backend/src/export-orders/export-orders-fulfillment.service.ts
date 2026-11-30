@@ -10,6 +10,10 @@ import { hasRecordedBalance } from './export-order-balance.util';
 import { ExportOrdersTransitionService } from './export-orders-transition.service';
 import type { ExportOrderRow } from './export-orders.types';
 import {
+  resolveExportOrderManager,
+  type ExportOrderManagerRole,
+} from './export-order-manager.util';
+import {
   COUNT_SUPPLIER_BALANCE,
   INSERT_MFR_QUOTE,
   INSERT_SHIPMENT,
@@ -95,10 +99,20 @@ export class ExportOrdersFulfillmentService {
     });
   }
 
-  async ship(orderId: string, dto: RecordShipmentDto) {
-    const user = await this.hasuraUser.getUser();
-    const order = await this.transitions.getOrder(orderId);
-    if (!['PAID_IN_FULL', 'FINANCED_30', 'FINANCED_60'].includes(order.status)) {
+  async ship(
+    orderId: string,
+    dto: RecordShipmentDto,
+    role: ExportOrderManagerRole = 'admin'
+  ) {
+    const { userId, order } = await resolveExportOrderManager(
+      this.hasuraUser,
+      this.transitions,
+      orderId,
+      role
+    );
+    if (
+      !['PAID_IN_FULL', 'FINANCED_30', 'FINANCED_60'].includes(order.status)
+    ) {
       throw new HttpException(
         'Pay or finance balance before shipping',
         HttpStatus.BAD_REQUEST
@@ -129,8 +143,8 @@ export class ExportOrdersFulfillmentService {
       orderId,
       to: 'SHIPPED',
       eventName: EXPORT_EVENTS.shipmentDispatched,
-      actorUserId: user.id,
-      actorRole: 'admin',
+      actorUserId: userId,
+      actorRole: role,
     });
   }
 

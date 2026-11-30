@@ -282,6 +282,40 @@ describe('ClientConfirmDeliveryService', () => {
     }
   });
 
+  it('lets the order client confirm when the session persona is still agent', async () => {
+    const ctx = buildService();
+    ctx.users.getUser.mockResolvedValue({
+      id: 'client-user',
+      active_persona: 'agent',
+      client: { id: 'c1' },
+      agent: { id: 'agent-9' },
+      personas: ['client', 'agent'],
+    });
+    ctx.repo.loadOrder.mockResolvedValue(
+      deliveryOrder({ current_status: AWAITING_CLIENT_CONFIRMATION })
+    );
+
+    await ctx.svc.confirmReceipt('order-1');
+
+    expect(ctx.orders.completeAfterClientConfirmation).toHaveBeenCalledWith(
+      'order-1',
+      expect.any(String),
+      'client'
+    );
+  });
+
+  it('rejects confirmReceipt from an agent who does not own the order', async () => {
+    const ctx = buildService();
+    ctx.repo.loadOrder.mockResolvedValue(
+      deliveryOrder({ current_status: AWAITING_CLIENT_CONFIRMATION })
+    );
+
+    await expect(ctx.svc.confirmReceipt('order-1')).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(ctx.orders.completeAfterClientConfirmation).not.toHaveBeenCalled();
+  });
+
   it('still lets a client confirm a cash-exception delivery', async () => {
     const ctx = buildService();
     ctx.users.getUser.mockResolvedValue({

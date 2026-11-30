@@ -654,14 +654,32 @@ describe('InventoryItemsService food catalog helpers', () => {
     expect(json).toContain(`"name":{"_eq":"${FOOD_CATEGORY_NAME}"}`);
   });
 
-  it('does not pin cooked food when food_only is off', async () => {
+  it('excludes cooked food from the shop catalog when food_only is off', async () => {
     const { buildWhere } = createService();
     const built = await buildWhere({ food_only: false });
     const json = JSON.stringify(
       (built as { where: Record<string, unknown> }).where
     );
 
-    expect(json).not.toContain(`"name":{"_eq":"${FOOD_CATEGORY_NAME}"}`);
+    expect(json).toContain('"_not"');
+    expect(json).toContain('"is_cooked_food":{"_eq":true}');
+    expect(json).toContain(`"name":{"_eq":"${FOOD_CATEGORY_NAME}"}`);
+    expect(json).toContain('"export_available":{"_eq":false}');
+  });
+
+  it('keeps cooked food and exports off a public store page', async () => {
+    const { buildWhere } = createService();
+    const built = await buildWhere({
+      business_location_id: 'loc-1',
+      country_code: 'CA',
+    });
+    const json = JSON.stringify(
+      (built as { where: Record<string, unknown> }).where
+    );
+
+    expect(json).toContain('"_not"');
+    expect(json).toContain('"export_available":{"_eq":false}');
+    expect(json).not.toContain('"country":{"_eq":"CA"}');
   });
 
   it('attaches availability only to cooked-food rows', () => {
@@ -786,7 +804,7 @@ describe('InventoryItemsService.getInventoryItems export flags', () => {
     expect(buildWhere.mock.calls[1][0]).toEqual(
       expect.objectContaining({
         export_only: false,
-        includeExportInSearch: true,
+        includeExportInSearch: false,
         includeExportListings: false,
         searchTextQuery: 'phone',
       })
@@ -794,13 +812,13 @@ describe('InventoryItemsService.getInventoryItems export flags', () => {
     expect(buildWhere.mock.calls[2][0]).toEqual(
       expect.objectContaining({
         export_only: false,
-        includeExportInSearch: true,
+        includeExportInSearch: false,
         storeNameQuery: 'phone',
       })
     );
     expect(buildWhere.mock.calls[3][0]).toEqual(
       expect.objectContaining({
-        includeExportListings: true,
+        includeExportListings: false,
         export_only: false,
         includeExportInSearch: false,
       })
@@ -821,7 +839,7 @@ describe('InventoryItemsService.getInventoryItems export flags', () => {
       expect.objectContaining({ export_only: true, includeExportInSearch: false })
     );
     expect(buildWhere.mock.calls[1][0]).toEqual(
-      expect.objectContaining({ export_only: false, includeExportInSearch: true })
+      expect.objectContaining({ export_only: false, includeExportInSearch: false })
     );
   });
 

@@ -354,11 +354,7 @@ function BrowseCatalogScreenInner({
     business: '',
     collection: '',
   });
-  const [exportOnlyState, setExportOnly] = useState(forcedExportOnly);
-  useEffect(() => {
-    setExportOnly(forcedExportOnly);
-  }, [forcedExportOnly]);
-  const exportOnly = forcedExportOnly || exportOnlyState;
+  const exportOnly = forcedExportOnly;
   useEffect(() => {
     if (!requestedCategory || !categoryRequestId) return;
     setCatalogFilters((prev) => ({
@@ -750,20 +746,6 @@ function BrowseCatalogScreenInner({
     enabled: bagComplementsStopEnabled,
   });
 
-  const {
-    items: exportStopItems,
-    loading: exportStopLoading,
-  } = useInventoryCatalog({
-    search: '',
-    sort: 'relevance',
-    countryCode: catalogCountryCode,
-    state: catalogState,
-    origin: catalogOrigin,
-    export_only: true,
-    withAuth: inventoryRequestsWithAuth,
-    enabled: stopsEnabled && !suppressStops && !foodOnly,
-  });
-
   const feedRows = useCatalogFeedComposition({
     inventoryItems: items,
     suppressStops,
@@ -778,8 +760,6 @@ function BrowseCatalogScreenInner({
     collectionsLoading: essentialsLoading,
     stores: featuredStores,
     storesLoading: featuredStoreLoading,
-    exportItems: exportStopItems,
-    exportLoading: exportStopLoading,
   });
 
   const resultsLabel = useMemo(() => {
@@ -935,19 +915,6 @@ function BrowseCatalogScreenInner({
       business: '',
       collection: '',
     });
-    setExportOnly(false);
-  }, []);
-
-  const onToggleExportOnly = useCallback(() => {
-    setExportOnly((prev) => !prev);
-  }, []);
-
-  const onClearExportOnly = useCallback(() => {
-    setExportOnly(false);
-  }, []);
-
-  const onSeeAllExports = useCallback(() => {
-    setExportOnly(true);
   }, []);
 
   const onSeeAllDeals = useCallback(() => {
@@ -1058,11 +1025,6 @@ function BrowseCatalogScreenInner({
         }}
       />
     ) : null;
-
-  const showExportsChip =
-    !foodOnly &&
-    !forcedExportOnly &&
-    (exportOnly || exportStopLoading || exportStopItems.length > 0);
 
   const listHeaderElement = useMemo(
     () => (
@@ -1210,10 +1172,6 @@ function BrowseCatalogScreenInner({
           error={error}
           itemsLength={items.length}
           onListRefresh={onListRefresh}
-          showExportsChip={showExportsChip}
-          exportOnly={exportOnly}
-          onToggleExportOnly={onToggleExportOnly}
-          onClearExportOnly={onClearExportOnly}
         />
         {typeof discoveryExtra === 'function'
           ? discoveryExtra({ foodOnly, exportOnly })
@@ -1264,10 +1222,7 @@ function BrowseCatalogScreenInner({
       refetchRestaurants,
       spacing.sm,
       t,
-      showExportsChip,
       exportOnly,
-      onToggleExportOnly,
-      onClearExportOnly,
       discoveryExtra,
       forcedExportOnly,
       exportsDirection,
@@ -1323,7 +1278,6 @@ function BrowseCatalogScreenInner({
               onStorePress={onStorePress}
               onSeeAllDeals={onSeeAllDeals}
               onSeeAllStores={onSeeAllStores}
-              onSeeAllExports={onSeeAllExports}
             />
           </View>
         );
@@ -1360,7 +1314,6 @@ function BrowseCatalogScreenInner({
       onStorePress,
       onSeeAllDeals,
       onSeeAllStores,
-      onSeeAllExports,
     ]
   );
 

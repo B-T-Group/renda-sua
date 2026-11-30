@@ -7,8 +7,7 @@ export type CatalogFeedStopType =
   | 'top-in-category'
   | 'deals'
   | 'collections'
-  | 'stores'
-  | 'exports';
+  | 'stores';
 
 export interface CatalogFeedStop {
   type: 'stop';

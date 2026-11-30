@@ -210,4 +210,32 @@ describe('RecentlyViewedProvider surface filter', () => {
     expect(inventory.getBestListingsForCatalogItemIds).toHaveBeenCalledWith(['a', 'b']);
     expect(module?.products.map((row) => row.id)).toEqual(['la', 'lb']);
   });
+
+  it('drops cooked food and export listings from the shop surface', async () => {
+    const { provider } = createProvider([
+      listing({
+        id: 'local-1',
+        item_id: 'local-item',
+        item: { name: 'Phone', export_available: false },
+      }),
+      listing({
+        id: 'food-1',
+        item_id: 'food-item',
+        item: {
+          name: 'Jollof',
+          item_sub_category: {
+            item_category: { name: FOOD_CATEGORY_NAME },
+          },
+        },
+      }),
+      listing({
+        id: 'export-1',
+        item_id: 'export-item',
+        item: { name: 'Tea', export_available: true },
+      }),
+    ]);
+
+    const module = await provider.build(context({ surface: 'all' }));
+    expect(module?.products.map((row) => row.id)).toEqual(['local-1']);
+  });
 });

@@ -171,6 +171,78 @@ describe('ExportOrdersFulfillmentService', () => {
     );
   });
 
+  it('does not ship on a voided, deposit-only, or net-short balance payment', async () => {
+    const pay = (amount: unknown, patch: Record<string, unknown> = {}) => ({
+      amount,
+      allocation: 'balance',
+      voided_at: null,
+      ...patch,
+    });
+    const unpaid = async (payments: unknown[]) => {
+      transitions.getOrder.mockResolvedValue(
+        order({
+          status: 'PAID_IN_FULL',
+          balance_amount: 600,
+          payments,
+        } as any)
+      );
+      await expect(service.ship('order-1', {})).rejects.toMatchObject({
+        status: 400,
+        message: 'Client balance must be recorded before SHIPPED',
+      });
+    };
+    await unpaid([pay(600, { voided_at: '2026-11-01T00:00:00.000Z' })]);
+    await unpaid([pay(600, { allocation: 'deposit' })]);
+    await unpaid([pay(600), pay(-0.01)]);
+    expect(hasura.executeQuery).not.toHaveBeenCalled();
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+
+    transitions.getOrder.mockResolvedValue(
+      order({
+        status: 'PAID_IN_FULL',
+        balance_amount: 600,
+        payments: [pay('200.10'), pay('399.90')],
+      } as any)
+    );
+    await service.ship('order-1', { trackingNumber: 'TRK-CENTS' });
+    expect(transitions.transition).toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'SHIPPED' })
+    );
+
+    transitions.transition.mockClear();
+    transitions.getOrder.mockResolvedValue(
+      order({ status: 'FINANCED_30', payments: [] })
+    );
+    await service.ship('order-1', {});
+    expect(transitions.transition).toHaveBeenCalledWith(
+      expect.objectContaining({ to: 'SHIPPED' })
+    );
+  });
+
+  it('lets the selling business ship its own order and refuses another business', async () => {
+    transitions.getOrder.mockResolvedValue(order({ status: 'FINANCED_30' }));
+    await service.ship('order-1', { carrier: 'Maersk' }, 'business');
+    expect(transitions.transition).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'SHIPPED',
+        actorRole: 'business',
+        actorUserId: 'biz-user',
+      })
+    );
+
+    transitions.transition.mockClear();
+    hasura.executeMutation.mockClear();
+    hasuraUser.getUser.mockResolvedValue({
+      id: 'other',
+      business: { id: 'biz-2' },
+    });
+    await expect(
+      service.ship('order-1', { carrier: 'Maersk' }, 'business')
+    ).rejects.toMatchObject({ status: 403 });
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+    expect(transitions.transition).not.toHaveBeenCalled();
+  });
+
   it('cancels only a due deposit and keeps going after one failure', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-11-27T15:00:00.000Z'));
     const now = '2026-11-27T15:00:00.000Z';

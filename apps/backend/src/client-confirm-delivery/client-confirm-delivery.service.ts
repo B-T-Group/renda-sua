@@ -929,9 +929,7 @@ export class ClientConfirmDeliveryService {
   ): Promise<void> {
     if (method === 'recipient' || method === 'auto_complete') return;
     const user = await this.users.getUser();
-    const isClient =
-      isActivePersona(user, 'client') && order.client?.user_id === user.id;
-    if (!isClient) {
+    if (!this.userOwnsOrder(user, order)) {
       throw new HttpException('Only the client can confirm this order', HttpStatus.FORBIDDEN);
     }
     if (order.is_third_party_recipient) {
@@ -990,6 +988,15 @@ export class ClientConfirmDeliveryService {
       return 'agent.nonstripe';
     }
     return 'agent.waiting';
+  }
+
+  /** The order's customer, including a client+agent account whose session role is still agent. */
+  private userOwnsOrder(
+    user: { id: string; client?: { id?: string } | null },
+    order: ClientConfirmOrder
+  ): boolean {
+    if (order.client?.user_id && order.client.user_id === user.id) return true;
+    return !!user.client?.id && user.client.id === order.client_id;
   }
 
   private phonesMatch(a?: string | null, b?: string | null): boolean {

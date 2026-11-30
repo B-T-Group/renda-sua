@@ -16,7 +16,7 @@ The post-login Action reads `event.request.query.active_persona ?? event.request
 
   `getAccessTokenSilently({ cacheMode: 'off', authorizationParams: { active_persona: 'client' | 'agent' | 'business' } })`
 
-- Authenticated Nest calls should send header **`X-Active-Persona`** with the same value (the app already aligns this with stored choice + JWT `x-hasura-user-id`). Nest prefers this header when it matches an enrolled persona and a JWT allowed role, so a stale `x-hasura-default-role` after a UI persona switch does not block client actions like creating orders.
+- Authenticated Nest calls should send header **`X-Active-Persona`** with the same value (the app already aligns this with stored choice + JWT `x-hasura-user-id`). Nest prefers this header when the account has that profile, even if `x-hasura-allowed-roles` is stale (signup often stored only one role, and a client+agent account's default role is agent). Hasura user-scoped queries still send only a role the token allows. Client rental lists (`GET /rentals/client/bookings`, `GET /rentals/client/requests`) and booking detail therefore read through `HasuraSystemService` after Nest checks the session owner.
 
 - **Auth0 application**: allow the custom parameter used on `/authorize` (and on the refresh path your tenant uses—confirm in Auth0 docs for your SDK version).
 

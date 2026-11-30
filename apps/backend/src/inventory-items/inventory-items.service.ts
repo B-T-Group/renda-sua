@@ -1133,10 +1133,14 @@ export class InventoryItemsService {
           whereConditions.push(geo);
         }
       }
-    } else {
-      whereConditions.push({
-        item: { export_available: { _eq: false } },
+      this.pushPublicStoreLane(whereConditions, {
+        foodOnly: Boolean(food_only),
+        skipCallerGeo,
+        ownerPreview: Boolean(ownerPreview),
+        includeExportListings,
       });
+    } else {
+      whereConditions.push(this.localCatalogScope(Boolean(food_only)));
       const geo = await this.buildSupportedLocationFilter(country_code, state);
       if (Object.keys(geo).length > 0) {
         whereConditions.push(geo);
@@ -1145,6 +1149,46 @@ export class InventoryItemsService {
 
     const where = whereConditions.length > 0 ? { _and: whereConditions } : {};
     return { where };
+  }
+
+  /** Shop and food menus stay local. Exports stay on the export menu. */
+  private localCatalogScope(foodOnly: boolean): Record<string, unknown> {
+    const local = { item: { export_available: { _eq: false } } };
+    if (foodOnly) return local;
+    return { _and: [local, this.excludeCookedFood()] };
+  }
+
+  /** Public store pages follow the same lane split as the shop menu. */
+  private pushPublicStoreLane(
+    whereConditions: Record<string, unknown>[],
+    scope: {
+      foodOnly: boolean;
+      skipCallerGeo: boolean;
+      ownerPreview: boolean;
+      includeExportListings: boolean;
+    }
+  ): void {
+    const publicStore =
+      scope.skipCallerGeo && !scope.ownerPreview && !scope.includeExportListings;
+    if (!publicStore) return;
+    whereConditions.push(this.localCatalogScope(scope.foodOnly));
+  }
+
+  private excludeCookedFood(): Record<string, unknown> {
+    return {
+      _not: {
+        _or: [
+          { item: { is_cooked_food: { _eq: true } } },
+          {
+            item: {
+              item_sub_category: {
+                item_category: { name: { _eq: FOOD_CATEGORY_NAME } },
+              },
+            },
+          },
+        ],
+      },
+    };
   }
 
   private async buildSupportedLocationFilter(
@@ -2053,8 +2097,8 @@ export class InventoryItemsService {
       ownerPreview,
       export_only: export_only === true,
       origin_country,
-      includeExportListings: Boolean(business_location_id?.trim()),
-      includeExportInSearch: hasSearch && export_only !== true,
+      includeExportListings: false,
+      includeExportInSearch: false,
     };
     const built = await this.buildInventoryCatalogWhere({
       ...whereBase,
@@ -2573,8 +2617,7 @@ export class InventoryItemsService {
       food_only: query.food_only ?? false,
       export_only: query.export_only === true,
       origin_country: query.origin_country,
-      includeExportInSearch:
-        Boolean(query.search?.trim()) && query.export_only !== true,
+      includeExportInSearch: false,
     });
     if ('unsupported' in built) return 0;
     return this.countDistinctCatalogItemIds(built.where);
@@ -2919,7 +2962,8 @@ export class InventoryItemsService {
       business_location_id: query.business_location_id,
       country_code,
       state,
-      includeExportInSearch: true,
+      food_only: query.food_only,
+      includeExportInSearch: false,
     });
     if ('unsupported' in built) return [];
 

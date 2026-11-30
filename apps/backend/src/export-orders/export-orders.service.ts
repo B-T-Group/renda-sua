@@ -3,10 +3,12 @@ import {
   HttpStatus,
   Injectable,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { HasuraUserService } from '../hasura/hasura-user.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { OrderQueueService } from '../orders/order-queue.service';
 import { CreateExportOrderDto } from './dto/create-export-order.dto';
 import { EXPORT_EVENTS } from './export-order.statuses';
 import { ExportOrdersPdfService } from './export-orders-pdf.service';
@@ -20,6 +22,7 @@ import {
   LIST_EXPORT_ORDERS,
 } from './export-orders.queries';
 import type { ExportOrderRow } from './export-orders.types';
+import type { ExportOrderManagerRole } from './export-order-manager.util';
 import {
   assertExportedToMarket,
   requireExportCountry,
@@ -70,7 +73,8 @@ export class ExportOrdersService {
     private readonly hasuraUser: HasuraUserService,
     private readonly transitions: ExportOrdersTransitionService,
     private readonly notifications: NotificationsService,
-    private readonly pdf: ExportOrdersPdfService
+    private readonly pdf: ExportOrdersPdfService,
+    @Optional() private readonly orderQueue?: OrderQueueService
   ) {}
 
   async isExportOrdersEnabled(countryCode?: string): Promise<boolean> {
@@ -135,6 +139,7 @@ export class ExportOrdersService {
       this.logger.warn(`BC PDF ${created.id}: ${error?.message}`);
     }
     await this.notifySubmitted(created, user, inventory);
+    await this.alertAdmins(order, false);
     return this.transitions.getOrder(created.id);
   }
 
@@ -180,14 +185,59 @@ export class ExportOrdersService {
     };
   }
 
-  async startReview(orderId: string, actorUserId: string) {
+  async startReview(
+    orderId: string,
+    actorUserId: string,
+    actorRole: ExportOrderManagerRole = 'admin'
+  ) {
     return this.transitions.transition({
       orderId,
       to: 'IN_REVIEW',
       eventName: EXPORT_EVENTS.reviewStarted,
       actorUserId,
-      actorRole: 'admin',
+      actorRole,
     });
+  }
+
+  /** Ops alert for a new or resubmitted export order. Never throws. */
+  private async alertAdmins(order: ExportOrderRow, resubmitted: boolean) {
+    try {
+      const line = order.lines?.[0];
+      await this.notifications.notifyAdminsExportOrderSubmitted({
+        orderId: order.id,
+        bcNumber: order.bc_number,
+        itemName: line?.product_name ?? 'Export product',
+        quantity: Number(line?.quantity ?? 1),
+        unit: line?.unit ?? null,
+        buyerCountryCode: order.country_code,
+        sellerBusinessName: order.business?.name ?? null,
+        resubmitted,
+      });
+    } catch (error: any) {
+      this.logger.error(`alertAdmins ${order.id}: ${error?.message}`);
+    }
+    await this.alertAdminsOnSlack(order, resubmitted);
+  }
+
+  /** Slack goes through the order-status Lambda (it holds the order alerts webhook). */
+  private async alertAdminsOnSlack(order: ExportOrderRow, resubmitted: boolean) {
+    if (!this.orderQueue) return;
+    try {
+      const line = order.lines?.[0];
+      await this.orderQueue.sendExportOrderSubmittedMessage({
+        exportOrderId: order.id,
+        bcNumber: order.bc_number,
+        bcVersion: order.bc_version || 1,
+        itemName: line?.product_name ?? 'Export product',
+        quantity: Number(line?.quantity ?? 1),
+        unit: line?.unit ?? null,
+        buyerCountryCode: order.country_code,
+        sellerBusinessName: order.business?.name ?? null,
+        resubmitted,
+      });
+    } catch (error: any) {
+      this.logger.error(`alertAdminsOnSlack ${order.id}: ${error?.message}`);
+    }
   }
 
   async clientResubmitAfterChanges(orderId: string, note?: string) {
@@ -211,6 +261,7 @@ export class ExportOrdersService {
       },
     });
     await this.snapshotBcVersion(orderId, user.id, nextVersion);
+    await this.alertAdmins({ ...updated, bc_version: nextVersion }, true);
     return updated;
   }
 
@@ -324,8 +375,7 @@ export class ExportOrdersService {
   ) {
     try {
       const name =
-        [user.first_name, user.last_name].filter(Boolean).join(' ') ||
-        'Client';
+        [user.first_name, user.last_name].filter(Boolean).join(' ') || 'Client';
       await this.notifications.sendBusinessProductInterestNotification({
         businessUserId: inventory.business_location!.business!.user_id,
         requestId: created.id,

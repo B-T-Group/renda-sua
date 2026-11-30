@@ -18,7 +18,14 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { AuthGuard } from '../auth/auth.guard';
-import { ManufacturerConfirmDto } from './dto/admin-export-order.dto';
+import {
+  AdminReviewDto,
+  AttachManufacturerQuoteDto,
+  IssueProformaDto,
+  ManufacturerConfirmDto,
+  RecordShipmentDto,
+} from './dto/admin-export-order.dto';
+import { ExportOrdersAdminService } from './export-orders-admin.service';
 import { ExportOrdersFulfillmentService } from './export-orders-fulfillment.service';
 import { ExportOrdersService } from './export-orders.service';
 
@@ -30,7 +37,8 @@ import { ExportOrdersService } from './export-orders.service';
 export class BusinessExportOrdersController {
   constructor(
     private readonly exportOrders: ExportOrdersService,
-    private readonly fulfillment: ExportOrdersFulfillmentService
+    private readonly fulfillment: ExportOrdersFulfillmentService,
+    private readonly admin: ExportOrdersAdminService
   ) {}
 
   @Get()
@@ -65,10 +73,7 @@ export class BusinessExportOrdersController {
 
   @Post(':id/confirm-quote')
   @ApiOperation({ summary: 'Confirm manufacturer quote / lead time' })
-  async confirm(
-    @Param('id') id: string,
-    @Body() dto: ManufacturerConfirmDto
-  ) {
+  async confirm(@Param('id') id: string, @Body() dto: ManufacturerConfirmDto) {
     const data = await this.fulfillment.manufacturerConfirm(id, dto);
     return { success: true, data };
   }
@@ -77,6 +82,45 @@ export class BusinessExportOrdersController {
   @ApiOperation({ summary: 'Mark products ready for balance' })
   async markReady(@Param('id') id: string) {
     const data = await this.fulfillment.markReady(id);
+    return { success: true, data };
+  }
+
+  @Post(':id/review')
+  @ApiOperation({
+    summary: 'Seller: approve / request changes / reject its own export order',
+  })
+  @ApiResponse({ status: 403, description: 'Caller does not own this order' })
+  async review(@Param('id') id: string, @Body() dto: AdminReviewDto) {
+    const data = await this.admin.review(id, dto, 'business');
+    return { success: true, data };
+  }
+
+  @Post(':id/manufacturer-quote')
+  @ApiOperation({ summary: 'Seller: attach manufacturer quote' })
+  @ApiResponse({ status: 403, description: 'Caller does not own this order' })
+  async mfrQuote(
+    @Param('id') id: string,
+    @Body() dto: AttachManufacturerQuoteDto
+  ) {
+    const data = await this.admin.attachManufacturerQuote(id, dto, 'business');
+    return { success: true, data };
+  }
+
+  @Post(':id/proforma')
+  @ApiOperation({ summary: 'Seller: enter prices and issue proforma' })
+  @ApiResponse({ status: 403, description: 'Caller does not own this order' })
+  async proforma(@Param('id') id: string, @Body() dto: IssueProformaDto) {
+    const data = await this.admin.issueProforma(id, dto, 'business');
+    return { success: true, data };
+  }
+
+  @Post(':id/ship')
+  @ApiOperation({
+    summary: 'Seller: record shipment (requires supplier balance paid)',
+  })
+  @ApiResponse({ status: 403, description: 'Caller does not own this order' })
+  async ship(@Param('id') id: string, @Body() dto: RecordShipmentDto) {
+    const data = await this.fulfillment.ship(id, dto, 'business');
     return { success: true, data };
   }
 }

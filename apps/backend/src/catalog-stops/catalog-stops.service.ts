@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { FOOD_CATEGORY_NAME } from '../food/food.constants';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import {
   SELLABLE_PARENT_STOCK_GQL,
@@ -330,7 +331,10 @@ export class CatalogStopsService {
               is_active: { _eq: true }
               item_variant_id: { _is_null: true }
               ${SELLABLE_PARENT_STOCK_GQL}
-              item: { moderation_status: { _eq: "approved" } }
+              item: {
+                moderation_status: { _eq: "approved" }
+                ${SHOP_ITEM_GQL}
+              }
             }
           ) {
             aggregate {
@@ -387,6 +391,7 @@ export class CatalogStopsService {
               item_sub_category: {
                 item_category_id: { _in: $categoryIds }
               }
+              ${SHOP_ITEM_GQL}
             }
             business_location: $locationWhere
           }
@@ -467,7 +472,7 @@ export class CatalogStopsService {
   private exportItemScope(
     options: StopQueryOptions
   ): { item: Record<string, unknown> } | null {
-    if (!options.export_only) return { item: {} };
+    if (!options.export_only) return { item: shopItemScope() };
     const code = options.country_code?.trim().toUpperCase();
     if (!code) return null;
     return {
@@ -602,4 +607,31 @@ export class CatalogStopsService {
       };
     });
   }
+}
+
+/** Shop rails: local goods only. Food and exports have their own menus. */
+const SHOP_ITEM_GQL = `
+  export_available: { _eq: false }
+  _not: {
+    _or: [
+      { is_cooked_food: { _eq: true } }
+      { item_sub_category: { item_category: { name: { _eq: "${FOOD_CATEGORY_NAME}" } } } }
+    ]
+  }
+`;
+
+function shopItemScope(): Record<string, unknown> {
+  return {
+    export_available: { _eq: false },
+    _not: {
+      _or: [
+        { is_cooked_food: { _eq: true } },
+        {
+          item_sub_category: {
+            item_category: { name: { _eq: FOOD_CATEGORY_NAME } },
+          },
+        },
+      ],
+    },
+  };
 }

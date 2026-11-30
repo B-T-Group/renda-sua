@@ -31,7 +31,7 @@ from rendasua_core_packages.hasura_client import (
     register_cancellation_fee_transactions,
 )
 from rendasua_core_packages.hasura_client.orders_service import create_pending_agent_notification
-from slack_notifications import send_slack_for_order_event
+from slack_notifications import send_slack_for_export_order, send_slack_for_order_event
 from rendasua_core_packages.secrets_manager import get_hasura_admin_secret, get_google_maps_api_key
 
 @dataclass
@@ -1154,6 +1154,35 @@ def trigger_stripe_refund_safe(
         return {"success": False, "error": str(e)}
 
 
+EXPORT_ORDER_SUBMITTED = "export_order.submitted"
+
+
+def handle_export_order_submitted(record: Dict[str, Any]) -> Dict[str, Any]:
+    """Slack admin alert for a new / resubmitted export order.
+
+    Never raises: a Slack failure must not put the message back on the queue
+    (a retry would post a duplicate alert). Email + push are sent by the API.
+    """
+    try:
+        body = json.loads(record.get("body", "{}"))
+    except Exception as e:
+        log_error("Invalid export order message body", error=e)
+        return {"success": False, "error": "invalid body"}
+    try:
+        sent = send_slack_for_export_order(body)
+    except Exception as e:
+        log_error("Export order Slack alert failed (non-fatal)", error=e)
+        sent = False
+    log_info(
+        "Export order admin alert processed",
+        export_order_id=body.get("orderId"),
+        bc_number=body.get("bcNumber"),
+        resubmitted=bool(body.get("resubmitted")),
+        slack_sent=sent,
+    )
+    return {"success": True, "slack_sent": sent}
+
+
 def _process_record(record: Dict[str, Any], idx: int) -> Dict[str, Any]:
     """Process one SQS record. Raises only for retryable failures."""
     message_id = record.get("messageId", "unknown")
@@ -1177,6 +1206,8 @@ def _process_record(record: Dict[str, Any], idx: int) -> Dict[str, Any]:
         elif event_type == "order.cancelled":
             # cancel_financials_failed raises so SQS retries; do not swallow.
             result = handle_order_cancelled({"Records": [record]})
+        elif event_type == EXPORT_ORDER_SUBMITTED:
+            result = handle_export_order_submitted(record)
         else:
             log_error("Unknown event type", event_type=event_type, order_id=message.orderId)
             result = {"success": False, "error": f"Unknown event type: {event_type}"}
