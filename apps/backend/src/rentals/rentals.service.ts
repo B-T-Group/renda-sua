@@ -2290,10 +2290,10 @@ export class RentalsService {
   }
 
   async getClientRentalRequests(): Promise<ClientRentalRequestRow[]> {
-    await this.requireClientId();
-    const r = await this.hasuraUserService.executeQuery<{
+    const clientId = await this.requireClientId();
+    const r = await this.hasuraSystemService.executeQuery<{
       rental_requests: ClientRentalRequestRow[];
-    }>(Q.GET_CLIENT_RENTAL_REQUESTS, {});
+    }>(Q.GET_CLIENT_RENTAL_REQUESTS, { clientId });
     return (r.rental_requests ?? []).map((row) => ({
       ...row,
       listing_timezone: this.listingTimeZone(row.rental_location_listing ?? {}),
@@ -2301,10 +2301,10 @@ export class RentalsService {
   }
 
   async getClientRentalBookings(): Promise<any[]> {
-    await this.requireClientId();
-    const r = await this.hasuraUserService.executeQuery<{
+    const clientId = await this.requireClientId();
+    const r = await this.hasuraSystemService.executeQuery<{
       rental_bookings: any[];
-    }>(Q.GET_CLIENT_RENTAL_BOOKINGS, {});
+    }>(Q.GET_CLIENT_RENTAL_BOOKINGS, { clientId });
     return r.rental_bookings ?? [];
   }
 
