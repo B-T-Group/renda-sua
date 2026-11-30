@@ -114,7 +114,6 @@ export class ExportOrdersAdminService {
     const { userId, order } = await resolveExportOrderManager(
       this.hasuraUser,
       this.transitions,
-
       orderId,
       role
     );
@@ -146,11 +145,11 @@ export class ExportOrdersAdminService {
     const { userId, order } = await resolveExportOrderManager(
       this.hasuraUser,
       this.transitions,
-
       orderId,
       role
     );
     const user = { id: userId };
+    if (role === 'business') dto = sellerProformaTerms(order, dto);
     if (order.status !== 'MFR_QUOTE' && order.status !== 'PROFORMA_ISSUED') {
       throw new HttpException(
         'Proforma requires MFR_QUOTE or PROFORMA_ISSUED',
@@ -338,6 +337,28 @@ export class ExportOrdersAdminService {
     });
     void grandTotal;
   }
+}
+
+/**
+ * A seller sets its prices and pass-through fees, not Rendasua's money terms:
+ * deposit and credit rates stay on the defaults, and the manufacturer cost
+ * (which drives Rendasua's revenue line) keeps whatever an admin entered.
+ */
+export function sellerProformaTerms(
+  order: ExportOrderRow,
+  dto: IssueProformaDto
+): IssueProformaDto {
+  return {
+    lines: dto.lines.map((line) => ({
+      lineId: line.lineId,
+      unitPrice: line.unitPrice,
+      manufacturerUnitCost:
+        order.lines?.find((l) => l.id === line.lineId)
+          ?.manufacturer_unit_cost ?? undefined,
+    })),
+    fees: dto.fees,
+    validityDays: dto.validityDays,
+  };
 }
 
 function round2(n: number) {

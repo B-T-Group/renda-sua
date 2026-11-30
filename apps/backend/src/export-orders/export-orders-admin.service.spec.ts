@@ -238,6 +238,33 @@ describe('ExportOrdersAdminService', () => {
       );
     });
 
+    it('keeps Rendasua money terms when the seller issues the proforma', async () => {
+      transitions.getOrder.mockResolvedValue(
+        order({
+          business_id: 'biz-1',
+          status: 'MFR_QUOTE',
+          lines: [{ id: 'l1', quantity: 2, manufacturer_unit_cost: 6 } as any],
+        })
+      );
+      await service.issueProforma(
+        'order-1',
+        {
+          lines: [{ lineId: 'l1', unitPrice: 10, manufacturerUnitCost: 10 }],
+          depositRate: 0,
+          creditRateFull: 0.5,
+        },
+        'business'
+      );
+      const line = hasura.executeMutation.mock.calls.find((c) =>
+        String(c[0]).includes('UpdateExportLine')
+      );
+      expect(line?.[1].set.manufacturer_unit_cost).toBe(6);
+      const call = transitions.transition.mock.calls.at(-1)[0];
+      expect(call.extraSet.deposit_rate).toBe(0.4);
+      expect(call.extraSet.credit_rate_full).toBe(0.05);
+      expect(call.extraSet.manufacturer_cost_total).toBe(12);
+    });
+
     it('refuses every step on another business order with 403 and writes nothing', async () => {
       transitions.getOrder.mockResolvedValue(
         order({ business_id: 'biz-2', status: 'MFR_QUOTE' })
