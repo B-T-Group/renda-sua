@@ -644,7 +644,7 @@ export const GET_RENTAL_BOOKING_FULL = `
 
 /**
  * Viewer-safe booking detail for web app booking page.
- * Uses Hasura RLS (user-scoped) and intentionally omits sensitive hashes.
+ * Omits sensitive hashes. Authorization is enforced in Nest (not JWT Hasura role).
  */
 export const GET_RENTAL_BOOKING_DETAIL_FOR_VIEWER = `
   query GetRentalBookingDetailForViewer($id: uuid!) {
@@ -1318,8 +1318,12 @@ export const GET_RENTAL_LISTING_MIN_MAX = `
 `;
 
 export const GET_CLIENT_RENTAL_REQUESTS = `
-  query GetClientRentalRequests {
-    rental_requests(order_by: { created_at: desc }, limit: 30) {
+  query GetClientRentalRequests($clientId: uuid!) {
+    rental_requests(
+      where: { client_id: { _eq: $clientId } }
+      order_by: { created_at: desc }
+      limit: 30
+    ) {
       id
       status
       rental_selection_windows
@@ -1382,8 +1386,12 @@ export const GET_CLIENT_RENTAL_REQUESTS = `
 `;
 
 export const GET_CLIENT_RENTAL_BOOKINGS = `
-  query GetClientRentalBookings {
-    rental_bookings(order_by: { created_at: desc }, limit: 50) {
+  query GetClientRentalBookings($clientId: uuid!) {
+    rental_bookings(
+      where: { client_id: { _eq: $clientId } }
+      order_by: { created_at: desc }
+      limit: 50
+    ) {
       id
       booking_number
       status
