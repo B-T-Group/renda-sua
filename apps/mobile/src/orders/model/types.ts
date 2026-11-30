@@ -197,6 +197,7 @@ export interface OrderLike {
   pickup_state?: string | null;
   pickup_extension_minutes?: number | null;
   estimated_delivery_time?: string | null;
+  actual_delivery_time?: string | null;
   preferred_delivery_time?: string | null;
   special_instructions?: string | null;
   subtotal?: number | null;

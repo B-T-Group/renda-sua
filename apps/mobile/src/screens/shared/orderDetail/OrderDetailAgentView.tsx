@@ -41,7 +41,7 @@ import { ConfirmActionDialog } from '../../../components/dialogs/ConfirmActionDi
 import { ActionLoadingDialog } from '../../../components/feedback/ActionLoadingDialog';
 import { hasCashExceptionBlockingDeposit } from '../../../utils/depositResume';
 import { AgentOrderInlineDelivery } from '../../../components/agent/AgentOrderInlineDelivery';
-import { AgentOrderStatusUrgencyRow } from '../../../components/agent/AgentOrderStatusUrgencyRow';
+import { AgentOrderKeyFacts } from '../../../components/agent/AgentOrderKeyFacts';
 import { AgentOrderDetailMoreSheet } from '../../../components/agent/AgentOrderDetailMoreSheet';
 import { useStore } from '../../../stores/RootStore';
 import { resolveDefaultClaimTopupPhone } from '../../../utils/defaultClaimTopupPhone';
@@ -60,6 +60,8 @@ import {
   buildDeliveryOrderViewModel,
   type OrderViewModelContext,
 } from '../../../orders/model';
+import { deliverByDeadlineAt } from '../../../orders/model/deliveryUrgency';
+import { isDeliveredStatus } from '../../../orders/model/agentOrderKeyFacts';
 import { orderStatusStripeColor } from '../../../utils/clientOrderListDisplay';
 import {
   agentOrderDetailMoreItems,
@@ -76,9 +78,6 @@ export const AgentOrderDetailMoreRegisterContext = createContext<{
 }>({ setMorePress: () => undefined });
 
 type Props = OrderDetailScreenProps;
-
-const CARD_PADDING = 16;
-const SECTION_GAP = 16;
 
 type LifecycleActionKey = 'pickUp' | 'outForDelivery';
 
@@ -762,15 +761,6 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
     }
   }, [isStripeRail, navigation, order, orderId, refetchOrder, showStripeClaimFundingUnavailable, t]);
 
-  const cardStyle = {
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    borderWidth: 1,
-    borderColor: colors.divider,
-    padding: CARD_PADDING,
-    marginBottom: SECTION_GAP,
-  };
-
   if (loading && !order) {
     return (
       <View style={[styles.centered, { backgroundColor: colors.pageBackground }]}>
@@ -797,6 +787,10 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
   const needsPayAtDeliveryActions = orderNeedsPayAtDeliveryAgentActions(order);
   const agentAmountDue = resolveAmountDueAfterDeposit(order);
   const statusLabel = t(`common.orderStatus.${status}`, status);
+  // Deliver-by lives in the top key facts; avoid repeating timing lower down.
+  const hasDeliverBy = deliverByDeadlineAt(order) != null;
+  const showEstimated = Boolean(order.estimated_delivery_time) && !hasDeliverBy;
+  const showActualDelivery = Boolean(order.actual_delivery_time) && !isDeliveredStatus(status);
   const primaryCta = resolveAgentOrderPrimaryCta({
     status,
     assignedAgentId: order.assigned_agent_id,
@@ -846,6 +840,18 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
         ]}
         showsVerticalScrollIndicator={false}
       >
+        <AgentOrderKeyFacts
+          order={order}
+          statusLabel={statusLabel}
+          statusColor={orderStatusStripeColor(order.current_status || '', colors)}
+          meta={[
+            `${t('agent.orders.detail.placedOn')} ${formatDate(order.created_at)}`,
+            deliveryVm?.distanceLabel ?? null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        />
+
         {deliveryVm ? (
           <AgentOrderInlineDelivery
             vm={deliveryVm}
@@ -857,12 +863,6 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
         {showWaitingCard && confirmState ? (
           <AgentWaitingForClientCard state={confirmState} payAtDeliveryPaid={payAtDeliveryPaid} />
         ) : null}
-
-        <AgentOrderStatusUrgencyRow
-          statusLabel={statusLabel}
-          statusColor={orderStatusStripeColor(order.current_status || '', colors)}
-          urgency={deliveryVm?.urgency ?? null}
-        />
 
         <DesignatedOrderCard
           orderId={order?.id}
@@ -881,38 +881,18 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
           </>
         ) : null}
 
-        <View style={[styles.headerCard, cardStyle]}>
-          <Text style={[styles.orderNum, { color: colors.primary.main }, typography.h5]}>
-            #{order.order_number}
-          </Text>
-          <Text style={[styles.placedOn, { color: colors.text.secondary }, typography.caption]}>
-            {t('agent.orders.detail.placedOn')} {formatDate(order.created_at)}
-          </Text>
-          {deliveryVm?.distanceLabel ? (
-            <Text style={[styles.placedOn, { color: colors.text.secondary }, typography.caption]}>
-              {deliveryVm.distanceLabel}
-            </Text>
-          ) : null}
-        </View>
-
         {(order.special_instructions ||
-          order.preferred_delivery_time ||
+          (order.preferred_delivery_time && !hasDeliverBy) ||
           order.requires_fast_delivery ||
-          order.estimated_delivery_time ||
-          order.actual_delivery_time ||
-          deliveryVm?.deliveryWindowLabel) && (
+          showEstimated ||
+          showActualDelivery) && (
           <ExpandableSection title={t('agent.orders.detail.deliveryInfo', 'Delivery info')}>
-            {deliveryVm?.deliveryWindowLabel ? (
-              <Text style={[styles.sectionValue, { color: colors.text.primary }, typography.body2]}>
-                {deliveryVm.deliveryWindowLabel}
-              </Text>
-            ) : null}
             {order.special_instructions ? (
               <Text style={[styles.sectionValue, { color: colors.text.primary }, typography.body2]}>
                 {t('agent.orders.detail.specialInstructions')}: {order.special_instructions}
               </Text>
             ) : null}
-            {order.preferred_delivery_time ? (
+            {order.preferred_delivery_time && !hasDeliverBy ? (
               <Text style={[styles.sectionValue, { color: colors.text.primary }, typography.body2]}>
                 {t('agent.orders.detail.preferredDeliveryTime')}: {formatDate(order.preferred_delivery_time)}
               </Text>
@@ -922,12 +902,12 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
                 {t('agent.orders.detail.requiresFastDelivery')}
               </Text>
             ) : null}
-            {order.estimated_delivery_time ? (
+            {showEstimated && order.estimated_delivery_time ? (
               <Text style={[styles.sectionValue, { color: colors.text.secondary }, typography.caption]}>
                 {t('agent.orders.detail.estimatedDeliveryTime', 'Estimated')}: {formatDate(order.estimated_delivery_time)}
               </Text>
             ) : null}
-            {order.actual_delivery_time ? (
+            {showActualDelivery && order.actual_delivery_time ? (
               <Text style={[styles.sectionValue, { color: colors.text.secondary }, typography.caption]}>
                 {t('agent.orders.detail.actualDeliveryTime', 'Delivered')}: {formatDate(order.actual_delivery_time)}
               </Text>
@@ -1414,11 +1394,6 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   scroll: { padding: 16 },
-  headerCard: {},
-  orderNum: {},
-  statusChip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  statusChipText: {},
-  placedOn: {},
   sectionTitle: { marginBottom: 6, textTransform: 'uppercase', letterSpacing: 0.5 },
   sectionValue: { marginBottom: 4 },
   financialRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
