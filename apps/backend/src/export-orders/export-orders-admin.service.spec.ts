@@ -66,7 +66,11 @@ describe('ExportOrdersAdminService', () => {
   it('starts review from SUBMITTED before approving, and refuses other statuses', async () => {
     transitions.getOrder.mockResolvedValue(order({ status: 'SUBMITTED' }));
     await service.review('order-1', { decision: 'APPROVE', notes: '  ok  ' });
-    expect(exportOrders.startReview).toHaveBeenCalledWith('order-1', 'admin-1');
+    expect(exportOrders.startReview).toHaveBeenCalledWith(
+      'order-1',
+      'admin-1',
+      'admin'
+    );
     expect(hasura.executeMutation.mock.calls[0][1].object.notes).toBe('ok');
 
     transitions.getOrder.mockResolvedValue(order({ status: 'READY' }));
@@ -187,5 +191,76 @@ describe('ExportOrdersAdminService', () => {
       .filter((call) => String(call[0]).includes('InsertExportInvoice'))
       .map((call) => call[1].object.version_number);
     expect(versions).toEqual([1, 3]);
+  });
+
+  describe('as the selling business', () => {
+    beforeEach(() => {
+      hasuraUser.getUser.mockResolvedValue({
+        id: 'seller-user',
+        business: { id: 'biz-1' },
+      });
+      transitions.getOrder.mockResolvedValue(order({ business_id: 'biz-1' }));
+    });
+
+    it('approves its own order and records actor_role business', async () => {
+      transitions.getOrder.mockResolvedValue(
+        order({ business_id: 'biz-1', status: 'SUBMITTED' })
+      );
+      await service.review('order-1', { decision: 'APPROVE' }, 'business');
+      expect(exportOrders.startReview).toHaveBeenCalledWith(
+        'order-1',
+        'seller-user',
+        'business'
+      );
+      expect(transitions.transition).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'MFR_QUOTE',
+          actorRole: 'business',
+          actorUserId: 'seller-user',
+        })
+      );
+    });
+
+    it('issues a proforma on its own order as business', async () => {
+      transitions.getOrder.mockResolvedValue(
+        order({ business_id: 'biz-1', status: 'MFR_QUOTE' })
+      );
+      await service.issueProforma(
+        'order-1',
+        { lines: [{ lineId: 'l1', unitPrice: 10 }] },
+        'business'
+      );
+      expect(transitions.transition).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'PROFORMA_ISSUED',
+          actorRole: 'business',
+        })
+      );
+    });
+
+    it('refuses every step on another business order with 403 and writes nothing', async () => {
+      transitions.getOrder.mockResolvedValue(
+        order({ business_id: 'biz-2', status: 'MFR_QUOTE' })
+      );
+      await expect(
+        service.review('order-1', { decision: 'APPROVE' }, 'business')
+      ).rejects.toMatchObject({ status: 403 });
+      await expect(
+        service.attachManufacturerQuote(
+          'order-1',
+          { leadTimeDays: 5 },
+          'business'
+        )
+      ).rejects.toMatchObject({ status: 403 });
+      await expect(
+        service.issueProforma(
+          'order-1',
+          { lines: [{ lineId: 'l1', unitPrice: 10 }] },
+          'business'
+        )
+      ).rejects.toMatchObject({ status: 403 });
+      expect(hasura.executeMutation).not.toHaveBeenCalled();
+      expect(transitions.transition).not.toHaveBeenCalled();
+    });
   });
 });

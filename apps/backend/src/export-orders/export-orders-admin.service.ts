@@ -20,8 +20,15 @@ import {
   INSERT_VERSION,
   UPDATE_LINE,
 } from './export-orders.queries';
-import type { BankAccountSnapshot, ExportOrderRow } from './export-orders.types';
+import type {
+  BankAccountSnapshot,
+  ExportOrderRow,
+} from './export-orders.types';
 import { ExportOrdersService } from './export-orders.service';
+import {
+  resolveExportOrderManager,
+  type ExportOrderManagerRole,
+} from './export-order-manager.util';
 
 @Injectable()
 export class ExportOrdersAdminService {
@@ -42,9 +49,19 @@ export class ExportOrdersAdminService {
     });
   }
 
-  async review(orderId: string, dto: AdminReviewDto) {
-    const user = await this.hasuraUser.getUser();
-    await this.ensureInReview(orderId, user.id);
+  async review(
+    orderId: string,
+    dto: AdminReviewDto,
+    role: ExportOrderManagerRole = 'admin'
+  ) {
+    const actor = await resolveExportOrderManager(
+      this.hasuraUser,
+      this.transitions,
+      orderId,
+      role
+    );
+    const user = { id: actor.userId };
+    await this.ensureInReview(orderId, user.id, role);
     await this.hasura.executeMutation(INSERT_REVIEW, {
       object: {
         export_order_id: orderId,
@@ -59,7 +76,7 @@ export class ExportOrdersAdminService {
         to: 'MFR_QUOTE',
         eventName: EXPORT_EVENTS.approved,
         actorUserId: user.id,
-        actorRole: 'admin',
+        actorRole: role,
         payload: { notes: dto.notes },
       });
     }
@@ -72,7 +89,7 @@ export class ExportOrdersAdminService {
         to: 'CHANGES_REQUESTED',
         eventName: EXPORT_EVENTS.changesRequested,
         actorUserId: user.id,
-        actorRole: 'admin',
+        actorRole: role,
         payload: { notes: dto.notes },
       });
     }
@@ -84,17 +101,24 @@ export class ExportOrdersAdminService {
       to: 'REJECTED',
       eventName: EXPORT_EVENTS.rejected,
       actorUserId: user.id,
-      actorRole: 'admin',
+      actorRole: role,
       payload: { notes: dto.notes },
     });
   }
 
   async attachManufacturerQuote(
     orderId: string,
-    dto: AttachManufacturerQuoteDto
+    dto: AttachManufacturerQuoteDto,
+    role: ExportOrderManagerRole = 'admin'
   ) {
-    const user = await this.hasuraUser.getUser();
-    const order = await this.transitions.getOrder(orderId);
+    const { userId, order } = await resolveExportOrderManager(
+      this.hasuraUser,
+      this.transitions,
+
+      orderId,
+      role
+    );
+    const user = { id: userId };
     if (order.status !== 'MFR_QUOTE') {
       throw new HttpException(
         'Order must be in MFR_QUOTE',
@@ -114,9 +138,19 @@ export class ExportOrdersAdminService {
     return this.transitions.getOrder(orderId);
   }
 
-  async issueProforma(orderId: string, dto: IssueProformaDto) {
-    const user = await this.hasuraUser.getUser();
-    const order = await this.transitions.getOrder(orderId);
+  async issueProforma(
+    orderId: string,
+    dto: IssueProformaDto,
+    role: ExportOrderManagerRole = 'admin'
+  ) {
+    const { userId, order } = await resolveExportOrderManager(
+      this.hasuraUser,
+      this.transitions,
+
+      orderId,
+      role
+    );
+    const user = { id: userId };
     if (order.status !== 'MFR_QUOTE' && order.status !== 'PROFORMA_ISSUED') {
       throw new HttpException(
         'Proforma requires MFR_QUOTE or PROFORMA_ISSUED',
@@ -197,7 +231,7 @@ export class ExportOrdersAdminService {
       to: 'PROFORMA_ISSUED',
       eventName: EXPORT_EVENTS.proformaIssued,
       actorUserId: user.id,
-      actorRole: 'admin',
+      actorRole: role,
       extraSet: {
         deposit_rate: depositRate,
         credit_rate_full: dto.creditRateFull ?? 0.05,
@@ -215,10 +249,14 @@ export class ExportOrdersAdminService {
     });
   }
 
-  private async ensureInReview(orderId: string, actorUserId: string) {
+  private async ensureInReview(
+    orderId: string,
+    actorUserId: string,
+    role: ExportOrderManagerRole
+  ) {
     const order = await this.transitions.getOrder(orderId);
     if (order.status === 'SUBMITTED') {
-      return this.exportOrders.startReview(orderId, actorUserId);
+      return this.exportOrders.startReview(orderId, actorUserId, role);
     }
     if (order.status !== 'IN_REVIEW') {
       throw new HttpException(
@@ -235,9 +273,14 @@ export class ExportOrdersAdminService {
     for (const line of dto.lines) {
       const existing = order.lines?.find((l) => l.id === line.lineId);
       if (!existing) {
-        throw new HttpException(`Unknown line ${line.lineId}`, HttpStatus.BAD_REQUEST);
+        throw new HttpException(
+          `Unknown line ${line.lineId}`,
+          HttpStatus.BAD_REQUEST
+        );
       }
-      const lineTotal = round2(Number(existing.quantity) * Number(line.unitPrice));
+      const lineTotal = round2(
+        Number(existing.quantity) * Number(line.unitPrice)
+      );
       subtotal += lineTotal;
       mfrCost += round2(
         Number(existing.quantity) * Number(line.manufacturerUnitCost ?? 0)
@@ -255,10 +298,7 @@ export class ExportOrdersAdminService {
     return { subtotal: round2(subtotal), mfrCost: round2(mfrCost) };
   }
 
-  private async replaceFees(
-    orderId: string,
-    fees: IssueProformaDto['fees']
-  ) {
+  private async replaceFees(orderId: string, fees: IssueProformaDto['fees']) {
     await this.hasura.executeMutation(DELETE_FEES, { orderId });
     if (!fees?.length) return;
     await this.hasura.executeMutation(INSERT_FEES, {
