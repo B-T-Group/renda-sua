@@ -496,6 +496,7 @@ function buildClientItems(
             navigation.navigate('ClientMainTabs', { screen: 'ClientOrders' } as any),
         };
       case 'active_delivery':
+      case 'active_orders':
         return {
           kind: action.kind,
           title: t('actionsNeeded.client.activeDelivery.title', 'Order on its way'),

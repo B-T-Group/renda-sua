@@ -41,11 +41,13 @@ function isAllowedSessionRole(
 
 /**
  * Active persona for the request:
- * 1. Prefer validated `X-Active-Persona` when enrolled + allowed by JWT
+ * 1. Prefer `X-Active-Persona` when that profile exists on the account
  * 2. Else JWT `x-hasura-default-role`, validated against allowed roles + profiles
  *
- * Header preference keeps multi-persona clients working when the UI has switched
- * but the access token still carries a stale default role.
+ * The header is the UI's current mode. Allowed roles on the access token are a
+ * snapshot (often only the signup role, and `user_type_id` prefers agent), so
+ * requiring the header role to be listed there leaves a client+agent account
+ * stuck as agent after they switch to client.
  */
 export function resolveSessionPersona(
   user: UserPersonaShape & { personas?: PersonaId[] },
@@ -60,13 +62,8 @@ export function resolveSessionPersona(
   }
 
   const headerRaw = ctx.activePersona?.trim().toLowerCase();
-  if (headerRaw && isPersonaId(headerRaw)) {
-    if (
-      userHasPersona(user, headerRaw) &&
-      isAllowedSessionRole(headerRaw, ctx.jwtAllowedRoles)
-    ) {
-      return headerRaw;
-    }
+  if (headerRaw && isPersonaId(headerRaw) && userHasPersona(user, headerRaw)) {
+    return headerRaw;
   }
 
   const role = ctx.jwtDefaultRole;
