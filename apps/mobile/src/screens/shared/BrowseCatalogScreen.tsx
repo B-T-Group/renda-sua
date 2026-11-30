@@ -70,8 +70,6 @@ import {
 import { fetchSearchRecovery } from '../../services/inventoryItemsApi';
 import { hasRecoveryContent } from '../../utils/discoveryRecovery';
 import { trackDiscoveryEvent } from '../../utils/discoveryAnalytics';
-import { DashboardComposingOverlay } from '../../components/feedback/DashboardComposingOverlay';
-import { useDashboardComposingSession } from '../../hooks/useDashboardComposingSession';
 import { CatalogEmptyIllustration } from '../../components/illustrations/CatalogEmptyIllustration';
 import { ExportsFromEmptyState } from '../../components/exports/ExportsFromEmptyState';
 import {
@@ -634,19 +632,6 @@ function BrowseCatalogScreenInner({
       mode: currentDiscoverySort,
     });
   }, [discoveryOn, loading, debouncedSearch, listSearch, currentDiscoverySort, total]);
-
-  const isClientHome =
-    auth.isAuthenticated && persona.activePersona === 'client' && !foodOnly;
-  const firstCatalogLoading =
-    isClientHome &&
-    loading &&
-    items.length === 0 &&
-    activeFilterCount === 0 &&
-    debouncedSearch.length === 0;
-  const { showComposing } = useDashboardComposingSession(
-    isClientHome ? 'client' : null,
-    firstCatalogLoading
-  );
 
   // Non-category filter count for Top in Category stop
   // (category filter alone shouldn't suppress the category rail)
@@ -1416,10 +1401,6 @@ function BrowseCatalogScreenInner({
     exportOriginCountry,
     i18n.language,
   ]);
-
-  if (showComposing) {
-    return <DashboardComposingOverlay persona="client" />;
-  }
 
   return (
     <SafeAreaView
