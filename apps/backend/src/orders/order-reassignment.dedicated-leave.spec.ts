@@ -267,7 +267,7 @@ describe('OrderReassignmentService.cancelOutstandingDedicatedOffers', () => {
     await expect(t.service.cancelOutstandingDedicatedOffers('a1', 'loc-1')).resolves.toEqual({
       cancelled: 0,
     });
-    t.hasura.executeMutation.mockResolvedValueOnce({ update_order_offers: null });
+    t.hasura.executeMutation.mockResolvedValueOnce({ update_order_offers: null } as never);
     await expect(t.service.cancelOutstandingDedicatedOffers('a1', 'loc-1')).resolves.toEqual({
       cancelled: 0,
     });
