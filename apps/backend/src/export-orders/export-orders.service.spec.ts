@@ -561,6 +561,96 @@ describe('ExportOrdersService create, list, and resubmit', () => {
       expect.objectContaining({ orderId: 'order-1', resubmitted: true })
     );
   });
+
+  describe('Slack alert via the order-status queue', () => {
+    const orderQueue = { sendExportOrderSubmittedMessage: jest.fn() };
+
+    beforeEach(() => {
+      orderQueue.sendExportOrderSubmittedMessage.mockReset();
+      orderQueue.sendExportOrderSubmittedMessage.mockResolvedValue(undefined);
+      service = new ExportOrdersService(
+        hasura as any,
+        hasuraUser as any,
+        transitions as any,
+        notifications as any,
+        pdf as any,
+        orderQueue as any
+      );
+    });
+
+    it('enqueues the Slack alert with the same details on submit', async () => {
+      enable([{ boolean_value: true, country_code: null }]);
+      transitions.getOrder.mockResolvedValue({
+        ...storedOrder,
+        status: 'SUBMITTED',
+        bc_number: 'BC-9',
+        country_code: 'GA',
+        lines: [{ product_name: 'Widget', quantity: 3, unit: 'ea' }],
+        business: { id: 'biz-1', name: 'Biz', user_id: 'bu1' },
+      });
+      await service.createFromInterest({
+        businessInventoryId: 'inv-1',
+        countryCode: 'GA',
+        quantity: 3,
+      });
+      expect(orderQueue.sendExportOrderSubmittedMessage).toHaveBeenCalledWith({
+        exportOrderId: 'order-1',
+        bcNumber: 'BC-9',
+        bcVersion: 1,
+        itemName: 'Widget',
+        quantity: 3,
+        unit: 'ea',
+        buyerCountryCode: 'GA',
+        sellerBusinessName: 'Biz',
+        resubmitted: false,
+      });
+    });
+
+    it('still sends email/push and returns the order when the queue throws', async () => {
+      enable([{ boolean_value: true, country_code: null }]);
+      orderQueue.sendExportOrderSubmittedMessage.mockRejectedValue(
+        new Error('sqs down')
+      );
+      await expect(
+        service.createFromInterest({
+          businessInventoryId: 'inv-1',
+          countryCode: 'GA',
+        })
+      ).resolves.toEqual(storedOrder);
+      expect(notifications.notifyAdminsExportOrderSubmitted).toHaveBeenCalled();
+    });
+
+    it('still enqueues Slack when email/push fails', async () => {
+      enable([{ boolean_value: true, country_code: null }]);
+      notifications.notifyAdminsExportOrderSubmitted.mockRejectedValue(
+        new Error('push down')
+      );
+      await service.createFromInterest({
+        businessInventoryId: 'inv-1',
+        countryCode: 'GA',
+      });
+      expect(orderQueue.sendExportOrderSubmittedMessage).toHaveBeenCalled();
+    });
+
+    it('uses the new BC version on resubmit so the alert is not deduped away', async () => {
+      hasuraUser.getUser.mockResolvedValue({
+        id: 'user-1',
+        client: { id: 'c1' },
+      });
+      transitions.transition.mockImplementation(async (params: any) => ({
+        ...storedOrder,
+        status: params.to,
+      }));
+      await service.clientResubmitAfterChanges('order-1', 'more units');
+      expect(orderQueue.sendExportOrderSubmittedMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          exportOrderId: 'order-1',
+          bcVersion: 2,
+          resubmitted: true,
+        })
+      );
+    });
+  });
 });
 
 describe('ExportOrdersService.getByIdForActor', () => {
