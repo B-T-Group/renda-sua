@@ -48,7 +48,7 @@ describe('resolveExportOrderManager', () => {
       transitions as any,
       'ord-1',
       'business'
-    ).catch((e) => e);
+    ).catch((e: any) => e);
     expect(err).toBeInstanceOf(HttpException);
     expect(err.getStatus()).toBe(403);
   });
