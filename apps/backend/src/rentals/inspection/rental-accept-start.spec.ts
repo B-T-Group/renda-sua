@@ -603,9 +603,7 @@ describe('accept and start', () => {
       payment_timing: 'pay_at_pickup',
       client: { id: 'client', user_id: 'client-user' },
     });
-    svc.hasuraUserService.executeQuery = jest.fn().mockResolvedValue({
-      rental_bookings_by_pk: row,
-    });
+    svc.loadViewerBooking = jest.fn().mockResolvedValue(row);
     svc.hasuraUserService.getUser.mockResolvedValue({
       id: 'biz-user',
       active_persona: 'business',
@@ -635,7 +633,7 @@ describe('accept and start', () => {
       booking_number: 'RB-PAID',
       client: { id: 'client', user_id: 'client-user' },
     });
-    svc.hasuraUserService.executeQuery = jest.fn().mockResolvedValue({ rental_bookings_by_pk: row });
+    svc.loadViewerBooking = jest.fn().mockResolvedValue(row);
     svc.hasuraUserService.getUser.mockResolvedValue({
       id: 'client-user',
       active_persona: 'client',
