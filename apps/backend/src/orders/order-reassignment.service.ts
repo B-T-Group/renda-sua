@@ -36,6 +36,12 @@ export type DedicatedReleaseResult =
   | { success: true; message: string }
   | { success: false; refusal: DedicatedReleaseRefusal; message: string };
 
+interface LeaveDispatchOrder {
+  id: string;
+  dispatch_mode?: string | null;
+  dispatch_ready_at?: string | null;
+}
+
 interface DedicatedReleaseOrder {
   id: string;
   order_number: string;
@@ -187,7 +193,11 @@ const CLEAR_DESIGNATED_STAMPS_MUTATION = `
   }
 `;
 
-/** Unassign an order when a dedicated agent leaves the store. Does not bump reassignment_count. */
+/**
+ * Unassign an order when a dedicated agent leaves the store. Does not bump
+ * reassignment_count. Leaves dispatch_ready_at unchanged so a pre-gate
+ * designated-first order is not opened to nearby agents days early.
+ */
 const LEAVE_DEDICATED_DROP_MUTATION = `
   mutation LeaveDedicatedDrop($id: uuid!, $agentId: uuid!) {
     update_orders(
@@ -215,7 +225,6 @@ const LEAVE_DEDICATED_DROP_MUTATION = `
         agent_arrived_pickup_at: null
         dispatch_round: 0
         dispatch_exhausted_at: null
-        dispatch_ready_at: "now()"
       }
     ) {
       affected_rows
@@ -927,8 +936,8 @@ export class OrderReassignmentService {
   /**
    * Dedicated agent left the store: drop a still-assigned, not-yet-picked-up
    * order back to ready_for_pickup, release the hold, exclude this agent from
-   * later rounds, and restart dispatch. No reliability strike and no
-   * reassignment_count bump.
+   * later rounds, and restart dispatch without opening a future designated-first
+   * gate. No reliability strike and no reassignment_count bump.
    */
   async releaseForDedicatedLeave(
     orderId: string,
@@ -964,8 +973,24 @@ export class OrderReassignmentService {
       agentId,
     });
     await this.notifyParties(order, agentId);
-    await this.redispatch(order.id);
+    await this.restartDispatchAfterLeave(order);
     return { success: true, message: 'Order released for reassignment' };
+  }
+
+  /**
+   * Same gate rule as designated free release: nearby round 1 only after
+   * dispatch_ready_at. Before then, re-offer remaining dedicated agents.
+   */
+  private async restartDispatchAfterLeave(
+    order: LeaveDispatchOrder,
+    now = new Date()
+  ): Promise<void> {
+    const gate = order.dispatch_ready_at ? new Date(order.dispatch_ready_at).getTime() : 0;
+    if (order.dispatch_mode === 'designated_first' && gate > now.getTime()) {
+      await this.designatedFirst?.offerAtReady(order.id, now);
+      return;
+    }
+    await this.redispatch(order.id);
   }
 
   /** Cancel still-open dedicated offers to this agent at this store. */
@@ -1851,12 +1876,13 @@ export class OrderReassignmentService {
 
   private async fetchAssignedOrder(
     orderId: string
-  ): Promise<(MonitoredPickupOrder & { currency?: string }) | null> {
+  ): Promise<(MonitoredPickupOrder & LeaveDispatchOrder & { currency?: string }) | null> {
     const res = await this.hasura.executeQuery(
       `query ReassignOrder($id: uuid!) {
         orders_by_pk(id: $id) {
           id order_number current_status assigned_agent_id currency
           reassignment_count pickup_state business_id
+          dispatch_mode dispatch_ready_at
           client { user_id user { preferred_language email } }
           business { user_id name user { preferred_language email } }
           assigned_agent {
