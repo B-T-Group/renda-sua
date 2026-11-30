@@ -623,12 +623,13 @@ describe('CatalogStopsService', () => {
       expect(variables.locationWhere.address).toEqual({ country: { _is_null: false } });
     });
 
-    it('getTopInCategory does not add export filters when export_only is off', async () => {
+    it('getTopInCategory keeps the shop rail on local non-food goods', async () => {
       hasuraSystemService.executeQuery.mockResolvedValue({ business_inventory: [] });
       await service.getTopInCategory({ country_code: 'CM' });
       const [, variables] = hasuraSystemService.executeQuery.mock.calls[0];
-      expect(variables.itemWhere.export_available).toBeUndefined();
+      expect(variables.itemWhere.export_available).toEqual({ _eq: false });
       expect(variables.itemWhere.export_markets).toBeUndefined();
+      expect(variables.itemWhere._not).toBeDefined();
     });
 
     it('getDeals passes the export item scope', async () => {

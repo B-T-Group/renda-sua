@@ -59,7 +59,7 @@ export class RecentlyViewedProvider implements CatalogModuleProvider {
     if (surface === 'export') {
       return listings.filter((row) => isExportListing(row, country));
     }
-    return listings;
+    return listings.filter((row) => !isFoodListing(row) && !row.item?.export_available);
   }
 
   private async recentItemIds(userId: string): Promise<string[]> {

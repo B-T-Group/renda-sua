@@ -142,9 +142,12 @@ export class StoreBrowseContextService {
       moderation_status: { _eq: 'approved' },
     };
     if (foodOnly) {
+      itemFilter.export_available = { _eq: false };
       itemFilter.item_sub_category = {
         item_category: { name: { _eq: FOOD_CATEGORY_NAME } },
       };
+    } else {
+      Object.assign(itemFilter, shopItemScope());
     }
     return {
       is_active: { _eq: true },
@@ -472,4 +475,21 @@ export class StoreBrowseContextService {
       };
     });
   }
+}
+
+/** Shop store menu: local goods. Meals and exports stay on their menus. */
+function shopItemScope(): Record<string, unknown> {
+  return {
+    export_available: { _eq: false },
+    _not: {
+      _or: [
+        { is_cooked_food: { _eq: true } },
+        {
+          item_sub_category: {
+            item_category: { name: { _eq: FOOD_CATEGORY_NAME } },
+          },
+        },
+      ],
+    },
+  };
 }

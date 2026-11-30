@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { FOOD_CATEGORY_NAME } from '../../food/food.constants';
 import { HasuraSystemService } from '../../hasura/hasura-system.service';
 import { catalogLocationWhere, localizedCopy } from '../catalog-experience.geo';
 import {
@@ -92,7 +93,13 @@ export class CategoryCarouselProvider implements CatalogModuleProvider {
     const rows = await this.fetchRows(context);
     return rows
       .map((row) => this.toTile(row))
-      .filter((tile) => tile.listingCount >= MIN_CATEGORY_LISTINGS);
+      .filter((tile) => tile.listingCount >= MIN_CATEGORY_LISTINGS)
+      .filter((tile) => this.categoryOnSurface(tile.name, context.surface));
+  }
+
+  private categoryOnSurface(name: string, surface: string): boolean {
+    const food = name.trim() === FOOD_CATEGORY_NAME;
+    return surface === 'food' ? food : !food;
   }
 
   private toTile(row: CategoryRow): CatalogCategoryTile {

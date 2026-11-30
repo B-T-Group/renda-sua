@@ -603,15 +603,6 @@ const ItemsPage: React.FC = () => {
     enabled: shouldFetchCurated && !popularDuplicatesMain,
   });
 
-  const { inventoryItems: exportItems, loading: exportLoading } = useInventoryItems({
-    page: 1,
-    limit: 24,
-    is_active: true,
-    export_only: true,
-    anonymousOrigin: browserGeo,
-    enabled: shouldFetchCurated && !businessLocationId,
-  });
-
   const { collections: featuredCollections, loading: collectionsLoading } =
     useCollections({
       featured: true,
@@ -838,7 +829,6 @@ const ItemsPage: React.FC = () => {
     dealsDisplay,
     topRatedDisplay,
     popularDisplay,
-    exportDisplay,
     catalogDisplay,
   } = useMemo(() => {
     if (hasActiveFilters || !showCuratedSections) {
@@ -846,7 +836,6 @@ const ItemsPage: React.FC = () => {
         dealsDisplay: dealsItems,
         topRatedDisplay: topRatedItems,
         popularDisplay: popularItems,
-        exportDisplay: exportItems,
         catalogDisplay: inventoryItems,
       };
     }
@@ -858,14 +847,12 @@ const ItemsPage: React.FC = () => {
     // When popular would duplicate main grid, derive from inventoryItems instead
     const popularSource = popularDuplicatesMain ? inventoryItems : popularItems;
     const popularDisplay = pickUniqueCatalogItems(popularSource, seen, 8);
-    const exportDisplay = pickUniqueCatalogItems(exportItems, seen, 8);
     const catalogDisplay = filterExcludedCatalogItems(inventoryItems, seen);
 
     return {
       dealsDisplay,
       topRatedDisplay,
       popularDisplay,
-      exportDisplay,
       catalogDisplay,
     };
   }, [
@@ -874,7 +861,6 @@ const ItemsPage: React.FC = () => {
     dealsItems,
     topRatedItems,
     popularItems,
-    exportItems,
     inventoryItems,
     popularDuplicatesMain,
   ]);
@@ -1066,16 +1052,6 @@ const ItemsPage: React.FC = () => {
 
           {/* Quick picks */}
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1 }}>
-            {!businessLocationId &&
-            (exportLoading || exportDisplay.length > 0) ? (
-              <Chip
-                label={t('exportCatalog.chip', 'Exports')}
-                onClick={() => navigate('/exports')}
-                color="secondary"
-                variant="outlined"
-                size="medium"
-              />
-            ) : null}
             {(showDiscoverySort
               ? (['deals', 'top_rated', 'fastest', 'cheapest', 'relevance'] as const)
               : []
@@ -1450,27 +1426,6 @@ const ItemsPage: React.FC = () => {
           </>
           ) : null}
 
-          <CatalogSection
-            title={t('exportCatalog.sectionTitle', 'Available for export')}
-            subtitle={t(
-              'exportCatalog.sectionSubtitle',
-              'Goods listed from Canada — request interest to import'
-            )}
-            items={exportDisplay}
-            loading={exportLoading}
-            formatCurrency={formatCurrency}
-            onOrderClick={handleOrderClick}
-            onAddToCart={handleAddToCart}
-            isPublicView={!isAuthenticated}
-            canOrder={!isAuthenticated || isClientUser}
-            showCartButtons={isAuthenticated && isClientUser}
-            loginButtonText={t('public.items.login', 'Sign In to Order')}
-            orderButtonText={t('common.orderNow', 'Order Now')}
-            addToCartButtonText={t('cart.addToCart', 'Add to Cart')}
-            buyNowButtonText={t('cart.buyNow', 'Buy Now')}
-            seeAllLabel={t('exportCatalog.seeAll', 'See all exports')}
-            onSeeAll={() => navigate('/exports')}
-          />
           </Box>
         )}
 
