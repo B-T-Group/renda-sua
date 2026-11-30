@@ -34,8 +34,6 @@ import { AssistantIconButton } from '../../components/common/AssistantIconButton
 import { buildAssistantContextFromRoute } from '../../utils/buildAssistantContext';
 import { TintedHeaderBlock } from '../../components/common/TintedHeaderBlock';
 import { DashboardSkeleton } from '../../components/common/DashboardSkeleton';
-import { DashboardComposingOverlay } from '../../components/feedback/DashboardComposingOverlay';
-import { useDashboardComposingSession } from '../../hooks/useDashboardComposingSession';
 import { ActionsNeededSection } from '../../components/common/ActionsNeededSection';
 import { ActiveOrdersCarousel } from '../../components/business/ActiveOrdersCarousel';
 import { DashboardRentalRequests } from '../../components/business/DashboardRentalRequests';
@@ -185,11 +183,6 @@ export function BusinessDashboardView({
     !error &&
     ((setupMode && !verificationStatus) || (!setupMode && initialLoading));
 
-  const { showComposing } = useDashboardComposingSession(
-    'business',
-    showSkeleton
-  );
-
   const showWalletSnapshot =
     !showSkeleton &&
     ((walletAvailable ?? 0) > 0 ||
@@ -207,10 +200,6 @@ export function BusinessDashboardView({
     const context = buildAssistantContextFromRoute();
     navigation.navigate('AssistantChat', context ? { context } : undefined);
   }, [navigation]);
-
-  if (showComposing) {
-    return <DashboardComposingOverlay persona="business" />;
-  }
 
   return (
     <>

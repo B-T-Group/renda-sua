@@ -34,7 +34,6 @@ import { useNearbyAgents } from '../../hooks/useNearbyAgents';
 import { usePublicBrowserGeo } from '../../hooks/usePublicBrowserGeo';
 import { useTrackItemView } from '../../hooks/useTrackItemView';
 import { useMetaAddToCartTrack } from '../../hooks/useMetaAddToCartTrack';
-import { useDashboardComposingSession } from '../../hooks/useDashboardComposingSession';
 import { CatalogShortcutButton } from '../catalog/CatalogShortcutButton';
 import { useClientFlags } from '../../hooks/useClientFlags';
 import {
@@ -43,7 +42,6 @@ import {
 } from '../../hooks/useCatalogGeoParams';
 import { useSearchRecovery } from '../../hooks/useSearchRecovery';
 import { CatalogExperience } from '../catalog-experience/CatalogExperience';
-import DashboardComposingOverlay from '../common/DashboardComposingOverlay';
 import CatalogSortControl from '../common/CatalogSortControl';
 import EmptySearchRecovery, { SearchCorrectionBanner } from '../common/EmptySearchRecovery';
 import {
@@ -748,13 +746,6 @@ const ItemsPage: React.FC = () => {
     profile?.client !== null &&
     profile?.client !== undefined;
 
-  const firstCatalogLoading =
-    isClientUser && loading && inventoryItems.length === 0 && !hasActiveFilters;
-  const { showComposing: showCatalogComposing } = useDashboardComposingSession(
-    isClientUser ? 'client' : null,
-    firstCatalogLoading
-  );
-
   const { trackView } = useTrackItemView(null);
   const trackAddToCart = useMetaAddToCartTrack();
 
@@ -886,10 +877,6 @@ const ItemsPage: React.FC = () => {
         <Alert severity="error">{t('common.errorLoadingData')}</Alert>
       </Container>
     );
-  }
-
-  if (showCatalogComposing) {
-    return <DashboardComposingOverlay persona="client" />;
   }
 
   return (

@@ -30,10 +30,8 @@ import { shadows } from '../../theme/shadows';
 import { NoticeBanner } from '../../components/common/NoticeBanner';
 import { ListCardSkeleton } from '../../components/common/DashboardSkeleton';
 import { SkeletonBone } from '../../components/common/SkeletonBone';
-import { DashboardComposingOverlay } from '../../components/feedback/DashboardComposingOverlay';
 import { ActionLoadingDialog } from '../../components/feedback/ActionLoadingDialog';
 import type { ActionLoadingKind } from '../../components/feedback/actionLoadingKinds';
-import { useDashboardComposingSession } from '../../hooks/useDashboardComposingSession';
 import { APP_FEATURES } from '../../constants/appFeatures';
 import type { Order } from '../../types/agent';
 import { resolveAgentOrderPrimaryAction } from '../../utils/agentOrderPrimaryAction';
@@ -679,18 +677,6 @@ export default function HomeScreen() {
   const goToActiveOrders = useCallback(() => {
     (navigation as any).navigate('Orders');
   }, [navigation]);
-
-  const firstHomeLoading =
-    (showDelivery && openOrdersLoading && openOrders.length === 0) ||
-    (earningsLoading && !summary);
-  const { showComposing } = useDashboardComposingSession(
-    'agent',
-    firstHomeLoading
-  );
-
-  if (showComposing) {
-    return <DashboardComposingOverlay persona="agent" />;
-  }
 
   return (
     <SafeAreaView
