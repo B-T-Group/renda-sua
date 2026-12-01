@@ -231,7 +231,9 @@
       "withdrawDisabled": "Résolvez les retraits en attente avant d’en démarrer un nouveau.",
       "showMore": "Afficher {{count}} de plus",
       "showLess": "Afficher moins"
-    }
+    },
+    "unavailableForWithdrawal": "{{amount}} non disponible au retrait · Voir pourquoi",
+    "unavailableShort": "Pas encore retirable"
   },
   "addresses": {
     "addAddress": "Ajouter une adresse",
@@ -4823,8 +4825,8 @@
       "paymentPendingNotice": "Payment is still pending for this order. Please ensure payment is completed.",
       "pendingNotice": "Vous serez notifié une fois que le magasin confirmera votre commande de {{orderTotal}} (ils disposent de jusqu'à 45 minutes).",
       "payAtDelivery": {
-        "pendingInfo": "Vous avez choisi de payer à la livraison. Lorsque l’agent arrive, il enverra une demande de paiement mobile. Approuvez-la sur votre téléphone.",
-        "outForDeliveryPaymentPending": "L’agent enverra une demande de paiement à son arrivée. Gardez votre téléphone à portée de main pour l’approuver."
+        "pendingInfo": "Vous avez choisi de payer à la livraison. Lorsque l’agent arrive, il enverra une demande de paiement mobile. Approuvez-la sur votre téléphone, puis confirmez la réception dans l’application.",
+        "outForDeliveryPaymentPending": "L’agent enverra une demande de paiement à son arrivée. Approuvez-la sur votre téléphone, puis confirmez la réception dans l’application."
       },
       "storeReadyPayAtPickup": "À votre arrivée, appuyez sur Payer et approuvez la demande de paiement mobile sur votre téléphone. Le magasin verra le paiement, puis vous pourrez récupérer votre commande.",
       "storeReadyCompletePaid": "À votre arrivée, appuyez sur Terminer la commande pour que le commerçant soit payé, puis récupérez votre commande.",
@@ -5042,12 +5044,14 @@
       "picked_up": "Récupéré",
       "preparing": "En préparation",
       "ready_for_pickup": "Prêt pour le ramassage",
-      "refund_approved_full": "Remboursement approuvé (total)",
-      "refund_approved_partial": "Remboursement approuvé (partiel)",
-      "refund_approved_replace": "Remplacement approuvé (livraison gratuite)",
+      "refund_approved_full": "Remboursement approuvé",
+      "refund_approved_partial": "Remboursement partiel approuvé",
+      "refund_approved_replace": "Remplacement proposé",
       "refund_rejected": "Remboursement refusé",
       "refund_requested": "Remboursement demandé",
-      "refunded": "Remboursé"
+      "refunded": "Remboursé",
+      "refund_processing": "Remboursement en cours",
+      "refund_failed": "Échec du remboursement"
     },
     "paymentStatus": {
       "pending": "En attente",
@@ -5882,8 +5886,8 @@
       "payNowShort": "Validez la demande de paiement immédiatement.",
       "payNowDescription": "Nous enverrons une demande de paiement sur votre téléphone maintenant. Validez-la pour passer la commande.",
       "payAtDelivery": "Payer à la livraison",
-      "payAtDeliveryShort": "L’agent enverra une demande de paiement à son arrivée.",
-      "payAtDeliveryDescription": "Vous passez la commande maintenant. Lorsque l’agent arrive, il enverra une demande de paiement mobile. Approuvez-la sur votre téléphone."
+      "payAtDeliveryShort": "L’agent enverra une demande de paiement à son arrivée. Puis confirmez la réception dans l’application.",
+      "payAtDeliveryDescription": "Vous passez la commande maintenant. Lorsque l’agent arrive, il enverra une demande de paiement mobile. Approuvez-la sur votre téléphone, puis confirmez la réception dans l’application."
     },
     "buy": "Acheter",
     "confirmOrderCompletion": "Confirmer l'achèvement de la commande",
@@ -6423,6 +6427,11 @@
       "clientPhone": "Téléphone"
     },
     "inclDelivery": "incl.",
+    "itemSummaryMore": "+{{count}} de plus",
+    "storeFallback": "Magasin",
+    "clientManage": {
+      "progressLabel": "Avancement"
+    },
     "viewMyOrders": "Voir Mes Commandes",
     "viewOrderDetails": "Voir les Détails de la Commande",
     "shippingLabel": {
@@ -6521,8 +6530,8 @@
     },
     "hub": {
       "all": "Toutes",
-      "actionNeeded": "Action requise",
-      "waiting": "En attente",
+      "actionNeeded": "À faire",
+      "waiting": "Attente",
       "past": "Passées",
       "emptyActionNeeded": "Rien ne nécessite votre attention pour le moment.",
       "emptyWaiting": "Aucune commande en attente.",
@@ -7345,7 +7354,7 @@
       "returnByEarly": "Retour avant {{time}} (dans {{duration}}) · réservé {{start}} – {{end}}",
       "bookedWindow": "Réservé {{start}} – {{end}}",
       "lateStill": "Réservé pour {{time}} · vous pouvez encore démarrer jusqu’au {{until}}",
-      "locked": "Démarrer · dès\u00a0le\u00a0{{day}}",
+      "locked": "Démarrer · dès le {{day}}",
       "button": "Démarrer la location{{amount}}",
       "confirmTitle": "Démarrer la location ?",
       "confirmBody": "Démarrez seulement lorsque vous êtes avec le commerce. On vous remet l’article dès que vous démarrez.",
@@ -7504,10 +7513,13 @@
       }
     },
     "bookingDetail": {
+      "yourDates": "Vos dates",
+      "total": "Total",
+      "paid": "Payé",
       "paymentPendingTitle": "En attente de paiement",
       "stickyTotal": "Total",
-      "paymentPendingStripe": "Finalisez le paiement par carte sur Stripe Checkout pour confirmer cette réservation. Utilisez Réessayer le paiement si vous avez fermé la page de paiement.",
-      "paymentPendingMomo": "Approuvez la demande de paiement mobile money sur votre téléphone pour confirmer cette réservation. Utilisez Réessayer le paiement si vous ne l’avez pas reçue.",
+      "paymentPendingStripe": "Finalisez le paiement par carte sur Stripe Checkout pour confirmer cette réservation. Utilisez Finaliser le paiement si vous avez fermé la page de paiement.",
+      "paymentPendingMomo": "Approuvez la demande de paiement mobile money sur votre téléphone pour confirmer cette réservation. Utilisez Finaliser le paiement si vous ne l’avez pas reçue.",
       "retryPayment": "Réessayer le paiement",
       "retryPaymentSuccess": "Demande de paiement envoyée. Finalisez le paiement pour confirmer votre réservation.",
       "retryPaymentError": "Impossible de relancer le paiement",
@@ -9935,7 +9947,6 @@
         "emptyInternal": "RendaSua vous affectera à des boutiques"
       },
       "removedByStore": "Cette boutique vous a retiré",
-
       "leaveStore": "Quitter cette boutique",
       "leaveConfirmTitle": "Quitter {{store}} ?",
       "leaveConfirmBody": "Vous ne serez plus livreur dédié de cette boutique. Les commandes planifiées qui vous sont encore assignées seront proposées à d’autres livreurs. Vous pourrez postuler de nouveau si la boutique publie une nouvelle offre.",

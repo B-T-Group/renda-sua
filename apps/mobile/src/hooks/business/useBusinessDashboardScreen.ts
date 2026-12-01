@@ -119,6 +119,7 @@ export function useBusinessDashboardScreen() {
   const {
     items: actionsNeededItems,
     totalCount: actionsNeededTotal,
+    dismissableCount: actionsNeededDismissableCount,
     refresh: refreshActionsNeeded,
     dismissAll: dismissAllActionsNeeded,
   } = useActionsNeeded('business');
@@ -1416,6 +1417,7 @@ export function useBusinessDashboardScreen() {
     businessAccountType: me?.business?.account_type,
     actionsNeededItems,
     actionsNeededTotal,
+    actionsNeededDismissableCount,
     dismissAllActionsNeeded,
     showIdReviewCard,
     showMobilePaymentPhoneCta,

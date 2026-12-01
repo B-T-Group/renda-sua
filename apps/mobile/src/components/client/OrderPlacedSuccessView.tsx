@@ -106,15 +106,21 @@ export const OrderPlacedSuccessView = observer(function OrderPlacedSuccessView(
   const primaryOrderLabel = orderNumbers.length === 1 ? orderNumbers[0] : orderNumbers.join(', ');
   const { user: meUser, loading: profileLoading, refetch: refetchProfile } = useClientProfileForPlaceOrder();
   const { isStripeRail, loading: stripeRailLoading } = useIsStripeRail();
-  const { stats, loading: ordersLoading, error: ordersError } = useClientOrders(true);
+  const { orders, loading: ordersLoading, error: ordersError } = useClientOrders(true);
   const placedTrackedRef = useRef(false);
   const fulfillmentPath =
     fulfillment === 'pickup' || fulfillment === 'shipping' ? fulfillment : 'delivery';
+  const orderCountExcludingCancelled = orders.filter(
+    (o) => o.current_status !== 'cancelled'
+  ).length;
   const showFirstOrderPreview =
     !ordersLoading &&
     !ordersError &&
     (isFirstOrderGuidanceForced() ||
-      isClientFirstOrderCheckoutEligible(stats.total, orderNumbers.length));
+      isClientFirstOrderCheckoutEligible(
+        orderCountExcludingCancelled,
+        orderNumbers.length
+      ));
   const { nudge } = useStore();
   const [contactSnack, setContactSnack] = useState<string | null>(null);
   const isContentReady = !profileLoading && !stripeRailLoading;

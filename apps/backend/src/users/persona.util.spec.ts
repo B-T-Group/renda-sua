@@ -71,6 +71,41 @@ describe('persona.util (JWT session persona)', () => {
     ).toBe('client');
   });
 
+  it('trims and lowercases X-Active-Persona before matching a profile', () => {
+    expect(
+      resolveSessionPersona(multiUser, {
+        jwtDefaultRole: 'agent',
+        jwtAllowedRoles: ['agent'],
+        activePersona: '  Client  ',
+      })
+    ).toBe('client');
+  });
+
+  it('falls back to the JWT role for a blank or unknown persona header', () => {
+    for (const activePersona of ['', '   ', 'admin', 'Delegate']) {
+      expect(
+        resolveSessionPersona(multiUser, {
+          jwtDefaultRole: 'agent',
+          jwtAllowedRoles: ['agent'],
+          activePersona,
+        })
+      ).toBe('agent');
+    }
+  });
+
+  it('does not honor a header persona missing from an explicit personas list', () => {
+    expect(
+      resolveSessionPersona(
+        { ...multiUser, personas: ['agent'] },
+        {
+          jwtDefaultRole: 'agent',
+          jwtAllowedRoles: ['agent'],
+          activePersona: 'client',
+        }
+      )
+    ).toBe('agent');
+  });
+
   it('ignores X-Active-Persona without matching profile row', () => {
     expect(
       resolveSessionPersona(multiUser, {

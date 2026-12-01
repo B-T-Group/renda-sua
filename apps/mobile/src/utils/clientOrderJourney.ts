@@ -225,11 +225,95 @@ function claimedStage(name: string | null): ClientOrderJourney {
   });
 }
 
+type DoorstepNextMode = 'pin' | 'pay_at_delivery' | 'confirm_receipt';
+
+function isClassicPayAtDelivery(order: Order): boolean {
+  return (
+    order.payment_timing === 'pay_at_delivery' ||
+    order.payment_method === 'pay_on_delivery'
+  );
+}
+
+function isPaymentCollected(order: Order): boolean {
+  const status = order.payment_status;
+  return status === 'paid' || status === 'authorized';
+}
+
+function doorstepNextMode(
+  order: Order,
+  pinEligible: boolean,
+  status: string
+): DoorstepNextMode {
+  if (pinEligible) return 'pin';
+  if (
+    status === 'awaiting_client_confirmation' ||
+    status === 'pending_auto_complete'
+  ) {
+    return 'confirm_receipt';
+  }
+  if (isClassicPayAtDelivery(order) && !isPaymentCollected(order)) {
+    return 'pay_at_delivery';
+  }
+  return 'confirm_receipt';
+}
+
+function onTheWayNext(mode: DoorstepNextMode): {
+  nextKey: string;
+  nextDefault: string;
+} {
+  if (mode === 'pin') {
+    return {
+      nextKey: 'client.orderJourney.onTheWay.next',
+      nextDefault:
+        'When they arrive, send them the delivery PIN from this app so they can complete the delivery and get paid.',
+    };
+  }
+  if (mode === 'pay_at_delivery') {
+    return {
+      nextKey: 'client.orderJourney.onTheWay.nextPayAtDelivery',
+      nextDefault:
+        'When they arrive, approve the payment request on your phone, then confirm receipt in the app.',
+    };
+  }
+  return {
+    nextKey: 'client.orderJourney.onTheWay.nextConfirmReceipt',
+    nextDefault:
+      'When they arrive, confirm receipt in the app after the agent marks the order delivered.',
+  };
+}
+
+function outForDeliveryNext(mode: DoorstepNextMode): {
+  nextKey: string;
+  nextDefault: string;
+} {
+  if (mode === 'pin') {
+    return {
+      nextKey: 'client.orderJourney.outForDelivery.next',
+      nextDefault:
+        'Be available at your address. When they arrive, send the delivery PIN from this app so they can complete the order and get paid.',
+    };
+  }
+  if (mode === 'pay_at_delivery') {
+    return {
+      nextKey: 'client.orderJourney.outForDelivery.nextPayAtDelivery',
+      nextDefault:
+        'Be available at your address. Approve the agent’s payment request on your phone, then confirm receipt in the app.',
+    };
+  }
+  return {
+    nextKey: 'client.orderJourney.outForDelivery.nextConfirmReceipt',
+    nextDefault:
+      'Be available at your address. When the agent marks it delivered, confirm receipt in the app.',
+  };
+}
+
 function onTheWayStage(
   name: string | null,
-  pinEligible: boolean
+  pinEligible: boolean,
+  mode: DoorstepNextMode
 ): ClientOrderJourney {
   const hasName = !!name;
+  const next = onTheWayNext(mode);
   return stage({
     stageId: 'on_the_way',
     titleKey: 'client.orderJourney.onTheWay.title',
@@ -240,12 +324,8 @@ function onTheWayStage(
     nowDefault: hasName
       ? '{{agentName}} picked up your order and is coming to you.'
       : 'Your delivery person picked up your order and is coming to you.',
-    nextKey: pinEligible
-      ? 'client.orderJourney.onTheWay.next'
-      : 'client.orderJourney.onTheWay.nextPayAtDelivery',
-    nextDefault: pinEligible
-      ? 'When they arrive, send them the delivery PIN from this app so they can complete the delivery and get paid.'
-      : 'When they arrive, they will send a payment request. Keep your phone ready to approve it.',
+    nextKey: next.nextKey,
+    nextDefault: next.nextDefault,
     tone: 'info',
     illustrationId: 'courier',
     agentFirstName: name,
@@ -257,9 +337,11 @@ function onTheWayStage(
 
 function outForDeliveryStage(
   name: string | null,
-  pinEligible: boolean
+  pinEligible: boolean,
+  mode: DoorstepNextMode
 ): ClientOrderJourney {
   const hasName = !!name;
+  const next = outForDeliveryNext(mode);
   return stage({
     stageId: 'out_for_delivery',
     titleKey: 'client.orderJourney.outForDelivery.title',
@@ -270,12 +352,8 @@ function outForDeliveryStage(
     nowDefault: hasName
       ? '{{agentName}} is out for delivery and will arrive soon.'
       : 'Your order is out for delivery and will arrive soon.',
-    nextKey: pinEligible
-      ? 'client.orderJourney.outForDelivery.next'
-      : 'client.orderJourney.outForDelivery.nextPayAtDelivery',
-    nextDefault: pinEligible
-      ? 'Be available at your address. When they arrive, send the delivery PIN from this app so they can complete the order and get paid.'
-      : 'Be available at your address. The agent will send a payment request; approve it on your phone.',
+    nextKey: next.nextKey,
+    nextDefault: next.nextDefault,
     tone: 'warning',
     illustrationId: pinEligible ? 'pin' : 'courier',
     agentFirstName: name,
@@ -549,11 +627,19 @@ export function getClientOrderJourney(order: Order): ClientOrderJourney {
       return claimedStage(name);
     case 'picked_up':
     case 'in_transit':
-      return onTheWayStage(name, pinEligible);
+      return onTheWayStage(
+        name,
+        pinEligible,
+        doorstepNextMode(order, pinEligible, status)
+      );
     case 'out_for_delivery':
     case 'awaiting_client_confirmation':
     case 'pending_auto_complete':
-      return outForDeliveryStage(name, pinEligible);
+      return outForDeliveryStage(
+        name,
+        pinEligible,
+        doorstepNextMode(order, pinEligible, status)
+      );
     case 'delivered':
       return deliveredStage();
     case 'complete':

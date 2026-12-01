@@ -163,7 +163,7 @@ const ClientOrderAlerts: React.FC<ClientOrderAlertsProps> = ({ order }) => {
             severity: 'warning' as const,
             message: t(
               'client.orders.payAtDelivery.outForDeliveryPaymentPending',
-              'The agent will send a payment request when they arrive. Keep your phone nearby to approve it.'
+              'The agent will send a payment request when they arrive. Approve it on your phone, then confirm receipt in the app.'
             ),
           });
         }

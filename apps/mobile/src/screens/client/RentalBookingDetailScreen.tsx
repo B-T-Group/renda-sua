@@ -46,6 +46,7 @@ import { CancelBookingDialog } from '../../components/rentals/CancelBookingDialo
 import type { ClientRootStackParamList } from '../../navigation/types';
 import {
   REPORT_REVIEW_STEP,
+  bookingDetailFactLabels,
   bookingDetailStatusLabelKey,
   bookingDetailTimeline,
   bookingDetailTimelineIndex,
@@ -106,6 +107,14 @@ const DETAIL_STATUS_DEFAULTS: Record<string, string> = {
   'rentals.bookingStatus.awaiting_return': 'Return due',
   'rentalInspection.phase.reportReady': 'Report ready to review',
   'rentalInspection.phase.waitingRenter': 'Waiting for renter',
+};
+
+const FACT_LABEL_DEFAULTS: Record<string, string> = {
+  'rentals.clientRequests.requestedPeriod': 'Requested period',
+  'rentals.clientRequests.quotedTotal': 'Quoted total',
+  'rentals.bookingDetail.yourDates': 'Your dates',
+  'rentals.bookingDetail.total': 'Total',
+  'rentals.bookingDetail.paid': 'Paid',
 };
 
 function toAmount(value: number | string | null | undefined): number {
@@ -198,6 +207,7 @@ export default function RentalBookingDetailScreen() {
   const statusLabelKeyBase = bookingDetailStatusLabelKey(booking?.status ?? '', {
     returnReportedAt: booking?.renter_reported_returned_at,
   });
+  const factLabels = bookingDetailFactLabels(booking?.status ?? '', booking?.payment_status);
   const statusLabelBase = t(
     statusLabelKeyBase,
     DETAIL_STATUS_DEFAULTS[statusLabelKeyBase] ?? booking?.status ?? ''
@@ -641,7 +651,6 @@ export default function RentalBookingDetailScreen() {
         <View style={{ marginTop: spacing.md }}>
           <RentalPhaseBanner
             bookingStatus={booking.status}
-            chipLabel={statusLabel}
             role="client"
             nextStepKey={
               snapshot.enrolled &&
@@ -649,17 +658,9 @@ export default function RentalBookingDetailScreen() {
                 ? 'rentalInspection.bannerReview'
                 : undefined
             }
+            hideChip
             action={
-              paymentPending ? (
-                <Button
-                  mode="contained"
-                  loading={actionLoading || sheetLoading}
-                  onPress={() => void onRetry()}
-                  style={{ marginTop: spacing.xs }}
-                >
-                  {t('rentals.actions.completePayment', 'Complete payment')}
-                </Button>
-              ) : booking.status === 'completed' ? (
+              booking.status === 'completed' ? (
                 <Button
                   mode="contained"
                   style={{ marginTop: spacing.xs }}
@@ -912,7 +913,7 @@ export default function RentalBookingDetailScreen() {
               {isStripePending
                 ? t(
                     'client.rentals.waitingPaymentStripe',
-                    'Complete card payment to confirm this reservation. Use Retry payment if you closed the payment sheet.'
+                    'Complete card payment to confirm this reservation. Use Complete payment if you closed the payment sheet.'
                   )
                 : t('client.rentals.waitingPayment', 'Waiting for payment…')}
             </Text>
@@ -940,7 +941,7 @@ export default function RentalBookingDetailScreen() {
           ]}
         >
           <Text style={[typography.subtitle2, { color: colors.text.primary }]}>
-            {t('rentals.clientRequests.requestedPeriod', 'Requested period')}
+            {t(factLabels.periodKey, FACT_LABEL_DEFAULTS[factLabels.periodKey])}
           </Text>
           {(periodLines.length ? periodLines : ['—']).map((line, index) => (
             <Text
@@ -951,7 +952,7 @@ export default function RentalBookingDetailScreen() {
             </Text>
           ))}
           <Text style={[typography.subtitle2, { color: colors.text.primary, marginTop: spacing.md }]}>
-            {t('rentals.clientRequests.quotedTotal', 'Quoted total')}
+            {t(factLabels.amountKey, FACT_LABEL_DEFAULTS[factLabels.amountKey])}
           </Text>
           <Text style={[typography.h6, { color: colors.text.primary }]}>
             {formatDetailMoney(pricing?.total ?? toAmount(booking.total_amount))}

@@ -104,6 +104,17 @@ export const BrowseCatalogListHeader = memo(function BrowseCatalogListHeader({
 
   return (
     <View style={{ paddingHorizontal: spacing.md, paddingTop: exportsLane ? 0 : spacing.md }}>
+      {homeOrders && homeOrders.length > 0 && onOpenHomeOrder ? (
+        <ClientHomeOrdersStrip
+          orders={homeOrders}
+          totalActive={homeOrdersTotalActive}
+          onOpenOrder={onOpenHomeOrder}
+          onPressCta={onHomeOrderCta}
+          ctaBusyOrderId={homeOrderCtaBusyId}
+          onSeeAll={onSeeAllHomeOrders}
+        />
+      ) : null}
+
       {foodOnly ? (
         <View style={{ marginBottom: spacing.sm }}>
           <FoodsMenuHero />
@@ -112,32 +123,10 @@ export const BrowseCatalogListHeader = memo(function BrowseCatalogListHeader({
               {resultsLabel}
             </Text>
           ) : null}
-          {homeOrders && homeOrders.length > 0 && onOpenHomeOrder ? (
-            <ClientHomeOrdersStrip
-              orders={homeOrders}
-              totalActive={homeOrdersTotalActive}
-              onOpenOrder={onOpenHomeOrder}
-              onPressCta={onHomeOrderCta}
-              ctaBusyOrderId={homeOrderCtaBusyId}
-              onSeeAll={onSeeAllHomeOrders}
-            />
-          ) : null}
           {restaurantsCarousel}
         </View>
       ) : exportsLane ? (
-        <View testID="exports-compact-header">
-          {homeOrders && homeOrders.length > 0 && onOpenHomeOrder ? (
-            <ClientHomeOrdersStrip
-              orders={homeOrders}
-              totalActive={homeOrdersTotalActive}
-              onOpenOrder={onOpenHomeOrder}
-              onPressCta={onHomeOrderCta}
-              ctaBusyOrderId={homeOrderCtaBusyId}
-              onSeeAll={onSeeAllHomeOrders}
-            />
-          ) : null}
-          {exportsSlot}
-        </View>
+        <View testID="exports-compact-header">{exportsSlot}</View>
       ) : (
         <CatalogBrowseHero
           scrollY={scrollY}
@@ -145,12 +134,6 @@ export const BrowseCatalogListHeader = memo(function BrowseCatalogListHeader({
           isWideHero={isWideHero}
           resultsLabel={resultsLabel}
           total={total}
-          homeOrders={homeOrders}
-          homeOrdersTotalActive={homeOrdersTotalActive}
-          onOpenHomeOrder={onOpenHomeOrder}
-          onHomeOrderCta={onHomeOrderCta}
-          homeOrderCtaBusyId={homeOrderCtaBusyId}
-          onSeeAllHomeOrders={onSeeAllHomeOrders}
           nearbyAgentsCount={nearbyAgentsCount}
           onHeroSlidePress={onHeroSlidePress}
         />

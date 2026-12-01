@@ -197,3 +197,32 @@ describe('pay-after ready', () => {
     expect(info.hubGroup).toBe('action_needed');
   });
 });
+
+describe('client hub groups', () => {
+  it('keeps finished orders in Action for rate/complete follow-up', () => {
+    expect(
+      resolveOrderPhase(
+        { status: 'complete', fulfillmentMethod: 'delivery' },
+        'client'
+      ).hubGroup
+    ).toBe('action_needed');
+    expect(
+      resolveOrderPhase(
+        { status: 'delivered', fulfillmentMethod: 'delivery' },
+        'client'
+      ).hubGroup
+    ).toBe('action_needed');
+  });
+
+  it('puts confirm-receipt deliveries in Action', () => {
+    expect(
+      resolveOrderPhase(
+        {
+          status: 'awaiting_client_confirmation',
+          fulfillmentMethod: 'delivery',
+        },
+        'client'
+      ).hubGroup
+    ).toBe('action_needed');
+  });
+});

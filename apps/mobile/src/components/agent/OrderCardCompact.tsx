@@ -78,7 +78,6 @@ export function OrderCardCompact({
     () => buildDeliveryOrderViewModel(order, vmCtx),
     [order, vmCtx]
   );
-  const quantity = getTotalItemQuantity(order);
   const commission = vm.earnings.estimatedTotal ?? vm.earnings.commission ?? order.delivery_commission ?? 0;
   const currency = vm.earnings.currency ?? order.currency ?? 'XAF';
   const isExpress = order.requires_fast_delivery;
@@ -205,13 +204,6 @@ export function OrderCardCompact({
             </Text>
           </View>
         ) : null}
-
-        <Text variant="labelSmall" style={{ color: colors.text.disabled, marginTop: 2 }}>
-          {t('agent.openOrders.itemCount', '{{count}} item', {
-            count: quantity,
-            defaultValue_plural: '{{count}} items',
-          })}
-        </Text>
       </Pressable>
 
       <Button

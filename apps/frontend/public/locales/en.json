@@ -488,7 +488,9 @@
       "withdrawDisabled": "Resolve pending withdrawals before starting a new one.",
       "showMore": "Show {{count}} more",
       "showLess": "Show less"
-    }
+    },
+    "unavailableForWithdrawal": "{{amount}} unavailable for withdrawal · See why",
+    "unavailableShort": "Not ready to withdraw"
   },
   "addresses": {
     "addAddress": "Add Address",
@@ -5101,8 +5103,8 @@
       "paymentPendingNotice": "Payment is still pending for this order. Please ensure payment is completed.",
       "pendingNotice": "You'll be notified once the store confirms your {{orderTotal}} order (they have up to 45 minutes).",
       "payAtDelivery": {
-        "pendingInfo": "You chose pay at delivery. When the agent arrives, they will send a mobile payment request. Approve it on your phone.",
-        "outForDeliveryPaymentPending": "The agent will send a payment request when they arrive. Keep your phone nearby to approve it."
+        "pendingInfo": "You chose pay at delivery. When the agent arrives, they will send a mobile payment request. Approve it on your phone, then confirm receipt in the app.",
+        "outForDeliveryPaymentPending": "The agent will send a payment request when they arrive. Approve it on your phone, then confirm receipt in the app."
       },
       "storeReadyPayAtPickup": "When you arrive, tap Pay and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
       "storeReadyCompletePaid": "When you arrive, tap Complete order so the merchant gets paid, then collect your order.",
@@ -5320,12 +5322,14 @@
       "picked_up": "Picked Up",
       "preparing": "Preparing",
       "ready_for_pickup": "Ready for Pickup",
-      "refund_approved_full": "Refund approved (full)",
-      "refund_approved_partial": "Refund approved (partial)",
-      "refund_approved_replace": "Replacement approved (free delivery)",
-      "refund_rejected": "Refund rejected",
+      "refund_approved_full": "Refund approved",
+      "refund_approved_partial": "Partial refund approved",
+      "refund_approved_replace": "Replacement offered",
+      "refund_rejected": "Refund declined",
       "refund_requested": "Refund requested",
-      "refunded": "Refunded"
+      "refunded": "Refunded",
+      "refund_processing": "Refund processing",
+      "refund_failed": "Refund failed"
     },
     "paymentStatus": {
       "pending": "Pending",
@@ -6158,8 +6162,8 @@
       "payNowShort": "Approve the payment request right away.",
       "payNowDescription": "We’ll send a payment request to your phone now. Approve it to place your order.",
       "payAtDelivery": "Pay at delivery",
-      "payAtDeliveryShort": "The agent will send a payment request when they arrive.",
-      "payAtDeliveryDescription": "You will place the order now. When the agent arrives, they will send a mobile payment request. Approve it on your phone."
+      "payAtDeliveryShort": "The agent will send a payment request when they arrive. Then confirm receipt in the app.",
+      "payAtDeliveryDescription": "You will place the order now. When the agent arrives, they will send a mobile payment request. Approve it on your phone, then confirm receipt in the app."
     },
     "buy": "Buy",
     "confirmOrderCompletion": "Confirm Order Completion",
@@ -6703,6 +6707,11 @@
       "clientPhone": "Phone"
     },
     "inclDelivery": "incl.",
+    "itemSummaryMore": "+{{count}} more",
+    "storeFallback": "Store",
+    "clientManage": {
+      "progressLabel": "Progress"
+    },
     "viewMyOrders": "View My Orders",
     "viewOrderDetails": "View Order Details",
     "shippingLabel": {
@@ -6801,7 +6810,7 @@
     },
     "hub": {
       "all": "All",
-      "actionNeeded": "Action needed",
+      "actionNeeded": "Action",
       "waiting": "Waiting",
       "past": "Past",
       "emptyActionNeeded": "Nothing needs your attention right now.",
@@ -7781,10 +7790,13 @@
       }
     },
     "bookingDetail": {
+      "yourDates": "Your dates",
+      "total": "Total",
+      "paid": "Paid",
       "paymentPendingTitle": "Waiting for payment",
       "stickyTotal": "Total",
-      "paymentPendingStripe": "Complete card payment in Stripe Checkout to confirm this reservation. Use Retry payment if you closed the checkout page.",
-      "paymentPendingMomo": "Approve the mobile money payment request on your phone to confirm this reservation. Use Retry payment if you did not receive it.",
+      "paymentPendingStripe": "Complete card payment in Stripe Checkout to confirm this reservation. Use Complete payment if you closed the checkout page.",
+      "paymentPendingMomo": "Approve the mobile money payment request on your phone to confirm this reservation. Use Complete payment if you did not receive it.",
       "retryPayment": "Retry payment",
       "retryPaymentSuccess": "Payment request sent. Complete payment to confirm your booking.",
       "retryPaymentError": "Could not retry payment",
@@ -9915,7 +9927,6 @@
         "emptyInternal": "RendaSua will assign you to stores"
       },
       "removedByStore": "This store removed you",
-
       "leaveStore": "Leave this store",
       "leaveConfirmTitle": "Leave {{store}}?",
       "leaveConfirmBody": "You'll stop being a dedicated agent for this store. Scheduled orders still assigned to you will be offered to other agents. You can apply again if the store posts a new opening.",

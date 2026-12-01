@@ -10,7 +10,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthGate } from '../../contexts/AuthGateContext';
 import { useAuthFunnelTracking } from '../../hooks/useAuthFunnelTracking';
 import SEOHead from '../seo/SEOHead';
@@ -19,6 +19,7 @@ import { useSessionAuth } from '../../contexts/SessionAuthContext';
 import { useCatalogVariantFlow } from '../../hooks/useCatalogVariantFlow';
 import { useFoodSubCategories } from '../../hooks/useFoodSubCategories';
 import { useCatalogStores } from '../../hooks/useCatalogStores';
+import { useOrders } from '../../hooks';
 import { usePublicBrowserGeo } from '../../hooks/usePublicBrowserGeo';
 import {
   InventoryItem,
@@ -27,6 +28,7 @@ import {
 } from '../../hooks/useInventoryItems';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import CatalogVariantPickerDialog from '../common/CatalogVariantPickerDialog';
+import ClientHomeOrdersStrip from '../common/ClientHomeOrdersStrip';
 import DashboardItemCard from '../common/DashboardItemCard';
 import { RecentlyViewedRail } from '../catalog-experience/RecentlyViewedRail';
 import FoodsMenuHero from '../foods/FoodsMenuHero';
@@ -34,6 +36,7 @@ import { RestaurantCarousel } from '../foods/RestaurantCarousel';
 import RestaurantCard from '../foods/RestaurantCard';
 import FoodsEmptyStateIllustration from '../illustrations/FoodsEmptyStateIllustration';
 import { useMarket } from '../../hooks/useMarket';
+import { selectClientHomeOrders } from '../../utils/selectClientHomeOrders';
 
 const PAGE_SIZE = 24;
 
@@ -62,6 +65,7 @@ const FOODS_GRID_SX = {
  */
 const FoodsPage: React.FC = () => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { loginWithRedirectTracked } = useAuthFunnelTracking('foods_page');
   const { flagOn, requireAuth } = useAuthGate();
   const { isAuthenticated } = useSessionAuth();
@@ -80,6 +84,13 @@ const FoodsPage: React.FC = () => {
 
   const isClientUser =
     isAuthenticated && profile?.client !== null && profile?.client !== undefined;
+  const { orders } = useOrders({ enabled: isAuthenticated && isClientUser });
+  const homeOrdersSelection = useMemo(() => {
+    if (!isClientUser || !orders?.length) {
+      return { selected: [], totalActive: 0 };
+    }
+    return selectClientHomeOrders(orders, { lane: 'food' });
+  }, [isClientUser, orders]);
   const browserGeo = usePublicBrowserGeo(true);
   const { subCategories } = useFoodSubCategories();
 
@@ -237,6 +248,15 @@ const FoodsPage: React.FC = () => {
         )}
       />
       <Container maxWidth="lg" sx={{ py: { xs: 2, md: 4 } }}>
+        {isClientUser && homeOrdersSelection.selected.length > 0 ? (
+          <Box sx={{ mb: 2 }}>
+            <ClientHomeOrdersStrip
+              orders={homeOrdersSelection.selected}
+              totalActive={homeOrdersSelection.totalActive}
+              onTrackOrder={(order) => navigate(`/orders/${order.id}`)}
+            />
+          </Box>
+        ) : null}
         <FoodsMenuHero />
 
         {!showingAllRestaurants && !hasFilters ? (

@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import {
+  bookingDetailFactLabels,
   bookingDetailStatusLabelKey,
   bookingDetailTimeline,
   bookingDetailTimelineIndex,
@@ -93,10 +94,42 @@ describe('booking detail status labels', () => {
   });
 });
 
+describe('booking detail fact labels', () => {
+  it('keeps request wording while the offer is waiting for payment', () => {
+    expect(bookingDetailFactLabels('proposed', 'pending')).toEqual({
+      periodKey: 'rentals.clientRequests.requestedPeriod',
+      amountKey: 'rentals.clientRequests.quotedTotal',
+    });
+  });
+
+  it('says Your dates and Total once booked but unpaid', () => {
+    expect(bookingDetailFactLabels('reserved', 'pending')).toEqual({
+      periodKey: 'rentals.bookingDetail.yourDates',
+      amountKey: 'rentals.bookingDetail.total',
+    });
+  });
+
+  it('says Paid once the payment is paid or authorized', () => {
+    expect(bookingDetailFactLabels('active', 'paid').amountKey).toBe('rentals.bookingDetail.paid');
+    expect(bookingDetailFactLabels('confirmed', 'authorized').amountKey).toBe(
+      'rentals.bookingDetail.paid'
+    );
+    expect(bookingDetailFactLabels('active', 'paid').periodKey).toBe('rentals.bookingDetail.yourDates');
+  });
+
+  it('has EN and FR copy for the new keys', () => {
+    const en = readLocale('en').rentals.bookingDetail;
+    const fr = readLocale('fr').rentals.bookingDetail;
+    expect([en.yourDates, en.total, en.paid]).toEqual(['Your dates', 'Total', 'Paid']);
+    expect([fr.yourDates, fr.total, fr.paid]).toEqual(['Vos dates', 'Total', 'Payé']);
+  });
+});
+
 function readLocale(language: 'en' | 'fr'): {
   rentals: {
     phases: { inProgress: string; awaitingConfirmation: string };
     bookingStatus: { active: string; awaiting_return: string };
+    bookingDetail: { yourDates: string; total: string; paid: string };
   };
 } {
   const file = path.resolve(__dirname, '../../i18n/locales', `${language}.json`);

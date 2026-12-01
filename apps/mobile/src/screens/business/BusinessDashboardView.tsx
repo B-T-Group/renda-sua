@@ -50,6 +50,9 @@ type Props = ReturnType<typeof useBusinessDashboardScreen> & {
   onDismissAllActions?: () => void;
 };
 
+const hasNeedsYouItems = (items: Props['actionsNeededItems']) =>
+  (items ?? []).some((item) => (item.count ?? 1) > 0);
+
 export function BusinessDashboardView({
   loading,
   initialLoading,
@@ -92,6 +95,7 @@ export function BusinessDashboardView({
   verificationLoading,
   onRefreshVerification,
   actionsNeededItems,
+  actionsNeededDismissableCount,
   onOpenNotifications,
   notificationsUnreadCount = 0,
   onDismissAllActions,
@@ -193,8 +197,8 @@ export function BusinessDashboardView({
     quietNextAction &&
     quietNextAction.id !== 'actions_needed';
 
-  const showQuietActionsNeeded =
-    quietHomeMode && quietNextAction?.id === 'actions_needed';
+  const showNeedsYou =
+    !showSkeleton && !setupMode && hasNeedsYouItems(actionsNeededItems);
 
   const openAssistant = useCallback(() => {
     const context = buildAssistantContextFromRoute();
@@ -290,7 +294,7 @@ export function BusinessDashboardView({
           />
         ) : null}
 
-        {/* —— Fulfillment: active orders first —— */}
+        {/* —— Live queue + one needs-you list —— */}
         {!showSkeleton && fulfillmentMode ? (
           <ActiveOrdersCarousel
             orders={activeOrders}
@@ -298,46 +302,18 @@ export function BusinessDashboardView({
             onPressCta={onActiveOrderCta}
           />
         ) : null}
-
-        {/* —— Quiet / fulfillment operational pillars —— */}
-        {!showSkeleton && !setupMode ? (
-          <>
-            <BusinessFirstReelCta
-              visible={!!showFirstReelCta}
-              onPress={onCreateFirstReel}
-              onDismiss={onDismissFirstReelCta}
-            />
-            <BusinessStoreReachCard
-              productViews={totalProductViews}
-              metricsLoading={
-                initialLoading ||
-                (loading && totalProductViews == null)
-              }
-              compact={fulfillmentMode}
-              onShare={() => void onShareStorefront()}
-              onPreview={onPreviewStore}
-              onOpenInsights={onOpenInsights}
-            />
-            <BusinessCatalogHealthCard
-              health={catalogHealth}
-              compact={fulfillmentMode}
-              onPrimary={onCatalogHealthPrimary}
-            />
-          </>
+        {showNeedsYou ? (
+          <ActionsNeededSection
+            items={actionsNeededItems ?? []}
+            dismissableCount={actionsNeededDismissableCount}
+            onMarkAllRead={onDismissAllActions}
+          />
         ) : null}
-
-        {/* —— Quiet: one next action —— */}
         {!showSkeleton && showQuietNextCard && quietNextAction ? (
           <BusinessQuietHomeNextActionCard
             action={quietNextAction}
             onAction={onQuietNextAction}
             onDismiss={onQuietNextDismiss}
-          />
-        ) : null}
-        {!showSkeleton && showQuietActionsNeeded ? (
-          <ActionsNeededSection
-            items={actionsNeededItems ?? []}
-            onMarkAllRead={onDismissAllActions}
           />
         ) : null}
 
@@ -351,27 +327,11 @@ export function BusinessDashboardView({
           />
         ) : null}
 
-        {/* —— Fulfillment: keep actions / tip / readiness below queue —— */}
-        {!showSkeleton && fulfillmentMode ? (
-          <>
-            <ActionsNeededSection
-              items={actionsNeededItems ?? []}
-              onMarkAllRead={onDismissAllActions}
-            />
-            {readinessSteps.length > 0 ? (
-              <BusinessStoreReadinessCard
-                steps={readinessSteps}
-                onStepPress={onReadinessStepPress}
-              />
-            ) : null}
-            {merchantTip ? (
-              <BusinessMerchantTipCard
-                tip={merchantTip}
-                onAction={onMerchantTipAction}
-                onDismiss={onMerchantTipDismiss}
-              />
-            ) : null}
-          </>
+        {!showSkeleton && fulfillmentMode && readinessSteps.length > 0 ? (
+          <BusinessStoreReadinessCard
+            steps={readinessSteps}
+            onStepPress={onReadinessStepPress}
+          />
         ) : null}
 
         {/* —— Quiet: exceptions —— */}
@@ -454,7 +414,40 @@ export function BusinessDashboardView({
           </>
         ) : null}
 
-        {/* —— Bottom: wallet (non-zero), promo, referral, admin —— */}
+        {/* —— Below the fold: growth, tips, wallet, promo, referral —— */}
+        {!showSkeleton && !setupMode ? (
+          <>
+            <BusinessFirstReelCta
+              visible={!!showFirstReelCta}
+              onPress={onCreateFirstReel}
+              onDismiss={onDismissFirstReelCta}
+            />
+            <BusinessStoreReachCard
+              productViews={totalProductViews}
+              metricsLoading={
+                initialLoading ||
+                (loading && totalProductViews == null)
+              }
+              compact={fulfillmentMode}
+              onShare={() => void onShareStorefront()}
+              onPreview={onPreviewStore}
+              onOpenInsights={onOpenInsights}
+            />
+            <BusinessCatalogHealthCard
+              health={catalogHealth}
+              compact={fulfillmentMode}
+              onPrimary={onCatalogHealthPrimary}
+            />
+            {fulfillmentMode && merchantTip ? (
+              <BusinessMerchantTipCard
+                tip={merchantTip}
+                onAction={onMerchantTipAction}
+                onDismiss={onMerchantTipDismiss}
+              />
+            ) : null}
+          </>
+        ) : null}
+
         {creditSummary.totalRemaining > 0 ? (
           <StoreCreditsSnapshot
             grants={usableCredits}

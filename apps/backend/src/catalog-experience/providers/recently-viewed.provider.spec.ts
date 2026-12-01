@@ -238,4 +238,43 @@ describe('RecentlyViewedProvider surface filter', () => {
     const module = await provider.build(context({ surface: 'all' }));
     expect(module?.products.map((row) => row.id)).toEqual(['local-1']);
   });
+
+  it('drops a padded food name from shop and keeps a near miss', async () => {
+    const { provider } = createProvider([
+      listing({
+        id: 'padded',
+        item_id: 'padded-item',
+        item: {
+          name: 'Jollof',
+          item_sub_category: {
+            item_category: { name: `  ${FOOD_CATEGORY_NAME}  ` },
+          },
+        },
+      }),
+      listing({
+        id: 'near',
+        item_id: 'near-item',
+        item: {
+          name: 'Snack',
+          item_sub_category: { item_category: { name: 'Restaurant' } },
+        },
+      }),
+      listing({
+        id: 'export-food',
+        item_id: 'export-food-item',
+        item: {
+          name: 'Exported jollof',
+          export_available: true,
+          item_sub_category: {
+            item_category: { name: FOOD_CATEGORY_NAME },
+          },
+        },
+      }),
+    ]);
+
+    const shop = await provider.build(context({ surface: 'all' }));
+    expect(shop?.products.map((row) => row.id)).toEqual(['near']);
+    const food = await provider.build(context({ surface: 'food' }));
+    expect(food?.products.map((row) => row.id)).toEqual(['padded', 'export-food']);
+  });
 });

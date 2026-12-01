@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Button,
   Divider,
-  IconButton,
   Snackbar,
   Text,
 } from 'react-native-paper';
@@ -26,7 +25,6 @@ import { RateOrderModal, type RateOrderMode } from '../../../components/dialogs/
 import { OrderPhaseBanner } from '../../../components/orders/OrderPhaseBanner';
 import { OrderFulfillmentCard } from '../../../components/orders/OrderFulfillmentCard';
 import { OrderJourneyTimeline } from '../../../components/client/OrderJourneyTimeline';
-import { ClientTrackingHero } from '../../../components/client/ClientTrackingHero';
 import { ClientRefundRequestButton } from '../../../components/client/ClientRefundRequestButton';
 import { FirstOrderJourneyCard } from '../../../components/client/FirstOrderJourneyCard';
 import { ShippingTrackingCard } from '../../../components/orders/ShippingTrackingCard';
@@ -127,20 +125,23 @@ function ClientOrderHeroCard({
   locale,
   status,
   vm,
-  onRefetch,
+  journeyTitle,
 }: {
   order: Order;
   locale: string;
   status: string;
   vm: ClientOrderViewModel | null;
-  onRefetch: () => void;
+  journeyTitle: string;
 }) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
-  const isPickup = isStorePickupOrder(order);
   const statusLabel = vm?.statusMessage ?? t(`common.orderStatus.${status}`, status);
   const heroTitle = vm?.heroTitle?.trim() ?? '';
-  const showHeroTitle = heroTitle.length > 0 && heroTitle.toLowerCase() !== statusLabel.trim().toLowerCase();
+  const journeyNorm = journeyTitle.trim().toLowerCase();
+  const showHeroTitle =
+    heroTitle.length > 0 &&
+    heroTitle.toLowerCase() !== statusLabel.trim().toLowerCase() &&
+    heroTitle.toLowerCase() !== journeyNorm;
 
   const shell = useMemo(
     () => ({
@@ -157,39 +158,10 @@ function ClientOrderHeroCard({
 
   return (
     <View style={shell}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text variant="titleLarge" numberOfLines={1} style={{ color: colors.primary.main, flex: 1, marginRight: spacing.xs }}>
-          #{order.order_number}
-        </Text>
-        <IconButton
-          icon="refresh"
-          mode="contained-tonal"
-          size={20}
-          onPress={() => void onRefetch()}
-          accessibilityLabel={t('common.refresh', 'Refresh')}
-        />
-      </View>
-      <View
-        style={{
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          columnGap: spacing.xs,
-          rowGap: 4,
-          marginTop: spacing.xxs,
-        }}
-      >
-        <StatusPill
-          compact
-          label={
-            isPickup
-              ? t('orders.pickupSection', 'Store pickup')
-              : t('orders.deliveryLabel', 'Delivery')
-          }
-          backgroundColor={colors.primaryTint}
-          borderColor={`${colors.primary.main}44`}
-          textColor={colors.primary.main}
-        />
+      <Text variant="titleLarge" numberOfLines={1} style={{ color: colors.primary.main }}>
+        #{order.order_number}
+      </Text>
+      <View style={{ marginTop: spacing.xxs, alignSelf: 'flex-start' }}>
         <StatusPill
           compact
           label={statusLabel}
@@ -275,6 +247,7 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   const [payPickupOpen, setPayPickupOpen] = useState(false);
   const [payPickupLoading, setPayPickupLoading] = useState(false);
   const [payDepositLoading, setPayDepositLoading] = useState(false);
+  const [progressOpen, setProgressOpen] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
   const paymentSectionY = useRef(0);
   // Keyed by order + intent so a new deep link (same mounted screen, different
@@ -448,18 +421,22 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   const depositAmount = order.deposit_amount ?? null;
   const showForfeitDialog = showCancel && isForfeitRiskState && depositAmount != null && depositAmount > 0;
   
-  const scrollPad = {
-    paddingHorizontal: spacing.sm,
-    paddingTop: spacing.sm,
-    paddingBottom: showStickyPrimary || showCancel ? 120 : tabPad,
-  };
   const cur = order.currency || 'XAF';
   const showPin = clientShowDeliveryPin(order, usesLegacyPin);
   const showMap = clientShowAgentLocation(status, order.fulfillment_method);
   const isShipping = isCarrierShipping(order.fulfillment_method);
   const journey = getClientOrderJourney(order);
-  const pinInJourney = showPin && journey.emphasizePinCta;
-  const showPinInActions = showPin && !pinInJourney;
+  const journeyTitle = t(journey.titleKey, {
+    ...journey.interpolation,
+    defaultValue: journey.titleDefault,
+  });
+  const showStickyPin = showPin && stickyPrimaryId !== 'send_pin';
+  const showStickyBar = showStickyPrimary || showCancel || showMap || showStickyPin;
+  const scrollPad = {
+    paddingHorizontal: spacing.sm,
+    paddingTop: spacing.sm,
+    paddingBottom: showStickyBar ? 140 : tabPad,
+  };
   const itemRatingLocked =
     !!eligibility &&
     !eligibility.canRateItem &&
@@ -700,7 +677,20 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.pageBackground }}>
-      <ScrollView ref={scrollRef} contentContainerStyle={scrollPad} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={scrollPad}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading && !!order}
+            onRefresh={() => {
+              void refetch();
+              void refetchConfirm();
+            }}
+          />
+        }
+      >
 
         {/* ── Timeline ─────────────────────────────────────────────────── */}
         <EatInUnavailableNotice order={order} />
@@ -710,7 +700,7 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
           locale={locale}
           status={status}
           vm={clientVm}
-          onRefetch={() => void refetch()}
+          journeyTitle={journeyTitle}
         />
 
         {firstOrderJourney ? (
@@ -719,26 +709,49 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
             storeAddress={order.business_location?.address}
             storeName={order.business_location?.name}
           />
-        ) : payAfterPayByDeadline(order) ? (
+        ) : (
+          <View style={{ marginBottom: SECTION_GAP }}>
+            <ClientOrderJourneyCard
+              order={order}
+              variant="full"
+              showPinAction={false}
+              onPinSent={onPinSent}
+              onPinError={onPinError}
+            />
+            <Pressable
+              onPress={() => setProgressOpen((open) => !open)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: progressOpen }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginTop: spacing.sm,
+                paddingVertical: spacing.xs,
+              }}
+            >
+              <Text variant="labelLarge" style={{ color: colors.primary.main, fontWeight: '700' }}>
+                {t('orders.clientManage.progressLabel', 'Progress')}
+              </Text>
+              <MaterialCommunityIcons
+                name={progressOpen ? 'chevron-up' : 'chevron-down'}
+                size={22}
+                color={colors.primary.main}
+              />
+            </Pressable>
+            {progressOpen ? (
+              <OrderJourneyTimeline
+                input={orderToPhaseInput(order)}
+                agentName={order.assigned_agent?.user?.first_name}
+                showMessage={false}
+              />
+            ) : null}
+          </View>
+        )}
+
+        {!firstOrderJourney && payAfterPayByDeadline(order) ? (
           <OrderPhaseBanner order={order} role="client" omitNextStep />
         ) : null}
-
-        {firstOrderJourney ? null : (
-          <OrderJourneyTimeline
-            input={orderToPhaseInput(order)}
-            agentName={order.assigned_agent?.user?.first_name}
-            showMessage={false}
-          />
-        )}
-        <ClientTrackingHero
-          phase={phaseInfo.phase}
-          status={order.current_status}
-          fulfillment={order.fulfillment_method}
-          agentName={order.assigned_agent?.user?.first_name}
-          storeName={order.business_location?.name}
-          storeAddress={order.business_location?.address?.address_line_1}
-          onOpenMap={phaseInfo.phase === 'in_delivery' ? () => setMapOpen(true) : undefined}
-        />
 
         {canConfirmDelivery ? (
           <ClientConfirmReceiptCard
@@ -790,18 +803,6 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
             />
           </View>
         ) : null}
-
-        {firstOrderJourney ? null : (
-          <View style={{ marginBottom: SECTION_GAP }}>
-            <ClientOrderJourneyCard
-              order={order}
-              variant="full"
-              showPinAction={false}
-              onPinSent={onPinSent}
-              onPinError={onPinError}
-            />
-          </View>
-        )}
 
         {isShipping ? (
           <ShippingTrackingCard
@@ -856,44 +857,7 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
           </SectionCard>
         ) : null}
 
-        {/* ── Actions (prominent primary actions) ──────────────────────── */}
-        {(showPinInActions || showMap) ? (
-          <SectionCard title={t('orders.clientManage.actionsTitle', 'Actions')} style={styles.section}>
-            <View style={styles.actionsRow}>
-              {showMap ? (
-                <Button mode="contained" icon="map" onPress={() => setMapOpen(true)} style={styles.actionBtn} contentStyle={styles.actionBtnContent}>
-                  {t('orders.viewOnMap', 'View agent on map')}
-                </Button>
-              ) : null}
-              {showPinInActions ? (
-                <View style={styles.actionBtn}>
-                  <SendDeliveryPinButton
-                    orderId={orderId}
-                    pinAudience={isStorePickupOrder(order) ? 'business' : 'agent'}
-                    onSent={onPinSent}
-                    onError={onPinError}
-                  />
-                </View>
-              ) : null}
-            </View>
-          </SectionCard>
-        ) : null}
-
-        {/* ── Payment summary ───────────────────────────────────────────── */}
-        <View onLayout={(event) => { paymentSectionY.current = event.nativeEvent.layout.y; }}>
-          <OrderClientSummaryCard
-            order={order}
-            locale={locale}
-            cardStyle={styles.section}
-            onRefetch={() => void refetch()}
-            onNotify={(msg) => setSnack(msg)}
-            onAwaitingPayment={(params) =>
-              navigation.navigate('MobileMoneyAwaitingPayment', params)
-            }
-          />
-        </View>
-
-        {/* ── Items ────────────────────────────────────────────────────── */}
+        {/* ── Items then payment ────────────────────────────────────────── */}
         <SectionCard title={t('orders.orderItems', 'Items')} style={styles.section}>
           {(order.order_items ?? []).map((oi, idx) => {
             const imageUri = orderItemImageUrl(oi);
@@ -937,6 +901,19 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
             </>
           ) : null}
         </SectionCard>
+
+        <View onLayout={(event) => { paymentSectionY.current = event.nativeEvent.layout.y; }}>
+          <OrderClientSummaryCard
+            order={order}
+            locale={locale}
+            cardStyle={styles.section}
+            onRefetch={() => void refetch()}
+            onNotify={(msg) => setSnack(msg)}
+            onAwaitingPayment={(params) =>
+              navigation.navigate('MobileMoneyAwaitingPayment', params)
+            }
+          />
+        </View>
 
         {clientVm?.contacts.recipient ? (
           <View style={styles.section}>
@@ -997,7 +974,7 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
 
       </ScrollView>
 
-      {showStickyPrimary || showCancel ? (
+      {showStickyBar ? (
         <View
           style={{
             paddingHorizontal: spacing.sm,
@@ -1048,6 +1025,19 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
                     })
                   : t(primaryLabelKey, primaryLabelDefault)}
             </Button>
+          ) : null}
+          {showMap ? (
+            <Button mode="outlined" icon="map" onPress={() => setMapOpen(true)}>
+              {t('orders.viewOnMap', 'View agent on map')}
+            </Button>
+          ) : null}
+          {showStickyPin ? (
+            <SendDeliveryPinButton
+              orderId={orderId}
+              pinAudience={isStorePickupOrder(order) ? 'business' : 'agent'}
+              onSent={onPinSent}
+              onError={onPinError}
+            />
           ) : null}
           {showCancel ? (
           <Button

@@ -174,7 +174,14 @@
       "awaiting_shipment": "En attente d’expédition",
       "shipped": "Expédiée",
       "in_delivery": "En cours d’acheminement",
-      "unknown": "Inconnu"
+      "unknown": "Inconnu",
+      "refund_requested": "Remboursement demandé",
+      "refund_approved_full": "Remboursement approuvé",
+      "refund_approved_partial": "Remboursement partiel approuvé",
+      "refund_approved_replace": "Remplacement proposé",
+      "refund_rejected": "Remboursement refusé",
+      "refund_processing": "Remboursement en cours",
+      "refund_failed": "Échec du remboursement"
     },
     "share": {
       "openMenu": "Partager",
@@ -427,6 +434,7 @@
     "items": "articles",
     "earnings": "Vos gains",
     "details": "Détails",
+    "itemSummaryMore": "+{{count}} de plus",
     "inclDelivery": "incl.",
     "deliveryLabel": "Livraison",
     "cancelledByCustomer": "Annulée (client)",
@@ -818,7 +826,10 @@
       "authorized": "Carte autorisée. Le débit interviendra lorsque le livreur récupérera votre commande.",
       "authorizedPickup": "Carte autorisée. Le débit interviendra lorsque vous récupérerez votre commande en magasin.",
       "error": "Impossible de relancer le paiement",
-      "helper": "Vous pouvez aussi annuler la commande si vous avez changé d’avis."
+      "helper": "Vous pouvez aussi annuler la commande si vous avez changé d’avis.",
+      "cancelled": "Paiement annulé.",
+      "helperStripe": "Terminez le paiement par carte dans la feuille de paiement ou le navigateur.",
+      "successStripe": "Ouverture du paiement sécurisé par carte dans votre navigateur."
     },
     "payAtPickup": {
       "title": "Payer au retrait",
@@ -942,7 +953,10 @@
       "pinDigitA11y": "Chiffre {{n}} sur 4 du PIN",
       "submit": "Finaliser",
       "invalidPin": "Le PIN doit comporter exactement 4 chiffres.",
-      "completing": "Finalisation de la livraison…"
+      "completing": "Finalisation de la livraison…",
+      "enterManually": "Saisir le PIN manuellement",
+      "resolvingPin": "Recherche du PIN de livraison partagé…",
+      "usingSharedPin": "Utilisation du PIN de livraison partagé par le client dans le chat de commande."
     },
     "deliverySuccess": {
       "title": "Livraison terminée",
@@ -1005,8 +1019,8 @@
     },
     "hub": {
       "all": "Toutes",
-      "actionNeeded": "Action requise",
-      "waiting": "En attente",
+      "actionNeeded": "À faire",
+      "waiting": "Attente",
       "past": "Passées",
       "emptyActionNeeded": "Rien ne nécessite votre attention pour le moment.",
       "emptyWaiting": "Aucune commande en attente.",
@@ -1381,6 +1395,16 @@
         "trustBodyEmail": "Nous vous enverrons un code à usage unique par email. Vous pourrez payer par mobile money et suivre les mises à jour de votre commande.",
         "trustBodyPhone": "Nous vous enverrons un code à usage unique par téléphone. Vous pourrez payer par mobile money et suivre les mises à jour de votre commande.",
         "noPasswordHelper": "Aucun mot de passe nécessaire, nous vous enverrons un code à usage unique."
+      },
+      "emptyTitle": "Aucun article trouvé",
+      "popularPreview": {
+        "tileA11y": "Ouvrir {{name}}",
+        "title": "Disponible près de chez vous"
+      },
+      "trustStrip": {
+        "localDelivery": "Livraison locale",
+        "securePayment": "Paiement sécurisé",
+        "verifiedStores": "Boutiques vérifiées"
       }
     }
   },
@@ -2707,7 +2731,11 @@
           "tagsPlaceholder": "Saisissez un tag puis appuyez sur Entrée",
           "tagsAdd": "Ajouter le tag",
           "tagsRemove": "Retirer {{tag}}",
-          "continue": "Continuer"
+          "continue": "Continuer",
+          "aiOverwriteBody": "L’IA écrasera les champs que vous avez déjà remplis.",
+          "aiOverwriteConfirm": "Remplacer",
+          "aiOverwriteTitle": "Remplacer les détails actuels ?",
+          "rerunAi": "Relancer l’IA"
         },
         "location": {
           "hint": "Choisissez un emplacement et les tarifs horaire et journalier. Le journalier vaut 12× l’horaire s’il est vide.",
@@ -4082,6 +4110,28 @@
           "DUPLICATE_IMAGE": "Cette image ressemble fortement à une autre photo déjà téléversée."
         }
       }
+    },
+    "pickup": {
+      "checkBalance": "Demandez au client de vérifier son solde MoMo",
+      "checkBalanceDesc": "Il peut devoir recharger avant d’approuver.",
+      "confirmPhone": "Confirmez le numéro de téléphone",
+      "confirmPhoneDesc": "Il doit correspondre au portefeuille MoMo : {{phone}}",
+      "momoBackToOrder": "Retour à la commande",
+      "momoDashboard": "Retour au tableau de bord",
+      "momoFailedBody": "La demande Mobile Money n’a pas abouti. Vous pouvez réessayer ou revenir en arrière.",
+      "momoFailedTitle": "Paiement non reçu",
+      "momoNavTitle": "En attente du paiement",
+      "momoOrderNumber": "Commande {{orderNumber}}",
+      "momoPaidBody": "Le client a payé {{amount}}. Vous pouvez remettre la commande quand il est prêt.",
+      "momoPaidTitle": "Paiement confirmé",
+      "momoRetryError": "Impossible d’envoyer une nouvelle demande de paiement.",
+      "momoSendAgain": "Renvoyer",
+      "momoTimeoutBody": "Pas encore de paiement. Vous pouvez partir — nous mettrons la commande à jour à son arrivée. Gardez le client à proximité s’il doit encore approuver.",
+      "momoTimeoutTitle": "Toujours en attente",
+      "momoViewOrder": "Voir la commande",
+      "momoWaitingBody": "Une demande MoMo a été envoyée à {{phone}}. Demandez au client de l’approuver avec son code PIN.",
+      "momoWaitingHint": "Écoute du paiement…",
+      "momoWaitingTitle": "En attente de l’approbation du client"
     }
   },
   "client": {
@@ -4153,7 +4203,7 @@
       "pinLoadFailed": "Impossible de charger le code PIN. Réessayez.",
       "paymentInitiated": "Demande de paiement envoyée. Confirmez sur votre téléphone si demandé.",
       "paymentConfirmed": "Paiement confirmé",
-      "waitingPaymentStripe": "Finalisez le paiement par carte pour confirmer cette réservation. Utilisez Réessayer le paiement si vous avez fermé la feuille de paiement.",
+      "waitingPaymentStripe": "Finalisez le paiement par carte pour confirmer cette réservation. Utilisez Finaliser le paiement si vous avez fermé la feuille de paiement.",
       "paymentCancelled": "Paiement annulé. Vous pouvez réessayer depuis la réservation.",
       "paymentFailed": "Échec du paiement. Vous pouvez réessayer depuis la réservation.",
       "paymentPendingStripe": "Finalisez le paiement par carte pour confirmer votre réservation.",
@@ -4253,15 +4303,17 @@
         "title": "En route vers vous",
         "now": "Votre livreur a récupéré votre commande et vient vers vous.",
         "nowNamed": "{{agentName}} a récupéré votre commande et vient vers vous.",
-        "next": "À son arrivée, envoyez-lui le code PIN de livraison depuis cette application pour qu'il puisse finaliser et être payé.",
-        "nextPayAtDelivery": "À son arrivée, il enverra une demande de paiement. Gardez votre téléphone prêt pour l'approuver."
+        "next": "À son arrivée, envoyez-lui le code PIN de livraison depuis cette application pour qu’il puisse finaliser et être payé.",
+        "nextPayAtDelivery": "À son arrivée, approuvez la demande de paiement sur votre téléphone, puis confirmez la réception dans l’application.",
+        "nextConfirmReceipt": "À son arrivée, confirmez la réception dans l’application après que l’agent a marqué la commande comme livrée."
       },
       "outForDelivery": {
         "title": "Presque arrivé",
         "now": "Votre commande est en cours de livraison et arrivera bientôt.",
         "nowNamed": "{{agentName}} est en livraison et arrivera bientôt.",
-        "next": "Soyez disponible à votre adresse. À son arrivée, envoyez le code PIN de livraison depuis cette application pour qu'il puisse finaliser et être payé.",
-        "nextPayAtDelivery": "Soyez disponible à votre adresse. L'agent enverra une demande de paiement ; approuvez-la sur votre téléphone."
+        "next": "Soyez disponible à votre adresse. À son arrivée, envoyez le code PIN de livraison depuis cette application pour qu’il puisse finaliser et être payé.",
+        "nextPayAtDelivery": "Soyez disponible à votre adresse. Approuvez la demande de paiement de l’agent sur votre téléphone, puis confirmez la réception dans l’application.",
+        "nextConfirmReceipt": "Soyez disponible à votre adresse. Quand l’agent marque la livraison, confirmez la réception dans l’application."
       },
       "atDoor": {
         "title": "Le livreur est là",
@@ -5883,7 +5935,9 @@
     "walletHub": {
       "title": "Programmes portefeuille",
       "otherPrograms": "Autres programmes portefeuille"
-    }
+    },
+    "unavailableForWithdrawal": "{{amount}} non disponible au retrait · Voir pourquoi",
+    "unavailableShort": "Pas encore retirable"
   },
   "legal": {
     "terms": {
@@ -6292,7 +6346,11 @@
       "removeDay": "Retirer {{day}}",
       "decreaseQuantity": "Diminuer la quantité",
       "increaseQuantity": "Augmenter la quantité",
-      "perHour": "/ heure"
+      "perHour": "/ heure",
+      "addAnotherTime": "Ajouter un autre créneau",
+      "leadTimeHint": "Les réservations doivent commencer au moins 2 heures à partir de maintenant.",
+      "minHoursSlotHint": "Aucun créneau libre ne respecte le minimum de {{h}} h ce jour-là. Essayez une autre date ou touchez Ajouter un autre créneau.",
+      "simpleSubtitle": "Choisissez un jour et une heure — nous présélectionnons le prochain créneau disponible."
     },
     "fillDates": "Choisissez le début et la fin",
     "requestSent": "Demande envoyée. L’entreprise répondra.",
@@ -6548,6 +6606,16 @@
         "title": "Modes de location",
         "operatedBody": "Le commerce gère cette location avec vous sur place — comme une location de matériel encadrée ou un service accompagné.",
         "takeHomeBody": "Récupérez l’article, utilisez-le hors site et rendez-le avant l’heure de fin réservée."
+      },
+      "emptyTitle": "Aucune location ici pour le moment",
+      "howItWorks": {
+        "confirmBody": "Le commerce vérifie la disponibilité",
+        "confirmTitle": "Confirmer",
+        "pickupBody": "Utilisez-le et restituez-le à temps",
+        "pickupTitle": "Retrait",
+        "requestBody": "Choisissez les dates et envoyez une demande",
+        "requestTitle": "Demander",
+        "title": "Comment fonctionnent les locations"
       }
     },
     "detail": {
@@ -6693,7 +6761,7 @@
       "returnByEarly": "Retour avant {{time}} (dans {{duration}}) · réservé {{start}} – {{end}}",
       "bookedWindow": "Réservé {{start}} – {{end}}",
       "lateStill": "Réservé pour {{time}} · vous pouvez encore démarrer jusqu’au {{until}}",
-      "locked": "Démarrer · dès\u00a0le\u00a0{{day}}",
+      "locked": "Démarrer · dès le {{day}}",
       "button": "Démarrer la location{{amount}}",
       "confirmTitle": "Démarrer la location ?",
       "confirmBody": "Démarrez seulement lorsque vous êtes avec le commerce. On vous remet l’article dès que vous démarrez.",
@@ -6825,6 +6893,9 @@
     "returnOvertimeHint": "Cette heure de retour est après la fin prévue — des heures supplémentaires peuvent être facturées.",
     "listPayAtPickup": "Payer au retrait",
     "bookingDetail": {
+      "yourDates": "Vos dates",
+      "total": "Total",
+      "paid": "Payé",
       "securityDeposit": "Caution",
       "heldOnCard": "{{amount}} retenus sur votre carte.",
       "heldOnRenterCard": "{{amount}} retenus sur la carte du locataire",
@@ -7815,7 +7886,7 @@
     }
   },
   "actionsNeeded": {
-    "title": "Actions requises",
+    "title": "À faire",
     "markAllDone": "Tout ignorer",
     "business": {
       "itemRejected": {
@@ -8837,7 +8908,6 @@
         "emptyInternal": "RendaSua vous affectera à des boutiques"
       },
       "removedByStore": "Cette boutique vous a retiré",
-
       "leaveStore": "Quitter cette boutique",
       "leaveConfirmTitle": "Quitter {{store}} ?",
       "leaveConfirmBody": "Vous ne serez plus livreur dédié de cette boutique. Les commandes planifiées qui vous sont encore assignées seront proposées à d’autres livreurs. Vous pourrez postuler de nouveau si la boutique publie une nouvelle offre.",

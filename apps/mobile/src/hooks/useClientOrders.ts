@@ -1,17 +1,9 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { agentApi } from '../services/agentApi';
 import type { Order } from '../types/agent';
 
 export type ClientOrderListFilters = Record<string, string>;
-
-export interface ClientOrderStats {
-  total: number;
-  active: number;
-  pending: number;
-  delivered: number;
-  byStatus: Record<string, number>;
-}
 
 function buildFiltersParam(filters: ClientOrderListFilters | undefined): string | undefined {
   if (!filters) return undefined;
@@ -19,35 +11,6 @@ function buildFiltersParam(filters: ClientOrderListFilters | undefined): string 
     Object.entries(filters).filter(([, v]) => v !== '' && v !== null && v !== undefined)
   ) as Record<string, string>;
   return Object.keys(clean).length ? JSON.stringify(clean) : undefined;
-}
-
-function computeStats(orders: Order[]): ClientOrderStats {
-  const nonCancelled = orders.filter((o) => o.current_status !== 'cancelled');
-  const byStatus: Record<string, number> = {};
-  nonCancelled.forEach((o) => {
-    const s = o.current_status || '';
-    byStatus[s] = (byStatus[s] ?? 0) + 1;
-  });
-  const active = nonCancelled.filter((o) =>
-    [
-      'confirmed',
-      'preparing',
-      'ready_for_pickup',
-      'assigned_to_agent',
-      'picked_up',
-      'in_transit',
-      'out_for_delivery',
-    ].includes(o.current_status || '')
-  );
-  const pending = nonCancelled.filter((o) => ['pending', 'pending_payment'].includes(o.current_status || ''));
-  const delivered = nonCancelled.filter((o) => ['delivered', 'complete'].includes(o.current_status || ''));
-  return {
-    total: nonCancelled.length,
-    active: active.length,
-    pending: pending.length,
-    delivered: delivered.length,
-    byStatus,
-  };
 }
 
 async function requestOrders(
@@ -107,7 +70,5 @@ export function useClientOrders(enabled = true) {
     }, [enabled, fetchOrders])
   );
 
-  const stats = useMemo(() => computeStats(orders), [orders]);
-
-  return { orders, loading, error, stats, fetchOrders, refresh };
+  return { orders, loading, error, fetchOrders, refresh };
 }

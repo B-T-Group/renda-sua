@@ -306,16 +306,6 @@
     "businessOrder": "Order from seller",
     "placeOrders": "Place orders",
     "resolving": "Preparing your checkout…",
-    "blocked": "Checkout unavailable",
-    "countryMismatch": "These items are only available for delivery within {{country}}.",
-    "deliveryCountryMismatch": "Your delivery address is in {{deliveryCountry}}, but items can only be delivered within {{itemCountry}}. Please use an address in {{itemCountry}}.",
-    "mixedCountryCart": "Your cart contains items from different countries. Please check out items from one country at a time.",
-    "paymentUnavailable": "Payment is not available for this order. Please contact support.",
-    "stripeUnavailable": "Card payment is not available for one or more sellers in this order.",
-    "mobileMoneyUnavailable": "Mobile Money is not available for this order.",
-    "mobileMoneyPhoneUnsupported": "The phone number provided is not supported for Mobile Money payments.",
-    "invalidAddress": "The delivery address is incomplete or unsupported. Please choose a different address.",
-    "stripeRetryUnsupported": "To retry the payment, please go to your order details and follow the payment instructions.",
     "merchantNotAcceptingOrders": "This merchant is currently completing account setup and is not yet accepting orders.",
     "taxAtCheckout": "Sales tax is calculated at checkout",
     "linkMoMoRequired": "Link a Mobile Money number to continue.",
@@ -491,6 +481,7 @@
     },
     "earnings": "Your Earnings",
     "details": "Details",
+    "itemSummaryMore": "+{{count}} more",
     "inclDelivery": "incl.",
     "deliveryLabel": "Delivery",
     "cancelledByCustomer": "Cancelled by customer",
@@ -1019,7 +1010,7 @@
     },
     "hub": {
       "all": "All",
-      "actionNeeded": "Action needed",
+      "actionNeeded": "Action",
       "waiting": "Waiting",
       "past": "Past",
       "emptyActionNeeded": "Nothing needs your attention right now.",
@@ -4246,7 +4237,7 @@
       "pinLoadFailed": "Could not load start PIN. Try again.",
       "paymentInitiated": "Payment request sent. Confirm on your phone if prompted.",
       "paymentConfirmed": "Payment confirmed",
-      "waitingPaymentStripe": "Complete card payment to confirm this reservation. Use Retry payment if you closed the payment sheet.",
+      "waitingPaymentStripe": "Complete card payment to confirm this reservation. Use Complete payment if you closed the payment sheet.",
       "paymentCancelled": "Payment cancelled. You can retry from the booking.",
       "paymentFailed": "Payment failed. You can retry from the booking.",
       "paymentPendingStripe": "Complete card payment to confirm your booking.",
@@ -4347,14 +4338,16 @@
         "now": "Your delivery person picked up your order and is coming to you.",
         "nowNamed": "{{agentName}} picked up your order and is coming to you.",
         "next": "When they arrive, send them the delivery PIN from this app so they can complete the delivery and get paid.",
-        "nextPayAtDelivery": "When they arrive, they will send a payment request. Keep your phone ready to approve it."
+        "nextPayAtDelivery": "When they arrive, approve the payment request on your phone, then confirm receipt in the app.",
+        "nextConfirmReceipt": "When they arrive, confirm receipt in the app after the agent marks the order delivered."
       },
       "outForDelivery": {
         "title": "Almost there",
         "now": "Your order is out for delivery and will arrive soon.",
         "nowNamed": "{{agentName}} is out for delivery and will arrive soon.",
         "next": "Be available at your address. When they arrive, send the delivery PIN from this app so they can complete the order and get paid.",
-        "nextPayAtDelivery": "Be available at your address. The agent will send a payment request; approve it on your phone."
+        "nextPayAtDelivery": "Be available at your address. Approve the agent’s payment request on your phone, then confirm receipt in the app.",
+        "nextConfirmReceipt": "Be available at your address. When the agent marks it delivered, confirm receipt in the app."
       },
       "atDoor": {
         "title": "Agent is here",
@@ -5976,7 +5969,9 @@
     "walletHub": {
       "title": "Wallet programs",
       "otherPrograms": "Other wallet programs"
-    }
+    },
+    "unavailableForWithdrawal": "{{amount}} unavailable for withdrawal · See why",
+    "unavailableShort": "Not ready to withdraw"
   },
   "legal": {
     "terms": {
@@ -6889,6 +6884,9 @@
     "returnOvertimeHint": "This return time is after the booked end — overtime may be charged.",
     "listPayAtPickup": "Pay at pickup",
     "bookingDetail": {
+      "yourDates": "Your dates",
+      "total": "Total",
+      "paid": "Paid",
       "securityDeposit": "Security deposit",
       "heldOnCard": "{{amount}} held on your card.",
       "heldOnRenterCard": "{{amount}} held on the renter's card",
@@ -7879,7 +7877,7 @@
     }
   },
   "actionsNeeded": {
-    "title": "Actions needed",
+    "title": "Needs you",
     "markAllDone": "Dismiss all",
     "business": {
       "itemRejected": {
@@ -8901,7 +8899,6 @@
         "emptyInternal": "RendaSua will assign you to stores"
       },
       "removedByStore": "This store removed you",
-
       "leaveStore": "Leave this store",
       "leaveConfirmTitle": "Leave {{store}}?",
       "leaveConfirmBody": "You'll stop being a dedicated agent for this store. Scheduled orders still assigned to you will be offered to other agents. You can apply again if the store posts a new opening.",

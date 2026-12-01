@@ -4,8 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { Button, Text } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '../../contexts/ThemeContext';
-import { StatusPill } from '../common/StatusPill';
-import { orderStatusStripeColor } from '../../utils/clientOrderListDisplay';
 import {
   receivedAgoParts,
   type ActiveOrderCardModel,
@@ -50,7 +48,6 @@ export function ActiveOrderCard({
 }: ActiveOrderCardProps) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, shadows } = useTheme();
-  const stripe = orderStatusStripeColor(model.status, colors);
   const borderColor = urgencyBorder(model.urgency, colors);
   const ago = useMemo(() => receivedAgoParts(model.createdAt), [model.createdAt]);
   const receivedLabel =
@@ -214,19 +211,6 @@ export function ActiveOrderCard({
             {receivedLabel}
           </Text>
         </View>
-        <View style={[styles.statusRow, { marginTop: spacing.sm }]}>
-          <StatusPill
-            compact
-            label={t(
-              `common.orderStatus.${model.status}`,
-              model.status.replace(/_/g, ' ')
-            )}
-            backgroundColor={`${stripe}28`}
-            borderColor={`${stripe}55`}
-            textColor={colors.text.primary}
-            leadingDot={model.urgency === 'warning'}
-          />
-        </View>
         <Text
           variant="bodyMedium"
           style={{ color: colors.text.secondary, marginTop: spacing.sm }}
@@ -276,9 +260,5 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  statusRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
   },
 });

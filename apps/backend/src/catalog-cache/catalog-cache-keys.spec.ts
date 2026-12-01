@@ -187,8 +187,28 @@ describe('buildInventoryItemsCacheKey', () => {
     });
 
     expect(local.endsWith(':local')).toBe(true);
+    expect(local).toContain(':shop:');
     expect(exported.endsWith(':export')).toBe(true);
     expect(local).not.toEqual(exported);
+  });
+
+  it('does not reuse the shop catalog cache for the food menu', () => {
+    const shop = buildInventoryItemsCacheKey({
+      generation: 1,
+      limit: 20,
+      countryCode: 'CM',
+    });
+    const food = buildInventoryItemsCacheKey({
+      generation: 1,
+      limit: 20,
+      countryCode: 'CM',
+      foodOnly: true,
+    });
+
+    expect(shop).toContain(':shop:');
+    expect(shop).not.toContain(':food:');
+    expect(food).toContain(':food:');
+    expect(shop).not.toEqual(food);
   });
 
   it('keys the From-country export view separately and leaves existing keys unchanged', () => {

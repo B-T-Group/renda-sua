@@ -90,9 +90,13 @@ function ClientBrowseHomeScreenBase() {
     rootNav?.navigate('AssistantChat', context ? { context } : undefined);
   }, [rootNav, trackEntryTap]);
 
+  const lane: HomeLane = laneFromSegment(route.params?.segment);
   const { selected: homeOrders, totalActive: homeOrdersTotalActive } = useMemo(
-    () => selectClientHomeOrders(clientBrowseOrders ? orders : []),
-    [clientBrowseOrders, orders]
+    () =>
+      selectClientHomeOrders(clientBrowseOrders ? orders : [], {
+        lane,
+      }),
+    [clientBrowseOrders, lane, orders]
   );
 
   const onOpenHomeOrder = useCallback(
@@ -185,7 +189,6 @@ function ClientBrowseHomeScreenBase() {
   });
 
   const isClientAuthenticated = auth.isAuthenticated && persona.activePersona === 'client';
-  const lane: HomeLane = laneFromSegment(route.params?.segment);
   const foodOnly = lane === 'food';
   const exportOnly = lane === 'exports';
 
@@ -196,9 +199,11 @@ function ClientBrowseHomeScreenBase() {
     }
     tabNav.navigate('ClientOrders');
   }, [lane, rootNav, tabNav]);
-  const { items: actionsNeededItems, dismissAll } = useActionsNeeded(
-    isClientAuthenticated ? 'client' : null
-  );
+  const {
+    items: actionsNeededItems,
+    dismissableCount: actionsDismissableCount,
+    dismissAll,
+  } = useActionsNeeded(isClientAuthenticated ? 'client' : null);
   const { summary, usable } = usePurchaseCredits(isClientAuthenticated);
   usePostSignupCreditShopNavigation(isClientAuthenticated);
   const showActions =
@@ -286,6 +291,7 @@ function ClientBrowseHomeScreenBase() {
         <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>
           <ActionsNeededSection
             items={actionsNeededItems}
+            dismissableCount={actionsDismissableCount}
             onMarkAllRead={() => void dismissAll()}
           />
         </View>

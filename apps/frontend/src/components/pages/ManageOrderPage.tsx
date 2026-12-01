@@ -1,5 +1,8 @@
 import { ArrowBack as ArrowBackIcon, History as HistoryIcon, Message as MessageIcon, Star, Support as SupportIcon } from '@mui/icons-material';
 import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
   Alert,
   Box,
   Button,
@@ -13,6 +16,7 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { useSnackbar } from 'notistack';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -563,7 +567,28 @@ const ManageOrderPageContent: React.FC = () => {
               action={phaseBannerAction}
             />
           )}
-          {persona === 'client' ? <OrderJourneyTimeline order={order} /> : null}
+          {persona === 'client' ? (
+            <Accordion
+              disableGutters
+              elevation={0}
+              sx={{
+                mb: 2,
+                border: 1,
+                borderColor: 'divider',
+                borderRadius: 2,
+                '&:before': { display: 'none' },
+              }}
+            >
+              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                <Typography fontWeight={700}>
+                  {t('orders.clientManage.progressLabel', 'Progress')}
+                </Typography>
+              </AccordionSummary>
+              <AccordionDetails>
+                <OrderJourneyTimeline order={order} stepsOnly />
+              </AccordionDetails>
+            </Accordion>
+          ) : null}
 
           <PersonaOrderDetails
             persona={persona}

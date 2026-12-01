@@ -178,13 +178,11 @@ export default function HomeScreen() {
     withdrawFromAccount,
     stripeWithdrawFromAccount,
     isStripeRail: walletIsStripeRail,
-    stripeConnected: walletStripeConnected,
     stripeReady: walletStripeReady,
     startStripeOnboarding,
-    stripeActionLoading,
   } = useAgentXafWallet(!!auth.isAuthenticated, meCurrency);
 
-  const { hasVerifiedPhone, phones, fetchPhones } = useMobilePaymentPhones(!walletIsStripeRail);
+  const { phones, fetchPhones } = useMobilePaymentPhones(!walletIsStripeRail);
 
   const displayCurrency = resolveDisplayCurrency(
     walletCurrency,
@@ -212,8 +210,12 @@ export default function HomeScreen() {
   });
 
   const { setHomeFocused } = useAgentHomeFocus();
-  const { items: actionsNeededItems, refresh: refreshActionsNeeded, dismissAll } =
-    useActionsNeeded('agent');
+  const {
+    items: actionsNeededItems,
+    dismissableCount: actionsDismissableCount,
+    refresh: refreshActionsNeeded,
+    dismissAll,
+  } = useActionsNeeded('agent');
   const { summary: creditSummary, usable: usableCredits } = usePurchaseCredits(true);
   usePostSignupCreditShopNavigation(true);
   const { unreadCount: notifUnreadCount } = useNotifications();
@@ -287,9 +289,11 @@ export default function HomeScreen() {
   );
   const previewActiveOrders = activeOrders.slice(0, MAX_HOME_ORDERS);
   const showActiveOrdersSection = showDelivery && activeOrders.length > 0;
+  const showActivationChecklist = showDelivery;
   const homeActionsNeededItems = filterAgentHomeActionsNeeded(
     actionsNeededItems,
-    showActiveOrdersSection
+    showActiveOrdersSection,
+    showActivationChecklist
   );
 
   const onRefresh = useCallback(async () => {
@@ -723,6 +727,7 @@ export default function HomeScreen() {
           />
           <ActionsNeededSection
             items={homeActionsNeededItems}
+            dismissableCount={actionsDismissableCount}
             onMarkAllRead={() => void dismissAll()}
           />
         </TintedHeaderBlock>
@@ -797,7 +802,7 @@ export default function HomeScreen() {
               onAction={() => goTo('Profile')}
             />
           ) : null}
-          {showDelivery ? (
+          {showActivationChecklist ? (
             <>
               <AgentActivationChecklist
                 hasCompletedDelivery={
@@ -810,100 +815,17 @@ export default function HomeScreen() {
           ) : null}
         </View>
 
-        {/* Stripe setup banner */}
-        {walletIsStripeRail && !walletStripeReady ? (
-          <NoticeBanner
-            style={[styles.banner, { marginHorizontal: spacing.md }]}
-            tone="info"
-            icon="wallet-outline"
-            message={
-              walletStripeConnected
-                ? t('agent.stripeUnderReviewBanner', 'Your Stripe account is under review.')
-                : t('agent.connectStripeBanner', 'Connect Stripe to start receiving deliveries.')
-            }
-            actionLabel={
-              walletStripeConnected
-                ? t('agent.continueStripeSetup', 'Continue setup')
-                : t('agent.setUpPayouts', 'Set up payouts')
-            }
-            actionLoading={stripeActionLoading}
-            onAction={() => {
-              void startStripeOnboarding();
-            }}
-          />
-        ) : null}
-
-        {!walletIsStripeRail && !hasVerifiedPhone && !needsMomoSetup ? (
+        {/* Rejected ID only — other setup lives in the activation checklist. */}
+        {showDelivery && showVerificationBanner && idRejected ? (
           <NoticeBanner
             style={{ marginHorizontal: spacing.md, marginBottom: spacing.sm }}
             tone="warning"
-            icon="cellphone-check"
+            icon="card-account-details-outline"
             message={t(
-              'mobilePaymentPhone.agentDashboardCta',
-              'Verify your mobile money number to receive commission payouts.'
+              'agent.openOrders.idRejectedBanner',
+              'Your identification document was rejected. Please upload a new valid government ID (driver’s license, passport, or national ID) to continue.'
             )}
-            actionLabel={t('mobilePaymentPhone.verifyCta', 'Verify mobile money number')}
-            onAction={() => setPhoneModalOpen(true)}
-          />
-        ) : null}
-
-        {showDelivery && showVerificationBanner && needsMomoSetup ? (
-          <NoticeBanner
-            style={{ marginHorizontal: spacing.md, marginBottom: spacing.sm }}
-            tone="warning"
-            icon="cellphone-check"
-            message={t(
-              'agent.openOrders.momoSetupBanner',
-              'Your ID is approved. Verify your mobile money number to finish setup and claim deliveries.'
-            )}
-            actionLabel={t(
-              'agent.openOrders.verifyMobileMoneyToFinish',
-              'Verify mobile money to finish'
-            )}
-            onAction={goToMomoSetup}
-          />
-        ) : null}
-
-        {showDelivery && showVerificationBanner && needsIdUpload ? (
-          <NoticeBanner
-            style={{ marginHorizontal: spacing.md, marginBottom: spacing.sm }}
-            tone="warning"
-            icon={previewOpenOrders.length > 0 ? 'eye-outline' : 'card-account-details-outline'}
-            message={
-              idRejected
-                ? t(
-                    'agent.openOrders.idRejectedBanner',
-                    'Your identification document was rejected. Please upload a new valid government ID (driver’s license, passport, or national ID) to continue.'
-                  )
-                : previewOpenOrders.length > 0
-                  ? t(
-                      'agent.openOrders.previewUploadId',
-                      'These deliveries are available in your country. Upload a valid government ID (driver’s license, passport, or national ID) to get verified and claim them.'
-                    )
-                  : t(
-                      'agent.openOrders.uploadIdToGetVerified',
-                      'Upload a valid government ID (driver’s license, passport, or national ID) to get verified and start claiming deliveries.'
-                    )
-            }
-            actionLabel={
-              idRejected
-                ? t('agent.openOrders.idRejectedCta', 'Re-upload ID')
-                : t('agent.openOrders.goToDocuments', 'Go to Documents')
-            }
-            onAction={goToDocuments}
-          />
-        ) : null}
-
-        {showDelivery && showVerificationBanner && idVerificationPending ? (
-          <NoticeBanner
-            style={{ marginHorizontal: spacing.md, marginBottom: spacing.sm }}
-            tone="info"
-            icon="clock-outline"
-            message={t(
-              'agent.openOrders.accountUnderReview',
-              'We received your identification document and it is pending approval. You can claim deliveries once a reviewer verifies your account.'
-            )}
-            actionLabel={t('agent.openOrders.viewDocuments', 'View documents')}
+            actionLabel={t('agent.openOrders.idRejectedCta', 'Re-upload ID')}
             onAction={goToDocuments}
           />
         ) : null}
@@ -1346,16 +1268,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   pageTitle: { fontWeight: '700' },
-  banner: { marginBottom: 12 },
-  addressBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 12,
-    marginBottom: 12,
-    borderWidth: 1,
-  },
-  addressBannerText: { flex: 1, lineHeight: 18 },
   section: { marginBottom: 8 },
   sectionHeader: {
     flexDirection: 'row',

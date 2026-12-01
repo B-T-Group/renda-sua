@@ -6,18 +6,27 @@ import {
 describe('filterAgentHomeActionsNeeded', () => {
   const items = [
     { kind: 'id_verification' },
+    { kind: 'setup_payouts' },
     { kind: 'active_orders' },
-    { kind: 'open_deliveries' },
+    { kind: 'payment_plan_pending' },
   ];
 
   it('removes active_orders when the Home Active Orders section is shown', () => {
-    expect(filterAgentHomeActionsNeeded(items, true).map((item) => item.kind)).toEqual(
-      ['id_verification', 'open_deliveries']
-    );
+    expect(filterAgentHomeActionsNeeded(items, true).map((item) => item.kind)).toEqual([
+      'id_verification',
+      'setup_payouts',
+      'payment_plan_pending',
+    ]);
   });
 
-  it('keeps active_orders when the Active Orders section is hidden', () => {
-    expect(filterAgentHomeActionsNeeded(items, false)).toEqual(items);
+  it('removes setup rows when the activation checklist is shown', () => {
+    expect(
+      filterAgentHomeActionsNeeded(items, false, true).map((item) => item.kind)
+    ).toEqual(['active_orders', 'payment_plan_pending']);
+  });
+
+  it('keeps setup and active_orders when neither surface is shown', () => {
+    expect(filterAgentHomeActionsNeeded(items, false, false)).toEqual(items);
   });
 });
 

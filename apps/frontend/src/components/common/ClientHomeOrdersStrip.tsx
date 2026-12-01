@@ -5,6 +5,7 @@ import {
   ShoppingBag,
 } from '@mui/icons-material';
 import {
+  Avatar,
   Box,
   Button,
   Card,
@@ -71,6 +72,23 @@ function ctaFor(order: Order, action: OrderPrimaryActionId): {
   };
 }
 
+function orderIdentity(order: Order, moreLabel: (count: number) => string) {
+  const businessName = order.business_location?.name?.trim() || '';
+  const lines = order.order_items ?? [];
+  const first = lines[0];
+  const name = (first?.item?.name ?? first?.item_name ?? '').trim();
+  const extra = Math.max(0, lines.length - 1);
+  const itemSummary = name
+    ? extra > 0
+      ? `${name} · ${moreLabel(extra)}`
+      : name
+    : '';
+  const heroImage = lines
+    .map((line) => line.item?.item_images?.[0]?.image_url?.trim())
+    .find(Boolean) ?? null;
+  return { businessName, itemSummary, heroImage };
+}
+
 export interface ClientHomeOrdersStripProps {
   orders: Order[];
   totalActive: number;
@@ -106,6 +124,9 @@ const ClientHomeOrdersStrip: React.FC<ClientHomeOrdersStripProps> = ({
           const isTrack =
             phase.primaryActionId === 'none' &&
             TRACK_STATUSES.has(order.current_status || '');
+          const identity = orderIdentity(order, (count) =>
+            t('orders.itemSummaryMore', '+{{count}} more', { count })
+          );
 
           return (
             <Card
@@ -119,10 +140,29 @@ const ClientHomeOrdersStrip: React.FC<ClientHomeOrdersStripProps> = ({
               }}
             >
               <CardContent sx={{ pb: 1 }}>
-                <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
-                  <Typography variant="caption" color="text.secondary">
-                    #{order.order_number}
-                  </Typography>
+                <Stack direction="row" spacing={1.5} alignItems="flex-start" sx={{ mb: 1 }}>
+                  <Avatar
+                    variant="rounded"
+                    src={identity.heroImage ?? undefined}
+                    sx={{ width: 48, height: 48 }}
+                  >
+                    <ShoppingBag fontSize="small" />
+                  </Avatar>
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    {identity.businessName ? (
+                      <Typography variant="subtitle2" fontWeight={800} noWrap>
+                        {identity.businessName}
+                      </Typography>
+                    ) : null}
+                    {identity.itemSummary ? (
+                      <Typography variant="body2" color="text.secondary" noWrap>
+                        {identity.itemSummary}
+                      </Typography>
+                    ) : null}
+                    <Typography variant="caption" color="text.secondary">
+                      #{order.order_number}
+                    </Typography>
+                  </Box>
                   <Chip size="small" label={title} color="primary" variant="outlined" />
                 </Stack>
                 {subtitle ? (

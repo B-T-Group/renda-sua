@@ -19,6 +19,10 @@ import {
   readDismissedActions,
 } from '../utils/actionsNeededDismissStorage';
 import {
+  dismissableNeedsYouItems,
+  partitionNeedsYou,
+} from '../utils/actionsNeeded/needsYou';
+import {
   notifyActionsNeededRefresh,
   subscribeActionsNeededRefresh,
 } from '../utils/actionsNeededSync';
@@ -40,6 +44,8 @@ type Persona = 'business' | 'agent' | 'client';
 interface UseActionsNeededResult {
   items: ActionNeededItemProps[];
   totalCount: number;
+  /** Rows that can be dismissed (excludes blocking obligations). */
+  dismissableCount: number;
   loading: boolean;
   refresh: () => Promise<void>;
   dismissAll: () => Promise<void>;
@@ -613,6 +619,7 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
   const paymentRail = status?.paymentRail ?? null;
   const [items, setItems] = useState<ActionNeededItemProps[]>([]);
   const [totalCount, setTotalCount] = useState(0);
+  const [dismissableCount, setDismissableCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [rawActions, setRawActions] = useState<ActionItemDto[]>([]);
 
@@ -621,6 +628,7 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
       if (!persona) {
         setItems([]);
         setTotalCount(0);
+        setDismissableCount(0);
         setRawActions([]);
         return;
       }
@@ -648,10 +656,10 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
       } else {
         built = buildClientItems(railVisible, navigation, t);
       }
-      setItems(built);
-      const localCount =
-        persona === 'business' && reachability.needsAttention ? 1 : 0;
-      setTotalCount(railVisible.reduce((s, a) => s + a.count, 0) + localCount);
+      const needsYou = partitionNeedsYou(built);
+      setItems(needsYou);
+      setTotalCount(needsYou.reduce((s, a) => s + (a.count ?? 1), 0));
+      setDismissableCount(dismissableNeedsYouItems(needsYou).length);
       setRawActions(actions);
     },
     [navigation, paymentRail, persona, reachability, t, mainInterest]
@@ -661,6 +669,7 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
     if (!persona) {
       setItems([]);
       setTotalCount(0);
+      setDismissableCount(0);
       setRawActions([]);
       return;
     }
@@ -671,6 +680,7 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
     } catch {
       setItems([]);
       setTotalCount(0);
+      setDismissableCount(0);
       setRawActions([]);
     } finally {
       setLoading(false);
@@ -679,9 +689,11 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
 
   const dismissAll = useCallback(async () => {
     if (!persona || rawActions.length === 0) return;
+    const dismissable = dismissableNeedsYouItems(rawActions);
+    if (dismissable.length === 0) return;
     await dismissAllActions(
       persona,
-      rawActions.map((a) => ({ kind: a.kind, count: a.count }))
+      dismissable.map((a) => ({ kind: a.kind, count: a.count }))
     );
     await applyActions(rawActions);
     notifyActionsNeededRefresh();
@@ -705,5 +717,5 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
-  return { items, totalCount, loading, refresh: load, dismissAll };
+  return { items, totalCount, dismissableCount, loading, refresh: load, dismissAll };
 }
