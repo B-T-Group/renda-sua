@@ -8,21 +8,27 @@ import { ActionNeededItem, type ActionNeededItemProps } from './ActionNeededItem
 export interface ActionsNeededSectionProps {
   items: Omit<ActionNeededItemProps, never>[];
   onMarkAllRead?: () => void;
+  /** When 0, hide Dismiss all (only blocking items remain). */
+  dismissableCount?: number;
 }
 
 /**
- * Renders a titled "Actions needed" section at the top of a home screen.
+ * Renders a titled "Needs you" section at the top of a home screen.
  * Returns null when there are no actionable items.
  */
 export function ActionsNeededSection({
   items,
   onMarkAllRead,
+  dismissableCount,
 }: ActionsNeededSectionProps) {
   const { t } = useTranslation();
   const { colors, borderRadius, shadows, spacing } = useTheme();
 
   const visible = items.filter((i) => (i.count ?? 1) > 0);
   if (visible.length === 0) return null;
+  const showDismiss =
+    onMarkAllRead != null &&
+    (dismissableCount == null ? true : dismissableCount > 0);
 
   return (
     <View
@@ -41,9 +47,9 @@ export function ActionsNeededSection({
           variant="titleMedium"
           style={{ color: colors.text.primary, fontWeight: '700', flex: 1 }}
         >
-          {t('actionsNeeded.title', 'Actions needed')}
+          {t('actionsNeeded.title', 'Needs you')}
         </Text>
-        {onMarkAllRead ? (
+        {showDismiss ? (
           <Pressable onPress={onMarkAllRead} accessibilityRole="button">
             <Text
               variant="bodySmall"

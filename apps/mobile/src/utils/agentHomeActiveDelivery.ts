@@ -1,10 +1,19 @@
-/** Home already lists Active Orders — hide the duplicate Actions Needed row. */
+const AGENT_SETUP_KINDS = new Set(['setup_payouts', 'id_verification']);
+
+/**
+ * Home already lists Active Orders and (when delivery is on) the activation
+ * checklist — hide duplicate rows from the needs-you list.
+ */
 export function filterAgentHomeActionsNeeded<T extends { kind: string }>(
   items: T[],
-  activeOrdersSectionShown: boolean
+  activeOrdersSectionShown: boolean,
+  activationChecklistShown = false
 ): T[] {
-  if (!activeOrdersSectionShown) return items;
-  return items.filter((item) => item.kind !== 'active_orders');
+  return items.filter((item) => {
+    if (activeOrdersSectionShown && item.kind === 'active_orders') return false;
+    if (activationChecklistShown && AGENT_SETUP_KINDS.has(item.kind)) return false;
+    return true;
+  });
 }
 
 /** Drop the Now hero card when Home already shows Active Orders. */

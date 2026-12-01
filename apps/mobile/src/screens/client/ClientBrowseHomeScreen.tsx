@@ -196,9 +196,11 @@ function ClientBrowseHomeScreenBase() {
     }
     tabNav.navigate('ClientOrders');
   }, [lane, rootNav, tabNav]);
-  const { items: actionsNeededItems, dismissAll } = useActionsNeeded(
-    isClientAuthenticated ? 'client' : null
-  );
+  const {
+    items: actionsNeededItems,
+    dismissableCount: actionsDismissableCount,
+    dismissAll,
+  } = useActionsNeeded(isClientAuthenticated ? 'client' : null);
   const { summary, usable } = usePurchaseCredits(isClientAuthenticated);
   usePostSignupCreditShopNavigation(isClientAuthenticated);
   const showActions =
@@ -286,6 +288,7 @@ function ClientBrowseHomeScreenBase() {
         <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>
           <ActionsNeededSection
             items={actionsNeededItems}
+            dismissableCount={actionsDismissableCount}
             onMarkAllRead={() => void dismissAll()}
           />
         </View>
