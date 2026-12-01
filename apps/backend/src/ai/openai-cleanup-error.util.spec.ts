@@ -1,0 +1,199 @@
+import { HttpStatus } from '@nestjs/common';
+import * as Sentry from '@sentry/nestjs';
+import { AxiosError } from 'axios';
+import { AiService } from './ai.service';
+import {
+  CLEANUP_UNAVAILABLE_MESSAGE,
+  CleanupProviderHttpException,
+  classifyOpenAiCleanupError,
+  getCleanupFailureDiagnostic,
+  reportCleanupProviderFailure,
+  sanitizeProviderMessage,
+  toCleanupErrorDetail,
+} from './openai-cleanup-error.util';
+
+jest.mock('@sentry/nestjs', () => {
+  const scope = {
+    setTag: jest.fn(),
+    setExtra: jest.fn(),
+    setFingerprint: jest.fn(),
+  };
+  return {
+    withScope: jest.fn((cb: (s: typeof scope) => void) => cb(scope)),
+    captureException: jest.fn(),
+    __scope: scope,
+  };
+});
+
+const OPENAI_URL = 'https://api.openai.com/v1/images/edits';
+
+function axiosError(
+  status: number | null,
+  body?: unknown,
+  opts: { url?: string; code?: string } = {}
+): AxiosError {
+  const err = new AxiosError(
+    status ? `Request failed with status code ${status}` : 'connect failed',
+    opts.code,
+    { url: opts.url ?? OPENAI_URL } as any,
+    {},
+    status
+      ? ({ status, data: body, headers: {}, statusText: '', config: {} } as any)
+      : undefined
+  );
+  return err;
+}
+
+describe('classifyOpenAiCleanupError', () => {
+  it.each([
+    [401, { error: { code: 'invalid_api_key', message: 'bad key' } }],
+    [403, { error: { code: 'model_access_denied', message: 'no access' } }],
+    [404, { error: { code: 'model_not_found', message: 'gone' } }],
+    [429, { error: { code: 'rate_limit_exceeded', message: 'slow down' } }],
+    [500, { error: { type: 'server_error', message: 'oops' } }],
+    [503, undefined],
+    [400, { error: { code: 'billing_hard_limit_reached', message: 'limit' } }],
+    [400, { error: { code: 'insufficient_quota', message: 'quota' } }],
+    [400, { error: { code: 'model_not_found', message: 'retired' } }],
+    [400, { error: { message: 'Unsupported parameter' } }],
+  ])('treats %s as a provider failure', (status, body) => {
+    const d = classifyOpenAiCleanupError(axiosError(status, body), 'm');
+    expect(d?.kind).toBe('provider');
+    expect(d?.status).toBe(status);
+    expect(d?.model).toBe('m');
+  });
+
+  it('keeps true bad-input 400s distinguishable by OpenAI code or type', () => {
+    expect(
+      classifyOpenAiCleanupError(
+        axiosError(400, { error: { code: 'invalid_image_file', message: 'x' } })
+      )?.kind
+    ).toBe('bad_input');
+    expect(
+      classifyOpenAiCleanupError(
+        axiosError(400, {
+          error: { type: 'image_generation_user_error', code: 'moderation_blocked' },
+        })
+      )?.kind
+    ).toBe('bad_input');
+  });
+
+  it('treats network failures as provider failures with the network code', () => {
+    const d = classifyOpenAiCleanupError(
+      axiosError(null, undefined, { code: 'ECONNRESET' })
+    );
+    expect(d).toMatchObject({ kind: 'provider', status: null, code: 'ECONNRESET' });
+  });
+
+  it('ignores errors that did not come from OpenAI', () => {
+    expect(
+      classifyOpenAiCleanupError(
+        axiosError(500, undefined, { url: 'https://bucket.s3.amazonaws.com/a.jpg' })
+      )
+    ).toBeNull();
+    expect(classifyOpenAiCleanupError(new Error('boom'))).toBeNull();
+  });
+
+  it('masks key-like tokens and caps message length', () => {
+    const msg = sanitizeProviderMessage(
+      `Incorrect API key provided: sk-proj-abcdef1234567890. Bearer abc.def ${'x'.repeat(500)}`
+    ) as string;
+    expect(msg).not.toContain('abcdef1234567890');
+    expect(msg).not.toContain('abc.def');
+    expect(msg.length).toBeLessThanOrEqual(300);
+  });
+});
+
+describe('Sentry report + detail', () => {
+  it('tags status, code and model without message bodies in tags', () => {
+    const d = classifyOpenAiCleanupError(
+      axiosError(400, { error: { code: 'billing_hard_limit_reached', message: 'limit' } }),
+      'gpt-image-2'
+    )!;
+    reportCleanupProviderFailure(d);
+    const scope = (Sentry as any).__scope;
+    expect(scope.setTag).toHaveBeenCalledWith('openai_status', '400');
+    expect(scope.setTag).toHaveBeenCalledWith('openai_code', 'billing_hard_limit_reached');
+    expect(scope.setTag).toHaveBeenCalledWith('openai_model', 'gpt-image-2');
+    expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+  });
+
+  it('serialises a compact detail with no extra fields', () => {
+    const d = classifyOpenAiCleanupError(
+      axiosError(403, { error: { code: 'x', type: 'y', message: 'z' } }),
+      'm'
+    )!;
+    expect(toCleanupErrorDetail(d)).toEqual({
+      kind: 'provider',
+      status: 403,
+      code: 'x',
+      type: 'y',
+      message: 'z',
+      model: 'm',
+    });
+  });
+});
+
+describe('AiService.cleanupProductImage error mapping', () => {
+  function make() {
+    const config = { get: jest.fn().mockReturnValue('test-key') };
+    const service = new AiService(config as any, {} as any);
+    jest
+      .spyOn(service as any, 'resolveCleanupImageFile')
+      .mockResolvedValue({ buffer: Buffer.from('a'), mimeType: 'image/jpeg', filename: 'a.jpg' });
+    return service;
+  }
+  async function failWith(service: AiService, err: unknown) {
+    jest.spyOn(require('axios').default, 'post').mockRejectedValue(err);
+    return service
+      .cleanupProductImage({ imageUrl: 'https://x/a.jpg' })
+      .then(() => null, (e) => e);
+  }
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it.each([
+    [401, HttpStatus.SERVICE_UNAVAILABLE],
+    [403, HttpStatus.SERVICE_UNAVAILABLE],
+    [404, HttpStatus.SERVICE_UNAVAILABLE],
+    [429, HttpStatus.TOO_MANY_REQUESTS],
+    [500, HttpStatus.SERVICE_UNAVAILABLE],
+  ])('maps %s to the temporarily-unavailable message', async (status, http) => {
+    const e = await failWith(make(), axiosError(status, { error: { code: 'c' } }));
+    expect(e).toBeInstanceOf(CleanupProviderHttpException);
+    expect(e.message).toBe(CLEANUP_UNAVAILABLE_MESSAGE);
+    expect(e.getStatus()).toBe(http);
+    expect(getCleanupFailureDiagnostic(e)).toMatchObject({ status, kind: 'provider' });
+  });
+
+  it('maps a 400 billing/model error to unavailable but invalid image to generic', async () => {
+    const billing = await failWith(
+      make(),
+      axiosError(400, { error: { code: 'billing_hard_limit_reached', message: 'limit' } })
+    );
+    expect(billing.message).toBe(CLEANUP_UNAVAILABLE_MESSAGE);
+    const bad = await failWith(
+      make(),
+      axiosError(400, { error: { code: 'invalid_image_file', message: 'bad image' } })
+    );
+    expect(bad.message).toBe('Failed to cleanup image');
+    expect(bad.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+    expect(getCleanupFailureDiagnostic(bad)?.kind).toBe('bad_input');
+  });
+
+  it('maps network errors to unavailable and keeps the timeout wording', async () => {
+    const net = await failWith(make(), axiosError(null, undefined, { code: 'ECONNRESET' }));
+    expect(net.message).toBe(CLEANUP_UNAVAILABLE_MESSAGE);
+    const timeout = await failWith(make(), axiosError(null, undefined, { code: 'ECONNABORTED' }));
+    expect(timeout.message).toBe('Request timeout. Please try again.');
+    expect(getCleanupFailureDiagnostic(timeout)?.code).toBe('ECONNABORTED');
+  });
+
+  it('never exposes the diagnostic in the client response body', async () => {
+    const e = await failWith(
+      make(),
+      axiosError(400, { error: { code: 'billing_hard_limit_reached', message: 'limit' } })
+    );
+    expect(JSON.stringify(e.getResponse())).not.toContain('billing_hard_limit_reached');
+  });
+});
