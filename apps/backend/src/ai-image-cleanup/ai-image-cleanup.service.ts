@@ -31,6 +31,10 @@ import {
   tokenHoldFromJob,
   type CleanupTokenHold,
 } from './cleanup-token-hold';
+import {
+  getCleanupFailureDiagnostic,
+  toCleanupErrorDetail,
+} from '../ai/openai-cleanup-error.util';
 import * as Q from './ai-image-cleanup.queries';
 import type {
   AiImageCleanupConfidenceTier,
@@ -1448,10 +1452,25 @@ export class AiImageCleanupService implements OnModuleInit {
       if (tokenUnit > 0) {
         await this.refundHeldTokens(job.business_id, job.id, hold, tokenUnit);
       }
+      const diagnostic = getCleanupFailureDiagnostic(error);
+      const errorDetails = diagnostic ? toCleanupErrorDetail(diagnostic) : null;
+      if (errorDetails) {
+        await this.hasura
+          .executeMutation(Q.UPDATE_RESULT_ERROR_DETAILS, {
+            id: result.id,
+            details: errorDetails,
+          })
+          .catch((detailError: any) =>
+            this.logger.warn(
+              `Could not save error details for result ${result.id}: ${detailError?.message ?? detailError}`
+            )
+          );
+      }
       await this.trackEvent('enhancement_failed', result.id, {
         job_id: job.id,
         error: error?.message,
         kind,
+        ...(errorDetails ? { provider_error: errorDetails } : {}),
       });
       return 'failed';
     }

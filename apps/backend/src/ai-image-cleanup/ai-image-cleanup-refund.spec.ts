@@ -17,6 +17,11 @@ jest.mock('../business-tokens/business-tokens.service', () => ({
   BusinessTokensService: class BusinessTokensService {},
 }));
 
+import { HttpStatus } from '@nestjs/common';
+import {
+  CLEANUP_UNAVAILABLE_MESSAGE,
+  CleanupProviderHttpException,
+} from '../ai/openai-cleanup-error.util';
 import { AiImageCleanupService } from './ai-image-cleanup.service';
 import * as Q from './ai-image-cleanup.queries';
 import type {
@@ -115,6 +120,70 @@ describe('AI cleanup failure refunds', () => {
     expect(tokens.refundTokens).toHaveBeenCalledWith('biz-1', 1, 1);
   });
 
+  it('saves redacted provider error details on the row and the failed event', async () => {
+    const { service, hasura } = createService();
+    const row = job({ tokens_reserved: 1, nongiftable_reserved: 0, results: [result('r1')] });
+    jest.spyOn(service as any, 'claimJob').mockResolvedValue(true);
+    jest.spyOn(service as any, 'loadJob').mockResolvedValue(row);
+    jest.spyOn(service as any, 'claimResult').mockResolvedValue(true);
+    const failure = new CleanupProviderHttpException(
+      CLEANUP_UNAVAILABLE_MESSAGE,
+      HttpStatus.SERVICE_UNAVAILABLE,
+      {
+        kind: 'provider',
+        status: 404,
+        code: 'model_not_found',
+        type: 'invalid_request_error',
+        message: 'The model has been shut down',
+        model: 'gpt-image-2.6-sunburst',
+      }
+    );
+    jest.spyOn(service as any, 'cleanupWithOpenAi').mockRejectedValue(failure);
+    hasura.executeMutation.mockResolvedValue({});
+
+    await service.processJob('job-1');
+
+    const detailCall = hasura.executeMutation.mock.calls.find(
+      (c) => c[0] === Q.UPDATE_RESULT_ERROR_DETAILS
+    );
+    expect(detailCall?.[1]).toEqual({
+      id: 'r1',
+      details: expect.objectContaining({ status: 404, code: 'model_not_found' }),
+    });
+    const failedSet = hasura.executeMutation.mock.calls.find(
+      (c) => c[1]?._set?.status === 'failed'
+    );
+    expect(failedSet?.[1]._set.error_message).toBe(CLEANUP_UNAVAILABLE_MESSAGE);
+    const event = hasura.executeMutation.mock.calls.find(
+      (c) => c[1]?.object?.event_type === 'enhancement_failed'
+    );
+    expect(event?.[1].object.metadata.provider_error).toEqual(
+      expect.objectContaining({ status: 404, code: 'model_not_found' })
+    );
+  });
+
+  it('still marks the result failed when saving error details fails', async () => {
+    const { service, hasura } = createService();
+    const row = job({ tokens_reserved: 0, nongiftable_reserved: 0, results: [result('r1')] });
+    jest.spyOn(service as any, 'claimJob').mockResolvedValue(true);
+    jest.spyOn(service as any, 'loadJob').mockResolvedValue(row);
+    jest.spyOn(service as any, 'claimResult').mockResolvedValue(true);
+    jest.spyOn(service as any, 'cleanupWithOpenAi').mockRejectedValue(
+      new CleanupProviderHttpException('x', HttpStatus.SERVICE_UNAVAILABLE, {
+        kind: 'provider', status: 500, code: null, type: null, message: null, model: 'm',
+      })
+    );
+    hasura.executeMutation.mockImplementation(async (q: string) => {
+      if (q === Q.UPDATE_RESULT_ERROR_DETAILS) throw new Error('column missing');
+      return {};
+    });
+
+    await expect(service.processJob('job-1')).resolves.not.toThrow();
+    expect(
+      hasura.executeMutation.mock.calls.some((c) => c[1]?._set?.status === 'failed')
+    ).toBe(true);
+  });
+
   it('does not turn a consumed free token into a giftable refund', async () => {
     const { service, hasura, tokens } = createService();
     const row = job({
@@ -131,7 +200,7 @@ describe('AI cleanup failure refunds', () => {
         url: 'https://example.com/clean.jpg',
         key: 'clean',
         provider: 'openai',
-        model: 'gpt-image-1.5',
+        model: 'gpt-image-2.6-sunburst',
       })
       .mockRejectedValueOnce(new Error('model down'));
     hasura.executeMutation.mockResolvedValue({});

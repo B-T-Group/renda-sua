@@ -3,9 +3,17 @@ import { VALIDATION_CODES } from '../image-validation/types/image-validation.typ
 export const OPENAI_IMAGE_CLEANUP_MODEL_CONFIG_KEY =
   'openai_image_cleanup_model';
 
-export const DEFAULT_OPENAI_IMAGE_CLEANUP_MODEL = 'gpt-image-1.5' as const;
+/**
+ * OpenAI shut down gpt-image-1.5 and gpt-image-1-mini on Dec 1, 2026
+ * (replacement: gpt-image-2.6-sunburst / -flare). Retired ids saved in
+ * application_configurations are mapped to the default so no config edit is needed.
+ */
+export const DEFAULT_OPENAI_IMAGE_CLEANUP_MODEL =
+  'gpt-image-2.6-sunburst' as const;
 
-export type OpenAiImageCleanupModel = 'gpt-image-1-mini' | 'gpt-image-1.5';
+export type OpenAiImageCleanupModel =
+  | 'gpt-image-2.6-sunburst'
+  | 'gpt-image-2.6-flare';
 
 export type CleanupRouteDecision = 'skip' | OpenAiImageCleanupModel;
 
@@ -23,8 +31,8 @@ export function parseOpenAiImageCleanupModel(
   value: string | null | undefined
 ): OpenAiImageCleanupModel {
   const trimmed = value?.trim();
-  if (trimmed === 'gpt-image-1-mini') return 'gpt-image-1-mini';
-  if (trimmed === 'gpt-image-1.5') return 'gpt-image-1.5';
+  if (trimmed === 'gpt-image-2.6-sunburst') return 'gpt-image-2.6-sunburst';
+  if (trimmed === 'gpt-image-2.6-flare') return 'gpt-image-2.6-flare';
   return DEFAULT_OPENAI_IMAGE_CLEANUP_MODEL;
 }
 
@@ -42,7 +50,7 @@ export function extractValidationCodes(raw: unknown): string[] {
 
 /**
  * Decide whether to skip cleanup or which Images model to use.
- * Uses the admin-configured model (default gpt-image-1.5).
+ * Uses the admin-configured model (default gpt-image-2.6-sunburst).
  * When `explicitRequest` is true (merchant opted in / tapped Enhance), catalog-ready
  * skip is disabled because local validators cannot detect clutter/text/size issues.
  */
@@ -78,6 +86,6 @@ function pickModel(
   adminDefaultModel: OpenAiImageCleanupModel,
   _codes: string[]
 ): OpenAiImageCleanupModel {
-  // Paid AI cleanup uses the admin-configured model (default gpt-image-1.5).
+  // Paid AI cleanup uses the admin-configured model (default gpt-image-2.6-sunburst).
   return adminDefaultModel;
 }
