@@ -111,7 +111,7 @@ export function ClientOrderRowActions({ order, onOrderMutated, onRatePress }: Pr
           id: 'rate',
           label: t('rating.rateOrderCta', 'Rate this order'),
           icon: 'star-outline',
-          mode: 'outlined' as const,
+          mode: 'contained' as const,
         }
       : null,
     showCancel

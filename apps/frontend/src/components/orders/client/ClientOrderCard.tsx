@@ -1,8 +1,7 @@
-import { ArrowForward } from '@mui/icons-material';
 import {
   Box,
-  Button,
   Card,
+  CardActionArea,
   CardContent,
   Stack,
   Typography,
@@ -71,6 +70,7 @@ export const ClientOrderCard: React.FC<ClientOrderCardProps> = ({
     [order, t]
   );
   const heroImage = useMemo(() => heroImageFromOrder(order), [order]);
+  const openDetail = () => navigate(`/orders/${vm.orderId}`);
 
   return (
     <Card
@@ -82,65 +82,78 @@ export const ClientOrderCard: React.FC<ClientOrderCardProps> = ({
         borderColor: 'primary.main',
       }}
     >
-      <CardContent sx={{ flex: 1 }}>
-        <Stack spacing={1.5}>
-          <Stack direction="row" spacing={1.5} alignItems="flex-start">
-            <Box
-              sx={{
-                width: 56,
-                height: 56,
-                borderRadius: 1,
-                bgcolor: 'action.hover',
-                overflow: 'hidden',
-                flexShrink: 0,
-                backgroundImage: heroImage ? `url(${heroImage})` : undefined,
-                backgroundSize: 'cover',
-                backgroundPosition: 'center',
-              }}
-            />
-            <Box sx={{ minWidth: 0, flex: 1 }}>
-              <Typography variant="subtitle1" fontWeight={800} noWrap>
-                {vm.businessName || t('orders.storeFallback', 'Store')}
-              </Typography>
-              {itemSummary ? (
-                <Typography variant="body2" color="text.secondary" noWrap>
-                  {itemSummary}
+      <CardActionArea
+        onClick={openDetail}
+        sx={{ flex: 1, alignItems: 'stretch' }}
+        aria-label={`${vm.businessName || t('orders.storeFallback', 'Store')} #${vm.orderNumber}`}
+      >
+        <CardContent sx={{ flex: 1 }}>
+          <Stack spacing={1.5}>
+            <Stack direction="row" spacing={1.5} alignItems="flex-start">
+              <Box
+                sx={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: 1,
+                  bgcolor: 'action.hover',
+                  overflow: 'hidden',
+                  flexShrink: 0,
+                  backgroundImage: heroImage ? `url(${heroImage})` : undefined,
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center',
+                }}
+              />
+              <Box sx={{ minWidth: 0, flex: 1 }}>
+                <Typography variant="subtitle1" fontWeight={800} noWrap>
+                  {vm.businessName || t('orders.storeFallback', 'Store')}
                 </Typography>
-              ) : null}
-              <Typography variant="caption" color="text.secondary">
-                #{vm.orderNumber}
+                {itemSummary ? (
+                  <Typography variant="body2" color="text.secondary" noWrap>
+                    {itemSummary}
+                  </Typography>
+                ) : null}
+                <Typography variant="caption" color="text.secondary">
+                  #{vm.orderNumber}
+                </Typography>
+              </Box>
+              <StatusBadge status={vm.status} label={vm.statusMessage} />
+            </Stack>
+
+            <Typography variant="body1" fontWeight={700}>
+              {vm.heroTitle}
+            </Typography>
+
+            {vm.etaText ? (
+              <Typography variant="body2" color="primary.main" fontWeight={600}>
+                {vm.etaText}
               </Typography>
-            </Box>
-            <StatusBadge status={vm.status} label={vm.statusMessage} />
+            ) : null}
+
+            {vm.nextStepMessage ? (
+              <Typography variant="body2" color="text.secondary">
+                {t('orders.client.nextStep', 'What happens next')}:{' '}
+                {vm.nextStepMessage}
+              </Typography>
+            ) : null}
+
+            <Stack direction="row" justifyContent="flex-end" alignItems="center">
+              <MoneyDisplay
+                amount={vm.summary.total}
+                currency={vm.summary.currency}
+                variant="body1"
+              />
+            </Stack>
           </Stack>
+        </CardContent>
+      </CardActionArea>
 
-          <Typography variant="body1" fontWeight={700}>
-            {vm.heroTitle}
-          </Typography>
-
-          {vm.etaText ? (
-            <Typography variant="body2" color="primary.main" fontWeight={600}>
-              {vm.etaText}
-            </Typography>
-          ) : null}
-
-          {vm.nextStepMessage ? (
-            <Typography variant="body2" color="text.secondary">
-              {t('orders.client.nextStep', 'What happens next')}:{' '}
-              {vm.nextStepMessage}
-            </Typography>
-          ) : null}
-
-          <Stack direction="row" justifyContent="flex-end" alignItems="center">
-            <MoneyDisplay
-              amount={vm.summary.total}
-              currency={vm.summary.currency}
-              variant="body1"
-            />
-          </Stack>
-
+      <Box
+        sx={{ px: 2, pb: 2 }}
+        onClick={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <Stack spacing={1}>
           <OrderRatingCtas orderId={vm.orderId} orderStatus={vm.status} />
-
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
             <ClientOrderActions
               order={order as OrderData}
@@ -150,16 +163,9 @@ export const ClientOrderCard: React.FC<ClientOrderCardProps> = ({
                 enqueueSnackbar(message, { variant: severity })
               }
             />
-            <Button
-              size="small"
-              endIcon={<ArrowForward />}
-              onClick={() => navigate(`/orders/${vm.orderId}`)}
-            >
-              {t('orders.viewDetails', 'View details')}
-            </Button>
           </Stack>
         </Stack>
-      </CardContent>
+      </Box>
     </Card>
   );
 };

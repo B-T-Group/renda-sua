@@ -1006,8 +1006,8 @@
     },
     "hub": {
       "all": "Toutes",
-      "actionNeeded": "Action requise",
-      "waiting": "En attente",
+      "actionNeeded": "À faire",
+      "waiting": "Attente",
       "past": "Passées",
       "emptyActionNeeded": "Rien ne nécessite votre attention pour le moment.",
       "emptyWaiting": "Aucune commande en attente.",

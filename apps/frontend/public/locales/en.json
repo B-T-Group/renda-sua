@@ -6806,7 +6806,7 @@
     },
     "hub": {
       "all": "All",
-      "actionNeeded": "Action needed",
+      "actionNeeded": "Action",
       "waiting": "Waiting",
       "past": "Past",
       "emptyActionNeeded": "Nothing needs your attention right now.",

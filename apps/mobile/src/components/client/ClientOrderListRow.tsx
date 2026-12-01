@@ -36,6 +36,10 @@ function isCancelledClientOrder(status: string) {
   return ['cancelled', 'failed', 'refunded'].includes(status);
 }
 
+function isFinishedClientOrder(status: string) {
+  return status === 'complete' || status === 'delivered';
+}
+
 function ClientOrderListRowInner({
   order,
   locale,
@@ -88,7 +92,7 @@ function ClientOrderListRowInner({
           onPress={onPress}
           disabled={!onPress}
           accessibilityRole={onPress ? 'button' : undefined}
-          accessibilityLabel={`${t('orders.details', 'Details')} #${order.order_number}`}
+          accessibilityLabel={`${businessLabel || t('client.orders.title', 'My orders')} #${order.order_number}`}
           style={({ pressed }) => [{ opacity: pressed && onPress ? 0.92 : 1 }]}
         >
           <View style={styles.mainRow}>
@@ -167,21 +171,15 @@ function ClientOrderListRowInner({
             onOrderMutated={onOrderMutated}
             onRatePress={onRatePress}
           />
-          {onPress ? (
-            <View style={[styles.detailsRow, { borderTopColor: colors.divider }]}>
-              <Text style={[styles.detailsLabel, { color: colors.primary.main }]}>
-                {t('orders.details', 'Details')}
-              </Text>
-              <MaterialCommunityIcons name="chevron-right" size={20} color={colors.primary.main} />
-            </View>
-          ) : null}
         </Pressable>
-        <BuyAgainCard
-          embedded
-          orderId={order.id}
-          orderStatus={order.current_status}
-          items={buyAgainLines(order.order_items)}
-        />
+        {isFinishedClientOrder(status) ? (
+          <BuyAgainCard
+            embedded
+            orderId={order.id}
+            orderStatus={order.current_status}
+            items={buyAgainLines(order.order_items)}
+          />
+        ) : null}
         </View>
       </View>
     </View>
@@ -265,18 +263,5 @@ const styles = StyleSheet.create({
     fontSize: 11,
     textAlign: 'right',
     marginTop: 2,
-  },
-  detailsRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    gap: 2,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 8,
-    marginTop: 2,
-  },
-  detailsLabel: {
-    fontSize: 13,
-    fontWeight: '600',
   },
 });

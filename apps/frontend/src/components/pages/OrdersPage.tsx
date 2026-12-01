@@ -91,29 +91,6 @@ const AGENT_ORDER_STATUS_RELEVANCE: Record<string, number> = {
   cancelled: 0,
 };
 
-/** Higher rank = list first for clients (in-progress delivery and payment first). */
-const CLIENT_ORDER_STATUS_RELEVANCE: Record<string, number> = {
-  out_for_delivery: 100,
-  in_transit: 95,
-  picked_up: 90,
-  assigned_to_agent: 85,
-  ready_for_pickup: 75,
-  preparing: 65,
-  confirmed: 55,
-  pending_payment: 48,
-  pending: 42,
-  delivered: 30,
-  complete: 12,
-  refund_requested: 14,
-  refund_approved_full: 13,
-  refund_approved_partial: 13,
-  refund_approved_replace: 13,
-  refund_rejected: 11,
-  failed: 8,
-  refunded: 8,
-  cancelled: 0,
-};
-
 // Loading Skeleton Components
 const OrderCardSkeleton: React.FC = () => (
   <Card sx={{ mb: 2 }}>
@@ -307,9 +284,19 @@ const OrdersPage: React.FC = () => {
     [statusOrder, t]
   );
 
+  const actionNeededCount = useMemo(() => {
+    if (!isOrdersClient) return 0;
+    return (orders || []).filter((order) =>
+      matchesOrderHub(
+        resolveOrderPhase(orderToPhaseInput(order), 'client'),
+        'action_needed'
+      )
+    ).length;
+  }, [isOrdersClient, orders]);
+
   const filteredOrdersByTab = useMemo(() => {
     let list = orders || [];
-    if (selectedTab !== 'all') {
+    if (!isOrdersClient && selectedTab !== 'all') {
       const tabStatuses =
         tabGroups[selectedTab as keyof typeof tabGroups]?.statuses || [];
       list = list.filter((order) =>
@@ -527,15 +514,17 @@ const OrdersPage: React.FC = () => {
               <Typography
                 variant="h4"
                 component="h1"
-                gutterBottom
+                gutterBottom={!isOrdersClient}
                 fontWeight="bold"
                 sx={{ fontSize: { xs: '1.75rem', md: '2.125rem' } }}
               >
                 {getPageTitle()}
               </Typography>
-              <Typography variant="body1" color="text.secondary">
-                {getPageSubtitle()}
-              </Typography>
+              {!isOrdersClient ? (
+                <Typography variant="body1" color="text.secondary">
+                  {getPageSubtitle()}
+                </Typography>
+              ) : null}
             </Box>
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
               {isOrdersBusiness && (
@@ -572,8 +561,8 @@ const OrdersPage: React.FC = () => {
           ) : null}
         </Box>
 
-        {/* Stats Cards */}
-        {loading ? (
+        {/* Stats Cards — business / agent only (client uses hub segments) */}
+        {!isOrdersClient && loading ? (
           <Grid container spacing={2} sx={{ mb: 4 }}>
             {[1, 2, 3, 4].map((i) => (
               <Grid key={i} size={{ xs: 6, sm: 6, md: 3 }}>
@@ -581,7 +570,8 @@ const OrdersPage: React.FC = () => {
               </Grid>
             ))}
           </Grid>
-        ) : (
+        ) : null}
+        {!isOrdersClient && !loading ? (
           <Grid container spacing={2} sx={{ mb: 4 }}>
             <Grid size={{ xs: 6, sm: 6, md: 3 }}>
               <Card
@@ -731,10 +721,12 @@ const OrdersPage: React.FC = () => {
               </Card>
             </Grid>
           </Grid>
-        )}
+        ) : null}
 
         {/* Orders by status breakdown (excluding cancelled) */}
-        {!loading && Object.keys(orderStats.byStatus).length > 0 && (
+        {!isOrdersClient &&
+          !loading &&
+          Object.keys(orderStats.byStatus).length > 0 && (
           <Paper sx={{ p: 2, mb: 4 }}>
             <Typography variant="subtitle2" color="text.secondary" gutterBottom>
               {t('orders.stats.byStatus', 'Orders by status')}
@@ -745,10 +737,7 @@ const OrdersPage: React.FC = () => {
                   isOrdersAgent
                     ? (AGENT_ORDER_STATUS_RELEVANCE[b] ?? 0) -
                       (AGENT_ORDER_STATUS_RELEVANCE[a] ?? 0)
-                    : isOrdersClient
-                      ? (CLIENT_ORDER_STATUS_RELEVANCE[b] ?? 0) -
-                        (CLIENT_ORDER_STATUS_RELEVANCE[a] ?? 0)
-                      : a.localeCompare(b)
+                    : a.localeCompare(b)
                 )
                 .map(([status, n]) => (
                   <Box
@@ -841,30 +830,44 @@ const OrdersPage: React.FC = () => {
               borderRadius: 2,
               border: 1,
               borderColor: 'divider',
+              overflowX: 'auto',
             }}
           >
-            <ToggleButtonGroup
-              exclusive
-              fullWidth
-              size="small"
-              value={hubSegment}
-              onChange={(_e, value: OrderHubFilter | null) => {
-                if (value) setHubSegment(value);
-              }}
-            >
-              <ToggleButton value="all">
-                {t('orders.hub.all', 'All')}
-              </ToggleButton>
-              <ToggleButton value="action_needed">
-                {t('orders.hub.actionNeeded', 'Action needed')}
-              </ToggleButton>
-              <ToggleButton value="waiting">
-                {t('orders.hub.waiting', 'Waiting')}
-              </ToggleButton>
-              <ToggleButton value="past">
-                {t('orders.hub.past', 'Past')}
-              </ToggleButton>
-            </ToggleButtonGroup>
+            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
+              {(
+                [
+                  ['all', t('orders.hub.all', 'All')],
+                  ['action_needed', t('orders.hub.actionNeeded', 'Action')],
+                  ['waiting', t('orders.hub.waiting', 'Waiting')],
+                  ['past', t('orders.hub.past', 'Past')],
+                ] as const
+              ).map(([value, label]) => {
+                const selected = hubSegment === value;
+                const chip = (
+                  <Chip
+                    label={label}
+                    clickable
+                    color={selected ? 'primary' : 'default'}
+                    variant={selected ? 'filled' : 'outlined'}
+                    onClick={() => setHubSegment(value)}
+                    sx={{ fontWeight: selected ? 700 : 500 }}
+                  />
+                );
+                if (value === 'action_needed' && actionNeededCount > 0) {
+                  return (
+                    <Badge
+                      key={value}
+                      badgeContent={actionNeededCount}
+                      color="primary"
+                      sx={{ '& .MuiBadge-badge': { fontWeight: 700 } }}
+                    >
+                      {chip}
+                    </Badge>
+                  );
+                }
+                return <Box key={value}>{chip}</Box>;
+              })}
+            </Stack>
           </Paper>
         )}
 
@@ -898,55 +901,57 @@ const OrdersPage: React.FC = () => {
           </Paper>
         )}
 
-        {/* Status Tabs */}
-        <Paper sx={{ mb: 3, display: 'flex', flexDirection: 'column' }}>
-          <Tabs
-            value={selectedTab}
-            onChange={handleTabChange}
-            variant="scrollable"
-            scrollButtons="auto"
-            allowScrollButtonsMobile
-            sx={{
-              borderBottom: 1,
-              borderColor: 'divider',
-              '& .MuiTab-root': {
-                textTransform: 'none',
-                fontWeight: 500,
-                minHeight: 48,
-              },
-            }}
-          >
-            {Object.entries(tabGroups).map(([key, group]) => {
-              const count =
-                key === 'all'
-                  ? orders.length
-                  : (orders || []).filter((order) =>
-                      group.statuses.includes(order.current_status || '')
-                    ).length;
+        {/* Status Tabs — business / agent only (client uses hub segments) */}
+        {!isOrdersClient ? (
+          <Paper sx={{ mb: 3, display: 'flex', flexDirection: 'column' }}>
+            <Tabs
+              value={selectedTab}
+              onChange={handleTabChange}
+              variant="scrollable"
+              scrollButtons="auto"
+              allowScrollButtonsMobile
+              sx={{
+                borderBottom: 1,
+                borderColor: 'divider',
+                '& .MuiTab-root': {
+                  textTransform: 'none',
+                  fontWeight: 500,
+                  minHeight: 48,
+                },
+              }}
+            >
+              {Object.entries(tabGroups).map(([key, group]) => {
+                const count =
+                  key === 'all'
+                    ? orders.length
+                    : (orders || []).filter((order) =>
+                        group.statuses.includes(order.current_status || '')
+                      ).length;
 
-              return (
-                <Tab
-                  key={key}
-                  label={
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      {group.label}
-                      <Chip
-                        label={count}
-                        size="small"
-                        sx={{
-                          height: 20,
-                          fontSize: '0.75rem',
-                          minWidth: 20,
-                        }}
-                      />
-                    </Box>
-                  }
-                  value={key}
-                />
-              );
-            })}
-          </Tabs>
-        </Paper>
+                return (
+                  <Tab
+                    key={key}
+                    label={
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        {group.label}
+                        <Chip
+                          label={count}
+                          size="small"
+                          sx={{
+                            height: 20,
+                            fontSize: '0.75rem',
+                            minWidth: 20,
+                          }}
+                        />
+                      </Box>
+                    }
+                    value={key}
+                  />
+                );
+              })}
+            </Tabs>
+          </Paper>
+        ) : null}
 
         {/* Error Display */}
         {error && (
@@ -1047,7 +1052,7 @@ const OrdersPage: React.FC = () => {
                           }`
                         )}
             </Typography>
-            {selectedTab !== 'all' && (
+            {!isOrdersClient && selectedTab !== 'all' ? (
               <Button
                 variant="outlined"
                 size="large"
@@ -1056,7 +1061,7 @@ const OrdersPage: React.FC = () => {
               >
                 {t('orders.viewAllOrders', 'View All Orders')}
               </Button>
-            )}
+            ) : null}
           </Paper>
         ) : useGroupedOrdersList ? (
           <OrdersGroupedList

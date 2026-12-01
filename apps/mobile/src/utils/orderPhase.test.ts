@@ -96,6 +96,38 @@ describe('resolveOrderPhase shipping', () => {
   });
 });
 
+describe('resolveOrderPhase client hub groups', () => {
+  it('keeps finished orders in Action for rate/complete follow-up', () => {
+    expect(
+      resolveOrderPhase(
+        { status: 'complete', fulfillmentMethod: 'delivery' },
+        'client'
+      ).hubGroup
+    ).toBe('action_needed');
+    expect(
+      resolveOrderPhase(
+        { status: 'delivered', fulfillmentMethod: 'delivery' },
+        'client'
+      ).hubGroup
+    ).toBe('action_needed');
+  });
+
+  it('puts confirm-receipt deliveries in Action', () => {
+    expect(
+      resolveOrderPhase(
+        { status: 'awaiting_client_confirmation', fulfillmentMethod: 'delivery' },
+        'client'
+      ).hubGroup
+    ).toBe('action_needed');
+    expect(
+      resolveOrderPhase(
+        { status: 'out_for_delivery', fulfillmentMethod: 'delivery' },
+        'client'
+      ).hubGroup
+    ).toBe('action_needed');
+  });
+});
+
 describe('resolveOrderPhase client confirm delivery', () => {
   it('asks the client to confirm receipt instead of sending a PIN', () => {
     const info = resolveOrderPhase(

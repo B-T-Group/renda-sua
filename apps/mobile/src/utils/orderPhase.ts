@@ -309,6 +309,27 @@ function capitalize(role: OrderPhaseRole): string {
   return role.charAt(0).toUpperCase() + role.slice(1);
 }
 
+function clientHubNeedsAction(
+  phase: OrderPhase,
+  input: OrderPhaseInput
+): boolean {
+  if (phase === 'pay') return true;
+  if (phase === 'ready' && isPickup(input)) return true;
+  if (
+    isShipping(input) &&
+    (input.status === 'shipped' || input.status === 'in_delivery')
+  ) {
+    return true;
+  }
+  if (phase !== 'in_delivery') return false;
+  const status = input.status ?? '';
+  return (
+    status === 'out_for_delivery' ||
+    status === 'awaiting_client_confirmation' ||
+    status === 'pending_auto_complete'
+  );
+}
+
 function hubGroupFor(
   phase: OrderPhase,
   role: OrderPhaseRole,
@@ -329,24 +350,7 @@ function hubGroupFor(
   }
 
   if (role === 'client') {
-    if (phase === 'pay') return 'action_needed';
-    if (phase === 'ready' && isPickup(input) && isPayAtPickupPending(input)) {
-      return 'action_needed';
-    }
-    if (
-      isShipping(input) &&
-      (input.status === 'shipped' || input.status === 'in_delivery')
-    ) {
-      return 'action_needed';
-    }
-    if (
-      phase === 'in_delivery' &&
-      input.status === 'out_for_delivery' &&
-      isPinEligible(input)
-    ) {
-      return 'action_needed';
-    }
-    return 'waiting';
+    return clientHubNeedsAction(phase, input) ? 'action_needed' : 'waiting';
   }
 
   if (role === 'business') {
