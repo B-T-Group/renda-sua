@@ -53,7 +53,7 @@ export interface CleanupProductImageInput {
   imageBase64?: string;
   mimeType?: string;
   issues?: CleanupProductImageIssue[];
-  /** OpenAI Images model override (e.g. gpt-image-2.6-sunburst). */
+  /** OpenAI Images model override (e.g. gpt-image-2). */
   model?: string;
 }
 

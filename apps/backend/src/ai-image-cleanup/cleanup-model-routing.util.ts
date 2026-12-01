@@ -3,17 +3,13 @@ import { VALIDATION_CODES } from '../image-validation/types/image-validation.typ
 export const OPENAI_IMAGE_CLEANUP_MODEL_CONFIG_KEY =
   'openai_image_cleanup_model';
 
-/**
- * OpenAI shut down gpt-image-1.5 and gpt-image-1-mini on Dec 1, 2026
- * (replacement: gpt-image-2.6-sunburst / -flare). Retired ids saved in
- * application_configurations are mapped to the default so no config edit is needed.
- */
-export const DEFAULT_OPENAI_IMAGE_CLEANUP_MODEL =
-  'gpt-image-2.6-sunburst' as const;
+/** Current Images Edits model available on the Rendasua OpenAI org. */
+export const DEFAULT_OPENAI_IMAGE_CLEANUP_MODEL = 'gpt-image-2' as const;
 
 export type OpenAiImageCleanupModel =
-  | 'gpt-image-2.6-sunburst'
-  | 'gpt-image-2.6-flare';
+  | 'gpt-image-1-mini'
+  | 'gpt-image-1.5'
+  | 'gpt-image-2';
 
 export type CleanupRouteDecision = 'skip' | OpenAiImageCleanupModel;
 
@@ -27,12 +23,23 @@ export const CLEANUP_WORTHY_CODES = new Set<string>([
   VALIDATION_CODES.IMAGE_BLURRY,
 ]);
 
+/**
+ * Parse admin config into a cleanup model.
+ * Legacy gpt-image-1* ids are remapped to gpt-image-2 — OpenAI no longer
+ * serves those models on our org (edits API returns "model does not exist").
+ */
 export function parseOpenAiImageCleanupModel(
   value: string | null | undefined
 ): OpenAiImageCleanupModel {
   const trimmed = value?.trim();
-  if (trimmed === 'gpt-image-2.6-sunburst') return 'gpt-image-2.6-sunburst';
-  if (trimmed === 'gpt-image-2.6-flare') return 'gpt-image-2.6-flare';
+  if (trimmed === 'gpt-image-2') return 'gpt-image-2';
+  if (
+    trimmed === 'gpt-image-1-mini' ||
+    trimmed === 'gpt-image-1.5' ||
+    trimmed === 'gpt-image-1'
+  ) {
+    return 'gpt-image-2';
+  }
   return DEFAULT_OPENAI_IMAGE_CLEANUP_MODEL;
 }
 
@@ -50,7 +57,7 @@ export function extractValidationCodes(raw: unknown): string[] {
 
 /**
  * Decide whether to skip cleanup or which Images model to use.
- * Uses the admin-configured model (default gpt-image-2.6-sunburst).
+ * Uses the admin-configured model (default gpt-image-2).
  * When `explicitRequest` is true (merchant opted in / tapped Enhance), catalog-ready
  * skip is disabled because local validators cannot detect clutter/text/size issues.
  */
@@ -86,6 +93,6 @@ function pickModel(
   adminDefaultModel: OpenAiImageCleanupModel,
   _codes: string[]
 ): OpenAiImageCleanupModel {
-  // Paid AI cleanup uses the admin-configured model (default gpt-image-2.6-sunburst).
+  // Paid AI cleanup uses the admin-configured model (default gpt-image-2).
   return adminDefaultModel;
 }
