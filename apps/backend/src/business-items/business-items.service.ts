@@ -39,6 +39,10 @@ import {
   UPDATABLE_BUSINESS_LOCATION_FIELDS,
   UpdateBusinessLocationDto,
 } from './dto/update-business-location.dto';
+import {
+  isBusinessLocationAddressUniqueViolation,
+  locationAddressInUseException,
+} from './business-location-address.util';
 
 const GET_ITEMS = `
   query GetItems($businessId: uuid!) {
@@ -860,6 +864,83 @@ const GET_ITEM_BUSINESS = `
   }
 `;
 
+const LOCATION_BY_ADDRESS_ID = `
+  query BusinessLocationByAddress($addressId: uuid!) {
+    business_locations(where: { address_id: { _eq: $addressId } }, limit: 1) {
+      id
+    }
+  }
+`;
+
+const CREATE_ADDRESS_FOR_LOCATION = `
+  mutation CreateAddress($addressLine1: String!, $addressLine2: String, $city: String!, $state: String!, $postalCode: String!, $country: String!) {
+    insert_addresses_one(object: {
+      address_line_1: $addressLine1,
+      address_line_2: $addressLine2,
+      city: $city,
+      state: $state,
+      postal_code: $postalCode,
+      country: $country,
+      address_type: "home"
+    }) { id }
+  }
+`;
+
+const CREATE_BUSINESS_LOCATION = `
+  mutation CreateBusinessLocation($businessId: uuid!, $addressId: uuid!, $name: String!, $locationType: location_type_enum!, $isPrimary: Boolean!, $phone: String, $orderAlertPhone: String, $mobilePaymentPhoneId: uuid, $email: String, $autoWithdraw: Boolean!, $logoUrl: String) {
+    insert_business_locations_one(object: {
+      business_id: $businessId,
+      address_id: $addressId,
+      name: $name,
+      location_type: $locationType,
+      is_primary: $isPrimary,
+      phone: $phone,
+      order_alert_phone: $orderAlertPhone,
+      mobile_payment_phone_id: $mobilePaymentPhoneId,
+      email: $email,
+      auto_withdraw_commissions: $autoWithdraw,
+      logo_url: $logoUrl,
+      is_active: true
+    }) {
+      id
+      name
+      phone
+      order_alert_phone
+      mobile_payment_phone_id
+      email
+      location_type
+      is_primary
+      is_active
+      auto_withdraw_commissions
+      logo_url
+      mobile_payment_phone {
+        id phone_e164 is_verified verified_at
+      }
+      address { id address_line_1 address_line_2 city state postal_code country }
+    }
+  }
+`;
+
+type CreateBusinessLocationData = {
+  name: string;
+  address?: {
+    address_line_1: string;
+    address_line_2?: string;
+    city: string;
+    state: string;
+    postal_code: string;
+  };
+  address_id?: string;
+  phone?: string;
+  order_alert_phone?: string | null;
+  mobile_payment_phone_id?: string | null;
+  email?: string;
+  location_type?: 'store' | 'warehouse' | 'office' | 'pickup_point';
+  is_primary?: boolean;
+  auto_withdraw_commissions?: boolean;
+  logo_url?: string | null;
+};
+
 @Injectable()
 export class BusinessItemsService {
   private readonly logger = new Logger(BusinessItemsService.name);
@@ -1016,174 +1097,179 @@ export class BusinessItemsService {
    * Create a business location with address and account.
    * Provide either a new `address` (country = business primary) or an existing
    * `address_id` already linked to the business in business_addresses.
+   * `address_id` must not already be used by another business_location.
    */
   async createBusinessLocation(
     businessId: string,
-    data: {
-      name: string;
-      address?: {
-        address_line_1: string;
-        address_line_2?: string;
-        city: string;
-        state: string;
-        postal_code: string;
-      };
-      address_id?: string;
-      phone?: string;
-      order_alert_phone?: string | null;
-      mobile_payment_phone_id?: string | null;
-      email?: string;
-      location_type?: 'store' | 'warehouse' | 'office' | 'pickup_point';
-      is_primary?: boolean;
-      auto_withdraw_commissions?: boolean;
-      logo_url?: string | null;
-    }
+    data: CreateBusinessLocationData
   ): Promise<any> {
-    let addressId: string;
-    if (data.address_id) {
-      if (data.address) {
-        throw new HttpException(
-          {
-            success: false,
-            error: 'Send either address or address_id, not both.',
-          },
-          HttpStatus.BAD_REQUEST
-        );
-      }
-      const owns =
-        await this.hasuraSystemService.verifyBusinessAddressOwnership(
-          businessId,
-          data.address_id
-        );
-      if (!owns) {
-        throw new HttpException(
-          {
-            success: false,
-            error: 'Invalid address_id for this business.',
-          },
-          HttpStatus.BAD_REQUEST
-        );
-      }
-      addressId = data.address_id;
-    } else if (data.address) {
-      const country =
-        await this.hasuraSystemService.getBusinessPrimaryAddressCountry(
-          businessId
-        );
-      if (!country) {
-        throw new HttpException(
-          {
-            success: false,
-            error: 'Add a business address first before adding locations.',
-          },
-          HttpStatus.BAD_REQUEST
-        );
-      }
-      const addressMutation = `
-      mutation CreateAddress($addressLine1: String!, $addressLine2: String, $city: String!, $state: String!, $postalCode: String!, $country: String!) {
-        insert_addresses_one(object: {
-          address_line_1: $addressLine1,
-          address_line_2: $addressLine2,
-          city: $city,
-          state: $state,
-          postal_code: $postalCode,
-          country: $country,
-          address_type: "home"
-        }) { id }
-      }
-    `;
-      const addressResult = await this.hasuraSystemService.executeMutation<{
-        insert_addresses_one: { id: string };
-      }>(addressMutation, {
-        addressLine1: data.address.address_line_1,
-        addressLine2: data.address.address_line_2 ?? null,
-        city: data.address.city,
-        state: data.address.state,
-        postalCode: postalCodeForStorage(data.address.postal_code),
-        country,
-      });
-      addressId = addressResult.insert_addresses_one?.id ?? '';
-      if (!addressId) {
-        throw new HttpException(
-          { success: false, error: 'Failed to create address' },
-          HttpStatus.INTERNAL_SERVER_ERROR
-        );
-      }
-    } else {
-      throw new HttpException(
-        {
-          success: false,
-          error: 'Either address or address_id is required.',
-        },
-        HttpStatus.BAD_REQUEST
-      );
-    }
-    const logoUrl =
-      data.logo_url != null && String(data.logo_url).trim() !== ''
-        ? String(data.logo_url).trim()
-        : null;
+    const addressId = await this.resolveNewLocationAddressId(businessId, data);
     const phoneFields = await this.resolveLocationPhoneFields(
       businessId,
       data.mobile_payment_phone_id,
       data.phone
     );
-    const locationMutation = `
-      mutation CreateBusinessLocation($businessId: uuid!, $addressId: uuid!, $name: String!, $locationType: location_type_enum!, $isPrimary: Boolean!, $phone: String, $orderAlertPhone: String, $mobilePaymentPhoneId: uuid, $email: String, $autoWithdraw: Boolean!, $logoUrl: String) {
-        insert_business_locations_one(object: {
-          business_id: $businessId,
-          address_id: $addressId,
-          name: $name,
-          location_type: $locationType,
-          is_primary: $isPrimary,
-          phone: $phone,
-          order_alert_phone: $orderAlertPhone,
-          mobile_payment_phone_id: $mobilePaymentPhoneId,
-          email: $email,
-          auto_withdraw_commissions: $autoWithdraw,
-          logo_url: $logoUrl,
-          is_active: true
-        }) {
-          id
-          name
-          phone
-          order_alert_phone
-          mobile_payment_phone_id
-          email
-          location_type
-          is_primary
-          is_active
-          auto_withdraw_commissions
-          logo_url
-          mobile_payment_phone {
-            id phone_e164 is_verified verified_at
-          }
-          address { id address_line_1 address_line_2 city state postal_code country }
-        }
-      }
-    `;
-    const locationResult = await this.hasuraSystemService.executeMutation(locationMutation, {
+    const location = await this.insertBusinessLocationRow({
       businessId,
       addressId,
-      name: data.name,
-      locationType: data.location_type ?? 'store',
-      isPrimary: data.is_primary ?? false,
+      data,
       phone: phoneFields.phone,
-      orderAlertPhone: data.order_alert_phone?.trim() || null,
       mobilePaymentPhoneId: phoneFields.mobilePaymentPhoneId,
-      email: data.email ?? null,
-      autoWithdraw: data.auto_withdraw_commissions ?? true,
-      logoUrl,
     });
-    const location = (locationResult as any).insert_business_locations_one;
+    await this.hasuraSystemService.ensureAccountForBusinessLocation(location.id);
+    this.triggerLifecycleRecompute(businessId);
+    return location;
+  }
+
+  private async resolveNewLocationAddressId(
+    businessId: string,
+    data: CreateBusinessLocationData
+  ): Promise<string> {
+    if (data.address_id && data.address) {
+      throw new HttpException(
+        { success: false, error: 'Send either address or address_id, not both.' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (data.address_id) {
+      return this.useOwnedLocationAddress(businessId, data.address_id);
+    }
+    if (data.address) {
+      return this.createLocationAddress(businessId, data.address);
+    }
+    throw new HttpException(
+      { success: false, error: 'Either address or address_id is required.' },
+      HttpStatus.BAD_REQUEST
+    );
+  }
+
+  private async useOwnedLocationAddress(
+    businessId: string,
+    addressId: string
+  ): Promise<string> {
+    const owns = await this.hasuraSystemService.verifyBusinessAddressOwnership(
+      businessId,
+      addressId
+    );
+    if (!owns) {
+      throw new HttpException(
+        { success: false, error: 'Invalid address_id for this business.' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    await this.assertAddressFreeForLocation(addressId);
+    return addressId;
+  }
+
+  private async assertAddressFreeForLocation(addressId: string): Promise<void> {
+    const result = await this.hasuraSystemService.executeQuery<{
+      business_locations: Array<{ id: string }>;
+    }>(LOCATION_BY_ADDRESS_ID, { addressId });
+    if (result.business_locations?.[0]) {
+      throw locationAddressInUseException();
+    }
+  }
+
+  private async createLocationAddress(
+    businessId: string,
+    address: NonNullable<CreateBusinessLocationData['address']>
+  ): Promise<string> {
+    const country =
+      await this.hasuraSystemService.getBusinessPrimaryAddressCountry(
+        businessId
+      );
+    if (!country) {
+      throw new HttpException(
+        {
+          success: false,
+          error: 'Add a business address first before adding locations.',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    return this.insertLocationAddress(address, country);
+  }
+
+  private async insertLocationAddress(
+    address: NonNullable<CreateBusinessLocationData['address']>,
+    country: string
+  ): Promise<string> {
+    const addressResult = await this.hasuraSystemService.executeMutation<{
+      insert_addresses_one: { id: string };
+    }>(CREATE_ADDRESS_FOR_LOCATION, {
+      addressLine1: address.address_line_1,
+      addressLine2: address.address_line_2 ?? null,
+      city: address.city,
+      state: address.state,
+      postalCode: postalCodeForStorage(address.postal_code),
+      country,
+    });
+    const addressId = addressResult.insert_addresses_one?.id ?? '';
+    if (!addressId) {
+      throw new HttpException(
+        { success: false, error: 'Failed to create address' },
+        HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+    return addressId;
+  }
+
+  private async insertBusinessLocationRow(input: {
+    businessId: string;
+    addressId: string;
+    data: CreateBusinessLocationData;
+    phone: string | null;
+    mobilePaymentPhoneId: string | null;
+  }): Promise<any> {
+    try {
+      const locationResult = await this.hasuraSystemService.executeMutation(
+        CREATE_BUSINESS_LOCATION,
+        this.toInsertLocationVariables(input)
+      );
+      return this.requireInsertedLocation(locationResult);
+    } catch (error: any) {
+      if (isBusinessLocationAddressUniqueViolation(error)) {
+        throw locationAddressInUseException();
+      }
+      throw error;
+    }
+  }
+
+  private toInsertLocationVariables(input: {
+    businessId: string;
+    addressId: string;
+    data: CreateBusinessLocationData;
+    phone: string | null;
+    mobilePaymentPhoneId: string | null;
+  }) {
+    const logoUrl =
+      input.data.logo_url != null && String(input.data.logo_url).trim() !== ''
+        ? String(input.data.logo_url).trim()
+        : null;
+    return {
+      businessId: input.businessId,
+      addressId: input.addressId,
+      name: input.data.name,
+      locationType: input.data.location_type ?? 'store',
+      isPrimary: input.data.is_primary ?? false,
+      phone: input.phone,
+      orderAlertPhone: input.data.order_alert_phone?.trim() || null,
+      mobilePaymentPhoneId: input.mobilePaymentPhoneId,
+      email: input.data.email ?? null,
+      autoWithdraw: input.data.auto_withdraw_commissions ?? true,
+      logoUrl,
+    };
+  }
+
+  private requireInsertedLocation(locationResult: unknown): any {
+    const location = (locationResult as { insert_business_locations_one?: any })
+      ?.insert_business_locations_one;
     if (!location?.id) {
       throw new HttpException(
         { success: false, error: 'Failed to create business location' },
         HttpStatus.INTERNAL_SERVER_ERROR
       );
     }
-    await this.hasuraSystemService.ensureAccountForBusinessLocation(location.id);
-    // Primary/location country can change the payment rail → storefront visibility.
-    this.triggerLifecycleRecompute(businessId);
     return location;
   }
 
