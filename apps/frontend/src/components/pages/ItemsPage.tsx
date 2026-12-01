@@ -727,7 +727,7 @@ const ItemsPage: React.FC = () => {
     if (!isClient || !orders?.length) {
       return { selected: [] as Order[], totalActive: 0 };
     }
-    return selectClientHomeOrders(orders);
+    return selectClientHomeOrders(orders, { lane: 'shop' });
   }, [isClient, orders]);
 
   /** Catalog list is server-paginated; filter panel only drives `filters` + API query. */

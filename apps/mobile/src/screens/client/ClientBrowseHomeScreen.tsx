@@ -90,9 +90,13 @@ function ClientBrowseHomeScreenBase() {
     rootNav?.navigate('AssistantChat', context ? { context } : undefined);
   }, [rootNav, trackEntryTap]);
 
+  const lane: HomeLane = laneFromSegment(route.params?.segment);
   const { selected: homeOrders, totalActive: homeOrdersTotalActive } = useMemo(
-    () => selectClientHomeOrders(clientBrowseOrders ? orders : []),
-    [clientBrowseOrders, orders]
+    () =>
+      selectClientHomeOrders(clientBrowseOrders ? orders : [], {
+        lane,
+      }),
+    [clientBrowseOrders, lane, orders]
   );
 
   const onOpenHomeOrder = useCallback(
@@ -185,7 +189,6 @@ function ClientBrowseHomeScreenBase() {
   });
 
   const isClientAuthenticated = auth.isAuthenticated && persona.activePersona === 'client';
-  const lane: HomeLane = laneFromSegment(route.params?.segment);
   const foodOnly = lane === 'food';
   const exportOnly = lane === 'exports';
 
