@@ -134,6 +134,51 @@ describe('OrderReassignmentService.releaseForDedicatedLeave', () => {
     expect(t.designatedFirst.offerAtReady).not.toHaveBeenCalled();
   });
 
+  it('opens nearby round 1 when a designated-first gate is missing or not a time', async () => {
+    for (const dispatchReadyAt of [null, '', 'not-a-date']) {
+      const t = buildLeave({ dispatchMode: 'designated_first', dispatchReadyAt });
+      await t.service.releaseForDedicatedLeave('o1', 'a1');
+      expect(t.s.redispatch).toHaveBeenCalledWith('o1');
+      expect(t.designatedFirst.offerAtReady).not.toHaveBeenCalled();
+    }
+  });
+
+  it('redispatches at the exact gate and re-offers one millisecond before it', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-01T10:00:00.000Z'));
+    try {
+      const atGate = buildLeave({
+        dispatchMode: 'designated_first',
+        dispatchReadyAt: '2026-12-01T10:00:00.000Z',
+      });
+      await atGate.service.releaseForDedicatedLeave('o1', 'a1');
+      expect(atGate.s.redispatch).toHaveBeenCalledWith('o1');
+      expect(atGate.designatedFirst.offerAtReady).not.toHaveBeenCalled();
+
+      const before = buildLeave({
+        dispatchMode: 'designated_first',
+        dispatchReadyAt: '2026-12-01T10:00:00.001Z',
+      });
+      await before.service.releaseForDedicatedLeave('o1', 'a1');
+      expect(before.designatedFirst.offerAtReady).toHaveBeenCalledWith(
+        'o1',
+        expect.any(Date)
+      );
+      expect(before.s.redispatch).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('does not hold a future gate for any mode other than designated_first', async () => {
+    for (const dispatchMode of [null, 'designated', 'nearby']) {
+      const t = buildLeave({ dispatchMode, dispatchReadyAt: FUTURE_GATE });
+      await t.service.releaseForDedicatedLeave('o1', 'a1');
+      expect(t.s.redispatch).toHaveBeenCalledWith('o1');
+      expect(t.designatedFirst.offerAtReady).not.toHaveBeenCalled();
+    }
+  });
+
   it('refuses when the CAS drop does not apply (already picked up or reassigned)', async () => {
     const t = buildLeave({ dropRows: 0 });
     const out = await t.service.releaseForDedicatedLeave('o1', 'a1');
