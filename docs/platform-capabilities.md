@@ -1,6 +1,7 @@
 # Rendasua Platform Capabilities & Money Flows (living document)
 
 > **Status:** generated from a read of the code, not from product specs.
+> **Last verified:** 2026-12-01. **Smaller UX data cuts (#948).** Business active-order cards drop the duplicate status pill; wallet cards drop the currency pill and show a tappable “unavailable for withdrawal · See why” line; agent open cards drop item count; buyer order detail uses pull-to-refresh instead of a hero refresh button; mobile EN/FR key parity for remaining gaps. No money or flag change. | §2.1–§2.3, Accounts
 > **Last verified:** 2026-12-01. **Lighter catalog product card (web + mobile).** Browse cards keep photo, name, price (strikethrough on deal), one priority badge, store, and primary CTA. Pack savings, variants, stock check, export destinations, pay-after pill, and photo chrome move to detail/checkout. No money or flag change. | §2.1 Browse
 > **Last verified:** 2026-12-01. **Buyer My orders list simplified (web + mobile).** Hub segments only (All / Action needed / Waiting / Past); Action needed shows a count; no stats chips, page subtitle, or Details row. Buy again / reorder only on finished orders. No money or flag change. | §2.1 Order tracking
 > **Last verified:** 2026-12-01. **Buyer order status UX (web + mobile).** Client order detail shows one journey status card with a collapsed Progress timeline; map and PIN sit on the sticky bar; items come before payment. List and home cards lead with store photo and item summary; order number is secondary. No money or flag change. | §2.1 Order tracking
@@ -65,6 +66,7 @@
 
 | PR | Issue | Change | Sections of this doc now stale |
 |---|---|---|---|
+| smaller UX data cuts | #948 | **Drop duplicate business status pill; wallet withhold line tappable without “on hold”; agent open card drops item count; buyer order detail pull-to-refresh; mobile EN/FR parity.** | §2.1–§2.3, Accounts |
 | lighter catalog card | #946 | **Catalog product cards keep photo, name, price, one badge, store, CTA.** Pack savings, option chips, stock check, export destinations, pay-after, and photo chrome move off the card. Web mirrors mobile. | §2.1 Browse |
 | buyer orders list UX | #947 | **Client My orders list uses hub segments only.** Drop stats chips/subtitle/Details; Action needed shows a count; Buy again only on finished orders. Web mirrors mobile. | §2.1 Order tracking |
 | buyer order status UX | #943 | **Client order surfaces lead with store + item identity and one status story.** Detail: journey card + collapsed Progress timeline; sticky map/PIN; items before payment. List/home: photo + store + item; order# secondary. Web mirrors mobile. | §2.1 Order tracking |

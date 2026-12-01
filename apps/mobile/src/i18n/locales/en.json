@@ -306,16 +306,6 @@
     "businessOrder": "Order from seller",
     "placeOrders": "Place orders",
     "resolving": "Preparing your checkout…",
-    "blocked": "Checkout unavailable",
-    "countryMismatch": "These items are only available for delivery within {{country}}.",
-    "deliveryCountryMismatch": "Your delivery address is in {{deliveryCountry}}, but items can only be delivered within {{itemCountry}}. Please use an address in {{itemCountry}}.",
-    "mixedCountryCart": "Your cart contains items from different countries. Please check out items from one country at a time.",
-    "paymentUnavailable": "Payment is not available for this order. Please contact support.",
-    "stripeUnavailable": "Card payment is not available for one or more sellers in this order.",
-    "mobileMoneyUnavailable": "Mobile Money is not available for this order.",
-    "mobileMoneyPhoneUnsupported": "The phone number provided is not supported for Mobile Money payments.",
-    "invalidAddress": "The delivery address is incomplete or unsupported. Please choose a different address.",
-    "stripeRetryUnsupported": "To retry the payment, please go to your order details and follow the payment instructions.",
     "merchantNotAcceptingOrders": "This merchant is currently completing account setup and is not yet accepting orders.",
     "taxAtCheckout": "Sales tax is calculated at checkout",
     "linkMoMoRequired": "Link a Mobile Money number to continue.",
@@ -5979,7 +5969,9 @@
     "walletHub": {
       "title": "Wallet programs",
       "otherPrograms": "Other wallet programs"
-    }
+    },
+    "unavailableForWithdrawal": "{{amount}} unavailable for withdrawal · See why",
+    "unavailableShort": "Not ready to withdraw"
   },
   "legal": {
     "terms": {
@@ -8907,7 +8899,6 @@
         "emptyInternal": "RendaSua will assign you to stores"
       },
       "removedByStore": "This store removed you",
-
       "leaveStore": "Leave this store",
       "leaveConfirmTitle": "Leave {{store}}?",
       "leaveConfirmBody": "You'll stop being a dedicated agent for this store. Scheduled orders still assigned to you will be offered to other agents. You can apply again if the store posts a new opening.",

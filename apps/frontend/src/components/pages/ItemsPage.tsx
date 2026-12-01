@@ -898,8 +898,15 @@ const ItemsPage: React.FC = () => {
         </Box>
       )}
 
-      {/* Header / Hero */}
+      {/* Header / Hero — live orders sit above the shop hero, not inside it */}
       <Box sx={{ mb: 2.5, px: { xs: 1, sm: 2 } }}>
+        {isClient && homeOrdersSelection.selected.length > 0 ? (
+          <ClientHomeOrdersStrip
+            orders={homeOrdersSelection.selected}
+            totalActive={homeOrdersSelection.totalActive}
+            onTrackOrder={(order) => setTrackOrderId(order.id)}
+          />
+        ) : null}
         <Paper
           elevation={0}
           sx={(theme) => ({
@@ -1004,14 +1011,6 @@ const ItemsPage: React.FC = () => {
 
           {/* Address Alert - Only for authenticated clients */}
           {isClient && <AddressAlert />}
-
-          {isClient && homeOrdersSelection.selected.length > 0 && (
-            <ClientHomeOrdersStrip
-              orders={homeOrdersSelection.selected}
-              totalActive={homeOrdersSelection.totalActive}
-              onTrackOrder={(order) => setTrackOrderId(order.id)}
-            />
-          )}
 
           {/* Unified filter for all users (contains search bar) */}
           <ItemsPageFilter

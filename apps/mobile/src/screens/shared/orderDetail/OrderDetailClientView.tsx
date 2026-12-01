@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Button,
   Divider,
-  IconButton,
   Snackbar,
   Text,
 } from 'react-native-paper';
@@ -127,14 +126,12 @@ function ClientOrderHeroCard({
   status,
   vm,
   journeyTitle,
-  onRefetch,
 }: {
   order: Order;
   locale: string;
   status: string;
   vm: ClientOrderViewModel | null;
   journeyTitle: string;
-  onRefetch: () => void;
 }) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
@@ -161,18 +158,9 @@ function ClientOrderHeroCard({
 
   return (
     <View style={shell}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text variant="titleLarge" numberOfLines={1} style={{ color: colors.primary.main, flex: 1, marginRight: spacing.xs }}>
-          #{order.order_number}
-        </Text>
-        <IconButton
-          icon="refresh"
-          mode="contained-tonal"
-          size={20}
-          onPress={() => void onRefetch()}
-          accessibilityLabel={t('common.refresh', 'Refresh')}
-        />
-      </View>
+      <Text variant="titleLarge" numberOfLines={1} style={{ color: colors.primary.main }}>
+        #{order.order_number}
+      </Text>
       <View style={{ marginTop: spacing.xxs, alignSelf: 'flex-start' }}>
         <StatusPill
           compact
@@ -689,7 +677,20 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.pageBackground }}>
-      <ScrollView ref={scrollRef} contentContainerStyle={scrollPad} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={scrollPad}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading && !!order}
+            onRefresh={() => {
+              void refetch();
+              void refetchConfirm();
+            }}
+          />
+        }
+      >
 
         {/* ── Timeline ─────────────────────────────────────────────────── */}
         <EatInUnavailableNotice order={order} />
@@ -700,7 +701,6 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
           status={status}
           vm={clientVm}
           journeyTitle={journeyTitle}
-          onRefetch={() => void refetch()}
         />
 
         {firstOrderJourney ? (

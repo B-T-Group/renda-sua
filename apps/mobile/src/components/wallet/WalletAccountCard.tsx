@@ -4,7 +4,6 @@ import { Text } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
-import { StatusPill } from '../common/StatusPill';
 import type { AccountInfoRow, PendingWithdrawalRow } from '../../types/accountWallet';
 import { isLegacyWallet } from '../../utils/walletAccounts';
 import { PendingWithdrawalsSection } from './PendingWithdrawalsSection';
@@ -71,23 +70,15 @@ export function WalletAccountCard({
         },
       ]}
     >
-      <View style={styles.titleRow}>
-        <Text
-          style={[
-            typography.subtitle1,
-            { color: colors.text.primary, fontWeight: '600', flex: 1, minWidth: 0 },
-          ]}
-          numberOfLines={1}
-        >
-          {title}
-        </Text>
-        <StatusPill
-          label={account.currency}
-          backgroundColor={colors.primaryTint}
-          textColor={colors.primary.main}
-          compact
-        />
-      </View>
+      <Text
+        style={[
+          typography.subtitle1,
+          { color: colors.text.primary, fontWeight: '600' },
+        ]}
+        numberOfLines={1}
+      >
+        {title}
+      </Text>
 
       <Text style={[typography.caption, { color: colors.text.secondary, marginTop: spacing.xs }]}>
         {t('accounts.availableBalance', 'Available balance')}
@@ -97,10 +88,28 @@ export function WalletAccountCard({
       </Text>
 
       {account.withheld_balance > 0 ? (
-        <Text style={[typography.caption, { color: colors.warning.main, marginTop: 4 }]}>
-          {t('accounts.onHold', 'On hold')}:{' '}
-          {formatWalletBalance(account.withheld_balance, account.currency)}
-        </Text>
+        <Pressable
+          onPress={handleTx}
+          accessibilityRole="button"
+          accessibilityLabel={t(
+            'accounts.unavailableForWithdrawal',
+            '{{amount}} unavailable for withdrawal · See why',
+            {
+              amount: formatWalletBalance(account.withheld_balance, account.currency),
+            }
+          )}
+          style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1, marginTop: 4 })}
+        >
+          <Text style={[typography.caption, { color: colors.warning.main }]}>
+            {t(
+              'accounts.unavailableForWithdrawal',
+              '{{amount}} unavailable for withdrawal · See why',
+              {
+                amount: formatWalletBalance(account.withheld_balance, account.currency),
+              }
+            )}
+          </Text>
+        </Pressable>
       ) : null}
 
       <View style={[styles.actionsRow, { gap: spacing.xs, marginTop: spacing.md }]}>
@@ -216,11 +225,6 @@ export function WalletAccountCard({
 
 const styles = StyleSheet.create({
   card: { borderWidth: 1 },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
   actionsRow: { flexDirection: 'row' },
   btnOutline: {
     flex: 1,

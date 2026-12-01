@@ -231,7 +231,9 @@
       "withdrawDisabled": "Résolvez les retraits en attente avant d’en démarrer un nouveau.",
       "showMore": "Afficher {{count}} de plus",
       "showLess": "Afficher moins"
-    }
+    },
+    "unavailableForWithdrawal": "{{amount}} non disponible au retrait · Voir pourquoi",
+    "unavailableShort": "Pas encore retirable"
   },
   "addresses": {
     "addAddress": "Ajouter une adresse",
@@ -5042,12 +5044,14 @@
       "picked_up": "Récupéré",
       "preparing": "En préparation",
       "ready_for_pickup": "Prêt pour le ramassage",
-      "refund_approved_full": "Remboursement approuvé (total)",
-      "refund_approved_partial": "Remboursement approuvé (partiel)",
-      "refund_approved_replace": "Remplacement approuvé (livraison gratuite)",
+      "refund_approved_full": "Remboursement approuvé",
+      "refund_approved_partial": "Remboursement partiel approuvé",
+      "refund_approved_replace": "Remplacement proposé",
       "refund_rejected": "Remboursement refusé",
       "refund_requested": "Remboursement demandé",
-      "refunded": "Remboursé"
+      "refunded": "Remboursé",
+      "refund_processing": "Remboursement en cours",
+      "refund_failed": "Échec du remboursement"
     },
     "paymentStatus": {
       "pending": "En attente",
@@ -7350,7 +7354,7 @@
       "returnByEarly": "Retour avant {{time}} (dans {{duration}}) · réservé {{start}} – {{end}}",
       "bookedWindow": "Réservé {{start}} – {{end}}",
       "lateStill": "Réservé pour {{time}} · vous pouvez encore démarrer jusqu’au {{until}}",
-      "locked": "Démarrer · dès\u00a0le\u00a0{{day}}",
+      "locked": "Démarrer · dès le {{day}}",
       "button": "Démarrer la location{{amount}}",
       "confirmTitle": "Démarrer la location ?",
       "confirmBody": "Démarrez seulement lorsque vous êtes avec le commerce. On vous remet l’article dès que vous démarrez.",
@@ -9943,7 +9947,6 @@
         "emptyInternal": "RendaSua vous affectera à des boutiques"
       },
       "removedByStore": "Cette boutique vous a retiré",
-
       "leaveStore": "Quitter cette boutique",
       "leaveConfirmTitle": "Quitter {{store}} ?",
       "leaveConfirmBody": "Vous ne serez plus livreur dédié de cette boutique. Les commandes planifiées qui vous sont encore assignées seront proposées à d’autres livreurs. Vous pourrez postuler de nouveau si la boutique publie une nouvelle offre.",

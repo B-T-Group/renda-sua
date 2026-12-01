@@ -488,7 +488,9 @@
       "withdrawDisabled": "Resolve pending withdrawals before starting a new one.",
       "showMore": "Show {{count}} more",
       "showLess": "Show less"
-    }
+    },
+    "unavailableForWithdrawal": "{{amount}} unavailable for withdrawal · See why",
+    "unavailableShort": "Not ready to withdraw"
   },
   "addresses": {
     "addAddress": "Add Address",
@@ -5320,12 +5322,14 @@
       "picked_up": "Picked Up",
       "preparing": "Preparing",
       "ready_for_pickup": "Ready for Pickup",
-      "refund_approved_full": "Refund approved (full)",
-      "refund_approved_partial": "Refund approved (partial)",
-      "refund_approved_replace": "Replacement approved (free delivery)",
-      "refund_rejected": "Refund rejected",
+      "refund_approved_full": "Refund approved",
+      "refund_approved_partial": "Partial refund approved",
+      "refund_approved_replace": "Replacement offered",
+      "refund_rejected": "Refund declined",
       "refund_requested": "Refund requested",
-      "refunded": "Refunded"
+      "refunded": "Refunded",
+      "refund_processing": "Refund processing",
+      "refund_failed": "Refund failed"
     },
     "paymentStatus": {
       "pending": "Pending",
@@ -9923,7 +9927,6 @@
         "emptyInternal": "RendaSua will assign you to stores"
       },
       "removedByStore": "This store removed you",
-
       "leaveStore": "Leave this store",
       "leaveConfirmTitle": "Leave {{store}}?",
       "leaveConfirmBody": "You'll stop being a dedicated agent for this store. Scheduled orders still assigned to you will be offered to other agents. You can apply again if the store posts a new opening.",

@@ -150,15 +150,6 @@ const AvailableOrderCard: React.FC<AvailableOrderCardProps> = ({
     return response.data;
   };
 
-  // Calculate total item quantity
-  const getTotalItemQuantity = () => {
-    if (!order.order_items || order.order_items.length === 0) return 0;
-    return order.order_items.reduce(
-      (sum, item) => sum + (item.quantity || 0),
-      0
-    );
-  };
-
   // Aggregate item specs from order_items
   const getItemSpecs = () => {
     if (!order.order_items || order.order_items.length === 0) {
@@ -667,20 +658,6 @@ const AvailableOrderCard: React.FC<AvailableOrderCardProps> = ({
                 </Box>
               )}
 
-            {/* Items Count */}
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 0.5,
-                color: 'text.secondary',
-              }}
-            >
-              <Typography variant="caption" sx={{ fontSize: '0.75rem' }}>
-                {order.order_items?.length || 0} {t('orders.items.label', 'items')} •{' '}
-                {getTotalItemQuantity()} {t('orders.totalQuantity', 'qty')}
-              </Typography>
-            </Box>
           </Box>
 
           {/* Item specs: weight, dimensions, fragile, perishable */}
