@@ -4823,8 +4823,8 @@
       "paymentPendingNotice": "Payment is still pending for this order. Please ensure payment is completed.",
       "pendingNotice": "Vous serez notifié une fois que le magasin confirmera votre commande de {{orderTotal}} (ils disposent de jusqu'à 45 minutes).",
       "payAtDelivery": {
-        "pendingInfo": "Vous avez choisi de payer à la livraison. Lorsque l’agent arrive, il enverra une demande de paiement mobile. Approuvez-la sur votre téléphone.",
-        "outForDeliveryPaymentPending": "L’agent enverra une demande de paiement à son arrivée. Gardez votre téléphone à portée de main pour l’approuver."
+        "pendingInfo": "Vous avez choisi de payer à la livraison. Lorsque l’agent arrive, il enverra une demande de paiement mobile. Approuvez-la sur votre téléphone, puis confirmez la réception dans l’application.",
+        "outForDeliveryPaymentPending": "L’agent enverra une demande de paiement à son arrivée. Approuvez-la sur votre téléphone, puis confirmez la réception dans l’application."
       },
       "storeReadyPayAtPickup": "À votre arrivée, appuyez sur Payer et approuvez la demande de paiement mobile sur votre téléphone. Le magasin verra le paiement, puis vous pourrez récupérer votre commande.",
       "storeReadyCompletePaid": "À votre arrivée, appuyez sur Terminer la commande pour que le commerçant soit payé, puis récupérez votre commande.",
@@ -5882,8 +5882,8 @@
       "payNowShort": "Validez la demande de paiement immédiatement.",
       "payNowDescription": "Nous enverrons une demande de paiement sur votre téléphone maintenant. Validez-la pour passer la commande.",
       "payAtDelivery": "Payer à la livraison",
-      "payAtDeliveryShort": "L’agent enverra une demande de paiement à son arrivée.",
-      "payAtDeliveryDescription": "Vous passez la commande maintenant. Lorsque l’agent arrive, il enverra une demande de paiement mobile. Approuvez-la sur votre téléphone."
+      "payAtDeliveryShort": "L’agent enverra une demande de paiement à son arrivée. Puis confirmez la réception dans l’application.",
+      "payAtDeliveryDescription": "Vous passez la commande maintenant. Lorsque l’agent arrive, il enverra une demande de paiement mobile. Approuvez-la sur votre téléphone, puis confirmez la réception dans l’application."
     },
     "buy": "Acheter",
     "confirmOrderCompletion": "Confirmer l'achèvement de la commande",
@@ -6423,6 +6423,11 @@
       "clientPhone": "Téléphone"
     },
     "inclDelivery": "incl.",
+    "itemSummaryMore": "+{{count}} de plus",
+    "storeFallback": "Magasin",
+    "clientManage": {
+      "progressLabel": "Avancement"
+    },
     "viewMyOrders": "Voir Mes Commandes",
     "viewOrderDetails": "Voir les Détails de la Commande",
     "shippingLabel": {

@@ -10,6 +10,8 @@ import { buildClientOrderViewModel } from '../../orders/model/buildClientOrderVi
 import { useOrderViewModelContext } from '../../orders/model/useOrderViewModelContext';
 import {
   formatOrderDeliveryScheduleLabel,
+  orderBusinessLabel,
+  orderItemSummary,
   orderListHeroImageUrl,
   orderStatusStripeColor,
 } from '../../utils/clientOrderListDisplay';
@@ -49,7 +51,6 @@ function ClientOrderListRowInner({
     [order, vmCtx]
   );
   const status = order.current_status || 'unknown';
-  const statusLabel = vm.statusMessage;
   const cur = order.currency || 'XAF';
   const cancelled = isCancelledClientOrder(status);
 
@@ -57,15 +58,16 @@ function ClientOrderListRowInner({
   const heroUri = useMemo(() => orderListHeroImageUrl(order), [order]);
   const schedule = useMemo(() => formatOrderDeliveryScheduleLabel(order), [order]);
   const stripeColor = useMemo(() => orderStatusStripeColor(status, colors), [status, colors]);
+  const itemSummary = useMemo(
+    () =>
+      orderItemSummary(order, (count) =>
+        t('orders.itemSummaryMore', '+{{count}} more', { count })
+      ),
+    [order, t]
+  );
 
   const businessLabel =
-    vm.businessName ||
-    order.business?.name?.trim() ||
-    order.business_location?.name?.trim() ||
-    '';
-
-  const chipTint = stripeColor + '28';
-  const chipBorder = stripeColor + '55';
+    vm.businessName || orderBusinessLabel(order);
 
   return (
     <View style={[styles.pressable, { marginBottom: spacing.sm }]}>
@@ -79,7 +81,6 @@ function ClientOrderListRowInner({
           },
         ]}
       >
-        {/* Status stripe */}
         <View style={[styles.stripe, { backgroundColor: stripeColor }]} />
 
         <View style={styles.body}>
@@ -90,35 +91,6 @@ function ClientOrderListRowInner({
           accessibilityLabel={`${t('orders.details', 'Details')} #${order.order_number}`}
           style={({ pressed }) => [{ opacity: pressed && onPress ? 0.92 : 1 }]}
         >
-          {/* Row 1: Order number + status badge + fast-delivery badge */}
-          <View style={styles.headerRow}>
-            <Text style={[styles.orderNumber, { color: colors.text.primary }]} numberOfLines={1}>
-              #{order.order_number}
-            </Text>
-            <View style={styles.badgeRow}>
-              <StatusPill
-                compact
-                label={statusLabel}
-                backgroundColor={chipTint}
-                borderColor={chipBorder}
-                textColor={stripeColor}
-              />
-              {order.requires_fast_delivery ? (
-                <StatusPill
-                  compact
-                  icon="flash"
-                  label={t('orders.fastDelivery.title', 'Fast Delivery')}
-                  backgroundColor={colors.warning.light + '55'}
-                  borderColor={colors.warning.main + '66'}
-                  textColor={colors.warning.dark}
-                />
-              ) : null}
-            </View>
-          </View>
-
-          <ClientOrderJourneyCard order={order} variant="compact" />
-
-          {/* Row 2: Thumb + store + price */}
           <View style={styles.mainRow}>
             <View
               style={[
@@ -142,7 +114,14 @@ function ClientOrderListRowInner({
                   {businessLabel}
                 </Text>
               ) : null}
-
+              {itemSummary ? (
+                <Text style={[styles.itemSummary, { color: colors.text.secondary }]} numberOfLines={2}>
+                  {itemSummary}
+                </Text>
+              ) : null}
+              <Text style={[styles.orderNumber, { color: colors.text.secondary }]} numberOfLines={1}>
+                #{order.order_number}
+              </Text>
               {schedule ? (
                 <View style={styles.scheduleRow}>
                   <MaterialCommunityIcons name="calendar-clock" size={13} color={colors.text.secondary} />
@@ -154,6 +133,17 @@ function ClientOrderListRowInner({
             </View>
 
             <View style={styles.priceCol}>
+              {order.requires_fast_delivery ? (
+                <StatusPill
+                  compact
+                  icon="flash"
+                  label={t('orders.fastDelivery.title', 'Fast Delivery')}
+                  backgroundColor={colors.warning.light + '55'}
+                  borderColor={colors.warning.main + '66'}
+                  textColor={colors.warning.dark}
+                  style={{ marginBottom: 4 }}
+                />
+              ) : null}
               <Text style={[styles.price, { color: colors.primary.main }]}>
                 {formatCurrency(pricing.total, cur, locale)}
               </Text>
@@ -170,7 +160,8 @@ function ClientOrderListRowInner({
             </View>
           </View>
 
-          {/* Primary CTA actions */}
+          <ClientOrderJourneyCard order={order} variant="compact" />
+
           <ClientOrderRowActions
             order={order}
             onOrderMutated={onOrderMutated}
@@ -215,21 +206,9 @@ const styles = StyleSheet.create({
     padding: 12,
     gap: 8,
   },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
   orderNumber: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
+    fontSize: 12,
+    fontWeight: '500',
   },
   mainRow: {
     flexDirection: 'row',
@@ -251,16 +230,21 @@ const styles = StyleSheet.create({
   storeCol: {
     flex: 1,
     minWidth: 0,
-    gap: 4,
+    gap: 2,
   },
   storeName: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  itemSummary: {
+    fontSize: 13,
+    lineHeight: 17,
   },
   scheduleRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 4,
+    marginTop: 2,
   },
   scheduleText: {
     fontSize: 12,

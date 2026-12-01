@@ -21,6 +21,48 @@ const flaggedGoods = {
   order_items: [{ is_cooked_food: false }],
 };
 
+describe('getClientOrderJourney doorstep next copy', () => {
+  it('asks for payment then confirm receipt on unpaid pay-at-delivery', () => {
+    const journey = getClientOrderJourney(
+      order({
+        payment_timing: 'pay_at_delivery',
+        payment_status: 'pending',
+        current_status: 'out_for_delivery',
+      })
+    );
+    expect(journey.nextKey).toBe(
+      'client.orderJourney.outForDelivery.nextPayAtDelivery'
+    );
+    expect(journey.nextDefault).toMatch(/confirm receipt/i);
+  });
+
+  it('asks only for confirm receipt once the agent marked delivered', () => {
+    const journey = getClientOrderJourney(
+      order({
+        payment_timing: 'pay_at_delivery',
+        payment_status: 'paid',
+        current_status: 'awaiting_client_confirmation',
+      })
+    );
+    expect(journey.nextKey).toBe(
+      'client.orderJourney.outForDelivery.nextConfirmReceipt'
+    );
+  });
+
+  it('asks prepaid deliveries to confirm receipt, not pay again', () => {
+    const journey = getClientOrderJourney(
+      order({
+        payment_timing: 'pay_now',
+        payment_status: 'paid',
+        current_status: 'out_for_delivery',
+      })
+    );
+    expect(journey.nextKey).toBe(
+      'client.orderJourney.outForDelivery.nextConfirmReceipt'
+    );
+  });
+});
+
 describe('getClientOrderJourney flagged-location goods (pay-after)', () => {
   it('does not show a doorstep PIN for flagged delivery orders', () => {
     const journey = getClientOrderJourney(

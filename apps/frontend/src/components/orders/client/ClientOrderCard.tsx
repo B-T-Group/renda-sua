@@ -26,6 +26,31 @@ export interface ClientOrderCardProps {
   onActionComplete?: () => void;
 }
 
+function itemSummaryFromOrder(
+  order: OrderData | Record<string, unknown>,
+  moreLabel: (count: number) => string
+): string {
+  const lines = (order as OrderData).order_items ?? [];
+  if (!lines.length) return '';
+  const first = lines[0] as { item_name?: string; item?: { name?: string }; variant_name?: string };
+  const name = (first.item?.name ?? first.item_name ?? '').trim();
+  const variant = first.variant_name?.trim();
+  const label = variant ? `${name} · ${variant}` : name;
+  if (!label) return '';
+  const extra = lines.length - 1;
+  return extra > 0 ? `${label} · ${moreLabel(extra)}` : label;
+}
+
+function heroImageFromOrder(order: OrderData | Record<string, unknown>): string | null {
+  const lines = (order as OrderData).order_items ?? [];
+  for (const line of lines) {
+    const imgs = line.item?.item_images;
+    const url = imgs?.[0]?.image_url?.trim();
+    if (url) return url;
+  }
+  return null;
+}
+
 export const ClientOrderCard: React.FC<ClientOrderCardProps> = ({
   order,
   onActionComplete,
@@ -38,6 +63,14 @@ export const ClientOrderCard: React.FC<ClientOrderCardProps> = ({
     () => buildClientOrderViewModel(order as never, ctx),
     [order, ctx]
   );
+  const itemSummary = useMemo(
+    () =>
+      itemSummaryFromOrder(order, (count) =>
+        t('orders.itemSummaryMore', '+{{count}} more', { count })
+      ),
+    [order, t]
+  );
+  const heroImage = useMemo(() => heroImageFromOrder(order), [order]);
 
   return (
     <Card
@@ -51,14 +84,33 @@ export const ClientOrderCard: React.FC<ClientOrderCardProps> = ({
     >
       <CardContent sx={{ flex: 1 }}>
         <Stack spacing={1.5}>
-          <Stack
-            direction="row"
-            justifyContent="space-between"
-            alignItems="center"
-          >
-            <Typography variant="subtitle1" fontWeight={800}>
-              #{vm.orderNumber}
-            </Typography>
+          <Stack direction="row" spacing={1.5} alignItems="flex-start">
+            <Box
+              sx={{
+                width: 56,
+                height: 56,
+                borderRadius: 1,
+                bgcolor: 'action.hover',
+                overflow: 'hidden',
+                flexShrink: 0,
+                backgroundImage: heroImage ? `url(${heroImage})` : undefined,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+              }}
+            />
+            <Box sx={{ minWidth: 0, flex: 1 }}>
+              <Typography variant="subtitle1" fontWeight={800} noWrap>
+                {vm.businessName || t('orders.storeFallback', 'Store')}
+              </Typography>
+              {itemSummary ? (
+                <Typography variant="body2" color="text.secondary" noWrap>
+                  {itemSummary}
+                </Typography>
+              ) : null}
+              <Typography variant="caption" color="text.secondary">
+                #{vm.orderNumber}
+              </Typography>
+            </Box>
             <StatusBadge status={vm.status} label={vm.statusMessage} />
           </Stack>
 
@@ -79,23 +131,13 @@ export const ClientOrderCard: React.FC<ClientOrderCardProps> = ({
             </Typography>
           ) : null}
 
-          <Stack direction="row" justifyContent="space-between" alignItems="center">
-            <Typography variant="body2" color="text.secondary" noWrap>
-              {vm.businessName}
-            </Typography>
+          <Stack direction="row" justifyContent="flex-end" alignItems="center">
             <MoneyDisplay
               amount={vm.summary.total}
               currency={vm.summary.currency}
               variant="body1"
             />
           </Stack>
-
-          <Box>
-            <Typography variant="caption" color="text.secondary">
-              {t('orders.progress', 'Progress')}: {vm.progress.activeStep + 1}/
-              {vm.progress.totalSteps}
-            </Typography>
-          </Box>
 
           <OrderRatingCtas orderId={vm.orderId} orderStatus={vm.status} />
 

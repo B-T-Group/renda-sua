@@ -88,4 +88,27 @@ describe('buildClientHomeOrderCardModel', () => {
     expect(model.ctaKey).toBe('client.home.liveOrders.ctaTrack');
     expect(model.ctaDefault).toBe('Track order');
   });
+
+  it('includes store, photo, and item identity', () => {
+    const model = buildClientHomeOrderCardModel(
+      order({
+        business: { name: 'Studio' } as never,
+        order_items: [
+          {
+            id: '1',
+            quantity: 1,
+            item: {
+              name: 'Camera',
+              item_images: [{ image_type: 'main', image_url: 'https://img/c.jpg' }],
+            },
+          },
+          { id: '2', quantity: 1, item: { name: 'Bag' } },
+        ] as never,
+      })
+    );
+    expect(model.businessName).toBe('Studio');
+    expect(model.itemLabel).toBe('Camera');
+    expect(model.extraItemCount).toBe(1);
+    expect(model.heroImageUrl).toBe('https://img/c.jpg');
+  });
 });

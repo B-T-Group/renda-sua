@@ -20,6 +20,27 @@ export function orderListHeroImageUrl(order: Order): string | null {
   return null;
 }
 
+/** First line name, with "+N more" when the order has multiple lines. */
+export function orderItemSummary(order: Order, moreLabel: (count: number) => string): string {
+  const lines = order.order_items ?? [];
+  if (lines.length === 0) return '';
+  const first = lines[0];
+  const name = (first.item?.name ?? first.item_name ?? '').trim();
+  const variant = first.variant_name?.trim();
+  const label = variant ? `${name} · ${variant}` : name;
+  if (!label) return '';
+  const extra = lines.length - 1;
+  return extra > 0 ? `${label} · ${moreLabel(extra)}` : label;
+}
+
+export function orderBusinessLabel(order: Order): string {
+  return (
+    order.business?.name?.trim() ||
+    order.business_location?.name?.trim() ||
+    ''
+  );
+}
+
 /** Best image URL for a single order line (variant snapshot first, then item images). */
 export function orderItemImageUrl(item: OrderItem): string | null {
   const snap = item.variant_snapshot?.image_url?.trim();

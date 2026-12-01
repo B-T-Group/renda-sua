@@ -5101,8 +5101,8 @@
       "paymentPendingNotice": "Payment is still pending for this order. Please ensure payment is completed.",
       "pendingNotice": "You'll be notified once the store confirms your {{orderTotal}} order (they have up to 45 minutes).",
       "payAtDelivery": {
-        "pendingInfo": "You chose pay at delivery. When the agent arrives, they will send a mobile payment request. Approve it on your phone.",
-        "outForDeliveryPaymentPending": "The agent will send a payment request when they arrive. Keep your phone nearby to approve it."
+        "pendingInfo": "You chose pay at delivery. When the agent arrives, they will send a mobile payment request. Approve it on your phone, then confirm receipt in the app.",
+        "outForDeliveryPaymentPending": "The agent will send a payment request when they arrive. Approve it on your phone, then confirm receipt in the app."
       },
       "storeReadyPayAtPickup": "When you arrive, tap Pay and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
       "storeReadyCompletePaid": "When you arrive, tap Complete order so the merchant gets paid, then collect your order.",
@@ -6158,8 +6158,8 @@
       "payNowShort": "Approve the payment request right away.",
       "payNowDescription": "We’ll send a payment request to your phone now. Approve it to place your order.",
       "payAtDelivery": "Pay at delivery",
-      "payAtDeliveryShort": "The agent will send a payment request when they arrive.",
-      "payAtDeliveryDescription": "You will place the order now. When the agent arrives, they will send a mobile payment request. Approve it on your phone."
+      "payAtDeliveryShort": "The agent will send a payment request when they arrive. Then confirm receipt in the app.",
+      "payAtDeliveryDescription": "You will place the order now. When the agent arrives, they will send a mobile payment request. Approve it on your phone, then confirm receipt in the app."
     },
     "buy": "Buy",
     "confirmOrderCompletion": "Confirm Order Completion",
@@ -6703,6 +6703,11 @@
       "clientPhone": "Phone"
     },
     "inclDelivery": "incl.",
+    "itemSummaryMore": "+{{count}} more",
+    "storeFallback": "Store",
+    "clientManage": {
+      "progressLabel": "Progress"
+    },
     "viewMyOrders": "View My Orders",
     "viewOrderDetails": "View Order Details",
     "shippingLabel": {

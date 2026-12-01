@@ -4453,7 +4453,7 @@ const PlaceOrderPage: React.FC = () => {
                     <Typography variant="body2" color="text.secondary" noWrap>
                       {t(
                         'orders.paymentTiming.payAtDeliveryShort',
-                        'The agent will send a payment request when they arrive.'
+                        'The agent will send a payment request when they arrive. Then confirm receipt in the app.'
                       )}
                     </Typography>
                   </Box>
@@ -4482,7 +4482,7 @@ const PlaceOrderPage: React.FC = () => {
                   )
                 : t(
                     'orders.paymentTiming.payAtDeliveryDescription',
-                    'You will place the order now. When the agent arrives, they will send a mobile payment request. Approve it on your phone.'
+                    'You will place the order now. When the agent arrives, they will send a mobile payment request. Approve it on your phone, then confirm receipt in the app.'
                   )}
             </Typography>
           </Alert>

@@ -427,6 +427,7 @@
     "items": "articles",
     "earnings": "Vos gains",
     "details": "Détails",
+    "itemSummaryMore": "+{{count}} de plus",
     "inclDelivery": "incl.",
     "deliveryLabel": "Livraison",
     "cancelledByCustomer": "Annulée (client)",
@@ -4253,15 +4254,17 @@
         "title": "En route vers vous",
         "now": "Votre livreur a récupéré votre commande et vient vers vous.",
         "nowNamed": "{{agentName}} a récupéré votre commande et vient vers vous.",
-        "next": "À son arrivée, envoyez-lui le code PIN de livraison depuis cette application pour qu'il puisse finaliser et être payé.",
-        "nextPayAtDelivery": "À son arrivée, il enverra une demande de paiement. Gardez votre téléphone prêt pour l'approuver."
+        "next": "À son arrivée, envoyez-lui le code PIN de livraison depuis cette application pour qu’il puisse finaliser et être payé.",
+        "nextPayAtDelivery": "À son arrivée, approuvez la demande de paiement sur votre téléphone, puis confirmez la réception dans l’application.",
+        "nextConfirmReceipt": "À son arrivée, confirmez la réception dans l’application après que l’agent a marqué la commande comme livrée."
       },
       "outForDelivery": {
         "title": "Presque arrivé",
         "now": "Votre commande est en cours de livraison et arrivera bientôt.",
         "nowNamed": "{{agentName}} est en livraison et arrivera bientôt.",
-        "next": "Soyez disponible à votre adresse. À son arrivée, envoyez le code PIN de livraison depuis cette application pour qu'il puisse finaliser et être payé.",
-        "nextPayAtDelivery": "Soyez disponible à votre adresse. L'agent enverra une demande de paiement ; approuvez-la sur votre téléphone."
+        "next": "Soyez disponible à votre adresse. À son arrivée, envoyez le code PIN de livraison depuis cette application pour qu’il puisse finaliser et être payé.",
+        "nextPayAtDelivery": "Soyez disponible à votre adresse. Approuvez la demande de paiement de l’agent sur votre téléphone, puis confirmez la réception dans l’application.",
+        "nextConfirmReceipt": "Soyez disponible à votre adresse. Quand l’agent marque la livraison, confirmez la réception dans l’application."
       },
       "atDoor": {
         "title": "Le livreur est là",

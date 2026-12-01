@@ -491,6 +491,7 @@
     },
     "earnings": "Your Earnings",
     "details": "Details",
+    "itemSummaryMore": "+{{count}} more",
     "inclDelivery": "incl.",
     "deliveryLabel": "Delivery",
     "cancelledByCustomer": "Cancelled by customer",
@@ -4347,14 +4348,16 @@
         "now": "Your delivery person picked up your order and is coming to you.",
         "nowNamed": "{{agentName}} picked up your order and is coming to you.",
         "next": "When they arrive, send them the delivery PIN from this app so they can complete the delivery and get paid.",
-        "nextPayAtDelivery": "When they arrive, they will send a payment request. Keep your phone ready to approve it."
+        "nextPayAtDelivery": "When they arrive, approve the payment request on your phone, then confirm receipt in the app.",
+        "nextConfirmReceipt": "When they arrive, confirm receipt in the app after the agent marks the order delivered."
       },
       "outForDelivery": {
         "title": "Almost there",
         "now": "Your order is out for delivery and will arrive soon.",
         "nowNamed": "{{agentName}} is out for delivery and will arrive soon.",
         "next": "Be available at your address. When they arrive, send the delivery PIN from this app so they can complete the order and get paid.",
-        "nextPayAtDelivery": "Be available at your address. The agent will send a payment request; approve it on your phone."
+        "nextPayAtDelivery": "Be available at your address. Approve the agent’s payment request on your phone, then confirm receipt in the app.",
+        "nextConfirmReceipt": "Be available at your address. When the agent marks it delivered, confirm receipt in the app."
       },
       "atDoor": {
         "title": "Agent is here",

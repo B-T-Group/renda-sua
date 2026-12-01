@@ -12,7 +12,14 @@ import {
 } from '../../utils/orderPhase';
 
 /** Narrative progress for a client order. Hides raw status enums. */
-export function OrderJourneyTimeline({ order }: { order: OrderPhaseSource }) {
+export function OrderJourneyTimeline({
+  order,
+  stepsOnly = false,
+}: {
+  order: OrderPhaseSource;
+  /** When true, skip the headline (the phase banner already shows status). */
+  stepsOnly?: boolean;
+}) {
   const { t } = useTranslation();
   const input = orderToPhaseInput(order);
   const pickup = isClientJourneyPickup(input);
@@ -25,10 +32,14 @@ export function OrderJourneyTimeline({ order }: { order: OrderPhaseSource }) {
       ? t('client.journey.onTheWay', 'Your order is on the way.')
       : t(copy.key, copy.fallback);
   return (
-    <Box sx={{ mb: 2 }}>
-      <Typography variant="h3">{message}</Typography>
-      <JourneySubtitle phase={phase} fulfillment={order.fulfillment_method} />
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 1.5 }}>
+    <Box sx={{ mb: stepsOnly ? 0 : 2 }}>
+      {stepsOnly ? null : (
+        <>
+          <Typography variant="h3">{message}</Typography>
+          <JourneySubtitle phase={phase} fulfillment={order.fulfillment_method} />
+        </>
+      )}
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: stepsOnly ? 0 : 1.5 }}>
         {steps.map((step, index) => (
           <Box key={step} sx={{ flex: 1, textAlign: 'center' }}>
             <Box sx={{ width: 8, height: 8, borderRadius: '50%', mx: 'auto', bgcolor: index <= active ? 'primary.main' : 'divider' }} />
