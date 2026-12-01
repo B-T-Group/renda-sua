@@ -131,7 +131,7 @@ describe('AI cleanup failure refunds', () => {
         url: 'https://example.com/clean.jpg',
         key: 'clean',
         provider: 'openai',
-        model: 'gpt-image-1.5',
+        model: 'gpt-image-2',
       })
       .mockRejectedValueOnce(new Error('model down'));
     hasura.executeMutation.mockResolvedValue({});

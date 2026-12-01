@@ -45,7 +45,7 @@ export interface CleanupProductImageInput {
   imageBase64?: string;
   mimeType?: string;
   issues?: CleanupProductImageIssue[];
-  /** OpenAI Images model override (e.g. gpt-image-1.5). */
+  /** OpenAI Images model override (e.g. gpt-image-2). */
   model?: string;
 }
 
@@ -369,7 +369,7 @@ export class AiService {
 
   private catalogArtworkBody(prompt: string): Record<string, unknown> {
     return {
-      model: 'gpt-image-1.5',
+      model: 'gpt-image-2',
       prompt,
       n: 1,
       size: '1024x1024',
@@ -389,7 +389,7 @@ export class AiService {
     form.append('image', buffer, { filename, contentType: mimeType });
     form.append(
       'model',
-      model?.trim() || 'gpt-image-1.5'
+      model?.trim() || 'gpt-image-2'
     );
     form.append('prompt', prompt);
     form.append('n', '1');
