@@ -201,6 +201,23 @@ describe('InventoryItemsService.buildInventoryCatalogWhere', () => {
       '"business_location":{"address":{"country":{"_neq":"CD"}}}'
     );
     expect(hasCountryEq(json, 'CD')).toBe(false);
+    expect(json).not.toContain('is_cooked_food');
+    expect(json).not.toContain(FOOD_CATEGORY_NAME);
+  });
+
+  it('keeps a shop search on local non-food goods', async () => {
+    const { buildWhere, whereJson } = createService();
+    const built = await buildWhere({
+      country_code: 'CA',
+      searchTextQuery: 'phone',
+    });
+
+    expect(built).toHaveProperty('where');
+    const json = whereJson(built as { where: Record<string, unknown> });
+    expect(json).toContain('"export_available":{"_eq":false}');
+    expect(json).toContain('"is_cooked_food":{"_eq":true}');
+    expect(json).toContain(`"name":{"_eq":"${FOOD_CATEGORY_NAME}"}`);
+    expect(json).not.toContain('"export_markets"');
   });
 
   it('searches export listings when the viewer market has no local delivery', async () => {
@@ -652,6 +669,8 @@ describe('InventoryItemsService food catalog helpers', () => {
       (built as { where: Record<string, unknown> }).where
     );
     expect(json).toContain(`"name":{"_eq":"${FOOD_CATEGORY_NAME}"}`);
+    expect(json).toContain('"export_available":{"_eq":false}');
+    expect(json).not.toContain('"is_cooked_food"');
   });
 
   it('excludes cooked food from the shop catalog when food_only is off', async () => {
@@ -679,6 +698,40 @@ describe('InventoryItemsService food catalog helpers', () => {
 
     expect(json).toContain('"_not"');
     expect(json).toContain('"export_available":{"_eq":false}');
+    expect(json).not.toContain('"country":{"_eq":"CA"}');
+  });
+
+  it('keeps meals on a public food store and still drops exports', async () => {
+    const { buildWhere } = createService();
+    const built = await buildWhere({
+      business_location_id: 'loc-1',
+      country_code: 'CA',
+      food_only: true,
+    });
+    const json = JSON.stringify(
+      (built as { where: Record<string, unknown> }).where
+    );
+
+    expect(json).toContain('"export_available":{"_eq":false}');
+    expect(json).toContain(`"name":{"_eq":"${FOOD_CATEGORY_NAME}"}`);
+    expect(json).not.toContain('"is_cooked_food"');
+    expect(json).not.toContain('"country":{"_eq":"CA"}');
+  });
+
+  it('leaves meals and exports on an owner preview of their store', async () => {
+    const { buildWhere } = createService();
+    const built = await buildWhere({
+      ownerPreview: true,
+      business_location_id: 'loc-1',
+      country_code: 'CA',
+    });
+    const json = JSON.stringify(
+      (built as { where: Record<string, unknown> }).where
+    );
+
+    expect(json).not.toContain('export_available');
+    expect(json).not.toContain('is_cooked_food');
+    expect(json).not.toContain(FOOD_CATEGORY_NAME);
     expect(json).not.toContain('"country":{"_eq":"CA"}');
   });
 
