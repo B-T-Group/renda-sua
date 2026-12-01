@@ -7781,10 +7781,13 @@
       }
     },
     "bookingDetail": {
+      "yourDates": "Your dates",
+      "total": "Total",
+      "paid": "Paid",
       "paymentPendingTitle": "Waiting for payment",
       "stickyTotal": "Total",
-      "paymentPendingStripe": "Complete card payment in Stripe Checkout to confirm this reservation. Use Retry payment if you closed the checkout page.",
-      "paymentPendingMomo": "Approve the mobile money payment request on your phone to confirm this reservation. Use Retry payment if you did not receive it.",
+      "paymentPendingStripe": "Complete card payment in Stripe Checkout to confirm this reservation. Use Complete payment if you closed the checkout page.",
+      "paymentPendingMomo": "Approve the mobile money payment request on your phone to confirm this reservation. Use Complete payment if you did not receive it.",
       "retryPayment": "Retry payment",
       "retryPaymentSuccess": "Payment request sent. Complete payment to confirm your booking.",
       "retryPaymentError": "Could not retry payment",

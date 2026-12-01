@@ -7504,10 +7504,13 @@
       }
     },
     "bookingDetail": {
+      "yourDates": "Vos dates",
+      "total": "Total",
+      "paid": "Payé",
       "paymentPendingTitle": "En attente de paiement",
       "stickyTotal": "Total",
-      "paymentPendingStripe": "Finalisez le paiement par carte sur Stripe Checkout pour confirmer cette réservation. Utilisez Réessayer le paiement si vous avez fermé la page de paiement.",
-      "paymentPendingMomo": "Approuvez la demande de paiement mobile money sur votre téléphone pour confirmer cette réservation. Utilisez Réessayer le paiement si vous ne l’avez pas reçue.",
+      "paymentPendingStripe": "Finalisez le paiement par carte sur Stripe Checkout pour confirmer cette réservation. Utilisez Finaliser le paiement si vous avez fermé la page de paiement.",
+      "paymentPendingMomo": "Approuvez la demande de paiement mobile money sur votre téléphone pour confirmer cette réservation. Utilisez Finaliser le paiement si vous ne l’avez pas reçue.",
       "retryPayment": "Réessayer le paiement",
       "retryPaymentSuccess": "Demande de paiement envoyée. Finalisez le paiement pour confirmer votre réservation.",
       "retryPaymentError": "Impossible de relancer le paiement",

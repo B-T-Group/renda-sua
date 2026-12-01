@@ -235,6 +235,28 @@ export function bookingDetailStatusLabelKey(
   return resolveBookingPhase(status).labelKey;
 }
 
+/**
+ * Period and amount headings on the buyer booking detail, by stage.
+ * Offer to pay: request wording. Booked: "Your dates" / "Total". Paid: "Paid".
+ * Keep in sync with apps/frontend/src/utils/rentalPhase.ts
+ */
+export function bookingDetailFactLabels(
+  status: string,
+  paymentStatus?: string | null
+): { periodKey: string; amountKey: string } {
+  if (status === 'proposed') {
+    return {
+      periodKey: 'rentals.clientRequests.requestedPeriod',
+      amountKey: 'rentals.clientRequests.quotedTotal',
+    };
+  }
+  const paid = paymentStatus === 'paid' || paymentStatus === 'authorized';
+  return {
+    periodKey: 'rentals.bookingDetail.yourDates',
+    amountKey: paid ? 'rentals.bookingDetail.paid' : 'rentals.bookingDetail.total',
+  };
+}
+
 export function bookingDetailStepLabelKey(status: string, role: RentalPhaseRole = 'client'): string {
   if (status === REPORT_REVIEW_STEP && role === 'business') {
     return 'rentalInspection.phase.waitingRenter';

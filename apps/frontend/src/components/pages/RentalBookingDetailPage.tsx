@@ -81,6 +81,7 @@ import { startErrorMessage } from '../../utils/rentals/startErrors';
 import { ReportedReturnTimingChip, ReturnGraceNotice } from '../rentals/ReturnGraceNotice';
 import {
   REPORT_REVIEW_STEP,
+  bookingDetailFactLabels,
   bookingDetailStatusLabelKey,
   bookingDetailStepLabelKey,
   bookingDetailTimeline,
@@ -540,6 +541,7 @@ const RentalBookingDetailPage: React.FC = () => {
     detailStatusKey,
     DETAIL_STATUS_DEFAULTS[detailStatusKey] ?? status
   );
+  const factLabels = factLabelsFor(isClient, status, booking.payment_status);
   const formatDetailMoney = (amount: number) => {
     const currency = booking.currency || 'XAF';
     if (currency.toUpperCase() === 'CAD') return formatConfirmationMoney(amount, 'CAD', i18n.language);
@@ -808,6 +810,7 @@ const RentalBookingDetailPage: React.FC = () => {
               bookingStatus={status}
               chipLabel={detailStatusLabel}
               role={isBusiness ? 'business' : 'client'}
+              hideChip={!isBusiness}
               nextStepKey={
                 inspection.enrolled && (status === 'reserved' || status === 'confirmed')
                   ? isBusiness
@@ -821,11 +824,11 @@ const RentalBookingDetailPage: React.FC = () => {
                     {isStripePending
                       ? t(
                           'rentals.bookingDetail.paymentPendingStripe',
-                          'Complete card payment in Stripe Checkout to confirm this reservation. Use Retry payment if you closed the checkout page.'
+                          'Complete card payment in Stripe Checkout to confirm this reservation. Use Complete payment if you closed the checkout page.'
                         )
                       : t(
                           'rentals.bookingDetail.paymentPendingMomo',
-                          'Approve the mobile money payment request on your phone to confirm this reservation. Use Retry payment if you did not receive it.'
+                          'Approve the mobile money payment request on your phone to confirm this reservation. Use Complete payment if you did not receive it.'
                         )}
                   </Typography>
                 ) : showCollect && inspection.enrolled && unpaidCancelMinutesLeft(booking.reserved_cancel_after) != null ? (
@@ -1185,7 +1188,7 @@ const RentalBookingDetailPage: React.FC = () => {
                   </Box>
                   <Box sx={{ flex: 1 }}>
                     <Typography variant="caption" color="text.secondary">
-                      {t('rentals.clientRequests.bookConfirmLabelPeriod', 'Rental period')}
+                      {t(factLabels.periodKey, factLabels.periodDefault)}
                     </Typography>
                     <Stack spacing={0.35} sx={{ mt: 0.5 }}>
                       {(periodLines.length ? periodLines : ['—']).map((line, idx) => (
@@ -1208,6 +1211,7 @@ const RentalBookingDetailPage: React.FC = () => {
                   }}
                 >
                   <SummaryMoney
+                    amountLabel={t(factLabels.amountKey, factLabels.amountDefault)}
                     presentation={presentation}
                     business={Boolean(isBusiness)}
                     total={formatDetailMoney(Number(booking.total_amount) || 0)}
@@ -1534,7 +1538,33 @@ function renterEmail(booking: RentalBookingDetail): string {
   return booking.client?.user?.email?.trim() ?? '';
 }
 
+const FACT_LABEL_DEFAULTS: Record<string, string> = {
+  'rentals.clientRequests.requestedPeriod': 'Requested period',
+  'rentals.clientRequests.quotedTotal': 'Quoted total',
+  'rentals.clientRequests.bookConfirmLabelPeriod': 'Rental period',
+  'rentals.clientRequests.bookConfirmLabelTotal': 'Quoted total',
+  'rentals.bookingDetail.yourDates': 'Your dates',
+  'rentals.bookingDetail.total': 'Total',
+  'rentals.bookingDetail.paid': 'Paid',
+};
+
+/** Buyers get stage-aware headings; the business keeps the book-confirm wording. */
+function factLabelsFor(isClient: boolean, status: string, paymentStatus?: string | null) {
+  const keys = isClient
+    ? bookingDetailFactLabels(status, paymentStatus)
+    : {
+        periodKey: 'rentals.clientRequests.bookConfirmLabelPeriod',
+        amountKey: 'rentals.clientRequests.bookConfirmLabelTotal',
+      };
+  return {
+    ...keys,
+    periodDefault: FACT_LABEL_DEFAULTS[keys.periodKey],
+    amountDefault: FACT_LABEL_DEFAULTS[keys.amountKey],
+  };
+}
+
 function SummaryMoney(props: {
+  amountLabel: string;
   presentation: HoldPresentation;
   business: boolean;
   total: string;
@@ -1547,7 +1577,7 @@ function SummaryMoney(props: {
   if (props.presentation.mode === 'split') {
     return <HeldWithParts business={props.business} held={props.held} total={props.total} deposit={props.deposit} />;
   }
-  return <QuotedTotal total={props.total} />;
+  return <QuotedTotal label={props.amountLabel} total={props.total} />;
 }
 
 function HeldSentence({ business, held }: { business: boolean; held: string }) {
@@ -1577,12 +1607,11 @@ function HeldWithParts(props: { business: boolean; held: string; total: string; 
   );
 }
 
-function QuotedTotal({ total }: { total: string }) {
-  const { t } = useTranslation();
+function QuotedTotal({ label, total }: { label: string; total: string }) {
   return (
     <>
       <Typography variant="caption" color="text.secondary" display="block">
-        {t('rentals.clientRequests.bookConfirmLabelTotal', 'Quoted total')}
+        {label}
       </Typography>
       <Typography variant="h5" fontWeight={900} color="success.dark">{total}</Typography>
     </>

@@ -69,6 +69,8 @@ interface Props {
   nextStepKey?: string;
   /** Optional primary action rendered under the banner */
   action?: React.ReactNode;
+  /** Hide the status chip when the page already shows the status elsewhere. */
+  hideChip?: boolean;
 }
 
 export const RentalPhaseBanner: React.FC<Props> = ({
@@ -78,6 +80,7 @@ export const RentalPhaseBanner: React.FC<Props> = ({
   chipLabel,
   nextStepKey,
   action,
+  hideChip,
 }) => {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -104,13 +107,15 @@ export const RentalPhaseBanner: React.FC<Props> = ({
       }}
     >
       <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-        <Chip
-          size="small"
-          label={chipLabel || t(info.labelKey, PHASE_DEFAULTS[info.labelKey] ?? info.phase)}
-          color={tone ? undefined : 'info'}
-          variant="outlined"
-          sx={{ fontWeight: 700, ...(tone === 'waiting' ? WAITING_CHIP : {}), ...(tone === 'review' ? REVIEW_CHIP : {}) }}
-        />
+        {hideChip ? null : (
+          <Chip
+            size="small"
+            label={chipLabel || t(info.labelKey, PHASE_DEFAULTS[info.labelKey] ?? info.phase)}
+            color={tone ? undefined : 'info'}
+            variant="outlined"
+            sx={{ fontWeight: 700, ...(tone === 'waiting' ? WAITING_CHIP : {}), ...(tone === 'review' ? REVIEW_CHIP : {}) }}
+          />
+        )}
         <Typography variant="caption" color="info.main" fontWeight={700}>
           {t('rentals.nextStep.label', 'Next step')}
         </Typography>

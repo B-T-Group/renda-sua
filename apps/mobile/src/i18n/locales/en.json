@@ -4246,7 +4246,7 @@
       "pinLoadFailed": "Could not load start PIN. Try again.",
       "paymentInitiated": "Payment request sent. Confirm on your phone if prompted.",
       "paymentConfirmed": "Payment confirmed",
-      "waitingPaymentStripe": "Complete card payment to confirm this reservation. Use Retry payment if you closed the payment sheet.",
+      "waitingPaymentStripe": "Complete card payment to confirm this reservation. Use Complete payment if you closed the payment sheet.",
       "paymentCancelled": "Payment cancelled. You can retry from the booking.",
       "paymentFailed": "Payment failed. You can retry from the booking.",
       "paymentPendingStripe": "Complete card payment to confirm your booking.",
@@ -6889,6 +6889,9 @@
     "returnOvertimeHint": "This return time is after the booked end — overtime may be charged.",
     "listPayAtPickup": "Pay at pickup",
     "bookingDetail": {
+      "yourDates": "Your dates",
+      "total": "Total",
+      "paid": "Paid",
       "securityDeposit": "Security deposit",
       "heldOnCard": "{{amount}} held on your card.",
       "heldOnRenterCard": "{{amount}} held on the renter's card",

@@ -4153,7 +4153,7 @@
       "pinLoadFailed": "Impossible de charger le code PIN. Réessayez.",
       "paymentInitiated": "Demande de paiement envoyée. Confirmez sur votre téléphone si demandé.",
       "paymentConfirmed": "Paiement confirmé",
-      "waitingPaymentStripe": "Finalisez le paiement par carte pour confirmer cette réservation. Utilisez Réessayer le paiement si vous avez fermé la feuille de paiement.",
+      "waitingPaymentStripe": "Finalisez le paiement par carte pour confirmer cette réservation. Utilisez Finaliser le paiement si vous avez fermé la feuille de paiement.",
       "paymentCancelled": "Paiement annulé. Vous pouvez réessayer depuis la réservation.",
       "paymentFailed": "Échec du paiement. Vous pouvez réessayer depuis la réservation.",
       "paymentPendingStripe": "Finalisez le paiement par carte pour confirmer votre réservation.",
@@ -6825,6 +6825,9 @@
     "returnOvertimeHint": "Cette heure de retour est après la fin prévue — des heures supplémentaires peuvent être facturées.",
     "listPayAtPickup": "Payer au retrait",
     "bookingDetail": {
+      "yourDates": "Vos dates",
+      "total": "Total",
+      "paid": "Payé",
       "securityDeposit": "Caution",
       "heldOnCard": "{{amount}} retenus sur votre carte.",
       "heldOnRenterCard": "{{amount}} retenus sur la carte du locataire",
