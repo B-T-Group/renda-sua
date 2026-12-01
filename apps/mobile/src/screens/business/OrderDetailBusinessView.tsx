@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ComponentProps } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -37,6 +37,31 @@ import { isCarrierShipping } from '../../utils/fulfillmentMethod';
 import { recipientContact } from '../../orders/model/helpers';
 import { orderToPhaseInput, resolveOrderPhase } from '../../utils/orderPhase';
 import { OrderClientSummaryCard } from '../shared/orderDetail/OrderClientSummaryCard';
+
+function ContactLinkRow({
+  icon,
+  value,
+  href,
+  color,
+}: {
+  icon: ComponentProps<typeof MaterialCommunityIcons>['name'];
+  value: string;
+  href: string;
+  color: string;
+}) {
+  return (
+    <Pressable
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 }}
+      onPress={() => void Linking.openURL(href)}
+      accessibilityRole="link"
+    >
+      <MaterialCommunityIcons name={icon} size={16} color={color} />
+      <Text style={{ color, flex: 1 }} numberOfLines={2}>
+        {value}
+      </Text>
+    </Pressable>
+  );
+}
 
 type OrderDetailParams = {
   orderId: string;
@@ -112,9 +137,11 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
 
   const clientName = [order.client?.user?.first_name, order.client?.user?.last_name].filter(Boolean).join(' ');
   const clientPhone = order.client?.user?.phone_number;
+  const clientEmail = order.client?.user?.email?.trim() || null;
   const recipient = recipientContact(order);
   const agentLabel = businessOrderAgentLabel(order);
   const agentPhone = order.assigned_agent?.user?.phone_number;
+  const agentEmail = order.assigned_agent?.user?.email?.trim() || null;
   const isPickup = isStorePickupOrder(order);
   const isShipping = isCarrierShipping(order.fulfillment_method);
   const phaseInfo = resolveOrderPhase(orderToPhaseInput(order), 'business');
@@ -224,21 +251,21 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
                 label={t('common.name', 'Name')}
                 value={clientName || '—'}
               />
-              {order.client?.user?.email ? (
-                <InfoRow
+              {clientEmail ? (
+                <ContactLinkRow
                   icon="email-outline"
-                  label={t('common.email', 'Email')}
-                  value={order.client.user.email}
+                  value={clientEmail}
+                  href={`mailto:${clientEmail}`}
+                  color={colors.primary.main}
                 />
               ) : null}
               {clientPhone ? (
-                <Pressable
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: spacing.xs }}
-                  onPress={() => void Linking.openURL(`tel:${clientPhone}`)}
-                >
-                  <MaterialCommunityIcons name="phone" size={16} color={colors.primary.main} />
-                  <Text style={{ color: colors.primary.main }}>{clientPhone}</Text>
-                </Pressable>
+                <ContactLinkRow
+                  icon="phone"
+                  value={clientPhone}
+                  href={`tel:${clientPhone}`}
+                  color={colors.primary.main}
+                />
               ) : null}
             </SectionCard>
 
@@ -290,14 +317,21 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
                   label={t('common.name', 'Name')}
                   value={agentLabel ?? t('business.orders.card.unassignedAgent', 'Not assigned yet')}
                 />
+                {agentEmail ? (
+                  <ContactLinkRow
+                    icon="email-outline"
+                    value={agentEmail}
+                    href={`mailto:${agentEmail}`}
+                    color={colors.primary.main}
+                  />
+                ) : null}
                 {agentPhone ? (
-                  <Pressable
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: spacing.xs }}
-                    onPress={() => void Linking.openURL(`tel:${agentPhone}`)}
-                  >
-                    <MaterialCommunityIcons name="phone" size={16} color={colors.primary.main} />
-                    <Text style={{ color: colors.primary.main }}>{agentPhone}</Text>
-                  </Pressable>
+                  <ContactLinkRow
+                    icon="phone"
+                    value={agentPhone}
+                    href={`tel:${agentPhone}`}
+                    color={colors.primary.main}
+                  />
                 ) : null}
               </SectionCard>
             ) : null}
