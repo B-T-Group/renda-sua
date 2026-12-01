@@ -33,4 +33,29 @@ describe('resolveProductCardHint', () => {
       id: 'check_availability',
     });
   });
+
+  it('puts opening soon before low stock when food-open is suppressed', () => {
+    expect(
+      resolveProductCardHint({
+        includeFoodOpen: false,
+        openingSoon: true,
+        quantity: 2,
+        used: true,
+        hasDeal: true,
+        hasStrikethroughDeal: true,
+      })
+    ).toEqual({ id: 'opening_soon' });
+  });
+
+  it('skips deal when strikethrough already shows it, then can show used', () => {
+    expect(
+      resolveProductCardHint({
+        includeFoodOpen: false,
+        quantity: 12,
+        hasDeal: true,
+        hasStrikethroughDeal: true,
+        used: true,
+      })
+    ).toEqual({ id: 'used' });
+  });
 });

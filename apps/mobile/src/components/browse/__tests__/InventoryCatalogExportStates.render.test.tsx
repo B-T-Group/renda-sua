@@ -67,12 +67,12 @@ const card = async () =>
   );
 
 describe('export item card / tile', () => {
-  it('destination viewer: badge, price on request, destinations, I’m interested, no Buy or cart', async () => {
+  it('destination viewer: badge, price on request, I’m interested, no Buy or cart', async () => {
     mockMarket = 'CM';
     await card();
     expect(screen.getByText('Export only')).toBeTruthy();
     expect(screen.getAllByText('Price on request').length).toBeGreaterThan(0);
-    expect(screen.getByText('CM · GA')).toBeTruthy();
+    expect(screen.queryByText('CM · GA')).toBeNull();
     expect(screen.getByText('I’m interested')).toBeTruthy();
     expect(screen.queryByText('Buy')).toBeNull();
     expect(screen.queryByLabelText('Add to cart')).toBeNull();

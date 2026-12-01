@@ -21,4 +21,26 @@ describe('resolveProductCardHint', () => {
     expect(resolveProductCardHint({ quantity: 6, hasDeal: true })).toEqual({ id: 'deal' });
     expect(resolveProductCardHint({ quantity: null, fulfillmentHint: '' })).toBeNull();
   });
+
+  it('puts opening soon before used when food-open is suppressed', () => {
+    expect(
+      resolveProductCardHint({
+        includeFoodOpen: false,
+        openingSoon: true,
+        used: true,
+        quantity: 8,
+      })
+    ).toEqual({ id: 'opening_soon' });
+  });
+
+  it('skips deal when strikethrough already shows it', () => {
+    expect(
+      resolveProductCardHint({
+        includeFoodOpen: false,
+        hasDeal: true,
+        hasStrikethroughDeal: true,
+        quantity: 10,
+      })
+    ).toBeNull();
+  });
 });
