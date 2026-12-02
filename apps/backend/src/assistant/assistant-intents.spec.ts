@@ -60,6 +60,9 @@ describe('assistant intents', () => {
     'How do I become a delivery agent?',
     'Je veux devenir un agent',
     'What is the agent referral network?',
+    'What are the advantages of being an agent?',
+    'Why become a delivery agent?',
+    'Quels sont les avantages d’être agent ?',
   ])('routes agent question %s to agent_faq', (text) => {
     expect(staticKnowledgeTopic(text)).toBe('agent_faq');
   });
@@ -112,14 +115,18 @@ describe('assistant intents', () => {
     const fr = getKnowledgeSection({ topic: 'seller_faq', locale: 'fr' });
     expect(en).toMatch(/no monthly fee/);
     expect(en).toMatch(/Cameroon and Gabon/);
-    expect(en).toMatch(/0% item commission on the first 15 sales, then 7%/);
+    expect(en).toMatch(
+      /0% item commission on the first 15 sales, then the plan rate \(7% on Standard\)/
+    );
     expect(en).toMatch(/not taken out of the 7%/);
     expect(en).toMatch(/paid when the courier picks up the order/);
     expect(en).toMatch(/paid when the customer confirms collection/);
     expect(en).toMatch(/Mobile Money/);
     expect(fr).toMatch(/pas de frais mensuels/);
     expect(fr).toMatch(/Au Cameroun et au Gabon/);
-    expect(fr).toMatch(/0 % de commission sur les 15 premières ventes, puis 7 %/);
+    expect(fr).toMatch(
+      /0 % de commission sur les 15 premières ventes, puis le taux du forfait \(7 % en Standard\)/
+    );
     expect(fr).toMatch(/ne sont pas déduits des 7 %/);
     expect(fr).toMatch(/payé dès que le livreur récupère/);
     expect(fr).toMatch(/payé dès que le client confirme le retrait/);
@@ -284,9 +291,11 @@ describe('assistant intents', () => {
     expect(en).toMatch(/7,500 XAF/);
     expect(en).toMatch(/Boutique Marie/);
     expect(en).toMatch(/become-a-delivery-agent/);
+    expect(en).toMatch(/advantages of being an agent/);
     expect(fr).toMatch(/80 % des frais de base/);
     expect(fr).toMatch(/7 500 XAF/);
     expect(fr).toMatch(/Boutique Marie/);
+    expect(fr).toMatch(/avantages d'être agent/);
     expect(fr).not.toEqual(en);
   });
 
@@ -296,7 +305,9 @@ describe('assistant intents', () => {
     expect(en).toMatch(/Enterprise \/ larger merchants/);
     expect(en).toMatch(/first name, last name, and email/);
     expect(en).toMatch(/Stripe Connect/);
+    expect(en).toMatch(/always share https:\/\/www\.rendasua\.com\/for-business/);
     expect(fr).toMatch(/Entreprise \/ grands commerces/);
     expect(fr).toMatch(/prénom, nom et e-mail/);
+    expect(fr).toMatch(/partagez toujours https:\/\/www\.rendasua\.com\/for-business/);
   });
 });
