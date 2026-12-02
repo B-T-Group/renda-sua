@@ -3,6 +3,8 @@
  * Intentionally small — avoids native markdown deps on Expo.
  */
 
+import { autolinkPlainText } from './assistantChatLinks';
+
 export type AssistantMdInline =
   | { type: 'text'; text: string }
   | { type: 'bold'; text: string }
@@ -15,6 +17,20 @@ export type AssistantMdBlock =
 
 const INLINE_RE = /(\[([^\]]+)\]\(([^)]+)\)|\*\*[^*]+\*\*|\*[^*]+\*|_[^_]+_)/g;
 
+function expandAutolinks(parts: AssistantMdInline[]): AssistantMdInline[] {
+  const out: AssistantMdInline[] = [];
+  for (const part of parts) {
+    if (part.type !== 'text') {
+      out.push(part);
+      continue;
+    }
+    for (const piece of autolinkPlainText(part.text)) {
+      out.push(piece);
+    }
+  }
+  return out.length ? out : parts;
+}
+
 export function parseAssistantInline(text: string): AssistantMdInline[] {
   if (!text) return [];
   const parts: AssistantMdInline[] = [];
@@ -25,8 +41,7 @@ export function parseAssistantInline(text: string): AssistantMdInline[] {
       parts.push({ type: 'text', text: text.slice(last, index) });
     }
     const token = match[0];
-    
-    // Check for [text](url) link
+
     if (token.startsWith('[')) {
       const linkText = match[2];
       const url = match[3];
@@ -50,7 +65,7 @@ export function parseAssistantInline(text: string): AssistantMdInline[] {
   if (last < text.length) {
     parts.push({ type: 'text', text: text.slice(last) });
   }
-  return parts.length ? parts : [{ type: 'text', text }];
+  return expandAutolinks(parts.length ? parts : [{ type: 'text', text }]);
 }
 
 export function parseAssistantMarkdown(source: string): AssistantMdBlock[] {

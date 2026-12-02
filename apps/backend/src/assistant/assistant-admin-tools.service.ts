@@ -377,22 +377,22 @@ function marketsTool(): Tool {
   };
 }
 
+function aggregateCount(name: string, filter: string): string {
+  const args = filter ? `(${filter})` : '';
+  return `${name}${args} { aggregate { count } }`;
+}
+
 function buildTotalsQuery(hasCountry: boolean): string {
   const countryVar = hasCountry ? '($country: String!)' : '';
-  const businessFilter = hasCountry
-    ? 'where: { business_addresses: { address: { country: { _eq: $country }, status: { _eq: active } } } }'
-    : '';
-  const clientFilter = hasCountry
-    ? 'where: { client_addresses: { address: { country: { _eq: $country }, status: { _eq: active } } } }'
-    : '';
-  const agentFilter = hasCountry
-    ? 'where: { agent_addresses: { address: { country: { _eq: $country }, status: { _eq: active } } } }'
-    : '';
+  const address = 'address: { country: { _eq: $country }, status: { _eq: active } }';
+  const businessFilter = hasCountry ? `where: { business_addresses: { ${address} } }` : '';
+  const clientFilter = hasCountry ? `where: { client_addresses: { ${address} } }` : '';
+  const agentFilter = hasCountry ? `where: { agent_addresses: { ${address} } }` : '';
   return `
     query AssistantAdminTotals${countryVar} {
-      businesses_aggregate(${businessFilter}) { aggregate { count } }
-      clients_aggregate(${clientFilter}) { aggregate { count } }
-      agents_aggregate(${agentFilter}) { aggregate { count } }
+      ${aggregateCount('businesses_aggregate', businessFilter)}
+      ${aggregateCount('clients_aggregate', clientFilter)}
+      ${aggregateCount('agents_aggregate', agentFilter)}
     }
   `;
 }
