@@ -1,4 +1,5 @@
-import { Platform } from 'react-native';
+import { useCallback, useRef, useState, type RefObject } from 'react';
+import { Platform, type View } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -20,4 +21,31 @@ export function useKeyboardVerticalOffset(extra = 0): number {
     return headerHeight + insets.top + extra;
   }
   return extra;
+}
+
+type MeasuredKeyboardOffset = {
+  offset: number;
+  rootRef: RefObject<View | null>;
+  onRootLayout: () => void;
+};
+
+/**
+ * KeyboardAvoidingView offset from the view's real window Y.
+ * Needed when chrome sits above the stack (e.g. agent status bar) and
+ * SafeAreaInsetsContext zeros top — headerHeight alone under-avoids.
+ */
+export function useMeasuredKeyboardOffset(extra = 0): MeasuredKeyboardOffset {
+  const headerHeight = useHeaderHeight();
+  const rootRef = useRef<View>(null);
+  const [measured, setMeasured] = useState<number | null>(null);
+
+  const onRootLayout = useCallback(() => {
+    rootRef.current?.measureInWindow((_x, y) => {
+      if (typeof y === 'number' && y >= 0) setMeasured(Math.round(y));
+    });
+  }, []);
+
+  const base = measured ?? headerHeight;
+  const offset = Platform.OS === 'ios' ? base + extra : extra;
+  return { offset, rootRef, onRootLayout };
 }

@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useHeaderHeight } from '@react-navigation/elements';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -22,13 +21,17 @@ import { AppTextInput } from '@/components/common/AppTextInput';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useStore } from '@/stores/RootStore';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
+import { useMeasuredKeyboardOffset } from '@/hooks/useKeyboardVerticalOffset';
 import { spacing, borderRadius } from '@/theme/spacing';
 import { motionDuration } from '@/theme/motion';
 import { postAssistantChat, type AssistantMarketContext } from '@/services/assistantApi';
 import type { AssistantMessage } from '@/stores/AssistantStore';
 import { RendaCharacter } from '@/components/assistant/renda/RendaCharacter';
 import { StageDisc } from '@/components/assistant/renda/rendaCharacterLayers';
-import { useInteractionSettled } from '@/components/assistant/launcher/launcherHooks';
+import {
+  useInteractionSettled,
+  useKeyboardOpen,
+} from '@/components/assistant/launcher/launcherHooks';
 import { assistantViewer, canSeeRendaCharacter } from '@/utils/assistantLauncher';
 import type { AssistantContext } from '@/utils/assistantChips';
 import { assistantChipPersona, getContextualChips, buildChipMessage } from '@/utils/assistantChips';
@@ -436,7 +439,8 @@ const AssistantChatScreen = observer(function AssistantChatScreen({
   const { t, i18n } = useTranslation();
   const { colors, typography } = useTheme();
   const insets = useSafeAreaInsets();
-  const headerHeight = useHeaderHeight();
+  const { offset: keyboardOffset, rootRef, onRootLayout } = useMeasuredKeyboardOffset();
+  const keyboardOpen = useKeyboardOpen();
   const store = useStore();
   const { assistant, auth, market, persona } = store;
   const { assistantCharacter } = store;
@@ -781,9 +785,11 @@ const AssistantChatScreen = observer(function AssistantChatScreen({
   return (
     <>
       <KeyboardAvoidingView
+        ref={rootRef}
+        onLayout={onRootLayout}
         style={[styles.root, { backgroundColor: colors.pageBackground }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={headerHeight}
+        keyboardVerticalOffset={keyboardOffset}
       >
       <FlatList
         ref={listRef}
@@ -791,6 +797,8 @@ const AssistantChatScreen = observer(function AssistantChatScreen({
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
         renderItem={renderItem}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
         ListEmptyComponent={<EmptyState onPick={(text) => void onSend(text)} context={context} />}
         ListFooterComponent={
           assistant.isSending ? (
@@ -887,7 +895,9 @@ const AssistantChatScreen = observer(function AssistantChatScreen({
           styles.composer,
           {
             borderTopColor: colors.divider,
-            paddingBottom: Math.max(insets.bottom, 10),
+            // Drop home-indicator padding while the keyboard is open so the
+            // composer sits flush above it (KAV already lifts the whole block).
+            paddingBottom: keyboardOpen ? 10 : Math.max(insets.bottom, 10),
           },
         ]}
       >
