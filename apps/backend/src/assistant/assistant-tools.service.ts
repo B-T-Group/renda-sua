@@ -11,6 +11,7 @@ import {
 } from './knowledge';
 import { formatPrice } from './assistant-cards';
 import { AssistantAccountToolsService } from './assistant-account-tools.service';
+import { AssistantAdminToolsService } from './assistant-admin-tools.service';
 import { AssistantAgentToolsService } from './assistant-agent-tools.service';
 import { AssistantBusinessToolsService } from './assistant-business-tools.service';
 import { AssistantClientToolsService } from './assistant-client-tools.service';
@@ -47,6 +48,7 @@ export class AssistantToolsService {
   private readonly clientTools: AssistantClientToolsService;
   private readonly agentTools: AssistantAgentToolsService;
   private readonly businessTools: AssistantBusinessToolsService;
+  private readonly adminTools: AssistantAdminToolsService;
 
   constructor(
     hasura: HasuraSystemService,
@@ -59,6 +61,7 @@ export class AssistantToolsService {
     this.clientTools = new AssistantClientToolsService(hasura);
     this.agentTools = new AssistantAgentToolsService(hasura);
     this.businessTools = new AssistantBusinessToolsService(hasura);
+    this.adminTools = new AssistantAdminToolsService(hasura);
   }
 
   async getToolConfig(
@@ -85,6 +88,7 @@ export class AssistantToolsService {
       tools.push(...this.clientTools.tools(identity));
       tools.push(...this.agentTools.tools(identity));
       tools.push(...this.businessTools.tools(identity));
+      tools.push(...this.adminTools.tools(identity));
     }
     assertModelCannotCreateRentalRequests(listedToolNames(tools));
     return { tools };
@@ -170,6 +174,9 @@ export class AssistantToolsService {
     if (request.name === 'request_human_support') return this.handoff(request);
     if (this.clientTools.handles(request.name)) return this.clientTools.run(request);
     if (!request.identity.userId) return { content: 'Authentication is required.' };
+    if (this.adminTools.handles(request.name)) {
+      return this.adminTools.run(request.name, request.input, request.identity);
+    }
     if (this.accountTools.handles(request.name)) {
       return this.accountTools.run(request.name, request.identity, request.locale || 'en');
     }
