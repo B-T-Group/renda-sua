@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSessionAuth } from '../contexts/SessionAuthContext';
 import { useApiClient } from './useApiClient';
 
 export interface StripeConnectStatus {
@@ -12,12 +13,15 @@ export interface StripeConnectStatus {
 
 export function useStripeConnect(enabled = true) {
   const apiClient = useApiClient();
+  const { isAuthenticated, isSessionReady } = useSessionAuth();
+  // Guests never have a Connect account — skip /stripe-connect/status.
+  const shouldFetch = enabled && isAuthenticated && isSessionReady;
   const [status, setStatus] = useState<StripeConnectStatus | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fetchStatus = useCallback(async (): Promise<void> => {
-    if (!enabled) {
+    if (!shouldFetch) {
       setLoading(false);
       return;
     }
@@ -31,7 +35,7 @@ export function useStripeConnect(enabled = true) {
     } finally {
       setLoading(false);
     }
-  }, [apiClient, enabled]);
+  }, [apiClient, shouldFetch]);
 
   const startOnboarding = useCallback(async (): Promise<void> => {
     setLoading(true);

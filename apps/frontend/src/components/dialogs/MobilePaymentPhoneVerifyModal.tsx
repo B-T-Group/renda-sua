@@ -74,7 +74,7 @@ export function MobilePaymentPhoneVerifyModal({
     verificationMethod,
     loading: methodLoading,
     error: loadError,
-  } = useMobilePaymentPhones(true);
+  } = useMobilePaymentPhones(open);
   const methodReady = verificationMethod !== null;
   const isQuestion = verificationMethod === 'question';
 

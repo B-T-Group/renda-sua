@@ -179,6 +179,27 @@ describe('SessionAuthContext', () => {
     );
   });
 
+  it('does not re-hit cookie refresh for anonymous getAccessToken after hydrate', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: false,
+      status: 401,
+    });
+
+    const { result } = renderHook(() => useSessionAuth(), { wrapper });
+
+    await waitFor(() => {
+      expect(result.current.isSessionReady).toBe(true);
+    });
+    const hydrateCalls = (global.fetch as jest.Mock).mock.calls.length;
+
+    await act(async () => {
+      await expect(result.current.getAccessToken()).resolves.toBeNull();
+      await expect(result.current.getAccessToken()).resolves.toBeNull();
+    });
+
+    expect((global.fetch as jest.Mock).mock.calls.length).toBe(hydrateCalls);
+  });
+
   it('clears active_persona on a forced Auth0 refresh in delegation mode', async () => {
     readStoredActivePersonaSlugMock.mockReturnValue(undefined);
     const getAccessTokenSilently = jest.fn().mockResolvedValue('token');
