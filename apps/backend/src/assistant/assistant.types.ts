@@ -185,4 +185,6 @@ export type KnowledgeTopic =
   | 'registration'
   | 'services_overview'
   | 'exports'
-  | 'agent_faq';
+  | 'agent_faq'
+  | 'rentals'
+  | 'shopping_food';

@@ -2,11 +2,11 @@ import type { KnowledgeLocale } from './types';
 
 const EN = `Services Rendasua offers:
 
-1. Online shop — Local goods (clothes, phones, cosmetics, and more) from stores on Rendasua. Browse Shop / Items: https://www.rendasua.com/items. Priority shopping markets for guidance: Cameroon, Gabon, and Canada. Confirm live coverage with the country tools; do not invent other shopping markets.
+1. Online shop — Local goods (clothes, phones, cosmetics, and more) from stores on Rendasua. Browse Shop / Items: https://www.rendasua.com/items. Priority shopping markets for guidance: Cameroon, Gabon, and Canada. Confirm live coverage with the country tools; do not invent other shopping markets. How shopping works: shopping_food topic.
 
-2. Online restaurant / food — Restaurants and home cooks publish menus so people order online, pay in-app, and skip the queue. Eat-in, takeaway, or delivery where available. Food: https://www.rendasua.com/foods.
+2. Online restaurant / food — Restaurants and home cooks publish menus so people order online, pay in-app, and skip the queue. Eat-in, takeaway, or delivery where available. Food: https://www.rendasua.com/foods. How food orders work: shopping_food topic.
 
-3. Rentals — People and businesses list items to rent. Renters request dates, the business accepts, then the renter starts the rental on pickup day in the app. Rentals: https://www.rendasua.com/rentals. Deep rental rules live in what_we_offer. In-app rental search tools may be available; they are not offered on WhatsApp.
+3. Rentals — People and businesses list items to rent. Renters request dates, the business accepts, then the renter starts the rental on pickup day in the app. Rentals: https://www.rendasua.com/rentals. Full process: rentals topic. In-app rental search tools may be available; they are not offered on WhatsApp.
 
 4. Export / import — Selected goods listed from Canada appear under Exports for shoppers in export destinations (not local cart checkout). When the export-orders workflow is on: purchase order (bon de commande) → Canada review → proforma → invoice → wire in CAD. Details: exports topic. Exports menu: https://www.rendasua.com/exports.
 
@@ -18,11 +18,11 @@ Live country coverage and payment rails come from the country and payment tools,
 
 const FR = `Services proposés par Rendasua :
 
-1. Boutique en ligne — Articles locaux (vêtements, téléphones, cosmétiques, etc.) des magasins sur Rendasua. Parcourir Shop / Articles : https://www.rendasua.com/items. Marchés d'achat prioritaires pour guider : Cameroun, Gabon et Canada. Confirmez la couverture live avec les outils pays ; n'inventez pas d'autres marchés d'achat.
+1. Boutique en ligne — Articles locaux (vêtements, téléphones, cosmétiques, etc.) des magasins sur Rendasua. Parcourir Shop / Articles : https://www.rendasua.com/items. Marchés d'achat prioritaires pour guider : Cameroun, Gabon et Canada. Confirmez la couverture live avec les outils pays ; n'inventez pas d'autres marchés d'achat. Parcours achat : sujet shopping_food.
 
-2. Restaurant / repas en ligne — Les restaurants et cuisiniers publient un menu pour commander en ligne, payer dans l'app et éviter la file. Sur place, à emporter ou en livraison selon disponibilité. Food : https://www.rendasua.com/foods.
+2. Restaurant / repas en ligne — Les restaurants et cuisiniers publient un menu pour commander en ligne, payer dans l'app et éviter la file. Sur place, à emporter ou en livraison selon disponibilité. Food : https://www.rendasua.com/foods. Parcours repas : sujet shopping_food.
 
-3. Locations — Particuliers et commerces publient des articles à louer. Le locataire demande des dates, le commerce accepte, puis le locataire démarre la location le jour du retrait dans l'app. Locations : https://www.rendasua.com/rentals. Les règles détaillées sont dans what_we_offer. La recherche de locations dans l'assistant peut être disponible dans l'app ; elle n'est pas offerte sur WhatsApp.
+3. Locations — Particuliers et commerces publient des articles à louer. Le locataire demande des dates, le commerce accepte, puis le locataire démarre la location le jour du retrait dans l'app. Locations : https://www.rendasua.com/rentals. Parcours complet : sujet rentals. La recherche de locations dans l'assistant peut être disponible dans l'app ; elle n'est pas offerte sur WhatsApp.
 
 4. Export / import — Certains produits listés depuis le Canada apparaissent sous Export pour les acheteurs des destinations d'export (pas de panier local). Quand le flux commandes export est actif : bon de commande → analyse Canada → proforma → facture → virement en CAD. Détails : sujet exports. Menu Export : https://www.rendasua.com/exports.
 

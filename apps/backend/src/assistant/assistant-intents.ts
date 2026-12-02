@@ -17,12 +17,16 @@ export type StaticKnowledgeTopic = Extract<
   | 'services_overview'
   | 'exports'
   | 'agent_faq'
+  | 'rentals'
+  | 'shopping_food'
 >;
 
 export function staticKnowledgeTopic(text: string): StaticKnowledgeTopic | null {
   if (AGENT.test(text)) return 'agent_faq';
   if (SELLER.test(text)) return 'seller_faq';
   if (EXPORTS.test(text)) return 'exports';
+  if (RENTALS.test(text)) return 'rentals';
+  if (SHOPPING_FOOD.test(text)) return 'shopping_food';
   if (REGISTRATION.test(text)) return 'registration';
   if (SERVICES.test(text)) return 'services_overview';
   if (OFFER.test(text)) return 'what_we_offer';
@@ -52,6 +56,12 @@ const SERVICES =
 
 const EXPORTS =
   /\b(how (do|does) export|export (order|process|workflow)|exports? work|bon de commande|proforma|wire (transfer|payment)|virement (cad|export)|mes commandes export|my export orders|commande export)\b/i;
+
+const RENTALS =
+  /\b(how (do|does) (renting|rental|rentals)|how (do|can) i rent|rental process|what is renting|rentals? work|comment (ça |ca )?marche (la |une )?location|comment louer|processus (de )?location|qu['’]est-ce que (la )?location|location sur rendasua)\b/i;
+
+const SHOPPING_FOOD =
+  /\b(how (do|does) (shopping|food|ordering) work|how (do|can) i (shop|order food|buy)|shopping (process|vs food)|shop vs food|food (order )?process|how (do|does) (the )?shop work|comment (ça |ca )?marche (l['’])?(achat|boutique|food|commande)|comment (acheter|commander (à manger|de la nourriture))|magasin vs food|shop vs food|parcours (achat|food|nourriture))\b/i;
 
 const OFFER =
   /\b(what does rendasua offer|what do you offer|what is rendasua|what are you|que propose rendasua|qu['’]est-ce que rendasua|c['’]est quoi rendasua)\b/i;
