@@ -8723,7 +8723,21 @@
     },
     "homeEntryTitle": "Ask the AI assistant",
     "homeEntryBody": "Get quick answers about delivery, payments, pickup, and your account.",
-    "homeEntryCta": "Open assistant"
+    "homeEntryCta": "Open assistant",
+    "link": {
+      "forBusiness": "For business",
+      "becomeAgent": "Become a delivery agent",
+      "signup": "Sign up",
+      "cart": "Cart",
+      "shop": "Shop",
+      "rentals": "Rentals",
+      "exports": "Exports",
+      "foods": "Food",
+      "appStore": "App Store",
+      "playStore": "Google Play",
+      "openUrl": "Open {{label}} \u2014 {{url}}"
+    }
+
   },
   "diaspora": {
     "someoneElseReceiving": "Someone else is receiving this order",

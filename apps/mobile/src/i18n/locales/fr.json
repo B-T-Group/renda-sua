@@ -8732,7 +8732,21 @@
     },
     "homeEntryTitle": "Demandez à l'assistant IA",
     "homeEntryBody": "Obtenez des réponses rapides sur la livraison, les paiements, le retrait et votre compte.",
-    "homeEntryCta": "Ouvrir l'assistant"
+    "homeEntryCta": "Ouvrir l'assistant",
+    "link": {
+      "forBusiness": "Pour les commerces",
+      "becomeAgent": "Devenir livreur",
+      "signup": "S'inscrire",
+      "cart": "Panier",
+      "shop": "Boutique",
+      "rentals": "Locations",
+      "exports": "Exportations",
+      "foods": "Restauration",
+      "appStore": "App Store",
+      "playStore": "Google Play",
+      "openUrl": "Ouvrir {{label}} \u2014 {{url}}"
+    }
+
   },
   "diaspora": {
     "someoneElseReceiving": "Quelqu'un d'autre recevra cette commande",
