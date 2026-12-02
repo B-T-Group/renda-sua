@@ -150,7 +150,8 @@ function pickNext(
 export function useSearchFirstMyRentals(enabled: boolean, signedIn: boolean) {
   const { t, i18n } = useTranslation();
   const entry = useMyRentalsLandingEntry(enabled, signedIn);
-  if (!enabled) return undefined;
+  // Guests should not see My rentals / Next rental on the search-first landing.
+  if (!enabled || !signedIn) return undefined;
   const next = entry.nextBooking;
   const label = t('rentals.searchFirst.myRentals', 'My rentals');
   return {

@@ -1,6 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
+import {
+  getAccountTypePlansForCountry,
+  normalizeBusinessCountryCode,
+} from '../commissions/business-account-type';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
+import { LaunchPromoService } from '../launch-promo/launch-promo.service';
 import type {
+  MarketplaceBusinessPricingDto,
   MarketplaceLogoDto,
   MarketplacePublicStatsDto,
 } from './marketplace-public.types';
@@ -38,7 +44,23 @@ export class MarketplacePublicService {
   private cache: { stats: MarketplacePublicStatsDto; expiresAt: number } | null =
     null;
 
-  constructor(private readonly hasura: HasuraSystemService) {}
+  constructor(
+    private readonly hasura: HasuraSystemService,
+    private readonly launchPromoService: LaunchPromoService
+  ) {}
+
+  async getBusinessPricing(
+    countryCode?: string | null
+  ): Promise<MarketplaceBusinessPricingDto> {
+    const normalized = normalizeBusinessCountryCode(countryCode);
+    const launchPromo =
+      await this.launchPromoService.getPublicSummaryForCountry(normalized);
+    return {
+      countryCode: normalized,
+      plans: getAccountTypePlansForCountry(normalized),
+      launchPromo,
+    };
+  }
 
   async getPublicStats(): Promise<MarketplacePublicStatsDto> {
     if (this.cache && this.cache.expiresAt > Date.now()) {

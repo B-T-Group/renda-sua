@@ -9055,6 +9055,8 @@
     "plans": {
       "title": "Des tarifs simples et transparents",
       "subtitle": "Chaque entreprise commence gratuitement sur Standard et peut évoluer à tout moment. Pas d'abonnement — vous ne payez une commission que lorsque vous réalisez une vente.",
+      "subtitleForMarket": "Tarifs pour {{market}}. Chaque entreprise commence gratuitement sur Standard et peut évoluer à tout moment. Pas d'abonnement — vous ne payez une commission que lorsque vous réalisez une vente.",
+      "launchPromo": "Offre de lancement : 0 % de commission sur vos {{orders}} premières ventes, puis le taux de votre forfait. Confirmez votre identité dans l'application sous {{days}} jours pour conserver l'offre.",
       "popular": "Populaire",
       "commission": "de commission par vente",
       "note": "Tous les forfaits démarrent gratuitement. La commission n'est facturée que lorsque vous réalisez une vente. Vous pouvez changer de forfait à tout moment depuis votre tableau de bord.",
@@ -9093,7 +9095,8 @@
       "subtitle": "Des réponses claires avant de créer votre boutique.",
       "cost": {
         "q": "Combien ça coûte ?",
-        "a": "Il n'y a pas d'abonnement. Vous commencez gratuitement sur Standard et ne payez une commission que lorsque vous réalisez une vente."
+        "a": "Il n'y a pas d'abonnement. Vous commencez gratuitement sur Standard et ne payez une commission que lorsque vous réalisez une vente.",
+        "aWithRate": "Il n'y a pas d'abonnement. Vous commencez gratuitement sur Standard à {{percent}} % de commission pour {{market}} et ne payez que lorsque vous réalisez une vente. Premium et Elite offrent plus de visibilité avec les taux affichés ci-dessus."
       },
       "payouts": {
         "q": "Comment je reçois les paiements ?",

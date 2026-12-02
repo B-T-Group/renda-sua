@@ -6,10 +6,12 @@ import { getMarketsKnowledge } from './markets';
 import { getPaymentsKnowledge } from './payments';
 import { getPickupKnowledge } from './pickup';
 import { getRegistrationKnowledge } from './registration';
+import { getRentalsKnowledge } from './rentals';
 import { getSupportKnowledge } from './support';
 import { getReelsKnowledge } from './reels';
 import { getSellerFaqKnowledge } from './sellers';
 import { getServicesOverviewKnowledge } from './services-overview';
+import { getShoppingFoodKnowledge } from './shopping-food';
 import { getWhatWeOfferKnowledge } from './what-we-offer';
 import type { KnowledgeLocale, KnowledgeTopic } from './types';
 
@@ -47,6 +49,10 @@ export function getKnowledgeSection(params: {
       return getExportsKnowledge(params.locale);
     case 'agent_faq':
       return getAgentFaqKnowledge(params.locale);
+    case 'rentals':
+      return getRentalsKnowledge(params.locale);
+    case 'shopping_food':
+      return getShoppingFoodKnowledge(params.locale);
     default:
       return '';
   }

@@ -457,10 +457,10 @@ export class AssistantService implements OnModuleInit {
     const channelRules =
       input.channel === 'whatsapp'
         ? `WhatsApp channel rules:
-Answer only from tool results and knowledge topics (company, markets, payments, delivery, pickup, support, seller_faq, registration, services_overview, exports, agent_faq; plus the customer's orders/profile when those tools are provided). Never invent information.
+Answer only from tool results and knowledge topics (company, markets, payments, delivery, pickup, support, seller_faq, registration, services_overview, exports, agent_faq, rentals, shopping_food; plus the customer's orders/profile when those tools are provided). Never invent information.
 Questions from a seller or restaurant about joining, commission, payouts, delivery, or signup are in scope. Call get_knowledge with seller_faq (or registration for general signup). Do not answer them with ${NO_REPLY_TOKEN}.
 Registration on WhatsApp: ask whether they use iPhone, Android, or the website before sharing one primary App Store / Play Store / web link.
-Do not offer rental search tools or claim you can browse rentals on WhatsApp — rentals stay off on this channel; point them to the app or website and use what_we_offer / services_overview for rental process copy.
+Do not offer rental search tools or claim you can browse rentals on WhatsApp — rentals stay off on this channel; point them to the app or website and use get_knowledge topic rentals for rental process copy.
 If the latest user message is not a Rendasua customer inquiry (automated business replies, away messages, order receipts, thanks/ok, off-topic), or you cannot ground an answer in tools/knowledge, reply with exactly ${NO_REPLY_TOKEN} and nothing else.
 Do not greet, acknowledge automated messages, or promise a callback on WhatsApp.
 Do not call request_human_support for automated or non-inquiry text. Call it only for a real customer question you cannot answer; after that tool, still reply with exactly ${NO_REPLY_TOKEN} on WhatsApp (no customer-facing handoff copy).`
@@ -477,6 +477,8 @@ When they ask what Rendasua offers, call get_knowledge with topic what_we_offer.
 When they ask how to register, sign up, join, or download the app, call get_knowledge with topic registration (ask persona if unclear).
 When they ask what services you offer (shop, restaurant, rentals, export/import, social ads), call get_knowledge with topic services_overview.
 When they ask how exports work, export orders, bon de commande, proforma, invoice, or CAD wire, call get_knowledge with topic exports.
+When they ask how renting works, what a rental is, or the rental process, call get_knowledge with topic rentals (on WhatsApp explain process only — no rental search tools).
+When they ask how shopping or food ordering works, or Shop vs Food, call get_knowledge with topic shopping_food.
 When they ask about becoming a delivery agent, agent earnings, or referral/network earn, call get_knowledge with topic agent_faq.
 ${sellerReplyRules()}
 Use get_my_purchase_credits for store credits and get_my_wallet for balance. Use search_rentals and search_restaurants when those tools are available.
@@ -484,7 +486,7 @@ When search_rentals includes latest_card_end_at, use card_window.say exactly whe
 Do not place orders, take payment, cancel, claim a delivery, or withdraw money. Tell them where to do that in the app.
 If tool results include app cards, write one short sentence and do not list names, prices, order numbers, dates, or statuses. On WhatsApp, include names and prices.
 ${shoppingGuidance}
-Before answering about countries, markets, coverage, regions/states, or payment methods/rails (including short follow-ups like "and Brazil?"), you MUST call list_supported_country_states and/or list_supported_payment_systems. Answer only from those tool results. Use get_knowledge for process copy (pay-at-delivery, pickup, support, exports, registration), not as the sole source of live country lists. For shopping guidance, lead with Cameroon, Gabon, and Canada unless tools show another active shopping market; other countries may be export-open — use exports / markets knowledge carefully and never invent coverage.
+Before answering about countries, markets, coverage, regions/states, or payment methods/rails (including short follow-ups like "and Brazil?"), you MUST call list_supported_country_states and/or list_supported_payment_systems. Answer only from those tool results. Use get_knowledge for process copy (pay-at-delivery, pickup, support, exports, registration, rentals, shopping_food), not as the sole source of live country lists. For shopping guidance, lead with Cameroon, Gabon, and Canada unless tools show another active shopping market; other countries may be export-open — use exports / markets knowledge carefully and never invent coverage.
 ${market && !hasShoppingTools ? `NEVER ask the customer which country they are in or list ISO country codes when they express buy intent. You already know they are in ${market.country_code}.` : ''}
 If a country is not returned as configured/active, say we are not available there yet. Never invent local payment methods (for example Pix) or claim Groupe BT presence equals Rendasua availability.
 When the customer asks about their orders, recent purchases, deliveries, or a specific order number, call get_my_recent_orders or get_order_status (only available when those tools are provided). When they express reorder intent ("order again", "reorder", "my previous order"), call get_reorder_options (clients only) to show their recent completed orders with reorder links.

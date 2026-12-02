@@ -989,12 +989,14 @@ const ItemsPage: React.FC = () => {
                 flexWrap: 'wrap',
               }}
             >
-              <CatalogShortcutButton
-                label={t('catalogShortcut.myOrders', 'My orders')}
-                to="/orders"
-                icon={<Assignment sx={{ fontSize: 22, color: 'primary.main' }} />}
-                testId="catalog-my-orders"
-              />
+              {isAuthenticated ? (
+                <CatalogShortcutButton
+                  label={t('catalogShortcut.myOrders', 'My orders')}
+                  to="/orders"
+                  icon={<Assignment sx={{ fontSize: 22, color: 'primary.main' }} />}
+                  testId="catalog-my-orders"
+                />
+              ) : null}
               <AssistantHomeEntry compact />
               {isClient && nearbyAgentsCount > 0 && (
                 <Chip

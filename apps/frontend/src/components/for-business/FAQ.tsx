@@ -5,8 +5,10 @@ import {
   AccordionSummary,
   Typography,
 } from '@mui/material';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useMarket } from '../../hooks/useMarket';
+import { usePublicBusinessPricing } from '../../hooks/usePublicBusinessPricing';
 import SectionShell from './SectionShell';
 
 const FAQ_KEYS = [
@@ -58,6 +60,27 @@ const FAQ_DEFAULTS: Record<(typeof FAQ_KEYS)[number], { q: string; a: string }> 
 const FAQ: React.FC = () => {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState<string | false>(false);
+  const { selectedMarket, hydrated } = useMarket();
+  const { pricing } = usePublicBusinessPricing(
+    hydrated ? selectedMarket?.countryCode ?? null : null
+  );
+
+  const standardPercent = useMemo(() => {
+    const standard = pricing?.plans.find((p) => p.id === 'STANDARD');
+    return standard?.commissionPercent ?? null;
+  }, [pricing?.plans]);
+
+  const costAnswer =
+    standardPercent != null
+      ? t(
+          'forBusiness.faq.cost.aWithRate',
+          'There is no subscription. You start free on Standard at {{percent}}% commission for {{market}} and only pay when you make a sale. Premium and Elite raise visibility with higher rates shown above.',
+          {
+            percent: standardPercent,
+            market: selectedMarket?.name ?? selectedMarket?.countryCode ?? '',
+          }
+        )
+      : t(`forBusiness.faq.cost.a`, FAQ_DEFAULTS.cost.a);
 
   return (
     <SectionShell
@@ -71,6 +94,10 @@ const FAQ: React.FC = () => {
     >
       {FAQ_KEYS.map((key, i) => {
         const panel = `forBusiness.faq.${key}`;
+        const answer =
+          key === 'cost'
+            ? costAnswer
+            : t(`forBusiness.faq.${key}.a`, FAQ_DEFAULTS[key].a);
         return (
           <Accordion
             key={key}
@@ -99,7 +126,7 @@ const FAQ: React.FC = () => {
             </AccordionSummary>
             <AccordionDetails sx={{ px: 3, pb: 2.5 }}>
               <Typography variant="body2" sx={{ color: 'text.secondary', lineHeight: 1.7 }}>
-                {t(`forBusiness.faq.${key}.a`, FAQ_DEFAULTS[key].a)}
+                {answer}
               </Typography>
             </AccordionDetails>
           </Accordion>

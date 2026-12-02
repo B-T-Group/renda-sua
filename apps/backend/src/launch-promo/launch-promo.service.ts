@@ -2,7 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigurationsService } from '../admin/configurations.service';
 import { DatabaseService } from '../database/database.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
-import type { LaunchPromoSlot } from './launch-promo.types';
+import type {
+  LaunchPromoPublicSummary,
+  LaunchPromoSlot,
+} from './launch-promo.types';
 
 interface ClaimRow {
   id: string;
@@ -127,6 +130,29 @@ export class LaunchPromoService {
         `Launch promo restore failed for ${businessId}: ${error?.message}`
       );
     }
+  }
+
+  /**
+   * Public marketing summary when launch promo is configured for a country.
+   * Omits slot inventory / business limits.
+   */
+  async getPublicSummaryForCountry(
+    countryCode?: string | null
+  ): Promise<LaunchPromoPublicSummary | null> {
+    const country = (countryCode ?? '').trim().toUpperCase();
+    if (!country) return null;
+    const [orders, windowDays] = await Promise.all([
+      this.readNumberConfig('launch_promo_zero_commission_orders', country),
+      this.readNumberConfig(
+        'launch_promo_identification_window_days',
+        country
+      ),
+    ]);
+    if (orders == null || windowDays == null) return null;
+    return {
+      zeroCommissionOrders: orders,
+      identificationWindowDays: windowDays,
+    };
   }
 
   async getSlotForBusiness(

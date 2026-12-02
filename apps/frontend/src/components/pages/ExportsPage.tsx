@@ -211,12 +211,14 @@ const ExportsPage: React.FC = () => {
           ) : null}
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-          <CatalogShortcutButton
-            label={t('catalogShortcut.myExports', 'My exports')}
-            to="/export-orders"
-            icon={<FlightTakeoff sx={{ fontSize: 22, color: 'primary.main' }} />}
-            testId="catalog-my-exports"
-          />
+          {isAuthenticated ? (
+            <CatalogShortcutButton
+              label={t('catalogShortcut.myExports', 'My exports')}
+              to="/export-orders"
+              icon={<FlightTakeoff sx={{ fontSize: 22, color: 'primary.main' }} />}
+              testId="catalog-my-exports"
+            />
+          ) : null}
           <ExportsDirectionBar direction="into" origins={origins} />
         </Box>
       </Box>

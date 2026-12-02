@@ -309,6 +309,8 @@ describe('AssistantToolsService', () => {
         'services_overview',
         'exports',
         'agent_faq',
+        'rentals',
+        'shopping_food',
       ])
     );
 
@@ -346,6 +348,25 @@ describe('AssistantToolsService', () => {
     expect(registration.content).toMatch(/How to register on Rendasua/);
     expect(exportsTopic.content).toMatch(/proforma/);
     expect(exportsTopic.content).toMatch(/wire in CAD/);
+  });
+
+  it('returns rentals and shopping_food knowledge topics', async () => {
+    const rentals = await service.executeTool({
+      name: 'get_knowledge',
+      input: { topic: 'rentals' },
+      identity: anonymous,
+      locale: 'en',
+    });
+    const shoppingFood = await service.executeTool({
+      name: 'get_knowledge',
+      input: { topic: 'shopping_food' },
+      identity: anonymous,
+      locale: 'en',
+    });
+    expect(rentals.content).toMatch(/How renting works/);
+    expect(rentals.content).toMatch(/Start rental/);
+    expect(shoppingFood.content).toMatch(/Shop \/ Items/);
+    expect(shoppingFood.content).toMatch(/Food/);
   });
 
   it('returns curated knowledge for payments', async () => {
