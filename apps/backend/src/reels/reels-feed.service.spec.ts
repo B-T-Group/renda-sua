@@ -47,11 +47,39 @@ describe('ReelsFeedService', () => {
     };
   }
 
-  function inventoryRow(id: string, itemId = 'item-1', businessId = 'biz-1') {
-    return { id, item_id: itemId, business_location: { business_id: businessId } };
+  function inventoryRow(
+    id: string,
+    itemId = 'item-1',
+    businessId = 'biz-1',
+    extras: {
+      selling_price?: number;
+      name?: string;
+      currency?: string;
+      export_available?: boolean;
+    } = {}
+  ) {
+    return {
+      id,
+      item_id: itemId,
+      selling_price: extras.selling_price ?? 1500,
+      business_location: { business_id: businessId },
+      item: {
+        name: extras.name ?? 'Soap bar',
+        currency: extras.currency ?? 'XAF',
+        export_available: extras.export_available ?? false,
+      },
+    };
   }
 
-  function mockAnonymousCountryFeed(reels: FeedReel[], inventory: unknown[]) {
+  function mockAnonymousCountryFeed(
+    reels: FeedReel[],
+    inventory: unknown[],
+    extras: {
+      rentalListings?: unknown[];
+      items?: Array<{ id: string; name: string }>;
+      rentalItems?: Array<{ id: string; name: string }>;
+    } = {}
+  ) {
     hasura.executeQuery.mockImplementation(async (query: string) => {
       if (query.includes('RankedReelCandidates')) {
         return {
@@ -65,6 +93,15 @@ describe('ReelsFeedService', () => {
       }
       if (query.includes('business_inventory')) {
         return { business_inventory: inventory };
+      }
+      if (query.includes('rental_location_listings')) {
+        return { rental_location_listings: extras.rentalListings ?? [] };
+      }
+      if (query.includes('items(where:{id:{_in:$itemIds}})')) {
+        return {
+          items: extras.items ?? [],
+          rental_items: extras.rentalItems ?? [],
+        };
       }
       if (query.includes('reels(where:{id:{_in:$ids}})')) {
         return { reels };
@@ -81,8 +118,10 @@ describe('ReelsFeedService', () => {
 
       expect(page.items[0].inventoryItemId).toBe('inv-1');
       expect(page.items[0].purchasable).toBe(true);
-      expect(hasura.executeQuery).toHaveBeenNthCalledWith(
-        3,
+      expect(page.items[0].productName).toBe('Soap bar');
+      expect(page.items[0].price).toBe(1500);
+      expect(page.items[0].currency).toBe('XAF');
+      expect(hasura.executeQuery).toHaveBeenCalledWith(
         expect.stringContaining('business_inventory'),
         { itemIds: ['item-1'], country: 'CM' }
       );
@@ -91,7 +130,7 @@ describe('ReelsFeedService', () => {
     it('never marks an export-only item purchasable, even in its origin market', async () => {
       mockAnonymousCountryFeed(
         [itemReel({ market_country: 'CA' })],
-        [{ ...inventoryRow('inv-exp'), item: { export_available: true } }]
+        [inventoryRow('inv-exp', 'item-1', 'biz-1', { export_available: true })]
       );
 
       const page = await service.getFeed({ country: 'CA' });
@@ -100,7 +139,7 @@ describe('ReelsFeedService', () => {
       expect(page.items[0].export_only).toBe(true);
       expect(page.items[0].purchasable).toBe(false);
       expect(hasura.executeQuery).toHaveBeenCalledWith(
-        expect.stringContaining('item{export_available}'),
+        expect.stringContaining('export_available'),
         expect.anything()
       );
     });
@@ -108,7 +147,7 @@ describe('ReelsFeedService', () => {
     it('leaves non-export items purchasable with no export_only key', async () => {
       mockAnonymousCountryFeed(
         [itemReel()],
-        [{ ...inventoryRow('inv-1'), item: { export_available: false } }]
+        [inventoryRow('inv-1', 'item-1', 'biz-1', { export_available: false })]
       );
 
       const page = await service.getFeed({ country: 'CM' });
@@ -118,12 +157,16 @@ describe('ReelsFeedService', () => {
     });
 
     it('keeps Buy off when the market matches but no inventory exists', async () => {
-      mockAnonymousCountryFeed([itemReel()], []);
+      mockAnonymousCountryFeed([itemReel()], [], {
+        items: [{ id: 'item-1', name: 'Soap bar' }],
+      });
 
       const page = await service.getFeed({ country: 'CM' });
 
       expect(page.items[0].inventoryItemId).toBeNull();
       expect(page.items[0].purchasable).toBe(false);
+      expect(page.items[0].productName).toBe('Soap bar');
+      expect(page.items[0].price).toBeNull();
     });
 
     it('drops reels whose market does not match the requested country', async () => {
@@ -171,29 +214,26 @@ describe('ReelsFeedService', () => {
         subject_type: 'rental',
         subject_id: 'rental-1',
       });
-      hasura.executeQuery.mockImplementation(async (query: string) => {
-        if (query.includes('RankedReelCandidates')) {
-          return {
-            reels: [
-              {
-                id: rental.id,
-                business_id: rental.business_id,
-                like_count: 0,
-                published_at: rental.published_at,
-              },
-            ],
-          };
-        }
-        if (query.includes('reels(where:{id:{_in:$ids}})')) {
-          return { reels: [rental] };
-        }
-        return {};
+      mockAnonymousCountryFeed([rental], [], {
+        rentalListings: [
+          {
+            id: 'listing-1',
+            rental_item_id: 'rental-1',
+            base_price_per_day: 5000,
+            business_location: { business_id: 'biz-1' },
+            rental_item: { name: 'Drill', currency: 'XAF' },
+          },
+        ],
       });
 
       const page = await service.getFeed({ country: 'CM' });
 
       expect(page.items[0].inventoryItemId).toBeNull();
       expect(page.items[0].purchasable).toBe(false);
+      expect(page.items[0].rentalListingId).toBe('listing-1');
+      expect(page.items[0].productName).toBe('Drill');
+      expect(page.items[0].price).toBe(5000);
+      expect(page.items[0].currency).toBe('XAF');
       expect(
         hasura.executeQuery.mock.calls.some((c) =>
           String(c[0]).includes('business_inventory')

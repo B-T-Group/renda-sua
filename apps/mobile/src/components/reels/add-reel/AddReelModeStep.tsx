@@ -15,6 +15,8 @@ type Props = {
   onBuyTokens: () => void;
   onContinue: () => void;
   showBuyTokens: boolean;
+  catalogEmpty?: boolean;
+  onAddProduct?: () => void;
 };
 
 export function AddReelModeStep({
@@ -24,6 +26,8 @@ export function AddReelModeStep({
   onBuyTokens,
   onContinue,
   showBuyTokens,
+  catalogEmpty = false,
+  onAddProduct,
 }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, shadows } = useTheme();
@@ -67,6 +71,43 @@ export function AddReelModeStep({
         ) : null}
       </Animated.View>
 
+      {catalogEmpty ? (
+        <View
+          style={[
+            styles.emptyCatalog,
+            {
+              borderColor: colors.divider,
+              backgroundColor: colors.surface,
+              borderRadius: borderRadius.md,
+              padding: spacing.md,
+            },
+          ]}
+        >
+          <Text style={{ color: colors.text.primary, fontWeight: '600' }}>
+            {t(
+              'business.reels.add.emptyCatalogTitle',
+              'Add a product first'
+            )}
+          </Text>
+          <Text style={{ color: colors.text.secondary, marginTop: spacing.xs }}>
+            {t(
+              'business.reels.add.emptyCatalogBody',
+              'Your catalog is empty. Add a sale or rental product, then come back to create a reel.'
+            )}
+          </Text>
+          {onAddProduct ? (
+            <Button
+              mode="contained"
+              icon="plus"
+              style={{ marginTop: spacing.sm }}
+              onPress={onAddProduct}
+            >
+              {t('business.reels.add.addProduct', 'Add a product')}
+            </Button>
+          ) : null}
+        </View>
+      ) : null}
+
       <ModeCard
         selected={mode === 'ai'}
         icon="auto-fix"
@@ -88,7 +129,11 @@ export function AddReelModeStep({
         onPress={() => onSelectMode('upload')}
       />
 
-      <Button mode="contained" disabled={!mode} onPress={onContinue}>
+      <Button
+        mode="contained"
+        disabled={!mode || catalogEmpty}
+        onPress={onContinue}
+      >
         {t('business.reels.add.continue', 'Continue')}
       </Button>
     </KeyboardAwareScrollView>
@@ -155,4 +200,5 @@ const styles = StyleSheet.create({
   hero: { alignItems: 'center', gap: 8, marginBottom: 4 },
   card: { borderWidth: 1.5 },
   cardHeader: { flexDirection: 'row', alignItems: 'center' },
+  emptyCatalog: { borderWidth: 1 },
 });

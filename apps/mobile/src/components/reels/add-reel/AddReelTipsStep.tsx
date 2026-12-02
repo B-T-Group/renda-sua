@@ -16,9 +16,10 @@ type Tip = {
 type Props = {
   mode: AddReelMode;
   onContinue: () => void;
+  onSkip: () => void;
 };
 
-export function AddReelTipsStep({ mode, onContinue }: Props) {
+export function AddReelTipsStep({ mode, onContinue, onSkip }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, shadows } = useTheme();
   const tips = mode === 'ai' ? aiTips(t) : uploadTips(t);
@@ -85,6 +86,9 @@ export function AddReelTipsStep({ mode, onContinue }: Props) {
 
       <Button mode="contained" onPress={onContinue} style={{ marginTop: spacing.sm }}>
         {t('business.reels.add.continue', 'Continue')}
+      </Button>
+      <Button mode="text" onPress={onSkip}>
+        {t('business.reels.add.skipTips', 'Skip tips')}
       </Button>
     </KeyboardAwareScrollView>
   );

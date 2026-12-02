@@ -20,6 +20,10 @@ export type FeedReel = {
   inventoryItemId?: string | null;
   /** Export-only item: no Buy or cart in any market. */
   export_only?: boolean;
+  productName?: string | null;
+  price?: number | null;
+  currency?: string | null;
+  rentalListingId?: string | null;
 };
 
 type FeedResponse = {
