@@ -4,6 +4,7 @@ import { Throttle } from '@nestjs/throttler';
 import { Public } from '../auth/public.decorator';
 import { MarketplacePublicService } from './marketplace-public.service';
 import type {
+  MarketplaceAgentEarningsDto,
   MarketplaceBusinessPricingDto,
   MarketplacePublicStatsDto,
 } from './marketplace-public.types';
@@ -133,6 +134,66 @@ export class MarketplacePublicController {
       success: true,
       data,
       message: 'Marketplace business pricing retrieved successfully',
+    };
+  }
+
+  @Public()
+  @Get('agent-earnings')
+  @ApiOperation({
+    summary:
+      'Public agent delivery share and referral marketing rates for a market',
+  })
+  @ApiQuery({
+    name: 'countryCode',
+    required: false,
+    description: 'ISO country code (e.g. CM, CA).',
+    example: 'CM',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'High-level delivery share and referral commission percent',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean', example: true },
+        data: {
+          type: 'object',
+          properties: {
+            countryCode: { type: 'string', nullable: true, example: 'CM' },
+            currency: { type: 'string', example: 'XAF' },
+            delivery: {
+              type: 'object',
+              properties: {
+                agentShareBasePercent: { type: 'number', example: 80 },
+                agentSharePerKmPercent: { type: 'number', example: 80 },
+              },
+            },
+            referral: {
+              type: 'object',
+              properties: {
+                currency: { type: 'string', example: 'XAF' },
+                salePercent: { type: 'number', example: 1 },
+              },
+            },
+          },
+        },
+        message: { type: 'string' },
+      },
+    },
+  })
+  async getAgentEarnings(
+    @Query('countryCode') countryCode?: string
+  ): Promise<{
+    success: boolean;
+    data: MarketplaceAgentEarningsDto;
+    message: string;
+  }> {
+    const data =
+      await this.marketplacePublicService.getAgentEarnings(countryCode);
+    return {
+      success: true,
+      data,
+      message: 'Marketplace agent earnings retrieved successfully',
     };
   }
 }

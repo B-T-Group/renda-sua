@@ -2668,7 +2668,57 @@
     }
   },
   "becomeAgent": {
+    "seo": {
+      "title": "Become a Delivery Agent — Rendasua",
+      "description": "Earn money by delivering orders and by referring businesses. Join the Rendasua delivery network on your own schedule.",
+      "keywords": "delivery agent, earn money, flexible work, business referral, commission, Rendasua agent"
+    },
+    "hero": {
+      "eyebrow": "For delivery agents",
+      "headline": "Deliver on your schedule. Earn on your terms.",
+      "subheadline": "Join the Rendasua network to earn from deliveries and from referring local businesses that sell on the platform. No fixed shifts, no minimum hours."
+    },
+    "earn": {
+      "title": "Two ways to earn",
+      "subtitle": "Deliver orders and grow a business network inside Rendasua.",
+      "subtitleForMarket": "Rates for {{market}}. Deliver orders and grow a business network inside Rendasua.",
+      "delivery": {
+        "title": "Make money via deliveries",
+        "body": "You keep {{percent}}% of the delivery fee on every trip you complete. Customers pay the delivery fee — it is not taken from the merchant’s item price."
+      },
+      "referral": {
+        "title": "Build a business inside Rendasua",
+        "body": "Refer shops with your code. When they sell, you earn a commission on their sales — tracked in Money → Commissions in the app.",
+        "salePercent": "Commission on referred sales"
+      }
+    },
+    "benefits": {
+      "title": "Why deliver with Rendasua?",
+      "flexible": "Flexible hours — work when it suits you",
+      "earn": "Earn on every delivery you complete",
+      "network": "Grow income by referring businesses and earning sales commission",
+      "navigation": "Efficient in-app navigation to every pickup and drop-off",
+      "chat": "Chat with businesses and customers in real time",
+      "pin": "Secure delivery PIN — every handover is verified"
+    },
+    "steps": {
+      "title": "How to get started",
+      "download": {
+        "title": "Download the app",
+        "desc": "Get the Rendasua app on iOS or Android."
+      },
+      "signup": {
+        "title": "Sign up as an agent",
+        "desc": "Create your account and select \"Delivery Agent\" as your role."
+      },
+      "start": {
+        "title": "Start delivering",
+        "desc": "Complete onboarding in the app and start accepting delivery requests near you."
+      }
+    },
     "cta": {
+      "title": "Ready to start earning?",
+      "subtitle": "Download the app, deliver nearby orders, and grow referral income from businesses you bring onto Rendasua.",
       "webSignup": "Sign up on the web"
     }
   },

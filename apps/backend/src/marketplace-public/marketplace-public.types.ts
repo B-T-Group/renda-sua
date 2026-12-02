@@ -1,5 +1,8 @@
 import type { BusinessAccountType } from '../commissions/business-account-type';
 import type { LaunchPromoPublicSummary } from '../launch-promo/launch-promo.types';
+import type { MarketplaceAgentEarningsDto } from './marketplace-agent-earnings';
+
+export type { MarketplaceAgentEarningsDto };
 
 export interface MarketplaceLogoDto {
   id: string;
