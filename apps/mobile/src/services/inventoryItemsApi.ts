@@ -219,6 +219,7 @@ export async function fetchPublicCatalogStoreById(
   if (params?.country_code) search.set('country_code', params.country_code);
   if (params?.include_unavailable === true) search.set('include_unavailable', 'true');
   if (params?.owner_preview === true) search.set('owner_preview', 'true');
+  if (params?.food_only === true) search.set('food_only', 'true');
   if (typeof params?.origin_lat === 'number' && Number.isFinite(params.origin_lat)) {
     search.set('origin_lat', String(params.origin_lat));
   }
@@ -239,6 +240,7 @@ export async function fetchAuthenticatedCatalogStoreById(
   if (params?.country_code) search.set('country_code', params.country_code);
   if (params?.include_unavailable === true) search.set('include_unavailable', 'true');
   if (params?.owner_preview === true) search.set('owner_preview', 'true');
+  if (params?.food_only === true) search.set('food_only', 'true');
   if (typeof params?.origin_lat === 'number' && Number.isFinite(params.origin_lat)) {
     search.set('origin_lat', String(params.origin_lat));
   }

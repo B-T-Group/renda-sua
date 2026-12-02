@@ -112,7 +112,10 @@ export class StoreBrowseContextService {
   ): Promise<StoreBrowseContext | null> {
     const store = await this.inventoryItemsService.getInventoryStoreById(
       idParam,
-      { owner_preview: query.owner_preview === true }
+      {
+        owner_preview: query.owner_preview === true,
+        food_only: query.food_only === true,
+      }
     );
     if (!store) return null;
 

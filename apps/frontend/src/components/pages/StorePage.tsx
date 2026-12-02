@@ -138,6 +138,7 @@ const StorePage: React.FC = () => {
     locationOrBusinessId,
     {
       owner_preview: wantsOwnerPreview,
+      food_only: foodMenu,
       anonymousOrigin: browserGeo,
     }
   );

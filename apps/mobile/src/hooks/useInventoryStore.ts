@@ -13,6 +13,8 @@ export interface UseInventoryStoreOptions {
   withAuth?: boolean;
   /** Owner preview: include unavailable / hidden storefront when authenticated as owner. */
   previewMode?: boolean;
+  /** Food menu: count cooked-food inventory instead of the shop lane. */
+  foodOnly?: boolean;
   enabled?: boolean;
 }
 
@@ -22,6 +24,7 @@ export function useInventoryStore({
   origin,
   withAuth = false,
   previewMode = false,
+  foodOnly = false,
   enabled = true,
 }: UseInventoryStoreOptions) {
   const [store, setStore] = useState<CatalogStore | null>(null);
@@ -47,6 +50,7 @@ export function useInventoryStore({
           ...(countryCode && { country_code: countryCode }),
           ...(origin && { origin_lat: origin.lat, origin_lng: origin.lng }),
           ...(previewMode && { owner_preview: true }),
+          ...(foodOnly && { food_only: true }),
         },
         { signal: controller.signal }
       );
@@ -70,6 +74,7 @@ export function useInventoryStore({
     businessId,
     withAuth,
     previewMode,
+    foodOnly,
     countryCode,
     origin?.lat,
     origin?.lng,
