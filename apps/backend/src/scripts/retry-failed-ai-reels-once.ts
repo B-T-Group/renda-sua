@@ -221,10 +221,13 @@ async function main(): Promise<void> {
   try {
     const generate = app.get(ReelAiGenerateService);
     const hasura = app.get(HasuraSystemService);
+    const pollOnly = process.env.REEL_RETRY_POLL_ONLY === '1';
     const results: Array<Record<string, unknown>> = [];
     for (const failed of IN_PLACE_RETRIES) {
-      await reviveReel(hasura, failed.reelId);
-      await resubmitInPlace(generate, failed);
+      if (!pollOnly) {
+        await reviveReel(hasura, failed.reelId);
+        await resubmitInPlace(generate, failed);
+      }
       const status = await waitForReady(
         generate,
         failed.reelId,
