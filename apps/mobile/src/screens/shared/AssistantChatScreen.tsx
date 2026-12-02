@@ -450,6 +450,7 @@ const AssistantChatScreen = observer(function AssistantChatScreen({
   const [dateSheetOpen, setDateSheetOpen] = useState(false);
   const [dateDraft, setDateDraft] = useState<RentalDateRange | null>(null);
   const [composerFocused, setComposerFocused] = useState(false);
+  const [handoffDismissed, setHandoffDismissed] = useState(false);
   const character = useShowsRendaCharacter();
   const assistantTransport = useAssistantTransport();
   const context = route?.params?.context;
@@ -501,7 +502,9 @@ const AssistantChatScreen = observer(function AssistantChatScreen({
   useEffect(() => {
     if (assistant.handoff && !prevHandoffRef.current) {
       trackHandoffRequested(analyticsCtx);
+      setHandoffDismissed(false);
     }
+    if (!assistant.handoff) setHandoffDismissed(false);
     prevHandoffRef.current = assistant.handoff;
   }, [assistant.handoff, analyticsCtx]);
 
@@ -808,7 +811,7 @@ const AssistantChatScreen = observer(function AssistantChatScreen({
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
       />
 
-      {assistant.handoff ? (
+      {assistant.handoff && !handoffDismissed ? (
         <View
           style={[
             styles.banner,
@@ -817,6 +820,7 @@ const AssistantChatScreen = observer(function AssistantChatScreen({
               backgroundColor: colors.infoTint,
             },
           ]}
+          testID="assistant-handoff-banner"
         >
           <MaterialCommunityIcons
             name="face-agent"
@@ -852,6 +856,23 @@ const AssistantChatScreen = observer(function AssistantChatScreen({
               </Text>
             </Pressable>
           </View>
+          <Pressable
+            onPress={() => setHandoffDismissed(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t('assistant.handoffDismiss', 'Dismiss')}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={({ pressed }) => [
+              styles.bannerDismiss,
+              { opacity: pressed ? 0.6 : 1 },
+            ]}
+            testID="assistant-handoff-dismiss"
+          >
+            <MaterialCommunityIcons
+              name="close"
+              size={20}
+              color={colors.info.main}
+            />
+          </Pressable>
         </View>
       ) : null}
 
@@ -1088,6 +1109,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   bannerButtonText: { fontSize: 13, fontWeight: '600' },
+  bannerDismiss: {
+    marginLeft: spacing.xs,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   errorText: { flex: 1, fontSize: 12 },
   retryButton: {
     paddingVertical: spacing.sm - 2,

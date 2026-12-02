@@ -9692,6 +9692,7 @@
     "emptySubtitle": "Posez des questions sur nos services, la livraison, les paiements ou les points de retrait.",
     "handoffTitle": "Un conseiller va vous aider",
     "handoffBody": "Continuez sur WhatsApp. Nous répondons en général sous 1 heure.",
+    "handoffDismiss": "Fermer",
     "errorGeneric": "Une erreur est survenue. Veuillez réessayer.",
     "errorMessage": "Message non envoyé. Vérifiez votre connexion.",
     "errorServer": "Message non envoyé. Veuillez réessayer.",

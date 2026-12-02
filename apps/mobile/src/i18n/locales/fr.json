@@ -8639,6 +8639,7 @@
     "handoffTitle": "Un conseiller va vous aider",
     "handoffBody": "Continuez sur WhatsApp. Nous répondons en général sous 1 heure.",
     "handoffButton": "Ouvrir WhatsApp",
+    "handoffDismiss": "Fermer",
     "errorGeneric": "Message non envoyé. Vérifiez votre connexion.",
     "errorServer": "Message non envoyé. Veuillez réessayer.",
     "errorRetry": "Réessayer",
