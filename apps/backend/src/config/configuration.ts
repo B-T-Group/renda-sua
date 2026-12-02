@@ -1435,8 +1435,8 @@ export default (): Configuration => {
         process.env.RUNWAY_VIDEO_MODEL_STANDARD?.trim() || 'gen4.5',
     },
     videoGeneration: {
-      // Gemini API key has no Veo models (predictLongRunning 404); Runway is the
-      // working image-to-video path. Keep google as optional fallback if restored.
+      // Google path uses Gemini Omni Flash (Interactions). Runway remains the
+      // default primary; set VIDEO_GENERATION_PRIMARY_PROVIDER=google to prefer Omni.
       primaryProvider:
         process.env.VIDEO_GENERATION_PRIMARY_PROVIDER?.trim() || 'runway',
       fallbackProviders: parseCsvProviders(

@@ -65,7 +65,7 @@ const IN_PLACE_RETRIES: Array<{
   presetId?: string;
 }> = [
   {
-    reelId: '3e736949-0b15-4ecc-85e2-0dbd0e4131e5',
+    reelId: 'db65f072-9946-4338-ab33-d128834fce6f',
     businessId: 'fa3e535c-b713-44d2-8853-c71f4944c2ec',
     subjectId: '629dce81-2a24-4fc7-bb5f-25cd9e66626f',
     marketCountry: 'CA',
@@ -96,7 +96,7 @@ async function loadSecrets(): Promise<void> {
     }
   }
   process.env.VIDEO_GENERATION_PRIMARY_PROVIDER =
-    process.env.VIDEO_GENERATION_PRIMARY_PROVIDER?.trim() || 'runway';
+    process.env.VIDEO_GENERATION_PRIMARY_PROVIDER?.trim() || 'google';
   if (deploymentEnv === 'production' && !process.env.HASURA_GRAPHQL_ENDPOINT) {
     process.env.HASURA_GRAPHQL_ENDPOINT =
       'https://hasura.rendasua.com/v1/graphql';
