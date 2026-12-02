@@ -80,7 +80,7 @@ function MiniOrb({ size = 36 }: { size?: number }) {
   );
 }
 
-/** #451: client / guest see the Renda character; agent / business keep the static smart-toy orb. */
+/** Every persona uses the shared Renda blob in chat (header + hero + avatars). */
 function useShowsRendaCharacter(): boolean {
   const { auth, persona } = useStore();
   return canSeeRendaCharacter(assistantViewer(auth.isAuthenticated, persona.activePersona));
