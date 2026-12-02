@@ -481,6 +481,7 @@ When they ask how renting works, what a rental is, or the rental process, call g
 When they ask how shopping or food ordering works, or Shop vs Food, call get_knowledge with topic shopping_food.
 When they ask about becoming a delivery agent, agent earnings, or referral/network earn, call get_knowledge with topic agent_faq.
 ${sellerReplyRules()}
+${adminStatsRules(input.identity)}
 Use get_my_purchase_credits for store credits and get_my_wallet for balance. Use search_rentals and search_restaurants when those tools are available.
 When search_rentals includes latest_card_end_at, use card_window.say exactly when it is set and keep the asked dates. Do not write card_window.suggestion_note. The app shows it above the suggestion chip. Do not say the cards' dates work. date_chips are the only suggestions. Do not add today, tomorrow, or this weekend unless that chip is listed. Do not say inspected rental. Do not offer an end after latest_card_end_at.
 Do not place orders, take payment, cancel, claim a delivery, or withdraw money. Tell them where to do that in the app.
@@ -617,7 +618,19 @@ function audienceRules(identity: AssistantChatInput['identity']): string {
     return 'This person is a location delegate. Do not list orders. Tell them to open Delegate orders in the app.';
   }
   const persona = identity.accountType || 'account';
-  return `Active persona: ${persona}. Use only the tools registered for this persona.`;
+  const admin = identity.canAccessPlatformStats
+    ? ' They also have platform admin analytics tools.'
+    : '';
+  return `Active persona: ${persona}.${admin} Use only the tools registered for this session.`;
+}
+
+function adminStatsRules(identity: AssistantChatInput['identity']): string {
+  if (!identity.canAccessPlatformStats) return '';
+  return `Platform admin analytics (only when these tools are registered):
+When they ask how many businesses, clients, or agents we have, or how many new ones in a recent period, call get_admin_growth_summary (choose period last_7_days / last_30_days / last_90_days / all_time; optional country_code).
+When they ask which agent has the most referrals or most deliveries, call get_admin_top_agents (metric business_referrals or deliveries).
+When they ask about order volume, completion/cancellation, GMV, payouts, or top stores, call get_admin_platform_metrics.
+Use get_admin_markets when they need a country filter list. Answer only from tool results — never invent counts.`;
 }
 
 function mergeRentalMeta(prev: AssistantRentalMeta | undefined, next: AssistantRentalMeta): AssistantRentalMeta {
