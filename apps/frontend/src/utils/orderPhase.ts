@@ -312,7 +312,9 @@ function hubGroupFor(
 ): OrderHubGroup {
   if (phase === 'done') {
     const s = input.status ?? '';
-    if (role === 'client' && (s === 'delivered' || s === 'complete')) {
+    // Client: delivered still needs confirm/complete. Fully complete orders
+    // (rate / order-again) belong in Past — not Action.
+    if (role === 'client' && s === 'delivered') {
       return 'action_needed';
     }
     if (

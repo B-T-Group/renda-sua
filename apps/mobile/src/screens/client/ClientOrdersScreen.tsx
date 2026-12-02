@@ -44,7 +44,7 @@ export default function ClientOrdersScreen() {
   const locale = i18n.language.startsWith('fr') ? 'fr-FR' : 'en-US';
   const { orders, loading, error, fetchOrders, refresh } = useClientOrders();
   const listBottomPadding = useMainTabContentBottomPadding();
-  const [hubSegment, setHubSegment] = useState<OrderHubFilter>('all');
+  const [hubSegment, setHubSegment] = useState<OrderHubFilter>('action_needed');
   const [searchDraft, setSearchDraft] = useState('');
   const navigation = useNavigation();
   const rootNav = navigation.getParent<NativeStackNavigationProp<ClientRootStackParamList>>();

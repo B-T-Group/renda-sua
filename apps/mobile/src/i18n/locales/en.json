@@ -6198,7 +6198,46 @@
     "reviewsTitle": "Ratings & reviews",
     "ratingCount_one": "{{count}} rating",
     "ratingCount_other": "{{count}} ratings",
-    "loadMoreReviews": "Load more reviews"
+    "loadMoreReviews": "Load more reviews",
+    "quickComments": {
+      "label": "Quick comments",
+      "agent": {
+        "onTime": "On time",
+        "friendly": "Friendly",
+        "careful": "Careful with the package",
+        "easyToReach": "Easy to reach",
+        "professional": "Professional",
+        "late": "Late",
+        "hardToReach": "Hard to reach",
+        "careless": "Careless with the package",
+        "unprofessional": "Unprofessional",
+        "wrongPlace": "Went to the wrong place"
+      },
+      "item": {
+        "asDescribed": "As described",
+        "goodQuality": "Good quality",
+        "greatValue": "Great value",
+        "wellPacked": "Well packed",
+        "buyAgain": "Would buy again",
+        "notAsDescribed": "Not as described",
+        "poorQuality": "Poor quality",
+        "damaged": "Arrived damaged",
+        "overpriced": "Overpriced",
+        "incomplete": "Missing pieces"
+      },
+      "rental": {
+        "asDescribed": "As described",
+        "clean": "Clean and ready",
+        "easyPickup": "Easy pickup",
+        "helpful": "Helpful staff",
+        "rentAgain": "Would rent again",
+        "notAsDescribed": "Not as described",
+        "dirty": "Dirty or damaged",
+        "hardPickup": "Difficult pickup",
+        "unhelpful": "Unhelpful staff",
+        "overpriced": "Overpriced"
+      }
+    }
   },
   "rentals": {
     "commission": {

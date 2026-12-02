@@ -6164,7 +6164,46 @@
     "reviewsTitle": "Notes et avis",
     "ratingCount_one": "{{count}} évaluation",
     "ratingCount_other": "{{count}} évaluations",
-    "loadMoreReviews": "Voir plus d'avis"
+    "loadMoreReviews": "Voir plus d'avis",
+    "quickComments": {
+      "label": "Commentaires rapides",
+      "agent": {
+        "onTime": "À l’heure",
+        "friendly": "Sympathique",
+        "careful": "Soigneux avec le colis",
+        "easyToReach": "Facile à joindre",
+        "professional": "Professionnel",
+        "late": "En retard",
+        "hardToReach": "Difficile à joindre",
+        "careless": "Négligent avec le colis",
+        "unprofessional": "Peu professionnel",
+        "wrongPlace": "Est allé au mauvais endroit"
+      },
+      "item": {
+        "asDescribed": "Conforme à la description",
+        "goodQuality": "Bonne qualité",
+        "greatValue": "Bon rapport qualité-prix",
+        "wellPacked": "Bien emballé",
+        "buyAgain": "J’achèterais à nouveau",
+        "notAsDescribed": "Pas conforme à la description",
+        "poorQuality": "Mauvaise qualité",
+        "damaged": "Arrivé endommagé",
+        "overpriced": "Trop cher",
+        "incomplete": "Pièces manquantes"
+      },
+      "rental": {
+        "asDescribed": "Conforme à la description",
+        "clean": "Propre et prêt",
+        "easyPickup": "Retrait facile",
+        "helpful": "Personnel serviable",
+        "rentAgain": "Je louerais à nouveau",
+        "notAsDescribed": "Pas conforme à la description",
+        "dirty": "Sale ou endommagé",
+        "hardPickup": "Retrait difficile",
+        "unhelpful": "Personnel peu serviable",
+        "overpriced": "Trop cher"
+      }
+    }
   },
   "cancellation": {
     "preview": {

@@ -158,7 +158,7 @@ const OrdersPage: React.FC = () => {
   });
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [selectedTab, setSelectedTab] = useState<string>('all');
-  const [hubSegment, setHubSegment] = useState<OrderHubFilter>('all');
+  const [hubSegment, setHubSegment] = useState<OrderHubFilter>('action_needed');
   const [queueFilter, setQueueFilter] =
     useState<BusinessOrderQueue>('all');
 

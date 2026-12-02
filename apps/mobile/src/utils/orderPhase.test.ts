@@ -97,19 +97,19 @@ describe('resolveOrderPhase shipping', () => {
 });
 
 describe('resolveOrderPhase client hub groups', () => {
-  it('keeps finished orders in Action for rate/complete follow-up', () => {
-    expect(
-      resolveOrderPhase(
-        { status: 'complete', fulfillmentMethod: 'delivery' },
-        'client'
-      ).hubGroup
-    ).toBe('action_needed');
+  it('keeps delivered in Action for complete follow-up, complete in Past', () => {
     expect(
       resolveOrderPhase(
         { status: 'delivered', fulfillmentMethod: 'delivery' },
         'client'
       ).hubGroup
     ).toBe('action_needed');
+    expect(
+      resolveOrderPhase(
+        { status: 'complete', fulfillmentMethod: 'delivery' },
+        'client'
+      ).hubGroup
+    ).toBe('past');
   });
 
   it('puts confirm-receipt deliveries in Action', () => {
