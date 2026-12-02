@@ -108,13 +108,13 @@ describe('Sentry report + detail', () => {
   it('tags status, code and model without message bodies in tags', () => {
     const d = classifyOpenAiCleanupError(
       axiosError(400, { error: { code: 'billing_hard_limit_reached', message: 'limit' } }),
-      'gpt-image-2'
+      'gpt-image-2.6-flare'
     )!;
     reportCleanupProviderFailure(d);
     const scope = (Sentry as any).__scope;
     expect(scope.setTag).toHaveBeenCalledWith('openai_status', '400');
     expect(scope.setTag).toHaveBeenCalledWith('openai_code', 'billing_hard_limit_reached');
-    expect(scope.setTag).toHaveBeenCalledWith('openai_model', 'gpt-image-2');
+    expect(scope.setTag).toHaveBeenCalledWith('openai_model', 'gpt-image-2.6-flare');
     expect(Sentry.captureException).toHaveBeenCalledTimes(1);
   });
 

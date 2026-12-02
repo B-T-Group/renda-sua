@@ -8,23 +8,32 @@ import {
 
 describe('cleanup-model-routing.util', () => {
   describe('parseOpenAiImageCleanupModel', () => {
-    it('defaults to gpt-image-2', () => {
+    it('defaults to gpt-image-2.6-flare', () => {
       expect(parseOpenAiImageCleanupModel(undefined)).toBe(
         DEFAULT_OPENAI_IMAGE_CLEANUP_MODEL
       );
-      expect(parseOpenAiImageCleanupModel('')).toBe('gpt-image-2');
-      expect(parseOpenAiImageCleanupModel('unknown')).toBe('gpt-image-2');
+      expect(parseOpenAiImageCleanupModel('')).toBe('gpt-image-2.6-flare');
+      expect(parseOpenAiImageCleanupModel('unknown')).toBe(
+        'gpt-image-2.6-flare'
+      );
     });
 
-    it('accepts gpt-image-2 and remaps legacy gpt-image-1* ids', () => {
-      expect(parseOpenAiImageCleanupModel('gpt-image-2')).toBe('gpt-image-2');
-      expect(parseOpenAiImageCleanupModel('gpt-image-1-mini')).toBe(
-        'gpt-image-2'
+    it('accepts 2.6 models and remaps legacy ids', () => {
+      expect(parseOpenAiImageCleanupModel('gpt-image-2.6-flare')).toBe(
+        'gpt-image-2.6-flare'
+      );
+      expect(parseOpenAiImageCleanupModel('gpt-image-2.6-sunburst')).toBe(
+        'gpt-image-2.6-sunburst'
+      );
+      expect(parseOpenAiImageCleanupModel('gpt-image-2')).toBe(
+        'gpt-image-2.6-flare'
       );
       expect(parseOpenAiImageCleanupModel('gpt-image-1.5')).toBe(
-        'gpt-image-2'
+        'gpt-image-2.6-flare'
       );
-      expect(parseOpenAiImageCleanupModel('gpt-image-1')).toBe('gpt-image-2');
+      expect(parseOpenAiImageCleanupModel('gpt-image-1-mini')).toBe(
+        'gpt-image-2.6-flare'
+      );
     });
   });
 
@@ -43,7 +52,7 @@ describe('cleanup-model-routing.util', () => {
     it('skips inappropriate content', () => {
       expect(
         routeCleanupModel({
-          adminDefaultModel: 'gpt-image-2',
+          adminDefaultModel: 'gpt-image-2.6-flare',
           issueCodes: [],
           errorCodes: [VALIDATION_CODES.INAPPROPRIATE_CONTENT],
           qualityScore: 50,
@@ -56,7 +65,7 @@ describe('cleanup-model-routing.util', () => {
     it('skips catalog-ready photos with no cleanup-worthy codes when not explicit', () => {
       expect(
         routeCleanupModel({
-          adminDefaultModel: 'gpt-image-2',
+          adminDefaultModel: 'gpt-image-2.6-flare',
           issueCodes: [VALIDATION_CODES.DUPLICATE_IMAGE],
           qualityScore: 95,
           width: 1200,
@@ -68,44 +77,32 @@ describe('cleanup-model-routing.util', () => {
     it('still edits on explicit request when local codes are empty', () => {
       expect(
         routeCleanupModel({
-          adminDefaultModel: 'gpt-image-2',
+          adminDefaultModel: 'gpt-image-2.6-flare',
           issueCodes: [],
           qualityScore: 100,
           width: 1200,
           height: 1200,
           explicitRequest: true,
         })
-      ).toBe('gpt-image-2');
+      ).toBe('gpt-image-2.6-flare');
     });
 
     it('routes clutter/lighting to admin default model', () => {
       expect(
         routeCleanupModel({
-          adminDefaultModel: 'gpt-image-2',
+          adminDefaultModel: 'gpt-image-2.6-sunburst',
           issueCodes: [VALIDATION_CODES.CLUTTERED_BACKGROUND],
           qualityScore: 80,
           width: 1200,
           height: 1200,
         })
-      ).toBe('gpt-image-2');
-    });
-
-    it('uses gpt-image-2 when admin config is gpt-image-2', () => {
-      expect(
-        routeCleanupModel({
-          adminDefaultModel: 'gpt-image-2',
-          issueCodes: [VALIDATION_CODES.POOR_LIGHTING],
-          qualityScore: 80,
-          width: 1200,
-          height: 1200,
-        })
-      ).toBe('gpt-image-2');
+      ).toBe('gpt-image-2.6-sunburst');
     });
 
     it('skips when not explicit and no cleanup-worthy codes', () => {
       expect(
         routeCleanupModel({
-          adminDefaultModel: 'gpt-image-2',
+          adminDefaultModel: 'gpt-image-2.6-flare',
           issueCodes: [],
           qualityScore: 70,
           width: 1200,
