@@ -135,7 +135,7 @@ describe('AI cleanup failure refunds', () => {
         code: 'model_not_found',
         type: 'invalid_request_error',
         message: 'The model has been shut down',
-        model: 'gpt-image-2',
+        model: 'gpt-image-2.6-flare',
       }
     );
     jest.spyOn(service as any, 'cleanupWithOpenAi').mockRejectedValue(failure);
@@ -200,7 +200,7 @@ describe('AI cleanup failure refunds', () => {
         url: 'https://example.com/clean.jpg',
         key: 'clean',
         provider: 'openai',
-        model: 'gpt-image-2',
+        model: 'gpt-image-2.6-flare',
       })
       .mockRejectedValueOnce(new Error('model down'));
     hasura.executeMutation.mockResolvedValue({});
