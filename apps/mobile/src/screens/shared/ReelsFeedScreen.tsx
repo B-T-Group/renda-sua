@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { Button, IconButton, Snackbar, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
-import { useIsFocused, useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { observer } from 'mobx-react-lite';
 import { useMarket } from '../../hooks/useMarket';
@@ -42,12 +42,20 @@ const HOME_TAB: Record<string, string> = {
   agent: 'Dashboard',
 };
 
+/** Main-tab Reels routes — never show an in-feed Back (tab history makes canGoBack true). */
+const REELS_TAB_ROUTES = new Set([
+  'ClientReels',
+  'GuestReels',
+  'BusinessReels',
+]);
+
 function ReelsFeedScreen() {
   const { height } = useWindowDimensions();
   const { t } = useTranslation();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
+  const route = useRoute();
   const isFocused = useIsFocused();
   const { persona, auth, cart } = useStore();
   const { selectedMarket, hydrated: marketHydrated } = useMarket();
@@ -67,7 +75,8 @@ function ReelsFeedScreen() {
   activeIndexRef.current = activeIndex;
 
   const showShopperActions = persona.activePersona !== 'business';
-  const showBack = navigation.canGoBack();
+  const showBack =
+    !REELS_TAB_ROUTES.has(route.name) && navigation.canGoBack();
 
   const scrollToReel = useCallback((index: number) => {
     listRef.current?.scrollToIndex({ index, animated: true });
