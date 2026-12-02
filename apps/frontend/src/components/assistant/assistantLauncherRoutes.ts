@@ -17,7 +17,8 @@ const ROUTES: RouteRule[] = [
   { pattern: /^\/store\/[^/]+\/?$/, screen: 'store_detail' },
   { pattern: /^\/likes\/?$/, screen: 'likes' },
   { pattern: /^\/orders\/?$/, screen: 'orders' },
-  { pattern: /^\/orders\/[^/]+\/?$/, screen: 'order_detail' },
+  // Mobile order detail has the sticky Pay / Confirm bar; the header entry shows there instead.
+  { pattern: /^\/orders\/[^/]+\/?$/, screen: 'order_detail', desktopOnly: true },
   // Mobile item detail has the sticky order bar; the header entry shows there instead.
   { pattern: /^\/items\/[^/]+\/?$/, screen: 'item_detail', desktopOnly: true },
 ];

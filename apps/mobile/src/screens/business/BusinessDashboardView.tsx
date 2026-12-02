@@ -246,7 +246,13 @@ export function BusinessDashboardView({
                   style={styles.statusChip}
                 />
               ) : null}
-              <AssistantIconButton onPress={openAssistant} />
+              <AssistantIconButton
+                onPress={openAssistant}
+                accessibilityLabel={t(
+                  'assistant.businessOpenA11y',
+                  'Ask about your store.'
+                )}
+              />
               {onOpenNotifications ? (
                 <NotificationBellButton
                   unreadCount={notificationsUnreadCount}

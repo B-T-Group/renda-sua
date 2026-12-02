@@ -202,6 +202,15 @@ function BusinessMenuTabScreenBase() {
             onPress={() => goTo('Profile')}
           />
           <UserMenuRow
+            icon="robot-outline"
+            label={t('assistant.title', 'RendaSua Assistant')}
+            subtitle={t(
+              'assistant.businessMenuSubtitle',
+              'Ask about your store — orders, catalog, and rentals.'
+            )}
+            onPress={() => goTo('AssistantChat')}
+          />
+          <UserMenuRow
             icon="storefront-outline"
             label={t('referrals.followUp.listTitle', 'Referred businesses')}
             subtitle={t(
@@ -292,11 +301,6 @@ function BusinessMenuTabScreenBase() {
         </UserMenuSection>
 
         <UserMenuSection title={t('menuTab.sections.support', 'Support')}>
-          <UserMenuRow
-            icon="robot-outline"
-            label={t('assistant.title', 'Rendasua Assistant')}
-            onPress={() => goTo('AssistantChat')}
-          />
           <UserMenuRow
             icon="message-outline"
             label={t('menuTab.messages', 'Messages')}

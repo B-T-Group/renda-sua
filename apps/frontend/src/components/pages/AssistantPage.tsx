@@ -703,10 +703,15 @@ function EmptyState({
       >
         {chips.map((chip, index) => {
           // Build interpolation variables from context
-          let interpolation = {};
+          let interpolation: Record<string, string> = {};
           if (context?.type === 'item_detail' && context.itemName) {
             interpolation = { name: context.itemName };
-          } else if (context?.type === 'delivery_tracking' && context.orderNumber) {
+          } else if (context?.type === 'rental_listing' && context.listingName) {
+            interpolation = { name: context.listingName };
+          } else if (
+            (context?.type === 'delivery_tracking' || context?.type === 'order_detail') &&
+            context.orderNumber
+          ) {
             interpolation = { orderNumber: context.orderNumber };
           }
           

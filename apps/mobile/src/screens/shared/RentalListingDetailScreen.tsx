@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -22,9 +22,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ImageLightbox } from '../../components/common/ImageLightbox';
 import { StatusPill } from '../../components/common/StatusPill';
 import { TrustBadge } from '../../components/common/TrustBadge';
+import { AssistantIconButton } from '../../components/common/AssistantIconButton';
+import { useAssistantEntryTap } from '../../components/assistant/launcher/useAssistantEntryTap';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useRentalListingDetail } from '../../hooks/useRentalListingDetail';
 import type { ClientRootStackParamList } from '../../navigation/types';
+import { useStore } from '../../stores/RootStore';
+import {
+  assistantViewer,
+  canSeeRendaCharacter,
+} from '../../utils/assistantLauncher';
 import { merchantCanAcceptOrders } from '../../utils/merchantLifecycle';
 import { formatRentalMoney } from '../../utils/rentals';
 import { showsRentalDetailsDeposit } from '../../utils/rentals/cardDeposit';
@@ -123,6 +130,9 @@ export default function RentalListingDetailScreen() {
   const navigation = useNavigation();
   const listingId = route.params?.listingId;
   const { listing, loading, error, refetch } = useRentalListingDetail(listingId);
+  const { auth, persona } = useStore();
+  const trackEntryTap = useAssistantEntryTap();
+  const viewer = assistantViewer(auth.isAuthenticated, persona.activePersona);
   const [galleryIdx, setGalleryIdx] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -131,6 +141,38 @@ export default function RentalListingDetailScreen() {
   const startTime = route.params?.startTime;
   const endTime = route.params?.endTime;
   const openRequest = route.params?.openRequest === true;
+
+  const openAssistant = useCallback(() => {
+    if (!listingId) return;
+    trackEntryTap('header_icon', 'header_icon');
+    const listingName = listing?.rental_item.name?.trim() || undefined;
+    (navigation as NativeStackNavigationProp<ClientRootStackParamList>).navigate(
+      'AssistantChat',
+      {
+        context: {
+          type: 'rental_listing',
+          listingId,
+          listingName,
+        },
+      }
+    );
+  }, [listing?.rental_item.name, listingId, navigation, trackEntryTap]);
+
+  useLayoutEffect(() => {
+    const title =
+      listing?.rental_item.name?.trim() || t('rentals.title', 'Rentals');
+    navigation.setOptions({
+      title,
+      headerRight: listing
+        ? () => (
+            <AssistantIconButton
+              onPress={openAssistant}
+              character={canSeeRendaCharacter(viewer)}
+            />
+          )
+        : undefined,
+    });
+  }, [listing, navigation, openAssistant, t, viewer]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

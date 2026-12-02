@@ -892,7 +892,11 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'icon' }) => {
                 size="small"
                 onClick={onAssistantHeaderTap}
                 data-assistant-entry={assistantEntry}
-                aria-label={t('assistant.headerLabel', 'Ask Rendasua assistant')}
+                aria-label={
+                  userType === 'business'
+                    ? t('assistant.businessHeaderLabel', 'Ask about your store.')
+                    : t('assistant.headerLabel', 'Ask Rendasua assistant')
+                }
                 // `pending` (client/guest while flags resolve, ≤ 3 s): keep the slot so
                 // nothing shifts, but don't flash an icon the flag may be about to hide.
                 {...(assistantEntry === 'pending'

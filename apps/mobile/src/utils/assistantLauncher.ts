@@ -34,7 +34,6 @@ export const LAUNCHER_ALLOWLIST: Record<LauncherPersona, ReadonlySet<string>> = 
     'ClientOrders',
     'ClientMenu',
     ...SHARED_BROWSE_ROUTES,
-    'OrderDetail',
   ]),
   guest: new Set(['GuestHome', ...SHARED_BROWSE_ROUTES]),
   agent: new Set([
@@ -42,7 +41,6 @@ export const LAUNCHER_ALLOWLIST: Record<LauncherPersona, ReadonlySet<string>> = 
     'OpenOrders',
     'Orders',
     'OrdersList',
-    'OrderDetail',
     'Pay',
     'Menu',
   ]),

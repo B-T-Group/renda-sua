@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -21,6 +21,8 @@ import { ReportDeliveryProblemDialog } from '../../../components/dialogs/ReportD
 import { StatusPill } from '../../../components/common/StatusPill';
 import { SectionCard } from '../../../components/common/SectionCard';
 import { InfoRow } from '../../../components/common/InfoRow';
+import { AssistantIconButton } from '../../../components/common/AssistantIconButton';
+import { useAssistantEntryTap } from '../../../components/assistant/launcher/useAssistantEntryTap';
 import { RateOrderModal, type RateOrderMode } from '../../../components/dialogs/RateOrderModal';
 import { OrderPhaseBanner } from '../../../components/orders/OrderPhaseBanner';
 import { OrderFulfillmentCard } from '../../../components/orders/OrderFulfillmentCard';
@@ -30,6 +32,7 @@ import { FirstOrderJourneyCard } from '../../../components/client/FirstOrderJour
 import { ShippingTrackingCard } from '../../../components/orders/ShippingTrackingCard';
 import { ContactCard } from '../../../components/orders/shared/ContactCard';
 import { OrderBusyDemandBanner } from '../../../components/client/OrderBusyDemandBanner';
+import { OrderMessageHeaderButton } from '../../../components/orders/OrderMessageHeaderButton';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { useMainTabContentBottomPadding } from '../../../hooks/useMainTabContentBottomPadding';
 import { useOrderDetail } from '../../../hooks/useOrderDetail';
@@ -39,6 +42,7 @@ import { useOrderRatingEligibility } from '../../../hooks/useOrderRatingEligibil
 import { useCancellationPreview } from '../../../hooks/useCancellationPreview';
 import { agentApi } from '../../../services/agentApi';
 import type { Order, OrderItem } from '../../../types/agent';
+import { useStore } from '../../../stores/RootStore';
 import { clientCanCancelOrder, clientShowAgentLocation, clientShowDeliveryPin, clientShowNoAgentOptions } from '../../../utils/clientOrderActions';
 import { useDeliveryConfirmation } from '../../../hooks/useDeliveryConfirmation';
 import {
@@ -66,6 +70,10 @@ import {
   orderToPhaseInput,
   resolveOrderPhase,
 } from '../../../utils/orderPhase';
+import {
+  assistantViewer,
+  canSeeRendaCharacter,
+} from '../../../utils/assistantLauncher';
 import { OrderClientSummaryCard } from './OrderClientSummaryCard';
 import { EatInUnavailableNotice } from '../../../components/orders/EatInUnavailableNotice';
 import { ClientOrderJourneyCard } from '../../../components/client/ClientOrderJourneyCard';
@@ -200,13 +208,58 @@ function ClientOrderHeroCard({
 }
 
 export default function OrderDetailClientView({ route, navigation }: Props) {
-  const { orderId, rate: rateIntent } = route.params;
+  const { orderId, rate: rateIntent, highlightMessageId } = route.params;
   const { t, i18n } = useTranslation();
   const locale = i18n.language.startsWith('fr') ? 'fr-FR' : 'en-US';
   const { colors, spacing, borderRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const tabPad = useMainTabContentBottomPadding(24);
+  const { auth, persona } = useStore();
+  const trackEntryTap = useAssistantEntryTap();
+  const viewer = assistantViewer(auth.isAuthenticated, persona.activePersona);
   const { order, loading, error, refetch } = useOrderDetail(orderId);
+
+  const openAssistant = useCallback(() => {
+    trackEntryTap('header_icon', 'header_icon');
+    navigation.navigate(
+      'AssistantChat' as never,
+      {
+        context: {
+          type: 'order_detail',
+          orderId,
+          orderNumber: order?.order_number || undefined,
+          orderStatus: order?.current_status || undefined,
+        },
+      } as never
+    );
+  }, [
+    navigation,
+    order?.current_status,
+    order?.order_number,
+    orderId,
+    trackEntryTap,
+  ]);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <AssistantIconButton
+            onPress={openAssistant}
+            character={canSeeRendaCharacter(viewer)}
+          />
+          <OrderMessageHeaderButton
+            onPress={() =>
+              navigation.navigate('OrderMessages', {
+                orderId,
+                highlightMessageId,
+              })
+            }
+          />
+        </View>
+      ),
+    });
+  }, [highlightMessageId, navigation, openAssistant, orderId, viewer]);
   const { state: confirmState, refetch: refetchConfirm } = useDeliveryConfirmation(
     orderId,
     order?.current_status,

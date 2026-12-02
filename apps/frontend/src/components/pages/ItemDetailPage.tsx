@@ -106,6 +106,10 @@ import SEOHead from '../seo/SEOHead';
 import { buildInventoryItemSeoShareUrl } from '../../utils/buildInventoryItemSeoShareUrl';
 import { orderedItemImages } from '../../utils/orderedItemImages';
 import {
+  clearAssistantPageContext,
+  setAssistantPageContext,
+} from '../../utils/assistantPageContext';
+import {
   availableBaseUnitsForSelection,
   listingHasSellableStock,
   orderedVariantImages,
@@ -567,6 +571,19 @@ export default function ItemDetailPage() {
     setSelectedImageIndex(0);
     setImageLightboxOpen(false);
   }, [inventoryItem?.id]);
+
+  React.useEffect(() => {
+    if (!inventoryItem?.id) {
+      clearAssistantPageContext();
+      return;
+    }
+    setAssistantPageContext({
+      type: 'item_detail',
+      inventoryId: inventoryItem.id,
+      itemName: inventoryItem.item?.name?.trim() || undefined,
+    });
+    return () => clearAssistantPageContext();
+  }, [inventoryItem?.id, inventoryItem?.item?.name]);
 
   React.useEffect(() => {
     setSelectedImageIndex(0);
