@@ -8630,6 +8630,7 @@
     "handoffTitle": "A team member will help you",
     "handoffBody": "Continue on WhatsApp. We usually reply within 1 hour.",
     "handoffButton": "Open WhatsApp",
+    "handoffDismiss": "Dismiss",
     "errorGeneric": "Message not sent. Check your connection.",
     "errorServer": "Message not sent. Please try again.",
     "errorRetry": "Retry",

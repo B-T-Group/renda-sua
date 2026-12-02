@@ -240,6 +240,15 @@ describe('AssistantPage', () => {
     expect(whatsapp.className).toMatch(/MuiButton-containedPrimary/);
   });
 
+  it('lets the shopper dismiss the WhatsApp handoff card', async () => {
+    mockApiClient.post.mockResolvedValueOnce({ data: { reply: 'Connecting you', handoff: true } });
+    renderPage();
+    typeAndEnter('human please');
+    await screen.findByTestId('assistant-handoff-card');
+    fireEvent.click(screen.getByTestId('assistant-handoff-dismiss'));
+    expect(screen.queryByTestId('assistant-handoff-card')).toBeNull();
+  });
+
   it('shows the mini-orb only on the first assistant bubble of a group', () => {
     sessionStorage.setItem(STORAGE_KEY_OWNER, 'guest');
     sessionStorage.setItem(STORAGE_KEY_THREAD_ID, '11111111-1111-4111-8111-111111111111');

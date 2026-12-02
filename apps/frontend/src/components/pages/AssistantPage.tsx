@@ -1,4 +1,5 @@
 import {
+  Close,
   RestartAlt,
   Send,
   SmartToy,
@@ -367,7 +368,7 @@ function ErrorBanner({
   );
 }
 
-function HandoffCard() {
+function HandoffCard({ onDismiss }: { onDismiss: () => void }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const prefersReducedMotion = useReducedMotion();
@@ -389,13 +390,14 @@ function HandoffCard() {
           display: 'flex',
           gap: 1.5,
           alignItems: 'flex-start',
+          position: 'relative',
         }}
       >
         <SupportAgent
           aria-hidden
           sx={{ color: theme.palette.primary.main, fontSize: 24, mt: 0.25 }}
         />
-        <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Box sx={{ flex: 1, minWidth: 0, pr: 4 }}>
           <Typography
             variant="subtitle2"
             sx={{ color: theme.palette.text.primary, mb: 0.5, fontWeight: 600 }}
@@ -426,6 +428,22 @@ function HandoffCard() {
             {t('assistant.openWhatsApp', 'Open WhatsApp')}
           </Button>
         </Box>
+        <IconButton
+          size="small"
+          onClick={onDismiss}
+          aria-label={t('assistant.handoffDismiss', 'Dismiss')}
+          data-testid="assistant-handoff-dismiss"
+          sx={{
+            position: 'absolute',
+            top: 4,
+            right: 4,
+            color: theme.palette.primary.main,
+            minWidth: 44,
+            minHeight: 44,
+          }}
+        >
+          <Close fontSize="small" />
+        </IconButton>
       </Box>
     </motion.div>
   );
@@ -917,6 +935,14 @@ const AssistantPage: React.FC = () => {
   const theme = useTheme();
   const chrome = useAppChromeInsets();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [handoffDismissed, setHandoffDismissed] = useState(false);
+  const prevHandoffRef = useRef(false);
+
+  useEffect(() => {
+    if (handoff && !prevHandoffRef.current) setHandoffDismissed(false);
+    if (!handoff) setHandoffDismissed(false);
+    prevHandoffRef.current = handoff;
+  }, [handoff]);
   const showsCharacter = useShowsRendaCharacter();
   const [composerFocused, setComposerFocused] = useState(false);
   const characterState = useRendaChatState({
@@ -1051,7 +1077,9 @@ const AssistantPage: React.FC = () => {
                   onRetry={() => void retry()}
                 />
               )}
-              {handoff && <HandoffCard />}
+              {handoff && !handoffDismissed ? (
+                <HandoffCard onDismiss={() => setHandoffDismissed(true)} />
+              ) : null}
             </Stack>
           )}
         </Box>

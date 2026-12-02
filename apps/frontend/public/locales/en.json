@@ -9708,6 +9708,7 @@
     "emptySubtitle": "Ask about our services, delivery, payments, or pickup locations.",
     "handoffTitle": "A team member will help you",
     "handoffBody": "Continue on WhatsApp. We usually reply within 1 hour.",
+    "handoffDismiss": "Dismiss",
     "errorGeneric": "Something went wrong. Please try again.",
     "errorMessage": "Message not sent. Check your connection.",
     "errorServer": "Message not sent. Please try again.",
