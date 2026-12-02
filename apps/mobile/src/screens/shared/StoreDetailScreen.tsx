@@ -113,6 +113,7 @@ function StoreDetailScreen({ route, navigation }: Props) {
     origin,
     withAuth: withAuth || !!previewMode,
     previewMode: !!previewMode,
+    foodOnly: foodOnly === true,
     enabled: catalogReady,
   });
 

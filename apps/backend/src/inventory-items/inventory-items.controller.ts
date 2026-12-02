@@ -491,6 +491,13 @@ export class InventoryItemsController {
     description:
       'When true and caller is the verified business owner, show hidden/unavailable catalog',
   })
+  @ApiQuery({
+    name: 'food_only',
+    required: false,
+    type: Boolean,
+    description:
+      'Count cooked-food inventory for Food menu store pages (default: shop lane)',
+  })
   @ApiResponse({ status: 200, description: 'Store location header' })
   @ApiResponse({ status: 400, description: 'Invalid store id (must be a UUID)' })
   @ApiResponse({ status: 404, description: 'Store not found or not visible' })
@@ -501,6 +508,7 @@ export class InventoryItemsController {
     @Query('is_active') is_active?: string,
     @Query('include_unavailable') include_unavailable?: string,
     @Query('owner_preview') owner_preview?: string,
+    @Query('food_only') food_only?: string,
     @Query('origin_lat') origin_lat?: string,
     @Query('origin_lng') origin_lng?: string
   ): Promise<{
@@ -528,6 +536,7 @@ export class InventoryItemsController {
             ? include_unavailable === 'true'
             : undefined,
         owner_preview: owner_preview === 'true',
+        food_only: food_only === 'true',
         ...(Number.isFinite(lat) && { origin_lat: lat }),
         ...(Number.isFinite(lng) && { origin_lng: lng }),
       }
