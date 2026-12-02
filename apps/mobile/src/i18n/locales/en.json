@@ -5762,7 +5762,23 @@
   "support": {
     "bookingContext": "This is about booking {{booking}}.",
     "noTickets": "No support tickets",
-    "noTicketsHint": "You can create one from an order detail.",
+    "noTicketsHint": "Tap Report a problem on a rental or order to open a ticket.",
+    "noTicketsHintRental": "Describe the problem above to open a ticket for this rental.",
+    "rentalProblemSubject": "Problem with rental {{booking}}",
+    "rentalLinkRequired": "Open Report a problem from the rental booking.",
+    "subjectRequired": "Subject is required.",
+    "reportIssue": "Report a problem",
+    "subject": "Subject",
+    "subjectPlaceholder": "Short summary",
+    "description": "Description",
+    "descriptionPlaceholder": "Describe what happened...",
+    "submit": "Send",
+    "ticketCreated": "Your request was sent to support.",
+    "types": {
+      "complaint": "Complaint",
+      "dispute": "Dispute",
+      "question": "Question"
+    },
     "status": {
       "open": "Open",
       "inReview": "In progress",

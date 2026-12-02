@@ -294,7 +294,9 @@ export type ClientRootStackParamList = {
   AssistantChat: { context?: AssistantContext; prefill?: string } | undefined;
   Messages: undefined;
   ThreadDetail: { threadId: string };
-  SupportTickets: { bookingNumber?: string } | undefined;
+  SupportTickets:
+    | { bookingNumber?: string; rentalBookingId?: string; create?: boolean }
+    | undefined;
   ClientAccounts: undefined;
   UserPurchaseCredits: undefined;
   UserPaymentPrograms: undefined;
@@ -462,7 +464,9 @@ export type BusinessRootStackParamList = {
   AssistantChat: { context?: AssistantContext; prefill?: string } | undefined;
   Messages: undefined;
   ThreadDetail: { threadId: string };
-  SupportTickets: { bookingNumber?: string } | undefined;
+  SupportTickets:
+    | { bookingNumber?: string; rentalBookingId?: string; create?: boolean }
+    | undefined;
   NotificationPermission: undefined;
   EnrollPersonaExplain: EnrollPersonaParams;
   EnrollPersonaSetup: EnrollPersonaParams;

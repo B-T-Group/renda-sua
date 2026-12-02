@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Text, TextInput } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
@@ -49,6 +49,15 @@ export default function BusinessInspectionScreen() {
     ? formatListingDay(model.rules.guide.submittedAt, model.rules.timezone, i18n.language)
     : '';
 
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      title:
+        stage === 'return'
+          ? t('rentalInspection.returnTitle', 'Return condition')
+          : t('rentalInspection.pickupTitle', 'Pickup condition'),
+    });
+  }, [navigation, stage, t]);
+
   if (model.cameraDenied && rulesOn) {
     return <PickupCameraDenied onClose={model.dismissCameraDenied} />;
   }
@@ -82,10 +91,34 @@ export default function BusinessInspectionScreen() {
     );
   }
 
-  if (model.loading || !unit) {
+  if (model.loading) {
     return (
       <View style={[styles.center, { backgroundColor: colors.pageBackground }]}>
         <ActivityIndicator color={colors.cta.main} />
+      </View>
+    );
+  }
+
+  if (!unit) {
+    const emptyMessage =
+      messageFor(model.error, model.notice, model.isOffline || model.unsynced, confirmationsOn, t) ??
+      t('rentalInspection.loadFailed', 'Could not load the inspection.');
+    return (
+      <View
+        style={[
+          styles.center,
+          { backgroundColor: colors.pageBackground, padding: spacing.md, gap: spacing.md },
+        ]}
+      >
+        <Text style={[typography.body1, { color: colors.text.primary, textAlign: 'center' }]}>
+          {emptyMessage}
+        </Text>
+        <Button mode="contained" buttonColor={colors.cta.main} onPress={() => void model.reload()}>
+          {t('common.retry', 'Retry')}
+        </Button>
+        <Button mode="text" onPress={() => navigation.goBack()}>
+          {t('common.back', 'Back')}
+        </Button>
       </View>
     );
   }

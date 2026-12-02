@@ -5,6 +5,9 @@ object_relationships:
   - name: order
     using:
       foreign_key_constraint_on: order_id
+  - name: rental_booking
+    using:
+      foreign_key_constraint_on: rental_booking_id
   - name: resolved_by_user
     using:
       foreign_key_constraint_on: resolved_by

@@ -162,11 +162,26 @@ describe('business return confirmation card', () => {
     expect(mockNav.navigate).toHaveBeenCalledWith('BusinessRentalBookingDetail', { bookingId: 'bk1' });
   });
 
-  it('reports a problem through the return inspection', async () => {
+  it('sends a legacy report-a-problem tap to support create instead of inspection', async () => {
     const view = await renderReturns();
     await waitFor(() => expect(view.getByTestId('dashboard-return-problem')).toBeTruthy());
     fireEvent.press(view.getByTestId('dashboard-return-problem'));
-    expect(mockNav.navigate).toHaveBeenCalledWith('BusinessInspection', { bookingId: 'bk1', stage: 'return' });
+    expect(mockNav.navigate).toHaveBeenCalledWith('SupportTickets', {
+      bookingNumber: undefined,
+      rentalBookingId: 'bk1',
+      create: true,
+    });
+  });
+
+  it('reports a problem through the return inspection when enrolled', async () => {
+    mockReturns.rows = [returnRow({ inspection_policy_version: 2, booking_number: 'RB-1' })];
+    const view = await renderReturns();
+    await waitFor(() => expect(view.getByTestId('dashboard-return-problem')).toBeTruthy());
+    fireEvent.press(view.getByTestId('dashboard-return-problem'));
+    expect(mockNav.navigate).toHaveBeenCalledWith('BusinessInspection', {
+      bookingId: 'bk1',
+      stage: 'return',
+    });
   });
 
   it('confirms a legacy booking after a prompt and removes the card', async () => {

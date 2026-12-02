@@ -643,7 +643,13 @@ export default function RentalBookingDetailScreen() {
             refundStatus={declineCardView(booking).refundStatus}
             onViewWallet={() => navigation.navigate('ClientAccounts')}
             onBrowse={() => navigation.navigate('ClientMainTabs', { screen: 'ClientBrowse', params: { segment: 'rentals' } })}
-            onContactSupport={() => navigation.navigate('SupportTickets', { bookingNumber: booking.booking_number ?? '' })}
+            onContactSupport={() =>
+              navigation.navigate('SupportTickets', {
+                bookingNumber: booking.booking_number ?? '',
+                rentalBookingId: booking.id,
+                create: true,
+              })
+            }
           />
         ) : null}
 

@@ -123,7 +123,9 @@ export type AgentRootStackParamList = {
   AssistantChat: undefined;
   Messages: undefined;
   ThreadDetail: { threadId: string };
-  SupportTickets: { bookingNumber?: string } | undefined;
+  SupportTickets:
+    | { bookingNumber?: string; rentalBookingId?: string; create?: boolean }
+    | undefined;
   AgentLocationTracking: undefined;
   StoresList: { partnersOnly?: boolean; businessId?: string } | undefined;
   StoreDetail: { businessId: string; previewMode?: boolean; foodOnly?: boolean };

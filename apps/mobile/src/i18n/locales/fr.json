@@ -5728,7 +5728,23 @@
   "support": {
     "bookingContext": "Ceci concerne la réservation {{booking}}.",
     "noTickets": "Aucun ticket de support",
-    "noTicketsHint": "Vous pouvez en créer depuis le détail d'une commande.",
+    "noTicketsHint": "Appuyez sur Signaler un problème depuis une location ou une commande pour ouvrir un ticket.",
+    "noTicketsHintRental": "Décrivez le problème ci-dessus pour ouvrir un ticket pour cette location.",
+    "rentalProblemSubject": "Problème avec la location {{booking}}",
+    "rentalLinkRequired": "Ouvrez Signaler un problème depuis la réservation de location.",
+    "subjectRequired": "Le sujet est requis.",
+    "reportIssue": "Signaler un problème",
+    "subject": "Sujet",
+    "subjectPlaceholder": "Résumé court",
+    "description": "Description",
+    "descriptionPlaceholder": "Décrivez ce qui s’est passé...",
+    "submit": "Envoyer",
+    "ticketCreated": "Votre demande a été envoyée au support.",
+    "types": {
+      "complaint": "Plainte",
+      "dispute": "Litige",
+      "question": "Question"
+    },
     "status": {
       "open": "Ouvert",
       "inReview": "En cours",
