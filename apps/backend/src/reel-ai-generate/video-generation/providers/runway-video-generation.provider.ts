@@ -139,9 +139,10 @@ export class RunwayVideoGenerationProvider implements VideoGenerationProvider {
   private async buildPromptImageDataUri(
     image: VideoImageInput
   ): Promise<string> {
-    let buffer = Buffer.from(image.imageBase64, 'base64');
-    let mimeType = image.mimeType || 'image/jpeg';
-    let dataUri = toDataUri(buffer.toString('base64'), mimeType);
+    let buffer = await this.normalizeRunwayImage(
+      Buffer.from(image.imageBase64, 'base64')
+    );
+    let dataUri = toDataUri(buffer.toString('base64'), 'image/jpeg');
     if (Buffer.byteLength(dataUri, 'utf8') <= RUNWAY_MAX_DATA_URI_BYTES) {
       return dataUri;
     }
@@ -150,8 +151,7 @@ export class RunwayVideoGenerationProvider implements VideoGenerationProvider {
       .resize({ width: 1280, height: 1280, fit: 'inside' })
       .jpeg({ quality: 80 })
       .toBuffer();
-    mimeType = 'image/jpeg';
-    dataUri = toDataUri(buffer.toString('base64'), mimeType);
+    dataUri = toDataUri(buffer.toString('base64'), 'image/jpeg');
     if (Buffer.byteLength(dataUri, 'utf8') > RUNWAY_MAX_DATA_URI_BYTES) {
       throw new VideoGenerationError({
         message: 'Product photo is too large for Runway video generation',
@@ -160,5 +160,43 @@ export class RunwayVideoGenerationProvider implements VideoGenerationProvider {
       });
     }
     return dataUri;
+  }
+
+  /**
+   * Runway rejects images with width/height outside ~0.5–2.0. Letterbox into
+   * that range so tall phone photos still submit.
+   */
+  private async normalizeRunwayImage(buffer: Buffer): Promise<Buffer> {
+    const meta = await sharp(buffer).metadata();
+    const width = meta.width || 0;
+    const height = meta.height || 0;
+    if (!width || !height || this.isRunwaySafeAspect(width / height)) {
+      return sharp(buffer).jpeg({ quality: 90 }).toBuffer();
+    }
+    const { canvasW, canvasH } = this.runwayLetterboxSize(width, height);
+    return sharp(buffer)
+      .resize({
+        width: canvasW,
+        height: canvasH,
+        fit: 'contain',
+        background: { r: 0, g: 0, b: 0, alpha: 1 },
+      })
+      .jpeg({ quality: 90 })
+      .toBuffer();
+  }
+
+  private isRunwaySafeAspect(ratio: number): boolean {
+    return ratio >= 0.5 && ratio <= 2;
+  }
+
+  private runwayLetterboxSize(
+    width: number,
+    height: number
+  ): { canvasW: number; canvasH: number } {
+    const ratio = width / height;
+    if (ratio < 0.5) {
+      return { canvasW: Math.ceil(height * 0.5), canvasH: height };
+    }
+    return { canvasW: width, canvasH: Math.ceil(width / 2) };
   }
 }

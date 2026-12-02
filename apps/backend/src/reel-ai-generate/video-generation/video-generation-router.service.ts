@@ -223,11 +223,11 @@ export class VideoGenerationRouter {
   private getRoutingConfig(): VideoGenerationRoutingConfig {
     const cfg = this.config.get('videoGeneration');
     const primary =
-      this.normalizeProviderId(cfg?.primaryProvider || 'google', 'google') ??
-      'google';
+      this.normalizeProviderId(cfg?.primaryProvider || 'runway', 'runway') ??
+      'runway';
     const rawFallbacks = cfg?.fallbackProviders?.length
       ? cfg.fallbackProviders
-      : ['runway'];
+      : ['google'];
     const fallbacks: VideoGenerationProviderId[] = [];
     for (const raw of rawFallbacks) {
       const id = this.normalizeProviderId(String(raw), null);

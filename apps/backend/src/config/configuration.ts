@@ -1435,10 +1435,12 @@ export default (): Configuration => {
         process.env.RUNWAY_VIDEO_MODEL_STANDARD?.trim() || 'gen4.5',
     },
     videoGeneration: {
+      // Gemini API key has no Veo models (predictLongRunning 404); Runway is the
+      // working image-to-video path. Keep google as optional fallback if restored.
       primaryProvider:
-        process.env.VIDEO_GENERATION_PRIMARY_PROVIDER?.trim() || 'google',
+        process.env.VIDEO_GENERATION_PRIMARY_PROVIDER?.trim() || 'runway',
       fallbackProviders: parseCsvProviders(
-        process.env.VIDEO_GENERATION_FALLBACK_PROVIDERS
+        process.env.VIDEO_GENERATION_FALLBACK_PROVIDERS ?? 'google'
       ),
       enableFallback:
         process.env.VIDEO_GENERATION_ENABLE_FALLBACK !== 'false',
