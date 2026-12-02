@@ -9116,6 +9116,8 @@
     "plans": {
       "title": "Simple, transparent pricing",
       "subtitle": "Every business starts on Standard for free and can upgrade anytime as it grows. No subscriptions — you only pay a commission when you make a sale.",
+      "subtitleForMarket": "Rates for {{market}}. Every business starts on Standard for free and can upgrade anytime as it grows. No subscriptions — you only pay a commission when you make a sale.",
+      "launchPromo": "Launch offer: 0% item commission on your first {{orders}} sales, then your plan rate. Confirm identity in the app within {{days}} days to keep the offer.",
       "popular": "Popular",
       "commission": "commission per sale",
       "note": "All plans start free. Commission is only charged when you make a sale. You can change your plan anytime from your dashboard.",
@@ -9154,7 +9156,8 @@
       "subtitle": "Straight answers before you create your store.",
       "cost": {
         "q": "How much does it cost?",
-        "a": "There is no subscription. You start free on Standard and only pay a commission when you make a sale."
+        "a": "There is no subscription. You start free on Standard and only pay a commission when you make a sale.",
+        "aWithRate": "There is no subscription. You start free on Standard at {{percent}}% commission for {{market}} and only pay when you make a sale. Premium and Elite raise visibility with higher rates shown above."
       },
       "payouts": {
         "q": "How do I receive payments?",

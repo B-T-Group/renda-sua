@@ -32,10 +32,60 @@ const STATS_PAYLOAD = {
 describe('MarketplacePublicService', () => {
   let service: MarketplacePublicService;
   let hasura: { executeQuery: jest.Mock };
+  let launchPromo: { getPublicSummaryForCountry: jest.Mock };
 
   beforeEach(() => {
     hasura = { executeQuery: jest.fn() };
-    service = new MarketplacePublicService(hasura as any);
+    launchPromo = { getPublicSummaryForCountry: jest.fn().mockResolvedValue(null) };
+    service = new MarketplacePublicService(hasura as any, launchPromo as any);
+  });
+
+  describe('getBusinessPricing', () => {
+    it('returns Africa plan rates and launch promo for CM', async () => {
+      launchPromo.getPublicSummaryForCountry.mockResolvedValue({
+        zeroCommissionOrders: 15,
+        identificationWindowDays: 30,
+      });
+
+      const result = await service.getBusinessPricing('CM');
+
+      expect(launchPromo.getPublicSummaryForCountry).toHaveBeenCalledWith('CM');
+      expect(result).toEqual({
+        countryCode: 'CM',
+        plans: [
+          { id: 'STANDARD', commissionPercent: 7 },
+          { id: 'PREMIUM', commissionPercent: 12 },
+          { id: 'ELITE', commissionPercent: 15 },
+        ],
+        launchPromo: {
+          zeroCommissionOrders: 15,
+          identificationWindowDays: 30,
+        },
+      });
+    });
+
+    it('returns default plan rates and null promo for CA', async () => {
+      const result = await service.getBusinessPricing('CA');
+
+      expect(launchPromo.getPublicSummaryForCountry).toHaveBeenCalledWith('CA');
+      expect(result).toEqual({
+        countryCode: 'CA',
+        plans: [
+          { id: 'STANDARD', commissionPercent: 12 },
+          { id: 'PREMIUM', commissionPercent: 15 },
+          { id: 'ELITE', commissionPercent: 20 },
+        ],
+        launchPromo: null,
+      });
+    });
+
+    it('falls back to default rates when countryCode is missing', async () => {
+      const result = await service.getBusinessPricing(undefined);
+
+      expect(result.countryCode).toBeNull();
+      expect(result.plans.map((p) => p.commissionPercent)).toEqual([12, 15, 20]);
+      expect(result.launchPromo).toBeNull();
+    });
   });
 
   it('maps aggregates, distinct cities, and dedupes logos', async () => {

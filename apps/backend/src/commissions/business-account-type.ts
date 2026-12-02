@@ -56,7 +56,8 @@ const COUNTRY_COMMISSION_MAPS: Record<
   CD: AFRICA_COMMISSION_MAP,
 };
 
-function normalizeCountry(
+/** Normalize free-text or ISO country codes used for commission maps. */
+export function normalizeBusinessCountryCode(
   countryCode?: string | null
 ): string | null {
   if (!countryCode) return null;
@@ -101,7 +102,7 @@ function normalizeCountry(
 export function getCommissionMapForCountry(
   countryCode?: string | null
 ): Record<BusinessAccountType, number> {
-  const code = normalizeCountry(countryCode);
+  const code = normalizeBusinessCountryCode(countryCode);
   if (code && COUNTRY_COMMISSION_MAPS[code]) {
     return COUNTRY_COMMISSION_MAPS[code];
   }

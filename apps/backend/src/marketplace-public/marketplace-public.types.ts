@@ -1,3 +1,6 @@
+import type { BusinessAccountType } from '../commissions/business-account-type';
+import type { LaunchPromoPublicSummary } from '../launch-promo/launch-promo.types';
+
 export interface MarketplaceLogoDto {
   id: string;
   name: string;
@@ -14,4 +17,15 @@ export interface MarketplacePublicStatsDto {
   setupMinutesMax: number;
   securePaymentsPercent: number;
   logos: MarketplaceLogoDto[];
+}
+
+export interface MarketplaceBusinessPlanDto {
+  id: BusinessAccountType;
+  commissionPercent: number;
+}
+
+export interface MarketplaceBusinessPricingDto {
+  countryCode: string | null;
+  plans: MarketplaceBusinessPlanDto[];
+  launchPromo: LaunchPromoPublicSummary | null;
 }

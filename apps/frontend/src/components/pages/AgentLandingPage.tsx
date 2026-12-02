@@ -70,7 +70,14 @@ const AgentLandingPage: React.FC = () => {
                 <Typography variant="h6" component="p" sx={{ color: 'rgba(255,255,255,0.8)', fontWeight: 400, mb: 5, lineHeight: 1.65 }}>
                   {t('becomeAgent.hero.subheadline', 'Join the Rendasua delivery network and start earning by delivering orders from local businesses to customers near you. No fixed shifts, no minimum hours.')}
                 </Typography>
-                <Stack spacing={2} alignItems={{ xs: 'center', md: 'flex-start' }}>
+                <Stack
+                  direction="row"
+                  useFlexGap
+                  flexWrap="wrap"
+                  spacing={1.5}
+                  alignItems="center"
+                  justifyContent={{ xs: 'center', md: 'flex-start' }}
+                >
                   <AppStoreBadges variant="dark" sourceSection="agent_landing_hero" />
                   <Button
                     component={RouterLink}
@@ -78,12 +85,18 @@ const AgentLandingPage: React.FC = () => {
                     variant="outlined"
                     sx={{
                       color: '#fff',
-                      borderColor: 'rgba(255,255,255,0.65)',
-                      fontWeight: 600,
+                      border: '1.5px solid rgba(255,255,255,0.75)',
+                      bgcolor: 'rgba(255,255,255,0.14)',
+                      borderRadius: 999,
+                      fontWeight: 700,
                       textTransform: 'none',
+                      px: 2.25,
+                      py: 1.25,
+                      minHeight: 52,
+                      minWidth: 156,
                       '&:hover': {
                         borderColor: '#fff',
-                        bgcolor: 'rgba(255,255,255,0.08)',
+                        bgcolor: 'rgba(255,255,255,0.22)',
                       },
                     }}
                   >
@@ -189,14 +202,30 @@ const AgentLandingPage: React.FC = () => {
             <Typography variant="body1" sx={{ color: 'text.secondary', mb: 4 }}>
               {t('becomeAgent.cta.subtitle', 'Download the app and start earning today.')}
             </Typography>
-            <Stack spacing={2} alignItems="center">
+            <Stack
+              direction="row"
+              spacing={1.5}
+              useFlexGap
+              flexWrap="wrap"
+              alignItems="center"
+              justifyContent="center"
+            >
               <AppStoreBadges variant="withQr" sourceSection="agent_landing_cta" />
               <Button
                 component={RouterLink}
                 to="/signup?intent=agent"
                 variant="outlined"
                 color="primary"
-                sx={{ fontWeight: 600, textTransform: 'none' }}
+                sx={{
+                  fontWeight: 700,
+                  textTransform: 'none',
+                  borderRadius: 999,
+                  borderWidth: 1.5,
+                  px: 2.25,
+                  py: 1.25,
+                  minHeight: 52,
+                  minWidth: 156,
+                }}
               >
                 {t('becomeAgent.cta.webSignup', 'Sign up on the web')}
               </Button>
