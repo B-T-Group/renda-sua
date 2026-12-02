@@ -84,6 +84,20 @@ describe('AssistantAdminToolsService', () => {
     });
   });
 
+  it('omits empty aggregate arguments when no country is set', async () => {
+    hasura.executeQuery.mockResolvedValue({
+      businesses_aggregate: { aggregate: { count: 1 } },
+      clients_aggregate: { aggregate: { count: 1 } },
+      agents_aggregate: { aggregate: { count: 1 } },
+      items_aggregate: { aggregate: { count: 0 } },
+      rental_items_aggregate: { aggregate: { count: 0 } },
+    });
+    await service.run('get_admin_growth_summary', { period: 'all_time' }, admin);
+    const totalsQuery = String(hasura.executeQuery.mock.calls[1][0]);
+    expect(totalsQuery).toContain('businesses_aggregate {');
+    expect(totalsQuery).not.toContain('aggregate()');
+  });
+
   it('ranks top referral agents', async () => {
     hasura.executeQuery
       .mockResolvedValueOnce({
