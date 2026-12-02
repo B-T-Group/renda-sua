@@ -52,16 +52,17 @@ describe('ReelsFeedService', () => {
     itemId = 'item-1',
     businessId = 'biz-1',
     extras: {
-      selling_price?: number;
+      selling_price?: number | string | null;
       name?: string;
-      currency?: string;
+      currency?: string | null;
       export_available?: boolean;
     } = {}
   ) {
     return {
       id,
       item_id: itemId,
-      selling_price: extras.selling_price ?? 1500,
+      selling_price:
+        extras.selling_price === undefined ? 1500 : extras.selling_price,
       business_location: { business_id: businessId },
       item: {
         name: extras.name ?? 'Soap bar',
@@ -239,6 +240,126 @@ describe('ReelsFeedService', () => {
           String(c[0]).includes('business_inventory')
         )
       ).toBe(false);
+    });
+
+    it('parses string prices, keeps zero, and drops blank or non-finite prices', async () => {
+      mockAnonymousCountryFeed(
+        [itemReel()],
+        [
+          inventoryRow('inv-1', 'item-1', 'biz-1', {
+            selling_price: '1500.50',
+            currency: ' xaf ',
+            name: '   ',
+          }),
+        ],
+        { items: [{ id: 'item-1', name: 'Catalog soap' }] }
+      );
+      const parsed = await service.getFeed({ country: 'CM' });
+      expect(parsed.items[0].price).toBe(1500.5);
+      expect(parsed.items[0].currency).toBe('XAF');
+      expect(parsed.items[0].productName).toBe('Catalog soap');
+      expect(parsed.items[0].purchasable).toBe(true);
+
+      const cases: Array<[number | string | null, number | null]> = [
+        [0, 0],
+        ['', null],
+        ['nope', null],
+        [Infinity, null],
+        [null, null],
+      ];
+      for (const [raw, expected] of cases) {
+        mockAnonymousCountryFeed(
+          [itemReel()],
+          [inventoryRow('inv-1', 'item-1', 'biz-1', { selling_price: raw })]
+        );
+        const page = await service.getFeed({ country: 'CM' });
+        expect({ raw, price: page.items[0].price }).toEqual({
+          raw,
+          price: expected,
+        });
+        expect(page.items[0].inventoryItemId).toBe('inv-1');
+      }
+    });
+
+    it('keeps the first inventory price when a later row is cheaper', async () => {
+      mockAnonymousCountryFeed(
+        [itemReel()],
+        [
+          inventoryRow('inv-high', 'item-1', 'biz-1', { selling_price: '100' }),
+          inventoryRow('inv-low', 'item-1', 'biz-1', { selling_price: 40 }),
+        ]
+      );
+      const page = await service.getFeed({ country: 'CM' });
+      expect(page.items[0].inventoryItemId).toBe('inv-high');
+      expect(page.items[0].price).toBe(100);
+    });
+
+    it('keeps the first rental listing price and ignores another business', async () => {
+      const rental = itemReel({
+        id: 'reel-r',
+        subject_type: 'rental',
+        subject_id: 'rental-1',
+      });
+      mockAnonymousCountryFeed([rental], [], {
+        rentalListings: [
+          {
+            id: 'listing-high',
+            rental_item_id: 'rental-1',
+            base_price_per_day: '9000.5',
+            business_location: { business_id: 'biz-1' },
+            rental_item: { name: '  ', currency: ' cad ' },
+          },
+          {
+            id: 'listing-low',
+            rental_item_id: 'rental-1',
+            base_price_per_day: 1000,
+            business_location: { business_id: 'biz-1' },
+            rental_item: { name: 'Cheap drill', currency: 'XAF' },
+          },
+        ],
+        rentalItems: [{ id: 'rental-1', name: 'Own drill' }],
+      });
+      const priced = await service.getFeed({ country: 'CM' });
+      expect(priced.items[0].rentalListingId).toBe('listing-high');
+      expect(priced.items[0].price).toBe(9000.5);
+      expect(priced.items[0].currency).toBe('CAD');
+      expect(priced.items[0].productName).toBe('Own drill');
+
+      mockAnonymousCountryFeed([rental], [], {
+        rentalListings: [
+          {
+            id: 'listing-other',
+            rental_item_id: 'rental-1',
+            base_price_per_day: 4000,
+            business_location: { business_id: 'other-biz' },
+            rental_item: { name: 'Their drill', currency: 'XAF' },
+          },
+        ],
+        rentalItems: [{ id: 'rental-1', name: 'Own drill' }],
+      });
+      const other = await service.getFeed({ country: 'CM' });
+      expect(other.items[0].rentalListingId).toBeNull();
+      expect(other.items[0].price).toBeNull();
+      expect(other.items[0].productName).toBe('Own drill');
+    });
+
+    it('does not load catalog prices for a business-subject reel', async () => {
+      mockAnonymousCountryFeed([
+        itemReel({ subject_type: 'business', subject_id: 'biz-1' }),
+      ]);
+      const page = await service.getFeed({ country: 'CM' });
+      expect(page.items[0].price).toBeNull();
+      expect(page.items[0].productName).toBeNull();
+      expect(page.items[0].inventoryItemId).toBeNull();
+      expect(page.items[0].rentalListingId).toBeNull();
+      const queries = hasura.executeQuery.mock.calls.map((c) => String(c[0]));
+      expect(queries.some((q) => q.includes('business_inventory'))).toBe(false);
+      expect(queries.some((q) => q.includes('rental_location_listings'))).toBe(
+        false
+      );
+      expect(queries.some((q) => q.includes('items(where:{id:{_in:$itemIds}})'))).toBe(
+        false
+      );
     });
   });
 

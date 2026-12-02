@@ -117,6 +117,20 @@ describe('booking detail fact labels', () => {
     expect(bookingDetailFactLabels('active', 'paid').periodKey).toBe('rentals.bookingDetail.yourDates');
   });
 
+  it('keeps request wording when a proposed offer looks paid, and Total otherwise', () => {
+    expect(bookingDetailFactLabels('proposed', 'paid').amountKey).toBe(
+      'rentals.clientRequests.quotedTotal'
+    );
+    expect(bookingDetailFactLabels('proposed', 'authorized').amountKey).toBe(
+      'rentals.clientRequests.quotedTotal'
+    );
+    for (const payment of [null, undefined, '', 'pending', 'failed', 'PAID', ' Paid ']) {
+      expect(bookingDetailFactLabels('reserved', payment).amountKey).toBe(
+        'rentals.bookingDetail.total'
+      );
+    }
+  });
+
   it('has EN and FR copy for the new keys', () => {
     const en = readLocale('en').rentals.bookingDetail;
     const fr = readLocale('fr').rentals.bookingDetail;
