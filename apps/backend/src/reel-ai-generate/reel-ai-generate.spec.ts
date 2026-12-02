@@ -54,6 +54,30 @@ describe('veo-reel-model.util', () => {
     expect(
       resolveVeoReelModel({ modelOverride: 'veo-3.1-fast-generate-preview' })
     ).toBe(VEO_REEL_MODEL_BY_TIER.fast);
+    expect(
+      resolveVeoReelModel({
+        modelOverride: 'VEO-3.1-generate-preview',
+        tierOverride: 'standard',
+      })
+    ).toBe(VEO_REEL_MODEL_BY_TIER.fast);
+    expect(resolveVeoReelModel({ modelOverride: 'custom-veo-extra' })).toBe(
+      'custom-veo-extra'
+    );
+  });
+
+  it('trims a model override and ignores a blank one', () => {
+    expect(
+      resolveVeoReelModel({
+        modelOverride: '  custom-model  ',
+        tierOverride: 'standard',
+      })
+    ).toBe('custom-model');
+    expect(
+      resolveVeoReelModel({ modelOverride: '   ', envTier: 'standard' })
+    ).toBe(VEO_REEL_MODEL_BY_TIER.standard);
+    expect(resolveVeoReelModel({ modelOverride: null, envTier: 'FAST' })).toBe(
+      VEO_REEL_MODEL_BY_TIER.fast
+    );
   });
 });
 

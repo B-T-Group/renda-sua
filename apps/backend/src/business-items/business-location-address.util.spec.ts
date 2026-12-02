@@ -30,6 +30,40 @@ describe('business-location-address.util', () => {
     expect(isBusinessLocationAddressUniqueViolation(error)).toBe(false);
   });
 
+  it('reads the index from a nested GraphQL error when the top message is generic', () => {
+    expect(
+      isBusinessLocationAddressUniqueViolation({
+        message: 'GraphQL Error (Code: 200)',
+        response: {
+          errors: [
+            { message: undefined },
+            {
+              message:
+                'Uniqueness violation. duplicate key value violates unique constraint "business_locations_address_id_unique_idx"',
+            },
+          ],
+        },
+      })
+    ).toBe(true);
+    expect(
+      isBusinessLocationAddressUniqueViolation(
+        'duplicate key value violates unique constraint "business_locations_address_id_unique_idx"'
+      )
+    ).toBe(true);
+  });
+
+  it('does not treat null, numbers, or a non-array error list as this index', () => {
+    expect(isBusinessLocationAddressUniqueViolation(null)).toBe(false);
+    expect(isBusinessLocationAddressUniqueViolation(undefined)).toBe(false);
+    expect(isBusinessLocationAddressUniqueViolation(409)).toBe(false);
+    expect(
+      isBusinessLocationAddressUniqueViolation({
+        message: 'GraphQL Error',
+        response: { errors: 'business_locations_address_id_unique_idx' },
+      })
+    ).toBe(false);
+  });
+
   it('maps the conflict to HTTP 409 without leaking constraint internals', () => {
     const exception = locationAddressInUseException();
     expect(exception.getStatus()).toBe(HttpStatus.CONFLICT);

@@ -85,6 +85,25 @@ describe('classifyOpenAiCleanupError', () => {
     expect(d).toMatchObject({ kind: 'provider', status: null, code: 'ECONNRESET' });
   });
 
+  it('keeps a bad-image code as a provider failure unless the status is 400', () => {
+    expect(
+      classifyOpenAiCleanupError(
+        axiosError(401, { error: { code: 'invalid_image_file', message: 'bad' } })
+      )?.kind
+    ).toBe('provider');
+    expect(
+      classifyOpenAiCleanupError(
+        axiosError(400, { error: { code: ' invalid_image_file', message: 'bad' } })
+      )?.kind
+    ).toBe('provider');
+  });
+
+  it('drops a blank provider message', () => {
+    expect(sanitizeProviderMessage('   ')).toBeNull();
+    expect(sanitizeProviderMessage(12)).toBeNull();
+    expect(getCleanupFailureDiagnostic(new Error('x'))).toBeNull();
+  });
+
   it('ignores errors that did not come from OpenAI', () => {
     expect(
       classifyOpenAiCleanupError(
@@ -116,6 +135,22 @@ describe('Sentry report + detail', () => {
     expect(scope.setTag).toHaveBeenCalledWith('openai_code', 'billing_hard_limit_reached');
     expect(scope.setTag).toHaveBeenCalledWith('openai_model', 'gpt-image-2.6-flare');
     expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not throw when Sentry itself fails', () => {
+    (Sentry.withScope as jest.Mock).mockImplementationOnce(() => {
+      throw new Error('sentry down');
+    });
+    expect(() =>
+      reportCleanupProviderFailure({
+        kind: 'provider',
+        status: 500,
+        code: 'server_error',
+        type: 'server_error',
+        message: 'oops',
+        model: 'gpt-image-2.6-flare',
+      })
+    ).not.toThrow();
   });
 
   it('serialises a compact detail with no extra fields', () => {

@@ -22,7 +22,7 @@ describe('cleanup-model-routing.util', () => {
       expect(parseOpenAiImageCleanupModel('gpt-image-2.6-flare')).toBe(
         'gpt-image-2.6-flare'
       );
-      expect(parseOpenAiImageCleanupModel('gpt-image-2.6-sunburst')).toBe(
+      expect(parseOpenAiImageCleanupModel('  gpt-image-2.6-sunburst  ')).toBe(
         'gpt-image-2.6-sunburst'
       );
       expect(parseOpenAiImageCleanupModel('gpt-image-2')).toBe(
@@ -34,6 +34,16 @@ describe('cleanup-model-routing.util', () => {
       expect(parseOpenAiImageCleanupModel('gpt-image-1-mini')).toBe(
         'gpt-image-2.6-flare'
       );
+      expect(parseOpenAiImageCleanupModel('gpt-image-2.5-flare')).toBe(
+        'gpt-image-2.6-flare'
+      );
+      expect(parseOpenAiImageCleanupModel('gpt-image-2-2026-04-21')).toBe(
+        'gpt-image-2.6-flare'
+      );
+      expect(parseOpenAiImageCleanupModel('GPT-IMAGE-2.6-FLARE')).toBe(
+        'gpt-image-2.6-flare'
+      );
+      expect(parseOpenAiImageCleanupModel(null)).toBe('gpt-image-2.6-flare');
     });
   });
 
@@ -45,10 +55,28 @@ describe('cleanup-model-routing.util', () => {
           { message: 'no code' },
         ])
       ).toEqual([VALIDATION_CODES.POOR_LIGHTING]);
+      expect(extractValidationCodes(null)).toEqual([]);
+      expect(extractValidationCodes('POOR_LIGHTING')).toEqual([]);
+      expect(
+        extractValidationCodes([{ code: '' }, { code: VALIDATION_CODES.IMAGE_BLURRY }])
+      ).toEqual([VALIDATION_CODES.IMAGE_BLURRY]);
     });
   });
 
   describe('routeCleanupModel', () => {
+    it('skips inappropriate content even when the merchant asked to enhance', () => {
+      expect(
+        routeCleanupModel({
+          adminDefaultModel: 'gpt-image-2.6-sunburst',
+          issueCodes: [
+            VALIDATION_CODES.INAPPROPRIATE_CONTENT,
+            VALIDATION_CODES.CLUTTERED_BACKGROUND,
+          ],
+          explicitRequest: true,
+        })
+      ).toBe('skip');
+    });
+
     it('skips inappropriate content', () => {
       expect(
         routeCleanupModel({
