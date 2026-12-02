@@ -743,6 +743,16 @@ export function useBusinessDashboardScreen() {
     tipEpoch >= 0 &&
     ftue.isNudgeEligible(firstReelNudgeKey);
 
+  const approvedReelCount = data?.approvedReelCount ?? 0;
+  const showReelsPerformanceCta =
+    !setupMode &&
+    aggregatesReady &&
+    !profileLoading &&
+    flags.reels_enabled &&
+    approvedReelCount > 0;
+  const reelViewCount = data?.reelViewCount ?? 0;
+  const reelLikeCount = data?.reelLikeCount ?? 0;
+
   useEffect(() => {
     if (!showFirstReelCta) return;
     void ftue.markNudgeShown(firstReelNudgeKey);
@@ -765,6 +775,10 @@ export function useBusinessDashboardScreen() {
     void ftue.dismissNudge(firstReelNudgeKey);
     setTipEpoch((n) => n + 1);
   }, [ftue]);
+
+  const onOpenMyReels = useCallback(() => {
+    navigation.navigate('BusinessMyReels');
+  }, [navigation]);
 
   const onSetupSignAgreement = useCallback(() => {
     navigation.navigate('BusinessMerchantAgreement');
@@ -1386,6 +1400,9 @@ export function useBusinessDashboardScreen() {
     showFirstSaleCta,
     showFirstRentalCta,
     showFirstReelCta,
+    showReelsPerformanceCta,
+    reelViewCount,
+    reelLikeCount,
     showPreviewStoreCta: !setupMode && showPreviewStoreCta,
     uniqueClientCount: error ? null : (data?.uniqueClientCount ?? null),
     totalProductViews: error ? null : (data?.totalProductViews ?? null),
@@ -1399,6 +1416,7 @@ export function useBusinessDashboardScreen() {
     onStartFirstRental,
     onCreateFirstReel,
     onDismissFirstReelCta,
+    onOpenMyReels,
     onSetupSignAgreement,
     onSetupPayouts,
     onSetupUploadId,

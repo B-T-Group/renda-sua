@@ -64,6 +64,10 @@ export interface DashboardAggregatesDto {
   approvedReelCount: number;
   /** Any non-deleted reel for this business (any status). */
   reelCount: number;
+  /** Sum of view_count on approved/ready reels. */
+  reelViewCount: number;
+  /** Sum of like_count on approved/ready reels. */
+  reelLikeCount: number;
   clientCount?: number;
   agentsVerified?: number;
   agentsUnverified?: number;
@@ -1046,6 +1050,8 @@ export class DashboardService {
     tipsRemindersEnabled: boolean;
     approvedReelCount: number;
     reelCount: number;
+    reelViewCount: number;
+    reelLikeCount: number;
   }> {
     const [catalog, locations, cleanupCount, tipsRemindersEnabled, reelCounts] =
       await Promise.all([
@@ -1064,17 +1070,26 @@ export class DashboardService {
       tipsRemindersEnabled,
       approvedReelCount: reelCounts.approvedReelCount,
       reelCount: reelCounts.reelCount,
+      reelViewCount: reelCounts.reelViewCount,
+      reelLikeCount: reelCounts.reelLikeCount,
     };
   }
 
   private async getReelCounts(businessId: string): Promise<{
     approvedReelCount: number;
     reelCount: number;
+    reelViewCount: number;
+    reelLikeCount: number;
   }> {
     try {
       const res = await this.hasuraSystemService.executeQuery<{
         all_reels: { aggregate: { count: number } };
-        approved_reels: { aggregate: { count: number } };
+        approved_reels: {
+          aggregate: {
+            count: number;
+            sum: { view_count: number | null; like_count: number | null };
+          };
+        };
       }>(
         `query($businessId:uuid!){
           all_reels: reels_aggregate(where:{
@@ -1086,16 +1101,27 @@ export class DashboardService {
             deleted_at:{_is_null:true}
             moderation_status:{_eq:approved}
             processing_status:{_eq:ready}
-          }){aggregate{count}}
+          }){aggregate{count sum{view_count like_count}}}
         }`,
         { businessId }
       );
       return {
         reelCount: Number(res?.all_reels?.aggregate?.count ?? 0),
         approvedReelCount: Number(res?.approved_reels?.aggregate?.count ?? 0),
+        reelViewCount: Number(
+          res?.approved_reels?.aggregate?.sum?.view_count ?? 0
+        ),
+        reelLikeCount: Number(
+          res?.approved_reels?.aggregate?.sum?.like_count ?? 0
+        ),
       };
     } catch (error: any) {
-      return { reelCount: 0, approvedReelCount: 0 };
+      return {
+        reelCount: 0,
+        approvedReelCount: 0,
+        reelViewCount: 0,
+        reelLikeCount: 0,
+      };
     }
   }
 

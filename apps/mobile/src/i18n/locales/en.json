@@ -214,6 +214,12 @@
     "city": "City",
     "required": "Required"
   },
+  "home": {
+    "watchReels": {
+      "title": "Watch short videos",
+      "body": "See products in motion from stores near you"
+    }
+  },
   "cart": {
     "title": "Cart",
     "addToCart": "Add to cart",
@@ -2571,6 +2577,11 @@
         "title": "Become a content creator for your products",
         "body": "Post your first reel — generate an 8s AI product ad, or upload a video from your library.",
         "cta": "Create your first reel"
+      },
+      "reelsPerformance": {
+        "title": "Your reels are being watched",
+        "body": "{{views}} views · {{likes}} likes across your live reels",
+        "cta": "My reels"
       },
       "rentalsTitle": "Rentals",
       "rentalsDescription": "Manage rental catalog, booking requests, and schedule.",

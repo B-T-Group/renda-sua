@@ -216,6 +216,12 @@
     "city": "Ville",
     "required": "Obligatoire"
   },
+  "home": {
+    "watchReels": {
+      "title": "Regarder de courtes vidéos",
+      "body": "Découvrez les produits en mouvement des boutiques près de chez vous"
+    }
+  },
   "cart": {
     "title": "Panier",
     "addToCart": "Ajouter au panier",
@@ -2537,6 +2543,11 @@
         "title": "Devenez créateur de contenu pour vos produits",
         "body": "Publiez votre premier reel — générez une pub IA de 8 s, ou importez une vidéo depuis votre bibliothèque.",
         "cta": "Créer mon premier reel"
+      },
+      "reelsPerformance": {
+        "title": "Vos reels sont regardés",
+        "body": "{{views}} vues · {{likes}} j’aime sur vos reels en ligne",
+        "cta": "Mes reels"
       },
       "rentalsTitle": "Locations",
       "rentalsDescription": "Gérez le catalogue de location, les demandes et le planning.",

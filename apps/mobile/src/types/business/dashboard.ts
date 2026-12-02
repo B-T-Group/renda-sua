@@ -35,6 +35,10 @@ export interface DashboardAggregates {
   approvedReelCount?: number;
   /** Non-deleted reels (any status). */
   reelCount?: number;
+  /** Sum of views on approved/ready reels. */
+  reelViewCount?: number;
+  /** Sum of likes on approved/ready reels. */
+  reelLikeCount?: number;
 }
 
 export interface DashboardAggregatesResponse {

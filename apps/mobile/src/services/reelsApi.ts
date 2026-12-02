@@ -1,4 +1,5 @@
 import { api, apiRequest } from './apiClient';
+import { publicApiGet } from './publicApiClient';
 
 export type FeedReel = {
   id: string;
@@ -50,6 +51,23 @@ export async function fetchReelsFeed(params: {
   const path = `/reels/feed${q.toString() ? `?${q}` : ''}`;
   const res = await apiRequest<FeedResponse>(path);
   return res.data;
+}
+
+type FeedPresenceResponse = {
+  success: boolean;
+  data: { hasContent: boolean };
+};
+
+/** Public presence check so Home can show Watch without downloading a feed page. */
+export async function fetchReelsFeedPresence(
+  country?: string
+): Promise<{ hasContent: boolean }> {
+  const code = country?.trim();
+  if (!code) return { hasContent: false };
+  const res = await publicApiGet<FeedPresenceResponse>('/reels/feed/presence', {
+    country: code,
+  });
+  return { hasContent: !!res?.data?.hasContent };
 }
 
 export async function recordReelView(

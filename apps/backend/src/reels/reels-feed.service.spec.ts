@@ -242,6 +242,44 @@ describe('ReelsFeedService', () => {
     });
   });
 
+  describe('hasFeedContent', () => {
+    it('returns false when country is missing', async () => {
+      await expect(service.hasFeedContent()).resolves.toEqual({
+        hasContent: false,
+      });
+      expect(hasura.executeQuery).not.toHaveBeenCalled();
+    });
+
+    it('returns true when at least one feed-eligible reel exists', async () => {
+      hasura.executeQuery.mockResolvedValueOnce({
+        reels: [{ id: 'reel-1' }],
+      });
+
+      await expect(service.hasFeedContent('cm')).resolves.toEqual({
+        hasContent: true,
+      });
+      expect(hasura.executeQuery).toHaveBeenCalledWith(
+        expect.stringContaining('reels(where:$where,limit:1)'),
+        expect.objectContaining({
+          where: expect.objectContaining({
+            market_country: { _eq: 'CM' },
+            moderation_status: { _eq: 'approved' },
+            processing_status: { _eq: 'ready' },
+            is_active: { _eq: true },
+          }),
+        })
+      );
+    });
+
+    it('returns false when no feed-eligible reels exist', async () => {
+      hasura.executeQuery.mockResolvedValueOnce({ reels: [] });
+
+      await expect(service.hasFeedContent('CM')).resolves.toEqual({
+        hasContent: false,
+      });
+    });
+  });
+
   describe('getFeed paging and session', () => {
     it('returns an empty feed when country is missing', async () => {
       const page = await service.getFeed({});

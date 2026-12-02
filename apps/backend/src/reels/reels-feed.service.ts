@@ -200,6 +200,20 @@ export class ReelsFeedService {
     return { items, nextCursor: page.nextCursor };
   }
 
+  async hasFeedContent(country?: string): Promise<{ hasContent: boolean }> {
+    const code = this.resolveFeedCountry(country);
+    if (!code) return { hasContent: false };
+    const result = await this.hasura.executeQuery<{
+      reels: Array<{ id: string }>;
+    }>(
+      `query($where:reels_bool_exp!){
+        reels(where:$where,limit:1){id}
+      }`,
+      { where: this.candidateWhere([], code) }
+    );
+    return { hasContent: (result.reels?.length ?? 0) > 0 };
+  }
+
   async recordView(params: RecordViewParams): Promise<void> {
     if (params.watchTimeMs < VIEW_THRESHOLD_MS) return;
     if (!isUuid(params.reelId)) return;
