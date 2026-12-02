@@ -53,6 +53,7 @@ import type {
   EntityRatingsResponse,
   OrderRatingEligibilityResponse,
   RatingAggregateResponse,
+  ReceivedRatingsResponse,
 } from '../types/ratingsApi';
 import type {
   InitiateStripePaymentBody,
@@ -929,6 +930,14 @@ const ratings = {
   ): Promise<EntityRatingsResponse> =>
     api.get<EntityRatingsResponse>(
       `/ratings/entity/${entityType}/${entityId}?limit=${limit}&offset=${offset}`
+    ),
+  getReceived: (
+    persona: 'agent' | 'client' | 'business',
+    limit = 20,
+    offset = 0
+  ): Promise<ReceivedRatingsResponse> =>
+    api.get<ReceivedRatingsResponse>(
+      `/ratings/received?persona=${persona}&limit=${limit}&offset=${offset}`
     ),
 };
 

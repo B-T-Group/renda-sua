@@ -249,4 +249,49 @@ describe('RatingsService', () => {
       expect(rating).toEqual({ id: 'rating-1' });
     });
   });
+
+  describe('getReceivedRatings', () => {
+    it('maps order_number for agent persona ratings', async () => {
+      const executeQuery = jest.fn(async (query: string) => {
+        if (query.includes('GetUserProfile')) {
+          return { users_by_pk: agentProfile };
+        }
+        if (query.includes('GetReceivedRatings')) {
+          return {
+            ratings: [
+              {
+                id: 'r1',
+                rating: 5,
+                comment: 'Great',
+                rating_type: 'client_to_agent',
+                rated_entity_type: 'agent',
+                rated_entity_id: 'agent-1',
+                order_id: 'order-1',
+                rental_booking_id: null,
+                created_at: '2026-12-01T00:00:00.000Z',
+                order_details: { order_number: 'ORD-1' },
+              },
+            ],
+          };
+        }
+        return {};
+      });
+      const service = new RatingsService(
+        { executeQuery } as any,
+        { sendRatingReceivedPush: jest.fn() } as any,
+        { get: jest.fn(() => ({ itemRatingDelayDays: 7 })) } as any
+      );
+
+      const rows = await service.getReceivedRatings('user-agent', 'agent');
+
+      expect(rows).toEqual([
+        expect.objectContaining({
+          id: 'r1',
+          comment: 'Great',
+          order_id: 'order-1',
+          order_number: 'ORD-1',
+        }),
+      ]);
+    });
+  });
 });

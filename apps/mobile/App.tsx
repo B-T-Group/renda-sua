@@ -33,6 +33,7 @@ import { useNotificationOpenedStockAvailabilityResultNavigation } from './src/ho
 import { useNotificationOpenedAdminOrderNavigation } from './src/hooks/useNotificationOpenedAdminOrderNavigation';
 import { useNotificationOpenedWhatsAppInboxNavigation } from './src/hooks/useNotificationOpenedWhatsAppInboxNavigation';
 import { useNotificationOpenedRestockAlertNavigation } from './src/hooks/useNotificationOpenedRestockAlertNavigation';
+import { useNotificationOpenedRatingReceivedNavigation } from './src/hooks/useNotificationOpenedRatingReceivedNavigation';
 import { useNotificationInterrupts } from './src/hooks/useNotificationInterrupts';
 import { useAdminBroadcastNotifications } from './src/hooks/useAdminBroadcastNotifications';
 import { useReferralRejectionNotifications } from './src/hooks/useReferralRejectionNotifications';
@@ -77,6 +78,7 @@ function AppContentBase() {
   useAuthForegroundRefresh();
   usePushTokenRegistration();
   useNotificationOpenedOrderNavigation(navReady);
+  useNotificationOpenedRatingReceivedNavigation(navReady);
   useNotificationOpenedDeliveryConfirm(navReady);
   useNotificationOpenedRentalNavigation(navReady);
   useNotificationOpenedLocationTransferNavigation(navReady);

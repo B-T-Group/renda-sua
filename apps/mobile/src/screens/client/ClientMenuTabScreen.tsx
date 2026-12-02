@@ -31,6 +31,7 @@ const ROOT_STACK_SCREENS: ClientAppNavScreen[] = [
   'UserPurchaseCredits',
   'UserPaymentPrograms',
   'Profile',
+  'MyRatings',
   'ManageRecipients',
   'NotificationPreferences',
   'SavedAccounts',
@@ -167,7 +168,7 @@ function ClientMenuTabScreenBase() {
             subtitle={t('menuTab.documentsSubtitle', 'ID verification documents')}
             onPress={() => goTo('Documents')}
           />
-          <MyRatingMenuRow persona="client" onPress={() => goTo('Profile')} />
+          <MyRatingMenuRow persona="client" onPress={() => goTo('MyRatings')} />
         </UserMenuSection>
 
         <UserMenuSection title={t('menuTab.walletSection', 'Wallet')}>

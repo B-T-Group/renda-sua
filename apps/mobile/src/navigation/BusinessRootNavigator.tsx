@@ -90,6 +90,7 @@ import CashAdvanceDrawSuccessScreen from '../screens/shared/CashAdvanceDrawSucce
 import StoresListScreen from '../screens/shared/StoresListScreen';
 import StoreDetailScreen from '../screens/shared/StoreDetailScreen';
 import ProfileScreen from '../screens/shared/ProfileScreen';
+import MyRatingsScreen from '../screens/shared/MyRatingsScreen';
 import NotificationPreferencesScreen from '../screens/shared/NotificationPreferencesScreen';
 import SavedAccountsScreen from '../screens/shared/SavedAccountsScreen';
 import AccountManagementScreen from '../screens/shared/AccountManagementScreen';
@@ -719,6 +720,11 @@ export function BusinessRootNavigator() {
           title: t('menuTab.profile', 'Profile'),
           headerBackTitle: t('business.tabs.dashboard', 'Dashboard'),
         }} />
+        <RootStack.Screen
+          name="MyRatings"
+          component={MyRatingsScreen}
+          options={{ title: t('rating.myRatingsTitle', 'My ratings') }}
+        />
         <RootStack.Screen
           name="NotificationPreferences"
           component={NotificationPreferencesScreen}

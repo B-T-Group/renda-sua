@@ -275,6 +275,7 @@ export type ClientRootStackParamList = {
     draftMessage?: string;
   };
   Profile: undefined;
+  MyRatings: undefined;
   ManageRecipients: undefined;
   UserLikes: { filter?: 'all' | 'back_in_stock' } | undefined;
   FollowingStores: undefined;
@@ -450,6 +451,7 @@ export type BusinessRootStackParamList = {
   StoresList: StoresListParams | undefined;
   StoreDetail: StoreDetailParams;
   Profile: undefined;
+  MyRatings: undefined;
   NotificationPreferences: undefined;
   SavedAccounts: { mode?: 'continue' | 'switch' };
   AccountManagement: undefined;

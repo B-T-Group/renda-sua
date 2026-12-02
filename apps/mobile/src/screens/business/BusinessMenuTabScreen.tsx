@@ -20,6 +20,7 @@ import { MenuLanguageSwitcher } from '../../components/menu/MenuLanguageSwitcher
 import { UserMenuRow } from '../../components/common/UserMenuRow';
 import { UserMenuSection } from '../../components/common/UserMenuSection';
 import { UserProfileHeaderCard } from '../../components/common/UserProfileHeaderCard';
+import { MyRatingMenuRow } from '../../components/rating/MyRatingMenuRow';
 import { AccountSettingsSection } from '../../components/auth/AccountSettingsSection';
 import { TipsRemindersToggleRow } from '../../components/business/TipsRemindersToggleRow';
 import { LogoutAccountSheet } from '../../components/auth/LogoutAccountSheet';
@@ -201,6 +202,7 @@ function BusinessMenuTabScreenBase() {
             subtitle={t('menuTab.profileSubtitle', 'Personal info and addresses')}
             onPress={() => goTo('Profile')}
           />
+          <MyRatingMenuRow persona="business" onPress={() => goTo('MyRatings')} />
           <UserMenuRow
             icon="robot-outline"
             label={t('assistant.title', 'RendaSua Assistant')}

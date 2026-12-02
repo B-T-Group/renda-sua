@@ -192,23 +192,45 @@ function DedicatedTab({
           ) : null}
         </View>
         {hasStores ? (
-          stores.map((store) => (
-            <StoreRow
-              key={store.locationId}
-              store={store}
-              prefs={slotState.prefs}
-              onLeave={() => onLeaveStore(store)}
-            />
-          ))
+          <View style={{ gap: spacing.sm }}>
+            {stores.map((store) => (
+              <DedicatedStoreCard
+                key={store.locationId}
+                store={store}
+                prefs={slotState.prefs}
+                onLeave={() => onLeaveStore(store)}
+              />
+            ))}
+          </View>
         ) : (
-          <Text variant="bodyMedium" style={{ color: colors.text.secondary }} testID="dedicated-empty">
-            {openingCount > 0
-              ? t('agent.myBusinesses.dedicatedEmpty', 'You are not a dedicated agent for any store yet. Apply to openings below.')
-              : t(
-                  'agent.myBusinesses.dedicatedEmptyNoOpenings',
-                  "You are not a dedicated agent for any store yet. We'll show openings here when stores near you start hiring."
-                )}
-          </Text>
+          <View
+            testID="dedicated-empty"
+            style={[
+              styles.emptyCard,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.divider,
+                borderRadius: borderRadius.md,
+              },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name="storefront-outline"
+              size={28}
+              color={colors.text.disabled}
+            />
+            <Text variant="bodyMedium" style={{ color: colors.text.secondary, flex: 1 }}>
+              {openingCount > 0
+                ? t(
+                    'agent.myBusinesses.dedicatedEmpty',
+                    'You are not a dedicated agent for any store yet. Apply to openings below.'
+                  )
+                : t(
+                    'agent.myBusinesses.dedicatedEmptyNoOpenings',
+                    "You are not a dedicated agent for any store yet. We'll show openings here when stores near you start hiring."
+                  )}
+            </Text>
+          </View>
         )}
       </View>
       {openingCount > 0 ? (
@@ -289,7 +311,7 @@ function HubActionCard({
   );
 }
 
-function StoreRow({
+function DedicatedStoreCard({
   store,
   prefs,
   onLeave,
@@ -299,69 +321,143 @@ function StoreRow({
   onLeave: () => void;
 }) {
   const { t } = useTranslation();
-  const { colors } = useTheme();
+  const { colors, borderRadius } = useTheme();
   const slots = sortDedicatedSlotKeys(store.slotKeys);
+
   return (
-    <View style={[styles.store, { borderBottomColor: colors.divider }]}>
-      <View style={styles.storeHeader}>
-        <Text variant="titleSmall" style={{ color: colors.text.primary, fontWeight: '600', flex: 1 }}>
-          {store.storeName}
-        </Text>
-        <Button
-          testID={`leave-store-${store.locationId}`}
-          mode="text"
-          compact
-          textColor={colors.error.main}
-          onPress={onLeave}
+    <View
+      testID={`dedicated-store-card-${store.locationId}`}
+      style={[
+        styles.storeCard,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.divider,
+          borderRadius: borderRadius.md,
+        },
+      ]}
+    >
+      <View style={styles.storeCardTop}>
+        <View
+          style={[
+            styles.storeIcon,
+            { backgroundColor: colors.primaryTint, borderRadius: borderRadius.sm },
+          ]}
         >
-          {t('dedicatedAgents.agent.leaveStore', 'Leave this store')}
-        </Button>
+          <MaterialCommunityIcons
+            name="storefront-outline"
+            size={22}
+            color={colors.primary.main}
+          />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text
+            variant="titleSmall"
+            numberOfLines={2}
+            style={{ color: colors.text.primary, fontWeight: '700' }}
+          >
+            {store.storeName}
+          </Text>
+          <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+            {store.paused
+              ? t('dedicatedAgents.agent.homeStores.paused', 'Paused')
+              : t('agent.myBusinesses.storeSlotsLabel', '{{count}} delivery slot(s)', {
+                  count: slots.length,
+                })}
+          </Text>
+        </View>
       </View>
       <View style={styles.chips}>
-        {store.paused ? (
-          <StatusPill
-            compact
-            label={t('dedicatedAgents.agent.homeStores.paused', 'Paused')}
-            backgroundColor={colors.warningTint}
-            textColor={colors.warning.dark}
-            borderColor={colors.warning.main}
-          />
-        ) : (
-          slots.map((key) => {
-            const label = t(`dedicatedAgents.slots.${key}`, key);
-            const off = prefs != null && prefs[key as keyof SlotPreferences] === false;
-            return off ? (
-              <StatusPill
-                key={key}
-                compact
-                label={t('agent.myBusinesses.slotOff', '{{slot}} · off', { slot: label })}
-                backgroundColor={colors.surfaceInput}
-                textColor={colors.text.disabled}
-                borderColor={colors.divider}
-              />
-            ) : (
-              <StatusPill
-                key={key}
-                compact
-                label={label}
-                backgroundColor={colors.primaryTint}
-                textColor={colors.primary.dark}
-              />
-            );
-          })
-        )}
+        <StoreSlotPills store={store} prefs={prefs} slots={slots} />
       </View>
+      <Button
+        testID={`leave-store-${store.locationId}`}
+        mode="outlined"
+        compact
+        textColor={colors.error.main}
+        style={{ borderColor: colors.error.main, alignSelf: 'flex-start' }}
+        onPress={onLeave}
+      >
+        {t('dedicatedAgents.agent.leaveStore', 'Leave this store')}
+      </Button>
     </View>
   );
 }
 
+function StoreSlotPills({
+  store,
+  prefs,
+  slots,
+}: {
+  store: DedicatedHomeStore;
+  prefs: SlotPreferences | null;
+  slots: string[];
+}) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  if (store.paused) {
+    return (
+      <StatusPill
+        compact
+        label={t('dedicatedAgents.agent.homeStores.paused', 'Paused')}
+        backgroundColor={colors.warningTint}
+        textColor={colors.warning.dark}
+        borderColor={colors.warning.main}
+      />
+    );
+  }
+  return (
+    <>
+      {slots.map((key) => {
+        const label = t(`dedicatedAgents.slots.${key}`, key);
+        const off = prefs != null && prefs[key as keyof SlotPreferences] === false;
+        return off ? (
+          <StatusPill
+            key={key}
+            compact
+            label={t('agent.myBusinesses.slotOff', '{{slot}} · off', { slot: label })}
+            backgroundColor={colors.surfaceInput}
+            textColor={colors.text.disabled}
+            borderColor={colors.divider}
+          />
+        ) : (
+          <StatusPill
+            key={key}
+            compact
+            label={label}
+            backgroundColor={colors.primaryTint}
+            textColor={colors.primary.dark}
+          />
+        );
+      })}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
-  store: {
-    gap: spacing.xs,
-    paddingBottom: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
   storeHeader: { flexDirection: 'row', alignItems: 'center' },
+  storeCard: {
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  storeCardTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+  },
+  storeIcon: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   hubCard: {
     flexDirection: 'row',

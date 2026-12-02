@@ -23,6 +23,7 @@ import AgentBusinessesHubScreen from '../screens/agent/AgentBusinessesHubScreen'
 import DedicatedHubScreen from '../screens/agent/DedicatedHubScreen';
 import DedicatedOpportunityDetailScreen from '../screens/agent/DedicatedOpportunityDetailScreen';
 import ProfileScreen from '../screens/shared/ProfileScreen';
+import MyRatingsScreen from '../screens/shared/MyRatingsScreen';
 import NotificationPreferencesScreen from '../screens/shared/NotificationPreferencesScreen';
 import AgentAvailabilityScreen from '../screens/agent/AgentAvailabilityScreen';
 import SavedAccountsScreen from '../screens/shared/SavedAccountsScreen';
@@ -107,6 +108,7 @@ export type AgentRootStackParamList = {
   AgentBusinessReferral: undefined;
   AgentBusinessesHub: { tab?: 'dedicated' | 'referred' } | undefined;
   Profile: undefined;
+  MyRatings: undefined;
   NotificationPreferences: undefined;
   AgentAvailability: undefined;
   SavedAccounts: { mode?: 'continue' | 'switch' };
@@ -389,6 +391,11 @@ function AgentNavigatorChrome() {
             }}
           />
           <RootStack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profil' }} />
+          <RootStack.Screen
+            name="MyRatings"
+            component={MyRatingsScreen}
+            options={{ title: t('rating.myRatingsTitle', 'My ratings') }}
+          />
           <RootStack.Screen
             name="NotificationPreferences"
             component={NotificationPreferencesScreen}

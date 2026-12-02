@@ -52,6 +52,17 @@ describe('parseOrderPushPayload', () => {
     expect(parsed?.persona).toBe('business');
   });
 
+  it('leaves rating_received for the My Ratings navigator', () => {
+    expect(
+      parseOrderPushPayload({
+        type: 'rating_received',
+        orderId,
+        persona: 'agent',
+        screen: 'my-ratings',
+      })
+    ).toBeNull();
+  });
+
   it('keeps new-order acceptance events for the incoming overlay', () => {
     expect(
       parseOrderPushPayload({

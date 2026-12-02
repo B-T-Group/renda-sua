@@ -21,6 +21,7 @@ import ReelsFeedScreen from '../screens/shared/ReelsFeedScreen';
 import { ReelsTabIcon } from '../components/reels/ReelsTabIcon';
 import ManageRecipientsScreen from '../screens/client/ManageRecipientsScreen';
 import ProfileScreen from '../screens/shared/ProfileScreen';
+import MyRatingsScreen from '../screens/shared/MyRatingsScreen';
 import UserLikesScreen from '../screens/shared/UserLikesScreen';
 import FollowingStoresScreen from '../screens/client/FollowingStoresScreen';
 import ClientProductInterestScreen from '../screens/client/ClientProductInterestScreen';
@@ -599,6 +600,11 @@ export function ClientRootNavigator() {
           }}
         />
         <ClientRootStack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profil' }} />
+        <ClientRootStack.Screen
+          name="MyRatings"
+          component={MyRatingsScreen}
+          options={{ title: t('rating.myRatingsTitle', 'My ratings') }}
+        />
         <ClientRootStack.Screen
           name="ManageRecipients"
           component={ManageRecipientsScreen}

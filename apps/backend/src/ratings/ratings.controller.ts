@@ -314,6 +314,89 @@ export class RatingsController {
     }
   }
 
+  @Get('received')
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'List ratings received by the current user for a persona',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Received ratings retrieved successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean', example: true },
+        message: { type: 'string' },
+        ratings: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              rating: { type: 'number' },
+              comment: { type: 'string', nullable: true },
+              rating_type: { type: 'string' },
+              rated_entity_type: { type: 'string' },
+              rated_entity_id: { type: 'string', format: 'uuid' },
+              order_id: { type: 'string', format: 'uuid', nullable: true },
+              order_number: { type: 'string', nullable: true },
+              rental_booking_id: {
+                type: 'string',
+                format: 'uuid',
+                nullable: true,
+              },
+              created_at: { type: 'string', format: 'date-time' },
+            },
+          },
+        },
+      },
+    },
+  })
+  async getReceivedRatings(
+    @ReqContext() ctx: RequestContext,
+    @Query('persona') persona?: string,
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string
+  ) {
+    try {
+      const userId = this.hasuraUserService.getUserId(ctx);
+      const personaKey = this.parseReceivedPersona(persona);
+      if (!personaKey) {
+        return {
+          success: false,
+          message: 'persona must be agent, client, or business',
+          ratings: [],
+        };
+      }
+      const ratings = await this.ratingsService.getReceivedRatings(
+        userId,
+        personaKey,
+        limit ? parseInt(limit, 10) : 20,
+        offset ? parseInt(offset, 10) : 0
+      );
+      return {
+        success: true,
+        message: 'Received ratings retrieved successfully',
+        ratings,
+      };
+    } catch (error: any) {
+      return {
+        success: false,
+        message: error.message || 'Failed to retrieve received ratings',
+        ratings: [],
+      };
+    }
+  }
+
+  private parseReceivedPersona(
+    persona?: string
+  ): 'agent' | 'client' | 'business' | null {
+    const v = persona?.trim().toLowerCase();
+    if (v === 'agent' || v === 'client' || v === 'business') return v;
+    return null;
+  }
+
   @Post()
   @ApiBearerAuth()
   @HttpCode(HttpStatus.CREATED)
