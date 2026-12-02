@@ -53,15 +53,17 @@ const FORCE_SECRET_KEYS = new Set([
   'VIDEO_GENERATION_PRIMARY_PROVIDER',
 ]);
 
-/** Today's failed reels to regenerate (reel_id → business/item/market). */
-const FAILED_REELS: Array<{
+/**
+ * In-place retries (reuse reel row — avoids platform-sponsored daily unique index).
+ * Soft-delete+sponsored regenerate is only for when no sponsored reel exists today.
+ */
+const IN_PLACE_RETRIES: Array<{
   reelId: string;
   businessId: string;
   subjectId: string;
   marketCountry: string;
   presetId?: string;
 }> = [
-  // Placali — prior Runway INTERNAL.BAD_OUTPUT; CM auto-reel already recovered.
   {
     reelId: '3e736949-0b15-4ecc-85e2-0dbd0e4131e5',
     businessId: 'fa3e535c-b713-44d2-8853-c71f4944c2ec',
@@ -139,7 +141,7 @@ async function loadSecrets(): Promise<void> {
 })
 class RetryFailedAiReelsModule {}
 
-async function softDeleteReel(
+async function reviveReel(
   hasura: HasuraSystemService,
   reelId: string
 ): Promise<void> {
@@ -148,7 +150,13 @@ async function softDeleteReel(
     `mutation($id:uuid!,$now:timestamptz!){
       update_reels_by_pk(
         pk_columns:{id:$id}
-        _set:{deleted_at:$now,is_active:false,updated_at:$now}
+        _set:{
+          deleted_at:null
+          is_active:true
+          processing_status:generating
+          processing_error:null
+          updated_at:$now
+        }
       ){id}
     }`,
     { id: reelId, now }
@@ -165,7 +173,10 @@ async function waitForReady(
   while (Date.now() - started < timeoutMs) {
     await generate.pollPendingGenerations();
     const row = await hasura.executeQuery<{
-      reels_by_pk: { processing_status: string; processing_error: string | null } | null;
+      reels_by_pk: {
+        processing_status: string;
+        processing_error: string | null;
+      } | null;
     }>(
       `query($id:uuid!){reels_by_pk(id:$id){processing_status processing_error}}`,
       { id: reelId }
@@ -179,6 +190,28 @@ async function waitForReady(
   return 'timeout';
 }
 
+async function resubmitInPlace(
+  generate: ReelAiGenerateService,
+  failed: (typeof IN_PLACE_RETRIES)[number]
+): Promise<void> {
+  const dto = {
+    subjectType: 'item' as const,
+    subjectId: failed.subjectId,
+    presetId: (failed.presetId || 'dynamic') as 'dynamic',
+    marketCountry: failed.marketCountry.toUpperCase(),
+    tier: 'fast' as const,
+  };
+  const product = await (generate as any).loadProduct(failed.businessId, dto);
+  await (generate as any).startGenerationJob({
+    reelId: failed.reelId,
+    businessId: failed.businessId,
+    dto,
+    product,
+    tokensReserved: 0,
+    tier: 'fast',
+  });
+}
+
 async function main(): Promise<void> {
   await loadSecrets();
   const app = await NestFactory.createApplicationContext(
@@ -189,21 +222,16 @@ async function main(): Promise<void> {
     const generate = app.get(ReelAiGenerateService);
     const hasura = app.get(HasuraSystemService);
     const results: Array<Record<string, unknown>> = [];
-    for (const failed of FAILED_REELS) {
-      await softDeleteReel(hasura, failed.reelId);
-      const reel = await generate.generatePlatformSponsored({
-        businessId: failed.businessId,
-        subjectId: failed.subjectId,
-        marketCountry: failed.marketCountry,
-        presetId: failed.presetId,
-        tier: 'fast',
-      });
-      const status = await waitForReady(generate, reel.id, hasura, 8 * 60_000);
-      results.push({
-        oldReelId: failed.reelId,
-        newReelId: reel.id,
-        status,
-      });
+    for (const failed of IN_PLACE_RETRIES) {
+      await reviveReel(hasura, failed.reelId);
+      await resubmitInPlace(generate, failed);
+      const status = await waitForReady(
+        generate,
+        failed.reelId,
+        hasura,
+        8 * 60_000
+      );
+      results.push({ reelId: failed.reelId, status });
       console.log(JSON.stringify(results[results.length - 1]));
     }
     console.log(JSON.stringify({ success: true, results }, null, 2));
