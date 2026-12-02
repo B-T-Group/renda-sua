@@ -490,6 +490,18 @@ export const UPDATE_RESULT = `
   }
 `;
 
+/** Separate from UPDATE_RESULT so a missing column can never block marking a result failed. */
+export const UPDATE_RESULT_ERROR_DETAILS = `
+  mutation UpdateAiImageCleanupResultErrorDetails($id: uuid!, $details: jsonb!) {
+    update_ai_image_cleanup_results_by_pk(
+      pk_columns: { id: $id }
+      _set: { error_details: $details }
+    ) {
+      id
+    }
+  }
+`;
+
 export const FAIL_OPEN_RESULTS = `
   mutation FailOpenAiImageCleanupResults(
     $jobId: uuid!

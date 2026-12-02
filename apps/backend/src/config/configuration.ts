@@ -1435,10 +1435,11 @@ export default (): Configuration => {
         process.env.RUNWAY_VIDEO_MODEL_STANDARD?.trim() || 'gen4.5',
     },
     videoGeneration: {
+      // Omni Flash is primary; Runway is backup when Google fails.
       primaryProvider:
         process.env.VIDEO_GENERATION_PRIMARY_PROVIDER?.trim() || 'google',
       fallbackProviders: parseCsvProviders(
-        process.env.VIDEO_GENERATION_FALLBACK_PROVIDERS
+        process.env.VIDEO_GENERATION_FALLBACK_PROVIDERS ?? 'runway'
       ),
       enableFallback:
         process.env.VIDEO_GENERATION_ENABLE_FALLBACK !== 'false',

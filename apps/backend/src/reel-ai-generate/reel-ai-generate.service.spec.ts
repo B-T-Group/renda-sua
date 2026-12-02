@@ -201,7 +201,7 @@ describe('ReelAiGenerateService.generate', () => {
     videoRouter.submit.mockResolvedValue({
       jobId: 'operations/1',
       provider: 'google',
-      providerModel: 'veo-3.1-fast-generate-preview',
+      providerModel: 'gemini-omni-1.2-flash',
       tier: 'fast',
       status: 'PROCESSING',
       fallbackUsed: false,
@@ -227,7 +227,7 @@ describe('ReelAiGenerateService.generate', () => {
           generation_tier: 'fast',
           fallback_used: false,
           gemini_operation_name: 'operations/1',
-          model: 'veo-3.1-fast-generate-preview',
+          model: 'gemini-omni-1.2-flash',
         }),
       })
     );

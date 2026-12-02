@@ -46,7 +46,7 @@ function makeProvider(
 }
 
 describe('VideoGenerationRouter', () => {
-  const google = makeProvider('google', 'veo-3.1-fast-generate-preview');
+  const google = makeProvider('google', 'gemini-omni-1.2-flash');
   const runway = makeProvider('runway', 'gen4_turbo');
   const defaultVideoGeneration = {
     primaryProvider: 'google',
@@ -73,7 +73,7 @@ describe('VideoGenerationRouter', () => {
     google.submit.mockImplementation(async (req) => ({
       jobId: 'google-job-1',
       provider: 'google' as const,
-      providerModel: 'veo-3.1-fast-generate-preview',
+      providerModel: 'gemini-omni-1.2-flash',
       tier: req.tier,
       status: 'PROCESSING' as const,
       fallbackUsed: false,
@@ -97,7 +97,7 @@ describe('VideoGenerationRouter', () => {
     const response = await router.submit(makeRequest());
     expect(response.provider).toBe('google');
     expect(response.jobId).toBe('google-job-1');
-    expect(response.providerModel).toBe('veo-3.1-fast-generate-preview');
+    expect(response.providerModel).toBe('gemini-omni-1.2-flash');
   });
 
   it('2. Runway provider successfully generates a video job', async () => {

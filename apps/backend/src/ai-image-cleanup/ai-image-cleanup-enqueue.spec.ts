@@ -81,7 +81,7 @@ describe('AiImageCleanupService.enqueueCleanupJob skip-all', () => {
       reusable: [],
     });
     jest.spyOn(service as any, 'getAdminCleanupModel').mockResolvedValue(
-      'gpt-image-1.5'
+      'gpt-image-2.6-flare'
     );
     jest.spyOn(service as any, 'ensureValidationForCleanup').mockResolvedValue(
       image({
@@ -124,7 +124,7 @@ describe('AiImageCleanupService.enqueueCleanupJob skip-all', () => {
       .spyOn(service as any, 'ensureValidationForCleanup')
       .mockImplementation(async (img: CleanupEligibleImage) => img);
     jest.spyOn(service as any, 'getAdminCleanupModel').mockResolvedValue(
-      'gpt-image-1.5'
+      'gpt-image-2.6-flare'
     );
     jest.spyOn(service as any, 'findAppendableOpenJob').mockResolvedValue(null);
     jest.spyOn(service as any, 'trackEvent').mockResolvedValue(undefined);
@@ -153,7 +153,7 @@ describe('AiImageCleanupService.enqueueCleanupJob skip-all', () => {
       toProcess: images,
       reusable: [],
     });
-    jest.spyOn(service as any, 'getAdminCleanupModel').mockResolvedValue('gpt-image-1.5');
+    jest.spyOn(service as any, 'getAdminCleanupModel').mockResolvedValue('gpt-image-2.6-flare');
     jest
       .spyOn(service as any, 'ensureValidationForCleanup')
       .mockImplementation(async (img: CleanupEligibleImage) => img);

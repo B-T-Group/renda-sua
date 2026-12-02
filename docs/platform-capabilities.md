@@ -1,6 +1,8 @@
 # Rendasua Platform Capabilities & Money Flows (living document)
 
 > **Status:** generated from a read of the code, not from product specs.
+> **Last verified:** 2026-12-01. **AI reel primary → Google Omni.** `gemini-omni-1.2-flash` primary; Runway fallback. Prod secrets + config defaults updated. | Appendix C / reels
+> **Last verified:** 2026-12-01. **AI cleanup model → gpt-image-2.6-flare.** Ahead of OpenAI `gpt-image-2` shutdown (2027-02-10); default/config/allowed_values updated; legacy ids remapped. | Appendix C / AI cleanup
 > **Last verified:** 2026-12-01. NODE-NESTJS-4S: `POST /api/business-items/locations` maps `business_locations_address_id_unique_idx` to HTTP 409. Web "Use my business address" copies address fields instead of reusing `address_id`. | §1.3 Locations, §2.2 Business
 > **Last verified:** 2026-12-01. **Lane-scoped In progress strip (web + mobile).** Client browse home shows sale-order In progress only on the matching lane (cooked food on Food, other sale orders on Shop); Exports and Rentals do not use the sale-order strip. Strip sits above the lane hero. No money or flag change. | §2.1 Browse
 > **Last verified:** 2026-12-01. **Smaller UX data cuts (#948).** Business active-order cards drop the duplicate status pill; wallet cards drop the currency pill and show a tappable “unavailable for withdrawal · See why” line; agent open cards drop item count; buyer order detail uses pull-to-refresh instead of a hero refresh button; mobile EN/FR key parity for remaining gaps. No money or flag change. | §2.1–§2.3, Accounts
@@ -68,6 +70,11 @@
 
 | PR | Issue | Change | Sections of this doc now stale |
 |---|---|---|---|
+| reel primary omni | – | **AI reel primary → Google Omni (`gemini-omni-1.2-flash`); Runway is fallback.** Verified image-to-video after Gemini credits; prod secrets/defaults flipped from Runway-primary. | Appendix C / reels |
+| google omni reels | – | **Google reel provider migrated Veo → Gemini Omni Flash (`gemini-omni-1.2-flash`) via Interactions API.** Veo 3.1 Preview shut down Oct 2026; image-to-video works again after Gemini credits. Primary is now Google Omni; Runway is fallback. | Appendix C / reels |
+| reel primary runway | – | **AI reel primary provider → Runway.** Prod Gemini key has no Veo models (`veo-3.1-*-preview` 404); Google submit always failed then Runway fallback hit intermittent `INTERNAL.BAD_OUTPUT`. Default/secret now primary `runway`, fallback `google`. | Appendix C / reels |
+| ai cleanup gpt-image-2.6 | – | **AI photo cleanup default → `gpt-image-2.6-flare`.** Ahead of OpenAI `gpt-image-2` shutdown (2027-02-10); sunburst allowed via admin config; legacy 1*/2 remapped. | Appendix C |
+| ai cleanup gpt-image-2 | – | **AI photo cleanup default model moved to `gpt-image-2`.** OpenAI retired `gpt-image-1*` on our org (edits 400 “model does not exist”); config + backend remap legacy values. | Appendix C |
 | NODE-NESTJS-4S | Sentry 7877347189 | **Creating a location cannot reuse an address already bound to another location.** Unique index `business_locations_address_id_unique_idx` maps to HTTP 409 `LOCATION_ADDRESS_IN_USE`. Web "Use my business address" copies address fields into a new address row instead of posting `address_id`. | §1.3 Locations, §2.2 Business |
 | lane-scoped in progress | – | **Client In progress strip is lane-scoped.** Food shows cooked-food orders; Shop shows other sale orders; Exports/Rentals hide the sale-order strip. | §2.1 Browse |
 | smaller UX data cuts | #948 | **Drop duplicate business status pill; wallet withhold line tappable without “on hold”; agent open card drops item count; buyer order detail pull-to-refresh; mobile EN/FR parity.** | §2.1–§2.3, Accounts |

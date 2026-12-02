@@ -2,9 +2,12 @@ export const VEO_REEL_TIER_CONFIG_KEY = 'veo_reel_tier';
 
 export type VeoReelTier = 'fast' | 'standard';
 
+/** Gemini Omni Flash — replacement for shut-down Veo 3.1 Preview. */
+export const DEFAULT_OMNI_REEL_MODEL = 'gemini-omni-1.2-flash' as const;
+
 export const VEO_REEL_MODEL_BY_TIER: Record<VeoReelTier, string> = {
-  fast: 'veo-3.1-fast-generate-preview',
-  standard: 'veo-3.1-generate-preview',
+  fast: DEFAULT_OMNI_REEL_MODEL,
+  standard: DEFAULT_OMNI_REEL_MODEL,
 };
 
 export const DEFAULT_VEO_REEL_TIER: VeoReelTier = 'fast';
@@ -22,8 +25,9 @@ export function parseVeoReelTier(
 }
 
 /**
- * Resolve the Gemini Veo model id.
- * Precedence: explicit model override > tier (request/DB/env) > fast default.
+ * Resolve the Google reel video model id.
+ * Precedence: explicit model override > tier (request/DB/env) > Omni default.
+ * Legacy veo-* overrides remap to Omni (Veo preview shut down Oct 2026).
  */
 export function resolveVeoReelModel(params: {
   modelOverride?: string | null;
@@ -31,18 +35,21 @@ export function resolveVeoReelModel(params: {
   envTier?: string | null;
 }): string {
   const model = params.modelOverride?.trim();
-  if (model) return model;
+  if (model) {
+    if (/^veo-/i.test(model)) return DEFAULT_OMNI_REEL_MODEL;
+    return model;
+  }
   const tier = parseVeoReelTier(params.tierOverride ?? params.envTier);
   return VEO_REEL_MODEL_BY_TIER[tier];
 }
 
 /**
- * Veo 3 / 3.1 image-to-video only accepts `allow_adult`.
- * `dont_allow` is Veo 2-only and Google returns HTTP 400 on 3.1.
+ * Kept for callers that still pass personGeneration.
+ * Omni Interactions does not use this field; Veo 3 historically required allow_adult.
  */
 export function resolveVeoPersonGeneration(
   model: string
 ): 'allow_adult' | 'dont_allow' {
-  if (/veo-3/i.test(model)) return 'allow_adult';
-  return 'dont_allow';
+  if (/veo-2/i.test(model)) return 'dont_allow';
+  return 'allow_adult';
 }
