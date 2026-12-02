@@ -20,6 +20,8 @@ Rendasua sells meals and other goods (clothes, phones, cosmetics, and more). Res
 
 How to start: download the Rendasua app, create your account, sign the contract in the app, then add your first products. The app guides each step. The team can check your account, walk you through setup, and run a test sale. Representatives in Douala and Yaoundé: +237 6 94 48 79 00. WhatsApp used in presentations: +1 514 706 7120. Email: tech@rendasua.com. App Store: https://apps.apple.com/ca/app/rendasua/id6760085423. Google Play: https://play.google.com/store/apps/details?id=com.rendasua.agent.
 
+Enterprise / larger merchants — what we need: first name, last name, and email; sign the contract; add products; then confirm payout readiness — receive mobile money if you are in Africa, or set up a bank account via Stripe Connect to receive payments in card-rail markets. Rendasua also promotes covered stores on social media (see services_overview). For device and persona signup paths, use the registration topic.
+
 Offices you can visit: Yaoundé, facing Caisse des Dépôts et Consignations, 2nd floor, Bastos, +237 6 95 19 69 55. Douala, Galeries B'ssadi, +237 6 58 53 91 10. Staff there can help you set up and run a test sale.
 
 If a direct link does not open, go to rendasua.com and tap Restaurants in the menu. The app is a better view than the website.`;
@@ -43,6 +45,8 @@ Commandes : le client choisit ses plats dans l'application, commande et paie par
 Rendasua vend des repas et aussi d'autres articles (vêtements, téléphones, cosmétiques, etc.). Restaurants : https://www.rendasua.com/foods. Articles : https://www.rendasua.com/items. Plus de 4 000 articles sont déjà en ligne. Rendasua a commencé au Gabon et se développe au Cameroun. Le catalogue en ligne est la preuve publique.
 
 Démarrage : téléchargez l'application Rendasua, créez votre compte, signez le contrat dans l'application, puis ajoutez vos premiers produits. L'application guide chaque étape. L'équipe peut vérifier votre compte, vous accompagner et faire une vente d'essai. Représentants à Douala et Yaoundé : +237 6 94 48 79 00. WhatsApp des présentations : +1 514 706 7120. Courriel : tech@rendasua.com. App Store : https://apps.apple.com/ca/app/rendasua/id6760085423. Google Play : https://play.google.com/store/apps/details?id=com.rendasua.agent.
+
+Entreprise / grands commerces — ce dont nous avons besoin : prénom, nom et e-mail ; signer le contrat ; ajouter des produits ; puis confirmer les paiements — pouvoir recevoir le mobile money en Afrique, ou configurer un compte bancaire via Stripe Connect pour recevoir les paiements sur les marchés carte. Rendasua fait aussi la promotion des magasins couverts sur les réseaux sociaux (voir services_overview). Pour les parcours d'inscription par appareil et profil, utilisez le sujet registration.
 
 Bureaux où venir vérifier : Yaoundé, face à la Caisse des Dépôts et Consignations, 2e étage, Bastos, +237 6 95 19 69 55. Douala, Galeries B'ssadi, +237 6 58 53 91 10. L'équipe sur place peut aider à tout configurer et faire une vente d'essai.
 

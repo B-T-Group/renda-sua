@@ -1,11 +1,15 @@
+import { getAgentFaqKnowledge } from './agents';
 import { getCompanyKnowledge } from './company';
 import { getDeliveryKnowledge } from './delivery';
+import { getExportsKnowledge } from './exports';
 import { getMarketsKnowledge } from './markets';
 import { getPaymentsKnowledge } from './payments';
 import { getPickupKnowledge } from './pickup';
+import { getRegistrationKnowledge } from './registration';
 import { getSupportKnowledge } from './support';
 import { getReelsKnowledge } from './reels';
 import { getSellerFaqKnowledge } from './sellers';
+import { getServicesOverviewKnowledge } from './services-overview';
 import { getWhatWeOfferKnowledge } from './what-we-offer';
 import type { KnowledgeLocale, KnowledgeTopic } from './types';
 
@@ -35,6 +39,14 @@ export function getKnowledgeSection(params: {
       return getWhatWeOfferKnowledge(params.locale);
     case 'seller_faq':
       return getSellerFaqKnowledge(params.locale);
+    case 'registration':
+      return getRegistrationKnowledge(params.locale);
+    case 'services_overview':
+      return getServicesOverviewKnowledge(params.locale);
+    case 'exports':
+      return getExportsKnowledge(params.locale);
+    case 'agent_faq':
+      return getAgentFaqKnowledge(params.locale);
     default:
       return '';
   }

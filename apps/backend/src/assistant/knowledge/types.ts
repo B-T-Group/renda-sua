@@ -14,4 +14,8 @@ export const KNOWLEDGE_TOPICS: readonly KnowledgeTopic[] = [
   'reels',
   'what_we_offer',
   'seller_faq',
+  'registration',
+  'services_overview',
+  'exports',
+  'agent_faq',
 ] as const;

@@ -156,6 +156,8 @@ export const SessionAuthProvider: React.FC<{ children: ReactNode }> = ({
   const [isSessionReady, setIsSessionReady] = useState(false);
   const passwordlessAccessTokenRef = useRef<string | null>(null);
   const passwordlessExpiresAtMsRef = useRef(0);
+  /** After the mount cookie hydrate finishes, skip anonymous /refresh spam. */
+  const cookieHydratedRef = useRef(false);
 
   const applyPasswordlessTokens = useCallback(
     (data: {
@@ -182,6 +184,7 @@ export const SessionAuthProvider: React.FC<{ children: ReactNode }> = ({
       const refreshed = await refreshSessionOnce();
       if (!isMounted) return;
       if (refreshed) applyPasswordlessTokens(refreshed);
+      cookieHydratedRef.current = true;
       setIsSessionReady(true);
     };
 
@@ -271,6 +274,16 @@ export const SessionAuthProvider: React.FC<{ children: ReactNode }> = ({
         return token;
       }
       if (options?.refresh === false) return null;
+      // Guests: one mount hydrate is enough. Do not keep POSTing /refresh on
+      // every getAccessToken() unless the caller asks (refresh/force/persona).
+      if (
+        cookieHydratedRef.current &&
+        !token &&
+        !needsForcedRefresh &&
+        options?.refresh !== true
+      ) {
+        return null;
+      }
 
       const refreshed = await refreshSessionOnce({
         force: options?.force,

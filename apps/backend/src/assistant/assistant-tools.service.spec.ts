@@ -303,6 +303,14 @@ describe('AssistantToolsService', () => {
       json?: { properties?: { topic?: { enum?: string[] } } };
     };
     expect(schema?.json?.properties?.topic?.enum).toContain('seller_faq');
+    expect(schema?.json?.properties?.topic?.enum).toEqual(
+      expect.arrayContaining([
+        'registration',
+        'services_overview',
+        'exports',
+        'agent_faq',
+      ])
+    );
 
     const en = await service.executeTool({
       name: 'get_knowledge',
@@ -320,6 +328,24 @@ describe('AssistantToolsService', () => {
     expect(en.content).toMatch(/0% item commission on the first 15 sales, then 7%/);
     expect(fr.content).toMatch(/0 % de commission sur les 15 premières ventes, puis 7 %/);
     expect(fr.content).not.toEqual(en.content);
+  });
+
+  it('returns registration and exports knowledge topics', async () => {
+    const registration = await service.executeTool({
+      name: 'get_knowledge',
+      input: { topic: 'registration' },
+      identity: anonymous,
+      locale: 'en',
+    });
+    const exportsTopic = await service.executeTool({
+      name: 'get_knowledge',
+      input: { topic: 'exports' },
+      identity: anonymous,
+      locale: 'en',
+    });
+    expect(registration.content).toMatch(/How to register on Rendasua/);
+    expect(exportsTopic.content).toMatch(/proforma/);
+    expect(exportsTopic.content).toMatch(/wire in CAD/);
   });
 
   it('returns curated knowledge for payments', async () => {

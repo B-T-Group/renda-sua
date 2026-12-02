@@ -82,7 +82,9 @@ export function IncomingOrderInterruptProvider({
 }) {
   const apiClient = useApiClient();
   const { userType, isDelegationContext } = useUserProfileContext();
-  const { isStripeRail } = useIsStripeRail();
+  const isBusinessPersona = userType === 'business';
+  // Guests and non-business personas must not hit /stripe-connect/status.
+  const { isStripeRail } = useIsStripeRail(isBusinessPersona);
   const { confirmOrder, markBusy } = useBackendOrders();
   const [visible, setVisible] = useState(false);
   const [order, setOrder] = useState<OrderData | null>(null);
@@ -97,7 +99,6 @@ export function IncomingOrderInterruptProvider({
   const liveRevision = useBusinessOrdersLiveRevision();
   const seenLiveRevision = useRef(liveRevision);
   const snoozedUntilRef = useRef<Record<string, number>>({});
-  const isBusinessPersona = userType === 'business';
   const interruptEnabled = isBusinessPersona || isDelegationContext;
   const ordersPrefix = isDelegationContext ? '/delegate' : '';
 
