@@ -1,8 +1,7 @@
 # Rendasua Platform Capabilities & Money Flows (living document)
 
 > **Status:** generated from a read of the code, not from product specs.
-> **Last verified:** 2026-12-01. **Google reel → Omni Flash.** Veo preview shut down; `gemini-omni-1.2-flash` Interactions image-to-video verified with prod Gemini credits. Primary still Runway. | Appendix C / reels
-> **Last verified:** 2026-12-01. **AI reel primary → Runway.** Gemini/Veo preview models unavailable on prod key; reels now prefer Runway `gen4_turbo` with Google as fallback. | Appendix C / reels
+> **Last verified:** 2026-12-01. **AI reel primary → Google Omni.** `gemini-omni-1.2-flash` primary; Runway fallback. Prod secrets + config defaults updated. | Appendix C / reels
 > **Last verified:** 2026-12-01. **AI cleanup model → gpt-image-2.6-flare.** Ahead of OpenAI `gpt-image-2` shutdown (2027-02-10); default/config/allowed_values updated; legacy ids remapped. | Appendix C / AI cleanup
 > **Last verified:** 2026-12-01. **Lane-scoped In progress strip (web + mobile).** Client browse home shows sale-order In progress only on the matching lane (cooked food on Food, other sale orders on Shop); Exports and Rentals do not use the sale-order strip. Strip sits above the lane hero. No money or flag change. | §2.1 Browse
 > **Last verified:** 2026-12-01. **Smaller UX data cuts (#948).** Business active-order cards drop the duplicate status pill; wallet cards drop the currency pill and show a tappable “unavailable for withdrawal · See why” line; agent open cards drop item count; buyer order detail uses pull-to-refresh instead of a hero refresh button; mobile EN/FR key parity for remaining gaps. No money or flag change. | §2.1–§2.3, Accounts
@@ -70,7 +69,8 @@
 
 | PR | Issue | Change | Sections of this doc now stale |
 |---|---|---|---|
-| google omni reels | – | **Google reel provider migrated Veo → Gemini Omni Flash (`gemini-omni-1.2-flash`) via Interactions API.** Veo 3.1 Preview shut down Oct 2026; image-to-video works again after Gemini credits. Primary remains Runway; Google is fallback (or primary via env). | Appendix C / reels |
+| reel primary omni | – | **AI reel primary → Google Omni (`gemini-omni-1.2-flash`); Runway is fallback.** Verified image-to-video after Gemini credits; prod secrets/defaults flipped from Runway-primary. | Appendix C / reels |
+| google omni reels | – | **Google reel provider migrated Veo → Gemini Omni Flash (`gemini-omni-1.2-flash`) via Interactions API.** Veo 3.1 Preview shut down Oct 2026; image-to-video works again after Gemini credits. Primary is now Google Omni; Runway is fallback. | Appendix C / reels |
 | reel primary runway | – | **AI reel primary provider → Runway.** Prod Gemini key has no Veo models (`veo-3.1-*-preview` 404); Google submit always failed then Runway fallback hit intermittent `INTERNAL.BAD_OUTPUT`. Default/secret now primary `runway`, fallback `google`. | Appendix C / reels |
 | ai cleanup gpt-image-2.6 | – | **AI photo cleanup default → `gpt-image-2.6-flare`.** Ahead of OpenAI `gpt-image-2` shutdown (2027-02-10); sunburst allowed via admin config; legacy 1*/2 remapped. | Appendix C |
 | ai cleanup gpt-image-2 | – | **AI photo cleanup default model moved to `gpt-image-2`.** OpenAI retired `gpt-image-1*` on our org (edits 400 “model does not exist”); config + backend remap legacy values. | Appendix C |
