@@ -17,7 +17,7 @@ export interface AssistantEntryGate {
 /**
  * Assistant entry points (#451 PR-6), behind `assistant_launcher_v1` for client and
  * guest. Flag off, the flags call failing, or the flags call taking longer than
- * `CLIENT_FLAGS_WAIT_MS` restores today's behaviour (WhatsApp bubble, SmartToy icon).
+ * `CLIENT_FLAGS_WAIT_MS` restores today's behaviour (WhatsApp bubble, header character).
  */
 export function useAssistantEntryGate({
   isAuthenticated,

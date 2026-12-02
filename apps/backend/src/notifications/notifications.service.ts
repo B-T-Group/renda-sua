@@ -2713,15 +2713,19 @@ export class NotificationsService {
       preferredLanguage: params.preferredLanguage,
     });
 
+    const persona = this.personaForRatedEntity(params.ratedEntityType);
+
     try {
       await this.sendPushNotificationByUserId(recipientUserId, title, body, {
-        url: `/orders/${params.orderId}`,
+        url: '/my-ratings',
+        screen: 'my-ratings',
         orderId: params.orderId,
         orderNumber: params.orderNumber,
         type: 'rating_received',
         ratingType: params.ratingType,
         ratedEntityType: params.ratedEntityType,
         rating: String(params.rating),
+        persona,
       });
     } catch (error: any) {
       this.logger.warn(
@@ -2730,6 +2734,15 @@ export class NotificationsService {
         }`
       );
     }
+  }
+
+  /** Maps the rated entity to the recipient mobile persona shell. */
+  private personaForRatedEntity(
+    ratedEntityType: string
+  ): 'agent' | 'client' | 'business' {
+    if (ratedEntityType === 'agent') return 'agent';
+    if (ratedEntityType === 'client') return 'client';
+    return 'business';
   }
 
   /** Push prompting the client to rate their agent (on completion) or item(s) (after the delay). */

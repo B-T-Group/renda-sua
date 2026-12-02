@@ -65,6 +65,95 @@ describe('VeoReelClient', () => {
     expect(body.generation_config.video_config.task).toBe('image_to_video');
   });
 
+  it('sends only the first two photos when Omni is given three', async () => {
+    (axios.post as jest.Mock).mockResolvedValue({
+      data: { id: 'v1_interaction-2', status: 'in_progress' },
+    });
+
+    await client.startImageToVideo({
+      ...startParams,
+      images: [
+        { imageBase64: 'one', mimeType: 'image/jpeg' },
+        { imageBase64: 'two', mimeType: 'image/png' },
+        { imageBase64: 'three', mimeType: 'image/webp' },
+      ],
+    });
+
+    const body = (axios.post as jest.Mock).mock.calls[0][1];
+    expect(body.input.filter((item: { type: string }) => item.type === 'image')).toEqual([
+      { type: 'image', data: 'one', mime_type: 'image/jpeg' },
+      { type: 'image', data: 'two', mime_type: 'image/png' },
+    ]);
+    expect(JSON.stringify(body.input)).not.toContain('three');
+  });
+
+  it('refuses to start when there is no product photo', async () => {
+    await expect(
+      client.startImageToVideo({ ...startParams, images: [] })
+    ).rejects.toMatchObject({
+      category: 'INVALID_REQUEST',
+      provider: 'google',
+      retryable: false,
+    });
+    expect(axios.post).not.toHaveBeenCalled();
+  });
+
+  it('maps quota wording on 429 to QUOTA_EXCEEDED and auth or outages apart from it', async () => {
+    const cases: Array<[number, string | undefined, string, boolean]> = [
+      [429, 'Quota exceeded', 'QUOTA_EXCEEDED', true],
+      [429, 'resource_exhausted', 'QUOTA_EXCEEDED', true],
+      [403, 'permission denied', 'AUTHENTICATION_ERROR', false],
+      [500, 'internal', 'PROVIDER_UNAVAILABLE', true],
+      [500, 'insufficient credit', 'QUOTA_EXCEEDED', true],
+      [400, 'Model is not supported', 'UNSUPPORTED_CONFIGURATION', false],
+      [408, undefined, 'TIMEOUT', true],
+    ];
+    for (const [status, message, category, retryable] of cases) {
+      (axios.post as jest.Mock).mockRejectedValueOnce({
+        isAxiosError: true,
+        response: {
+          status,
+          data: message ? { error: { message } } : {},
+        },
+      });
+      await expect(client.startImageToVideo(startParams)).rejects.toMatchObject({
+        category,
+        retryable,
+        provider: 'google',
+      });
+    }
+  });
+
+  it('fails closed when Omni returns no interaction id or the API key is blank', async () => {
+    (axios.post as jest.Mock).mockResolvedValueOnce({ data: { id: '   ' } });
+    await expect(client.startImageToVideo(startParams)).rejects.toMatchObject({
+      category: 'UNKNOWN_PROVIDER_ERROR',
+      message: 'Omni did not return an interaction id',
+    });
+
+    config.get.mockReturnValueOnce({ apiKey: '   ' });
+    await expect(client.startImageToVideo(startParams)).rejects.toMatchObject({
+      category: 'AUTHENTICATION_ERROR',
+      provider: 'google',
+      retryable: false,
+    });
+  });
+
+  it('keeps a non-axios failure message', async () => {
+    (axios.post as jest.Mock).mockRejectedValueOnce(new Error('socket hang up'));
+    await expect(client.startImageToVideo(startParams)).rejects.toMatchObject({
+      category: 'UNKNOWN_PROVIDER_ERROR',
+      message: 'socket hang up',
+      provider: 'google',
+    });
+
+    (axios.post as jest.Mock).mockRejectedValueOnce('nope');
+    await expect(client.startImageToVideo(startParams)).rejects.toMatchObject({
+      message: 'nope',
+      category: 'UNKNOWN_PROVIDER_ERROR',
+    });
+  });
+
   it('maps Google 400 to INVALID_REQUEST VideoGenerationError', async () => {
     (axios.post as jest.Mock).mockRejectedValue({
       isAxiosError: true,
@@ -147,6 +236,71 @@ describe('VeoReelClient', () => {
     await expect(client.getOperation('v1_job')).resolves.toEqual({
       name: 'v1_job',
       done: false,
+    });
+  });
+
+  it('leaves queued and pending jobs running', async () => {
+    for (const status of ['queued', 'PENDING']) {
+      (axios.get as jest.Mock).mockResolvedValueOnce({
+        data: { id: 'v1_job', status },
+      });
+      await expect(client.getOperation('v1_job')).resolves.toEqual({
+        name: 'v1_job',
+        done: false,
+      });
+    }
+  });
+
+  it('finishes cancelled and failed jobs and trims the provider message', async () => {
+    (axios.get as jest.Mock).mockResolvedValueOnce({
+      data: { status: 'cancelled', error: { message: '  stopped  ' } },
+    });
+    await expect(client.getOperation('v1_job')).resolves.toEqual({
+      name: 'v1_job',
+      done: true,
+      error: { message: 'stopped' },
+    });
+
+    (axios.get as jest.Mock).mockResolvedValueOnce({
+      data: { status: 'failed', error: { message: '   ' } },
+    });
+    await expect(client.getOperation('v1_job')).resolves.toEqual({
+      name: 'v1_job',
+      done: true,
+      error: { message: 'Omni interaction failed' },
+    });
+  });
+
+  it('accepts a video on an unknown status and skips a blank uri', async () => {
+    (axios.get as jest.Mock).mockResolvedValueOnce({
+      data: {
+        status: 'SUCCEEDED',
+        steps: [
+          {
+            content: [
+              { type: 'video', uri: '   ' },
+              { type: 'text', uri: 'https://cdn/not-a-video.mp4' },
+              { type: 'video', uri: '  https://cdn/reel.mp4  ' },
+            ],
+          },
+        ],
+      },
+    });
+    await expect(client.getOperation('v1_job')).resolves.toEqual({
+      name: 'v1_job',
+      done: true,
+      videoUri: 'https://cdn/reel.mp4',
+    });
+  });
+
+  it('fails a finished interaction that has no video uri', async () => {
+    (axios.get as jest.Mock).mockResolvedValueOnce({
+      data: { status: 'completed', steps: [{ content: [{ type: 'video', uri: '  ' }] }] },
+    });
+    await expect(client.getOperation('v1_job')).resolves.toEqual({
+      name: 'v1_job',
+      done: true,
+      error: { message: 'Omni generation returned no video' },
     });
   });
 });

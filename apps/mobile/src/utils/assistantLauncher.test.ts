@@ -41,11 +41,11 @@ describe('viewer / persona gating', () => {
     expect(assistantViewer(true, null)).toBe('agent');
   });
 
-  it('client, guest, and agent see the character', () => {
+  it('every persona sees the shared Renda character', () => {
     expect(canSeeRendaCharacter('client')).toBe(true);
     expect(canSeeRendaCharacter('guest')).toBe(true);
     expect(canSeeRendaCharacter('agent')).toBe(true);
-    expect(canSeeRendaCharacter('business')).toBe(false);
+    expect(canSeeRendaCharacter('business')).toBe(true);
   });
 });
 

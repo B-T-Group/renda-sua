@@ -62,8 +62,17 @@ export function DashboardRentalRequests() {
   }, [t, target]);
 
   const openReturnInspection = useCallback(
-    (row: BusinessReturnConfirmationRow) =>
-      navigation.navigate('BusinessInspection', { bookingId: row.id, stage: 'return' }),
+    (row: BusinessReturnConfirmationRow) => {
+      if (isInspectionEnrolled(row)) {
+        navigation.navigate('BusinessInspection', { bookingId: row.id, stage: 'return' });
+        return;
+      }
+      navigation.navigate('SupportTickets', {
+        bookingNumber: row.booking_number ?? undefined,
+        rentalBookingId: row.id,
+        create: true,
+      });
+    },
     [navigation]
   );
 

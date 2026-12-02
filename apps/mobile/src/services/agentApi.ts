@@ -53,6 +53,7 @@ import type {
   EntityRatingsResponse,
   OrderRatingEligibilityResponse,
   RatingAggregateResponse,
+  ReceivedRatingsResponse,
 } from '../types/ratingsApi';
 import type {
   InitiateStripePaymentBody,
@@ -705,7 +706,8 @@ const recipients = {
 export type SupportTicketType = 'dispute' | 'complaint' | 'question';
 
 export interface CreateSupportTicketRequest {
-  orderId: string;
+  orderId?: string;
+  rentalBookingId?: string;
   type: SupportTicketType;
   subject: string;
   description?: string;
@@ -730,7 +732,8 @@ export interface UserMessage {
 
 export interface SupportTicket {
   id: string;
-  order_id: string;
+  order_id: string | null;
+  rental_booking_id?: string | null;
   user_id: string;
   type: string;
   status: string;
@@ -740,7 +743,8 @@ export interface SupportTicket {
   updated_at: string;
   resolved_at: string | null;
   resolved_by: string | null;
-  order?: { order_number: string };
+  order?: { order_number: string } | null;
+  rental_booking?: { booking_number: string } | null;
 }
 
 export interface UpdateMyAgentLocationApiResponse {
@@ -929,6 +933,14 @@ const ratings = {
   ): Promise<EntityRatingsResponse> =>
     api.get<EntityRatingsResponse>(
       `/ratings/entity/${entityType}/${entityId}?limit=${limit}&offset=${offset}`
+    ),
+  getReceived: (
+    persona: 'agent' | 'client' | 'business',
+    limit = 20,
+    offset = 0
+  ): Promise<ReceivedRatingsResponse> =>
+    api.get<ReceivedRatingsResponse>(
+      `/ratings/received?persona=${persona}&limit=${limit}&offset=${offset}`
     ),
 };
 

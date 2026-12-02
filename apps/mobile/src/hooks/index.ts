@@ -29,6 +29,7 @@ export { default as useUpdatePushToken } from './useUpdatePushToken';
 export { default as useNotificationPermission } from './useNotificationPermission';
 export { default as useCheckNotificationPermissionOnStart } from './useCheckNotificationPermissionOnStart';
 export { useNotificationOpenedOrderNavigation } from './useNotificationOpenedOrderNavigation';
+export { useNotificationOpenedRatingReceivedNavigation } from './useNotificationOpenedRatingReceivedNavigation';
 export { useNotificationOpenedRentalNavigation } from './useNotificationOpenedRentalNavigation';
 export { useNotificationOpenedLocationTransferNavigation } from './useNotificationOpenedLocationTransferNavigation';
 export { useNotificationOpenedAiImageCleanupNavigation } from './useNotificationOpenedAiImageCleanupNavigation';

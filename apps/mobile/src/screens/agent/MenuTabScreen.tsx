@@ -35,6 +35,7 @@ const ROOT_STACK_SCREENS: AppNavScreen[] = [
   'AgentBusinessReferral',
   'AgentBusinessesHub',
   'Profile',
+  'MyRatings',
   'NotificationPreferences',
   'AgentAvailability',
   'SavedAccounts',
@@ -147,7 +148,7 @@ function MenuTabScreen() {
             subtitle={locationSubtitle()}
             onPress={() => goTo('AgentLocationTracking')}
           />
-          <MyRatingMenuRow persona="agent" onPress={() => goTo('Profile')} />
+          <MyRatingMenuRow persona="agent" onPress={() => goTo('MyRatings')} />
         </UserMenuSection>
 
         {showDelivery ? (

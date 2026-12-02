@@ -34,6 +34,10 @@ export function parseOrderPushPayload(
   ) {
     return null;
   }
+  // Rating-received opens My Ratings — not order detail (avoids wrong-persona freeze).
+  if (data.type === 'rating_received') {
+    return null;
+  }
 
   const locationId = parseLocationId(data);
 

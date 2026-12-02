@@ -122,4 +122,122 @@ describe('BusinessItemsService.createBusinessLocation', () => {
       })
     );
   });
+
+  it('maps a nested-only unique-index race to HTTP 409', async () => {
+    const { service, hasuraSystemService } = createService();
+    hasuraSystemService.executeMutation.mockRejectedValue({
+      message: 'GraphQL Error (Code: 200)',
+      response: {
+        errors: [
+          {
+            message:
+              'duplicate key value violates unique constraint "business_locations_address_id_unique_idx"',
+          },
+        ],
+      },
+    });
+    await expectAddressInUse(() =>
+      service.createBusinessLocation(businessId, {
+        name: 'Second store',
+        address_id: addressId,
+      })
+    );
+    expect(
+      hasuraSystemService.ensureAccountForBusinessLocation
+    ).not.toHaveBeenCalled();
+  });
+
+  it('rethrows a location insert failure that is not this address index', async () => {
+    const { service, hasuraSystemService } = createService();
+    const boom = new Error('connection reset');
+    hasuraSystemService.executeMutation.mockRejectedValue(boom);
+    await expect(
+      service.createBusinessLocation(businessId, {
+        name: 'Akwa',
+        address_id: addressId,
+      })
+    ).rejects.toBe(boom);
+  });
+
+  it('returns 500 when the insert writes no location row', async () => {
+    const { service, hasuraSystemService } = createService();
+    hasuraSystemService.executeMutation.mockResolvedValue({
+      insert_business_locations_one: null,
+    });
+    try {
+      await service.createBusinessLocation(businessId, {
+        name: 'Akwa',
+        address_id: addressId,
+      });
+      throw new Error('expected create to fail');
+    } catch (error: any) {
+      expect(error).toBeInstanceOf(HttpException);
+      expect(error.getStatus()).toBe(HttpStatus.INTERNAL_SERVER_ERROR);
+      expect(error.getResponse()).toMatchObject({
+        success: false,
+        error: 'Failed to create business location',
+      });
+    }
+    expect(
+      hasuraSystemService.ensureAccountForBusinessLocation
+    ).not.toHaveBeenCalled();
+  });
+
+  it('rejects sending both a new address and an address id', async () => {
+    const { service, hasuraSystemService } = createService();
+    try {
+      await service.createBusinessLocation(businessId, {
+        name: 'Akwa',
+        address_id: addressId,
+        address: {
+          address_line_1: '1 Main',
+          city: 'Douala',
+          state: 'LT',
+          postal_code: '00000',
+        },
+      });
+      throw new Error('expected create to fail');
+    } catch (error: any) {
+      expect(error).toBeInstanceOf(HttpException);
+      expect(error.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+      expect(error.getResponse()).toMatchObject({
+        error: 'Send either address or address_id, not both.',
+      });
+    }
+    expect(hasuraSystemService.executeQuery).not.toHaveBeenCalled();
+    expect(hasuraSystemService.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('rejects a location with neither address nor address id', async () => {
+    const { service, hasuraSystemService } = createService();
+    try {
+      await service.createBusinessLocation(businessId, { name: 'Akwa' });
+      throw new Error('expected create to fail');
+    } catch (error: any) {
+      expect(error.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+      expect(error.getResponse()).toMatchObject({
+        error: 'Either address or address_id is required.',
+      });
+    }
+    expect(hasuraSystemService.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('rejects an address id the business does not own before looking up locations', async () => {
+    const { service, hasuraSystemService } = createService();
+    hasuraSystemService.verifyBusinessAddressOwnership.mockResolvedValue(false);
+    try {
+      await service.createBusinessLocation(businessId, {
+        name: 'Akwa',
+        address_id: addressId,
+      });
+      throw new Error('expected create to fail');
+    } catch (error: any) {
+      expect(error.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+      expect(error.getResponse()).toMatchObject({
+        error: 'Invalid address_id for this business.',
+      });
+    }
+    expect(hasuraSystemService.executeQuery).not.toHaveBeenCalled();
+    expect(hasuraSystemService.executeMutation).not.toHaveBeenCalled();
+  });
 });

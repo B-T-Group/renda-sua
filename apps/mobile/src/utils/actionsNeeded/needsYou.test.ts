@@ -67,6 +67,47 @@ describe('partitionNeedsYou', () => {
     expect(partitionNeedsYou(items)).toHaveLength(1);
     expect(partitionNeedsYou(items)[0].count).toBe(1);
   });
+
+  it('drops zero and negative counts and keeps a missing count', () => {
+    expect(
+      partitionNeedsYou([
+        { kind: 'item_rejected', count: 0 },
+        { kind: 'failed_deliveries', count: -1 },
+        { kind: 'payment_plan_pending' },
+      ]).map((item) => item.kind)
+    ).toEqual(['payment_plan_pending']);
+  });
+
+  it('keeps the first row when a later duplicate is more urgent', () => {
+    const rows = partitionNeedsYou([
+      { kind: 'setup_payouts', priority: 'normal' as const, count: 1 },
+      { kind: 'item_rejected', priority: 'high' as const, count: 4 },
+      { kind: 'setup_payouts', priority: 'critical' as const, count: 9 },
+      { kind: 'rental_pin_ready', count: 2 },
+      { kind: 'failed_deliveries', priority: 'urgent' as never, count: 1 },
+    ]);
+    expect(rows.map((item) => item.kind)).toEqual([
+      'setup_payouts',
+      'item_rejected',
+      'rental_pin_ready',
+      'failed_deliveries',
+    ]);
+    expect(rows[0]).toMatchObject({ count: 1, priority: 'normal' });
+  });
+
+  it('lists an unknown kind and lets it be dismissed', () => {
+    expect(isNeedsYouInList('brand_new_kind')).toBe(true);
+    expect(isNeedsYouBlocking('brand_new_kind')).toBe(false);
+    expect(isNeedsYouDismissable('brand_new_kind')).toBe(true);
+    expect(dismissableNeedsYouItems([{ kind: 'brand_new_kind' }])).toEqual([
+      { kind: 'brand_new_kind' },
+    ]);
+    expect(
+      partitionNeedsYou([{ kind: 'active_delivery', count: 3 }, { kind: 'brand_new_kind' }]).map(
+        (item) => item.kind
+      )
+    ).toEqual(['brand_new_kind']);
+  });
 });
 
 describe('dismissableNeedsYouItems', () => {

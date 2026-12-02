@@ -97,6 +97,21 @@ export interface RatingAggregate {
   updated_at: string;
 }
 
+export type ReceivedRatingsPersona = 'agent' | 'client' | 'business';
+
+export interface ReceivedRating {
+  id: string;
+  rating: number;
+  comment?: string | null;
+  rating_type: string;
+  rated_entity_type: string;
+  rated_entity_id: string;
+  order_id?: string | null;
+  order_number?: string | null;
+  rental_booking_id?: string | null;
+  created_at: string;
+}
+
 @Injectable()
 export class RatingsService {
   private readonly logger = new Logger(RatingsService.name);
@@ -651,6 +666,120 @@ export class RatingsService {
       console.error('Error fetching ratings:', error);
       return [];
     }
+  }
+
+  /** Ratings received by the current user for the given persona (incl. private). */
+  async getReceivedRatings(
+    userId: string,
+    persona: ReceivedRatingsPersona,
+    limit = 20,
+    offset = 0
+  ): Promise<ReceivedRating[]> {
+    const profile = await this.getUserProfile(userId);
+    if (!profile) return [];
+    const entityId = this.entityIdForPersona(profile, persona);
+    if (!entityId) return [];
+    const rows = await this.queryReceivedRatings(persona, entityId, limit, offset);
+    return rows.map((row) => this.mapReceivedRating(row));
+  }
+
+  private entityIdForPersona(
+    profile: UserProfile,
+    persona: ReceivedRatingsPersona
+  ): string | null {
+    if (persona === 'agent') return profile.agent?.id ?? null;
+    if (persona === 'client') return profile.client?.id ?? null;
+    return profile.business?.id ?? null;
+  }
+
+  private async queryReceivedRatings(
+    persona: ReceivedRatingsPersona,
+    entityId: string,
+    limit: number,
+    offset: number
+  ): Promise<any[]> {
+    const query =
+      persona === 'business'
+        ? this.businessReceivedRatingsQuery()
+        : this.entityReceivedRatingsQuery();
+    try {
+      const response = await this.hasuraSystemService.executeQuery(query, {
+        entityId,
+        limit,
+        offset,
+        ...(persona !== 'business' ? { entityType: persona } : {}),
+      });
+      return response.ratings ?? [];
+    } catch (error: any) {
+      this.logger.warn(
+        `getReceivedRatings failed: ${error?.message ?? String(error)}`
+      );
+      return [];
+    }
+  }
+
+  private entityReceivedRatingsQuery(): string {
+    return `
+      query GetReceivedRatings($entityType: String!, $entityId: uuid!, $limit: Int!, $offset: Int!) {
+        ratings(
+          where: {
+            rated_entity_type: {_eq: $entityType}
+            rated_entity_id: {_eq: $entityId}
+          }
+          order_by: {created_at: desc}
+          limit: $limit
+          offset: $offset
+        ) {
+          id rating comment rating_type rated_entity_type rated_entity_id
+          order_id rental_booking_id created_at
+          order_details { order_number }
+        }
+      }
+    `;
+  }
+
+  private businessReceivedRatingsQuery(): string {
+    return `
+      query GetBusinessReceivedRatings($entityId: uuid!, $limit: Int!, $offset: Int!) {
+        ratings(
+          where: {
+            _or: [
+              { rated_entity_type: {_eq: "business"}, rated_entity_id: {_eq: $entityId} }
+              {
+                rated_entity_type: {_eq: "item"}
+                order_details: { business_id: {_eq: $entityId} }
+              }
+              {
+                rated_entity_type: {_in: ["rental_item", "business"]}
+                rental_booking: { business_id: {_eq: $entityId} }
+              }
+            ]
+          }
+          order_by: {created_at: desc}
+          limit: $limit
+          offset: $offset
+        ) {
+          id rating comment rating_type rated_entity_type rated_entity_id
+          order_id rental_booking_id created_at
+          order_details { order_number }
+        }
+      }
+    `;
+  }
+
+  private mapReceivedRating(row: any): ReceivedRating {
+    return {
+      id: row.id,
+      rating: row.rating,
+      comment: row.comment ?? null,
+      rating_type: row.rating_type,
+      rated_entity_type: row.rated_entity_type,
+      rated_entity_id: row.rated_entity_id,
+      order_id: row.order_id ?? null,
+      order_number: row.order_details?.order_number ?? null,
+      rental_booking_id: row.rental_booking_id ?? null,
+      created_at: row.created_at,
+    };
   }
 
   async getRatingsForOrder(orderId: string): Promise<Rating[]> {

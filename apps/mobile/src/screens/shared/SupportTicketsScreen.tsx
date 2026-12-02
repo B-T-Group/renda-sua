@@ -7,13 +7,25 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
+import { Button } from 'react-native-paper';
 import { AppModal } from '../../components/common/AppModal';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '../../contexts/ThemeContext';
-import { agentApi, type SupportTicket } from '../../services/agentApi';
+import {
+  agentApi,
+  type SupportTicket,
+  type SupportTicketType,
+} from '../../services/agentApi';
 import { supportBookingNumber } from './supportBookingNumber';
+
+type RouteParams = {
+  bookingNumber?: string;
+  rentalBookingId?: string;
+  create?: boolean;
+};
 
 function formatDate(dateString: string): string {
   return new Date(dateString).toLocaleDateString(undefined, {
@@ -25,24 +37,50 @@ function formatDate(dateString: string): string {
   });
 }
 
-function statusLabel(status: string, t: (k: string) => string): string {
-  const key = `support.status.${status}`;
+function statusLabel(status: string, t: (k: string, d?: string) => string): string {
   const map: Record<string, string> = {
-    open: t('support.status.open'),
-    in_review: t('support.status.inReview'),
-    resolved: t('support.status.resolved'),
+    open: t('support.status.open', 'Open'),
+    in_review: t('support.status.inReview', 'In progress'),
+    resolved: t('support.status.resolved', 'Resolved'),
   };
   return map[status] ?? status;
 }
 
-export default function SupportTicketsScreen({ route }: { route?: { params?: { bookingNumber?: string } } }) {
+function ticketRef(ticket: SupportTicket): string {
+  if (ticket.rental_booking?.booking_number) {
+    return ticket.rental_booking.booking_number;
+  }
+  if (ticket.order?.order_number) return `#${ticket.order.order_number}`;
+  return '';
+}
+
+export default function SupportTicketsScreen({
+  route,
+}: {
+  route?: { params?: RouteParams };
+}) {
   const { t } = useTranslation();
   const bookingNumber = supportBookingNumber(route?.params?.bookingNumber);
-  const { colors, typography, borderRadius } = useTheme();
+  const rentalBookingId = route?.params?.rentalBookingId?.trim() || '';
+  const openCreate = route?.params?.create === true && !!rentalBookingId;
+  const { colors, typography, borderRadius, spacing } = useTheme();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedTicket, setSelectedTicket] = useState<SupportTicket | null>(null);
+  const [creating, setCreating] = useState(openCreate);
+  const [ticketType, setTicketType] = useState<SupportTicketType>('complaint');
+  const [subject, setSubject] = useState(
+    bookingNumber
+      ? t('support.rentalProblemSubject', 'Problem with rental {{booking}}', {
+          booking: bookingNumber,
+        })
+      : ''
+  );
+  const [description, setDescription] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const fetchTickets = useCallback(async () => {
     setLoading(true);
@@ -51,7 +89,7 @@ export default function SupportTicketsScreen({ route }: { route?: { params?: { b
       const list = await agentApi.support.getTickets();
       setTickets(Array.isArray(list) ? list : []);
     } catch (e: any) {
-      setError(e?.message ?? t('common.error'));
+      setError(e?.message ?? t('common.error', 'Something went wrong'));
       setTickets([]);
     } finally {
       setLoading(false);
@@ -59,15 +97,46 @@ export default function SupportTicketsScreen({ route }: { route?: { params?: { b
   }, [t]);
 
   useEffect(() => {
-    fetchTickets();
+    void fetchTickets();
   }, [fetchTickets]);
 
-  if (loading && tickets.length === 0) {
+  const submitTicket = async () => {
+    if (!subject.trim()) {
+      setFormError(t('support.subjectRequired', 'Subject is required.'));
+      return;
+    }
+    if (!rentalBookingId && !bookingNumber) {
+      setFormError(
+        t('support.rentalLinkRequired', 'Open Report a problem from the rental booking.')
+      );
+      return;
+    }
+    setSubmitting(true);
+    setFormError(null);
+    try {
+      await agentApi.support.createTicket({
+        rentalBookingId: rentalBookingId || undefined,
+        type: ticketType,
+        subject: subject.trim(),
+        description: description.trim() || undefined,
+      });
+      setCreating(false);
+      setNotice(t('support.ticketCreated', 'Your request was sent to support.'));
+      setDescription('');
+      await fetchTickets();
+    } catch (e: any) {
+      setFormError(e?.message ?? t('common.error', 'Something went wrong'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading && tickets.length === 0 && !creating) {
     return (
       <View style={[styles.centered, { backgroundColor: colors.pageBackground }]}>
         <ActivityIndicator size="large" color={colors.primary.main} />
         <Text style={[styles.loadingText, { color: colors.text.secondary }, typography.body2]}>
-          {t('common.loading')}
+          {t('common.loading', 'Loading...')}
         </Text>
       </View>
     );
@@ -77,32 +146,69 @@ export default function SupportTicketsScreen({ route }: { route?: { params?: { b
     <>
       <ScrollView
         style={[styles.container, { backgroundColor: colors.pageBackground }]}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { gap: spacing.md }]}
         refreshControl={
-          <RefreshControl refreshing={loading} onRefresh={fetchTickets} colors={[colors.primary.main]} />
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={() => void fetchTickets()}
+            colors={[colors.primary.main]}
+          />
         }
+        keyboardShouldPersistTaps="handled"
       >
         {bookingNumber ? (
-          <Text style={[typography.body2, { color: colors.text.secondary, marginBottom: 12 }]}>
-            {t('support.bookingContext', 'This is about booking {{booking}}.', { booking: bookingNumber })}
+          <Text style={[typography.body2, { color: colors.text.secondary }]}>
+            {t('support.bookingContext', 'This is about booking {{booking}}.', {
+              booking: bookingNumber,
+            })}
           </Text>
         ) : null}
+
+        {notice ? (
+          <Text style={[typography.body2, { color: colors.primary.main }]}>{notice}</Text>
+        ) : null}
+
+        {creating && rentalBookingId ? (
+          <CreateTicketForm
+            ticketType={ticketType}
+            subject={subject}
+            description={description}
+            submitting={submitting}
+            formError={formError}
+            onType={setTicketType}
+            onSubject={setSubject}
+            onDescription={setDescription}
+            onSubmit={() => void submitTicket()}
+            onCancel={() => setCreating(false)}
+          />
+        ) : null}
+
         {error ? (
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.divider }]}>
             <MaterialCommunityIcons name="alert-circle-outline" size={40} color={colors.error.main} />
-            <Text style={[styles.errorText, { color: colors.error.main }, typography.body2]}>{error}</Text>
+            <Text style={[styles.errorText, { color: colors.error.main }, typography.body2]}>
+              {error}
+            </Text>
           </View>
-        ) : tickets.length === 0 ? (
+        ) : tickets.length === 0 && !creating ? (
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.divider }]}>
             <MaterialCommunityIcons name="ticket-outline" size={48} color={colors.text.disabled} />
             <Text style={[styles.emptyText, { color: colors.text.secondary }, typography.body2]}>
-              {t('support.noTickets', 'Aucun ticket de support')}
+              {t('support.noTickets', 'No support tickets')}
             </Text>
             <Text style={[styles.emptyHint, { color: colors.text.disabled }, typography.caption]}>
-              {t('support.noTicketsHint', 'Vous pouvez en créer depuis le détail d\'une commande.')}
+              {bookingNumber
+                ? t(
+                    'support.noTicketsHintRental',
+                    'Describe the problem above to open a ticket for this rental.'
+                  )
+                : t(
+                    'support.noTicketsHint',
+                    'Tap Report a problem to open a ticket.'
+                  )}
             </Text>
           </View>
-        ) : (
+        ) : tickets.length > 0 ? (
           <View style={styles.list}>
             {tickets.map((ticket) => (
               <Pressable
@@ -118,14 +224,21 @@ export default function SupportTicketsScreen({ route }: { route?: { params?: { b
                 ]}
               >
                 <View style={[styles.ticketIconWrap, { backgroundColor: colors.primaryTint }]}>
-                  <MaterialCommunityIcons name="ticket-outline" size={22} color={colors.primary.main} />
+                  <MaterialCommunityIcons
+                    name="ticket-outline"
+                    size={22}
+                    color={colors.primary.main}
+                  />
                 </View>
                 <View style={styles.ticketBody}>
-                  <Text style={[styles.ticketSubject, { color: colors.text.primary }, typography.subtitle2]} numberOfLines={2}>
+                  <Text
+                    style={[styles.ticketSubject, { color: colors.text.primary }, typography.subtitle2]}
+                    numberOfLines={2}
+                  >
                     {ticket.subject}
                   </Text>
                   <Text style={[styles.ticketMeta, { color: colors.text.secondary }, typography.caption]}>
-                    {ticket.order?.order_number ? `#${ticket.order.order_number} · ` : ''}
+                    {ticketRef(ticket) ? `${ticketRef(ticket)} · ` : ''}
                     {statusLabel(ticket.status, t)} · {formatDate(ticket.created_at)}
                   </Text>
                 </View>
@@ -133,16 +246,25 @@ export default function SupportTicketsScreen({ route }: { route?: { params?: { b
               </Pressable>
             ))}
           </View>
-        )}
+        ) : null}
       </ScrollView>
 
       <AppModal visible={!!selectedTicket} transparent animationType="fade">
         <Pressable style={styles.modalOverlay} onPress={() => setSelectedTicket(null)}>
-          <Pressable style={[styles.modalContent, { backgroundColor: colors.surface, borderRadius: borderRadius.lg }]} onPress={(e) => e.stopPropagation()}>
+          <Pressable
+            style={[
+              styles.modalContent,
+              { backgroundColor: colors.surface, borderRadius: borderRadius.lg },
+            ]}
+            onPress={(e) => e.stopPropagation()}
+          >
             {selectedTicket ? (
               <>
                 <View style={styles.modalHeader}>
-                  <Text style={[styles.modalTitle, { color: colors.text.primary }, typography.subtitle1]} numberOfLines={2}>
+                  <Text
+                    style={[styles.modalTitle, { color: colors.text.primary }, typography.subtitle1]}
+                    numberOfLines={2}
+                  >
                     {selectedTicket.subject}
                   </Text>
                   <Pressable onPress={() => setSelectedTicket(null)} hitSlop={12}>
@@ -150,11 +272,13 @@ export default function SupportTicketsScreen({ route }: { route?: { params?: { b
                   </Pressable>
                 </View>
                 <Text style={[styles.modalMeta, { color: colors.text.secondary }, typography.caption]}>
-                  {selectedTicket.order?.order_number ? `Commande #${selectedTicket.order.order_number} · ` : ''}
+                  {ticketRef(selectedTicket) ? `${ticketRef(selectedTicket)} · ` : ''}
                   {statusLabel(selectedTicket.status, t)} · {formatDate(selectedTicket.created_at)}
                 </Text>
                 {selectedTicket.description ? (
-                  <Text style={[styles.modalDescription, { color: colors.text.primary }, typography.body2]}>
+                  <Text
+                    style={[styles.modalDescription, { color: colors.text.primary }, typography.body2]}
+                  >
                     {selectedTicket.description}
                   </Text>
                 ) : null}
@@ -164,6 +288,133 @@ export default function SupportTicketsScreen({ route }: { route?: { params?: { b
         </Pressable>
       </AppModal>
     </>
+  );
+}
+
+function CreateTicketForm({
+  ticketType,
+  subject,
+  description,
+  submitting,
+  formError,
+  onType,
+  onSubject,
+  onDescription,
+  onSubmit,
+  onCancel,
+}: {
+  ticketType: SupportTicketType;
+  subject: string;
+  description: string;
+  submitting: boolean;
+  formError: string | null;
+  onType: (type: SupportTicketType) => void;
+  onSubject: (value: string) => void;
+  onDescription: (value: string) => void;
+  onSubmit: () => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const { colors, typography, borderRadius, spacing } = useTheme();
+  const types: Array<{ id: SupportTicketType; label: string }> = [
+    { id: 'complaint', label: t('support.types.complaint', 'Complaint') },
+    { id: 'dispute', label: t('support.types.dispute', 'Dispute') },
+    { id: 'question', label: t('support.types.question', 'Question') },
+  ];
+
+  return (
+    <View
+      style={[
+        styles.formCard,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.divider,
+          borderRadius: borderRadius.md,
+          gap: spacing.sm,
+        },
+      ]}
+    >
+      <Text style={[typography.subtitle1, { color: colors.text.primary, fontWeight: '700' }]}>
+        {t('support.reportIssue', 'Report a problem')}
+      </Text>
+      <View style={styles.typeRow}>
+        {types.map((opt) => {
+          const selected = ticketType === opt.id;
+          return (
+            <Pressable
+              key={opt.id}
+              onPress={() => onType(opt.id)}
+              disabled={submitting}
+              style={[
+                styles.typeChip,
+                {
+                  borderColor: selected ? colors.primary.main : colors.divider,
+                  backgroundColor: selected ? colors.primaryTint : 'transparent',
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  typography.caption,
+                  { color: selected ? colors.primary.main : colors.text.secondary },
+                ]}
+              >
+                {opt.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <TextInput
+        value={subject}
+        onChangeText={onSubject}
+        placeholder={t('support.subjectPlaceholder', 'Short summary')}
+        placeholderTextColor={colors.text.disabled}
+        editable={!submitting}
+        style={[
+          styles.input,
+          {
+            borderColor: colors.divider,
+            color: colors.text.primary,
+            borderRadius: borderRadius.sm,
+          },
+          typography.body2,
+        ]}
+      />
+      <TextInput
+        value={description}
+        onChangeText={onDescription}
+        placeholder={t('support.descriptionPlaceholder', 'Describe what happened...')}
+        placeholderTextColor={colors.text.disabled}
+        editable={!submitting}
+        multiline
+        style={[
+          styles.notes,
+          {
+            borderColor: colors.divider,
+            color: colors.text.primary,
+            borderRadius: borderRadius.sm,
+          },
+          typography.body2,
+        ]}
+      />
+      {formError ? (
+        <Text style={[typography.caption, { color: colors.error.main }]}>{formError}</Text>
+      ) : null}
+      <View style={styles.formActions}>
+        <Button mode="outlined" onPress={onCancel} disabled={submitting}>
+          {t('common.cancel', 'Cancel')}
+        </Button>
+        <Button
+          mode="contained"
+          onPress={onSubmit}
+          loading={submitting}
+          disabled={submitting || !subject.trim()}
+        >
+          {t('support.submit', 'Send')}
+        </Button>
+      </View>
+    </View>
   );
 }
 
@@ -180,6 +431,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 140,
   },
+  formCard: { padding: 16, borderWidth: 1 },
+  typeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  typeChip: { borderWidth: 1, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+  input: { borderWidth: 1, minHeight: 44, paddingHorizontal: 12 },
+  notes: { borderWidth: 1, minHeight: 96, paddingHorizontal: 12, paddingTop: 10, textAlignVertical: 'top' },
+  formActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 4 },
   errorText: { marginTop: 12, textAlign: 'center' },
   emptyText: { marginTop: 12, textAlign: 'center' },
   emptyHint: { marginTop: 8, textAlign: 'center' },
@@ -208,10 +465,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 24,
   },
-  modalContent: {
-    padding: 20,
-    maxHeight: '80%',
-  },
+  modalContent: { padding: 20, maxHeight: '80%' },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',

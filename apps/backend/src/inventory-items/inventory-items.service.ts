@@ -1931,6 +1931,7 @@ export class InventoryItemsService {
       | 'origin_lat'
       | 'origin_lng'
       | 'owner_preview'
+      | 'food_only'
     > = {}
   ): Promise<TopInventoryStoreRow | null> {
     const id = idParam.trim();
@@ -1979,6 +1980,8 @@ export class InventoryItemsService {
       include_unavailable: includeUnavailable,
       business_location_id: locationId,
       ownerPreview,
+      // Food menu store pages must count cooked-food inventory, not the shop lane.
+      food_only: query.food_only === true,
     });
     let item_count = 0;
     if (!('unsupported' in built)) {

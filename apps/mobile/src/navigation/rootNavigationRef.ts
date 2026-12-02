@@ -284,6 +284,15 @@ export function navigateToDocumentsFromPush(): boolean {
   return true;
 }
 
+/** Opens My Ratings when that screen is registered on the active shell. */
+export function navigateToMyRatingsFromPush(): boolean {
+  if (!rootNavigationRef.isReady()) return false;
+  const routeNames = rootNavigationRef.getRootState()?.routeNames ?? [];
+  if (!routeNames.includes('MyRatings')) return false;
+  rootNavigationRef.dispatch(CommonActions.navigate({ name: 'MyRatings' }));
+  return true;
+}
+
 /**
  * Navigate to the in-app notifications center from any persona.
  */

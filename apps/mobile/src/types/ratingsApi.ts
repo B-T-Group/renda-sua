@@ -101,3 +101,23 @@ export interface EntityRatingsResponse {
   message?: string;
   ratings: EntityRatingApi[];
 }
+
+/** GET /ratings/received?persona= */
+export interface ReceivedRatingApi {
+  id: string;
+  rating: number;
+  comment?: string | null;
+  rating_type: RatingTypeApi;
+  rated_entity_type: RatedEntityTypeApi;
+  rated_entity_id: string;
+  order_id?: string | null;
+  order_number?: string | null;
+  rental_booking_id?: string | null;
+  created_at: string;
+}
+
+export interface ReceivedRatingsResponse {
+  success: boolean;
+  message?: string;
+  ratings: ReceivedRatingApi[];
+}

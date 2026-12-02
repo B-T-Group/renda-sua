@@ -1262,6 +1262,46 @@ describe('InventoryItemsService.getInventoryStoreById', () => {
       })
     );
   });
+
+  it('counts cooked-food inventory when food_only is set', async () => {
+    const { service, hasuraSystemService } = createService();
+    mockStoreDetail(hasuraSystemService, 'biz-kitchen', []);
+    const buildWhere = jest
+      .spyOn(service as any, 'buildInventoryCatalogWhere')
+      .mockResolvedValue({ where: { food_lane: true } });
+    jest
+      .spyOn(service as any, 'countDistinctCatalogItemIds')
+      .mockResolvedValue(5);
+
+    await expect(
+      service.getInventoryStoreById(locationId, { food_only: true })
+    ).resolves.toEqual(
+      expect.objectContaining({
+        business_location_id: locationId,
+        item_count: 5,
+      })
+    );
+
+    expect(buildWhere).toHaveBeenCalledWith(
+      expect.objectContaining({
+        business_location_id: locationId,
+        food_only: true,
+      })
+    );
+  });
+
+  it('returns null for food kitchens when counted with the shop lane', async () => {
+    const { service, hasuraSystemService } = createService();
+    mockStoreDetail(hasuraSystemService, 'biz-kitchen', []);
+    jest
+      .spyOn(service as any, 'buildInventoryCatalogWhere')
+      .mockResolvedValue({ where: { shop_lane: true } });
+    jest
+      .spyOn(service as any, 'countDistinctCatalogItemIds')
+      .mockResolvedValue(0);
+
+    await expect(service.getInventoryStoreById(locationId)).resolves.toBeNull();
+  });
 });
 
 describe('InventoryItemsService store directory partner filters', () => {
