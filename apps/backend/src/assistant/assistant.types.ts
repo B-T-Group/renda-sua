@@ -29,6 +29,8 @@ export type AssistantIdentity = {
   clientId: string | null;
   agentId?: string | null;
   businessId?: string | null;
+  /** True when RBAC grants platform.dashboard.platform_stats (admin analytics tools). */
+  canAccessPlatformStats?: boolean;
 };
 
 export type AssistantCardKind = 'item' | 'order' | 'rental' | 'store' | 'sign_in';

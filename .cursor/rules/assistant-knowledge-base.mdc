@@ -45,4 +45,5 @@ Also update if you change related **config or product behavior** that customers 
 ## Out of scope
 
 - Per-user data (orders, addresses, profile) — those are tools, not the static KB.
+- Platform admin analytics (business/client/agent counts, top agents, order metrics) — live tools gated by RBAC `platform.dashboard.platform_stats` (`assistant-admin-tools.service.ts`), not static KB.
 - Purely internal refactors with no customer-visible rule change.

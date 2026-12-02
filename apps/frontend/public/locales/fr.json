@@ -9135,22 +9135,36 @@
   "becomeAgent": {
     "seo": {
       "title": "Devenir agent de livraison — Rendasua",
-      "description": "Gagnez de l'argent en livrant des commandes selon votre propre horaire.",
-      "keywords": "agent de livraison, gagner de l'argent, travail flexible, emploi de livraison, agent Rendasua"
+      "description": "Gagnez en livrant des commandes et en parrainant des commerces. Rejoignez le réseau Rendasua selon votre horaire.",
+      "keywords": "agent de livraison, gagner de l'argent, travail flexible, parrainage commerce, commission, agent Rendasua"
     },
     "hero": {
       "eyebrow": "Pour les agents de livraison",
       "headline": "Livrez selon votre horaire. Gagnez selon vos conditions.",
-      "subheadline": "Rejoignez le réseau de livraison Rendasua et commencez à gagner en livrant des commandes."
+      "subheadline": "Rejoignez le réseau Rendasua pour gagner sur les livraisons et en parrainant des commerces locaux qui vendent sur la plateforme. Pas d'horaires fixes, pas d'heures minimales."
+    },
+    "earn": {
+      "title": "Deux façons de gagner",
+      "subtitle": "Livrez des commandes et développez un réseau de commerces dans Rendasua.",
+      "subtitleForMarket": "Tarifs pour {{market}}. Livrez des commandes et développez un réseau de commerces dans Rendasua.",
+      "delivery": {
+        "title": "Gagnez grâce aux livraisons",
+        "body": "Vous gardez {{percent}} % des frais de livraison sur chaque course terminée. Le client paie les frais de livraison — ils ne sont pas pris sur le prix des articles du commerçant."
+      },
+      "referral": {
+        "title": "Construisez une activité dans Rendasua",
+        "body": "Parrainez des magasins avec votre code. Quand ils vendent, vous gagnez une commission sur leurs ventes — suivie dans Argent → Commissions dans l'application.",
+        "salePercent": "Commission sur les ventes parrainées"
+      }
     },
     "benefits": {
       "title": "Pourquoi livrer avec Rendasua?",
       "flexible": "Horaires flexibles — travaillez quand ça vous convient",
-      "earn": "Gagnez par livraison sans plafond de revenus",
+      "earn": "Gagnez sur chaque livraison que vous terminez",
+      "network": "Développez vos revenus en parrainant des commerces et en touchant une commission sur les ventes",
       "navigation": "Navigation intégrée efficace vers chaque retrait et dépôt",
       "chat": "Chattez avec les entreprises et les clients en temps réel",
-      "pin": "PIN de livraison sécurisé — chaque remise est vérifiée",
-      "tracking": "Historique complet des livraisons et suivi des gains"
+      "pin": "PIN de livraison sécurisé — chaque remise est vérifiée"
     },
     "steps": {
       "title": "Comment commencer",
@@ -9168,8 +9182,8 @@
       }
     },
     "cta": {
-      "title": "Prêt à commencer à livrer?",
-      "subtitle": "Téléchargez l'appli et commencez à gagner aujourd'hui.",
+      "title": "Prêt à commencer à gagner?",
+      "subtitle": "Téléchargez l'appli, livrez près de chez vous, et développez des revenus de parrainage avec les commerces que vous amenez sur Rendasua.",
       "webSignup": "S'inscrire sur le web"
     }
   },

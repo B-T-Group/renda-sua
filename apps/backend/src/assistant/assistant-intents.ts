@@ -46,7 +46,7 @@ const SELLER =
   /\b(commission|15 premi[eè]res ventes|first 15 sales|devenir (un )?(vendeur|restaurant|marchand|partenaire)|se d[eé]sabonner|qu['’]est-ce que (je gagne|vous y gagnez)|frais mensuels?|how much do you (take|charge)|your commission|votre (commission|pourcentage)|join as a (seller|restaurant|merchant)|sign up (my |a )?(store|restaurant|business)|enterprise (onboarding|account|seller)|grand commerce|ouvrir (une |ma )?boutique)\b/i;
 
 const AGENT =
-  /\b(become (a |an )?(delivery )?agent|join as (a |an )?(delivery )?agent|devenir (un )?agent|livreur|delivery agent|agent (network|referral|earnings|faq)|parrainage (agent|livreur)|réseau (d['’])?agents?|bring(ing)? (stores|shops|merchants)|referral (network|code) for agents?)\b/i;
+  /\b(become (a |an )?(delivery )?agent|join as (a |an )?(delivery )?agent|devenir (un )?agent|livreur|delivery agent|agent (network|referral|earnings|faq|commission|benefits?)|advantages? of (being )?(an )?agent|why (become|be) (a |an )?(delivery )?agent|avantages? (d['’]être |de (devenir )?|du )?agent|parrainage (agent|livreur)|réseau (d['’])?agents?|bring(ing)? (stores|shops|merchants)|referral (network|code) for agents?)\b/i;
 
 const REGISTRATION =
   /\b(how (do|can) i (register|sign up|join|download)|register|sign up|create (an )?account|download (the )?app|m['’]inscrire|s['’]inscrire|cr[eé]er (un )?compte|t[eé]l[eé]charger (l['’])?app(lication)?|comment (m['’]inscrire|s['’]inscrire|rejoindre)|which (device|phone)|quel (appareil|t[eé]l[eé]phone)|app store|google play|play store)\b/i;

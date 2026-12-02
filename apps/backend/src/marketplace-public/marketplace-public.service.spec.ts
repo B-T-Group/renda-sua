@@ -40,6 +40,28 @@ describe('MarketplacePublicService', () => {
     service = new MarketplacePublicService(hasura as any, launchPromo as any);
   });
 
+  describe('getAgentEarnings', () => {
+    it('returns delivery share and referral sale percent for CM', async () => {
+      const result = await service.getAgentEarnings('CM');
+      expect(result).toEqual({
+        countryCode: 'CM',
+        currency: 'XAF',
+        delivery: {
+          agentShareBasePercent: 80,
+          agentSharePerKmPercent: 80,
+        },
+        referral: { currency: 'XAF', salePercent: 1 },
+      });
+    });
+
+    it('returns CAD currency for CA', async () => {
+      const result = await service.getAgentEarnings('CA');
+      expect(result.currency).toBe('CAD');
+      expect(result.referral.salePercent).toBe(1);
+      expect(result.delivery.agentShareBasePercent).toBe(80);
+    });
+  });
+
   describe('getBusinessPricing', () => {
     it('returns Africa plan rates and launch promo for CM', async () => {
       launchPromo.getPublicSummaryForCountry.mockResolvedValue({

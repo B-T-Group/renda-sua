@@ -5,7 +5,9 @@ import {
 } from '../commissions/business-account-type';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { LaunchPromoService } from '../launch-promo/launch-promo.service';
+import { buildAgentEarningsMarketing } from './marketplace-agent-earnings';
 import type {
+  MarketplaceAgentEarningsDto,
   MarketplaceBusinessPricingDto,
   MarketplaceLogoDto,
   MarketplacePublicStatsDto,
@@ -60,6 +62,12 @@ export class MarketplacePublicService {
       plans: getAccountTypePlansForCountry(normalized),
       launchPromo,
     };
+  }
+
+  async getAgentEarnings(
+    countryCode?: string | null
+  ): Promise<MarketplaceAgentEarningsDto> {
+    return buildAgentEarningsMarketing({ countryCode });
   }
 
   async getPublicStats(): Promise<MarketplacePublicStatsDto> {

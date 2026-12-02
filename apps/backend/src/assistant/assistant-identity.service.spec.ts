@@ -1,14 +1,20 @@
 import { AssistantIdentityService } from './assistant-identity.service';
+import { PlatformPermissions } from '../rbac/platform-permissions';
 
 const hasura = {
   executeQuery: jest.fn(),
 };
 
+const rbac = {
+  hasPermission: jest.fn(),
+};
+
 describe('AssistantIdentityService', () => {
-  const service = new AssistantIdentityService(hasura as any);
+  const service = new AssistantIdentityService(hasura as any, rbac as any);
 
   beforeEach(() => {
     jest.clearAllMocks();
+    rbac.hasPermission.mockResolvedValue(false);
   });
 
   it('returns verified identity when phone matches a user', async () => {
@@ -36,6 +42,31 @@ describe('AssistantIdentityService', () => {
     expect(identity.country).toBe('CM');
     expect(identity.accountType).toBe('client');
     expect(identity.clientId).toBe('c1');
+    expect(identity.canAccessPlatformStats).toBe(false);
+    expect(rbac.hasPermission).toHaveBeenCalledWith(
+      'u1',
+      PlatformPermissions.DASHBOARD_PLATFORM_STATS
+    );
+  });
+
+  it('marks canAccessPlatformStats when RBAC grants dashboard stats', async () => {
+    rbac.hasPermission.mockResolvedValue(true);
+    hasura.executeQuery.mockResolvedValue({
+      users: [
+        {
+          id: 'admin-1',
+          first_name: 'Ops',
+          preferred_language: 'en',
+          phone_number: '+237600000010',
+          user_type_id: 'business',
+          client: null,
+          agent: null,
+          business: { id: 'b1' },
+        },
+      ],
+    });
+    const identity = await service.resolveFromPhone('+237600000010');
+    expect(identity.canAccessPlatformStats).toBe(true);
   });
 
   it('returns anonymous identity with inferred country when user is missing', async () => {
