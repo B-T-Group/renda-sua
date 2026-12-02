@@ -300,13 +300,13 @@ describe('AssistantPage', () => {
       expect(screen.getByTestId('assistant-hero-character')).toBeInTheDocument();
     });
 
-    it.each(['agent', 'business'])('%s keeps the SmartToy icon', (persona) => {
+    it.each(['agent', 'business'])('%s uses the shared Renda character', (persona) => {
       mockUseSessionAuth.mockReturnValue({ isAuthenticated: true, isLoading: false, user: { sub: 'auth0|x1' } });
       mockUserType = persona;
       renderPage();
-      expect(screen.queryByTestId('assistant-hero-character')).toBeNull();
-      expect(screen.queryByTestId('assistant-header-character')).toBeNull();
-      expect(screen.getAllByTestId('SmartToyIcon').length).toBeGreaterThan(0);
+      expect(screen.getByTestId('assistant-hero-character')).toBeInTheDocument();
+      expect(screen.getByTestId('assistant-header-character')).toBeInTheDocument();
+      expect(screen.queryByTestId('SmartToyIcon')).toBeNull();
     });
 
     it('message avatars are the 28 px character with static dot eyes', () => {

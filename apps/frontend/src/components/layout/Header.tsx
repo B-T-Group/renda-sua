@@ -10,7 +10,6 @@ import {
     Person,
     ShoppingCart,
     Storefront,
-    SmartToy,
     SwapHoriz,
 } from '@mui/icons-material';
 import {
@@ -96,15 +95,14 @@ function catalogContextFromPath(pathname: string): MarketStatesCatalog {
 
 export interface HeaderProps {
   /**
-   * Assistant button treatment (#451 PR-6): `icon` = today's SmartToy, `character` =
-   * the 28 px Renda character (client/guest with `assistant_launcher_v1`), `hidden`
-   * where the floating launcher shows or on /assistant itself, `pending` = slot kept
-   * but invisible while client flags resolve (no icon flash before the launcher).
+   * Assistant button treatment: `character` (and legacy `icon`) = shared Renda blob,
+   * `hidden` where the floating launcher shows or on /assistant, `pending` = slot
+   * kept but invisible while client flags resolve (no icon flash before the launcher).
    */
   assistantEntry?: HeaderAssistantEntry;
 }
 
-const Header: React.FC<HeaderProps> = ({ assistantEntry = 'icon' }) => {
+const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
   const {
     isAuthenticated: hasSession,
     isSessionReady,
@@ -916,11 +914,12 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'icon' }) => {
                   },
                 }}
               >
-                {assistantEntry === 'character' ? (
-                  <RendaCharacter size={36} surface="header" state="idle" style={{ margin: -4 }} />
-                ) : (
-                  <SmartToy fontSize="small" />
-                )}
+                <RendaCharacter
+                  size={36}
+                  surface="header"
+                  state="idle"
+                  style={{ margin: -4 }}
+                />
               </IconButton>
               )}
 

@@ -253,6 +253,7 @@ export function BusinessDashboardView({
               ) : null}
               <AssistantIconButton
                 onPress={openAssistant}
+                character
                 accessibilityLabel={t(
                   'assistant.businessOpenA11y',
                   'Ask about your store.'

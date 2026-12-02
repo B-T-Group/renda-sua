@@ -442,7 +442,7 @@ function AssistantHeader({
   hasMsgs: boolean;
   isThinking: boolean;
   isOffline: boolean;
-  /** Character state for client/guest; null keeps the SmartToy avatar (agent/business). */
+  /** Character state for the shared Renda blob; null keeps the legacy SmartToy avatar. */
   character: RendaState | null;
 }) {
   const { t } = useTranslation();
@@ -603,7 +603,7 @@ function EmptyState({
   context,
 }: {
   onPick: (text: string) => void;
-  /** Character state for client/guest; null keeps the SmartToy orb (agent/business). */
+  /** Character state for the shared Renda blob; null keeps the legacy SmartToy orb. */
   character: RendaState | null;
   context?: AssistantContext;
 }) {
