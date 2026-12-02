@@ -49,6 +49,8 @@ export interface ReelRow {
   deleted_at?: string | null;
   created_at?: string;
   updated_at?: string;
+  view_count?: number;
+  like_count?: number;
 }
 
 @Injectable()
@@ -75,6 +77,7 @@ export class ReelsService {
           id business_id subject_type subject_id caption generation_source
           moderation_status processing_status processing_error is_active
           source_s3_key video_url thumbnail_url published_at created_at updated_at
+          view_count like_count
         }
       }`,
       { where }

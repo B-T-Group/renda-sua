@@ -541,7 +541,12 @@ describe('DashboardService', () => {
           if (query.includes('all_reels:')) {
             return {
               all_reels: { aggregate: { count: 2 } },
-              approved_reels: { aggregate: { count: 1 } },
+              approved_reels: {
+                aggregate: {
+                  count: 1,
+                  sum: { view_count: 42, like_count: 7 },
+                },
+              },
             };
           }
           if (query.includes('DashboardOrdersByStatus')) {
@@ -583,6 +588,8 @@ describe('DashboardService', () => {
       expect(result.tipsRemindersEnabled).toBe(true);
       expect(result.reelCount).toBe(2);
       expect(result.approvedReelCount).toBe(1);
+      expect(result.reelViewCount).toBe(42);
+      expect(result.reelLikeCount).toBe(7);
       expect(result.topViewedOutOfStockCount).toBe(1);
       const withPackStock = (service as any).mergeTopViewedByItem([
         {
@@ -619,6 +626,8 @@ describe('DashboardService', () => {
       await expect((service as any).getReelCounts('biz-1')).resolves.toEqual({
         reelCount: 0,
         approvedReelCount: 0,
+        reelViewCount: 0,
+        reelLikeCount: 0,
       });
     });
   });

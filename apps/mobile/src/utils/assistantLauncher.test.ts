@@ -67,24 +67,38 @@ describe('flag gating + allowlist', () => {
   });
 
   it('uses the per-persona allowlist', () => {
-    for (const r of ['ClientBrowse', 'ClientSearch', 'ClientCatalogSearch', 'ClientRentals', 'ClientOrders', 'ClientMenu', 'CategoriesBrowse', 'CollectionDetail', 'StoresList', 'StoreDetail', 'OrderDetail']) {
+    for (const r of [
+      'ClientBrowse',
+      'ClientSearch',
+      'ClientCatalogSearch',
+      'ClientRentals',
+      'ClientOrders',
+      'ClientMenu',
+      'CategoriesBrowse',
+      'CollectionDetail',
+      'StoresList',
+      'StoreDetail',
+    ]) {
       expect(isLauncherRoute('client', r)).toBe(true);
     }
     for (const r of ['GuestHome', 'StoreDetail', 'StoresList']) {
       expect(isLauncherRoute('guest', r)).toBe(true);
     }
-    for (const r of ['Dashboard', 'OpenOrders', 'OrdersList', 'OrderDetail', 'Pay', 'Menu']) {
+    for (const r of ['Dashboard', 'OpenOrders', 'OrdersList', 'Pay', 'Menu']) {
       expect(isLauncherRoute('agent', r)).toBe(true);
     }
     expect(isLauncherRoute('guest', 'ClientBrowse')).toBe(false);
     expect(isLauncherRoute('guest', 'OrderDetail')).toBe(false);
+    expect(isLauncherRoute('client', 'OrderDetail')).toBe(false);
+    expect(isLauncherRoute('agent', 'OrderDetail')).toBe(false);
     expect(isLauncherRoute('agent', 'ClientBrowse')).toBe(false);
   });
 
-  it('is hidden on checkout, auth, chat, item detail and reels', () => {
+  it('is hidden on checkout, auth, chat, item detail, order detail and reels', () => {
     for (const route of [
       'InventoryItemDetail',
       'RentalListingDetail',
+      'OrderDetail',
       'Cart',
       'CartCheckout',
       'PlaceOrder',
@@ -118,6 +132,8 @@ describe('flag gating + allowlist', () => {
     expect(shouldHideHeaderAssistantButton(false, 'client', 'ClientBrowse')).toBe(false);
     expect(shouldHideHeaderAssistantButton(true, 'client', 'ClientBrowse')).toBe(true);
     expect(shouldHideHeaderAssistantButton(true, 'client', 'InventoryItemDetail')).toBe(false);
+    expect(shouldHideHeaderAssistantButton(true, 'client', 'OrderDetail')).toBe(false);
+    expect(shouldHideHeaderAssistantButton(true, 'agent', 'OrderDetail')).toBe(false);
     expect(shouldHideHeaderAssistantButton(true, 'business', 'ClientBrowse')).toBe(false);
   });
 

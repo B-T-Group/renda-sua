@@ -67,6 +67,7 @@ import {
   DiscoveryCorrectionBanner,
   DiscoveryRecoveryLadder,
 } from '../../components/browse/DiscoveryRecoveryLadder';
+import { requestAssistantAttention } from '../../components/assistant/launcher/AssistantLauncherHost';
 import { fetchSearchRecovery } from '../../services/inventoryItemsApi';
 import { hasRecoveryContent } from '../../utils/discoveryRecovery';
 import { trackDiscoveryEvent } from '../../utils/discoveryAnalytics';
@@ -969,6 +970,19 @@ function BrowseCatalogScreenInner({
     },
     [navigation]
   );
+
+  const showAskRendaRecovery =
+    discoveryOn &&
+    !!recovery &&
+    !recoveryLoading &&
+    hasRecoveryContent(recovery, flags.assistant_shopping_v1) &&
+    recovery.ask_renda.enabled &&
+    flags.assistant_shopping_v1 === true;
+
+  useEffect(() => {
+    if (!showAskRendaRecovery) return;
+    requestAssistantAttention('zero_results');
+  }, [showAskRendaRecovery, recovery?.ask_renda.query]);
 
   const discoverySortLabel = useCallback(
     (mode: DiscoverySortMode) => t(`public.items.discoverySort.${mode}`, mode),

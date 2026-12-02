@@ -9,6 +9,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PublicItemCheckoutSheet } from '../../components/dialogs/PublicItemCheckoutSheet';
 import { InventoryItemShareButton } from '../../components/browse/InventoryItemShareButton';
 import { ItemLikeButton } from '../../components/browse/ItemLikeButton';
+import { AssistantIconButton } from '../../components/common/AssistantIconButton';
+import { useAssistantEntryTap } from '../../components/assistant/launcher/useAssistantEntryTap';
+import {
+  assistantViewer,
+  canSeeRendaCharacter,
+} from '../../utils/assistantLauncher';
 import { RestockGoneAgainBanner } from '../../components/browse/RestockGoneAgainBanner';
 import { RestockSoldOutBar } from '../../components/browse/RestockSoldOutBar';
 import { RestockToast } from '../../components/browse/RestockToast';
@@ -112,7 +118,9 @@ function InventoryItemDetailScreen() {
   const fromRestockAlert = src === 'restock_alert';
   const { flags } = useClientFlags();
   const restockOn = flags.restock_alerts_v1 === true;
-  const { auth, cart, ftue } = useStore();
+  const { auth, cart, ftue, persona } = useStore();
+  const trackEntryTap = useAssistantEntryTap();
+  const viewer = assistantViewer(auth.isAuthenticated, persona.activePersona);
   const { selectedMarket } = useMarket();
   const { item, loading, error, refetch } = useInventoryItemDetail(inventoryItemId, {
     withAuth: auth.isAuthenticated,
@@ -266,6 +274,18 @@ function InventoryItemDetailScreen() {
     return formatCatalogMoney(catalogSalePrice(item), item.item.currency || 'XAF');
   }, [item]);
 
+  const openAssistant = useCallback(() => {
+    trackEntryTap('header_icon', 'header_icon');
+    const itemName = item?.item.name?.trim() || undefined;
+    navigation.navigate('AssistantChat' as never, {
+      context: {
+        type: 'item_detail',
+        inventoryId: inventoryItemId,
+        itemName,
+      },
+    } as never);
+  }, [inventoryItemId, item?.item.name, navigation, trackEntryTap]);
+
   useLayoutEffect(() => {
     const title = item?.item.name?.trim() || t('public.items.detail.navTitle', 'Item');
     navigation.setOptions({
@@ -274,6 +294,10 @@ function InventoryItemDetailScreen() {
         item != null
           ? () => (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <AssistantIconButton
+                  onPress={openAssistant}
+                  character={canSeeRendaCharacter(viewer)}
+                />
                 <ItemLikeButton
                   itemId={item.item_id || item.item.id}
                   initiallyLiked={item.liked === true}
@@ -288,7 +312,16 @@ function InventoryItemDetailScreen() {
             )
           : undefined,
     });
-  }, [inventoryItemId, item, navigation, sharePriceLine, t, setLikedOverride]);
+  }, [
+    inventoryItemId,
+    item,
+    navigation,
+    openAssistant,
+    sharePriceLine,
+    t,
+    setLikedOverride,
+    viewer,
+  ]);
 
   const onAddToCart = useCallback(() => {
     if (!item || item.item.export_available === true) return;

@@ -26,6 +26,10 @@ import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { useAccountInfo, useBackendOrders } from '../../hooks';
 import { useApiClient } from '../../hooks/useApiClient';
 import { useOrderById } from '../../hooks/useOrderById';
+import {
+  clearAssistantPageContext,
+  setAssistantPageContext,
+} from '../../utils/assistantPageContext';
 import { useOrderSubscription } from '../../hooks/useOrderSubscription';
 import { useOrderRatings } from '../../hooks/useOrderRatings';
 import { useOrderRatingEligibility } from '../../hooks/useOrderRatingEligibility';
@@ -155,6 +159,20 @@ const ManageOrderPageContent: React.FC = () => {
       void fetchOrder(orderId);
     }
   }, [orderId, fetchOrder]);
+
+  useEffect(() => {
+    if (!order?.id) {
+      clearAssistantPageContext();
+      return;
+    }
+    setAssistantPageContext({
+      type: 'order_detail',
+      orderId: order.id,
+      orderNumber: order.order_number || undefined,
+      orderStatus: order.current_status || undefined,
+    });
+    return () => clearAssistantPageContext();
+  }, [order?.id, order?.order_number, order?.current_status]);
 
   useEffect(() => {
     const rateParam = searchParams.get('rate');

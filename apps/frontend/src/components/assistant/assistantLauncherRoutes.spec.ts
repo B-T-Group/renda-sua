@@ -16,7 +16,6 @@ describe('isAssistantOrbRoute (spec §1 allowlist)', () => {
     '/store/abc-123',
     '/likes',
     '/orders',
-    '/orders/2b4f0f2c-1111-4222-8333-944445555666',
   ])('shows on %s (desktop and mobile)', (path) => {
     expect(isAssistantOrbRoute(path, false)).toBe(true);
     expect(isAssistantOrbRoute(path, true)).toBe(true);
@@ -25,6 +24,12 @@ describe('isAssistantOrbRoute (spec §1 allowlist)', () => {
   it('item detail: desktop only (mobile has the sticky order bar)', () => {
     expect(isAssistantOrbRoute('/items/abc', false)).toBe(true);
     expect(isAssistantOrbRoute('/items/abc', true)).toBe(false);
+  });
+
+  it('order detail: desktop only (mobile has the sticky action bar)', () => {
+    const path = '/orders/2b4f0f2c-1111-4222-8333-944445555666';
+    expect(isAssistantOrbRoute(path, false)).toBe(true);
+    expect(isAssistantOrbRoute(path, true)).toBe(false);
   });
 
   it.each([
@@ -121,5 +126,16 @@ describe('persona × route × flag', () => {
     // Mobile item detail: launcher hidden, header character instead.
     expect(shouldShowAssistantLauncher(at('/items/a', true, true, true))).toBe(false);
     expect(headerAssistantEntry(at('/items/a', true, true, true))).toBe('character');
+    // Mobile order detail: launcher hidden, header character instead.
+    expect(
+      shouldShowAssistantLauncher(
+        at('/orders/2b4f0f2c-1111-4222-8333-944445555666', true, true, true)
+      )
+    ).toBe(false);
+    expect(
+      headerAssistantEntry(
+        at('/orders/2b4f0f2c-1111-4222-8333-944445555666', true, true, true)
+      )
+    ).toBe('character');
   });
 });

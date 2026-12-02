@@ -5,7 +5,8 @@
 
 export type AssistantContext =
   | { type: 'item_detail'; inventoryId: string; itemName?: string }
-  | { type: 'order_detail'; orderId: string; orderStatus?: string }
+  | { type: 'rental_listing'; listingId: string; listingName?: string }
+  | { type: 'order_detail'; orderId: string; orderStatus?: string; orderNumber?: string }
   | { type: 'orders_list'; hasCompletedOrders: boolean }
   | { type: 'delivery_tracking'; orderId: string; orderNumber?: string }
   | { type: 'generic' };
@@ -104,6 +105,40 @@ function getItemDetailChips(hasName: boolean): ChipConfig[] {
   ];
 }
 
+/** Rental listing detail chips */
+function getRentalListingChips(hasName: boolean): ChipConfig[] {
+  return [
+    {
+      id: 'rental_availability',
+      translationKey: hasName
+        ? 'assistant.suggestion.rentalAvailabilityNamed'
+        : 'assistant.suggestion.rentalAvailability',
+      fallback: hasName ? 'Is {{name}} available to rent?' : 'Is this available to rent?',
+    },
+    {
+      id: 'rental_price',
+      translationKey: hasName
+        ? 'assistant.suggestion.rentalPriceNamed'
+        : 'assistant.suggestion.rentalPrice',
+      fallback: hasName ? 'What is the rental price of {{name}}?' : 'What is the rental price?',
+    },
+    {
+      id: 'rental_how_to_request',
+      translationKey: hasName
+        ? 'assistant.suggestion.rentalHowToRequestNamed'
+        : 'assistant.suggestion.rentalHowToRequest',
+      fallback: hasName ? 'How do I request {{name}}?' : 'How do I request this rental?',
+    },
+    {
+      id: 'similar_rentals',
+      translationKey: hasName
+        ? 'assistant.suggestion.similarRentalsNamed'
+        : 'assistant.suggestion.similarRentals',
+      fallback: hasName ? 'Show rentals similar to {{name}}' : 'Show similar rentals',
+    },
+  ];
+}
+
 /** Order/reorder context chips (AC6) */
 const ORDER_REORDER_CHIPS: ChipConfig[] = [
   {
@@ -173,7 +208,10 @@ export function getContextualChips(
   switch (context.type) {
     case 'item_detail':
       return getItemDetailChips(!!context.itemName);
-    
+
+    case 'rental_listing':
+      return getRentalListingChips(!!context.listingName);
+
     case 'order_detail': {
       // When status is unknown, default to tracking chips (safer than reorder for active orders)
       if (!context.orderStatus) {

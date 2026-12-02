@@ -44,6 +44,7 @@ import { useSearchRecovery } from '../../hooks/useSearchRecovery';
 import { CatalogExperience } from '../catalog-experience/CatalogExperience';
 import CatalogSortControl from '../common/CatalogSortControl';
 import EmptySearchRecovery, { SearchCorrectionBanner } from '../common/EmptySearchRecovery';
+import { requestAssistantAttention } from '../assistant/AssistantLauncher';
 import {
   SITE_EVENT_INVENTORY_SORT_SELECT,
   SITE_EVENT_SEARCH_RESULTS_SHOWN,
@@ -456,6 +457,19 @@ const ItemsPage: React.FC = () => {
       businessLocationId
   );
   
+  const showAskRendaRecovery =
+    discoveryEnabled &&
+    !!recovery &&
+    recovery.enabled &&
+    recovery.ask_renda.enabled &&
+    inventoryItems.length === 0 &&
+    !loading;
+
+  useEffect(() => {
+    if (!showAskRendaRecovery) return;
+    requestAssistantAttention('zero_results');
+  }, [showAskRendaRecovery, recovery?.ask_renda.query]);
+
   // Empty-result recovery (#342 §2): call only when the list returned total = 0.
   const recoveryKeyRef = useRef('');
   useEffect(() => {

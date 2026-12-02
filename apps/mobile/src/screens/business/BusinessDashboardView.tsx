@@ -21,6 +21,7 @@ import { BusinessCatalogHealthCard } from '../../components/business/BusinessCat
 import { BusinessQuietHomeNextActionCard } from '../../components/business/BusinessQuietHomeNextActionCard';
 import { BusinessMerchantTipCard } from '../../components/business/BusinessMerchantTipCard';
 import { BusinessFirstReelCta } from '../../components/business/BusinessFirstReelCta';
+import { BusinessReelsPerformanceCta } from '../../components/business/BusinessReelsPerformanceCta';
 import { BusinessPreviewStoreCta } from '../../components/business/BusinessPreviewStoreCta';
 import { BusinessGoLiveCelebration } from '../../components/business/BusinessGoLiveCelebration';
 import { BusinessSetupChecklist } from '../../components/business/BusinessSetupChecklist';
@@ -77,8 +78,12 @@ export function BusinessDashboardView({
   onQuietNextAction,
   onQuietNextDismiss,
   showFirstReelCta,
+  showReelsPerformanceCta,
+  reelViewCount = 0,
+  reelLikeCount = 0,
   onCreateFirstReel,
   onDismissFirstReelCta,
+  onOpenMyReels,
   onShareStorefront,
   onSetupSignAgreement,
   onSetupPayouts,
@@ -246,7 +251,13 @@ export function BusinessDashboardView({
                   style={styles.statusChip}
                 />
               ) : null}
-              <AssistantIconButton onPress={openAssistant} />
+              <AssistantIconButton
+                onPress={openAssistant}
+                accessibilityLabel={t(
+                  'assistant.businessOpenA11y',
+                  'Ask about your store.'
+                )}
+              />
               {onOpenNotifications ? (
                 <NotificationBellButton
                   unreadCount={notificationsUnreadCount}
@@ -421,6 +432,12 @@ export function BusinessDashboardView({
               visible={!!showFirstReelCta}
               onPress={onCreateFirstReel}
               onDismiss={onDismissFirstReelCta}
+            />
+            <BusinessReelsPerformanceCta
+              visible={!!showReelsPerformanceCta}
+              views={reelViewCount}
+              likes={reelLikeCount}
+              onPress={onOpenMyReels}
             />
             <BusinessStoreReachCard
               productViews={totalProductViews}

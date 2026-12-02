@@ -166,6 +166,14 @@ export default function BusinessAddReelScreen() {
     }
   }, [step]);
 
+  const skipTips = useCallback(() => {
+    if (selected) {
+      setStep('compose');
+      return;
+    }
+    setStep('product');
+  }, [selected]);
+
   const onGenerate = useCallback(async () => {
     if (!selected || !presetId) return;
     if (!selectedHasPhoto) {
@@ -326,17 +334,23 @@ export default function BusinessAddReelScreen() {
           mode={mode}
           tokenLabel={tokenLabel}
           showBuyTokens={!isSuperuser && tokenBalance < 2}
+          catalogEmpty={!loadingCatalog && products.length === 0}
           onSelectMode={setMode}
           onBuyTokens={() => navigation.navigate('BusinessReelAiTokens')}
+          onAddProduct={() => navigation.navigate('BusinessAddItemFromImage')}
           onContinue={() => {
-            if (!mode) return;
+            if (!mode || (!loadingCatalog && products.length === 0)) return;
             goNext();
           }}
         />
       ) : null}
 
       {step === 'tips' && mode ? (
-        <AddReelTipsStep mode={mode} onContinue={goNext} />
+        <AddReelTipsStep
+          mode={mode}
+          onContinue={goNext}
+          onSkip={skipTips}
+        />
       ) : null}
 
       {step === 'product' && mode ? (

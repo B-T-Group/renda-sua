@@ -62,6 +62,10 @@ jest.mock('../../../hooks/useMarket', () => ({
   }),
 }));
 
+jest.mock('../../../hooks/useReelsMarketPresence', () => ({
+  useReelsMarketPresence: () => ({ hasContent: false, loading: false }),
+}));
+
 jest.mock('../../../hooks/useNotifications', () => ({
   useNotifications: () => ({ unreadCount: mockUnreadCount }),
 }));

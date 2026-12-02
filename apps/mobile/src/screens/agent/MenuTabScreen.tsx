@@ -248,15 +248,6 @@ function MenuTabScreen() {
 
         <UserMenuSection title={t('menuTab.sections.support', 'Support')}>
           <UserMenuRow
-            icon="robot-outline"
-            label={t('assistant.title', 'Rendasua Assistant')}
-            subtitle={t(
-              'assistant.subtitle',
-              'Ask about delivery, payments, and more'
-            )}
-            onPress={() => goTo('AssistantChat')}
-          />
-          <UserMenuRow
             icon="message-text-outline"
             label={t('nav.messages', 'Messages')}
             subtitle={t('menuTab.messagesSubtitle', 'Message center')}

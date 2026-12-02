@@ -31,6 +31,32 @@ export class ReelsFeedController {
   constructor(private readonly feed: ReelsFeedService) {}
 
   @Public()
+  @Get('feed/presence')
+  @ApiOperation({
+    summary: 'Whether the public reels feed has any content for a country',
+  })
+  @ApiQuery({ name: 'country', required: false })
+  @ApiResponse({
+    status: 200,
+    description: 'Presence flag returned',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        data: {
+          type: 'object',
+          properties: { hasContent: { type: 'boolean' } },
+        },
+        message: { type: 'string' },
+      },
+    },
+  })
+  async getFeedPresence(@Query('country') country?: string) {
+    const data = await this.feed.hasFeedContent(country);
+    return { success: true, data, message: 'Reels feed presence retrieved' };
+  }
+
+  @Public()
   @Get('feed')
   @ApiOperation({ summary: 'Public reels feed (cursor pagination)' })
   @ApiQuery({ name: 'country', required: false })

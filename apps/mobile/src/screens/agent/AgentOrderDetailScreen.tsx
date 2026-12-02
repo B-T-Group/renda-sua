@@ -5,11 +5,17 @@ import { observer } from 'mobx-react-lite';
 import { useFocusEffect } from '@react-navigation/native';
 import { IconButton } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { AssistantIconButton } from '../../components/common/AssistantIconButton';
 import { OrderMessageHeaderButton } from '../../components/orders/OrderMessageHeaderButton';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAgentHomeFocus } from '../../contexts/AgentHomeFocusContext';
 import { useProfileMe } from '../../hooks/useProfileMe';
 import { useOrderDetail } from '../../hooks/useOrderDetail';
+import { useStore } from '../../stores/RootStore';
+import {
+  assistantViewer,
+  canSeeRendaCharacter,
+} from '../../utils/assistantLauncher';
 import OrderDetailAgentView, {
   AgentOrderDetailMoreRegisterContext,
 } from '../shared/orderDetail/OrderDetailAgentView';
@@ -22,6 +28,8 @@ function AgentOrderDetailScreenBase(props: Props) {
   const { orderId, openMessages, highlightMessageId } = route.params;
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const { auth, persona } = useStore();
+  const viewer = assistantViewer(auth.isAuthenticated, persona.activePersona);
   const { me } = useProfileMe();
   const { order } = useOrderDetail(orderId);
   const { setOrderDetailFocused } = useAgentHomeFocus();
@@ -46,6 +54,17 @@ function AgentOrderDetailScreenBase(props: Props) {
     []
   );
 
+  const openAssistant = useCallback(() => {
+    navigation.navigate('AssistantChat' as never, {
+      context: {
+        type: 'order_detail',
+        orderId,
+        orderNumber: order?.order_number || undefined,
+        orderStatus: order?.current_status || undefined,
+      },
+    } as never);
+  }, [navigation, order?.current_status, order?.order_number, orderId]);
+
   useLayoutEffect(() => {
     navigation.setOptions({
       title: t('orders.detailScreenTitle', 'Order detail'),
@@ -61,30 +80,32 @@ function AgentOrderDetailScreenBase(props: Props) {
           <MaterialCommunityIcons name="arrow-left" size={24} color={colors.text.primary} />
         </Pressable>
       ),
-      headerRight: morePress || canSeeMessages
-        ? () => (
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              {morePress ? (
-                <IconButton
-                  icon="dots-vertical"
-                  size={22}
-                  onPress={morePress}
-                  accessibilityLabel={t('agentOrder.more.a11y', 'More actions')}
-                />
-              ) : null}
-              {canSeeMessages ? (
-                <OrderMessageHeaderButton
-                  onPress={() =>
-                    navigation.navigate('OrderMessages', {
-                      orderId,
-                      highlightMessageId,
-                    })
-                  }
-                />
-              ) : null}
-            </View>
-          )
-        : undefined,
+      headerRight: () => (
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <AssistantIconButton
+            onPress={openAssistant}
+            character={canSeeRendaCharacter(viewer)}
+          />
+          {morePress ? (
+            <IconButton
+              icon="dots-vertical"
+              size={22}
+              onPress={morePress}
+              accessibilityLabel={t('agentOrder.more.a11y', 'More actions')}
+            />
+          ) : null}
+          {canSeeMessages ? (
+            <OrderMessageHeaderButton
+              onPress={() =>
+                navigation.navigate('OrderMessages', {
+                  orderId,
+                  highlightMessageId,
+                })
+              }
+            />
+          ) : null}
+        </View>
+      ),
     });
   }, [
     navigation,
@@ -94,6 +115,8 @@ function AgentOrderDetailScreenBase(props: Props) {
     highlightMessageId,
     canSeeMessages,
     morePress,
+    openAssistant,
+    viewer,
   ]);
 
   useEffect(() => {

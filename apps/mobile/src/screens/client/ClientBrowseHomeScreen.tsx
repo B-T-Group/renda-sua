@@ -28,6 +28,7 @@ import { selectBuyAgainOrder } from '../../utils/selectBuyAgainOrder';
 import { DiscoveryRails } from '../../components/client/DiscoveryRails';
 import { HomeLaneHeader } from '../../components/client/HomeLaneHeader';
 import type { HomeLane } from '../../components/client/HomeLaneSwitcher';
+import { HomeWatchReelsEntry } from '../../components/client/HomeWatchReelsEntry';
 import { ActionsNeededSection } from '../../components/common/ActionsNeededSection';
 import { StoreCreditsSnapshot } from '../../components/credits/StoreCreditsSnapshot';
 import { AssistantIconButton } from '../../components/common/AssistantIconButton';
@@ -41,6 +42,8 @@ import { useActionsNeeded } from '../../hooks/useActionsNeeded';
 import { usePurchaseCredits } from '../../hooks/usePurchaseCredits';
 import { useNotifications } from '../../hooks/useNotifications';
 import { usePostSignupCreditShopNavigation } from '../../hooks/usePostSignupCreditShopNavigation';
+import { useMarket } from '../../hooks/useMarket';
+import { useReelsMarketPresence } from '../../hooks/useReelsMarketPresence';
 import { useTheme } from '../../contexts/ThemeContext';
 import { spacing } from '../../theme';
 import { laneFromSegment, segmentFromLane } from '../../utils/homeLaneSegment';
@@ -70,6 +73,7 @@ function ClientBrowseHomeScreenBase() {
   const tabNav = navigation as BottomTabNavigationProp<ClientMainTabParamList>;
 
   const { flags } = useClientFlags();
+  const { selectedMarket, hydrated: marketHydrated } = useMarket();
   const trackEntryTap = useAssistantEntryTap();
   const assistantFlagOn = flags.assistant_launcher_v1;
   const viewer = assistantViewer(auth.isAuthenticated, persona.activePersona);
@@ -91,6 +95,16 @@ function ClientBrowseHomeScreenBase() {
   }, [rootNav, trackEntryTap]);
 
   const lane: HomeLane = laneFromSegment(route.params?.segment);
+  const shopCountry = marketHydrated
+    ? selectedMarket?.countryCode
+    : undefined;
+  const { hasContent: marketHasReels } = useReelsMarketPresence(
+    shopCountry,
+    flags.reels_enabled && lane === 'shop'
+  );
+  const openWatchReels = useCallback(() => {
+    tabNav.navigate('ClientReels');
+  }, [tabNav]);
   const { selected: homeOrders, totalActive: homeOrdersTotalActive } = useMemo(
     () =>
       selectClientHomeOrders(clientBrowseOrders ? orders : [], {
@@ -346,6 +360,12 @@ function ClientBrowseHomeScreenBase() {
         }
         discoveryExtra={({ foodOnly: foodSurface, exportOnly: exportSurface }) => (
           <>
+            {!foodSurface && !exportSurface ? (
+              <HomeWatchReelsEntry
+                visible={flags.reels_enabled && marketHasReels}
+                onPress={openWatchReels}
+              />
+            ) : null}
             {buyAgain && !exportSurface ? (
               <BuyAgainCard
                 orderId={buyAgain.order.id}

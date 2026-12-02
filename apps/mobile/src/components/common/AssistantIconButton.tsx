@@ -14,10 +14,17 @@ export interface AssistantIconButtonProps {
    * eyes and full Idle life cycle (glance, blink, morph) instead of the line icon.
    */
   character?: boolean;
+  /** Override the default "Ask Rendasua assistant" accessibility label. */
+  accessibilityLabel?: string;
 }
 
 /** Compact header control that opens the AI assistant chat. */
-export function AssistantIconButton({ onPress, style, character = false }: AssistantIconButtonProps) {
+export function AssistantIconButton({
+  onPress,
+  style,
+  character = false,
+  accessibilityLabel,
+}: AssistantIconButtonProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
 
@@ -26,7 +33,9 @@ export function AssistantIconButton({ onPress, style, character = false }: Assis
       onPress={onPress}
       hitSlop={10}
       accessibilityRole="button"
-      accessibilityLabel={t('assistant.openA11y', 'Ask Rendasua assistant')}
+      accessibilityLabel={
+        accessibilityLabel ?? t('assistant.openA11y', 'Ask Rendasua assistant')
+      }
       style={[styles.btn, style]}
     >
       {character ? (

@@ -590,6 +590,19 @@ function ReelRowCard(props: {
               {reel.caption}
             </Text>
           ) : null}
+          {liveCapable ? (
+            <Text
+              style={[
+                typography.caption,
+                { color: colors.text.secondary, marginTop: 4 },
+              ]}
+            >
+              {t('business.reels.mine.stats', '{{views}} views · {{likes}} likes', {
+                views: reel.view_count ?? 0,
+                likes: reel.like_count ?? 0,
+              })}
+            </Text>
+          ) : null}
         </View>
       </View>
       {failed && reel.processing_error ? (

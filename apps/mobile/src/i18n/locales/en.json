@@ -214,6 +214,12 @@
     "city": "City",
     "required": "Required"
   },
+  "home": {
+    "watchReels": {
+      "title": "Watch short videos",
+      "body": "See products in motion from stores near you"
+    }
+  },
   "cart": {
     "title": "Cart",
     "addToCart": "Add to cart",
@@ -2019,6 +2025,10 @@
         "title": "Add reel",
         "subtitle": "Generate an 8s AI product ad, or upload a video from your library (15s min; over 30s is trimmed).",
         "continue": "Continue",
+        "skipTips": "Skip tips",
+        "emptyCatalogTitle": "Add a product first",
+        "emptyCatalogBody": "Your catalog is empty. Add a sale or rental product, then come back to create a reel.",
+        "addProduct": "Add a product",
         "stepProgress": "Step {{current}} of {{total}}",
         "stepMode": "Method",
         "stepTips": "Tips",
@@ -2120,6 +2130,7 @@
         "statusStuck": "Stuck",
         "play": "Play reel",
         "viewProduct": "View product",
+        "stats": "{{views}} views · {{likes}} likes",
         "statusFailed": "Failed",
         "statusLive": "Live",
         "statusHidden": "Hidden",
@@ -2138,6 +2149,7 @@
       },
       "itemDetail": {
         "title": "Product reels",
+        "rentalTitle": "Rental reels",
         "create": "Create",
         "empty": "No reels for this product yet. Create one to appear in the Reels feed."
       },
@@ -2565,6 +2577,11 @@
         "title": "Become a content creator for your products",
         "body": "Post your first reel — generate an 8s AI product ad, or upload a video from your library.",
         "cta": "Create your first reel"
+      },
+      "reelsPerformance": {
+        "title": "Your reels are being watched",
+        "body": "{{views}} views · {{likes}} likes across your live reels",
+        "cta": "My reels"
       },
       "rentalsTitle": "Rentals",
       "rentalsDescription": "Manage rental catalog, booking requests, and schedule.",
@@ -8564,6 +8581,8 @@
     "statusOnline": "Online · AI powered",
     "statusThinking": "Generating response",
     "openA11y": "Open AI assistant",
+    "businessOpenA11y": "Ask about your store.",
+    "businessMenuSubtitle": "Ask about your store — orders, catalog, and rentals.",
     "suggestion": {
       "location": "Where are you located?",
       "payDelivery": "Do you support payment at delivery?",
@@ -8577,6 +8596,14 @@
       "itemDeliveryNamed": "How is {{name}} delivered?",
       "similarItems": "Show similar items",
       "similarItemsNamed": "Show items similar to {{name}}",
+      "rentalAvailability": "Is this available to rent?",
+      "rentalAvailabilityNamed": "Is {{name}} available to rent?",
+      "rentalPrice": "What is the rental price?",
+      "rentalPriceNamed": "What is the rental price of {{name}}?",
+      "rentalHowToRequest": "How do I request this rental?",
+      "rentalHowToRequestNamed": "How do I request {{name}}?",
+      "similarRentals": "Show similar rentals",
+      "similarRentalsNamed": "Show rentals similar to {{name}}",
       "reorder": "Reorder a past order",
       "orderStatus": "Check my order status",
       "recentOrders": "Show my recent orders",
@@ -8690,13 +8717,20 @@
   },
   "reels": {
     "back": "Back",
-    "empty": "No reels yet. Check back soon!",
-    "emptyTitle": "No reels yet",
+    "empty": "There are no short product videos in this country yet. Browse the catalog meanwhile.",
+    "emptyTitle": "No short videos here yet",
+    "emptyGoHome": "Go to Home",
+    "emptyCreate": "Create a reel",
     "errorTitle": "Couldn’t load reels",
     "pullToRefresh": "Pull down to refresh",
     "buy": "Buy",
     "play": "Play",
     "pause": "Pause",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "next": "Next",
+    "openStore": "Open store",
+    "viewRental": "View rental",
     "updateRequired": "Update the app to play reels on this device.",
     "notAvailableInMarket": "Not available in your area",
     "comments": {

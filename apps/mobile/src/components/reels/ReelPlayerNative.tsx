@@ -10,6 +10,7 @@ const MAX_PLAY_THROUGH_COUNT = 2;
 export interface ReelPlayerNativeProps {
   uri: string;
   active: boolean;
+  muted?: boolean;
   posterUri?: string | null;
   preloadUri?: string | null;
   /** Fired after the reel has played through this many times (default 2). */
@@ -28,6 +29,7 @@ function PreloadPlayer({ uri }: { uri: string }) {
 export function ReelPlayerNative({
   uri,
   active,
+  muted = true,
   preloadUri,
   onMaxLoopsReached,
   onDoubleTap,
@@ -41,9 +43,13 @@ export function ReelPlayerNative({
 
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
-    p.muted = false;
+    p.muted = muted;
   });
   const lastTapRef = useRef(0);
+
+  useEffect(() => {
+    player.muted = muted;
+  }, [muted, player]);
 
   useEffect(() => {
     if (!active) {
@@ -93,14 +99,16 @@ export function ReelPlayerNative({
       }}
       accessibilityRole="button"
       accessibilityLabel={
-        paused
-          ? t('reels.play', 'Play')
-          : t('reels.pause', 'Pause')
+        paused ? t('reels.play', 'Play') : t('reels.pause', 'Pause')
       }
     >
       {preloadUri && preloadUri !== uri ? <PreloadPlayer uri={preloadUri} /> : null}
       {showHeart ? (
-        <Animated.View entering={ZoomIn.duration(200)} style={styles.heart} pointerEvents="none">
+        <Animated.View
+          entering={ZoomIn.duration(200)}
+          style={styles.heart}
+          pointerEvents="none"
+        >
           <MaterialCommunityIcons name="heart" size={88} color="#fff" />
         </Animated.View>
       ) : null}
@@ -124,7 +132,12 @@ export function ReelPlayerNative({
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: '#000' },
-  heart: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', zIndex: 2 },
+  heart: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+  },
   video: { flex: 1, width: '100%', height: '100%' },
   pauseOverlay: {
     ...StyleSheet.absoluteFillObject,

@@ -3,6 +3,16 @@ import { useApiClient } from './useApiClient';
 import { businessItemsApiParams } from '../utils/businessItemsApiParams';
 import { OperatingHours } from '../utils/operatingHours';
 
+function locationApiErrorMessage(err: unknown, fallback: string): string {
+  const data = (
+    err as { response?: { data?: { message?: unknown } } } | undefined
+  )?.response?.data;
+  if (typeof data?.message === 'string' && data.message.trim()) {
+    return data.message;
+  }
+  return err instanceof Error ? err.message : fallback;
+}
+
 function normalizeOrderAlertPhone(
   value: string | null | undefined
 ): string | null {
@@ -245,9 +255,7 @@ export const useBusinessLocations = (
         }
         throw new Error(response.data.message ?? 'Failed to create location');
       } catch (err) {
-        setError(
-          err instanceof Error ? err.message : 'Failed to add business location'
-        );
+        setError(locationApiErrorMessage(err, 'Failed to add business location'));
         throw err;
       } finally {
         setLoading(false);
