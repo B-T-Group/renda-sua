@@ -54,6 +54,8 @@ describe('VeoReelClient', () => {
       { type: 'image', data: 'def', mime_type: 'image/jpeg' },
       { type: 'text', text: 'Product ad' },
     ]);
+    // third image would be dropped by VEO_MAX_REFERENCE_IMAGES=2
+    // third image would be dropped by VEO_MAX_REFERENCE_IMAGES=2
     expect(body.response_format).toMatchObject({
       type: 'video',
       delivery: 'uri',

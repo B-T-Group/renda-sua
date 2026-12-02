@@ -3,7 +3,8 @@
  *
  * From repo root (after nx build backend):
  *   NODE_ENV=production DEPLOYMENT_ENV=production \
- *     VIDEO_GENERATION_PRIMARY_PROVIDER=runway \
+ *     VIDEO_GENERATION_PRIMARY_PROVIDER=google \
+ *     VIDEO_GENERATION_ENABLE_FALLBACK=false \
  *     node dist/apps/backend/src/scripts/retry-failed-ai-reels-once.js
  */
 import { webcrypto } from 'node:crypto';
@@ -50,8 +51,14 @@ const FORCE_SECRET_KEYS = new Set([
   'REELS_BUCKET_NAME',
   'REELS_CLOUDFRONT_DOMAIN',
   'REEL_MEDIA_QUEUE_URL',
-  'VIDEO_GENERATION_PRIMARY_PROVIDER',
 ]);
+
+/** Env keys that CLI overrides must win over AWS secrets. */
+const CLI_VIDEO_OVERRIDES = [
+  'VIDEO_GENERATION_PRIMARY_PROVIDER',
+  'VIDEO_GENERATION_FALLBACK_PROVIDERS',
+  'VIDEO_GENERATION_ENABLE_FALLBACK',
+] as const;
 
 /**
  * In-place retries (reuse reel row — avoids platform-sponsored daily unique index).
@@ -80,6 +87,12 @@ async function loadSecrets(): Promise<void> {
     deploymentEnv === 'production'
       ? 'production-rendasua-backend-secrets'
       : 'development-rendasua-backend-secrets';
+  const preserved = Object.fromEntries(
+    CLI_VIDEO_OVERRIDES.filter((k) => process.env[k] != null).map((k) => [
+      k,
+      process.env[k] as string,
+    ])
+  );
   const client = new SecretsManagerClient({
     region: process.env.AWS_REGION || 'ca-central-1',
   });
@@ -95,6 +108,7 @@ async function loadSecrets(): Promise<void> {
       process.env[key] = String(value);
     }
   }
+  Object.assign(process.env, preserved);
   process.env.VIDEO_GENERATION_PRIMARY_PROVIDER =
     process.env.VIDEO_GENERATION_PRIMARY_PROVIDER?.trim() || 'google';
   if (deploymentEnv === 'production' && !process.env.HASURA_GRAPHQL_ENDPOINT) {
@@ -190,8 +204,51 @@ async function waitForReady(
   return 'timeout';
 }
 
+async function updateGenerationRow(
+  hasura: HasuraSystemService,
+  reelId: string,
+  response: {
+    jobId: string;
+    provider: string;
+    providerModel: string;
+    fallbackUsed: boolean;
+    originalProvider?: string | null;
+  },
+  presetId: string
+): Promise<void> {
+  const now = new Date().toISOString();
+  await hasura.executeMutation(
+    `mutation($reelId:uuid!,$set:reel_ai_generations_set_input!){
+      update_reel_ai_generations(
+        where:{reel_id:{_eq:$reelId}}
+        _set:$set
+      ){affected_rows}
+    }`,
+    {
+      reelId,
+      set: {
+        status: 'running',
+        provider: response.provider,
+        provider_job_id: response.jobId,
+        gemini_operation_name:
+          response.provider === 'google' ? response.jobId : null,
+        model: response.providerModel,
+        generation_tier: 'fast',
+        fallback_used: response.fallbackUsed,
+        original_provider: response.originalProvider ?? null,
+        preset_id: presetId,
+        error: null,
+        failure_category: null,
+        updated_at: now,
+      },
+    }
+  );
+}
+
 async function resubmitInPlace(
   generate: ReelAiGenerateService,
+  router: VideoGenerationRouter,
+  hasura: HasuraSystemService,
   failed: (typeof IN_PLACE_RETRIES)[number]
 ): Promise<void> {
   const dto = {
@@ -202,14 +259,27 @@ async function resubmitInPlace(
     tier: 'fast' as const,
   };
   const product = await (generate as any).loadProduct(failed.businessId, dto);
-  await (generate as any).startGenerationJob({
-    reelId: failed.reelId,
-    businessId: failed.businessId,
-    dto,
-    product,
-    tokensReserved: 0,
-    tier: 'fast',
-  });
+  const request = await (generate as any).buildGenerateRequest(
+    {
+      reelId: failed.reelId,
+      businessId: failed.businessId,
+      dto,
+      product,
+      tier: 'fast',
+    },
+    dto.presetId
+  );
+  const response = await router.submit(request);
+  await updateGenerationRow(hasura, failed.reelId, response, dto.presetId);
+  console.log(
+    JSON.stringify({
+      event: 'RESUBMITTED',
+      reelId: failed.reelId,
+      provider: response.provider,
+      model: response.providerModel,
+      jobId: response.jobId,
+    })
+  );
 }
 
 async function main(): Promise<void> {
@@ -220,13 +290,14 @@ async function main(): Promise<void> {
   );
   try {
     const generate = app.get(ReelAiGenerateService);
+    const router = app.get(VideoGenerationRouter);
     const hasura = app.get(HasuraSystemService);
     const pollOnly = process.env.REEL_RETRY_POLL_ONLY === '1';
     const results: Array<Record<string, unknown>> = [];
     for (const failed of IN_PLACE_RETRIES) {
       if (!pollOnly) {
         await reviveReel(hasura, failed.reelId);
-        await resubmitInPlace(generate, failed);
+        await resubmitInPlace(generate, router, hasura, failed);
       }
       const status = await waitForReady(
         generate,
