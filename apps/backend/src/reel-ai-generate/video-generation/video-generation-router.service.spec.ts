@@ -411,12 +411,12 @@ describe('VideoGenerationRouter', () => {
     expect(runway.submit).not.toHaveBeenCalled();
   });
 
-  it('treats an unknown primary provider id as google', async () => {
+  it('treats an unknown primary provider id as runway', async () => {
     config.get.mockImplementation((key: string) => {
       if (key === 'videoGeneration') {
         return {
           primaryProvider: 'not-a-vendor',
-          fallbackProviders: ['runway'],
+          fallbackProviders: ['google'],
           enableFallback: true,
         };
       }
@@ -430,7 +430,7 @@ describe('VideoGenerationRouter', () => {
 
     const response = await router.submit(makeRequest());
 
-    expect(response.provider).toBe('google');
-    expect(google.submit).toHaveBeenCalledTimes(1);
+    expect(response.provider).toBe('runway');
+    expect(runway.submit).toHaveBeenCalledTimes(1);
   });
 });

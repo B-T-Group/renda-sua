@@ -126,6 +126,12 @@ export class GoogleVideoGenerationProvider implements VideoGenerationProvider {
       return 'TIMEOUT';
     }
     if (
+      lower.includes('not found') ||
+      lower.includes('not supported for predict')
+    ) {
+      return 'PROVIDER_UNAVAILABLE';
+    }
+    if (
       lower.includes('invalid') ||
       lower.includes('safety') ||
       lower.includes('blocked') ||

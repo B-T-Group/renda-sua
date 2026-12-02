@@ -375,16 +375,8 @@ export class ReelAiGenerateService {
       return;
     }
     const category = status.failureCategory;
-    const canFallback =
-      !row.fallback_used &&
-      providerId === 'google' &&
-      this.config.get('videoGeneration')?.enableFallback !== false;
-    if (canFallback) {
-      const retried = await this.tryPollTimeFallback(
-        row,
-        category || 'UNKNOWN_PROVIDER_ERROR'
-      );
-      if (retried) return;
+    if (await this.maybeRetryFailedProvider(row, providerId, category)) {
+      return;
     }
     await this.failAndRefund({
       reelId: row.reel_id,
@@ -394,6 +386,52 @@ export class ReelAiGenerateService {
       generationId: row.id,
       failureCategory: category,
     });
+  }
+
+  private async maybeRetryFailedProvider(
+    row: GenerationRow,
+    providerId: VideoGenerationProviderId,
+    category: string | undefined
+  ): Promise<boolean> {
+    if (row.fallback_used) return false;
+    if (this.config.get('videoGeneration')?.enableFallback === false) {
+      return false;
+    }
+    if (providerId === 'google') {
+      return this.tryPollTimeFallback(
+        row,
+        category || 'UNKNOWN_PROVIDER_ERROR'
+      );
+    }
+    if (providerId === 'runway') {
+      return this.tryRunwaySelfRetry(row);
+    }
+    return false;
+  }
+
+  /** One resubmit when Runway returns intermittent INTERNAL.BAD_OUTPUT. */
+  private async tryRunwaySelfRetry(row: GenerationRow): Promise<boolean> {
+    const claimed = await this.claimPollFallback(row.id);
+    if (!claimed) return true;
+    try {
+      const request = await this.rebuildRequestFromRow(row);
+      const response = await this.videoRouter.getProvider('runway').submit(
+        request
+      );
+      await this.updateGenerationForFallback(row.id, {
+        ...response,
+        fallbackUsed: true,
+        originalProvider: 'runway',
+      });
+      return true;
+    } catch (error: any) {
+      this.logger.warn(
+        `Runway self-retry failed for reel ${row.reel_id}: ${
+          error?.message || error
+        }`
+      );
+      return false;
+    }
   }
 
   private isStalePollFallbackClaim(row: GenerationRow): boolean {
