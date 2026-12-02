@@ -38,7 +38,7 @@ export class GoogleVideoGenerationProvider implements VideoGenerationProvider {
   async submit(request: GenerateVideoRequest): Promise<GenerateVideoResponse> {
     if (!this.supports(request)) {
       throw new VideoGenerationError({
-        message: 'Google Veo does not support this generation configuration',
+        message: 'Google video does not support this generation configuration',
         category: 'UNSUPPORTED_CONFIGURATION',
         provider: 'google',
       });
@@ -70,7 +70,7 @@ export class GoogleVideoGenerationProvider implements VideoGenerationProvider {
     }
     if (op.error?.message || !op.videoUri) {
       const errorMessage =
-        op.error?.message || 'Veo generation returned no video';
+        op.error?.message || 'Omni generation returned no video';
       return {
         jobId,
         status: 'FAILED',

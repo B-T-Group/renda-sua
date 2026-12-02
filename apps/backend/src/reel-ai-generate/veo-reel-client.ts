@@ -6,6 +6,7 @@ import { VideoGenerationError } from './video-generation/video-generation.error'
 import type { VideoGenerationErrorCategory } from './video-generation/video-generation.types';
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
+/** Omni accepts up to 6 reference images; keep product reels concise. */
 export const VEO_MAX_REFERENCE_IMAGES = 3;
 
 export interface VeoImageInput {
@@ -30,6 +31,22 @@ export interface VeoOperationStatus {
   videoUri?: string | null;
 }
 
+type InteractionStep = {
+  type?: string;
+  content?: Array<{ type?: string; uri?: string; data?: string; text?: string }>;
+};
+
+type InteractionResponse = {
+  id?: string;
+  status?: string;
+  error?: { message?: string };
+  steps?: InteractionStep[];
+};
+
+/**
+ * Google reel video client via Gemini Interactions (Omni Flash).
+ * Veo predictLongRunning preview models were shut down Oct 2026.
+ */
 @Injectable()
 export class VeoReelClient {
   private readonly logger = new Logger(VeoReelClient.name);
@@ -45,28 +62,18 @@ export class VeoReelClient {
       });
     }
     try {
-      return await this.postPredict(params.model, this.buildReferenceBody(params));
+      return await this.createBackgroundInteraction(params);
     } catch (error: any) {
-      if (!this.shouldFallbackToSingleImage(error)) {
-        throw this.toVideoError(error);
-      }
-      this.logger.warn(
-        'Veo referenceImages rejected; retrying with single image'
-      );
-      try {
-        return await this.postPredict(
-          params.model,
-          this.buildSingleImageBody(params)
-        );
-      } catch (retryError: any) {
-        throw this.toVideoError(retryError);
-      }
+      throw this.toVideoError(error);
     }
   }
 
   async getOperation(operationName: string): Promise<VeoOperationStatus> {
     try {
-      return await this.fetchOperation(operationName);
+      return this.mapInteractionStatus(
+        operationName,
+        await this.fetchInteraction(operationName)
+      );
     } catch (error: any) {
       throw this.toVideoError(error);
     }
@@ -87,117 +94,113 @@ export class VeoReelClient {
     }
   }
 
-  private async postPredict(model: string, body: unknown): Promise<string> {
-    const response = await axios.post<{ name?: string }>(
-      `${GEMINI_BASE}/models/${model}:predictLongRunning`,
-      body,
-      this.authJsonHeaders()
+  private async createBackgroundInteraction(
+    params: StartVeoVideoParams
+  ): Promise<string> {
+    const response = await axios.post<InteractionResponse>(
+      `${GEMINI_BASE}/interactions`,
+      this.buildInteractionBody(params),
+      this.authJsonHeaders(180_000)
     );
-    const name = response.data?.name;
-    if (!name) {
+    const id = response.data?.id?.trim();
+    if (!id) {
       throw new VideoGenerationError({
-        message: 'Veo did not return an operation name',
+        message: 'Omni did not return an interaction id',
         category: 'UNKNOWN_PROVIDER_ERROR',
         provider: 'google',
       });
     }
-    return name;
+    return id;
   }
 
-  private async fetchOperation(
-    operationName: string
-  ): Promise<VeoOperationStatus> {
-    const response = await axios.get<{
-      name?: string;
-      done?: boolean;
-      error?: { message?: string };
-      response?: {
-        generateVideoResponse?: {
-          generatedSamples?: Array<{ video?: { uri?: string } }>;
-        };
-      };
-    }>(`${GEMINI_BASE}/${operationName}`, {
-      headers: { 'x-goog-api-key': this.requireApiKey() },
-      timeout: 30_000,
-    });
-    const data = response.data;
-    const videoUri =
-      data.response?.generateVideoResponse?.generatedSamples?.[0]?.video
-        ?.uri ?? null;
-    return {
-      name: data.name || operationName,
-      done: Boolean(data.done),
-      error: data.error,
-      videoUri,
-    };
-  }
-
-  private buildReferenceBody(params: StartVeoVideoParams) {
-    const images = params.images.slice(0, VEO_MAX_REFERENCE_IMAGES);
-    return {
-      instances: [
-        {
-          prompt: params.prompt,
-          referenceImages: images.map((img) => ({
-            image: {
-              bytesBase64Encoded: img.imageBase64,
-              mimeType: img.mimeType,
-            },
-            referenceType: 'asset',
-          })),
-        },
-      ],
-      parameters: this.buildParameters(params),
-    };
-  }
-
-  private buildSingleImageBody(params: StartVeoVideoParams) {
-    const first = params.images[0];
-    return {
-      instances: [
-        {
-          prompt: params.prompt,
-          image: {
-            bytesBase64Encoded: first.imageBase64,
-            mimeType: first.mimeType,
-          },
-        },
-      ],
-      parameters: this.buildParameters(params),
-    };
-  }
-
-  private buildParameters(params: StartVeoVideoParams) {
-    // Gemini API Veo 3.1 rejects `generateAudio` — native audio is always on.
-    return {
-      aspectRatio: params.aspectRatio,
-      resolution: params.resolution,
-      durationSeconds: params.durationSeconds,
-      personGeneration: params.personGeneration,
-      sampleCount: 1,
-    };
-  }
-
-  private shouldFallbackToSingleImage(error: any): boolean {
-    if (!axios.isAxiosError(error)) return false;
-    const status = error.response?.status;
-    if (status !== 400) return false;
-    const message = this.googleErrorMessage(error.response?.data)?.toLowerCase();
-    if (!message) return true;
-    return (
-      message.includes('not supported') ||
-      message.includes('reference') ||
-      message.includes('invalid')
+  private async fetchInteraction(
+    interactionId: string
+  ): Promise<InteractionResponse> {
+    const response = await axios.get<InteractionResponse>(
+      `${GEMINI_BASE}/interactions/${encodeURIComponent(interactionId)}`,
+      {
+        headers: { 'x-goog-api-key': this.requireApiKey() },
+        timeout: 60_000,
+      }
     );
+    return response.data;
   }
 
-  private authJsonHeaders() {
+  private mapInteractionStatus(
+    name: string,
+    data: InteractionResponse
+  ): VeoOperationStatus {
+    const status = (data.status || '').toLowerCase();
+    if (status === 'in_progress' || status === 'queued' || status === 'pending') {
+      return { name, done: false };
+    }
+    if (status === 'failed' || status === 'cancelled') {
+      return {
+        name,
+        done: true,
+        error: {
+          message:
+            data.error?.message?.trim() ||
+            `Omni interaction ${status || 'failed'}`,
+        },
+      };
+    }
+    const videoUri = this.extractVideoUri(data);
+    if (!videoUri) {
+      return {
+        name,
+        done: true,
+        error: { message: 'Omni generation returned no video' },
+      };
+    }
+    return { name, done: true, videoUri };
+  }
+
+  private extractVideoUri(data: InteractionResponse): string | null {
+    for (const step of data.steps || []) {
+      for (const item of step.content || []) {
+        if (item?.type === 'video' && item.uri?.trim()) {
+          return item.uri.trim();
+        }
+      }
+    }
+    return null;
+  }
+
+  private buildInteractionBody(params: StartVeoVideoParams) {
+    const images = params.images.slice(0, VEO_MAX_REFERENCE_IMAGES).map((img) => ({
+      type: 'image' as const,
+      data: img.imageBase64,
+      mime_type: img.mimeType,
+    }));
+    return {
+      model: params.model,
+      store: true,
+      background: true,
+      input: [
+        ...images,
+        { type: 'text' as const, text: params.prompt },
+      ],
+      response_format: {
+        type: 'video',
+        delivery: 'uri',
+        aspect_ratio: params.aspectRatio,
+        resolution: params.resolution,
+        duration: `${params.durationSeconds}s`,
+      },
+      generation_config: {
+        video_config: { task: 'image_to_video' },
+      },
+    };
+  }
+
+  private authJsonHeaders(timeoutMs: number) {
     return {
       headers: {
         'Content-Type': 'application/json',
         'x-goog-api-key': this.requireApiKey(),
       },
-      timeout: 60_000,
+      timeout: timeoutMs,
     };
   }
 
@@ -212,7 +215,9 @@ export class VeoReelClient {
     }
     const status = error.response?.status;
     const googleMessage = this.googleErrorMessage(error.response?.data);
-    if (googleMessage) this.logger.error(`Veo request failed: ${googleMessage}`);
+    if (googleMessage) {
+      this.logger.error(`Omni request failed: ${googleMessage}`);
+    }
     const category = this.categoryForStatus(status, googleMessage);
     return new VideoGenerationError({
       message: googleMessage || this.defaultMessageForCategory(category),
@@ -228,6 +233,9 @@ export class VeoReelClient {
   ): VideoGenerationErrorCategory {
     const lower = message?.toLowerCase() ?? '';
     if (status === 401 || status === 403) return 'AUTHENTICATION_ERROR';
+    if (status === 402 || lower.includes('billing') || lower.includes('credit')) {
+      return 'QUOTA_EXCEEDED';
+    }
     if (status === 429) {
       if (lower.includes('quota') || lower.includes('resource_exhausted')) {
         return 'QUOTA_EXCEEDED';
