@@ -181,4 +181,8 @@ export type KnowledgeTopic =
   | 'support_contact'
   | 'reels'
   | 'what_we_offer'
-  | 'seller_faq';
+  | 'seller_faq'
+  | 'registration'
+  | 'services_overview'
+  | 'exports'
+  | 'agent_faq';
