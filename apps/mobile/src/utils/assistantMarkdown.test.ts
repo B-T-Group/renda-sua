@@ -23,6 +23,31 @@ describe('assistantMarkdown', () => {
     }
   });
 
+  it('autolinks bare https URLs alongside markdown links', () => {
+    const blocks = parseAssistantMarkdown(
+      'Rates: https://www.rendasua.com/for-business and [join](https://www.rendasua.com/become-a-delivery-agent).'
+    );
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].type).toBe('paragraph');
+    if (blocks[0].type === 'paragraph') {
+      expect(blocks[0].inlines).toEqual([
+        { type: 'text', text: 'Rates: ' },
+        {
+          type: 'link',
+          text: 'https://www.rendasua.com/for-business',
+          url: 'https://www.rendasua.com/for-business',
+        },
+        { type: 'text', text: ' and ' },
+        {
+          type: 'link',
+          text: 'join',
+          url: 'https://www.rendasua.com/become-a-delivery-agent',
+        },
+        { type: 'text', text: '.' },
+      ]);
+    }
+  });
+
   it('strips markers for plain fallback', () => {
     expect(stripAssistantMarkdown('- **Montréal**')).toBe('• Montréal');
   });

@@ -9798,7 +9798,21 @@
       "text": "Bonjour ! Je peux trouver un article, suivre ou repasser votre commande.",
       "tryIt": "Essayer",
       "dismiss": "Fermer"
+    },
+    "link": {
+      "forBusiness": "Pour les commerces",
+      "becomeAgent": "Devenir livreur",
+      "signup": "S'inscrire",
+      "cart": "Panier",
+      "shop": "Boutique",
+      "rentals": "Locations",
+      "exports": "Exportations",
+      "foods": "Restauration",
+      "appStore": "App Store",
+      "playStore": "Google Play",
+      "openUrl": "Ouvrir {{label}} \u2014 {{url}}"
     }
+
   },
   "deposit": {
     "reservationTitle": "Acompte de réservation",
