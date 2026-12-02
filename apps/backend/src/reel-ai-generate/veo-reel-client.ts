@@ -6,8 +6,8 @@ import { VideoGenerationError } from './video-generation/video-generation.error'
 import type { VideoGenerationErrorCategory } from './video-generation/video-generation.types';
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta';
-/** Omni accepts up to 6 reference images; keep product reels concise. */
-export const VEO_MAX_REFERENCE_IMAGES = 3;
+/** Omni image_to_video rejects more than 2 images. */
+export const VEO_MAX_REFERENCE_IMAGES = 2;
 
 export interface VeoImageInput {
   imageBase64: string;
