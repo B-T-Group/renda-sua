@@ -1,13 +1,20 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Button, Snackbar, Text, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { QuickCommentChips } from '../../components/rating/QuickCommentChips';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useRentalBookingDetail } from '../../hooks/useRentalBookingDetail';
 import { agentApi } from '../../services/agentApi';
+import {
+  buildComposedComment,
+  pruneQuickCommentIds,
+  rentalQuickCommentsForStars,
+  toggleQuickCommentId,
+} from '../../utils/ratingQuickComments';
 
 type Params = { RentalRateBooking: { bookingId: string } };
 
@@ -53,14 +60,21 @@ export default function RentalRateBookingScreen() {
   });
 
   const [stars, setStars] = useState(0);
+  const [chipIds, setChipIds] = useState<string[]>([]);
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [snack, setSnack] = useState<string | null>(null);
+  const quickComments = useMemo(() => rentalQuickCommentsForStars(stars), [stars]);
 
   const businessId = booking?.business_id;
   const itemName =
     booking?.rental_location_listing?.rental_item?.name ??
     t('rentals.clientRequests.unknownItem', 'Rental');
+
+  const onStarsChange = useCallback((n: number) => {
+    setStars(n);
+    setChipIds((prev) => pruneQuickCommentIds(prev, rentalQuickCommentsForStars(n)));
+  }, []);
 
   const submit = useCallback(async () => {
     if (!bookingId || stars < 1) return;
@@ -70,13 +84,19 @@ export default function RentalRateBookingScreen() {
     }
     setSubmitting(true);
     try {
+      const composed = buildComposedComment(
+        chipIds,
+        rentalQuickCommentsForStars(stars),
+        comment,
+        (key, fallback) => t(key, fallback)
+      );
       const businessRes = await agentApi.ratings.create({
         rentalBookingId: bookingId,
         ratingType: 'client_to_rental_business',
         ratedEntityType: 'business',
         ratedEntityId: businessId,
         rating: stars,
-        comment: comment.trim() || undefined,
+        comment: composed || undefined,
         isPublic: true,
       });
       if (!businessRes.success) {
@@ -89,7 +109,7 @@ export default function RentalRateBookingScreen() {
     } finally {
       setSubmitting(false);
     }
-  }, [bookingId, businessId, comment, navigation, stars, t]);
+  }, [bookingId, businessId, chipIds, comment, navigation, stars, t]);
 
   return (
     <View
@@ -120,7 +140,25 @@ export default function RentalRateBookingScreen() {
         <Text style={[typography.body2, { color: colors.text.secondary, marginTop: 4 }]}>
           {loading ? t('common.loading', 'Loading…') : itemName}
         </Text>
-        <StarRow value={stars} onChange={setStars} colors={colors} />
+        <StarRow value={stars} onChange={onStarsChange} colors={colors} />
+        {quickComments.length > 0 ? (
+          <View style={{ marginTop: spacing.md }}>
+            <Text
+              style={[
+                typography.caption,
+                { color: colors.text.secondary, marginBottom: spacing.xs },
+              ]}
+            >
+              {t('rating.quickComments.label', 'Quick comments')}
+            </Text>
+            <QuickCommentChips
+              comments={quickComments}
+              selectedIds={chipIds}
+              onToggle={(id) => setChipIds((prev) => toggleQuickCommentId(prev, id))}
+              disabled={submitting}
+            />
+          </View>
+        ) : null}
         <TextInput
           mode="outlined"
           multiline
