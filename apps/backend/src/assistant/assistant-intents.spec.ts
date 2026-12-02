@@ -73,6 +73,24 @@ describe('assistant intents', () => {
   });
 
   it.each([
+    'How does renting work?',
+    'What is renting?',
+    'Comment louer ?',
+    'Comment ça marche la location ?',
+  ])('routes rental process question %s to rentals', (text) => {
+    expect(staticKnowledgeTopic(text)).toBe('rentals');
+  });
+
+  it.each([
+    'How does shopping work?',
+    'How can I order food?',
+    'Shop vs Food',
+    "Comment ça marche l'achat ?",
+  ])('routes shopping/food process question %s to shopping_food', (text) => {
+    expect(staticKnowledgeTopic(text)).toBe('shopping_food');
+  });
+
+  it.each([
     'What services do you offer?',
     'Quels services proposez-vous ?',
   ])('routes services question %s to services_overview', (text) => {
@@ -187,7 +205,36 @@ describe('assistant intents', () => {
     const fr = getKnowledgeSection({ topic: 'what_we_offer', locale: 'fr' });
     expect(en).toMatch(/super app/i);
     expect(en).toMatch(/client/i);
+    expect(en).toMatch(/rentals topic/);
+    expect(en).toMatch(/shopping_food topic/);
     expect(fr).toMatch(/super-app/i);
+    expect(fr).toMatch(/sujet rentals/);
+    expect(fr).not.toEqual(en);
+  });
+
+  it('returns rentals process playbook in English and French', () => {
+    const en = getKnowledgeSection({ topic: 'rentals', locale: 'en' });
+    const fr = getKnowledgeSection({ topic: 'rentals', locale: 'fr' });
+    expect(en).toMatch(/How renting works/);
+    expect(en).toMatch(/Start rental/);
+    expect(en).toMatch(/WhatsApp cannot search/);
+    expect(en).toMatch(/not Shop cart checkout/);
+    expect(fr).toMatch(/Comment fonctionne la location/);
+    expect(fr).toMatch(/Démarrer la location/);
+    expect(fr).toMatch(/WhatsApp ne peut ni chercher/);
+    expect(fr).not.toEqual(en);
+  });
+
+  it('returns shopping/food process playbook in English and French', () => {
+    const en = getKnowledgeSection({ topic: 'shopping_food', locale: 'en' });
+    const fr = getKnowledgeSection({ topic: 'shopping_food', locale: 'fr' });
+    expect(en).toMatch(/How shopping and food work/);
+    expect(en).toMatch(/Separate product lanes/);
+    expect(en).toMatch(/Cameroon \(CM\), Gabon \(GA\), and Canada/);
+    expect(en).toMatch(/ASAP only/);
+    expect(fr).toMatch(/Comment fonctionnent l'achat et la nourriture/);
+    expect(fr).toMatch(/Voies produit séparées/);
+    expect(fr).toMatch(/ASAP uniquement/);
     expect(fr).not.toEqual(en);
   });
 

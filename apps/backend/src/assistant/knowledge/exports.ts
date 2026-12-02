@@ -8,9 +8,10 @@ What exports are:
 - Cooked restaurant meals stay on Food. Local non-export goods stay on Shop.
 - The Democratic Republic of the Congo (RDC, CD) is open for export interest / export orders only. Local shopping, delivery, pickup, and local payment are not available there yet. RDC is not Congo-Brazzaville (CG).
 
-Shopping vs exports:
+Shopping / food / rentals vs exports:
 - Priority local shopping markets to mention when guiding shoppers: Cameroon, Gabon, and Canada. Confirm live shopping coverage with list_supported_country_states — do not invent other local shopping markets.
 - Other countries in the export destination list above are framed for export interest / export orders, not as full local shopping markets unless the country tools say otherwise.
+- Local Shop and Food use cart checkout and local payment rails (shopping_food topic). Rentals use date requests and Start rental on pickup day (rentals topic). Exports never use the local cart.
 
 Full export order walkthrough (when the export-orders workflow flag is on):
 1. Shopper opens Exports, picks a product, and chooses “I’m interested.”
@@ -36,9 +37,10 @@ Ce que sont les exports :
 - Les plats de restaurant restent dans Food. Les articles locaux non export restent dans Shop.
 - La République démocratique du Congo (RDC, CD) est ouverte uniquement pour l'intérêt / les commandes export. L'achat local, la livraison, le retrait et le paiement local n'y sont pas encore disponibles. La RDC n'est pas le Congo-Brazzaville (CG).
 
-Achat local vs export :
+Achat / nourriture / locations vs export :
 - Marchés d'achat locaux prioritaires à citer pour guider les acheteurs : Cameroun, Gabon et Canada. Confirmez la couverture d'achat live avec list_supported_country_states — n'inventez pas d'autres marchés d'achat locaux.
 - Les autres pays de la liste d'export ci-dessus sont présentés pour l'intérêt / les commandes export, pas comme marchés d'achat locaux complets, sauf si les outils pays indiquent le contraire.
+- Shop et Food locaux utilisent le panier et les rails de paiement locaux (sujet shopping_food). Les locations utilisent des demandes de dates et Démarrer la location le jour du retrait (sujet rentals). L'export n'utilise jamais le panier local.
 
 Parcours complet d'une commande export (lorsque le flux commandes export est activé) :
 1. L'acheteur ouvre Export, choisit un produit et « Je suis intéressé ».

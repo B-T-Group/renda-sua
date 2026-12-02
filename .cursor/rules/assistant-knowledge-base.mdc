@@ -9,7 +9,7 @@ The conversational assistant (WhatsApp + `/assistant` + mobile chat) answers fro
 
 `apps/backend/src/assistant/knowledge/`
 
-Topics: `company_locations`, `markets`, `payments`, `delivery`, `pickup`, `support_contact`, `reels`, `what_we_offer`, `seller_faq`, `registration`, `services_overview`, `exports`, `agent_faq` (see `knowledge/index.ts` and `assistant.types.ts`).
+Topics: `company_locations`, `markets`, `payments`, `delivery`, `pickup`, `support_contact`, `reels`, `what_we_offer`, `seller_faq`, `registration`, `services_overview`, `exports`, `agent_faq`, `rentals`, `shopping_food` (see `knowledge/index.ts` and `assistant.types.ts`).
 
 ## When to update (same PR / same change)
 
@@ -29,6 +29,8 @@ Update the matching knowledge file(s) in **both `en` and `fr`** whenever you cha
 | Services menu (shop, restaurant, rentals, export/import, social ads) | `services-overview.ts` |
 | Export process (PO → proforma → invoice → wire), export destinations | `exports.ts`, often `markets.ts` |
 | Agent join, delivery earnings, referral / network earn | `agents.ts` (`agent_faq`) |
+| How renting works (request → accept → start → return) | `rentals.ts`, often `payments.ts` / `seller_faq` |
+| How local shopping / food works (Shop vs Food vs Exports) | `shopping-food.ts`, often `delivery.ts` / `pickup.ts` / `markets.ts` |
 
 Also update if you change related **config or product behavior** that customers ask about (e.g. `STRIPE_ENABLED_COUNTRIES`, checkout payment-timing rules, country delivery configs) so the assistant does not contradict the app.
 
