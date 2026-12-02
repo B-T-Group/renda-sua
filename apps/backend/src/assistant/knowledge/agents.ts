@@ -7,6 +7,8 @@ const BECOME_AGENT = 'https://www.rendasua.com/become-a-delivery-agent';
 
 const EN = `Agent FAQ — join, deliver, and grow a store network:
 
+Primary page: always share ${BECOME_AGENT} when someone asks about the advantages of being an agent, why join as a delivery agent, agent benefits, delivery earnings overview, or agent/network commission. Give a short answer from this FAQ, then point them to that page for the full pitch and signup.
+
 How to join:
 1. Open ${BECOME_AGENT} or download the Rendasua app (App Store: ${APP_STORE}; Google Play: ${PLAY_STORE}).
 2. Create an account and select Delivery Agent as your role (web signup with agent intent is also available).
@@ -31,6 +33,8 @@ Suppose you refer Boutique Marie with your code. Marie lists products and later 
 If a number is not in this FAQ or the app, do not invent it — say we will confirm and use request_human_support when needed.`;
 
 const FR = `FAQ agent — rejoindre, livrer et développer un réseau de magasins :
+
+Page principale : partagez toujours ${BECOME_AGENT} quand on demande les avantages d'être agent, pourquoi devenir livreur, les bénéfices agent, un aperçu des gains de livraison, ou la commission / le réseau agent. Répondez brièvement avec cette FAQ, puis orientez vers cette page pour le pitch complet et l'inscription.
 
 Comment rejoindre :
 1. Ouvrez ${BECOME_AGENT} ou téléchargez l'application Rendasua (App Store : ${APP_STORE} ; Google Play : ${PLAY_STORE}).
