@@ -8,6 +8,7 @@ import { ItemViewsModule } from '../item-views/item-views.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ReelAiReviewModule } from '../reel-ai-review/reel-ai-review.module';
 import { ReelAiTokensModule } from '../reel-ai-tokens/reel-ai-tokens.module';
+import { ProductReelService } from './product-reel.service';
 import { ReelMediaQueueService } from './reel-media-queue.service';
 import { ReelsAdminController } from './reels-admin.controller';
 import { ReelsController } from './reels.controller';
@@ -28,7 +29,12 @@ import { ReelsService } from './reels.service';
     forwardRef(() => ReelAiReviewModule),
   ],
   controllers: [ReelsController, ReelsFeedController, ReelsAdminController],
-  providers: [ReelsService, ReelsFeedService, ReelMediaQueueService],
+  providers: [
+    ReelsService,
+    ReelsFeedService,
+    ProductReelService,
+    ReelMediaQueueService,
+  ],
   exports: [ReelsService, ReelsFeedService, ReelMediaQueueService],
 })
 export class ReelsModule {}

@@ -22,13 +22,17 @@ import { AuthGuard } from '../auth/auth.guard';
 import { Public } from '../auth/public.decorator';
 import { ReqContext } from '../auth/req-context.decorator';
 import type { RequestContext } from '../auth/request-context';
+import { ProductReelService } from './product-reel.service';
 import { ReelsFeedService } from './reels-feed.service';
 
 @ApiTags('reels')
 @Controller('reels')
 @Throttle({ short: { limit: 120, ttl: 60000 } })
 export class ReelsFeedController {
-  constructor(private readonly feed: ReelsFeedService) {}
+  constructor(
+    private readonly feed: ReelsFeedService,
+    private readonly productReels: ProductReelService
+  ) {}
 
   @Public()
   @Get('feed/presence')
@@ -54,6 +58,28 @@ export class ReelsFeedController {
   async getFeedPresence(@Query('country') country?: string) {
     const data = await this.feed.hasFeedContent(country);
     return { success: true, data, message: 'Reels feed presence retrieved' };
+  }
+
+  @Public()
+  @Get('product/:inventoryItemId')
+  @ApiOperation({
+    summary: 'The live reel (if any) for a product listing, for product pages',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'data.reel is null when the listing has no live reel',
+  })
+  async getProductReel(
+    @Param('inventoryItemId') inventoryItemId: string,
+    @ReqContext() ctx: RequestContext
+  ) {
+    const userId =
+      ctx.userId && ctx.userId !== 'anonymous' ? ctx.userId : undefined;
+    const reel = await this.productReels.getForInventory(
+      inventoryItemId,
+      userId
+    );
+    return { success: true, data: { reel }, message: 'Product reel retrieved' };
   }
 
   @Public()
