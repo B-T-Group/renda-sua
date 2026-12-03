@@ -84,6 +84,17 @@ describe('AiReadyCleanupCards', () => {
     expect(screen.getByTestId('ai-ready-accept-r1')).toBeTruthy();
   });
 
+  it('shows the cleaned photo uncropped, sized to the photo aspect', () => {
+    setup();
+    const wrap = screen.getByTestId('ai-ready-photo-r1');
+    const image = wrap.querySelector('img');
+    expect(image).toBeTruthy();
+    Object.defineProperty(image as HTMLImageElement, 'naturalWidth', { value: 1600 });
+    Object.defineProperty(image as HTMLImageElement, 'naturalHeight', { value: 800 });
+    fireEvent.load(image as HTMLImageElement);
+    expect(wrap).toHaveAttribute('data-aspect', '2');
+  });
+
   it('speaks French with a non-breaking space inside the guillemets', async () => {
     await i18n.changeLanguage('fr');
     setup();

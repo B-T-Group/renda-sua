@@ -1,4 +1,5 @@
 import React from 'react';
+import { Image } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { renderWithProviders } from '../../../__tests__/test-utils';
 import { ThemeProvider } from '../../../contexts/ThemeContext';
@@ -53,6 +54,15 @@ async function renderSection(
 }
 
 describe('AiReadyCardsSection', () => {
+  beforeEach(() => {
+    jest.spyOn(Image, 'getSize').mockImplementation(((uri: string, success?: (w: number, h: number) => void) => {
+      success?.(320, 240);
+    }) as typeof Image.getSize);
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('renders nothing without cards', async () => {
     await renderSection([]);
     expect(screen.queryByTestId('ai-ready-section')).toBeNull();
