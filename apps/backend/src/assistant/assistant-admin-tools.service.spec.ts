@@ -3,7 +3,11 @@ import type { AssistantIdentity } from './assistant.types';
 
 describe('AssistantAdminToolsService', () => {
   const hasura = { executeQuery: jest.fn() };
-  const service = new AssistantAdminToolsService(hasura as any);
+  const geo = {
+    scopeForUser: jest.fn(),
+    usersWhere: jest.fn(),
+  };
+  const service = new AssistantAdminToolsService(hasura as any, geo as any);
 
   const admin: AssistantIdentity = {
     isVerified: true,
@@ -26,8 +30,18 @@ describe('AssistantAdminToolsService', () => {
     canAccessUsersRead: false,
   };
 
+  const cmScope = { all: false as const, countries: ['CM'], states: [] };
+  const cmUsersWhere = {
+    _or: [
+      { country: { _in: ['CM'] } },
+      { client: { client_addresses: { address: { country: { _ilike: 'CM' } } } } },
+    ],
+  };
+
   beforeEach(() => {
     jest.clearAllMocks();
+    geo.scopeForUser.mockResolvedValue({ all: true });
+    geo.usersWhere.mockResolvedValue(null);
   });
 
   it('registers admin tools only when canAccessPlatformStats is true', () => {
@@ -77,16 +91,54 @@ describe('AssistantAdminToolsService', () => {
       hasMore: true,
     });
     expect(result.cards?.[0]?.kind).toBe('user');
+    expect(geo.scopeForUser).toHaveBeenCalledWith(
+      'admin-1',
+      expect.arrayContaining(['platform.users.read'])
+    );
     expect(hasura.executeQuery).toHaveBeenCalledWith(
       expect.stringContaining('ListAdminUsers'),
-      expect.objectContaining({ limit: 5, offset: 0 })
+      expect.objectContaining({ where: {}, limit: 5, offset: 0 })
     );
+  });
+
+  it('applies country geo filters for scoped admins', async () => {
+    geo.scopeForUser.mockResolvedValueOnce(cmScope);
+    geo.usersWhere.mockResolvedValueOnce(cmUsersWhere);
+    hasura.executeQuery.mockResolvedValueOnce({
+      users: [],
+      users_aggregate: { aggregate: { count: 0 } },
+    });
+    await service.run(
+      'list_admin_users',
+      { query: 'aisha', page: 1, limit: 5 },
+      admin
+    );
+    expect(geo.usersWhere).toHaveBeenCalledWith(cmScope);
+    expect(hasura.executeQuery).toHaveBeenCalledWith(
+      expect.stringContaining('ListAdminUsers'),
+      expect.objectContaining({
+        where: {
+          _and: [
+            expect.objectContaining({ _or: expect.any(Array) }),
+            cmUsersWhere,
+          ],
+        },
+      })
+    );
+  });
+
+  it('refuses list_admin_users when geo scope is missing', async () => {
+    geo.scopeForUser.mockResolvedValueOnce(null);
+    const result = await service.run('list_admin_users', {}, admin);
+    expect(result.content).toMatch(/not available/i);
+    expect(hasura.executeQuery).not.toHaveBeenCalled();
   });
 
   it('refuses list_admin_users without users.read', async () => {
     const result = await service.run('list_admin_users', {}, nonAdmin);
     expect(result.content).toMatch(/not available/i);
     expect(hasura.executeQuery).not.toHaveBeenCalled();
+    expect(geo.scopeForUser).not.toHaveBeenCalled();
   });
 
   it('refuses admin tools without platform stats access', async () => {

@@ -12,11 +12,16 @@ describe('assistant persona tools', () => {
   };
   const inventoryItems = { getInventorySearchSuggestions: jest.fn() };
   const appConfig = { getClientFlags: jest.fn() };
+  const geo = {
+    scopeForUser: jest.fn().mockResolvedValue({ all: true }),
+    usersWhere: jest.fn().mockResolvedValue(null),
+  };
   const service = new AssistantToolsService(
     hasura as any,
     marketsCatalog as any,
     inventoryItems as any,
-    appConfig as any
+    appConfig as any,
+    geo as any
   );
 
   const guest: AssistantIdentity = {

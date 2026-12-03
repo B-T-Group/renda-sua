@@ -10,6 +10,9 @@ import {
 } from '../admin/admin-performance.queries';
 import type { TopAgentMetric } from '../admin/dto/admin-performance-query.dto';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
+import { andWhere } from '../rbac/geo-scope.util';
+import { GeoScopeService } from '../rbac/geo-scope.service';
+import { PlatformPermissions } from '../rbac/platform-permissions';
 import type {
   AssistantIdentity,
   AssistantToolResult,
@@ -22,6 +25,14 @@ import {
   parseAdminUserListInput,
   type AdminUserRow,
 } from './assistant-admin-users';
+
+/** Same permission union as admin REST peopleScope for directory listings. */
+const ADMIN_USERS_SCOPE_KEYS = [
+  PlatformPermissions.USERS_READ,
+  PlatformPermissions.MANAGE_CLIENTS,
+  PlatformPermissions.MANAGE_AGENTS,
+  PlatformPermissions.MANAGE_BUSINESSES,
+];
 
 const ADMIN_STATS_TOOLS = new Set([
   'get_admin_growth_summary',
@@ -57,7 +68,10 @@ export class AssistantAdminToolsService {
   private readonly logger = new Logger(AssistantAdminToolsService.name);
   private readonly platformMetrics: AdminPlatformMetricsService;
 
-  constructor(private readonly hasura: HasuraSystemService) {
+  constructor(
+    private readonly hasura: HasuraSystemService,
+    private readonly geo?: GeoScopeService
+  ) {
     this.platformMetrics = new AdminPlatformMetricsService(hasura);
   }
 
@@ -102,8 +116,21 @@ export class AssistantAdminToolsService {
     if (!identity.canAccessUsersRead) {
       return { content: 'User directory search is not available for this account.' };
     }
+    if (!identity.userId || !this.geo) {
+      return { content: 'User directory search is not available for this account.' };
+    }
+    const scope = await this.geo.scopeForUser(
+      identity.userId,
+      ADMIN_USERS_SCOPE_KEYS
+    );
+    if (!scope) {
+      return { content: 'User directory search is not available for this account.' };
+    }
     const params = parseAdminUserListInput(input);
-    const where = buildAdminUsersWhere(params);
+    const where = andWhere(
+      buildAdminUsersWhere(params),
+      await this.geo.usersWhere(scope)
+    );
     const offset = (params.page - 1) * params.limit;
     const result = await this.hasura.executeQuery<{
       users: AdminUserRow[];
