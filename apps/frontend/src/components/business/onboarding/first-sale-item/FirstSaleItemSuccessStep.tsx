@@ -103,78 +103,48 @@ const FirstSaleItemSuccessStep: React.FC<FirstSaleItemSuccessStepProps> = ({
       <Typography variant="body1" color="text.secondary" textAlign="center">
         {bodyText}
       </Typography>
-      {!savedAsDraft ? (
-        <Box sx={{ width: '100%', maxWidth: 480 }}>
-          <ProductEnrichmentNudge
-            itemId={item.id}
-            businessId={profile?.business?.id}
-            photoCount={photoCount}
-            onOpenItem={() => navigate(`/business/items/${item.id}`)}
-          />
-        </Box>
-      ) : null}
       <Stack spacing={1} sx={{ width: '100%', maxWidth: 400 }}>
-        {savedAsDraft ? (
-          <Button
-            variant="contained"
-            component={RouterLink}
-            to={`/business/items/${item.id}`}
-            fullWidth
-            size="large"
-            sx={{ minHeight: 48 }}
-          >
-            {t(
-              'business.onboarding.firstSale.success.publishFromItem',
-              'Open product to publish'
-            )}
-          </Button>
-        ) : (
-          <Button
-            variant="contained"
-            component={RouterLink}
-            to={isFirst ? '/dashboard' : itemsPath}
-            fullWidth
-            size="large"
-            sx={{ minHeight: 48 }}
-          >
-            {isFirst
-              ? t(
-                  'business.onboarding.firstSale.success.dashboard',
-                  'Back to dashboard'
-                )
-              : t(
-                  'business.onboarding.firstSale.success.backToItems',
-                  'Back to items'
-                )}
-          </Button>
-        )}
+        <Button
+          variant="contained"
+          onClick={() => navigate('/dashboard', { replace: true })}
+          fullWidth
+          size="large"
+          sx={{ minHeight: 48 }}
+        >
+          {t(
+            'business.onboarding.firstSale.success.dashboard',
+            'Back to dashboard'
+          )}
+        </Button>
         <Button
           variant="outlined"
           component={RouterLink}
-          to={
-            savedAsDraft
-              ? isFirst
-                ? '/dashboard'
-                : itemsPath
-              : `/business/items/${item.id}`
-          }
+          to={`/business/items/${item.id}`}
           fullWidth
           size="large"
           sx={{ minHeight: 48 }}
         >
           {savedAsDraft
-            ? isFirst
-              ? t(
-                  'business.onboarding.firstSale.success.dashboard',
-                  'Back to dashboard'
-                )
-              : t(
-                  'business.onboarding.firstSale.success.backToItems',
-                  'Back to items'
-                )
+            ? t(
+                'business.onboarding.firstSale.success.publishFromItem',
+                'Open product to publish'
+              )
             : t('business.onboarding.firstSale.success.viewItem', 'View product')}
         </Button>
-        {!isFirst && !savedAsDraft && (
+        <Button
+          variant="outlined"
+          component={RouterLink}
+          to={itemsPath}
+          fullWidth
+          size="large"
+          sx={{ minHeight: 48 }}
+        >
+          {t(
+            'business.onboarding.firstSale.success.backToItems',
+            'Back to items'
+          )}
+        </Button>
+        {!isFirst && !savedAsDraft ? (
           <Button
             variant="text"
             onClick={() => navigate(addAnotherPath)}
@@ -187,8 +157,18 @@ const FirstSaleItemSuccessStep: React.FC<FirstSaleItemSuccessStepProps> = ({
               'Add another product'
             )}
           </Button>
-        )}
+        ) : null}
       </Stack>
+      {!savedAsDraft ? (
+        <Box sx={{ width: '100%', maxWidth: 480 }}>
+          <ProductEnrichmentNudge
+            itemId={item.id}
+            businessId={profile?.business?.id}
+            photoCount={photoCount}
+            onOpenItem={() => navigate(`/business/items/${item.id}`)}
+          />
+        </Box>
+      ) : null}
     </Stack>
   );
 };

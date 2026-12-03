@@ -2430,6 +2430,35 @@
         "failed": "Impossible de confirmer le retour",
         "cancel": "Annuler"
       },
+      "aiReady": {
+        "sectionTitle": "Prêt pour vous",
+        "sectionA11y": "Prêt pour vous, {{count}}",
+        "pageA11y": "Carte {{current}} sur {{total}}",
+        "error": "Une erreur s’est produite. Réessayez.",
+        "cleanup": {
+          "chip": "Photo IA",
+          "before": "Avant",
+          "title": "Votre photo vient de faire peau neuve",
+          "subtitle": "Touchez pour comparer l’avant et l’après.",
+          "subtitleNamed": "Touchez pour comparer « {{name}} » avant et après.",
+          "accept": "Accepter",
+          "reject": "Garder l’original"
+        },
+        "reel": {
+          "chip": "Reel",
+          "title": "Votre reel est en ligne",
+          "subtitle": "Votre nouveau reel est dans le fil. Touchez pour le regarder.",
+          "subtitleNamed": "Votre nouveau reel pour « {{name}} » est dans le fil. Touchez pour le regarder.",
+          "keep": "Garder en ligne",
+          "hide": "Masquer"
+        },
+        "done": {
+          "accepted": "Photo mise à jour",
+          "rejected": "Photo d’origine conservée",
+          "kept": "Votre reel reste en ligne",
+          "hidden": "Reel masqué du fil"
+        }
+      },
       "activeOrders": {
         "sectionTitle": "Commandes actives",
         "sectionA11y": "Commandes actives, {{count}}",
@@ -3640,6 +3669,7 @@
           "bodyAdditional": "{{name}} figure au catalogue sur l’emplacement choisi.",
           "bodyAdditionalWithLocation": "{{name}} figure au catalogue à {{locationName}}.",
           "atLocation": " à {{location}}",
+          "backToDashboard": "Retour au tableau de bord",
           "backToItems": "Retour aux articles",
           "viewItem": "Voir le produit",
           "openDetails": "Ouvrir la fiche produit",
@@ -3848,9 +3878,19 @@
         "applyTitle": "Utiliser le titre suggéré par l’IA",
         "applyDescription": "Utiliser la description suggérée par l’IA",
         "applySelected": "Appliquer la sélection et publier",
+        "applyChanges": "Appliquer les modifications et publier",
+        "actionsHint": "Refuser renvoie votre article pour une nouvelle revue IA.",
+        "priceTitle": "Prix",
+        "priceCurrent": "Prix actuel : {{price}}",
+        "priceConcern": "L’IA pense que ce prix est peut-être incorrect.",
+        "priceSuggested": "L’IA suggère {{price}}",
+        "priceUseSuggested": "Utiliser {{price}}",
+        "priceYours": "Votre prix",
+        "priceKeep": "Laissez-le tel quel pour garder votre prix actuel.",
+        "priceWillChange": "Votre prix passera à {{price}}.",
+        "priceInvalid": "Saisissez un prix supérieur à 0.",
         "publishAsIs": "Publier sans modifications",
         "publishAsIsSuccess": "Publié sans modifications",
-        "actionsHint": "« Publier sans modifications » publie l’article exactement tel que vous l’avez rédigé. Refuser le renvoie pour une nouvelle revue IA.",
         "notAvailable": "Aucune proposition IA n’est en attente pour cet article.",
         "cleanupTitle": "Envie de photos plus nettes ?",
         "cleanupHint": "Lancez le nettoyage photo IA en arrière-plan (1 jeton IA par photo). Vous validez avant/après — rien ne change sans votre accord.",

@@ -2464,6 +2464,35 @@
         "failed": "Could not confirm the return",
         "cancel": "Cancel"
       },
+      "aiReady": {
+        "sectionTitle": "Ready for you",
+        "sectionA11y": "Ready for you, {{count}}",
+        "pageA11y": "Card {{current}} of {{total}}",
+        "error": "Something went wrong. Try again.",
+        "cleanup": {
+          "chip": "AI photo",
+          "before": "Before",
+          "title": "Your photo just got a glow-up",
+          "subtitle": "Tap to compare before and after.",
+          "subtitleNamed": "Tap to compare “{{name}}” before and after.",
+          "accept": "Accept",
+          "reject": "Keep original"
+        },
+        "reel": {
+          "chip": "Reel",
+          "title": "Your reel is live",
+          "subtitle": "Your new reel is in the feed. Tap to watch it.",
+          "subtitleNamed": "Your new reel for “{{name}}” is in the feed. Tap to watch it.",
+          "keep": "Keep live",
+          "hide": "Hide"
+        },
+        "done": {
+          "accepted": "Photo updated",
+          "rejected": "Kept your original photo",
+          "kept": "Your reel stays live",
+          "hidden": "Reel hidden from the feed"
+        }
+      },
       "activeOrders": {
         "sectionTitle": "Active orders",
         "sectionA11y": "Active orders, {{count}}",
@@ -3696,6 +3725,7 @@
           "bodyAdditional": "{{name}} is on your catalog and available at the location you chose.",
           "bodyAdditionalWithLocation": "{{name}} is on your catalog and available at {{locationName}}.",
           "atLocation": " at {{location}}",
+          "backToDashboard": "Back to dashboard",
           "backToItems": "Back to items",
           "viewItem": "View product",
           "openDetails": "Open product details",
@@ -3904,9 +3934,19 @@
         "applyTitle": "Use AI suggested title",
         "applyDescription": "Use AI suggested description",
         "applySelected": "Apply selected & publish",
+        "applyChanges": "Apply changes & publish",
+        "actionsHint": "Declining sends your item back for another AI review.",
+        "priceTitle": "Price",
+        "priceCurrent": "Current price: {{price}}",
+        "priceConcern": "The AI thinks this price may be wrong.",
+        "priceSuggested": "AI suggests {{price}}",
+        "priceUseSuggested": "Use {{price}}",
+        "priceYours": "Your price",
+        "priceKeep": "Leave it as is to keep your current price.",
+        "priceWillChange": "Your price will change to {{price}}.",
+        "priceInvalid": "Enter a price above 0.",
         "publishAsIs": "Publish without changes",
         "publishAsIsSuccess": "Published without changes",
-        "actionsHint": "\"Publish without changes\" publishes the item exactly as you wrote it. Declining sends it back for another AI review.",
         "notAvailable": "No AI proposal is waiting for this item.",
         "cleanupTitle": "Want cleaner photos?",
         "cleanupHint": "Optionally run AI photo cleanup in the background (1 AI token per photo). You review before & after — nothing changes without your approval.",

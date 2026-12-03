@@ -34,12 +34,18 @@ describe('assistant rental tool registration', () => {
     appConfig.getClientFlags.mockResolvedValue({ assistant_shopping_v1: false, assistant_rentals_enabled: false });
   });
 
+  const geo = {
+    scopeForUser: jest.fn().mockResolvedValue({ all: true }),
+    usersWhere: jest.fn().mockResolvedValue(null),
+  };
+
   function service(withRentals: boolean) {
     return new AssistantToolsService(
       hasura as any,
       marketsCatalog as any,
       inventoryItems as any,
       appConfig as any,
+      geo as any,
       withRentals ? (rentals as any) : undefined
     );
   }

@@ -1,8 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import type { Tool, ToolConfiguration } from '@aws-sdk/client-bedrock-runtime';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { InventoryItemsService } from '../inventory-items/inventory-items.service';
 import { AppConfigService } from '../app-config/app-config.service';
+import { GeoScopeService } from '../rbac/geo-scope.service';
 import { AssistantMarketsCatalogService } from './assistant-markets-catalog.service';
 import {
   getKnowledgeSection,
@@ -55,13 +56,14 @@ export class AssistantToolsService {
     private readonly marketsCatalog: AssistantMarketsCatalogService,
     private readonly inventoryItems: InventoryItemsService,
     private readonly appConfig: AppConfigService,
-    private readonly rentals?: AssistantRentalService
+    geo: GeoScopeService,
+    @Optional() private readonly rentals?: AssistantRentalService
   ) {
     this.accountTools = new AssistantAccountToolsService(hasura);
     this.clientTools = new AssistantClientToolsService(hasura);
     this.agentTools = new AssistantAgentToolsService(hasura);
     this.businessTools = new AssistantBusinessToolsService(hasura);
-    this.adminTools = new AssistantAdminToolsService(hasura);
+    this.adminTools = new AssistantAdminToolsService(hasura, geo);
   }
 
   async getToolConfig(

@@ -20,6 +20,7 @@ export type AssistantChatResponse = {
   handoff: boolean;
   cards?: unknown;
   rental?: unknown;
+  listMeta?: unknown;
   /** Chat contract v2 (eng plan §5.2); absent on today's backend. */
   blocks?: unknown[];
 };

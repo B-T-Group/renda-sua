@@ -76,6 +76,34 @@ describe('AssistantIdentityService', () => {
     });
     const identity = await service.resolveFromPhone('+237600000010');
     expect(identity.canAccessPlatformStats).toBe(true);
+    expect(identity.canAccessUsersRead).toBe(true);
+  });
+
+  it('marks canAccessUsersRead for users.read grants', async () => {
+    rbac.getEffectiveAccess.mockResolvedValue({
+      isSuperuser: false,
+      permissions: [PlatformPermissions.USERS_READ],
+      roles: ['support'],
+      scopes: {},
+      grants: [],
+    });
+    hasura.executeQuery.mockResolvedValue({
+      users: [
+        {
+          id: 'ops-users',
+          first_name: 'Ops',
+          preferred_language: 'en',
+          phone_number: '+237600000012',
+          user_type_id: 'business',
+          client: null,
+          agent: null,
+          business: { id: 'b-ops' },
+        },
+      ],
+    });
+    const identity = await service.resolveFromPhone('+237600000012');
+    expect(identity.canAccessUsersRead).toBe(true);
+    expect(identity.canAccessPlatformStats).toBe(false);
   });
 
   it('marks canAccessPlatformStats for geo-scoped platform_stats (dashboard parity)', async () => {

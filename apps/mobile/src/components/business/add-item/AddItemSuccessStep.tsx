@@ -20,7 +20,7 @@ export interface AddItemSuccessStepProps {
   savedAsDraft?: boolean;
   photoCount?: number;
   onBackToItems: () => void;
-  onBackToDashboard?: () => void;
+  onBackToDashboard: () => void;
   onViewItem: () => void;
   onAddAnother?: () => void;
   onPhotoAdded?: () => void;
@@ -216,6 +216,21 @@ export function AddItemSuccessStep({
           ) : null}
         </View>
 
+        <Button
+          mode="contained"
+          icon="view-dashboard-outline"
+          onPress={onBackToDashboard}
+          style={styles.dashboardBtn}
+          contentStyle={styles.actionContent}
+          buttonColor={colors.primary.main}
+          textColor="#FFFFFF"
+        >
+          {t(
+            'business.onboarding.firstSale.success.backToDashboard',
+            'Back to dashboard'
+          )}
+        </Button>
+
         {!savedAsDraft ? (
           <ProductEnrichmentNudge
             itemId={item.id}
@@ -285,44 +300,18 @@ export function AddItemSuccessStep({
       </View>
 
       <View style={styles.actions}>
-        {onBackToDashboard ? (
-          <Button
-            mode="contained"
-            icon="view-dashboard-outline"
-            onPress={onBackToDashboard}
-            style={styles.actionBtn}
-            contentStyle={styles.actionContent}
-          >
-            {t('business.verification.backToDashboard', 'Back to dashboard')}
-          </Button>
-        ) : (
-          <Button
-            mode="contained"
-            icon="package-variant-closed"
-            onPress={onViewItem}
-            style={styles.actionBtn}
-            contentStyle={styles.actionContent}
-          >
-            {t(
-              'business.onboarding.firstSale.success.openDetails',
-              'Open product details'
-            )}
-          </Button>
-        )}
-        {onBackToDashboard ? (
-          <Button
-            mode="outlined"
-            icon="package-variant-closed"
-            onPress={onViewItem}
-            style={styles.actionBtn}
-            contentStyle={styles.actionContent}
-          >
-            {t(
-              'business.onboarding.firstSale.success.openDetails',
-              'Open product details'
-            )}
-          </Button>
-        ) : null}
+        <Button
+          mode="outlined"
+          icon="package-variant-closed"
+          onPress={onViewItem}
+          style={styles.actionBtn}
+          contentStyle={styles.actionContent}
+        >
+          {t(
+            'business.onboarding.firstSale.success.openDetails',
+            'Open product details'
+          )}
+        </Button>
         <Button
           mode="outlined"
           icon="format-list-bulleted"
@@ -398,5 +387,6 @@ const styles = StyleSheet.create({
   nextStepCopy: { flex: 1, minWidth: 0 },
   actions: { marginTop: 20, gap: 12, width: '100%', maxWidth: 400, alignSelf: 'center' },
   actionBtn: { borderRadius: 12 },
+  dashboardBtn: { borderRadius: 12, width: '100%', marginTop: 12, marginBottom: 8 },
   actionContent: { minHeight: 48 },
 });

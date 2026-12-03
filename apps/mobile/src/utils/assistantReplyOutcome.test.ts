@@ -16,6 +16,7 @@ describe('assistant reply outcome', () => {
   it('entity cards count, and a sign-in card does not', () => {
     expect(replyHasToolSuccess({ reply: 'x', cards: [{ kind: 'item' }] })).toBe(true);
     expect(replyHasToolSuccess({ reply: 'x', cards: [{ kind: 'rental' }] })).toBe(true);
+    expect(replyHasToolSuccess({ reply: 'x', cards: [{ kind: 'user' }] })).toBe(true);
     expect(replyHasToolSuccess({ reply: 'x', cards: [{ kind: 'sign_in' }] })).toBe(false);
   });
 

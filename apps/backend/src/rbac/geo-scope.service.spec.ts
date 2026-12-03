@@ -67,6 +67,16 @@ describe('GeoScopeService.requireAny', () => {
     getScope.mockResolvedValue({ all: true });
     await expect(service.requireAny(['orders', 'map'])).resolves.toEqual({ all: true });
   });
+
+  it('scopeForUser resolves without CLS getUser', async () => {
+    const { service, getUser, getScope } = harness();
+    getScope.mockResolvedValue({ all: false, countries: ['CM'], states: [] });
+    await expect(
+      service.scopeForUser('admin-1', ['platform.users.read'])
+    ).resolves.toEqual({ all: false, countries: ['CM'], states: [] });
+    expect(getUser).not.toHaveBeenCalled();
+    expect(getScope).toHaveBeenCalledWith('admin-1', 'platform.users.read');
+  });
 });
 
 describe('GeoScopeService order and party checks', () => {

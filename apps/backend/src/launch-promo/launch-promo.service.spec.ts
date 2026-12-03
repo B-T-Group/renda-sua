@@ -14,6 +14,10 @@ describe('LaunchPromoService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    configurationsService.getConfigurationByKey.mockResolvedValue({
+      number_value: 15,
+      status: 'active',
+    });
     service = new LaunchPromoService(
       databaseService as never,
       hasuraSystemService as never,
@@ -63,5 +67,56 @@ describe('LaunchPromoService', () => {
     await expect(service.consumePromoOrder('biz-1', 'order-1')).resolves.toBe(
       false
     );
+  });
+
+  describe('getPublicSummaryForCountry', () => {
+    it('returns null for a blank country without reading config', async () => {
+      await expect(service.getPublicSummaryForCountry('  ')).resolves.toBeNull();
+      await expect(service.getPublicSummaryForCountry(null)).resolves.toBeNull();
+      expect(configurationsService.getConfigurationByKey).not.toHaveBeenCalled();
+    });
+
+    it('uppercases the country and keeps a configured zero', async () => {
+      configurationsService.getConfigurationByKey.mockImplementation(
+        async (key: string) => {
+          if (key === 'launch_promo_zero_commission_orders') {
+            return { status: 'active', number_value: 0 };
+          }
+          return { status: 'active', number_value: '30' };
+        }
+      );
+
+      await expect(service.getPublicSummaryForCountry(' cm ')).resolves.toEqual({
+        zeroCommissionOrders: 0,
+        identificationWindowDays: 30,
+      });
+      expect(configurationsService.getConfigurationByKey).toHaveBeenCalledWith(
+        'launch_promo_zero_commission_orders',
+        'CM'
+      );
+    });
+
+    it('hides the promo when a number is missing, inactive, or unread', async () => {
+      configurationsService.getConfigurationByKey.mockImplementation(
+        async (key: string) => {
+          if (key === 'launch_promo_identification_window_days') {
+            return { status: 'active', number_value: null };
+          }
+          return { status: 'active', number_value: 15 };
+        }
+      );
+      await expect(service.getPublicSummaryForCountry('CM')).resolves.toBeNull();
+
+      configurationsService.getConfigurationByKey.mockResolvedValue({
+        status: 'inactive',
+        number_value: 15,
+      });
+      await expect(service.getPublicSummaryForCountry('CM')).resolves.toBeNull();
+
+      configurationsService.getConfigurationByKey.mockRejectedValue(
+        new Error('config down')
+      );
+      await expect(service.getPublicSummaryForCountry('CM')).resolves.toBeNull();
+    });
   });
 });

@@ -115,6 +115,7 @@ export class ItemAiReviewModelService {
         raw.proposedDescription == null
           ? null
           : String(raw.proposedDescription),
+      proposedPrice: parseProposedPrice(raw.proposedPrice),
       imageActions: Array.isArray(raw.imageActions)
         ? (raw.imageActions as AiReviewModelResult['imageActions'])
         : [],
@@ -126,4 +127,10 @@ export class ItemAiReviewModelService {
           : undefined,
     };
   }
+}
+
+function parseProposedPrice(value: unknown): number | null {
+  const n = typeof value === 'string' ? Number(value) : value;
+  if (typeof n !== 'number' || !Number.isFinite(n) || n <= 0) return null;
+  return Math.round(n * 100) / 100;
 }

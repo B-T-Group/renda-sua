@@ -193,6 +193,7 @@ export class AssistantIdentityService {
       agentId: null,
       businessId: null,
       canAccessPlatformStats: false,
+      canAccessUsersRead: false,
       lastName: null,
       email: null,
     };
@@ -257,6 +258,7 @@ export class AssistantIdentityService {
         user.id,
         accountType
       ),
+      canAccessUsersRead: await this.canAccessUsersRead(user.id, accountType),
     };
   }
 
@@ -264,19 +266,41 @@ export class AssistantIdentityService {
     userId: string,
     accountType: string | null
   ): Promise<boolean> {
+    return this.hasPlatformPermission(
+      userId,
+      accountType,
+      PlatformPermissions.DASHBOARD_PLATFORM_STATS,
+      'Platform stats'
+    );
+  }
+
+  private async canAccessUsersRead(
+    userId: string,
+    accountType: string | null
+  ): Promise<boolean> {
+    return this.hasPlatformPermission(
+      userId,
+      accountType,
+      PlatformPermissions.USERS_READ,
+      'Users read'
+    );
+  }
+
+  private async hasPlatformPermission(
+    userId: string,
+    accountType: string | null,
+    permission: string,
+    label: string
+  ): Promise<boolean> {
     if (accountType === 'delegate') return false;
     try {
-      // Match AdminAuthGuard / PermissionsGuard: any grant of platform_stats
-      // (global or geo-scoped), not only RbacService.hasPermission (global-only).
+      // Match AdminAuthGuard / PermissionsGuard: any grant (global or geo-scoped),
+      // not only RbacService.hasPermission (global-only).
       const access = await this.rbac.getEffectiveAccess(userId);
       if (access.isSuperuser) return true;
-      return access.permissions.includes(
-        PlatformPermissions.DASHBOARD_PLATFORM_STATS
-      );
+      return access.permissions.includes(permission);
     } catch (error: any) {
-      this.logger.warn(
-        `Platform stats permission check failed: ${error.message}`
-      );
+      this.logger.warn(`${label} permission check failed: ${error.message}`);
       return false;
     }
   }

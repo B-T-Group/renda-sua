@@ -3143,6 +3143,22 @@
       "setupNotice": "Sign the merchant agreement to go live and start accepting orders."
     },
     "dashboard": {
+      "aiReady": {
+        "sectionTitle": "Ready for you",
+        "sectionA11y": "Ready for you, {{count}}",
+        "error": "Something went wrong. Try again.",
+        "cleanup": {
+          "chip": "AI photo",
+          "before": "Before",
+          "title": "Your photo just got a glow-up",
+          "subtitle": "Click to compare before and after.",
+          "subtitleNamed": "Click to compare “{{name}}” before and after.",
+          "accept": "Accept",
+          "reject": "Keep original",
+          "accepted": "Photo updated",
+          "rejected": "Kept your original photo"
+        }
+      },
       "rentalRequests": {
         "sectionTitle": "Rental requests",
         "sectionA11y": "Rental requests, {{count}}",
@@ -4559,9 +4575,19 @@
         "applyTitle": "Use AI suggested title",
         "applyDescription": "Use AI suggested description",
         "applySelected": "Apply selected & publish",
+        "applyChanges": "Apply changes & publish",
+        "actionsHint": "Declining sends your item back for another AI review.",
+        "priceTitle": "Price",
+        "priceCurrent": "Current price: {{price}}",
+        "priceConcern": "The AI thinks this price may be wrong.",
+        "priceSuggested": "AI suggests {{price}}",
+        "priceUseSuggested": "Use {{price}}",
+        "priceYours": "Your price",
+        "priceKeep": "Leave it as is to keep your current price.",
+        "priceWillChange": "Your price will change to {{price}}.",
+        "priceInvalid": "Enter a price above 0.",
         "publishAsIs": "Publish without changes",
         "publishAsIsSuccess": "Published without changes",
-        "actionsHint": "\"Publish without changes\" publishes the item exactly as you wrote it. Declining sends it back for another AI review.",
         "cleanupHint": "Want cleaner photos? You can run AI photo cleanup (uses AI tokens) anytime from the item's Images tab — it never runs automatically.",
         "accept": "Accept & publish",
         "decline": "Decline & resubmit for AI review",

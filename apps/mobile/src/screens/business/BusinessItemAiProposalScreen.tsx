@@ -21,12 +21,18 @@ import {
 } from '../../services/adminItemsApi';
 import { businessApi } from '../../services/businessApi';
 import type { BusinessItemAiProposalPayload } from '../../types/adminItems';
+import {
+  priceCurrencyLabel,
+  priceToInput,
+  resolvePriceChoice,
+} from '../../utils/aiProposalPrice';
+import { formatSearchMoney } from '../../utils/rentals/rentalRequestDisplay';
 
 type Route = RouteProp<BusinessRootStackParamList, 'BusinessItemAiProposal'>;
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
 
 export default function BusinessItemAiProposalScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors, spacing, typography, borderRadius, shadows } = useTheme();
   const route = useRoute<Route>();
   const navigation = useNavigation<Nav>();
@@ -39,10 +45,27 @@ export default function BusinessItemAiProposalScreen() {
   const [description, setDescription] = useState('');
   const [applyTitle, setApplyTitle] = useState(false);
   const [applyDescription, setApplyDescription] = useState(false);
+  const [priceText, setPriceText] = useState('');
   const [snack, setSnack] = useState<string | null>(null);
   const [cleanupBusy, setCleanupBusy] = useState(false);
   const [cleanupRequested, setCleanupRequested] = useState(false);
   const [cleanupJobOpen, setCleanupJobOpen] = useState(false);
+
+  const original = data?.item;
+  const proposal = data?.proposal;
+  const priceReview = proposal?.price_review;
+  const showPrice = !!priceReview?.flagged && !!original;
+  const currencyCode = original?.currency || 'XAF';
+  const money = (amount: number) =>
+    formatSearchMoney(amount, currencyCode, i18n.language || 'en');
+  const currentPrice = original?.price;
+  const priceChoice = showPrice
+    ? resolvePriceChoice(priceText, currentPrice)
+    : ({ kind: 'keep' } as const);
+  const changeCount =
+    (applyTitle && proposal?.proposed_title ? 1 : 0) +
+    (applyDescription && proposal?.proposed_description ? 1 : 0) +
+    (priceChoice.kind === 'change' ? 1 : 0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -58,6 +81,7 @@ export default function BusinessItemAiProposalScreen() {
       );
       setApplyTitle(!!res.proposal?.proposed_title);
       setApplyDescription(!!res.proposal?.proposed_description);
+      setPriceText(priceToInput(res.item?.price));
       setCleanupJobOpen(!!openRes?.data?.open);
       if (openRes?.data?.open) {
         setCleanupRequested(true);
@@ -83,6 +107,9 @@ export default function BusinessItemAiProposalScreen() {
             applyDescription,
             ...(applyTitle ? { title: title.trim() } : {}),
             ...(applyDescription ? { description: description.trim() } : {}),
+            ...(priceChoice.kind === 'change'
+              ? { applyPrice: true, price: priceChoice.price }
+              : {}),
           };
       const ok = await acceptBusinessItemAiProposal(itemId, edits);
       if (!ok) throw new Error('Accept failed');
@@ -152,8 +179,6 @@ export default function BusinessItemAiProposalScreen() {
     );
   }
 
-  const original = data?.item;
-  const proposal = data?.proposal;
   const canAct =
     !!original &&
     original.moderation_status === 'proposal_pending' &&
@@ -211,6 +236,97 @@ export default function BusinessItemAiProposalScreen() {
         <Text style={{ color: colors.text.secondary, marginTop: spacing.sm }}>
           {proposal.decision_reason}
         </Text>
+      ) : null}
+
+      {showPrice ? (
+        <View
+          style={[
+            styles.card,
+            shadows.sm,
+            {
+              borderColor: colors.warning.main,
+              backgroundColor: colors.surface,
+              borderRadius: borderRadius.md,
+              marginTop: spacing.md,
+              padding: spacing.md,
+            },
+          ]}
+        >
+          <View style={styles.cleanupHeader}>
+            <Icon source="alert-circle-outline" size={20} color={colors.warning.main} />
+            <Text style={[typography.subtitle2, { color: colors.text.primary }]}>
+              {t('business.items.aiProposal.priceTitle', 'Price')}
+            </Text>
+          </View>
+          <Text style={{ color: colors.text.primary, marginTop: spacing.sm }}>
+            {t('business.items.aiProposal.priceCurrent', 'Current price: {{price}}', {
+              price:
+                currentPrice != null ? money(Number(currentPrice)) : '—',
+            })}
+          </Text>
+          <Text style={{ color: colors.text.secondary, marginTop: spacing.xs }}>
+            {priceReview?.message ||
+              t(
+                'business.items.aiProposal.priceConcern',
+                'The AI thinks this price may be wrong.'
+              )}
+          </Text>
+          {priceReview?.suggested_price != null ? (
+            <View style={[styles.toggleRow, { marginTop: spacing.md }]}>
+              <Text style={{ color: colors.text.primary, flex: 1 }}>
+                {t('business.items.aiProposal.priceSuggested', 'AI suggests {{price}}', {
+                  price: money(priceReview.suggested_price),
+                })}
+              </Text>
+              <Button
+                mode="outlined"
+                compact
+                disabled={busy}
+                onPress={() => setPriceText(priceToInput(priceReview.suggested_price))}
+              >
+                {t('business.items.aiProposal.priceUseSuggested', 'Use {{price}}', {
+                  price: money(priceReview.suggested_price),
+                })}
+              </Button>
+            </View>
+          ) : null}
+          <TextInput
+            mode="outlined"
+            keyboardType="decimal-pad"
+            label={t('business.items.aiProposal.priceYours', 'Your price')}
+            value={priceText}
+            onChangeText={setPriceText}
+            disabled={busy}
+            error={priceChoice.kind === 'invalid'}
+            right={<TextInput.Affix text={priceCurrencyLabel(currencyCode)} />}
+            style={{ marginTop: spacing.sm }}
+          />
+          <Text
+            style={[
+              typography.caption,
+              {
+                color:
+                  priceChoice.kind === 'invalid'
+                    ? colors.error.main
+                    : colors.text.secondary,
+                marginTop: spacing.xs,
+              },
+            ]}
+          >
+            {priceChoice.kind === 'invalid'
+              ? t('business.items.aiProposal.priceInvalid', 'Enter a price above 0.')
+              : priceChoice.kind === 'change'
+                ? t(
+                    'business.items.aiProposal.priceWillChange',
+                    'Your price will change to {{price}}.',
+                    { price: money(priceChoice.price) }
+                  )
+                : t(
+                    'business.items.aiProposal.priceKeep',
+                    'Leave it as is to keep your current price.'
+                  )}
+          </Text>
+        </View>
       ) : null}
 
       <View
@@ -331,20 +447,14 @@ export default function BusinessItemAiProposalScreen() {
 
       <Button
         mode="contained"
-        disabled={busy || (!applyTitle && !applyDescription)}
+        disabled={busy || priceChoice.kind === 'invalid'}
         loading={busy}
         style={{ marginTop: spacing.lg }}
-        onPress={() => void onAccept(false)}
+        onPress={() => void onAccept(changeCount === 0)}
       >
-        {t('business.items.aiProposal.applySelected', 'Apply selected & publish')}
-      </Button>
-      <Button
-        mode="outlined"
-        disabled={busy}
-        style={{ marginTop: spacing.sm }}
-        onPress={() => void onAccept(true)}
-      >
-        {t('business.items.aiProposal.publishAsIs', 'Publish without changes')}
+        {changeCount > 0
+          ? t('business.items.aiProposal.applyChanges', 'Apply changes & publish')
+          : t('business.items.aiProposal.publishAsIs', 'Publish without changes')}
       </Button>
       <Button
         mode="text"
@@ -363,7 +473,7 @@ export default function BusinessItemAiProposalScreen() {
       >
         {t(
           'business.items.aiProposal.actionsHint',
-          '"Publish without changes" publishes the item exactly as you wrote it. Declining sends it back for another AI review.'
+          'Declining sends your item back for another AI review.'
         )}
       </Text>
 
