@@ -6723,6 +6723,8 @@
     "details": "Détails",
     "viewProduct": "Voir le produit",
     "viewImage": "Voir l'image",
+    "watchReel": "Voir la vidéo",
+    "closeReel": "Fermer la vidéo",
     "imageThumbnail": "Voir l'image {{index}}",
     "imageCount": "Image {{current}} sur {{total}}",
     "dimensions": "Dimensions",
