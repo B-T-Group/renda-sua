@@ -293,5 +293,117 @@ describe('RatingsService', () => {
         }),
       ]);
     });
+
+    it('returns nothing when the user or that persona is missing', async () => {
+      const executeQuery = jest.fn(async () => ({ users_by_pk: null }));
+      const service = new RatingsService(
+        { executeQuery } as any,
+        { sendRatingReceivedPush: jest.fn() } as any,
+        { get: jest.fn(() => ({ itemRatingDelayDays: 7 })) } as any
+      );
+
+      await expect(service.getReceivedRatings('missing', 'agent')).resolves.toEqual(
+        []
+      );
+      expect(executeQuery).toHaveBeenCalledTimes(1);
+
+      executeQuery.mockImplementation(async (query: string) => {
+        if (query.includes('GetUserProfile')) return { users_by_pk: agentProfile };
+        return { ratings: [{ id: 'leak' }] };
+      });
+      await expect(
+        service.getReceivedRatings('user-agent', 'client')
+      ).resolves.toEqual([]);
+      const queriedRatings = executeQuery.mock.calls.some((call) =>
+        String(call[0]).includes('GetReceivedRatings')
+      );
+      expect(queriedRatings).toBe(false);
+    });
+
+    it('loads business item and rental ratings without an entity type', async () => {
+      const executeQuery = jest.fn(async (query: string) => {
+        if (query.includes('GetUserProfile')) {
+          return { users_by_pk: { ...agentProfile, business: { id: 'biz-9' } } };
+        }
+        return {
+          ratings: [
+            {
+              id: 'r2',
+              rating: 4,
+              comment: null,
+              rating_type: 'client_to_item',
+              rated_entity_type: 'item',
+              rated_entity_id: 'item-1',
+              order_id: null,
+              rental_booking_id: 'book-1',
+              created_at: '2026-12-02T00:00:00.000Z',
+              order_details: null,
+            },
+          ],
+        };
+      });
+      const service = new RatingsService(
+        { executeQuery } as any,
+        { sendRatingReceivedPush: jest.fn() } as any,
+        { get: jest.fn(() => ({ itemRatingDelayDays: 7 })) } as any
+      );
+
+      const rows = await service.getReceivedRatings('user-biz', 'business');
+      const ratingsCall = executeQuery.mock.calls.find((call) =>
+        String(call[0]).includes('GetBusinessReceivedRatings')
+      );
+
+      expect(String(ratingsCall?.[0])).toContain('rated_entity_type: {_eq: "item"}');
+      expect(String(ratingsCall?.[0])).toContain(
+        'rental_booking: { business_id: {_eq: $entityId} }'
+      );
+      expect(ratingsCall?.[1]).toEqual({
+        entityId: 'biz-9',
+        limit: 20,
+        offset: 0,
+      });
+      expect(rows).toEqual([
+        expect.objectContaining({
+          id: 'r2',
+          rental_booking_id: 'book-1',
+          order_number: null,
+          comment: null,
+        }),
+      ]);
+    });
+
+    it('scopes a client to that client and swallows a query failure', async () => {
+      const executeQuery = jest.fn(async (query: string) => {
+        if (query.includes('GetUserProfile')) {
+          return { users_by_pk: clientProfile };
+        }
+        return { ratings: [] };
+      });
+      const service = new RatingsService(
+        { executeQuery } as any,
+        { sendRatingReceivedPush: jest.fn() } as any,
+        { get: jest.fn(() => ({ itemRatingDelayDays: 7 })) } as any
+      );
+
+      await service.getReceivedRatings('user-client', 'client');
+      const ratingsCall = executeQuery.mock.calls.find((call) =>
+        String(call[0]).includes('GetReceivedRatings')
+      );
+      expect(String(ratingsCall?.[0])).not.toContain('business_id');
+      expect(ratingsCall?.[1]).toEqual({
+        entityId: 'client-1',
+        entityType: 'client',
+        limit: 20,
+        offset: 0,
+      });
+
+      executeQuery.mockImplementation(async (query: string) => {
+        if (query.includes('GetUserProfile')) return { users_by_pk: clientProfile };
+        throw new Error('hasura down');
+      });
+      await expect(
+        service.getReceivedRatings('user-client', 'client')
+      ).resolves.toEqual([]);
+    });
   });
 });

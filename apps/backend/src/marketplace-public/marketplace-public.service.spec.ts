@@ -60,6 +60,27 @@ describe('MarketplacePublicService', () => {
       expect(result.referral.salePercent).toBe(1);
       expect(result.delivery.agentShareBasePercent).toBe(80);
     });
+
+    it('maps country names and keeps a blank market on XAF', async () => {
+      const cameroon = await service.getAgentEarnings(' cameroon ');
+      expect(cameroon.countryCode).toBe('CM');
+      expect(cameroon.currency).toBe('XAF');
+      expect(cameroon.referral.salePercent).toBe(1);
+
+      const us = await service.getAgentEarnings('US');
+      expect(us).toEqual(
+        expect.objectContaining({ countryCode: 'US', currency: 'CAD' })
+      );
+
+      const blank = await service.getAgentEarnings('  ');
+      expect(blank.countryCode).toBe('');
+      expect(blank.currency).toBe('XAF');
+
+      const missing = await service.getAgentEarnings(null);
+      expect(missing.countryCode).toBeNull();
+      expect(missing.currency).toBe('XAF');
+      expect(missing.delivery.agentSharePerKmPercent).toBe(80);
+    });
   });
 
   describe('getBusinessPricing', () => {
@@ -107,6 +128,16 @@ describe('MarketplacePublicService', () => {
       expect(result.countryCode).toBeNull();
       expect(result.plans.map((p) => p.commissionPercent)).toEqual([12, 15, 20]);
       expect(result.launchPromo).toBeNull();
+    });
+
+    it('maps a Cameroon country name onto Africa rates', async () => {
+      const result = await service.getBusinessPricing(' cameroon ');
+
+      expect(launchPromo.getPublicSummaryForCountry).toHaveBeenCalledWith('CM');
+      expect(result.countryCode).toBe('CM');
+      expect(result.plans.map((plan) => plan.commissionPercent)).toEqual([
+        7, 12, 15,
+      ]);
     });
   });
 
