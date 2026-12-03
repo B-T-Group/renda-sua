@@ -2430,6 +2430,35 @@
         "failed": "Impossible de confirmer le retour",
         "cancel": "Annuler"
       },
+      "aiReady": {
+        "sectionTitle": "Prêt pour vous",
+        "sectionA11y": "Prêt pour vous, {{count}}",
+        "pageA11y": "Carte {{current}} sur {{total}}",
+        "error": "Une erreur s’est produite. Réessayez.",
+        "cleanup": {
+          "chip": "Photo IA",
+          "before": "Avant",
+          "title": "Votre photo vient de faire peau neuve",
+          "subtitle": "Touchez pour comparer l’avant et l’après.",
+          "subtitleNamed": "Touchez pour comparer « {{name}} » avant et après.",
+          "accept": "Accepter",
+          "reject": "Garder l’original"
+        },
+        "reel": {
+          "chip": "Reel",
+          "title": "Votre reel est en ligne",
+          "subtitle": "Votre nouveau reel est dans le fil. Touchez pour le regarder.",
+          "subtitleNamed": "Votre nouveau reel pour « {{name}} » est dans le fil. Touchez pour le regarder.",
+          "keep": "Garder en ligne",
+          "hide": "Masquer"
+        },
+        "done": {
+          "accepted": "Photo mise à jour",
+          "rejected": "Photo d’origine conservée",
+          "kept": "Votre reel reste en ligne",
+          "hidden": "Reel masqué du fil"
+        }
+      },
       "activeOrders": {
         "sectionTitle": "Commandes actives",
         "sectionA11y": "Commandes actives, {{count}}",

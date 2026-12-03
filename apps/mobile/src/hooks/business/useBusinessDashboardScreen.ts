@@ -19,6 +19,7 @@ import { usePermissions } from '../usePermissions';
 import { useAdminDedicatedAgentsCapability } from '../useAdminDedicatedAgentsCapability';
 import { PlatformPermissions } from '../../constants/platformPermissions';
 import { useActionsNeeded } from '../useActionsNeeded';
+import { useAiReadyCards } from './useAiReadyCards';
 import {
   hasCatalogItem,
   isSetupMode,
@@ -123,6 +124,12 @@ export function useBusinessDashboardScreen() {
     refresh: refreshActionsNeeded,
     dismissAll: dismissAllActionsNeeded,
   } = useActionsNeeded('business');
+  const aiReady = useAiReadyCards({
+    enabled: true,
+    reelsEnabled: !!flags.reels_enabled,
+    onChanged: () => void refreshActionsNeeded(),
+  });
+  const refreshAiReady = aiReady.refresh;
 
   const ordersModule: BusinessModuleCardModel = useMemo(() => {
     const orderCountByStatus = activeOrdersState.orders.reduce<
@@ -544,6 +551,7 @@ export function useBusinessDashboardScreen() {
       refetchMe({ silent: true }),
       verification.refetch(),
       refreshActionsNeeded(),
+      refreshAiReady(),
       activeOrdersState.refresh(),
       isMobileMoneyRail ? fetchPhones() : Promise.resolve(),
     ]);
@@ -552,6 +560,7 @@ export function useBusinessDashboardScreen() {
     refetchMe,
     verification.refetch,
     refreshActionsNeeded,
+    refreshAiReady,
     activeOrdersState.refresh,
     isMobileMoneyRail,
     fetchPhones,
@@ -1471,5 +1480,6 @@ export function useBusinessDashboardScreen() {
     activeOrderCtaOrder,
     activeOrderCtaRequestId,
     onActiveOrderCtaSuccess,
+    aiReady,
   };
 }
