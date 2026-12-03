@@ -1,4 +1,4 @@
-export const PROMPT_VERSION = 'item-ai-review-v2';
+export const PROMPT_VERSION = 'item-ai-review-v3';
 
 export type AiReviewDecision = 'approve' | 'propose' | 'reject';
 
@@ -24,6 +24,8 @@ export interface AiReviewModelResult {
   issues: AiReviewIssue[];
   proposedTitle: string | null;
   proposedDescription: string | null;
+  /** Realistic price in the item's own currency when the AI flags the price; null when unsure. */
+  proposedPrice?: number | null;
   imageActions: AiImageAction[];
   alignmentScore?: number;
   rubric?: Record<string, unknown>;

@@ -8,6 +8,7 @@ import { isActivePersona } from '../users/persona.util';
 import { ItemAiReviewService } from './item-ai-review.service';
 import * as Q from './item-ai-review.queries';
 import { AcceptAiProposalDto } from './dto/item-ai-review.dto';
+import { buildAiProposalView } from './item-ai-proposal-view';
 
 @Injectable()
 export class ItemAiProposalService {
@@ -25,9 +26,15 @@ export class ItemAiProposalService {
     await this.assertBusinessOwnsItem(itemId);
     const data = await this.loadProposal(itemId);
     const review = data.item_ai_reviews?.[0] ?? null;
+    const currentPrice = data.items_by_pk?.price;
     return {
       item: data.items_by_pk,
-      proposal: review,
+      proposal: review
+        ? buildAiProposalView(
+            review,
+            currentPrice == null ? null : Number(currentPrice)
+          )
+        : null,
     };
   }
 
@@ -114,7 +121,7 @@ export class ItemAiProposalService {
     review: any,
     dto: AcceptAiProposalDto
   ): Promise<void> {
-    const _set: Record<string, string> = {};
+    const _set: Record<string, string | number> = {};
     if (dto.applyTitle !== false) {
       const name = (dto.title ?? review.proposed_title)?.trim();
       if (name) _set.name = name;
@@ -125,11 +132,33 @@ export class ItemAiProposalService {
       )?.trim();
       if (description) _set.description = description;
     }
+    const price = this.resolveAcceptedPrice(review, dto);
+    if (price != null) _set.price = price;
     if (!Object.keys(_set).length) return;
     await this.hasuraSystem.executeMutation(Q.UPDATE_ITEM_COPY, {
       id: itemId,
       _set,
     });
+  }
+
+  /** The price only changes when the seller explicitly asks for it. */
+  private resolveAcceptedPrice(
+    review: any,
+    dto: AcceptAiProposalDto
+  ): number | null {
+    if (dto.applyPrice !== true) return null;
+    const raw = dto.price ?? buildAiProposalView(review, null).proposed_price;
+    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) {
+      throw new HttpException(
+        {
+          success: false,
+          error: 'PRICE_REQUIRED',
+          message: 'A valid price is required to change the price',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    return raw;
   }
 
   private async markApproved(itemId: string): Promise<void> {

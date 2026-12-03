@@ -323,6 +323,7 @@ export const GET_AI_PROPOSAL_FOR_ITEM = `
       proposed_description
       rejection_fields
       rubric
+      raw_model_response
       created_at
       completed_at
     }

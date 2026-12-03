@@ -366,6 +366,7 @@ export class ItemAiReviewService {
       issues: [...qualityResult.issues, ...result.issues],
       proposedTitle: result.proposedTitle,
       proposedDescription: result.proposedDescription,
+      proposedPrice: result.proposedPrice ?? null,
     };
   }
 
