@@ -3669,6 +3669,7 @@
           "bodyAdditional": "{{name}} figure au catalogue sur l’emplacement choisi.",
           "bodyAdditionalWithLocation": "{{name}} figure au catalogue à {{locationName}}.",
           "atLocation": " à {{location}}",
+          "backToDashboard": "Retour au tableau de bord",
           "backToItems": "Retour aux articles",
           "viewItem": "Voir le produit",
           "openDetails": "Ouvrir la fiche produit",
