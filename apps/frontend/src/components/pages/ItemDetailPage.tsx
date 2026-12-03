@@ -94,6 +94,7 @@ import { ItemDetailAvailabilityCheck } from '../common/ItemDetailAvailabilityChe
 import { ItemDetailSocialProof } from '../common/ItemDetailSocialProof';
 import { ItemDetailTrustStrip } from '../common/ItemDetailTrustStrip';
 import { ImageLightboxTapZones } from '../common/ImageLightboxTapZones';
+import { ProductReelEntry } from '../common/ProductReelEntry';
 import { MobileMoneyOrderIcon } from '../common/MobileMoneyOrderIcon';
 import OrderRatingsDisplay from '../common/OrderRatingsDisplay';
 import PageShareMenu from '../common/PageShareMenu';
@@ -1192,11 +1193,13 @@ export default function ItemDetailPage() {
         <Grid size={{ xs: 12, md: 6 }}>
           <Card
             sx={{
+              position: 'relative',
               overflow: 'hidden',
               border: '1px solid',
               borderColor: 'divider',
             }}
           >
+            <ProductReelEntry inventoryItemId={id} productName={item.name} />
             {selectedImageUrl ? (
               <ButtonBase
                 onClick={() => setImageLightboxOpen(true)}

@@ -8871,7 +8871,9 @@
       "submit": "Envoyer le signalement",
       "blockMerchant": "Bloquer cette boutique"
     },
-    "viewProduct": "Voir le produit"
+    "viewProduct": "Voir le produit",
+    "watchProductReel": "Voir la vidéo",
+    "closeProductReel": "Fermer la vidéo"
   },
   "restockAlerts": {
     "bellOn": "Nous vous prévenons à son retour",

@@ -88,3 +88,26 @@ export async function setReelLike(reelId: string, liked: boolean): Promise<void>
     body: JSON.stringify({ liked }),
   });
 }
+
+/** Live reel a shopper can watch from a product page (GET /reels/product/:id). */
+export type ProductReel = {
+  id: string;
+  caption: string | null;
+  video_url: string;
+  thumbnail_url: string | null;
+  duration_ms: number | null;
+  width: number | null;
+  height: number | null;
+  business: { id: string; name: string };
+};
+
+export async function fetchProductReel(
+  inventoryItemId: string
+): Promise<ProductReel | null> {
+  const res = await apiRequest<{
+    success: boolean;
+    data?: { reel: ProductReel | null };
+  }>(`/reels/product/${encodeURIComponent(inventoryItemId)}`);
+  const reel = res.data?.reel;
+  return reel?.video_url ? reel : null;
+}
