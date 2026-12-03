@@ -1,11 +1,50 @@
-import React from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import React, { useState } from 'react';
+import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, Text } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '../../contexts/ThemeContext';
 import type { AiReadyCard as AiReadyCardModel } from '../../utils/aiReady/aiReadyCards';
 import type { AiReadyOutcome } from '../../hooks/business/useAiReadyCards';
+import {
+  AI_READY_PHOTO_ASPECT,
+  AI_READY_REEL_ASPECT,
+  aiReadyBeforeInsetSize,
+  aiReadyImageAreaHeight,
+  containedImageRect,
+} from '../../utils/aiReady/aiReadyImageLayout';
+
+
+function aspectFromLoadEvent(event: {
+  nativeEvent?: { source?: { width?: number; height?: number }; target?: { naturalWidth?: number; naturalHeight?: number } };
+  target?: { naturalWidth?: number; naturalHeight?: number };
+}): number | null {
+  const native = event.nativeEvent as
+    | {
+        source?: { width?: number; height?: number };
+        target?: { naturalWidth?: number; naturalHeight?: number };
+        currentTarget?: { naturalWidth?: number; naturalHeight?: number };
+        naturalWidth?: number;
+        naturalHeight?: number;
+        width?: number;
+        height?: number;
+      }
+    | undefined;
+  const candidates: Array<{ width?: number; height?: number; naturalWidth?: number; naturalHeight?: number } | undefined> = [
+    native?.source,
+    native?.target,
+    native?.currentTarget,
+    native,
+    event.target,
+  ];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    const width = Number(candidate.width ?? candidate.naturalWidth ?? 0);
+    const height = Number(candidate.height ?? candidate.naturalHeight ?? 0);
+    if (width > 0 && height > 0) return width / height;
+  }
+  return null;
+}
 
 export interface AiReadyCardProps {
   card: AiReadyCardModel;
@@ -16,9 +55,10 @@ export interface AiReadyCardProps {
   onOpen: () => void;
   onPrimary: () => void;
   onSecondary: () => void;
+  /** When set (carousel), every card uses the same image-area height so pages do not jump. */
+  imageAreaHeight?: number;
+  onImageAspect?: (aspect: number) => void;
 }
-
-const IMAGE_HEIGHT = 168;
 
 function doneCopy(
   outcome: AiReadyOutcome,
@@ -45,15 +85,58 @@ export function AiReadyCard({
   onOpen,
   onPrimary,
   onSecondary,
+  imageAreaHeight,
+  onImageAspect,
 }: AiReadyCardProps) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, shadows } = useTheme();
+  const { height: viewportHeight } = useWindowDimensions();
   const isReel = card.type === 'reel';
   const cardWidth = Number.isFinite(width)
     ? Math.max(0, width - spacing.md * 2)
-    : undefined;
+    : 0;
   const name = card.type === 'cleanup' ? card.itemName : card.title;
   const imageUri = card.type === 'cleanup' ? card.cleanedUrl : card.thumbnailUrl;
+  const fallbackAspect = isReel ? AI_READY_REEL_ASPECT : AI_READY_PHOTO_ASPECT;
+  const [aspect, setAspect] = useState<number | null>(null);
+  const onImageAspectRef = React.useRef(onImageAspect);
+  onImageAspectRef.current = onImageAspect;
+
+  React.useEffect(() => {
+    if (!imageUri) {
+      setAspect(null);
+      return undefined;
+    }
+    let cancelled = false;
+    const apply = (width: number, height: number) => {
+      if (cancelled || !(width > 0) || !(height > 0)) return;
+      const next = width / height;
+      setAspect(next);
+      onImageAspectRef.current?.(next);
+    };
+    try {
+      Image.getSize(imageUri, apply, () => undefined);
+    } catch {
+      // Jest's Image.getSize mock is not compatible with current RN; onLoad still applies.
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [imageUri]); // onImageAspect is read when the size arrives; do not retrigger on each parent render
+
+  const areaHeight =
+    imageAreaHeight ??
+    aiReadyImageAreaHeight({
+      cardWidth,
+      aspect: aspect ?? fallbackAspect,
+      viewportHeight,
+    });
+  const beforeSize = aiReadyBeforeInsetSize(areaHeight);
+  const photoRect = containedImageRect({
+    wrapWidth: cardWidth,
+    wrapHeight: areaHeight,
+    aspect: aspect ?? fallbackAspect,
+  });
 
   const title = isReel
     ? t('business.dashboard.aiReady.reel.title', 'Your reel is live')
@@ -102,13 +185,22 @@ export function AiReadyCard({
         accessibilityLabel={`${title}. ${subtitle}`}
         style={({ pressed }) => ({ opacity: pressed ? 0.96 : 1 })}
       >
-        <View style={[styles.imageWrap, { backgroundColor: colors.primaryTint }]}>
+        <View
+          testID={`ai-ready-photo-${card.id}`}
+          style={[styles.imageWrap, { height: areaHeight, backgroundColor: colors.primaryTint }]}
+        >
           {imageUri ? (
             <Image
               source={{ uri: imageUri }}
               style={styles.image}
-              resizeMode="cover"
+              resizeMode="contain"
               accessibilityIgnoresInvertColors
+              onLoad={(event) => {
+                const next = aspectFromLoadEvent(event);
+                if (next == null) return;
+                setAspect(next);
+                onImageAspectRef.current?.(next);
+              }}
             />
           ) : (
             <MaterialCommunityIcons
@@ -117,7 +209,7 @@ export function AiReadyCard({
               color={colors.primary.main}
             />
           )}
-          <View style={[styles.chip, { backgroundColor: colors.primary.main }]}>
+          <View style={[styles.chip, { backgroundColor: colors.primary.main, top: photoRect.y + 10, left: photoRect.x + 10 }]}>
             <MaterialCommunityIcons
               name={isReel ? 'movie-open-outline' : 'creation'}
               size={14}
@@ -136,7 +228,18 @@ export function AiReadyCard({
               </View>
             </View>
           ) : card.originalUrl ? (
-            <View style={[styles.before, { borderColor: colors.background.paper }]}>
+            <View
+              style={[
+                styles.before,
+                {
+                  borderColor: colors.background.paper,
+                  width: beforeSize,
+                  height: beforeSize,
+                  left: photoRect.x + 10,
+                  bottom: areaHeight - (photoRect.y + photoRect.height) + 10,
+                },
+              ]}
+            >
               <Image
                 source={{ uri: card.originalUrl }}
                 style={styles.beforeImage}
@@ -231,9 +334,10 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   imageWrap: {
-    height: IMAGE_HEIGHT,
+    width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   image: { width: '100%', height: '100%' },
   chip: {
@@ -265,8 +369,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 10,
     bottom: 10,
-    width: 64,
-    height: 64,
     borderRadius: 10,
     borderWidth: 2,
     overflow: 'hidden',

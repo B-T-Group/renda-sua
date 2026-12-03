@@ -12,6 +12,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AiReadyOutcome } from '../../hooks/useAiReadyCleanupCards';
 import type { AiReadyCleanupCard } from '../../utils/aiReadyCleanup';
+import { AI_READY_PHOTO_ASPECT, aiReadyBeforeInsetSize, containedImageRect } from '../../utils/aiReadyImageLayout';
 
 export interface AiReadyCleanupCardsProps {
   cards: AiReadyCleanupCard[];
@@ -22,6 +23,118 @@ export interface AiReadyCleanupCardsProps {
   onAccept: (card: AiReadyCleanupCard) => void;
   onReject: (card: AiReadyCleanupCard) => void;
 }
+
+
+const ReadyCleanupPhoto: React.FC<{
+  card: AiReadyCleanupCard;
+  chipLabel: string;
+  beforeLabel: string;
+}> = ({ card, chipLabel, beforeLabel }) => {
+  const wrapRef = React.useRef<HTMLDivElement>(null);
+  const [aspect, setAspect] = React.useState<number | null>(null);
+  const [areaHeight, setAreaHeight] = React.useState(200);
+  const ratio = aspect ?? AI_READY_PHOTO_ASPECT;
+  const beforeSize = aiReadyBeforeInsetSize(areaHeight);
+  const photoRect = containedImageRect({
+    wrapWidth: wrapRef.current?.clientWidth || 0,
+    wrapHeight: areaHeight,
+    aspect: ratio,
+  });
+
+  React.useLayoutEffect(() => {
+    const el = wrapRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') {
+      if (el) setAreaHeight(el.clientHeight || 200);
+      return undefined;
+    }
+    const update = () => setAreaHeight(el.clientHeight || 200);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ratio]);
+
+  return (
+    <Box
+      ref={wrapRef}
+      data-testid={`ai-ready-photo-${card.id}`} data-aspect={String(ratio)}
+      sx={{
+        position: 'relative',
+        width: '100%',
+        aspectRatio: `${ratio}`,
+        maxHeight: '70vh',
+        bgcolor: 'action.hover',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        overflow: 'hidden',
+      }}
+    >
+      <Box
+        component="img"
+        src={card.cleanedUrl}
+        alt=""
+        onLoad={(event: React.SyntheticEvent<HTMLImageElement>) => {
+          const image = event.currentTarget;
+          if (image.naturalWidth > 0 && image.naturalHeight > 0) {
+            setAspect(image.naturalWidth / image.naturalHeight);
+          }
+        }}
+        sx={{
+          width: '100%',
+          height: '100%',
+          objectFit: 'contain',
+          objectPosition: 'center',
+          display: 'block',
+        }}
+      />
+      <Chip
+        size="small"
+        color="primary"
+        icon={<AutoAwesomeIcon />}
+        label={chipLabel}
+        sx={{ position: 'absolute', top: photoRect.y + 10, left: photoRect.x + 10, fontWeight: 700 }}
+      />
+      {card.originalUrl ? (
+        <Box
+          sx={{
+            position: 'absolute',
+            left: photoRect.x + 10,
+            bottom: Math.max(10, areaHeight - (photoRect.y + photoRect.height) + 10),
+            width: beforeSize,
+            height: beforeSize,
+            borderRadius: 1.5,
+            border: '2px solid #fff',
+            overflow: 'hidden',
+          }}
+        >
+          <Box
+            component="img"
+            src={card.originalUrl}
+            alt=""
+            sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+          />
+          <Typography
+            component="span"
+            sx={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              bottom: 0,
+              textAlign: 'center',
+              fontSize: 10,
+              fontWeight: 700,
+              color: '#fff',
+              bgcolor: 'rgba(0,0,0,0.55)',
+            }}
+          >
+            {beforeLabel}
+          </Typography>
+        </Box>
+      ) : null}
+    </Box>
+  );
+};
 
 /**
  * Finished AI photo cleanups, shown at the top of the dashboard so the seller
@@ -64,6 +177,7 @@ const AiReadyCleanupCards: React.FC<AiReadyCleanupCardsProps> = ({
         sx={{
           display: 'grid',
           gap: 2,
+          alignItems: 'start',
           gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' },
         }}
       >
@@ -92,64 +206,11 @@ const AiReadyCleanupCards: React.FC<AiReadyCleanupCardsProps> = ({
                 onClick={() => onOpen(card)}
                 aria-label={`${title}. ${subtitle}`}
               >
-                <Box
-                  sx={{
-                    position: 'relative',
-                    height: 180,
-                    bgcolor: 'action.hover',
-                  }}
-                >
-                  <Box
-                    component="img"
-                    src={card.cleanedUrl}
-                    alt=""
-                    sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                  />
-                  <Chip
-                    size="small"
-                    color="primary"
-                    icon={<AutoAwesomeIcon />}
-                    label={t('business.dashboard.aiReady.cleanup.chip', 'AI photo')}
-                    sx={{ position: 'absolute', top: 10, left: 10, fontWeight: 700 }}
-                  />
-                  {card.originalUrl ? (
-                    <Box
-                      sx={{
-                        position: 'absolute',
-                        left: 10,
-                        bottom: 10,
-                        width: 64,
-                        height: 64,
-                        borderRadius: 1.5,
-                        border: '2px solid #fff',
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <Box
-                        component="img"
-                        src={card.originalUrl}
-                        alt=""
-                        sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                      />
-                      <Typography
-                        component="span"
-                        sx={{
-                          position: 'absolute',
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          textAlign: 'center',
-                          fontSize: 10,
-                          fontWeight: 700,
-                          color: '#fff',
-                          bgcolor: 'rgba(0,0,0,0.55)',
-                        }}
-                      >
-                        {t('business.dashboard.aiReady.cleanup.before', 'Before')}
-                      </Typography>
-                    </Box>
-                  ) : null}
-                </Box>
+                <ReadyCleanupPhoto
+                  card={card}
+                  chipLabel={t('business.dashboard.aiReady.cleanup.chip', 'AI photo')}
+                  beforeLabel={t('business.dashboard.aiReady.cleanup.before', 'Before')}
+                />
                 <Box sx={{ px: 2, pt: 1.5 }}>
                   <Typography variant="subtitle1" fontWeight={700} noWrap>
                     {title}

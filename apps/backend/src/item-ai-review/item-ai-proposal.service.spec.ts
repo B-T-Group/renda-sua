@@ -48,15 +48,55 @@ describe('buildAiProposalView', () => {
 
   it('drops unusable or unchanged suggested prices', () => {
     const issues = [{ field: 'price', code: 'P', message: 'm' }];
-    for (const proposedPrice of [0, -3, 'abc', null, 1]) {
+    for (const proposedPrice of [0, -3, 'abc', null, 1, Infinity]) {
       const view = buildAiProposalView(review({ issues, proposedPrice }), 1);
       expect(view.price_review.suggested_price).toBeNull();
     }
   });
+
+  it('keeps a numeric string and a rubric-only suggestion', () => {
+    const issues = [{ field: 'price', code: 'P', message: 'm' }];
+    const fromString = buildAiProposalView(
+      review({ issues, proposedPrice: '12.50' }),
+      1
+    );
+    expect(fromString.price_review.suggested_price).toBe(12.5);
+
+    const fromRubric = buildAiProposalView(
+      review({ issues: [], proposedPrice: 12 }, { priceOk: false }),
+      1
+    );
+    expect(fromRubric.price_review).toEqual({
+      flagged: true,
+      message: null,
+      suggested_price: 12,
+    });
+  });
+
+  it('drops issue rows that are not objects or have no field', () => {
+    const view = buildAiProposalView(
+      review({
+        issues: [
+          null,
+          'x',
+          { code: 'P', message: 'm' },
+          { field: 'title', code: 'T', message: 'ok' },
+        ],
+        proposedPrice: 12,
+      }),
+      1
+    );
+    expect(view.issues).toEqual([{ field: 'title', code: 'T', message: 'ok' }]);
+    expect(view.price_review.flagged).toBe(false);
+    expect(view.proposed_price).toBe(12);
+  });
 });
 
 describe('ItemAiProposalService accept price', () => {
-  function build(raw: Record<string, unknown> = {}) {
+  function build(
+    raw: Record<string, unknown> = {},
+    item: Record<string, unknown> = {}
+  ) {
     const executeMutation = jest.fn().mockResolvedValue({});
     const hasuraSystem = {
       executeMutation,
@@ -66,6 +106,7 @@ describe('ItemAiProposalService accept price', () => {
           business_id: 'b1',
           moderation_status: 'proposal_pending',
           price: 1,
+          ...item,
         },
         item_ai_reviews: [review(raw)],
       }),
@@ -127,5 +168,68 @@ describe('ItemAiProposalService accept price', () => {
     await expect(
       service.acceptProposal('item-1', { ...base, applyPrice: true })
     ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('rejects a non-positive or non-finite price and does not write', async () => {
+    for (const price of [0, -1, Infinity, Number.NaN]) {
+      const { service, copyUpdate } = build({ proposedPrice: 12 });
+      await expect(
+        service.acceptProposal('item-1', { ...base, applyPrice: true, price })
+      ).rejects.toMatchObject({ status: 400 });
+      expect(copyUpdate()).toBeUndefined();
+    }
+  });
+
+  it('does not rewrite stock when the accepted price already matches', async () => {
+    const { service, copyUpdate, syncUpdate } = build({ proposedPrice: 12 });
+    await service.acceptProposal('item-1', {
+      ...base,
+      applyPrice: true,
+      price: 1,
+    });
+    expect(copyUpdate()[1]._set).toEqual({ price: 1 });
+    expect(syncUpdate()).toBeUndefined();
+  });
+
+  it('syncs stock when the stored price is a numeric string', async () => {
+    const { service, syncUpdate } = build(
+      { proposedPrice: 12 },
+      { price: '1.50' }
+    );
+    await service.acceptProposal('item-1', {
+      ...base,
+      applyPrice: true,
+      price: 9,
+    });
+    expect(syncUpdate()[1]).toEqual({
+      itemId: 'item-1',
+      oldPrice: 1.5,
+      newPrice: 9,
+    });
+  });
+
+  it('refuses another business and a closed proposal before writing', async () => {
+    const foreign = build({ proposedPrice: 12 }, { business_id: 'other' });
+    await expect(
+      foreign.service.acceptProposal('item-1', {
+        ...base,
+        applyPrice: true,
+        price: 20,
+      })
+    ).rejects.toMatchObject({ status: 403 });
+    expect(foreign.copyUpdate()).toBeUndefined();
+
+    const closed = build(
+      { proposedPrice: 12 },
+      { moderation_status: 'approved' }
+    );
+    await expect(
+      closed.service.acceptProposal('item-1', {
+        ...base,
+        applyPrice: true,
+        price: 20,
+      })
+    ).rejects.toMatchObject({ status: 400 });
+    expect(closed.copyUpdate()).toBeUndefined();
   });
 });

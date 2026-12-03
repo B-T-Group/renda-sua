@@ -179,6 +179,96 @@ describe('SessionAuthContext', () => {
     );
   });
 
+  it('retries cookie refresh after a transient failure', async () => {
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          access_token: 'stale',
+          id_token: encodeJwt({ sub: 'auth0|pwless' }),
+          token_type: 'Bearer',
+          expires_in: -1,
+        }),
+      })
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          access_token: 'fresh',
+          id_token: encodeJwt({ sub: 'auth0|pwless' }),
+          token_type: 'Bearer',
+          expires_in: 3600,
+        }),
+      });
+
+    const { result } = renderHook(() => useSessionAuth(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.isSessionReady).toBe(true);
+    });
+
+    await act(async () => {
+      await expect(result.current.getAccessToken()).resolves.toBeNull();
+    });
+    await act(async () => {
+      await expect(result.current.getAccessToken()).resolves.toBe('fresh');
+    });
+    expect(result.current.isAuthenticated).toBe(true);
+  });
+
+  it('keeps a live passwordless session when a forced refresh fails', async () => {
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          access_token: 'at',
+          id_token: encodeJwt({ sub: 'auth0|pwless' }),
+          token_type: 'Bearer',
+          expires_in: 3600,
+        }),
+      })
+      .mockRejectedValueOnce(new Error('network'));
+
+    const { result } = renderHook(() => useSessionAuth(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.isAuthenticated).toBe(true);
+    });
+
+    await act(async () => {
+      await expect(
+        result.current.getAccessToken({ force: true })
+      ).resolves.toBe('at');
+    });
+    expect(result.current.user?.sub).toBe('auth0|pwless');
+  });
+
+  it('stops cookie refresh after the session is rejected', async () => {
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          access_token: 'stale',
+          id_token: encodeJwt({ sub: 'auth0|pwless' }),
+          token_type: 'Bearer',
+          expires_in: -1,
+        }),
+      })
+      .mockResolvedValue({ ok: false, status: 401 });
+
+    const { result } = renderHook(() => useSessionAuth(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.isSessionReady).toBe(true);
+    });
+
+    await act(async () => {
+      await expect(result.current.getAccessToken()).resolves.toBeNull();
+    });
+    const calls = (global.fetch as jest.Mock).mock.calls.length;
+    await act(async () => {
+      await expect(result.current.getAccessToken()).resolves.toBeNull();
+    });
+    expect((global.fetch as jest.Mock).mock.calls.length).toBe(calls);
+  });
+
   it('does not re-hit cookie refresh for anonymous getAccessToken after hydrate', async () => {
     (global.fetch as jest.Mock).mockResolvedValue({
       ok: false,
