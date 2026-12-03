@@ -292,6 +292,30 @@ export const UPDATE_ITEM_COPY = `
   }
 `;
 
+/**
+ * Keeps the stock rows that mirror the item's catalog price in step with it.
+ * Only rows still at the old price are touched (per-location prices the seller
+ * set on purpose, and variant overrides, are left alone).
+ */
+export const SYNC_INVENTORY_PRICE_FOR_ITEM = `
+  mutation SyncInventoryPriceForItem(
+    $itemId: uuid!
+    $oldPrice: numeric!
+    $newPrice: numeric!
+  ) {
+    update_business_inventory(
+      where: {
+        item_id: { _eq: $itemId }
+        item_variant_id: { _is_null: true }
+        selling_price: { _eq: $oldPrice }
+      }
+      _set: { selling_price: $newPrice }
+    ) {
+      affected_rows
+    }
+  }
+`;
+
 export const GET_AI_PROPOSAL_FOR_ITEM = `
   query GetAiProposalForItem($itemId: uuid!) {
     items_by_pk(id: $itemId) {

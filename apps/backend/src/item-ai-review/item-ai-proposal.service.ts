@@ -48,7 +48,7 @@ export class ItemAiProposalService {
     if (!review) {
       throw new HttpException('No AI proposal found', HttpStatus.NOT_FOUND);
     }
-    await this.applyAcceptedCopy(item.id, review, dto);
+    await this.applyAcceptedCopy(item, review, dto);
     await this.activationValidation.assertItemCanActivateAsSystem(itemId);
     await this.markApproved(itemId);
     await this.merchantLifecycleService.recompute(
@@ -117,7 +117,7 @@ export class ItemAiProposalService {
   }
 
   private async applyAcceptedCopy(
-    itemId: string,
+    item: { id: string; price?: number | string | null },
     review: any,
     dto: AcceptAiProposalDto
   ): Promise<void> {
@@ -136,8 +136,25 @@ export class ItemAiProposalService {
     if (price != null) _set.price = price;
     if (!Object.keys(_set).length) return;
     await this.hasuraSystem.executeMutation(Q.UPDATE_ITEM_COPY, {
-      id: itemId,
+      id: item.id,
       _set,
+    });
+    if (price != null) await this.syncInventoryPrice(item, price);
+  }
+
+  /** The catalog shows the stock rows' selling price, so keep those that mirrored the old price in step. */
+  private async syncInventoryPrice(
+    item: { id: string; price?: number | string | null },
+    newPrice: number
+  ): Promise<void> {
+    const oldPrice = item.price == null ? null : Number(item.price);
+    if (oldPrice == null || !Number.isFinite(oldPrice) || oldPrice === newPrice) {
+      return;
+    }
+    await this.hasuraSystem.executeMutation(Q.SYNC_INVENTORY_PRICE_FOR_ITEM, {
+      itemId: item.id,
+      oldPrice,
+      newPrice,
     });
   }
 

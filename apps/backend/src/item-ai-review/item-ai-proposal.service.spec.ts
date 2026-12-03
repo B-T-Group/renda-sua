@@ -84,7 +84,11 @@ describe('ItemAiProposalService accept price', () => {
     );
     const copyUpdate = () =>
       executeMutation.mock.calls.find((c) => c[0].includes('UpdateItemCopy'));
-    return { service, copyUpdate };
+    const syncUpdate = () =>
+      executeMutation.mock.calls.find((c) =>
+        c[0].includes('SyncInventoryPriceForItem')
+      );
+    return { service, copyUpdate, syncUpdate };
   }
   const base = { applyTitle: false, applyDescription: false };
 
@@ -98,6 +102,18 @@ describe('ItemAiProposalService accept price', () => {
     const { service, copyUpdate } = build({ proposedPrice: 12 });
     await service.acceptProposal('item-1', { ...base, applyPrice: true, price: 20 });
     expect(copyUpdate()[1]._set).toEqual({ price: 20 });
+  });
+
+  it('moves stock rows that mirrored the old price to the new price', async () => {
+    const { service, syncUpdate } = build({ proposedPrice: 12 });
+    await service.acceptProposal('item-1', { ...base, applyPrice: true, price: 20 });
+    expect(syncUpdate()[1]).toEqual({ itemId: 'item-1', oldPrice: 1, newPrice: 20 });
+  });
+
+  it('does not touch stock rows when the price is kept', async () => {
+    const { service, syncUpdate } = build({ proposedPrice: 12 });
+    await service.acceptProposal('item-1', base);
+    expect(syncUpdate()).toBeUndefined();
   });
 
   it('applies the AI suggested price when none is sent', async () => {
