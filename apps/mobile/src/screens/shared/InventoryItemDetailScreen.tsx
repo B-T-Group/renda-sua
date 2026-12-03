@@ -23,6 +23,10 @@ import { useRestockBellToggle } from '../../hooks/useRestockBellToggle';
 import { useRestockItemAlert } from '../../hooks/useRestockItemAlert';
 import { useSimilarInStockItems } from '../../hooks/useSimilarInStockItems';
 import { trackRestockEvent } from '../../utils/restockAnalytics';
+import { ProductReelBadge } from '../../components/reels/ProductReelBadge';
+import { ProductReelPlayerModal } from '../../components/reels/ProductReelPlayerModal';
+import { useProductReel } from '../../hooks/useProductReel';
+import { isExpoVideoAvailable } from '../../utils/expoVideoAvailability';
 import { InventoryItemDetailImageGallery } from '../../components/browse/InventoryItemDetailImageGallery';
 import { DetailVariantCarousel } from '../../components/browse/DetailVariantCarousel';
 import { InventoryItemDetailProductInfo } from '../../components/browse/InventoryItemDetailProductInfo';
@@ -125,6 +129,9 @@ function InventoryItemDetailScreen() {
   const { item, loading, error, refetch } = useInventoryItemDetail(inventoryItemId, {
     withAuth: auth.isAuthenticated,
   });
+  const reelsOn = flags.reels_enabled === true && isExpoVideoAvailable();
+  const productReel = useProductReel(inventoryItemId, reelsOn);
+  const [reelOpen, setReelOpen] = useState(false);
   const [snack, setSnack] = useState<string | null>(null);
   const [likedOverride, setLikedOverride] = useState<boolean | null>(null);
   const [interestOpen, setInterestOpen] = useState(false);
@@ -763,7 +770,20 @@ function InventoryItemDetailScreen() {
           images={imgs}
           emptyLabel={t('public.items.noImage', 'Photo')}
           itemName={item.item.name}
+          heroOverlay={
+            productReel ? (
+              <ProductReelBadge onPress={() => setReelOpen(true)} />
+            ) : undefined
+          }
         />
+        {productReel ? (
+          <ProductReelPlayerModal
+            reel={productReel}
+            productName={item.item.name}
+            visible={reelOpen}
+            onClose={() => setReelOpen(false)}
+          />
+        ) : null}
 
         <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>
           {variants.length > 1 ? (

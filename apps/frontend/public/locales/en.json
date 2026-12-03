@@ -7053,6 +7053,8 @@
     "details": "Details",
     "viewProduct": "View product",
     "viewImage": "View image",
+    "watchReel": "Watch reel",
+    "closeReel": "Close reel",
     "imageThumbnail": "View image {{index}}",
     "imageCount": "Image {{current}} of {{total}}",
     "dimensions": "Dimensions",

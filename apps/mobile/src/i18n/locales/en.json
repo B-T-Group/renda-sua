@@ -8862,7 +8862,9 @@
       "submit": "Submit report",
       "blockMerchant": "Block this store"
     },
-    "viewProduct": "View product"
+    "viewProduct": "View product",
+    "watchProductReel": "Watch reel",
+    "closeProductReel": "Close reel"
   },
   "restockAlerts": {
     "bellOn": "We'll tell you when it's back",
