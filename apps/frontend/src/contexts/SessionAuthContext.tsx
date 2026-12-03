@@ -64,6 +64,18 @@ function decodeJwtPayload(token: string): JwtPayload | null {
 
 type RefreshBackendOpts = { force?: boolean; persona?: string | null };
 
+type PasswordlessTokens = {
+  access_token: string;
+  id_token?: string;
+  token_type: string;
+  expires_in: number;
+};
+
+type RefreshOutcome =
+  | { status: 'ok'; tokens: PasswordlessTokens }
+  | { status: 'unauthorized' }
+  | { status: 'failed' };
+
 function buildRefreshBodyJson(opts?: RefreshBackendOpts): string | undefined {
   const stored = readStoredActivePersonaSlug();
   const persona =
@@ -106,33 +118,26 @@ async function fetchRefresh(
   throw new Error('Failed to refresh token');
 }
 
-const inflightRefreshes = new Map<
-  string,
-  Promise<{
-    access_token: string;
-    id_token?: string;
-    token_type: string;
-    expires_in: number;
-  } | null>
->();
+const inflightRefreshes = new Map<string, Promise<RefreshOutcome>>();
 
-async function refreshWithBackend(opts?: RefreshBackendOpts) {
+async function refreshWithBackend(
+  opts?: RefreshBackendOpts
+): Promise<RefreshOutcome> {
   const bodyJson = buildRefreshBodyJson(opts);
   try {
     const res = await fetchRefresh(false, bodyJson);
-    if (!res) return null;
-    return (await res.json()) as {
-      access_token: string;
-      id_token?: string;
-      token_type: string;
-      expires_in: number;
-    };
+    if (!res) return { status: 'unauthorized' };
+    const tokens = (await res.json()) as PasswordlessTokens;
+    if (!tokens?.access_token) return { status: 'failed' };
+    return { status: 'ok', tokens };
   } catch {
-    return null;
+    return { status: 'failed' };
   }
 }
 
-function refreshSessionOnce(opts?: RefreshBackendOpts) {
+function refreshSessionOnce(
+  opts?: RefreshBackendOpts
+): Promise<RefreshOutcome> {
   const key = refreshInflightKey(opts);
   let inflight = inflightRefreshes.get(key);
   if (!inflight) {
@@ -142,6 +147,47 @@ function refreshSessionOnce(opts?: RefreshBackendOpts) {
     inflightRefreshes.set(key, inflight);
   }
   return inflight;
+}
+
+function tokenStillUsable(
+  token: string | null,
+  expiresAtMs: number
+): string | null {
+  if (token && expiresAtMs > Date.now()) return token;
+  return null;
+}
+
+function skipAnonymousRefresh(
+  noSession: boolean,
+  token: string | null,
+  forced: boolean,
+  refresh: boolean | undefined
+): boolean {
+  return noSession && !token && !forced && refresh !== true;
+}
+
+async function settlePasswordlessRefresh(
+  token: string | null,
+  expiresAtMs: number,
+  noSession: { current: boolean },
+  options: { force?: boolean; persona?: string | null } | undefined,
+  apply: (tokens: PasswordlessTokens) => void,
+  clear: () => void
+): Promise<string | null> {
+  const outcome = await refreshSessionOnce({
+    force: options?.force,
+    persona: options?.persona,
+  });
+  if (outcome.status === 'unauthorized') {
+    clear();
+    noSession.current = true;
+    return null;
+  }
+  if (outcome.status === 'failed') {
+    return tokenStillUsable(token, expiresAtMs);
+  }
+  apply(outcome.tokens);
+  return outcome.tokens.access_token;
 }
 
 export const SessionAuthProvider: React.FC<{ children: ReactNode }> = ({
@@ -156,35 +202,31 @@ export const SessionAuthProvider: React.FC<{ children: ReactNode }> = ({
   const [isSessionReady, setIsSessionReady] = useState(false);
   const passwordlessAccessTokenRef = useRef<string | null>(null);
   const passwordlessExpiresAtMsRef = useRef(0);
-  /** After the mount cookie hydrate finishes, skip anonymous /refresh spam. */
-  const cookieHydratedRef = useRef(false);
+  /**
+   * Set only after the cookie session is rejected (401).
+   * A network failure must not latch this, or the tab cannot recover.
+   */
+  const noSessionRef = useRef(false);
 
-  const applyPasswordlessTokens = useCallback(
-    (data: {
-      access_token: string;
-      id_token?: string;
-      token_type: string;
-      expires_in: number;
-    }) => {
-      const expiresAtMs = Date.now() + (data.expires_in || 0) * 1000;
-      passwordlessAccessTokenRef.current = data.access_token;
-      passwordlessExpiresAtMsRef.current = expiresAtMs;
-      setPasswordlessAccessToken(data.access_token);
-      setPasswordlessIdToken(data.id_token || null);
-      setPasswordlessExpiresAtMs(expiresAtMs);
-    },
-    []
-  );
+  const applyPasswordlessTokens = useCallback((data: PasswordlessTokens) => {
+    const expiresAtMs = Date.now() + (data.expires_in || 0) * 1000;
+    noSessionRef.current = false;
+    passwordlessAccessTokenRef.current = data.access_token;
+    passwordlessExpiresAtMsRef.current = expiresAtMs;
+    setPasswordlessAccessToken(data.access_token);
+    setPasswordlessIdToken(data.id_token || null);
+    setPasswordlessExpiresAtMs(expiresAtMs);
+  }, []);
 
   // Hydrate session from cookie on mount
   useEffect(() => {
     let isMounted = true;
 
     const hydrateSession = async () => {
-      const refreshed = await refreshSessionOnce();
+      const outcome = await refreshSessionOnce();
       if (!isMounted) return;
-      if (refreshed) applyPasswordlessTokens(refreshed);
-      cookieHydratedRef.current = true;
+      if (outcome.status === 'ok') applyPasswordlessTokens(outcome.tokens);
+      else if (outcome.status === 'unauthorized') noSessionRef.current = true;
       setIsSessionReady(true);
     };
 
@@ -274,28 +316,25 @@ export const SessionAuthProvider: React.FC<{ children: ReactNode }> = ({
         return token;
       }
       if (options?.refresh === false) return null;
-      // Guests: one mount hydrate is enough. Do not keep POSTing /refresh on
-      // every getAccessToken() unless the caller asks (refresh/force/persona).
+      // A 401 means there is no cookie. A network/5xx failure must not latch.
       if (
-        cookieHydratedRef.current &&
-        !token &&
-        !needsForcedRefresh &&
-        options?.refresh !== true
+        skipAnonymousRefresh(
+          noSessionRef.current,
+          token,
+          needsForcedRefresh,
+          options?.refresh
+        )
       ) {
         return null;
       }
-
-      const refreshed = await refreshSessionOnce({
-        force: options?.force,
-        persona: options?.persona,
-      });
-      if (!refreshed) {
-        clearPasswordlessSession();
-        return null;
-      }
-
-      applyPasswordlessTokens(refreshed);
-      return refreshed.access_token;
+      return settlePasswordlessRefresh(
+        token,
+        expiresAtMs,
+        noSessionRef,
+        options,
+        applyPasswordlessTokens,
+        clearPasswordlessSession
+      );
     },
     [
       auth0.isAuthenticated,
@@ -309,6 +348,7 @@ export const SessionAuthProvider: React.FC<{ children: ReactNode }> = ({
     // Chat history must not outlive the session in this tab (it can hold order/address data).
     clearAssistantChatStorage();
     clearPasswordlessSession();
+    noSessionRef.current = true;
     // Call backend logout to clear session cookie
     try {
       await fetch(`${environment.apiUrl}/auth/login/logout`, {
