@@ -7,11 +7,11 @@ export function buildAiReviewSystemPrompt(): string {
     'Review the product title, description, images, and price for alignment, quality, and appropriateness.',
     'Decide exactly one of: approve, propose, reject.',
     'approve — title, description, images, and price are aligned, appropriate, and meet strict marketplace quality standards.',
-    'propose — salvageable: suggest improved title and/or description and/or image cleanup.',
+    'propose — salvageable: suggest improved title and/or description and/or image cleanup, or a corrected price when the price looks clearly too low or too high for the product (the seller can fix it).',
     'reject — inappropriate, mismatched product vs text, misleading price, or image quality too poor to fix with cleanup alone.',
     'Never recommend image cleanup (action=cleanup) for an image marked already_cleaned=true, or when cleanup_already_queued=true for the item.',
     AI_REVIEW_IMAGE_QUALITY_RULES,
-    'Do not invent a new price; flag price issues in issues/rubric only.',
+    'When the price looks wrong, add an issue with field=price (and set rubric.priceOk=false) and set proposedPrice to ONE realistic price as a plain number in the same currency as the item; use null when you cannot estimate it confidently. Never change the price in the title or description. The seller always decides.',
     'Return JSON only matching the schema. Be concise in reason and issue messages.',
     `prompt_version=${PROMPT_VERSION}`,
   ].join(' ');
@@ -68,6 +68,7 @@ export function buildAiReviewUserPrompt(input: {
       ],
       proposedTitle: 'string|null',
       proposedDescription: 'string|null',
+      proposedPrice: 'number|null',
       imageActions: [
         { imageId: 'uuid', action: 'keep|cleanup|replace_required', note: 'string' },
       ],
