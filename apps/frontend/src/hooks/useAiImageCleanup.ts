@@ -40,7 +40,12 @@ export interface AiImageCleanupPendingJob {
   results?: Array<{
     id: string;
     status: string;
+    kind?: string | null;
     rental_item_image_id?: string | null;
+    original_image_url?: string | null;
+    cleaned_image_url?: string | null;
+    created_at?: string | null;
+    completed_at?: string | null;
   }>;
 }
 

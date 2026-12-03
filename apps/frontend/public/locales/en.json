@@ -3143,6 +3143,22 @@
       "setupNotice": "Sign the merchant agreement to go live and start accepting orders."
     },
     "dashboard": {
+      "aiReady": {
+        "sectionTitle": "Ready for you",
+        "sectionA11y": "Ready for you, {{count}}",
+        "error": "Something went wrong. Try again.",
+        "cleanup": {
+          "chip": "AI photo",
+          "before": "Before",
+          "title": "Your photo just got a glow-up",
+          "subtitle": "Click to compare before and after.",
+          "subtitleNamed": "Click to compare “{{name}}” before and after.",
+          "accept": "Accept",
+          "reject": "Keep original",
+          "accepted": "Photo updated",
+          "rejected": "Kept your original photo"
+        }
+      },
       "rentalRequests": {
         "sectionTitle": "Rental requests",
         "sectionA11y": "Rental requests, {{count}}",

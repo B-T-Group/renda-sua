@@ -2816,6 +2816,22 @@
       "setupNotice": "Signez le contrat marchand pour être en ligne et commencer à accepter des commandes."
     },
     "dashboard": {
+      "aiReady": {
+        "sectionTitle": "Prêt pour vous",
+        "sectionA11y": "Prêt pour vous, {{count}}",
+        "error": "Une erreur s’est produite. Réessayez.",
+        "cleanup": {
+          "chip": "Photo IA",
+          "before": "Avant",
+          "title": "Votre photo vient de faire peau neuve",
+          "subtitle": "Cliquez pour comparer l’avant et l’après.",
+          "subtitleNamed": "Cliquez pour comparer « {{name}} » avant et après.",
+          "accept": "Accepter",
+          "reject": "Garder l’original",
+          "accepted": "Photo mise à jour",
+          "rejected": "Photo d’origine conservée"
+        }
+      },
       "rentalRequests": {
         "sectionTitle": "Demandes de location",
         "sectionA11y": "Demandes de location, {{count}}",
