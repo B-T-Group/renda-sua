@@ -16,6 +16,7 @@ import type { AssistantRentalTurn } from './assistant-rental.service';
 import type {
   AssistantCard,
   AssistantChatInput,
+  AssistantListMeta,
   AssistantLocale,
   AssistantRentalMeta,
   AssistantReply,
@@ -113,6 +114,7 @@ export class AssistantService implements OnModuleInit {
     let groundedAdmin = false;
     let cards: AssistantCard[] = [];
     let rentalMeta: AssistantRentalMeta | undefined;
+    let listMeta: AssistantListMeta | undefined;
     const toolsUsed = new Set<string>();
     const maxLoops = Math.max(1, settings?.maxToolIterations || 5);
     const toolConfig = await this.tools.buildToolConfig(input.identity, input.channel);
@@ -162,7 +164,16 @@ export class AssistantService implements OnModuleInit {
           usedKnowledge = true;
           continue;
         }
-        const reply = this.finalize(result.text, handoff, input.channel, locale, cards, rentalMeta, rentalOn);
+        const reply = this.finalize(
+          result.text,
+          handoff,
+          input.channel,
+          locale,
+          cards,
+          rentalMeta,
+          rentalOn,
+          listMeta
+        );
         this.emitMessageClassified(input, locale, toolsUsed, handoff);
         return reply;
       }
@@ -184,10 +195,11 @@ export class AssistantService implements OnModuleInit {
       handoff ||= executed.handoff;
       cards = collectCards([cards, executed.cards]);
       if (executed.rental) rentalMeta = executed.rental;
+      if (executed.listMeta) listMeta = executed.listMeta;
       messages.push({ role: 'user', content: executed.content });
     }
     this.emitMessageClassified(input, locale, toolsUsed, handoff);
-    return this.fallback(input.channel, locale, false, handoff, cards);
+    return this.fallback(input.channel, locale, false, handoff, cards, listMeta);
   }
 
   /**
@@ -408,6 +420,7 @@ export class AssistantService implements OnModuleInit {
     usedStaticKnowledge: boolean;
     cards: AssistantCard[];
     rental?: AssistantRentalMeta;
+    listMeta?: AssistantListMeta;
   }> {
     const content: ContentBlock[] = [];
     const cards: AssistantCard[] = [];
@@ -415,6 +428,7 @@ export class AssistantService implements OnModuleInit {
     let usedKnowledge = false;
     let usedStaticKnowledge = false;
     let rental: AssistantRentalMeta | undefined;
+    let listMeta: AssistantListMeta | undefined;
     for (const use of uses) {
       if (signal?.aborted) break;
       const result = await this.tools.executeTool({
@@ -425,6 +439,7 @@ export class AssistantService implements OnModuleInit {
         turn,
       });
       if (result.rental) rental = mergeRentalMeta(rental, result.rental);
+      if (result.listMeta) listMeta = result.listMeta;
       if (this.tools.isMarketCatalogTool(use.name)) usedKnowledge = true;
       if (use.name === 'get_knowledge') usedStaticKnowledge = true;
       handoff ||= !!result.handoff;
@@ -437,7 +452,15 @@ export class AssistantService implements OnModuleInit {
         },
       });
     }
-    return { content, handoff, usedKnowledge, usedStaticKnowledge, cards, rental };
+    return {
+      content,
+      handoff,
+      usedKnowledge,
+      usedStaticKnowledge,
+      cards,
+      rental,
+      listMeta,
+    };
   }
 
   private toMessages(
@@ -552,7 +575,8 @@ Never include chain-of-thought, scratchpads, or tags such as <thinking>, <reason
     locale: AssistantLocale,
     cards: AssistantCard[],
     rental?: AssistantRentalMeta,
-    rentalIntent = false
+    rentalIntent = false,
+    listMeta?: AssistantListMeta
   ): AssistantReply {
     const beside = replyBesideCards(text, channel, cards, locale);
     const rentalCardCount = cards.filter((card) => card.kind === 'rental' || card.rental).length;
@@ -562,7 +586,7 @@ Never include chain-of-thought, scratchpads, or tags such as <thinking>, <reason
       if (channel === 'whatsapp') {
         return { reply: '', handoff, locale, silent: true };
       }
-      return this.fallback(channel, locale, false, handoff, cards);
+      return this.fallback(channel, locale, false, handoff, cards, listMeta);
     }
     return {
       reply: this.cap(cleaned, channel),
@@ -571,6 +595,7 @@ Never include chain-of-thought, scratchpads, or tags such as <thinking>, <reason
       silent: false,
       cards: channel === 'app' && cards.length ? cards : undefined,
       rental: channel === 'app' ? rental : undefined,
+      listMeta: channel === 'app' ? listMeta : undefined,
     };
   }
 
@@ -583,7 +608,8 @@ Never include chain-of-thought, scratchpads, or tags such as <thinking>, <reason
     locale: AssistantLocale,
     isTechnical: boolean,
     handoff = true,
-    cards: AssistantCard[] = []
+    cards: AssistantCard[] = [],
+    listMeta?: AssistantListMeta
   ): AssistantReply {
     if (channel === 'whatsapp') {
       return { reply: '', handoff, locale, silent: true };
@@ -597,6 +623,7 @@ Never include chain-of-thought, scratchpads, or tags such as <thinking>, <reason
       locale,
       silent: false,
       cards: cards.length ? cards : undefined,
+      listMeta,
     };
   }
 
@@ -647,20 +674,32 @@ function audienceRules(identity: AssistantChatInput['identity']): string {
     return 'This person is a location delegate. Do not list orders. Tell them to open Delegate orders in the app.';
   }
   const persona = identity.accountType || 'account';
-  const admin = identity.canAccessPlatformStats
-    ? ' They also have platform admin analytics tools.'
+  const adminBits = [
+    identity.canAccessPlatformStats ? 'platform admin analytics tools' : '',
+    identity.canAccessUsersRead ? 'admin user directory search' : '',
+  ].filter(Boolean);
+  const admin = adminBits.length
+    ? ` They also have ${adminBits.join(' and ')}.`
     : '';
   return `Active persona: ${persona}.${admin} Use only the tools registered for this session.`;
 }
 
 function adminStatsRules(identity: AssistantChatInput['identity']): string {
-  if (!identity.canAccessPlatformStats) return '';
-  return `Platform admin analytics (only when these tools are registered):
+  const parts: string[] = [];
+  if (identity.canAccessPlatformStats) {
+    parts.push(`Platform admin analytics (only when these tools are registered):
 When they ask how many merchants, businesses, sellers, stores, clients, or agents we have (headcount / totals), call get_admin_growth_summary with period all_time and report currentTotals (businesses = merchants/sellers/stores). Never say those counts are unavailable and never request human support for them when the tool returns data.
 When they ask how many new ones in a recent period, call get_admin_growth_summary (period last_7_days / last_30_days / last_90_days / all_time; optional country_code).
 When they ask which agent has the most referrals or most deliveries, call get_admin_top_agents (metric business_referrals or deliveries).
 When they ask about order volume, completion/cancellation, GMV, payouts, or top stores, call get_admin_platform_metrics.
-Use get_admin_markets when they need a country filter list. Answer only from tool results — never invent counts.`;
+Use get_admin_markets when they need a country filter list. Answer only from tool results — never invent counts.`);
+  }
+  if (identity.canAccessUsersRead) {
+    parts.push(`Admin user directory (only when list_admin_users is registered):
+When they ask for recent users, or to find/search users by name, email, or phone, call list_admin_users (optional query, page, limit, account_type).
+Always mention showing page size of total when hasMore is true, and suggest asking for the next page or a higher limit. Do not invent users — answer only from tool results. Prefer the in-app user cards for identity; keep the reply short.`);
+  }
+  return parts.join('\n');
 }
 
 function adminHeadcountNudge(content: string): string {

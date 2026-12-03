@@ -6,6 +6,7 @@ import {
   creditGeoWhere,
   orderGeoWhere,
   personaGeoWhere,
+  usersGeoWhere,
   resolveCountryCode,
   scopeCovers,
   stateInScope,
@@ -123,6 +124,44 @@ describe('persona, business, and credit filters', () => {
       agent_addresses: { address: addressGeoWhere(littoral, MARKETS) },
     });
     expect(personaGeoWhere({ all: true }, MARKETS, ['client_addresses'])).toBeNull();
+  });
+
+  it('filters users via persona address paths and users.country', () => {
+    const address = addressGeoWhere(country, MARKETS);
+    expect(usersGeoWhere(country, MARKETS)).toEqual({
+      _or: [
+        { client: { client_addresses: { address } } },
+        { agent: { agent_addresses: { address } } },
+        { business: { business_addresses: { address } } },
+        { business: { business_locations: { address } } },
+        { country: { _in: ['CM'] } },
+      ],
+    });
+    expect(usersGeoWhere(littoral, MARKETS)).toEqual({
+      _or: [
+        {
+          client: {
+            client_addresses: { address: addressGeoWhere(littoral, MARKETS) },
+          },
+        },
+        {
+          agent: {
+            agent_addresses: { address: addressGeoWhere(littoral, MARKETS) },
+          },
+        },
+        {
+          business: {
+            business_addresses: { address: addressGeoWhere(littoral, MARKETS) },
+          },
+        },
+        {
+          business: {
+            business_locations: { address: addressGeoWhere(littoral, MARKETS) },
+          },
+        },
+      ],
+    });
+    expect(usersGeoWhere({ all: true }, MARKETS)).toBeNull();
   });
 
   it('wraps businesses in their locations', () => {

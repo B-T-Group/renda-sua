@@ -310,7 +310,10 @@ function MessageBubble({
       ) : null}
       {!isUser && !message.rental && message.cards?.some((card) => !card.rental) ? (
         <Box sx={{ maxWidth: { xs: '80%', sm: '560px' }, pl: showOrb ? 5 : 0 }}>
-          <AssistantEntityCards cards={message.cards.filter((card) => !card.rental)} />
+          <AssistantEntityCards
+            cards={message.cards.filter((card) => !card.rental)}
+            listMeta={message.listMeta}
+          />
         </Box>
       ) : null}
     </motion.div>

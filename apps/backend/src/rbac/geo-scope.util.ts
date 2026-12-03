@@ -102,6 +102,28 @@ export function personaGeoWhere(
   return parts.length === 1 ? parts[0] : { _or: parts };
 }
 
+/**
+ * Geo filter for queries rooted at `users` (assistant admin directory, etc.).
+ * Mirrors loadPersonGeo / persona address paths, with `users.country` (not `user.country`).
+ */
+export function usersGeoWhere(
+  scope: GeoScope,
+  markets: MarketRow[]
+): BoolExp | null {
+  const address = addressGeoWhere(scope, markets);
+  if (!address || scope.all) return null;
+  const parts: BoolExp[] = [
+    { client: { client_addresses: { address } } },
+    { agent: { agent_addresses: { address } } },
+    { business: { business_addresses: { address } } },
+    { business: { business_locations: { address } } },
+  ];
+  if (scope.countries.length) {
+    parts.push({ country: { _in: scope.countries } });
+  }
+  return parts.length === 1 ? parts[0] : { _or: parts };
+}
+
 export function creditGeoWhere(
   scope: GeoScope,
   markets: MarketRow[]

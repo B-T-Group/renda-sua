@@ -9,7 +9,9 @@ import type { ReplyOutcome } from '../utils/assistantCharacterMachine';
 import { replyHasToolSuccess, replyOutcome } from '../utils/assistantReplyOutcome';
 import {
   readAssistantCards,
+  readAssistantListMeta,
   readAssistantRental,
+  type AssistantListMeta,
   type AssistantRentalMeta,
   type AssistantResultCard,
 } from '../utils/assistantResultCards';
@@ -20,6 +22,7 @@ export type AssistantMessage = {
   content: string;
   cards?: AssistantResultCard[];
   rental?: AssistantRentalMeta;
+  listMeta?: AssistantListMeta;
 };
 
 /** `network` = the request never reached the server (offline, DNS, timeout). */
@@ -28,7 +31,14 @@ export type AssistantErrorKind = 'network' | 'server';
 /** Sends the chat history; injected so the store stays testable without the API client. */
 export type AssistantChatTransport = (
   messages: Array<Pick<AssistantMessage, 'role' | 'content'>>
-) => Promise<{ reply?: string | null; handoff?: boolean | null; blocks?: unknown; cards?: unknown; rental?: unknown }>;
+) => Promise<{
+  reply?: string | null;
+  handoff?: boolean | null;
+  blocks?: unknown;
+  cards?: unknown;
+  rental?: unknown;
+  listMeta?: unknown;
+}>;
 
 /** How the latest request on this thread settled (drives the Renda character). */
 export type AssistantSettle = { seq: number; outcome: ReplyOutcome; toolSuccess: boolean };
@@ -102,13 +112,19 @@ export class AssistantStore {
     return msg;
   }
 
-  addAssistantMessage(content: string, cards?: AssistantResultCard[], rental?: AssistantRentalMeta): void {
+  addAssistantMessage(
+    content: string,
+    cards?: AssistantResultCard[],
+    rental?: AssistantRentalMeta,
+    listMeta?: AssistantListMeta
+  ): void {
     this.messages.push({
       id: makeMessageId(),
       role: 'assistant',
       content,
       cards: cards?.length ? cards : undefined,
       rental,
+      listMeta,
     });
     if (rental?.refs) this.rentalRefs = { ...this.rentalRefs, ...rental.refs };
     if (rental?.dates && 'startDate' in rental.dates) this.rentalDates = rental.dates;
@@ -220,7 +236,10 @@ export class AssistantStore {
     const reply = data?.reply?.trim();
     const cards = readAssistantCards(data?.cards);
     const rental = readAssistantRental(data?.rental);
-    if (reply || cards.length || rental) this.addAssistantMessage(reply || '', cards, rental);
+    const listMeta = readAssistantListMeta(data?.listMeta);
+    if (reply || cards.length || rental) {
+      this.addAssistantMessage(reply || '', cards, rental, listMeta);
+    }
     if (data?.handoff) this.handoff = true;
     this.lastSettle = {
       seq: requestId,
