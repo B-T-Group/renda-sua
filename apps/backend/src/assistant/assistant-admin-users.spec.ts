@@ -39,6 +39,24 @@ describe('assistant-admin-users', () => {
     });
   });
 
+  it('matches multi-word queries as first + last name', () => {
+    const where = buildAdminUsersWhere({
+      query: 'Aisha Okonkwo',
+      page: 1,
+      limit: 5,
+    });
+    expect(where).toMatchObject({
+      _or: expect.arrayContaining([
+        {
+          _and: [
+            { first_name: { _ilike: '%Aisha%' } },
+            { last_name: { _ilike: '%Okonkwo%' } },
+          ],
+        },
+      ]),
+    });
+  });
+
   it('resolves account type preferring profile rows', () => {
     const row: AdminUserRow = {
       id: 'u1',

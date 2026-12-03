@@ -49,22 +49,33 @@ export function buildAdminUsersWhere(
   params: AdminUserListParams
 ): Record<string, unknown> {
   const clauses: Record<string, unknown>[] = [];
-  if (params.query) {
-    const pattern = `%${escapeIlike(params.query)}%`;
-    clauses.push({
-      _or: [
-        { email: { _ilike: pattern } },
-        { first_name: { _ilike: pattern } },
-        { last_name: { _ilike: pattern } },
-        { phone_number: { _ilike: pattern } },
-      ],
-    });
-  }
+  if (params.query) clauses.push(identitySearchOr(params.query));
   const typeClause = accountTypeWhere(params.accountType);
   if (typeClause) clauses.push(typeClause);
   if (clauses.length === 0) return {};
   if (clauses.length === 1) return clauses[0];
   return { _and: clauses };
+}
+
+/** Match email/phone/name fields; multi-word queries also try first+last. */
+function identitySearchOr(query: string): Record<string, unknown> {
+  const pattern = `%${escapeIlike(query)}%`;
+  const or: Record<string, unknown>[] = [
+    { email: { _ilike: pattern } },
+    { first_name: { _ilike: pattern } },
+    { last_name: { _ilike: pattern } },
+    { phone_number: { _ilike: pattern } },
+  ];
+  const parts = query.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    or.push({
+      _and: [
+        { first_name: { _ilike: `%${escapeIlike(parts[0])}%` } },
+        { last_name: { _ilike: `%${escapeIlike(parts.slice(1).join(' '))}%` } },
+      ],
+    });
+  }
+  return { _or: or };
 }
 
 export const LIST_ADMIN_USERS_QUERY = `
@@ -112,14 +123,24 @@ export function formatAdminUserListResult(args: {
       total,
       hasMore,
       nextPage: hasMore ? page + 1 : null,
-      hint: hasMore
-        ? `Showing ${rows.length} of ${total}. Ask for page ${page + 1} or a higher limit (max ${MAX_USER_PAGE_SIZE}) to see more.`
-        : `Showing ${rows.length} of ${total}.`,
+      hint: paginationHint(rows.length, total, page, hasMore),
       users,
     }),
     cards,
     listMeta,
   };
+}
+
+function paginationHint(
+  shown: number,
+  total: number,
+  page: number,
+  hasMore: boolean
+): string {
+  const pageNote = page > 1 ? ` (page ${page})` : '';
+  const base = `Showing ${shown} of ${total}${pageNote}.`;
+  if (!hasMore) return base;
+  return `${base} Ask for page ${page + 1} or a higher limit (max ${MAX_USER_PAGE_SIZE}) to see more.`;
 }
 
 function toUserCard(row: AdminUserRow): AssistantCard {

@@ -199,7 +199,7 @@ export class AssistantService implements OnModuleInit {
       messages.push({ role: 'user', content: executed.content });
     }
     this.emitMessageClassified(input, locale, toolsUsed, handoff);
-    return this.fallback(input.channel, locale, false, handoff, cards);
+    return this.fallback(input.channel, locale, false, handoff, cards, listMeta);
   }
 
   /**

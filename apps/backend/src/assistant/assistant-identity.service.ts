@@ -193,6 +193,7 @@ export class AssistantIdentityService {
       agentId: null,
       businessId: null,
       canAccessPlatformStats: false,
+      canAccessUsersRead: false,
       lastName: null,
       email: null,
     };
