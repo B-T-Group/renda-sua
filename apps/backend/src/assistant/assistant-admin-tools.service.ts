@@ -303,7 +303,7 @@ function growthTool(): Tool {
     toolSpec: {
       name: 'get_admin_growth_summary',
       description:
-        'Platform admin only. Counts of businesses, clients, and agents newly enrolled in a period, plus current totals. Use for "how many businesses/agents/clients", "new in the last week/month". Optional country_code (ISO-2) and period: last_7_days, last_30_days, last_90_days, all_time (default last_30_days). Optional from/to ISO datetimes override the period.',
+        'Platform admin only. Counts of businesses (merchants/sellers/stores), clients, and agents newly enrolled in a period, plus currentTotals. Use for "how many merchants/businesses/agents/clients", "new in the last week/month". For overall headcount questions use period all_time and report currentTotals. Optional country_code (ISO-2) and period: last_7_days, last_30_days, last_90_days, all_time (default last_30_days). Optional from/to ISO datetimes override the period.',
       inputSchema: {
         json: {
           type: 'object',

@@ -6,7 +6,7 @@ const hasura = {
 };
 
 const rbac = {
-  hasPermission: jest.fn(),
+  getEffectiveAccess: jest.fn(),
 };
 
 describe('AssistantIdentityService', () => {
@@ -14,7 +14,13 @@ describe('AssistantIdentityService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    rbac.hasPermission.mockResolvedValue(false);
+    rbac.getEffectiveAccess.mockResolvedValue({
+      isSuperuser: false,
+      permissions: [],
+      roles: [],
+      scopes: {},
+      grants: [],
+    });
   });
 
   it('returns verified identity when phone matches a user', async () => {
@@ -43,14 +49,17 @@ describe('AssistantIdentityService', () => {
     expect(identity.accountType).toBe('client');
     expect(identity.clientId).toBe('c1');
     expect(identity.canAccessPlatformStats).toBe(false);
-    expect(rbac.hasPermission).toHaveBeenCalledWith(
-      'u1',
-      PlatformPermissions.DASHBOARD_PLATFORM_STATS
-    );
+    expect(rbac.getEffectiveAccess).toHaveBeenCalledWith('u1');
   });
 
-  it('marks canAccessPlatformStats when RBAC grants dashboard stats', async () => {
-    rbac.hasPermission.mockResolvedValue(true);
+  it('marks canAccessPlatformStats for superusers', async () => {
+    rbac.getEffectiveAccess.mockResolvedValue({
+      isSuperuser: true,
+      permissions: ['*'],
+      roles: ['superuser'],
+      scopes: {},
+      grants: [],
+    });
     hasura.executeQuery.mockResolvedValue({
       users: [
         {
@@ -66,6 +75,38 @@ describe('AssistantIdentityService', () => {
       ],
     });
     const identity = await service.resolveFromPhone('+237600000010');
+    expect(identity.canAccessPlatformStats).toBe(true);
+  });
+
+  it('marks canAccessPlatformStats for geo-scoped platform_stats (dashboard parity)', async () => {
+    rbac.getEffectiveAccess.mockResolvedValue({
+      isSuperuser: false,
+      permissions: [PlatformPermissions.DASHBOARD_PLATFORM_STATS],
+      roles: ['support'],
+      scopes: {
+        [PlatformPermissions.DASHBOARD_PLATFORM_STATS]: {
+          all: false,
+          countries: ['CM'],
+          states: [],
+        },
+      },
+      grants: [],
+    });
+    hasura.executeQuery.mockResolvedValue({
+      users: [
+        {
+          id: 'ops-1',
+          first_name: 'Ops',
+          preferred_language: 'en',
+          phone_number: '+237600000011',
+          user_type_id: 'client',
+          client: { id: 'c-ops' },
+          agent: null,
+          business: null,
+        },
+      ],
+    });
+    const identity = await service.resolveFromPhone('+237600000011');
     expect(identity.canAccessPlatformStats).toBe(true);
   });
 
