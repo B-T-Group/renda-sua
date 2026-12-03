@@ -3725,6 +3725,7 @@
           "bodyAdditional": "{{name}} is on your catalog and available at the location you chose.",
           "bodyAdditionalWithLocation": "{{name}} is on your catalog and available at {{locationName}}.",
           "atLocation": " at {{location}}",
+          "backToDashboard": "Back to dashboard",
           "backToItems": "Back to items",
           "viewItem": "View product",
           "openDetails": "Open product details",

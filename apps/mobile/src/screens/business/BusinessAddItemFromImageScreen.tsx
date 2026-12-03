@@ -214,13 +214,16 @@ export default function BusinessAddItemFromImageScreen() {
               initialLocationId ? { locationId: initialLocationId } : undefined
             )
           }
-          onBackToDashboard={
-            returnToDashboard
-              ? () =>
-                  wizard.navigation.navigate('BusinessMainTabs', {
-                    screen: 'BusinessDashboard',
-                  })
-              : undefined
+          onBackToDashboard={() =>
+            wizard.navigation.reset({
+              index: 0,
+              routes: [
+                {
+                  name: 'BusinessMainTabs',
+                  params: { screen: 'BusinessDashboard' },
+                },
+              ],
+            })
           }
           onViewItem={() =>
             wizard.navigation.replace('BusinessItemDetail', {
