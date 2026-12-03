@@ -266,8 +266,11 @@ export class AssistantIdentityService {
   ): Promise<boolean> {
     if (accountType === 'delegate') return false;
     try {
-      return await this.rbac.hasPermission(
-        userId,
+      // Match AdminAuthGuard / PermissionsGuard: any grant of platform_stats
+      // (global or geo-scoped), not only RbacService.hasPermission (global-only).
+      const access = await this.rbac.getEffectiveAccess(userId);
+      if (access.isSuperuser) return true;
+      return access.permissions.includes(
         PlatformPermissions.DASHBOARD_PLATFORM_STATS
       );
     } catch (error: any) {

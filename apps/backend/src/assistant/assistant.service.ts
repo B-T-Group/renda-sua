@@ -5,6 +5,7 @@ import { BedrockLunaService } from '../ai/bedrock-luna.service';
 import type { Configuration } from '../config/configuration';
 import { GET_BACK_SHORTLY, TECHNICAL_FAILURE } from './assistant-fallback';
 import { collectCards, signInCard } from './assistant-cards';
+import { asksPlatformHeadcount } from './assistant-admin-headcount';
 import { guestAsksForPersonalData, staticKnowledgeTopic } from './assistant-intents';
 import { needsKnowledgeGrounding } from './needs-knowledge-grounding';
 import { sanitizeAssistantReply } from './sanitize-assistant-reply';
@@ -109,6 +110,7 @@ export class AssistantService implements OnModuleInit {
     let handoff = false;
     let usedKnowledge = false;
     let groundedStatic = false;
+    let groundedAdmin = false;
     let cards: AssistantCard[] = [];
     let rentalMeta: AssistantRentalMeta | undefined;
     const toolsUsed = new Set<string>();
@@ -134,6 +136,14 @@ export class AssistantService implements OnModuleInit {
       if (!result.toolUses.length) {
         const stoppedBeforeGrounding = this.stoppedReply(input.signal, locale);
         if (stoppedBeforeGrounding) return stoppedBeforeGrounding;
+        if (
+          !groundedAdmin &&
+          (await this.injectAdminHeadcount(input, locale, messages))
+        ) {
+          groundedAdmin = true;
+          toolsUsed.add('get_admin_growth_summary');
+          continue;
+        }
         if (
           !groundedStatic &&
           (await this.injectStaticKnowledge(input, locale, messages))
@@ -351,6 +361,25 @@ export class AssistantService implements OnModuleInit {
       role: 'user',
       content: [{ text: `Authoritative Rendasua copy (${topic}):\n${section.content}\nAnswer only from this text.` }],
     });
+    return true;
+  }
+
+  private async injectAdminHeadcount(
+    input: Omit<AssistantChatInput, 'locale'>,
+    locale: AssistantLocale,
+    messages: Message[]
+  ): Promise<boolean> {
+    if (!input.identity.canAccessPlatformStats) return false;
+    if (!asksPlatformHeadcount(latestUserText(input.messages))) return false;
+    const stats = await this.tools.executeTool({
+      name: 'get_admin_growth_summary',
+      input: { period: 'all_time' },
+      identity: input.identity,
+      locale,
+    });
+    if (stats.handoff || !stats.content.includes('currentTotals')) return false;
+    this.logger.warn('Assistant grounded via get_admin_growth_summary (model skipped tools)');
+    messages.push({ role: 'user', content: [{ text: adminHeadcountNudge(stats.content) }] });
     return true;
   }
 
@@ -627,10 +656,19 @@ function audienceRules(identity: AssistantChatInput['identity']): string {
 function adminStatsRules(identity: AssistantChatInput['identity']): string {
   if (!identity.canAccessPlatformStats) return '';
   return `Platform admin analytics (only when these tools are registered):
-When they ask how many businesses, clients, or agents we have, or how many new ones in a recent period, call get_admin_growth_summary (choose period last_7_days / last_30_days / last_90_days / all_time; optional country_code).
+When they ask how many merchants, businesses, sellers, stores, clients, or agents we have (headcount / totals), call get_admin_growth_summary with period all_time and report currentTotals (businesses = merchants/sellers/stores). Never say those counts are unavailable and never request human support for them when the tool returns data.
+When they ask how many new ones in a recent period, call get_admin_growth_summary (period last_7_days / last_30_days / last_90_days / all_time; optional country_code).
 When they ask which agent has the most referrals or most deliveries, call get_admin_top_agents (metric business_referrals or deliveries).
 When they ask about order volume, completion/cancellation, GMV, payouts, or top stores, call get_admin_platform_metrics.
 Use get_admin_markets when they need a country filter list. Answer only from tool results — never invent counts.`;
+}
+
+function adminHeadcountNudge(content: string): string {
+  return (
+    `Authoritative platform headcount (get_admin_growth_summary):\n${content}\n` +
+    'Answer only from currentTotals (businesses = merchants/sellers/stores). ' +
+    'Do not say the count is unavailable when currentTotals is present. Do not request human support for this.'
+  );
 }
 
 function mergeRentalMeta(prev: AssistantRentalMeta | undefined, next: AssistantRentalMeta): AssistantRentalMeta {
