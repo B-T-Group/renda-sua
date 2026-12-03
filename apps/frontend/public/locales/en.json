@@ -3556,6 +3556,15 @@
           "draftSuccess": "Product saved as draft",
           "error": "Could not add to location"
         },
+        "enrichment": {
+          "photoTitle": "Boost your listing",
+          "photoBody": "Add a second photo angle to improve quality and approval chances.",
+          "tagsTitle": "Add search tags with AI",
+          "tagsBody": "We can suggest tags so customers find your product faster.",
+          "addPhoto": "Add photo",
+          "applyTags": "Apply AI tags",
+          "tagsFailed": "Could not apply AI tags. Please try again."
+        },
         "success": {
           "title": "Your first product was submitted",
           "titleAdditional": "Product submitted for approval",
