@@ -77,6 +77,7 @@ export class AssistantController {
       handoff: result.handoff,
       cards: result.cards,
       rental: result.rental,
+      listMeta: result.listMeta,
     };
   }
 }

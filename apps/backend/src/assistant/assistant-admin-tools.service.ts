@@ -14,13 +14,23 @@ import type {
   AssistantIdentity,
   AssistantToolResult,
 } from './assistant.types';
+import {
+  ADMIN_USER_LIST_TOOL,
+  buildAdminUsersWhere,
+  formatAdminUserListResult,
+  LIST_ADMIN_USERS_QUERY,
+  parseAdminUserListInput,
+  type AdminUserRow,
+} from './assistant-admin-users';
 
-const ADMIN_TOOLS = new Set([
+const ADMIN_STATS_TOOLS = new Set([
   'get_admin_growth_summary',
   'get_admin_platform_metrics',
   'get_admin_top_agents',
   'get_admin_markets',
 ]);
+
+const ADMIN_TOOLS = new Set([...ADMIN_STATS_TOOLS, ADMIN_USER_LIST_TOOL]);
 
 const PERIODS = [
   'last_7_days',
@@ -56,13 +66,17 @@ export class AssistantAdminToolsService {
   }
 
   tools(identity: AssistantIdentity): Tool[] {
-    if (!identity.canAccessPlatformStats) return [];
-    return [
-      growthTool(),
-      platformMetricsTool(),
-      topAgentsTool(),
-      marketsTool(),
-    ];
+    const tools: Tool[] = [];
+    if (identity.canAccessPlatformStats) {
+      tools.push(
+        growthTool(),
+        platformMetricsTool(),
+        topAgentsTool(),
+        marketsTool()
+      );
+    }
+    if (identity.canAccessUsersRead) tools.push(listUsersTool());
+    return tools;
   }
 
   async run(
@@ -70,6 +84,7 @@ export class AssistantAdminToolsService {
     input: Record<string, unknown>,
     identity: AssistantIdentity
   ): Promise<AssistantToolResult> {
+    if (name === ADMIN_USER_LIST_TOOL) return this.listUsers(input, identity);
     if (!identity.canAccessPlatformStats) {
       return { content: 'Platform admin stats are not available for this account.' };
     }
@@ -78,6 +93,33 @@ export class AssistantAdminToolsService {
     if (name === 'get_admin_top_agents') return this.topAgents(input);
     if (name === 'get_admin_markets') return this.markets();
     return { content: `Unknown tool: ${name}`, handoff: true };
+  }
+
+  private async listUsers(
+    input: Record<string, unknown>,
+    identity: AssistantIdentity
+  ): Promise<AssistantToolResult> {
+    if (!identity.canAccessUsersRead) {
+      return { content: 'User directory search is not available for this account.' };
+    }
+    const params = parseAdminUserListInput(input);
+    const where = buildAdminUsersWhere(params);
+    const offset = (params.page - 1) * params.limit;
+    const result = await this.hasura.executeQuery<{
+      users: AdminUserRow[];
+      users_aggregate: { aggregate: { count: number } | null };
+    }>(LIST_ADMIN_USERS_QUERY, {
+      where,
+      limit: params.limit,
+      offset,
+    });
+    return formatAdminUserListResult({
+      rows: result.users ?? [],
+      total: result.users_aggregate?.aggregate?.count ?? 0,
+      page: params.page,
+      limit: params.limit,
+      query: params.query,
+    });
   }
 
   private async growthSummary(
@@ -373,6 +415,35 @@ function marketsTool(): Tool {
       description:
         'Platform admin only. List supported markets (country codes) for filtering other admin stats tools.',
       inputSchema: { json: { type: 'object', properties: {} } },
+    },
+  };
+}
+
+function listUsersTool(): Tool {
+  return {
+    toolSpec: {
+      name: ADMIN_USER_LIST_TOOL,
+      description:
+        'Platform admin only (users.read). List or search users by first name, last name, email, or phone. Use for "recent users", "find user by email", "search users named …". Always paginated when limit is omitted (default 5, max 6). Returns hasMore/total — tell the user when more pages exist and suggest asking for the next page. Optional account_type: client, agent, or business. Optional page (1-based).',
+      inputSchema: {
+        json: {
+          type: 'object',
+          properties: {
+            query: { type: 'string' },
+            search: { type: 'string' },
+            page: { type: 'number' },
+            limit: { type: 'number' },
+            account_type: {
+              type: 'string',
+              enum: ['client', 'agent', 'business'],
+            },
+            user_type: {
+              type: 'string',
+              enum: ['client', 'agent', 'business'],
+            },
+          },
+        },
+      },
     },
   };
 }

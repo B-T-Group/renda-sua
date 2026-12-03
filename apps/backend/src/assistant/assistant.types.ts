@@ -31,9 +31,35 @@ export type AssistantIdentity = {
   businessId?: string | null;
   /** True when RBAC grants platform.dashboard.platform_stats (admin analytics tools). */
   canAccessPlatformStats?: boolean;
+  /** True when RBAC grants platform.users.read (admin user list/search tools). */
+  canAccessUsersRead?: boolean;
 };
 
-export type AssistantCardKind = 'item' | 'order' | 'rental' | 'store' | 'sign_in';
+export type AssistantCardKind =
+  | 'item'
+  | 'order'
+  | 'rental'
+  | 'store'
+  | 'sign_in'
+  | 'user';
+
+export type AssistantUserAccountType = 'client' | 'agent' | 'business';
+
+/** Optional block on kind 'user' for admin identity rows. */
+export type AssistantUserCardDetails = {
+  email?: string | null;
+  phone?: string | null;
+  accountType: AssistantUserAccountType;
+  verified?: boolean;
+};
+
+/** Pagination footer for typed list results (admin user search, etc.). */
+export type AssistantListMeta = {
+  total: number;
+  page: number;
+  limit: number;
+  hasMore: boolean;
+};
 
 export type AssistantRentalAvailability =
   | 'available'
@@ -125,6 +151,7 @@ export type AssistantCard = {
   /** Completed client orders only. */
   secondaryHref?: string;
   rental?: AssistantRentalCardDetails;
+  user?: AssistantUserCardDetails;
 };
 
 export type AssistantToolResult = {
@@ -132,6 +159,7 @@ export type AssistantToolResult = {
   handoff?: boolean;
   cards?: AssistantCard[];
   rental?: AssistantRentalMeta;
+  listMeta?: AssistantListMeta;
 };
 
 export type AssistantChatInput = {
@@ -166,6 +194,8 @@ export type AssistantReply = {
   cards?: AssistantCard[];
   /** Rental date chip, follow-up chips, and the estimate footnote. */
   rental?: AssistantRentalMeta;
+  /** Pagination for typed list results (admin user search). Omitted on WhatsApp. */
+  listMeta?: AssistantListMeta;
 };
 
 export type AssistantTurnInput = Omit<AssistantChatInput, 'locale'> & {

@@ -17,11 +17,13 @@ describe('AssistantAdminToolsService', () => {
     clientId: null,
     businessId: 'b1',
     canAccessPlatformStats: true,
+    canAccessUsersRead: true,
   };
 
   const nonAdmin: AssistantIdentity = {
     ...admin,
     canAccessPlatformStats: false,
+    canAccessUsersRead: false,
   };
 
   beforeEach(() => {
@@ -36,9 +38,55 @@ describe('AssistantAdminToolsService', () => {
         'get_admin_platform_metrics',
         'get_admin_top_agents',
         'get_admin_markets',
+        'list_admin_users',
       ])
     );
     expect(service.tools(nonAdmin)).toEqual([]);
+  });
+
+  it('registers list_admin_users when only canAccessUsersRead is true', () => {
+    const names = service
+      .tools({ ...nonAdmin, canAccessUsersRead: true })
+      .map((t) => t.toolSpec?.name);
+    expect(names).toEqual(['list_admin_users']);
+  });
+
+  it('lists recent users with cards and pagination meta', async () => {
+    hasura.executeQuery.mockResolvedValueOnce({
+      users: [
+        {
+          id: 'u1',
+          first_name: 'Aisha',
+          last_name: 'Okonkwo',
+          email: 'aisha@example.com',
+          phone_number: '+237600000001',
+          created_at: '2026-12-01T00:00:00.000Z',
+          user_type_id: 'client',
+          client: { id: 'c1' },
+          agent: null,
+          business: null,
+        },
+      ],
+      users_aggregate: { aggregate: { count: 23 } },
+    });
+    const result = await service.run('list_admin_users', {}, admin);
+    expect(result.listMeta).toEqual({
+      total: 23,
+      page: 1,
+      limit: 5,
+      hasMore: true,
+    });
+    expect(result.cards?.[0]?.kind).toBe('user');
+    expect(hasura.executeQuery).toHaveBeenCalledWith(
+      expect.stringContaining('ListAdminUsers'),
+      expect.objectContaining({ limit: 5, offset: 0 })
+    );
+  });
+
+  it('refuses list_admin_users without users.read', async () => {
+    const result = await service.run('list_admin_users', {}, nonAdmin);
+    expect(result.content).toMatch(/not available/i);
+    expect(hasura.executeQuery).not.toHaveBeenCalled();
   });
 
   it('refuses admin tools without platform stats access', async () => {

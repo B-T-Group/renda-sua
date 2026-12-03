@@ -89,6 +89,16 @@ describe('assistant persona tools', () => {
     expect(withoutAdmin).not.toContain('get_admin_growth_summary');
   });
 
+  it('registers list_admin_users only when canAccessUsersRead', async () => {
+    const withUsers = await toolNames(service, {
+      ...client,
+      canAccessUsersRead: true,
+    });
+    const withoutUsers = await toolNames(service, client);
+    expect(withUsers).toContain('list_admin_users');
+    expect(withoutUsers).not.toContain('list_admin_users');
+  });
+
   it('does not query private data for a guest', async () => {
     const orders = await service.executeTool({
       name: 'get_my_recent_orders',

@@ -1,10 +1,14 @@
-import { Box, Stack, Typography } from '@mui/material';
+import { Box, Chip, Stack, Typography, alpha, useTheme } from '@mui/material';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useLoginMethodDialog } from '../../hooks/useLoginMethodDialog';
 import { AssistantMarkdown } from '../pages/AssistantMarkdown';
-import type { AssistantResultCard } from './assistantResultCards';
+import type {
+  AssistantListMeta,
+  AssistantResultCard,
+  AssistantUserCardDetails,
+} from './assistantResultCards';
 
 const ACTION_KEYS = {
   item: ['assistant.card.viewItem', 'View item'],
@@ -12,17 +16,27 @@ const ACTION_KEYS = {
   rental: ['assistant.card.viewRental', 'View rental'],
   store: ['assistant.card.viewStore', 'View restaurant'],
   sign_in: ['assistant.card.signIn', 'Sign in'],
+  user: ['assistant.card.openProfile', 'Open profile'],
 } as const;
 
-export function AssistantEntityCards({ cards }: { cards: AssistantResultCard[] }) {
+export function AssistantEntityCards({
+  cards,
+  listMeta,
+}: {
+  cards: AssistantResultCard[];
+  listMeta?: AssistantListMeta;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { openLoginDialog, loginMethodDialog } = useLoginMethodDialog('/assistant');
   if (!cards.length) return null;
 
+  const userCards = cards.filter((card) => card.kind === 'user');
+  const otherCards = cards.filter((card) => card.kind !== 'user');
+
   return (
     <Stack spacing={1} sx={{ mt: 1, width: '100%' }} data-testid="assistant-entity-cards">
-      {cards.map((card) => (
+      {otherCards.map((card) => (
         <EntityCard
           key={`${card.kind}:${card.id}`}
           card={card}
@@ -30,6 +44,15 @@ export function AssistantEntityCards({ cards }: { cards: AssistantResultCard[] }
           onOpen={() => openCard(card, navigate, openLoginDialog)}
         />
       ))}
+      {userCards.map((card) => (
+        <UserIdentityCard
+          key={`${card.kind}:${card.id}`}
+          card={card}
+          actionLabel={t(ACTION_KEYS.user[0], ACTION_KEYS.user[1])}
+          onOpen={() => openCard(card, navigate, openLoginDialog)}
+        />
+      ))}
+      {listMeta && userCards.length ? <ListMetaFooter meta={listMeta} /> : null}
       {loginMethodDialog}
     </Stack>
   );
@@ -84,6 +107,134 @@ function EntityCard({
   );
 }
 
+function UserIdentityCard({
+  card,
+  actionLabel,
+  onOpen,
+}: {
+  card: AssistantResultCard;
+  actionLabel: string;
+  onOpen: () => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const user = card.user;
+  const title = card.title || '';
+  const initials = initialsFrom(title);
+  return (
+    <Box
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') onOpen();
+      }}
+      data-testid="assistant-user-card"
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 1.5,
+        p: 1.5,
+        borderRadius: '20px',
+        border: '1px solid',
+        borderColor: 'divider',
+        bgcolor: 'background.paper',
+        cursor: 'pointer',
+        '&:hover': {
+          borderColor: 'primary.main',
+          backgroundColor: alpha(theme.palette.primary.main, 0.04),
+        },
+      }}
+    >
+      <Box
+        aria-hidden
+        sx={{
+          width: 44,
+          height: 44,
+          borderRadius: '14px',
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          bgcolor: 'action.hover',
+          color: 'text.secondary',
+          fontWeight: 700,
+          fontSize: '0.8125rem',
+        }}
+      >
+        {initials}
+      </Box>
+      <Box sx={{ minWidth: 0, flex: 1 }}>
+        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+          <Typography variant="body1" noWrap sx={{ fontWeight: 600 }}>
+            {title}
+          </Typography>
+          {user ? <AccountTypeChip accountType={user.accountType} /> : null}
+          {user?.verified ? (
+            <Chip
+              size="small"
+              label={t('assistant.card.verified', 'Verified')}
+              sx={{ height: 22, fontWeight: 600 }}
+            />
+          ) : null}
+        </Stack>
+        {user?.email ? (
+          <Typography variant="body2" color="text.secondary" noWrap>
+            {user.email}
+          </Typography>
+        ) : null}
+        {user?.phone ? (
+          <Typography variant="body2" color="text.secondary" noWrap>
+            {user.phone}
+          </Typography>
+        ) : null}
+        <Typography variant="body2" color="primary" sx={{ fontWeight: 600, mt: 0.5 }}>
+          {actionLabel}
+        </Typography>
+      </Box>
+    </Box>
+  );
+}
+
+function AccountTypeChip({
+  accountType,
+}: {
+  accountType: AssistantUserCardDetails['accountType'];
+}) {
+  const { t } = useTranslation();
+  const label =
+    accountType === 'client'
+      ? t('assistant.card.accountType.client', 'Client')
+      : accountType === 'agent'
+        ? t('assistant.card.accountType.agent', 'Agent')
+        : t('assistant.card.accountType.business', 'Business');
+  return <Chip size="small" label={label} sx={{ height: 22, fontWeight: 600 }} />;
+}
+
+function ListMetaFooter({ meta }: { meta: AssistantListMeta }) {
+  const { t } = useTranslation();
+  const remaining = Math.max(0, meta.total - (meta.page - 1) * meta.limit);
+  const shown = Math.min(meta.limit, remaining);
+  return (
+    <Stack spacing={0.5} sx={{ pt: 0.5 }} data-testid="assistant-list-meta">
+      <Typography variant="caption" color="text.secondary">
+        {t('assistant.card.showingOf', 'Showing {{shown}} of {{total}}', {
+          shown,
+          total: meta.total,
+        })}
+      </Typography>
+      {meta.hasMore ? (
+        <Typography variant="caption" color="text.secondary">
+          {t(
+            'assistant.card.askNextPage',
+            'Ask for “next page” or “show more” to see older accounts.'
+          )}
+        </Typography>
+      ) : null}
+    </Stack>
+  );
+}
+
 function CardImage({ url, title }: { url?: string | null; title: string }) {
   const [failed, setFailed] = useState(false);
   if (!url || failed) {
@@ -124,4 +275,11 @@ function openCard(
     return;
   }
   if (card.href) navigate(card.href);
+}
+
+function initialsFrom(title: string): string {
+  const parts = title.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] || ''}${parts[1][0] || ''}`.toUpperCase();
 }
