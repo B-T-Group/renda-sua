@@ -3200,6 +3200,15 @@
           "draftSuccess": "Produit enregistré en brouillon",
           "error": "Impossible d’ajouter à l’emplacement"
         },
+        "enrichment": {
+          "photoTitle": "Améliorez votre fiche",
+          "photoBody": "Ajoutez un second angle photo pour améliorer la qualité et les chances d’approbation.",
+          "tagsTitle": "Ajouter des tags de recherche avec l’IA",
+          "tagsBody": "Nous pouvons suggérer des tags pour que les clients trouvent votre produit plus vite.",
+          "addPhoto": "Ajouter une photo",
+          "applyTags": "Appliquer les tags IA",
+          "tagsFailed": "Impossible d’appliquer les tags IA. Réessayez."
+        },
         "success": {
           "title": "Votre premier produit a été soumis",
           "titleAdditional": "Produit soumis pour approbation",
