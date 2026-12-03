@@ -9,12 +9,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
-import { useAiImageCleanup } from '../../hooks/useAiImageCleanup';
+import { useAiReadyCleanupCards } from '../../hooks/useAiReadyCleanupCards';
 import { useImageEnhancements } from '../../hooks/useImageEnhancements';
 import { useBusinessDashboardModules } from '../../hooks/useBusinessDashboardModules';
 import { useDashboardAggregates } from '../../hooks/useDashboardAggregates';
 import { useLocationTransfers } from '../../hooks/useLocationTransfers';
 import AiImageCleanupPendingCard from '../business/AiImageCleanupPendingCard';
+import AiReadyCleanupCards from '../business/AiReadyCleanupCards';
 import LocationTransferPendingCard from '../business/LocationTransferPendingCard';
 import BusinessPreviewStoreCta from '../business/BusinessPreviewStoreCta';
 import { BusinessTopViewedProducts } from '../business/BusinessTopViewedProducts';
@@ -53,7 +54,6 @@ const BusinessDashboard: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { profile, loading: profileLoading } = useUserProfileContext();
-  const { getPending } = useAiImageCleanup();
   const { hydrateActivity } = useImageEnhancements();
   const {
     aggregates,
@@ -81,34 +81,7 @@ const BusinessDashboard: React.FC = () => {
     await refreshVerification();
   }, [apiClient, refreshVerification]);
 
-  const [cleanupPendingCount, setCleanupPendingCount] = useState(0);
-  const [cleanupPendingJobId, setCleanupPendingJobId] = useState<string | null>(
-    null
-  );
-  const [cleanupPendingItemName, setCleanupPendingItemName] = useState<
-    string | undefined
-  >();
-
-  const loadCleanupPending = useCallback(async () => {
-    try {
-      const data = await getPending();
-      const jobs = data.jobs ?? [];
-      setCleanupPendingCount(data.pendingResultCount ?? 0);
-      setCleanupPendingJobId(jobs[0]?.id ?? null);
-      setCleanupPendingItemName(
-        jobs[0]?.item_variant?.name ?? jobs[0]?.item?.name
-      );
-    } catch {
-      setCleanupPendingCount(0);
-      setCleanupPendingJobId(null);
-      setCleanupPendingItemName(undefined);
-    }
-  }, [getPending]);
-
-  useEffect(() => {
-    if (!profile?.business?.id) return;
-    void loadCleanupPending();
-  }, [loadCleanupPending, profile?.business?.id]);
+  const aiReady = useAiReadyCleanupCards(!!profile?.business?.id);
 
   useEffect(() => {
     if (!profile?.business?.id || aggregatesLoading) return;
@@ -387,6 +360,20 @@ const BusinessDashboard: React.FC = () => {
 
       <BusinessDashboardRentalRequests />
 
+      {!setupMode ? (
+        <AiReadyCleanupCards
+          cards={aiReady.cards}
+          busyId={aiReady.busyId}
+          failedId={aiReady.failedId}
+          done={aiReady.done}
+          onOpen={(card) =>
+            navigate(`/business/items/ai-image-cleanup/${card.jobId}`)
+          }
+          onAccept={(card) => void aiReady.accept(card.id)}
+          onReject={(card) => void aiReady.reject(card.id)}
+        />
+      ) : null}
+
       {setupMode && verificationStatus ? (
         <BusinessSetupHome
           status={verificationStatus}
@@ -470,12 +457,13 @@ const BusinessDashboard: React.FC = () => {
         }}
       />
 
+      {/* Ready photos have their own cards above (except in setup mode); this banner covers the rest. */}
       <AiImageCleanupPendingCard
-        pendingCount={cleanupPendingCount}
-        itemName={cleanupPendingItemName}
+        pendingCount={aiReady.nonCardPending + (setupMode ? aiReady.cards.length : 0)}
         onClick={() => {
-          if (!cleanupPendingJobId) return;
-          navigate(`/business/items/ai-image-cleanup/${cleanupPendingJobId}`);
+          const jobId = aiReady.firstNonCardJobId ?? aiReady.cards[0]?.jobId;
+          if (!jobId) return;
+          navigate(`/business/items/ai-image-cleanup/${jobId}`);
         }}
       />
 

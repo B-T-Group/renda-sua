@@ -901,7 +901,16 @@ export const businessApi = {
           mode?: string;
           item?: { id: string; name: string } | null;
           item_variant?: { id: string; name: string } | null;
-          results?: Array<{ id: string; status: string; confidence_tier?: string | null }>;
+          results?: Array<{
+            id: string;
+            status: string;
+            kind?: string | null;
+            confidence_tier?: string | null;
+            original_image_url?: string | null;
+            cleaned_image_url?: string | null;
+            created_at?: string | null;
+            completed_at?: string | null;
+          }>;
         }>;
         pendingResultCount: number;
       };

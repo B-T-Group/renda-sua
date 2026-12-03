@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Image,
@@ -9,7 +9,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import {
@@ -66,6 +66,18 @@ export default function BusinessMyReelsScreen() {
   const [deleteTarget, setDeleteTarget] = useState<MerchantReel | null>(null);
   const [playTarget, setPlayTarget] = useState<MerchantReel | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const route = useRoute<RouteProp<BusinessRootStackParamList, 'BusinessMyReels'>>();
+  const playReelId = route.params?.playReelId;
+  const autoPlayedRef = useRef<string | null>(null);
+
+  // Dashboard "Your reel is live" card: open that reel's player once it is loaded.
+  useEffect(() => {
+    if (!playReelId || autoPlayedRef.current === playReelId) return;
+    const target = reels.find((reel) => reel.id === playReelId);
+    if (!target?.video_url) return;
+    autoPlayedRef.current = playReelId;
+    setPlayTarget(target);
+  }, [playReelId, reels]);
 
   useFocusEffect(
     useCallback(() => {

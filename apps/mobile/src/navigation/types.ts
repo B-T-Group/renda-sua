@@ -435,7 +435,8 @@ export type BusinessRootStackParamList = {
         subjectId?: string;
       }
     | undefined;
-  BusinessMyReels: undefined;
+  /** `playReelId` opens that reel's player straight away (dashboard card). */
+  BusinessMyReels: { playReelId?: string } | undefined;
   BusinessReelAiSubmitted: undefined;
   BusinessReelUploadSubmitted: undefined;
   BusinessReelAiTokens: undefined;

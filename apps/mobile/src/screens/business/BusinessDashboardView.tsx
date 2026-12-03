@@ -37,6 +37,8 @@ import { TintedHeaderBlock } from '../../components/common/TintedHeaderBlock';
 import { DashboardSkeleton } from '../../components/common/DashboardSkeleton';
 import { ActionsNeededSection } from '../../components/common/ActionsNeededSection';
 import { ActiveOrdersCarousel } from '../../components/business/ActiveOrdersCarousel';
+import { AiReadyCardsSection } from '../../components/business/AiReadyCardsSection';
+import type { AiReadyCard } from '../../utils/aiReady/aiReadyCards';
 import { DashboardRentalRequests } from '../../components/business/DashboardRentalRequests';
 import { ActiveOrderCtaHost } from '../../components/business/ActiveOrderCtaHost';
 import { MobilePaymentPhoneChooserSheet } from '../../components/dialogs/MobilePaymentPhoneChooserSheet';
@@ -132,6 +134,7 @@ export function BusinessDashboardView({
   activeOrderCtaOrder,
   activeOrderCtaRequestId,
   onActiveOrderCtaSuccess,
+  aiReady,
 }: Props) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
@@ -202,8 +205,42 @@ export function BusinessDashboardView({
     quietNextAction &&
     quietNextAction.id !== 'actions_needed';
 
+  const showAiReady = !showSkeleton && !setupMode && aiReady.cards.length > 0;
+
+  // The "photos ready" row repeats the cards above it, so drop it while they cover it.
+  const needsYouItems = (actionsNeededItems ?? []).filter(
+    (item) =>
+      !(aiReady.coversCleanupRow && item.kind === 'ai_image_cleanup_ready')
+  );
+
   const showNeedsYou =
-    !showSkeleton && !setupMode && hasNeedsYouItems(actionsNeededItems);
+    !showSkeleton && !setupMode && hasNeedsYouItems(needsYouItems);
+
+  const openAiReadyCard = useCallback(
+    (card: AiReadyCard) => {
+      if (card.type === 'cleanup') {
+        navigation.navigate('BusinessAiImageCleanupReview', { jobId: card.jobId });
+        return;
+      }
+      aiReady.markReelSeen(card.id);
+      navigation.navigate('BusinessMyReels', { playReelId: card.id });
+    },
+    [aiReady, navigation]
+  );
+  const onAiReadyPrimary = useCallback(
+    (card: AiReadyCard) =>
+      void (card.type === 'cleanup'
+        ? aiReady.acceptCleanup(card.id)
+        : aiReady.keepReel(card.id)),
+    [aiReady]
+  );
+  const onAiReadySecondary = useCallback(
+    (card: AiReadyCard) =>
+      void (card.type === 'cleanup'
+        ? aiReady.rejectCleanup(card.id)
+        : aiReady.hideReel(card.id)),
+    [aiReady]
+  );
 
   const openAssistant = useCallback(() => {
     const context = buildAssistantContextFromRoute();
@@ -306,7 +343,7 @@ export function BusinessDashboardView({
           />
         ) : null}
 
-        {/* —— Live queue + one needs-you list —— */}
+        {/* —— Live queue + AI results ready + one needs-you list —— */}
         {!showSkeleton && fulfillmentMode ? (
           <ActiveOrdersCarousel
             orders={activeOrders}
@@ -314,9 +351,20 @@ export function BusinessDashboardView({
             onPressCta={onActiveOrderCta}
           />
         ) : null}
+        {showAiReady ? (
+          <AiReadyCardsSection
+            cards={aiReady.cards}
+            busyId={aiReady.busyId}
+            failedId={aiReady.failedId}
+            done={aiReady.done}
+            onOpen={openAiReadyCard}
+            onPrimary={onAiReadyPrimary}
+            onSecondary={onAiReadySecondary}
+          />
+        ) : null}
         {showNeedsYou ? (
           <ActionsNeededSection
-            items={actionsNeededItems ?? []}
+            items={needsYouItems}
             dismissableCount={actionsNeededDismissableCount}
             onMarkAllRead={onDismissAllActions}
           />

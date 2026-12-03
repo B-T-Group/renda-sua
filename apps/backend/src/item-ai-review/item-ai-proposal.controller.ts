@@ -28,7 +28,7 @@ export class ItemAiProposalController {
   @Post(':itemId/ai-proposal/accept')
   @ApiOperation({
     summary:
-      'Approve & publish the item. Each AI suggestion can be applied or skipped via applyTitle/applyDescription (set both to false to publish unchanged).',
+      'Approve & publish the item. Each AI suggestion can be applied or skipped via applyTitle/applyDescription; the price changes only when applyPrice is true (set title and description to false and leave applyPrice off to publish unchanged).',
   })
   @ApiParam({ name: 'itemId', format: 'uuid' })
   @ApiBody({ type: AcceptAiProposalDto })
