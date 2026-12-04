@@ -72,7 +72,19 @@ describe('business Home blocks', () => {
       healthNeedsFix: true,
     });
     expect(items.map((i) => i.kind)).toEqual(['verification', 'catalog', 'ai_ready', 'health']);
-    expect(items[1]).toMatchObject({ count: 3, rejected: 1, pending: 2 });
+    expect(items[1]).toEqual({ kind: 'catalog', count: 1, rejected: 1 });
+  });
+
+  it('does not ask the business to act on listings that are only waiting for approval', () => {
+    const items = businessAttentionItems({
+      track: 'rent',
+      setupMode: false,
+      verificationBlocking: false,
+      aggregates: { ...aggregates, rejectedRentalCount: 0 } as never,
+      aiReadyCount: 0,
+      healthNeedsFix: false,
+    });
+    expect(items).toEqual([]);
   });
 
   it('in setup mode shows setup and hides AI and health', () => {

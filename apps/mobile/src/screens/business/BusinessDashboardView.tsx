@@ -20,7 +20,6 @@ import { useLauncherSuppressor } from '../../components/assistant/launcher/useLa
 import { MerchantStatusChip } from '../../components/business/MerchantStatusChip';
 import { NotificationBellButton } from '../../components/common/NotificationBellButton';
 import { TintedHeaderBlock } from '../../components/common/TintedHeaderBlock';
-import { LaunchPromoBanner } from '../../components/business/LaunchPromoBanner';
 import { DashboardRentalRequests } from '../../components/business/DashboardRentalRequests';
 import { ActiveOrderCtaHost } from '../../components/business/ActiveOrderCtaHost';
 import { BusinessGoLiveCelebration } from '../../components/business/BusinessGoLiveCelebration';
@@ -41,8 +40,13 @@ import {
 import { BusinessModuleCard } from '../../components/business/BusinessModuleCard';
 import { BusinessReelsPerformanceCta } from '../../components/business/BusinessReelsPerformanceCta';
 import { BusinessPreviewStoreCta } from '../../components/business/BusinessPreviewStoreCta';
-import { merchantTipHeadline } from '../../components/business/BusinessMerchantTipCard';
-import { quietHomeNextActionHeadline } from '../../components/business/BusinessQuietHomeNextActionCard';
+import { BusinessFirstReelCta } from '../../components/business/BusinessFirstReelCta';
+import {
+  BusinessHomeCelebration,
+  BusinessHomeShareStore,
+  BusinessHomeStatusRow,
+  BusinessHomeTodoCard,
+} from '../../components/business/home/BusinessHomeExtras';
 import { useHomeLayout } from '../../hooks/useHomeLayout';
 import { splitTwoColumns } from '../../utils/tabletLayout';
 import { splitHomeOrders } from '../../utils/businessHomeOrders';
@@ -54,7 +58,6 @@ import {
   isTrackEmpty,
   preselectBusinessFocus,
   setupStepsLeft,
-  todoAttentionFrom,
   type BusinessHomeTrack,
   type BusinessTutorialTrack,
 } from '../../utils/businessHomeMode';
@@ -110,8 +113,6 @@ export function BusinessDashboardView(props: Props) {
     aggregates,
     aggregatesLoading,
     aiReady,
-    actionsNeededItems,
-    catalogHealth,
     homeOrders,
     onOpenActiveOrder,
     onActiveOrderCta,
@@ -150,8 +151,10 @@ export function BusinessDashboardView(props: Props) {
     onOpenMyReels,
     showPreviewStoreCta,
     onPreviewStore,
-    merchantTip,
-    quietNextAction,
+    showFirstReelCta,
+    onCreateFirstReel,
+    onDismissFirstReelCta,
+    onShareStorefront,
   } = props;
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
@@ -244,16 +247,11 @@ export function BusinessDashboardView(props: Props) {
         !setupMode && verificationStatus != null && verificationStatus.can_accept_orders === false,
       aggregates,
       aiReadyCount: aiReady.cards.length,
-      healthNeedsFix: catalogHealth.primary === 'restock',
+      // To-do items and tips are counted once, on the To-do summary card below.
+      healthNeedsFix: false,
     });
 
   const goTodo = useCallback(() => navigation.navigate('BusinessTodo'), [navigation]);
-  const tipTitle = merchantTip
-    ? merchantTipHeadline(merchantTip, t)
-    : quietNextAction && quietNextAction.id !== 'actions_needed'
-      ? quietHomeNextActionHeadline(quietNextAction, t)
-      : null;
-  const todoItem = todoAttentionFrom(actionsNeededItems ?? [], tipTitle);
   const hideTodoCard =
     setupMode ||
     (verificationStatus != null && verificationStatus.can_accept_orders === false);
@@ -292,7 +290,7 @@ export function BusinessDashboardView(props: Props) {
   const renderAttention = (track: BusinessHomeTrack) => {
     const items = attentionFor(track);
     const first = items[0];
-    if (!first) return <LaunchPromoBanner />;
+    if (!first) return null;
     return (
       <BusinessAttentionBlock
         item={first}
@@ -420,10 +418,15 @@ export function BusinessDashboardView(props: Props) {
     );
   };
 
-  const todoNode =
-    !hideTodoCard && todoItem ? (
-      <BusinessAttentionBlock item={todoItem} track="sell" setupStepsLeft={0} total={1} onPress={goTodo} />
-    ) : null;
+  // The one named needs-you card (same model as the To-do screen).
+  const todoNode = !hideTodoCard ? <BusinessHomeTodoCard props={props} onPress={goTodo} /> : null;
+  const statusNode = (
+    <BusinessHomeStatusRow aggregates={aggregates} mainInterest={mainInterest} verificationStatus={verificationStatus} />
+  );
+  const firstReelNode = showFirstReelCta ? (
+    <BusinessFirstReelCta visible onPress={onCreateFirstReel} onDismiss={onDismissFirstReelCta} />
+  ) : null;
+  const shareNode = showPreviewStoreCta ? <BusinessHomeShareStore onShare={() => void onShareStorefront()} /> : null;
   const reelsNode = showReelsPerformanceCta ? (
     <View testID="home-reels-performance">
       <BusinessReelsPerformanceCta
@@ -442,8 +445,11 @@ export function BusinessDashboardView(props: Props) {
   const phoneFooter = !firstLoad ? (
     <>
       {todoNode}
+      {statusNode}
+      {firstReelNode}
       {reelsNode}
       {previewNode}
+      {shareNode}
     </>
   ) : null;
 
@@ -451,8 +457,11 @@ export function BusinessDashboardView(props: Props) {
     wide && !firstLoad
       ? [
           todoNode,
+          statusNode,
+          firstReelNode,
           reelsNode,
           previewNode,
+          shareNode,
           showSell ? todayNode : null,
           showSell ? addNode : null,
           showSell ? renderAttention('sell') : null,
@@ -579,6 +588,16 @@ export function BusinessDashboardView(props: Props) {
               {t('common.retry', 'Retry')}
             </Button>
           </View>
+        ) : null}
+
+        {!firstLoad ? (
+          <BusinessHomeCelebration
+            aggregates={aggregates}
+            mainInterest={mainInterest}
+            setupMode={setupMode}
+            onSetupAddProduct={props.onSetupAddProduct}
+            onShareStorefront={onShareStorefront}
+          />
         ) : null}
 
         {body}

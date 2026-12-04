@@ -19,10 +19,12 @@ const mockState = {
   >,
   orders: [] as unknown[],
   failedPickups: 0,
-  actions: [] as { title: string; count?: number }[],
+  actions: [] as { kind?: string; title: string; count?: number }[],
+  verification: null as Record<string, unknown> | null,
   reelsEnabled: false,
 };
 const mockSaveFocus = jest.fn(async () => undefined);
+const mockShare = jest.fn(async () => undefined);
 
 jest.mock('react-router-dom', () => ({
   ...jest.requireActual('react-router-dom'),
@@ -42,7 +44,7 @@ jest.mock('../../hooks/useDashboardAggregates', () => ({
   useDashboardAggregates: () => ({ aggregates: mockState.aggregates, loading: false, error: null }),
 }));
 jest.mock('../../hooks/useBusinessVerification', () => ({
-  useBusinessVerification: () => ({ status: null, loading: false, refresh: jest.fn() }),
+  useBusinessVerification: () => ({ status: mockState.verification, loading: false, refresh: jest.fn() }),
 }));
 jest.mock('../../hooks/useAiReadyCleanupCards', () => ({
   useAiReadyCleanupCards: () => ({ cards: [] }),
@@ -84,7 +86,9 @@ jest.mock('../business/BusinessDashboardRentalRequests', () => ({
   BusinessDashboardRentalRequests: ({ homeBlock }: { homeBlock?: boolean }) =>
     homeBlock ? <div data-testid="home-requests-block" /> : null,
 }));
-jest.mock('../business/LaunchPromoBanner', () => () => <div data-testid="launch-promo" />);
+jest.mock('../../hooks/useShareBusinessStore', () => ({
+  useShareBusinessStore: () => mockShare,
+}));
 jest.mock('../business/MerchantStatusChip', () => ({ MerchantStatusChip: () => null }));
 jest.mock('../business/BusinessGoLiveCelebration', () => ({ BusinessGoLiveCelebration: () => null }));
 jest.mock('../seo/SEOHead', () => () => null);
@@ -120,7 +124,9 @@ describe('business Home', () => {
     mockState.failedPickups = 0;
     mockState.orders = [];
     mockState.actions = [];
+    mockState.verification = null;
     mockState.reelsEnabled = false;
+    mockShare.mockReset();
     window.localStorage.clear();
     await i18n.changeLanguage('en');
   });
@@ -132,7 +138,8 @@ describe('business Home', () => {
     expect(screen.getByTestId('home-orders-empty')).toBeInTheDocument();
     expect(screen.getByTestId('home-add-item')).toBeInTheDocument();
     expect(screen.getByTestId('home-today-block').textContent).toContain('25\u00a0000\u00a0FCFA');
-    expect(screen.getByTestId('launch-promo')).toBeInTheDocument();
+    expect(screen.queryByTestId('home-promo-chip')).not.toBeInTheDocument();
+    expect(screen.getByTestId('home-share-store')).toBeInTheDocument();
     expect(screen.queryByTestId('home-admin-button')).not.toBeInTheDocument();
     expect(screen.queryByTestId('home-both-segment')).not.toBeInTheDocument();
   });
@@ -221,26 +228,70 @@ describe('business Home', () => {
     'shows one needs-you card, the named one, for %s',
     (focus) => {
       mockState.focus = focus;
-      mockState.actions = [{ title: 'Set up order alerts', count: 1 }];
+      mockState.actions = [{ kind: 'item_rejected', title: 'Items rejected', count: 1 }];
       renderHome();
       expect(screen.getAllByText(/things? needs? you/i)).toHaveLength(1);
       expect(screen.getAllByTestId('home-attention-actions')).toHaveLength(1);
-      expect(screen.getByTestId('home-attention-actions').textContent).toContain('Set up order alerts');
+      expect(screen.getByTestId('home-attention-actions').textContent).toContain('Items rejected');
       expect(screen.queryByText('Open your to-do list to see what’s waiting.')).not.toBeInTheDocument();
     }
   );
 
   it('names the top to-dos and tips and sends See to the to-do list', () => {
     mockState.actions = [
-      { title: 'Pending orders', count: 2 },
-      { title: 'Items rejected', count: 1 },
+      { kind: 'item_rejected', title: 'Items rejected', count: 1 },
+      { kind: 'location_transfer_pending', title: 'Location transfer to review', count: 1 },
     ];
     renderHome();
     const card = screen.getByTestId('home-attention-actions');
-    expect(card.textContent).toContain('Pending orders');
     expect(card.textContent).toContain('Items rejected');
+    expect(card.textContent).toContain('Location transfer to review');
     fireEvent.click(card);
     expect(mockNavigate).toHaveBeenCalledWith('/business/dashboard/todo');
+  });
+
+  it('leaves orders and cash to their own blocks instead of repeating them in the to-do card', () => {
+    mockState.actions = [
+      { kind: 'orders_pending', title: 'Pending orders', count: 2 },
+      { kind: 'cash_reconciliation', title: 'Cash to reconcile', count: 1 },
+    ];
+    renderHome();
+    expect(screen.queryByText('Pending orders')).not.toBeInTheDocument();
+    expect(screen.queryByText('Cash to reconcile')).not.toBeInTheDocument();
+  });
+
+  it('shows listings waiting for approval as a quiet status, not a to-do', () => {
+    mockState.aggregates = { ...mockState.aggregates, pendingItemCount: 2 };
+    renderHome();
+    expect(screen.getByTestId('home-pending-status').textContent).toContain('2 items waiting for approval');
+    expect(screen.queryByTestId('home-attention-catalog')).not.toBeInTheDocument();
+  });
+
+  it('shows the free-orders promo as a small chip', () => {
+    mockState.verification = { steps: {}, launchPromo: { status: 'claimed', ordersRemaining: 3 } };
+    renderHome();
+    expect(screen.getByTestId('home-promo-chip').textContent).toContain('3 free orders left');
+  });
+
+  it('shares the store from the persistent button', () => {
+    renderHome();
+    fireEvent.click(screen.getByTestId('home-share-store'));
+    expect(mockShare).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a celebration once, then never again', () => {
+    mockState.aggregates = { ...mockState.aggregates, ordersTotal: 1, totalProductViews: 0 };
+    const first = renderHome();
+    expect(screen.getByTestId('home-celebration').textContent).toContain('Your first order!');
+    first.unmount();
+    renderHome();
+    expect(screen.queryByTestId('home-celebration')).not.toBeInTheDocument();
+  });
+
+  it('links to the More page from the header', () => {
+    renderHome();
+    fireEvent.click(screen.getByTestId('home-more-link'));
+    expect(mockNavigate).toHaveBeenCalledWith('/business/dashboard/more');
   });
 
   it('shows Needs you as cards, oldest first, then In progress as plain rows', () => {

@@ -2606,8 +2606,103 @@
   "business": {
     "todo": {
       "title": "À faire",
-      "subtitle": "Configuration, état du commerce et tout ce qui était sur l’accueil.",
-      "open": "À faire"
+      "open": "À faire",
+      "section": {
+        "needsYou": "À traiter",
+        "tips": "Conseils"
+      },
+      "progress": {
+        "done": "{{done}} sur {{total}} terminés",
+        "left": "Encore {{count}}",
+        "tips_one": "plus {{count}} conseil",
+        "tips_other": "plus {{count}} conseils",
+        "onlyTips_one": "{{count}} conseil à consulter",
+        "onlyTips_other": "{{count}} conseils à consulter"
+      },
+      "empty": {
+        "title": "Vous êtes à jour",
+        "body": "Les nouvelles tâches et conseils apparaîtront ici. En attendant, l’accueil montre ce qui se passe maintenant.",
+        "cta": "Retour à l’accueil"
+      },
+      "tip": {
+        "tag": "Conseil",
+        "dismiss": "Ignorer ce conseil"
+      },
+      "verify": {
+        "blockedTitle": "Terminer la vérification",
+        "uploadId": "Envoyez votre pièce d’identité pour que votre boutique puisse prendre des commandes.",
+        "confirmPhone": "Confirmez votre numéro Mobile Money.",
+        "payouts": "Configurez les versements pour commencer à prendre des commandes.",
+        "agreement": "Signez le contrat marchand.",
+        "generic": "Voyez ce qui manque pour commencer à vendre.",
+        "payoutsTitle": "Configurer les versements",
+        "payoutsBody": "Ajoutez vos informations de versement pour être payé.",
+        "idTitle": "Vérifier votre pièce d’identité",
+        "idBody": "Votre pièce d’identité est en cours d’examen ou demande un nouvel examen.",
+        "phoneTitle": "Confirmer votre numéro Mobile Money",
+        "phoneBody": "Nous l’utilisons pour vous verser vos gains."
+      },
+      "promoId": {
+        "title": "Finaliser l’identification"
+      },
+      "firstListing": {
+        "titleSell": "Ajoutez votre premier article",
+        "titleRent": "Ajoutez votre première location",
+        "titleBoth": "Ajoutez votre première annonce",
+        "body": "Votre boutique a besoin d’une annonce en ligne pour être trouvée."
+      },
+      "tips": {
+        "restock": {
+          "title": "Réapprovisionner un article populaire",
+          "body": "Des acheteurs consultent un article en rupture de stock.",
+          "cta": "Gérer le stock"
+        },
+        "catalog": {
+          "titleSell": "Ajouter des articles",
+          "titleRent": "Ajouter des locations",
+          "titleBoth": "Ajouter des annonces",
+          "body": "{{approved}} sur {{target}} en ligne. Un catalogue plus fourni est plus souvent découvert.",
+          "ctaSell": "Ajouter un article",
+          "ctaRent": "Ajouter une location",
+          "ctaBoth": "Ajouter une annonce"
+        },
+        "share": {
+          "title": "Partagez votre boutique",
+          "body": "Peu de personnes ont vu votre boutique. Envoyez votre lien à vos clients.",
+          "cta": "Partager la boutique"
+        },
+        "logo": {
+          "title": "Ajoutez votre logo",
+          "body": "Un logo aide les acheteurs à reconnaître votre boutique.",
+          "cta": "Ajouter un logo"
+        },
+        "hours": {
+          "title": "Définissez vos horaires d’ouverture",
+          "body": "Dites à vos clients quand vous êtes ouvert.",
+          "cta": "Définir les horaires"
+        },
+        "offerRentals": {
+          "title": "Proposer aussi des locations ?",
+          "body": "Touchez les clients qui préfèrent louer plutôt qu’acheter.",
+          "cta": "Ajouter une location"
+        },
+        "offerSale": {
+          "title": "Vendre aussi des articles ?",
+          "body": "Ajoutez des articles que les acheteurs peuvent commander et se faire livrer.",
+          "cta": "Ajouter un article"
+        },
+        "aiPhotos": {
+          "title": "Nettoyez vos photos de produits",
+          "body": "Certaines photos rendent mieux avec le nettoyage IA. Vous avez des jetons prêts.",
+          "cta": "Nettoyer les photos"
+        }
+      },
+      "rows": {
+        "rejected": "Corrigez et soumettez à nouveau pour les mettre en ligne.",
+        "proposal": "Examinez les améliorations proposées par l’IA.",
+        "transfer": "Acceptez ou refusez le transfert.",
+        "photos": "Examinez et conservez les photos nettoyées."
+      }
     },
     "focus": {
       "choice": {
@@ -2680,6 +2775,36 @@
       }
     },
     "home": {
+      "pending": {
+        "items_one": "{{count}} article en attente d’approbation",
+        "items_other": "{{count}} articles en attente d’approbation",
+        "rentals_one": "{{count}} location en attente d’approbation",
+        "rentals_other": "{{count}} locations en attente d’approbation",
+        "listings_one": "{{count}} annonce en attente d’approbation",
+        "listings_other": "{{count}} annonces en attente d’approbation"
+      },
+      "promoChip_one": "{{count}} commande gratuite restante",
+      "promoChip_other": "{{count}} commandes gratuites restantes",
+      "shareStore": "Partager la boutique",
+      "more": "Plus",
+      "shareCopied": "Lien copié",
+      "celebration": {
+        "firstOrder": {
+          "title": "Votre première commande !",
+          "body": "Vous vendez officiellement. Gardez le catalogue à jour pour les suivantes.",
+          "cta": "Voir les commandes"
+        },
+        "catalog10": {
+          "title": "10 produits — beau début !",
+          "body": "Votre catalogue prend forme. Partagez votre boutique pour attirer plus de clients.",
+          "cta": "Partager la boutique"
+        },
+        "views10": {
+          "title": "Bravo — 10 vues !",
+          "body": "Des clients découvrent votre boutique. Ajoutez des produits pour plus de choix.",
+          "cta": "Ajouter un produit"
+        }
+      },
       "orders": {
         "title": "Commandes",
         "needAction": "à traiter",
@@ -3276,6 +3401,7 @@
       "morePageSeoTitle": "Plus d'outils entreprise",
       "morePageSeoDescription": "Remboursements, commandes par lot, locations et analyses.",
       "moreOrdersSectionHint": "Workflows commandes au-delà du quotidien.",
+      "moreCatalogHint": "Bibliothèques d’images et outils média en lot.",
       "catalogMenuTitle": "Outils catalogue",
       "catalogMenuDescription": "Bibliothèques d'images et outils médias en masse.",
       "catalogMenuPageSubtitle": "Téléversement et organisation d'images pour vente et location.",

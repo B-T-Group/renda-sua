@@ -150,13 +150,10 @@ export function businessAttentionItems(
     input.track === 'rent'
       ? rentalAttentionCounts(input.aggregates)
       : itemAttentionCounts(input.aggregates);
-  if (counts.rejected + counts.pending > 0) {
-    out.push({
-      kind: 'catalog',
-      count: counts.rejected + counts.pending,
-      rejected: counts.rejected,
-      pending: counts.pending,
-    });
+  // Only declined listings need the merchant. Waiting for approval is a quiet
+  // status line on Home (see pendingApprovalCount), not something to do.
+  if (counts.rejected > 0) {
+    out.push({ kind: 'catalog', count: counts.rejected, rejected: counts.rejected });
   }
   if (!input.setupMode && input.aiReadyCount > 0) {
     out.push({ kind: 'ai_ready', count: input.aiReadyCount });

@@ -51,6 +51,7 @@ import {
   type UserType,
   useUserProfileContext,
 } from '../../contexts/UserProfileContext';
+import AddressAlert from '../common/AddressAlert';
 import { useApiClient } from '../../hooks/useApiClient';
 import { useVehicleTypes } from '../../hooks/useVehicleTypes';
 
@@ -467,6 +468,9 @@ const Profile: React.FC = () => {
           )}
         </Stack>
       )}
+
+      {/* Business: the missing-address prompt lives here, not on the To-do page. */}
+      {profile && activePersona === 'business' && <AddressAlert sx={{ mb: 2 }} />}
 
       {personaError && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setPersonaError(null)}>

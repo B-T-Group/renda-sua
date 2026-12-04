@@ -3,6 +3,7 @@ import {
   AdminPanelSettings,
   ChecklistRtl,
   Error as ErrorIcon,
+  MoreHoriz,
   SwapHoriz,
 } from '@mui/icons-material';
 import { Alert, Box, Button, ButtonBase, CircularProgress, Container, Stack, Typography, useMediaQuery } from '@mui/material';
@@ -30,22 +31,25 @@ import {
   markBusinessTutorialSeen,
   preselectBusinessFocus,
   setupStepsLeft,
-  todoAttentionFrom,
   unseenBusinessTutorialTracks,
   type BusinessHomeTrack,
 } from '../../utils/businessHomeMode';
 import { splitHomeOrders } from '../../utils/businessHomeOrders';
 import { isSetupMode, markGoLiveCelebrated, shouldShowGoLiveCelebration } from '../../utils/businessSetup';
-import { resolveCatalogHealth } from '../../utils/catalogHealth';
-import { resolveQuietHomeNextAction } from '../../utils/resolveQuietHomeNextAction';
+import { hasAnyItemForFocus, mobileMoneyBlockers } from '../../utils/businessTodoChecklist';
 import { brandTokens } from '../../theme/brandTokens';
 import { BusinessDashboardRentalRequests } from '../business/BusinessDashboardRentalRequests';
 import { BusinessGoLiveCelebration } from '../business/BusinessGoLiveCelebration';
 import BusinessDashboardModuleCard from '../business/BusinessDashboardModuleCard';
 import BusinessPreviewStoreCta from '../business/BusinessPreviewStoreCta';
-import { quietHomeNextActionHeadline } from '../business/BusinessQuietHomeNextActionCard';
 import BusinessReelsPerformanceCta from '../business/BusinessReelsPerformanceCta';
-import LaunchPromoBanner from '../business/LaunchPromoBanner';
+import { useShareBusinessStore } from '../../hooks/useShareBusinessStore';
+import {
+  BusinessHomeCelebration,
+  BusinessHomeShareStore,
+  BusinessHomeStatusRow,
+  BusinessHomeTodoCard,
+} from '../business/home/BusinessHomeExtras';
 import { MerchantStatusChip } from '../business/MerchantStatusChip';
 import { BusinessFocusChoice } from '../business/home/BusinessFocusChoice';
 import { BusinessFocusSwitchDialog } from '../business/home/BusinessFocusSwitchDialog';
@@ -72,7 +76,8 @@ const BusinessDashboard: React.FC = () => {
   const { profile, loading: profileLoading } = useUserProfileContext();
   const businessId = profile?.business?.id;
   const { aggregates, loading: aggregatesLoading, error: aggregatesError } = useDashboardAggregates(businessId);
-  const { status: verificationStatus, loading: verificationLoading } = useBusinessVerification(!!businessId);
+  const { status: verificationStatus, refresh: refreshVerification } = useBusinessVerification(!!businessId);
+  const shareStore = useShareBusinessStore();
   const { count: pendingFailedPickupsCount } = usePendingFailedPickupsCount();
   const { items: actionsNeededItems } = useBusinessDashboardActions();
   const { flags } = useClientFlags();
@@ -178,24 +183,10 @@ const BusinessDashboard: React.FC = () => {
       verificationBlocking: !setupMode && verificationStatus != null && verificationStatus.can_accept_orders === false,
       aggregates,
       aiReadyCount: aiReady.cards.length,
-      healthNeedsFix:
-        resolveCatalogHealth(aggregates, track === 'rent' ? 'rent_items' : 'sell_items').primary === 'restock',
+      // To-do items and tips are counted once, on the To-do summary card below.
+      healthNeedsFix: false,
     });
   const goTodo = () => navigate('/business/dashboard/todo');
-  const quietTip = !setupMode && verificationStatus?.can_accept_orders
-    ? resolveQuietHomeNextAction({
-        aggregates,
-        verification: verificationStatus,
-        mainInterest,
-        showIdReview: false,
-        showMmPhoneConfirm: false,
-      })
-    : null;
-  const tipTitle =
-    quietTip && quietTip.kind !== 'blocker'
-      ? quietHomeNextActionHeadline(quietTip, t)
-      : null;
-  const todoItem = todoAttentionFrom(actionsNeededItems ?? [], tipTitle);
   const hideTodoCard =
     setupMode ||
     (verificationStatus != null && verificationStatus.can_accept_orders === false);
@@ -215,7 +206,7 @@ const BusinessDashboard: React.FC = () => {
   const renderAttention = (track: BusinessHomeTrack) => {
     const items = attentionFor(track);
     const first = items[0];
-    if (!first) return <LaunchPromoBanner status={verificationStatus} loading={verificationLoading} />;
+    if (!first) return null;
     return (
       <BusinessAttentionBlock
         item={first}
@@ -446,10 +437,29 @@ const BusinessDashboard: React.FC = () => {
     );
   };
 
-  const todoNode =
-    !hideTodoCard && todoItem ? (
-      <BusinessAttentionBlock item={todoItem} track="sell" setupStepsLeft={0} total={1} onClick={goTodo} />
-    ) : null;
+  // The one named needs-you card (same model as the To-do page).
+  const todoNode = !hideTodoCard ? (
+    <BusinessHomeTodoCard
+      onClick={goTodo}
+      input={{
+        userId: profile?.id,
+        businessId,
+        setupMode,
+        aggregates,
+        mainInterest,
+        hasAnyItem: hasAnyItemForFocus(aggregates, mainInterest),
+        verificationStatus,
+        ...mobileMoneyBlockers(verificationStatus),
+        actionItems: actionsNeededItems ?? [],
+        aiReadyCardCount: aiReady.cards.length,
+        aiTokens: profile?.business?.ai_tokens ?? 0,
+        onRefreshVerification: refreshVerification,
+        onShare: () => void shareStore(),
+      }}
+    />
+  ) : null;
+  const statusNode = <BusinessHomeStatusRow aggregates={aggregates} mainInterest={mainInterest} status={verificationStatus} />;
+  const shareNode = showPreviewStoreCta && businessId ? <BusinessHomeShareStore onShare={() => void shareStore()} /> : null;
   const reelsNode = showReelsPerformanceCta ? (
     <BusinessReelsPerformanceCta views={aggregates?.reelViewCount ?? 0} likes={aggregates?.reelLikeCount ?? 0} />
   ) : null;
@@ -457,8 +467,10 @@ const BusinessDashboard: React.FC = () => {
   const sideCards = wide && !firstLoad
     ? [
         todoNode,
+        statusNode,
         reelsNode,
         previewNode,
+        shareNode,
         showSell ? todayNode : null,
         showSell ? addNode : null,
         showSell ? renderAttention('sell') : null,
@@ -519,6 +531,16 @@ const BusinessDashboard: React.FC = () => {
         >
           {t('business.todo.open')}
         </Button>
+        <Button
+          variant="outlined"
+          size="small"
+          startIcon={<MoreHoriz />}
+          data-testid="home-more-link"
+          onClick={() => navigate('/business/dashboard/more')}
+          sx={{ borderRadius: 5, fontWeight: 700 }}
+        >
+          {t('business.home.more')}
+        </Button>
         {hasAdminAccess ? (
           <Button
             variant="contained"
@@ -541,6 +563,16 @@ const BusinessDashboard: React.FC = () => {
         </Alert>
       ) : null}
 
+      {!firstLoad ? (
+        <BusinessHomeCelebration
+          userId={profile?.id}
+          aggregates={aggregates}
+          mainInterest={mainInterest}
+          setupMode={setupMode}
+          onShare={() => void shareStore()}
+        />
+      ) : null}
+
       {wide ? (
         <Box
           data-testid="home-two-column"
@@ -557,8 +589,10 @@ const BusinessDashboard: React.FC = () => {
           {!firstLoad ? (
             <>
               {todoNode}
+              {statusNode}
               {reelsNode}
               {previewNode}
+              {shareNode}
             </>
           ) : null}
         </>
