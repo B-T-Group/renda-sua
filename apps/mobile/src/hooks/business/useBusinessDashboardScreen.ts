@@ -325,6 +325,9 @@ export function useBusinessDashboardScreen() {
 
   const mainInterest = me?.business?.main_interest ?? 'sell_items';
   const quietCatalogModules = useMemo(() => {
+    if (mainInterest === 'both') {
+      return [itemsModule, rentalsModule, locationsModule];
+    }
     if (mainInterest === 'rent_items') {
       const secondary =
         (data?.itemCount ?? 0) > 0 ? [itemsModule] : [];
@@ -350,7 +353,11 @@ export function useBusinessDashboardScreen() {
     (verification.loading && verification.status == null) ||
     isSetupMode(verification.status);
   const interestItemCount =
-    mainInterest === 'rent_items' ? rentalItemCount : itemCount;
+    mainInterest === 'both'
+      ? itemCount + rentalItemCount
+      : mainInterest === 'rent_items'
+        ? rentalItemCount
+        : itemCount;
   const showSetupPreviewStore =
     setupMode &&
     (hasCatalogItem(verification.status) || interestItemCount > 0);
@@ -470,13 +477,13 @@ export function useBusinessDashboardScreen() {
     !setupMode &&
     aggregatesReady &&
     !profileLoading &&
-    mainInterest === 'sell_items' &&
+    (mainInterest === 'sell_items' || mainInterest === 'both') &&
     (data?.itemCount ?? 0) === 0;
   const showFirstRentalCta =
     !setupMode &&
     aggregatesReady &&
     !profileLoading &&
-    mainInterest === 'rent_items' &&
+    (mainInterest === 'rent_items' || mainInterest === 'both') &&
     rentalItemCount === 0;
 
   const firstReelNudgeKey = 'dashboard:first-reel-cta';

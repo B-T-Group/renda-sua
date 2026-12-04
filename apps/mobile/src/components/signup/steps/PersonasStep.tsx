@@ -282,6 +282,11 @@ export function PersonasStep({
                 label: t('enrollPersona.business.focusRent', 'Rent & earn'),
                 disabled,
               },
+              {
+                value: 'both',
+                label: t('enrollPersona.business.focusBoth', 'Both'),
+                disabled,
+              },
             ]}
             style={{ marginBottom: 12 }}
           />

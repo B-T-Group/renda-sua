@@ -1695,6 +1695,7 @@
       "focusLabel": "Quel est votre objectif principal ?",
       "focusSell": "Vendre des articles",
       "focusRent": "Louer et gagner",
+      "focusBoth": "Les deux",
       "catalogNote": "Après le changement de mode, complétez l’intégration du catalogue pour rendre vos articles visibles."
     },
     "success": {

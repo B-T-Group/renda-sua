@@ -38,7 +38,7 @@ function EnrollPersonaSetupScreenBase({ navigation, route }: Props) {
   const { persona } = useStore();
 
   const [businessName, setBusinessName] = useState('');
-  const [mainInterest, setMainInterest] = useState<'sell_items' | 'rent_items'>('sell_items');
+  const [mainInterest, setMainInterest] = useState<'sell_items' | 'rent_items' | 'both'>('sell_items');
   const [agentFocus, setAgentFocus] = useState<AgentFocus | ''>('');
   const [referralAgentCode, setReferralAgentCode] = useState('');
   const [verifiedReferral, setVerifiedReferral] =
@@ -245,7 +245,7 @@ function EnrollPersonaSetupScreenBase({ navigation, route }: Props) {
             </Text>
             <SegmentedButtons
               value={mainInterest}
-              onValueChange={(v) => setMainInterest(v as 'sell_items' | 'rent_items')}
+              onValueChange={(v) => setMainInterest(v as 'sell_items' | 'rent_items' | 'both')}
               buttons={[
                 {
                   value: 'sell_items',
@@ -255,6 +255,11 @@ function EnrollPersonaSetupScreenBase({ navigation, route }: Props) {
                 {
                   value: 'rent_items',
                   label: t('enrollPersona.business.focusRent', 'Rent & earn'),
+                  disabled: loading,
+                },
+                {
+                  value: 'both',
+                  label: t('enrollPersona.business.focusBoth', 'Both'),
                   disabled: loading,
                 },
               ]}

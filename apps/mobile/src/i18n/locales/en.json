@@ -1729,6 +1729,7 @@
       "focusLabel": "What is your main focus?",
       "focusSell": "Sell items",
       "focusRent": "Rent & earn",
+      "focusBoth": "Both",
       "catalogNote": "After switching, complete catalog onboarding to make items visible to buyers."
     },
     "success": {

@@ -144,13 +144,16 @@ export function BusinessOrdersBlock({
       {loading ? (
         <SkeletonBone height={56} style={{ marginTop: spacing.sm, borderRadius: 12 }} />
       ) : newest && model ? (
-        <Pressable
-          testID="home-orders-newest"
-          accessibilityRole="button"
-          onPress={() => onOpenOrder(newest, model)}
+        <View
           style={[styles.inner, { backgroundColor: colors.pageBackground, borderRadius: 12, marginTop: spacing.sm }]}
         >
-          <View style={styles.flex}>
+          {/* Sibling pressables, not nested: nested ones warn on web and steal taps. */}
+          <Pressable
+            testID="home-orders-newest"
+            accessibilityRole="button"
+            onPress={() => onOpenOrder(newest, model)}
+            style={styles.flex}
+          >
             <Text variant="bodySmall" style={{ color: colors.text.secondary }} numberOfLines={1}>
               {t('business.home.orders.newest', 'Newest · Order #{{number}}', { number: model.orderNumber })}
             </Text>
@@ -162,20 +165,20 @@ export function BusinessOrdersBlock({
                 .filter(Boolean)
                 .join(' · ')}
             </Text>
-          </View>
+          </Pressable>
           {model.showCta && needing.length > 0 ? (
             <Pressable
               testID="home-orders-newest-cta"
               accessibilityRole="button"
               onPress={() => onPressCta(newest, model)}
-              style={[styles.smallBtn, { backgroundColor: colors.primary.main, borderRadius: borderRadius.button }]}
+              style={[styles.ctaBtn, { backgroundColor: colors.primary.main, borderRadius: borderRadius.button }]}
             >
-              <Text style={{ color: colors.primary.contrast, fontWeight: '700' }} numberOfLines={1}>
+              <Text style={{ color: colors.primary.contrast, fontWeight: '700', textAlign: 'center' }} numberOfLines={2}>
                 {t(model.ctaKey, model.ctaDefault)}
               </Text>
             </Pressable>
           ) : null}
-        </Pressable>
+        </View>
       ) : null}
       <View style={{ marginTop: spacing.sm }}>
         <PrimaryButton
@@ -485,7 +488,8 @@ const styles = StyleSheet.create({
   blockIcon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   bigCount: { fontSize: 36, fontWeight: '800', lineHeight: 40 },
   inner: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
-  smallBtn: { paddingHorizontal: 16, height: 40, alignItems: 'center', justifyContent: 'center', maxWidth: 140 },
+  // Grows with the label (FR is longer) instead of cutting it off.
+  ctaBtn: { paddingHorizontal: 14, paddingVertical: 8, minHeight: 40, alignItems: 'center', justifyContent: 'center', maxWidth: 168, flexShrink: 0 },
   primaryBtn: { height: 52, alignItems: 'center', justifyContent: 'center' },
   heroIcon: { width: 56, height: 56, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   stepDot: { width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' },

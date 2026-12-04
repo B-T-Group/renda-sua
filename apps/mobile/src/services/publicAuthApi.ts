@@ -16,7 +16,7 @@ export interface EmailAvailabilityResponse {
 /** Personas supported by mobile signup (matches Nest `PersonaId` subset used in app). */
 export type SignupStartPersona = 'client' | 'agent' | 'business';
 
-export type SignupMainInterest = 'sell_items' | 'rent_items';
+export type SignupMainInterest = 'sell_items' | 'rent_items' | 'both';
 
 export type SignupOtpChannel = 'email' | 'sms';
 
