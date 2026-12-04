@@ -34,8 +34,6 @@ export type TodoIconKey =
   | 'generic'
   | 'restock'
   | 'share'
-  | 'logo'
-  | 'hours'
   | 'rentals'
   | 'sale';
 
@@ -332,24 +330,6 @@ export function useBusinessTodoChecklist(input: BusinessTodoChecklistInput): Bus
           body: t('business.todo.tips.share.body', 'Few people have seen your store yet. Send your link to customers.'),
           cta: t('business.todo.tips.share.cta', 'Share store'),
           onAction: act(input.onShare),
-        };
-      case 'logo':
-        return {
-          ...base,
-          icon: 'logo',
-          title: t('business.todo.tips.logo.title', 'Add your logo'),
-          body: t('business.todo.tips.logo.body', 'A logo helps buyers recognize your store.'),
-          cta: t('business.todo.tips.logo.cta', 'Add logo'),
-          onAction: act(() => navigate('/business/locations')),
-        };
-      case 'hours':
-        return {
-          ...base,
-          icon: 'hours',
-          title: t('business.todo.tips.hours.title', 'Set opening hours'),
-          body: t('business.todo.tips.hours.body', 'Tell customers when you’re open.'),
-          cta: t('business.todo.tips.hours.cta', 'Set hours'),
-          onAction: act(() => navigate('/business/locations?edit=hours')),
         };
       case 'offer_rentals':
         return {

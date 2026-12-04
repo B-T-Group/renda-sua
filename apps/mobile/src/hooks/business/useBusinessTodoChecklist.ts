@@ -278,24 +278,6 @@ export function useBusinessTodoChecklist(
           cta: t('business.todo.tips.share.cta', 'Share store'),
           onAction: act(() => void onShareStorefront()),
         };
-      case 'logo':
-        return {
-          ...base,
-          icon: 'image-plus-outline',
-          title: t('business.todo.tips.logo.title', 'Add your logo'),
-          body: t('business.todo.tips.logo.body', 'A logo helps buyers recognize your store.'),
-          cta: t('business.todo.tips.logo.cta', 'Add logo'),
-          onAction: act(() => navigation.navigate('BusinessLocationsList')),
-        };
-      case 'hours':
-        return {
-          ...base,
-          icon: 'clock-outline',
-          title: t('business.todo.tips.hours.title', 'Set opening hours'),
-          body: t('business.todo.tips.hours.body', 'Tell customers when you’re open.'),
-          cta: t('business.todo.tips.hours.cta', 'Set hours'),
-          onAction: act(() => navigation.navigate('BusinessLocationsList')),
-        };
       case 'offer_rentals':
         return {
           ...base,

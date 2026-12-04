@@ -39,6 +39,7 @@ export function useLocationDetailActions(
         }),
       onSettings: () => navigation.navigate('BusinessLocationForm', { locationId: location.id }),
       onHours: () => navigation.navigate('BusinessLocationHours', { locationId: location.id }),
+      onLogo: () => navigation.navigate('BusinessLocationForm', { locationId: location.id }),
       onListings: () =>
         navigateBusinessRentals(navigation, interest, {
           tab: 'catalog',

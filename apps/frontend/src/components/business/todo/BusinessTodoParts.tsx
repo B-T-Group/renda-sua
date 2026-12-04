@@ -1,5 +1,4 @@
 import {
-  AccessTimeOutlined,
   AddBoxOutlined,
   AutoAwesome,
   BadgeOutlined,
@@ -39,8 +38,6 @@ const ICONS: Record<TodoIconKey, React.ReactElement> = {
   generic: <AssignmentOutlined />,
   restock: <Inventory2Outlined />,
   share: <ShareOutlined />,
-  logo: <ImageOutlined />,
-  hours: <AccessTimeOutlined />,
   rentals: <CalendarMonthOutlined />,
   sale: <StorefrontOutlined />,
 };

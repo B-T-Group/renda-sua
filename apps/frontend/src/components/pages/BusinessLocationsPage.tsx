@@ -299,6 +299,7 @@ const BusinessLocationsPage: React.FC = () => {
               railLoading={railLoading}
               onSettings={(item) => navigate(`/business/locations/${item.id}`)}
               onHours={(item) => navigate(`/business/locations/${item.id}?edit=hours`)}
+              onLogo={(item) => navigate(`/business/locations/${item.id}?edit=logo`)}
               onViewItems={handleViewItems}
               showStats={!statsFailed}
               stats={statsByLocation[location.id] ?? null}
