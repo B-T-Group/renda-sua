@@ -279,18 +279,43 @@ const AgentDashboard: React.FC = () => {
               />
             </Tabs>
           ) : null}
-          {showDeliveriesView ? activeOrdersCard : null}
-          {showBusinessesView ? (
-            <AgentProspectingHome
-              code={agentCode}
-              currency={schedule.currency}
-              salePercent={schedule.salePercent}
-              compact={mode === 'both'}
-            />
+          {(mode === 'both' || showDeliveriesView) ? (
+            <Box
+              sx={{ display: showDeliveriesView ? 'block' : 'none' }}
+              data-testid={showDeliveriesView ? 'home-deliveries-tab' : 'home-deliveries-tab-hidden'}
+            >
+              {ordersLoading && orders.length === 0 ? (
+                <Card variant="outlined" sx={{ borderRadius: 3 }} data-testid="home-deliveries-loading">
+                  <CardContent>
+                    <Skeleton variant="text" width="40%" height={28} />
+                    <Skeleton variant="text" width="20%" height={36} />
+                  </CardContent>
+                </Card>
+              ) : (
+                activeOrdersCard
+              )}
+            </Box>
+          ) : null}
+          {(mode === 'both' || showBusinessesView) ? (
+            <Box
+              sx={{ display: showBusinessesView ? 'block' : 'none' }}
+              data-testid={showBusinessesView ? 'home-businesses-tab' : 'home-businesses-tab-hidden'}
+            >
+              <AgentProspectingHome
+                code={agentCode}
+                currency={schedule.currency}
+                salePercent={schedule.salePercent}
+                compact={mode === 'both'}
+              />
+            </Box>
           ) : null}
         </Stack>
       </Container>
-      {showDeliveriesView ? <OpenOrdersPage /> : null}
+      {(mode === 'both' || showDeliveriesView) ? (
+        <Box sx={{ display: showDeliveriesView ? 'block' : 'none' }}>
+          <OpenOrdersPage />
+        </Box>
+      ) : null}
       <Container maxWidth="lg">
         <AssistantHomeEntry />
         <AgentHomeSwitchLink mode={mode} onClick={() => setSwitchOpen(true)} />

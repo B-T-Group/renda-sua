@@ -122,7 +122,9 @@ export function AgentProspectingHome({
       ) : null}
 
       {loading ? (
-        <ListCardSkeleton count={2} />
+        <View testID="home-prospecting-loading">
+          <ListCardSkeleton count={2} />
+        </View>
       ) : referred.error && rows.length === 0 ? (
         <Text
           variant="bodyMedium"

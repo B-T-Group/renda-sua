@@ -4,6 +4,7 @@ import {
   Button,
   Card,
   CardContent,
+  Skeleton,
   Stack,
   Typography,
 } from '@mui/material';
@@ -59,6 +60,7 @@ export const AgentProspectingHome: React.FC<Props> = ({
   };
   const exampleSale = currency === 'XAF' ? 20000 : 50;
   const empty = !loading && !error && businesses.length === 0;
+  const showListSkeleton = loading && businesses.length === 0;
 
   return (
     <Stack spacing={1.5} data-testid="prospecting-home">
@@ -123,7 +125,13 @@ export const AgentProspectingHome: React.FC<Props> = ({
 
       <Card variant="outlined" sx={{ borderRadius: 3 }}>
         <CardContent>
-          {empty ? (
+          {showListSkeleton ? (
+            <Box data-testid="prospecting-loading">
+              <Skeleton variant="text" width="40%" height={28} />
+              <Skeleton variant="rounded" height={72} sx={{ mt: 1 }} />
+              <Skeleton variant="rounded" height={72} sx={{ mt: 1 }} />
+            </Box>
+          ) : empty ? (
             <Box data-testid="prospect-empty">
               <Box
                 sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}
