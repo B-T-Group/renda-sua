@@ -900,6 +900,14 @@ function App() {
               }
             />
             <Route
+              path="/business/dashboard/todo"
+              element={
+                <ProtectedRoute>
+                  <LazyPages.BusinessDashboardTodoPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/business/dashboard/catalog-menu"
               element={
                 <ProtectedRoute>

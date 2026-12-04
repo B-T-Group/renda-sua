@@ -2512,7 +2512,8 @@
     "reviewMainInterest": "Activité principale",
     "mainInterest": {
       "sellItems": "Vente de produits",
-      "rentItems": "Location d'articles"
+      "rentItems": "Location d'articles",
+      "both": "Vente et location"
     },
     "step": {
       "whatBringsYou": "Votre objectif",
@@ -2589,6 +2590,167 @@
     "successMessage": "Votre profil a été créé avec succès. Redirection vers votre tableau de bord…"
   },
   "business": {
+    "todo": {
+      "title": "À faire",
+      "subtitle": "Configuration, état du commerce et tout ce qui était sur l’accueil.",
+      "open": "À faire"
+    },
+    "focus": {
+      "choice": {
+        "title": "Que fait votre commerce ?",
+        "subtitle": "Choisissez ce qui vous convient aujourd’hui. Vous pouvez changer à tout moment.",
+        "sellTitle": "Vendre des produits",
+        "sellBody": "Ajoutez vos produits, recevez des commandes et remettez-les pour la livraison ou le retrait.",
+        "rentTitle": "Louer des articles",
+        "rentBody": "Proposez ce que vous louez, répondez aux demandes de location et suivez les remises et retours.",
+        "bothTitle": "Les deux",
+        "bothBody": "Vendez et louez. Un seul accueil, deux onglets.",
+        "continue": "Continuer",
+        "footer": "Vous pourrez changer plus tard depuis l’accueil.",
+        "saveError": "Impossible d’enregistrer votre choix. Réessayez."
+      },
+      "switchLink": "Changer l’activité de mon commerce",
+      "switchSheet": {
+        "title": "Que fait votre commerce ?",
+        "subtitle": "Votre accueil s’adapte. Rien n’est perdu : articles, locations et commandes restent tels quels.",
+        "save": "Enregistrer"
+      },
+      "tutorial": {
+        "progress": "{{current}} sur {{total}}",
+        "skip": "Passer",
+        "next": "Suivant",
+        "done": "Compris, on commence",
+        "example": "Exemple",
+        "sellAdd": {
+          "title": "Ajoutez vos articles",
+          "body": "Prenez une photo, ajoutez un nom et un prix. Votre article est en ligne dès qu’il est approuvé."
+        },
+        "sellOrders": {
+          "title": "Traitez vos commandes",
+          "body": "Les nouvelles commandes apparaissent dans Commandes. Acceptez-les, puis marquez-les prêtes."
+        },
+        "sellHandover": {
+          "title": "Remettez la commande",
+          "body": "Confirmez le retrait ou la livraison. Les ventes terminées comptent dans vos totaux sur l’accueil."
+        },
+        "rentAdd": {
+          "title": "Ajoutez vos locations",
+          "body": "Ajoutez une photo, un prix par jour et le lieu où l’article est disponible."
+        },
+        "rentRequests": {
+          "title": "Répondez aux demandes",
+          "body": "Les locataires demandent des dates. Acceptez ou refusez directement depuis l’accueil."
+        },
+        "rentHandback": {
+          "title": "Remettez et récupérez",
+          "body": "Confirmez quand l’article part et quand il revient, et vérifiez son état."
+        },
+        "panel": {
+          "baguette": "Baguette",
+          "live": "En ligne",
+          "order": "Commande n° 1042",
+          "pickup": "Retrait · Akwa",
+          "accept": "Accepter",
+          "decline": "Refuser",
+          "accepted": "Acceptée",
+          "ready": "Prête",
+          "handedOver": "Remise",
+          "camera": "Caméra Sony A7",
+          "perDay": "/ jour",
+          "where": "Disponible à Akwa",
+          "dates": "Ama T. · 12–14 déc. · 3 jours",
+          "handover": "Remise",
+          "return": "Retour",
+          "confirmedAt": "Confirmé · 10 h 00"
+        }
+      }
+    },
+    "home": {
+      "orders": {
+        "title": "Commandes",
+        "needAction": "à traiter",
+        "needYou_one": "demande votre action",
+        "needYou_other": "demandent votre action",
+        "activeNone": "{{count}} en cours, aucune ne vous attend",
+        "newest": "Dernière · Commande n° {{number}}",
+        "handleCount": "Traiter les commandes ({{count}})",
+        "seeAll": "Voir toutes les commandes",
+        "emptyTitle": "Aucune commande pour l’instant",
+        "emptyBody": "Elles apparaissent ici dès que votre premier article est en ligne."
+      },
+      "requests": {
+        "waiting": "en attente",
+        "seeAll": "Voir toutes les demandes",
+        "emptyTitle": "Aucune demande pour l’instant",
+        "emptyBody": "Vous y répondez ici dès qu’une location est en ligne."
+      },
+      "add": {
+        "itemTitle": "Ajouter un article",
+        "itemBody": "Partez d’une photo. Vous vérifiez le nom et le prix.",
+        "rentalTitle": "Ajouter une location",
+        "rentalBody": "Partez d’une photo. Fixez un prix par jour."
+      },
+      "empty": {
+        "subtitle": "Cela prend environ une minute :",
+        "sellTitle": "Ajoutez votre premier article",
+        "sellStep1": "Prenez votre produit en photo.",
+        "sellStep2": "Vérifiez le nom et le prix.",
+        "sellStep3": "Publiez. Les commandes arriveront ici.",
+        "sellCta": "Ajouter mon premier article",
+        "rentTitle": "Ajoutez votre première location",
+        "rentStep1": "Prenez l’article en photo.",
+        "rentStep2": "Fixez un prix par jour.",
+        "rentStep3": "Publiez. Les demandes arriveront ici.",
+        "rentCta": "Ajouter ma première location"
+      },
+      "today": {
+        "title": "Aujourd’hui",
+        "sales": "Ventes",
+        "orders": "Commandes",
+        "views7d": "Vues, 7 jours"
+      },
+      "handovers": {
+        "title": "Remises et retours aujourd’hui",
+        "handovers_one": "{{count}} remise",
+        "handovers_other": "{{count}} remises",
+        "returns_one": "{{count}} retour",
+        "returns_other": "{{count}} retours"
+      },
+      "attention": {
+        "more": "+{{count}} autres",
+        "setupTitle": "Terminer la configuration",
+        "setupBody_one": "Encore {{count}} étape avant de recevoir des commandes.",
+        "setupBody_other": "Encore {{count}} étapes avant de recevoir des commandes.",
+        "continue": "Continuer",
+        "verificationTitle": "Votre commerce ne peut pas encore recevoir de commandes",
+        "verificationBody": "Vérifiez ce qui manque pour recommencer à vendre.",
+        "itemsTitle_one": "{{count}} article demande votre attention",
+        "itemsTitle_other": "{{count}} articles demandent votre attention",
+        "rentalsTitle_one": "{{count}} location demande votre attention",
+        "rentalsTitle_other": "{{count}} locations demandent votre attention",
+        "declined": "{{count}} refusé(s)",
+        "pending": "{{count}} en attente d’approbation",
+        "fix": "Corriger",
+        "see": "Voir",
+        "aiTitle_one": "{{count}} résultat IA est prêt",
+        "aiTitle_other": "{{count}} résultats IA sont prêts",
+        "aiBody": "Gardez ou écartez les photos retouchées et les reels.",
+        "actionsTitle_one": "{{count}} point demande votre action",
+        "actionsTitle_other": "{{count}} points demandent votre action",
+        "actionsBody": "Paiements, livraisons et messages qui vous attendent.",
+        "healthTitle": "Votre catalogue est à corriger",
+        "healthBody": "Des articles populaires sont en rupture ou pas encore en ligne."
+      },
+      "both": {
+        "sell": "Vendre",
+        "rent": "Louer"
+      },
+      "title": "Accueil"
+    },
+    "adminHub": {
+      "button": "Admin",
+      "open": "Ouvrir les outils d’administration"
+    },
     "quietHome": {
       "reach": {
         "title": "Portée de la boutique",

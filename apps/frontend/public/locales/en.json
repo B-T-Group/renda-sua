@@ -2839,7 +2839,8 @@
     "reviewMainInterest": "Focus",
     "mainInterest": {
       "sellItems": "Selling products",
-      "rentItems": "Renting out items"
+      "rentItems": "Renting out items",
+      "both": "Both selling and renting"
     },
     "step": {
       "whatBringsYou": "What brings you here",
@@ -2916,6 +2917,167 @@
     "successMessage": "Your profile was created successfully. Redirecting to your dashboard…"
   },
   "business": {
+    "todo": {
+      "title": "To-do",
+      "subtitle": "Setup, store readiness, and everything that used to sit on Home.",
+      "open": "To-do"
+    },
+    "focus": {
+      "choice": {
+        "title": "What does your business do?",
+        "subtitle": "Pick what fits today. You can change it anytime.",
+        "sellTitle": "Sell products",
+        "sellBody": "Add your products, receive orders and hand them over for delivery or pickup.",
+        "rentTitle": "Rent items",
+        "rentBody": "List what you rent out, answer rental requests and track hand-overs and returns.",
+        "bothTitle": "Both",
+        "bothBody": "Sell and rent. One Home screen, two tabs.",
+        "continue": "Continue",
+        "footer": "You can switch later from Home.",
+        "saveError": "Could not save your choice. Try again."
+      },
+      "switchLink": "Change what my business does",
+      "switchSheet": {
+        "title": "What does your business do?",
+        "subtitle": "Your Home adapts. Nothing is lost: items, rentals and orders stay as they are.",
+        "save": "Save"
+      },
+      "tutorial": {
+        "progress": "{{current}} of {{total}}",
+        "skip": "Skip",
+        "next": "Next",
+        "done": "Got it, let’s go",
+        "example": "Example",
+        "sellAdd": {
+          "title": "Add your items",
+          "body": "Take a photo, add a name and a price. Your item goes live once it is approved."
+        },
+        "sellOrders": {
+          "title": "Handle your orders",
+          "body": "New orders appear in Orders. Accept them, then mark them ready."
+        },
+        "sellHandover": {
+          "title": "Hand the order over",
+          "body": "Confirm the pickup or delivery. Completed sales count in your totals on Home."
+        },
+        "rentAdd": {
+          "title": "Add your rentals",
+          "body": "Add a photo, a daily price and where it is available."
+        },
+        "rentRequests": {
+          "title": "Answer rental requests",
+          "body": "Renters ask for dates. Accept or decline right from Home."
+        },
+        "rentHandback": {
+          "title": "Hand over and take back",
+          "body": "Confirm when the item leaves and when it comes back, and check its condition."
+        },
+        "panel": {
+          "baguette": "Baguette",
+          "live": "Live",
+          "order": "Order #1042",
+          "pickup": "Pickup · Akwa",
+          "accept": "Accept",
+          "decline": "Decline",
+          "accepted": "Accepted",
+          "ready": "Ready",
+          "handedOver": "Handed over",
+          "camera": "Sony A7 camera",
+          "perDay": "/ day",
+          "where": "Available in Akwa",
+          "dates": "Ama T. · 12–14 Dec · 3 days",
+          "handover": "Hand-over",
+          "return": "Return",
+          "confirmedAt": "Confirmed · 10:00"
+        }
+      }
+    },
+    "home": {
+      "orders": {
+        "title": "Orders",
+        "needAction": "need action",
+        "needYou_one": "needs your action",
+        "needYou_other": "need your action",
+        "activeNone": "{{count}} active, none waiting on you",
+        "newest": "Newest · Order #{{number}}",
+        "handleCount": "Handle orders ({{count}})",
+        "seeAll": "See all orders",
+        "emptyTitle": "No orders yet",
+        "emptyBody": "They appear here as soon as your first item is live."
+      },
+      "requests": {
+        "waiting": "waiting",
+        "seeAll": "See all requests",
+        "emptyTitle": "No requests yet",
+        "emptyBody": "You answer them here once a rental is live."
+      },
+      "add": {
+        "itemTitle": "Add an item",
+        "itemBody": "Start from a photo. You check the name and price.",
+        "rentalTitle": "Add a rental",
+        "rentalBody": "Start from a photo. Set a daily price."
+      },
+      "empty": {
+        "subtitle": "It takes about a minute:",
+        "sellTitle": "Add your first item",
+        "sellStep1": "Take a photo of your product.",
+        "sellStep2": "Check the name and the price.",
+        "sellStep3": "Publish. Orders will show up here.",
+        "sellCta": "Add my first item",
+        "rentTitle": "Add your first rental",
+        "rentStep1": "Take a photo of the item.",
+        "rentStep2": "Set a price per day.",
+        "rentStep3": "Publish. Requests will show up here.",
+        "rentCta": "Add my first rental"
+      },
+      "today": {
+        "title": "Today",
+        "sales": "Sales",
+        "orders": "Orders",
+        "views7d": "Views, 7 days"
+      },
+      "handovers": {
+        "title": "Hand-overs and returns today",
+        "handovers_one": "{{count}} hand-over",
+        "handovers_other": "{{count}} hand-overs",
+        "returns_one": "{{count}} return",
+        "returns_other": "{{count}} returns"
+      },
+      "attention": {
+        "more": "+{{count}} more",
+        "setupTitle": "Finish setup",
+        "setupBody_one": "{{count}} step left before you can take orders.",
+        "setupBody_other": "{{count}} steps left before you can take orders.",
+        "continue": "Continue",
+        "verificationTitle": "Your store can’t take orders yet",
+        "verificationBody": "Check what is missing to start selling again.",
+        "itemsTitle_one": "{{count}} item needs attention",
+        "itemsTitle_other": "{{count}} items need attention",
+        "rentalsTitle_one": "{{count}} rental needs attention",
+        "rentalsTitle_other": "{{count}} rentals need attention",
+        "declined": "{{count}} declined",
+        "pending": "{{count}} waiting for approval",
+        "fix": "Fix",
+        "see": "See",
+        "aiTitle_one": "{{count}} AI result is ready",
+        "aiTitle_other": "{{count}} AI results are ready",
+        "aiBody": "Keep or discard the cleaned-up photos and reels.",
+        "actionsTitle_one": "{{count}} thing needs you",
+        "actionsTitle_other": "{{count}} things need you",
+        "actionsBody": "Payments, deliveries and messages waiting on you.",
+        "healthTitle": "Your catalog needs a fix",
+        "healthBody": "Popular items are out of stock or not live yet."
+      },
+      "both": {
+        "sell": "Sell",
+        "rent": "Rent"
+      },
+      "title": "Home"
+    },
+    "adminHub": {
+      "button": "Admin",
+      "open": "Open admin tools"
+    },
     "quietHome": {
       "reach": {
         "title": "Store reach",

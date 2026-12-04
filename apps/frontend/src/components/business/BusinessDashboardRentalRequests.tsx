@@ -2,7 +2,7 @@ import { Box, Button, Chip, IconButton, Stack, Typography } from '@mui/material'
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import CloseIcon from '@mui/icons-material/Close';
-import { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSnackbar } from 'notistack';
 import { useNavigate } from 'react-router-dom';
@@ -22,7 +22,26 @@ type Notice = { id: string; itemName: string; renterName: string; window: 'sla' 
 /** Approved 26 Nov 2026 notice accent — softer than the old solid amber Alert fill. */
 const AMBER_EDGE = '#E8A23A';
 
-export function BusinessDashboardRentalRequests() {
+export interface BusinessDashboardRentalRequestsProps {
+  /**
+   * Business Home "Rental requests" block: always shown (empty state included) and
+   * not gated on rentals_dashboard_requests_enabled. Without it, the legacy section
+   * stays behind that flag.
+   */
+  homeBlock?: boolean;
+  /** Which rows to render; Home splits requests and return confirmations into two blocks. */
+  show?: 'all' | 'requests' | 'returns';
+  /** Pending request count once loaded (Home Sell | Rent segment badge). */
+  onRequestCount?: (count: number) => void;
+  onSeeAll?: () => void;
+}
+
+export function BusinessDashboardRentalRequests({
+  homeBlock = false,
+  show = 'all',
+  onRequestCount,
+  onSeeAll,
+}: BusinessDashboardRentalRequestsProps = {}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { enqueueSnackbar } = useSnackbar();
@@ -32,19 +51,29 @@ export function BusinessDashboardRentalRequests() {
   const [notices, setNotices] = useState<Notice[]>([]);
   const [target, setTarget] = useState<{ req: BusinessRentalRequestRow; mode: 'available' | 'unavailable' } | null>(null);
   const [confirmRow, setConfirmRow] = useState<BusinessReturnConfirmationRow | null>(null);
-  const enabled = loaded && flags.rentals_dashboard_requests_enabled;
-  const returns = useBusinessReturnConfirmations(loaded && flags.rentals_renter_return_report_enabled === true);
+  const [requestsLoaded, setRequestsLoaded] = useState(false);
+  const wantsRequests = show !== 'returns';
+  const wantsReturns = show !== 'requests';
+  const enabled = wantsRequests && loaded && (homeBlock || flags.rentals_dashboard_requests_enabled === true);
+  const returns = useBusinessReturnConfirmations(
+    wantsReturns && loaded && flags.rentals_renter_return_report_enabled === true
+  );
 
   const load = useCallback(async () => {
     const data = await fetchDashboardRentalRequests();
     setRequests([...data.requests].sort(compareSoonestRequestStart));
     setNotices(data.expiryNotices);
+    setRequestsLoaded(true);
   }, [fetchDashboardRentalRequests]);
 
   useEffect(() => {
     if (!enabled) return;
-    void load().catch(() => undefined);
+    void load().catch(() => setRequestsLoaded(true));
   }, [enabled, load]);
+
+  useEffect(() => {
+    if (requestsLoaded) onRequestCount?.(requests.length);
+  }, [onRequestCount, requests.length, requestsLoaded]);
 
   const onSuccess = useCallback((mode: 'available' | 'unavailable', item: string) => {
     if (target) setRequests((rows) => rows.filter((row) => row.id !== target.req.id));
@@ -92,8 +121,41 @@ export function BusinessDashboardRentalRequests() {
     [dismissExpiryNotice]
   );
 
-  const hasReturns = returns.rows.length > 0;
-  const itemCount = returns.rows.length + requests.length;
+  const returnRows = wantsReturns ? returns.rows : [];
+  const hasReturns = returnRows.length > 0;
+  const itemCount = returnRows.length + requests.length;
+  if (homeBlock) {
+    if (!requestsLoaded) return null;
+    return (
+      <HomeRequestsBlock count={requests.length} onSeeAll={onSeeAll ?? (() => navigate('/business/rentals/requests'))}>
+        {currentNotice ? (
+          <ExpiryNotice
+            notice={currentNotice}
+            onDismiss={() => onDismissNotice(currentNotice.id)}
+            onView={() => navigate(`/business/rentals/requests?request=${encodeURIComponent(currentNotice.id)}`)}
+          />
+        ) : null}
+        <Stack spacing={1.5}>
+          {requests.map((request) => (
+            <BusinessDashboardRentalRequestCard
+              key={request.id}
+              request={request}
+              onAccept={(req) => setTarget({ req, mode: 'available' })}
+              onDecline={(req) => setTarget({ req, mode: 'unavailable' })}
+            />
+          ))}
+        </Stack>
+        <BusinessRentalRespondDialog
+          open={target != null}
+          mode={target?.mode ?? null}
+          request={target?.req ?? null}
+          respondRequest={respondRequest}
+          onClose={() => setTarget(null)}
+          onSuccess={() => target && onSuccess(target.mode, target.req.rental_location_listing.rental_item.name)}
+        />
+      </HomeRequestsBlock>
+    );
+  }
   if (itemCount === 0 && notices.length === 0) return null;
 
   return (
@@ -124,7 +186,7 @@ export function BusinessDashboardRentalRequests() {
       ) : null}
       {itemCount > 0 ? (
         <Stack spacing={1.5}>
-          {returns.rows.map((row) => (
+          {returnRows.map((row) => (
             <BusinessDashboardReturnConfirmationCard
               key={`return-${row.id}`}
               row={row}
@@ -158,6 +220,61 @@ export function BusinessDashboardRentalRequests() {
         onClose={() => setTarget(null)}
         onSuccess={() => target && onSuccess(target.mode, target.req.rental_location_listing.rental_item.name)}
       />
+    </Box>
+  );
+}
+
+/** Home block 1 (rent): the same request cards, with a title, a count and an empty state. */
+function HomeRequestsBlock({
+  count,
+  onSeeAll,
+  children,
+}: {
+  count: number;
+  onSeeAll: () => void;
+  children: React.ReactNode;
+}) {
+  const { t } = useTranslation();
+  if (count === 0) {
+    return (
+      <Box
+        data-testid="home-requests-empty"
+        sx={{ mb: 1.5, p: 2, borderRadius: 3, border: 1, borderStyle: 'dashed', borderColor: 'divider', bgcolor: 'action.hover' }}
+      >
+        <Typography variant="subtitle1" fontWeight={700}>
+          {t('business.home.requests.emptyTitle')}
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {t('business.home.requests.emptyBody')}
+        </Typography>
+        {children}
+      </Box>
+    );
+  }
+  return (
+    <Box
+      component="section"
+      data-testid="home-requests-block"
+      aria-label={t('business.dashboard.rentalRequests.sectionA11y', 'Rental requests, {{count}}', { count })}
+      sx={{ mb: 1.5, p: 2, borderRadius: 3, border: 2, borderColor: 'primary.main', bgcolor: 'background.paper' }}
+    >
+      <Box sx={{ mb: 1.5 }}>
+        <Box>
+          <Typography variant="h6" fontWeight={700}>
+            {t('business.dashboard.rentalRequests.sectionTitle', 'Rental requests')}
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            <Box component="span" sx={{ color: 'warning.dark', fontWeight: 700 }}>
+              {count}
+            </Box>{' '}
+            {t('business.home.requests.waiting')}
+          </Typography>
+        </Box>
+      </Box>
+      {children}
+      <Button fullWidth data-testid="home-requests-see-all" onClick={onSeeAll} sx={{ mt: 1, fontWeight: 700 }}>
+        {t('business.home.requests.seeAll')}
+      </Button>
     </Box>
   );
 }

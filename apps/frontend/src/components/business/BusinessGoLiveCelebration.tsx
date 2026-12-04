@@ -16,7 +16,7 @@ import { GoLiveCelebrationIllustration } from '../illustrations/GoLiveCelebratio
 export interface BusinessGoLiveCelebrationProps {
   open: boolean;
   businessId: string;
-  mainInterest: 'sell_items' | 'rent_items';
+  mainInterest: 'sell_items' | 'rent_items' | 'both';
   onDismiss: () => void;
 }
 
