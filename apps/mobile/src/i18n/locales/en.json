@@ -1761,7 +1761,49 @@
         "handleCount": "Handle orders ({{count}})",
         "seeAll": "See all orders",
         "emptyTitle": "No orders yet",
-        "emptyBody": "They appear here as soon as your first item is live."
+        "emptyBody": "They appear here as soon as your first item is live.",
+        "rowTitle": "Order #{{number}} · {{type}}",
+        "needsYouLabel": "Needs you",
+        "inProgressLabel": "In progress",
+        "seeAllCount": "See all ({{count}})",
+        "card": {
+          "number": "Order #{{number}}",
+          "waiting": "Waiting {{duration}}",
+          "qty": "Qty {{count}}",
+          "moreItems": "+{{count}} more item",
+          "moreItems_plural": "+{{count}} more items",
+          "dueBy": "Due by {{time}}",
+          "decline": "Decline",
+          "indicator": "{{current}} of {{total}}",
+          "itemFallback": "Item"
+        },
+        "status": {
+          "waitingSince": "Waiting since {{time}}",
+          "waitingPayment": "Waiting for payment",
+          "accepted": "Accepted",
+          "preparing": "Preparing",
+          "readyPickup": "Ready · waiting for the customer",
+          "readyDelivery": "Ready · waiting for an agent",
+          "agentAssigned": "Agent assigned, heading to the store",
+          "onTheWay": "With agent, on the way",
+          "shipped": "Shipped",
+          "awaitingConfirm": "Delivered · waiting for the customer to confirm",
+          "refundRequested": "Refund requested",
+          "cashToReconcile": "Cash to reconcile",
+          "inProgress": "In progress"
+        },
+        "cta": {
+          "accept": "Accept",
+          "markReady": "Mark ready",
+          "confirmPickup": "Hand over",
+          "collectPayment": "Collect payment",
+          "manageRefund": "Manage refund",
+          "reconcileCash": "Reconcile cash",
+          "openOrder": "Open",
+          "viewStatus": "Open",
+          "trackDelivery": "Open",
+          "pendingPayment": "Open"
+        }
       },
       "requests": {
         "waiting": "waiting",

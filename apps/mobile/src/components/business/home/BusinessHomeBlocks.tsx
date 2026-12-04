@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { FlatList, Image, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +12,17 @@ import {
   type ActiveOrderCardModel,
 } from '../../../utils/buildActiveOrderCardModel';
 import { orderToPhaseInput, resolveOrderPhase } from '../../../utils/orderPhase';
+import {
+  HOME_NEEDS_YOU_LIMIT,
+  HOME_NEEDS_YOU_LIMIT_WIDE,
+  clockLabel,
+  homeOrderCardFacts,
+  homeOrderCtaCopy,
+  homeOrderStatusCopy,
+  isCashReconciliationOrder,
+  splitHomeOrders,
+  waitingDuration,
+} from '../../../utils/businessHomeOrders';
 import { resolveOrderPricing } from '../../../utils/orderAmounts';
 import type { Order } from '../../../types/agent';
 import { useOrderViewModelContext } from '../../../orders/model/useOrderViewModelContext';
@@ -73,32 +84,389 @@ function PrimaryButton({ label, onPress, testID, light = false }: { label: strin
   );
 }
 
-/** Block 1 (sell): orders that need the business, newest first, one tap to act. */
+/** Time of day for "Waiting since": 11:20 in English, 11 h 20 in French. */
+export function waitingSinceLabel(createdAt: string, language: string): string {
+  return clockLabel(createdAt, language);
+}
+
+function OrderSectionLabel({ label, first = false }: { label: string; first?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <Text
+      variant="labelMedium"
+      style={{
+        color: colors.text.secondary,
+        fontWeight: '700',
+        letterSpacing: 0.6,
+        textTransform: 'uppercase',
+        marginTop: first ? 0 : 12,
+        marginBottom: 2,
+      }}
+    >
+      {label}
+    </Text>
+  );
+}
+
+/** Compact read-only row (In progress). Tap opens the order. */
+function HomeOrderRow({
+  order,
+  last,
+  onOpenOrder,
+}: {
+  order: BusinessOrder;
+  last: boolean;
+  onOpenOrder: (order: BusinessOrder, model: ActiveOrderCardModel) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const { colors } = useTheme();
+  const vmCtx = useOrderViewModelContext();
+  const locale = i18n.language.startsWith('fr') ? 'fr-FR' : 'en-US';
+  const model = useMemo(() => buildActiveOrderCardModel(order, vmCtx.t, locale), [order, vmCtx.t, locale]);
+  const status = homeOrderStatusCopy(order, waitingSinceLabel(order.created_at, i18n.language));
+  const amount = earnMoney(resolveOrderPricing(order as Order).total, order.currency || 'XAF', i18n.language);
+  const statusLine = [t(status.key, status.defaultValue, status.options), amount].join(' · ');
+  const title = t('business.home.orders.rowTitle', 'Order #{{number}} · {{type}}', {
+    number: model.orderNumber,
+    type: t(model.fulfillmentKey, model.fulfillmentDefault),
+  });
+  return (
+    <Pressable
+      testID={`home-order-row-${order.id}`}
+      accessibilityRole="button"
+      onPress={() => onOpenOrder(order, model)}
+      style={[
+        styles.orderRow,
+        { borderBottomColor: colors.divider, borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth },
+      ]}
+    >
+      <View style={styles.flex}>
+        <Text variant="titleSmall" style={{ color: colors.text.primary, fontWeight: '700' }} numberOfLines={2}>
+          {title}
+        </Text>
+        <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: 2 }} numberOfLines={2}>
+          {statusLine}
+        </Text>
+      </View>
+      <MaterialCommunityIcons name="chevron-right" size={20} color={colors.text.secondary} />
+    </Pressable>
+  );
+}
+
+function CardButton({
+  label,
+  onPress,
+  testID,
+  outlined = false,
+  flex = 1,
+}: {
+  label: string;
+  onPress: () => void;
+  testID: string;
+  outlined?: boolean;
+  flex?: number;
+}) {
+  const { colors, borderRadius } = useTheme();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.cardBtn,
+        {
+          flex,
+          borderRadius: borderRadius.button,
+          backgroundColor: outlined ? 'transparent' : colors.primary.main,
+          borderColor: outlined ? colors.divider : colors.primary.main,
+          borderWidth: 1,
+          opacity: pressed ? 0.85 : 1,
+        },
+      ]}
+    >
+      <Text
+        style={{ color: outlined ? colors.text.primary : colors.primary.contrast, fontWeight: '700', textAlign: 'center' }}
+        numberOfLines={2}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * One Needs you order, with what the business needs to decide: what was
+ * ordered (photo, name, quantity), total, delivery or pickup and where, how
+ * long it has waited, the customer's note, and the action buttons.
+ */
+export function NeedsYouOrderCard({
+  order,
+  width,
+  onOpenOrder,
+  onPressCta,
+  onDecline,
+}: {
+  order: BusinessOrder;
+  width?: number;
+  onOpenOrder: (order: BusinessOrder, model: ActiveOrderCardModel) => void;
+  onPressCta: (order: BusinessOrder, model: ActiveOrderCardModel) => void;
+  onDecline: (order: BusinessOrder) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const { colors, borderRadius, shadows } = useTheme();
+  const vmCtx = useOrderViewModelContext();
+  const locale = i18n.language.startsWith('fr') ? 'fr-FR' : 'en-US';
+  const model = useMemo(() => buildActiveOrderCardModel(order, vmCtx.t, locale), [order, vmCtx.t, locale]);
+  const facts = useMemo(() => homeOrderCardFacts(order), [order]);
+  const status = homeOrderStatusCopy(order, '');
+  const pending = order.current_status === 'pending' && !isCashReconciliationOrder(order);
+  const cta = homeOrderCtaCopy(model.ctaKey, model.ctaDefault);
+  const amount = earnMoney(resolveOrderPricing(order as Order).total, order.currency || 'XAF', i18n.language);
+  const chip = pending
+    ? t('business.home.orders.card.waiting', 'Waiting {{duration}}', {
+        duration: waitingDuration(order.created_at, i18n.language),
+      })
+    : t(status.key, status.defaultValue, status.options);
+  const area = facts.area
+    ? `${t(model.fulfillmentKey, model.fulfillmentDefault)} · ${facts.area}`
+    : t(model.fulfillmentKey, model.fulfillmentDefault);
+  const [imageFailed, setImageFailed] = useState(false);
+  const showImage = !!facts.imageUrl && !imageFailed;
+  return (
+    <View
+      testID={`home-needs-card-${order.id}`}
+      style={[
+        styles.needsCard,
+        shadows.sm,
+        {
+          width,
+          backgroundColor: colors.surface,
+          borderColor: colors.divider,
+          borderRadius: borderRadius.card,
+        },
+      ]}
+    >
+      {/* Sibling pressables, not nested: nested ones warn on web and steal taps. */}
+      <Pressable
+        testID={`home-order-open-${order.id}`}
+        accessibilityRole="button"
+        onPress={() => onOpenOrder(order, model)}
+        style={styles.cardTap}
+      >
+        <View style={styles.cardHead}>
+          <Text variant="labelLarge" style={{ color: colors.primary.main, fontWeight: '700', flexShrink: 0 }} numberOfLines={1}>
+            {t('business.home.orders.card.number', 'Order #{{number}}', { number: model.orderNumber })}
+          </Text>
+          <View style={[styles.chip, { backgroundColor: colors.warningTint }]}>
+            <Text variant="labelSmall" style={{ color: colors.warning.main, fontWeight: '700' }} numberOfLines={1}>
+              {chip}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.cardBody}>
+          {showImage ? (
+            <Image
+              testID={`home-needs-image-${order.id}`}
+              source={{ uri: facts.imageUrl as string }}
+              onError={() => setImageFailed(true)}
+              style={[styles.thumb, { borderRadius: borderRadius.md, backgroundColor: colors.surfaceInput }]}
+              resizeMode="cover"
+              accessibilityIgnoresInvertColors
+            />
+          ) : (
+            <View style={[styles.thumb, styles.thumbEmpty, { borderRadius: borderRadius.md, backgroundColor: colors.surfaceInput }]}>
+              <MaterialCommunityIcons name="package-variant-closed" size={28} color={colors.text.secondary} />
+            </View>
+          )}
+          <View style={styles.flex}>
+            <Text variant="titleSmall" style={{ color: colors.text.primary, fontWeight: '700' }} numberOfLines={2}>
+              {facts.itemName || t('business.home.orders.card.itemFallback', 'Item')}
+            </Text>
+            <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: 2 }} numberOfLines={1}>
+              {[
+                t('business.home.orders.card.qty', 'Qty {{count}}', { count: facts.quantity }),
+                facts.moreItems > 0
+                  ? t('business.home.orders.card.moreItems', '+{{count}} more item', { count: facts.moreItems })
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+            <Text variant="titleMedium" style={{ color: colors.text.primary, fontWeight: '800', marginTop: 4 }} numberOfLines={1}>
+              {amount}
+            </Text>
+          </View>
+        </View>
+        <View style={styles.metaRow}>
+          <MaterialCommunityIcons
+            name={facts.fulfillment === 'pickup' ? 'store-marker-outline' : facts.fulfillment === 'shipping' ? 'truck-cargo-container' : 'bike'}
+            size={16}
+            color={colors.text.secondary}
+          />
+          <Text variant="bodySmall" style={[styles.flex, { color: colors.text.secondary }]} numberOfLines={2}>
+            {facts.dueAt
+              ? `${area} · ${t('business.home.orders.card.dueBy', 'Due by {{time}}', { time: clockLabel(facts.dueAt, i18n.language) })}`
+              : area}
+          </Text>
+        </View>
+        {facts.note ? (
+          <View testID={`home-needs-note-${order.id}`} style={[styles.note, { backgroundColor: colors.pageBackground, borderRadius: borderRadius.md }]}>
+            <MaterialCommunityIcons name="message-text-outline" size={16} color={colors.text.secondary} />
+            <Text variant="bodySmall" style={[styles.flex, { color: colors.text.primary, fontStyle: 'italic' }]} numberOfLines={2}>
+              {facts.note}
+            </Text>
+          </View>
+        ) : null}
+      </Pressable>
+      {model.showCta ? (
+        <View style={styles.actions}>
+          {pending && facts.canDecline ? (
+            <CardButton
+              outlined
+              testID={`home-order-decline-${order.id}`}
+              label={t('business.home.orders.card.decline', 'Decline')}
+              onPress={() => onDecline(order)}
+            />
+          ) : null}
+          <CardButton
+            testID={`home-order-cta-${order.id}`}
+            flex={pending && facts.canDecline ? 1.6 : 1}
+            label={t(cta.key, cta.defaultValue)}
+            onPress={() => onPressCta(order, model)}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Phone: swipe through Needs you cards with the next one peeking. Tablet: a grid. */
+function NeedsYouCards({
+  orders,
+  wide,
+  onOpenOrder,
+  onPressCta,
+  onDecline,
+}: {
+  orders: BusinessOrder[];
+  wide: boolean;
+  onOpenOrder: (order: BusinessOrder, model: ActiveOrderCardModel) => void;
+  onPressCta: (order: BusinessOrder, model: ActiveOrderCardModel) => void;
+  onDecline: (order: BusinessOrder) => void;
+}) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const [width, setWidth] = useState(0);
+  const [index, setIndex] = useState(0);
+  const gap = 12;
+  const peek = 28;
+  const single = orders.length === 1;
+  const cardWidth = width > 0 ? (single ? width : width - peek) : undefined;
+  const step = (cardWidth ?? 0) + gap;
+  const card = (order: BusinessOrder, w?: number) => (
+    <NeedsYouOrderCard
+      key={order.id}
+      order={order}
+      width={w}
+      onOpenOrder={onOpenOrder}
+      onPressCta={onPressCta}
+      onDecline={onDecline}
+    />
+  );
+
+  return (
+    <View
+      testID={wide ? 'home-needs-grid' : 'home-needs-carousel'}
+      onLayout={(e) => {
+        const w = Math.round(e.nativeEvent.layout.width);
+        if (w > 0 && w !== width) setWidth(w);
+      }}
+    >
+      <View style={styles.needsHeader}>
+        <OrderSectionLabel first label={t('business.home.orders.needsYouLabel', 'Needs you')} />
+        {!wide && orders.length > 1 ? (
+          <Text
+            testID="home-needs-indicator"
+            variant="labelMedium"
+            style={{ color: colors.text.secondary, fontWeight: '700' }}
+          >
+            {t('business.home.orders.card.indicator', '{{current}} of {{total}}', {
+              current: index + 1,
+              total: orders.length,
+            })}
+          </Text>
+        ) : null}
+      </View>
+      {width === 0 ? (
+        <View style={{ minHeight: 220 }} />
+      ) : wide ? (
+        <View style={[styles.grid, { gap }]}>
+          {orders.map((order) => card(order, Math.floor((width - gap) / 2)))}
+        </View>
+      ) : (
+        <FlatList
+          data={orders}
+          horizontal
+          keyExtractor={(o) => o.id}
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={step}
+          decelerationRate="fast"
+          disableIntervalMomentum
+          style={{ flexGrow: 0 }}
+          removeClippedSubviews={false}
+          ItemSeparatorComponent={() => <View style={{ width: gap }} />}
+          onScroll={(e) => {
+            const next = Math.round(e.nativeEvent.contentOffset.x / Math.max(1, step));
+            const clamped = Math.min(Math.max(0, next), orders.length - 1);
+            if (clamped !== index) setIndex(clamped);
+          }}
+          scrollEventThrottle={16}
+          renderItem={({ item }) => card(item, cardWidth)}
+        />
+      )}
+    </View>
+  );
+}
+
+/**
+ * Block 1 (sell): "Needs you" orders as cards (accept, prepare, hand over,
+ * refunds, cash to reconcile), oldest first, then a compact read-only
+ * "In progress" list. See all opens the orders list.
+ */
 export function BusinessOrdersBlock({
   orders,
   loading,
+  wide = false,
   onHandleOrders,
   onOpenOrder,
   onPressCta,
+  onDecline,
 }: {
   orders: BusinessOrder[];
   loading: boolean;
+  wide?: boolean;
   onHandleOrders: () => void;
   onOpenOrder: (order: BusinessOrder, model: ActiveOrderCardModel) => void;
   onPressCta: (order: BusinessOrder, model: ActiveOrderCardModel) => void;
+  onDecline: (order: BusinessOrder) => void;
 }) {
-  const { t, i18n } = useTranslation();
-  const { colors, spacing, card, borderRadius } = useCard();
-  const vmCtx = useOrderViewModelContext();
-  const locale = i18n.language.startsWith('fr') ? 'fr-FR' : 'en-US';
-  const needing = useMemo(() => ordersNeedingAction(orders), [orders]);
-  const newest = needing[0] ?? orders[0] ?? null;
-  const model = useMemo(
-    () => (newest ? buildActiveOrderCardModel(newest, vmCtx.t, locale) : null),
-    [newest, vmCtx.t, locale]
+  const { t } = useTranslation();
+  const { colors, spacing, card } = useCard();
+  const split = useMemo(
+    () => splitHomeOrders(orders, wide ? HOME_NEEDS_YOU_LIMIT_WIDE : HOME_NEEDS_YOU_LIMIT),
+    [orders, wide]
   );
 
-  if (!loading && orders.length === 0) {
+  if (loading) {
+    return (
+      <View testID="home-orders-loading" style={card}>
+        <SkeletonBone height={14} width={90} />
+        <SkeletonBone height={120} style={{ marginTop: spacing.sm, borderRadius: 12 }} />
+      </View>
+    );
+  }
+
+  if (split.total === 0) {
     return (
       <View testID="home-orders-empty" style={[card, styles.row, { backgroundColor: colors.surfaceInput, borderStyle: 'dashed' }]}>
         <BlockIcon name="clipboard-text-outline" tone="muted" />
@@ -115,82 +483,37 @@ export function BusinessOrdersBlock({
   }
 
   return (
-    <View testID="home-orders-block" style={[card, { borderColor: colors.primary.main, borderWidth: 2, padding: spacing.md - 1 }]}>
-      <View style={styles.row}>
-        <BlockIcon name="clipboard-text-outline" />
-        <View style={styles.flex}>
-          <Text variant="titleMedium" style={{ color: colors.text.primary, fontWeight: '700' }}>
-            {t('business.home.orders.title', 'Orders')}
-          </Text>
-          {loading ? (
-            <SkeletonBone height={14} width={120} style={{ marginTop: 4 }} />
-          ) : (
-            <Text variant="bodyMedium" style={{ color: colors.text.secondary }}>
-              {needing.length > 0 ? (
-                <>
-                  <Text style={{ color: colors.warning.main, fontWeight: '700' }}>{needing.length}</Text>{' '}
-                  {t('business.home.orders.needYou', 'need your action', { count: needing.length })}
-                </>
-              ) : (
-                t('business.home.orders.activeNone', '{{count}} active, none waiting on you', { count: orders.length })
-              )}
-            </Text>
-          )}
-        </View>
-        {!loading ? (
-          <Text style={[styles.bigCount, { color: colors.primary.main }]}>{needing.length}</Text>
-        ) : null}
-      </View>
-      {loading ? (
-        <SkeletonBone height={56} style={{ marginTop: spacing.sm, borderRadius: 12 }} />
-      ) : newest && model ? (
-        <View
-          style={[styles.inner, { backgroundColor: colors.pageBackground, borderRadius: 12, marginTop: spacing.sm }]}
-        >
-          {/* Sibling pressables, not nested: nested ones warn on web and steal taps. */}
-          <Pressable
-            testID="home-orders-newest"
-            accessibilityRole="button"
-            onPress={() => onOpenOrder(newest, model)}
-            style={styles.flex}
-          >
-            <Text variant="bodySmall" style={{ color: colors.text.secondary }} numberOfLines={2}>
-              {t('business.home.orders.newest', 'Newest · Order #{{number}}', { number: model.orderNumber })}
-            </Text>
-            <Text variant="titleSmall" style={{ color: colors.text.primary, fontWeight: '700' }} numberOfLines={2}>
-              {[
-                t(model.fulfillmentKey, model.fulfillmentDefault),
-                earnMoney(resolveOrderPricing(newest as Order).total, newest.currency || 'XAF', i18n.language),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </Text>
-          </Pressable>
-          {model.showCta && needing.length > 0 ? (
-            <Pressable
-              testID="home-orders-newest-cta"
-              accessibilityRole="button"
-              onPress={() => onPressCta(newest, model)}
-              style={[styles.ctaBtn, { backgroundColor: colors.primary.main, borderRadius: borderRadius.button }]}
-            >
-              <Text style={{ color: colors.primary.contrast, fontWeight: '700', textAlign: 'center' }} numberOfLines={2}>
-                {t(model.ctaKey, model.ctaDefault)}
-              </Text>
-            </Pressable>
-          ) : null}
+    <View testID="home-orders-block" style={{ marginBottom: spacing.sm }}>
+      {split.shownNeedsYou.length > 0 ? (
+        <View testID="home-orders-needs-you" style={{ marginBottom: spacing.sm }}>
+          <NeedsYouCards
+            orders={split.shownNeedsYou}
+            wide={wide}
+            onOpenOrder={onOpenOrder}
+            onPressCta={onPressCta}
+            onDecline={onDecline}
+          />
         </View>
       ) : null}
-      <View style={{ marginTop: spacing.sm }}>
-        <PrimaryButton
-          testID="home-orders-handle"
-          label={
-            needing.length > 0
-              ? t('business.home.orders.handleCount', 'Handle orders ({{count}})', { count: needing.length })
-              : t('business.home.orders.seeAll', 'See all orders')
-          }
-          onPress={onHandleOrders}
-        />
-      </View>
+      {split.shownInProgress.length > 0 ? (
+        <View testID="home-orders-in-progress" style={[card, { marginBottom: spacing.sm }]}>
+          <OrderSectionLabel first label={t('business.home.orders.inProgressLabel', 'In progress')} />
+          {split.shownInProgress.map((order, i) => (
+            <HomeOrderRow
+              key={order.id}
+              order={order}
+              last={i === split.shownInProgress.length - 1}
+              onOpenOrder={onOpenOrder}
+            />
+          ))}
+        </View>
+      ) : null}
+      <Pressable testID="home-orders-handle" accessibilityRole="button" onPress={onHandleOrders} style={styles.seeAll}>
+        <Text style={{ color: colors.primary.main, fontWeight: '700' }}>
+          {t('business.home.orders.seeAllCount', 'See all ({{count}})', { count: split.total })}
+        </Text>
+        <MaterialCommunityIcons name="chevron-right" size={20} color={colors.primary.main} />
+      </Pressable>
     </View>
   );
 }
@@ -499,10 +822,22 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   blockIcon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
-  bigCount: { fontSize: 36, fontWeight: '800', lineHeight: 40 },
-  inner: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
+  orderRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  seeAll: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 8 },
+  needsCard: { borderWidth: 1, padding: 14, gap: 10 },
+  cardTap: { flexGrow: 1 },
+  cardHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 10 },
+  chip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, flexShrink: 1 },
+  cardBody: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  thumb: { width: 72, height: 72 },
+  thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
+  note: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 10, marginTop: 10 },
+  actions: { flexDirection: 'row', gap: 10 },
+  cardBtn: { minHeight: 44, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
+  needsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch' },
   // Grows with the label (FR is longer) instead of cutting it off.
-  ctaBtn: { paddingHorizontal: 14, paddingVertical: 8, minHeight: 40, alignItems: 'center', justifyContent: 'center', maxWidth: 148, flexShrink: 0 },
   primaryBtn: { height: 52, alignItems: 'center', justifyContent: 'center' },
   heroIcon: { width: 56, height: 56, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   stepDot: { width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' },

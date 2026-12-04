@@ -118,6 +118,7 @@ describe('business Home', () => {
     mockState.admin = false;
     mockState.aggregates = { itemCount: 3, rentalItemCount: 2, salesToday: 25000, ordersToday: 2, totalProductViews: 140 };
     mockState.failedPickups = 0;
+    mockState.orders = [];
     mockState.actions = [];
     mockState.reelsEnabled = false;
     window.localStorage.clear();
@@ -240,5 +241,116 @@ describe('business Home', () => {
     expect(card.textContent).toContain('Items rejected');
     fireEvent.click(card);
     expect(mockNavigate).toHaveBeenCalledWith('/business/dashboard/todo');
+  });
+
+  it('shows Needs you as cards, oldest first, then In progress as plain rows', () => {
+    const base = { currency: 'XAF', total_amount: 8500, fulfillment_method: 'pickup' };
+    mockState.orders = [
+      { ...base, id: 'p2', order_number: '1042', current_status: 'out_for_delivery', fulfillment_method: 'delivery', created_at: '2026-12-04T14:00:00Z' },
+      {
+        ...base,
+        id: 'n2',
+        order_number: '1038',
+        current_status: 'pending',
+        fulfillment_method: 'delivery',
+        created_at: '2026-12-04T12:00:00Z',
+        special_instructions: 'Call before you arrive',
+        delivery_address: { address_line_2: 'Bonanjo', city: 'Douala' },
+        order_items: [
+          { id: 'l1', item_name: 'Pagne wax', quantity: 2, unit_price: 4250, total_price: 8500, item: { item_images: [{ image_url: 'https://cdn.example/pagne.jpg', image_type: 'main', display_order: 1 }] } },
+          { id: 'l2', item_name: 'Sandals', quantity: 1, unit_price: 1, total_price: 1 },
+        ],
+      },
+      { ...base, id: 'n1', order_number: '1036', current_status: 'refund_requested', created_at: '2026-12-04T09:00:00Z' },
+      { ...base, id: 'n3', order_number: '1030', current_status: 'delivered', reconciliation_status: 'pending_manual_reconciliation', created_at: '2026-12-03T09:00:00Z' },
+      { ...base, id: 'gone', order_number: '1001', current_status: 'refund_approved_full', created_at: '2026-12-01T09:00:00Z' },
+    ];
+    renderHome();
+    const needs = screen.getByTestId('home-orders-needs-you');
+    const ids = Array.from(needs.querySelectorAll('[data-testid^="home-needs-card-"]')).map((el) =>
+      el.getAttribute('data-testid')
+    );
+    expect(ids).toEqual(['home-needs-card-n3', 'home-needs-card-n1', 'home-needs-card-n2']);
+    expect(screen.getByTestId('home-needs-indicator').textContent).toBe('1 of 3');
+    expect(needs.textContent).toContain('Reconcile cash');
+    expect(needs.textContent).toContain('Manage refund');
+    expect(needs.textContent).toContain('Review & accept');
+    const card = screen.getByTestId('home-needs-card-n2');
+    expect(card.textContent).toContain('Pagne wax');
+    expect(card.textContent).toContain('Qty 2 · +1 more item');
+    expect(card.textContent).toContain('Delivery · Bonanjo, Douala');
+    expect(card.textContent).toContain('“Call before you arrive”');
+    expect(card.textContent).toContain('8\u00a0500\u00a0FCFA');
+    expect(screen.getByTestId('home-needs-image-n2').getAttribute('src')).toBe('https://cdn.example/pagne.jpg');
+    const progress = screen.getByTestId('home-orders-in-progress');
+    expect(progress.textContent).toContain('Order #1042 · Delivery');
+    expect(progress.textContent).toContain('With agent, on the way');
+    expect(progress.querySelector('[data-testid^="home-order-cta-"]')).toBeNull();
+    expect(screen.queryByTestId('home-needs-card-gone')).not.toBeInTheDocument();
+    expect(screen.getByTestId('home-orders-handle').textContent).toContain('See all (4)');
+    fireEvent.click(screen.getByTestId('home-orders-handle'));
+    expect(mockNavigate).toHaveBeenCalledWith('/orders');
+    fireEvent.click(screen.getByTestId('home-order-cta-n2'));
+    expect(mockNavigate).toHaveBeenCalledWith('/orders/n2');
+    fireEvent.click(screen.getAllByTestId('home-order-open-n1')[0]);
+    expect(mockNavigate).toHaveBeenCalledWith('/orders/n1');
+  });
+
+  it('caps the compact In progress list at three', () => {
+    const base = { currency: 'XAF', total_amount: 1000, fulfillment_method: 'delivery' };
+    mockState.orders = [
+      ...[1, 2].map((n) => ({ ...base, id: `n${n}`, order_number: `10${n}`, current_status: 'pending', created_at: `2026-12-04T0${n}:00:00Z` })),
+      ...[1, 2, 3, 4].map((n) => ({ ...base, id: `p${n}`, order_number: `20${n}`, current_status: 'out_for_delivery', created_at: `2026-12-04T0${n}:30:00Z` })),
+    ];
+    renderHome();
+    expect(screen.getByTestId('home-orders-needs-you').querySelectorAll('[data-testid^="home-needs-card-"]')).toHaveLength(2);
+    expect(screen.getByTestId('home-orders-in-progress').querySelectorAll('[data-testid^="home-order-row-"]')).toHaveLength(3);
+    expect(screen.getByTestId('home-orders-handle').textContent).toContain('See all (6)');
+  });
+
+  it('French cards use Commande n°, 11 h 20 and FCFA after the amount', async () => {
+    await i18n.changeLanguage('fr');
+    mockState.orders = [
+      { id: 'a', order_number: '1036', current_status: 'pending', fulfillment_method: 'pickup', currency: 'XAF', total_amount: 8500, created_at: new Date(2026, 11, 4, 11, 20).toISOString(), promised_fulfill_by: new Date(2026, 11, 4, 15, 30).toISOString(), order_items: [{ id: 'l', item_name: 'Pagne wax', quantity: 1, unit_price: 8500, total_price: 8500 }] },
+    ];
+    renderHome();
+    const card = screen.getByTestId('home-needs-card-a');
+    expect(card.textContent).toContain('Commande n°\u00a01036');
+    expect(card.textContent).toContain('Retrait');
+    expect(card.textContent).toContain('À traiter avant 15\u00a0h\u00a030');
+    expect(card.textContent).toContain('8\u00a0500\u00a0FCFA');
+    expect(screen.getByText('Vous devez agir')).toBeInTheDocument();
+    expect(screen.getByText('Examiner et accepter')).toBeInTheDocument();
+  });
+
+  it('keeps one column below md and moves side cards into a second column from md', () => {
+    mockState.reelsEnabled = true;
+    mockState.aggregates = { ...mockState.aggregates, approvedReelCount: 1, reelViewCount: 0, reelLikeCount: 0 };
+    const { unmount } = renderHome();
+    expect(screen.queryByTestId('home-two-column')).not.toBeInTheDocument();
+    unmount();
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query.includes('min-width'),
+      media: query,
+      onchange: null,
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    })) as unknown as typeof window.matchMedia;
+    try {
+      renderHome();
+      expect(screen.getByTestId('home-two-column')).toBeInTheDocument();
+      const side = screen.getByTestId('home-side-column');
+      expect(side.querySelector('[data-testid="home-today-block"]')).not.toBeNull();
+      expect(side.querySelector('[data-testid="home-reels-performance"]')).not.toBeNull();
+      expect(side.querySelector('[data-testid="home-preview-store"]')).not.toBeNull();
+      expect(side.querySelector('[data-testid="home-add-item"]')).not.toBeNull();
+      expect(screen.getByTestId('home-orders-empty').closest('[data-testid="home-side-column"]')).toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
   });
 });
