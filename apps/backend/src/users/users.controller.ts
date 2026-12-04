@@ -1,4 +1,8 @@
 import {
+  explicitMainInterestConfirmedAt,
+  isBusinessMainInterest,
+} from '../businesses/business-focus.util';
+import {
   Body,
   Controller,
   Get,
@@ -680,7 +684,7 @@ export class UsersController {
       vehicle_type_id?: string;
       agent_focus?: 'delivery' | 'commercial' | 'both';
       name?: string;
-      main_interest?: 'sell_items' | 'rent_items';
+      main_interest?: 'sell_items' | 'rent_items' | 'both';
       referral_agent_code?: string;
     }
   ) {
@@ -1172,8 +1176,8 @@ export class UsersController {
       phone: string;
       userType: string;
       businessName?: string;
-      /** sell_items | rent_items — defaults to sell_items for business */
-      mainInterest?: 'sell_items' | 'rent_items';
+      /** sell_items | rent_items | both — defaults to sell_items for business */
+      mainInterest?: 'sell_items' | 'rent_items' | 'both';
       address?: string;
       vehicleTypeId?: string;
     }
@@ -1244,6 +1248,9 @@ export class UsersController {
             {
               name: profileData.businessName,
               main_interest: profileData.mainInterest ?? 'sell_items',
+              main_interest_confirmed: isBusinessMainInterest(
+                profileData.mainInterest
+              ),
             }
           );
           return {
@@ -1303,7 +1310,7 @@ export class UsersController {
         vehicle_type_id?: string;
         agent_focus?: 'delivery' | 'commercial' | 'both';
         name?: string;
-        main_interest?: 'sell_items' | 'rent_items';
+        main_interest?: 'sell_items' | 'rent_items' | 'both';
       };
       address?: {
         address_line_1: string;
@@ -1335,8 +1342,8 @@ export class UsersController {
 
       if (personas.length > 0) {
         const mi = userData.profile?.main_interest ?? 'sell_items';
-        if (mi !== 'sell_items' && mi !== 'rent_items') {
-          throw new Error('main_interest must be sell_items or rent_items');
+        if (!isBusinessMainInterest(mi)) {
+          throw new Error('main_interest must be sell_items, rent_items or both');
         }
         let signupReferral: ResolvedBusinessReferral | null = null;
         if (personas.includes('business') || personas.includes('agent')) {
@@ -1358,6 +1365,9 @@ export class UsersController {
             userData.profile?.name?.trim() ||
             `${userData.first_name}'s Business`,
           main_interest: mi,
+          main_interest_confirmed: isBusinessMainInterest(
+            userData.profile?.main_interest
+          ),
           ...this.businessReferralsService.getBusinessInsertReferralFields(
             signupReferral
           ),
@@ -1502,7 +1512,7 @@ export class UsersController {
       vehicle_type_id?: string;
       agent_focus?: 'delivery' | 'commercial' | 'both';
       name?: string;
-      main_interest?: 'sell_items' | 'rent_items';
+      main_interest?: 'sell_items' | 'rent_items' | 'both';
       referral_agent_code?: string;
     }
   ,
@@ -1703,9 +1713,11 @@ export class UsersController {
           user
         );
       const mi = body.main_interest ?? 'sell_items';
-      if (mi !== 'sell_items' && mi !== 'rent_items') {
+      if (!isBusinessMainInterest(mi)) {
         throw new HttpException('Invalid main_interest', HttpStatus.BAD_REQUEST);
       }
+      // Enrolment asked "What does your business do?" only when it sent a value.
+      const mic = explicitMainInterestConfirmedAt(body.main_interest);
       const businessReferral =
         await this.businessReferralsService.resolveBusinessReferralCode(
           body.referral_agent_code,
@@ -1730,6 +1742,7 @@ export class UsersController {
           $userId: uuid!
           $name: String!
           $mi: business_main_interest_enum!
+          $mic: timestamptz
           $agentId: uuid!
           $referralCode: String!
         ) {
@@ -1737,6 +1750,7 @@ export class UsersController {
             user_id: $userId
             name: $name
             main_interest: $mi
+            main_interest_confirmed_at: $mic
             referred_by_agent_id: $agentId
             referral_code_used: $referralCode
           }) {
@@ -1755,6 +1769,7 @@ export class UsersController {
           $userId: uuid!
           $name: String!
           $mi: business_main_interest_enum!
+          $mic: timestamptz
           $referrerBusinessId: uuid!
           $referralCode: String!
         ) {
@@ -1762,6 +1777,7 @@ export class UsersController {
             user_id: $userId
             name: $name
             main_interest: $mi
+            main_interest_confirmed_at: $mic
             referred_by_business_id: $referrerBusinessId
             referral_code_used: $referralCode
           }) {
@@ -1775,8 +1791,18 @@ export class UsersController {
         }
       `
             : `
-        mutation AddBusiness($userId: uuid!, $name: String!, $mi: business_main_interest_enum!) {
-          insert_businesses_one(object: { user_id: $userId, name: $name, main_interest: $mi }) {
+        mutation AddBusiness(
+          $userId: uuid!
+          $name: String!
+          $mi: business_main_interest_enum!
+          $mic: timestamptz
+        ) {
+          insert_businesses_one(object: {
+            user_id: $userId
+            name: $name
+            main_interest: $mi
+            main_interest_confirmed_at: $mic
+          }) {
             id
             user_id
             name
@@ -1791,6 +1817,7 @@ export class UsersController {
               userId: uid,
               name,
               mi,
+              mic,
               agentId: referralFields.business_referral_agent_id,
               referralCode: referralFields.business_referral_code_used,
             }
@@ -1799,11 +1826,12 @@ export class UsersController {
                 userId: uid,
                 name,
                 mi,
+                mic,
                 referrerBusinessId:
                   referralFields.business_referral_business_id,
                 referralCode: referralFields.business_referral_code_used,
               }
-            : { userId: uid, name, mi }
+            : { userId: uid, name, mi, mic }
       );
       if (source) {
         const locationId = await this.seedAddressOrRollbackPersona(

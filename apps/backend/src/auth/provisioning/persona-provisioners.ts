@@ -6,7 +6,9 @@ export interface PersonaInsertContext {
   vehicle_type_id?: string;
   agent_focus?: 'delivery' | 'commercial' | 'both';
   business_name?: string;
-  main_interest?: 'sell_items' | 'rent_items';
+  main_interest?: 'sell_items' | 'rent_items' | 'both';
+  /** True when the signup form sent main_interest explicitly (stamps main_interest_confirmed_at). */
+  main_interest_confirmed?: boolean;
   business_referral_agent_id?: string;
   business_referral_business_id?: string;
   business_referral_code_used?: string;
@@ -144,6 +146,12 @@ function buildBusinessFragment(
     'ai_tokens_nongiftable: $ai_tokens_nongiftable',
     'ai_reel_tokens: $ai_reel_tokens',
   ];
+  if (ctx.main_interest_confirmed) {
+    // The signup form asked; don't ask again on first Home.
+    varDecls.push('$main_interest_confirmed_at: timestamptz!');
+    vars.main_interest_confirmed_at = new Date().toISOString();
+    businessDataFields.push('main_interest_confirmed_at: $main_interest_confirmed_at');
+  }
 
   if (ctx.business_referral_agent_id && ctx.business_referral_code_used) {
     varDecls.push('$referred_by_agent_id: uuid!');
@@ -171,7 +179,7 @@ function buildBusinessFragment(
   }
 
   let returnSel =
-    'business { id user_id name main_interest is_verified ai_tokens ai_reel_tokens created_at updated_at';
+    'business { id user_id name main_interest main_interest_confirmed_at is_verified ai_tokens ai_reel_tokens created_at updated_at';
 
   const store = ctx.storeAddress;
   if (store && !store.countryOnly) {

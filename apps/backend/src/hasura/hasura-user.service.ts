@@ -519,7 +519,7 @@ export class HasuraUserService {
       phone_number?: string;
       user_type_id: string;
     },
-    businessData: { name: string; main_interest?: 'sell_items' | 'rent_items' }
+    businessData: { name: string; main_interest?: 'sell_items' | 'rent_items' | 'both' }
   ): Promise<{ user: Users; business: Businesses }> {
     const mutation = `
       mutation CreateUserWithBusiness(
