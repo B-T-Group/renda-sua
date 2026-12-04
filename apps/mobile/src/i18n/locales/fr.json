@@ -2227,7 +2227,7 @@
     },
     "variants": {
       "title": "Variantes de l’article",
-      "description": "Gérez les couleurs, tailles, prix et photos. Le stock reste partagé par emplacement.",
+      "description": "Gérez les couleurs, tailles, prix et photos. Chaque option a son propre stock dans chaque lieu.",
       "add": "Ajouter une variante",
       "addTitle": "Ajouter une variante",
       "editTitle": "Modifier la variante",
@@ -2270,7 +2270,7 @@
       "deleteTitle": "Supprimer la variante ?",
       "deleteMessage": "Cette option et ses photos seront supprimées.",
       "locationOverrides": "Prix des variantes par emplacement",
-      "overrideHint": "Laissez vide pour hériter du prix de la variante ou de l’inventaire. La quantité est partagée."
+      "overrideHint": "Laissez vide pour utiliser le prix de l’option. Chaque option a son propre stock."
     },
     "tokens": {
       "navTitle": "Jetons IA",
