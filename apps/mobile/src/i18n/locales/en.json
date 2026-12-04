@@ -2261,7 +2261,7 @@
     },
     "variants": {
       "title": "Item variants",
-      "description": "Manage colors, sizes, prices, and photos. Stock remains shared by location.",
+      "description": "Manage colors, sizes, prices, and photos. Each option has its own stock at each location.",
       "add": "Add variant",
       "addTitle": "Add variant",
       "editTitle": "Edit variant",
@@ -2304,7 +2304,7 @@
       "deleteTitle": "Delete variant?",
       "deleteMessage": "This option and its photos will be removed.",
       "locationOverrides": "Variant price overrides",
-      "overrideHint": "Leave blank to inherit the variant or inventory price. Quantity is shared."
+      "overrideHint": "Leave blank to use the option price. Each option has its own stock."
     },
     "tokens": {
       "navTitle": "AI tokens",
