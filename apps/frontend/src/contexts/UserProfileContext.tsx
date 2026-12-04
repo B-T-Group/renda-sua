@@ -98,6 +98,8 @@ export interface UserProfile {
     status?: 'active' | 'suspended';
     agent_code?: string;
     focus?: 'delivery' | 'commercial' | 'both';
+    /** Set once the agent explicitly picks a focus; null means show the choice screen. */
+    focus_confirmed_at?: string | null;
     location_tracking_consent_web?: 'not_shown' | 'accepted' | 'deferred';
     created_at: string;
     updated_at: string;

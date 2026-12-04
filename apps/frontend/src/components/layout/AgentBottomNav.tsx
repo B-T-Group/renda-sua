@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAgentEarningsSummary } from '../../hooks/useAgentEarningsSummary';
 import { useAgentFocus } from '../../hooks/useAgentFocus';
+import { showsActiveOrdersNav } from '../../utils/agentHomeMode';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { agentAppLocked, useAgentContractContext } from '../../contexts/AgentContractContext';
 
@@ -14,12 +15,14 @@ const AgentBottomNav: React.FC = () => {
   const navigate = useNavigate();
   const { userType } = useUserProfileContext();
   const contract = useAgentContractContext();
-  const { showDelivery } = useAgentFocus();
+  const { showDelivery, focus } = useAgentFocus();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const { summary } = useAgentEarningsSummary(userType === 'agent' && isMobile);
 
   const activeOrderCount = summary?.activeOrderCount ?? 0;
+  // Prospecting-only agents lose Active Orders unless they still hold an order.
+  const showActiveTab = showsActiveOrdersNav(focus, activeOrderCount);
 
   // Only show for agents on mobile
   if (userType !== 'agent' || !isMobile) {
@@ -121,6 +124,7 @@ const AgentBottomNav: React.FC = () => {
         </Box>
 
         {/* Active Orders Tab with count badge */}
+        {showActiveTab ? (
         <Box
           onClick={() => handleNavigate('/orders')}
           sx={{
@@ -172,6 +176,7 @@ const AgentBottomNav: React.FC = () => {
             {t('agent.activeOrders', 'Active Orders')}
           </Box>
         </Box>
+        ) : null}
       </Box>
     </Paper>
   );
