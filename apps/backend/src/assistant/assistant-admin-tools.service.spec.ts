@@ -91,10 +91,9 @@ describe('AssistantAdminToolsService', () => {
       hasMore: true,
     });
     expect(result.cards?.[0]?.kind).toBe('user');
-    expect(geo.scopeForUser).toHaveBeenCalledWith(
-      'admin-1',
-      expect.arrayContaining(['platform.users.read'])
-    );
+    expect(geo.scopeForUser).toHaveBeenCalledWith('admin-1', [
+      'platform.users.read',
+    ]);
     expect(hasura.executeQuery).toHaveBeenCalledWith(
       expect.stringContaining('ListAdminUsers'),
       expect.objectContaining({ where: {}, limit: 5, offset: 0 })
