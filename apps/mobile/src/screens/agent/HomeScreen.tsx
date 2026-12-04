@@ -1,14 +1,20 @@
 import { useTranslation } from 'react-i18next';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Alert,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaInsetsContext,
+  SafeAreaView,
+  initialWindowMetrics,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { SegmentedButtons, Text } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -96,6 +102,8 @@ import { markTutorialSeen, unseenTutorialTracks } from '../../utils/agentTutoria
 import type { AgentFocus } from '../../types/agentFocus';
 import { AgentEarnChoice } from '../../components/agent/home/AgentEarnChoice';
 import { AgentEarnTutorial } from '../../components/agent/home/AgentEarnTutorial';
+import { useLauncherSuppressor } from '../../components/assistant/launcher/useLauncherSuppressor';
+import { setAgentEarnFlowCovering } from '../../utils/agentEarnFlowChrome';
 import { AgentFocusSwitchSheet } from '../../components/agent/home/AgentFocusSwitchSheet';
 import { AgentHomeSwitchLink } from '../../components/agent/home/AgentHomeSwitchLink';
 import { AgentProspectingHome } from '../../components/agent/home/AgentProspectingHome';
@@ -105,9 +113,37 @@ const MAX_HOME_ORDERS = 3;
 const MAX_HOME_AVAILABLE = 2;
 type LifecycleActionKey = AgentListLifecycleAction;
 
+type EdgeInsets = { top: number; right: number; bottom: number; left: number };
+
+function mergeInsets(a: EdgeInsets, b?: EdgeInsets | null): EdgeInsets {
+  return {
+    top: Math.max(a.top, b?.top ?? 0),
+    right: Math.max(a.right, b?.right ?? 0),
+    bottom: Math.max(a.bottom, b?.bottom ?? 0),
+    left: Math.max(a.left, b?.left ?? 0),
+  };
+}
+
+function EarnFlowShell({
+  insets,
+  children,
+}: {
+  insets: EdgeInsets;
+  children: ReactNode;
+}) {
+  useLauncherSuppressor(true);
+  const flowInsets = mergeInsets(insets, initialWindowMetrics?.insets);
+  return (
+    <SafeAreaInsetsContext.Provider value={flowInsets}>
+      {children}
+    </SafeAreaInsetsContext.Provider>
+  );
+}
+
 export default function HomeScreen() {
   const { t, i18n } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
+  const insets = useSafeAreaInsets();
   const { auth, market } = useStore();
   const navigation = useNavigation<{
     navigate: (name: AppNavScreen) => void;
@@ -654,26 +690,49 @@ export default function HomeScreen() {
   }, [tutorialTracks, userId]);
 
   const tutorialCode = me?.referral_code?.trim() || me?.agent?.agent_code?.trim() || null;
-  const tutorial = (
-    <AgentEarnTutorial
-      visible={tutorialTracks.length > 0}
-      tracks={tutorialTracks}
-      schedule={referralSchedule}
-      code={tutorialCode}
-      onClose={closeTutorial}
-    />
-  );
+  const showChoice = needsChoice && !choiceDone;
+  const showTutorial = tutorialTracks.length > 0;
+  const earnFlowCovering = showChoice || showTutorial;
+
+  useLayoutEffect(() => {
+    setAgentEarnFlowCovering(earnFlowCovering);
+    return () => setAgentEarnFlowCovering(false);
+  }, [earnFlowCovering]);
+
+  const earnFlow = earnFlowCovering ? (
+    <Modal
+      visible
+      animationType="fade"
+      presentationStyle="fullScreen"
+      onRequestClose={showChoice ? undefined : closeTutorial}
+    >
+      <EarnFlowShell insets={insets}>
+        {showChoice ? (
+          <AgentEarnChoice
+            saving={focusSaving}
+            error={choiceError}
+            onContinue={(f) => void handleChoice(f)}
+          />
+        ) : (
+          <AgentEarnTutorial
+            visible={showTutorial}
+            tracks={tutorialTracks}
+            schedule={referralSchedule}
+            code={tutorialCode}
+            onClose={closeTutorial}
+            embedded
+          />
+        )}
+      </EarnFlowShell>
+    </Modal>
+  ) : null;
 
   const goToActiveOrders = useCallback(() => {
     (navigation as any).navigate('Orders');
   }, [navigation]);
 
-  if (needsChoice && !choiceDone) {
-    return (
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.pageBackground }]} edges={[]}>
-        <AgentEarnChoice saving={focusSaving} error={choiceError} onContinue={(f) => void handleChoice(f)} />
-      </SafeAreaView>
-    );
+  if (showChoice) {
+    return <View style={[styles.container, { backgroundColor: colors.pageBackground }]}>{earnFlow}</View>;
   }
 
   return (
@@ -978,7 +1037,7 @@ export default function HomeScreen() {
         <AgentHomeSwitchLink mode={mode} onPress={() => setSwitchOpen(true)} />
       </ScrollView>
 
-      {tutorial}
+      {earnFlow}
       <AgentFocusSwitchSheet
         visible={switchOpen}
         current={focus ?? 'both'}

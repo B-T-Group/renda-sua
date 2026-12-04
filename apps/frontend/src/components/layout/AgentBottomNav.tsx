@@ -8,6 +8,7 @@ import { useAgentFocus } from '../../hooks/useAgentFocus';
 import { showsActiveOrdersNav } from '../../utils/agentHomeMode';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { agentAppLocked, useAgentContractContext } from '../../contexts/AgentContractContext';
+import { useAgentEarnFlowCovering } from '../../utils/agentEarnFlowChrome';
 
 const AgentBottomNav: React.FC = () => {
   const { t } = useTranslation();
@@ -24,8 +25,10 @@ const AgentBottomNav: React.FC = () => {
   // Prospecting-only agents lose Active Orders unless they still hold an order.
   const showActiveTab = showsActiveOrdersNav(focus, activeOrderCount);
 
+  const earnFlowCovering = useAgentEarnFlowCovering();
+
   // Only show for agents on mobile
-  if (userType !== 'agent' || !isMobile) {
+  if (userType !== 'agent' || !isMobile || earnFlowCovering) {
     return null;
   }
   if (agentAppLocked(userType, contract.status, contract.loading, contract.lockReleased)) {

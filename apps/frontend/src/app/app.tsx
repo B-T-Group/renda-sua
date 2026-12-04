@@ -26,6 +26,7 @@ import ClientBottomNav from '../components/layout/ClientBottomNav';
 import Footer from '../components/layout/Footer';
 import GuestBottomNav from '../components/layout/GuestBottomNav';
 import Header from '../components/layout/Header';
+import { useAgentEarnFlowCovering } from '../utils/agentEarnFlowChrome';
 import AppRedirect from '../components/pages/AppRedirect';
 import { useUserProfileContext } from '../contexts/UserProfileContext';
 import { useAgentOnboarding } from '../hooks/useAgentOnboarding';
@@ -106,7 +107,8 @@ function App() {
   const isHomePage = location.pathname === '/' && !isAuthenticated;
 
   // Determine which bottom nav should be visible (only one at a time)
-  const showAgentBottomNav = userType === 'agent' && isMobile;
+  const earnFlowCovering = useAgentEarnFlowCovering();
+  const showAgentBottomNav = userType === 'agent' && isMobile && !earnFlowCovering;
   const showClientBottomNav = userType === 'client' && isMobile;
   // Suppress guest bottom nav on homepage — it competes with the scroll story
   const showGuestBottomNav = !isAuthenticated && isMobile && !isHomePage;
@@ -224,7 +226,7 @@ function App() {
           flexDirection: 'column',
         }}
       >
-        <Header assistantEntry={assistantEntry.headerEntry} />
+        {earnFlowCovering ? null : <Header assistantEntry={assistantEntry.headerEntry} />}
         <AddPhoneBanner />
 
         <Box
@@ -1258,7 +1260,7 @@ function App() {
         </Box>
 
         {/* The assistant chat fills the viewport, so a footer below it would only make the page scroll. */}
-        {!isAssistantPage && <Footer />}
+        {!isAssistantPage && !earnFlowCovering && <Footer />}
 
         {/* Agent Bottom Navigation - Only visible for agents on mobile */}
         <AgentBottomNav />
@@ -1271,11 +1273,11 @@ function App() {
 
         <DeferredFloatingWhatsApp
           whatsappBottomOffset={whatsappBottomOffset}
-          hidden={shouldHideWhatsappWidget}
+          hidden={shouldHideWhatsappWidget || earnFlowCovering}
         />
 
         <DeferredAssistantLauncher
-          hidden={!assistantEntry.showLauncher}
+          hidden={!assistantEntry.showLauncher || earnFlowCovering}
           isMobile={isMobile}
           bottomOffset={assistantLauncherBottomOffset}
           screen={assistantScreenName(location.pathname)}

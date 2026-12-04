@@ -12,7 +12,7 @@ import {
   Tabs,
   Typography,
 } from '@mui/material';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useEffect, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
@@ -24,6 +24,7 @@ import AssistantHomeEntry from '../common/AssistantHomeEntry';
 import { AgentPaymentPlanActions } from '../common/AgentPaymentPlanActions';
 import { MobilePaymentPhoneVerifyModal } from '../dialogs/MobilePaymentPhoneVerifyModal';
 import { useAgentFocus } from '../../hooks/useAgentFocus';
+import { setAgentEarnFlowCovering } from '../../utils/agentEarnFlowChrome';
 import { getOrderStatusBoxColor } from '../orders/shared';
 import OpenOrdersPage from './OpenOrdersPage';
 import { AgentContractBanner } from '../agent/AgentContractBanner';
@@ -145,15 +146,23 @@ const AgentDashboard: React.FC = () => {
     />
   );
 
-  if (needsChoice && !choiceDone) {
+  const showChoice = needsChoice && !choiceDone;
+  const earnFlowCovering = showChoice || tutorialTracks.length > 0;
+  useEffect(() => {
+    setAgentEarnFlowCovering(earnFlowCovering);
+    return () => setAgentEarnFlowCovering(false);
+  }, [earnFlowCovering]);
+
+  if (showChoice) {
     return (
-      <Container maxWidth="sm" sx={{ py: 1.5 }}>
+      <>
         <AgentEarnChoice
           saving={saving}
           error={choiceError}
           onContinue={(f) => void handleChoice(f)}
         />
-      </Container>
+        {tutorial}
+      </>
     );
   }
 

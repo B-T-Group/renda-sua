@@ -27,6 +27,8 @@ type Props = {
   onClose: () => void;
   /** Start on this card (captures/tests). */
   initialIndex?: number;
+  /** Render the cards only — parent already presents a full-screen modal. */
+  embedded?: boolean;
 };
 
 /** Three short cards per track, shown once after the earn choice. Skippable. */
@@ -37,6 +39,7 @@ export function AgentEarnTutorial({
   code,
   onClose,
   initialIndex = 0,
+  embedded = false,
 }: Props) {
   const { t, i18n } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
@@ -56,13 +59,7 @@ export function AgentEarnTutorial({
   const last = index >= cards.length - 1;
   const copy = cardCopy(card, schedule, t, i18n.language);
 
-  return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      onRequestClose={onClose}
-      presentationStyle="fullScreen"
-    >
+  const body = (
       <View
         testID={`earn-tutorial-${card}`}
         style={[
@@ -174,6 +171,18 @@ export function AgentEarnTutorial({
           </Button>
         </View>
       </View>
+  );
+
+  if (embedded) return visible ? body : null;
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      onRequestClose={onClose}
+      presentationStyle="fullScreen"
+    >
+      {body}
     </Modal>
   );
 }

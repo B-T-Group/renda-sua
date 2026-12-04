@@ -89,6 +89,14 @@ export const AgentEarnTutorial: React.FC<Props> = ({
       fullScreen={fullScreen}
       fullWidth
       maxWidth="xs"
+      sx={{ zIndex: 1400 }}
+      PaperProps={{
+        sx: {
+          m: 0,
+          pt: 'max(20px, env(safe-area-inset-top, 0px))',
+          pb: 'max(20px, env(safe-area-inset-bottom, 0px))',
+        },
+      }}
     >
       <Box
         data-testid={`earn-tutorial-${card}`}

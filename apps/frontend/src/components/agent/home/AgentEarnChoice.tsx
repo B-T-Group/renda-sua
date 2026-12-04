@@ -112,39 +112,70 @@ export const AgentEarnChoice: React.FC<Props> = ({
   return (
     <Box
       data-testid="earn-choice"
-      sx={{ maxWidth: 520, mx: 'auto', px: 2, py: 3 }}
+      sx={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 1300,
+        bgcolor: 'background.default',
+        display: 'flex',
+        flexDirection: 'column',
+        pt: 'max(16px, env(safe-area-inset-top, 0px))',
+      }}
     >
-      <Typography variant="h5" fontWeight={700}>
-        {t('agent.earnHome.choice.title')}
-      </Typography>
-      <Typography variant="body1" color="text.secondary" sx={{ mt: 1, mb: 3 }}>
-        {t('agent.earnHome.choice.subtitle')}
-      </Typography>
-      <FocusOptionList value={value} onChange={setValue} disabled={saving} />
-      {error ? (
-        <Alert severity="error" sx={{ mt: 2 }}>
-          {error}
-        </Alert>
-      ) : null}
-      <Button
-        fullWidth
-        variant="contained"
-        size="large"
-        data-testid="earn-choice-continue"
-        disabled={!value || saving}
-        onClick={() => value && onContinue(value)}
-        sx={{ mt: 3, py: 1.5, fontWeight: 700 }}
+      <Box
+        sx={{
+          flex: 1,
+          overflow: 'auto',
+          maxWidth: 520,
+          width: '100%',
+          mx: 'auto',
+          px: 2,
+          py: 3,
+        }}
       >
-        {t('agent.earnHome.choice.continue')}
-      </Button>
-      <Typography
-        variant="body2"
-        color="text.secondary"
-        textAlign="center"
-        sx={{ mt: 1.5 }}
+        <Typography variant="h5" fontWeight={700}>
+          {t('agent.earnHome.choice.title')}
+        </Typography>
+        <Typography variant="body1" color="text.secondary" sx={{ mt: 1, mb: 3 }}>
+          {t('agent.earnHome.choice.subtitle')}
+        </Typography>
+        <FocusOptionList value={value} onChange={setValue} disabled={saving} />
+        {error ? (
+          <Alert severity="error" sx={{ mt: 2 }}>
+            {error}
+          </Alert>
+        ) : null}
+      </Box>
+      <Box
+        sx={{
+          maxWidth: 520,
+          width: '100%',
+          mx: 'auto',
+          px: 2,
+          pt: 1,
+          pb: 'max(16px, env(safe-area-inset-bottom, 0px))',
+        }}
       >
-        {t('agent.earnHome.choice.footer')}
-      </Typography>
+        <Button
+          fullWidth
+          variant="contained"
+          size="large"
+          data-testid="earn-choice-continue"
+          disabled={!value || saving}
+          onClick={() => value && onContinue(value)}
+          sx={{ py: 1.5, fontWeight: 700 }}
+        >
+          {t('agent.earnHome.choice.continue')}
+        </Button>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          textAlign="center"
+          sx={{ mt: 1.5, mb: 1 }}
+        >
+          {t('agent.earnHome.choice.footer')}
+        </Typography>
+      </Box>
     </Box>
   );
 };
