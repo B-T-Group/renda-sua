@@ -25,7 +25,7 @@ function useCardStyle() {
   } as const;
 }
 
-export function ExportOrderHero({ order }: { order: ExportOrderDetail }) {
+export function ExportOrderHero({ order, sellerView }: { order: ExportOrderDetail; sellerView?: boolean }) {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
   const card = useCardStyle();
@@ -38,7 +38,7 @@ export function ExportOrderHero({ order }: { order: ExportOrderDetail }) {
         </Text>
         <Text variant="headlineSmall">{order.bc_number}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' }}>
-          <ExportOrderStatusBadge status={order.status} />
+          <ExportOrderStatusBadge status={order.status} sellerView={sellerView} />
           {order.created_at ? (
             <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
               {new Date(order.created_at).toLocaleDateString()}

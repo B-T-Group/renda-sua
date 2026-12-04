@@ -1,34 +1,38 @@
 import {
   Box,
-  Button,
+  ButtonBase,
+  Chip,
   CircularProgress,
   Stack,
   Typography,
 } from '@mui/material';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useApiClient } from '../../hooks/useApiClient';
+import { useNavigate } from 'react-router-dom';
 import { useExportOrders } from '../../hooks/useExportOrders';
+import { exportOrderManagerMustAct } from '../../utils/exportOrders/exportOrderManageStep';
 import { ExportOrderStatusChip } from '../common/ExportOrderStatusChip';
+
+function itemSummary(row: any): string {
+  const lines = row.lines ?? [];
+  if (!lines.length) return '';
+  return `${lines[0].quantity} × ${lines[0].product_name}`;
+}
 
 export default function BusinessExportOrdersPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { listBusiness } = useExportOrders();
-  const api = useApiClient();
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [busyId, setBusyId] = useState<string | null>(null);
-
-  const reload = async () => {
-    const data = await listBusiness();
-    setItems(data?.items ?? []);
-  };
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        await reload();
+        const data = await listBusiness(1, 50);
+        if (!cancelled) setItems(data?.items ?? []);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -36,18 +40,7 @@ export default function BusinessExportOrdersPage() {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const markReady = async (id: string) => {
-    setBusyId(id);
-    try {
-      await api.post(`/business/export-orders/${id}/mark-ready`);
-      await reload();
-    } finally {
-      setBusyId(null);
-    }
-  };
+  }, [listBusiness]);
 
   if (loading) {
     return (
@@ -58,43 +51,68 @@ export default function BusinessExportOrdersPage() {
   }
 
   return (
-    <Box sx={{ p: 3, maxWidth: 900, mx: 'auto' }}>
-      <Typography variant="h4" sx={{ mb: 2, fontFamily: 'Georgia, serif' }}>
-        {t('exportOrders.manufacturerTitle', 'Manufacturer export orders')}
+    <Box sx={{ p: { xs: 2, md: 3 }, maxWidth: 900, mx: 'auto' }}>
+      <Typography variant="h4" sx={{ mb: 0.5, fontFamily: 'Georgia, serif' }}>
+        {t('exportOrders.manage.sellerTitle')}
       </Typography>
-      <Stack spacing={1.5}>
-        {items.map((row) => (
-          <Box
-            key={row.id}
-            sx={{
-              py: 1.5,
-              borderBottom: '1px solid',
-              borderColor: 'divider',
-              display: 'flex',
-              justifyContent: 'space-between',
-              gap: 2,
-              alignItems: 'center',
-            }}
-          >
-            <Box>
-              <Typography fontWeight={600}>{row.bc_number}</Typography>
-              <ExportOrderStatusChip size="small" status={row.status} sx={{ mt: 0.5 }} />
-            </Box>
-            {row.status === 'IN_PRODUCTION' && (
-              <Button
-                size="small"
-                variant="contained"
-                disabled={busyId === row.id}
-                onClick={() => markReady(row.id)}
-              >
-                {t('exportOrders.markReady', 'Mark ready')}
-              </Button>
-            )}
-          </Box>
-        ))}
+      <Typography color="text.secondary" sx={{ mb: 2 }}>
+        {t('exportOrders.manage.sellerHint')}
+      </Typography>
+      <Stack spacing={1}>
+        {items.map((row) => {
+          const mustAct = exportOrderManagerMustAct(row.status);
+          return (
+            <ButtonBase
+              key={row.id}
+              data-testid={`business-export-row-${row.id}`}
+              onClick={() => navigate(`/business/export-orders/${row.id}`)}
+              sx={{
+                p: 2,
+                borderRadius: 2,
+                border: '1px solid',
+                borderColor: mustAct ? 'warning.main' : 'divider',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 2,
+                textAlign: 'left',
+                width: '100%',
+              }}
+            >
+              <Box sx={{ minWidth: 0 }}>
+                <Typography fontWeight={600}>{row.bc_number}</Typography>
+                <Typography variant="body2" color="text.secondary" noWrap>
+                  {itemSummary(row)}
+                  {row.country_code ? ` · ${row.country_code}` : ''}
+                </Typography>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{ mt: 0.75 }}
+                  flexWrap="wrap"
+                  useFlexGap
+                >
+                  <ExportOrderStatusChip
+                    size="small"
+                    status={row.status}
+                    sellerView
+                  />
+                  {mustAct && (
+                    <Chip
+                      size="small"
+                      color="warning"
+                      label={t('exportOrders.manage.needsYou')}
+                    />
+                  )}
+                </Stack>
+              </Box>
+              <ChevronRightIcon color="action" />
+            </ButtonBase>
+          );
+        })}
         {items.length === 0 && (
           <Typography color="text.secondary">
-            {t('exportOrders.mfrEmpty', 'No export orders yet.')}
+            {t('exportOrders.empty', 'No export orders yet.')}
           </Typography>
         )}
       </Stack>

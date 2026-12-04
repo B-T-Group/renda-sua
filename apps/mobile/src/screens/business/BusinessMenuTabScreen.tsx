@@ -152,6 +152,12 @@ function BusinessMenuTabScreenBase() {
             onPress={() => goTo('BusinessLocationsList')}
           />
           <UserMenuRow
+            icon="airplane"
+            label={t('exportOrders.manage.sellerTitle', 'Export orders')}
+            subtitle={t('exportOrders.manage.menuSubtitle', 'Orders on your export products')}
+            onPress={() => goTo('BusinessExportOrders')}
+          />
+          <UserMenuRow
             icon="account-multiple-outline"
             label={t('delegation.team.title', 'Team')}
             subtitle={t(

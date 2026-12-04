@@ -262,6 +262,9 @@ export const AdminExportOrderDetailPage = lazy(() =>
 export const AgentExportOrdersPage = lazy(() =>
   import('../components/pages/AgentExportOrdersPage')
 );
+export const BusinessExportOrderDetailPage = lazy(() =>
+  import('../components/pages/BusinessExportOrderDetailPage')
+);
 export const BusinessExportOrdersPage = lazy(() =>
   import('../components/pages/BusinessExportOrdersPage')
 );

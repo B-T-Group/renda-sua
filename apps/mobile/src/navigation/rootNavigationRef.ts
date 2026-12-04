@@ -220,6 +220,23 @@ export function navigateToAdminOrderFromPush(orderId: string | null): boolean {
 }
 
 /**
+ * Opens an export order from an `admin_export_order_submitted` push.
+ * Returns false until the business navigator (admin routes) is mounted.
+ */
+export function navigateToAdminExportOrderFromPush(exportOrderId: string): boolean {
+  if (!rootNavigationRef.isReady()) return false;
+  const routeNames = rootNavigationRef.getRootState()?.routeNames ?? [];
+  if (!routeNames.includes('AdminExportOrderDetail')) return false;
+  rootNavigationRef.dispatch(
+    CommonActions.navigate({
+      name: 'AdminExportOrderDetail',
+      params: { orderId: exportOrderId },
+    })
+  );
+  return true;
+}
+
+/**
  * Opens a WhatsApp inbox conversation from a whatsapp_inbox_message push.
  * Falls back to the inbox list when the conversation route is not mounted.
  */

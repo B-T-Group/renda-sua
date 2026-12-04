@@ -10176,6 +10176,92 @@
           "body": "After production you settle the balance and we ship your order to you."
         }
       }
+    },
+    "manage": {
+      "title": "Your next step",
+      "sellerTitle": "Export orders",
+      "sellerHint": "Orders buyers placed on your export products. Open one to take the next step.",
+      "needsYou": "Needs you",
+      "buyerMarket": "Buyer market",
+      "buyer": "Buyer",
+      "buyerEmail": "Buyer email",
+      "buyerPhone": "Buyer phone",
+      "item": "Item",
+      "quantity": "Quantity",
+      "note": "Note",
+      "noteHelp": "Required to ask for changes or decline.",
+      "accept": "Accept request",
+      "askChanges": "Ask for changes",
+      "decline": "Decline",
+      "leadTime": "Lead time (days)",
+      "unitPrice": "Price per unit (CAD)",
+      "unitCost": "Manufacturer cost per unit (CAD)",
+      "sendProforma": "Send proforma",
+      "resendProforma": "Send updated proforma",
+      "markReady": "Goods are ready",
+      "carrier": "Carrier",
+      "tracking": "Tracking number",
+      "recordShipment": "Record shipment",
+      "actionError": "That action did not go through. Try again.",
+      "balanceNotPaid": "Rendasua has not recorded your balance payment yet. You can record the shipment once it is paid.",
+      "done": "Done",
+      "steps": {
+        "review": {
+          "title": "Review this request",
+          "body": "Check the item and quantity, then accept the request or tell the buyer what to change."
+        },
+        "price": {
+          "title": "Set your price",
+          "body": "Enter the lead time and the price per unit. The buyer gets a proforma to approve."
+        },
+        "reprice": {
+          "title": "Proforma sent",
+          "body": "The buyer is reviewing your proforma. You can still change the price."
+        },
+        "waitChanges": {
+          "title": "Waiting for the buyer",
+          "body": "The buyer is updating the request. You can review it again when they send it back."
+        },
+        "waitDeposit": {
+          "title": "Waiting for the deposit",
+          "body": "Production starts once Rendasua records the buyer’s deposit."
+        },
+        "waitStart": {
+          "title": "Deposit received",
+          "body": "Rendasua is starting production."
+        },
+        "ready": {
+          "title": "Mark the goods ready",
+          "body": "When production is finished, mark the order ready so the buyer can pay the balance."
+        },
+        "waitBalance": {
+          "title": "Waiting for the balance",
+          "body": "The goods are ready. The buyer is paying the balance."
+        },
+        "ship": {
+          "title": "Record the shipment",
+          "body": "The balance is settled. Enter the carrier and tracking number when the goods leave."
+        },
+        "waitDelivery": {
+          "title": "On its way",
+          "body": "The shipment is recorded. The buyer confirms delivery."
+        },
+        "done": {
+          "title": "Order complete",
+          "body": "The buyer received this order."
+        },
+        "stopped": {
+          "title": "Order closed",
+          "body": "This order was declined or cancelled."
+        }
+      },
+      "status": {
+        "MFR_QUOTE": "Price needed",
+        "PROFORMA_ISSUED": "Proforma sent",
+        "DEPOSIT_REQUIRED": "Awaiting deposit",
+        "BALANCE_REQUIRED": "Awaiting balance",
+        "CHANGES_REQUESTED": "Awaiting buyer"
+      }
     }
   },
   "productInterest": {

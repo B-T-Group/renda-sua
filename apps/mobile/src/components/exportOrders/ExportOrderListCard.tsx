@@ -5,6 +5,7 @@ import { Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 import { exportOrderNeedsAction } from '../../utils/exportOrders/exportOrderStatus';
+import { exportOrderManagerMustAct } from '../../utils/exportOrders/exportOrderManageStep';
 import { ExportOrderStatusBadge } from './ExportOrderStatusBadge';
 import type { ExportOrderRow } from '../../services/exportOrdersApi';
 
@@ -15,10 +16,21 @@ function itemsSummary(order: ExportOrderRow, more: (count: number) => string): s
   return lines.length > 1 ? `${first} ${more(lines.length - 1)}` : first;
 }
 
-export function ExportOrderListCard({ order, onPress }: { order: ExportOrderRow; onPress: () => void }) {
+export function ExportOrderListCard({
+  order,
+  onPress,
+  sellerView,
+}: {
+  order: ExportOrderRow;
+  onPress: () => void;
+  /** Highlight rows the seller must act on instead of the buyer. */
+  sellerView?: boolean;
+}) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
-  const needsAction = exportOrderNeedsAction(order.status);
+  const needsAction = sellerView
+    ? exportOrderManagerMustAct(order.status)
+    : exportOrderNeedsAction(order.status);
   const accent = needsAction ? colors.warning.main : colors.primary.main;
   const summary = itemsSummary(order, (count) => t('exportOrders.moreItems', '+{{count}} more', { count }));
   return (
@@ -58,7 +70,7 @@ export function ExportOrderListCard({ order, onPress }: { order: ExportOrderRow;
           </Text>
         ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' }}>
-          <ExportOrderStatusBadge status={order.status} />
+          <ExportOrderStatusBadge status={order.status} sellerView={sellerView} />
           {order.created_at ? (
             <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
               {new Date(order.created_at).toLocaleDateString()}

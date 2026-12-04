@@ -5,25 +5,27 @@ import {
   exportOrderStatusColor,
   exportOrderStatusLabel,
 } from '../../utils/exportOrders/exportOrderStatus';
+import { exportOrderSellerStatus } from '../../utils/exportOrders/exportOrderManageStep';
 
 interface ExportOrderStatusChipProps {
   status: string;
   size?: ChipProps['size'];
   sx?: ChipProps['sx'];
+  /** Seller/admin wording and highlight instead of the buyer's. */
+  sellerView?: boolean;
 }
 
 export const ExportOrderStatusChip: React.FC<ExportOrderStatusChipProps> = ({
   status,
   size,
   sx,
+  sellerView,
 }) => {
   const { t } = useTranslation();
-  return (
-    <Chip
-      size={size}
-      sx={sx}
-      color={exportOrderStatusColor(status)}
-      label={exportOrderStatusLabel(t, status)}
-    />
-  );
+  const buyerLabel = exportOrderStatusLabel(t, status);
+  const buyerColor = exportOrderStatusColor(status);
+  const { label, color } = sellerView
+    ? exportOrderSellerStatus(t, status, buyerLabel, buyerColor)
+    : { label: buyerLabel, color: buyerColor };
+  return <Chip size={size} sx={sx} color={color} label={label} />;
 };

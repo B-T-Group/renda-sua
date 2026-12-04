@@ -9106,6 +9106,94 @@
           "body": "Après la production, vous réglez le solde et nous expédions votre commande."
         }
       }
+    },
+    "manage": {
+      "title": "Votre prochaine étape",
+      "sellerTitle": "Commandes export",
+      "sellerHint": "Commandes passées par des acheteurs sur vos produits export. Ouvrez-en une pour passer à l’étape suivante.",
+      "needsYou": "À traiter",
+      "buyerMarket": "Marché de l’acheteur",
+      "buyer": "Acheteur",
+      "buyerEmail": "E-mail de l’acheteur",
+      "buyerPhone": "Téléphone de l’acheteur",
+      "adminTitle": "Commande export",
+      "item": "Article",
+      "quantity": "Quantité",
+      "note": "Note",
+      "noteHelp": "Obligatoire pour demander des modifications ou refuser.",
+      "accept": "Accepter la demande",
+      "askChanges": "Demander des modifications",
+      "decline": "Refuser",
+      "leadTime": "Délai de fabrication (jours)",
+      "unitPrice": "Prix unitaire (CAD)",
+      "unitCost": "Coût fabricant unitaire (CAD)",
+      "sendProforma": "Envoyer la proforma",
+      "resendProforma": "Envoyer la proforma mise à jour",
+      "markReady": "La marchandise est prête",
+      "carrier": "Transporteur",
+      "tracking": "Numéro de suivi",
+      "recordShipment": "Enregistrer l’expédition",
+      "actionError": "Cette action n’a pas abouti. Réessayez.",
+      "balanceNotPaid": "Rendasua n’a pas encore enregistré le paiement de votre solde. Vous pourrez enregistrer l’expédition une fois le solde payé.",
+      "done": "Terminé",
+      "steps": {
+        "review": {
+          "title": "Examinez cette demande",
+          "body": "Vérifiez l’article et la quantité, puis acceptez la demande ou indiquez à l’acheteur ce qu’il doit modifier."
+        },
+        "price": {
+          "title": "Fixez votre prix",
+          "body": "Indiquez le délai de fabrication et le prix unitaire. L’acheteur reçoit une proforma à approuver."
+        },
+        "reprice": {
+          "title": "Proforma envoyée",
+          "body": "L’acheteur examine votre proforma. Vous pouvez encore modifier le prix."
+        },
+        "waitChanges": {
+          "title": "En attente de l’acheteur",
+          "body": "L’acheteur modifie sa demande. Vous pourrez l’examiner à nouveau dès qu’il la renverra."
+        },
+        "waitDeposit": {
+          "title": "En attente de l’acompte",
+          "body": "La production commence dès que Rendasua enregistre l’acompte de l’acheteur."
+        },
+        "waitStart": {
+          "title": "Acompte reçu",
+          "body": "Rendasua lance la production."
+        },
+        "ready": {
+          "title": "Signalez que la marchandise est prête",
+          "body": "Une fois la production terminée, signalez que la commande est prête pour que l’acheteur règle le solde."
+        },
+        "waitBalance": {
+          "title": "En attente du solde",
+          "body": "La marchandise est prête. L’acheteur règle le solde."
+        },
+        "ship": {
+          "title": "Enregistrez l’expédition",
+          "body": "Le solde est réglé. Indiquez le transporteur et le numéro de suivi au départ de la marchandise."
+        },
+        "waitDelivery": {
+          "title": "En route",
+          "body": "L’expédition est enregistrée. L’acheteur confirmera la réception."
+        },
+        "done": {
+          "title": "Commande terminée",
+          "body": "L’acheteur a reçu cette commande."
+        },
+        "stopped": {
+          "title": "Commande fermée",
+          "body": "Cette commande a été refusée ou annulée."
+        }
+      },
+      "menuSubtitle": "Commandes sur vos produits export",
+      "status": {
+        "MFR_QUOTE": "Prix à fixer",
+        "PROFORMA_ISSUED": "Proforma envoyée",
+        "DEPOSIT_REQUIRED": "Acompte attendu",
+        "BALANCE_REQUIRED": "Solde attendu",
+        "CHANGES_REQUESTED": "En attente de l’acheteur"
+      }
     }
   },
   "productInterest": {
