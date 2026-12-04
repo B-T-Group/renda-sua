@@ -154,7 +154,7 @@ export function BusinessOrdersBlock({
             onPress={() => onOpenOrder(newest, model)}
             style={styles.flex}
           >
-            <Text variant="bodySmall" style={{ color: colors.text.secondary }} numberOfLines={1}>
+            <Text variant="bodySmall" style={{ color: colors.text.secondary }} numberOfLines={2}>
               {t('business.home.orders.newest', 'Newest · Order #{{number}}', { number: model.orderNumber })}
             </Text>
             <Text variant="titleSmall" style={{ color: colors.text.primary, fontWeight: '700' }} numberOfLines={2}>
@@ -489,7 +489,7 @@ const styles = StyleSheet.create({
   bigCount: { fontSize: 36, fontWeight: '800', lineHeight: 40 },
   inner: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
   // Grows with the label (FR is longer) instead of cutting it off.
-  ctaBtn: { paddingHorizontal: 14, paddingVertical: 8, minHeight: 40, alignItems: 'center', justifyContent: 'center', maxWidth: 168, flexShrink: 0 },
+  ctaBtn: { paddingHorizontal: 14, paddingVertical: 8, minHeight: 40, alignItems: 'center', justifyContent: 'center', maxWidth: 148, flexShrink: 0 },
   primaryBtn: { height: 52, alignItems: 'center', justifyContent: 'center' },
   heroIcon: { width: 56, height: 56, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   stepDot: { width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' },

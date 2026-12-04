@@ -1696,6 +1696,8 @@
       "focusSell": "Vendre des articles",
       "focusRent": "Louer et gagner",
       "focusBoth": "Les deux",
+      "focusSellShort": "Vendre",
+      "focusRentShort": "Louer",
       "catalogNote": "Après le changement de mode, complétez l’intégration du catalogue pour rendre vos articles visibles."
     },
     "success": {
