@@ -334,11 +334,14 @@ export type BusinessMainTabParamList = {
     | {
         locationId?: string;
         moderationStatus?: 'rejected' | 'proposal_pending';
-        /** Rentals studio tab when main_interest is rentals. */
+        /** Rentals studio tab when the catalog shows rentals. */
         tab?: 'catalog' | 'requests' | 'schedule';
+        /** Both focus: which side of the Items | Rentals switch to show. */
+        segment?: 'items' | 'rentals';
       }
     | undefined;
-  BusinessReels: undefined;
+  /** Rent focus: rental requests (and the hand-over schedule). */
+  BusinessRequests: { tab?: 'requests' | 'schedule' } | undefined;
   BusinessMenu: undefined;
 };
 
@@ -350,6 +353,12 @@ export type BusinessPickupPaymentAwaitingParams = {
 };
 
 export type BusinessRootStackParamList = {
+  /** Home → attention "See all", Menu → My store → Store readiness. */
+  BusinessTodo: undefined;
+  /** Home → Admin (admins only). */
+  BusinessAdminHub: undefined;
+  /** Menu → Grow → Reels (reels_enabled); was the Reels tab. */
+  BusinessReelsFeed: undefined;
   BusinessMainTabs: NavigatorScreenParams<BusinessMainTabParamList> | undefined;
   NotificationsCenter: undefined;
   BusinessOrdersList:

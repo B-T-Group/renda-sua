@@ -817,7 +817,7 @@ export type AddPersonaBody = {
   vehicle_type_id?: string;
   agent_focus?: 'delivery' | 'commercial' | 'both';
   name?: string;
-  main_interest?: 'sell_items' | 'rent_items';
+  main_interest?: 'sell_items' | 'rent_items' | 'both';
   referral_agent_code?: string;
 };
 

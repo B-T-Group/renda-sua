@@ -3,7 +3,7 @@ import type { BusinessMainTabParamList } from '../navigation/types';
 
 type Nav = NavigationProp<ParamListBase>;
 
-export type BusinessMainInterest = 'sell_items' | 'rent_items' | string;
+export type BusinessMainInterest = 'sell_items' | 'rent_items' | 'both' | string;
 
 /**
  * Jump to the business Orders tab (nested under BusinessMainTabs).
@@ -27,7 +27,7 @@ export function navigateBusinessOrdersTab(
 }
 
 /**
- * Jump to the business Catalog tab (Items or Rentals by main_interest).
+ * Jump to the business Catalog tab (Items, Rentals, or both behind a switch, by main_interest).
  * Uses merge: false so prior location/moderation/tab filters do not stick.
  */
 export function navigateBusinessCatalogTab(
@@ -62,6 +62,10 @@ export function navigateBusinessSaleItems(
     navigation.navigate('BusinessItemsList', params ?? {});
     return;
   }
+  if (mainInterest === 'both') {
+    navigateBusinessCatalogTab(navigation, { ...(params ?? {}), segment: 'items' });
+    return;
+  }
   navigateBusinessCatalogTab(navigation, params);
 }
 
@@ -74,8 +78,9 @@ export function navigateBusinessRentals(
   mainInterest: BusinessMainInterest,
   params?: CatalogFilterParams & { tab?: 'catalog' | 'requests' | 'schedule' }
 ): void {
-  if (mainInterest === 'rent_items') {
+  if (mainInterest === 'rent_items' || mainInterest === 'both') {
     navigateBusinessCatalogTab(navigation, {
+      ...(mainInterest === 'both' ? { segment: 'rentals' as const } : {}),
       tab: params?.tab ?? 'catalog',
       locationId: params?.locationId,
       moderationStatus: params?.moderationStatus,
