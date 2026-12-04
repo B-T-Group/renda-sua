@@ -236,10 +236,6 @@ export function BusinessDashboardView(props: Props) {
   const needActionCount = useMemo(() => splitHomeOrders(homeOrders).needsYou.length, [homeOrders]);
   const ordersLoading = initialLoading;
   const stepsLeft = setupStepsLeft(verificationStatus);
-  const actionsCount = (actionsNeededItems ?? []).reduce(
-    (sum, item) => sum + Math.max(0, item.count ?? 1),
-    0
-  );
   const attentionFor = (track: BusinessHomeTrack) =>
     businessAttentionItems({
       track,
@@ -248,7 +244,6 @@ export function BusinessDashboardView(props: Props) {
         !setupMode && verificationStatus != null && verificationStatus.can_accept_orders === false,
       aggregates,
       aiReadyCount: aiReady.cards.length,
-      actionsCount,
       healthNeedsFix: catalogHealth.primary === 'restock',
     });
 

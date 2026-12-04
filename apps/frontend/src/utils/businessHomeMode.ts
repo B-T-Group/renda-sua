@@ -55,7 +55,6 @@ export function businessAttentionItems(input: {
   verificationBlocking: boolean;
   aggregates: DashboardAggregates | null | undefined;
   aiReadyCount: number;
-  todo?: { count: number; headlines: string[] } | null;
   healthNeedsFix: boolean;
 }): BusinessAttentionItem[] {
   const out: BusinessAttentionItem[] = [];
@@ -66,9 +65,8 @@ export function businessAttentionItems(input: {
     out.push({ kind: 'catalog', count: c.rejected + c.pending, rejected: c.rejected, pending: c.pending });
   }
   if (!input.setupMode && input.aiReadyCount > 0) out.push({ kind: 'ai_ready', count: input.aiReadyCount });
-  if (!input.setupMode && input.todo && input.todo.count > 0) {
-    out.push({ kind: 'actions', count: input.todo.count, headlines: input.todo.headlines });
-  }
+  // To-dos and tips are not listed here: Home shows them once, in the shared
+  // card built by todoAttentionFrom, below the Sell/Rent tabs.
   if (!input.setupMode && input.healthNeedsFix) out.push({ kind: 'health', count: 1 });
   return out;
 }
