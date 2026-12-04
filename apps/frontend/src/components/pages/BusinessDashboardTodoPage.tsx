@@ -13,7 +13,7 @@ import { useImageEnhancements } from '../../hooks/useImageEnhancements';
 import { useLocationTransfers } from '../../hooks/useLocationTransfers';
 import { useShareBusinessStore } from '../../hooks/useShareBusinessStore';
 import { isSetupMode } from '../../utils/businessSetup';
-import { hasAnyItemForFocus, isStoreSuspended, mobileMoneyBlockers } from '../../utils/businessTodoChecklist';
+import { hasAnyItemForFocus, isStoreSuspended, mobileMoneyBlockers, showTodoProgress } from '../../utils/businessTodoChecklist';
 import AiReadyCleanupCards from '../business/AiReadyCleanupCards';
 import BusinessPreviewStoreCta from '../business/BusinessPreviewStoreCta';
 import { BusinessSetupHome } from '../business/BusinessSetupHome';
@@ -173,7 +173,9 @@ const BusinessDashboardTodoPage: React.FC = () => {
 
       {ready ? (
         <>
-          <TodoProgressHeader progress={checklist.progress} tipCount={checklist.tips.length} />
+          {showTodoProgress(checklist.progress, checklist.tips.length) ? (
+            <TodoProgressHeader progress={checklist.progress} tipCount={checklist.tips.length} />
+          ) : null}
 
           {hasNeedsYou ? (
             <>

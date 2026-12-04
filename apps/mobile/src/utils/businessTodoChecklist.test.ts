@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BusinessVerificationStatus } from '../services/businessVerificationApi';
 import type { DashboardAggregates } from '../types/business/dashboard';
 import {
+  showTodoProgress,
   daysUntil,
   pendingApprovalCount,
   promoIdentificationDays,
@@ -257,5 +258,13 @@ describe('daysUntil', () => {
   it('is null for missing or bad dates', () => {
     expect(daysUntil(null, now)).toBeNull();
     expect(daysUntil('nope', now)).toBeNull();
+  });
+});
+
+describe('showTodoProgress', () => {
+  it('hides the progress line when everything is done and there are no tips', () => {
+    expect(showTodoProgress({ done: 3, total: 3, left: 0 }, 0)).toBe(false);
+    expect(showTodoProgress({ done: 3, total: 3, left: 0 }, 1)).toBe(true);
+    expect(showTodoProgress({ done: 2, total: 3, left: 1 }, 0)).toBe(true);
   });
 });

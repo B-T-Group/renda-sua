@@ -98,6 +98,7 @@ describe('business To-do page', () => {
     ];
     renderPage();
     expect(screen.getByTestId('todo-row-item_rejected')).toBeInTheDocument();
+    expect(screen.getByTestId('todo-progress')).toBeInTheDocument();
     expect(screen.queryByTestId('todo-row-orders_pending')).not.toBeInTheDocument();
     expect(screen.queryByText('Pending orders')).not.toBeInTheDocument();
     expect(screen.queryByTestId('store-reach-card')).not.toBeInTheDocument();
@@ -121,6 +122,7 @@ describe('business To-do page', () => {
     mockState.aggregates = { itemCount: 12, approvedItemCount: 12, rentalItemCount: 0, totalProductViews: 400, ordersTotal: 3, tipsRemindersEnabled: false };
     renderPage();
     expect(screen.getByTestId('todo-empty')).toBeInTheDocument();
+    expect(screen.queryByTestId('todo-progress')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /back to home/i }));
     expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
   });

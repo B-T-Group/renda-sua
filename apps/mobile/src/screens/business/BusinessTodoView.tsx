@@ -22,7 +22,7 @@ import {
 } from '../../components/business/todo/BusinessTodoParts';
 import { DashboardSkeleton } from '../../components/common/DashboardSkeleton';
 import type { AiReadyCard } from '../../utils/aiReady/aiReadyCards';
-import { isStoreSuspended } from '../../utils/businessTodoChecklist';
+import { isStoreSuspended, showTodoProgress } from '../../utils/businessTodoChecklist';
 import { MobilePaymentPhoneChooserSheet } from '../../components/dialogs/MobilePaymentPhoneChooserSheet';
 import { MobilePaymentPhoneVerifyModal } from '../../components/dialogs/MobilePaymentPhoneVerifyModal';
 import type { useBusinessDashboardScreen } from '../../hooks/business/useBusinessDashboardScreen';
@@ -176,7 +176,9 @@ function BusinessTodoViewBase(props: Props) {
 
         {ready ? (
           <>
+            {showTodoProgress(checklist.progress, checklist.tips.length) ? (
             <TodoProgressHeader progress={checklist.progress} tipCount={checklist.tips.length} />
+          ) : null}
 
             {hasNeedsYou ? (
               <>

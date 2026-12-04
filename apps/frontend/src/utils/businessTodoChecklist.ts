@@ -109,6 +109,11 @@ export function todoProgress(stepsDone: boolean[], openRows: number): TodoProgre
   return { done, total: done + left, left };
 }
 
+/** The progress line is noise once everything is done: the empty state says so. */
+export function showTodoProgress(progress: TodoProgress, tipCount: number): boolean {
+  return progress.left > 0 || tipCount > 0;
+}
+
 export type TodoTipId =
   | 'restock_top_viewed'
   | 'catalog_goal'
