@@ -223,6 +223,19 @@ describe('business Home', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/business/reels/mine');
   });
 
+  it.each(['sell_items', 'rent_items', 'both'] as const)(
+    'shows one needs-you card, the named one, for %s',
+    (focus) => {
+      mockState.focus = focus;
+      mockState.actions = [{ kind: 'item_rejected', title: 'Items rejected', count: 1 }];
+      renderHome();
+      expect(screen.getAllByText(/things? needs? you/i)).toHaveLength(1);
+      expect(screen.getAllByTestId('home-attention-actions')).toHaveLength(1);
+      expect(screen.getByTestId('home-attention-actions').textContent).toContain('Items rejected');
+      expect(screen.queryByText('Open your to-do list to see what’s waiting.')).not.toBeInTheDocument();
+    }
+  );
+
   it('names the top to-dos and tips and sends See to the to-do list', () => {
     mockState.actions = [
       { kind: 'item_rejected', title: 'Items rejected', count: 1 },

@@ -123,9 +123,6 @@ export interface BusinessAttentionInput {
   verificationBlocking: boolean;
   aggregates: DashboardAggregates | null | undefined;
   aiReadyCount: number;
-  actionsCount?: number;
-  /** Preferred over actionsCount: names the actual to-dos and tips. */
-  todo?: { count: number; headlines: string[] } | null;
   /** Catalog health needs a fix (restock, first item). */
   healthNeedsFix: boolean;
 }
@@ -140,7 +137,7 @@ export interface BusinessAttentionItem {
 }
 
 /**
- * Block 4: one item at a time, most blocking first. The rest stays one tap
+ * Block 4 (per Sell/Rent tab): one item at a time, most blocking first. The rest stays one tap
  * away on the To-do screen; the launch promo shows only when nothing else does.
  */
 export function businessAttentionItems(
@@ -161,14 +158,8 @@ export function businessAttentionItems(
   if (!input.setupMode && input.aiReadyCount > 0) {
     out.push({ kind: 'ai_ready', count: input.aiReadyCount });
   }
-  const todoCount = input.todo?.count ?? input.actionsCount ?? 0;
-  if (!input.setupMode && todoCount > 0) {
-    out.push({
-      kind: 'actions',
-      count: todoCount,
-      headlines: input.todo?.headlines,
-    });
-  }
+  // To-dos and tips are not listed here: Home shows them once, in the shared
+  // card built by todoAttentionFrom, below the Sell/Rent tabs.
   if (!input.setupMode && input.healthNeedsFix) out.push({ kind: 'health', count: 1 });
   return out;
 }

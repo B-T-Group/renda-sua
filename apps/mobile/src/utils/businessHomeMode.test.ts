@@ -85,13 +85,13 @@ describe('attention block', () => {
   });
 
   it('orders items most blocking first', () => {
-    const base = { aggregates: a, aiReadyCount: 2, actionsCount: 1, healthNeedsFix: true };
+    const base = { aggregates: a, aiReadyCount: 2, healthNeedsFix: true };
     expect(
       businessAttentionItems({ ...base, track: 'sell', setupMode: true, verificationBlocking: false }).map((i) => i.kind)
     ).toEqual(['setup', 'catalog']);
     expect(
       businessAttentionItems({ ...base, track: 'sell', setupMode: false, verificationBlocking: true }).map((i) => i.kind)
-    ).toEqual(['verification', 'catalog', 'ai_ready', 'actions', 'health']);
+    ).toEqual(['verification', 'catalog', 'ai_ready', 'health']);
     const sell = businessAttentionItems({ ...base, track: 'sell', setupMode: false, verificationBlocking: false });
     expect(sell[0]).toEqual({ kind: 'catalog', count: 2, rejected: 2 });
   });
@@ -102,6 +102,30 @@ describe('attention block', () => {
     expect(businessAttentionItems({ ...base, track: 'rent' })).toEqual([]);
   });
 
+  it('never lists to-dos in a tab, so Home has one needs-you card (the shared one)', () => {
+    for (const track of ['sell', 'rent'] as const) {
+      for (const setupMode of [false, true]) {
+        const kinds = businessAttentionItems({
+          track,
+          setupMode,
+          verificationBlocking: false,
+          aggregates: agg({ itemCount: 3, rentalItemCount: 2 }),
+          aiReadyCount: 0,
+          healthNeedsFix: false,
+          // Old callers passed these; the tab card must ignore them now.
+          ...({ actionsCount: 3, todo: { count: 1, headlines: ['Set up order alerts'] } } as object),
+        }).map((i) => i.kind);
+        expect([track, setupMode, kinds.includes('actions')]).toEqual([track, setupMode, false]);
+      }
+    }
+    // The shared card is the only one and names what is waiting.
+    expect(todoAttentionFrom([{ title: 'Set up order alerts', count: 1 }], null)).toEqual({
+      kind: 'actions',
+      count: 1,
+      headlines: ['Set up order alerts'],
+    });
+  });
+
   it('is empty when nothing needs the business (Home shows the promo chip and any approval status instead)', () => {
     expect(
       businessAttentionItems({
@@ -110,7 +134,6 @@ describe('attention block', () => {
         verificationBlocking: false,
         aggregates: agg({ itemCount: 3 }),
         aiReadyCount: 0,
-        actionsCount: 0,
         healthNeedsFix: false,
       })
     ).toEqual([]);
