@@ -33,6 +33,7 @@ import { useAgentVerificationStatus } from '../../hooks/useAgentVerificationStat
 import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBottomPadding';
 import { NoticeBanner } from '../../components/common/NoticeBanner';
 import { ListCardSkeleton } from '../../components/common/DashboardSkeleton';
+import { SkeletonBone } from '../../components/common/SkeletonBone';
 import { ActionLoadingDialog } from '../../components/feedback/ActionLoadingDialog';
 import type { ActionLoadingKind } from '../../components/feedback/actionLoadingKinds';
 import { APP_FEATURES } from '../../constants/appFeatures';
@@ -108,6 +109,7 @@ import { AgentFocusSwitchSheet } from '../../components/agent/home/AgentFocusSwi
 import { AgentHomeSwitchLink } from '../../components/agent/home/AgentHomeSwitchLink';
 import { AgentProspectingHome } from '../../components/agent/home/AgentProspectingHome';
 import { AgentTodayStrip } from '../../components/agent/home/AgentTodayStrip';
+import { AgentDeliveriesTabSkeleton } from '../../components/agent/home/AgentDeliveriesTabSkeleton';
 
 const MAX_HOME_ORDERS = 3;
 const MAX_HOME_AVAILABLE = 2;
@@ -169,7 +171,7 @@ export default function HomeScreen() {
   const [tutorialTracks, setTutorialTracks] = useState<AgentTutorialTrack[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
   const { board: payBoard, refetch: refetchPayBoard } = useAgentPayBoard('all');
-  const { me, refetch: refetchProfile } = useProfileMe(!!auth.isAuthenticated);
+  const { me, loading: profileLoading, refetch: refetchProfile } = useProfileMe(!!auth.isAuthenticated);
   const { summary, refetch: refetchEarnings } = useAgentEarningsSummary(true);
   const { currency: meCurrency, country: meCountry } = useUserCurrency(!!auth.isAuthenticated);
   const referralSchedule = businessReferralPayoutSchedule(
@@ -192,6 +194,7 @@ export default function HomeScreen() {
   } = useAgentVerificationStatus();
   const {
     categorized: agentOrdersCategorized,
+    loading: agentOrdersLoading,
     refetch: refetchAgentOrders,
     pickUp,
     startTransit,
@@ -237,6 +240,13 @@ export default function HomeScreen() {
   const tabScrollBottomPad = useMainTabContentBottomPadding(24);
 
   const [refreshing, setRefreshing] = useState(false);
+  const [deliveriesSettled, setDeliveriesSettled] = useState(false);
+  useEffect(() => {
+    if (!openOrdersLoading && !agentOrdersLoading && !profileLoading) {
+      setDeliveriesSettled(true);
+    }
+  }, [openOrdersLoading, agentOrdersLoading, profileLoading]);
+
   const [infoDialog, setInfoDialog] = useState<{ title: string; message: string } | null>(null);
   const [phoneModalOpen, setPhoneModalOpen] = useState(false);
   const dedicatedLocationIds = useDedicatedStoreLocationIds();
@@ -772,7 +782,7 @@ export default function HomeScreen() {
             />
           </View>
           <AgentContractBanner />
-          {showDeliveriesView ? (
+          {showDeliveriesView && deliveriesSettled ? (
             <AgentNowSection
               readiness={claimReadiness}
               showTodayCount={false}
@@ -802,9 +812,13 @@ export default function HomeScreen() {
               <Text variant="bodyMedium" style={{ color: colors.text.secondary }}>
                 {t('agent.earnHome.home.earnedSoFar', 'Earned so far')}
               </Text>
-              <Text variant="titleLarge" style={{ color: colors.cta.main, fontWeight: '700' }}>
-                {earnMoney(payBoard?.summary?.earnedAmount ?? 0, payBoard?.summary?.currency ?? displayCurrency, i18n.language)}
-              </Text>
+              {payBoard ? (
+                <Text variant="titleLarge" style={{ color: colors.cta.main, fontWeight: '700' }}>
+                  {earnMoney(payBoard.summary?.earnedAmount ?? 0, payBoard.summary?.currency ?? displayCurrency, i18n.language)}
+                </Text>
+              ) : (
+                <SkeletonBone height={22} width={88} />
+              )}
             </Pressable>
             <SegmentedButtons
               value={bothTab}
@@ -817,7 +831,11 @@ export default function HomeScreen() {
           </View>
         ) : null}
 
-        {showDeliveriesView ? (
+        {(mode === 'both' || showDeliveriesView) ? (
+        <View style={showDeliveriesView ? undefined : styles.hiddenTab} testID={showDeliveriesView ? 'home-deliveries-tab' : 'home-deliveries-tab-hidden'}>
+        {!deliveriesSettled ? (
+          <AgentDeliveriesTabSkeleton includeToday={mode !== 'both'} />
+        ) : (
         <>
         {/* Action items only when they need the agent: setup, rejected ID, photo, designated offers. */}
         <View style={{ paddingHorizontal: spacing.md }}>
@@ -1020,10 +1038,18 @@ export default function HomeScreen() {
           </>
         )}
         </>
+        )}
+        </View>
         ) : null}
 
-        {showBusinessesView ? (
-          <View style={{ paddingHorizontal: spacing.md }}>
+        {(mode === 'both' || showBusinessesView) ? (
+          <View
+            style={[
+              { paddingHorizontal: spacing.md },
+              showBusinessesView ? undefined : styles.hiddenTab,
+            ]}
+            testID={showBusinessesView ? 'home-businesses-tab' : 'home-businesses-tab-hidden'}
+          >
             <AgentProspectingHome
               compact={mode === 'both'}
               refreshKey={refreshKey}
@@ -1130,6 +1156,7 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  hiddenTab: { display: 'none' },
   container: { flex: 1 },
   scroll: { flex: 1 },
   content: { paddingTop: 8 },
