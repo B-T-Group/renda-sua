@@ -549,6 +549,15 @@ describe('DashboardService', () => {
               },
             };
           }
+          if (query.includes('DashboardToday')) {
+            return {
+              orders_today: {
+                aggregate: { count: 2, sum: { subtotal: 7500 } },
+              },
+              handovers_today: { aggregate: { count: 1 } },
+              returns_today: { aggregate: { count: 0 } },
+            };
+          }
           if (query.includes('DashboardOrdersByStatus')) {
             return {
               pending: { aggregate: { count: 1 } },
@@ -606,6 +615,11 @@ describe('DashboardService', () => {
       expect(withPackStock[0].availableQty).toBe(8);
       expect(result.ordersByStatus).toEqual({ pending: 1, confirmed: 2 });
       expect(result.ordersTotal).toBe(3);
+      expect(result.salesToday).toBe(7500);
+      expect(result.ordersToday).toBe(2);
+      expect(result.rentalHandoversToday).toBe(1);
+      expect(result.rentalReturnsToday).toBe(0);
+      expect(result.pendingRentalCount).toBe(0);
       expect(
         hasuraSystemService.executeQuery.mock.calls.some((c) =>
           String(c[0]).includes('DashboardTopViewedCandidates')
@@ -616,6 +630,76 @@ describe('DashboardService', () => {
           String(c[0]).includes('DashboardTopViewedStock')
         )
       ).toBe(false);
+    });
+  });
+
+  describe('getTodayStats', () => {
+    it('sums today orders (rentals excluded) and counts hand-overs and returns in the owner zone', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        orders_today: { aggregate: { count: 3, sum: { subtotal: '15000.00' } } },
+        handovers_today: { aggregate: { count: 2 } },
+        returns_today: { aggregate: { count: 1 } },
+      });
+      const now = new Date('2026-12-04T23:30:00.000Z');
+      const result = await (service as any).getTodayStats(
+        'biz-1',
+        'Africa/Douala',
+        now
+      );
+      expect(result).toEqual({
+        salesToday: 15000,
+        ordersToday: 3,
+        rentalHandoversToday: 2,
+        rentalReturnsToday: 1,
+      });
+      const [query, vars] = hasuraSystemService.executeQuery.mock.calls[0];
+      expect(String(query)).toContain('DashboardToday');
+      expect(String(query)).toContain('orders_aggregate');
+      expect(String(query)).not.toContain('rental_requests');
+      // 23:30Z is already Dec 5 in Douala (UTC+1).
+      expect(vars).toMatchObject({
+        businessId: 'biz-1',
+        start: '2026-12-04T23:00:00.000Z',
+        end: '2026-12-05T23:00:00.000Z',
+        nonSale: [
+          'pending_payment',
+          'cancelled',
+          'failed',
+          'refunded',
+          'refund_approved_full',
+        ],
+        handover: ['confirmed', 'reserved'],
+        returns: ['active', 'awaiting_return'],
+      });
+    });
+
+    it('falls back to Douala for a missing or invalid zone and zero for empty aggregates', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({});
+      const now = new Date('2026-12-04T10:00:00.000Z');
+      const result = await (service as any).getTodayStats('biz-1', 'Not/AZone', now);
+      expect(result).toEqual({
+        salesToday: 0,
+        ordersToday: 0,
+        rentalHandoversToday: 0,
+        rentalReturnsToday: 0,
+      });
+      const vars = hasuraSystemService.executeQuery.mock.calls[0][1];
+      expect(vars.start).toBe('2026-12-03T23:00:00.000Z');
+    });
+  });
+
+  describe('mapCatalogModerationCounts', () => {
+    it('keeps combined pending/rejected totals and exposes rental-only counts', () => {
+      const mapped = (service as any).mapCatalogModerationCounts({
+        pending: { aggregate: { count: 2 } },
+        rejected: { aggregate: { count: 1 } },
+        pending_rentals: { aggregate: { count: 3 } },
+        rejected_rentals: { aggregate: { count: 4 } },
+      });
+      expect(mapped.pendingItemCount).toBe(5);
+      expect(mapped.rejectedItemCount).toBe(5);
+      expect(mapped.pendingRentalCount).toBe(3);
+      expect(mapped.rejectedRentalCount).toBe(4);
     });
   });
 
