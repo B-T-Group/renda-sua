@@ -24,7 +24,9 @@ import {
   UpdateBusinessLocationData,
   useBusinessLocations,
 } from '../../hooks/useBusinessLocations';
+import { useBusinessFocus } from '../../hooks/useBusinessFocus';
 import { useIsStripeRail } from '../../hooks/useIsStripeRail';
+import { useLocationAggregates } from '../../hooks/useLocationAggregates';
 import { useLocationTransfers } from '../../hooks/useLocationTransfers';
 import LocationCard from '../business/LocationCard';
 import LocationCardSkeleton from '../business/LocationCardSkeleton';
@@ -75,6 +77,10 @@ const BusinessLocationsPage: React.FC = () => {
   const [transferRefresh, setTransferRefresh] = useState(0);
   const [deepLinkRequestId, setDeepLinkRequestId] = useState<string | null>(null);
   const { fetchPending } = useLocationTransfers(profile?.business?.id);
+  const { focus } = useBusinessFocus();
+  const { statsByLocation, failed: statsFailed } = useLocationAggregates(
+    Boolean(profile?.business?.id)
+  );
 
   useEffect(() => {
     const id = searchParams.get('transferRequestId');
@@ -258,6 +264,14 @@ const BusinessLocationsPage: React.FC = () => {
         </Box>
       </Box>
       {locationsError ? <Alert severity="error" sx={{ mb: 2 }}>{locationsError}</Alert> : null}
+      {statsFailed ? (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          {t(
+            'business.locations.overview.statsFailed',
+            'Numbers are unavailable right now. Reload the page to try again.'
+          )}
+        </Alert>
+      ) : null}
       {locationsLoading ? (
         <Grid container spacing={2}>
           {[1, 2, 3].map((index) => (
@@ -286,6 +300,10 @@ const BusinessLocationsPage: React.FC = () => {
               onSettings={(item) => navigate(`/business/locations/${item.id}`)}
               onHours={(item) => navigate(`/business/locations/${item.id}?edit=hours`)}
               onViewItems={handleViewItems}
+              showStats={!statsFailed}
+              stats={statsByLocation[location.id] ?? null}
+              focus={focus ?? 'sell_items'}
+              currency={profile?.currency || 'XAF'}
             />
           ))}
         </Stack>

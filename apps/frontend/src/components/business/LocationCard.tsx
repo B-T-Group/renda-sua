@@ -3,6 +3,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { BusinessLocation } from '../../hooks/useBusinessLocations';
 import { formatOperatingHoursSummary } from '../../utils/operatingHours';
+import type { LocationAggregate } from '../../utils/businessLocationStats';
+import LocationStatsRow from './location-stats/LocationStatsRow';
 
 interface LocationCardProps {
   location: BusinessLocation;
@@ -11,6 +13,11 @@ interface LocationCardProps {
   onSettings: (location: BusinessLocation) => void;
   onHours: (location: BusinessLocation) => void;
   onViewItems?: (location: BusinessLocation) => void;
+  /** Stats row; omitted until the numbers load or when the stats call fails. */
+  stats?: LocationAggregate | null;
+  showStats?: boolean;
+  focus?: unknown;
+  currency?: string;
 }
 
 const LocationCard: React.FC<LocationCardProps> = ({
@@ -20,6 +27,10 @@ const LocationCard: React.FC<LocationCardProps> = ({
   onSettings,
   onHours,
   onViewItems,
+  stats = null,
+  showStats = false,
+  focus = 'sell_items',
+  currency = 'XAF',
 }) => {
   const { t } = useTranslation();
   const address = [
@@ -59,6 +70,14 @@ const LocationCard: React.FC<LocationCardProps> = ({
             ? ` · ${t('business.locations.payAfter.label', 'Ask customers to pay after you confirm')}`
             : ''}
         </Typography>
+        {showStats ? (
+          <LocationStatsRow
+            stats={stats}
+            focus={focus}
+            currency={currency}
+            locationId={location.id}
+          />
+        ) : null}
         {warning ? (
           <Typography variant="body2" color="warning.dark">
             {warning}

@@ -41,6 +41,11 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { useOrders, type OrderFilters } from '../../hooks';
+import { useBusinessLocations } from '../../hooks/useBusinessLocations';
+import {
+  ordersLocationFromSearch,
+  withLocationFilter,
+} from '../../utils/businessLocationStats';
 import { useBusinessOrdersLiveRevision } from '../../hooks/useBusinessOrdersLive';
 import { sortOrdersByModifiedDesc } from '../../utils/orderListSort';
 import {
@@ -163,7 +168,13 @@ const OrdersPage: React.FC = () => {
     useState<BusinessOrderQueue>('all');
 
   // Use unified orders hook that handles user type on backend
-  const { orders, loading, error, fetchOrders, refreshOrders } = useOrders();
+  const {
+    orders: fetchedOrders,
+    loading,
+    error,
+    fetchOrders,
+    refreshOrders,
+  } = useOrders();
   const liveRevision = useBusinessOrdersLiveRevision();
   const seenLiveRevision = useRef(liveRevision);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -181,6 +192,50 @@ const OrdersPage: React.FC = () => {
 
   const isCashReconciliationView =
     isOrdersBusiness && searchParams.get('cashReconciliation') === 'pending';
+
+  // Opened from a business location (/orders?location=<id>): only its orders.
+  const locationId = isOrdersBusiness
+    ? ordersLocationFromSearch(searchParams.toString())
+    : null;
+  const { locations: businessLocations } = useBusinessLocations(
+    locationId ? profile?.business?.id : undefined
+  );
+  const locationName =
+    businessLocations.find((item) => item.id === locationId)?.name ??
+    t('orders.thisLocation', 'this location');
+  const lastLocationId = useRef<string | null>(locationId);
+  useEffect(() => {
+    const changed = lastLocationId.current !== locationId;
+    lastLocationId.current = locationId;
+    if (isCashReconciliationView || (!locationId && !changed)) return;
+    void fetchOrders(withLocationFilter({}, locationId));
+  }, [locationId, isCashReconciliationView, fetchOrders]);
+
+  // The unfiltered first load can land after the filtered one; never show
+  // another location's orders while a location is selected.
+  const orders = useMemo(
+    () =>
+      locationId
+        ? fetchedOrders.filter(
+            (order) =>
+              !('business_location_id' in order) ||
+              (order as { business_location_id?: string }).business_location_id ===
+                locationId
+          )
+        : fetchedOrders,
+    [fetchedOrders, locationId]
+  );
+
+  const clearLocationFilter = () => {
+    setSearchParams(
+      (params) => {
+        const next = new URLSearchParams(params);
+        next.delete('location');
+        return next;
+      },
+      { replace: true }
+    );
+  };
 
   useEffect(() => {
     if (userType !== 'business') return;
@@ -216,7 +271,7 @@ const OrdersPage: React.FC = () => {
   };
 
   const handleApplyFilters = () => {
-    fetchOrders(filters);
+    fetchOrders(withLocationFilter(filters, locationId));
   };
 
   const handleClearFilters = () => {
@@ -227,7 +282,7 @@ const OrdersPage: React.FC = () => {
       dateTo: '',
     };
     setFilters(clearedFilters);
-    fetchOrders(clearedFilters);
+    fetchOrders(withLocationFilter(clearedFilters, locationId));
   };
 
   // Group by status and order statuses with 'complete' last
@@ -560,6 +615,26 @@ const OrdersPage: React.FC = () => {
             <CookedFoodStartCookingStrip orders={orders ?? []} />
           ) : null}
         </Box>
+
+        {locationId && !isCashReconciliationView && (
+          <Alert
+            severity="info"
+            sx={{ mb: 2 }}
+            data-testid="orders-location-filter"
+            action={
+              <Button
+                color="inherit"
+                size="small"
+                onClick={clearLocationFilter}
+                data-testid="orders-location-filter-clear"
+              >
+                {t('orders.allLocations', 'All locations')}
+              </Button>
+            }
+          >
+            {t('orders.locationFilter', 'Showing {{name}}', { name: locationName })}
+          </Alert>
+        )}
 
         {/* Stats Cards — business / agent only (client uses hub segments) */}
         {!isOrdersClient && loading ? (
