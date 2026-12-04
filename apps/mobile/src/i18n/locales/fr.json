@@ -1257,6 +1257,7 @@
       "orders": "Commandes"
     },
     "tabs": {
+      "businesses": "Commerces",
       "account": "Compte",
       "pay": "Argent"
     }
@@ -5077,6 +5078,109 @@
     }
   },
   "agent": {
+    "earnHome": {
+      "choice": {
+        "title": "Comment voulez-vous gagner de l’argent ?",
+        "subtitle": "Choisissez ce qui vous convient aujourd’hui. Vous pouvez changer à tout moment.",
+        "deliveryTitle": "Livrer des commandes",
+        "deliveryBody": "Récupérez les commandes dans les commerces et livrez-les aux clients. Vous gagnez à chaque livraison.",
+        "commercialTitle": "Faire venir des commerces",
+        "commercialBody": "Parrainez un commerce, aidez-le à vendre et gagnez 1 % de chaque vente terminée.",
+        "bothTitle": "Les deux",
+        "bothBody": "Livrez et faites venir des commerces. Un seul accueil, deux onglets.",
+        "continue": "Continuer",
+        "footer": "Vous pourrez changer plus tard depuis l’accueil.",
+        "saveError": "Impossible d’enregistrer votre choix. Réessayez."
+      },
+      "tutorial": {
+        "skip": "Passer",
+        "next": "Suivant",
+        "done": "Compris, on commence",
+        "example": "Exemple",
+        "progress": "{{current}} sur {{total}}",
+        "refer": {
+          "title": "Parrainez un commerce",
+          "body": "Partagez votre code avec le gérant d’un commerce. Il le saisit à son inscription."
+        },
+        "start": {
+          "title": "Aidez-le à démarrer",
+          "body": "Quand le commerce a {{items}} produits approuvés et atteint {{minSales}} de ventes en 30 jours, vous recevez un bonus unique de {{bonus}} ({{selfBonus}} si c’est vous qui avez acheté).",
+          "bodyAnySale": "Quand le commerce a {{items}} produits approuvés et fait une vente en 30 jours, vous recevez un bonus unique de {{bonus}}.",
+          "itemsLine": "{{items}} produits approuvés",
+          "salesLine": "{{minSales}} de ventes en 30 jours",
+          "anySaleLine": "Une vente en 30 jours",
+          "bonusLabel": "Bonus unique"
+        },
+        "share": {
+          "title": "Gagnez sur ses ventes",
+          "body": "Vous gagnez 1 % de chaque vente terminée du commerce, sur la valeur des produits vendus.",
+          "saleLabel": "Vente terminée",
+          "youEarn": "Vous gagnez (1 %)"
+        },
+        "choose": {
+          "title": "Choisissez une commande",
+          "body": "Les commandes prêtes à être récupérées apparaissent dans Disponibles. Vérifiez le trajet, puis acceptez.",
+          "youEarn": "Vous gagnez",
+          "accept": "Accepter"
+        },
+        "deliver": {
+          "title": "Récupérez et livrez",
+          "body": "Touchez chaque étape au fur et à mesure : récupérée, en route, livrée.",
+          "pickedUp": "Récupérée",
+          "onTheWay": "En route",
+          "delivered": "Livrée"
+        },
+        "finish": {
+          "title": "Terminez la livraison",
+          "body": "Remettez la commande au client et confirmez. Vos gains apparaissent dans Argent.",
+          "earned": "Gagné jusqu’ici",
+          "deliveries": "Livraisons · {{count}}"
+        }
+      },
+      "home": {
+        "todayEarned": "Aujourd’hui · Gagné",
+        "deliveries": "Livraisons",
+        "active": "En cours",
+        "available": "Livraisons disponibles",
+        "seeAll": "Tout voir ({{count}})",
+        "noOrders": "Aucune livraison pour le moment. Tirez vers le bas pour actualiser.",
+        "activeOrders": "Vos livraisons en cours",
+        "switchToCommercial": "Passer à la prospection",
+        "switchToDelivery": "Passer aux livraisons",
+        "switchChange": "Changer mon activité",
+        "tabDeliveries": "Livraisons",
+        "tabBusinesses": "Commerces",
+        "earnedSoFar": "Gagné jusqu’ici"
+      },
+      "prospect": {
+        "codeTitle": "Votre code de parrainage",
+        "share": "Partager",
+        "copied": "Copié",
+        "earned": "Gagné grâce au parrainage",
+        "pending": "En attente",
+        "listTitle": "Vos commerces",
+        "seeAll": "Tout voir",
+        "stateActive": "Actif",
+        "stateSetup": "En démarrage",
+        "products": "{{count}} produit",
+        "products_plural": "{{count}} produits",
+        "nextItems": "Prochaine étape : ajouter {{count}} produit",
+        "nextItems_plural": "Prochaine étape : ajouter {{count}} produits",
+        "emptyTitle": "Aucun commerce pour le moment",
+        "emptySubtitle": "Voici comment obtenir le premier :",
+        "emptyStep1": "Partagez votre code avec le gérant d’un commerce.",
+        "emptyStep2": "Il s’inscrit et ajoute ses produits.",
+        "emptyStep3": "Vous gagnez 1 % de chaque vente terminée.",
+        "emptyExample": "Une vente de {{sale}} vous rapporte {{earn}}.",
+        "shareMyCode": "Partager mon code",
+        "loadError": "Impossible de charger vos commerces. Tirez vers le bas pour réessayer."
+      },
+      "switchSheet": {
+        "title": "Que voulez-vous faire ?",
+        "subtitle": "Votre accueil s’adapte. Rien n’est perdu.",
+        "save": "Enregistrer"
+      }
+    },
     "focus": {
       "deliveryTitle": "Livraison",
       "deliveryBody": "Récupérez et livrez les commandes aux clients.",

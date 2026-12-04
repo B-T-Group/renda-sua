@@ -6,6 +6,7 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import { useTheme } from '../../contexts/ThemeContext';
 import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBottomPadding';
 import { useAgentPayBoard } from '../../hooks/useAgentPayBoard';
+import { useHoldPercentage } from '../../hooks/useHoldPercentage';
 import { PayEarningsHero } from '../../components/agent/pay/PayEarningsHero';
 import { PaySegmentBar } from '../../components/agent/pay/PaySegmentBar';
 import { DeliveryEarningsPanel } from '../../components/agent/pay/DeliveryEarningsPanel';
@@ -33,6 +34,7 @@ export default function AgentPayScreen() {
   const [segment, setSegment] = useState<PaySegment>(route.params?.segment ?? 'commissions');
   const [status, setStatus] = useState<PayBoardStatus>('unpaid');
   const { board, loading, error, refetch } = useAgentPayBoard(status);
+  const { holdPercentage } = useHoldPercentage(segment === 'wallet');
 
   useEffect(() => {
     if (route.params?.segment) setSegment(route.params.segment);
@@ -56,7 +58,18 @@ export default function AgentPayScreen() {
       <PayEarningsHero summary={board?.summary ?? null} />
       <PaySegmentBar value={segment} onChange={setSegment} />
       {segment === 'wallet' ? (
-        <UserAccountsScreen embedded contentBottomPadding={bottomPad} />
+        <View style={styles.flex}>
+          {holdPercentage != null && holdPercentage > 0 ? (
+            <Text
+              testID="pay-hold-note"
+              variant="bodySmall"
+              style={{ color: colors.text.secondary, paddingHorizontal: spacing.md, paddingTop: spacing.sm }}
+            >
+              {t('agent.unverifiedHoldNote', 'Verify your account to reduce hold amounts.')} ({holdPercentage}%)
+            </Text>
+          ) : null}
+          <UserAccountsScreen embedded contentBottomPadding={bottomPad} />
+        </View>
       ) : segment === 'deliveries' ? (
         <DeliveryEarningsPanel bottomPad={bottomPad} />
       ) : (

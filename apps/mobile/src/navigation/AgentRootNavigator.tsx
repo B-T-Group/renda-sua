@@ -76,6 +76,9 @@ import { useAppIconBadge } from '../hooks/useAppIconBadge';
 import useCheckNotificationPermissionOnStart from '../hooks/useCheckNotificationPermissionOnStart';
 
 import { useAgentEntryGate } from '../hooks/useAgentContractStatus';
+import { useAgentFocus } from '../hooks/useAgentFocus';
+import { useAgentActiveDelivery } from '../contexts/AgentActiveDeliveryContext';
+import { showsBusinessesTab, showsDeliveryTabs } from '../utils/agentHomeMode';
 import type { OrdersStackParamList } from '../screens/shared/orderDetail/types';
 const OrdersStack = createNativeStackNavigator<OrdersStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -86,6 +89,7 @@ export type MainTabParamList = {
   Dashboard: undefined;
   OpenOrders: undefined;
   Orders: NavigatorScreenParams<OrdersStackParamList> | undefined;
+  Businesses: undefined;
   Pay: PayTabParams | undefined;
   Menu: undefined;
 };
@@ -162,6 +166,24 @@ function OrdersStackScreen() {
   );
 }
 
+/** Prospecting-only agents get their referred businesses as a bottom tab. */
+function BusinessesTabScreen(props: any) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: colors.pageBackground }}>
+      <Text variant="titleLarge" style={{ fontWeight: '700', paddingHorizontal: 16, paddingVertical: 8 }}>
+        {t('nav.tabs.businesses', 'Businesses')}
+      </Text>
+      <AgentBusinessesHubScreen
+        {...props}
+        route={{ ...props.route, params: { tab: 'referred' } }}
+      />
+    </View>
+  );
+}
+
 function MainTabsScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -170,6 +192,10 @@ function MainTabsScreen() {
   const { totalCount: attentionBadgeCount, appIconBadgeCount } = usePersonaAttentionBadge('agent');
   useAppIconBadge(appIconBadgeCount);
   useCheckNotificationPermissionOnStart();
+  const { focus } = useAgentFocus(true);
+  const { activeOrders } = useAgentActiveDelivery();
+  const deliveryTabs = showsDeliveryTabs(focus, activeOrders.length);
+  const businessesTab = showsBusinessesTab(focus);
 
   return (
     <Tab.Navigator
@@ -196,6 +222,7 @@ function MainTabsScreen() {
           ),
         }}
       />
+      {deliveryTabs && focus !== 'commercial' ? (
       <Tab.Screen
         name="OpenOrders"
         component={OpenOrdersScreen}
@@ -209,6 +236,8 @@ function MainTabsScreen() {
           ),
         }}
       />
+      ) : null}
+      {deliveryTabs ? (
       <Tab.Screen
         name="Orders"
         component={OrdersStackScreen}
@@ -243,6 +272,26 @@ function MainTabsScreen() {
           ),
         }}
       />
+      ) : null}
+      {businessesTab ? (
+        <Tab.Screen
+          name="Businesses"
+          component={BusinessesTabScreen}
+          options={{
+            tabBarLabel: t('nav.tabs.businesses', 'Businesses'),
+            tabBarAccessibilityLabel: t('nav.tabs.businesses', 'Businesses'),
+            tabBarIcon: ({ color, focused }) => (
+              <TabBarIconContent focused={focused} label={t('nav.tabs.businesses', 'Businesses')}>
+                <MaterialCommunityIcons
+                  name={focused ? 'storefront' : 'storefront-outline'}
+                  size={24}
+                  color={color}
+                />
+              </TabBarIconContent>
+            ),
+          }}
+        />
+      ) : null}
       <Tab.Screen
         name="Pay"
         component={AgentPayScreen}
