@@ -4,6 +4,7 @@
 
 import { api } from './apiClient';
 import type { DashboardAggregatesResponse } from '../types/business/dashboard';
+import type { LocationAggregatesResponse } from '../types/business/locationAggregates';
 import type { ActionsNeededDto } from '../types/actions';
 import type {
   BusinessOrder,
@@ -85,6 +86,10 @@ export const businessApi = {
   dashboard: {
     getAggregates: (): Promise<DashboardAggregatesResponse> =>
       api.get<DashboardAggregatesResponse>('/dashboard/aggregates'),
+
+    /** One stats row per business location (Locations tab). */
+    getLocationAggregates: (): Promise<LocationAggregatesResponse> =>
+      api.get<LocationAggregatesResponse>('/dashboard/location-aggregates'),
 
     getActions: (): Promise<{ success: boolean; data: ActionsNeededDto }> =>
       api.get<{ success: boolean; data: ActionsNeededDto }>('/dashboard/actions'),
