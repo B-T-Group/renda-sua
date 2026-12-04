@@ -45,7 +45,7 @@ export function businessHomeTracks(focus: unknown): BusinessHomeTrack[] {
   return businessTutorialTracksFor(normalizeBusinessFocus(focus));
 }
 
-export type BusinessTabId = 'home' | 'orders' | 'requests' | 'catalog' | 'menu';
+export type BusinessTabId = 'home' | 'orders' | 'requests' | 'catalog' | 'locations' | 'menu';
 
 export interface BusinessTabSpec {
   id: BusinessTabId;
@@ -54,19 +54,25 @@ export interface BusinessTabSpec {
 }
 
 /**
- * Four tabs for every focus.
- * Sell: Home, Orders, Items, Menu. Rent: Home, Requests, Rentals, Menu.
- * Both: Home, Orders, Catalog, Menu.
+ * Five tabs for every focus; Locations sits just before Menu.
+ * Sell: Home, Orders, Items, Locations, Menu. Rent: Home, Requests, Rentals, Locations, Menu.
+ * Both: Home, Orders, Catalog, Locations, Menu.
  */
 export function businessTabsFor(focus: unknown): BusinessTabSpec[] {
   const f = normalizeBusinessFocus(focus);
   const home: BusinessTabSpec = { id: 'home', labelKey: 'business.tabs.dashboard', labelDefault: 'Home' };
   const menu: BusinessTabSpec = { id: 'menu', labelKey: 'business.tabs.menu', labelDefault: 'Menu' };
+  const locations: BusinessTabSpec = {
+    id: 'locations',
+    labelKey: 'business.tabs.locations',
+    labelDefault: 'Locations',
+  };
   if (f === 'rent_items') {
     return [
       home,
       { id: 'requests', labelKey: 'business.tabs.requests', labelDefault: 'Requests' },
       { id: 'catalog', labelKey: 'business.tabs.rentals', labelDefault: 'Rentals' },
+      locations,
       menu,
     ];
   }
@@ -76,6 +82,7 @@ export function businessTabsFor(focus: unknown): BusinessTabSpec[] {
     f === 'both'
       ? { id: 'catalog', labelKey: 'business.tabs.catalog', labelDefault: 'Catalog' }
       : { id: 'catalog', labelKey: 'business.tabs.items', labelDefault: 'Items' },
+    locations,
     menu,
   ];
 }

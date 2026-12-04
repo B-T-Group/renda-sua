@@ -54,10 +54,10 @@ describe('business focus', () => {
 
 describe('businessTabsFor', () => {
   const ids = (focus: string) => businessTabsFor(focus).map((tab) => `${tab.id}:${tab.labelDefault}`);
-  it('gives four tabs for every focus', () => {
-    expect(ids('sell_items')).toEqual(['home:Home', 'orders:Orders', 'catalog:Items', 'menu:Menu']);
-    expect(ids('rent_items')).toEqual(['home:Home', 'requests:Requests', 'catalog:Rentals', 'menu:Menu']);
-    expect(ids('both')).toEqual(['home:Home', 'orders:Orders', 'catalog:Catalog', 'menu:Menu']);
+  it('gives five tabs for every focus, Locations before Menu', () => {
+    expect(ids('sell_items')).toEqual(['home:Home', 'orders:Orders', 'catalog:Items', 'locations:Locations', 'menu:Menu']);
+    expect(ids('rent_items')).toEqual(['home:Home', 'requests:Requests', 'catalog:Rentals', 'locations:Locations', 'menu:Menu']);
+    expect(ids('both')).toEqual(['home:Home', 'orders:Orders', 'catalog:Catalog', 'locations:Locations', 'menu:Menu']);
   });
   it('has no Reels tab (Reels moved into Menu)', () => {
     for (const f of ['sell_items', 'rent_items', 'both']) {
