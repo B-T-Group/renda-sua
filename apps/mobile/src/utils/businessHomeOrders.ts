@@ -147,10 +147,13 @@ export function homeOrderStatusCopy(order: BusinessOrder, waitingSince: string):
 /** Compact button label for a row, from the active-order card CTA key. */
 export function homeOrderCtaCopy(ctaKey: string, fallback: string): HomeOrderCopy {
   const suffix = ctaKey.split('.').pop() ?? '';
+  // Ready pickup: the primary action is the existing pickup follow-up (remind / no-show).
+  if (suffix === 'confirmPickup') {
+    return { key: 'orderActions.pickupFollowUp', defaultValue: 'Pickup follow-up' };
+  }
   const map: Record<string, string> = {
     accept: 'Accept',
     markReady: 'Mark ready',
-    confirmPickup: 'Hand over',
     collectPayment: 'Collect payment',
     manageRefund: 'Manage refund',
     reconcileCash: 'Reconcile cash',

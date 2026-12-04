@@ -112,6 +112,18 @@ describe('BusinessOrdersBlock on Home', () => {
     expect(onOpenOrder).toHaveBeenCalledTimes(1);
   });
 
+  it('uses Pickup follow-up, not Hand over, on a ready pickup order', async () => {
+    const onPressCta = jest.fn();
+    await renderWithProviders(
+      ui([order({ id: 'rp', current_status: 'ready_for_pickup', fulfillment_method: 'pickup' })], { onPressCta })
+    );
+    await layOut();
+    expect(screen.getByText('Pickup follow-up')).toBeTruthy();
+    expect(screen.queryByText('Hand over')).toBeNull();
+    await fireEvent.press(screen.getByTestId('home-order-cta-rp'));
+    expect(onPressCta).toHaveBeenCalledWith(expect.objectContaining({ id: 'rp' }), expect.anything());
+  });
+
   it('opens the orders list from See all', async () => {
     const onHandleOrders = jest.fn();
     await renderWithProviders(ui([order({ id: 'n1' })], { onHandleOrders }));

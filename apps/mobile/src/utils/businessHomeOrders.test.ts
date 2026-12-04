@@ -145,7 +145,10 @@ describe('homeOrderCtaCopy', () => {
       key: 'business.home.orders.cta.accept',
       defaultValue: 'Accept',
     });
-    expect(homeOrderCtaCopy('business.dashboard.activeOrders.cta.confirmPickup', 'Confirm Pickup').defaultValue).toBe('Hand over');
+    expect(homeOrderCtaCopy('business.dashboard.activeOrders.cta.confirmPickup', 'Confirm Pickup')).toEqual({
+      key: 'orderActions.pickupFollowUp',
+      defaultValue: 'Pickup follow-up',
+    });
     expect(homeOrderCtaCopy('some.other.key', 'Do it')).toEqual({ key: 'some.other.key', defaultValue: 'Do it' });
   });
 });
