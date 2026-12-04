@@ -37,7 +37,7 @@ export function isSetupMode(
 }
 
 export function firstItemOnboardingPath(
-  mainInterest: 'sell_items' | 'rent_items'
+  mainInterest: 'sell_items' | 'rent_items' | 'both'
 ): string {
   return mainInterest === 'rent_items'
     ? '/business/onboarding/add-rental-item'

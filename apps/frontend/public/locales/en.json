@@ -2839,7 +2839,8 @@
     "reviewMainInterest": "Focus",
     "mainInterest": {
       "sellItems": "Selling products",
-      "rentItems": "Renting out items"
+      "rentItems": "Renting out items",
+      "both": "Both selling and renting"
     },
     "step": {
       "whatBringsYou": "What brings you here",

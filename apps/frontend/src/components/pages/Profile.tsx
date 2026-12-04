@@ -202,7 +202,7 @@ const Profile: React.FC = () => {
   const [agentFocus, setAgentFocus] = useState<AgentFocus>('both');
   const [businessName, setBusinessName] = useState('');
   const [businessMainInterest, setBusinessMainInterest] = useState<
-    'sell_items' | 'rent_items'
+    'sell_items' | 'rent_items' | 'both'
   >('sell_items');
   const [personaReferralCode, setPersonaReferralCode] = useState('');
   const [personaConfirmTarget, setPersonaConfirmTarget] =
@@ -1301,7 +1301,9 @@ const Profile: React.FC = () => {
                 label={t('completeProfile.mainInterestLabel', 'Focus')}
                 value={businessMainInterest}
                 onChange={(e) =>
-                  setBusinessMainInterest(e.target.value as 'sell_items' | 'rent_items')
+                  setBusinessMainInterest(
+                    e.target.value as 'sell_items' | 'rent_items' | 'both'
+                  )
                 }
               >
                 <MenuItem value="sell_items">
@@ -1309,6 +1311,9 @@ const Profile: React.FC = () => {
                 </MenuItem>
                 <MenuItem value="rent_items">
                   {t('completeProfile.mainInterest.rentItems', 'Renting out items')}
+                </MenuItem>
+                <MenuItem value="both">
+                  {t('completeProfile.mainInterest.both', 'Both selling and renting')}
                 </MenuItem>
               </Select>
             </FormControl>

@@ -340,9 +340,11 @@ const BusinessDashboardTodoPage: React.FC = () => {
           mainInterest={mainInterest}
           businessId={profile.business.id}
           hasAnyItem={
-            mainInterest === 'rent_items'
-              ? rentalItemCount > 0
-              : itemCount > 0
+            mainInterest === 'both'
+              ? itemCount + rentalItemCount > 0
+              : mainInterest === 'rent_items'
+                ? rentalItemCount > 0
+                : itemCount > 0
           }
           onRefresh={handleSetupRefresh}
         />

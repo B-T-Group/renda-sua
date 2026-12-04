@@ -21,7 +21,7 @@ export const personasSchema = z
 
 export const businessSchema = z.object({
   name: z.string().trim().min(1, 'Required'),
-  mainInterest: z.enum(['sell_items', 'rent_items']),
+  mainInterest: z.enum(['sell_items', 'rent_items', 'both']),
   referralAgentCode: z.string().trim().max(6).optional().default(''),
 });
 
@@ -59,7 +59,7 @@ export function buildSignupSchema(opts: {
       personas: personasSchema,
       business: z.object({
         name: z.string(),
-        mainInterest: z.enum(['sell_items', 'rent_items']),
+        mainInterest: z.enum(['sell_items', 'rent_items', 'both']),
         referralAgentCode: z.string(),
       }),
       agentFocus: z.enum(['delivery', 'commercial', 'both', '']).optional(),

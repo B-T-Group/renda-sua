@@ -2512,7 +2512,8 @@
     "reviewMainInterest": "Activité principale",
     "mainInterest": {
       "sellItems": "Vente de produits",
-      "rentItems": "Location d'articles"
+      "rentItems": "Location d'articles",
+      "both": "Vente et location"
     },
     "step": {
       "whatBringsYou": "Votre objectif",
