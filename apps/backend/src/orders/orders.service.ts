@@ -9792,6 +9792,21 @@ export class OrdersService {
       };
     }
 
+    // Scope to one of the business's locations (Locations tab). The persona
+    // filter is ANDed in getOrders, so this can only narrow, never widen.
+    if (
+      'business_location_id' in filters &&
+      typeof filters.business_location_id === 'string'
+    ) {
+      const { business_location_id, ...rest } = filters;
+      const normalizedRest =
+        Object.keys(rest).length > 0 ? this.normalizeFilters(rest) : {};
+      return {
+        ...normalizedRest,
+        business_location_id: { _eq: business_location_id },
+      };
+    }
+
     // Convert 'status' to 'current_status' if present
     if ('status' in filters && !('current_status' in filters)) {
       const { status, ...rest } = filters;
