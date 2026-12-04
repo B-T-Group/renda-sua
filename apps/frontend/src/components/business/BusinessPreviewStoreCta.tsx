@@ -16,7 +16,7 @@ const BusinessPreviewStoreCta: React.FC<BusinessPreviewStoreCtaProps> = ({
 }) => {
   const { t } = useTranslation();
   return (
-    <Box sx={{ mt: 0.5, mb: 1 }}>
+    <Box sx={{ mt: 0.5, mb: 1 }} data-testid="home-preview-store">
       <Link
         component={RouterLink}
         to={`/store/${businessId}?preview=1`}

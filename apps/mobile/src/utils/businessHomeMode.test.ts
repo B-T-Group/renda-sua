@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   ADMIN_GROUPS,
   businessAttentionItems,
+  exceptionKindsToShow,
+  todoAttentionFrom,
   businessHomeTracks,
   businessTabsFor,
   businessTutorialTracksFor,
@@ -138,5 +140,49 @@ describe('admin hub search', () => {
   });
   it('has six groups', () => {
     expect(ADMIN_GROUPS.map((g) => g.id)).toEqual(['people', 'operations', 'moderation', 'catalog', 'finance', 'platform']);
+  });
+});
+
+
+describe('exceptionKindsToShow', () => {
+  it('hides every exception card and thus the section when all counts are 0', () => {
+    expect(exceptionKindsToShow({ cash: 0, failedDeliveries: 0, failedPickups: 0 })).toEqual([]);
+    expect(exceptionKindsToShow({})).toEqual([]);
+  });
+
+  it('includes only the exceptions that have a count', () => {
+    expect(
+      exceptionKindsToShow({ cash: 2, failedDeliveries: 0, failedPickups: 1 })
+    ).toEqual(['cash', 'failedPickups']);
+  });
+});
+
+describe('todoAttentionFrom', () => {
+  it('names the top to-dos and a tip, and counts both', () => {
+    const todo = todoAttentionFrom(
+      [
+        { title: 'Items rejected', count: 2 },
+        { title: 'Confirm your payout number', count: 1 },
+      ],
+      'Tip: add a logo'
+    );
+    expect(todo).toEqual({
+      kind: 'actions',
+      count: 4,
+      headlines: ['Items rejected', 'Confirm your payout number', 'Tip: add a logo'],
+    });
+  });
+
+  it('returns a tip-only card when there are no to-dos', () => {
+    expect(todoAttentionFrom([], 'Nice — 10 store views!')).toEqual({
+      kind: 'actions',
+      count: 1,
+      headlines: ['Nice — 10 store views!'],
+    });
+  });
+
+  it('returns null when there is nothing to show', () => {
+    expect(todoAttentionFrom([], null)).toBeNull();
+    expect(todoAttentionFrom([{ title: '  ', count: 0 }], '')).toBeNull();
   });
 });

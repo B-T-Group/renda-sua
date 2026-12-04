@@ -2589,6 +2589,20 @@
     "successTitle": "Profil complété",
     "successMessage": "Votre profil a été créé avec succès. Redirection vers votre tableau de bord…"
   },
+  "actionsNeeded": {
+    "title": "À faire",
+    "business": {
+      "itemRejected": { "title": "Articles rejetés" },
+      "rentalRejected": { "title": "Annonces de location rejetées" },
+      "itemProposal": { "title": "Suggestions IA prêtes" },
+      "rentalProposal": { "title": "Suggestions IA pour locations" },
+      "ordersPending": { "title": "Commandes en attente" },
+      "failedDeliveries": { "title": "Livraisons échouées" },
+      "cashReconciliation": { "title": "Espèces à encaisser" },
+      "locationTransferPending": { "title": "Transfert d’emplacement à examiner" },
+      "aiImageCleanupReady": { "title": "Photos IA prêtes" }
+    }
+  },
   "business": {
     "todo": {
       "title": "À faire",
@@ -2737,7 +2751,7 @@
         "aiBody": "Gardez ou écartez les photos retouchées et les reels.",
         "actionsTitle_one": "{{count}} point demande votre action",
         "actionsTitle_other": "{{count}} points demandent votre action",
-        "actionsBody": "Paiements, livraisons et messages qui vous attendent.",
+        "actionsBody": "Consultez votre liste À faire pour voir ce qui vous attend.",
         "healthTitle": "Votre catalogue est à corriger",
         "healthBody": "Des articles populaires sont en rupture ou pas encore en ligne."
       },
@@ -3274,6 +3288,24 @@
         "rentalBody": "Téléversez des photos, créez la location avec l’IA ou manuellement, puis publiez-la sur un emplacement.",
         "rentalCta": "Démarrer l’assistant"
       },
+      "reelsPerformance": {
+        "title": "Vos reels sont regardés",
+        "body": "{{views}} vues · {{likes}} j’aime sur vos reels en ligne",
+        "cta": "Mes reels"
+      },
+      "reelsMine": {
+        "navTitle": "Mes reels",
+        "emptyTitle": "Aucun reel ici",
+        "emptyBody": "Lorsque vous avez des reels en ligne, ils apparaissent ici avec les vues et les j’aime.",
+        "loadError": "Impossible de charger vos reels",
+        "retry": "Réessayer",
+        "views": "{{count}} vues",
+        "likes": "{{count}} j’aime",
+        "live": "En ligne",
+        "pending": "En cours",
+        "failed": "Échoués",
+        "inactive": "Inactifs"
+      },
       "sections": {
         "ordersAndDelivery": "Commandes et livraison",
         "ordersAndDeliveryHint": "Suivi des ventes, mises à jour par lot et livraisons en échec.",
@@ -3281,6 +3313,7 @@
         "catalog": "Catalogue et emplacements",
         "catalogHint": "Produits, images et lieux de vente.",
         "catalogPrimaryHint": "Produits et lieux de vente.",
+        "exceptions": "Encaissements et incidents de livraison",
         "rentals": "Locations",
         "rentalsHint": "Catalogue, demandes, planning et bibliothèque de photos.",
         "insights": "Analyses et dossiers",

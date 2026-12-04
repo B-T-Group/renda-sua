@@ -39,6 +39,11 @@ import {
   BusinessTodayBlock,
   ordersNeedingAction,
 } from '../../components/business/home/BusinessHomeBlocks';
+import { BusinessModuleCard } from '../../components/business/BusinessModuleCard';
+import { BusinessReelsPerformanceCta } from '../../components/business/BusinessReelsPerformanceCta';
+import { BusinessPreviewStoreCta } from '../../components/business/BusinessPreviewStoreCta';
+import { merchantTipHeadline } from '../../components/business/BusinessMerchantTipCard';
+import { quietHomeNextActionHeadline } from '../../components/business/BusinessQuietHomeNextActionCard';
 import type { BusinessFocus } from '../../types/businessFocus';
 import {
   businessAttentionItems,
@@ -47,6 +52,7 @@ import {
   isTrackEmpty,
   preselectBusinessFocus,
   setupStepsLeft,
+  todoAttentionFrom,
   type BusinessHomeTrack,
   type BusinessTutorialTrack,
 } from '../../utils/businessHomeMode';
@@ -133,6 +139,15 @@ export function BusinessDashboardView(props: Props) {
     onGoLivePreviewStore,
     onGoLiveAddProduct,
     mainInterest,
+    exceptionModules,
+    showReelsPerformanceCta,
+    reelViewCount,
+    reelLikeCount,
+    onOpenMyReels,
+    showPreviewStoreCta,
+    onPreviewStore,
+    merchantTip,
+    quietNextAction,
   } = props;
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
@@ -232,6 +247,30 @@ export function BusinessDashboardView(props: Props) {
     });
 
   const goTodo = useCallback(() => navigation.navigate('BusinessTodo'), [navigation]);
+  const tipTitle = merchantTip
+    ? merchantTipHeadline(merchantTip, t)
+    : quietNextAction && quietNextAction.id !== 'actions_needed'
+      ? quietHomeNextActionHeadline(quietNextAction, t)
+      : null;
+  const todoItem = todoAttentionFrom(actionsNeededItems ?? [], tipTitle);
+  const hideTodoCard =
+    setupMode ||
+    (verificationStatus != null && verificationStatus.can_accept_orders === false);
+
+  const exceptionsBlock =
+    (exceptionModules ?? []).length > 0 ? (
+      <View testID="home-exceptions" style={{ marginTop: 8 }}>
+        <Text
+          variant="labelLarge"
+          style={{ color: colors.text.secondary, fontWeight: '600', marginBottom: 8 }}
+        >
+          {t('business.dashboard.sections.exceptions', 'Cash & delivery exceptions')}
+        </Text>
+        {(exceptionModules ?? []).map((m) => (
+          <BusinessModuleCard key={m.id} module={m} loading={aggregatesLoading} />
+        ))}
+      </View>
+    ) : null;
   const openAttention = (track: BusinessHomeTrack, kind: string, rejected = 0) => {
     if (kind !== 'catalog') {
       goTodo();
@@ -293,6 +332,7 @@ export function BusinessDashboardView(props: Props) {
           />
         </>
       ) : null}
+      {exceptionsBlock}
       {renderAttention('sell')}
     </>
   );
@@ -456,6 +496,35 @@ export function BusinessDashboardView(props: Props) {
           <View style={showRent ? undefined : styles.hidden} testID={showRent ? 'home-rent-tab' : 'home-rent-tab-hidden'}>
             {rentView}
           </View>
+        ) : null}
+
+        {!firstLoad ? (
+          <>
+            {!hideTodoCard && todoItem ? (
+              <BusinessAttentionBlock
+                item={todoItem}
+                track="sell"
+                setupStepsLeft={0}
+                total={1}
+                onPress={goTodo}
+              />
+            ) : null}
+            {showReelsPerformanceCta ? (
+              <View testID="home-reels-performance">
+                <BusinessReelsPerformanceCta
+                  visible
+                  views={reelViewCount ?? 0}
+                  likes={reelLikeCount ?? 0}
+                  onPress={onOpenMyReels}
+                />
+              </View>
+            ) : null}
+            {showPreviewStoreCta ? (
+              <View testID="home-preview-store">
+                <BusinessPreviewStoreCta visible onPress={onPreviewStore} />
+              </View>
+            ) : null}
+          </>
         ) : null}
 
         <View style={styles.spacer} />

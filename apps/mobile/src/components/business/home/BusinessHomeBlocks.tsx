@@ -467,12 +467,25 @@ function attentionCopy(
         body: t('business.home.attention.aiBody', 'Keep or discard the cleaned-up photos and reels.') + more,
         cta: t('business.home.attention.see', 'See'),
       };
-    case 'actions':
+    case 'actions': {
+      const named = (item.headlines ?? []).filter(Boolean);
+      const shown = named.slice(0, 2);
+      const extra = Math.max(0, named.length - shown.length);
+      const body = shown.length
+        ? shown.join(' · ') +
+          (extra > 0
+            ? ' ' + t('business.home.attention.more', '+{{count}} more', { count: extra })
+            : '')
+        : t(
+            'business.home.attention.actionsBody',
+            'Open your to-do list to see what’s waiting.'
+          );
       return {
         title: t('business.home.attention.actionsTitle', '{{count}} things need you', { count: item.count }),
-        body: t('business.home.attention.actionsBody', 'Payments, deliveries and messages waiting on you.') + more,
+        body,
         cta: t('business.home.attention.see', 'See'),
       };
+    }
     default:
       return {
         title: t('business.home.attention.healthTitle', 'Your catalog needs a fix'),

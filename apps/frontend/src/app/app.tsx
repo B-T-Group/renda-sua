@@ -1200,6 +1200,15 @@ function App() {
               }
             />
 
+            <Route
+              path="/business/reels/mine"
+              element={
+                <ProtectedRoute>
+                  <LazyPages.BusinessReelsMinePage />
+                </ProtectedRoute>
+              }
+            />
+
             {/* Item Form route - handles both add and edit */}
             <Route
               path="/business/items/add"

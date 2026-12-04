@@ -16,6 +16,7 @@ export interface BusinessModuleCardModel {
   showBadge?: boolean;
   orderCountByStatus?: Record<string, number>;
   onPress: () => void;
+  testID?: string;
 }
 
 interface Props {
@@ -37,6 +38,7 @@ export function BusinessModuleCard({ module: m, loading }: Props) {
 
   return (
     <Pressable
+      testID={m.testID}
       onPress={m.onPress}
       disabled={loading}
       style={({ pressed }) => [{ opacity: pressed ? 0.92 : 1, marginBottom: 12 }]}

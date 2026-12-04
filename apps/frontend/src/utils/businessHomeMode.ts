@@ -37,13 +37,15 @@ export function rentalAttentionCounts(a: DashboardAggregates | null | undefined)
   return { rejected: a?.rejectedRentalCount ?? 0, pending: a?.pendingRentalCount ?? 0 };
 }
 
-export type BusinessAttentionKind = 'setup' | 'verification' | 'catalog' | 'ai_ready' | 'health';
+export type BusinessAttentionKind = 'setup' | 'verification' | 'catalog' | 'ai_ready' | 'actions' | 'health';
 
 export interface BusinessAttentionItem {
   kind: BusinessAttentionKind;
   count: number;
   rejected?: number;
   pending?: number;
+  /** Already-translated names of the top to-dos / tips (actions kind). */
+  headlines?: string[];
 }
 
 /** Block 4: one item, most blocking first; the launch promo shows when this is empty. */
@@ -53,6 +55,7 @@ export function businessAttentionItems(input: {
   verificationBlocking: boolean;
   aggregates: DashboardAggregates | null | undefined;
   aiReadyCount: number;
+  todo?: { count: number; headlines: string[] } | null;
   healthNeedsFix: boolean;
 }): BusinessAttentionItem[] {
   const out: BusinessAttentionItem[] = [];
@@ -63,6 +66,9 @@ export function businessAttentionItems(input: {
     out.push({ kind: 'catalog', count: c.rejected + c.pending, rejected: c.rejected, pending: c.pending });
   }
   if (!input.setupMode && input.aiReadyCount > 0) out.push({ kind: 'ai_ready', count: input.aiReadyCount });
+  if (!input.setupMode && input.todo && input.todo.count > 0) {
+    out.push({ kind: 'actions', count: input.todo.count, headlines: input.todo.headlines });
+  }
   if (!input.setupMode && input.healthNeedsFix) out.push({ kind: 'health', count: 1 });
   return out;
 }
@@ -111,4 +117,42 @@ export function markBusinessTutorialSeen(userId: string, tracks: BusinessHomeTra
   const store = storage();
   if (!store) return;
   tracks.forEach((track) => store.setItem(businessTutorialKey(userId, track), '1'));
+}
+
+export type BusinessExceptionKind = 'cash' | 'failedDeliveries' | 'failedPickups';
+
+/** Exception cards (and their section header) only when the count is above 0. */
+export function exceptionKindsToShow(counts: {
+  cash?: number | null;
+  failedDeliveries?: number | null;
+  failedPickups?: number | null;
+}): BusinessExceptionKind[] {
+  const out: BusinessExceptionKind[] = [];
+  if ((counts.cash ?? 0) > 0) out.push('cash');
+  if ((counts.failedDeliveries ?? 0) > 0) out.push('failedDeliveries');
+  if ((counts.failedPickups ?? 0) > 0) out.push('failedPickups');
+  return out;
+}
+
+/** Build the Home "things need you" card from real to-do titles and an optional tip. */
+export function todoAttentionFrom(
+  actions: Array<{ title?: string | null; count?: number | null }>,
+  tipTitle?: string | null
+): BusinessAttentionItem | null {
+  const headlines: string[] = [];
+  let count = 0;
+  for (const action of actions) {
+    const title = (action.title ?? '').trim();
+    const n = action.count ?? 0;
+    if (!title && n <= 0) continue;
+    count += n > 0 ? n : 1;
+    if (title) headlines.push(title);
+  }
+  const tip = (tipTitle ?? '').trim();
+  if (tip) {
+    count += 1;
+    headlines.push(tip);
+  }
+  if (count === 0) return null;
+  return { kind: 'actions', count, headlines };
 }

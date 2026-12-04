@@ -233,6 +233,15 @@ const TIP_COPY: Record<
   },
 };
 
+export function quietHomeNextActionHeadline(
+  action: QuietHomeNextAction,
+  t: (key: string, defaultValue: string) => string
+): string {
+  const copy = TIP_COPY[action.id];
+  return t(copy.titleKey, copy.title);
+}
+
+
 export function BusinessQuietHomeNextActionCard({
   action,
   onAction,
