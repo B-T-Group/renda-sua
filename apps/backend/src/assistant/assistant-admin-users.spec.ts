@@ -114,4 +114,174 @@ describe('assistant-admin-users', () => {
     expect(payload.hasMore).toBe(true);
     expect(payload.hint).toMatch(/Showing 1 of 23/);
   });
+
+  it('escapes ilike wildcards so a search cannot match every user', () => {
+    const where = buildAdminUsersWhere({
+      query: '100%_off',
+      page: 1,
+      limit: 5,
+    });
+    const pattern = '%100\\%\\_off%';
+    expect(where).toEqual({
+      _or: [
+        { email: { _ilike: pattern } },
+        { first_name: { _ilike: pattern } },
+        { last_name: { _ilike: pattern } },
+        { phone_number: { _ilike: pattern } },
+      ],
+    });
+  });
+
+  it('escapes wildcards in the last-name half of a multi-word search', () => {
+    const where = buildAdminUsersWhere({
+      query: 'Ann 100%_off',
+      page: 1,
+      limit: 5,
+    });
+    expect(where).toMatchObject({
+      _or: expect.arrayContaining([
+        {
+          _and: [
+            { first_name: { _ilike: '%Ann%' } },
+            { last_name: { _ilike: '%100\\%\\_off%' } },
+          ],
+        },
+      ]),
+    });
+  });
+
+  it('treats a blank search as every account and ignores unknown types', () => {
+    expect(
+      buildAdminUsersWhere(
+        parseAdminUserListInput({ query: '   ', account_type: 'admin' })
+      )
+    ).toEqual({});
+    expect(
+      buildAdminUsersWhere(
+        parseAdminUserListInput({ account_type: 'client' })
+      )
+    ).toEqual({ client: {} });
+  });
+
+  it('maps merchant aliases and keeps the type filter beside the search', () => {
+    const parsed = parseAdminUserListInput({
+      search: '  ada  ',
+      user_type: ' Merchant ',
+      page: '2.9',
+      limit: null,
+    });
+    expect(parsed).toEqual({
+      query: 'ada',
+      page: 2,
+      limit: 1,
+      accountType: 'business',
+    });
+    expect(buildAdminUsersWhere(parsed)).toEqual({
+      _and: [
+        {
+          _or: [
+            { email: { _ilike: '%ada%' } },
+            { first_name: { _ilike: '%ada%' } },
+            { last_name: { _ilike: '%ada%' } },
+            { phone_number: { _ilike: '%ada%' } },
+          ],
+        },
+        { business: {} },
+      ],
+    });
+    expect(parseAdminUserListInput({ user_type: 'seller' }).accountType).toBe(
+      'business'
+    );
+    expect(parseAdminUserListInput({ user_type: 'store' }).accountType).toBe(
+      'business'
+    );
+    expect(
+      parseAdminUserListInput({ page: Infinity, limit: Number.NaN })
+    ).toMatchObject({ page: 1, limit: 5 });
+  });
+
+  it('falls back when the preferred profile row is missing', () => {
+    const businessOnly: AdminUserRow = {
+      id: 'u-biz',
+      first_name: null,
+      last_name: '  ',
+      email: null,
+      phone_number: '+237600000009',
+      created_at: '2026-12-01',
+      user_type_id: 'client',
+      client: null,
+      agent: null,
+      business: { id: 'b1', is_verified: true },
+    };
+    expect(resolveAccountType(businessOnly)).toBe('business');
+    expect(resolveAccountType({
+      ...businessOnly,
+      user_type_id: 'agent',
+      client: { id: 'c1' },
+      business: null,
+    })).toBe('client');
+    expect(resolveAccountType({
+      ...businessOnly,
+      user_type_id: 'admin',
+      business: null,
+    })).toBe('client');
+  });
+
+  it('labels verification, name fallback, and the last page', () => {
+    const agent: AdminUserRow = {
+      id: 'u-agent',
+      first_name: null,
+      last_name: null,
+      email: 'agent@example.com',
+      phone_number: null,
+      created_at: '2026-12-01',
+      user_type_id: 'agent',
+      client: null,
+      agent: { id: 'a1', is_verified: true },
+      business: null,
+    };
+    const verified = formatAdminUserListResult({
+      rows: [agent],
+      total: 6,
+      page: 2,
+      limit: 5,
+      query: '',
+    });
+    expect(verified.cards?.[0]).toMatchObject({
+      title: 'agent@example.com',
+      href: '/admin/agents/u-agent/documents',
+      user: { accountType: 'agent', verified: true },
+    });
+    const payload = JSON.parse(verified.content);
+    expect(payload.hasMore).toBe(false);
+    expect(payload.nextPage).toBeNull();
+    expect(payload.hint).toBe('Showing 1 of 6 (page 2).');
+
+    const unverified: AdminUserRow = {
+      ...agent,
+      id: 'u-store',
+      email: null,
+      phone_number: null,
+      user_type_id: 'business',
+      agent: null,
+      business: { id: 'b1', is_verified: false },
+    };
+    const hidden = formatAdminUserListResult({
+      rows: [unverified],
+      total: 11,
+      page: 2,
+      limit: 5,
+      query: 'shop',
+    });
+    expect(hidden.cards?.[0]).toMatchObject({
+      title: 'u-store',
+      href: '/admin/businesses/u-store/documents',
+      user: { accountType: 'business', verified: false },
+    });
+    expect(JSON.parse(hidden.content).users[0].href).toBe(
+      '/admin/businesses/u-store/documents'
+    );
+    expect(JSON.parse(hidden.content).hint).toMatch(/page 3/);
+    expect(JSON.parse(hidden.content).nextPage).toBe(3);
+  });
 });
