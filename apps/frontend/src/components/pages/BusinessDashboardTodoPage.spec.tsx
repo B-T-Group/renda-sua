@@ -109,7 +109,7 @@ describe('business To-do page', () => {
     const tips = screen.queryAllByTestId(/^todo-tip-(?!dismiss|cta)/);
     expect(tips.length).toBeGreaterThan(0);
     const dismiss = screen.getAllByTestId(/^todo-tip-dismiss-/)[0];
-    const id = dismiss.getAttribute('data-testid')!.replace('todo-tip-dismiss-', '');
+    const id = (dismiss.getAttribute('data-testid') ?? '').replace('todo-tip-dismiss-', '');
     fireEvent.click(dismiss);
     expect(screen.queryByTestId(`todo-tip-${id}`)).not.toBeInTheDocument();
     view.unmount();

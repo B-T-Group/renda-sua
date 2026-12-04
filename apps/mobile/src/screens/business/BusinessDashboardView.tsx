@@ -111,8 +111,6 @@ export function BusinessDashboardView(props: Props) {
     aggregates,
     aggregatesLoading,
     aiReady,
-    actionsNeededItems,
-    catalogHealth,
     activeOrders,
     onOpenActiveOrder,
     onActiveOrderCta,
