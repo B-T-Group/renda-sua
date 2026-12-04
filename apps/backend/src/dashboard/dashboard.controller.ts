@@ -13,12 +13,19 @@ import type {
   DashboardAggregatesDto,
 } from './dashboard.service';
 import { DashboardService } from './dashboard.service';
+import {
+  DashboardLocationAggregatesService,
+  type LocationAggregatesDto,
+} from './dashboard-location-aggregates.service';
 
 @ApiTags('dashboard')
 @Controller('dashboard')
 @UseGuards(AuthGuard)
 export class DashboardController {
-  constructor(private readonly dashboardService: DashboardService) {}
+  constructor(
+    private readonly dashboardService: DashboardService,
+    private readonly locationAggregates: DashboardLocationAggregatesService
+  ) {}
 
   @Get('aggregates')
   @ApiOperation({
@@ -40,6 +47,35 @@ export class DashboardController {
         {
           success: false,
           error: error.message || 'Failed to fetch dashboard aggregates',
+        },
+        HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  @Get('location-aggregates')
+  @ApiOperation({
+    summary: 'Get per-location stats for the business Locations tab',
+    description:
+      'One row per business location of the caller\'s business: distinct active items, sales amount and count (last 30 days and today, rentals excluded), open orders, low stock, item views (7 days), and rental listings, pending requests, active rentals and hand-overs today.',
+  })
+  @ApiResponse({ status: 200, description: 'Per-location aggregates' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  async getLocationAggregates(): Promise<{
+    success: true;
+    data: LocationAggregatesDto;
+  }> {
+    try {
+      const data = await this.locationAggregates.getLocationAggregates();
+      return { success: true, data };
+    } catch (error: any) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
+      throw new HttpException(
+        {
+          success: false,
+          error: error.message || 'Failed to fetch location aggregates',
         },
         HttpStatus.INTERNAL_SERVER_ERROR
       );
