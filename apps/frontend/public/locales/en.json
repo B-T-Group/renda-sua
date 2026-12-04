@@ -2933,8 +2933,103 @@
   "business": {
     "todo": {
       "title": "To-do",
-      "subtitle": "Setup, store readiness, and everything that used to sit on Home.",
-      "open": "To-do"
+      "open": "To-do",
+      "section": {
+        "needsYou": "Needs you",
+        "tips": "Tips"
+      },
+      "progress": {
+        "done": "{{done}} of {{total}} done",
+        "left": "{{count}} left",
+        "tips_one": "plus {{count}} tip",
+        "tips_other": "plus {{count}} tips",
+        "onlyTips_one": "{{count}} tip to look at",
+        "onlyTips_other": "{{count}} tips to look at"
+      },
+      "empty": {
+        "title": "You’re all caught up",
+        "body": "New to-dos and tips will show up here. Meanwhile, Home shows what’s happening now.",
+        "cta": "Back to Home"
+      },
+      "tip": {
+        "tag": "Tip",
+        "dismiss": "Dismiss tip"
+      },
+      "verify": {
+        "blockedTitle": "Finish verification",
+        "uploadId": "Upload your ID so your store can take orders.",
+        "confirmPhone": "Confirm your Mobile Money number.",
+        "payouts": "Set up payouts to start taking orders.",
+        "agreement": "Sign the merchant agreement.",
+        "generic": "Check what is missing to start selling.",
+        "payoutsTitle": "Set up payouts",
+        "payoutsBody": "Add your payout details to get paid.",
+        "idTitle": "Check your ID",
+        "idBody": "Your ID is under review or needs another look.",
+        "phoneTitle": "Confirm your Mobile Money number",
+        "phoneBody": "We use it to pay you out."
+      },
+      "promoId": {
+        "title": "Complete identification"
+      },
+      "firstListing": {
+        "titleSell": "Add your first product",
+        "titleRent": "Add your first rental",
+        "titleBoth": "Add your first listing",
+        "body": "Your store needs one live listing to be found."
+      },
+      "tips": {
+        "restock": {
+          "title": "Restock a popular item",
+          "body": "Buyers are viewing something that is out of stock.",
+          "cta": "Manage inventory"
+        },
+        "catalog": {
+          "titleSell": "Add products",
+          "titleRent": "Add rentals",
+          "titleBoth": "Add listings",
+          "body": "{{approved}} of {{target}} live. Fuller catalogs get more discovery.",
+          "ctaSell": "Add a product",
+          "ctaRent": "Add a rental",
+          "ctaBoth": "Add a listing"
+        },
+        "share": {
+          "title": "Share your store",
+          "body": "Few people have seen your store yet. Send your link to customers.",
+          "cta": "Share store"
+        },
+        "logo": {
+          "title": "Add your logo",
+          "body": "A logo helps buyers recognize your store.",
+          "cta": "Add logo"
+        },
+        "hours": {
+          "title": "Set opening hours",
+          "body": "Tell customers when you’re open.",
+          "cta": "Set hours"
+        },
+        "offerRentals": {
+          "title": "Also offer rentals?",
+          "body": "Reach customers who want to rent instead of buy.",
+          "cta": "Add a rental"
+        },
+        "offerSale": {
+          "title": "Also sell products?",
+          "body": "Add items buyers can order and have delivered.",
+          "cta": "Add a product"
+        },
+        "aiPhotos": {
+          "title": "Clean up product photos",
+          "body": "Some photos look better with AI cleanup. You have tokens ready.",
+          "cta": "Clean up photos"
+        }
+      },
+      "rows": {
+        "rejected": "Fix and resubmit so they can go live.",
+        "proposal": "Review the improvements AI proposed.",
+        "transfer": "Accept or decline the transfer.",
+        "photos": "Review and keep the cleaned-up photos."
+      }
     },
     "focus": {
       "choice": {
@@ -3007,6 +3102,36 @@
       }
     },
     "home": {
+      "pending": {
+        "items_one": "{{count}} item waiting for approval",
+        "items_other": "{{count}} items waiting for approval",
+        "rentals_one": "{{count}} rental waiting for approval",
+        "rentals_other": "{{count}} rentals waiting for approval",
+        "listings_one": "{{count}} listing waiting for approval",
+        "listings_other": "{{count}} listings waiting for approval"
+      },
+      "promoChip_one": "{{count}} free order left",
+      "promoChip_other": "{{count}} free orders left",
+      "shareStore": "Share store",
+      "more": "More",
+      "shareCopied": "Link copied",
+      "celebration": {
+        "firstOrder": {
+          "title": "Your first order!",
+          "body": "You are officially selling. Keep the catalog fresh so the next orders come easier.",
+          "cta": "View orders"
+        },
+        "catalog10": {
+          "title": "10 products — great start!",
+          "body": "Your catalog is taking shape. Share your store so more buyers can find you.",
+          "cta": "Share storefront"
+        },
+        "views10": {
+          "title": "Nice — 10 store views!",
+          "body": "Shoppers are discovering you. Add more products so they have more to choose from.",
+          "cta": "Add a product"
+        }
+      },
       "orders": {
         "title": "Orders",
         "needAction": "need action",
@@ -3557,6 +3682,7 @@
       "morePageSeoTitle": "More business tools",
       "morePageSeoDescription": "Refund requests, batch orders, rentals, and analytics.",
       "moreOrdersSectionHint": "Additional order workflows beyond day-to-day fulfillment.",
+      "moreCatalogHint": "Image libraries and bulk media tools.",
       "catalogMenuTitle": "Catalog tools",
       "catalogMenuDescription": "Image libraries and bulk media tools.",
       "catalogMenuPageSubtitle": "Bulk image upload and organization for your products and rentals.",

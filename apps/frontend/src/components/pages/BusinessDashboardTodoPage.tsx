@@ -1,64 +1,45 @@
-import {
-  Alert,
-  Box,
-  CircularProgress,
-  Container,
-  Typography,
-} from '@mui/material';
-import React, { useCallback, useEffect, useMemo } from 'react';
+import { Alert, Box, CircularProgress, Container, Typography } from '@mui/material';
+import React, { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { useAiReadyCleanupCards } from '../../hooks/useAiReadyCleanupCards';
-import { useImageEnhancements } from '../../hooks/useImageEnhancements';
-import { useBusinessDashboardModules } from '../../hooks/useBusinessDashboardModules';
+import { useApiClient } from '../../hooks/useApiClient';
+import { useBusinessDashboardActions } from '../../hooks/useBusinessDashboardActions';
+import { useBusinessTodoChecklist } from '../../hooks/useBusinessTodoChecklist';
+import { useBusinessVerification } from '../../hooks/useBusinessVerification';
 import { useDashboardAggregates } from '../../hooks/useDashboardAggregates';
-import { usePendingFailedPickupsCount } from '../../hooks/usePendingFailedPickupsCount';
+import { useImageEnhancements } from '../../hooks/useImageEnhancements';
 import { useLocationTransfers } from '../../hooks/useLocationTransfers';
-import AiImageCleanupPendingCard from '../business/AiImageCleanupPendingCard';
+import { useShareBusinessStore } from '../../hooks/useShareBusinessStore';
+import { isSetupMode } from '../../utils/businessSetup';
+import { hasAnyItemForFocus, isStoreSuspended, mobileMoneyBlockers } from '../../utils/businessTodoChecklist';
 import AiReadyCleanupCards from '../business/AiReadyCleanupCards';
-import LocationTransferPendingCard from '../business/LocationTransferPendingCard';
 import BusinessPreviewStoreCta from '../business/BusinessPreviewStoreCta';
-import { BusinessTopViewedProducts } from '../business/BusinessTopViewedProducts';
-import BusinessReferralCodeCard from '../business/BusinessReferralCodeCard';
-import LaunchPromoBanner from '../business/LaunchPromoBanner';
 import { BusinessSetupHome } from '../business/BusinessSetupHome';
 import { BusinessVerificationBanner } from '../business/BusinessVerificationBanner';
-import BusinessDashboardModuleCard, {
-  BusinessDashboardModule,
-} from '../business/BusinessDashboardModuleCard';
-import BusinessDashboardSection from '../business/BusinessDashboardSection';
-import BusinessStoreReachCard from '../business/BusinessStoreReachCard';
-import { DeclineInsightsStat } from '../rentals/DeclinePickupScreens';
-import BusinessCatalogHealthCard from '../business/BusinessCatalogHealthCard';
-import BusinessQuietHomeNextActionCard from '../business/BusinessQuietHomeNextActionCard';
-import AddressAlert from '../common/AddressAlert';
-import { useApiClient } from '../../hooks/useApiClient';
-import { useBusinessVerification } from '../../hooks/useBusinessVerification';
-import { isSetupMode } from '../../utils/businessSetup';
-import { resolveCatalogHealth } from '../../utils/catalogHealth';
-import { resolveQuietHomeNextAction, resolveQuietHomeGating } from '../../utils/resolveQuietHomeNextAction';
-import { pickQuietHomeCatalogModules } from '../../utils/pickQuietHomeCatalogModules';
-import ReferralPayoutSnapshot from '../common/ReferralPayoutSnapshot';
-import AssistantHomeEntry from '../common/AssistantHomeEntry';
+import {
+  TodoEmptyState,
+  TodoProgressHeader,
+  TodoRow,
+  TodoSectionLabel,
+  TodoTip,
+} from '../business/todo/BusinessTodoParts';
 import SEOHead from '../seo/SEOHead';
 
 /**
- * To-do: everything that used to stack on the business Home (setup, store reach,
- * catalog health, next action, transfers, AI results, module shortcuts, referral),
- * moved here unchanged when Home became four blocks. Rental requests and the admin
- * entry live on Home now; the go-live celebration stays on Home.
+ * To-do: a short checklist of what only the merchant can do, with progress, plus
+ * a few dismissible tips. Same list as the mobile app. What is happening now lives
+ * on Home; shortcuts, wallet and referral live on the More page.
  */
 const BusinessDashboardTodoPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { profile, loading: profileLoading } = useUserProfileContext();
   const { hydrateActivity } = useImageEnhancements();
-  const {
-    aggregates,
-    loading: aggregatesLoading,
-    error: aggregatesError,
-  } = useDashboardAggregates(profile?.business?.id);
+  const { aggregates, loading: aggregatesLoading, error: aggregatesError } = useDashboardAggregates(
+    profile?.business?.id
+  );
   const apiClient = useApiClient();
   const {
     status: verificationStatus,
@@ -66,7 +47,12 @@ const BusinessDashboardTodoPage: React.FC = () => {
     refresh: refreshVerification,
   } = useBusinessVerification(!!profile?.business?.id);
   const setupMode = isSetupMode(verificationStatus);
-  const showOperationalModules = !verificationLoading && !setupMode;
+  const { items: actionItems } = useBusinessDashboardActions();
+  const aiReady = useAiReadyCleanupCards(!!profile?.business?.id);
+  const share = useShareBusinessStore();
+  const { incoming: incomingTransfers, fetchPending: fetchPendingTransfers } = useLocationTransfers(
+    profile?.business?.id
+  );
 
   const handleSetupRefresh = useCallback(async () => {
     try {
@@ -77,15 +63,10 @@ const BusinessDashboardTodoPage: React.FC = () => {
     await refreshVerification();
   }, [apiClient, refreshVerification]);
 
-  const aiReady = useAiReadyCleanupCards(!!profile?.business?.id);
-
   useEffect(() => {
     if (!profile?.business?.id || aggregatesLoading) return;
     void hydrateActivity();
   }, [aggregatesLoading, hydrateActivity, profile?.business?.id]);
-
-  const { incoming: incomingTransfers, fetchPending: fetchPendingTransfers } =
-    useLocationTransfers(profile?.business?.id);
 
   useEffect(() => {
     if (!profile?.business?.id) return;
@@ -93,205 +74,30 @@ const BusinessDashboardTodoPage: React.FC = () => {
   }, [fetchPendingTransfers, profile?.business?.id]);
 
   const mainInterest = profile?.business?.main_interest ?? 'sell_items';
-  const isRentalFocused = mainInterest === 'rent_items';
-  const isLoading = aggregatesLoading;
-  const belowFoldReady = !aggregatesLoading;
-  const itemCount = aggregates?.itemCount ?? 0;
-  const rentalItemCount = aggregates?.rentalItemCount ?? 0;
-  const { aggregatesReady, quietHomeMode, fulfillmentMode } =
-    resolveQuietHomeGating({
-      showOperationalModules,
-      aggregatesLoading,
-      aggregates,
-      aggregatesError,
-    });
+  const hasAnyItem = hasAnyItemForFocus(aggregates, mainInterest);
+  const { showIdReview, showMmPhoneConfirm } = mobileMoneyBlockers(verificationStatus);
 
-  const { count: pendingFailedPickupsCount } = usePendingFailedPickupsCount();
-  const {
-    primaryOrderModules,
-    moreHubModule,
-    primaryCatalogModules,
-    catalogMenuHubModule,
-    rentalModules,
-  } = useBusinessDashboardModules({
+  const checklist = useBusinessTodoChecklist({
+    userId: profile?.id,
+    businessId: profile?.business?.id,
+    setupMode,
     aggregates,
-    isRentalFocused,
-    pendingFailedPickupsCount,
-  });
-
-  const quietCatalogModules = useMemo(
-    () =>
-      pickQuietHomeCatalogModules({
-        primaryCatalogModules,
-        rentalModules,
-        isRentalFocused,
-        itemCount: aggregates?.itemCount ?? 0,
-        rentalItemCount: aggregates?.rentalItemCount ?? 0,
-      }),
-    [
-      primaryCatalogModules,
-      rentalModules,
-      isRentalFocused,
-      aggregates?.itemCount,
-      aggregates?.rentalItemCount,
-    ]
-  );
-
-  const catalogHealth = useMemo(
-    () => resolveCatalogHealth(aggregates, mainInterest),
-    [aggregates, mainInterest]
-  );
-
-  const showIdReview =
-    verificationStatus?.paymentRail === 'mobile_money' &&
-    !!verificationStatus.steps.identity &&
-    verificationStatus.steps.identity.status !== 'approved' &&
-    verificationStatus.steps.identity.status !== 'missing';
-
-  const showMmPhoneConfirm =
-    verificationStatus?.paymentRail === 'mobile_money' &&
-    verificationStatus.can_accept_orders === true &&
-    (() => {
-      const phone = verificationStatus.steps.mobilePaymentPhone;
-      const needing =
-        phone?.locationsWithItemsNeedingPhone ??
-        phone?.locationCountNeedingPhone ??
-        0;
-      return needing > 0;
-    })();
-
-  const quietNextAction = useMemo(() => {
-    if (!quietHomeMode) return null;
-    return resolveQuietHomeNextAction({
-      aggregates,
-      verification: verificationStatus,
-      mainInterest,
-      showIdReview,
-      showMmPhoneConfirm,
-    });
-  }, [
-    quietHomeMode,
-    aggregates,
-    verificationStatus,
     mainInterest,
+    hasAnyItem,
+    verificationStatus,
     showIdReview,
     showMmPhoneConfirm,
-  ]);
-
-  const onCatalogHealthPrimary = useCallback(() => {
-    const primary = catalogHealth.primary;
-    if (primary === 'fix_rejected') {
-      navigate(
-        isRentalFocused
-          ? '/business/rentals/catalog?moderation=rejected'
-          : '/business/items?moderation=rejected'
-      );
-      return;
-    }
-    if (primary === 'restock' || primary === 'manage') {
-      navigate(isRentalFocused ? '/business/rentals/catalog' : '/business/items');
-      return;
-    }
-    navigate(
-      isRentalFocused
-        ? '/business/onboarding/add-rental-item'
-        : '/business/onboarding/first-sale-item'
-    );
-  }, [catalogHealth.primary, isRentalFocused, navigate]);
-
-  const onQuietNextAction = useCallback(() => {
-    if (!quietNextAction) return;
-    const id = quietNextAction.id;
-    if (id === 'cannot_accept_orders') {
-      const next = verificationStatus?.nextAction;
-      if (next === 'upload_id') {
-        navigate('/business/documents');
-        return;
-      }
-      if (next === 'verify_mobile_payment_phone') {
-        navigate('/business/locations');
-        return;
-      }
-      if (next === 'setup_stripe_connect') {
-        navigate('/business/payments');
-        return;
-      }
-      void handleSetupRefresh();
-      return;
-    }
-    if (id === 'id_review') {
-      navigate('/business/documents');
-      return;
-    }
-    if (id === 'confirm_mm_phone') {
-      navigate('/business/locations');
-      return;
-    }
-    if (id === 'fix_rejected') {
-      navigate(
-        isRentalFocused
-          ? '/business/rentals/catalog?moderation=rejected'
-          : '/business/items?moderation=rejected'
-      );
-      return;
-    }
-    if (id === 'restock' || id === 'pending_moderation') {
-      navigate(isRentalFocused ? '/business/rentals/catalog' : '/business/items');
-      return;
-    }
-    if (id === 'catalog_goal') {
-      navigate(
-        isRentalFocused
-          ? '/business/onboarding/add-rental-item'
-          : '/business/onboarding/first-sale-item'
-      );
-      return;
-    }
-    if (id === 'logo') {
-      navigate('/business/locations');
-      return;
-    }
-    if (id === 'hours') {
-      navigate('/business/locations?edit=hours');
-      return;
-    }
-    if (id === 'share_store' && profile?.business?.id) {
-      navigate(`/store/${profile.business.id}?preview=1`);
-      return;
-    }
-    if (id === 'offer_rentals') {
-      navigate('/business/rentals/catalog');
-      return;
-    }
-    if (id === 'offer_sale_items') {
-      navigate('/business/items');
-    }
-  }, [
-    quietNextAction,
-    verificationStatus,
-    navigate,
-    handleSetupRefresh,
-    isRentalFocused,
-    profile?.business?.id,
-  ]);
-
-  const renderModules = (modules: BusinessDashboardModule[]) =>
-    modules.map((mod) => (
-      <BusinessDashboardModuleCard
-        key={mod.path}
-        module={mod}
-        isLoading={isLoading}
-      />
-    ));
-
-  const topViewed =
-    aggregatesError || !aggregates?.topViewedProducts?.length
-      ? []
-      : aggregates.topViewedProducts;
+    actionItems: actionItems ?? [],
+    aiReadyCardCount: aiReady.cards.length,
+    aiTokens: profile?.business?.ai_tokens ?? 0,
+    transferRequestId: incomingTransfers[0]?.id,
+    onRefreshVerification: refreshVerification,
+    onShare: () => void share(),
+  });
 
   if (profileLoading) {
     return (
-      <Container maxWidth="lg" sx={{ mt: 4, mb: 4, display: 'flex', justifyContent: 'center' }}>
+      <Container maxWidth="sm" sx={{ mt: 4, mb: 4, display: 'flex', justifyContent: 'center' }}>
         <CircularProgress />
       </Container>
     );
@@ -299,7 +105,7 @@ const BusinessDashboardTodoPage: React.FC = () => {
 
   if (!profile?.business) {
     return (
-      <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
+      <Container maxWidth="sm" sx={{ mt: 4, mb: 4 }}>
         <Alert severity="error">
           <Typography variant="h6" color="text.secondary">
             {t('business.dashboard.noBusinessProfile')}
@@ -309,133 +115,21 @@ const BusinessDashboardTodoPage: React.FC = () => {
     );
   }
 
+  const ready = !setupMode && !!aggregates && !aggregatesLoading;
+  const hasNeedsYou = checklist.rows.length > 0 || checklist.aiReadyOpen;
+  const suspended = isStoreSuspended(verificationStatus);
+
   return (
-    <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
+    <Container maxWidth="sm" sx={{ mt: 3, mb: 4 }} data-testid="business-todo">
       <SEOHead
         title={t('seo.business-dashboard.title')}
         description={t('seo.business-dashboard.description')}
         keywords={t('seo.business-dashboard.keywords')}
       />
 
-      <Box sx={{ mb: 3 }} data-testid="business-todo">
-        <Typography variant="h4" sx={{ fontWeight: 700 }}>
-          {t('business.todo.title')}
-        </Typography>
-        <Typography variant="body1" color="text.secondary" sx={{ mt: 0.5 }}>
-          {t('business.todo.subtitle')}
-        </Typography>
-      </Box>
-
-      {!setupMode ? (
-        <AiReadyCleanupCards
-          cards={aiReady.cards}
-          busyId={aiReady.busyId}
-          failedId={aiReady.failedId}
-          done={aiReady.done}
-          onOpen={(card) =>
-            navigate(`/business/items/ai-image-cleanup/${card.jobId}`)
-          }
-          onAccept={(card) => void aiReady.accept(card.id)}
-          onReject={(card) => void aiReady.reject(card.id)}
-        />
-      ) : null}
-
-      {setupMode && verificationStatus ? (
-        <BusinessSetupHome
-          status={verificationStatus}
-          mainInterest={mainInterest}
-          businessId={profile.business.id}
-          hasAnyItem={
-            mainInterest === 'both'
-              ? itemCount + rentalItemCount > 0
-              : mainInterest === 'rent_items'
-                ? rentalItemCount > 0
-                : itemCount > 0
-          }
-          onRefresh={handleSetupRefresh}
-        />
-      ) : null}
-
-      {showOperationalModules ? (
-        <>
-          {aggregates?.conditionDeclines90d != null ? (
-            <DeclineInsightsStat
-              declines={aggregates.conditionDeclines90d}
-              pickups={aggregates.pickupsReached90d ?? 0}
-            />
-          ) : null}
-          <BusinessStoreReachCard
-            businessId={profile.business.id}
-            businessName={profile.business.name}
-            productViews={
-              aggregatesError ? null : (aggregates?.totalProductViews ?? null)
-            }
-            metricsLoading={isLoading}
-            compact={fulfillmentMode}
-            fetchEnabled={belowFoldReady}
-          />
-          {aggregatesReady ? (
-            <BusinessCatalogHealthCard
-              health={catalogHealth}
-              compact={fulfillmentMode}
-              onPrimary={onCatalogHealthPrimary}
-            />
-          ) : null}
-        </>
-      ) : null}
-
-      {quietHomeMode && quietNextAction ? (
-        <BusinessQuietHomeNextActionCard
-          action={quietNextAction}
-          onAction={onQuietNextAction}
-        />
-      ) : null}
-
-      <AssistantHomeEntry />
-
-      {!setupMode && !verificationLoading && !quietHomeMode ? (
-        <BusinessVerificationBanner
-          status={verificationStatus}
-          loading={verificationLoading}
-          refresh={refreshVerification}
-        />
-      ) : null}
-
-      {fulfillmentMode && topViewed.length > 0 ? (
-        <BusinessTopViewedProducts
-          products={topViewed}
-          loading={isLoading}
-          onProductClick={(product) => {
-            if (!product.itemId) return;
-            navigate(`/business/items/${product.itemId}`);
-          }}
-        />
-      ) : null}
-
-      <LocationTransferPendingCard
-        pendingCount={incomingTransfers.length}
-        fromBusinessName={incomingTransfers[0]?.from_business?.name}
-        onClick={() => {
-          const first = incomingTransfers[0];
-          navigate(
-            first
-              ? `/business/locations?transferRequestId=${first.id}`
-              : '/business/locations'
-          );
-        }}
-      />
-
-      {/* Ready photos have their own cards above (except in setup mode); this banner covers the rest. */}
-      <AiImageCleanupPendingCard
-        pendingCount={aiReady.nonCardPending + (setupMode ? aiReady.cards.length : 0)}
-        onClick={() => {
-          const jobId = aiReady.firstNonCardJobId ?? aiReady.cards[0]?.jobId;
-          if (!jobId) return;
-          navigate(`/business/items/ai-image-cleanup/${jobId}`);
-        }}
-      />
-
-      <AddressAlert />
+      <Typography variant="h5" fontWeight={700} sx={{ mb: 2 }}>
+        {t('business.todo.title')}
+      </Typography>
 
       {aggregatesError ? (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -443,78 +137,76 @@ const BusinessDashboardTodoPage: React.FC = () => {
         </Alert>
       ) : null}
 
-      {quietHomeMode ? (
-        <BusinessDashboardSection
-          title={t(
-            'business.dashboard.sections.catalog',
-            'Catalog & locations'
-          )}
-        >
-          {renderModules(quietCatalogModules)}
-        </BusinessDashboardSection>
-      ) : null}
-
-      {fulfillmentMode ? (
+      {setupMode && verificationStatus ? (
         <>
-          <BusinessDashboardSection
-            title={t(
-              'business.dashboard.sections.ordersAndDelivery',
-              'Orders & delivery'
-            )}
-            subtitle={t(
-              'business.dashboard.sections.ordersPrimaryHint',
-              'Your day-to-day order workflows.'
-            )}
-          >
-            {renderModules([...primaryOrderModules, moreHubModule])}
-          </BusinessDashboardSection>
-          <BusinessDashboardSection
-            title={t(
-              'business.dashboard.sections.catalog',
-              'Catalog & locations'
-            )}
-            subtitle={t(
-              'business.dashboard.sections.catalogPrimaryHint',
-              'Products and where you sell from.'
-            )}
-          >
-            {renderModules([...primaryCatalogModules, catalogMenuHubModule])}
-          </BusinessDashboardSection>
+          <BusinessSetupHome
+            status={verificationStatus}
+            mainInterest={mainInterest}
+            businessId={profile.business.id}
+            hasAnyItem={hasAnyItem}
+            onRefresh={handleSetupRefresh}
+          />
+          {verificationStatus.steps.catalog?.hasApprovedItem ||
+          verificationStatus.steps.catalog?.hasPendingItem ||
+          verificationStatus.steps.catalog?.hasApprovedRental ||
+          verificationStatus.steps.catalog?.hasPendingRental ? (
+            <Box sx={{ mb: 2 }}>
+              <BusinessPreviewStoreCta businessId={profile.business.id} />
+            </Box>
+          ) : null}
         </>
       ) : null}
 
-      {setupMode &&
-      (verificationStatus?.steps.catalog?.hasApprovedItem ||
-        verificationStatus?.steps.catalog?.hasPendingItem ||
-        verificationStatus?.steps.catalog?.hasApprovedRental ||
-        verificationStatus?.steps.catalog?.hasPendingRental) ? (
-        <Box sx={{ mb: 2 }}>
-          <BusinessPreviewStoreCta businessId={profile.business.id} />
-        </Box>
-      ) : null}
-
-      {showOperationalModules ? (
-        <Box sx={{ mb: 2 }}>
-          <ReferralPayoutSnapshot
-            source="business"
-            walletPath="/business/accounts"
-            fetchEnabled={belowFoldReady}
-          />
-        </Box>
-      ) : null}
-
-      <Box sx={{ mb: 2 }}>
-        <LaunchPromoBanner
+      {!setupMode && !verificationLoading && suspended ? (
+        <BusinessVerificationBanner
           status={verificationStatus}
           loading={verificationLoading}
+          refresh={refreshVerification}
         />
-      </Box>
+      ) : null}
 
+      {!setupMode && !ready && !aggregatesError ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+          <CircularProgress size={28} />
+        </Box>
+      ) : null}
 
-      <Box sx={{ mb: 2 }}>
-        <BusinessReferralCodeCard fetchEnabled={belowFoldReady} />
-      </Box>
+      {ready ? (
+        <>
+          <TodoProgressHeader progress={checklist.progress} tipCount={checklist.tips.length} />
 
+          {hasNeedsYou ? (
+            <>
+              <TodoSectionLabel label={t('business.todo.section.needsYou', 'Needs you')} />
+              {checklist.aiReadyOpen ? (
+                <AiReadyCleanupCards
+                  cards={aiReady.cards}
+                  busyId={aiReady.busyId}
+                  failedId={aiReady.failedId}
+                  done={aiReady.done}
+                  onOpen={(card) => navigate(`/business/items/ai-image-cleanup/${card.jobId}`)}
+                  onAccept={(card) => void aiReady.accept(card.id)}
+                  onReject={(card) => void aiReady.reject(card.id)}
+                />
+              ) : null}
+              {checklist.rows.map((row) => (
+                <TodoRow key={row.kind} row={row} />
+              ))}
+            </>
+          ) : null}
+
+          {checklist.tips.length > 0 ? (
+            <>
+              <TodoSectionLabel label={t('business.todo.section.tips', 'Tips')} />
+              {checklist.tips.map((tip) => (
+                <TodoTip key={tip.id} tip={tip} />
+              ))}
+            </>
+          ) : null}
+
+          {checklist.allDone ? <TodoEmptyState onGoHome={() => navigate('/dashboard')} /> : null}
+        </>
+      ) : null}
     </Container>
   );
 };
