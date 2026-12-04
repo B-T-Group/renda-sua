@@ -160,6 +160,9 @@ export function homeOrderCtaKey(order: HomeOrder): string {
   const base = 'business.home.orders.cta';
   if (isCashReconciliationOrder(order)) return `${base}.reconcileCash`;
   const { primaryActionId } = phaseOf(order);
+  // Ready pickup: the order page's primary action is Pickup follow-up (remind / no-show).
+  const pickup = order.fulfillment_method === 'pickup' || order.payment_timing === 'pay_at_pickup';
+  if (order.current_status === 'ready_for_pickup' && pickup) return 'orderActions.pickupFollowUp';
   switch (primaryActionId) {
     case 'confirm':
       // The web Home opens the order, where Accept runs its confirm dialogs.

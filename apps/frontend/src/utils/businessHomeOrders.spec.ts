@@ -146,6 +146,7 @@ describe('homeOrderCtaKey', () => {
     expect(homeOrderCtaKey(order({ current_status: 'pending' }))).toBe('business.home.orders.cta.reviewAccept');
     expect(homeOrderCtaKey(order({ current_status: 'preparing' }))).toBe('business.home.orders.cta.markReady');
     expect(homeOrderCtaKey(order({ current_status: 'refund_requested' }))).toBe('business.home.orders.cta.manageRefund');
+    expect(homeOrderCtaKey(order({ current_status: 'ready_for_pickup', fulfillment_method: 'pickup' }))).toBe('orderActions.pickupFollowUp');
     expect(
       homeOrderCtaKey(order({ current_status: 'delivered', reconciliation_status: 'pending_manual_reconciliation' }))
     ).toBe('business.home.orders.cta.reconcileCash');
