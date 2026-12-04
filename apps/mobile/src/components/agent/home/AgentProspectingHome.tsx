@@ -10,7 +10,7 @@ import { useAgentPayBoard } from '../../../hooks/useAgentPayBoard';
 import { useUserCurrency } from '../../../hooks/useUserCurrency';
 import { useStore } from '../../../stores/RootStore';
 import { ListCardSkeleton } from '../../common/DashboardSkeleton';
-import { formatCurrency } from '../../../utils/formatters';
+import { earnMoney } from '../../../utils/agentHomeMode';
 import {
   businessReferralPayoutSchedule,
   payoutCountryCode,
@@ -61,7 +61,7 @@ export function AgentProspectingHome({
   const code = referred.agentCode ?? agentCode;
   const totals = referralEarnings(pay.board?.summary);
   const currency = totals.currency ?? schedule.currency;
-  const money = (n: number) => formatCurrency(n, currency, i18n.language);
+  const money = (n: number) => earnMoney(n, currency, i18n.language);
   const rows = useMemo(
     () =>
       prospectBusinessRows(

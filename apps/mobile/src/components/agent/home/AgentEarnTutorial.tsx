@@ -5,7 +5,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { formatCurrency } from '../../../utils/formatters';
+import { earnMoney } from '../../../utils/agentHomeMode';
 import type { BusinessReferralPayoutSchedule } from '../../../utils/businessReferralPayoutSchedule';
 import type { AgentTutorialTrack } from '../../../utils/agentHomeMode';
 
@@ -186,7 +186,7 @@ function cardCopy(
   t: T,
   language: string
 ): { title: string; body: string } {
-  const money = (n: number) => formatCurrency(n, schedule.currency, language);
+  const money = (n: number) => earnMoney(n, schedule.currency, language);
   if (card === 'start') {
     const hasMin = schedule.catalog10MinSaleTotal > 0;
     return {
@@ -221,8 +221,7 @@ function CardPanel({
 }) {
   const { t, i18n } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
-  const money = (n: number) =>
-    formatCurrency(n, schedule.currency, i18n.language);
+  const money = (n: number) => earnMoney(n, schedule.currency, i18n.language);
   const xaf = schedule.currency === 'XAF';
   const box = {
     backgroundColor: colors.surface,

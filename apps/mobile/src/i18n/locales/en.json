@@ -5184,7 +5184,11 @@
         "switchChange": "Change what I do",
         "tabDeliveries": "Deliveries",
         "tabBusinesses": "Businesses",
-        "earnedSoFar": "Earned so far"
+        "earnedSoFar": "Earned so far",
+        "title": "Home",
+        "seeAllAvailable": "See all {{count}} available",
+        "seeAllActive": "See all {{count}} active",
+        "checkBackSoon": "Pull down to refresh."
       },
       "prospect": {
         "codeTitle": "Your referral code",

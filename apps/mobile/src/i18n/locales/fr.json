@@ -5150,7 +5150,11 @@
         "switchChange": "Changer mon activité",
         "tabDeliveries": "Livraisons",
         "tabBusinesses": "Commerces",
-        "earnedSoFar": "Gagné jusqu’ici"
+        "earnedSoFar": "Gagné jusqu’ici",
+        "title": "Accueil",
+        "seeAllAvailable": "Tout voir ({{count}} disponibles)",
+        "seeAllActive": "Tout voir ({{count}} en cours)",
+        "checkBackSoon": "Tirez vers le bas pour actualiser."
       },
       "prospect": {
         "codeTitle": "Votre code de parrainage",

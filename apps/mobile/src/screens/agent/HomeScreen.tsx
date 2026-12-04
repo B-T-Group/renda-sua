@@ -61,7 +61,6 @@ import { DesignatedHomeOffersSection } from '../../components/dedicated/Designat
 import { useActionsNeeded } from '../../hooks/useActionsNeeded';
 import type { AppNavScreen } from '../../navigation/AppNavigator';
 import { useNotifications } from '../../hooks/useNotifications';
-import { formatCurrency } from '../../utils/formatters';
 import { useAgentFocus } from '../../hooks/useAgentFocus';
 import { useMobilePaymentPhones } from '../../hooks/useMobilePaymentPhones';
 import { mobilePaymentPhonesApi } from '../../services/mobilePaymentPhonesApi';
@@ -91,6 +90,7 @@ import {
   tutorialTracksFor,
   type AgentBothTab,
   type AgentTutorialTrack,
+  earnMoney,
 } from '../../utils/agentHomeMode';
 import { markTutorialSeen, unseenTutorialTracks } from '../../utils/agentTutorialSeen';
 import type { AgentFocus } from '../../types/agentFocus';
@@ -705,7 +705,7 @@ export default function HomeScreen() {
         >
           <View style={styles.header}>
             <Text variant="titleLarge" style={[styles.pageTitle, { color: colors.text.primary, flex: 1 }]}>
-              {t('nav.home', 'Home')}
+              {t('agent.earnHome.home.title', 'Home')}
             </Text>
             <NotificationBellButton
               unreadCount={notifUnreadCount}
@@ -744,7 +744,7 @@ export default function HomeScreen() {
                 {t('agent.earnHome.home.earnedSoFar', 'Earned so far')}
               </Text>
               <Text variant="titleLarge" style={{ color: colors.cta.main, fontWeight: '700' }}>
-                {formatCurrency(payBoard?.summary?.earnedAmount ?? 0, payBoard?.summary?.currency ?? displayCurrency, i18n.language)}
+                {earnMoney(payBoard?.summary?.earnedAmount ?? 0, payBoard?.summary?.currency ?? displayCurrency, i18n.language)}
               </Text>
             </Pressable>
             <SegmentedButtons
@@ -826,7 +826,7 @@ export default function HomeScreen() {
             <View style={[styles.section, { paddingHorizontal: spacing.md, marginTop: spacing.sm }]}>
               <View style={styles.sectionHeader}>
                 <Text variant="titleMedium" style={[styles.sectionTitle, { color: colors.text.primary }]}>
-                  {t('agent.activeOrders', 'Active Orders')}
+                  {t('agent.earnHome.home.activeOrders', 'Your active deliveries')}
                 </Text>
                 <View style={[styles.countBadge, { backgroundColor: colors.primaryTint, borderRadius: borderRadius.full }]}>
                   <Text variant="labelSmall" style={{ color: colors.primary.main, fontWeight: '700' }}>
@@ -857,7 +857,7 @@ export default function HomeScreen() {
                 ]}
               >
                 <Text variant="labelMedium" style={[styles.viewAllText, { color: colors.primary.main }]}>
-                  {t('agent.home.viewAllActive', 'View all {{count}} active', { count: activeOrders.length })}
+                  {t('agent.earnHome.home.seeAllActive', 'See all {{count}} active', { count: activeOrders.length })}
                 </Text>
                 <MaterialCommunityIcons name="arrow-right" size={16} color={colors.primary.main} />
               </Pressable>
@@ -868,7 +868,7 @@ export default function HomeScreen() {
         <View style={[styles.section, { paddingHorizontal: spacing.md }]}>
           <View style={styles.sectionHeader}>
             <Text variant="titleMedium" style={[styles.sectionTitle, { color: colors.text.primary }]}>
-              {t('agent.openOrders.available', 'Available Deliveries')}
+              {t('agent.earnHome.home.available', 'Available deliveries')}
             </Text>
             {openOrders.length > 0 && (
               <View style={[styles.countBadge, { backgroundColor: colors.primaryTint, borderRadius: borderRadius.full }]}>
@@ -914,7 +914,7 @@ export default function HomeScreen() {
               {t('agent.openOrders.noOrdersFound', 'No orders available right now')}
             </Text>
             <Text variant="bodySmall" style={[styles.emptySubtext, { color: colors.text.disabled }]}>
-              {t('agent.home.checkBackSoon', 'Pull to refresh or check the Available tab')}
+              {t('agent.earnHome.home.checkBackSoon', 'Pull down to refresh.')}
             </Text>
           </View>
         ) : (
@@ -939,7 +939,7 @@ export default function HomeScreen() {
                 ]}
               >
                 <Text variant="labelMedium" style={[styles.viewAllText, { color: colors.primary.main }]}>
-                  {t('agent.home.viewAllAvailable', 'View all {{count}} available', { count: openOrders.length })}
+                  {t('agent.earnHome.home.seeAllAvailable', 'See all {{count}} available', { count: openOrders.length })}
                 </Text>
                 <MaterialCommunityIcons name="arrow-right" size={16} color={colors.primary.main} />
               </Pressable>

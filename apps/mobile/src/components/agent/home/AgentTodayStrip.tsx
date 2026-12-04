@@ -4,7 +4,7 @@ import { Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { SkeletonBone } from '../../common/SkeletonBone';
-import { formatCurrency } from '../../../utils/formatters';
+import { earnMoney } from '../../../utils/agentHomeMode';
 
 type Props = {
   earned: number | null;
@@ -75,7 +75,7 @@ export function AgentTodayStrip({
     >
       {cell(
         t('agent.earnHome.home.todayEarned', 'Today · Earned'),
-        formatCurrency(earned ?? 0, currency, i18n.language),
+        earnMoney(earned ?? 0, currency, i18n.language),
         colors.cta.main,
         1.5
       )}
