@@ -34,6 +34,7 @@ import {
 } from '../common/utils/mask-name.util';
 import { Configuration } from '../config/configuration';
 import { AgentReferralsService } from '../agents/agent-referrals.service';
+import { explicitFocusConfirmedAt } from '../agents/agent-focus.util';
 import {
   BusinessReferralsService,
   ResolvedBusinessReferral,
@@ -1556,6 +1557,7 @@ export class UsersController {
         body.agent_focus === 'both'
           ? body.agent_focus
           : 'both';
+      const focusConfirmedAt = explicitFocusConfirmedAt(body.agent_focus);
       const agentReferral =
         await this.businessReferralsService.resolveBusinessReferralCode(
           body.referral_agent_code,
@@ -1576,6 +1578,7 @@ export class UsersController {
           $userId: uuid!
           $vt: vehicle_types_enum!
           $focus: agent_focus_enum!
+          $focusConfirmedAt: timestamptz
           $agentId: uuid!
           $referralCode: String!
         ) {
@@ -1583,6 +1586,7 @@ export class UsersController {
             user_id: $userId
             vehicle_type_id: $vt
             focus: $focus
+            focus_confirmed_at: $focusConfirmedAt
             referred_by_agent_id: $agentId
             referral_code_used: $referralCode
           }) {
@@ -1590,6 +1594,7 @@ export class UsersController {
             user_id
             vehicle_type_id
             focus
+            focus_confirmed_at
             created_at
             updated_at
           }
@@ -1601,6 +1606,7 @@ export class UsersController {
           $userId: uuid!
           $vt: vehicle_types_enum!
           $focus: agent_focus_enum!
+          $focusConfirmedAt: timestamptz
           $referrerBusinessId: uuid!
           $referralCode: String!
         ) {
@@ -1608,6 +1614,7 @@ export class UsersController {
             user_id: $userId
             vehicle_type_id: $vt
             focus: $focus
+            focus_confirmed_at: $focusConfirmedAt
             referred_by_business_id: $referrerBusinessId
             referral_code_used: $referralCode
           }) {
@@ -1615,6 +1622,7 @@ export class UsersController {
             user_id
             vehicle_type_id
             focus
+            focus_confirmed_at
             created_at
             updated_at
           }
@@ -1625,16 +1633,19 @@ export class UsersController {
           $userId: uuid!
           $vt: vehicle_types_enum!
           $focus: agent_focus_enum!
+          $focusConfirmedAt: timestamptz
         ) {
           insert_agents_one(object: {
             user_id: $userId
             vehicle_type_id: $vt
             focus: $focus
+            focus_confirmed_at: $focusConfirmedAt
           }) {
             id
             user_id
             vehicle_type_id
             focus
+            focus_confirmed_at
             created_at
             updated_at
           }
@@ -1645,6 +1656,7 @@ export class UsersController {
               userId: uid,
               vt,
               focus,
+              focusConfirmedAt,
               agentId: referralFields.agent_referral_agent_id,
               referralCode: referralFields.agent_referral_code_used,
             }
@@ -1653,10 +1665,11 @@ export class UsersController {
                 userId: uid,
                 vt,
                 focus,
+                focusConfirmedAt,
                 referrerBusinessId: referralFields.agent_referral_business_id,
                 referralCode: referralFields.agent_referral_code_used,
               }
-            : { userId: uid, vt, focus }
+            : { userId: uid, vt, focus, focusConfirmedAt }
       );
       if (source) {
         await this.seedAddressOrRollbackPersona(

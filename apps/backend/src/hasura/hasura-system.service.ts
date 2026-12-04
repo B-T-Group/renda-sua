@@ -615,22 +615,31 @@ export class HasuraSystemService {
     agentId: string,
     focus: string,
     goOffline?: boolean
-  ): Promise<{ id: string; focus: string; is_available: boolean } | null> {
+  ): Promise<{
+    id: string;
+    focus: string;
+    is_available: boolean;
+    focus_confirmed_at: string | null;
+  } | null> {
     const mutation = `
       mutation UpdateAgentFocus($id: uuid!, $set: agents_set_input!) {
         update_agents_by_pk(pk_columns: { id: $id }, _set: $set) {
           id
           focus
           is_available
+          focus_confirmed_at
         }
       }
     `;
-    const set = goOffline ? { focus, is_available: false } : { focus };
+    // Any explicit pick counts as answering "How do you want to earn?".
+    const confirmed = { focus, focus_confirmed_at: new Date().toISOString() };
+    const set = goOffline ? { ...confirmed, is_available: false } : confirmed;
     const result = await this.executeMutation<{
       update_agents_by_pk: {
         id: string;
         focus: string;
         is_available: boolean;
+        focus_confirmed_at: string | null;
       } | null;
     }>(mutation, { id: agentId, set });
     return result.update_agents_by_pk;
@@ -1052,6 +1061,12 @@ export class HasuraSystemService {
         'vehicle_type_id: $vehicle_type_id',
         'focus: $agent_focus',
       ];
+      if (params.agent_focus) {
+        // The signup form asked; don't ask again on first Home.
+        varDecls.push('$agent_focus_confirmed_at: timestamptz!');
+        vars.agent_focus_confirmed_at = new Date().toISOString();
+        agentDataFields.push('focus_confirmed_at: $agent_focus_confirmed_at');
+      }
       if (params.agent_referral_agent_id && params.agent_referral_code_used) {
         varDecls.push('$agent_referred_by_agent_id: uuid!');
         varDecls.push('$agent_referral_code_used: String!');
@@ -1076,7 +1091,7 @@ export class HasuraSystemService {
       }
       objectFields.push(`agent: { data: { ${agentDataFields.join(', ')} } }`);
       returnSel.push(
-        'agent { id user_id vehicle_type_id focus is_verified created_at updated_at }'
+        'agent { id user_id vehicle_type_id focus focus_confirmed_at is_verified created_at updated_at }'
       );
     }
     if (personas.includes('business')) {

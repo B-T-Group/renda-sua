@@ -38,6 +38,7 @@ export const GET_USER_BY_ID_WITH_RELATIONS = gql`
         is_available
         agent_code
         focus
+        focus_confirmed_at
         location_tracking_consent_ios
         location_tracking_consent_android
         location_tracking_consent_web
