@@ -2,6 +2,7 @@ import {
   AddAPhotoOutlined,
   AssignmentOutlined,
   AutoAwesome,
+  ChevronLeft,
   ChevronRight,
   ErrorOutline,
   Inventory2Outlined,
@@ -10,11 +11,25 @@ import {
   SyncAlt,
   VerifiedUserOutlined,
 } from '@mui/icons-material';
-import { Box, Button, Card, CardActionArea, Skeleton, Stack, Typography } from '@mui/material';
+import { Box, Button, Card, CardActionArea, IconButton, Skeleton, Stack, Typography } from '@mui/material';
 import type { TFunction } from 'i18next';
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BusinessOrder } from '../../../hooks/useBusinessOrders';
+import {
+  HOME_NEEDS_YOU_LIMIT,
+  HOME_NEEDS_YOU_LIMIT_WIDE,
+  clockLabel,
+  homeOrderCardFacts,
+  homeOrderCtaKey,
+  homeOrderStatusCopy,
+  homeOrderTypeKey,
+  isCashReconciliationOrder,
+  splitHomeOrders,
+  waitingDuration,
+  waitingSinceLabel,
+  type HomeOrder,
+} from '../../../utils/businessHomeOrders';
 import { earnMoney } from '../../../utils/agentHomeMode';
 import type { BusinessAttentionItem, BusinessHomeTrack } from '../../../utils/businessHomeMode';
 import { orderToPhaseInput, resolveOrderPhase, type OrderPhaseSource } from '../../../utils/orderPhase';
@@ -55,23 +70,279 @@ function BlockIcon({ icon, tone = 'primary' }: { icon: React.ReactNode; tone?: '
 
 const cardSx = { borderRadius: 3, mb: 1.5 } as const;
 
-/** Block 1 (sell): orders that need the business, newest first. */
+function OrderSectionLabel({ label, first = false }: { label: string; first?: boolean }) {
+  return (
+    <Typography
+      variant="caption"
+      component="div"
+      color="text.secondary"
+      sx={{ fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase', mt: first ? 0 : 1.5, mb: 0.25 }}
+    >
+      {label}
+    </Typography>
+  );
+}
+
+function HomeOrderRow({
+  order,
+  last,
+  onOpenOrder,
+}: {
+  order: HomeOrder;
+  last: boolean;
+  onOpenOrder: (order: HomeOrder) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const status = homeOrderStatusCopy(order, waitingSinceLabel(order.created_at, i18n.language));
+  const amount = earnMoney(order.total_amount ?? 0, order.currency || 'XAF', i18n.language);
+  return (
+    <Stack
+      direction="row"
+      spacing={1.5}
+      alignItems="center"
+      data-testid={`home-order-row-${order.id}`}
+      sx={{ borderBottom: last ? 0 : 1, borderColor: 'divider' }}
+    >
+      <CardActionArea
+        data-testid={`home-order-open-${order.id}`}
+        onClick={() => onOpenOrder(order)}
+        sx={{ flex: 1, minWidth: 0, borderRadius: 1, py: 1.25 }}
+      >
+        <Typography variant="subtitle2" fontWeight={700}>
+          {t('business.home.orders.rowTitle', {
+            number: order.order_number,
+            type: t(homeOrderTypeKey(order)),
+          })}
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {[t(status.key, status.options), amount].join(' · ')}
+        </Typography>
+      </CardActionArea>
+    </Stack>
+  );
+}
+
+function NeedsYouOrderCard({
+  order,
+  wide,
+  onOpenOrder,
+}: {
+  order: HomeOrder;
+  wide: boolean;
+  onOpenOrder: (order: HomeOrder) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const facts = homeOrderCardFacts(order);
+  const amount = earnMoney(order.total_amount ?? 0, order.currency || 'XAF', i18n.language);
+  const waiting =
+    order.current_status === 'pending' || isCashReconciliationOrder(order) || facts.dueAt == null
+      ? t('business.home.orders.card.waiting', { duration: waitingDuration(order.created_at, i18n.language) })
+      : null;
+  const due = facts.dueAt ? t('business.home.orders.card.dueBy', { time: clockLabel(facts.dueAt, i18n.language) }) : null;
+  const status = homeOrderStatusCopy(order, waitingSinceLabel(order.created_at, i18n.language));
+  const where = [t(homeOrderTypeKey(order)), facts.area].filter(Boolean).join(' · ');
+  const itemName = facts.itemName || t('business.home.orders.card.itemFallback');
+  return (
+    <Card
+      variant="outlined"
+      data-testid={`home-needs-card-${order.id}`}
+      sx={{
+        borderRadius: 3,
+        width: wide ? 'auto' : { xs: '86%', sm: 360 },
+        flex: wide ? undefined : '0 0 auto',
+        scrollSnapAlign: 'start',
+        display: 'flex',
+        flexDirection: 'column',
+        minWidth: 0,
+      }}
+    >
+      <CardActionArea
+        data-testid={`home-order-open-${order.id}`}
+        onClick={() => onOpenOrder(order)}
+        sx={{ p: 1.75, flex: 1, alignItems: 'flex-start', display: 'block' }}
+      >
+        <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+          <Typography variant="caption" color="text.secondary" fontWeight={700} noWrap>
+            {t('business.home.orders.card.number', { number: order.order_number })}
+          </Typography>
+          <Typography variant="caption" fontWeight={700} noWrap sx={{ color: 'warning.dark' }}>
+            {waiting ?? t(status.key, status.options)}
+          </Typography>
+        </Stack>
+        <Stack direction="row" spacing={1.5} sx={{ mt: 1.25 }}>
+          {facts.imageUrl ? (
+            <Box
+              component="img"
+              src={facts.imageUrl}
+              alt=""
+              data-testid={`home-needs-image-${order.id}`}
+              sx={{ width: 72, height: 72, borderRadius: 2, objectFit: 'cover', flexShrink: 0, bgcolor: 'action.hover' }}
+            />
+          ) : (
+            <Box
+              data-testid={`home-needs-image-${order.id}`}
+              sx={{ width: 72, height: 72, borderRadius: 2, flexShrink: 0, bgcolor: 'action.hover', display: 'grid', placeItems: 'center' }}
+            >
+              <Inventory2Outlined color="disabled" />
+            </Box>
+          )}
+          <Box sx={{ minWidth: 0, flex: 1 }}>
+            <Typography variant="subtitle1" fontWeight={700} sx={{ lineHeight: 1.25 }} noWrap>
+              {itemName}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" noWrap>
+              {[
+                t('business.home.orders.card.qty', { count: facts.quantity }),
+                facts.moreItems > 0 ? t('business.home.orders.card.moreItems', { count: facts.moreItems }) : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Typography>
+            <Typography variant="subtitle1" fontWeight={800} sx={{ mt: 0.25 }}>
+              {amount}
+            </Typography>
+          </Box>
+        </Stack>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ mt: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+        >
+          {[where, due].filter(Boolean).join(' · ')}
+        </Typography>
+        {facts.note ? (
+          <Typography
+            variant="body2"
+            data-testid={`home-needs-note-${order.id}`}
+            sx={{ mt: 0.75, fontStyle: 'italic', color: 'text.secondary', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+          >
+            “{facts.note}”
+          </Typography>
+        ) : null}
+      </CardActionArea>
+      <Box sx={{ px: 1.75, pb: 1.75 }}>
+        <Button
+          fullWidth
+          variant="contained"
+          disableElevation
+          data-testid={`home-order-cta-${order.id}`}
+          onClick={() => onOpenOrder(order)}
+          sx={{ borderRadius: 2, fontWeight: 700, textTransform: 'none', minHeight: 40 }}
+        >
+          {t(homeOrderCtaKey(order))}
+        </Button>
+      </Box>
+    </Card>
+  );
+}
+
+/** Swipeable (scroll-snap) row with arrows below md; a two-column grid from md. */
+function NeedsYouCards({
+  orders,
+  wide,
+  onOpenOrder,
+}: {
+  orders: HomeOrder[];
+  wide: boolean;
+  onOpenOrder: (order: HomeOrder) => void;
+}) {
+  const { t } = useTranslation();
+  const scroller = useRef<HTMLDivElement | null>(null);
+  const [index, setIndex] = useState(0);
+
+  const syncIndex = () => {
+    const el = scroller.current;
+    const first = el?.firstElementChild as HTMLElement | null;
+    if (!el || !first) return;
+    const step = first.getBoundingClientRect().width + 12;
+    setIndex(Math.min(orders.length - 1, Math.max(0, Math.round(el.scrollLeft / step))));
+  };
+  const go = (dir: -1 | 1) => {
+    const el = scroller.current;
+    const first = el?.firstElementChild as HTMLElement | null;
+    if (!el || !first) return;
+    el.scrollBy({ left: dir * (first.getBoundingClientRect().width + 12), behavior: 'smooth' });
+  };
+
+  return (
+    <Box data-testid="home-needs-carousel">
+      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 0.75 }}>
+        <OrderSectionLabel first label={t('business.home.orders.needsYouLabel')} />
+        {!wide && orders.length > 1 ? (
+          <Stack direction="row" alignItems="center" spacing={0.5}>
+            <Typography variant="caption" color="text.secondary" fontWeight={700} data-testid="home-needs-indicator">
+              {t('business.home.orders.card.indicator', { current: index + 1, total: orders.length })}
+            </Typography>
+            <IconButton size="small" aria-label={t('business.home.orders.card.previous')} data-testid="home-needs-prev" disabled={index === 0} onClick={() => go(-1)}>
+              <ChevronLeft fontSize="small" />
+            </IconButton>
+            <IconButton size="small" aria-label={t('business.home.orders.card.next')} data-testid="home-needs-next" disabled={index >= orders.length - 1} onClick={() => go(1)}>
+              <ChevronRight fontSize="small" />
+            </IconButton>
+          </Stack>
+        ) : null}
+      </Stack>
+      <Box
+        ref={scroller}
+        onScroll={wide ? undefined : syncIndex}
+        data-testid={wide ? 'home-needs-grid' : 'home-needs-row'}
+        sx={
+          wide
+            ? { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.5 }
+            : {
+                display: 'flex',
+                gap: 1.5,
+                overflowX: 'auto',
+                scrollSnapType: 'x mandatory',
+                scrollbarWidth: 'none',
+                '&::-webkit-scrollbar': { display: 'none' },
+                pb: 0.5,
+              }
+        }
+      >
+        {orders.map((order) => (
+          <NeedsYouOrderCard key={order.id} order={order} wide={wide} onOpenOrder={onOpenOrder} />
+        ))}
+      </Box>
+    </Box>
+  );
+}
+
+/**
+ * Block 1 (sell): "Needs you" as order cards (a scrolling row, or a grid when
+ * wide), oldest first, then a compact read-only "In progress" list.
+ */
 export function BusinessOrdersBlock({
   orders,
   loading,
+  wide = false,
   onHandleOrders,
   onOpenOrder,
 }: {
-  orders: BusinessOrder[];
+  orders: HomeOrder[];
   loading: boolean;
+  wide?: boolean;
   onHandleOrders: () => void;
-  onOpenOrder: (order: BusinessOrder) => void;
+  onOpenOrder: (order: HomeOrder) => void;
 }) {
-  const { t, i18n } = useTranslation();
-  const needing = useMemo(() => ordersNeedingAction(orders), [orders]);
-  const newest = needing[0] ?? orders[0] ?? null;
+  const { t } = useTranslation();
+  const split = useMemo(
+    () => splitHomeOrders(orders, wide ? HOME_NEEDS_YOU_LIMIT_WIDE : HOME_NEEDS_YOU_LIMIT),
+    [orders, wide]
+  );
 
-  if (!loading && orders.length === 0) {
+  if (loading) {
+    return (
+      <Card variant="outlined" data-testid="home-orders-loading" sx={cardSx}>
+        <Box sx={{ p: 2 }}>
+          <Skeleton width={90} />
+          <Skeleton variant="rounded" height={120} sx={{ mt: 1.5 }} />
+        </Box>
+      </Card>
+    );
+  }
+
+  if (split.total === 0) {
     return (
       <Card variant="outlined" data-testid="home-orders-empty" sx={{ ...cardSx, borderStyle: 'dashed', bgcolor: 'action.hover' }}>
         <Stack direction="row" spacing={1.5} alignItems="center" sx={{ p: 2 }}>
@@ -89,72 +360,32 @@ export function BusinessOrdersBlock({
     );
   }
 
-  const phase = newest ? phaseOf(newest) : null;
   return (
-    <Card variant="outlined" data-testid="home-orders-block" sx={{ ...cardSx, borderWidth: 2, borderColor: 'primary.main' }}>
-      <Box sx={{ p: 2 }}>
-        <Stack direction="row" spacing={1.5} alignItems="center">
-          <BlockIcon icon={<AssignmentOutlined />} />
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant="h6" fontWeight={700}>
-              {t('business.home.orders.title')}
-            </Typography>
-            {loading ? (
-              <Skeleton width={140} />
-            ) : (
-              <Typography variant="body2" color="text.secondary">
-                {needing.length > 0 ? (
-                  <>
-                    <Box component="span" sx={{ color: 'warning.dark', fontWeight: 700 }}>
-                      {needing.length}
-                    </Box>{' '}
-                    {t('business.home.orders.needYou', { count: needing.length })}
-                  </>
-                ) : (
-                  t('business.home.orders.activeNone', { count: orders.length })
-                )}
-              </Typography>
-            )}
-          </Box>
-          {!loading ? (
-            <Typography sx={{ fontSize: 36, fontWeight: 800, lineHeight: 1, color: 'primary.main' }}>
-              {needing.length}
-            </Typography>
-          ) : null}
-        </Stack>
-        {loading ? (
-          <Skeleton variant="rounded" height={56} sx={{ mt: 1.5 }} />
-        ) : newest && phase ? (
-          <CardActionArea
-            data-testid="home-orders-newest"
-            onClick={() => onOpenOrder(newest)}
-            sx={{ mt: 1.5, p: 1.5, borderRadius: 2, bgcolor: 'background.default', display: 'flex', gap: 1 }}
-          >
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography variant="caption" color="text.secondary" noWrap component="div">
-                {t('business.home.orders.newest', { number: newest.order_number })}
-              </Typography>
-              <Typography variant="subtitle2" fontWeight={700} noWrap>
-                {[t(phase.labelKey), earnMoney(newest.total_amount ?? 0, newest.currency || 'XAF', i18n.language)].join(' · ')}
-              </Typography>
-            </Box>
-            <ChevronRight color="action" />
-          </CardActionArea>
-        ) : null}
+    <Box data-testid="home-orders-block" sx={{ mb: 1.5 }}>
+      {split.shownNeedsYou.length > 0 ? (
+        <Box data-testid="home-orders-needs-you">
+          <NeedsYouCards orders={split.shownNeedsYou} wide={wide} onOpenOrder={onOpenOrder} />
+        </Box>
+      ) : null}
+      {split.shownInProgress.length > 0 ? (
+        <Card variant="outlined" data-testid="home-orders-in-progress" sx={{ borderRadius: 3, mt: 1.5, px: 2, py: 1 }}>
+          <OrderSectionLabel first label={t('business.home.orders.inProgressLabel')} />
+          {split.shownInProgress.map((order, i) => (
+            <HomeOrderRow key={order.id} order={order} last={i === split.shownInProgress.length - 1} onOpenOrder={onOpenOrder} />
+          ))}
+        </Card>
+      ) : null}
+      <Box sx={{ textAlign: 'center', mt: 0.5 }}>
         <Button
-          fullWidth
-          variant="contained"
-          size="large"
           data-testid="home-orders-handle"
           onClick={onHandleOrders}
-          sx={{ mt: 1.5, py: 1.25, fontWeight: 700, borderRadius: 2 }}
+          endIcon={<ChevronRight />}
+          sx={{ fontWeight: 700, textTransform: 'none' }}
         >
-          {needing.length > 0
-            ? t('business.home.orders.handleCount', { count: needing.length })
-            : t('business.home.orders.seeAll')}
+          {t('business.home.orders.seeAllCount', { count: split.total })}
         </Button>
       </Box>
-    </Card>
+    </Box>
   );
 }
 

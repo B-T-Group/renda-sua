@@ -1,8 +1,10 @@
+import { ChevronRight } from '@mui/icons-material';
 import {
   Badge,
   Box,
   Button,
   Card,
+  CardActionArea,
   CardActions,
   CardContent,
   Skeleton,
@@ -49,6 +51,7 @@ export interface BusinessDashboardModule {
 export interface BusinessDashboardModuleCardProps {
   module: BusinessDashboardModule;
   isLoading: boolean;
+  /** Compact full-width row used on Home (left accent, icon, title, badge, Manage ›). */
   fullWidth?: boolean;
 }
 
@@ -60,17 +63,71 @@ const BusinessDashboardModuleCard: React.FC<BusinessDashboardModuleCardProps> = 
   const { t } = useTranslation();
   const navigate = useNavigate();
 
+  if (fullWidth) {
+    return (
+      <Card
+        elevation={0}
+        data-testid="module-card-compact"
+        sx={{
+          width: '100%',
+          border: 1,
+          borderColor: 'divider',
+          borderLeft: 4,
+          borderLeftColor: card.color,
+          borderRadius: 3,
+          mb: 1.5,
+        }}
+      >
+        <CardActionArea
+          disabled={isLoading}
+          onClick={() => navigate(card.path)}
+          sx={{ p: 2, display: 'block' }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
+            <Box aria-hidden sx={{ color: card.color, display: 'flex', '& svg': { fontSize: 36 } }}>
+              {card.icon}
+            </Box>
+            <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+              <Typography variant="subtitle1" component="h2" fontWeight={700}>
+                {card.title}
+              </Typography>
+              {card.showBadge && card.count != null && card.count > 0 ? (
+                <Badge badgeContent={card.count} color="error" sx={{ ml: 1.5 }} />
+              ) : null}
+            </Box>
+          </Box>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            {card.description}
+          </Typography>
+          <Box
+            sx={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              alignItems: 'center',
+              mt: 0.5,
+              color: 'primary.main',
+              fontWeight: 600,
+            }}
+          >
+            <Typography variant="button" component="span" sx={{ textTransform: 'none' }}>
+              {t('common.manage')}
+            </Typography>
+            <ChevronRight fontSize="small" />
+          </Box>
+        </CardActionArea>
+      </Card>
+    );
+  }
+
   return (
     <Card
       elevation={0}
       sx={{
-        width: fullWidth
-          ? '100%'
-          : {
-              xs: '100%',
-              sm: 'calc(50% - 12px)',
-              md: 'calc(33.333% - 16px)',
-            },
+        width: {
+          xs: '100%',
+          sm: 'calc(50% - 12px)',
+          md: 'calc(33.333% - 16px)',
+        },
         display: 'flex',
         flexDirection: 'column',
         border: 1,

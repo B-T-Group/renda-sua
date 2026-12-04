@@ -36,7 +36,6 @@ import {
   BusinessHomeTabSkeleton,
   BusinessOrdersBlock,
   BusinessTodayBlock,
-  ordersNeedingAction,
 } from '../../components/business/home/BusinessHomeBlocks';
 import { BusinessModuleCard } from '../../components/business/BusinessModuleCard';
 import { BusinessReelsPerformanceCta } from '../../components/business/BusinessReelsPerformanceCta';
@@ -48,6 +47,9 @@ import {
   BusinessHomeStatusRow,
   BusinessHomeTodoCard,
 } from '../../components/business/home/BusinessHomeExtras';
+import { useHomeLayout } from '../../hooks/useHomeLayout';
+import { splitTwoColumns } from '../../utils/tabletLayout';
+import { splitHomeOrders } from '../../utils/businessHomeOrders';
 import type { BusinessFocus } from '../../types/businessFocus';
 import {
   businessAttentionItems,
@@ -111,11 +113,13 @@ export function BusinessDashboardView(props: Props) {
     aggregates,
     aggregatesLoading,
     aiReady,
-    activeOrders,
+    homeOrders,
     onOpenActiveOrder,
     onActiveOrderCta,
     activeOrderCtaOrder,
     activeOrderCtaRequestId,
+    activeOrderCtaActionId,
+    onActiveOrderDecline,
     onActiveOrderCtaSuccess,
     onStartFirstItem,
     onStartFirstRental,
@@ -230,7 +234,9 @@ export function BusinessDashboardView(props: Props) {
   const preselected = preselectBusinessFocus(mainInterest, aggregates);
 
   // —— Block data ——
-  const needAction = useMemo(() => ordersNeedingAction(activeOrders), [activeOrders]);
+  const layout = useHomeLayout();
+  const wide = layout !== 'phone';
+  const needActionCount = useMemo(() => splitHomeOrders(homeOrders).needsYou.length, [homeOrders]);
   const ordersLoading = initialLoading;
   const stepsLeft = setupStepsLeft(verificationStatus);
   const attentionFor = (track: BusinessHomeTrack) =>
@@ -298,33 +304,48 @@ export function BusinessDashboardView(props: Props) {
 
   const firstLoad = initialLoading && !error;
 
+  const sellEmpty = isTrackEmpty('sell', aggregates);
+  const sellSkeleton = <BusinessHomeTabSkeleton testID="home-sell-loading" />;
+  const sellHero = sellEmpty ? <BusinessFirstListingHero track="sell" onPress={onStartFirstItem} /> : null;
+  const ordersNode = (
+    <BusinessOrdersBlock
+      orders={homeOrders}
+      loading={ordersLoading}
+      onHandleOrders={() => navigation.navigate('BusinessOrders')}
+      onOpenOrder={onOpenActiveOrder}
+      onPressCta={onActiveOrderCta}
+      onDecline={onActiveOrderDecline}
+      wide={wide}
+    />
+  );
+  const addNode = !sellEmpty ? <BusinessAddBlock track="sell" onPress={onStartFirstItem} /> : null;
+  const todayNode = !sellEmpty ? (
+    <BusinessTodayBlock
+      salesToday={aggregates?.salesToday}
+      ordersToday={aggregates?.ordersToday}
+      views7d={aggregates?.totalProductViews}
+      currency={currency}
+      loading={aggregatesLoading && !aggregates}
+      onPress={onOpenInsights}
+    />
+  ) : null;
+
+  // Phone: one column, as before. Tablet: orders (and exceptions) in the main
+  // column, everything else as side cards.
   const sellView = firstLoad ? (
-    <BusinessHomeTabSkeleton testID="home-sell-loading" />
+    sellSkeleton
+  ) : wide ? (
+    <>
+      {sellHero}
+      {ordersNode}
+      {exceptionsBlock}
+    </>
   ) : (
     <>
-      {isTrackEmpty('sell', aggregates) ? (
-        <BusinessFirstListingHero track="sell" onPress={onStartFirstItem} />
-      ) : null}
-      <BusinessOrdersBlock
-        orders={needAction}
-        loading={ordersLoading}
-        onHandleOrders={() => navigation.navigate('BusinessOrders')}
-        onOpenOrder={onOpenActiveOrder}
-        onPressCta={onActiveOrderCta}
-      />
-      {!isTrackEmpty('sell', aggregates) ? (
-        <>
-          <BusinessAddBlock track="sell" onPress={onStartFirstItem} />
-          <BusinessTodayBlock
-            salesToday={aggregates?.salesToday}
-            ordersToday={aggregates?.ordersToday}
-            views7d={aggregates?.totalProductViews}
-            currency={currency}
-            loading={aggregatesLoading && !aggregates}
-            onPress={onOpenInsights}
-          />
-        </>
-      ) : null}
+      {sellHero}
+      {ordersNode}
+      {addNode}
+      {todayNode}
       {exceptionsBlock}
       {renderAttention('sell')}
     </>
@@ -396,6 +417,108 @@ export function BusinessDashboardView(props: Props) {
       </Pressable>
     );
   };
+
+  // The one named needs-you card (same model as the To-do screen).
+  const todoNode = !hideTodoCard ? <BusinessHomeTodoCard props={props} onPress={goTodo} /> : null;
+  const statusNode = (
+    <BusinessHomeStatusRow aggregates={aggregates} mainInterest={mainInterest} verificationStatus={verificationStatus} />
+  );
+  const firstReelNode = showFirstReelCta ? (
+    <BusinessFirstReelCta visible onPress={onCreateFirstReel} onDismiss={onDismissFirstReelCta} />
+  ) : null;
+  const shareNode = showPreviewStoreCta ? <BusinessHomeShareStore onShare={() => void onShareStorefront()} /> : null;
+  const reelsNode = showReelsPerformanceCta ? (
+    <View testID="home-reels-performance">
+      <BusinessReelsPerformanceCta
+        visible
+        views={reelViewCount ?? 0}
+        likes={reelLikeCount ?? 0}
+        onPress={onOpenMyReels}
+      />
+    </View>
+  ) : null;
+  const previewNode = showPreviewStoreCta ? (
+    <View testID="home-preview-store">
+      <BusinessPreviewStoreCta visible onPress={onPreviewStore} />
+    </View>
+  ) : null;
+  const phoneFooter = !firstLoad ? (
+    <>
+      {todoNode}
+      {statusNode}
+      {firstReelNode}
+      {reelsNode}
+      {previewNode}
+      {shareNode}
+    </>
+  ) : null;
+
+  const sideCards: ReactNode[] =
+    wide && !firstLoad
+      ? [
+          todoNode,
+          statusNode,
+          firstReelNode,
+          reelsNode,
+          previewNode,
+          shareNode,
+          showSell ? todayNode : null,
+          showSell ? addNode : null,
+          showSell ? renderAttention('sell') : null,
+        ]
+      : [];
+  const sideKeyed = sideCards
+    .map((node, i) => (node ? <View key={i}>{node}</View> : null))
+    .filter((n): n is React.ReactElement => n !== null);
+
+  const tabViews = (
+    <>
+      {isBoth ? (
+        <View
+          testID="home-both-segment"
+          style={[
+            styles.segmentWrap,
+            { backgroundColor: colors.surface, borderColor: colors.divider, borderRadius: borderRadius.card },
+          ]}
+        >
+          {segment('sell', t('business.home.both.sell', 'Sell'), firstLoad ? null : needActionCount)}
+          {segment('rent', t('business.home.both.rent', 'Rent'), rentRequestCount)}
+        </View>
+      ) : null}
+
+      {tracks.includes('sell') ? (
+        <View style={showSell ? undefined : styles.hidden} testID={showSell ? 'home-sell-tab' : 'home-sell-tab-hidden'}>
+          {sellView}
+        </View>
+      ) : null}
+      {tracks.includes('rent') ? (
+        <View style={showRent ? undefined : styles.hidden} testID={showRent ? 'home-rent-tab' : 'home-rent-tab-hidden'}>
+          {rentView}
+        </View>
+      ) : null}
+    </>
+  );
+
+  const [sideLeft, sideRight] = splitTwoColumns(sideKeyed);
+  const body =
+    layout === 'tablet-landscape' ? (
+      <View testID="home-tablet-landscape" style={styles.tabletRow}>
+        <View style={styles.tabletMain}>{tabViews}</View>
+        <View testID="home-side-column" style={styles.tabletSide}>
+          {sideKeyed}
+        </View>
+      </View>
+    ) : layout === 'tablet-portrait' ? (
+      <View testID="home-tablet-portrait">
+        {tabViews}
+        <View testID="home-side-grid" style={styles.tabletGrid}>
+          <View style={styles.tabletCol}>{sideLeft}</View>
+          <View style={styles.tabletCol}>{sideRight}</View>
+        </View>
+      </View>
+    ) : (
+      tabViews
+    );
 
   return (
     <>
@@ -477,61 +600,9 @@ export function BusinessDashboardView(props: Props) {
           />
         ) : null}
 
-        {isBoth ? (
-          <View
-            testID="home-both-segment"
-            style={[
-              styles.segmentWrap,
-              { backgroundColor: colors.surface, borderColor: colors.divider, borderRadius: borderRadius.card },
-            ]}
-          >
-            {segment('sell', t('business.home.both.sell', 'Sell'), firstLoad ? null : needAction.length)}
-            {segment('rent', t('business.home.both.rent', 'Rent'), rentRequestCount)}
-          </View>
-        ) : null}
+        {body}
 
-        {tracks.includes('sell') ? (
-          <View style={showSell ? undefined : styles.hidden} testID={showSell ? 'home-sell-tab' : 'home-sell-tab-hidden'}>
-            {sellView}
-          </View>
-        ) : null}
-        {tracks.includes('rent') ? (
-          <View style={showRent ? undefined : styles.hidden} testID={showRent ? 'home-rent-tab' : 'home-rent-tab-hidden'}>
-            {rentView}
-          </View>
-        ) : null}
-
-        {!firstLoad ? (
-          <>
-            {!hideTodoCard ? <BusinessHomeTodoCard props={props} onPress={goTodo} /> : null}
-            <BusinessHomeStatusRow
-              aggregates={aggregates}
-              mainInterest={mainInterest}
-              verificationStatus={verificationStatus}
-            />
-            <BusinessFirstReelCta
-              visible={!!showFirstReelCta}
-              onPress={onCreateFirstReel}
-              onDismiss={onDismissFirstReelCta}
-            />
-            {showReelsPerformanceCta ? (
-              <View testID="home-reels-performance">
-                <BusinessReelsPerformanceCta
-                  visible
-                  views={reelViewCount ?? 0}
-                  likes={reelLikeCount ?? 0}
-                  onPress={onOpenMyReels}
-                />
-              </View>
-            ) : null}
-            {showPreviewStoreCta ? (
-              <View testID="home-preview-store">
-                <BusinessPreviewStoreCta visible onPress={onPreviewStore} />
-              </View>
-            ) : null}
-            {showPreviewStoreCta ? <BusinessHomeShareStore onShare={() => void onShareStorefront()} /> : null}
-          </>
-        ) : null}
+        {wide ? null : phoneFooter}
 
         <View style={styles.spacer} />
         <Pressable
@@ -625,6 +696,7 @@ export function BusinessDashboardView(props: Props) {
       <ActiveOrderCtaHost
         order={activeOrderCtaOrder}
         requestId={activeOrderCtaRequestId}
+        actionId={activeOrderCtaActionId}
         onSuccess={onActiveOrderCtaSuccess}
       />
     </>
@@ -641,5 +713,10 @@ const styles = StyleSheet.create({
   segment: { flex: 1, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   segmentCount: { minWidth: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   spacer: { flexGrow: 1, minHeight: 16 },
+  tabletRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
+  tabletMain: { flex: 1.35, minWidth: 0 },
+  tabletSide: { flex: 1, minWidth: 0 },
+  tabletGrid: { flexDirection: 'row', alignItems: 'flex-start', gap: 16 },
+  tabletCol: { flex: 1, minWidth: 0 },
   switchLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12 },
 });
