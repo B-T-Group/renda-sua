@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type {
   borderRadius,
+  swiftRadius,
   shadows,
   spacing,
   transitions,
@@ -49,16 +50,19 @@ declare module '@mui/material/Typography' {
 declare module '@mui/material/styles' {
   interface Palette {
     cta: PaletteColor & { soft: string };
+    accent: PaletteColor & { text: string; tint: string };
   }
 
   interface PaletteOptions {
     cta?: SimplePaletteColorOptions & { soft?: string };
+    accent?: SimplePaletteColorOptions & { text?: string; tint?: string };
   }
 
   interface Theme {
     custom: {
       spacing: typeof spacing;
       borderRadius: typeof borderRadius;
+      swiftRadius: typeof swiftRadius;
       shadows: typeof shadows;
       transitions: typeof transitions;
       zIndex: Record<string, number>;
@@ -74,6 +78,7 @@ declare module '@mui/material/styles' {
 declare module '@mui/material/Button' {
   interface ButtonPropsColorOverrides {
     cta: true;
+    accent: true;
   }
 }
 
@@ -92,6 +97,7 @@ declare module '@mui/material/Fab' {
 declare module '@mui/material/Chip' {
   interface ChipPropsColorOverrides {
     cta: true;
+    accent: true;
   }
 }
 
