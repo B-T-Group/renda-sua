@@ -241,6 +241,64 @@ describe('SessionAuthContext', () => {
     expect(result.current.user?.sub).toBe('auth0|pwless');
   });
 
+  it('keeps a live session when refresh returns no access token', async () => {
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          access_token: 'at',
+          id_token: encodeJwt({ sub: 'auth0|pwless' }),
+          token_type: 'Bearer',
+          expires_in: 3600,
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ token_type: 'Bearer', expires_in: 3600 }),
+      });
+
+    const { result } = renderHook(() => useSessionAuth(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.isAuthenticated).toBe(true);
+    });
+
+    await act(async () => {
+      await expect(
+        result.current.getAccessToken({ force: true })
+      ).resolves.toBe('at');
+    });
+    expect(result.current.user?.sub).toBe('auth0|pwless');
+  });
+
+  it('retries after a hydrate that returns no access token', async () => {
+    (global.fetch as jest.Mock)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({}),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          access_token: 'fresh',
+          id_token: encodeJwt({ sub: 'auth0|pwless' }),
+          token_type: 'Bearer',
+          expires_in: 3600,
+        }),
+      });
+
+    const { result } = renderHook(() => useSessionAuth(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.isSessionReady).toBe(true);
+    });
+    expect(result.current.isAuthenticated).toBe(false);
+
+    await act(async () => {
+      await expect(result.current.getAccessToken()).resolves.toBe('fresh');
+    });
+    expect(result.current.isAuthenticated).toBe(true);
+    expect((global.fetch as jest.Mock).mock.calls.length).toBe(2);
+  });
+
   it('stops cookie refresh after the session is rejected', async () => {
     (global.fetch as jest.Mock)
       .mockResolvedValueOnce({

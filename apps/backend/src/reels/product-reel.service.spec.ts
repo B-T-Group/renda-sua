@@ -96,4 +96,49 @@ describe('ProductReelService', () => {
       )
     ).toBe(false);
   });
+
+  it('does not query reels when the listing has no seller or no item', async () => {
+    mockHasura({
+      inventory: { item_id: ITEM_ID, business_location: null },
+      reels: [reel],
+    });
+    await expect(service.getForInventory(INV_ID, USER_ID)).resolves.toBeNull();
+
+    mockHasura({
+      inventory: { item_id: '', business_location: { business_id: BIZ_ID } },
+      reels: [reel],
+    });
+    await expect(service.getForInventory(INV_ID)).resolves.toBeNull();
+
+    const reelQueries = hasura.executeQuery.mock.calls.filter((c) =>
+      String(c[0]).includes('ProductReel($where')
+    );
+    const blockQueries = hasura.executeQuery.mock.calls.filter((c) =>
+      String(c[0]).includes('ProductReelBlock')
+    );
+    expect(reelQueries).toHaveLength(0);
+    expect(blockQueries).toHaveLength(0);
+  });
+
+  it('checks this shopper against this seller before returning the reel', async () => {
+    mockHasura({ inventory, reels: [reel] });
+    await expect(service.getForInventory(INV_ID, USER_ID)).resolves.toEqual(reel);
+    const call = hasura.executeQuery.mock.calls.find((c) =>
+      String(c[0]).includes('ProductReelBlock')
+    );
+    expect(call?.[1]).toEqual({ userId: USER_ID, businessId: BIZ_ID });
+  });
+
+  it('ignores a non-uuid user id instead of hiding the reel or querying blocks', async () => {
+    mockHasura({ inventory, reels: [reel], blocked: true });
+    await expect(service.getForInventory(INV_ID, 'anonymous')).resolves.toEqual(
+      reel
+    );
+    await expect(service.getForInventory(INV_ID, '   ')).resolves.toEqual(reel);
+    expect(
+      hasura.executeQuery.mock.calls.some((c) =>
+        String(c[0]).includes('ProductReelBlock')
+      )
+    ).toBe(false);
+  });
 });

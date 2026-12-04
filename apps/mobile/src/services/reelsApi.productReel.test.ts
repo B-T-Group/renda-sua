@@ -39,5 +39,15 @@ describe('fetchProductReel', () => {
       data: { reel: { ...reel, video_url: '' } },
     });
     await expect(fetchProductReel('inv-1')).resolves.toBeNull();
+    apiRequest.mockResolvedValue({
+      success: true,
+      data: { reel: { ...reel, video_url: null } },
+    });
+    await expect(fetchProductReel('inv-1')).resolves.toBeNull();
+  });
+
+  it('returns null when the payload omits the reel', async () => {
+    apiRequest.mockResolvedValue({ success: true });
+    await expect(fetchProductReel('inv-1')).resolves.toBeNull();
   });
 });

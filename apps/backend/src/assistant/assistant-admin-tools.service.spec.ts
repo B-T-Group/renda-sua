@@ -149,6 +149,78 @@ describe('AssistantAdminToolsService', () => {
     expect(geo.scopeForUser).not.toHaveBeenCalled();
   });
 
+  it('keeps the geo filter when a scoped admin lists users with no search', async () => {
+    geo.scopeForUser.mockResolvedValueOnce(cmScope);
+    geo.usersWhere.mockResolvedValueOnce(cmUsersWhere);
+    hasura.executeQuery.mockResolvedValueOnce({
+      users: [],
+      users_aggregate: { aggregate: { count: 0 } },
+    });
+    await service.run('list_admin_users', {}, admin);
+    expect(hasura.executeQuery).toHaveBeenCalledWith(
+      expect.stringContaining('ListAdminUsers'),
+      expect.objectContaining({ where: cmUsersWhere, limit: 5, offset: 0 })
+    );
+  });
+
+  it('pages with the clamped limit and escapes a wildcard merchant search', async () => {
+    hasura.executeQuery.mockResolvedValueOnce({
+      users: [],
+      users_aggregate: { aggregate: { count: 0 } },
+    });
+    await service.run(
+      'list_admin_users',
+      { query: '100%_off', account_type: 'merchant', page: '2', limit: 99 },
+      admin
+    );
+    expect(hasura.executeQuery).toHaveBeenCalledWith(
+      expect.stringContaining('ListAdminUsers'),
+      expect.objectContaining({
+        limit: 6,
+        offset: 6,
+        where: {
+          _and: [
+            {
+              _or: [
+                { email: { _ilike: '%100\\%\\_off%' } },
+                { first_name: { _ilike: '%100\\%\\_off%' } },
+                { last_name: { _ilike: '%100\\%\\_off%' } },
+                { phone_number: { _ilike: '%100\\%\\_off%' } },
+              ],
+            },
+            { business: {} },
+          ],
+        },
+      })
+    );
+  });
+
+  it('does not query users when the admin id is missing', async () => {
+    const result = await service.run('list_admin_users', { query: '%' }, {
+      ...admin,
+      userId: null,
+    });
+    expect(result.content).toMatch(/not available/i);
+    expect(hasura.executeQuery).not.toHaveBeenCalled();
+    expect(geo.scopeForUser).not.toHaveBeenCalled();
+  });
+
+  it('treats a missing user list and count as an empty page', async () => {
+    hasura.executeQuery.mockResolvedValueOnce({
+      users: null,
+      users_aggregate: { aggregate: null },
+    });
+    const result = await service.run('list_admin_users', {}, admin);
+    expect(result.listMeta).toEqual({
+      total: 0,
+      page: 1,
+      limit: 5,
+      hasMore: false,
+    });
+    expect(result.cards).toEqual([]);
+    expect(JSON.parse(result.content).users).toEqual([]);
+  });
+
   it('refuses admin tools without platform stats access', async () => {
     const result = await service.run('get_admin_growth_summary', {}, nonAdmin);
     expect(result.content).toMatch(/not available/i);
