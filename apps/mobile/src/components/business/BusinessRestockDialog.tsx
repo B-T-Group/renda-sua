@@ -78,7 +78,7 @@ export function BusinessRestockDialog({ visible, item, loading, onDismiss, onSub
       is_active: active,
       ...(Number.isNaN(selling_price)
         ? {}
-        : { selling_price, unit_cost: selling_price }),
+        : { selling_price }),
     });
     onDismiss();
   };
