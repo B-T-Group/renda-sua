@@ -157,6 +157,12 @@ describe('resolveTodoTips', () => {
     expect(tips.map((t) => t.id)).toEqual(['restock_top_viewed', 'catalog_goal', 'share_store']);
   });
 
+  it('leaves logo and opening hours to each location (no To-do tip)', () => {
+    const ids = resolveTodoTips(tipInput(agg({ hasLogo: false, hasOperatingHours: false })), 10).map((t) => t.id);
+    expect(ids).not.toContain('logo');
+    expect(ids).not.toContain('hours');
+  });
+
   it('carries catalog progress and stops at 10 live', () => {
     const [goal] = resolveTodoTips(tipInput(agg({ approvedItemCount: 5 })));
     expect(goal).toMatchObject({ id: 'catalog_goal', approved: 5, target: 10 });

@@ -30,6 +30,7 @@ import BasicsSection from '../business/location-settings/BasicsSection';
 import ForAllLocationsPanel from '../business/location-settings/ForAllLocationsPanel';
 import GettingPaidSection from '../business/location-settings/GettingPaidSection';
 import HowCustomersPaySection from '../business/location-settings/HowCustomersPaySection';
+import LocationOrdersCard from '../business/location-settings/LocationOrdersCard';
 import LocationExpectationsCard from '../business/location-settings/LocationExpectationsCard';
 import MoreOptionsSection from '../business/location-settings/MoreOptionsSection';
 import OpenClosedSection from '../business/location-settings/OpenClosedSection';
@@ -187,6 +188,7 @@ const BusinessLocationSettingsPage: React.FC = () => {
             })
           }
         />
+        <LocationOrdersCard allLocations={locations.length > 1} />
         <OpenClosedSection
           {...actions}
           startEditing={searchParams.get('edit') === 'hours'}
@@ -195,9 +197,13 @@ const BusinessLocationSettingsPage: React.FC = () => {
         <HowCustomersPaySection {...actions} updateLocation={update} />
         <OrderAlertsSection {...actions} updateLocation={update} />
         <DedicatedAgentsSection locationId={location.id} />
-        <BasicsSection {...actions} updateLocation={update} />
+        <BasicsSection
+          {...actions}
+          updateLocation={update}
+          startEditing={searchParams.get('edit') === 'logo'}
+        />
         <MoreOptionsSection {...actions} updateLocation={update} />
-        <ForAllLocationsPanel />
+        <ForAllLocationsPanel withPause={false} />
       </Stack>
     </Container>
   );

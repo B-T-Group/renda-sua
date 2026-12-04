@@ -7,6 +7,7 @@ import { useTheme } from '../../../contexts/ThemeContext';
 import { NoticeBanner } from '../../common/NoticeBanner';
 import { StatusPill } from '../../common/StatusPill';
 import { StatCell, StatTile } from './locationStatParts';
+import { LocationOrdersAvailability } from './LocationOrdersAvailability';
 import { formatBusinessLocationAddress } from '../../../utils/businessLocationDisplay';
 import { formatOperatingHoursSummary } from '../../../utils/operatingHours';
 import { earnMoney } from '../../../utils/agentHomeMode';
@@ -23,6 +24,8 @@ export type LocationDetailActions = {
   onPreview: () => void;
   onSettings: () => void;
   onHours: () => void;
+  /** Logo lives in the location form. */
+  onLogo: () => void;
   onListings: () => void;
   onRequests: () => void;
   /** Only on the one-location tab: a way to add a second location. */
@@ -169,8 +172,24 @@ export function LocationDetailView({
               {t('business.locations.hours.setNow', 'Set hours')}
             </Text>
           </Pressable>
+          <Pressable
+            testID="location-logo"
+            accessibilityRole="button"
+            onPress={actions.onLogo}
+            hitSlop={8}
+            style={styles.link}
+          >
+            <MaterialCommunityIcons name="image-outline" size={18} color={colors.primary.main} />
+            <Text variant="labelLarge" style={{ color: colors.primary.main, fontWeight: '600' }}>
+              {location.logo_url
+                ? t('business.locations.overview.changeLogo', 'Change logo')
+                : t('business.locations.overview.addLogo', 'Add logo')}
+            </Text>
+          </Pressable>
         </View>
       </View>
+
+      <LocationOrdersAvailability allLocations={!single} />
 
       {sells ? (
         <>
@@ -351,7 +370,7 @@ const styles = StyleSheet.create({
   card: { padding: spacing.sm, gap: spacing.xxs },
   single: { padding: spacing.sm, gap: spacing.xxs },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' },
-  links: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs },
+  links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.xs, marginTop: spacing.xs },
   link: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32 },
   blockTitle: { fontWeight: '600', marginBottom: spacing.xxs },
   row: { flexDirection: 'row' },

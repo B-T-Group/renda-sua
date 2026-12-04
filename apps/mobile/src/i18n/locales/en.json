@@ -2040,16 +2040,6 @@
           "body": "Few people have seen your store yet. Send your link to customers.",
           "cta": "Share store"
         },
-        "logo": {
-          "title": "Add your logo",
-          "body": "A logo helps buyers recognize your store.",
-          "cta": "Add logo"
-        },
-        "hours": {
-          "title": "Set opening hours",
-          "body": "Tell customers when you’re open.",
-          "cta": "Set hours"
-        },
         "offerRentals": {
           "title": "Also offer rentals?",
           "body": "Reach customers who want to rent instead of buy.",
@@ -3506,8 +3496,21 @@
       "refundSummary": "Refund {{refund}} {{currency}} (fee {{fee}})"
     },
     "locations": {
+      "orders": {
+        "loading": "Checking orders…",
+        "accepting": "Accepting orders",
+        "paused": "Orders paused",
+        "pausedUntil": "Orders paused until {{time}}",
+        "allLocations": "Applies to all your locations.",
+        "failed": "Could not update. Try again.",
+        "pause": "Pause",
+        "resume": "Resume",
+        "logo": "Logo"
+      },
       "title": "Locations",
       "overview": {
+        "addLogo": "Add logo",
+        "changeLogo": "Change logo",
         "last30": "Last 30 days",
         "today": "Today",
         "sales": "Sales",

@@ -87,8 +87,6 @@ export type TodoTipId =
   | 'restock_top_viewed'
   | 'catalog_goal'
   | 'share_store'
-  | 'logo'
-  | 'hours'
   | 'offer_rentals'
   | 'offer_sale_items'
   | 'ai_photos_pending'
@@ -149,8 +147,6 @@ export function resolveTodoTips(
         (a.totalProductViews ?? 0) < SHARE_TIP_VIEWS_BELOW &&
         eligible('share_store'),
     ],
-    [{ id: 'logo' }, !a.hasLogo && eligible('logo')],
-    [{ id: 'hours' }, !a.hasOperatingHours && eligible('hours')],
     [
       { id: 'offer_rentals' },
       sellOnly && approved >= 1 && (a.rentalItemCount ?? 0) === 0 && eligible('offer_rentals'),

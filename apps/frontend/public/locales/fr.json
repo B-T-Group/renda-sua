@@ -2671,16 +2671,6 @@
           "body": "Peu de personnes ont vu votre boutique. Envoyez votre lien à vos clients.",
           "cta": "Partager la boutique"
         },
-        "logo": {
-          "title": "Ajoutez votre logo",
-          "body": "Un logo aide les acheteurs à reconnaître votre boutique.",
-          "cta": "Ajouter un logo"
-        },
-        "hours": {
-          "title": "Définissez vos horaires d’ouverture",
-          "body": "Dites à vos clients quand vous êtes ouvert.",
-          "cta": "Définir les horaires"
-        },
         "offerRentals": {
           "title": "Proposer aussi des locations ?",
           "body": "Touchez les clients qui préfèrent louer plutôt qu’acheter.",
@@ -4881,8 +4871,27 @@
       "overrideFieldHint": "Vide = hérité"
     },
     "locations": {
+      "orders": {
+        "loading": "Vérification des commandes…",
+        "accepting": "Accepte les commandes",
+        "paused": "Commandes en pause",
+        "pausedUntil": "Commandes en pause jusqu’à {{time}}",
+        "allLocations": "S’applique à tous vos points de vente.",
+        "failed": "Échec de la mise à jour. Réessayez.",
+        "pause": "Mettre en pause",
+        "resume": "Reprendre",
+        "logo": "Logo",
+        "durations": {
+          "15m": "15 minutes",
+          "1h": "1 heure",
+          "until_tomorrow": "Jusqu’à demain",
+          "indefinite": "Jusqu’à ce que je reprenne"
+        }
+      },
       "navLabel": "Points de vente",
       "overview": {
+        "addLogo": "Ajouter un logo",
+        "changeLogo": "Changer le logo",
         "last30": "30 derniers jours",
         "today": "Aujourd’hui",
         "sales": "Ventes",

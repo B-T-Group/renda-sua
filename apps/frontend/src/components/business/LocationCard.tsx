@@ -12,6 +12,7 @@ interface LocationCardProps {
   railLoading?: boolean;
   onSettings: (location: BusinessLocation) => void;
   onHours: (location: BusinessLocation) => void;
+  onLogo?: (location: BusinessLocation) => void;
   onViewItems?: (location: BusinessLocation) => void;
   /** Stats row; omitted until the numbers load or when the stats call fails. */
   stats?: LocationAggregate | null;
@@ -26,6 +27,7 @@ const LocationCard: React.FC<LocationCardProps> = ({
   railLoading = false,
   onSettings,
   onHours,
+  onLogo,
   onViewItems,
   stats = null,
   showStats = false,
@@ -90,6 +92,13 @@ const LocationCard: React.FC<LocationCardProps> = ({
           <Button variant="outlined" onClick={() => onHours(location)}>
             {t('business.locations.hours.setNow', 'Set hours')}
           </Button>
+          {onLogo ? (
+            <Button variant="outlined" onClick={() => onLogo(location)}>
+              {location.logo_url
+                ? t('business.locations.overview.changeLogo', 'Change logo')
+                : t('business.locations.overview.addLogo', 'Add logo')}
+            </Button>
+          ) : null}
           {onViewItems ? (
             <Button variant="text" onClick={() => onViewItems(location)}>
               {t('business.locations.manageItems', 'Manage items')}

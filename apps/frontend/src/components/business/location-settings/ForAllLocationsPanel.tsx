@@ -18,7 +18,7 @@ import BusinessOrderTimingCard from '../BusinessOrderTimingCard';
 const PAUSES: PauseDuration[] = ['15m', '1h', 'until_tomorrow', 'indefinite'];
 
 /** Business-wide timing and pause, labelled as applying to every location. */
-const ForAllLocationsPanel: React.FC = () => {
+const ForAllLocationsPanel: React.FC<{ withPause?: boolean }> = ({ withPause = true }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
@@ -35,7 +35,7 @@ const ForAllLocationsPanel: React.FC = () => {
             )}
           </Typography>
           <BusinessOrderTimingCard />
-          <PauseOrders />
+          {withPause ? <PauseOrders /> : null}
         </Stack>
       </Collapse>
     </Stack>

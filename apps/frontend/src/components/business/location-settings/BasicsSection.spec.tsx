@@ -63,7 +63,10 @@ function location(): BusinessLocation {
   };
 }
 
-function renderSection(updateLocation: LocationSectionActions['updateLocation']) {
+function renderSection(
+  updateLocation: LocationSectionActions['updateLocation'],
+  startEditing = false
+) {
   const loc = location();
   const actions: LocationSectionActions = {
     location: loc,
@@ -76,7 +79,7 @@ function renderSection(updateLocation: LocationSectionActions['updateLocation'])
     deleteLocation: jest.fn(),
     onManageItems: jest.fn(),
   };
-  return render(<BasicsSection {...actions} />);
+  return render(<BasicsSection {...actions} startEditing={startEditing} />);
 }
 
 describe('BasicsSection', () => {
@@ -172,5 +175,13 @@ describe('BasicsSection', () => {
         address: expect.objectContaining({ city: 'Douala' }),
       })
     );
+  });
+
+  it('opens on the logo when the page is reached from a location Logo button', () => {
+    const scroll = jest.fn();
+    Element.prototype.scrollIntoView = scroll;
+    renderSection(jest.fn(), true);
+    expect(screen.getByRole('button', { name: 'Use an image link instead' })).toBeInTheDocument();
+    expect(scroll).toHaveBeenCalled();
   });
 });
