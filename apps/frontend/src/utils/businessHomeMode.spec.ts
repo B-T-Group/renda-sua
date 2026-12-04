@@ -1,0 +1,114 @@
+import { normalizeBusinessFocus, rentsItems, sellsItems } from './businessFocus';
+import {
+  businessAttentionItems,
+  businessHomeTracks,
+  businessTutorialKey,
+  isTrackEmpty,
+  itemAttentionCounts,
+  markBusinessTutorialSeen,
+  needsBusinessFocusChoice,
+  preselectBusinessFocus,
+  rentalAttentionCounts,
+  setupStepsLeft,
+  unseenBusinessTutorialTracks,
+} from './businessHomeMode';
+
+describe('business focus', () => {
+  it('normalizes unknown values to sell_items', () => {
+    expect(normalizeBusinessFocus('both')).toBe('both');
+    expect(normalizeBusinessFocus('RENT_ITEMS')).toBe('rent_items');
+    expect(normalizeBusinessFocus(undefined)).toBe('sell_items');
+    expect(sellsItems('both')).toBe(true);
+    expect(rentsItems('both')).toBe(true);
+    expect(sellsItems('rent_items')).toBe(false);
+    expect(rentsItems('sell_items')).toBe(false);
+  });
+
+  it('asks once: only when confirmed_at is explicitly null', () => {
+    expect(needsBusinessFocusChoice({ main_interest_confirmed_at: null })).toBe(true);
+    expect(needsBusinessFocusChoice({ main_interest_confirmed_at: '2026-12-04T17:00:00Z' })).toBe(false);
+    expect(needsBusinessFocusChoice({})).toBe(false);
+    expect(needsBusinessFocusChoice(null)).toBe(false);
+  });
+
+  it('pre-selects Both when the business has items and rentals, else main_interest', () => {
+    expect(preselectBusinessFocus('sell_items', { itemCount: 3, rentalItemCount: 1 })).toBe('both');
+    expect(preselectBusinessFocus('rent_items', { itemCount: 0, rentalItemCount: 2 })).toBe('rent_items');
+    expect(preselectBusinessFocus('sell_items', { itemCount: 2, rentalItemCount: 0 })).toBe('sell_items');
+    expect(preselectBusinessFocus(undefined, null)).toBe('sell_items');
+  });
+
+  it('maps focus to Home tracks', () => {
+    expect(businessHomeTracks('sell_items')).toEqual(['sell']);
+    expect(businessHomeTracks('rent_items')).toEqual(['rent']);
+    expect(businessHomeTracks('both')).toEqual(['sell', 'rent']);
+  });
+});
+
+describe('business Home blocks', () => {
+  const aggregates = {
+    itemCount: 4,
+    rentalItemCount: 2,
+    pendingItemCount: 3,
+    rejectedItemCount: 2,
+    pendingRentalCount: 1,
+    rejectedRentalCount: 1,
+  } as never;
+
+  it('splits item and rental attention counts', () => {
+    expect(itemAttentionCounts(aggregates)).toEqual({ rejected: 1, pending: 2 });
+    expect(rentalAttentionCounts(aggregates)).toEqual({ rejected: 1, pending: 1 });
+  });
+
+  it('orders attention items most blocking first', () => {
+    const items = businessAttentionItems({
+      track: 'sell',
+      setupMode: false,
+      verificationBlocking: true,
+      aggregates,
+      aiReadyCount: 2,
+      healthNeedsFix: true,
+    });
+    expect(items.map((i) => i.kind)).toEqual(['verification', 'catalog', 'ai_ready', 'health']);
+    expect(items[1]).toMatchObject({ count: 3, rejected: 1, pending: 2 });
+  });
+
+  it('in setup mode shows setup and hides AI and health', () => {
+    const items = businessAttentionItems({
+      track: 'rent',
+      setupMode: true,
+      verificationBlocking: false,
+      aggregates: null,
+      aiReadyCount: 3,
+      healthNeedsFix: true,
+    });
+    expect(items.map((i) => i.kind)).toEqual(['setup']);
+  });
+
+  it('detects an empty track only once aggregates are known', () => {
+    expect(isTrackEmpty('sell', null)).toBe(false);
+    expect(isTrackEmpty('sell', { itemCount: 0, rentalItemCount: 1 } as never)).toBe(true);
+    expect(isTrackEmpty('rent', { itemCount: 0, rentalItemCount: 1 } as never)).toBe(false);
+  });
+
+  it('counts setup steps left', () => {
+    expect(setupStepsLeft(null)).toBe(0);
+    expect(
+      setupStepsLeft({
+        steps: { agreement: { complete: true }, identity: { complete: false }, catalog: { complete: false } },
+      })
+    ).toBe(2);
+  });
+});
+
+describe('business tutorial seen', () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it('remembers seen tracks per user', () => {
+    expect(unseenBusinessTutorialTracks('u1', ['sell', 'rent'])).toEqual(['sell', 'rent']);
+    markBusinessTutorialSeen('u1', ['sell']);
+    expect(unseenBusinessTutorialTracks('u1', ['sell', 'rent'])).toEqual(['rent']);
+    expect(unseenBusinessTutorialTracks('u2', ['sell'])).toEqual(['sell']);
+    expect(window.localStorage.getItem(businessTutorialKey('u1', 'sell'))).toBe('1');
+  });
+});

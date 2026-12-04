@@ -108,7 +108,9 @@ export interface UserProfile {
     id: string;
     user_id: string;
     name: string;
-    main_interest?: 'sell_items' | 'rent_items';
+    main_interest?: 'sell_items' | 'rent_items' | 'both';
+    /** Set once the business confirms what it does; null shows the one-time choice. */
+    main_interest_confirmed_at?: string | null;
     /** @deprecated Removed from API; use is_superuser / permissions */
     is_admin?: boolean;
     is_verified: boolean;

@@ -1,0 +1,164 @@
+import { ThemeProvider } from '@mui/material/styles';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import i18n from 'i18next';
+import { I18nextProvider, initReactI18next } from 'react-i18next';
+import { MemoryRouter } from 'react-router-dom';
+import en from '../../../public/locales/en.json';
+import fr from '../../../public/locales/fr.json';
+import { theme } from '../../theme/theme';
+import BusinessDashboard from './BusinessDashboard';
+
+const mockNavigate = jest.fn();
+const mockState = {
+  focus: 'sell_items' as 'sell_items' | 'rent_items' | 'both',
+  needsChoice: false,
+  admin: false,
+  aggregates: { itemCount: 3, rentalItemCount: 2, salesToday: 25000, ordersToday: 2, totalProductViews: 140 } as Record<
+    string,
+    number
+  >,
+  orders: [] as unknown[],
+};
+const mockSaveFocus = jest.fn(async () => undefined);
+
+jest.mock('react-router-dom', () => ({
+  ...jest.requireActual('react-router-dom'),
+  useNavigate: () => mockNavigate,
+}));
+jest.mock('../../contexts/UserProfileContext', () => ({
+  useUserProfileContext: () => ({
+    loading: false,
+    profile: {
+      id: 'u1',
+      currency: 'XAF',
+      business: { id: 'b1', name: 'Boutique', main_interest: mockState.focus, main_interest_confirmed_at: null },
+    },
+  }),
+}));
+jest.mock('../../hooks/useDashboardAggregates', () => ({
+  useDashboardAggregates: () => ({ aggregates: mockState.aggregates, loading: false, error: null }),
+}));
+jest.mock('../../hooks/useBusinessVerification', () => ({
+  useBusinessVerification: () => ({ status: null, loading: false, refresh: jest.fn() }),
+}));
+jest.mock('../../hooks/useAiReadyCleanupCards', () => ({
+  useAiReadyCleanupCards: () => ({ cards: [] }),
+}));
+jest.mock('../../hooks/useBusinessDashboardModules', () => ({
+  useBusinessDashboardModules: () => ({ hasAdminAccess: mockState.admin }),
+}));
+jest.mock('../../hooks/useBusinessFocus', () => ({
+  useBusinessFocus: () => ({
+    focus: mockState.focus,
+    needsChoice: mockState.needsChoice,
+    saving: false,
+    userId: 'u1',
+    saveFocus: mockSaveFocus,
+  }),
+}));
+jest.mock('../../hooks/useBusinessHomeOrders', () => ({
+  useBusinessHomeOrders: () => ({ orders: mockState.orders, loading: false }),
+}));
+jest.mock('../business/BusinessDashboardRentalRequests', () => ({
+  BusinessDashboardRentalRequests: ({ homeBlock }: { homeBlock?: boolean }) =>
+    homeBlock ? <div data-testid="home-requests-block" /> : null,
+}));
+jest.mock('../business/LaunchPromoBanner', () => () => <div data-testid="launch-promo" />);
+jest.mock('../business/MerchantStatusChip', () => ({ MerchantStatusChip: () => null }));
+jest.mock('../business/BusinessGoLiveCelebration', () => ({ BusinessGoLiveCelebration: () => null }));
+jest.mock('../seo/SEOHead', () => () => null);
+
+if (!i18n.isInitialized) {
+  void i18n.use(initReactI18next).init({
+    lng: 'en',
+    fallbackLng: 'en',
+    interpolation: { escapeValue: false },
+    resources: { en: { translation: en }, fr: { translation: fr } },
+  });
+}
+
+function renderHome() {
+  return render(
+    <ThemeProvider theme={theme}>
+      <I18nextProvider i18n={i18n}>
+        <MemoryRouter>
+          <BusinessDashboard />
+        </MemoryRouter>
+      </I18nextProvider>
+    </ThemeProvider>
+  );
+}
+
+describe('business Home', () => {
+  beforeEach(async () => {
+    mockNavigate.mockReset();
+    mockState.focus = 'sell_items';
+    mockState.needsChoice = false;
+    mockState.admin = false;
+    mockState.aggregates = { itemCount: 3, rentalItemCount: 2, salesToday: 25000, ordersToday: 2, totalProductViews: 140 };
+    window.localStorage.clear();
+    await i18n.changeLanguage('en');
+  });
+  afterEach(() => cleanup());
+
+  it('sell: four blocks, FCFA after the amount, no admin button for non-admins', () => {
+    renderHome();
+    expect(screen.getByTestId('home-sell-tab')).toBeInTheDocument();
+    expect(screen.getByTestId('home-orders-empty')).toBeInTheDocument();
+    expect(screen.getByTestId('home-add-item')).toBeInTheDocument();
+    expect(screen.getByTestId('home-today-block').textContent).toContain('25\u00a0000\u00a0FCFA');
+    expect(screen.getByTestId('launch-promo')).toBeInTheDocument();
+    expect(screen.queryByTestId('home-admin-button')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('home-both-segment')).not.toBeInTheDocument();
+  });
+
+  it('admin: one header button to the existing admin page', () => {
+    mockState.admin = true;
+    renderHome();
+    fireEvent.click(screen.getByTestId('home-admin-button'));
+    expect(mockNavigate).toHaveBeenCalledWith('/business/dashboard/admin');
+  });
+
+  it('rent: requests block and hand-overs, no orders block', () => {
+    mockState.focus = 'rent_items';
+    renderHome();
+    expect(screen.getByTestId('home-rent-tab')).toBeInTheDocument();
+    expect(screen.getByTestId('home-requests-block')).toBeInTheDocument();
+    expect(screen.getByTestId('home-handovers-block')).toBeInTheDocument();
+    expect(screen.queryByTestId('home-orders-empty')).not.toBeInTheDocument();
+  });
+
+  it('both: Sell | Rent tabs keep both views mounted', () => {
+    mockState.focus = 'both';
+    renderHome();
+    expect(screen.getByTestId('home-sell-tab')).toBeInTheDocument();
+    expect(screen.getByTestId('home-rent-tab-hidden')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('home-both-tab-rent'));
+    expect(screen.getByTestId('home-sell-tab-hidden')).toBeInTheDocument();
+    expect(screen.getByTestId('home-rent-tab')).toBeInTheDocument();
+  });
+
+  it('empty catalog shows the first-listing hero', () => {
+    mockState.aggregates = { itemCount: 0, rentalItemCount: 0 };
+    renderHome();
+    expect(screen.getByTestId('home-first-item')).toBeInTheDocument();
+    expect(screen.queryByTestId('home-add-item')).not.toBeInTheDocument();
+  });
+
+  it('asks once, pre-selecting Both for a business with items and rentals, then shows the tutorial', async () => {
+    mockState.needsChoice = true;
+    renderHome();
+    expect(screen.getByTestId('business-focus-choice')).toBeInTheDocument();
+    expect(screen.getByTestId('business-focus-choice-both').querySelector('[aria-checked="true"]')).not.toBeNull();
+    fireEvent.click(screen.getByTestId('business-focus-choice-continue'));
+    expect(await screen.findByTestId('business-tutorial-sellAdd')).toBeInTheDocument();
+    expect(mockSaveFocus).toHaveBeenCalledWith('both');
+  });
+
+  it('French copy', async () => {
+    await i18n.changeLanguage('fr');
+    renderHome();
+    expect(screen.getByText('Accueil')).toBeInTheDocument();
+    expect(screen.getByText('Changer l’activité de mon commerce')).toBeInTheDocument();
+  });
+});

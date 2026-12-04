@@ -26,7 +26,7 @@ import {
 
 export interface BusinessSetupHomeProps {
   status: BusinessVerificationStatus;
-  mainInterest: 'sell_items' | 'rent_items';
+  mainInterest: 'sell_items' | 'rent_items' | 'both';
   businessId?: string;
   reachability?: {
     hasPush: boolean;
