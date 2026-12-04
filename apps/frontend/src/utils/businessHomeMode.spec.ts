@@ -1,6 +1,8 @@
 import { normalizeBusinessFocus, rentsItems, sellsItems } from './businessFocus';
 import {
   businessAttentionItems,
+  exceptionKindsToShow,
+  todoAttentionFrom,
   businessHomeTracks,
   businessTutorialKey,
   isTrackEmpty,
@@ -110,5 +112,46 @@ describe('business tutorial seen', () => {
     expect(unseenBusinessTutorialTracks('u1', ['sell', 'rent'])).toEqual(['rent']);
     expect(unseenBusinessTutorialTracks('u2', ['sell'])).toEqual(['sell']);
     expect(window.localStorage.getItem(businessTutorialKey('u1', 'sell'))).toBe('1');
+  });
+});
+
+
+describe('exceptionKindsToShow', () => {
+  it('hides the section when every count is 0', () => {
+    expect(exceptionKindsToShow({ cash: 0, failedDeliveries: 0, failedPickups: 0 })).toEqual([]);
+  });
+
+  it('includes only exceptions with a count', () => {
+    expect(
+      exceptionKindsToShow({ cash: 2, failedDeliveries: 0, failedPickups: 1 })
+    ).toEqual(['cash', 'failedPickups']);
+  });
+});
+
+describe('todoAttentionFrom', () => {
+  it('names the top to-dos and a tip', () => {
+    expect(
+      todoAttentionFrom(
+        [{ title: 'Items rejected', count: 2 }, { title: 'Confirm your payout number', count: 1 }],
+        'Tip: add a logo'
+      )
+    ).toEqual({
+      kind: 'actions',
+      count: 4,
+      headlines: ['Items rejected', 'Confirm your payout number', 'Tip: add a logo'],
+    });
+  });
+
+  it('returns a tip-only card', () => {
+    expect(todoAttentionFrom([], 'Nice — 10 store views!')).toEqual({
+      kind: 'actions',
+      count: 1,
+      headlines: ['Nice — 10 store views!'],
+    });
+  });
+
+  it('returns null when there is nothing to show', () => {
+    expect(todoAttentionFrom([], null)).toBeNull();
+    expect(todoAttentionFrom([{ title: '  ', count: 0 }], '')).toBeNull();
   });
 });

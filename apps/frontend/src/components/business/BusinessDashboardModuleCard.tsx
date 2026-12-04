@@ -49,11 +49,13 @@ export interface BusinessDashboardModule {
 export interface BusinessDashboardModuleCardProps {
   module: BusinessDashboardModule;
   isLoading: boolean;
+  fullWidth?: boolean;
 }
 
 const BusinessDashboardModuleCard: React.FC<BusinessDashboardModuleCardProps> = ({
   module: card,
   isLoading,
+  fullWidth,
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -62,11 +64,13 @@ const BusinessDashboardModuleCard: React.FC<BusinessDashboardModuleCardProps> = 
     <Card
       elevation={0}
       sx={{
-        width: {
-          xs: '100%',
-          sm: 'calc(50% - 12px)',
-          md: 'calc(33.333% - 16px)',
-        },
+        width: fullWidth
+          ? '100%'
+          : {
+              xs: '100%',
+              sm: 'calc(50% - 12px)',
+              md: 'calc(33.333% - 16px)',
+            },
         display: 'flex',
         flexDirection: 'column',
         border: 1,

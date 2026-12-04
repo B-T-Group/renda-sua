@@ -49,7 +49,12 @@ export interface DashboardAggregates {
   ordersToday?: number;
   rentalHandoversToday?: number;
   rentalReturnsToday?: number;
+  approvedReelCount?: number;
+  reelCount?: number;
+  reelViewCount?: number;
+  reelLikeCount?: number;
 }
+
 
 export function useDashboardAggregates(businessId: string | undefined) {
   const apiClient = useApiClient();

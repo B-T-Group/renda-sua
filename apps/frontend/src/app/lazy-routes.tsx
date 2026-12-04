@@ -153,6 +153,9 @@ export const BusinessDashboardCatalogMenuPage = lazy(() =>
 export const BusinessDashboardTodoPage = lazy(() =>
   import('../components/pages/BusinessDashboardTodoPage')
 );
+export const BusinessReelsMinePage = lazy(() =>
+  import('../components/pages/BusinessReelsMinePage')
+);
 export const BusinessDashboardAdminPage = lazy(() =>
   import('../components/pages/BusinessDashboardAdminPage')
 );

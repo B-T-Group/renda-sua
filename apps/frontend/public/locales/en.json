@@ -2916,6 +2916,20 @@
     "successTitle": "Profile complete",
     "successMessage": "Your profile was created successfully. Redirecting to your dashboard…"
   },
+  "actionsNeeded": {
+    "title": "Needs you",
+    "business": {
+      "itemRejected": { "title": "Items rejected" },
+      "rentalRejected": { "title": "Rental listings rejected" },
+      "itemProposal": { "title": "AI suggestions ready" },
+      "rentalProposal": { "title": "AI suggestions ready for rentals" },
+      "ordersPending": { "title": "Pending orders" },
+      "failedDeliveries": { "title": "Failed deliveries" },
+      "cashReconciliation": { "title": "Cash to collect" },
+      "locationTransferPending": { "title": "Location transfer to review" },
+      "aiImageCleanupReady": { "title": "AI photos are ready" }
+    }
+  },
   "business": {
     "todo": {
       "title": "To-do",
@@ -3064,7 +3078,7 @@
         "aiBody": "Keep or discard the cleaned-up photos and reels.",
         "actionsTitle_one": "{{count}} thing needs you",
         "actionsTitle_other": "{{count}} things need you",
-        "actionsBody": "Payments, deliveries and messages waiting on you.",
+        "actionsBody": "Open your to-do list to see what’s waiting.",
         "healthTitle": "Your catalog needs a fix",
         "healthBody": "Popular items are out of stock or not live yet."
       },
@@ -3601,6 +3615,24 @@
         "rentalBody": "Upload photos, create your rental with AI or manually, then publish it at a location.",
         "rentalCta": "Start guided setup"
       },
+      "reelsPerformance": {
+        "title": "Your reels are being watched",
+        "body": "{{views}} views · {{likes}} likes across your live reels",
+        "cta": "My reels"
+      },
+      "reelsMine": {
+        "navTitle": "My reels",
+        "emptyTitle": "No reels here yet",
+        "emptyBody": "When you have live reels, they appear here with views and likes.",
+        "loadError": "Could not load your reels",
+        "retry": "Retry",
+        "views": "{{count}} views",
+        "likes": "{{count}} likes",
+        "live": "Live",
+        "pending": "In progress",
+        "failed": "Failed",
+        "inactive": "Inactive"
+      },
       "sections": {
         "ordersAndDelivery": "Orders & delivery",
         "ordersAndDeliveryHint": "Track sales, batch updates, and resolve delivery issues.",
@@ -3608,6 +3640,7 @@
         "catalog": "Catalog & locations",
         "catalogHint": "Products, images, and where you sell from.",
         "catalogPrimaryHint": "Products and where you sell from.",
+        "exceptions": "Cash & delivery exceptions",
         "rentals": "Rentals",
         "rentalsHint": "Catalog, client requests, schedule, and rental photo library.",
         "insights": "Insights & records",
