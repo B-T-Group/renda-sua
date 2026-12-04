@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -26,11 +26,9 @@ export function BusinessFocusChoice({ initial, saving, error, onContinue }: Prop
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
   const insets = useSafeAreaInsets();
-  const [picked, setPicked] = useState<BusinessFocus | null>(initial);
-
-  useEffect(() => {
-    setPicked((prev) => prev ?? initial);
-  }, [initial]);
+  // Follows the pre-selection (it can change once the catalog counts load) until the user taps.
+  const [touched, setTouched] = useState<BusinessFocus | null>(null);
+  const picked = touched ?? initial;
 
   return (
     <View
@@ -53,7 +51,7 @@ export function BusinessFocusChoice({ initial, saving, error, onContinue }: Prop
               accessibilityState={{ checked: selected }}
               testID={`business-focus-choice-${opt.id}`}
               disabled={saving}
-              onPress={() => setPicked(opt.id)}
+              onPress={() => setTouched(opt.id)}
               style={[
                 styles.option,
                 {
