@@ -98,6 +98,20 @@ export const businessApi = {
     }> => api.get('/dashboard/client-cities'),
   },
 
+  focus: {
+    /** Save what the business does and stop asking on Home. */
+    update: (
+      mainInterest: 'sell_items' | 'rent_items' | 'both'
+    ): Promise<{
+      success: boolean;
+      business?: {
+        id: string;
+        main_interest: string;
+        main_interest_confirmed_at: string | null;
+      };
+    }> => api.patch('/businesses/me/focus', { main_interest: mainInterest }),
+  },
+
   orders: {
     list: (filters?: BusinessOrderFilters): Promise<OrdersResponse> =>
       api.get<OrdersResponse>(`/orders${buildFiltersQuery(filters)}`),

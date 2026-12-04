@@ -1,51 +1,62 @@
-import React, { useCallback, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, Text } from 'react-native-paper';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  initialWindowMetrics,
+  SafeAreaInsetsContext,
+  useSafeAreaInsets,
+  type EdgeInsets,
+} from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useStore } from '../../stores/RootStore';
-import { useAgentXafWallet } from '../../hooks/useAgentXafWallet';
-import { resolveDisplayCurrency, useUserCurrency } from '../../hooks/useUserCurrency';
-import { useReferralProjectedPayout } from '../../hooks/useReferralProjectedPayout';
-import { ReferralPayoutSnapshot } from '../../components/common/ReferralPayoutSnapshot';
-import { StoreCreditsSnapshot } from '../../components/credits/StoreCreditsSnapshot';
-import { usePurchaseCredits } from '../../hooks/usePurchaseCredits';
-import { usePostSignupCreditShopNavigation } from '../../hooks/usePostSignupCreditShopNavigation';
-import { purchaseCreditShopTarget } from '../../utils/purchaseCredits';
-import { BusinessModuleCard } from '../../components/business/BusinessModuleCard';
-import { BusinessStoreReachCard } from '../../components/business/BusinessStoreReachCard';
-import { BusinessCatalogHealthCard } from '../../components/business/BusinessCatalogHealthCard';
-import { BusinessQuietHomeNextActionCard } from '../../components/business/BusinessQuietHomeNextActionCard';
-import { BusinessMerchantTipCard } from '../../components/business/BusinessMerchantTipCard';
-import { BusinessFirstReelCta } from '../../components/business/BusinessFirstReelCta';
-import { BusinessReelsPerformanceCta } from '../../components/business/BusinessReelsPerformanceCta';
-import { BusinessPreviewStoreCta } from '../../components/business/BusinessPreviewStoreCta';
-import { BusinessGoLiveCelebration } from '../../components/business/BusinessGoLiveCelebration';
-import { BusinessSetupChecklist } from '../../components/business/BusinessSetupChecklist';
-import { BusinessStoreReadinessCard } from '../../components/business/BusinessStoreReadinessCard';
-import { BusinessVerificationBanner } from '../../components/business/BusinessVerificationBanner';
-import { BusinessReferralCodeCard } from '../../components/business/BusinessReferralCodeCard';
-import { LaunchPromoBanner } from '../../components/business/LaunchPromoBanner';
+import { useUserCurrency } from '../../hooks/useUserCurrency';
+import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBottomPadding';
+import { useBusinessFocus } from '../../hooks/business/useBusinessFocus';
+import { useBusinessAdminTiles } from '../../hooks/business/useBusinessAdminTiles';
+import { useLauncherSuppressor } from '../../components/assistant/launcher/useLauncherSuppressor';
 import { MerchantStatusChip } from '../../components/business/MerchantStatusChip';
 import { NotificationBellButton } from '../../components/common/NotificationBellButton';
-import { AssistantIconButton } from '../../components/common/AssistantIconButton';
-import { buildAssistantContextFromRoute } from '../../utils/buildAssistantContext';
 import { TintedHeaderBlock } from '../../components/common/TintedHeaderBlock';
-import { DashboardSkeleton } from '../../components/common/DashboardSkeleton';
-import { ActionsNeededSection } from '../../components/common/ActionsNeededSection';
-import { ActiveOrdersCarousel } from '../../components/business/ActiveOrdersCarousel';
-import { AiReadyCardsSection } from '../../components/business/AiReadyCardsSection';
-import type { AiReadyCard } from '../../utils/aiReady/aiReadyCards';
+import { LaunchPromoBanner } from '../../components/business/LaunchPromoBanner';
 import { DashboardRentalRequests } from '../../components/business/DashboardRentalRequests';
 import { ActiveOrderCtaHost } from '../../components/business/ActiveOrderCtaHost';
+import { BusinessGoLiveCelebration } from '../../components/business/BusinessGoLiveCelebration';
 import { MobilePaymentPhoneChooserSheet } from '../../components/dialogs/MobilePaymentPhoneChooserSheet';
 import { MobilePaymentPhoneVerifyModal } from '../../components/dialogs/MobilePaymentPhoneVerifyModal';
+import { BusinessFocusChoice } from '../../components/business/home/BusinessFocusChoice';
+import { BusinessFocusTutorial } from '../../components/business/home/BusinessFocusTutorial';
+import { BusinessFocusSwitchSheet } from '../../components/business/home/BusinessFocusSwitchSheet';
+import {
+  BusinessAddBlock,
+  BusinessAttentionBlock,
+  BusinessFirstListingHero,
+  BusinessHandoversBlock,
+  BusinessHomeTabSkeleton,
+  BusinessOrdersBlock,
+  BusinessTodayBlock,
+  ordersNeedingAction,
+} from '../../components/business/home/BusinessHomeBlocks';
+import type { BusinessFocus } from '../../types/businessFocus';
+import {
+  businessAttentionItems,
+  businessHomeTracks,
+  businessTutorialTracksFor,
+  isTrackEmpty,
+  preselectBusinessFocus,
+  setupStepsLeft,
+  type BusinessHomeTrack,
+  type BusinessTutorialTrack,
+} from '../../utils/businessHomeMode';
+import {
+  markBusinessTutorialSeen,
+  unseenBusinessTutorialTracks,
+} from '../../utils/businessTutorialSeen';
+import { setAgentEarnFlowCovering } from '../../utils/agentEarnFlowChrome';
+import { publishBusinessRentalRequestCount } from '../../utils/businessRentalRequestCount';
 import type { useBusinessDashboardScreen } from '../../hooks/business/useBusinessDashboardScreen';
-import type { BusinessRootStackParamList } from '../../navigation/types';
-import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBottomPadding';
 
 type Props = ReturnType<typeof useBusinessDashboardScreen> & {
   onOpenNotifications?: () => void;
@@ -53,218 +64,323 @@ type Props = ReturnType<typeof useBusinessDashboardScreen> & {
   onDismissAllActions?: () => void;
 };
 
-const hasNeedsYouItems = (items: Props['actionsNeededItems']) =>
-  (items ?? []).some((item) => (item.count ?? 1) > 0);
+type Nav = { navigate: (screen: string, params?: Record<string, unknown>) => void };
 
-export function BusinessDashboardView({
-  loading,
-  initialLoading,
-  refreshing,
-  error,
-  deliveryModules,
-  catalogModules,
-  quietCatalogModules,
-  exceptionModules,
-  adminModules,
-  setupMode,
-  quietHomeMode,
-  fulfillmentMode,
-  mainInterest,
-  hasAnyItem,
-  showSetupPreviewStore,
-  showPreviewStoreCta,
-  totalProductViews,
-  catalogHealth,
-  quietNextAction,
-  onCatalogHealthPrimary,
-  onQuietNextAction,
-  onQuietNextDismiss,
-  showFirstReelCta,
-  showReelsPerformanceCta,
-  reelViewCount = 0,
-  reelLikeCount = 0,
-  onCreateFirstReel,
-  onDismissFirstReelCta,
-  onOpenMyReels,
-  onShareStorefront,
-  onSetupSignAgreement,
-  onSetupPayouts,
-  onSetupUploadId,
-  onSetupAddProduct,
-  onSetupManageLocations,
-  onSetupViewItems,
-  onSetupRefresh,
-  onOpenInsights,
-  onPreviewStore,
-  onRefresh,
-  retry,
-  verificationStatus,
-  verificationLoading,
-  onRefreshVerification,
-  actionsNeededItems,
-  actionsNeededDismissableCount,
-  onOpenNotifications,
-  notificationsUnreadCount = 0,
-  onDismissAllActions,
-  mobilePaymentPhoneCtaVariant,
-  chooserOpen,
-  phones,
-  verificationMethod,
-  onDismissPhoneChooser,
-  onSelectDashboardPhone,
-  onVerifyChooserPhone,
-  onAddDashboardPhone,
-  phoneModalOpen,
-  phoneModalMode,
-  phoneModalInitial,
-  onDismissMobilePaymentPhoneVerify,
-  onMobilePaymentPhoneVerified,
-  goLiveOpen,
-  onDismissGoLive,
-  onGoLivePreviewStore,
-  onGoLiveAddProduct,
-  readinessSteps,
-  merchantTip,
-  onReadinessStepPress,
-  onMerchantTipAction,
-  onMerchantTipDismiss,
-  activeOrders,
-  onOpenActiveOrder,
-  onActiveOrderCta,
-  activeOrderCtaOrder,
-  activeOrderCtaRequestId,
-  onActiveOrderCtaSuccess,
-  aiReady,
-}: Props) {
+function mergeInsets(a: EdgeInsets, b?: EdgeInsets | null): EdgeInsets {
+  return {
+    top: Math.max(a.top, b?.top ?? 0),
+    right: Math.max(a.right, b?.right ?? 0),
+    bottom: Math.max(a.bottom, b?.bottom ?? 0),
+    left: Math.max(a.left, b?.left ?? 0),
+  };
+}
+
+/** Full-screen choice / tutorial host: no launcher, no tab bar, real safe-area insets. */
+function FocusFlowShell({ insets, children }: { insets: EdgeInsets; children: ReactNode }) {
+  useLauncherSuppressor(true);
+  return (
+    <SafeAreaInsetsContext.Provider value={mergeInsets(insets, initialWindowMetrics?.insets)}>
+      {children}
+    </SafeAreaInsetsContext.Provider>
+  );
+}
+
+/**
+ * Business Home: four blocks for what the business does (sell, rent, or both),
+ * one Admin button for admins, and a link to change the focus. Everything that
+ * used to stack below lives one tap away on To-do, Menu, and the Admin hub.
+ */
+export function BusinessDashboardView(props: Props) {
+  const {
+    initialLoading,
+    refreshing,
+    error,
+    retry,
+    onRefresh,
+    setupMode,
+    verificationStatus,
+    aggregates,
+    aggregatesLoading,
+    aiReady,
+    actionsNeededItems,
+    catalogHealth,
+    activeOrders,
+    onOpenActiveOrder,
+    onActiveOrderCta,
+    activeOrderCtaOrder,
+    activeOrderCtaRequestId,
+    onActiveOrderCtaSuccess,
+    onStartFirstItem,
+    onStartFirstRental,
+    onOpenInsights,
+    onOpenNotifications,
+    notificationsUnreadCount = 0,
+    mobilePaymentPhoneCtaVariant,
+    chooserOpen,
+    phones,
+    verificationMethod,
+    onDismissPhoneChooser,
+    onSelectDashboardPhone,
+    onVerifyChooserPhone,
+    onAddDashboardPhone,
+    phoneModalOpen,
+    phoneModalMode,
+    phoneModalInitial,
+    onDismissMobilePaymentPhoneVerify,
+    onMobilePaymentPhoneVerified,
+    goLiveOpen,
+    onDismissGoLive,
+    onGoLivePreviewStore,
+    onGoLiveAddProduct,
+    mainInterest,
+  } = props;
   const { t } = useTranslation();
-  const { colors, typography } = useTheme();
+  const { colors, spacing, borderRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const tabBottomPadding = useMainTabContentBottomPadding(16);
-  const navigation =
-    useNavigation<NativeStackNavigationProp<BusinessRootStackParamList>>();
-  const { summary: creditSummary, usable: usableCredits } = usePurchaseCredits(true);
-  usePostSignupCreditShopNavigation(true);
-
-  const onShopCredits = useCallback(() => {
-    const grant = creditSummary.primaryGrant;
-    if (!grant) {
-      navigation.navigate('StoresList');
-      return;
-    }
-    const target = purchaseCreditShopTarget(grant);
-    if (target.kind === 'store') {
-      navigation.navigate('StoreDetail', { businessId: target.businessId });
-      return;
-    }
-    if (target.kind === 'partners') {
-      navigation.navigate('StoresList', { partnersOnly: true });
-      return;
-    }
-    navigation.navigate('StoresList');
-  }, [creditSummary.primaryGrant, navigation]);
+  const navigation = useNavigation<Nav>();
   const { auth } = useStore();
-  const { currency: meCurrency } = useUserCurrency(!!auth.isAuthenticated);
-  const {
-    availableBalance: walletAvailable,
-    currency: walletCurrency,
-    refetch: refetchWallet,
-  } = useAgentXafWallet(!!auth.isAuthenticated, meCurrency);
-  const { projection: referralPayout, refresh: refetchReferralPayout } =
-    useReferralProjectedPayout('business', !!auth.isAuthenticated);
-  const displayCurrency = resolveDisplayCurrency(
-    walletCurrency,
-    meCurrency,
-    referralPayout?.currency
-  );
+  const { currency } = useUserCurrency(!!auth.isAuthenticated);
+  const { isAdmin } = useBusinessAdminTiles();
 
-  const [payoutRefreshing, setPayoutRefreshing] = useState(false);
-  const handleRefresh = useCallback(async () => {
-    setPayoutRefreshing(true);
-    try {
-      await Promise.all([
-        onRefresh(),
-        refetchWallet(),
-        refetchReferralPayout(),
-      ]);
-    } finally {
-      setPayoutRefreshing(false);
-    }
-  }, [onRefresh, refetchWallet, refetchReferralPayout]);
+  const { focus, needsChoice, saveFocus, saving, userId } = useBusinessFocus();
+  const currentFocus: BusinessFocus = focus ?? 'sell_items';
+  const tracks = businessHomeTracks(currentFocus);
+  const isBoth = tracks.length === 2;
+  const [bothTab, setBothTab] = useState<BusinessHomeTrack>('sell');
+  const [rentRequestCount, setRentRequestCountState] = useState<number | null>(null);
+  const setRentRequestCount = useCallback((next: number) => {
+    setRentRequestCountState(next);
+    publishBusinessRentalRequestCount(next);
+  }, []);
 
-  const showSkeleton =
-    !error &&
-    ((setupMode && !verificationStatus) || (!setupMode && initialLoading));
+  // —— Ask once, then the tutorial for tracks this user has not seen ——
+  const [choiceDone, setChoiceDone] = useState(false);
+  const [choiceError, setChoiceError] = useState<string | null>(null);
+  const [switchOpen, setSwitchOpen] = useState(false);
+  const [switchError, setSwitchError] = useState<string | null>(null);
+  const [tutorialTracks, setTutorialTracks] = useState<BusinessTutorialTrack[]>([]);
 
-  const showWalletSnapshot =
-    !showSkeleton &&
-    ((walletAvailable ?? 0) > 0 ||
-      (referralPayout?.projectedAmount ?? 0) > 0);
-
-  const showQuietNextCard =
-    quietHomeMode &&
-    quietNextAction &&
-    quietNextAction.id !== 'actions_needed';
-
-  const showAiReady = !showSkeleton && !setupMode && aiReady.cards.length > 0;
-
-  // The "photos ready" row repeats the cards above it, so drop it while they cover it.
-  const needsYouItems = (actionsNeededItems ?? []).filter(
-    (item) =>
-      !(aiReady.coversCleanupRow && item.kind === 'ai_image_cleanup_ready')
-  );
-
-  const showNeedsYou =
-    !showSkeleton && !setupMode && hasNeedsYouItems(needsYouItems);
-
-  const openAiReadyCard = useCallback(
-    (card: AiReadyCard) => {
-      if (card.type === 'cleanup') {
-        navigation.navigate('BusinessAiImageCleanupReview', { jobId: card.jobId });
-        return;
-      }
-      aiReady.markReelSeen(card.id);
-      navigation.navigate('BusinessMyReels', { playReelId: card.id });
+  const applyFocus = useCallback(
+    async (next: BusinessFocus) => {
+      await saveFocus(next);
+      setBothTab('sell');
+      const unseen = userId
+        ? await unseenBusinessTutorialTracks(userId, businessTutorialTracksFor(next))
+        : [];
+      setTutorialTracks(unseen);
     },
-    [aiReady, navigation]
+    [saveFocus, userId]
   );
-  const onAiReadyPrimary = useCallback(
-    (card: AiReadyCard) =>
-      void (card.type === 'cleanup'
-        ? aiReady.acceptCleanup(card.id)
-        : aiReady.keepReel(card.id)),
-    [aiReady]
+  const saveError = t('business.focus.choice.saveError', 'Could not save your choice. Try again.');
+  const handleChoice = useCallback(
+    async (next: BusinessFocus) => {
+      setChoiceError(null);
+      try {
+        await applyFocus(next);
+        setChoiceDone(true);
+      } catch {
+        setChoiceError(saveError);
+      }
+    },
+    [applyFocus, saveError]
   );
-  const onAiReadySecondary = useCallback(
-    (card: AiReadyCard) =>
-      void (card.type === 'cleanup'
-        ? aiReady.rejectCleanup(card.id)
-        : aiReady.hideReel(card.id)),
-    [aiReady]
+  const handleSwitch = useCallback(
+    async (next: BusinessFocus) => {
+      setSwitchError(null);
+      try {
+        await applyFocus(next);
+        setSwitchOpen(false);
+      } catch {
+        setSwitchError(saveError);
+      }
+    },
+    [applyFocus, saveError]
+  );
+  const closeTutorial = useCallback(() => {
+    if (userId) void markBusinessTutorialSeen(userId, tutorialTracks);
+    setTutorialTracks([]);
+  }, [tutorialTracks, userId]);
+
+  const showChoice = needsChoice && !choiceDone;
+  const showTutorial = tutorialTracks.length > 0;
+  const flowCovering = showChoice || showTutorial;
+  useLayoutEffect(() => {
+    setAgentEarnFlowCovering(flowCovering);
+    return () => setAgentEarnFlowCovering(false);
+  }, [flowCovering]);
+  const preselected = preselectBusinessFocus(mainInterest, aggregates);
+
+  // —— Block data ——
+  const needAction = useMemo(() => ordersNeedingAction(activeOrders), [activeOrders]);
+  const ordersLoading = initialLoading;
+  const stepsLeft = setupStepsLeft(verificationStatus);
+  const actionsCount = (actionsNeededItems ?? []).reduce(
+    (sum, item) => sum + Math.max(0, item.count ?? 1),
+    0
+  );
+  const attentionFor = (track: BusinessHomeTrack) =>
+    businessAttentionItems({
+      track,
+      setupMode,
+      verificationBlocking:
+        !setupMode && verificationStatus != null && verificationStatus.can_accept_orders === false,
+      aggregates,
+      aiReadyCount: aiReady.cards.length,
+      actionsCount,
+      healthNeedsFix: catalogHealth.primary === 'restock',
+    });
+
+  const goTodo = useCallback(() => navigation.navigate('BusinessTodo'), [navigation]);
+  const openAttention = (track: BusinessHomeTrack, kind: string, rejected = 0) => {
+    if (kind !== 'catalog') {
+      goTodo();
+      return;
+    }
+    const moderationStatus = rejected > 0 ? 'rejected' : 'proposal_pending';
+    if (track === 'rent') {
+      navigation.navigate('BusinessRentalsStudio', { tab: 'catalog', moderationStatus });
+    } else {
+      navigation.navigate('BusinessItemsList', { moderationStatus });
+    }
+  };
+  const openRentalsTab = (tab: 'requests' | 'schedule') => {
+    if (isBoth) navigation.navigate('BusinessCatalog', { segment: 'rentals', tab });
+    else navigation.navigate('BusinessRequests', { tab });
+  };
+
+  const renderAttention = (track: BusinessHomeTrack) => {
+    const items = attentionFor(track);
+    const first = items[0];
+    if (!first) return <LaunchPromoBanner />;
+    return (
+      <BusinessAttentionBlock
+        item={first}
+        track={track}
+        setupStepsLeft={stepsLeft}
+        total={items.length}
+        onPress={() => openAttention(track, first.kind, first.rejected ?? 0)}
+      />
+    );
+  };
+
+  const firstLoad = initialLoading && !error;
+
+  const sellView = firstLoad ? (
+    <BusinessHomeTabSkeleton testID="home-sell-loading" />
+  ) : (
+    <>
+      {isTrackEmpty('sell', aggregates) ? (
+        <BusinessFirstListingHero track="sell" onPress={onStartFirstItem} />
+      ) : null}
+      <BusinessOrdersBlock
+        orders={needAction}
+        loading={ordersLoading}
+        onHandleOrders={() => navigation.navigate('BusinessOrders')}
+        onOpenOrder={onOpenActiveOrder}
+        onPressCta={onActiveOrderCta}
+      />
+      {!isTrackEmpty('sell', aggregates) ? (
+        <>
+          <BusinessAddBlock track="sell" onPress={onStartFirstItem} />
+          <BusinessTodayBlock
+            salesToday={aggregates?.salesToday}
+            ordersToday={aggregates?.ordersToday}
+            views7d={aggregates?.totalProductViews}
+            currency={currency}
+            loading={aggregatesLoading && !aggregates}
+            onPress={onOpenInsights}
+          />
+        </>
+      ) : null}
+      {renderAttention('sell')}
+    </>
   );
 
-  const openAssistant = useCallback(() => {
-    const context = buildAssistantContextFromRoute();
-    navigation.navigate('AssistantChat', context ? { context } : undefined);
-  }, [navigation]);
+  const rentEmpty = isTrackEmpty('rent', aggregates);
+  const rentView = (
+    <>
+      {firstLoad ? <BusinessHomeTabSkeleton testID="home-rent-loading" /> : null}
+      {/* Kept mounted under the skeleton so its request count is ready for the segment. */}
+      <View style={firstLoad ? styles.hidden : undefined}>
+        {rentEmpty ? <BusinessFirstListingHero track="rent" onPress={onStartFirstRental} /> : null}
+        <DashboardRentalRequests
+          homeBlock
+          show="requests"
+          onRequestCount={setRentRequestCount}
+          onSeeAll={() => openRentalsTab('requests')}
+        />
+        {!rentEmpty ? (
+          <>
+            <BusinessAddBlock track="rent" onPress={onStartFirstRental} />
+            <BusinessHandoversBlock
+              handovers={aggregates?.rentalHandoversToday}
+              returns={aggregates?.rentalReturnsToday}
+              loading={aggregatesLoading && !aggregates}
+              onPress={() => openRentalsTab('schedule')}
+            >
+              <DashboardRentalRequests show="returns" />
+            </BusinessHandoversBlock>
+          </>
+        ) : null}
+        {renderAttention('rent')}
+      </View>
+    </>
+  );
+
+  const showSell = tracks.includes('sell') && (!isBoth || bothTab === 'sell');
+  const showRent = tracks.includes('rent') && (!isBoth || bothTab === 'rent');
+
+  const segment = (track: BusinessHomeTrack, label: string, count: number | null) => {
+    const on = bothTab === track;
+    return (
+      <Pressable
+        key={track}
+        testID={`home-both-tab-${track}`}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: on }}
+        onPress={() => setBothTab(track)}
+        style={[
+          styles.segment,
+          { backgroundColor: on ? colors.primary.main : 'transparent', borderRadius: borderRadius.button },
+        ]}
+      >
+        <Text style={{ color: on ? colors.primary.contrast : colors.text.secondary, fontWeight: '700', fontSize: 16 }}>
+          {label}
+        </Text>
+        {count != null && count > 0 ? (
+          <View
+            style={[
+              styles.segmentCount,
+              { backgroundColor: on ? colors.surface : colors.warningTint },
+            ]}
+          >
+            <Text style={{ color: on ? colors.primary.main : colors.warning.main, fontWeight: '700', fontSize: 12 }}>
+              {count}
+            </Text>
+          </View>
+        ) : null}
+      </Pressable>
+    );
+  };
 
   return (
     <>
       <ScrollView
+        testID="business-home"
         style={{ flex: 1, backgroundColor: colors.pageBackground }}
-        contentContainerStyle={[
-          styles.scrollContent,
-          {
-            paddingTop: insets.top + 16,
-            paddingBottom: tabBottomPadding,
-            paddingHorizontal: 16,
-          },
-        ]}
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingTop: insets.top + 16,
+          paddingBottom: tabBottomPadding,
+          paddingHorizontal: 16,
+        }}
         alwaysBounceVertical
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={refreshing || payoutRefreshing}
-            onRefresh={() => void handleRefresh()}
+            refreshing={refreshing}
+            onRefresh={() => void onRefresh()}
             colors={[colors.primary.main]}
             tintColor={colors.primary.main}
           />
@@ -272,11 +388,8 @@ export function BusinessDashboardView({
       >
         <TintedHeaderBlock style={{ marginHorizontal: -16 }} contentStyle={{ paddingHorizontal: 16 }}>
           <View style={styles.titleRow}>
-            <Text
-              variant="headlineSmall"
-              style={{ color: colors.text.primary, flex: 1, minWidth: 0, marginRight: 8 }}
-            >
-              {t('business.tabs.dashboard', 'Dashboard')}
+            <Text variant="headlineSmall" style={{ color: colors.text.primary, flex: 1, minWidth: 0, fontWeight: '700' }}>
+              {t('business.tabs.dashboard', 'Home')}
             </Text>
             <View style={styles.headerActions}>
               {verificationStatus ? (
@@ -288,275 +401,115 @@ export function BusinessDashboardView({
                   style={styles.statusChip}
                 />
               ) : null}
-              <AssistantIconButton
-                onPress={openAssistant}
-                character
-                accessibilityLabel={t(
-                  'assistant.businessOpenA11y',
-                  'Ask about your store.'
-                )}
-              />
+              {isAdmin ? (
+                <Pressable
+                  testID="home-admin-button"
+                  accessibilityRole="button"
+                  accessibilityLabel={t('business.adminHub.open', 'Open admin tools')}
+                  onPress={() => navigation.navigate('BusinessAdminHub')}
+                  style={({ pressed }) => [
+                    styles.adminBtn,
+                    { backgroundColor: colors.primary.main, opacity: pressed ? 0.85 : 1 },
+                  ]}
+                >
+                  <MaterialCommunityIcons name="shield-crown" size={18} color={colors.primary.contrast} />
+                  <Text style={{ color: colors.primary.contrast, fontWeight: '700' }}>
+                    {t('business.adminHub.button', 'Admin')}
+                  </Text>
+                </Pressable>
+              ) : null}
               {onOpenNotifications ? (
-                <NotificationBellButton
-                  unreadCount={notificationsUnreadCount}
-                  onPress={onOpenNotifications}
-                />
+                <NotificationBellButton unreadCount={notificationsUnreadCount} onPress={onOpenNotifications} />
               ) : null}
             </View>
           </View>
         </TintedHeaderBlock>
 
         {error ? (
-          <View style={styles.errorBox}>
-            <Text style={{ color: colors.error.main, marginBottom: 12 }}>
-              {error}
-            </Text>
+          <View style={{ marginBottom: spacing.md }}>
+            <Text style={{ color: colors.error.main, marginBottom: 12 }}>{error}</Text>
             <Button mode="contained" onPress={() => void retry()}>
-              Retry
+              {t('common.retry', 'Retry')}
             </Button>
           </View>
         ) : null}
 
-        {showSkeleton ? <DashboardSkeleton variant="business" rows={4} /> : null}
-
-        {!showSkeleton ? <DashboardRentalRequests /> : null}
-
-        {/* —— Setup mode —— */}
-        {!showSkeleton && setupMode && verificationStatus ? (
-          <BusinessSetupChecklist
-            status={verificationStatus}
-            mainInterest={mainInterest}
-            hasAnyItem={hasAnyItem}
-            onSignAgreement={onSetupSignAgreement}
-            onSetupPayouts={onSetupPayouts}
-            onUploadId={onSetupUploadId}
-            onAddProduct={onSetupAddProduct}
-            onManageLocations={onSetupManageLocations}
-            onViewItems={onSetupViewItems}
-            onRefresh={onSetupRefresh}
-          />
-        ) : null}
-        {setupMode ? (
-          <BusinessPreviewStoreCta
-            visible={showSetupPreviewStore && !error}
-            onPress={onPreviewStore}
-          />
+        {isBoth ? (
+          <View
+            testID="home-both-segment"
+            style={[
+              styles.segmentWrap,
+              { backgroundColor: colors.surface, borderColor: colors.divider, borderRadius: borderRadius.card },
+            ]}
+          >
+            {segment('sell', t('business.home.both.sell', 'Sell'), firstLoad ? null : needAction.length)}
+            {segment('rent', t('business.home.both.rent', 'Rent'), rentRequestCount)}
+          </View>
         ) : null}
 
-        {/* —— Live queue + AI results ready + one needs-you list —— */}
-        {!showSkeleton && fulfillmentMode ? (
-          <ActiveOrdersCarousel
-            orders={activeOrders}
-            onOpenOrder={onOpenActiveOrder}
-            onPressCta={onActiveOrderCta}
-          />
+        {tracks.includes('sell') ? (
+          <View style={showSell ? undefined : styles.hidden} testID={showSell ? 'home-sell-tab' : 'home-sell-tab-hidden'}>
+            {sellView}
+          </View>
         ) : null}
-        {showAiReady ? (
-          <AiReadyCardsSection
-            cards={aiReady.cards}
-            busyId={aiReady.busyId}
-            failedId={aiReady.failedId}
-            done={aiReady.done}
-            onOpen={openAiReadyCard}
-            onPrimary={onAiReadyPrimary}
-            onSecondary={onAiReadySecondary}
-          />
-        ) : null}
-        {showNeedsYou ? (
-          <ActionsNeededSection
-            items={needsYouItems}
-            dismissableCount={actionsNeededDismissableCount}
-            onMarkAllRead={onDismissAllActions}
-          />
-        ) : null}
-        {!showSkeleton && showQuietNextCard && quietNextAction ? (
-          <BusinessQuietHomeNextActionCard
-            action={quietNextAction}
-            onAction={onQuietNextAction}
-            onDismiss={onQuietNextDismiss}
-          />
+        {tracks.includes('rent') ? (
+          <View style={showRent ? undefined : styles.hidden} testID={showRent ? 'home-rent-tab' : 'home-rent-tab-hidden'}>
+            {rentView}
+          </View>
         ) : null}
 
-        {/* Suspension / Stripe setup — also in quiet home (not only fulfillment). */}
-        {!showSkeleton && !setupMode && verificationStatus ? (
-          <BusinessVerificationBanner
-            statusOverride={verificationStatus}
-            loadingOverride={verificationLoading}
-            onRefreshStatus={onRefreshVerification}
-            mainInterest={mainInterest}
-          />
-        ) : null}
-
-        {!showSkeleton && fulfillmentMode && readinessSteps.length > 0 ? (
-          <BusinessStoreReadinessCard
-            steps={readinessSteps}
-            onStepPress={onReadinessStepPress}
-          />
-        ) : null}
-
-        {/* —— Quiet: exceptions —— */}
-        {!showSkeleton && !setupMode && exceptionModules.length > 0 ? (
-          <>
-            <Text
-              style={[
-                typography.overline,
-                styles.sectionLabel,
-                { color: colors.text.secondary, marginTop: 8 },
-              ]}
-            >
-              {t(
-                'business.dashboard.sections.exceptions',
-                'Cash & delivery exceptions'
-              )}
-            </Text>
-            {exceptionModules.map((m) => (
-              <BusinessModuleCard key={m.id} module={m} loading={loading} />
-            ))}
-          </>
-        ) : null}
-
-        {/* —— Quiet: compact catalog shortcuts —— */}
-        {!showSkeleton && quietHomeMode ? (
-          <>
-            <Text
-              style={[
-                typography.overline,
-                styles.sectionLabel,
-                { color: colors.text.secondary, marginTop: 8 },
-              ]}
-            >
-              {t('business.dashboard.sections.catalog', 'Catalog & locations')}
-            </Text>
-            {quietCatalogModules.map((m) => (
-              <BusinessModuleCard key={m.id} module={m} loading={loading} />
-            ))}
-          </>
-        ) : null}
-
-        {/* —— Fulfillment: full modules —— */}
-        {!showSkeleton && fulfillmentMode ? (
-          <>
-            {deliveryModules.length > 0 ? (
-              <>
-                <Text
-                  style={[
-                    typography.overline,
-                    styles.sectionLabel,
-                    { color: colors.text.secondary },
-                  ]}
-                >
-                  {t(
-                    'business.dashboard.sections.ordersAndDelivery',
-                    'Orders & delivery'
-                  )}
-                </Text>
-                {deliveryModules.map((m) => (
-                  <BusinessModuleCard key={m.id} module={m} loading={loading} />
-                ))}
-              </>
-            ) : null}
-            <Text
-              style={[
-                typography.overline,
-                styles.sectionLabel,
-                { color: colors.text.secondary, marginTop: 8 },
-              ]}
-            >
-              {t('business.dashboard.sections.catalog', 'Catalog & locations')}
-            </Text>
-            {catalogModules.map((m) => (
-              <BusinessModuleCard key={m.id} module={m} loading={loading} />
-            ))}
-            <BusinessPreviewStoreCta
-              visible={showPreviewStoreCta}
-              onPress={onPreviewStore}
-            />
-          </>
-        ) : null}
-
-        {/* —— Below the fold: growth, tips, wallet, promo, referral —— */}
-        {!showSkeleton && !setupMode ? (
-          <>
-            <BusinessFirstReelCta
-              visible={!!showFirstReelCta}
-              onPress={onCreateFirstReel}
-              onDismiss={onDismissFirstReelCta}
-            />
-            <BusinessReelsPerformanceCta
-              visible={!!showReelsPerformanceCta}
-              views={reelViewCount}
-              likes={reelLikeCount}
-              onPress={onOpenMyReels}
-            />
-            <BusinessStoreReachCard
-              productViews={totalProductViews}
-              metricsLoading={
-                initialLoading ||
-                (loading && totalProductViews == null)
-              }
-              compact={fulfillmentMode}
-              onShare={() => void onShareStorefront()}
-              onPreview={onPreviewStore}
-              onOpenInsights={onOpenInsights}
-            />
-            <BusinessCatalogHealthCard
-              health={catalogHealth}
-              compact={fulfillmentMode}
-              onPrimary={onCatalogHealthPrimary}
-            />
-            {fulfillmentMode && merchantTip ? (
-              <BusinessMerchantTipCard
-                tip={merchantTip}
-                onAction={onMerchantTipAction}
-                onDismiss={onMerchantTipDismiss}
-              />
-            ) : null}
-          </>
-        ) : null}
-
-        {creditSummary.totalRemaining > 0 ? (
-          <StoreCreditsSnapshot
-            grants={usableCredits}
-            totalRemaining={creditSummary.totalRemaining}
-            currency={creditSummary.currency}
-            nearestExpiry={creditSummary.nearestExpiry}
-            primaryGrant={creditSummary.primaryGrant}
-            onShop={onShopCredits}
-            onViewDetails={() => navigation.navigate('UserPurchaseCredits')}
-          />
-        ) : null}
-
-        {showWalletSnapshot ? (
-          <ReferralPayoutSnapshot
-            availableBalance={walletAvailable}
-            balanceCurrency={displayCurrency}
-            projectedAmount={referralPayout?.projectedAmount ?? 0}
-            projectedCurrency={referralPayout?.currency ?? displayCurrency}
-            onOpenWallet={() => navigation.navigate('BusinessAccounts')}
-          />
-        ) : null}
-
-        {!showSkeleton ? <LaunchPromoBanner /> : null}
-
-        {!showSkeleton && adminModules.length > 0 ? (
-          <>
-            <Text
-              style={[
-                typography.overline,
-                styles.sectionLabel,
-                { color: colors.text.secondary, marginTop: 8 },
-              ]}
-            >
-              {t('business.dashboard.sections.admin', 'Admin')}
-            </Text>
-            {adminModules.map((m) => (
-              <BusinessModuleCard key={m.id} module={m} loading={loading} />
-            ))}
-          </>
-        ) : null}
-
-        {!showSkeleton ? <BusinessReferralCodeCard /> : null}
+        <View style={styles.spacer} />
+        <Pressable
+          testID="home-switch-focus"
+          accessibilityRole="button"
+          onPress={() => {
+            setSwitchError(null);
+            setSwitchOpen(true);
+          }}
+          style={styles.switchLink}
+        >
+          <MaterialCommunityIcons name="swap-horizontal" size={20} color={colors.primary.main} />
+          <Text style={{ color: colors.primary.main, fontWeight: '700' }}>
+            {t('business.focus.switchLink', 'Change what my business does')}
+          </Text>
+        </Pressable>
       </ScrollView>
+
+      {flowCovering ? (
+        <Modal
+          visible
+          animationType="fade"
+          presentationStyle="fullScreen"
+          onRequestClose={showChoice ? undefined : closeTutorial}
+        >
+          <FocusFlowShell insets={insets}>
+            {showChoice ? (
+              <BusinessFocusChoice
+                initial={preselected}
+                saving={saving}
+                error={choiceError}
+                onContinue={(next) => void handleChoice(next)}
+              />
+            ) : (
+              <BusinessFocusTutorial
+                visible={showTutorial}
+                tracks={tutorialTracks}
+                currency={currency}
+                onClose={closeTutorial}
+              />
+            )}
+          </FocusFlowShell>
+        </Modal>
+      ) : null}
+
+      <BusinessFocusSwitchSheet
+        visible={switchOpen}
+        current={currentFocus}
+        saving={saving}
+        error={switchError}
+        onDismiss={() => setSwitchOpen(false)}
+        onSave={(next) => void handleSwitch(next)}
+      />
       <MobilePaymentPhoneChooserSheet
         visible={chooserOpen}
         phones={phones}
@@ -573,10 +526,7 @@ export function BusinessDashboardView({
                   'mobilePaymentPhone.dashboardChooseExplain',
                   'We need to verify that this phone number can receive Mobile Money payments. Verify an existing number, or add a new one.'
                 )
-            : t(
-                'mobilePaymentPhone.chooseExplain',
-                'Choose a verified mobile money number to link, or add a new one.'
-              )
+            : t('mobilePaymentPhone.chooseExplain', 'Choose a verified mobile money number to link, or add a new one.')
         }
         onDismiss={onDismissPhoneChooser}
         onSelect={onSelectDashboardPhone}
@@ -591,7 +541,7 @@ export function BusinessDashboardView({
         onCompleted={onMobilePaymentPhoneVerified}
       />
       <BusinessGoLiveCelebration
-        visible={goLiveOpen}
+        visible={goLiveOpen && !flowCovering}
         mainInterest={mainInterest}
         onPreviewStore={onGoLivePreviewStore}
         onAddProduct={onGoLiveAddProduct}
@@ -607,20 +557,14 @@ export function BusinessDashboardView({
 }
 
 const styles = StyleSheet.create({
-  scrollContent: { flexGrow: 1 },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 4,
-    paddingRight: 4,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
+  hidden: { display: 'none' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   statusChip: { alignSelf: 'center' },
-  sectionLabel: { marginBottom: 12, letterSpacing: 1 },
-  errorBox: { marginBottom: 16 },
+  adminBtn: { height: 40, borderRadius: 20, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14 },
+  segmentWrap: { flexDirection: 'row', padding: 4, borderWidth: 1, marginBottom: 12 },
+  segment: { flex: 1, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  segmentCount: { minWidth: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  spacer: { flexGrow: 1, minHeight: 16 },
+  switchLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12 },
 });

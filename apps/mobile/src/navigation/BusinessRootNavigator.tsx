@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -81,7 +81,12 @@ import BusinessMyReelsScreen from '../screens/business/BusinessMyReelsScreen';
 import BusinessReelAiSubmittedScreen from '../screens/business/BusinessReelAiSubmittedScreen';
 import BusinessReelUploadSubmittedScreen from '../screens/business/BusinessReelUploadSubmittedScreen';
 import BusinessReelsScreen from '../screens/business/BusinessReelsScreen';
-import { ReelsTabIcon } from '../components/reels/ReelsTabIcon';
+import BusinessTodoScreen from '../screens/business/BusinessTodoScreen';
+import BusinessAdminHubScreen from '../screens/business/BusinessAdminHubScreen';
+import { ordersNeedingAction } from '../components/business/home/BusinessHomeBlocks';
+import { useBusinessFocus } from '../hooks/business/useBusinessFocus';
+import { businessTabsFor } from '../utils/businessHomeMode';
+import { useBusinessRentalRequestCount } from '../utils/businessRentalRequestCount';
 import BusinessAccountTypeScreen from '../screens/business/BusinessAccountTypeScreen';
 import UserAccountsScreen from '../screens/shared/UserAccountsScreen';
 import UserPaymentProgramsScreen from '../screens/shared/UserPaymentProgramsScreen';
@@ -118,7 +123,6 @@ import { useAppIconBadge } from '../hooks/useAppIconBadge';
 import useCheckNotificationPermissionOnStart from '../hooks/useCheckNotificationPermissionOnStart';
 import { useBusinessActiveOrders } from '../hooks/business/useBusinessActiveOrders';
 import { useBusinessOrdersLive } from '../hooks/business/useBusinessOrdersLive';
-import { useProfileMe } from '../hooks/useProfileMe';
 import { OwnerOrdersApiProvider } from '../contexts/OrdersApiContext';
 import {
   TabBarIconContent,
@@ -142,11 +146,20 @@ function BusinessMainTabsScreen() {
     floatingHosted: flags.floating_nav_enabled,
   });
   const floatingSafeAreaInsets = useFloatingTabBarSafeAreaInsets();
-  const { totalCount: attentionBadgeCount, appIconBadgeCount } =
-    usePersonaAttentionBadge('business');
-  const { activeCount: activeOrdersCount } = useBusinessActiveOrders();
-  const { me } = useProfileMe();
-  const isRentalFocused = me?.business?.main_interest === 'rent_items';
+  const { appIconBadgeCount } = usePersonaAttentionBadge('business');
+  const { orders: activeOrders } = useBusinessActiveOrders();
+  // Orders badge: only orders waiting on the business (accept, prepare, hand over).
+  const needsActionCount = useMemo(() => ordersNeedingAction(activeOrders).length, [activeOrders]);
+  const rentalRequestCount = useBusinessRentalRequestCount();
+  const { focus: savedFocus } = useBusinessFocus();
+  const focus = savedFocus ?? 'sell_items';
+  const tabIds = businessTabsFor(focus).map((tab) => tab.id);
+  const catalogLabel =
+    focus === 'both'
+      ? t('business.tabs.catalog', 'Catalog')
+      : focus === 'rent_items'
+        ? t('business.tabs.rentals', 'Rentals')
+        : t('business.tabs.items', 'Items');
   useAppIconBadge(appIconBadgeCount);
   useCheckNotificationPermissionOnStart();
 
@@ -172,67 +185,88 @@ function BusinessMainTabsScreen() {
               />
             </TabBarIconContent>
           ),
-          tabBarBadge: attentionBadgeCount > 0 ? attentionBadgeCount : undefined,
-          tabBarBadgeStyle: { backgroundColor: colors.error.main, fontSize: 10 },
         }}
       />
-      <Tab.Screen
-        name="BusinessOrders"
-        component={BusinessOrdersListScreen}
-        options={{
-          headerShown: true,
-          title: t('business.orders.title', 'Orders'),
-          tabBarLabel: t('business.tabs.orders', 'Orders'),
-          tabBarAccessibilityLabel: t('business.tabs.orders', 'Orders'),
-          headerStyle: { backgroundColor: colors.pageBackground },
-          headerTintColor: colors.text.primary,
-          headerTitleStyle: typography.h6,
-          headerShadowVisible: false,
-          tabBarIcon: ({ color, focused }) => (
-            <TabBarIconContent focused={focused} label={t('business.tabs.orders', 'Orders')}>
-              <MaterialCommunityIcons
-                name={focused ? 'clipboard-text' : 'clipboard-text-outline'}
-                size={24}
-                color={color}
-              />
-            </TabBarIconContent>
-          ),
-          tabBarBadge: activeOrdersCount > 0 ? activeOrdersCount : undefined,
-          tabBarBadgeStyle: { backgroundColor: colors.error.main, fontSize: 10 },
-        }}
-      />
+      {tabIds.includes('orders') ? (
+        <Tab.Screen
+          name="BusinessOrders"
+          component={BusinessOrdersListScreen}
+          options={{
+            headerShown: true,
+            title: t('business.orders.title', 'Orders'),
+            tabBarLabel: t('business.tabs.orders', 'Orders'),
+            tabBarAccessibilityLabel: t('business.tabs.orders', 'Orders'),
+            headerStyle: { backgroundColor: colors.pageBackground },
+            headerTintColor: colors.text.primary,
+            headerTitleStyle: typography.h6,
+            headerShadowVisible: false,
+            tabBarIcon: ({ color, focused }) => (
+              <TabBarIconContent focused={focused} label={t('business.tabs.orders', 'Orders')}>
+                <MaterialCommunityIcons
+                  name={focused ? 'clipboard-text' : 'clipboard-text-outline'}
+                  size={24}
+                  color={color}
+                />
+              </TabBarIconContent>
+            ),
+            tabBarBadge: needsActionCount > 0 ? needsActionCount : undefined,
+            tabBarBadgeStyle: { backgroundColor: colors.error.main, fontSize: 10 },
+          }}
+        />
+      ) : null}
+      {tabIds.includes('requests') ? (
+        <Tab.Screen
+          name="BusinessRequests"
+          component={BusinessRentalsStudioScreen}
+          initialParams={{ tab: 'requests' }}
+          options={{
+            headerShown: true,
+            title: t('business.tabs.requests', 'Requests'),
+            tabBarLabel: t('business.tabs.requests', 'Requests'),
+            tabBarAccessibilityLabel: t('business.tabs.requests', 'Requests'),
+            headerStyle: { backgroundColor: colors.pageBackground },
+            headerTintColor: colors.text.primary,
+            headerTitleStyle: typography.h6,
+            headerShadowVisible: false,
+            tabBarIcon: ({ color, focused }) => (
+              <TabBarIconContent focused={focused} label={t('business.tabs.requests', 'Requests')}>
+                <MaterialCommunityIcons
+                  name={focused ? 'calendar-check' : 'calendar-check-outline'}
+                  size={24}
+                  color={color}
+                />
+              </TabBarIconContent>
+            ),
+            tabBarBadge: rentalRequestCount > 0 ? rentalRequestCount : undefined,
+            tabBarBadgeStyle: { backgroundColor: colors.error.main, fontSize: 10 },
+          }}
+        />
+      ) : null}
       <Tab.Screen
         name="BusinessCatalog"
         component={BusinessCatalogTabScreen}
         options={{
           headerShown: true,
-          title: isRentalFocused
-            ? t('business.tabs.rentals', 'Rentals')
-            : t('business.tabs.items', 'Items'),
-          tabBarLabel: isRentalFocused
-            ? t('business.tabs.rentals', 'Rentals')
-            : t('business.tabs.items', 'Items'),
-          tabBarAccessibilityLabel: isRentalFocused
-            ? t('business.tabs.rentals', 'Rentals')
-            : t('business.tabs.items', 'Items'),
+          title: catalogLabel,
+          tabBarLabel: catalogLabel,
+          tabBarAccessibilityLabel: catalogLabel,
           headerStyle: { backgroundColor: colors.pageBackground },
           headerTintColor: colors.text.primary,
           headerTitleStyle: typography.h6,
           headerShadowVisible: false,
           tabBarIcon: ({ color, focused }) => (
-            <TabBarIconContent
-              focused={focused}
-              label={isRentalFocused ? t('business.tabs.rentals', 'Rentals') : t('business.tabs.items', 'Items')}
-            >
+            <TabBarIconContent focused={focused} label={catalogLabel}>
               <MaterialCommunityIcons
                 name={
-                  isRentalFocused
-                    ? focused
-                      ? 'calendar-clock'
-                      : 'calendar-clock-outline'
-                    : focused
-                      ? 'package-variant'
-                      : 'package-variant-closed'
+                  focus === 'both'
+                    ? 'apps'
+                    : focus === 'rent_items'
+                      ? focused
+                        ? 'calendar-clock'
+                        : 'calendar-clock-outline'
+                      : focused
+                        ? 'package-variant'
+                        : 'package-variant-closed'
                 }
                 size={24}
                 color={color}
@@ -241,22 +275,6 @@ function BusinessMainTabsScreen() {
           ),
         }}
       />
-      {flags.reels_enabled ? (
-        <Tab.Screen
-          name="BusinessReels"
-          component={BusinessReelsScreen}
-          options={{
-            title: t('business.tabs.reels', 'Reels'),
-            tabBarLabel: t('business.tabs.reels', 'Reels'),
-            tabBarAccessibilityLabel: t('business.tabs.reels', 'Reels'),
-            tabBarIcon: ({ color, focused }) => (
-              <TabBarIconContent focused={focused} label={t('business.tabs.reels', 'Reels')}>
-                <ReelsTabIcon color={color} size={30} />
-              </TabBarIconContent>
-            ),
-          }}
-        />
-      ) : null}
       <Tab.Screen
         name="BusinessMenu"
         component={BusinessMenuTabScreen}
@@ -303,6 +321,21 @@ export function BusinessRootNavigator() {
             // Used as the iOS back-button label on stack screens pushed from tabs.
             title: t('business.tabs.dashboard', 'Dashboard'),
           }}
+        />
+        <RootStack.Screen
+          name="BusinessTodo"
+          component={BusinessTodoScreen}
+          options={{ title: t('business.todo.title', 'To-do') }}
+        />
+        <RootStack.Screen
+          name="BusinessAdminHub"
+          component={BusinessAdminHubScreen}
+          options={{ title: t('business.adminHub.title', 'Admin') }}
+        />
+        <RootStack.Screen
+          name="BusinessReelsFeed"
+          component={BusinessReelsScreen}
+          options={{ headerShown: false }}
         />
         <RootStack.Screen
           name="BusinessOrdersList"

@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ADMIN_GROUPS,
+  businessAttentionItems,
+  businessHomeTracks,
+  businessTabsFor,
+  businessTutorialTracksFor,
+  filterAdminTiles,
+  isTrackEmpty,
+  itemAttentionCounts,
+  needsBusinessFocusChoice,
+  preselectBusinessFocus,
+  rentalAttentionCounts,
+  setupStepsLeft,
+} from './businessHomeMode';
+import { normalizeBusinessFocus, rentsItems, sellsItems } from '../types/businessFocus';
+import type { DashboardAggregates } from '../types/business/dashboard';
+
+const agg = (over: Partial<DashboardAggregates>): DashboardAggregates =>
+  ({ itemCount: 0, rentalItemCount: 0, ...over }) as DashboardAggregates;
+
+describe('business focus', () => {
+  it('normalizes unknown values to sell_items and maps sell/rent chrome', () => {
+    expect(normalizeBusinessFocus('BOTH')).toBe('both');
+    expect(normalizeBusinessFocus(undefined)).toBe('sell_items');
+    expect(normalizeBusinessFocus('weird')).toBe('sell_items');
+    expect([sellsItems('sell_items'), rentsItems('sell_items')]).toEqual([true, false]);
+    expect([sellsItems('rent_items'), rentsItems('rent_items')]).toEqual([false, true]);
+    expect([sellsItems('both'), rentsItems('both')]).toEqual([true, true]);
+  });
+
+  it('asks once: only when confirmed_at is explicitly null', () => {
+    expect(needsBusinessFocusChoice({ main_interest_confirmed_at: null })).toBe(true);
+    expect(needsBusinessFocusChoice({ main_interest_confirmed_at: '2026-12-04T10:00:00Z' })).toBe(false);
+    // Older API without the field never asks.
+    expect(needsBusinessFocusChoice({})).toBe(false);
+    expect(needsBusinessFocusChoice(null)).toBe(false);
+  });
+
+  it('pre-selects Both when the business has items and rentals, else its main_interest', () => {
+    expect(preselectBusinessFocus('sell_items', agg({ itemCount: 3, rentalItemCount: 1 }))).toBe('both');
+    expect(preselectBusinessFocus('rent_items', agg({ itemCount: 0, rentalItemCount: 4 }))).toBe('rent_items');
+    expect(preselectBusinessFocus('sell_items', agg({ itemCount: 2 }))).toBe('sell_items');
+    expect(preselectBusinessFocus(undefined, null)).toBe('sell_items');
+  });
+
+  it('walks Both through selling, then renting', () => {
+    expect(businessTutorialTracksFor('sell_items')).toEqual(['sell']);
+    expect(businessTutorialTracksFor('rent_items')).toEqual(['rent']);
+    expect(businessTutorialTracksFor('both')).toEqual(['sell', 'rent']);
+    expect(businessHomeTracks('both')).toEqual(['sell', 'rent']);
+  });
+});
+
+describe('businessTabsFor', () => {
+  const ids = (focus: string) => businessTabsFor(focus).map((tab) => `${tab.id}:${tab.labelDefault}`);
+  it('gives four tabs for every focus', () => {
+    expect(ids('sell_items')).toEqual(['home:Home', 'orders:Orders', 'catalog:Items', 'menu:Menu']);
+    expect(ids('rent_items')).toEqual(['home:Home', 'requests:Requests', 'catalog:Rentals', 'menu:Menu']);
+    expect(ids('both')).toEqual(['home:Home', 'orders:Orders', 'catalog:Catalog', 'menu:Menu']);
+  });
+  it('has no Reels tab (Reels moved into Menu)', () => {
+    for (const f of ['sell_items', 'rent_items', 'both']) {
+      expect(businessTabsFor(f).some((tab) => tab.labelDefault === 'Reels')).toBe(false);
+    }
+  });
+});
+
+describe('attention block', () => {
+  const a = agg({
+    itemCount: 5,
+    rentalItemCount: 2,
+    pendingItemCount: 3,
+    rejectedItemCount: 2,
+    pendingRentalCount: 1,
+    rejectedRentalCount: 0,
+  });
+
+  it('splits moderation counts: API totals include rentals', () => {
+    expect(itemAttentionCounts(a)).toEqual({ pending: 2, rejected: 2 });
+    expect(rentalAttentionCounts(a)).toEqual({ pending: 1, rejected: 0 });
+    expect(itemAttentionCounts(agg({ pendingItemCount: 1, pendingRentalCount: 4 }))).toEqual({ pending: 0, rejected: 0 });
+  });
+
+  it('orders items most blocking first', () => {
+    const base = { aggregates: a, aiReadyCount: 2, actionsCount: 1, healthNeedsFix: true };
+    expect(
+      businessAttentionItems({ ...base, track: 'sell', setupMode: true, verificationBlocking: false }).map((i) => i.kind)
+    ).toEqual(['setup', 'catalog']);
+    expect(
+      businessAttentionItems({ ...base, track: 'sell', setupMode: false, verificationBlocking: true }).map((i) => i.kind)
+    ).toEqual(['verification', 'catalog', 'ai_ready', 'actions', 'health']);
+    const rent = businessAttentionItems({ ...base, track: 'rent', setupMode: false, verificationBlocking: false });
+    expect(rent[0]).toEqual({ kind: 'catalog', count: 1, rejected: 0, pending: 1 });
+  });
+
+  it('is empty when nothing needs the business (launch promo shows instead)', () => {
+    expect(
+      businessAttentionItems({
+        track: 'sell',
+        setupMode: false,
+        verificationBlocking: false,
+        aggregates: agg({ itemCount: 3 }),
+        aiReadyCount: 0,
+        actionsCount: 0,
+        healthNeedsFix: false,
+      })
+    ).toEqual([]);
+  });
+
+  it('detects an empty track only once aggregates loaded', () => {
+    expect(isTrackEmpty('sell', null)).toBe(false);
+    expect(isTrackEmpty('sell', agg({ itemCount: 0, rentalItemCount: 3 }))).toBe(true);
+    expect(isTrackEmpty('rent', agg({ itemCount: 0, rentalItemCount: 3 }))).toBe(false);
+  });
+
+  it('counts setup steps left', () => {
+    expect(setupStepsLeft(null)).toBe(0);
+    expect(
+      setupStepsLeft({
+        steps: { agreement: { complete: false }, mobilePaymentPhone: { complete: false }, catalog: { complete: true } },
+      })
+    ).toBe(2);
+  });
+});
+
+describe('admin hub search', () => {
+  const tiles = [
+    { id: 'order-operations', title: 'Opérations des commandes' },
+    { id: 'reel-moderation', title: 'Modération des reels' },
+    { id: 'users', title: 'Manage users' },
+  ];
+  it('matches case- and accent-insensitively on title or id', () => {
+    expect(filterAdminTiles(tiles, 'operations').map((t) => t.id)).toEqual(['order-operations']);
+    expect(filterAdminTiles(tiles, 'MODÉRATION').map((t) => t.id)).toEqual(['reel-moderation']);
+    expect(filterAdminTiles(tiles, '  ').length).toBe(3);
+    expect(filterAdminTiles(tiles, 'payroll')).toEqual([]);
+  });
+  it('has six groups', () => {
+    expect(ADMIN_GROUPS.map((g) => g.id)).toEqual(['people', 'operations', 'moderation', 'catalog', 'finance', 'platform']);
+  });
+});

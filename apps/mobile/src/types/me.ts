@@ -23,7 +23,9 @@ export interface MeUser {
     id?: string;
     name?: string;
     is_verified?: boolean;
-    main_interest?: 'sell_items' | 'rent_items';
+    main_interest?: 'sell_items' | 'rent_items' | 'both';
+    /** Null = the business never picked a focus; ask "What does your business do?" once. */
+    main_interest_confirmed_at?: string | null;
     ai_tokens?: number;
     /** @deprecated Removed from API; use is_superuser / permissions */
     is_admin?: boolean;
