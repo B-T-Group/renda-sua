@@ -91,14 +91,22 @@ describe('AssistantAdminToolsService', () => {
       hasMore: true,
     });
     expect(result.cards?.[0]?.kind).toBe('user');
-    expect(geo.scopeForUser).toHaveBeenCalledWith(
-      'admin-1',
-      expect.arrayContaining(['platform.users.read'])
-    );
+    expect(geo.scopeForUser).toHaveBeenCalledWith('admin-1', [
+      'platform.users.read',
+    ]);
     expect(hasura.executeQuery).toHaveBeenCalledWith(
       expect.stringContaining('ListAdminUsers'),
       expect.objectContaining({ where: {}, limit: 5, offset: 0 })
     );
+  });
+
+  it('does not union manage.* grants into the user-directory geo scope', async () => {
+    hasura.executeQuery.mockResolvedValueOnce({
+      users: [],
+      users_aggregate: { aggregate: { count: 0 } },
+    });
+    await service.run('list_admin_users', {}, admin);
+    expect(geo.scopeForUser.mock.calls[0][1]).toEqual(['platform.users.read']);
   });
 
   it('applies country geo filters for scoped admins', async () => {
