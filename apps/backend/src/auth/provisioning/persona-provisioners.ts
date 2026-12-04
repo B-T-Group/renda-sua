@@ -77,6 +77,13 @@ function buildAgentFragment(
     'focus: $agent_focus',
   ];
 
+  if (ctx.agent_focus) {
+    // The signup form asked "How do you want to earn?"; don't ask again.
+    varDecls.push('$agent_focus_confirmed_at: timestamptz!');
+    vars.agent_focus_confirmed_at = new Date().toISOString();
+    agentDataFields.push('focus_confirmed_at: $agent_focus_confirmed_at');
+  }
+
   if (ctx.agent_referral_agent_id && ctx.agent_referral_code_used) {
     varDecls.push('$agent_referred_by_agent_id: uuid!');
     varDecls.push('$agent_referral_code_used: String!');
@@ -106,7 +113,7 @@ function buildAgentFragment(
     vars,
     objectField: `agent: { data: { ${agentDataFields.join(', ')} } }`,
     returnSel:
-      'agent { id user_id vehicle_type_id focus is_verified created_at updated_at }',
+      'agent { id user_id vehicle_type_id focus focus_confirmed_at is_verified created_at updated_at }',
   };
 }
 

@@ -519,7 +519,12 @@ export class HasuraUserService {
       phone_number?: string;
       user_type_id: string;
     },
-    businessData: { name: string; main_interest?: 'sell_items' | 'rent_items' | 'both' }
+    businessData: {
+      name: string;
+      main_interest?: 'sell_items' | 'rent_items' | 'both';
+      /** True when the caller picked main_interest itself (stamps main_interest_confirmed_at). */
+      main_interest_confirmed?: boolean;
+    }
   ): Promise<{ user: Users; business: Businesses }> {
     const mutation = `
       mutation CreateUserWithBusiness(
@@ -529,7 +534,8 @@ export class HasuraUserService {
         $phone_number: String,
         $user_type_id: user_types_enum!,
         $business_name: String!,
-        $main_interest: business_main_interest_enum!
+        $main_interest: business_main_interest_enum!,
+        $main_interest_confirmed_at: timestamptz
       ) {
         insert_users_one(object: {
           email: $email,
@@ -541,6 +547,7 @@ export class HasuraUserService {
             data: {
               name: $business_name
               main_interest: $main_interest
+              main_interest_confirmed_at: $main_interest_confirmed_at
             }
           }
         }) {
@@ -566,6 +573,9 @@ export class HasuraUserService {
       user_type_id: userData.user_type_id,
       business_name: businessData.name,
       main_interest: businessData.main_interest ?? 'sell_items',
+      main_interest_confirmed_at: businessData.main_interest_confirmed
+        ? new Date().toISOString()
+        : null,
     });
 
     const user = result.insert_users_one;
@@ -579,6 +589,7 @@ export class HasuraUserService {
           user_id
           name
           main_interest
+          main_interest_confirmed_at
           is_verified
           ai_tokens
           created_at
