@@ -12,6 +12,8 @@ import {
   type ActiveOrderCardModel,
 } from '../../../utils/buildActiveOrderCardModel';
 import { orderToPhaseInput, resolveOrderPhase } from '../../../utils/orderPhase';
+import { resolveOrderPricing } from '../../../utils/orderAmounts';
+import type { Order } from '../../../types/agent';
 import { useOrderViewModelContext } from '../../../orders/model/useOrderViewModelContext';
 import type { BusinessAttentionItem, BusinessHomeTrack } from '../../../utils/businessHomeMode';
 
@@ -153,7 +155,12 @@ export function BusinessOrdersBlock({
               {t('business.home.orders.newest', 'Newest · Order #{{number}}', { number: model.orderNumber })}
             </Text>
             <Text variant="titleSmall" style={{ color: colors.text.primary, fontWeight: '700' }} numberOfLines={2}>
-              {[t(model.fulfillmentKey, model.fulfillmentDefault), model.totalLabel].filter(Boolean).join(' · ')}
+              {[
+                t(model.fulfillmentKey, model.fulfillmentDefault),
+                earnMoney(resolveOrderPricing(newest as Order).total, newest.currency || 'XAF', i18n.language),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </Text>
           </View>
           {model.showCta && needing.length > 0 ? (
