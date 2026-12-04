@@ -37,6 +37,8 @@ import {
 } from './hasura-request.util';
 
 export type MeAgent = Agents & {
+  /** Set when the agent explicitly picked a focus; null = ask once. */
+  focus_confirmed_at?: string | null;
   location_tracking_consent_ios: AgentLocationTrackingConsent;
   location_tracking_consent_android: AgentLocationTrackingConsent;
   location_tracking_consent_web: AgentLocationTrackingConsent;
