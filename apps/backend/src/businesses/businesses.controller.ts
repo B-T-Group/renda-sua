@@ -1,12 +1,15 @@
 import {
+  Body,
   Controller,
   Get,
   HttpException,
   HttpStatus,
   Param,
+  Patch,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
   ApiOperation,
   ApiParam,
   ApiResponse,
@@ -19,7 +22,11 @@ import { ReqContext } from '../auth/req-context.decorator';
 import type { RequestContext } from '../auth/request-context';
 import { BusinessReferralsService } from '../business-referrals/business-referrals.service';
 import { ReferralProjectedPayoutService } from '../business-referral-payouts/referral-projected-payout.service';
+import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { HasuraUserService } from '../hasura/hasura-user.service';
+import { isActivePersona } from '../users/persona.util';
+import { isBusinessMainInterest } from './business-focus.util';
+import { UpdateBusinessFocusDto } from './dto/update-business-focus.dto';
 
 @ApiTags('businesses')
 @Controller('businesses')
@@ -27,6 +34,7 @@ export class BusinessesController {
   constructor(
     private readonly businessReferralsService: BusinessReferralsService,
     private readonly hasuraUserService: HasuraUserService,
+    private readonly hasuraSystemService: HasuraSystemService,
     private readonly referralProjectedPayoutService: ReferralProjectedPayoutService
   ) {}
 
@@ -85,6 +93,43 @@ export class BusinessesController {
       businessCode: normalized,
       businessName: lookup.businessName,
     };
+  }
+
+  @Patch('me/focus')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Set what the current business does (sell, rent, or both)',
+    description:
+      'Saves businesses.main_interest and stamps main_interest_confirmed_at, so the app stops asking.',
+  })
+  @ApiBody({ type: UpdateBusinessFocusDto })
+  @ApiResponse({ status: 200, description: 'Focus updated' })
+  @ApiResponse({ status: 400, description: 'Invalid main_interest' })
+  @ApiResponse({ status: 403, description: 'User is not acting as a business' })
+  async updateMyFocus(
+    @ReqContext() ctx: RequestContext,
+    @Body() dto: UpdateBusinessFocusDto
+  ) {
+    const user = await this.hasuraUserService.getUser(ctx);
+    const businessId = user?.business?.id;
+    if (!businessId || !isActivePersona(user, 'business')) {
+      throw new HttpException(
+        { success: false, error: 'Business profile required' },
+        HttpStatus.FORBIDDEN
+      );
+    }
+    const mainInterest = dto?.main_interest;
+    if (!isBusinessMainInterest(mainInterest)) {
+      throw new HttpException(
+        { success: false, error: 'Invalid main_interest' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    const business = await this.hasuraSystemService.updateBusinessMainInterest(
+      businessId,
+      mainInterest
+    );
+    return { success: true, business };
   }
 
   @Get('me/referred-businesses')

@@ -50,6 +50,7 @@ export const GET_USER_BY_ID_WITH_RELATIONS = gql`
         user_id
         name
         main_interest
+        main_interest_confirmed_at
         is_verified
         ai_tokens
         merchant_agreement_version
