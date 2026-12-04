@@ -62,6 +62,7 @@ import { EnrollPersonaSetupScreen } from '../screens/shared/enroll/EnrollPersona
 import { EnrollPersonaSuccessScreen } from '../screens/shared/enroll/EnrollPersonaSuccessScreen';
 import { AgentStatusBar } from '../components/agent/AgentStatusBar';
 import { PersistentActiveDeliveryHeader } from '../components/agent/PersistentActiveDeliveryHeader';
+import { useAgentEarnFlowCovering } from '../utils/agentEarnFlowChrome';
 import { AgentHomeFocusProvider } from '../contexts/AgentHomeFocusContext';
 import ClaimAwaitingPaymentScreen from '../screens/agent/ClaimAwaitingPaymentScreen';
 import type { CashAdvanceDrawSuccessParams, ClaimAwaitingPaymentParams, EnrollPersonaParams } from './types';
@@ -346,16 +347,19 @@ function AgentNavigatorChrome() {
   const { colors, typography } = useTheme();
   const insets = useSafeAreaInsets();
   const store = useStore();
+  const earnFlowCovering = useAgentEarnFlowCovering();
   return (
     <AgentHomeFocusProvider>
       <View
         style={[styles.flex, { backgroundColor: colors.pageBackground }]}
         onTouchStart={onAgentRootTouch}
       >
+      {earnFlowCovering ? null : (
       <View style={{ paddingTop: insets.top }}>
         <AgentStatusBar />
         <PersistentActiveDeliveryHeader />
       </View>
+      )}
       <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0 }}>
         <RootStack.Navigator
           screenOptions={{

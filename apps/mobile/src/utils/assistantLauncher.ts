@@ -84,11 +84,14 @@ export type LauncherVisibilityInput = {
   suppressed: boolean;
   ftueShowing: boolean;
   marketPromptShowing: boolean;
+  /** Full-screen earn choice / tutorial — hide the floating bubble. */
+  earnFlowCovering?: boolean;
 };
 
 export function shouldShowLauncher(i: LauncherVisibilityInput): boolean {
   if (!i.flagOn || !i.mounted) return false;
   if (i.viewer === 'business') return false;
+  if (i.earnFlowCovering) return false;
   if (!isLauncherRoute(i.viewer, i.route)) return false;
   return !i.keyboardOpen && !i.suppressed && !i.ftueShowing && !i.marketPromptShowing;
 }

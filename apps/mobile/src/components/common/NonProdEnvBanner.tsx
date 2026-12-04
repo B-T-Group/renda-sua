@@ -8,6 +8,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { isNonProdEnv } from '../../config/envSwitch';
 import { useRuntimeEnv } from '../../hooks/useRuntimeEnv';
 import { useStore } from '../../stores/RootStore';
+import { useAgentEarnFlowCovering } from '../../utils/agentEarnFlowChrome';
 
 /** Space below safe area so the pill clears the agent online status bar. */
 const AGENT_STATUS_BAR_CLEARANCE = 52;
@@ -19,8 +20,9 @@ export const NonProdEnvBanner = observer(function NonProdEnvBanner() {
   const { colors, borderRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const { auth, persona } = useStore();
+  const earnFlowCovering = useAgentEarnFlowCovering();
 
-  if (!isNonProdEnv(env)) return null;
+  if (!isNonProdEnv(env) || earnFlowCovering) return null;
 
   const label =
     env === 'local'

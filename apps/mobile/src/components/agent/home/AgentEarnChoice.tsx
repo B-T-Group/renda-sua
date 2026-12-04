@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTranslation } from 'react-i18next';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../../contexts/ThemeContext';
 import type { AgentFocus } from '../../../types/agentFocus';
 
@@ -22,11 +23,18 @@ type Props = {
 export function AgentEarnChoice({ saving, error, onContinue }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
+  const insets = useSafeAreaInsets();
   const [picked, setPicked] = useState<AgentFocus | null>(null);
 
   return (
     <View
-      style={[styles.flex, { backgroundColor: colors.pageBackground }]}
+      style={[
+        styles.flex,
+        {
+          backgroundColor: colors.pageBackground,
+          paddingTop: insets.top,
+        },
+      ]}
       testID="agent-earn-choice"
     >
       <ScrollView
@@ -113,7 +121,12 @@ export function AgentEarnChoice({ saving, error, onContinue }: Props) {
         })}
       </ScrollView>
       <View
-        style={{ padding: spacing.lg, paddingTop: spacing.sm, gap: spacing.sm }}
+        style={{
+          padding: spacing.lg,
+          paddingTop: spacing.sm,
+          paddingBottom: insets.bottom + spacing.md,
+          gap: spacing.sm,
+        }}
       >
         {error ? (
           <Text
