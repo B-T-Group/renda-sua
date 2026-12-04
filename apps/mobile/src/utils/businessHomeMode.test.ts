@@ -92,11 +92,17 @@ describe('attention block', () => {
     expect(
       businessAttentionItems({ ...base, track: 'sell', setupMode: false, verificationBlocking: true }).map((i) => i.kind)
     ).toEqual(['verification', 'catalog', 'ai_ready', 'actions', 'health']);
-    const rent = businessAttentionItems({ ...base, track: 'rent', setupMode: false, verificationBlocking: false });
-    expect(rent[0]).toEqual({ kind: 'catalog', count: 1, rejected: 0, pending: 1 });
+    const sell = businessAttentionItems({ ...base, track: 'sell', setupMode: false, verificationBlocking: false });
+    expect(sell[0]).toEqual({ kind: 'catalog', count: 2, rejected: 2 });
   });
 
-  it('is empty when nothing needs the business (launch promo shows instead)', () => {
+  it('does not ask the business to act on listings that are only waiting for approval', () => {
+    const base = { aggregates: a, aiReadyCount: 0, healthNeedsFix: false, setupMode: false, verificationBlocking: false };
+    // Rentals: 1 waiting for approval, 0 declined. That is a status line, not attention.
+    expect(businessAttentionItems({ ...base, track: 'rent' })).toEqual([]);
+  });
+
+  it('is empty when nothing needs the business (Home shows the promo chip and any approval status instead)', () => {
     expect(
       businessAttentionItems({
         track: 'sell',

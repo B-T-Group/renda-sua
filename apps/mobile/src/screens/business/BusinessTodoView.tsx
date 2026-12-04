@@ -1,36 +1,28 @@
-import React, { useCallback, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { Button, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme } from '../../contexts/ThemeContext';
-import { useStore } from '../../stores/RootStore';
-import { useAgentXafWallet } from '../../hooks/useAgentXafWallet';
-import { resolveDisplayCurrency, useUserCurrency } from '../../hooks/useUserCurrency';
-import { useReferralProjectedPayout } from '../../hooks/useReferralProjectedPayout';
-import { ReferralPayoutSnapshot } from '../../components/common/ReferralPayoutSnapshot';
-import { StoreCreditsSnapshot } from '../../components/credits/StoreCreditsSnapshot';
-import { usePurchaseCredits } from '../../hooks/usePurchaseCredits';
 import { usePostSignupCreditShopNavigation } from '../../hooks/usePostSignupCreditShopNavigation';
-import { purchaseCreditShopTarget } from '../../utils/purchaseCredits';
-import { BusinessModuleCard } from '../../components/business/BusinessModuleCard';
-import { BusinessStoreReachCard } from '../../components/business/BusinessStoreReachCard';
-import { BusinessCatalogHealthCard } from '../../components/business/BusinessCatalogHealthCard';
-import { BusinessQuietHomeNextActionCard } from '../../components/business/BusinessQuietHomeNextActionCard';
-import { BusinessMerchantTipCard } from '../../components/business/BusinessMerchantTipCard';
-import { BusinessFirstReelCta } from '../../components/business/BusinessFirstReelCta';
+import { useBusinessTodoChecklist } from '../../hooks/business/useBusinessTodoChecklist';
 import { BusinessPreviewStoreCta } from '../../components/business/BusinessPreviewStoreCta';
 import { BusinessSetupChecklist } from '../../components/business/BusinessSetupChecklist';
-import { BusinessStoreReadinessCard } from '../../components/business/BusinessStoreReadinessCard';
 import { BusinessVerificationBanner } from '../../components/business/BusinessVerificationBanner';
-import { BusinessReferralCodeCard } from '../../components/business/BusinessReferralCodeCard';
-import { LaunchPromoBanner } from '../../components/business/LaunchPromoBanner';
-import { DashboardSkeleton } from '../../components/common/DashboardSkeleton';
-import { ActionsNeededSection } from '../../components/common/ActionsNeededSection';
 import { AiReadyCardsSection } from '../../components/business/AiReadyCardsSection';
+import {
+  TodoEmptyState,
+  TodoProgressHeader,
+  TodoRow,
+  TodoSectionLabel,
+  TodoTip,
+} from '../../components/business/todo/BusinessTodoParts';
+import { DashboardSkeleton } from '../../components/common/DashboardSkeleton';
 import type { AiReadyCard } from '../../utils/aiReady/aiReadyCards';
+import { isStoreSuspended } from '../../utils/businessTodoChecklist';
 import { MobilePaymentPhoneChooserSheet } from '../../components/dialogs/MobilePaymentPhoneChooserSheet';
 import { MobilePaymentPhoneVerifyModal } from '../../components/dialogs/MobilePaymentPhoneVerifyModal';
 import type { useBusinessDashboardScreen } from '../../hooks/business/useBusinessDashboardScreen';
@@ -42,151 +34,63 @@ type Props = ReturnType<typeof useBusinessDashboardScreen> & {
   onDismissAllActions?: () => void;
 };
 
-const hasNeedsYouItems = (items: Props['actionsNeededItems']) =>
-  (items ?? []).some((item) => (item.count ?? 1) > 0);
-
 /**
- * To-do: everything Home used to stack below the fold, one tap from Home's
- * attention block ("See all") and Menu → My store. Home now shows only the
- * four focus blocks; these sections moved here unchanged.
+ * To-do: a short checklist of what only the merchant can do, with progress, plus
+ * a few dismissible tips. Items disappear as they are done. What is happening
+ * now (orders, today, store status) lives on Home; settings live in Menu.
  */
-export function BusinessTodoView({
-  loading,
-  initialLoading,
-  refreshing,
-  error,
-  exceptionModules,
-  setupMode,
-  quietHomeMode,
-  fulfillmentMode,
-  mainInterest,
-  hasAnyItem,
-  showSetupPreviewStore,
-  totalProductViews,
-  catalogHealth,
-  quietNextAction,
-  onCatalogHealthPrimary,
-  onQuietNextAction,
-  onQuietNextDismiss,
-  showFirstReelCta,
-  onCreateFirstReel,
-  onDismissFirstReelCta,
-  onShareStorefront,
-  onSetupSignAgreement,
-  onSetupPayouts,
-  onSetupUploadId,
-  onSetupAddProduct,
-  onSetupManageLocations,
-  onSetupViewItems,
-  onSetupRefresh,
-  onOpenInsights,
-  onPreviewStore,
-  onRefresh,
-  retry,
-  verificationStatus,
-  verificationLoading,
-  onRefreshVerification,
-  actionsNeededItems,
-  actionsNeededDismissableCount,
-  onDismissAllActions,
-  mobilePaymentPhoneCtaVariant,
-  chooserOpen,
-  phones,
-  verificationMethod,
-  onDismissPhoneChooser,
-  onSelectDashboardPhone,
-  onVerifyChooserPhone,
-  onAddDashboardPhone,
-  phoneModalOpen,
-  phoneModalMode,
-  phoneModalInitial,
-  onDismissMobilePaymentPhoneVerify,
-  onMobilePaymentPhoneVerified,
-  readinessSteps,
-  merchantTip,
-  onReadinessStepPress,
-  onMerchantTipAction,
-  onMerchantTipDismiss,
-  aiReady,
-}: Props) {
+function BusinessTodoViewBase(props: Props) {
+  const {
+    initialLoading,
+    refreshing,
+    error,
+    setupMode,
+    mainInterest,
+    hasAnyItem,
+    showSetupPreviewStore,
+    onSetupSignAgreement,
+    onSetupPayouts,
+    onSetupUploadId,
+    onSetupAddProduct,
+    onSetupManageLocations,
+    onSetupViewItems,
+    onSetupRefresh,
+    onPreviewStore,
+    onRefresh,
+    retry,
+    verificationStatus,
+    verificationLoading,
+    onRefreshVerification,
+    onDismissAllActions,
+    mobilePaymentPhoneCtaVariant,
+    chooserOpen,
+    phones,
+    verificationMethod,
+    onDismissPhoneChooser,
+    onSelectDashboardPhone,
+    onVerifyChooserPhone,
+    onAddDashboardPhone,
+    phoneModalOpen,
+    phoneModalMode,
+    phoneModalInitial,
+    onDismissMobilePaymentPhoneVerify,
+    onMobilePaymentPhoneVerified,
+    aiReady,
+  } = props;
   const { t } = useTranslation();
-  const { colors, typography } = useTheme();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const navigation =
-    useNavigation<NativeStackNavigationProp<BusinessRootStackParamList>>();
-  const { summary: creditSummary, usable: usableCredits } = usePurchaseCredits(true);
+  const navigation = useNavigation<NativeStackNavigationProp<BusinessRootStackParamList>>();
   usePostSignupCreditShopNavigation(true);
 
-  const onShopCredits = useCallback(() => {
-    const grant = creditSummary.primaryGrant;
-    if (!grant) {
-      navigation.navigate('StoresList');
-      return;
-    }
-    const target = purchaseCreditShopTarget(grant);
-    if (target.kind === 'store') {
-      navigation.navigate('StoreDetail', { businessId: target.businessId });
-      return;
-    }
-    if (target.kind === 'partners') {
-      navigation.navigate('StoresList', { partnersOnly: true });
-      return;
-    }
-    navigation.navigate('StoresList');
-  }, [creditSummary.primaryGrant, navigation]);
-  const { auth } = useStore();
-  const { currency: meCurrency } = useUserCurrency(!!auth.isAuthenticated);
-  const {
-    availableBalance: walletAvailable,
-    currency: walletCurrency,
-    refetch: refetchWallet,
-  } = useAgentXafWallet(!!auth.isAuthenticated, meCurrency);
-  const { projection: referralPayout, refresh: refetchReferralPayout } =
-    useReferralProjectedPayout('business', !!auth.isAuthenticated);
-  const displayCurrency = resolveDisplayCurrency(
-    walletCurrency,
-    meCurrency,
-    referralPayout?.currency
-  );
-
-  const [payoutRefreshing, setPayoutRefreshing] = useState(false);
-  const handleRefresh = useCallback(async () => {
-    setPayoutRefreshing(true);
-    try {
-      await Promise.all([
-        onRefresh(),
-        refetchWallet(),
-        refetchReferralPayout(),
-      ]);
-    } finally {
-      setPayoutRefreshing(false);
-    }
-  }, [onRefresh, refetchWallet, refetchReferralPayout]);
+  const checklist = useBusinessTodoChecklist(props, { withCredits: true });
 
   const showSkeleton =
-    !error &&
-    ((setupMode && !verificationStatus) || (!setupMode && initialLoading));
-
-  const showWalletSnapshot =
-    !showSkeleton &&
-    ((walletAvailable ?? 0) > 0 ||
-      (referralPayout?.projectedAmount ?? 0) > 0);
-
-  const showQuietNextCard =
-    quietHomeMode &&
-    quietNextAction &&
-    quietNextAction.id !== 'actions_needed';
-
-  const showAiReady = !showSkeleton && !setupMode && aiReady.cards.length > 0;
-
-  // The "photos ready" row repeats the cards above it, so drop it while they cover it.
-  const needsYouItems = (actionsNeededItems ?? []).filter(
-    (item) =>
-      !(aiReady.coversCleanupRow && item.kind === 'ai_image_cleanup_ready')
-  );
-
-  const showNeedsYou =
-    !showSkeleton && !setupMode && hasNeedsYouItems(needsYouItems);
+    !error && ((setupMode && !verificationStatus) || (!setupMode && initialLoading));
+  const ready = !showSkeleton && !error && !setupMode;
+  const suspended = isStoreSuspended(verificationStatus);
+  const hasNeedsYou = checklist.rows.length > 0 || checklist.aiReadyOpen;
+  const goHome = useCallback(() => navigation.goBack(), [navigation]);
 
   const openAiReadyCard = useCallback(
     (card: AiReadyCard) => {
@@ -201,57 +105,47 @@ export function BusinessTodoView({
   );
   const onAiReadyPrimary = useCallback(
     (card: AiReadyCard) =>
-      void (card.type === 'cleanup'
-        ? aiReady.acceptCleanup(card.id)
-        : aiReady.keepReel(card.id)),
+      void (card.type === 'cleanup' ? aiReady.acceptCleanup(card.id) : aiReady.keepReel(card.id)),
     [aiReady]
   );
   const onAiReadySecondary = useCallback(
     (card: AiReadyCard) =>
-      void (card.type === 'cleanup'
-        ? aiReady.rejectCleanup(card.id)
-        : aiReady.hideReel(card.id)),
+      void (card.type === 'cleanup' ? aiReady.rejectCleanup(card.id) : aiReady.hideReel(card.id)),
     [aiReady]
   );
 
   return (
     <>
       <ScrollView
+        testID="business-todo"
         style={{ flex: 1, backgroundColor: colors.pageBackground }}
         contentContainerStyle={[
           styles.scrollContent,
-          {
-            paddingTop: 16,
-            paddingBottom: insets.bottom + 24,
-            paddingHorizontal: 16,
-          },
+          { paddingTop: 16, paddingBottom: insets.bottom + 24, paddingHorizontal: 16 },
         ]}
         alwaysBounceVertical
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={refreshing || payoutRefreshing}
-            onRefresh={() => void handleRefresh()}
+            refreshing={refreshing}
+            onRefresh={() => void onRefresh()}
             colors={[colors.primary.main]}
             tintColor={colors.primary.main}
           />
         }
       >
-
         {error ? (
           <View style={styles.errorBox}>
-            <Text style={{ color: colors.error.main, marginBottom: 12 }}>
-              {error}
-            </Text>
+            <Text style={{ color: colors.error.main, marginBottom: 12 }}>{error}</Text>
             <Button mode="contained" onPress={() => void retry()}>
-              Retry
+              {t('common.retry', 'Retry')}
             </Button>
           </View>
         ) : null}
 
         {showSkeleton ? <DashboardSkeleton variant="business" rows={4} /> : null}
 
-        {/* —— Setup mode —— */}
+        {/* —— Setup mode: the go-live checklist —— */}
         {!showSkeleton && setupMode && verificationStatus ? (
           <BusinessSetupChecklist
             status={verificationStatus}
@@ -267,41 +161,11 @@ export function BusinessTodoView({
           />
         ) : null}
         {setupMode ? (
-          <BusinessPreviewStoreCta
-            visible={showSetupPreviewStore && !error}
-            onPress={onPreviewStore}
-          />
+          <BusinessPreviewStoreCta visible={showSetupPreviewStore && !error} onPress={onPreviewStore} />
         ) : null}
 
-        {/* —— Live queue + AI results ready + one needs-you list —— */}
-        {showAiReady ? (
-          <AiReadyCardsSection
-            cards={aiReady.cards}
-            busyId={aiReady.busyId}
-            failedId={aiReady.failedId}
-            done={aiReady.done}
-            onOpen={openAiReadyCard}
-            onPrimary={onAiReadyPrimary}
-            onSecondary={onAiReadySecondary}
-          />
-        ) : null}
-        {showNeedsYou ? (
-          <ActionsNeededSection
-            items={needsYouItems}
-            dismissableCount={actionsNeededDismissableCount}
-            onMarkAllRead={onDismissAllActions}
-          />
-        ) : null}
-        {!showSkeleton && showQuietNextCard && quietNextAction ? (
-          <BusinessQuietHomeNextActionCard
-            action={quietNextAction}
-            onAction={onQuietNextAction}
-            onDismiss={onQuietNextDismiss}
-          />
-        ) : null}
-
-        {/* Suspension / Stripe setup — also in quiet home (not only fulfillment). */}
-        {!showSkeleton && !setupMode && verificationStatus ? (
+        {/* —— Live store: suspension is a status, not a task —— */}
+        {ready && suspended && verificationStatus ? (
           <BusinessVerificationBanner
             statusOverride={verificationStatus}
             loadingOverride={verificationLoading}
@@ -310,93 +174,53 @@ export function BusinessTodoView({
           />
         ) : null}
 
-        {!showSkeleton && fulfillmentMode && readinessSteps.length > 0 ? (
-          <BusinessStoreReadinessCard
-            steps={readinessSteps}
-            onStepPress={onReadinessStepPress}
-          />
-        ) : null}
-
-        {/* —— Quiet: exceptions —— */}
-        {!showSkeleton && !setupMode && exceptionModules.length > 0 ? (
+        {ready ? (
           <>
-            <Text
-              style={[
-                typography.overline,
-                styles.sectionLabel,
-                { color: colors.text.secondary, marginTop: 8 },
-              ]}
-            >
-              {t(
-                'business.dashboard.sections.exceptions',
-                'Cash & delivery exceptions'
-              )}
-            </Text>
-            {exceptionModules.map((m) => (
-              <BusinessModuleCard key={m.id} module={m} loading={loading} />
-            ))}
-          </>
-        ) : null}
+            <TodoProgressHeader progress={checklist.progress} tipCount={checklist.tips.length} />
 
-        {/* —— Below the fold: growth, tips, wallet, promo, referral —— */}
-        {!showSkeleton && !setupMode ? (
-          <>
-            <BusinessFirstReelCta
-              visible={!!showFirstReelCta}
-              onPress={onCreateFirstReel}
-              onDismiss={onDismissFirstReelCta}
-            />
-            <BusinessStoreReachCard
-              productViews={totalProductViews}
-              metricsLoading={
-                initialLoading ||
-                (loading && totalProductViews == null)
-              }
-              compact={fulfillmentMode}
-              onShare={() => void onShareStorefront()}
-              onPreview={onPreviewStore}
-              onOpenInsights={onOpenInsights}
-            />
-            <BusinessCatalogHealthCard
-              health={catalogHealth}
-              compact={fulfillmentMode}
-              onPrimary={onCatalogHealthPrimary}
-            />
-            {fulfillmentMode && merchantTip ? (
-              <BusinessMerchantTipCard
-                tip={merchantTip}
-                onAction={onMerchantTipAction}
-                onDismiss={onMerchantTipDismiss}
-              />
+            {hasNeedsYou ? (
+              <>
+                <TodoSectionLabel
+                  label={t('business.todo.section.needsYou', 'Needs you')}
+                  trailing={
+                    checklist.dismissableCount > 0 && onDismissAllActions ? (
+                      <Pressable onPress={onDismissAllActions} accessibilityRole="button" hitSlop={8}>
+                        <Text variant="bodySmall" style={{ color: colors.primary.main, fontWeight: '600' }}>
+                          {t('actionsNeeded.markAllDone', 'Dismiss all')}
+                        </Text>
+                      </Pressable>
+                    ) : null
+                  }
+                />
+                {checklist.aiReadyOpen ? (
+                  <AiReadyCardsSection
+                    cards={aiReady.cards}
+                    busyId={aiReady.busyId}
+                    failedId={aiReady.failedId}
+                    done={aiReady.done}
+                    onOpen={openAiReadyCard}
+                    onPrimary={onAiReadyPrimary}
+                    onSecondary={onAiReadySecondary}
+                  />
+                ) : null}
+                {checklist.rows.map((row) => (
+                  <TodoRow key={row.kind} {...row} />
+                ))}
+              </>
             ) : null}
+
+            {checklist.tips.length > 0 ? (
+              <>
+                <TodoSectionLabel label={t('business.todo.section.tips', 'Tips')} />
+                {checklist.tips.map((tip) => (
+                  <TodoTip key={tip.id} tip={tip} />
+                ))}
+              </>
+            ) : null}
+
+            {checklist.allDone && props.aggregates ? <TodoEmptyState onGoHome={goHome} /> : null}
           </>
         ) : null}
-
-        {creditSummary.totalRemaining > 0 ? (
-          <StoreCreditsSnapshot
-            grants={usableCredits}
-            totalRemaining={creditSummary.totalRemaining}
-            currency={creditSummary.currency}
-            nearestExpiry={creditSummary.nearestExpiry}
-            primaryGrant={creditSummary.primaryGrant}
-            onShop={onShopCredits}
-            onViewDetails={() => navigation.navigate('UserPurchaseCredits')}
-          />
-        ) : null}
-
-        {showWalletSnapshot ? (
-          <ReferralPayoutSnapshot
-            availableBalance={walletAvailable}
-            balanceCurrency={displayCurrency}
-            projectedAmount={referralPayout?.projectedAmount ?? 0}
-            projectedCurrency={referralPayout?.currency ?? displayCurrency}
-            onOpenWallet={() => navigation.navigate('BusinessAccounts')}
-          />
-        ) : null}
-
-        {!showSkeleton ? <LaunchPromoBanner /> : null}
-
-        {!showSkeleton ? <BusinessReferralCodeCard /> : null}
       </ScrollView>
       <MobilePaymentPhoneChooserSheet
         visible={chooserOpen}
@@ -435,21 +259,9 @@ export function BusinessTodoView({
   );
 }
 
+export const BusinessTodoView = observer(BusinessTodoViewBase);
+
 const styles = StyleSheet.create({
   scrollContent: { flexGrow: 1 },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 4,
-    paddingRight: 4,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  statusChip: { alignSelf: 'center' },
-  sectionLabel: { marginBottom: 12, letterSpacing: 1 },
   errorBox: { marginBottom: 16 },
 });
