@@ -1,4 +1,10 @@
-import { AdminPanelSettings, ChecklistRtl, SwapHoriz } from '@mui/icons-material';
+import {
+  AccountBalanceWallet as CashReconciliationIcon,
+  AdminPanelSettings,
+  ChecklistRtl,
+  Error as ErrorIcon,
+  SwapHoriz,
+} from '@mui/icons-material';
 import { Alert, Box, Button, ButtonBase, CircularProgress, Container, Stack, Typography } from '@mui/material';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,23 +15,34 @@ import { useBusinessDashboardModules } from '../../hooks/useBusinessDashboardMod
 import { useBusinessFocus } from '../../hooks/useBusinessFocus';
 import { useBusinessHomeOrders } from '../../hooks/useBusinessHomeOrders';
 import { useBusinessVerification } from '../../hooks/useBusinessVerification';
+import { useBusinessDashboardActions } from '../../hooks/useBusinessDashboardActions';
+import { useClientFlags } from '../../hooks/useClientFlags';
 import { useDashboardAggregates } from '../../hooks/useDashboardAggregates';
+import { usePendingFailedPickupsCount } from '../../hooks/usePendingFailedPickupsCount';
 import { setAgentEarnFlowCovering } from '../../utils/agentEarnFlowChrome';
 import type { BusinessFocus } from '../../utils/businessFocus';
 import {
   businessAttentionItems,
   businessHomeTracks,
+  exceptionKindsToShow,
   isTrackEmpty,
   markBusinessTutorialSeen,
   preselectBusinessFocus,
   setupStepsLeft,
+  todoAttentionFrom,
   unseenBusinessTutorialTracks,
   type BusinessHomeTrack,
 } from '../../utils/businessHomeMode';
 import { isSetupMode, markGoLiveCelebrated, shouldShowGoLiveCelebration } from '../../utils/businessSetup';
 import { resolveCatalogHealth } from '../../utils/catalogHealth';
+import { resolveQuietHomeNextAction } from '../../utils/resolveQuietHomeNextAction';
+import { brandTokens } from '../../theme/brandTokens';
 import { BusinessDashboardRentalRequests } from '../business/BusinessDashboardRentalRequests';
 import { BusinessGoLiveCelebration } from '../business/BusinessGoLiveCelebration';
+import BusinessDashboardModuleCard from '../business/BusinessDashboardModuleCard';
+import BusinessPreviewStoreCta from '../business/BusinessPreviewStoreCta';
+import { quietHomeNextActionHeadline } from '../business/BusinessQuietHomeNextActionCard';
+import BusinessReelsPerformanceCta from '../business/BusinessReelsPerformanceCta';
 import LaunchPromoBanner from '../business/LaunchPromoBanner';
 import { MerchantStatusChip } from '../business/MerchantStatusChip';
 import { BusinessFocusChoice } from '../business/home/BusinessFocusChoice';
@@ -55,6 +72,9 @@ const BusinessDashboard: React.FC = () => {
   const businessId = profile?.business?.id;
   const { aggregates, loading: aggregatesLoading, error: aggregatesError } = useDashboardAggregates(businessId);
   const { status: verificationStatus, loading: verificationLoading } = useBusinessVerification(!!businessId);
+  const { count: pendingFailedPickupsCount } = usePendingFailedPickupsCount();
+  const { items: actionsNeededItems } = useBusinessDashboardActions();
+  const { flags } = useClientFlags();
   const setupMode = isSetupMode(verificationStatus);
   const aiReady = useAiReadyCleanupCards(!!businessId);
   const mainInterest = profile?.business?.main_interest ?? 'sell_items';
@@ -159,6 +179,31 @@ const BusinessDashboard: React.FC = () => {
         resolveCatalogHealth(aggregates, track === 'rent' ? 'rent_items' : 'sell_items').primary === 'restock',
     });
   const goTodo = () => navigate('/business/dashboard/todo');
+  const quietTip = !setupMode && verificationStatus?.can_accept_orders
+    ? resolveQuietHomeNextAction({
+        aggregates,
+        verification: verificationStatus,
+        mainInterest,
+        showIdReview: false,
+        showMmPhoneConfirm: false,
+      })
+    : null;
+  const tipTitle =
+    quietTip && quietTip.kind !== 'blocker'
+      ? quietHomeNextActionHeadline(quietTip, t)
+      : null;
+  const todoItem = todoAttentionFrom(actionsNeededItems ?? [], tipTitle);
+  const hideTodoCard =
+    setupMode ||
+    (verificationStatus != null && verificationStatus.can_accept_orders === false);
+  const showReelsPerformanceCta =
+    !!flags.reels_enabled && (aggregates?.approvedReelCount ?? 0) > 0;
+  const showPreviewStoreCta = !setupMode && !!businessId;
+  const exceptionKinds = exceptionKindsToShow({
+    cash: aggregates?.pendingCashReconciliationCount,
+    failedDeliveries: aggregates?.pendingFailedDeliveriesCount,
+    failedPickups: pendingFailedPickupsCount,
+  });
   const openAttention = (track: BusinessHomeTrack, kind: string, rejected = 0) => {
     if (kind !== 'catalog') return goTodo();
     const query = rejected > 0 ? '?moderation=rejected' : '';
@@ -208,6 +253,75 @@ const BusinessDashboard: React.FC = () => {
             onClick={() => navigate('/business/analytics')}
           />
         </>
+      ) : null}
+      {exceptionKinds.length > 0 ? (
+        <Box data-testid="home-exceptions" sx={{ mt: 1 }}>
+          <Typography variant="subtitle2" color="text.secondary" fontWeight={700} sx={{ mb: 1 }}>
+            {t('business.dashboard.sections.exceptions', 'Cash & delivery exceptions')}
+          </Typography>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
+            {exceptionKinds.includes('cash') ? (
+              <Box data-testid="home-exception-cash" sx={{ width: '100%' }}>
+                <BusinessDashboardModuleCard
+                  fullWidth
+                  isLoading={aggregatesLoading && !aggregates}
+                  module={{
+                    title: t('business.dashboard.cashReconciliationTitle', 'Cash reconciliation'),
+                    description: t(
+                      'business.dashboard.cashReconciliationDescription',
+                      'Orders completed with a cash exception—collect mobile payment to settle payouts.'
+                    ),
+                    icon: <CashReconciliationIcon sx={{ fontSize: 40 }} />,
+                    count: aggregates?.pendingCashReconciliationCount ?? 0,
+                    color: brandTokens.warning.main,
+                    path: '/orders?cashReconciliation=pending',
+                    showBadge: true,
+                  }}
+                />
+              </Box>
+            ) : null}
+            {exceptionKinds.includes('failedDeliveries') ? (
+              <Box data-testid="home-exception-failedDeliveries" sx={{ width: '100%' }}>
+                <BusinessDashboardModuleCard
+                  fullWidth
+                  isLoading={aggregatesLoading && !aggregates}
+                  module={{
+                    title: t('business.dashboard.failedDeliveries', 'Failed deliveries'),
+                    description: t(
+                      'business.dashboard.failedDeliveriesDescription',
+                      'Manage and resolve failed deliveries for your business.'
+                    ),
+                    icon: <ErrorIcon sx={{ fontSize: 40 }} />,
+                    count: aggregates?.pendingFailedDeliveriesCount ?? 0,
+                    color: brandTokens.error.main,
+                    path: '/business/failed-deliveries',
+                    showBadge: true,
+                  }}
+                />
+              </Box>
+            ) : null}
+            {exceptionKinds.includes('failedPickups') ? (
+              <Box data-testid="home-exception-failedPickups" sx={{ width: '100%' }}>
+                <BusinessDashboardModuleCard
+                  fullWidth
+                  isLoading={false}
+                  module={{
+                    title: t('business.dashboard.failedPickups', 'Failed pickups'),
+                    description: t(
+                      'business.dashboard.failedPickupsDescription',
+                      'Cooked-food pickups marked as failed with partial refunds.'
+                    ),
+                    icon: <ErrorIcon sx={{ fontSize: 40 }} />,
+                    count: pendingFailedPickupsCount,
+                    color: brandTokens.error.main,
+                    path: '/business/failed-pickups',
+                    showBadge: true,
+                  }}
+                />
+              </Box>
+            ) : null}
+          </Box>
+        </Box>
       ) : null}
       {renderAttention('sell')}
     </>
@@ -378,6 +492,29 @@ const BusinessDashboard: React.FC = () => {
         <Box data-testid={showRent ? 'home-rent-tab' : 'home-rent-tab-hidden'} sx={showRent ? undefined : { display: 'none' }}>
           {rentView}
         </Box>
+      ) : null}
+
+      {!firstLoad ? (
+        <>
+          {!hideTodoCard && todoItem ? (
+            <BusinessAttentionBlock
+              item={todoItem}
+              track="sell"
+              setupStepsLeft={0}
+              total={1}
+              onClick={goTodo}
+            />
+          ) : null}
+          {showReelsPerformanceCta ? (
+            <BusinessReelsPerformanceCta
+              views={aggregates?.reelViewCount ?? 0}
+              likes={aggregates?.reelLikeCount ?? 0}
+            />
+          ) : null}
+          {showPreviewStoreCta && businessId ? (
+            <BusinessPreviewStoreCta businessId={businessId} />
+          ) : null}
+        </>
       ) : null}
 
       <ButtonBase

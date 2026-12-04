@@ -18,6 +18,9 @@ const mockState = {
     number
   >,
   orders: [] as unknown[],
+  failedPickups: 0,
+  actions: [] as { title: string; count?: number }[],
+  reelsEnabled: false,
 };
 const mockSaveFocus = jest.fn(async () => undefined);
 
@@ -59,6 +62,24 @@ jest.mock('../../hooks/useBusinessFocus', () => ({
 jest.mock('../../hooks/useBusinessHomeOrders', () => ({
   useBusinessHomeOrders: () => ({ orders: mockState.orders, loading: false }),
 }));
+jest.mock('../../hooks/usePendingFailedPickupsCount', () => ({
+  usePendingFailedPickupsCount: () => ({
+    count: mockState.failedPickups,
+    refresh: jest.fn(),
+  }),
+}));
+jest.mock('../../hooks/useBusinessDashboardActions', () => ({
+  useBusinessDashboardActions: () => ({
+    items: mockState.actions,
+    refresh: jest.fn(),
+  }),
+}));
+jest.mock('../../hooks/useClientFlags', () => ({
+  useClientFlags: () => ({
+    flags: { reels_enabled: mockState.reelsEnabled },
+    loaded: true,
+  }),
+}));
 jest.mock('../business/BusinessDashboardRentalRequests', () => ({
   BusinessDashboardRentalRequests: ({ homeBlock }: { homeBlock?: boolean }) =>
     homeBlock ? <div data-testid="home-requests-block" /> : null,
@@ -96,6 +117,9 @@ describe('business Home', () => {
     mockState.needsChoice = false;
     mockState.admin = false;
     mockState.aggregates = { itemCount: 3, rentalItemCount: 2, salesToday: 25000, ordersToday: 2, totalProductViews: 140 };
+    mockState.failedPickups = 0;
+    mockState.actions = [];
+    mockState.reelsEnabled = false;
     window.localStorage.clear();
     await i18n.changeLanguage('en');
   });
@@ -160,5 +184,48 @@ describe('business Home', () => {
     renderHome();
     expect(screen.getByText('Accueil')).toBeInTheDocument();
     expect(screen.getByText('Changer l’activité de mon commerce')).toBeInTheDocument();
+  });
+
+  it('hides cash & delivery exceptions when counts are zero', () => {
+    renderHome();
+    expect(screen.queryByTestId('home-exceptions')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('home-exception-failedPickups')).not.toBeInTheDocument();
+  });
+
+  it('shows failed pickups on Home only when there is at least one', () => {
+    mockState.failedPickups = 2;
+    renderHome();
+    expect(screen.getByTestId('home-exceptions')).toBeInTheDocument();
+    expect(screen.getByTestId('home-exception-failedPickups')).toBeInTheDocument();
+    expect(screen.getByText('Failed pickups')).toBeInTheDocument();
+  });
+
+  it('shows preview store and reels on Home when the merchant has live reels', () => {
+    mockState.reelsEnabled = true;
+    mockState.aggregates = {
+      ...mockState.aggregates,
+      approvedReelCount: 3,
+      reelViewCount: 0,
+      reelLikeCount: 0,
+    };
+    renderHome();
+    expect(screen.getByTestId('home-preview-store')).toBeInTheDocument();
+    expect(screen.getByTestId('home-reels-performance')).toBeInTheDocument();
+    expect(screen.getByText('Your reels are being watched')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'My reels' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/business/reels/mine');
+  });
+
+  it('names the top to-dos and tips and sends See to the to-do list', () => {
+    mockState.actions = [
+      { title: 'Pending orders', count: 2 },
+      { title: 'Items rejected', count: 1 },
+    ];
+    renderHome();
+    const card = screen.getByTestId('home-attention-actions');
+    expect(card.textContent).toContain('Pending orders');
+    expect(card.textContent).toContain('Items rejected');
+    fireEvent.click(card);
+    expect(mockNavigate).toHaveBeenCalledWith('/business/dashboard/todo');
   });
 });

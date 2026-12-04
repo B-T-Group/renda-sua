@@ -4,6 +4,7 @@ import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import BusinessDashboardHubPage from '../business/BusinessDashboardHubPage';
 import { useBusinessDashboardModules } from '../../hooks/useBusinessDashboardModules';
 import { useDashboardAggregates } from '../../hooks/useDashboardAggregates';
+import { usePendingFailedPickupsCount } from '../../hooks/usePendingFailedPickupsCount';
 
 const BusinessDashboardMorePage: React.FC = () => {
   const { t } = useTranslation();
@@ -18,11 +19,16 @@ const BusinessDashboardMorePage: React.FC = () => {
     profile?.business?.main_interest ?? 'sell_items';
   const isRentalFocused = mainInterest === 'rent_items';
 
+  const { count: pendingFailedPickupsCount } = usePendingFailedPickupsCount();
   const {
     morePageOrderModules,
     rentalModules,
     insightModules,
-  } = useBusinessDashboardModules({ aggregates, isRentalFocused });
+  } = useBusinessDashboardModules({
+    aggregates,
+    isRentalFocused,
+    pendingFailedPickupsCount,
+  });
 
   const sections = [
     {

@@ -1822,7 +1822,7 @@
         "aiBody": "Keep or discard the cleaned-up photos and reels.",
         "actionsTitle": "{{count}} thing needs you",
         "actionsTitle_plural": "{{count}} things need you",
-        "actionsBody": "Payments, deliveries and messages waiting on you.",
+        "actionsBody": "Open your to-do list to see what’s waiting.",
         "healthTitle": "Your catalog needs a fix",
         "healthBody": "Popular items are out of stock or not live yet."
       },

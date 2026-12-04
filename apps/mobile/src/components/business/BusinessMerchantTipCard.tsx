@@ -164,6 +164,15 @@ const TIP_COPY: Record<
   },
 };
 
+export function merchantTipHeadline(
+  tip: ResolvedMerchantTip,
+  t: (key: string, defaultValue: string) => string
+): string {
+  const copy = TIP_COPY[tip.id];
+  return t(copy.titleKey, copy.title);
+}
+
+
 export function BusinessMerchantTipCard({ tip, onAction, onDismiss }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, shadows } = useTheme();

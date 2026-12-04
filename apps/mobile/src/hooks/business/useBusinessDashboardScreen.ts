@@ -7,6 +7,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import type { BusinessModuleCardModel } from '../../components/business/BusinessModuleCard';
 import { useDashboardAggregates } from './useDashboardAggregates';
+import { usePendingFailedPickupsCount } from './usePendingFailedPickupsCount';
 import { useBusinessActiveOrders } from './useBusinessActiveOrders';
 import { useProfileMe } from '../useProfileMe';
 import { useBusinessVerificationStatus } from '../useBusinessVerificationStatus';
@@ -160,6 +161,7 @@ export function useBusinessDashboardScreen() {
         'Pay-at-delivery orders with a cash exception—collect mobile payment per order.'
       ),
       icon: 'cash-multiple',
+      testID: 'home-exception-cash',
       count: data?.pendingCashReconciliationCount ?? 0,
       accentColor: colors.warning.dark,
       showBadge: true,
@@ -178,6 +180,7 @@ export function useBusinessDashboardScreen() {
         'Manage and resolve failed deliveries for your business.'
       ),
       icon: 'alert-circle-outline',
+      testID: 'home-exception-failedDeliveries',
       count: data?.pendingFailedDeliveriesCount ?? 0,
       accentColor: colors.error.dark,
       showBadge: true,
@@ -185,6 +188,9 @@ export function useBusinessDashboardScreen() {
     }),
     [t, data, navigation, colors.error.dark]
   );
+
+  const { count: pendingFailedPickupsCount, refresh: refreshFailedPickups } =
+    usePendingFailedPickupsCount();
 
   const failedPickupsModule: BusinessModuleCardModel = useMemo(
     () => ({
@@ -195,10 +201,12 @@ export function useBusinessDashboardScreen() {
         'Cooked-food pickups marked as failed with partial refunds.'
       ),
       icon: 'food-off-outline',
-      count: null,
+      testID: 'home-exception-failedPickups',
+      count: pendingFailedPickupsCount,
+      showBadge: pendingFailedPickupsCount > 0,
       onPress: () => navigation.navigate('BusinessFailedPickupsList'),
     }),
-    [t, navigation]
+    [t, navigation, pendingFailedPickupsCount]
   );
 
   const itemsModule: BusinessModuleCardModel = useMemo(
@@ -284,7 +292,7 @@ export function useBusinessDashboardScreen() {
     const modules: BusinessModuleCardModel[] = [];
     if ((cashModule.count ?? 0) > 0) modules.push(cashModule);
     if ((failedModule.count ?? 0) > 0) modules.push(failedModule);
-    modules.push(failedPickupsModule);
+    if ((failedPickupsModule.count ?? 0) > 0) modules.push(failedPickupsModule);
     return modules;
   }, [cashModule, failedModule, failedPickupsModule]);
   const refreshDashboard = useCallback(async () => {
@@ -296,6 +304,7 @@ export function useBusinessDashboardScreen() {
       refreshAiReady(),
       activeOrdersState.refresh(),
       isMobileMoneyRail ? fetchPhones() : Promise.resolve(),
+      refreshFailedPickups(),
     ]);
   }, [
     refresh,
@@ -306,6 +315,7 @@ export function useBusinessDashboardScreen() {
     activeOrdersState.refresh,
     isMobileMoneyRail,
     fetchPhones,
+    refreshFailedPickups,
   ]);
 
   const onRefresh = useCallback(async () => {

@@ -129,6 +129,15 @@ const COPY: Record<
   },
 };
 
+export function quietHomeNextActionHeadline(
+  action: QuietHomeNextAction,
+  t: (key: string, defaultValue: string) => string
+): string {
+  const copy = COPY[action.id];
+  return t(copy.titleKey, copy.title);
+}
+
+
 export function BusinessQuietHomeNextActionCard({ action, onAction }: Props) {
   const { t } = useTranslation();
   const copy = COPY[action.id];

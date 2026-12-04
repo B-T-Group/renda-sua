@@ -116,7 +116,9 @@ export interface BusinessAttentionInput {
   verificationBlocking: boolean;
   aggregates: DashboardAggregates | null | undefined;
   aiReadyCount: number;
-  actionsCount: number;
+  actionsCount?: number;
+  /** Preferred over actionsCount: names the actual to-dos and tips. */
+  todo?: { count: number; headlines: string[] } | null;
   /** Catalog health needs a fix (restock, first item). */
   healthNeedsFix: boolean;
 }
@@ -126,6 +128,8 @@ export interface BusinessAttentionItem {
   count: number;
   rejected?: number;
   pending?: number;
+  /** Already-translated names of the top to-dos / tips (actions kind). */
+  headlines?: string[];
 }
 
 /**
@@ -153,8 +157,13 @@ export function businessAttentionItems(
   if (!input.setupMode && input.aiReadyCount > 0) {
     out.push({ kind: 'ai_ready', count: input.aiReadyCount });
   }
-  if (!input.setupMode && input.actionsCount > 0) {
-    out.push({ kind: 'actions', count: input.actionsCount });
+  const todoCount = input.todo?.count ?? input.actionsCount ?? 0;
+  if (!input.setupMode && todoCount > 0) {
+    out.push({
+      kind: 'actions',
+      count: todoCount,
+      headlines: input.todo?.headlines,
+    });
   }
   if (!input.setupMode && input.healthNeedsFix) out.push({ kind: 'health', count: 1 });
   return out;
@@ -211,4 +220,45 @@ export function setupStepsLeft(status: SetupStatusLike | null | undefined): numb
   return [s.agreement, s.identity, s.mobilePaymentPhone, s.stripeConnect, s.catalog].filter(
     (step) => step != null && !step.complete
   ).length;
+}
+
+export type BusinessExceptionKind = 'cash' | 'failedDeliveries' | 'failedPickups';
+
+/** Exception cards (and their section header) only when the count is above 0. */
+export function exceptionKindsToShow(counts: {
+  cash?: number | null;
+  failedDeliveries?: number | null;
+  failedPickups?: number | null;
+}): BusinessExceptionKind[] {
+  const out: BusinessExceptionKind[] = [];
+  if ((counts.cash ?? 0) > 0) out.push('cash');
+  if ((counts.failedDeliveries ?? 0) > 0) out.push('failedDeliveries');
+  if ((counts.failedPickups ?? 0) > 0) out.push('failedPickups');
+  return out;
+}
+
+/**
+ * Build the Home "things need you" card from real to-do titles and an optional tip.
+ * Count is to-dos + the tip (when present).
+ */
+export function todoAttentionFrom(
+  actions: Array<{ title?: string | null; count?: number | null }>,
+  tipTitle?: string | null
+): BusinessAttentionItem | null {
+  const headlines: string[] = [];
+  let count = 0;
+  for (const action of actions) {
+    const title = (action.title ?? '').trim();
+    const n = action.count ?? 0;
+    if (!title && n <= 0) continue;
+    count += n > 0 ? n : 1;
+    if (title) headlines.push(title);
+  }
+  const tip = (tipTitle ?? '').trim();
+  if (tip) {
+    count += 1;
+    headlines.push(tip);
+  }
+  if (count === 0) return null;
+  return { kind: 'actions', count, headlines };
 }

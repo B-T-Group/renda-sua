@@ -13,6 +13,7 @@ import { useAiReadyCleanupCards } from '../../hooks/useAiReadyCleanupCards';
 import { useImageEnhancements } from '../../hooks/useImageEnhancements';
 import { useBusinessDashboardModules } from '../../hooks/useBusinessDashboardModules';
 import { useDashboardAggregates } from '../../hooks/useDashboardAggregates';
+import { usePendingFailedPickupsCount } from '../../hooks/usePendingFailedPickupsCount';
 import { useLocationTransfers } from '../../hooks/useLocationTransfers';
 import AiImageCleanupPendingCard from '../business/AiImageCleanupPendingCard';
 import AiReadyCleanupCards from '../business/AiReadyCleanupCards';
@@ -105,13 +106,18 @@ const BusinessDashboardTodoPage: React.FC = () => {
       aggregatesError,
     });
 
+  const { count: pendingFailedPickupsCount } = usePendingFailedPickupsCount();
   const {
     primaryOrderModules,
     moreHubModule,
     primaryCatalogModules,
     catalogMenuHubModule,
     rentalModules,
-  } = useBusinessDashboardModules({ aggregates, isRentalFocused });
+  } = useBusinessDashboardModules({
+    aggregates,
+    isRentalFocused,
+    pendingFailedPickupsCount,
+  });
 
   const quietCatalogModules = useMemo(
     () =>
@@ -473,7 +479,6 @@ const BusinessDashboardTodoPage: React.FC = () => {
             )}
           >
             {renderModules([...primaryCatalogModules, catalogMenuHubModule])}
-            <BusinessPreviewStoreCta businessId={profile.business.id} />
           </BusinessDashboardSection>
         </>
       ) : null}

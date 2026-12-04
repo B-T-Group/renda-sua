@@ -5,6 +5,7 @@ import {
   ChevronRight,
   ErrorOutline,
   Inventory2Outlined,
+  NotificationsActive,
   Rule,
   SyncAlt,
   VerifiedUserOutlined,
@@ -376,6 +377,7 @@ const ATTENTION_ICON: Record<BusinessAttentionItem['kind'], React.ReactNode> = {
   verification: <VerifiedUserOutlined />,
   catalog: <ErrorOutline />,
   ai_ready: <AutoAwesome />,
+  actions: <NotificationsActive />,
   health: <Inventory2Outlined />,
 };
 
@@ -461,6 +463,19 @@ export function attentionCopy(
         body: t('business.home.attention.aiBody') + more,
         cta: see,
       };
+    case 'actions': {
+      const named = (item.headlines ?? []).filter(Boolean);
+      const shown = named.slice(0, 2);
+      const extra = Math.max(0, named.length - shown.length);
+      const body = shown.length
+        ? shown.join(' · ') + (extra > 0 ? ' ' + t('business.home.attention.more', { count: extra }) : '')
+        : t('business.home.attention.actionsBody');
+      return {
+        title: t('business.home.attention.actionsTitle', { count: item.count }),
+        body,
+        cta: see,
+      };
+    }
     default:
       return {
         title: t('business.home.attention.healthTitle'),

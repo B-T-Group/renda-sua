@@ -21,7 +21,6 @@ import { BusinessCatalogHealthCard } from '../../components/business/BusinessCat
 import { BusinessQuietHomeNextActionCard } from '../../components/business/BusinessQuietHomeNextActionCard';
 import { BusinessMerchantTipCard } from '../../components/business/BusinessMerchantTipCard';
 import { BusinessFirstReelCta } from '../../components/business/BusinessFirstReelCta';
-import { BusinessReelsPerformanceCta } from '../../components/business/BusinessReelsPerformanceCta';
 import { BusinessPreviewStoreCta } from '../../components/business/BusinessPreviewStoreCta';
 import { BusinessSetupChecklist } from '../../components/business/BusinessSetupChecklist';
 import { BusinessStoreReadinessCard } from '../../components/business/BusinessStoreReadinessCard';
@@ -63,7 +62,6 @@ export function BusinessTodoView({
   mainInterest,
   hasAnyItem,
   showSetupPreviewStore,
-  showPreviewStoreCta,
   totalProductViews,
   catalogHealth,
   quietNextAction,
@@ -71,12 +69,8 @@ export function BusinessTodoView({
   onQuietNextAction,
   onQuietNextDismiss,
   showFirstReelCta,
-  showReelsPerformanceCta,
-  reelViewCount = 0,
-  reelLikeCount = 0,
   onCreateFirstReel,
   onDismissFirstReelCta,
-  onOpenMyReels,
   onShareStorefront,
   onSetupSignAgreement,
   onSetupPayouts,
@@ -344,13 +338,6 @@ export function BusinessTodoView({
           </>
         ) : null}
 
-        {!showSkeleton && !setupMode ? (
-          <BusinessPreviewStoreCta
-            visible={showPreviewStoreCta}
-            onPress={onPreviewStore}
-          />
-        ) : null}
-
         {/* —— Below the fold: growth, tips, wallet, promo, referral —— */}
         {!showSkeleton && !setupMode ? (
           <>
@@ -358,12 +345,6 @@ export function BusinessTodoView({
               visible={!!showFirstReelCta}
               onPress={onCreateFirstReel}
               onDismiss={onDismissFirstReelCta}
-            />
-            <BusinessReelsPerformanceCta
-              visible={!!showReelsPerformanceCta}
-              views={reelViewCount}
-              likes={reelLikeCount}
-              onPress={onOpenMyReels}
             />
             <BusinessStoreReachCard
               productViews={totalProductViews}
