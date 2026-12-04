@@ -181,6 +181,8 @@ describe('DashboardLocationAggregatesService', () => {
       expect(vars.pickup).toBe('pickup');
       expect(vars.pendingRequest).toBe('pending');
       expect(query).toContain('count(columns: [item_id], distinct: true)');
+      // Hasura types orders.fulfillment_method as an enum, not text.
+      expect(query).toContain('$pickup: order_fulfillment_method_enum!');
       return {};
     });
     await service.getLocationAggregates();
