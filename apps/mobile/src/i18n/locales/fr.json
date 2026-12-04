@@ -1727,7 +1727,49 @@
         "handleCount": "Traiter les commandes ({{count}})",
         "seeAll": "Voir toutes les commandes",
         "emptyTitle": "Aucune commande pour l’instant",
-        "emptyBody": "Elles apparaissent ici dès que votre premier article est en ligne."
+        "emptyBody": "Elles apparaissent ici dès que votre premier article est en ligne.",
+        "rowTitle": "Commande n° {{number}} · {{type}}",
+        "needsYouLabel": "Vous devez agir",
+        "inProgressLabel": "En cours",
+        "seeAllCount": "Tout voir ({{count}})",
+        "card": {
+          "number": "Commande n° {{number}}",
+          "waiting": "En attente depuis {{duration}}",
+          "qty": "Qté {{count}}",
+          "moreItems": "+{{count}} autre article",
+          "moreItems_plural": "+{{count}} autres articles",
+          "dueBy": "À traiter avant {{time}}",
+          "decline": "Refuser",
+          "indicator": "{{current}} sur {{total}}",
+          "itemFallback": "Article"
+        },
+        "status": {
+          "waitingSince": "En attente depuis {{time}}",
+          "waitingPayment": "En attente du paiement",
+          "accepted": "Acceptée",
+          "preparing": "En préparation",
+          "readyPickup": "Prête · en attente du client",
+          "readyDelivery": "Prête · en attente d’un agent",
+          "agentAssigned": "Agent assigné, en route vers le commerce",
+          "onTheWay": "Avec l’agent, en route",
+          "shipped": "Expédiée",
+          "awaitingConfirm": "Livrée · en attente de la confirmation du client",
+          "refundRequested": "Remboursement demandé",
+          "cashToReconcile": "Espèces à rapprocher",
+          "inProgress": "En cours"
+        },
+        "cta": {
+          "accept": "Accepter",
+          "markReady": "Marquer prêt",
+          "confirmPickup": "Remettre la commande",
+          "collectPayment": "Encaisser",
+          "manageRefund": "Gérer le remboursement",
+          "reconcileCash": "Rapprocher les espèces",
+          "openOrder": "Ouvrir",
+          "viewStatus": "Ouvrir",
+          "trackDelivery": "Ouvrir",
+          "pendingPayment": "Ouvrir"
+        }
       },
       "requests": {
         "waiting": "en attente",

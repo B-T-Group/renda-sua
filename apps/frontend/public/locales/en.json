@@ -3017,7 +3017,53 @@
         "handleCount": "Handle orders ({{count}})",
         "seeAll": "See all orders",
         "emptyTitle": "No orders yet",
-        "emptyBody": "They appear here as soon as your first item is live."
+        "emptyBody": "They appear here as soon as your first item is live.",
+        "rowTitle": "Order #{{number}} · {{type}}",
+        "needsYouLabel": "Needs you",
+        "inProgressLabel": "In progress",
+        "seeAllCount": "See all ({{count}})",
+        "card": {
+          "number": "Order #{{number}}",
+          "waiting": "Waiting {{duration}}",
+          "qty": "Qty {{count}}",
+          "moreItems_one": "+{{count}} more item",
+          "moreItems_other": "+{{count}} more items",
+          "dueBy": "Due by {{time}}",
+          "indicator": "{{current}} of {{total}}",
+          "itemFallback": "Item",
+          "previous": "Previous orders",
+          "next": "Next orders"
+        },
+        "type": {
+          "pickup": "Pickup",
+          "delivery": "Delivery",
+          "shipping": "Shipping"
+        },
+        "status": {
+          "waitingSince": "Waiting since {{time}}",
+          "waitingPayment": "Waiting for payment",
+          "accepted": "Accepted",
+          "preparing": "Preparing",
+          "readyPickup": "Ready · waiting for the customer",
+          "readyDelivery": "Ready · waiting for an agent",
+          "agentAssigned": "Agent assigned, heading to the store",
+          "onTheWay": "With agent, on the way",
+          "shipped": "Shipped",
+          "awaitingConfirm": "Delivered · waiting for the customer to confirm",
+          "refundRequested": "Refund requested",
+          "cashToReconcile": "Cash to reconcile",
+          "inProgress": "In progress"
+        },
+        "cta": {
+          "accept": "Accept",
+          "reviewAccept": "Review & accept",
+          "markReady": "Mark ready",
+          "confirmPickup": "Hand over",
+          "collectPayment": "Collect payment",
+          "manageRefund": "Manage refund",
+          "reconcileCash": "Reconcile cash",
+          "openOrder": "Open"
+        }
       },
       "requests": {
         "waiting": "waiting",

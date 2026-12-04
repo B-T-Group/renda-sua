@@ -5,7 +5,8 @@ import {
   Error as ErrorIcon,
   SwapHoriz,
 } from '@mui/icons-material';
-import { Alert, Box, Button, ButtonBase, CircularProgress, Container, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, ButtonBase, CircularProgress, Container, Stack, Typography, useMediaQuery } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -33,6 +34,7 @@ import {
   unseenBusinessTutorialTracks,
   type BusinessHomeTrack,
 } from '../../utils/businessHomeMode';
+import { splitHomeOrders } from '../../utils/businessHomeOrders';
 import { isSetupMode, markGoLiveCelebrated, shouldShowGoLiveCelebration } from '../../utils/businessSetup';
 import { resolveCatalogHealth } from '../../utils/catalogHealth';
 import { resolveQuietHomeNextAction } from '../../utils/resolveQuietHomeNextAction';
@@ -56,7 +58,6 @@ import {
   BusinessHomeTabSkeleton,
   BusinessOrdersBlock,
   BusinessTodayBlock,
-  ordersNeedingAction,
 } from '../business/home/BusinessHomeBlocks';
 import SEOHead from '../seo/SEOHead';
 
@@ -92,7 +93,9 @@ const BusinessDashboard: React.FC = () => {
   const [rentRequestCount, setRentRequestCount] = useState<number | null>(null);
   const sells = tracks.includes('sell');
   const { orders, loading: ordersLoading } = useBusinessHomeOrders(businessId, sells);
-  const needAction = useMemo(() => ordersNeedingAction(orders), [orders]);
+  const needActionCount = useMemo(() => splitHomeOrders(orders).needsYou.length, [orders]);
+  // Two columns from md (900px); below that the single-column order is unchanged.
+  const wide = useMediaQuery(useTheme().breakpoints.up('md'));
 
   // —— Ask once, then the tutorial for tracks this user has not seen ——
   const [choiceDone, setChoiceDone] = useState(false);
@@ -230,30 +233,30 @@ const BusinessDashboard: React.FC = () => {
   const startFirstItem = () => navigate('/business/onboarding/first-sale-item');
   const startFirstRental = () => navigate('/business/onboarding/add-rental-item');
 
-  const sellView = firstLoad ? (
-    <BusinessHomeTabSkeleton testId="home-sell-loading" />
-  ) : (
+  const ordersNode = (
+    <BusinessOrdersBlock
+      orders={orders}
+      loading={ordersLoading}
+      wide={wide}
+      onHandleOrders={() => navigate('/orders')}
+      onOpenOrder={(order) => navigate(`/orders/${order.id}`)}
+    />
+  );
+  const addNode = !sellEmpty ? (
+    <BusinessAddBlock track="sell" onClick={() => navigate('/business/items/add-from-image')} />
+  ) : null;
+  const todayNode = !sellEmpty ? (
+    <BusinessTodayBlock
+      salesToday={aggregates?.salesToday}
+      ordersToday={aggregates?.ordersToday}
+      views7d={aggregates?.totalProductViews}
+      currency={currency}
+      loading={aggregatesLoading && !aggregates}
+      onClick={() => navigate('/business/analytics')}
+    />
+  ) : null;
+  const exceptionsNode = (
     <>
-      {sellEmpty ? <BusinessFirstListingHero track="sell" onClick={startFirstItem} /> : null}
-      <BusinessOrdersBlock
-        orders={orders}
-        loading={ordersLoading}
-        onHandleOrders={() => navigate('/orders')}
-        onOpenOrder={(order) => navigate(`/orders/${order.id}`)}
-      />
-      {!sellEmpty ? (
-        <>
-          <BusinessAddBlock track="sell" onClick={() => navigate('/business/items/add-from-image')} />
-          <BusinessTodayBlock
-            salesToday={aggregates?.salesToday}
-            ordersToday={aggregates?.ordersToday}
-            views7d={aggregates?.totalProductViews}
-            currency={currency}
-            loading={aggregatesLoading && !aggregates}
-            onClick={() => navigate('/business/analytics')}
-          />
-        </>
-      ) : null}
       {exceptionKinds.length > 0 ? (
         <Box data-testid="home-exceptions" sx={{ mt: 1 }}>
           <Typography variant="subtitle2" color="text.secondary" fontWeight={700} sx={{ mb: 1 }}>
@@ -323,6 +326,27 @@ const BusinessDashboard: React.FC = () => {
           </Box>
         </Box>
       ) : null}
+    </>
+  );
+  const sellHero = sellEmpty ? <BusinessFirstListingHero track="sell" onClick={startFirstItem} /> : null;
+
+  // Narrow: one column, as before. Wide: orders (and exceptions) in the main
+  // column, everything else as side cards.
+  const sellView = firstLoad ? (
+    <BusinessHomeTabSkeleton testId="home-sell-loading" />
+  ) : wide ? (
+    <>
+      {sellHero}
+      {ordersNode}
+      {exceptionsNode}
+    </>
+  ) : (
+    <>
+      {sellHero}
+      {ordersNode}
+      {addNode}
+      {todayNode}
+      {exceptionsNode}
       {renderAttention('sell')}
     </>
   );
@@ -422,8 +446,54 @@ const BusinessDashboard: React.FC = () => {
     );
   };
 
+  const todoNode =
+    !hideTodoCard && todoItem ? (
+      <BusinessAttentionBlock item={todoItem} track="sell" setupStepsLeft={0} total={1} onClick={goTodo} />
+    ) : null;
+  const reelsNode = showReelsPerformanceCta ? (
+    <BusinessReelsPerformanceCta views={aggregates?.reelViewCount ?? 0} likes={aggregates?.reelLikeCount ?? 0} />
+  ) : null;
+  const previewNode = showPreviewStoreCta && businessId ? <BusinessPreviewStoreCta businessId={businessId} /> : null;
+  const sideCards = wide && !firstLoad
+    ? [
+        todoNode,
+        reelsNode,
+        previewNode,
+        showSell ? todayNode : null,
+        showSell ? addNode : null,
+        showSell ? renderAttention('sell') : null,
+      ]
+    : [];
+
+  const tabViews = (
+    <>
+      {isBoth ? (
+        <Stack
+          direction="row"
+          role="tablist"
+          data-testid="home-both-segment"
+          sx={{ p: 0.5, mb: 1.5, border: 1, borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper' }}
+        >
+          {segment('sell', t('business.home.both.sell'), ordersLoading ? null : needActionCount)}
+          {segment('rent', t('business.home.both.rent'), rentRequestCount)}
+        </Stack>
+      ) : null}
+
+      {sells ? (
+        <Box data-testid={showSell ? 'home-sell-tab' : 'home-sell-tab-hidden'} sx={showSell ? undefined : { display: 'none' }}>
+          {sellView}
+        </Box>
+      ) : null}
+      {tracks.includes('rent') ? (
+        <Box data-testid={showRent ? 'home-rent-tab' : 'home-rent-tab-hidden'} sx={showRent ? undefined : { display: 'none' }}>
+          {rentView}
+        </Box>
+      ) : null}
+    </>
+  );
+
   return (
-    <Container maxWidth="sm" sx={{ mt: 3, mb: 4 }} data-testid="business-home">
+    <Container maxWidth={wide ? 'lg' : 'sm'} sx={{ mt: 3, mb: 4 }} data-testid="business-home">
       <SEOHead
         title={t('seo.business-dashboard.title')}
         description={t('seo.business-dashboard.description')}
@@ -471,51 +541,28 @@ const BusinessDashboard: React.FC = () => {
         </Alert>
       ) : null}
 
-      {isBoth ? (
-        <Stack
-          direction="row"
-          role="tablist"
-          data-testid="home-both-segment"
-          sx={{ p: 0.5, mb: 1.5, border: 1, borderColor: 'divider', borderRadius: 3, bgcolor: 'background.paper' }}
+      {wide ? (
+        <Box
+          data-testid="home-two-column"
+          sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(0, 1fr)', gap: 2, alignItems: 'start' }}
         >
-          {segment('sell', t('business.home.both.sell'), ordersLoading ? null : needAction.length)}
-          {segment('rent', t('business.home.both.rent'), rentRequestCount)}
-        </Stack>
-      ) : null}
-
-      {sells ? (
-        <Box data-testid={showSell ? 'home-sell-tab' : 'home-sell-tab-hidden'} sx={showSell ? undefined : { display: 'none' }}>
-          {sellView}
+          <Box sx={{ minWidth: 0 }}>{tabViews}</Box>
+          <Box data-testid="home-side-column" sx={{ minWidth: 0 }}>
+            {sideCards.map((node, i) => (node ? <Box key={i}>{node}</Box> : null))}
+          </Box>
         </Box>
-      ) : null}
-      {tracks.includes('rent') ? (
-        <Box data-testid={showRent ? 'home-rent-tab' : 'home-rent-tab-hidden'} sx={showRent ? undefined : { display: 'none' }}>
-          {rentView}
-        </Box>
-      ) : null}
-
-      {!firstLoad ? (
+      ) : (
         <>
-          {!hideTodoCard && todoItem ? (
-            <BusinessAttentionBlock
-              item={todoItem}
-              track="sell"
-              setupStepsLeft={0}
-              total={1}
-              onClick={goTodo}
-            />
-          ) : null}
-          {showReelsPerformanceCta ? (
-            <BusinessReelsPerformanceCta
-              views={aggregates?.reelViewCount ?? 0}
-              likes={aggregates?.reelLikeCount ?? 0}
-            />
-          ) : null}
-          {showPreviewStoreCta && businessId ? (
-            <BusinessPreviewStoreCta businessId={businessId} />
+          {tabViews}
+          {!firstLoad ? (
+            <>
+              {todoNode}
+              {reelsNode}
+              {previewNode}
+            </>
           ) : null}
         </>
-      ) : null}
+      )}
 
       <ButtonBase
         data-testid="home-switch-focus"

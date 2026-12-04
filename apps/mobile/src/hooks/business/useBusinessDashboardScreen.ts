@@ -9,6 +9,9 @@ import type { BusinessModuleCardModel } from '../../components/business/Business
 import { useDashboardAggregates } from './useDashboardAggregates';
 import { usePendingFailedPickupsCount } from './usePendingFailedPickupsCount';
 import { useBusinessActiveOrders } from './useBusinessActiveOrders';
+import type { BusinessOrderActionId } from '../../utils/businessOrderActions';
+import { useBusinessCashReconcileOrders } from './useBusinessCashReconcileOrders';
+import { mergeOrdersById } from '../../utils/businessHomeOrders';
 import { useProfileMe } from '../useProfileMe';
 import { useBusinessVerificationStatus } from '../useBusinessVerificationStatus';
 import { useMobilePaymentPhones } from '../useMobilePaymentPhones';
@@ -76,6 +79,11 @@ export function useBusinessDashboardScreen() {
   const { ftue, incomingOrder } = useStore();
   const { data, loading, error, refresh } = useDashboardAggregates();
   const activeOrdersState = useBusinessActiveOrders();
+  const cashOrdersState = useBusinessCashReconcileOrders();
+  const homeOrders = useMemo(
+    () => mergeOrdersById(activeOrdersState.orders, cashOrdersState.orders),
+    [activeOrdersState.orders, cashOrdersState.orders]
+  );
 
   useEffect(() => {
     return reaction(
@@ -91,6 +99,8 @@ export function useBusinessDashboardScreen() {
   const [activeOrderCtaOrder, setActiveOrderCtaOrder] =
     useState<BusinessOrder | null>(null);
   const [activeOrderCtaRequestId, setActiveOrderCtaRequestId] = useState(0);
+  const [activeOrderCtaActionId, setActiveOrderCtaActionId] =
+    useState<BusinessOrderActionId | null>(null);
   const [tipsRemindersOverride, setTipsRemindersOverride] = useState<
     boolean | null
   >(null);
@@ -303,6 +313,7 @@ export function useBusinessDashboardScreen() {
       refreshActionsNeeded(),
       refreshAiReady(),
       activeOrdersState.refresh(),
+      cashOrdersState.refresh(),
       isMobileMoneyRail ? fetchPhones() : Promise.resolve(),
       refreshFailedPickups(),
     ]);
@@ -313,6 +324,7 @@ export function useBusinessDashboardScreen() {
     refreshActionsNeeded,
     refreshAiReady,
     activeOrdersState.refresh,
+    cashOrdersState.refresh,
     isMobileMoneyRail,
     fetchPhones,
     refreshFailedPickups,
@@ -859,6 +871,7 @@ export function useBusinessDashboardScreen() {
         return;
       }
       if (model.destination.kind === 'perform_action') {
+        setActiveOrderCtaActionId(null);
         setActiveOrderCtaOrder(order);
         setActiveOrderCtaRequestId((n) => n + 1);
         return;
@@ -888,10 +901,24 @@ export function useBusinessDashboardScreen() {
     [incomingOrder.visible, incomingOrder.orderId, runActiveOrderCta]
   );
 
+  /** Decline from a Needs you card: the existing cancel flow, with its reason picker. */
+  const onActiveOrderDecline = useCallback(
+    (order: BusinessOrder) => {
+      if (incomingOrder.visible && incomingOrder.orderId === order.id) {
+        return;
+      }
+      setActiveOrderCtaActionId('cancel');
+      setActiveOrderCtaOrder(order);
+      setActiveOrderCtaRequestId((n) => n + 1);
+    },
+    [incomingOrder.visible, incomingOrder.orderId]
+  );
+
   const onActiveOrderCtaSuccess = useCallback(() => {
     void activeOrdersState.refresh();
+    void cashOrdersState.refresh();
     void refreshActionsNeeded();
-  }, [activeOrdersState.refresh, refreshActionsNeeded]);
+  }, [activeOrdersState.refresh, cashOrdersState.refresh, refreshActionsNeeded]);
 
   const onMerchantTipAction = useCallback(() => {
     if (!merchantTip) return;
@@ -1235,11 +1262,14 @@ export function useBusinessDashboardScreen() {
     onMerchantTipAction,
     onMerchantTipDismiss,
     activeOrders: activeOrdersState.orders,
+    homeOrders,
     activeOrdersCount: activeOrdersState.activeCount,
     onOpenActiveOrder: openActiveOrder,
     onActiveOrderCta,
     activeOrderCtaOrder,
     activeOrderCtaRequestId,
+    activeOrderCtaActionId,
+    onActiveOrderDecline,
     onActiveOrderCtaSuccess,
     aiReady,
   };
