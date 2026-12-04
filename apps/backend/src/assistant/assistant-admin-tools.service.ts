@@ -26,13 +26,12 @@ import {
   type AdminUserRow,
 } from './assistant-admin-users';
 
-/** Same permission union as admin REST peopleScope for directory listings. */
-const ADMIN_USERS_SCOPE_KEYS = [
-  PlatformPermissions.USERS_READ,
-  PlatformPermissions.MANAGE_CLIENTS,
-  PlatformPermissions.MANAGE_AGENTS,
-  PlatformPermissions.MANAGE_BUSINESSES,
-];
+/**
+ * Geo-scope the directory on `users.read` only. Unioning global manage.* grants
+ * (support) with a country-scoped `users.read` (country_admin) collapsed to
+ * platform-wide via `unionScopes`.
+ */
+const ADMIN_USERS_SCOPE_KEYS = [PlatformPermissions.USERS_READ];
 
 const ADMIN_STATS_TOOLS = new Set([
   'get_admin_growth_summary',
