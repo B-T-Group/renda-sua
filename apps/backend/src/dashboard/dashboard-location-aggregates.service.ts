@@ -237,7 +237,7 @@ export class DashboardLocationAggregatesService {
         $open: [order_status!]!
         $handover: [rental_booking_status_enum!]!
         $returns: [rental_booking_status_enum!]!
-        $pickup: String!
+        $pickup: order_fulfillment_method_enum!
         $pendingRequest: rental_request_status_enum!
         ${varDefs}
       ) {${blocks.join('')}

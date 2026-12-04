@@ -181,6 +181,8 @@ describe('DashboardLocationAggregatesService', () => {
       expect(vars.pickup).toBe('pickup');
       expect(vars.pendingRequest).toBe('pending');
       expect(query).toContain('count(columns: [item_id], distinct: true)');
+      expect(query).toContain('$pickup: order_fulfillment_method_enum!');
+      expect(query).not.toContain('$pickup: String!');
       return {};
     });
     await service.getLocationAggregates();
