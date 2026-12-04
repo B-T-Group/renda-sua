@@ -12,7 +12,6 @@ import {
   findDesignated,
   formatDateTime,
   formatKmShort,
-  formatWindow,
   isFreeRelease,
 } from '../../utils/designatedFirst';
 import { DeclineReasonChips } from './DeclineReasonChips';
@@ -117,13 +116,7 @@ export function DesignatedOrderCard({ orderId, onDesignated, onGone, onRefresh }
         </Text>
         {d ? (
           <>
-            <Text variant="bodyMedium" style={secondary}>
-              {t('designatedFirst.offer.slot', {
-                defaultValue: 'Slot: {{date}} {{window}}',
-                date: d.date ?? '',
-                window: formatWindow(d.windowStart, d.windowEnd),
-              })}
-            </Text>
+            {/* Slot date/time is in the order key facts at the top of the screen. */}
             <Text variant="bodyMedium" style={secondary}>
               {t('designatedFirst.offer.pickup', {
                 defaultValue: 'Pickup: {{store}}, {{area}} {{km}}',
@@ -201,13 +194,6 @@ export function DesignatedOrderCard({ orderId, onDesignated, onGone, onRefresh }
     <View style={box}>
       <Text variant="titleSmall" style={{ color: colors.text.primary }}>
         {t('designatedFirst.upcoming.title', 'Your designated delivery')}
-      </Text>
-      <Text variant="bodyMedium" style={secondary}>
-        {t('designatedFirst.offer.slot', {
-          defaultValue: 'Slot: {{date}} {{window}}',
-          date: up.date ?? '',
-          window: formatWindow(up.windowStart, up.windowEnd),
-        })}
       </Text>
       <Text variant="bodyMedium" style={secondary}>
         {up.confirmedAt
