@@ -5191,6 +5191,38 @@
       "overrideFieldHint": "Blank = inherited"
     },
     "locations": {
+      "navLabel": "Locations",
+      "overview": {
+        "last30": "Last 30 days",
+        "today": "Today",
+        "sales": "Sales",
+        "orders": "Orders",
+        "items": "Items",
+        "rentals": "Rentals",
+        "views7d": "Views, 7 days",
+        "openOrders": "Open orders",
+        "lowStock": "Low stock",
+        "pendingRequests": "Requests",
+        "activeRentals": "Active rentals",
+        "balance": "Location balance",
+        "handleOrders": "Handle orders ({{count}})",
+        "viewOrders": "View orders",
+        "reviewRequests": "Review requests ({{count}})",
+        "viewRequests": "View requests",
+        "viewItems": "View items",
+        "viewListings": "View listings",
+        "statsFailed": "Numbers are unavailable right now. Reload the page to try again.",
+        "chip": {
+          "openOrders_one": "{{count}} open order",
+          "openOrders_other": "{{count}} open orders",
+          "lowStock_one": "{{count}} low stock",
+          "lowStock_other": "{{count}} low stock",
+          "pendingRequests_one": "{{count}} rental request",
+          "pendingRequests_other": "{{count}} rental requests",
+          "handovers_one": "{{count}} hand-over today",
+          "handovers_other": "{{count}} hand-overs today"
+        }
+      },
       "activate": "Activate",
       "active": "Active",
       "activeLocations": "Active Locations",
@@ -6237,6 +6269,9 @@
     "title": "Order History"
   },
   "orders": {
+    "locationFilter": "Showing {{name}}",
+    "thisLocation": "this location",
+    "allLocations": "All locations",
     "eatIn": {
       "eatIn": "Eat in",
       "takeOut": "Take out",

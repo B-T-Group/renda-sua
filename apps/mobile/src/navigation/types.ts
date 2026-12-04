@@ -329,7 +329,9 @@ export type ClientAppNavScreen = keyof ClientRootStackParamList | keyof ClientMa
 
 export type BusinessMainTabParamList = {
   BusinessDashboard: undefined;
-  BusinessOrders: { cashReconciliation?: boolean } | undefined;
+  BusinessOrders:
+    | { cashReconciliation?: boolean; locationId?: string; locationName?: string }
+    | undefined;
   BusinessCatalog:
     | {
         locationId?: string;
@@ -342,6 +344,8 @@ export type BusinessMainTabParamList = {
     | undefined;
   /** Rent focus: rental requests (and the hand-over schedule). */
   BusinessRequests: { tab?: 'requests' | 'schedule' } | undefined;
+  /** Locations with per-location stats; opens the detail when there is one. */
+  BusinessLocations: undefined;
   BusinessMenu: undefined;
 };
 
@@ -377,6 +381,7 @@ export type BusinessRootStackParamList = {
   BusinessLocationsList:
     | { transferRequestId?: string; hoursUpdated?: boolean }
     | undefined;
+  BusinessLocationDetail: { locationId: string };
   BusinessTeam: undefined;
   BusinessLocationForm: { locationId?: string };
   BusinessLocationHours: { locationId: string };

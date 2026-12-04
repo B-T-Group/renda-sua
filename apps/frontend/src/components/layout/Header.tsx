@@ -371,7 +371,7 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
           icon: <Assignment />,
         },
         {
-          label: t('common.locations', 'Locations'),
+          label: t('business.locations.navLabel', 'Locations'),
           path: '/business/locations',
           icon: <Assignment />,
         },

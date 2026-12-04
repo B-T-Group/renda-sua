@@ -4835,6 +4835,38 @@
       "overrideFieldHint": "Vide = hérité"
     },
     "locations": {
+      "navLabel": "Points de vente",
+      "overview": {
+        "last30": "30 derniers jours",
+        "today": "Aujourd’hui",
+        "sales": "Ventes",
+        "orders": "Commandes",
+        "items": "Articles",
+        "rentals": "Annonces",
+        "views7d": "Vues, 7 jours",
+        "openOrders": "Commandes à traiter",
+        "lowStock": "Stock bas",
+        "pendingRequests": "Demandes",
+        "activeRentals": "En cours",
+        "balance": "Solde du point de vente",
+        "handleOrders": "Traiter les commandes ({{count}})",
+        "viewOrders": "Voir les commandes",
+        "reviewRequests": "Traiter les demandes ({{count}})",
+        "viewRequests": "Voir les demandes",
+        "viewItems": "Voir les articles",
+        "viewListings": "Voir les annonces",
+        "statsFailed": "Les chiffres sont indisponibles pour le moment. Rechargez la page pour réessayer.",
+        "chip": {
+          "openOrders_one": "{{count}} commande à traiter",
+          "openOrders_other": "{{count}} commandes à traiter",
+          "lowStock_one": "{{count}} stock bas",
+          "lowStock_other": "{{count}} stock bas",
+          "pendingRequests_one": "{{count}} demande de location",
+          "pendingRequests_other": "{{count}} demandes de location",
+          "handovers_one": "{{count}} remise aujourd’hui",
+          "handovers_other": "{{count}} remises aujourd’hui"
+        }
+      },
       "activate": "Activer",
       "active": "Actif",
       "activeLocations": "Emplacements Actifs",
@@ -4880,7 +4912,7 @@
       "refreshLocations": "Actualiser les emplacements",
       "saveError": "Échec de l'enregistrement de l'emplacement",
       "statusUpdateError": "Échec de la mise à jour du statut de l'emplacement",
-      "title": "Emplacements",
+      "title": "Points de vente",
       "totalLocations": "Total des Emplacements",
       "commissionManagedBy": "Commission — Gérée par votre compte entreprise",
       "commissionLabel": "Commission RendaSua",
@@ -5910,6 +5942,9 @@
     "title": "Historique des Commandes"
   },
   "orders": {
+    "locationFilter": "Affichage de {{name}}",
+    "thisLocation": "ce point de vente",
+    "allLocations": "Tous les points de vente",
     "eatIn": {
       "eatIn": "Sur place",
       "takeOut": "À emporter",

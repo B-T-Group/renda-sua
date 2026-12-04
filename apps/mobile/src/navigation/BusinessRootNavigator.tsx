@@ -19,6 +19,8 @@ import BusinessFailedDeliveriesListScreen from '../screens/business/BusinessFail
 import BusinessFailedPickupsListScreen from '../screens/business/BusinessFailedPickupsListScreen';
 import BusinessRefundsListScreen from '../screens/business/BusinessRefundsListScreen';
 import BusinessLocationsListScreen from '../screens/business/BusinessLocationsListScreen';
+import BusinessLocationsTabScreen from '../screens/business/BusinessLocationsTabScreen';
+import BusinessLocationDetailScreen from '../screens/business/BusinessLocationDetailScreen';
 import BusinessTeamScreen from '../screens/business/BusinessTeamScreen';
 import BusinessLocationFormScreen from '../screens/business/BusinessLocationFormScreen';
 import BusinessLocationHoursScreen from '../screens/business/BusinessLocationHoursScreen';
@@ -276,6 +278,29 @@ function BusinessMainTabsScreen() {
         }}
       />
       <Tab.Screen
+        name="BusinessLocations"
+        component={BusinessLocationsTabScreen}
+        options={{
+          headerShown: true,
+          title: t('business.tabs.locations', 'Locations'),
+          tabBarLabel: t('business.tabs.locations', 'Locations'),
+          tabBarAccessibilityLabel: t('business.tabs.locations', 'Locations'),
+          headerStyle: { backgroundColor: colors.pageBackground },
+          headerTintColor: colors.text.primary,
+          headerTitleStyle: typography.h6,
+          headerShadowVisible: false,
+          tabBarIcon: ({ color, focused }) => (
+            <TabBarIconContent focused={focused} label={t('business.tabs.locations', 'Locations')}>
+              <MaterialCommunityIcons
+                name={focused ? 'map-marker' : 'map-marker-outline'}
+                size={24}
+                color={color}
+              />
+            </TabBarIconContent>
+          ),
+        }}
+      />
+      <Tab.Screen
         name="BusinessMenu"
         component={BusinessMenuTabScreen}
         options={{
@@ -401,6 +426,14 @@ export function BusinessRootNavigator() {
           options={{
             title: t('business.locations.title', 'Locations'),
             headerBackTitle: t('business.tabs.dashboard', 'Dashboard'),
+          }}
+        />
+        <RootStack.Screen
+          name="BusinessLocationDetail"
+          component={BusinessLocationDetailScreen}
+          options={{
+            title: t('business.tabs.locations', 'Locations'),
+            headerBackTitle: t('business.tabs.locations', 'Locations'),
           }}
         />
         <RootStack.Screen
