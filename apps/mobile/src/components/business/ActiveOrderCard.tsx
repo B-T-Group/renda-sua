@@ -47,7 +47,7 @@ export function ActiveOrderCard({
   onPressCta,
 }: ActiveOrderCardProps) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius, shadows } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius, shadows } = useTheme();
   const borderColor = urgencyBorder(model.urgency, colors);
   const ago = useMemo(() => receivedAgoParts(model.createdAt), [model.createdAt]);
   const receivedLabel =
@@ -72,7 +72,7 @@ export function ActiveOrderCard({
           width: cardWidth,
           alignSelf: 'center',
           marginHorizontal: spacing.md,
-          borderRadius: borderRadius.lg,
+          ...swiftRadius.card,
           borderColor,
           backgroundColor: colors.background.paper,
         },
