@@ -1291,6 +1291,7 @@
       "orders": "Orders"
     },
     "tabs": {
+      "businesses": "Businesses",
       "account": "Account",
       "pay": "Money"
     }
@@ -5111,6 +5112,113 @@
     }
   },
   "agent": {
+    "earnHome": {
+      "choice": {
+        "title": "How do you want to earn?",
+        "subtitle": "Pick what fits you today. You can change it anytime.",
+        "deliveryTitle": "Deliver orders",
+        "deliveryBody": "Pick up orders from shops and bring them to customers. Earn on every delivery.",
+        "commercialTitle": "Bring in new businesses",
+        "commercialBody": "Refer a shop, help it sell, and earn 1% of each completed sale.",
+        "bothTitle": "Both",
+        "bothBody": "Deliver and bring in businesses. One home screen, two tabs.",
+        "continue": "Continue",
+        "footer": "You can switch later from Home.",
+        "saveError": "Could not save your choice. Try again."
+      },
+      "tutorial": {
+        "skip": "Skip",
+        "next": "Next",
+        "done": "Got it, let's go",
+        "example": "Example",
+        "progress": "{{current}} of {{total}}",
+        "refer": {
+          "title": "Refer a shop",
+          "body": "Share your code with a shop owner. They enter it when they sign up."
+        },
+        "start": {
+          "title": "Help it get started",
+          "body": "When the shop has {{items}} approved products and reaches {{minSales}} in sales within 30 days, you get a one-time bonus of {{bonus}} ({{selfBonus}} if you made the purchase yourself).",
+          "bodyAnySale": "When the shop has {{items}} approved products and makes a sale within 30 days, you get a one-time bonus of {{bonus}}.",
+          "itemsLine": "{{items}} products approved",
+          "salesLine": "{{minSales}} in sales within 30 days",
+          "anySaleLine": "A sale within 30 days",
+          "bonusLabel": "One-time bonus"
+        },
+        "share": {
+          "title": "Earn on its sales",
+          "body": "You earn 1% of each completed sale the shop makes, on the value of the products sold.",
+          "saleLabel": "Completed sale",
+          "youEarn": "You earn (1%)"
+        },
+        "choose": {
+          "title": "Choose an order",
+          "body": "Orders ready for pickup appear in Available. Check the route, then accept.",
+          "youEarn": "You earn",
+          "accept": "Accept"
+        },
+        "deliver": {
+          "title": "Pick up and deliver",
+          "body": "Tap each step as you go: picked up, on the way, delivered.",
+          "pickedUp": "Picked up",
+          "onTheWay": "On the way",
+          "delivered": "Delivered"
+        },
+        "finish": {
+          "title": "Finish the delivery",
+          "body": "Hand the order to the customer and confirm. Your earnings show up in Money.",
+          "earned": "Earned so far",
+          "deliveries": "Deliveries · {{count}}"
+        }
+      },
+      "home": {
+        "todayEarned": "Today · Earned",
+        "deliveries": "Deliveries",
+        "active": "Active",
+        "available": "Available deliveries",
+        "seeAll": "See all {{count}}",
+        "noOrders": "No deliveries right now. Pull down to refresh.",
+        "activeOrders": "Your active deliveries",
+        "switchToCommercial": "Switch to prospecting",
+        "switchToDelivery": "Switch to deliveries",
+        "switchChange": "Change what I do",
+        "tabDeliveries": "Deliveries",
+        "tabBusinesses": "Businesses",
+        "earnedSoFar": "Earned so far",
+        "title": "Home",
+        "seeAllAvailable": "See all {{count}} available",
+        "seeAllActive": "See all {{count}} active",
+        "checkBackSoon": "Pull down to refresh."
+      },
+      "prospect": {
+        "codeTitle": "Your referral code",
+        "share": "Share",
+        "copied": "Copied",
+        "earned": "Earned from referrals",
+        "pending": "Pending",
+        "listTitle": "Your businesses",
+        "seeAll": "See all",
+        "stateActive": "Active",
+        "stateSetup": "Setting up",
+        "products": "{{count}} product",
+        "products_plural": "{{count}} products",
+        "nextItems": "Next: add {{count}} more product",
+        "nextItems_plural": "Next: add {{count}} more products",
+        "emptyTitle": "No businesses yet",
+        "emptySubtitle": "Here's how to get your first:",
+        "emptyStep1": "Share your code with a shop owner.",
+        "emptyStep2": "They sign up and add their products.",
+        "emptyStep3": "You earn 1% of each completed sale.",
+        "emptyExample": "A {{sale}} sale earns you {{earn}}.",
+        "shareMyCode": "Share my code",
+        "loadError": "Could not load your businesses. Pull down to try again."
+      },
+      "switchSheet": {
+        "title": "What do you want to do?",
+        "subtitle": "Your home screen adapts. Nothing is lost.",
+        "save": "Save"
+      }
+    },
     "focus": {
       "deliveryTitle": "Delivery",
       "deliveryBody": "Pick up and deliver orders to customers.",

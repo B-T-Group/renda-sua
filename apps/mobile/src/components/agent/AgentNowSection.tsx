@@ -12,10 +12,12 @@ import { AppText } from '../common/AppText';
 type Props = {
   readiness?: ClaimReadiness | null;
   hideActiveDeliveryCard?: boolean;
+  /** Home shows today's count in its own strip. */
+  showTodayCount?: boolean;
 };
 
 /** What the agent should do right now: active delivery, setup, then today's delivery count. */
-export function AgentNowSection({ readiness, hideActiveDeliveryCard }: Props) {
+export function AgentNowSection({ readiness, hideActiveDeliveryCard, showTodayCount = true }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
   const navigation = useNavigation();
@@ -61,12 +63,14 @@ export function AgentNowSection({ readiness, hideActiveDeliveryCard }: Props) {
           </AppText>
         </View>
       ) : null}
+      {showTodayCount ? (
       <View>
         <AppText role="caption">{t('agent.now.deliveries', 'Deliveries today')}</AppText>
         <AppText role="h3" style={{ marginTop: 2 }}>
           {String(summary?.todayDeliveryCount ?? 0)}
         </AppText>
       </View>
+      ) : null}
     </Animated.View>
   );
 }

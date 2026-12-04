@@ -11,6 +11,8 @@ export interface MeUser {
     id?: string;
     agent_code?: string;
     focus?: import('./agentFocus').AgentFocus;
+    /** Set once the agent picked a focus; null = show the earn choice once. */
+    focus_confirmed_at?: string | null;
     is_verified?: boolean;
     status?: string;
     is_available?: boolean;
