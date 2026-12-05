@@ -63,6 +63,7 @@ import { StoreDefaultAvatar } from '../illustrations/StoreDefaultAvatar';
 import { storeAvatarPalette } from '../../utils/storeAvatarPalette';
 import { formatDistanceKm } from '../../utils/formatDistanceKm';
 import { formatMoney, isFcfaCurrency } from '../../utils/money';
+import { swiftRadius } from '../../theme/themeUtils';
 
 const ITEMS_PER_PAGE = 24;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -434,7 +435,7 @@ const StorePage: React.FC = () => {
             mb: 3,
             border: 1,
             borderColor: alpha(palette.bg, 0.25),
-            borderRadius: 3,
+            borderRadius: swiftRadius.card,
             overflow: 'hidden',
           }}
         >

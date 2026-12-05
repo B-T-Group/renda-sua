@@ -38,6 +38,7 @@ import {
   useRentalTopLocations,
   type RentalListingsSortMode,
 } from '../../hooks/useRentalListings';
+import { swiftRadius } from '../../theme/themeUtils';
 
 const SORT_MODES: RentalListingsSortMode[] = [
   'relevance',
@@ -424,7 +425,7 @@ const RentalsLegacyCatalog: React.FC = () => {
                 py: 6,
                 px: 3,
                 textAlign: 'center',
-                borderRadius: 3,
+                borderRadius: swiftRadius.card,
                 borderStyle: 'dashed',
               }}
             >
@@ -482,7 +483,7 @@ function CatalogNotice() {
       sx={{
         mt: 3,
         p: 2,
-        borderRadius: 2,
+        borderRadius: swiftRadius.card,
         bgcolor: (th) => alpha(th.palette.info.main, 0.08),
         border: 1,
         borderColor: (th) => alpha(th.palette.info.main, 0.25),

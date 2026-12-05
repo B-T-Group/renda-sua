@@ -13,6 +13,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import type { Order } from '../../hooks/useAgentOrders';
+import { swiftRadius } from '../../theme/themeUtils';
 
 interface AgentOrderAlertsProps {
   order: Order;
@@ -302,7 +303,7 @@ const AgentOrderAlerts: React.FC<AgentOrderAlertsProps> = ({ order }) => {
                   bgcolor: 'background.paper',
                   border: `1px solid ${theme.palette.divider}`,
                   borderLeft: `4px solid ${theme.palette.success.main}`,
-                  borderRadius: 2,
+                  borderRadius: swiftRadius.card,
                   overflow: 'hidden',
                   transition: 'all 0.2s ease-in-out',
                   '&:hover': {

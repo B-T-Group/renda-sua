@@ -19,6 +19,7 @@ import {
   type HomeCelebrationId,
 } from '../../../utils/businessTodoChecklist';
 import { BusinessAttentionBlock } from './BusinessHomeBlocks';
+import { swiftRadius } from '../../../theme/themeUtils';
 
 /**
  * Small, self-contained Home additions: a one-time celebration, the To-do
@@ -101,7 +102,7 @@ export const BusinessHomeCelebration: React.FC<{
     <Card
       variant="outlined"
       data-testid="home-celebration"
-      sx={{ p: 2, mb: 1.5, borderRadius: 2, borderColor: 'success.main' }}
+      sx={{ p: 2, mb: 1.5, borderRadius: swiftRadius.card, borderColor: 'success.main' }}
     >
       <Stack direction="row" alignItems="flex-start">
         <Typography variant="subtitle1" fontWeight={700} sx={{ flex: 1 }}>

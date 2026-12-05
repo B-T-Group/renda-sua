@@ -3,6 +3,7 @@ import { Alert, Box, Button, Card, CardActionArea, Stack, Typography } from '@mu
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BusinessFocus } from '../../../utils/businessFocus';
+import { swiftRadius } from '../../../theme/themeUtils';
 
 const OPTIONS: Array<{ value: BusinessFocus; icon: React.ReactNode; key: 'sell' | 'rent' | 'both' }> = [
   { value: 'sell_items', icon: <Storefront />, key: 'sell' },
@@ -38,7 +39,7 @@ export const BusinessFocusOptionList: React.FC<BusinessFocusOptionListProps> = (
               borderWidth: 2,
               borderColor: selected ? 'primary.main' : 'divider',
               bgcolor: selected ? 'rgba(10,79,181,0.06)' : 'background.paper',
-              borderRadius: 3,
+              borderRadius: swiftRadius.card,
             }}
           >
             <CardActionArea

@@ -174,8 +174,8 @@ describe('ClientRentalRequestRowCard period', () => {
     renderCard(item);
     expect(screen.getByText(/17 Nov · 1 day · Return 18\sNov/)).toBeInTheDocument();
     expect(screen.queryByText('Requested period unavailable')).toBeNull();
-    expect(screen.getAllByText(/3\s000\sFCFA/)).toHaveLength(2);
-    expect(screen.getByText(/2\s500\sFCFA/)).toBeInTheDocument();
+    expect(screen.getAllByText(/3,000\s*FCFA/)).toHaveLength(2);
+    expect(screen.getByText(/2,500\s*FCFA/)).toBeInTheDocument();
     expect(screen.queryByText(/FCFA\s*3[,.]?000/)).toBeNull();
   });
 

@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useReferredBusinesses } from '../../../hooks/useReferredBusinesses';
 import { earnMoney } from '../../../utils/agentHomeMode';
 import { ReferredBusinessesList } from '../../referrals/ReferredBusinessesList';
+import { swiftRadius } from '../../../theme/themeUtils';
 
 interface Props {
   code: string;
@@ -68,7 +69,7 @@ export const AgentProspectingHome: React.FC<Props> = ({
         sx={{
           bgcolor: 'primary.main',
           color: 'primary.contrastText',
-          borderRadius: 3,
+          borderRadius: swiftRadius.card,
         }}
       >
         <CardContent
@@ -123,7 +124,7 @@ export const AgentProspectingHome: React.FC<Props> = ({
         </CardContent>
       </Card>
 
-      <Card variant="outlined" sx={{ borderRadius: 3 }}>
+      <Card variant="outlined" sx={{ borderRadius: swiftRadius.card }}>
         <CardContent>
           {showListSkeleton ? (
             <Box data-testid="prospecting-loading">

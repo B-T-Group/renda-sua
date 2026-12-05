@@ -7,6 +7,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import AppStoreBadges from '../common/AppStoreBadges';
 import { useInventoryItems, InventoryItem } from '../../hooks/useInventoryItems';
 import { HOME_ACCENTS } from './homeTheme';
+import { swiftRadius } from '../../theme/themeUtils';
 
 const ProductPreviewCard: React.FC<{ item: InventoryItem }> = ({ item }) => {
   const image = item.item?.item_images?.[0]?.image_url ?? '';
@@ -20,7 +21,7 @@ const ProductPreviewCard: React.FC<{ item: InventoryItem }> = ({ item }) => {
       sx={{
         border: '1.5px solid',
         borderColor: 'divider',
-        borderRadius: 2.5,
+        borderRadius: swiftRadius.card,
         textDecoration: 'none',
         display: 'block',
         transition: 'all 0.2s ease',

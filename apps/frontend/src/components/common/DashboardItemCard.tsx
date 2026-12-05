@@ -288,7 +288,7 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
         '&:hover': {
           transform: 'translateY(-4px)',
           boxShadow: hasDealPrices
-            ? '0 14px 28px rgba(156, 39, 176, 0.35)'
+            ? '0 14px 28px rgba(10, 79, 181, 0.28)'
             : '0 12px 24px rgba(0,0,0,0.12)',
           borderColor: hasDealPrices ? 'secondary.dark' : 'primary.main',
         },

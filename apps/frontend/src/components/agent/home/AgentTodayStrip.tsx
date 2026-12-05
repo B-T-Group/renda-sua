@@ -3,6 +3,7 @@ import { Box, Card, CardActionArea, Skeleton, Typography } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { earnMoney } from '../../../utils/agentHomeMode';
+import { swiftRadius } from '../../../theme/themeUtils';
 
 interface Props {
   earned: number | null;
@@ -50,7 +51,7 @@ export const AgentTodayStrip: React.FC<Props> = ({
   return (
     <Card
       variant="outlined"
-      sx={{ borderRadius: 3 }}
+      sx={{ borderRadius: swiftRadius.card }}
       data-testid="home-today-strip"
     >
       <CardActionArea

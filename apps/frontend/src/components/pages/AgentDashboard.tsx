@@ -45,6 +45,7 @@ import {
   type AgentTutorialTrack,
 } from '../../utils/agentHomeMode';
 import { businessReferralPayoutSchedule } from '../../utils/businessReferralPayoutSchedule';
+import { swiftRadius } from '../../theme/themeUtils';
 
 /**
  * Agent Home by focus (at most 4 blocks):
@@ -171,7 +172,7 @@ const AgentDashboard: React.FC = () => {
       variant="outlined"
       sx={{
         cursor: 'pointer',
-        borderRadius: 3,
+        borderRadius: swiftRadius.card,
         '&:hover': { bgcolor: 'action.hover' },
       }}
       onClick={() => navigate('/orders')}
@@ -285,7 +286,7 @@ const AgentDashboard: React.FC = () => {
               data-testid={showDeliveriesView ? 'home-deliveries-tab' : 'home-deliveries-tab-hidden'}
             >
               {ordersLoading && orders.length === 0 ? (
-                <Card variant="outlined" sx={{ borderRadius: 3 }} data-testid="home-deliveries-loading">
+                <Card variant="outlined" sx={{ borderRadius: swiftRadius.card }} data-testid="home-deliveries-loading">
                   <CardContent>
                     <Skeleton variant="text" width="40%" height={28} />
                     <Skeleton variant="text" width="20%" height={36} />

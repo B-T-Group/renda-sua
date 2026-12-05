@@ -23,6 +23,7 @@ import { formatCatalogMoney } from '../../utils/rentalRequestDisplay';
 import { withRateUnit } from '../../utils/rentals/moneyRateUnit';
 import { fromHourlyPrice, pickerLang } from '../../utils/rentalDayHoursCopy';
 import { formatRentalDay } from '../../utils/rentalRequestFormat';
+import { swiftRadius } from '../../theme/themeUtils';
 
 function formatLocationAddressLines(
   addr: RentalListingRow['business_location']['address'] | undefined
@@ -351,7 +352,7 @@ function DailyRentalCard({
       ? totalLabel(formatCatalogMoney(availability.totalForDates, item.currency, locale), availability.dayCount)
       : null;
   return (
-    <Card sx={{ width: '100%', height: '100%', borderRadius: 3, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+    <Card sx={{ width: '100%', height: '100%', borderRadius: swiftRadius.card, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
       <CardActionArea onClick={onOpen} sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start' }}>
         <Box sx={{ position: 'relative' }}>
           <CardMedia
