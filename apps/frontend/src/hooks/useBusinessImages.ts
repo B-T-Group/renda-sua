@@ -334,7 +334,8 @@ export const useBusinessImages = () => {
 
   const cleanupImage = useCallback(
     async (
-      imageId: string
+      imageId: string,
+      kind?: 'ai' | 'rembg'
     ): Promise<{
       jobId: string;
       job?: { id: string };
@@ -347,7 +348,7 @@ export const useBusinessImages = () => {
           ai_tokens_remaining?: number;
         }>(
           `/business-images/${imageId}/cleanup`,
-          undefined,
+          kind ? { kind } : undefined,
           { timeout: environment.imageCleanupRequestTimeoutMs }
         );
         if (response.data.success && response.data.data?.jobId) {

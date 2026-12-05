@@ -2932,6 +2932,13 @@
   },
   "business": {
     "itemEdit": {
+      "deleteItem": "Delete item",
+      "collections": "Collections",
+      "refine": "Refine with AI",
+      "addOption": "Add “{{name}}”",
+      "deleted": "Item deleted",
+      "photosSaved": "Photos saved",
+      "detailsSaved": "Details saved",
       "sections": {
         "photos": "Photos",
         "basics": "Basics",

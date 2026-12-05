@@ -1,18 +1,5 @@
-import {
-  ArrowBack as ArrowBackIcon,
-  Warning as WarningIcon,
-} from '@mui/icons-material';
-import {
-  Alert,
-  Box,
-  Button,
-  Container,
-  Grid,
-  Skeleton,
-  Tab,
-  Tabs,
-  Typography,
-} from '@mui/material';
+import { ArrowBack as ArrowBackIcon } from '@mui/icons-material';
+import { Alert, Button, Container, Grid, Skeleton, Typography } from '@mui/material';
 import { useSnackbar } from 'notistack';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -32,23 +19,22 @@ import {
   isAiCleanupRunning,
   releaseFinishedCleanupPending,
 } from '../../utils/aiCleanupInProgress';
-import {
-  getPrimaryOrFirstItemImage,
-  orderedItemImages,
-} from '../../utils/orderedItemImages';
+import { orderedItemImages } from '../../utils/orderedItemImages';
 import ImageUploadDialog from '../business/ImageUploadDialog';
 import ManageDealsDialog from '../business/ManageDealsDialog';
 import UpdateInventoryDialog from '../business/UpdateInventoryDialog';
 import ItemImageLightbox from '../business/item-view/ItemImageLightbox';
-import ItemImagesTab from '../business/item-view/ItemImagesTab';
 import ItemInventoryTab from '../business/item-view/ItemInventoryTab';
-import ItemOverviewTab from '../business/item-view/ItemOverviewTab';
 import { ItemRecoverySection } from '../business/item-recovery/ItemRecoverySection';
-import ItemViewHeader from '../business/item-view/ItemViewHeader';
-import {
-  AnyInventory,
-  buildInventorySummary,
-} from '../business/item-view/itemViewHelpers';
+import { AnyInventory } from '../business/item-view/itemViewHelpers';
+import { ItemBasicsDrawer } from '../business/item-edit/ItemBasicsDrawer';
+import { ItemHub } from '../business/item-edit/ItemHub';
+import { ItemHubLegacyDrawer } from '../business/item-edit/ItemHubLegacyDrawer';
+import { ItemPhotosDrawer } from '../business/item-edit/ItemPhotosDrawer';
+import { resubmitNote, sectionTitle, type ItemSection } from '../business/item-edit/itemEditCopy';
+import ConfirmationModal from '../common/ConfirmationModal';
+import { useApiClient } from '../../hooks/useApiClient';
+import { businessItemsApiParams } from '../../utils/businessItemsApiParams';
 import VariantsManagerSection from '../business/variants/VariantsManagerSection';
 import { ManageItemCollectionsDialog } from '../dialogs/ManageItemCollectionsDialog';
 import RefineItemWithAiDialog from '../dialogs/RefineItemWithAiDialog';
@@ -69,7 +55,9 @@ export default function ItemViewPage() {
   );
   const [loading, setLoading] = useState(!listItem || listItem.id !== itemId);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState(0);
+  const [section, setSection] = useState<ItemSection | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [showUpdateInventoryDialog, setShowUpdateInventoryDialog] =
     useState(false);
   const [selectedInventory, setSelectedInventory] =
@@ -82,7 +70,6 @@ export default function ItemViewPage() {
   const [imageLightboxIndex, setImageLightboxIndex] = useState<number | null>(
     null
   );
-  const [viewerImageId, setViewerImageId] = useState<string | null>(null);
   const [itemActiveToggling, setItemActiveToggling] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [cleanupPendingIds, setCleanupPendingIds] = useState<Set<string>>(
@@ -90,12 +77,8 @@ export default function ItemViewPage() {
   );
 
   const { enqueueSnackbar } = useSnackbar();
-  const {
-    setImageAsMain,
-    setImageAsGallery,
-    cleanupImage,
-    submitting: imageActionsBusy,
-  } = useBusinessImages();
+  const apiClient = useApiClient();
+  const { cleanupImage } = useBusinessImages();
   const { trackJob, inFlightJobIds } = useImageEnhancements();
   const prevInFlightCountRef = useRef(0);
   const {
@@ -188,20 +171,9 @@ export default function ItemViewPage() {
     navigate('/business/items');
   };
 
-  const inventorySummary = useMemo(
-    () => buildInventorySummary(item?.business_inventories),
-    [item?.business_inventories]
-  );
-
   const sortedItemImages = useMemo(
     () => orderedItemImages(item?.item_images),
     [item?.item_images]
-  );
-
-  const heroImage = getPrimaryOrFirstItemImage(sortedItemImages);
-  const activeImage = useMemo(
-    () => sortedItemImages.find((i) => i.id === viewerImageId) ?? heroImage,
-    [sortedItemImages, viewerImageId, heroImage]
   );
 
   const openImageLightbox = useCallback((index: number) => {
@@ -221,25 +193,6 @@ export default function ItemViewPage() {
       });
     },
     [sortedItemImages.length]
-  );
-
-  const handleSetImageAsMain = useCallback(
-    async (imageId: string) => {
-      try {
-        await setImageAsMain(imageId);
-        await fetchItemDetails();
-        setImageLightboxIndex(null);
-        enqueueSnackbar(
-          t('business.items.mainImageUpdated', 'Main image updated'),
-          { variant: 'success' }
-        );
-      } catch (error: any) {
-        enqueueSnackbar(error?.message || t('common.error', 'Something went wrong'), {
-          variant: 'error',
-        });
-      }
-    },
-    [enqueueSnackbar, fetchItemDetails, setImageAsMain, t]
   );
 
   const handleToggleItemActive = useCallback(
@@ -324,28 +277,9 @@ export default function ItemViewPage() {
     }
   }, [enqueueSnackbar, item?.id, publishItem, t]);
 
-  const handleSetImageAsGallery = useCallback(
-    async (imageId: string) => {
-      try {
-        await setImageAsGallery(imageId);
-        await fetchItemDetails();
-        setImageLightboxIndex(null);
-        enqueueSnackbar(
-          t('business.items.secondaryImageUpdated', 'This image is now secondary.'),
-          { variant: 'success' }
-        );
-      } catch (error: any) {
-        enqueueSnackbar(error?.message || t('common.error', 'Something went wrong'), {
-          variant: 'error',
-        });
-      }
-    },
-    [enqueueSnackbar, fetchItemDetails, setImageAsGallery, t]
-  );
-
   const handleOpenItemImageCleanup = useCallback(
-    async (img: ItemImage) => {
-      if (img.is_ai_cleaned) {
+    async (img: ItemImage, kind: 'ai' | 'rembg' = 'ai') => {
+      if (kind === 'ai' && img.is_ai_cleaned) {
         enqueueSnackbar(
           t('business.images.cleanup.alreadyCleaned', 'Image was already cleaned with AI'),
           { variant: 'info' }
@@ -366,7 +300,7 @@ export default function ItemViewPage() {
         t('business.aiImageCleanup.enhancing', 'Enhancing…'),
         { variant: 'info' }
       );
-      const result = await cleanupImage(img.id);
+      const result = await cleanupImage(img.id, kind);
       if (!result?.jobId) {
         enqueueSnackbar(
           t('business.images.cleanup.error', 'Failed to cleanup image'),
@@ -403,16 +337,46 @@ export default function ItemViewPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [imageLightboxIndex, goLightbox, closeImageLightbox]);
 
+  const handleDelete = async () => {
+    if (!item?.id) return;
+    setDeleting(true);
+    try {
+      await apiClient.delete('/business-items/' + item.id, businessItemsApiParams(effectiveBusinessId));
+      enqueueSnackbar(t('business.itemEdit.deleted', 'Item deleted'), { variant: 'success' });
+      navigate('/business/items');
+    } catch (error: any) {
+      enqueueSnackbar(error?.message || t('common.error', 'Something went wrong'), { variant: 'error' });
+    } finally {
+      setDeleting(false);
+      setDeleteOpen(false);
+    }
+  };
+
+  const closeSection = () => setSection(null);
+  const savedSection = (message: string) => {
+    setSection(null);
+    enqueueSnackbar(message, { variant: 'success' });
+    void fetchItemDetails({ silent: true });
+  };
+  const openSection = (next: ItemSection) => {
+    // Delivery, payment and tax still live on the full form until W4.
+    if (next === 'delivery') {
+      handleEditItem();
+      return;
+    }
+    setSection(next);
+  };
+
   if (loading) {
     return (
-      <Container maxWidth="xl" sx={{ py: { xs: 2, md: 4 } }}>
-        <Skeleton variant="rectangular" height={64} sx={{ borderRadius: 2, mb: 3 }} />
+      <Container maxWidth="lg" sx={{ py: { xs: 2, md: 4 } }}>
         <Grid container spacing={3}>
-          <Grid size={{ xs: 12, md: 5 }}>
-            <Skeleton variant="rectangular" height={400} sx={{ borderRadius: 2 }} />
+          <Grid size={{ xs: 12, md: 8 }}>
+            <Skeleton variant="rectangular" height={120} sx={{ borderRadius: 2, mb: 2 }} />
+            <Skeleton variant="rectangular" height={360} sx={{ borderRadius: 2 }} />
           </Grid>
-          <Grid size={{ xs: 12, md: 7 }}>
-            <Skeleton variant="rectangular" height={400} sx={{ borderRadius: 2 }} />
+          <Grid size={{ xs: 12, md: 4 }}>
+            <Skeleton variant="rectangular" height={300} sx={{ borderRadius: 2 }} />
           </Grid>
         </Grid>
       </Container>
@@ -421,7 +385,7 @@ export default function ItemViewPage() {
 
   if (error || !item) {
     return (
-      <Container maxWidth="xl" sx={{ py: { xs: 2, md: 4 } }}>
+      <Container maxWidth="lg" sx={{ py: { xs: 2, md: 4 } }}>
         <Alert severity="error" sx={{ mb: 2 }}>
           {error || t('business.inventory.itemNotFound')}
         </Alert>
@@ -432,156 +396,113 @@ export default function ItemViewPage() {
     );
   }
 
-  const hasNoInventory =
-    !item.business_inventories || item.business_inventories.length === 0;
+  const note = resubmitNote(t, item);
 
   return (
-    <Container maxWidth="xl" sx={{ py: { xs: 2, md: 4 } }}>
+    <Container maxWidth="lg" sx={{ py: { xs: 2, md: 3 } }}>
       <SEOHead
         title={item.name}
         description={item.description}
-        keywords={`${item.name}, ${item.brand?.name || ''}, ${
-          item.item_sub_category?.name || ''
-        }`}
+        keywords={`${item.name}, ${item.brand?.name || ''}, ${item.item_sub_category?.name || ''}`}
       />
 
-      <ItemViewHeader
-        name={item.name}
-        itemId={item.id}
-        sku={item.sku}
-        isActive={Boolean(item.is_active)}
-        moderationStatus={item.moderation_status}
-        rejectionCategory={item.rejection_category}
-        pendingResubmit={
-          item.moderation_status === 'pending' ||
-          item.moderation_status === 'ai_reviewing'
-            ? Boolean(item.rejection_reason)
-            : false
-        }
-        canToggleActive={item.moderation_status === 'approved'}
-        toggling={itemActiveToggling}
-        onToggleActive={(next) => void handleToggleItemActive(next)}
-        onBack={handleBack}
-        onEdit={handleEditItem}
-      />
-
-      <ItemRecoverySection
+      <ItemHub
         item={item}
-        onItemUpdated={() => fetchItemDetails({ silent: true })}
-        onEdit={handleEditItem}
+        images={sortedItemImages}
+        toggling={itemActiveToggling}
+        publishing={publishing}
+        onBack={handleBack}
+        onToggleVisible={(next) => void handleToggleItemActive(next)}
+        onPublish={() => void handlePublishItem()}
+        onOpen={openSection}
+        onOpenPhoto={openImageLightbox}
+        onPreview={() => window.open(`/items/${item.id}`, '_blank', 'noopener')}
+        onEditAll={handleEditItem}
+        onCollections={() => setShowCollectionsDialog(true)}
+        onRefine={() => setShowRefineAiDialog(true)}
+        onDelete={() => setDeleteOpen(true)}
+        topSlot={
+          <>
+            <ItemRecoverySection
+              item={item}
+              onItemUpdated={() => fetchItemDetails({ silent: true })}
+              onEdit={() => setSection('basics')}
+            />
+            {item.moderation_status === 'proposal_pending' ? (
+              <Alert
+                severity="info"
+                action={
+                  <Button color="inherit" size="small" onClick={() => navigate(`/business/items/${item.id}/ai-proposal`)}>
+                    {t('business.items.aiProposal.reviewCta', 'Review AI suggestions')}
+                  </Button>
+                }
+              >
+                <Typography variant="body2">
+                  {t('business.items.attention.aiProposalHint', 'AI suggestions are ready for your review.')}
+                </Typography>
+              </Alert>
+            ) : null}
+          </>
+        }
       />
 
-      {(item.moderation_status === 'draft' ||
-        item.moderation_status === 'proposal_pending') && (
-        <Box sx={{ mb: 2, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-          {item.moderation_status === 'draft' ? (
-            <Button
-              variant="contained"
-              disabled={publishing}
-              onClick={() => void handlePublishItem()}
-            >
-              {t('business.items.moderation.publishItem', 'Publish item')}
-            </Button>
-          ) : null}
-          {item.moderation_status === 'proposal_pending' ? (
-            <Button
-              variant="contained"
-              onClick={() =>
-                navigate(`/business/items/${item.id}/ai-proposal`)
-              }
-            >
-              {t(
-                'business.items.aiProposal.reviewCta',
-                'Review AI suggestions'
-              )}
-            </Button>
-          ) : null}
-        </Box>
-      )}
+      <ItemPhotosDrawer
+        open={section === 'photos'}
+        images={sortedItemImages}
+        itemName={item.name}
+        aiTokens={profile?.business?.ai_tokens ?? 0}
+        cleanupPendingIds={cleanupPendingIds}
+        note={note}
+        onClose={closeSection}
+        onSaved={() => savedSection(t('business.itemEdit.photosSaved', 'Photos saved'))}
+        onCleanup={(img, kind) => void handleOpenItemImageCleanup(img, kind)}
+        onAddPhotos={() => setShowImageUploadDialog(true)}
+      />
 
-      {hasNoInventory && (
-        <Alert
-          severity="warning"
-          sx={{ mb: 3 }}
-          icon={<WarningIcon />}
-          action={
-            <Button
-              color="inherit"
-              size="small"
-              onClick={() => {
-                setActiveTab(1);
-                handleUpdateInventory();
-              }}
-            >
-              {t('business.inventory.addNow', 'Add Now')}
-            </Button>
-          }
-        >
-          <Typography variant="subtitle2" fontWeight={600}>
-            {t('business.inventory.itemNotVisible', 'Item Not Visible to Customers')}
-          </Typography>
-          <Typography variant="body2">
-            {t(
-              'business.inventory.itemNotVisibleMessage',
-              'This item will not be visible to customers until it is added to at least one business location inventory.'
-            )}
-          </Typography>
-        </Alert>
-      )}
+      <ItemBasicsDrawer
+        open={section === 'basics'}
+        item={item}
+        brands={brands}
+        note={note}
+        onClose={closeSection}
+        onSaved={() => savedSection(t('business.itemEdit.detailsSaved', 'Details saved'))}
+        updateItem={(id, data) => updateItem(id, data, { skipRefetch: true })}
+      />
 
-      <Tabs
-        value={activeTab}
-        onChange={(_, value) => setActiveTab(value)}
-        variant="scrollable"
-        scrollButtons="auto"
-        allowScrollButtonsMobile
-        sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}
+      <ItemHubLegacyDrawer
+        open={section === 'price'}
+        title={sectionTitle(t, 'price')}
+        onClose={() => {
+          closeSection();
+          void fetchItemDetails({ silent: true });
+        }}
+        testId="item-price-drawer"
       >
-        <Tab label={t('business.items.tabs.overview', 'Overview')} />
-        <Tab
-          label={`${t('business.items.tabs.inventory', 'Inventory')} (${
-            item.business_inventories?.length ?? 0
-          })`}
-        />
-        <Tab
-          label={`${t('business.items.tabs.images', 'Images')} (${
-            sortedItemImages.length
-          })`}
-        />
-      </Tabs>
-
-      {activeTab === 0 && (
-        <>
-          <ItemOverviewTab
-            item={item}
-            images={sortedItemImages}
-            activeImage={activeImage}
-            summary={inventorySummary}
-            canSuperUserActions={canSuperUserActions}
-            onSelectThumb={setViewerImageId}
-            onOpenLightbox={openImageLightbox}
-            onManageCollections={() => setShowCollectionsDialog(true)}
-            onRefineWithAi={() => setShowRefineAiDialog(true)}
-            onCategorySaved={() => void fetchItemDetails({ silent: true })}
+        {itemId ? (
+          <VariantsManagerSection
+            itemId={itemId}
+            parentItem={{
+              name: item.name,
+              price: item.price,
+              currency: item.currency,
+              weight: item.weight,
+              weight_unit: item.weight_unit,
+              dimensions: item.dimensions,
+              color: item.color,
+            }}
           />
-          {itemId ? (
-            <VariantsManagerSection
-              itemId={itemId}
-              parentItem={{
-                name: item.name,
-                price: item.price,
-                currency: item.currency,
-                weight: item.weight,
-                weight_unit: item.weight_unit,
-                dimensions: item.dimensions,
-                color: item.color,
-              }}
-            />
-          ) : null}
-        </>
-      )}
+        ) : null}
+      </ItemHubLegacyDrawer>
 
-      {activeTab === 1 && (
+      <ItemHubLegacyDrawer
+        open={section === 'stock'}
+        title={sectionTitle(t, 'stock')}
+        onClose={() => {
+          closeSection();
+          void fetchItemDetails({ silent: true });
+        }}
+        testId="item-stock-drawer"
+      >
         <ItemInventoryTab
           item={item}
           businessId={effectiveBusinessId}
@@ -590,27 +511,25 @@ export default function ItemViewPage() {
           onAddLocation={() => handleUpdateInventory()}
           onManageDeals={(inventory) => setManageDealsInventory(inventory)}
           onInventoryChanged={() => {
-            void fetchItemDetails();
+            void fetchItemDetails({ silent: true });
           }}
         />
-      )}
+      </ItemHubLegacyDrawer>
 
-      {activeTab === 2 && (
-        <ItemImagesTab
-          images={sortedItemImages}
-          itemName={item.name}
-          imageActionsBusy={imageActionsBusy}
-          cleanupEnabled={(profile?.business?.ai_tokens ?? 0) > 0}
-          cleanupInProgressIds={cleanupPendingIds}
-          aiTokensRemaining={profile?.business?.ai_tokens ?? 0}
-          onOpenLightbox={openImageLightbox}
-          onSetPrimary={(id) => void handleSetImageAsMain(id)}
-          onSetSecondary={(id) => void handleSetImageAsGallery(id)}
-          onOpenCleanup={handleOpenItemImageCleanup}
-          onBuyTokens={() => navigate('/business/ai-tokens')}
-          onManageImages={() => setShowImageUploadDialog(true)}
-        />
-      )}
+      <ConfirmationModal
+        open={deleteOpen}
+        title={t('business.itemEdit.delete.title', 'Delete this item?')}
+        message={t(
+          'business.itemEdit.delete.body',
+          'Customers will no longer see it and its stock is removed. To only hide it, turn off “Visible to customers”.'
+        )}
+        confirmText={t('business.itemEdit.deleteItem', 'Delete item')}
+        cancelText={t('business.itemEdit.cancel', 'Cancel')}
+        confirmColor="error"
+        loading={deleting}
+        onConfirm={() => void handleDelete()}
+        onCancel={() => setDeleteOpen(false)}
+      />
 
       <ItemImageLightbox
         images={sortedItemImages}
@@ -627,7 +546,7 @@ export default function ItemViewPage() {
         item={item}
         selectedInventory={selectedInventory}
         onInventoryUpdated={() => {
-          void fetchItemDetails();
+          void fetchItemDetails({ silent: true });
         }}
       />
 
@@ -636,7 +555,7 @@ export default function ItemViewPage() {
         onClose={(refresh) => {
           setShowImageUploadDialog(false);
           if (refresh) {
-            fetchItemDetails();
+            void fetchItemDetails({ silent: true });
           }
         }}
         itemId={itemId || ''}
@@ -657,7 +576,7 @@ export default function ItemViewPage() {
         itemSubCategories={itemSubCategories}
         onClose={() => setShowRefineAiDialog(false)}
         onApplied={() => {
-          void fetchItemDetails();
+          void fetchItemDetails({ silent: true });
         }}
         updateItem={updateItem}
       />
@@ -668,7 +587,7 @@ export default function ItemViewPage() {
         businessId={effectiveBusinessId}
         onClose={() => setShowCollectionsDialog(false)}
         onSaved={() => {
-          void fetchItemDetails();
+          void fetchItemDetails({ silent: true });
         }}
       />
     </Container>
