@@ -616,6 +616,8 @@ export class BusinessItemsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Remove an item from a business location (delete inventory row)',
+    description:
+      'Deleting the Default (parent) row also removes option stock at that location in one statement. If any row has reserved stock or order history, nothing is deleted.',
   })
   @ApiQuery({ name: 'businessId', required: false })
   @ApiParam({ name: 'inventoryId', description: 'Business inventory UUID' })

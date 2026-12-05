@@ -13,6 +13,7 @@ import { isCookedFoodItem } from '@/utils/businessFood';
 import {
   lineIsLow,
   lineIsOut,
+  locationStockDeleteIds,
   locationStockTotals,
   planStockSave,
   setLineQuantity,
@@ -97,8 +98,10 @@ export function ItemStockEditor({ item, presentation, onClose, onReload, onSaved
     if (!removing) return;
     setRemoveBusy(true);
     try {
-      // Option rows first, so a refusal never leaves options without their Default row.
-      for (const id of removing.rowIds) await businessApi.catalog.deleteInventory(id);
+      // One Default-row delete removes option rows atomically on the server.
+      for (const id of locationStockDeleteIds(removing)) {
+        await businessApi.catalog.deleteInventory(id);
+      }
       onMessage(t('business.itemEdit.stock.removed', { location: removing.locationName, defaultValue: 'Removed from {{location}}' }));
       onReload();
     } catch (caught: unknown) {

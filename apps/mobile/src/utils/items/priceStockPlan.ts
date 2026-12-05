@@ -268,7 +268,7 @@ export type LocationStockDraft = {
   parentId: string | null;
   active: boolean;
   lines: StockLine[];
-  /** All row ids at the location (options first, parent last), for removal. */
+  /** All row ids at the location (options first, parent last). */
   rowIds: string[];
 };
 
@@ -389,4 +389,12 @@ export function locationStockTotals(loc: LocationStockDraft): StockDraftTotals {
     lowCount: lines.filter(lineIsLow).length,
     outCount: lines.filter(lineIsOut).length,
   };
+}
+
+/**
+ * One Default-row delete removes that location's option rows on the server.
+ * Orphan option rows (no Default) still send those ids.
+ */
+export function locationStockDeleteIds(loc: LocationStockDraft): string[] {
+  return loc.parentId ? [loc.parentId] : loc.rowIds;
 }

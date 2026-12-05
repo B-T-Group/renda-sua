@@ -810,10 +810,41 @@ const DELETE_UNREFERENCED_BUSINESS_INVENTORY_BY_ITEM = `
   }
 `;
 
-const DELETE_BUSINESS_INVENTORY_BY_PK = `
-  mutation DeleteBusinessInventoryByPk($id: uuid!) {
-    delete_business_inventory_by_pk(id: $id) {
-      id
+const INVENTORY_DELETE_FIELDS = `
+  id
+  item_id
+  item_variant_id
+  business_location_id
+  reserved_quantity
+  business_location { business_id }
+  order_items(limit: 1) { id }
+`;
+
+const GET_INVENTORY_FOR_DELETE = `
+  query GetInventoryForDelete($id: uuid!) {
+    business_inventory_by_pk(id: $id) {
+      ${INVENTORY_DELETE_FIELDS}
+    }
+  }
+`;
+
+const GET_LOCATION_INVENTORY_FOR_DELETE = `
+  query GetLocationInventoryForDelete($itemId: uuid!, $locationId: uuid!) {
+    business_inventory(
+      where: {
+        item_id: { _eq: $itemId }
+        business_location_id: { _eq: $locationId }
+      }
+    ) {
+      ${INVENTORY_DELETE_FIELDS}
+    }
+  }
+`;
+
+const DELETE_BUSINESS_INVENTORY_BY_IDS = `
+  mutation DeleteBusinessInventoryByIds($ids: [uuid!]!) {
+    delete_business_inventory(where: { id: { _in: $ids } }) {
+      affected_rows
     }
   }
 `;
@@ -939,6 +970,16 @@ type CreateBusinessLocationData = {
   is_primary?: boolean;
   auto_withdraw_commissions?: boolean;
   logo_url?: string | null;
+};
+
+type InventoryDeleteRow = {
+  id: string;
+  item_id: string;
+  item_variant_id: string | null;
+  business_location_id: string;
+  reserved_quantity: number;
+  business_location: { business_id: string };
+  order_items: Array<{ id: string }>;
 };
 
 @Injectable()
@@ -1909,42 +1950,32 @@ export class BusinessItemsService {
   }
 
   /**
-   * Unassign an item from a business location by deleting the inventory row.
-   * Blocked when reserved stock or order history references the row.
+   * Unassign an item from a business location.
+   * Deleting the Default (parent) row also removes that location's option rows
+   * in one statement, after every row is checked. Option-row deletes stay
+   * single-row. Blocked when reserved stock or order history references a row.
    */
   async deleteInventoryItem(
     businessId: string,
     inventoryId: string
   ): Promise<void> {
     const inv = await this.getInventoryForDelete(businessId, inventoryId);
-    this.assertInventoryDeletable(inv);
-    await this.hasuraUserService.executeMutation(DELETE_BUSINESS_INVENTORY_BY_PK, {
-      id: inventoryId,
-    });
+    const rows = await this.rowsForInventoryDelete(inv);
+    for (const row of rows) this.assertInventoryDeletable(row);
+    await this.hasuraUserService.executeMutation(
+      DELETE_BUSINESS_INVENTORY_BY_IDS,
+      { ids: rows.map((row) => row.id) }
+    );
     this.triggerLifecycleRecompute(businessId);
   }
 
-  private async getInventoryForDelete(businessId: string, inventoryId: string) {
+  private async getInventoryForDelete(
+    businessId: string,
+    inventoryId: string
+  ): Promise<InventoryDeleteRow> {
     const invResult = await this.hasuraUserService.executeQuery<{
-      business_inventory_by_pk: {
-        id: string;
-        reserved_quantity: number;
-        business_location: { business_id: string };
-        order_items: Array<{ id: string }>;
-      } | null;
-    }>(
-      `
-      query GetInventoryForDelete($id: uuid!) {
-        business_inventory_by_pk(id: $id) {
-          id
-          reserved_quantity
-          business_location { business_id }
-          order_items(limit: 1) { id }
-        }
-      }
-    `,
-      { id: inventoryId }
-    );
+      business_inventory_by_pk: InventoryDeleteRow | null;
+    }>(GET_INVENTORY_FOR_DELETE, { id: inventoryId });
     const inv = invResult.business_inventory_by_pk;
     if (!inv || inv.business_location.business_id !== businessId) {
       throw new HttpException(
@@ -1953,6 +1984,19 @@ export class BusinessItemsService {
       );
     }
     return inv;
+  }
+
+  private async rowsForInventoryDelete(
+    inv: InventoryDeleteRow
+  ): Promise<InventoryDeleteRow[]> {
+    if (inv.item_variant_id) return [inv];
+    const result = await this.hasuraUserService.executeQuery<{
+      business_inventory: InventoryDeleteRow[];
+    }>(GET_LOCATION_INVENTORY_FOR_DELETE, {
+      itemId: inv.item_id,
+      locationId: inv.business_location_id,
+    });
+    return result.business_inventory?.length ? result.business_inventory : [inv];
   }
 
   private assertInventoryDeletable(inv: {

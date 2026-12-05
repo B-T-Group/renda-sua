@@ -1,6 +1,7 @@
 # Rendasua Platform Capabilities & Money Flows (living document)
 
 > **Status:** generated from a read of the code, not from product specs.
+> **Last verified:** 2026-12-05. **Removing an item from a location is all-or-nothing.** `DELETE /business-items/inventory/:id` on the Default (parent) row checks every option row at that location, then deletes them in one statement. A parent with order history (or an option with reserved stock) now 409s with no rows removed, instead of deleting option stock first. Web and mobile Stock by location send only the Default id. No money or flag change. | §2.2 Catalog
 > **Last verified:** 2026-12-04. **Assistant business user cards open `/admin/businesses/:id/documents`.** Identity-card links for a business use `businesses`, matching the admin list, so Back from documents returns to `/admin/businesses`. Client and agent cards stay `/admin/clients` and `/admin/agents`. No money or flag change. | §2.0 Support / AI assistant
 > **Last verified:** 2026-12-02. **Become-an-agent page shows high-level delivery + referral earn.** Public `GET /marketplace/agent-earnings?countryCode=` returns only 80% delivery share and referral sale percent (no first-sale bonus amounts, no usual-pay / fee-computation breakdown). `/become-a-delivery-agent` follows the header market. Store badges force white labels. No money or flag change. | §2.3 Agent, §3.2
 > **Last verified:** 2026-12-04. **Assistant admin user list geo-scope is `users.read` only.** `list_admin_users` still requires `platform.users.read` and returns paginated identity cards. Results and totals use `GeoScopeService.usersWhere` for that key alone — not a union with global `manage.clients` / `manage.agents` / `manage.businesses`. A country-scoped admin who also holds the global support role (those manage keys) therefore cannot search other markets' emails and phones via the assistant. No money or flag change. | §2.0 Support / AI assistant
@@ -89,6 +90,7 @@
 
 | PR | Issue | Change | Sections of this doc now stale |
 |---|---|---|---|
+| location stock remove all-or-nothing | – | **Removing an item from a location is all-or-nothing.** Deleting the Default inventory row also removes option rows in one statement after every row is checked. A parent linked to past orders (or an option with reserved stock) 409s with no rows deleted. | §2.2 Catalog |
 | assistant admin user list | – | **Assistant admin user search** (`list_admin_users`) for RBAC `platform.users.read`; paginated identity cards → admin documents route; geo-scope is **`users.read` only** (not unioned with global manage.* grants). | §2.0 Support / AI assistant |
 | assistant admin analytics | – | **Assistant admin tools** (`get_admin_growth_summary`, `get_admin_platform_metrics`, `get_admin_top_agents`, `get_admin_markets`) for RBAC `platform.dashboard.platform_stats`. | §2.0 Support / AI assistant |
 | assistant process playbooks | – | **Assistant process playbooks: `rentals`, `shopping_food`.** Prompt/intent routing for renting vs shopping/food vs exports; WhatsApp rentals remain off. | §2.0 Support / AI assistant |

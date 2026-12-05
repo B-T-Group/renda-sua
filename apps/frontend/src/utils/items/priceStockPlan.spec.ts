@@ -1,7 +1,8 @@
 import {
-  effectivePrice, lineIsLow, locationHasOwnPrices, locationStockTotals, parseAmount, planPriceSave,
-  planStockSave, priceDraftFrom, priceIssueFor, priceIssues, setBasePrice, setLineQuantity,
-  setLocationActive, setLocationOverride, setOptionPrice, stepQuantity, stockDraftFrom, stockIssues,
+  effectivePrice, lineIsLow, locationHasOwnPrices, locationStockDeleteIds, locationStockTotals,
+  parseAmount, planPriceSave, planStockSave, priceDraftFrom, priceIssueFor, priceIssues, setBasePrice,
+  setLineQuantity, setLocationActive, setLocationOverride, setOptionPrice, stepQuantity, stockDraftFrom,
+  stockIssues,
 } from './priceStockPlan';
 
 const akwa = { id: 'loc-akwa', name: 'Akwa' };
@@ -151,5 +152,16 @@ describe('stock draft', () => {
       { rowId: 'l-akwa', problem: 'invalid' },
     ]);
     expect(stepQuantity('0', -1)).toBe('0');
+  });
+
+  it('removes a location by deleting only the Default row', () => {
+    const draft = stockDraftFrom(item);
+    expect(locationStockDeleteIds(draft[0])).toEqual(['p-akwa']);
+    expect(locationStockDeleteIds(draft[1])).toEqual(['p-bona']);
+  });
+
+  it('falls back to option row ids when there is no Default row', () => {
+    const loc = stockDraftFrom(item)[1];
+    expect(locationStockDeleteIds({ ...loc, parentId: null, rowIds: ['s-bona'] })).toEqual(['s-bona']);
   });
 });
