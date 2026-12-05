@@ -132,8 +132,11 @@ export function ItemStockDrawer({
     if (!removing) return;
     setRemoveBusy(true);
     try {
-      // Option rows first, so a refusal never leaves options without their Default row.
-      for (const id of removing.rowIds) await apiClient.delete(`/business-items/inventory/${id}`, params);
+      await apiClient.post(
+        '/business-items/inventory/remove-group',
+        { inventory_ids: removing.rowIds },
+        params
+      );
       onMessage(t('business.itemEdit.stock.removed', { location: removing.locationName, defaultValue: 'Removed from {{location}}' }));
     } catch {
       onMessage(t('business.itemEdit.stock.removeFailed', 'Couldn’t remove it. To stop selling here, turn off “On sale here”.'), 'error');
