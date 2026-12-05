@@ -329,9 +329,6 @@ export const BusinessMerchantAgreementPage = lazy(() =>
 export const FirstSaleItemOnboardingPage = lazy(() =>
   import('../components/pages/FirstSaleItemOnboardingPage')
 );
-export const ItemFormPage = lazy(() =>
-  import('../components/pages/ItemFormPage')
-);
 export const OtpAuthPage = lazy(() =>
   import('../components/pages/OtpAuthPage')
 );

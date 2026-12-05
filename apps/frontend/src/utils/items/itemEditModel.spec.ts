@@ -116,6 +116,13 @@ describe('planPhotoSave', () => {
 });
 
 describe('basicsPayload', () => {
+  it('sends the colour only when the drawer has a colour field, with none as null', () => {
+    const v = { name: 'Tote', description: '', item_sub_category_id: 31, brand_id: null, model: '', sku: '', weight: '', weight_unit: 'g', dimensions: '' };
+    expect(basicsPayload(v)).not.toHaveProperty('color');
+    expect(basicsPayload({ ...v, color: '#0a4fb5' }).color).toBe('#0a4fb5');
+    expect(basicsPayload({ ...v, color: '' }).color).toBeNull();
+  });
+
   it('sends only basics fields, trimmed, with empty values as null', () => {
     const p = basicsPayload({
       name: ' Tote ',

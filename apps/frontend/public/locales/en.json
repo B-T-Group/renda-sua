@@ -2931,7 +2931,78 @@
     }
   },
   "business": {
+    "itemList": {
+      "noPrice": "No price yet",
+      "priceFrom": "From {{price}}",
+      "visible": "Visible to customers",
+      "status": {
+        "hidden": "Hidden",
+        "draft": "Draft",
+        "review": "In review",
+        "needsChanges": "Needs changes",
+        "suggestions": "AI suggestions"
+      },
+      "stock": {
+        "out": "Out of stock",
+        "low_one": "{{count}} left",
+        "low_other": "{{count}} left",
+        "in_one": "{{count}} in stock",
+        "in_other": "{{count}} in stock"
+      },
+      "filters": {
+        "all": "All {{count}}",
+        "attention": "Needs attention {{count}}",
+        "hidden": "Hidden {{count}}",
+        "empty": "Nothing here right now."
+      }
+    },
     "itemEdit": {
+      "favorite": "Add to favorites",
+      "unfavorite": "Remove from favorites",
+      "delivery": {
+        "howTitle": "How customers get it",
+        "rendasua": "Delivery by Rendasua",
+        "rendasuaHint": "Always on where we deliver. Nothing to set up.",
+        "pickup": "Store pickup",
+        "pickupHint": "Customers collect it at your store and pay there.",
+        "shipping": "Shipping",
+        "shippingHint": "Send it by courier for a fixed price.",
+        "shippingPrice": "Shipping price",
+        "shippingFree": "Use 0 for free shipping.",
+        "payTitle": "Payment",
+        "payAtDelivery": "Pay at delivery",
+        "payAtDeliveryHint": "Customers can pay when the item reaches them.",
+        "deposit": "Ask for a deposit",
+        "depositHint": "Customers who pay at delivery or pickup pay part of the price first.",
+        "depositPercent": "Deposit",
+        "depositRange": "From 1 to 25%.",
+        "limitsTitle": "Quantity per order",
+        "minQty": "Minimum",
+        "maxQty": "Maximum",
+        "noLimit": "No limit",
+        "maxHint": "Leave empty for no limit.",
+        "handlingTitle": "Tell the delivery agent",
+        "fragile": "Fragile",
+        "perishable": "Perishable",
+        "specialHandling": "Handle with care",
+        "saved": "Delivery & payment saved",
+        "saveFailed": "Couldn’t save. Try again.",
+        "errors": {
+          "shippingPrice": "Enter a shipping price. Use 0 for free shipping.",
+          "depositPercent": "Enter a whole number from 1 to 25.",
+          "minQty": "Enter 1 or more.",
+          "maxQty": "Enter a number at least as big as the minimum, or leave it empty.",
+          "fix": "Check the highlighted field.",
+          "prepMinutes": "Enter a number of minutes from 0 to 1440."
+        },
+        "dishTitle": "Cooked dish",
+        "cookedFood": "This is a cooked dish",
+        "cookedFoodHint": "It gets serving hours per location, and you can mark it sold out for the day.",
+        "prepMinutes": "Preparation time",
+        "prepHint": "Roughly how long it takes to cook.",
+        "minutes": "min",
+        "exportTitle": "Selling abroad"
+      },
       "price": {
         "price": "Price",
         "defaultPrice": "Default price",
@@ -3073,6 +3144,9 @@
         "undo": "Undo"
       },
       "basics": {
+        "color": "Color",
+        "colorHint": "Only if the color sets this item apart.",
+        "colorClear": "No color",
         "saved": "Details saved",
         "writeWithAi": "Write it for me",
         "moreDetails": "More details",
@@ -3116,10 +3190,7 @@
       "cancel": "Cancel",
       "save": "Save",
       "done": "Done",
-      "close": "Close",
-      "legacy": {
-        "note": "This section gets a simpler editor soon. Changes here save right away."
-      }
+      "close": "Close"
     },
     "todo": {
       "title": "To-do",

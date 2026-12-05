@@ -71,7 +71,7 @@ export type LocationStock = {
   active: boolean;
 };
 
-const DEFAULT_LOW_THRESHOLD = 5;
+export const DEFAULT_LOW_THRESHOLD = 5;
 
 export function activeVariants(variants: VariantLike[] | null | undefined): VariantLike[] {
   return [...(variants ?? [])]
@@ -282,6 +282,8 @@ export type BasicsValues = {
   weight: string;
   weight_unit: string;
   dimensions: string;
+  /** Hex colour, '' for none. Optional so callers without a colour field leave it untouched. */
+  color?: string;
 };
 
 /**
@@ -301,5 +303,6 @@ export function basicsPayload(values: BasicsValues): Record<string, unknown> {
     weight: values.weight.trim() && Number.isFinite(weight) ? weight : null,
     weight_unit: text(values.weight_unit),
     dimensions: text(values.dimensions),
+    ...(values.color !== undefined ? { color: text(values.color) } : {}),
   };
 }

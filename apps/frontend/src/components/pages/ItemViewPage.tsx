@@ -27,6 +27,7 @@ import ItemImageLightbox from '../business/item-view/ItemImageLightbox';
 import { ItemRecoverySection } from '../business/item-recovery/ItemRecoverySection';
 import { AnyInventory } from '../business/item-view/itemViewHelpers';
 import { ItemBasicsDrawer } from '../business/item-edit/ItemBasicsDrawer';
+import { ItemDeliveryDrawer } from '../business/item-edit/ItemDeliveryDrawer';
 import { ItemHub } from '../business/item-edit/ItemHub';
 import { ItemPhotosDrawer } from '../business/item-edit/ItemPhotosDrawer';
 import { ItemPriceDrawer } from '../business/item-edit/ItemPriceDrawer';
@@ -45,8 +46,7 @@ export default function ItemViewPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { profile, updateBusinessAiTokens } = useUserProfileContext();
-  const { effectiveBusinessId, canSuperUserActions, businessQuerySuffix } =
-    useBusinessCatalogScope();
+  const { effectiveBusinessId, canSuperUserActions } = useBusinessCatalogScope();
   const listItem = (location.state as { item?: Item } | null)?.item;
 
   const [item, setItem] = useState<Item | null>(
@@ -154,12 +154,6 @@ export default function ItemViewPage() {
       fetchItemSubCategories().catch(() => undefined);
     }
   }, [effectiveBusinessId, fetchBrands, fetchItemSubCategories]);
-
-  const handleEditItem = () => {
-    if (item?.id) {
-      navigate(`/business/items/edit/${item.id}${businessQuerySuffix}`);
-    }
-  };
 
   const handleUpdateInventory = (inventory?: AnyInventory) => {
     setSelectedInventory(inventory || null);
@@ -351,20 +345,29 @@ export default function ItemViewPage() {
     }
   };
 
+  const handleToggleFavorite = async () => {
+    if (!item?.id) return;
+    const favorited = !item.is_favorite;
+    try {
+      await apiClient.put(
+        `/business-items/items/${item.id}/favorite`,
+        { favorited },
+        businessItemsApiParams(effectiveBusinessId)
+      );
+      setItem((prev) => (prev ? { ...prev, is_favorite: favorited } : prev));
+      enqueueSnackbar(t('business.items.favoriteUpdated', 'Favorites updated'), { variant: 'success' });
+    } catch {
+      enqueueSnackbar(t('business.items.favoriteUpdateError', 'Failed to update favorites'), { variant: 'error' });
+    }
+  };
+
   const closeSection = () => setSection(null);
   const savedSection = (message: string) => {
     setSection(null);
     enqueueSnackbar(message, { variant: 'success' });
     void fetchItemDetails({ silent: true });
   };
-  const openSection = (next: ItemSection) => {
-    // Delivery, payment and tax still live on the full form until W4.
-    if (next === 'delivery') {
-      handleEditItem();
-      return;
-    }
-    setSection(next);
-  };
+  const openSection = (next: ItemSection) => setSection(next);
 
   if (loading) {
     return (
@@ -416,8 +419,8 @@ export default function ItemViewPage() {
         onOpen={openSection}
         onOpenPhoto={openImageLightbox}
         onPreview={() => window.open(`/items/${item.id}`, '_blank', 'noopener')}
-        onEditAll={handleEditItem}
         onCollections={() => setShowCollectionsDialog(true)}
+        onToggleFavorite={() => void handleToggleFavorite()}
         onRefine={() => setShowRefineAiDialog(true)}
         onDelete={() => setDeleteOpen(true)}
         topSlot={
@@ -465,6 +468,16 @@ export default function ItemViewPage() {
         note={note}
         onClose={closeSection}
         onSaved={() => savedSection(t('business.itemEdit.detailsSaved', 'Details saved'))}
+        updateItem={(id, data) => updateItem(id, data, { skipRefetch: true })}
+      />
+
+      <ItemDeliveryDrawer
+        open={section === 'delivery'}
+        item={item}
+        note={note}
+        homeCountry={profile?.country ?? null}
+        onClose={closeSection}
+        onSaved={() => savedSection(t('business.itemEdit.delivery.saved', 'Delivery & payment saved'))}
         updateItem={(id, data) => updateItem(id, data, { skipRefetch: true })}
       />
 
