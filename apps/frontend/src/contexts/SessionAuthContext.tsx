@@ -13,6 +13,7 @@ import { environment } from '../config/environment';
 import { personaAuthorizationParams } from '../services/tokenService';
 import { readStoredActivePersonaSlug } from '../utils/activePersonaStorage';
 import { clearAssistantChatStorage } from './assistantChatStorage';
+import { clearDashboardDataCache } from '../utils/dashboardDataCache';
 
 type JwtPayload = Record<string, any>;
 
@@ -345,6 +346,7 @@ export const SessionAuthProvider: React.FC<{ children: ReactNode }> = ({
   );
 
   const logout = useCallback(async () => {
+    clearDashboardDataCache();
     // Chat history must not outlive the session in this tab (it can hold order/address data).
     clearAssistantChatStorage();
     clearPasswordlessSession();

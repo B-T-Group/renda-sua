@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApiClient } from './useApiClient';
 import { useBusinessOrdersLiveRevision } from './useBusinessOrdersLive';
+import {
+  dashboardCacheKeys,
+  getDashboardCacheGeneration,
+  isDashboardCacheFresh,
+  readDashboardCache,
+  shareInflight,
+  writeDashboardCache,
+} from '../utils/dashboardDataCache';
 
 export interface TopViewedProduct {
   inventoryItemId: string;
@@ -56,50 +64,69 @@ export interface DashboardAggregates {
 }
 
 
+type AggregatesResponse = { success: boolean; data: DashboardAggregates };
+
+/**
+ * GET /dashboard/aggregates, shared across the business dashboard screens:
+ * paints from the cache, skips the request when the cached copy is fresh,
+ * and dedupes concurrent requests. Live order updates refetch silently.
+ */
 export function useDashboardAggregates(businessId: string | undefined) {
   const apiClient = useApiClient();
-  const [data, setData] = useState<DashboardAggregates | null>(null);
+  const key = businessId ? dashboardCacheKeys.aggregates(businessId) : null;
+  const cached = key ? readDashboardCache<DashboardAggregates>(key) : null;
+  const [data, setData] = useState<DashboardAggregates | null>(cached?.value ?? null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fetchAggregates = useCallback(async (silent = false) => {
-    if (!apiClient || !businessId) {
+    if (!apiClient || !key) {
       if (!silent) {
         setData(null);
         setLoading(false);
       }
       return;
     }
-    if (!silent) {
+    const hit = readDashboardCache<DashboardAggregates>(key);
+    if (hit) setData(hit.value);
+    const quiet = silent || !!hit;
+    if (!quiet) {
       setLoading(true);
       setError(null);
     }
+    const gen = getDashboardCacheGeneration();
     try {
-      const response = await apiClient.get<{
-        success: boolean;
-        data: DashboardAggregates;
-      }>('/dashboard/aggregates');
+      const response = await shareInflight(key, () =>
+        apiClient.get<AggregatesResponse>('/dashboard/aggregates')
+      );
+      if (gen !== getDashboardCacheGeneration()) return;
       if (response.data.success && response.data.data) {
+        writeDashboardCache(key, response.data.data, gen);
         setData(response.data.data);
-      } else if (!silent) {
+        setError(null);
+      } else if (!quiet) {
         setData(null);
       }
     } catch (err: any) {
-      if (!silent) {
+      if (!quiet) {
         setError(err?.response?.data?.error ?? err?.message ?? 'Failed to load dashboard');
         setData(null);
       }
     } finally {
-      if (!silent) setLoading(false);
+      if (!quiet) setLoading(false);
     }
-  }, [apiClient, businessId]);
+  }, [apiClient, key]);
 
   const liveRevision = useBusinessOrdersLiveRevision();
   const seenRevision = useRef(liveRevision);
 
   useEffect(() => {
+    if (key && isDashboardCacheFresh(key)) {
+      setData(readDashboardCache<DashboardAggregates>(key)?.value ?? null);
+      return;
+    }
     void fetchAggregates();
-  }, [fetchAggregates]);
+  }, [fetchAggregates, key]);
 
   useEffect(() => {
     if (liveRevision === seenRevision.current) return;

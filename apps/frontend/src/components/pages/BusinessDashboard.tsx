@@ -79,7 +79,6 @@ const BusinessDashboard: React.FC = () => {
   const { aggregates, loading: aggregatesLoading, error: aggregatesError } = useDashboardAggregates(businessId);
   const { status: verificationStatus, refresh: refreshVerification } = useBusinessVerification(!!businessId);
   const shareStore = useShareBusinessStore();
-  const { count: pendingFailedPickupsCount } = usePendingFailedPickupsCount();
   const { items: actionsNeededItems } = useBusinessDashboardActions();
   const { flags } = useClientFlags();
   const setupMode = isSetupMode(verificationStatus);
@@ -98,6 +97,8 @@ const BusinessDashboard: React.FC = () => {
   const [bothTab, setBothTab] = useState<BusinessHomeTrack>('sell');
   const [rentRequestCount, setRentRequestCount] = useState<number | null>(null);
   const sells = tracks.includes('sell');
+  // Failed pickups are sale orders: rent-only stores never show the card, so skip the request.
+  const { count: pendingFailedPickupsCount } = usePendingFailedPickupsCount(sells);
   const { orders, loading: ordersLoading } = useBusinessHomeOrders(businessId, sells);
   const needActionCount = useMemo(() => splitHomeOrders(orders).needsYou.length, [orders]);
   // Two columns from md (900px); below that the single-column order is unchanged.

@@ -79,7 +79,10 @@ const AgentDashboard: React.FC = () => {
   const showBusinessesView =
     mode === 'prospecting' || (mode === 'both' && bothTab === 'businesses');
   const { summary, loading } = useAgentEarningsSummary(mode !== 'prospecting');
-  const { categorizedOrders, loading: ordersLoading, refetch: refetchOrders } = useAgentOrders();
+  // Home shows only the active carousel: never pull the full order history here.
+  const { categorizedOrders, loading: ordersLoading, refetch: refetchOrders } = useAgentOrders({
+    activeOnly: true,
+  });
   const schedule = businessReferralPayoutSchedule(profile?.country);
   const currency = summary?.currency || profile?.currency || schedule.currency;
 
