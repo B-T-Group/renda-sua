@@ -110,8 +110,8 @@ import { AgentHomeSwitchLink } from '../../components/agent/home/AgentHomeSwitch
 import { AgentProspectingHome } from '../../components/agent/home/AgentProspectingHome';
 import { AgentTodayStrip } from '../../components/agent/home/AgentTodayStrip';
 import { AgentDeliveriesTabSkeleton } from '../../components/agent/home/AgentDeliveriesTabSkeleton';
+import { ActiveDeliveriesCarousel } from '../../components/agent/home/ActiveDeliveriesCarousel';
 
-const MAX_HOME_ORDERS = 3;
 const MAX_HOME_AVAILABLE = 2;
 type LifecycleActionKey = AgentListLifecycleAction;
 
@@ -335,8 +335,8 @@ export default function HomeScreen() {
         .slice(0, MAX_HOME_AVAILABLE),
     [dedicatedLocationIds, openOrders]
   );
-  const previewActiveOrders = activeOrders.slice(0, MAX_HOME_ORDERS);
-  const showActiveOrdersSection = showDeliveriesView && activeOrders.length > 0;
+  // Active deliveries are top priority: pinned first on Home whatever the tab or focus.
+  const showActiveOrdersSection = deliveriesSettled && activeOrders.length > 0;
   const showActivationChecklist = showDeliveriesView;
   const homeActionsNeededItems = filterAgentHomeActionsNeeded(
     actionsNeededItems,
@@ -566,7 +566,7 @@ export default function HomeScreen() {
   );
 
   const goToAvailableOrders = useCallback(() => {
-    (navigation as any).navigate('OpenOrders');
+    (navigation as any).navigate('Orders', { screen: 'OrdersList', params: { filter: 'available' } });
   }, [navigation]);
 
   const goToDocuments = useCallback(() => {
@@ -738,7 +738,7 @@ export default function HomeScreen() {
   ) : null;
 
   const goToActiveOrders = useCallback(() => {
-    (navigation as any).navigate('Orders');
+    (navigation as any).navigate('Orders', { screen: 'OrdersList', params: { filter: 'active' } });
   }, [navigation]);
 
   if (showChoice) {
@@ -781,6 +781,27 @@ export default function HomeScreen() {
               onPress={() => (navigation as any).navigate('NotificationsCenter')}
             />
           </View>
+        </TintedHeaderBlock>
+        {/* Active deliveries first: top priority, above setup, tabs and available work. */}
+        {showActiveOrdersSection ? (
+          <ActiveDeliveriesCarousel
+            orders={activeOrders}
+            onSeeAll={goToActiveOrders}
+            renderCard={(order) => (
+              <OrderCardActive
+                order={order}
+                prominent
+                testID={`home-active-card-${order.id}`}
+                style={activeOrders.length > 1 ? styles.carouselCard : styles.carouselCardSingle}
+                primaryActionLabel={statusToPrimaryAction(order.current_status, t) ?? t('common.details', 'Details')}
+                onPrimaryAction={() => handleActiveOrderPrimaryAction(order)}
+                onViewDetails={() => goToOrderDetail(order.id)}
+                isBusy={isAgentListLifecycleBusy(order.id, actionBusyOrderId, lifecycle?.orderId)}
+              />
+            )}
+          />
+        ) : null}
+        <View style={{ paddingHorizontal: spacing.md }}>
           <AgentContractBanner />
           {showDeliveriesView && deliveriesSettled ? (
             <AgentNowSection
@@ -796,7 +817,7 @@ export default function HomeScreen() {
             dismissableCount={actionsDismissableCount}
             onMarkAllRead={() => void dismissAll()}
           />
-        </TintedHeaderBlock>
+        </View>
 
         {mode === 'both' ? (
           <View style={{ paddingHorizontal: spacing.md, marginBottom: spacing.sm, gap: spacing.sm }}>
@@ -897,50 +918,6 @@ export default function HomeScreen() {
           </View>
         ) : null}
 
-        {/* ── SECTION 2: Active Orders preview ── */}
-        {showActiveOrdersSection && (
-          <>
-            <View style={[styles.section, { paddingHorizontal: spacing.md, marginTop: spacing.sm }]}>
-              <View style={styles.sectionHeader}>
-                <Text variant="titleMedium" style={[styles.sectionTitle, { color: colors.text.primary }]}>
-                  {t('agent.earnHome.home.activeOrders', 'Your active deliveries')}
-                </Text>
-                <View style={[styles.countBadge, { backgroundColor: colors.primaryTint, borderRadius: borderRadius.full }]}>
-                  <Text variant="labelSmall" style={{ color: colors.primary.main, fontWeight: '700' }}>
-                    {activeOrders.length}
-                  </Text>
-                </View>
-              </View>
-            </View>
-            {previewActiveOrders.map((order) => {
-              const primaryLabel = statusToPrimaryAction(order.current_status, t) ?? t('common.details', 'Details');
-              return (
-                <OrderCardActive
-                  key={order.id}
-                  order={order}
-                  primaryActionLabel={primaryLabel}
-                  onPrimaryAction={() => handleActiveOrderPrimaryAction(order)}
-                  onViewDetails={() => goToOrderDetail(order.id)}
-                  isBusy={isAgentListLifecycleBusy(order.id, actionBusyOrderId, lifecycle?.orderId)}
-                />
-              );
-            })}
-            {activeOrders.length > MAX_HOME_ORDERS && (
-              <Pressable
-                onPress={goToActiveOrders}
-                style={({ pressed }) => [
-                  styles.viewAllRow,
-                  { marginHorizontal: spacing.md, opacity: pressed ? 0.7 : 1 },
-                ]}
-              >
-                <Text variant="labelMedium" style={[styles.viewAllText, { color: colors.primary.main }]}>
-                  {t('agent.earnHome.home.seeAllActive', 'See all {{count}} active', { count: activeOrders.length })}
-                </Text>
-                <MaterialCommunityIcons name="arrow-right" size={16} color={colors.primary.main} />
-              </Pressable>
-            )}
-          </>
-        )}
         {/* ── SECTION 1: Available Deliveries ── */}
         <View style={[styles.section, { paddingHorizontal: spacing.md }]}>
           <View style={styles.sectionHeader}>
@@ -1157,6 +1134,8 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   hiddenTab: { display: 'none' },
+  carouselCard: { flex: 1, marginHorizontal: 0, marginBottom: 0 },
+  carouselCardSingle: { marginHorizontal: 0, marginBottom: 0 },
   container: { flex: 1 },
   scroll: { flex: 1 },
   content: { paddingTop: 8 },

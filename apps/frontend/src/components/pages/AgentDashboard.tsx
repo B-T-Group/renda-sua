@@ -1,4 +1,3 @@
-import { Assignment } from '@mui/icons-material';
 import {
   Alert,
   Box,
@@ -10,7 +9,6 @@ import {
   Stack,
   Tab,
   Tabs,
-  Typography,
 } from '@mui/material';
 import React, { useEffect, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,7 +23,6 @@ import { AgentPaymentPlanActions } from '../common/AgentPaymentPlanActions';
 import { MobilePaymentPhoneVerifyModal } from '../dialogs/MobilePaymentPhoneVerifyModal';
 import { useAgentFocus } from '../../hooks/useAgentFocus';
 import { setAgentEarnFlowCovering } from '../../utils/agentEarnFlowChrome';
-import { getOrderStatusBoxColor } from '../orders/shared';
 import OpenOrdersPage from './OpenOrdersPage';
 import { AgentContractBanner } from '../agent/AgentContractBanner';
 import { AgentDesignatedBanner } from '../agent/AgentDesignatedBanner';
@@ -35,6 +32,7 @@ import { AgentFocusSwitchDialog } from '../agent/home/AgentFocusSwitchDialog';
 import { AgentHomeSwitchLink } from '../agent/home/AgentHomeSwitchLink';
 import { AgentProspectingHome } from '../agent/home/AgentProspectingHome';
 import { AgentTodayStrip } from '../agent/home/AgentTodayStrip';
+import { AgentActiveOrdersCarousel } from '../agent/home/AgentActiveOrdersCarousel';
 import type { AgentFocus } from '../../utils/agentFocus';
 import {
   agentHomeMode,
@@ -49,7 +47,8 @@ import { swiftRadius } from '../../theme/themeUtils';
 
 /**
  * Agent Home by focus (at most 4 blocks):
- * - Deliveries: Today strip, active orders, available orders, assistant.
+ * - Active deliveries carousel first (any mode), then:
+ * - Deliveries: Today strip, available orders, assistant.
  * - Prospecting: referral code, businesses (or a teaching empty state), assistant.
  * - Both: Today strip, then Deliveries / Businesses tabs.
  * Action items (contract, designated offers, MoMo number, payment plans) show only when needed.
@@ -80,23 +79,17 @@ const AgentDashboard: React.FC = () => {
   const showBusinessesView =
     mode === 'prospecting' || (mode === 'both' && bothTab === 'businesses');
   const { summary, loading } = useAgentEarningsSummary(mode !== 'prospecting');
-  const { orders, loading: ordersLoading } = useAgentOrders();
+  const { categorizedOrders, loading: ordersLoading, refetch: refetchOrders } = useAgentOrders();
   const schedule = businessReferralPayoutSchedule(profile?.country);
   const currency = summary?.currency || profile?.currency || schedule.currency;
 
-  const orderCountByStatus = useMemo(() => {
-    const counts: Record<string, number> = {};
-    orders
-      .filter((o) => o.current_status !== 'cancelled')
-      .forEach((o) => {
-        counts[o.current_status] = (counts[o.current_status] ?? 0) + 1;
-      });
-    return counts;
-  }, [orders]);
-
-  const ordersTotalNonCancelled = useMemo(
-    () => orders.filter((o) => o.current_status !== 'cancelled').length,
-    [orders]
+  // Active deliveries are top priority: pinned first on Home whatever the tab or focus.
+  const activeOrders = useMemo(
+    () =>
+      [...categorizedOrders.active, ...categorizedOrders.inProgress] as unknown as Array<
+        Record<string, unknown> & { id: string }
+      >,
+    [categorizedOrders]
   );
 
   const applyFocus = useCallback(
@@ -167,60 +160,14 @@ const AgentDashboard: React.FC = () => {
     );
   }
 
-  const activeOrdersCard = (
-    <Card
-      variant="outlined"
-      sx={{
-        cursor: 'pointer',
-        borderRadius: swiftRadius.card,
-        '&:hover': { bgcolor: 'action.hover' },
-      }}
-      onClick={() => navigate('/orders')}
-      data-testid="home-active-orders"
-    >
-      <CardContent>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
-          <Assignment color="primary" />
-          <Typography variant="subtitle1" fontWeight="600">
-            {t('common.orders', 'Orders')}
-          </Typography>
-        </Box>
-        {ordersLoading ? (
-          <Skeleton variant="text" width={80} height={32} />
-        ) : (
-          <Typography variant="h5" color="primary" fontWeight="bold">
-            {ordersTotalNonCancelled}
-          </Typography>
-        )}
-        {!ordersLoading && Object.keys(orderCountByStatus).length > 0 && (
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1.5 }}>
-            {Object.entries(orderCountByStatus)
-              .sort(([a], [b]) => a.localeCompare(b))
-              .map(([status, n]) => (
-                <Box
-                  key={status}
-                  sx={{
-                    bgcolor: getOrderStatusBoxColor(status),
-                    color: 'text.primary',
-                    px: 1,
-                    py: 0.5,
-                    borderRadius: 1,
-                    fontSize: '0.75rem',
-                    fontWeight: 500,
-                  }}
-                >
-                  {t(`common.orderStatus.${status}`, status)}: {n}
-                </Box>
-              ))}
-          </Box>
-        )}
-      </CardContent>
-    </Card>
-  );
-
   return (
     <>
       <Container maxWidth="lg" sx={{ py: 1.5, width: '100%' }}>
+        <AgentActiveOrdersCarousel
+          orders={activeOrders}
+          onSeeAll={() => navigate('/orders?filter=active')}
+          onActionComplete={() => void refetchOrders()}
+        />
         {/* Action items: each one renders only when the agent needs to act. */}
         <AgentContractBanner />
         {profile?.agent ? <AgentDesignatedBanner /> : null}
@@ -285,16 +232,14 @@ const AgentDashboard: React.FC = () => {
               sx={{ display: showDeliveriesView ? 'block' : 'none' }}
               data-testid={showDeliveriesView ? 'home-deliveries-tab' : 'home-deliveries-tab-hidden'}
             >
-              {ordersLoading && orders.length === 0 ? (
+              {ordersLoading && activeOrders.length === 0 ? (
                 <Card variant="outlined" sx={{ borderRadius: swiftRadius.card }} data-testid="home-deliveries-loading">
                   <CardContent>
                     <Skeleton variant="text" width="40%" height={28} />
                     <Skeleton variant="text" width="20%" height={36} />
                   </CardContent>
                 </Card>
-              ) : (
-                activeOrdersCard
-              )}
+              ) : null}
             </Box>
           ) : null}
           {(mode === 'both' || showBusinessesView) ? (

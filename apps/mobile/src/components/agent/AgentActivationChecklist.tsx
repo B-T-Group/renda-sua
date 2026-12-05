@@ -73,7 +73,7 @@ export function AgentActivationChecklist({
       } catch {
         // Keep step incomplete when the availability API fails.
       }
-      navigation.navigate('OpenOrders');
+      navigation.navigate('Orders', { screen: 'OrdersList', params: { filter: 'available' } });
     })();
   }, [navigation]);
 

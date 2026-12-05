@@ -406,7 +406,8 @@ function buildAgentItems(
           icon: 'package-variant',
           count: action.count,
           priority: action.priority,
-          onPress: () => navigation.navigate('OpenOrders' as any),
+          onPress: () =>
+            (navigation as any).navigate('Orders', { screen: 'OrdersList', params: { filter: 'available' } }),
         };
       case 'active_orders':
         return {
@@ -420,7 +421,8 @@ function buildAgentItems(
           icon: 'truck-delivery-outline',
           count: action.count,
           priority: action.priority,
-          onPress: () => navigation.navigate('Orders' as any),
+          onPress: () =>
+            (navigation as any).navigate('Orders', { screen: 'OrdersList', params: { filter: 'active' } }),
         };
       case 'payment_plan_pending':
         return {

@@ -1385,7 +1385,8 @@
     "tabs": {
       "businesses": "Businesses",
       "account": "Account",
-      "pay": "Money"
+      "pay": "Money",
+      "agentOrders": "Orders"
     }
   },
   "public": {
@@ -6372,7 +6373,9 @@
       "mapPrevOrder": "Previous order",
       "mapNextOrder": "Next order",
       "mapOrderPosition": "{{current}} of {{total}}",
-      "mapShowOnMap": "Show on map"
+      "mapShowOnMap": "Show on map",
+      "listView": "List",
+      "mapView": "Map"
     },
     "claimOrder": {
       "title": "Claim Order with Payment",
@@ -6463,6 +6466,27 @@
       "openingsTitleCount": "{{count}} store opening to apply",
       "openingsTitleCount_plural": "{{count}} store openings to apply",
       "openingsSubtitle": "New dedicated delivery spots at nearby stores — apply to join"
+    },
+    "ordersHub": {
+      "title": "Orders",
+      "seeAll": "See all",
+      "carouselLabel": "Active deliveries, swipe to see the next one",
+      "pageOf": "{{current}} of {{total}}",
+      "filterAll": "All",
+      "filterActive": "Active",
+      "filterAvailable": "Available",
+      "filterCompleted": "Completed",
+      "sectionActive": "Active",
+      "sectionAvailable": "Available to claim",
+      "noSearchMatch": "No orders match your search.",
+      "noneAvailable": "No deliveries to claim right now. Pull down to refresh.",
+      "statActive": "Active",
+      "statAvailable": "Available",
+      "statDeliveredToday": "Delivered today",
+      "statEarnedToday": "Earned today",
+      "searchPlaceholder": "Order #, business or address",
+      "emptyTitle": "No orders here yet",
+      "emptyBody": "Deliveries you claim show up here, with the ones you can claim below them."
     }
   },
   "agentOrder": {

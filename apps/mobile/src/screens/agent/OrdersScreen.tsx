@@ -6,13 +6,16 @@ import {
   Platform,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
+  TextInput,
   View,
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Text } from 'react-native-paper';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RouteProp } from '@react-navigation/native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAgentHomeFocus } from '../../contexts/AgentHomeFocusContext';
@@ -23,8 +26,6 @@ import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBot
 import { agentApi } from '../../services/agentApi';
 import type { OrdersStackParamList } from '../shared/orderDetail/types';
 import type { Order } from '../../types/agent';
-import { sortOrdersByModifiedDesc } from '../../utils/orderListSort';
-import { groupOrdersByLocation, type OrderLocationRow } from '../../utils/orderLocationGrouping';
 import { mergeOrderForDeliverySuccess } from '../../utils/mergeOrderForDeliverySuccess';
 import { CompleteDeliveryPinDialog } from '../../components/dialogs/CompleteDeliveryPinDialog';
 import { DeliveryCompleteSuccessModal } from '../../components/dialogs/DeliveryCompleteSuccessModal';
@@ -33,12 +34,23 @@ import { MarkPaidCashExceptionDialog } from '../../components/dialogs/MarkPaidCa
 import { RequestPayAtDeliveryDialog } from '../../components/dialogs/RequestPayAtDeliveryDialog';
 import { ConfirmActionDialog } from '../../components/dialogs/ConfirmActionDialog';
 import { ActionLoadingDialog } from '../../components/feedback/ActionLoadingDialog';
-import { OrderCardActive } from '../../components/agent/OrderCardCompact';
-import { OrderLocationHeader } from '../../components/agent/OrderLocationHeader';
+import { OrderCardActive, OrderCardCompact } from '../../components/agent/OrderCardCompact';
+import { OrderMapView } from '../../components/agent/OrderMapView';
+import { OrderViewToggle, type OrderViewMode } from '../../components/agent/OrderViewToggle';
+import { useAvailableOrdersPanel } from '../../hooks/useAvailableOrdersPanel';
+import { useAgentEarningsSummary } from '../../hooks/useAgentEarningsSummary';
+import { useAgentFocus } from '../../hooks/useAgentFocus';
+import { earnMoney } from '../../utils/agentHomeMode';
+import { normalizeAgentFocus } from '../../types/agentFocus';
+import {
+  buildAgentOrdersHubSections,
+  matchesAgentOrderSearch,
+  normalizeAgentOrdersFilter,
+  type AgentOrdersFilter,
+} from '../../utils/agentOrdersHub';
 import { statusToPrimaryAction } from '../../components/agent/DeliveryStatusIndicator';
 import type { ActionLoadingKind } from '../../components/feedback/actionLoadingKinds';
 import { OrdersActivityGroupedFooter } from '../../components/orders/OrdersActivityGroupedFooter';
-import { useOrdersActivityPartition } from '../../hooks/useOrdersActivityPartition';
 import { resolveAgentOrderPrimaryAction } from '../../utils/agentOrderPrimaryAction';
 import { APP_FEATURES } from '../../constants/appFeatures';
 import {
@@ -48,7 +60,15 @@ import {
 } from '../../utils/agentListLifecycleConfirm';
 
 type Nav = NativeStackNavigationProp<OrdersStackParamList, 'OrdersList'>;
-type StatusFilter = 'all' | 'active' | 'completed' | 'cancelled';
+type HubRoute = RouteProp<OrdersStackParamList, 'OrdersList'>;
+type HubSection = 'active' | 'available' | 'completed' | 'cancelled';
+type HubRow =
+  | { kind: 'section'; key: string; section: HubSection; count: number }
+  | { kind: 'active'; key: string; order: Order }
+  | { kind: 'past'; key: string; order: Order }
+  | { kind: 'banners'; key: string }
+  | { kind: 'availableEmpty'; key: string }
+  | { kind: 'available'; key: string; order: Order };
 type LifecycleActionKey = AgentListLifecycleAction;
 
 /** Determine the single primary action for a card given its status. */
@@ -81,9 +101,9 @@ function primaryActionForOrder(
   }
 }
 
-export default function OrdersScreen({ navigation }: { navigation: Nav }) {
+export default function OrdersScreen({ navigation, route }: { navigation: Nav; route: HubRoute }) {
   const { t, i18n } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const { setOrdersFocused } = useAgentHomeFocus();
   const listBottomPadding = useMainTabContentBottomPadding();
   const failLang = i18n.language?.startsWith('fr') ? 'fr' : 'en';
@@ -105,20 +125,35 @@ export default function OrdersScreen({ navigation }: { navigation: Nav }) {
     markPaidInCashException,
   } = useAgentOrders();
 
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [actionBusyOrderId, setActionBusyOrderId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<AgentOrdersFilter>(() => normalizeAgentOrdersFilter(route.params?.filter));
+  const [query, setQuery] = useState('');
+  const [viewMode, setViewMode] = useState<OrderViewMode>('list');
+  const available = useAvailableOrdersPanel();
+  const { summary, refetch: refetchSummary } = useAgentEarningsSummary(true);
+  const { focus } = useAgentFocus(true);
+  // Prospecting-only agents keep their own orders here but don't get claimable ones.
+  const showAvailable = normalizeAgentFocus(focus) !== 'commercial';
+  const requestedFilter = route.params?.filter;
 
-  // Reset filter and refresh data every time this screen comes into focus
-  // (tab press from another tab, pop back from OrderDetail, etc.).
-  // Hide the global Active Delivery banner here — the list already shows those orders.
+  const refreshAll = useCallback(async () => {
+    await Promise.all([refetch(), available.refetch(), refetchSummary()]);
+  }, [available, refetch, refetchSummary]);
+
+  // Every focus (tab press, back from detail, old Active / Available links)
+  // lands on the requested filter, or All. The Active-delivery banner is
+  // hidden here because this list already pins those orders.
   useFocusEffect(
     useCallback(() => {
       setOrdersFocused(true);
-      setStatusFilter('all');
+      setFilter(normalizeAgentOrdersFilter(requestedFilter));
+      if (requestedFilter) navigation.setParams({ filter: undefined });
       void refetch();
+      void refetchSummary();
       return () => setOrdersFocused(false);
-    }, [refetch, setOrdersFocused])
+    }, [navigation, refetch, refetchSummary, requestedFilter, setOrdersFocused])
   );
+
   const [loadingOverlayKind, setLoadingOverlayKind] = useState<ActionLoadingKind | null>(null);
   const [lifecycle, setLifecycle] = useState<{ orderId: string; key: LifecycleActionKey } | null>(null);
   const [completePinOrder, setCompletePinOrder] = useState<Order | null>(null);
@@ -147,42 +182,6 @@ export default function OrdersScreen({ navigation }: { navigation: Nav }) {
     setCompleteError(null);
     resetSharedPinState();
   }, [resetSharedPinState]);
-
-  const allOrders = useMemo(
-    () => [...categorized.active, ...categorized.completed, ...categorized.cancelled],
-    [categorized]
-  );
-
-  const displayedOrders = useMemo(() => {
-    let base: Order[] =
-      statusFilter === 'active'
-        ? categorized.active
-        : statusFilter === 'completed'
-          ? categorized.completed
-          : statusFilter === 'cancelled'
-            ? categorized.cancelled
-            : allOrders;
-    return sortOrdersByModifiedDesc(base);
-  }, [allOrders, categorized, statusFilter]);
-
-  const groupInactive = statusFilter === 'all';
-  const {
-    active: listActive,
-    completed: listCompleted,
-    cancelled: listCancelled,
-    hasInactive,
-  } = useOrdersActivityPartition(displayedOrders, groupInactive);
-
-  const filterChips = useMemo(
-    () => [
-      { id: 'all' as const, label: t('orders.filterAll', 'All'), count: allOrders.length },
-      { id: 'active' as const, label: t('agent.orders.sectionActive', 'In progress'), count: categorized.active.length },
-      { id: 'completed' as const, label: t('agent.orders.sectionCompleted', 'Delivered'), count: categorized.completed.length },
-    ] as const,
-    [allOrders.length, categorized.active.length, categorized.completed.length, t]
-  );
-
-  const locationRows = useMemo(() => groupOrdersByLocation(listActive), [listActive]);
 
   const openDetail = useCallback((orderId: string) => navigation.navigate('OrderDetail', { orderId }), [navigation]);
 
@@ -372,19 +371,73 @@ export default function OrdersScreen({ navigation }: { navigation: Nav }) {
   const showQuickActionLoadingOverlay =
     (actionBusyOrderId !== null && completePinOrder === null && failOrder === null && requestPayOrder === null && cashOrder === null);
 
-  const renderItem = useCallback(
-    ({ item: row }: { item: OrderLocationRow<Order> }) => {
-      if (row.kind === 'header') {
-        return <OrderLocationHeader name={row.name} city={row.city} count={row.count} />;
+  const sections = useMemo(
+    () =>
+      buildAgentOrdersHubSections({
+        active: categorized.active,
+        available: available.orders,
+        completed: categorized.completed,
+        cancelled: categorized.cancelled,
+        filter,
+        query,
+        showAvailable,
+      }),
+    [available.orders, categorized, filter, query, showAvailable]
+  );
+
+  const counts = {
+    active: categorized.active.length,
+    available: showAvailable ? available.orders.length : 0,
+  };
+
+  // Counts live in the stat tiles above the list, so chips stay short enough to fit.
+  const filterChips: { id: AgentOrdersFilter; label: string }[] = [
+    { id: 'all', label: t('agent.ordersHub.filterAll', 'All') },
+    { id: 'active', label: t('agent.ordersHub.filterActive', 'Active') },
+    ...(showAvailable
+      ? [{ id: 'available' as const, label: t('agent.ordersHub.filterAvailable', 'Available') }]
+      : []),
+    { id: 'completed', label: t('agent.ordersHub.filterCompleted', 'Completed') },
+  ];
+
+  const rows = useMemo(() => {
+    const out: HubRow[] = [];
+    if (sections.active.length > 0) {
+      out.push({ kind: 'section', key: 'h-active', section: 'active', count: sections.active.length });
+      sections.active.forEach((o) => out.push({ kind: 'active', key: `a-${o.id}`, order: o }));
+    }
+    if (showAvailable && (filter === 'all' || filter === 'available')) {
+      out.push({ kind: 'section', key: 'h-available', section: 'available', count: sections.available.length });
+      out.push({ kind: 'banners', key: 'banners' });
+      if (sections.available.length === 0) out.push({ kind: 'availableEmpty', key: 'available-empty' });
+      sections.available.forEach((o) => out.push({ kind: 'available', key: `v-${o.id}`, order: o }));
+    }
+    if (filter === 'completed') {
+      if (sections.completed.length > 0) {
+        out.push({ kind: 'section', key: 'h-completed', section: 'completed', count: sections.completed.length });
+        sections.completed.forEach((o) => out.push({ kind: 'past', key: `c-${o.id}`, order: o }));
       }
-      const item = row.order;
+      if (sections.cancelled.length > 0) {
+        out.push({ kind: 'section', key: 'h-cancelled', section: 'cancelled', count: sections.cancelled.length });
+        sections.cancelled.forEach((o) => out.push({ kind: 'past', key: `x-${o.id}`, order: o }));
+      }
+    }
+    return out;
+  }, [filter, sections, showAvailable]);
+
+  const nothingAtAll =
+    rows.length === 0 && (filter !== 'all' || (sections.completed.length === 0 && sections.cancelled.length === 0));
+
+  const renderActiveCard = useCallback(
+    (item: Order, prominent: boolean) => {
       const primaryActionLabel = statusToPrimaryAction(item.current_status, t) ?? t('common.details', 'Details');
       const primaryAction = getPrimaryAction(item);
       const isBusy = isAgentListLifecycleBusy(item.id, actionBusyOrderId, lifecycle?.orderId);
-
       return (
         <OrderCardActive
           order={item}
+          prominent={prominent}
+          testID={prominent ? `orders-active-card-${item.id}` : `orders-past-card-${item.id}`}
           primaryActionLabel={primaryActionLabel}
           onPrimaryAction={primaryAction ? primaryAction : () => openDetail(item.id)}
           onViewDetails={() => openDetail(item.id)}
@@ -395,71 +448,221 @@ export default function OrdersScreen({ navigation }: { navigation: Nav }) {
     [actionBusyOrderId, getPrimaryAction, lifecycle?.orderId, openDetail, t]
   );
 
-  const keyExtractor = useCallback((row: OrderLocationRow<Order>) => row.key, []);
-  const getItemType = useCallback((row: OrderLocationRow<Order>) => row.kind, []);
+  const sectionTitle = useCallback(
+    (section: HubSection) => {
+      switch (section) {
+        case 'active':
+          return t('agent.ordersHub.sectionActive', 'In progress');
+        case 'available':
+          return t('agent.ordersHub.sectionAvailable', 'Available to claim');
+        case 'completed':
+          return t('agent.orders.sectionCompleted', 'Delivered');
+        case 'cancelled':
+          return t('agent.orders.sectionCancelled', 'Cancelled');
+      }
+    },
+    [t]
+  );
+
+  const renderItem = useCallback(
+    ({ item: row }: { item: HubRow }) => {
+      switch (row.kind) {
+        case 'section':
+          return (
+            <View style={[styles.sectionRow, { paddingHorizontal: spacing.md }]} testID={`orders-section-${row.section}`}>
+              <Text variant="titleSmall" style={[styles.sectionTitle, { color: colors.text.primary }]}>
+                {sectionTitle(row.section)}
+              </Text>
+              <View style={[styles.countBadge, { backgroundColor: colors.primaryTint, borderRadius: borderRadius.full }]}>
+                <Text variant="labelSmall" style={{ color: colors.primary.main, fontWeight: '700' }}>
+                  {row.count}
+                </Text>
+              </View>
+            </View>
+          );
+        case 'active':
+          return renderActiveCard(row.order, true);
+        case 'past':
+          return renderActiveCard(row.order, false);
+        case 'banners':
+          return <View>{available.banners}</View>;
+        case 'availableEmpty':
+          return (
+            <View
+              style={[
+                styles.inlineEmpty,
+                { backgroundColor: colors.surface, borderColor: colors.divider, borderRadius: borderRadius.md, marginHorizontal: spacing.md },
+              ]}
+            >
+              <MaterialCommunityIcons name="package-variant-closed" size={28} color={colors.text.disabled} />
+              <Text variant="bodyMedium" style={[styles.inlineEmptyText, { color: colors.text.secondary }]}>
+                {query.trim()
+                  ? t('agent.ordersHub.noSearchMatch', 'No orders match your search.')
+                  : t('agent.ordersHub.noneAvailable', 'No deliveries to claim right now. Pull down to refresh.')}
+              </Text>
+            </View>
+          );
+        case 'available':
+          return (
+            <OrderCardCompact
+              order={row.order}
+              onAccept={() => available.handleAccept(row.order)}
+              onViewDetails={() => openDetail(row.order.id)}
+              isBusy={available.claimingId === row.order.id}
+              claimEnabled={available.effectiveCanClaim}
+              acceptLabel={available.effectiveCanClaim ? undefined : available.claimBlockedLabel}
+              dedicatedLocationIds={available.dedicatedLocationIds}
+            />
+          );
+      }
+    },
+    [available, borderRadius.full, borderRadius.md, colors, openDetail, query, renderActiveCard, sectionTitle, spacing.md, t]
+  );
+
+  const keyExtractor = useCallback((row: HubRow) => row.key, []);
+  const getItemType = useCallback((row: HubRow) => row.kind, []);
+  const earnedToday = summary
+    ? earnMoney(summary.todayEarnings, summary.currency, i18n.language)
+    : '—';
+
+  const statsHeader = (
+    <View style={[styles.statsGrid, { paddingHorizontal: spacing.md }]} testID="orders-stats">
+      {(
+        [
+          { id: 'active', value: String(counts.active), label: t('agent.ordersHub.statActive', 'In progress'), onPress: () => setFilter('active') },
+          ...(showAvailable
+            ? [{ id: 'available', value: String(counts.available), label: t('agent.ordersHub.statAvailable', 'To claim'), onPress: () => setFilter('available') }]
+            : []),
+          { id: 'deliveredToday', value: summary ? String(summary.todayDeliveryCount) : '—', label: t('agent.ordersHub.statDeliveredToday', 'Delivered today'), onPress: () => setFilter('completed') },
+          { id: 'earnedToday', value: earnedToday, label: t('agent.ordersHub.statEarnedToday', 'Earned today'), onPress: () => (navigation as any).getParent()?.navigate('Pay'), money: true },
+        ] as { id: string; value: string; label: string; onPress: () => void; money?: boolean }[]
+      ).map((tile) => (
+        <Pressable
+          key={tile.id}
+          testID={`orders-stat-${tile.id}`}
+          onPress={tile.onPress}
+          accessibilityRole="button"
+          accessibilityLabel={`${tile.label}: ${tile.value}`}
+          style={({ pressed }) => [
+            styles.statTile,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.divider,
+              ...swiftRadius.card,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <Text
+            variant="titleLarge"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={[styles.statValue, { color: tile.money ? colors.success.dark : colors.text.primary }]}
+          >
+            {tile.value}
+          </Text>
+          <Text variant="labelSmall" numberOfLines={1} style={{ color: colors.text.secondary }}>
+            {tile.label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+
+  const loadingFirst = (loading || available.loading) && rows.length === 0;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.pageBackground }]}>
-      {/* Header */}
       <View style={[styles.header, { paddingHorizontal: spacing.md }]}>
         <View style={styles.headerRow}>
           <Text variant="headlineSmall" style={[styles.title, { color: colors.text.primary }]}>
-            {t('agent.activeOrders', 'Active Orders')}
+            {t('agent.ordersHub.title', 'Orders')}
           </Text>
+          {showAvailable ? <OrderViewToggle mode={viewMode} onToggle={setViewMode} /> : null}
           <Pressable
-            onPress={() => void refetch()}
+            onPress={() => void refreshAll()}
             hitSlop={8}
+            accessibilityLabel={t('common.refresh', 'Refresh')}
             style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.7 : 1 }]}
           >
             <MaterialCommunityIcons name="refresh" size={22} color={colors.text.secondary} />
           </Pressable>
         </View>
 
-        {/* Filter chips */}
-        <View style={styles.chipsRow}>
-          {filterChips.map(({ id, label, count }) => {
-            const selected = statusFilter === id;
-            return (
-              <Pressable
-                key={id}
-                onPress={() => setStatusFilter(id)}
-                style={({ pressed }) => [
-                  styles.chip,
-                  {
-                    backgroundColor: selected ? colors.primary.main : colors.surface,
-                    borderColor: selected ? colors.primary.main : colors.divider,
-                    borderRadius: borderRadius.full,
-                    opacity: pressed ? 0.85 : 1,
-                  },
-                ]}
-              >
-                <Text
-                  variant="labelMedium"
-                  style={[styles.chipText, { color: selected ? colors.primary.contrast : colors.text.secondary }]}
-                >
-                  {label} {count > 0 ? `· ${count}` : ''}
-                </Text>
-              </Pressable>
-            );
-          })}
+        <View
+          style={[
+            styles.searchBar,
+            { backgroundColor: colors.surface, borderColor: colors.divider, borderRadius: borderRadius.md },
+          ]}
+        >
+          <MaterialCommunityIcons name="magnify" size={18} color={colors.text.secondary} />
+          <TextInput
+            testID="orders-search"
+            style={[styles.searchInput, { color: colors.text.primary }]}
+            placeholder={t('agent.ordersHub.searchPlaceholder', 'Order #, business or address')}
+            placeholderTextColor={colors.text.disabled}
+            value={query}
+            onChangeText={setQuery}
+            returnKeyType="search"
+            autoCorrect={false}
+          />
+          {query.length > 0 ? (
+            <Pressable onPress={() => setQuery('')} hitSlop={12} accessibilityLabel={t('common.clear', 'Clear')}>
+              <MaterialCommunityIcons name="close-circle" size={18} color={colors.text.secondary} />
+            </Pressable>
+          ) : null}
         </View>
-        {hasInactive && listActive.length > 0 ? (
-          <Text
-            variant="titleSmall"
-            style={{
-              color: colors.text.primary,
-              fontWeight: '700',
-              marginTop: spacing.sm,
-            }}
-          >
-            {t('orders.sections.activeOrders', 'Active orders')}
-          </Text>
+
+        {viewMode === 'list' ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsRow}>
+            {filterChips.map(({ id, label }) => {
+              const selected = filter === id;
+              return (
+                <Pressable
+                  key={id}
+                  testID={`orders-filter-${id}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  onPress={() => setFilter(id)}
+                  style={({ pressed }) => [
+                    styles.chip,
+                    {
+                      backgroundColor: selected ? colors.primary.main : colors.surface,
+                      borderColor: selected ? colors.primary.main : colors.divider,
+                      borderRadius: borderRadius.full,
+                      opacity: pressed ? 0.85 : 1,
+                    },
+                  ]}
+                >
+                  <Text
+                    variant="labelMedium"
+                    style={[styles.chipText, { color: selected ? colors.primary.contrast : colors.text.secondary }]}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
         ) : null}
       </View>
 
-      {/* List */}
+      {viewMode === 'map' && showAvailable ? (
+        <OrderMapView
+          orders={available.orders.filter((o) => matchesAgentOrderSearch(o, query))}
+          onAccept={available.handleAccept}
+          onViewDetails={openDetail}
+          busyOrderId={available.claimingId}
+          refreshing={available.loading}
+          onRefresh={() => void available.refetch()}
+          contentBottomPadding={listBottomPadding}
+          claimEnabled={available.effectiveCanClaim}
+          claimBlockedLabel={available.claimBlockedLabel}
+          dedicatedLocationIds={available.dedicatedLocationIds}
+        />
+      ) : (
       <FlashList
-        data={locationRows}
+        data={loadingFirst ? [] : rows}
         keyExtractor={keyExtractor}
         getItemType={getItemType}
         renderItem={renderItem}
@@ -467,45 +670,28 @@ export default function OrdersScreen({ navigation }: { navigation: Nav }) {
         contentContainerStyle={{ paddingTop: spacing.xs, paddingBottom: listBottomPadding }}
         alwaysBounceVertical={Platform.OS === 'ios'}
         showsVerticalScrollIndicator={false}
+        ListHeaderComponent={statsHeader}
+        // Rows arrive from two sources (own orders, then claimable ones); keep the list
+        // at the top instead of anchoring to whichever row rendered first.
+        maintainVisibleContentPosition={{ disabled: true }}
         ListFooterComponent={
-          groupInactive ? (
+          filter === 'all' ? (
             <OrdersActivityGroupedFooter
-              completed={listCompleted}
-              cancelled={listCancelled}
-              renderOrder={(order) => {
-                const primaryActionLabel =
-                  statusToPrimaryAction(order.current_status, t) ??
-                  t('common.details', 'Details');
-                const primaryAction = getPrimaryAction(order);
-                const isBusy = isAgentListLifecycleBusy(
-                  order.id,
-                  actionBusyOrderId,
-                  lifecycle?.orderId
-                );
-                return (
-                  <OrderCardActive
-                    order={order}
-                    primaryActionLabel={primaryActionLabel}
-                    onPrimaryAction={
-                      primaryAction ? primaryAction : () => openDetail(order.id)
-                    }
-                    onViewDetails={() => openDetail(order.id)}
-                    isBusy={isBusy}
-                  />
-                );
-              }}
+              completed={sections.completed}
+              cancelled={sections.cancelled}
+              renderOrder={(order) => renderActiveCard(order, false)}
             />
           ) : null
         }
         refreshControl={
           <RefreshControl
-            refreshing={loading}
-            onRefresh={() => void refetch()}
+            refreshing={loading && rows.length > 0}
+            onRefresh={() => void refreshAll()}
             colors={[colors.primary.main]}
           />
         }
         ListEmptyComponent={
-          loading ? (
+          loadingFirst ? (
             <View style={styles.centered}>
               <ActivityIndicator size="large" color={colors.primary.main} />
             </View>
@@ -515,28 +701,32 @@ export default function OrdersScreen({ navigation }: { navigation: Nav }) {
               <Text variant="bodyMedium" style={[styles.emptyText, { color: colors.text.secondary }]}>
                 {t('common.listLoadError', 'Unable to load orders.')}
               </Text>
-              <Pressable onPress={() => void refetch()} style={{ padding: 8 }}>
+              <Pressable onPress={() => void refreshAll()} style={{ padding: 8 }}>
                 <Text variant="labelMedium" style={{ color: colors.primary.main, fontWeight: '700' }}>
                   {t('common.retry', 'Retry')}
                 </Text>
               </Pressable>
             </View>
-          ) : hasInactive ? null : (
-            <View style={styles.emptyState}>
+          ) : nothingAtAll ? (
+            <View style={styles.emptyState} testID="orders-empty">
               <MaterialCommunityIcons name="truck-delivery-outline" size={56} color={colors.text.disabled} />
               <Text variant="titleMedium" style={[styles.emptyTitle, { color: colors.text.primary }]}>
-                {t('agent.orders.empty', 'No orders')}
+                {query.trim()
+                  ? t('agent.ordersHub.noSearchMatch', 'No orders match your search.')
+                  : t('agent.ordersHub.emptyTitle', 'No orders here yet')}
               </Text>
-              <Text variant="bodyMedium" style={[styles.emptyText, { color: colors.text.secondary }]}>
-                {statusFilter === 'all'
-                  ? t('agent.home.checkBackSoon', 'Claim orders from the Available tab')
-                  : t('orders.noMatchFilter', 'No orders for this filter')}
-              </Text>
+              {!query.trim() ? (
+                <Text variant="bodyMedium" style={[styles.emptyText, { color: colors.text.secondary }]}>
+                  {t('agent.ordersHub.emptyBody', 'Deliveries you claim show up here, with the ones you can claim below them.')}
+                </Text>
+              ) : null}
             </View>
-          )
+          ) : null
         }
       />
+      )}
 
+      {available.dialogs}
       <ConfirmActionDialog
         visible={lifecycle != null}
         title={
@@ -582,11 +772,11 @@ export default function OrdersScreen({ navigation }: { navigation: Nav }) {
 
       <FailDeliveryReasonDialog
         visible={!!failOrder}
-        order={failOrder}
+        orderNumber={failOrder?.order_number ?? ''}
         reasons={failReasons}
         selectedReasonId={failReasonId}
         notes={failNotes}
-        submitting={failSubmitting}
+        loading={failSubmitting}
         onSelectReason={setFailReasonId}
         onChangeNotes={setFailNotes}
         onDismiss={() => { if (!failSubmitting) { setFailOrder(null); setFailReasonId(''); setFailNotes(''); } }}
@@ -621,11 +811,28 @@ export default function OrdersScreen({ navigation }: { navigation: Nav }) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingTop: 16, paddingBottom: 8 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4, marginBottom: 10 },
   title: { fontWeight: '700', flex: 1 },
   iconBtn: { padding: 6 },
-  chipsRow: { flexDirection: 'row', gap: 8 },
-  chip: { paddingHorizontal: 14, paddingVertical: 7, borderWidth: 1 },
+  chipsRow: { flexDirection: 'row', gap: 6, paddingTop: 10 },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: Platform.OS === 'ios' ? 10 : 4,
+    gap: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  searchInput: { flex: 1, fontSize: 15, paddingVertical: 0 },
+  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  statTile: { flexGrow: 1, flexBasis: '45%', borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingVertical: 10, gap: 2 },
+  statValue: { fontWeight: '700' },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4, marginBottom: 8 },
+  sectionTitle: { fontWeight: '700' },
+  countBadge: { paddingHorizontal: 8, paddingVertical: 2, minWidth: 24, alignItems: 'center' },
+  inlineEmpty: { alignItems: 'center', gap: 6, padding: 20, borderWidth: StyleSheet.hairlineWidth, marginBottom: 8 },
+  inlineEmptyText: { textAlign: 'center' },
+  chip: { paddingHorizontal: 10, paddingVertical: 7, borderWidth: 1 },
   chipText: { fontWeight: '600' },
   list: { flex: 1 },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40, gap: 12 },
