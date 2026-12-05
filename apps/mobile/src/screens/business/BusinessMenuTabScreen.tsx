@@ -28,6 +28,7 @@ import { PERSONA_ACCENT } from '../../constants/personaTheme';
 import { normalizeBusinessFocus } from '../../types/businessFocus';
 import { useClientFlags } from '../../contexts/ClientFlagsContext';
 import type { BusinessAppNavScreen } from '../../navigation/types';
+import { MenuConnectedServer } from '../../components/common/MenuConnectedServer';
 import { formatAppFooterLabel } from '../../utils/appVersion';
 import { agentDisplayName, agentInitial } from '../../utils/agentProfileDisplay';
 
@@ -362,6 +363,7 @@ function BusinessMenuTabScreenBase() {
         >
           {formatAppFooterLabel('Rendasua')}
         </Text>
+        <MenuConnectedServer color={colors.text.disabled} />
       </ScrollView>
 
       <LogoutAccountSheet

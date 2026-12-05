@@ -21,6 +21,7 @@ import { UserProfileHeaderCard } from '../../components/common/UserProfileHeader
 import { AccountSettingsSection } from '../../components/auth/AccountSettingsSection';
 import { LogoutAccountSheet } from '../../components/auth/LogoutAccountSheet';
 import { useLogoutAccountSheet } from '../../hooks/useLogoutAccountSheet';
+import { MenuConnectedServer } from '../../components/common/MenuConnectedServer';
 import { formatAppFooterLabel } from '../../utils/appVersion';
 import type { AppNavScreen } from '../../navigation/AppNavigator';
 import { agentDisplayName, agentInitial } from '../../utils/agentProfileDisplay';
@@ -317,6 +318,7 @@ function MenuTabScreen() {
           <Text variant="bodySmall" style={[styles.footerText, { color: colors.text.disabled }]}>
             {formatAppFooterLabel('Rendasua Agent')}
           </Text>
+          <MenuConnectedServer color={colors.text.disabled} />
         </View>
       </ScrollView>
 

@@ -5,7 +5,6 @@ import { Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
-import { isNonProdEnv } from '../../config/envSwitch';
 import { useRuntimeEnv } from '../../hooks/useRuntimeEnv';
 import { useStore } from '../../stores/RootStore';
 import { useAgentEarnFlowCovering } from '../../utils/agentEarnFlowChrome';
@@ -13,7 +12,7 @@ import { useAgentEarnFlowCovering } from '../../utils/agentEarnFlowChrome';
 /** Space below safe area so the pill clears the agent online status bar. */
 const AGENT_STATUS_BAR_CLEARANCE = 52;
 
-/** Compact translucent pill when pointed at Development or Local API. */
+/** Compact translucent pill when pointed at the Local API. Development is listed in the menu. */
 export const NonProdEnvBanner = observer(function NonProdEnvBanner() {
   const env = useRuntimeEnv();
   const { t } = useTranslation();
@@ -22,16 +21,10 @@ export const NonProdEnvBanner = observer(function NonProdEnvBanner() {
   const { auth, persona } = useStore();
   const earnFlowCovering = useAgentEarnFlowCovering();
 
-  if (!isNonProdEnv(env) || earnFlowCovering) return null;
+  if (env !== 'local' || earnFlowCovering) return null;
 
-  const label =
-    env === 'local'
-      ? t('about.developer.bannerLocal', 'LOCAL API')
-      : t('about.developer.bannerDev', 'D');
-  const accessibilityLabel =
-    env === 'local'
-      ? t('about.developer.bannerLocalA11y', 'Local API')
-      : t('about.developer.bannerDevA11y', 'Development');
+  const label = t('about.developer.bannerLocal', 'LOCAL API');
+  const accessibilityLabel = t('about.developer.bannerLocalA11y', 'Local API');
 
   const agentChromeVisible =
     auth.isAuthenticated &&
