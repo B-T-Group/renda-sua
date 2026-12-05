@@ -284,12 +284,15 @@ export type BasicsValues = {
   dimensions: string;
 };
 
-/** Only the Basics fields, cleaned up for PATCH (never price, stock, delivery or visibility). */
+/**
+ * Only the Basics fields, cleaned up for PATCH (never price, stock, delivery or visibility).
+ * Web keeps item names in capitals, like the full item form (Samuel, 2026-12-04).
+ */
 export function basicsPayload(values: BasicsValues): Record<string, unknown> {
   const text = (v: string) => (v.trim() ? v.trim() : null);
   const weight = Number(values.weight);
   return {
-    name: values.name.trim(),
+    name: values.name.trim().toUpperCase(),
     description: values.description.trim(),
     item_sub_category_id: values.item_sub_category_id,
     brand_id: values.brand_id || null,

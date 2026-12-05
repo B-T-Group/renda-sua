@@ -129,7 +129,7 @@ describe('basicsPayload', () => {
       dimensions: '',
     });
     expect(p).toEqual({
-      name: 'Tote',
+      name: 'TOTE',
       description: 'Nice',
       item_sub_category_id: 31,
       brand_id: null,
@@ -140,5 +140,20 @@ describe('basicsPayload', () => {
       dimensions: null,
     });
     expect(Object.keys(p)).not.toContain('price');
+  });
+
+  it('saves the name in capitals like the full item form', () => {
+    const p = basicsPayload({
+      name: '  Sac cabas en wax ',
+      description: '',
+      item_sub_category_id: 31,
+      brand_id: null,
+      model: '',
+      sku: '',
+      weight: '',
+      weight_unit: 'g',
+      dimensions: '',
+    });
+    expect(p.name).toBe('SAC CABAS EN WAX');
   });
 });

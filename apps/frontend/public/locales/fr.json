@@ -2605,6 +2605,13 @@
   },
   "business": {
     "itemEdit": {
+      "deleteItem": "Supprimer l’article",
+      "collections": "Collections",
+      "refine": "Affiner avec l’IA",
+      "addOption": "Ajouter « {{name}} »",
+      "deleted": "Article supprimé",
+      "photosSaved": "Photos enregistrées",
+      "detailsSaved": "Informations enregistrées",
       "sections": {
         "photos": "Photos",
         "basics": "Informations",
@@ -4720,9 +4727,9 @@
           "inReview": "En cours d'examen · généralement sous 24 h"
         },
         "action": {
-          "aiFix": "Corriger les photos avec l'IA",
+          "aiFix": "Retoucher avec l’IA",
           "retake": "Reprendre la photo",
-          "condition": "Modifier l'état",
+          "condition": "Modifier l’état",
           "resubmit": "Soumettre à nouveau",
           "appeal": "Contester la décision",
           "editFields": "Modifier les détails",
@@ -4756,7 +4763,7 @@
           "wearRequired": "Décrivez l'usure",
           "wearTooShort": "Utilisez au moins 10 caractères",
           "wearTooLong": "Utilisez au plus 300 caractères",
-          "save": "Enregistrer l'état"
+          "save": "Enregistrer l’état"
         },
         "appeal": {
           "reason": "Pourquoi devrions-nous reconsidérer ?",
@@ -4783,7 +4790,7 @@
           "confirmNoChanges": "Soumettre à nouveau cet article sans autres modifications ?",
           "confirmTitle": "Soumettre à nouveau"
         },
-        "tokensUsed": "Jetons utilisés pour cet article : {{n}}",
+        "tokensUsed": "Jetons utilisés pour cet article : {{n}}",
         "translate": "Traduire",
         "showOriginal": "Afficher l'original",
         "cat": {

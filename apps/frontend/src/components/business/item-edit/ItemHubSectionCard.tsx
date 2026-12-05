@@ -1,3 +1,4 @@
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { Box, Button, Card, Chip, Stack, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import React from 'react';
@@ -50,7 +51,7 @@ export function ItemHubSectionCard({ icon, title, summary, badge, todo = false, 
           {icon}
         </Box>
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Stack direction="row" spacing={1} alignItems="center">
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
             <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
               {title}
             </Typography>
@@ -74,10 +75,11 @@ export function ItemHubSectionCard({ icon, title, summary, badge, todo = false, 
             onEdit();
           }}
           data-testid={`${testId}-edit`}
-          sx={{ flexShrink: 0 }}
+          sx={{ flexShrink: 0, display: { xs: 'none', sm: 'inline-flex' } }}
         >
           {t('business.itemEdit.edit', 'Edit')}
         </Button>
+        <ChevronRightIcon color="action" sx={{ display: { xs: 'block', sm: 'none' } }} />
       </Stack>
     </Card>
   );
