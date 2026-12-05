@@ -42,7 +42,8 @@ function isSoldOutIntentError(error: unknown): boolean {
     code.includes('sold_out') ||
     msg.includes('sold out') ||
     msg.includes('no longer available') ||
-    msg.includes("n'est plus disponible")
+    msg.includes("n'est plus disponible") ||
+    msg.includes("n’est plus disponible")
   );
 }
 

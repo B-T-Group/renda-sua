@@ -77,6 +77,6 @@ describe('rentalSearchWindow', () => {
     expect(formatStayWindow(until, 'en')).toContain('until 17:00');
     expect(formatStayWindow(both, 'en')).toMatch(/09:00.*17:00/);
     expect(formatStayWindow(from, 'fr')).toContain('dès');
-    expect(formatStayWindow(until, 'fr')).toContain("jusqu'à");
+    expect(formatStayWindow(until, 'fr')).toContain("jusqu’à");
   });
 });
