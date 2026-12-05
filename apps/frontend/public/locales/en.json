@@ -1,4 +1,75 @@
 {
+  "roleIntro": {
+    "skip": "Skip",
+    "next": "Next",
+    "badge": {
+      "agent": "For agents",
+      "business": "For businesses",
+      "client": "For shoppers"
+    },
+    "chips": {
+      "nearYou": "Near you",
+      "earnings": "Earnings",
+      "yourCode": "Your code",
+      "everySale": "On every sale",
+      "products": "Products",
+      "firstOrders": "First orders",
+      "sell": "Sell",
+      "rent": "Rent",
+      "export": "Export",
+      "delivery": "Delivery",
+      "pickup": "Pickup",
+      "mobileMoney": "Mobile Money",
+      "card": "Card",
+      "buy": "Buy",
+      "import": "Import"
+    },
+    "agent": {
+      "cta": "Start earning",
+      "deliver": {
+        "title": "Earn on every delivery",
+        "body": "Pick the orders near you, deliver them and keep most of the delivery fee."
+      },
+      "refer": {
+        "title": "Bring shops. Earn on their sales.",
+        "body": "Share your agent code. Get a bonus when a shop gets going, then a commission on every completed sale."
+      },
+      "grow": {
+        "title": "Help them sell more",
+        "body": "Help your shops add products and land their first orders. Their growth is your income."
+      }
+    },
+    "business": {
+      "cta": "Set up my store",
+      "channels": {
+        "title": "Sell. Rent. Export.",
+        "body": "Your products, your rentals and your exports, all in one app."
+      },
+      "fulfil": {
+        "title": "Deliver your way",
+        "body": "Delivery by our agents or pickup at your store. You choose for each location."
+      },
+      "pay": {
+        "title": "Get paid in the app",
+        "body": "Customers pay by Mobile Money or card, depending on the country. Follow every order from your phone."
+      }
+    },
+    "client": {
+      "cta": "Start shopping",
+      "discover": {
+        "title": "Buy. Rent. Import.",
+        "body": "Shop stores near you, rent what you need and order goods from abroad."
+      },
+      "receive": {
+        "title": "Delivered or picked up",
+        "body": "Get it delivered by a nearby agent, or pick it up at the store."
+      },
+      "pay": {
+        "title": "Pay right in the app",
+        "body": "Mobile Money or card, depending on your country. And your delivery isn’t done until you say so."
+      }
+    }
+  },
   "home": {
     "seo": {
       "title": "Rendasua — Own It or Rent It, Locally",

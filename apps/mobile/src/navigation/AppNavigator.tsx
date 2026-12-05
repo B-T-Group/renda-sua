@@ -7,6 +7,7 @@ import PersonaSessionGate from '../screens/shared/PersonaSessionGate';
 import SignupSuccessScreen from '../screens/shared/SignupSuccessScreen';
 import SignupCreditsScreen from '../screens/shared/SignupCreditsScreen';
 import FirstRunOnboardingScreen from '../screens/shared/onboarding/FirstRunOnboardingScreen';
+import RoleIntroScreen from '../screens/shared/roleIntro/RoleIntroScreen';
 import type { OnboardingFinishResult } from '../screens/shared/onboarding/useFirstRunOnboarding';
 import { NonProdEnvBanner } from '../components/common/NonProdEnvBanner';
 import { EnableBiometricSheet } from '../components/auth/EnableBiometricSheet';
@@ -121,6 +122,17 @@ function AppNavigatorContent() {
 
   const mainContent = (() => {
     if (auth.signupWelcomePending) {
+      // New account only: the role intro slides come first, once per role.
+      const introPersona = auth.signupWelcomePersona ?? 'client';
+      if (ftue.shouldShowRoleIntro(introPersona)) {
+        return (
+          <RoleIntroScreen
+            key={`role-intro-${introPersona}`}
+            persona={introPersona}
+            onDone={() => void ftue.markRoleIntroSeen(introPersona)}
+          />
+        );
+      }
       return <SignupSuccessScreen />;
     }
     if (auth.signupCreditsPending) {

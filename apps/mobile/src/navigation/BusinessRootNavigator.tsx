@@ -117,6 +117,7 @@ import NotificationPermissionScreen from '../screens/shared/NotificationPermissi
 import { EnrollPersonaExplainScreen } from '../screens/shared/enroll/EnrollPersonaExplainScreen';
 import { EnrollPersonaSetupScreen } from '../screens/shared/enroll/EnrollPersonaSetupScreen';
 import { EnrollPersonaSuccessScreen } from '../screens/shared/enroll/EnrollPersonaSuccessScreen';
+import { EnrollPersonaRoleIntroScreen } from '../screens/shared/enroll/EnrollPersonaRoleIntroScreen';
 
 import type { BusinessMainTabParamList, BusinessRootStackParamList } from './types';
 import { usePersonaAttentionBadge } from '../hooks/usePersonaAttentionBadge';
@@ -815,6 +816,11 @@ export function BusinessRootNavigator() {
             title: t('enrollPersona.setup.navTitle', 'Setup'),
             headerBackTitle: t('enrollPersona.navTitle', 'Add a role'),
           }}
+        />
+        <RootStack.Screen
+          name="EnrollPersonaRoleIntro"
+          component={EnrollPersonaRoleIntroScreen}
+          options={{ headerShown: false, gestureEnabled: false }}
         />
         <RootStack.Screen
           name="EnrollPersonaSuccess"

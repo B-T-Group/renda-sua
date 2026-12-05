@@ -1,0 +1,34 @@
+import en from '../../../public/locales/en.json';
+import fr from '../../../public/locales/fr.json';
+import { ROLE_INTRO_BADGE, ROLE_INTRO_CTA, ROLE_INTRO_SLIDES } from './roleIntroSlides';
+
+const personas = ['agent', 'business', 'client'] as const;
+
+function lookup(dict: unknown, key: string): unknown {
+  return key.split('.').reduce<unknown>(
+    (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
+    dict
+  );
+}
+
+describe('role intro slides (web)', () => {
+  it.each(personas)('%s has 2-3 slides, copy in EN and FR matching the code defaults', (p) => {
+    const slides = ROLE_INTRO_SLIDES[p];
+    expect(slides.length).toBeGreaterThanOrEqual(2);
+    expect(slides.length).toBeLessThanOrEqual(3);
+    for (const s of slides) {
+      expect(lookup(en, s.titleKey)).toBe(s.title);
+      expect(lookup(en, s.bodyKey)).toBe(s.body);
+      expect(typeof lookup(fr, s.titleKey)).toBe('string');
+      expect(typeof lookup(fr, s.bodyKey)).toBe('string');
+      for (const c of s.chips) {
+        expect(lookup(en, c.key)).toBe(c.label);
+        expect(typeof lookup(fr, c.key)).toBe('string');
+      }
+    }
+    for (const k of [ROLE_INTRO_CTA[p], ROLE_INTRO_BADGE[p]]) {
+      expect(lookup(en, k.key)).toBe(k.label);
+      expect(typeof lookup(fr, k.key)).toBe('string');
+    }
+  });
+});

@@ -9,6 +9,7 @@ export type EnrollPersonaParams = { targetPersona: PersonaSlug };
 export type EnrollStackParamList = {
   EnrollPersonaExplain: EnrollPersonaParams;
   EnrollPersonaSetup: EnrollPersonaParams;
+  EnrollPersonaRoleIntro: EnrollPersonaParams;
   EnrollPersonaSuccess: EnrollPersonaParams;
 };
 
@@ -322,6 +323,7 @@ export type ClientRootStackParamList = {
   NotificationPermission: undefined;
   EnrollPersonaExplain: EnrollPersonaParams;
   EnrollPersonaSetup: EnrollPersonaParams;
+  EnrollPersonaRoleIntro: EnrollPersonaParams;
   EnrollPersonaSuccess: EnrollPersonaParams;
 };
 
@@ -487,6 +489,7 @@ export type BusinessRootStackParamList = {
   NotificationPermission: undefined;
   EnrollPersonaExplain: EnrollPersonaParams;
   EnrollPersonaSetup: EnrollPersonaParams;
+  EnrollPersonaRoleIntro: EnrollPersonaParams;
   EnrollPersonaSuccess: EnrollPersonaParams;
 };
 

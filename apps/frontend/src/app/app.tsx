@@ -36,6 +36,7 @@ import LoadingPage from '../components/common/LoadingPage';
 import StickyDownloadBar from '../components/common/StickyDownloadBar';
 import IncomingOrderOverlay from '../components/incoming-order/IncomingOrderOverlay';
 import StorePickupReminderOverlay from '../components/orders/StorePickupReminderOverlay';
+import RoleIntroGate from '../components/roleIntro/RoleIntroGate';
 import SmartBatchOrders from '../components/routing/SmartBatchOrders';
 import SmartDashboard from '../components/routing/SmartDashboard';
 import SmartHome from '../components/routing/SmartHome';
@@ -1302,6 +1303,7 @@ function App() {
 
         <IncomingOrderOverlay />
         <StorePickupReminderOverlay />
+        <RoleIntroGate isAuthenticated={isAuthenticated} />
         <StickyDownloadBar />
       </Box>
       </AgentContractProvider>
