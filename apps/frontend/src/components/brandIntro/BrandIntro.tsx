@@ -1,92 +1,179 @@
 import ArrowForward from '@mui/icons-material/ArrowForward';
-import CreditCardOutlined from '@mui/icons-material/CreditCardOutlined';
+import FmdGood from '@mui/icons-material/FmdGood';
+import Key from '@mui/icons-material/Key';
+import LocalShippingOutlined from '@mui/icons-material/LocalShippingOutlined';
+import PersonAddAlt1 from '@mui/icons-material/PersonAddAlt1';
+import PhoneIphone from '@mui/icons-material/PhoneIphone';
+import Public from '@mui/icons-material/Public';
+import Restaurant from '@mui/icons-material/Restaurant';
+import ShoppingCart from '@mui/icons-material/ShoppingCart';
+import ShoppingCartOutlined from '@mui/icons-material/ShoppingCartOutlined';
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
+import Storefront from '@mui/icons-material/Storefront';
 import TwoWheeler from '@mui/icons-material/TwoWheeler';
-import { Box, Button, Typography } from '@mui/material';
+import { alpha, Box, Button, Typography, useMediaQuery, useTheme } from '@mui/material';
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import Logo from '../common/Logo';
+import rendasuaLogo from '../../assets/rendasua.svg';
 import LanguageSwitcher from '../common/LanguageSwitcher';
 import { swiftRadius } from '../../theme/themeUtils';
-import { BRAND_INTRO_SLIDES } from './brandIntroSlides';
+import {
+  BRAND_INTRO_SLIDE_COUNT,
+  BRAND_INTRO_WHO,
+  BRAND_INTRO_WHY,
+  type BrandIntroChip,
+} from './brandIntroSlides';
 
 type Props = {
   onDone: () => void;
   initialIndex?: number;
 };
 
-function SlideArt({ id }: { id: string }) {
-  if (id === 'together') {
-    return (
-      <Box sx={{ position: 'relative', height: { xs: 220, md: '100%' }, minHeight: { md: 420 } }}>
-        <Box
-          sx={{
-            position: 'absolute',
-            inset: '12px 0 0 12px',
-            borderRadius: swiftRadius.card,
-            bgcolor: 'primary.main',
-          }}
-        />
-        <Box
-          sx={{
-            position: 'relative',
-            height: '100%',
-            minHeight: { xs: 220, md: 420 },
-            borderRadius: swiftRadius.card,
-            bgcolor: 'background.paper',
-            border: '1px solid',
-            borderColor: 'divider',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            px: 3,
-          }}
-        >
-          <Logo size="large" />
-        </Box>
-      </Box>
-    );
-  }
-  const tile = {
-    width: 72,
-    height: 72,
-    borderRadius: swiftRadius.button,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  } as const;
+const ICONS: Record<string, React.ElementType> = {
+  storefront: StorefrontOutlined,
+  moped: TwoWheeler,
+  cart: ShoppingCartOutlined,
+  pickup: Storefront,
+  delivery: TwoWheeler,
+  shipping: LocalShippingOutlined,
+  eatIn: Restaurant,
+  export: Public,
+  jobs: FmdGood,
+  referrals: PersonAddAlt1,
+  shop: ShoppingCart,
+  rent: Key,
+  pay: PhoneIphone,
+};
+
+/** Phones this short (iPhone SE class) get tighter spacing so nothing scrolls. */
+const SHORT = '@media (max-height: 700px)';
+
+function IconTile({ icon, accent, size }: { icon: string; accent?: boolean; size: number }) {
+  const Icon = ICONS[icon] ?? StorefrontOutlined;
   return (
     <Box
       sx={{
-        height: { xs: 220, md: '100%' },
-        minHeight: { md: 420 },
-        borderRadius: swiftRadius.card,
-        bgcolor: 'primary.main',
+        width: size,
+        height: size,
+        flex: 'none',
+        borderRadius: swiftRadius.button,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 2,
+        bgcolor: accent ? 'accent.main' : 'primary.main',
+        color: accent ? 'accent.contrastText' : 'primary.contrastText',
       }}
     >
-      <Box sx={{ ...tile, bgcolor: 'rgba(255,255,255,0.16)', color: '#fff' }}>
-        <CreditCardOutlined sx={{ fontSize: 36 }} />
-      </Box>
-      <Box sx={{ ...tile, bgcolor: 'accent.main', color: '#7A5200' }}>
-        <TwoWheeler sx={{ fontSize: 36 }} />
-      </Box>
-      <Box sx={{ ...tile, bgcolor: 'rgba(255,255,255,0.16)', color: '#fff' }}>
-        <StorefrontOutlined sx={{ fontSize: 36 }} />
-      </Box>
+      <Icon sx={{ fontSize: Math.round(size * 0.55) }} />
     </Box>
   );
 }
 
-/** Two pre-chooser slides: who Rendasua is, then how you pay and receive. Once per device. */
+function Chip({ chip }: { chip: BrandIntroChip }) {
+  const { t } = useTranslation();
+  const Icon = ICONS[chip.icon] ?? Storefront;
+  return (
+    <Box
+      sx={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 0.75,
+        px: 1.4,
+        py: 0.8,
+        borderRadius: swiftRadius.button,
+        fontWeight: 600,
+        fontSize: 14,
+        lineHeight: 1.2,
+        bgcolor: chip.accent ? 'accent.main' : (th) => alpha(th.palette.primary.main, 0.14),
+        color: chip.accent ? 'accent.contrastText' : 'primary.dark',
+        [SHORT]: { px: 1, py: 0.5, fontSize: 12, gap: 0.5 },
+      }}
+    >
+      <Icon sx={{ fontSize: 17, [SHORT]: { fontSize: 13 } }} />
+      {t(chip.key, chip.label)}
+    </Box>
+  );
+}
+
+const cardSx = {
+  borderRadius: swiftRadius.card,
+  bgcolor: 'background.paper',
+  border: '1px solid',
+  borderColor: 'divider',
+} as const;
+
+function WhoCards() {
+  const { t } = useTranslation();
+  return (
+    <Box sx={{ display: 'grid', gap: { xs: 1.5, md: 2 }, [SHORT]: { gap: 1 } }}>
+      {BRAND_INTRO_WHO.rows.map((row) => (
+        <Box
+          key={row.id}
+          data-testid={`brand-intro-row-${row.id}`}
+          sx={{
+            ...cardSx,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 2,
+            p: { xs: 2, md: 2.5 },
+            [SHORT]: { p: 1.25, gap: 1.5 },
+          }}
+        >
+          <IconTile icon={row.icon} accent={row.accent} size={52} />
+          <Box>
+            <Typography sx={{ fontWeight: 700, fontSize: { xs: 16, md: 18 }, lineHeight: 1.3 }}>
+              {t(row.titleKey, row.title)}
+            </Typography>
+            <Typography sx={{ color: 'text.secondary', fontSize: { xs: 15, md: 16 }, lineHeight: 1.4, [SHORT]: { fontSize: 13.5 } }}>
+              {t(row.bodyKey, row.body)}
+            </Typography>
+          </Box>
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+function WhyCards() {
+  const { t } = useTranslation();
+  return (
+    <Box>
+      <Box sx={{ display: 'grid', gap: { xs: 1.5, md: 2 }, [SHORT]: { gap: 1 } }}>
+        {BRAND_INTRO_WHY.groups.map((group) => (
+          <Box
+            key={group.id}
+            data-testid={`brand-intro-group-${group.id}`}
+            sx={{ ...cardSx, p: { xs: 2, md: 2.5 }, [SHORT]: { p: 1.25 } }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, mb: 1.25, [SHORT]: { mb: 0.75 } }}>
+              <IconTile icon={group.icon} accent={group.accent} size={34} />
+              <Typography sx={{ fontWeight: 700, fontSize: { xs: 16, md: 18 } }}>
+                {t(group.titleKey, group.title)}
+              </Typography>
+            </Box>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+              {group.chips.map((chip) => (
+                <Chip key={chip.key} chip={chip} />
+              ))}
+            </Box>
+          </Box>
+        ))}
+      </Box>
+      <Typography sx={{ mt: 1.25, color: 'text.secondary', fontSize: 12.5, lineHeight: 1.35 }}>
+        {t(BRAND_INTRO_WHY.noteKey, BRAND_INTRO_WHY.note)}
+      </Typography>
+    </Box>
+  );
+}
+
+/** Two pre-chooser slides: who Rendasua is, then why us. Once per device. */
 export function BrandIntro({ onDone, initialIndex = 0 }: Props) {
   const { t } = useTranslation();
-  const [index, setIndex] = useState(Math.min(initialIndex, BRAND_INTRO_SLIDES.length - 1));
-  const slide = BRAND_INTRO_SLIDES[index];
-  const isLast = index === BRAND_INTRO_SLIDES.length - 1;
+  const theme = useTheme();
+  const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
+  const [index, setIndex] = useState(Math.min(initialIndex, BRAND_INTRO_SLIDE_COUNT - 1));
+  const isLast = index === BRAND_INTRO_SLIDE_COUNT - 1;
+  const slide = index === 0 ? BRAND_INTRO_WHO : BRAND_INTRO_WHY;
 
   const next = useCallback(() => {
     if (isLast) onDone();
@@ -97,21 +184,18 @@ export function BrandIntro({ onDone, initialIndex = 0 }: Props) {
     <Box
       data-testid="brand-intro"
       sx={{
-        minHeight: '100vh',
+        minHeight: '100dvh',
         display: 'flex',
         flexDirection: 'column',
         bgcolor: 'background.default',
         px: { xs: 2, md: 6 },
-        py: { xs: 2, md: 4 },
+        py: { xs: 1, md: 3 },
+        [SHORT]: { py: 0.5 },
       }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, minHeight: 44 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
         <LanguageSwitcher />
-        <Button
-          onClick={onDone}
-          sx={{ textTransform: 'none', fontWeight: 700 }}
-          data-testid="brand-intro-skip"
-        >
+        <Button onClick={onDone} sx={{ textTransform: 'none', fontWeight: 700 }} data-testid="brand-intro-skip">
           {t('brandIntro.skip', 'Skip')}
         </Button>
       </Box>
@@ -121,58 +205,93 @@ export function BrandIntro({ onDone, initialIndex = 0 }: Props) {
           flex: 1,
           display: 'flex',
           flexDirection: { xs: 'column', md: 'row' },
-          gap: { xs: 3, md: 8 },
-          alignItems: 'center',
-          maxWidth: 1100,
+          gap: { xs: 2, md: 10 },
+          alignItems: { xs: 'stretch', md: 'center' },
+          justifyContent: { xs: 'flex-start', md: 'center' },
+          maxWidth: 1080,
           width: '100%',
           mx: 'auto',
+          [SHORT]: { gap: 1 },
         }}
       >
-        <Box sx={{ flex: { md: '1 1 50%' }, width: '100%' }}>
-          <SlideArt id={slide.id} />
-        </Box>
-        <Box sx={{ flex: { md: '1 1 50%' }, width: '100%', maxWidth: 520 }}>
+        <Box sx={{ flex: { md: '1 1 46%' }, maxWidth: { md: 460 } }}>
+          <Box
+            component="img"
+            src={rendasuaLogo}
+            alt="Rendasua"
+            data-testid="brand-intro-logo"
+            sx={{
+              display: 'block',
+              height: { xs: 64, md: 88 },
+              width: 'auto',
+              mb: 1,
+              [SHORT]: { height: index === 1 ? 0 : 40, mb: index === 1 ? 0 : 0.5 },
+            }}
+          />
           <Typography
             component="h1"
             sx={{
               fontFamily: (theme) => theme.typography.h1.fontFamily,
               fontWeight: 700,
-              fontSize: { xs: 30, md: 42 },
-              lineHeight: 1.15,
-              letterSpacing: '-0.02em',
+              fontSize: { xs: 32, md: 52 },
+              lineHeight: 1.1,
+              letterSpacing: '-0.025em',
+              [SHORT]: { fontSize: 24 },
             }}
           >
             {t(slide.titleKey, slide.title)}
           </Typography>
-          <Typography sx={{ mt: 2, fontSize: { xs: 17, md: 19 }, lineHeight: 1.45, color: 'text.secondary' }}>
-            {t(slide.bodyKey, slide.body)}
-          </Typography>
-          <Box sx={{ display: 'flex', gap: 1, mt: 4, mb: 2 }}>
-            {BRAND_INTRO_SLIDES.map((s, i) => (
-              <Box
-                key={s.id}
-                sx={{
-                  width: i === index ? 22 : 8,
-                  height: 8,
-                  borderRadius: 4,
-                  bgcolor: i === index ? 'primary.main' : 'divider',
-                }}
-              />
-            ))}
-          </Box>
-          <Button
-            variant="contained"
-            size="large"
-            onClick={next}
-            endIcon={isLast ? undefined : <ArrowForward />}
-            sx={{ height: 54, fontSize: 17, fontWeight: 700, textTransform: 'none' }}
-            data-testid="brand-intro-next"
-          >
-            {isLast ? t('brandIntro.continue', 'Continue') : t('brandIntro.next', 'Next')}
-          </Button>
+          <Box sx={{ width: 56, height: 5, borderRadius: 3, bgcolor: 'accent.main', mt: 1.5, [SHORT]: { mt: 1 } }} />
+          {isDesktop ? (
+            <Box sx={{ mt: 6 }}>
+              <Dots index={index} />
+              <NextButton isLast={isLast} onClick={next} />
+            </Box>
+          ) : null}
+        </Box>
+
+        <Box sx={{ flex: { md: '1 1 54%' }, width: '100%', maxWidth: { md: 520 } }}>
+          {index === 0 ? <WhoCards /> : <WhyCards />}
         </Box>
       </Box>
+
+      {isDesktop ? null : (
+        <Box sx={{ pt: 1.5, pb: 1, [SHORT]: { pt: 0.5, pb: 0.5 } }}>
+          <Dots index={index} />
+          <NextButton isLast={isLast} onClick={next} />
+        </Box>
+      )}
     </Box>
+  );
+}
+
+function Dots({ index }: { index: number }) {
+  return (
+    <Box sx={{ display: 'flex', gap: 1, mb: 1.5, [SHORT]: { mb: 0.75 } }}>
+      {Array.from({ length: BRAND_INTRO_SLIDE_COUNT }).map((_, i) => (
+        <Box
+          key={i}
+          sx={{ width: i === index ? 22 : 8, height: 8, borderRadius: 4, bgcolor: i === index ? 'primary.main' : 'divider' }}
+        />
+      ))}
+    </Box>
+  );
+}
+
+function NextButton({ isLast, onClick }: { isLast: boolean; onClick: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Button
+      variant="contained"
+      size="large"
+      fullWidth
+      onClick={onClick}
+      endIcon={isLast ? undefined : <ArrowForward />}
+      sx={{ height: 54, fontSize: 17, fontWeight: 700, textTransform: 'none', maxWidth: { md: 320 }, [SHORT]: { height: 48 } }}
+      data-testid="brand-intro-next"
+    >
+      {isLast ? t('brandIntro.continue', 'Continue') : t('brandIntro.next', 'Next')}
+    </Button>
   );
 }
 

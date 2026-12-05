@@ -9051,13 +9051,32 @@
       "skip": "Skip",
       "next": "Next",
       "continue": "Continue",
-      "slide1": {
-        "title": "Buy. Sell. Rent. Deliver.",
-        "body": "Rendasua is the marketplace that brings them together in one app."
+      "audience": {
+        "business": "Businesses",
+        "agent": "Agents",
+        "shopper": "Shoppers"
       },
-      "slide2": {
-        "title": "Pay in the app. Get it your way.",
-        "body": "Mobile Money or card, depending on your country. Delivered by a local agent, or pick it up at the store."
+      "who": {
+        "title": "Your market, in one app.",
+        "business": "Bring your business online.",
+        "agent": "Take delivery jobs. Grow with referrals.",
+        "shopper": "Shop and rent online."
+      },
+      "why": {
+        "title": "Do it your way.",
+        "note": "Options vary by country or business."
+      },
+      "chips": {
+        "pickup": "Pickup",
+        "delivery": "Delivery",
+        "shipping": "Shipping",
+        "eatIn": "Eat-in",
+        "export": "Export",
+        "jobs": "Delivery jobs",
+        "referrals": "Referrals",
+        "shop": "Shop",
+        "rent": "Rent",
+        "pay": "Mobile Money or card"
       }
     },
     "onboarding": {
