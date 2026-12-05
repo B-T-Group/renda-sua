@@ -9,6 +9,7 @@ In this file I describe general rules to follow.
 ## General Rules
 
 - Do not have methods that are more that 20 lines of code
+- Load only what a screen renders, when it renders it, and back every query with an index. See `docs/engineering/data-loading.md` (rule: `data-loading.mdc`). Check it in every review.
 
 ## General Backend Rules
 
