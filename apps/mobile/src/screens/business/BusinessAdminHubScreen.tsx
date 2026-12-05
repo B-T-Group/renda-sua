@@ -18,7 +18,7 @@ type Nav = { navigate: (screen: string) => void };
  */
 export default function BusinessAdminHubScreen() {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const navigation = useNavigation<Nav>();
   const { tiles } = useBusinessAdminTiles();
   const [query, setQuery] = useState('');
@@ -49,7 +49,7 @@ export default function BusinessAdminHubScreen() {
         {
           backgroundColor: colors.surface,
           borderColor: colors.divider,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           opacity: pressed ? 0.85 : 1,
         },
       ]}

@@ -199,9 +199,9 @@ function BusinessMainTabsScreen() {
             title: t('business.orders.title', 'Orders'),
             tabBarLabel: t('business.tabs.orders', 'Orders'),
             tabBarAccessibilityLabel: t('business.tabs.orders', 'Orders'),
-            headerStyle: { backgroundColor: colors.pageBackground },
-            headerTintColor: colors.text.primary,
-            headerTitleStyle: typography.h6,
+            headerStyle: { backgroundColor: colors.primary.main },
+            headerTintColor: colors.primary.contrast,
+            headerTitleStyle: { ...typography.h2, color: colors.primary.contrast },
             headerShadowVisible: false,
             tabBarIcon: ({ color, focused }) => (
               <TabBarIconContent focused={focused} label={t('business.tabs.orders', 'Orders')}>
@@ -369,6 +369,10 @@ export function BusinessRootNavigator() {
           options={{
             title: t('business.orders.title', 'Orders'),
             headerBackTitle: t('business.tabs.dashboard', 'Dashboard'),
+            headerStyle: { backgroundColor: colors.primary.main },
+            headerTintColor: colors.primary.contrast,
+            headerTitleStyle: { ...typography.h6, color: colors.primary.contrast },
+            headerShadowVisible: false,
           }}
         />
         <RootStack.Screen

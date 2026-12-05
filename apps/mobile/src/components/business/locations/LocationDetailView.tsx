@@ -56,7 +56,7 @@ export function LocationDetailView({
   refreshControl,
 }: Props) {
   const { t, i18n } = useTranslation();
-  const { colors, borderRadius, shadows } = useTheme();
+  const { colors, borderRadius, shadows, swiftRadius } = useTheme();
   const { location, account } = overview;
   const stats = overview.stats ?? emptyLocationAggregate(location.id);
   const sells = sellsItems(focus);
@@ -67,7 +67,7 @@ export function LocationDetailView({
   const card = [
     styles.card,
     shadows.sm,
-    { backgroundColor: colors.surface, borderRadius: borderRadius.card },
+    { backgroundColor: colors.surface, ...swiftRadius.card },
   ];
   const hours = formatOperatingHoursSummary(location.operating_hours, t);
 
@@ -78,7 +78,7 @@ export function LocationDetailView({
       refreshControl={refreshControl}
     >
       {single ? (
-        <View style={[styles.single, { backgroundColor: colors.primaryTint, borderRadius: borderRadius.card }]}>
+        <View style={[styles.single, { backgroundColor: colors.primaryTint, ...swiftRadius.card }]}>
           <Text variant="titleSmall" style={{ color: colors.text.primary, fontWeight: '700' }}>
             {t('business.locations.overview.onlyTitle', 'This is your only location')}
           </Text>

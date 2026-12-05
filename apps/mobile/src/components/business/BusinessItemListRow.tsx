@@ -38,7 +38,7 @@ export function BusinessItemListRow({ item, onPressDetails, onPressEdit, onItemM
   const { t } = useTranslation();
   const { currentLanguage } = useLanguage();
   const locale = currentLanguage === 'fr' ? 'fr-FR' : 'en-US';
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
 
   const thumbUri = useMemo(() => itemThumbUrl(item), [item]);
   const locCount = useMemo(() => itemLocationCount(item), [item]);
@@ -60,7 +60,7 @@ export function BusinessItemListRow({ item, onPressDetails, onPressEdit, onItemM
       <View
         style={[
           {
-            borderRadius: borderRadius.card,
+            ...swiftRadius.card,
             overflow: 'hidden',
             borderWidth: StyleSheet.hairlineWidth,
             borderColor: colors.divider,

@@ -62,13 +62,13 @@ export function StatTile({
   color?: string;
   testID?: string;
 }) {
-  const { colors, borderRadius } = useTheme();
+  const { colors, borderRadius, swiftRadius } = useTheme();
   return (
     <View
       testID={testID}
       style={[
         styles.tile,
-        { backgroundColor: colors.surface, borderRadius: borderRadius.card, borderColor: colors.divider },
+        { backgroundColor: colors.surface, ...swiftRadius.card, borderColor: colors.divider },
       ]}
     >
       <Text variant="labelMedium" style={{ color: colors.text.secondary }} numberOfLines={2}>

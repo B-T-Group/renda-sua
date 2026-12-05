@@ -144,7 +144,7 @@ function EarnFlowShell({
 
 export default function HomeScreen() {
   const { t, i18n } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const { auth, market } = useStore();
   const navigation = useNavigation<{
@@ -806,7 +806,7 @@ export default function HomeScreen() {
               onPress={() => (navigation as any).navigate('Pay')}
               style={[
                 styles.earnedStrip,
-                { backgroundColor: colors.surface, borderColor: colors.divider, borderRadius: borderRadius.card },
+                { backgroundColor: colors.surface, borderColor: colors.divider, ...swiftRadius.card },
               ]}
             >
               <Text variant="bodyMedium" style={{ color: colors.text.secondary }}>

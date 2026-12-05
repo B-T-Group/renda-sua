@@ -39,7 +39,7 @@ export function AgentProspectingHome({
   onOpenBusinesses,
 }: Props) {
   const { t, i18n } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const { market } = useStore();
   const { country } = useUserCurrency();
   const schedule = businessReferralPayoutSchedule(
@@ -83,7 +83,7 @@ export function AgentProspectingHome({
             {
               backgroundColor: colors.surface,
               borderColor: colors.divider,
-              borderRadius: borderRadius.card,
+              ...swiftRadius.card,
               marginBottom: spacing.sm,
             },
           ]}
@@ -178,7 +178,7 @@ export function AgentProspectingHome({
               {
                 backgroundColor: colors.surface,
                 borderColor: colors.divider,
-                borderRadius: borderRadius.card,
+                ...swiftRadius.card,
               },
             ]}
           >
@@ -210,7 +210,7 @@ function BusinessRow({
   onPress: () => void;
 }) {
   const { t } = useTranslation();
-  const { colors, borderRadius } = useTheme();
+  const { colors, borderRadius, swiftRadius } = useTheme();
   const active = row.state === 'active';
   const sub =
     row.itemsMissing > 0
@@ -309,7 +309,7 @@ function ProspectEmptyState({
   money: (n: number) => string;
 }) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const sale = currency === 'XAF' ? 20000 : 50;
   const step = (n: number, key: string) => (
     <View key={key} style={styles.step}>
@@ -336,7 +336,7 @@ function ProspectEmptyState({
         backgroundColor: colors.surface,
         borderColor: colors.divider,
         borderWidth: 1,
-        borderRadius: borderRadius.card,
+        ...swiftRadius.card,
         padding: spacing.md,
         gap: spacing.sm,
       }}
@@ -413,7 +413,7 @@ function ProspectEmptyState({
 
 function ShareCodeButton({ code }: { code: string | null }) {
   const { t } = useTranslation();
-  const { borderRadius } = useTheme();
+  const { borderRadius, swiftRadius } = useTheme();
   const onPress = async () => {
     if (!code) return;
     try {

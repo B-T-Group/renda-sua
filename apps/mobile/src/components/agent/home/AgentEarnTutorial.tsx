@@ -42,7 +42,7 @@ export function AgentEarnTutorial({
   embedded = false,
 }: Props) {
   const { t, i18n } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const cards = useMemo(
     () => tracks.flatMap((track) => TRACK_CARDS[track]),
@@ -229,12 +229,12 @@ function CardPanel({
   code: string | null;
 }) {
   const { t, i18n } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const money = (n: number) => earnMoney(n, schedule.currency, i18n.language);
   const xaf = schedule.currency === 'XAF';
   const box = {
     backgroundColor: colors.surface,
-    borderRadius: borderRadius.card,
+    ...swiftRadius.card,
     padding: spacing.md,
     gap: spacing.sm,
   };

@@ -13,11 +13,14 @@ interface MerchantStatusChipProps {
   canAcceptOrders?: boolean;
   /** @deprecated Alias of canAcceptOrders; ignored for display. */
   isStorefrontVisible?: boolean;
+  /** On the blue hero: the onboarding chip turns white so it stays readable. */
+  onDark?: boolean;
 }
 
 export const MerchantStatusChip: React.FC<MerchantStatusChipProps> = ({
   lifecycleStatus,
   canAcceptOrders,
+  onDark = false,
 }) => {
   const { t } = useTranslation();
 
@@ -46,6 +49,7 @@ export const MerchantStatusChip: React.FC<MerchantStatusChipProps> = ({
       size="small"
       variant="outlined"
       label={t('business.lifecycle.onboarding', 'Onboarding')}
+      sx={onDark ? { bgcolor: 'common.white', borderColor: 'common.white' } : undefined}
     />
   );
 };

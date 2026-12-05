@@ -19,7 +19,7 @@ import { useBusinessAdminTiles } from '../../hooks/business/useBusinessAdminTile
 import { useLauncherSuppressor } from '../../components/assistant/launcher/useLauncherSuppressor';
 import { MerchantStatusChip } from '../../components/business/MerchantStatusChip';
 import { NotificationBellButton } from '../../components/common/NotificationBellButton';
-import { TintedHeaderBlock } from '../../components/common/TintedHeaderBlock';
+import { BrandHero } from '../../components/common/BrandHero';
 import { DashboardRentalRequests } from '../../components/business/DashboardRentalRequests';
 import { ActiveOrderCtaHost } from '../../components/business/ActiveOrderCtaHost';
 import { BusinessGoLiveCelebration } from '../../components/business/BusinessGoLiveCelebration';
@@ -157,7 +157,7 @@ export function BusinessDashboardView(props: Props) {
     onShareStorefront,
   } = props;
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, typography, swiftRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const tabBottomPadding = useMainTabContentBottomPadding(16);
   const navigation = useNavigation<Nav>();
@@ -478,7 +478,7 @@ export function BusinessDashboardView(props: Props) {
           testID="home-both-segment"
           style={[
             styles.segmentWrap,
-            { backgroundColor: colors.surface, borderColor: colors.divider, borderRadius: borderRadius.card },
+            { backgroundColor: colors.surface, borderColor: colors.divider, ...swiftRadius.card },
           ]}
         >
           {segment('sell', t('business.home.both.sell', 'Sell'), firstLoad ? null : needActionCount)}
@@ -542,9 +542,16 @@ export function BusinessDashboardView(props: Props) {
           />
         }
       >
-        <TintedHeaderBlock style={{ marginHorizontal: -16 }} contentStyle={{ paddingHorizontal: 16 }}>
+        <BrandHero
+          testID="business-home-hero"
+          style={{ marginHorizontal: -16, marginTop: -(insets.top + 16) }}
+          contentStyle={{ paddingHorizontal: 16, paddingTop: insets.top + 16 }}
+        >
           <View style={styles.titleRow}>
-            <Text variant="headlineSmall" style={{ color: colors.text.primary, flex: 1, minWidth: 0, fontWeight: '700' }}>
+            <Text
+              variant="headlineSmall"
+              style={[typography.h1, { color: colors.primary.contrast, flex: 1, minWidth: 0 }]}
+            >
               {t('business.tabs.dashboard', 'Home')}
             </Text>
             <View style={styles.headerActions}>
@@ -555,6 +562,7 @@ export function BusinessDashboardView(props: Props) {
                   is_storefront_visible={verificationStatus.is_storefront_visible}
                   is_verified={verificationStatus.is_verified}
                   style={styles.statusChip}
+                  onDark
                 />
               ) : null}
               {isAdmin ? (
@@ -565,21 +573,25 @@ export function BusinessDashboardView(props: Props) {
                   onPress={() => navigation.navigate('BusinessAdminHub')}
                   style={({ pressed }) => [
                     styles.adminBtn,
-                    { backgroundColor: colors.primary.main, opacity: pressed ? 0.85 : 1 },
+                    { backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1 },
                   ]}
                 >
-                  <MaterialCommunityIcons name="shield-crown" size={18} color={colors.primary.contrast} />
-                  <Text style={{ color: colors.primary.contrast, fontWeight: '700' }}>
+                  <MaterialCommunityIcons name="shield-crown" size={18} color={colors.primary.main} />
+                  <Text style={{ color: colors.primary.main, fontWeight: '700' }}>
                     {t('business.adminHub.button', 'Admin')}
                   </Text>
                 </Pressable>
               ) : null}
               {onOpenNotifications ? (
-                <NotificationBellButton unreadCount={notificationsUnreadCount} onPress={onOpenNotifications} />
+                <NotificationBellButton
+                  unreadCount={notificationsUnreadCount}
+                  onPress={onOpenNotifications}
+                  tone="onDark"
+                />
               ) : null}
             </View>
           </View>
-        </TintedHeaderBlock>
+        </BrandHero>
 
         {error ? (
           <View style={{ marginBottom: spacing.md }}>

@@ -96,7 +96,7 @@ export function PlaceOrderSummaryCard({
   hideCoupon = false,
 }: PlaceOrderSummaryCardProps) {
   const { t } = useTranslation();
-  const { colors, borderRadius, spacing } = useTheme();
+  const { colors, borderRadius, spacing, swiftRadius} = useTheme();
   const showStrikethrough = deliveryFullBefore > deliveryAmount + 0.0001;
   const [couponExpanded, setCouponExpanded] = useState(false);
 
@@ -104,7 +104,7 @@ export function PlaceOrderSummaryCard({
   const dueLater = grandTotal - dueNow;
 
   return (
-    <Card style={{ borderRadius: borderRadius.md, marginBottom: spacing.md }}>
+    <Card style={{ ...swiftRadius.card, marginBottom: spacing.md }}>
       <Card.Content>
         <View style={{ flexDirection: 'row', gap: spacing.sm, marginBottom: hideFinancialSummary ? 0 : spacing.md }}>
           {thumb ? (

@@ -28,7 +28,7 @@ type Props = {
 /** Three short cards per track, shown once after the focus choice. Skippable. */
 export function BusinessFocusTutorial({ visible, tracks, currency, onClose, initialIndex = 0 }: Props) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const cards = useMemo(() => tracks.flatMap((track) => TRACK_CARDS[track]), [tracks]);
   const [index, setIndex] = useState(initialIndex);
@@ -116,10 +116,10 @@ function exampleAmounts(currency: string | null) {
 
 function CardPanel({ card, currency }: { card: CardId; currency: string | null }) {
   const { t, i18n } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const money = (n: number) => earnMoney(n, currency, i18n.language);
   const ex = exampleAmounts(currency);
-  const box = { backgroundColor: colors.surface, borderRadius: borderRadius.card, padding: spacing.md, gap: spacing.sm };
+  const box = { backgroundColor: colors.surface, ...swiftRadius.card, padding: spacing.md, gap: spacing.sm };
   const thumb = (
     <View style={[styles.thumb, { backgroundColor: colors.primaryTint, borderRadius: 12 }]}>
       <MaterialCommunityIcons name="camera-outline" size={28} color={colors.primary.main} />

@@ -9,6 +9,8 @@ export interface NotificationBellButtonProps {
   onPress: () => void;
   /** Extra margin when placed beside other header controls. */
   style?: object;
+  /** `onDark` for the blue hero: white bell, gold when there is something unread. */
+  tone?: 'default' | 'onDark';
 }
 
 /** Header bell that opens the notification center; filled badge icon when unread > 0. */
@@ -16,6 +18,7 @@ export function NotificationBellButton({
   unreadCount = 0,
   onPress,
   style,
+  tone = 'default',
 }: NotificationBellButtonProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -39,7 +42,15 @@ export function NotificationBellButton({
       <MaterialCommunityIcons
         name={hasUnread ? 'bell-badge' : 'bell-outline'}
         size={24}
-        color={hasUnread ? colors.primary.main : colors.text.secondary}
+        color={
+          tone === 'onDark'
+            ? hasUnread
+              ? colors.accent.main
+              : colors.primary.contrast
+            : hasUnread
+              ? colors.primary.main
+              : colors.text.secondary
+        }
       />
     </Pressable>
   );

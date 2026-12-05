@@ -165,7 +165,7 @@ function InventoryCatalogCardInner({
   onLikedChange,
 }: InventoryCatalogCardProps) {
   const { t } = useTranslation();
-  const { colors, typography, borderRadius, spacing } = useTheme();
+  const { colors, typography, borderRadius, spacing, swiftRadius} = useTheme();
   const exportAvailable = item.item.export_available === true;
   const exportViewer = useExportViewer(item);
   const navigation = useContext(NavigationContext);
@@ -263,7 +263,7 @@ function InventoryCatalogCardInner({
       style={[
         styles.card,
         {
-          borderRadius: borderRadius.md,
+          ...swiftRadius.card,
           backgroundColor: colors.surface,
         },
       ]}

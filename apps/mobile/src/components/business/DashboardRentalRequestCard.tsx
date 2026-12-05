@@ -25,7 +25,7 @@ export function DashboardRentalRequestCard({
   onOpen?: (request: BusinessRentalRequestRow) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const [open, setOpen] = useState(false);
   const model = buildRequestCardModel(request, i18n.language, new Date(), t);
   const hours = request.respond_by ? respondWithinHours(request.respond_by) : 0;
@@ -39,7 +39,7 @@ export function DashboardRentalRequestCard({
           borderColor: colors.divider,
           backgroundColor: colors.surface,
           padding: spacing.sm,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
         },
       ]}
     >

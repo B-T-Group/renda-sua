@@ -35,7 +35,7 @@ export function TodoSectionLabel({ label, trailing }: { label: string; trailing?
 /** "2 of 5 done" with what is left, and a thin bar. */
 export function TodoProgressHeader({ progress, tipCount }: { progress: TodoProgress; tipCount: number }) {
   const { t } = useTranslation();
-  const { colors, borderRadius, spacing } = useTheme();
+  const { colors, borderRadius, spacing, swiftRadius } = useTheme();
   if (progress.total === 0) return null;
   const left = progress.left > 0 ? t('business.todo.progress.left', '{{count}} left', { count: progress.left }) : null;
   const tips =
@@ -57,7 +57,7 @@ export function TodoProgressHeader({ progress, tipCount }: { progress: TodoProgr
         {
           backgroundColor: colors.surface,
           borderColor: colors.divider,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           padding: spacing.md,
           marginBottom: spacing.md,
         },
@@ -83,7 +83,7 @@ export function TodoProgressHeader({ progress, tipCount }: { progress: TodoProgr
 
 /** One checklist row: icon tile, title, one line of why, a count if more than one, and a chevron. */
 export function TodoRow({ kind, title, subtitle, icon, count, priority, onPress }: ActionNeededItemProps) {
-  const { colors, borderRadius } = useTheme();
+  const { colors, borderRadius, swiftRadius } = useTheme();
   const critical = priority === 'critical';
   const tone =
     priority === 'critical'
@@ -102,7 +102,7 @@ export function TodoRow({ kind, title, subtitle, icon, count, priority, onPress 
         {
           backgroundColor: colors.surface,
           borderColor: critical ? colors.error.main : colors.divider,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           opacity: pressed ? 0.85 : 1,
         },
       ]}
@@ -133,7 +133,7 @@ export function TodoRow({ kind, title, subtitle, icon, count, priority, onPress 
 /** A tip: visibly softer than a to-do, with a tag, a close button and one action. */
 export function TodoTip({ tip }: { tip: TodoTipCard }) {
   const { t } = useTranslation();
-  const { colors, borderRadius, spacing } = useTheme();
+  const { colors, borderRadius, spacing, swiftRadius } = useTheme();
   return (
     <View
       testID={`todo-tip-${tip.id}`}
@@ -142,7 +142,7 @@ export function TodoTip({ tip }: { tip: TodoTipCard }) {
         {
           backgroundColor: colors.surfaceInput,
           borderColor: colors.divider,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           padding: spacing.md,
         },
       ]}
@@ -192,7 +192,7 @@ export function TodoTip({ tip }: { tip: TodoTipCard }) {
 
 export function TodoEmptyState({ onGoHome }: { onGoHome: () => void }) {
   const { t } = useTranslation();
-  const { colors, borderRadius } = useTheme();
+  const { colors, borderRadius, swiftRadius } = useTheme();
   return (
     <View testID="todo-empty" style={styles.empty}>
       <View style={[styles.emptyIcon, { backgroundColor: colors.successTint, borderRadius: borderRadius.icon }]}>

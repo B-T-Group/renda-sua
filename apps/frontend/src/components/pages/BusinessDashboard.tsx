@@ -64,6 +64,7 @@ import {
   BusinessTodayBlock,
 } from '../business/home/BusinessHomeBlocks';
 import SEOHead from '../seo/SEOHead';
+import { BrandHero, onDarkContainedSx, onDarkOutlinedSx } from '../common/BrandHero';
 
 /**
  * Business Home: four blocks for what the business does (sell, rent, or both),
@@ -512,14 +513,16 @@ const BusinessDashboard: React.FC = () => {
         keywords={t('seo.business-dashboard.keywords')}
       />
 
-      <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 2, flexWrap: 'wrap', rowGap: 1 }}>
-        <Typography variant="h5" fontWeight={700} sx={{ flex: 1, minWidth: 0 }} noWrap>
+      <BrandHero data-testid="business-home-hero">
+      <Stack direction="row" alignItems="center" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+        <Typography variant="h4" component="h1" sx={{ flex: 1, minWidth: 0, color: 'inherit' }} noWrap>
           {t('business.home.title')}
         </Typography>
         <MerchantStatusChip
           lifecycleStatus={verificationStatus?.lifecycle_status}
           canAcceptOrders={verificationStatus?.can_accept_orders}
           isStorefrontVisible={verificationStatus?.is_storefront_visible}
+          onDark
         />
         <Button
           variant="outlined"
@@ -527,7 +530,7 @@ const BusinessDashboard: React.FC = () => {
           startIcon={<ChecklistRtl />}
           data-testid="home-todo-link"
           onClick={goTodo}
-          sx={{ borderRadius: 5, fontWeight: 700 }}
+          sx={{ borderRadius: 5, fontWeight: 700, ...onDarkOutlinedSx }}
         >
           {t('business.todo.open')}
         </Button>
@@ -537,7 +540,7 @@ const BusinessDashboard: React.FC = () => {
           startIcon={<MoreHoriz />}
           data-testid="home-more-link"
           onClick={() => navigate('/business/dashboard/more')}
-          sx={{ borderRadius: 5, fontWeight: 700 }}
+          sx={{ borderRadius: 5, fontWeight: 700, ...onDarkOutlinedSx }}
         >
           {t('business.home.more')}
         </Button>
@@ -550,12 +553,13 @@ const BusinessDashboard: React.FC = () => {
             data-testid="home-admin-button"
             aria-label={t('business.adminHub.open')}
             onClick={() => navigate('/business/dashboard/admin')}
-            sx={{ borderRadius: 5, fontWeight: 700 }}
+            sx={{ borderRadius: 5, fontWeight: 700, ...onDarkContainedSx }}
           >
             {t('business.adminHub.button')}
           </Button>
         ) : null}
       </Stack>
+      </BrandHero>
 
       {aggregatesError ? (
         <Alert severity="error" sx={{ mb: 2 }}>

@@ -24,7 +24,7 @@ type Props = {
 /** "What does your business do?" — asked once, before the first tailored Home. */
 export function BusinessFocusChoice({ initial, saving, error, onContinue }: Props) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const insets = useSafeAreaInsets();
   // Follows the pre-selection (it can change once the catalog counts load) until the user taps.
   const [touched, setTouched] = useState<BusinessFocus | null>(null);
@@ -55,7 +55,7 @@ export function BusinessFocusChoice({ initial, saving, error, onContinue }: Prop
               style={[
                 styles.option,
                 {
-                  borderRadius: borderRadius.card,
+                  ...swiftRadius.card,
                   borderColor: selected ? colors.primary.main : colors.divider,
                   borderWidth: selected ? 2 : 1,
                   backgroundColor: selected ? colors.primaryTint : colors.surface,

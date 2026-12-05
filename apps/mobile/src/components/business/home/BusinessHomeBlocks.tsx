@@ -36,14 +36,14 @@ export function ordersNeedingAction(orders: BusinessOrder[]): BusinessOrder[] {
 }
 
 function useCard() {
-  const { colors, borderRadius, spacing } = useTheme();
+  const { colors, borderRadius, spacing, swiftRadius } = useTheme();
   return {
     colors,
     spacing,
     card: {
       backgroundColor: colors.surface,
       borderColor: colors.divider,
-      borderRadius: borderRadius.card,
+      ...swiftRadius.card,
       borderWidth: 1,
       padding: spacing.md,
       marginBottom: spacing.sm,
@@ -53,7 +53,7 @@ function useCard() {
 }
 
 function BlockIcon({ name, tone = 'primary' }: { name: string; tone?: 'primary' | 'warning' | 'muted' }) {
-  const { colors, borderRadius } = useTheme();
+  const { colors, borderRadius, swiftRadius } = useTheme();
   const bg = tone === 'warning' ? colors.warningTint : tone === 'muted' ? colors.surfaceInput : colors.primaryTint;
   const fg = tone === 'warning' ? colors.warning.main : tone === 'muted' ? colors.text.secondary : colors.primary.main;
   return (
@@ -64,7 +64,7 @@ function BlockIcon({ name, tone = 'primary' }: { name: string; tone?: 'primary' 
 }
 
 function PrimaryButton({ label, onPress, testID, light = false }: { label: string; onPress: () => void; testID?: string; light?: boolean }) {
-  const { colors, borderRadius } = useTheme();
+  const { colors, borderRadius, swiftRadius } = useTheme();
   return (
     <Pressable
       testID={testID}
@@ -166,7 +166,7 @@ function CardButton({
   outlined?: boolean;
   flex?: number;
 }) {
-  const { colors, borderRadius } = useTheme();
+  const { colors, borderRadius, swiftRadius } = useTheme();
   return (
     <Pressable
       testID={testID}
@@ -213,7 +213,7 @@ export function NeedsYouOrderCard({
   onDecline: (order: BusinessOrder) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const { colors, borderRadius, shadows } = useTheme();
+  const { colors, borderRadius, shadows, swiftRadius } = useTheme();
   const vmCtx = useOrderViewModelContext();
   const locale = i18n.language.startsWith('fr') ? 'fr-FR' : 'en-US';
   const model = useMemo(() => buildActiveOrderCardModel(order, vmCtx.t, locale), [order, vmCtx.t, locale]);
@@ -242,7 +242,7 @@ export function NeedsYouOrderCard({
           width,
           backgroundColor: colors.surface,
           borderColor: colors.divider,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
         },
       ]}
     >
@@ -521,7 +521,7 @@ export function BusinessOrdersBlock({
 /** Block 2: start a new item or rental from a photo. */
 export function BusinessAddBlock({ track, onPress }: { track: BusinessHomeTrack; onPress: () => void }) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const rent = track === 'rent';
   return (
     <Pressable
@@ -532,7 +532,7 @@ export function BusinessAddBlock({ track, onPress }: { track: BusinessHomeTrack;
         styles.row,
         {
           backgroundColor: colors.primary.main,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           padding: spacing.md,
           paddingVertical: spacing.lg,
           marginBottom: spacing.sm,
@@ -561,7 +561,7 @@ export function BusinessAddBlock({ track, onPress }: { track: BusinessHomeTrack;
 /** Block 1+2 for an empty catalog: three steps and one button. */
 export function BusinessFirstListingHero({ track, onPress }: { track: BusinessHomeTrack; onPress: () => void }) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const rent = track === 'rent';
   const steps = rent
     ? [
@@ -577,7 +577,7 @@ export function BusinessFirstListingHero({ track, onPress }: { track: BusinessHo
   return (
     <View
       testID={rent ? 'home-first-rental' : 'home-first-item'}
-      style={{ backgroundColor: colors.primary.main, borderRadius: borderRadius.card, padding: spacing.lg, marginBottom: spacing.sm, gap: spacing.md }}
+      style={{ backgroundColor: colors.primary.main, ...swiftRadius.card, padding: spacing.lg, marginBottom: spacing.sm, gap: spacing.md }}
     >
       <View style={styles.row}>
         <View style={[styles.heroIcon, { borderRadius: 14 }]}>
@@ -846,12 +846,12 @@ const styles = StyleSheet.create({
 
 /** First-load placeholder for one Home tab: the four block shapes, no flash of empty states. */
 export function BusinessHomeTabSkeleton({ testID }: { testID?: string }) {
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const box = {
     backgroundColor: colors.surface,
     borderColor: colors.divider,
     borderWidth: 1,
-    borderRadius: borderRadius.card,
+    ...swiftRadius.card,
     padding: spacing.md,
     marginBottom: spacing.sm,
   };

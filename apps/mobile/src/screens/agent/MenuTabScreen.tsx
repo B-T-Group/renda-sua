@@ -55,7 +55,7 @@ const ROOT_STACK_SCREENS: AppNavScreen[] = [
 
 function MenuTabScreen() {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const { auth } = useStore();
   const tabScrollBottomPad = useMainTabContentBottomPadding(40);
   const {
@@ -301,7 +301,7 @@ function MenuTabScreen() {
             {
               backgroundColor: colors.error.main + '0e',
               borderColor: colors.error.main + '40',
-              borderRadius: borderRadius.card,
+              ...swiftRadius.card,
               marginBottom: spacing.xl,
               opacity: pressed ? 0.85 : 1,
             },
