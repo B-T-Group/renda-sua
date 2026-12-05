@@ -40,6 +40,8 @@ export interface ActiveOrderCardModel {
   /** Pickup/delivery slot or ASAP; null when shipping / unknown. */
   slotLabel: string | null;
   totalLabel: string;
+  totalAmount: number;
+  currency: string;
   status: string;
   phase: OrderPhase;
   primaryActionId: OrderPrimaryActionId;
@@ -426,6 +428,8 @@ export function buildActiveOrderCardModel(
     fulfillmentDefault: fulfillment.defaultValue,
     slotLabel: formatOrderTimeWindowLabel(order as Order, locale),
     totalLabel: formatCurrency(pricing.total, currency, locale),
+    totalAmount: pricing.total,
+    currency,
     status,
     phase: phaseInfo.phase,
     primaryActionId: phaseInfo.primaryActionId,

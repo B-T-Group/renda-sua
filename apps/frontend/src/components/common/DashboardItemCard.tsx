@@ -66,6 +66,7 @@ import {
   selectionHasPurchasableStock,
 } from '../../types/itemVariant';
 import { resolveFoodAvailabilityStatus } from '../../utils/foodAvailability';
+import { Money } from './Money';
 
 interface DashboardItemCardProps {
   item: InventoryItem;
@@ -458,25 +459,24 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
               }}
             >
               {hasDealPrices ? (
-                <Box>
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{ textDecoration: 'line-through' }}
-                  >
-                    {formatCurrency(
-                      pricing.strikeOriginal!,
-                      inventory.item.currency
-                    )}
-                  </Typography>
-                  <Typography variant="h6" color="primary" fontWeight="bold">
-                    {formatCurrency(pricing.unit, inventory.item.currency)}
-                  </Typography>
+                <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+                  <Money amount={pricing.strikeOriginal!} currency={inventory.item.currency} size="sm" strike />
+                  <Money
+                    data-testid="dashboard-item-price"
+                    amount={pricing.unit}
+                    currency={inventory.item.currency}
+                    size="lg"
+                    color="primary.main"
+                  />
                 </Box>
               ) : (
-                <Typography variant="h6" color="primary" fontWeight="bold">
-                  {formatCurrency(pricing.unit, inventory.item.currency)}
-                </Typography>
+                <Money
+                  data-testid="dashboard-item-price"
+                  amount={pricing.unit}
+                  currency={inventory.item.currency}
+                  size="lg"
+                  color="primary.main"
+                />
               )}
             </Box>
             ) : null}

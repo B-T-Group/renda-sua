@@ -15,6 +15,7 @@ import { useImageFallback } from '../../hooks/useImageFallback';
 import type { CatalogInventoryItem } from '../../types/inventoryCatalog';
 import { catalogImageDisplayUrl } from '../../utils/catalogInventoryDisplay';
 import { catalogFromPrice } from '../../utils/buildCartLineFromCatalog';
+import { formatMoney } from '../../utils/money';
 
 export interface CatalogFeedDealsStopProps {
   items: CatalogInventoryItem[];
@@ -24,17 +25,6 @@ export interface CatalogFeedDealsStopProps {
 
 const CARD_WIDTH = 140;
 const CARD_IMAGE_HEIGHT = 120;
-
-function formatMoney(amount: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: currency || 'XAF',
-    }).format(amount);
-  } catch {
-    return `${amount} ${currency}`;
-  }
-}
 
 function dealPercent(item: CatalogInventoryItem): number {
   const hasDeal =

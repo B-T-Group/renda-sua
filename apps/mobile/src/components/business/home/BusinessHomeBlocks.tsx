@@ -5,6 +5,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { SkeletonBone } from '../../common/SkeletonBone';
+import { Money } from '../../common/Money';
 import { earnMoney } from '../../../utils/agentHomeMode';
 import type { BusinessOrder } from '../../../types/business/orders';
 import {
@@ -221,7 +222,6 @@ export function NeedsYouOrderCard({
   const status = homeOrderStatusCopy(order, '');
   const pending = order.current_status === 'pending' && !isCashReconciliationOrder(order);
   const cta = homeOrderCtaCopy(model.ctaKey, model.ctaDefault);
-  const amount = earnMoney(resolveOrderPricing(order as Order).total, order.currency || 'XAF', i18n.language);
   const chip = pending
     ? t('business.home.orders.card.waiting', 'Waiting {{duration}}', {
         duration: waitingDuration(order.created_at, i18n.language),
@@ -292,9 +292,14 @@ export function NeedsYouOrderCard({
                 .filter(Boolean)
                 .join(' · ')}
             </Text>
-            <Text variant="titleMedium" style={{ color: colors.text.primary, fontWeight: '800', marginTop: 4 }} numberOfLines={1}>
-              {amount}
-            </Text>
+            <Money
+              testID={`home-needs-total-${order.id}`}
+              amount={resolveOrderPricing(order as Order).total}
+              currency={order.currency || 'XAF'}
+              size="lg"
+              numberOfLines={1}
+              style={{ marginTop: 4 }}
+            />
           </View>
         </View>
         <View style={styles.metaRow}>

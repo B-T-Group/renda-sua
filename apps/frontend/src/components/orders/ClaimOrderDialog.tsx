@@ -33,6 +33,7 @@ import {
 } from '../../hooks/useMobilePaymentPhones';
 import ClaimingOrderOverlay from '../common/ClaimingOrderOverlay';
 import { MobilePaymentPhoneVerifyModal } from '../dialogs/MobilePaymentPhoneVerifyModal';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 interface ClaimOrderDialogProps {
   open: boolean;
@@ -100,6 +101,7 @@ const ClaimOrderDialog: React.FC<ClaimOrderDialogProps> = ({
   };
 
   const formatCurrency = (amount: number, currency: string) => {
+    if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: currency || 'USD',
