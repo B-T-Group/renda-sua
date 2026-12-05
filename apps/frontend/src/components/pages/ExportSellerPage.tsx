@@ -35,6 +35,7 @@ import { ExportSellerAvatar, ExportSellerPlace } from '../exports/ExportSellerAv
 import { useExportSellersRouteContext } from '../exports/useExportSellersRouteContext';
 import SEOHead from '../seo/SEOHead';
 import { useExportContextLabel } from './ExportSellersPage';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 const PAGE_SIZE = 24;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -46,6 +47,7 @@ const GRID_SX = {
 };
 
 const formatCurrency = (amount: number, currency = 'USD') =>
+  isFcfaCurrency(currency) ? formatMoney(amount, currency) :
   new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount);
 
 /**

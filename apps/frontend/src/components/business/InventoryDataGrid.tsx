@@ -8,6 +8,7 @@ import { DataGrid, GridColDef, GridRenderCellParams } from '@mui/x-data-grid';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Item } from '../../hooks/useItems';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 interface InventoryDataGridProps {
   items: Item[];
@@ -30,6 +31,7 @@ export default function InventoryDataGrid({
   };
 
   const formatCurrency = (amount: number, currency: string) => {
+    if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: currency || 'USD',

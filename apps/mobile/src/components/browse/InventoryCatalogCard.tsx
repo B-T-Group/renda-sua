@@ -37,17 +37,8 @@ import {
   resolveProductCardHint,
   type ProductCardHint,
 } from '../../utils/resolveProductCardHint';
-
-function formatMoney(amount: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: currency || 'XAF',
-    }).format(amount);
-  } catch {
-    return `${amount} ${currency}`;
-  }
-}
+import { MONEY_SLOT } from '../../utils/money';
+import { Money } from '../common/Money';
 
 export interface InventoryCatalogCardProps {
   item: CatalogInventoryItem;
@@ -360,30 +351,20 @@ function InventoryCatalogCardInner({
                 </Text>
               ) : (
                 <>
-                  <Text
-                    style={[
-                      typography.h5,
-                      { color: colors.primary.main, fontWeight: '700' },
-                    ]}
-                  >
-                    {hasVariantOptions
-                      ? t('public.items.card.fromPrice', 'From {{price}}', {
-                          price: formatMoney(fromPrice, currency),
-                        })
-                      : formatMoney(unitPrice, currency)}
-                  </Text>
+                  <Money
+                    testID="catalog-card-price"
+                    amount={hasVariantOptions ? fromPrice : unitPrice}
+                    currency={currency}
+                    size="lg"
+                    color={colors.primary.main}
+                    template={
+                      hasVariantOptions
+                        ? t('public.items.card.fromPrice', 'From {{price}}', { price: MONEY_SLOT })
+                        : undefined
+                    }
+                  />
                   {hasDeal ? (
-                    <Text
-                      style={[
-                        typography.body2,
-                        {
-                          color: colors.text.disabled,
-                          textDecorationLine: 'line-through',
-                        },
-                      ]}
-                    >
-                      {formatMoney(item.original_price!, currency)}
-                    </Text>
+                    <Money amount={item.original_price!} currency={currency} size="sm" strike />
                   ) : null}
                 </>
               )}

@@ -7,8 +7,10 @@ import { useTheme } from '../../contexts/ThemeContext';
 import type { AccountInfoRow, PendingWithdrawalRow } from '../../types/accountWallet';
 import { isLegacyWallet } from '../../utils/walletAccounts';
 import { PendingWithdrawalsSection } from './PendingWithdrawalsSection';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 function formatWalletBalance(amount: number, currency: string): string {
+  if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
   return new Intl.NumberFormat(undefined, {
     style: 'currency',
     currency,

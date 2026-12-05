@@ -33,6 +33,7 @@ import {
 import { earnMoney } from '../../../utils/agentHomeMode';
 import type { BusinessAttentionItem, BusinessHomeTrack } from '../../../utils/businessHomeMode';
 import { orderToPhaseInput, resolveOrderPhase, type OrderPhaseSource } from '../../../utils/orderPhase';
+import { Money } from '../../common/Money';
 
 /** BusinessOrder rows carry the phase fields; the list type just doesn't declare all of them. */
 function phaseOf(order: BusinessOrder) {
@@ -133,7 +134,6 @@ function NeedsYouOrderCard({
 }) {
   const { t, i18n } = useTranslation();
   const facts = homeOrderCardFacts(order);
-  const amount = earnMoney(order.total_amount ?? 0, order.currency || 'XAF', i18n.language);
   const waiting =
     order.current_status === 'pending' || isCashReconciliationOrder(order) || facts.dueAt == null
       ? t('business.home.orders.card.waiting', { duration: waitingDuration(order.created_at, i18n.language) })
@@ -198,9 +198,13 @@ function NeedsYouOrderCard({
                 .filter(Boolean)
                 .join(' · ')}
             </Typography>
-            <Typography variant="subtitle1" fontWeight={800} sx={{ mt: 0.25 }}>
-              {amount}
-            </Typography>
+            <Money
+              data-testid={`home-needs-total-${order.id}`}
+              amount={order.total_amount ?? 0}
+              currency={order.currency || 'XAF'}
+              size="lg"
+              sx={{ display: 'block', mt: 0.25 }}
+            />
           </Box>
         </Stack>
         <Typography
