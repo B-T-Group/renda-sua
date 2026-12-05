@@ -750,16 +750,6 @@ export function useBusinessDashboardScreen(
     }
   }, [businessId]);
 
-  const onGoLivePreviewStore = useCallback(() => {
-    onDismissGoLive();
-    onPreviewStore();
-  }, [onDismissGoLive, onPreviewStore]);
-
-  const onGoLiveAddProduct = useCallback(() => {
-    onDismissGoLive();
-    onSetupAddProduct();
-  }, [onDismissGoLive, onSetupAddProduct]);
-
   const actionsNeededPendingFocus = useMemo(
     () =>
       actionsNeededItems.some(
@@ -1300,8 +1290,6 @@ export function useBusinessDashboardScreen(
     onMobilePaymentPhoneVerified,
     goLiveOpen,
     onDismissGoLive,
-    onGoLivePreviewStore,
-    onGoLiveAddProduct,
     readinessSteps: setupMode ? [] : readinessSteps,
     merchantTip: quietHomeMode ? null : merchantTip,
     onReadinessStepPress,
