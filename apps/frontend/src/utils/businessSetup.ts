@@ -66,7 +66,7 @@ export function markGoLiveCelebrated(businessId: string): void {
   localStorage.setItem(goLiveStorageKey(businessId), '1');
 }
 
-/** True when the merchant can accept orders and has not dismissed the celebration. */
+/** True when the merchant can accept orders and has not dismissed the go-live card. */
 export function shouldShowGoLiveCelebration(
   status: BusinessVerificationStatus | null | undefined,
   businessId: string | undefined

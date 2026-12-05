@@ -90,7 +90,7 @@ jest.mock('../../hooks/useShareBusinessStore', () => ({
   useShareBusinessStore: () => mockShare,
 }));
 jest.mock('../business/MerchantStatusChip', () => ({ MerchantStatusChip: () => null }));
-jest.mock('../business/BusinessGoLiveCelebration', () => ({ BusinessGoLiveCelebration: () => null }));
+jest.mock('../business/home/BusinessGoLiveCard', () => ({ BusinessGoLiveCard: () => null }));
 jest.mock('../seo/SEOHead', () => () => null);
 
 if (!i18n.isInitialized) {

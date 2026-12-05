@@ -22,7 +22,7 @@ import { NotificationBellButton } from '../../components/common/NotificationBell
 import { BrandHero } from '../../components/common/BrandHero';
 import { DashboardRentalRequests } from '../../components/business/DashboardRentalRequests';
 import { ActiveOrderCtaHost } from '../../components/business/ActiveOrderCtaHost';
-import { BusinessGoLiveCelebration } from '../../components/business/BusinessGoLiveCelebration';
+import { BusinessGoLiveCard } from '../../components/business/home/BusinessGoLiveCard';
 import { MobilePaymentPhoneChooserSheet } from '../../components/dialogs/MobilePaymentPhoneChooserSheet';
 import { MobilePaymentPhoneVerifyModal } from '../../components/dialogs/MobilePaymentPhoneVerifyModal';
 import { BusinessFocusChoice } from '../../components/business/home/BusinessFocusChoice';
@@ -141,8 +141,6 @@ export function BusinessDashboardView(props: Props) {
     onMobilePaymentPhoneVerified,
     goLiveOpen,
     onDismissGoLive,
-    onGoLivePreviewStore,
-    onGoLiveAddProduct,
     mainInterest,
     exceptionModules,
     showReelsPerformanceCta,
@@ -621,13 +619,21 @@ export function BusinessDashboardView(props: Props) {
         ) : null}
 
         {!firstLoad ? (
-          <BusinessHomeCelebration
-            aggregates={aggregates}
-            mainInterest={mainInterest}
-            setupMode={setupMode}
-            onSetupAddProduct={props.onSetupAddProduct}
-            onShareStorefront={onShareStorefront}
-          />
+          <>
+            <BusinessGoLiveCard
+              visible={goLiveOpen && !flowCovering}
+              mainInterest={mainInterest}
+              onShare={() => void onShareStorefront()}
+              onDismiss={onDismissGoLive}
+            />
+            <BusinessHomeCelebration
+              aggregates={aggregates}
+              mainInterest={mainInterest}
+              setupMode={setupMode}
+              onSetupAddProduct={props.onSetupAddProduct}
+              onShareStorefront={onShareStorefront}
+            />
+          </>
         ) : null}
 
         {body}
@@ -715,13 +721,6 @@ export function BusinessDashboardView(props: Props) {
         initialPhone={phoneModalInitial}
         onDismiss={onDismissMobilePaymentPhoneVerify}
         onCompleted={onMobilePaymentPhoneVerified}
-      />
-      <BusinessGoLiveCelebration
-        visible={goLiveOpen && !flowCovering}
-        mainInterest={mainInterest}
-        onPreviewStore={onGoLivePreviewStore}
-        onAddProduct={onGoLiveAddProduct}
-        onDismiss={onDismissGoLive}
       />
       <ActiveOrderCtaHost
         order={activeOrderCtaOrder}
