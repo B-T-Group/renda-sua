@@ -6,7 +6,7 @@
  * Motion uses RN core Animated with `useNativeDriver: true` and animates
  * transform / opacity only (eng plan §6.1: no Reanimated / worklets here).
  * Idle bobs, squashes, sways and leans toward its gaze while the eye life cycle
- * runs; Thinking turns violet, bounces three dots and scans with its eyes.
+ * runs; Thinking deepens to brand blue, bounces three dots and scans with its eyes.
  * Reduce Motion: a still pose whose colour, accents and eyes follow the state.
  * Decorative: hidden from screen readers.
  */
@@ -109,7 +109,7 @@ function useAppActive(): boolean {
 
 /**
  * Latch: false until `on` is first true, then true for the instance's life.
- * Optional layers (violet body, dots, ticks, sparkles, ripples) mount on first
+ * Optional layers (thinking body, dots, ticks, sparkles, ripples) mount on first
  * use only, so an idle launcher does not carry invisible native SVG views.
  */
 function useLatch(on: boolean): boolean {
@@ -232,7 +232,7 @@ const Accents = memo(function Accents({ k, m, dots, ticks }: { k: number; m: Ren
                 key={`d${i}`}
                 style={[frameStyle(k, b.x, b.y, b.w, b.h), { opacity: m.dots, transform: [{ translateY: d.ty }, { scale: d.scale }] }]}
               >
-                <ThinkDot k={k} i={i} color={T.violet} />
+                <ThinkDot k={k} i={i} color={T.thinking} />
               </Animated.View>
             );
           })
@@ -295,14 +295,14 @@ const Sparkles = memo(function Sparkles({ k, size, sparkles }: { k: number; size
   );
 });
 
-const Shadow = memo(function Shadow({ k, m, violet }: { k: number; m: RendaMotionNodes; violet: boolean }) {
+const Shadow = memo(function Shadow({ k, m, thinkingTint }: { k: number; m: RendaMotionNodes; thinkingTint: boolean }) {
   const b = SHADOW_BOX;
   return (
     <Animated.View style={[frameStyle(k, b.x, b.y, b.w, b.h), { opacity: m.shadowOpacity, transform: [{ scaleX: m.shadowScale }] }]}>
       <ShadowLayer k={k} color={T.blue} />
-      {violet ? (
+      {thinkingTint ? (
         <Animated.View style={[layerStyles.fill, { opacity: m.tint }]}>
-          <ShadowLayer k={k} color={T.violet} />
+          <ShadowLayer k={k} color={T.thinking} />
         </Animated.View>
       ) : null}
     </Animated.View>
@@ -348,7 +348,7 @@ function RendaCharacterAnimated(props: RendaCharacterProps) {
   useEased(hold, state === 'idle' && eyeShape === 'open' ? 1 : 0, 160, motionCapable);
   const shots = useOneShots(state, cfg.oneShots, replayKey);
 
-  const needViolet = useLatch(cfg.tint > 0);
+  const needThinking = useLatch(cfg.tint > 0);
   const needDots = useLatch(cfg.dots);
   const needTicks = useLatch(cfg.ticks);
   const needRipples = useLatch(motionCapable && (state === 'attention' || state === 'success'));
@@ -366,12 +366,12 @@ function RendaCharacterAnimated(props: RendaCharacterProps) {
       style={[{ width: characterWidth(size), height: size }, styles.root, style]}
     >
       {needRipples ? <Ripples k={k} ripples={shots.ripples} /> : null}
-      {!staticIdle && size >= 48 ? <Shadow k={k} m={m} violet={needViolet} /> : null}
+      {!staticIdle && size >= 48 ? <Shadow k={k} m={m} thinkingTint={needThinking} /> : null}
       <Animated.View style={[layerStyles.fill, { transformOrigin: BODY_ORIGIN, transform: bodyTransform }]}>
         <BlobLayer k={k} color={T.blue} />
-        {needViolet ? (
+        {needThinking ? (
           <Animated.View style={[layerStyles.fill, { opacity: m.tint }]}>
-            <BlobLayer k={k} color={T.violet} />
+            <BlobLayer k={k} color={T.thinking} />
           </Animated.View>
         ) : null}
         <EyesLayer k={k} shape={eyeShape} eyes={eyes} hold={hold} m={m} />
