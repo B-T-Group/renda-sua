@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   FlatList,
   Image,
@@ -29,6 +29,8 @@ export interface InventoryItemDetailImageGalleryProps {
   images: InventoryGalleryImage[];
   emptyLabel: string;
   itemName: string;
+  /** Optional control laid over the bottom-left of the hero photo (e.g. Watch reel). */
+  heroOverlay?: ReactNode;
 }
 
 function useHeroIndex(length: number) {
@@ -50,6 +52,7 @@ export function InventoryItemDetailImageGallery({
   images,
   emptyLabel,
   itemName,
+  heroOverlay,
 }: InventoryItemDetailImageGalleryProps) {
   const { t } = useTranslation();
   const { colors, typography } = useTheme();
@@ -124,6 +127,7 @@ export function InventoryItemDetailImageGallery({
     return (
       <View style={[styles.noImg, { backgroundColor: colors.surface }]}>
         <Text style={[typography.body2, { color: colors.text.disabled }]}>{emptyLabel}</Text>
+        {heroOverlay ? <View style={styles.heroOverlay}>{heroOverlay}</View> : null}
       </View>
     );
   }
@@ -135,33 +139,36 @@ export function InventoryItemDetailImageGallery({
 
   return (
     <View>
-      <FlatList
-        horizontal
-        pagingEnabled
-        decelerationRate="fast"
-        data={images}
-        keyExtractor={(i) => i.id}
-        showsHorizontalScrollIndicator={false}
-        style={{ height: heroH }}
-        onMomentumScrollEnd={onHeroScroll}
-        onScrollEndDrag={onHeroScroll}
-        onScroll={(event) => {
-          scrollX.value = event.nativeEvent.contentOffset.x;
-        }}
-        scrollEventThrottle={16}
-        renderItem={({ item: img, index }) => (
-          <GalleryParallaxPage
-            uri={img.image_url}
-            index={index}
-            width={winW}
-            height={heroH}
-            scrollX={scrollX}
-            label={t('public.items.detail.viewFullImage', 'View full image')}
-            onPress={() => openLightbox(index)}
-            onLoadSize={(width, height) => rememberAspect(img.id, width, height)}
-          />
-        )}
-      />
+      <View style={{ height: heroH }}>
+        <FlatList
+          horizontal
+          pagingEnabled
+          decelerationRate="fast"
+          data={images}
+          keyExtractor={(i) => i.id}
+          showsHorizontalScrollIndicator={false}
+          style={{ height: heroH }}
+          onMomentumScrollEnd={onHeroScroll}
+          onScrollEndDrag={onHeroScroll}
+          onScroll={(event) => {
+            scrollX.value = event.nativeEvent.contentOffset.x;
+          }}
+          scrollEventThrottle={16}
+          renderItem={({ item: img, index }) => (
+            <GalleryParallaxPage
+              uri={img.image_url}
+              index={index}
+              width={winW}
+              height={heroH}
+              scrollX={scrollX}
+              label={t('public.items.detail.viewFullImage', 'View full image')}
+              onPress={() => openLightbox(index)}
+              onLoadSize={(width, height) => rememberAspect(img.id, width, height)}
+            />
+          )}
+        />
+        {heroOverlay ? <View style={styles.heroOverlay}>{heroOverlay}</View> : null}
+      </View>
       {showDots ? (
         <View style={styles.dotsRow}>
           {images.map((img, i) => (
@@ -297,6 +304,7 @@ export function InventoryItemDetailImageGallery({
 
 const styles = StyleSheet.create({
   noImg: { height: 200, alignItems: 'center', justifyContent: 'center' },
+  heroOverlay: { position: 'absolute', left: 12, bottom: 12, zIndex: 5 },
   dotsRow: {
     flexDirection: 'row',
     justifyContent: 'center',

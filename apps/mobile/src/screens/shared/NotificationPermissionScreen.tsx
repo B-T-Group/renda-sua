@@ -9,7 +9,7 @@ import { useNotificationPermission } from '@/hooks/useNotificationPermission';
 
 export default function NotificationPermissionScreen() {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius, shadows } = useTheme();
+  const { colors, spacing, borderRadius, shadows, swiftRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const {
     status,
@@ -46,7 +46,7 @@ export default function NotificationPermissionScreen() {
           shadows.sm,
           {
             backgroundColor: colors.surface,
-            borderRadius: borderRadius.card,
+            ...swiftRadius.card,
             padding: spacing.lg,
           },
         ]}

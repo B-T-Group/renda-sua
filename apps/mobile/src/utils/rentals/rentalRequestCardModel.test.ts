@@ -99,7 +99,7 @@ describe('request card money', () => {
       now,
       copy
     );
-    expect(three.receiveAmount).toBe('1\u00A0140\u00A0FCFA');
+    expect(three.receiveAmount).toBe('1,140\u00A0FCFA');
     expect(three.breakdown).toBe('3 days × 380\u00A0FCFA\u00A0/\u00A0day');
     expect(three.quantity).toBeNull();
 
@@ -109,7 +109,7 @@ describe('request card money', () => {
       now,
       copy
     );
-    expect(pair.receiveAmount).toBe('1\u00A0520\u00A0FCFA');
+    expect(pair.receiveAmount).toBe('1,520\u00A0FCFA');
     expect(pair.breakdown).toBe('2 days × 380\u00A0FCFA\u00A0/\u00A0day × 2');
     expect(pair.quantity).toBe(2);
   });
@@ -166,7 +166,7 @@ describe('deposit line', () => {
       now,
       copy
     );
-    expect(card.depositAmount).toBe('3\u00A0040\u00A0FCFA');
+    expect(card.depositAmount).toBe('3,040\u00A0FCFA');
 
     const momo = buildRequestCardModel(request({ payment_rail: 'mobile_money' }), 'en', now, copy);
     const wallet = buildRequestCardModel(

@@ -56,7 +56,7 @@ function TransferRequestCard({
   onPress: () => void;
 }) {
   const { t } = useTranslation();
-  const { colors, borderRadius } = useTheme();
+  const { colors, borderRadius, swiftRadius } = useTheme();
   const counterpart =
     tone === 'incoming'
       ? t('business.locations.transfer.fromBusiness', 'From: {{name}}', {
@@ -82,7 +82,7 @@ function TransferRequestCard({
         {
           borderColor: highlighted ? colors.primary.main : colors.divider,
           borderWidth: highlighted ? 2 : StyleSheet.hairlineWidth,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           backgroundColor: highlighted
             ? `${colors.primary.main}12`
             : colors.surface,

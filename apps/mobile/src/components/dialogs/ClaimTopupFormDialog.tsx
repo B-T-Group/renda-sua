@@ -17,6 +17,7 @@ import type {
   MobilePaymentPhoneModalMode,
   MobilePaymentPhoneSummary,
 } from '../../types/mobilePaymentPhone';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 function resolveIso4217Currency(order: Order): string {
   const raw = (order.currency ?? '').trim().toUpperCase();
@@ -83,6 +84,7 @@ export function ClaimTopupFormDialog({
     const holdAmount = order.agent_hold_amount ?? 0;
     const cur = resolveIso4217Currency(order);
     const fmt = (n: number) =>
+      isFcfaCurrency(cur) ? formatMoney(n, cur) :
       new Intl.NumberFormat(undefined, { style: 'currency', currency: cur }).format(Number.isFinite(n) ? n : 0);
     return {
       holdAmount,

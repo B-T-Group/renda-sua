@@ -24,8 +24,10 @@ import { useIncomingOrderInterrupt } from '../../hooks/useIncomingOrderInterrupt
 import CancellationReasonModal from '../dialogs/CancellationReasonModal';
 import CookedFoodConfirmOrderModal from '../business/food/CookedFoodConfirmOrderModal';
 import { MobilePaymentPhoneVerifyModal } from '../dialogs/MobilePaymentPhoneVerifyModal';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 function formatCurrency(amount = 0, currency = 'XAF'): string {
+  if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
   return new Intl.NumberFormat(undefined, {
     style: 'currency',
     currency,

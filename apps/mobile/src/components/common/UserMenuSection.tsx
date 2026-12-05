@@ -15,7 +15,7 @@ export interface UserMenuSectionProps {
  * consistent background, border, shadow, and radius treatment.
  */
 export function UserMenuSection({ title, children }: UserMenuSectionProps) {
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
 
   return (
     <View style={[styles.wrapper, { marginBottom: spacing.lg }]}>
@@ -37,7 +37,7 @@ export function UserMenuSection({ title, children }: UserMenuSectionProps) {
           {
             backgroundColor: colors.surface,
             borderColor: colors.divider,
-            borderRadius: borderRadius.card,
+            ...swiftRadius.card,
             overflow: 'hidden',
           },
         ]}

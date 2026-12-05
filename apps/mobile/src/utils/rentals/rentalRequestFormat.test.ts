@@ -58,7 +58,7 @@ describe('formatRequestAmount', () => {
   it('puts the amount before FCFA in English and French', () => {
     expect(formatRequestAmount(760, 'XAF', 'en')).toBe(joined('760 FCFA'));
     expect(formatRequestAmount(380, 'FCFA', 'fr')).toBe(joined('380 FCFA'));
-    expect(formatRequestAmount(1140, 'XAF', 'en')).toBe(joined('1 140 FCFA'));
+    expect(formatRequestAmount(1140, 'XAF', 'en')).toBe(joined('1,140 FCFA'));
     expect(formatRequestAmount(1140, 'XAF', 'fr')).toBe(joined('1 140 FCFA'));
   });
 
@@ -75,15 +75,15 @@ describe('formatRequestAmount', () => {
 
   it('keeps a minus and a zero, and treats a fr-CM tag as French', () => {
     expect(formatRequestAmount(0, 'XAF', 'en')).toBe(joined('0 FCFA'));
-    expect(formatRequestAmount(-2500, 'XAF', 'en')).toBe(joined('-2 500 FCFA'));
+    expect(formatRequestAmount(-2500, 'XAF', 'en')).toBe(joined('-2,500 FCFA'));
     expect(formatRequestAmount(-2500, 'xaf', 'fr-CM')).toBe(joined('-2 500 FCFA'));
   });
 
   it('groups XAF and XOF with a non-breaking space and an FCFA suffix, and leaves USD alone', () => {
-    expect(formatRequestAmount(45000, 'XAF', 'en')).toBe(joined('45 000 FCFA'));
-    expect(formatRequestAmount(45000.4, 'XAF', 'en')).toBe(joined('45 000 FCFA'));
+    expect(formatRequestAmount(45000, 'XAF', 'en')).toBe(joined('45,000 FCFA'));
+    expect(formatRequestAmount(45000.4, 'XAF', 'en')).toBe(joined('45,000 FCFA'));
     expect(formatRequestAmount(45000.5, 'xaf', 'fr')).toBe(joined('45 001 FCFA'));
-    expect(formatRequestAmount(1000000, 'FCFA', 'en')).toBe(joined('1 000 000 FCFA'));
+    expect(formatRequestAmount(1000000, 'FCFA', 'en')).toBe(joined('1,000,000 FCFA'));
     expect(formatRequestAmount(55000, 'XOF', 'fr')).toBe(joined('55 000 FCFA'));
     expect(formatRequestAmount(260, 'USD', 'en')).not.toMatch(/FCFA/);
     expect(formatRequestAmount(260, 'USD', 'fr')).not.toMatch(/FCFA/);

@@ -77,6 +77,55 @@ describe('GeoScopeService.requireAny', () => {
     expect(getUser).not.toHaveBeenCalled();
     expect(getScope).toHaveBeenCalledWith('admin-1', 'platform.users.read');
   });
+
+  it('scopeForUser does not look up a missing user id', async () => {
+    const { service, getScope } = harness();
+    await expect(service.scopeForUser(null, ['platform.users.read'])).resolves.toBeNull();
+    await expect(
+      service.scopeForUser(undefined, ['platform.users.read'])
+    ).resolves.toBeNull();
+    await expect(service.scopeForUser('', ['platform.users.read'])).resolves.toBeNull();
+    expect(getScope).not.toHaveBeenCalled();
+  });
+});
+
+describe('GeoScopeService.usersWhere', () => {
+  it('filters users by persona addresses and users.country', async () => {
+    const { service } = harness();
+    const where = await service.usersWhere({
+      all: false,
+      countries: ['CM'],
+      states: [],
+    });
+    const encoded = JSON.stringify(where);
+    expect(encoded).toContain('"country":{"_in":["CM"]}');
+    expect(encoded).toContain('client_addresses');
+    expect(encoded).toContain('agent_addresses');
+    expect(encoded).toContain('business_addresses');
+    expect(encoded).toContain('business_locations');
+    expect(encoded).not.toContain('"user":');
+  });
+
+  it('does not widen a state grant through users.country', async () => {
+    const { service } = harness();
+    const where = await service.usersWhere(CM_STATE);
+    const encoded = JSON.stringify(where);
+    expect(encoded).toContain('"state_key":{"_in":["littoral"]}');
+    expect(encoded).not.toContain('"country":{"_in"');
+    expect(encoded).not.toContain('"user":');
+  });
+
+  it('returns no filter for a global scope and fails closed for an empty one', async () => {
+    const { service } = harness();
+    await expect(service.usersWhere({ all: true })).resolves.toBeNull();
+    const empty = await service.usersWhere({
+      all: false,
+      countries: [],
+      states: [],
+    });
+    expect(JSON.stringify(empty)).toContain('"_is_null":true');
+    expect(empty).not.toBeNull();
+  });
 });
 
 describe('GeoScopeService order and party checks', () => {

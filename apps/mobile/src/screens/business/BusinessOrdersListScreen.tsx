@@ -20,7 +20,9 @@ import { OrdersActivityGroupedFooter } from '@/components/orders/OrdersActivityG
 import { useOrdersActivityPartition } from '@/hooks/useOrdersActivityPartition';
 import { useMainTabContentBottomPadding } from '@/hooks/useMainTabContentBottomPadding';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { BusinessOrder } from '@/types/business/orders';
+import { BrandHero } from '@/components/common/BrandHero';
+import type { BusinessOrder, BusinessOrderFilters } from '@/types/business/orders';
+import { orderFiltersForLocation } from '@/utils/businessLocationStats';
 import { businessOrderItemTitle } from '@/utils/businessOrderListDisplay';
 import {
   BUSINESS_ORDER_QUEUE_FILTERS,
@@ -33,12 +35,23 @@ import {
 export type BusinessOrdersListViewProps = {
   cashMode?: boolean;
   onOpenOrder: (orderId: string) => void;
+  /** Only show orders placed at this business location (Locations tab). */
+  locationId?: string;
+  locationName?: string;
+  /** Drop the location filter and show every location again. */
+  onClearLocation?: () => void;
+  /** Business owner Orders: search and queue chips sit on the blue Sillage hero. */
+  hero?: boolean;
 };
 
 /** Shared orders list UI for owner business and location delegates. */
 export function BusinessOrdersListView({
   cashMode = false,
   onOpenOrder,
+  locationId,
+  locationName,
+  onClearLocation,
+  hero = false,
 }: BusinessOrdersListViewProps) {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
@@ -49,11 +62,15 @@ export function BusinessOrdersListView({
     route.name === 'BusinessOrders'
       ? tabListBottomPadding
       : 24 + insets.bottom;
-  const initialFilters = useMemo(
+  const baseFilters = useMemo(
     () =>
-      cashMode ? { reconciliation_status: 'pending_manual_reconciliation' } : undefined,
-    [cashMode]
+      orderFiltersForLocation(
+        locationId,
+        cashMode ? { reconciliation_status: 'pending_manual_reconciliation' } : undefined
+      ),
+    [cashMode, locationId]
   );
+  const initialFilters = baseFilters as BusinessOrderFilters | undefined;
   const { orders, loading, error, applyFilters, refresh } = useBusinessOrdersList(initialFilters);
   const [search, setSearch] = useState('');
   const [queueFilter, setQueueFilter] = useState<BusinessOrderQueue>('all');
@@ -65,11 +82,19 @@ export function BusinessOrdersListView({
     }
   }, [queueParam]);
 
+  // The tab stays mounted, so a new or cleared location must reload the list.
+  // applyFilters changes whenever the filters do, so it is read through a ref
+  // to keep this effect from re-running on its own result.
+  const applyFiltersRef = React.useRef(applyFilters);
+  applyFiltersRef.current = applyFilters;
+  const lastLocationRef = React.useRef<string | undefined>(locationId);
   useEffect(() => {
-    if (cashMode) {
-      applyFilters({ reconciliation_status: 'pending_manual_reconciliation' });
+    const changed = lastLocationRef.current !== locationId;
+    lastLocationRef.current = locationId;
+    if (cashMode || changed) {
+      applyFiltersRef.current({ ...(baseFilters ?? {}) });
     }
-  }, [cashMode, applyFilters]);
+  }, [cashMode, locationId, baseFilters]);
 
   const filtered = useMemo(() => {
     const queuedOrders = cashMode
@@ -107,13 +132,11 @@ export function BusinessOrdersListView({
       setSearch(text);
       if (text.trim()) {
         applyFilters({ ...initialFilters, search: text.trim() });
-      } else if (cashMode) {
-        applyFilters({ reconciliation_status: 'pending_manual_reconciliation' });
       } else {
-        applyFilters({});
+        applyFilters({ ...(baseFilters ?? {}) });
       }
     },
-    [applyFilters, cashMode, initialFilters]
+    [applyFilters, baseFilters, initialFilters]
   );
 
   const handleMutated = useCallback(() => {
@@ -131,15 +154,33 @@ export function BusinessOrdersListView({
     [onOpenOrder, handleMutated]
   );
 
-  return (
-    <View style={[styles.container, { backgroundColor: colors.pageBackground }]}>
-      {cashMode ? (
-        <Banner visible icon="cash">
-          {t(
-            'business.orders.cashBanner',
-            'Orders needing cash exception reconciliation'
-          )}
-        </Banner>
+  const filterControls = (
+    <>
+      {locationId && onClearLocation ? (
+        <View
+          testID="orders-location-filter"
+          style={[styles.locationFilter, { backgroundColor: colors.primaryTint }]}
+        >
+          <Text
+            variant="labelLarge"
+            style={{ color: colors.primary.main, flexShrink: 1 }}
+            numberOfLines={1}
+          >
+            {t('business.orders.locationFilter', 'Showing {{name}}', {
+              name: locationName ?? t('business.orders.thisLocation', 'this location'),
+            })}
+          </Text>
+          <Pressable
+            testID="orders-location-filter-clear"
+            accessibilityRole="button"
+            onPress={onClearLocation}
+            hitSlop={8}
+          >
+            <Text variant="labelLarge" style={{ color: colors.primary.main, fontWeight: '700' }}>
+              {t('business.orders.allLocations', 'All locations')}
+            </Text>
+          </Pressable>
+        </View>
       ) : null}
       <SearchInput
         placeholder={t('business.orders.search', 'Search orders')}
@@ -181,15 +222,31 @@ export function BusinessOrdersListView({
                 style={[
                   styles.queueChip,
                   {
-                    borderColor: selected ? colors.primary.main : colors.divider,
-                    backgroundColor: selected ? colors.primaryTint : colors.surface,
+                    borderColor: selected
+                      ? hero
+                        ? colors.accent.main
+                        : colors.primary.main
+                      : hero
+                        ? colors.surface
+                        : colors.divider,
+                    backgroundColor: selected
+                      ? hero
+                        ? colors.accent.main
+                        : colors.primaryTint
+                      : colors.surface,
                   },
                 ]}
               >
                 <Text
                   style={[
                     styles.queueChipLabel,
-                    { color: selected ? colors.primary.main : colors.text.primary },
+                    {
+                      color: selected
+                        ? hero
+                          ? colors.accent.ink
+                          : colors.primary.main
+                        : colors.text.primary,
+                    },
                   ]}
                 >
                   {t(`orders.queue.${filter}`, defaults[filter])}
@@ -199,6 +256,26 @@ export function BusinessOrdersListView({
           })}
         </ScrollView>
       ) : null}
+    </>
+  );
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.pageBackground }]}>
+      {cashMode ? (
+        <Banner visible icon="cash">
+          {t(
+            'business.orders.cashBanner',
+            'Orders needing cash exception reconciliation'
+          )}
+        </Banner>
+      ) : null}
+      {hero ? (
+        <BrandHero testID="business-orders-hero" style={{ marginBottom: spacing.xs }}>
+          {filterControls}
+        </BrandHero>
+      ) : (
+        filterControls
+      )}
       {error ? (
         <Text style={{ color: colors.error.main, padding: 16 }}>{error}</Text>
       ) : null}
@@ -260,6 +337,8 @@ export function BusinessOrdersListView({
 
 type OrdersRouteParams = {
   cashReconciliation?: boolean;
+  locationId?: string;
+  locationName?: string;
 };
 
 export default function BusinessOrdersListScreen() {
@@ -270,7 +349,16 @@ export default function BusinessOrdersListScreen() {
   const cashMode = params.cashReconciliation === true;
   return (
     <BusinessOrdersListView
+      hero
       cashMode={cashMode}
+      locationId={params.locationId}
+      locationName={params.locationName}
+      onClearLocation={() =>
+        (navigation as unknown as { setParams: (p: OrdersRouteParams) => void }).setParams({
+          locationId: undefined,
+          locationName: undefined,
+        })
+      }
       onOpenOrder={(orderId) =>
         navigation.navigate('BusinessOrderDetail', { orderId })
       }
@@ -281,6 +369,17 @@ export default function BusinessOrdersListScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   search: { margin: 12 },
+  locationFilter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    marginHorizontal: 12,
+    marginTop: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+  },
   queueFiltersScroll: { flexGrow: 0, flexShrink: 0 },
   queueFilters: { alignItems: 'center' },
   queueChip: {

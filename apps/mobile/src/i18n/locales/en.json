@@ -1,4 +1,96 @@
 {
+  "roleIntro": {
+    "skip": "Skip",
+    "next": "Next",
+    "badge": {
+      "rent": "For renting out",
+      "agent": "For agents",
+      "business": "For businesses",
+      "client": "For shoppers"
+    },
+    "chips": {
+      "nearYou": "Near you",
+      "earnings": "Earnings",
+      "yourCode": "Your code",
+      "everySale": "On every sale",
+      "products": "Products",
+      "firstOrders": "First orders",
+      "sell": "Sell",
+      "rent": "Rent",
+      "export": "Export",
+      "delivery": "Delivery",
+      "pickup": "Pickup",
+      "mobileMoney": "Mobile Money",
+      "card": "Card",
+      "buy": "Buy",
+      "import": "Import",
+      "photos": "Photos",
+      "yourPrice": "Your price",
+      "request": "Request",
+      "youAccept": "You accept",
+      "return": "Return"
+    },
+    "rent": {
+      "cta": "Start renting out",
+      "list": {
+        "title": "Rent out what you own",
+        "body": "List an item with photos and your price. Renters find it in the app."
+      },
+      "accept": {
+        "title": "You choose who rents",
+        "body": "Renters ask for dates. You accept or decline, and nothing is charged until they confirm."
+      },
+      "handover": {
+        "title": "Hand it over, get it back",
+        "body": "Renters pick it up from you and the rental starts. You confirm the return when it’s back."
+      }
+    },
+    "agent": {
+      "cta": "Start earning",
+      "deliver": {
+        "title": "Earn on every delivery",
+        "body": "Pick the orders near you, deliver them and keep most of the delivery fee."
+      },
+      "refer": {
+        "title": "Bring shops. Earn on their sales.",
+        "body": "Share your agent code. Get a bonus when a shop gets going, then a commission on every completed sale."
+      },
+      "grow": {
+        "title": "Help them sell more",
+        "body": "Help your shops add products and land their first orders. Their growth is your income."
+      }
+    },
+    "business": {
+      "cta": "Set up my store",
+      "channels": {
+        "title": "Sell. Rent. Export.",
+        "body": "Your products, your rentals and your exports, all in one app. Commissions as low as 7%, depending on your region."
+      },
+      "fulfil": {
+        "title": "Deliver your way",
+        "body": "Delivery by our agents or pickup at your store. You choose for each location."
+      },
+      "pay": {
+        "title": "Get paid in the app",
+        "body": "Customers pay by Mobile Money or card, depending on the country. Follow every order from your phone."
+      }
+    },
+    "client": {
+      "cta": "Start shopping",
+      "discover": {
+        "title": "Buy. Rent. Import.",
+        "body": "Shop stores near you, rent what you need and order goods from abroad."
+      },
+      "receive": {
+        "title": "Delivered or picked up",
+        "body": "Get it delivered by a nearby agent, or pick it up at the store."
+      },
+      "pay": {
+        "title": "Pay right in the app",
+        "body": "Mobile Money or card, depending on your country. And your delivery isn’t done until you say so."
+      }
+    }
+  },
   "actionLoading": {
     "claim": "Claiming order…",
     "claimPaymentRequest": "Claiming order…",
@@ -1291,8 +1383,10 @@
       "orders": "Orders"
     },
     "tabs": {
+      "businesses": "Businesses",
       "account": "Account",
-      "pay": "Money"
+      "pay": "Money",
+      "agentOrders": "Orders"
     }
   },
   "public": {
@@ -1728,6 +1822,9 @@
       "focusLabel": "What is your main focus?",
       "focusSell": "Sell items",
       "focusRent": "Rent & earn",
+      "focusBoth": "Both",
+      "focusSellShort": "Sell",
+      "focusRentShort": "Rent",
       "catalogNote": "After switching, complete catalog onboarding to make items visible to buyers."
     },
     "success": {
@@ -1746,6 +1843,537 @@
     }
   },
   "business": {
+    "itemList": {
+      "noPrice": "No price yet",
+      "priceFrom": "From {{price}}",
+      "visible": "Visible to customers",
+      "status": {
+        "hidden": "Hidden",
+        "draft": "Draft",
+        "review": "In review",
+        "needsChanges": "Needs changes",
+        "suggestions": "AI suggestions"
+      },
+      "stock": {
+        "out": "Out of stock",
+        "low": "{{count}} left",
+        "low_plural": "{{count}} left",
+        "in": "{{count}} in stock",
+        "in_plural": "{{count}} in stock"
+      },
+      "filters": {
+        "all": "All {{count}}",
+        "attention": "Needs attention {{count}}",
+        "hidden": "Hidden {{count}}",
+        "empty": "Nothing here right now."
+      }
+    },
+    "itemEdit": {
+      "delivery": {
+        "howTitle": "How customers get it",
+        "rendasua": "Delivery by Rendasua",
+        "rendasuaHint": "Always on where we deliver. Nothing to set up.",
+        "pickup": "Store pickup",
+        "pickupHint": "Customers collect it at your store and pay there.",
+        "shipping": "Shipping",
+        "shippingHint": "Send it by courier for a fixed price.",
+        "shippingPrice": "Shipping price",
+        "shippingFree": "Use 0 for free shipping.",
+        "payTitle": "Payment",
+        "payAtDelivery": "Pay at delivery",
+        "payAtDeliveryHint": "Customers can pay when the item reaches them.",
+        "deposit": "Ask for a deposit",
+        "depositHint": "Customers who pay at delivery or pickup pay part of the price first.",
+        "depositPercent": "Deposit",
+        "depositRange": "From 1 to 25%.",
+        "limitsTitle": "Quantity per order",
+        "minQty": "Minimum",
+        "maxQty": "Maximum",
+        "noLimit": "No limit",
+        "maxHint": "Leave empty for no limit.",
+        "handlingTitle": "Tell the delivery agent",
+        "fragile": "Fragile",
+        "perishable": "Perishable",
+        "specialHandling": "Handle with care",
+        "saved": "Delivery & payment saved",
+        "saveFailed": "Couldn’t save. Try again.",
+        "errors": {
+          "shippingPrice": "Enter a shipping price. Use 0 for free shipping.",
+          "depositPercent": "Enter a whole number from 1 to 25.",
+          "minQty": "Enter 1 or more.",
+          "maxQty": "Enter a number at least as big as the minimum, or leave it empty.",
+          "fix": "Check the highlighted field."
+        }
+      },
+      "price": {
+        "price": "Price",
+        "defaultPrice": "Default price",
+        "defaultOption": "Default",
+        "priceHere": "Price here",
+        "priceHint": "Customers pay this at every location. Changing it updates them all.",
+        "defaultHint": "For the Default option, and for options without their own price. Changing it updates every location.",
+        "optionsTitle": "Options",
+        "optionsHint": "Sizes, colours or packs. Leave a price empty to use the Default price.",
+        "optionsEmpty": "Sell it in sizes, colours or packs? Add an option. Each has its own price and stock.",
+        "addOption": "Add an option",
+        "optionPrice": "Price",
+        "sameAsDefault": "Same as Default · {{price}}",
+        "usualPrice": "Usual price · {{price}}",
+        "shownFirst": "Shown first",
+        "optionActions": "Option actions",
+        "editOption": "Edit name and photos",
+        "showFirst": "Show first to customers",
+        "deleteOption": "Delete option",
+        "deleteOptionTitle": "Delete this option?",
+        "deleteOptionBody": "{{name}}, its photos and its stock will be removed.",
+        "optionDeleted": "Option deleted",
+        "byLocationTitle": "Price by location",
+        "byLocationHint": "Charge a different price at one location. Open it to change it.",
+        "ownPrices": "Own prices here",
+        "usualPrices": "Usual prices",
+        "useUsual": "Use the usual prices here",
+        "noLocations": "Add the item to a location in Stock by location to sell it.",
+        "required": "Enter a price",
+        "invalid": "Enter an amount above 0",
+        "saved": "Prices saved",
+        "saveFailed": "Couldn’t save every price. Check them and try again."
+      },
+      "stock": {
+        "hint": "Count everything you have, including items set aside for open orders.",
+        "inStock": "In stock",
+        "onSale": "On sale here",
+        "offHint": "Customers can’t order it here.",
+        "available": "{{count}} available",
+        "available_plural": "{{count}} available",
+        "reserved": "{{count}} in open orders",
+        "reserved_plural": "{{count}} in open orders",
+        "low": "Low",
+        "out": "Sold out",
+        "notSetUp": "Not set up here yet",
+        "removeOne": "Remove one",
+        "addOne": "Add one",
+        "countFor": "Stock for {{name}}",
+        "invalid": "Enter a whole number",
+        "belowReserved": "Can’t be less than the {{count}} in open orders",
+        "addLocation": "Add a location",
+        "removeLocation": "Remove from this location",
+        "removeTitle": "Remove from {{location}}?",
+        "removeBody": "Its stock here is removed. To only pause sales, turn off “On sale here”.",
+        "removeConfirm": "Remove",
+        "removed": "Removed from {{location}}",
+        "removeFailed": "Couldn’t remove it. To stop selling here, turn off “On sale here”.",
+        "noLocations": "Not on sale at any location yet.",
+        "saved": "Stock saved",
+        "saveFailed": "Couldn’t save every change. Check the counts and try again."
+      },
+      "sections": {
+        "photos": "Photos",
+        "basics": "Basics",
+        "price": "Price & options",
+        "stock": "Stock by location",
+        "delivery": "Delivery & payment"
+      },
+      "readiness": {
+        "title": "Finish to start selling",
+        "count": "{{done}} of {{total}}",
+        "publishHint": "Add a price and stock to publish.",
+        "photos": "Add a photo",
+        "basics": "Name and category",
+        "price": "Set a price",
+        "stock": "Add stock at a location"
+      },
+      "summary": {
+        "noPhotos": "No photos yet",
+        "photos": "{{count}} photo",
+        "photos_plural": "{{count}} photos",
+        "coverSet": "cover set",
+        "noCategory": "No category yet",
+        "tags": "{{count}} tag",
+        "tags_plural": "{{count}} tags",
+        "noPrice": "No price yet",
+        "priceFrom": "From {{price}}",
+        "options": "{{count}} option",
+        "options_plural": "{{count}} options",
+        "locationPrice": "price varies by location",
+        "noStock": "Not on sale at any location",
+        "inStock": "{{count}} in stock",
+        "locations": "{{count}} location",
+        "locations_plural": "{{count}} locations",
+        "delivery": "Delivery",
+        "pickup": "Store pickup",
+        "shipping": "Shipping",
+        "payAtDelivery": "Pay at delivery",
+        "low": "{{count}} low"
+      },
+      "todo": "To do",
+      "status": {
+        "live": "Live",
+        "hidden": "Hidden"
+      },
+      "visible": {
+        "title": "Visible to customers",
+        "hint": "Turn off to hide it without deleting.",
+        "locked": "Available once approved.",
+        "shown": "Customers can see this item.",
+        "hidden": "Hidden from customers."
+      },
+      "photos": {
+        "unsupported": "Some photos were skipped. Use JPEG, PNG or WebP.",
+        "saved": "Photos saved",
+        "cover": "Cover",
+        "selected": "Selected photo ({{n}} of {{total}})",
+        "keep": "Keep this photo",
+        "isCover": "This is the cover",
+        "makeCover": "Make cover",
+        "removeBg": "Remove background · Free",
+        "aiCleanup": "AI cleanup · 1 token",
+        "delete": "Delete photo",
+        "hint": "{{count}} AI tokens left. New photos and cleanups start right away. Cover and deletions apply when you save."
+      },
+      "basics": {
+        "saved": "Details saved",
+        "writeWithAi": "Write it for me",
+        "moreDetails": "More details",
+        "moreHint": "Brand, SKU, tags, size",
+        "fields": {
+          "name": "Name",
+          "description": "Description",
+          "category": "Category",
+          "subCategory": "Sub-category",
+          "brand": "Brand",
+          "model": "Model",
+          "sku": "SKU",
+          "tags": "Tags",
+          "weight": "Weight",
+          "weightUnit": "Unit",
+          "dimensions": "Size (L × W × H)"
+        }
+      },
+      "resubmitNote": "Saving a change sends this item back for review.",
+      "delete": {
+        "title": "Delete this item?",
+        "body": "Customers will no longer see it and its stock is removed. To only hide it, turn off “Visible to customers”."
+      },
+      "undo": "Undo"
+    },
+    "home": {
+      "pending": {
+        "items": "{{count}} item waiting for approval",
+        "items_plural": "{{count}} items waiting for approval",
+        "rentals": "{{count}} rental waiting for approval",
+        "rentals_plural": "{{count}} rentals waiting for approval",
+        "listings": "{{count}} listing waiting for approval",
+        "listings_plural": "{{count}} listings waiting for approval"
+      },
+      "promoChip": "{{count}} free order left",
+      "promoChip_plural": "{{count}} free orders left",
+      "shareStore": "Share store",
+      "orders": {
+        "title": "Orders",
+        "needAction": "need action",
+        "needYou": "needs your action",
+        "needYou_plural": "need your action",
+        "activeNone": "{{count}} active, none waiting on you",
+        "newest": "Newest · Order #{{number}}",
+        "handleCount": "Handle orders ({{count}})",
+        "seeAll": "See all orders",
+        "emptyTitle": "No orders yet",
+        "emptyBody": "They appear here as soon as your first item is live.",
+        "rowTitle": "Order #{{number}} · {{type}}",
+        "needsYouLabel": "Needs you",
+        "inProgressLabel": "In progress",
+        "seeAllCount": "See all ({{count}})",
+        "card": {
+          "number": "Order #{{number}}",
+          "waiting": "Waiting {{duration}}",
+          "qty": "Qty {{count}}",
+          "moreItems": "+{{count}} more item",
+          "moreItems_plural": "+{{count}} more items",
+          "dueBy": "Due by {{time}}",
+          "decline": "Decline",
+          "indicator": "{{current}} of {{total}}",
+          "itemFallback": "Item"
+        },
+        "status": {
+          "waitingSince": "Waiting since {{time}}",
+          "waitingPayment": "Waiting for payment",
+          "accepted": "Accepted",
+          "preparing": "Preparing",
+          "readyPickup": "Ready · waiting for the customer",
+          "readyDelivery": "Ready · waiting for an agent",
+          "agentAssigned": "Agent assigned, heading to the store",
+          "onTheWay": "With agent, on the way",
+          "shipped": "Shipped",
+          "awaitingConfirm": "Delivered · waiting for the customer to confirm",
+          "refundRequested": "Refund requested",
+          "cashToReconcile": "Cash to reconcile",
+          "inProgress": "In progress"
+        },
+        "cta": {
+          "accept": "Accept",
+          "markReady": "Mark ready",
+          "confirmPickup": "Hand over",
+          "collectPayment": "Collect payment",
+          "manageRefund": "Manage refund",
+          "reconcileCash": "Reconcile cash",
+          "openOrder": "Open",
+          "viewStatus": "Open",
+          "trackDelivery": "Open",
+          "pendingPayment": "Open"
+        }
+      },
+      "requests": {
+        "waiting": "waiting",
+        "seeAll": "See all requests",
+        "emptyTitle": "No requests yet",
+        "emptyBody": "You answer them here once a rental is live."
+      },
+      "add": {
+        "itemTitle": "Add an item",
+        "itemBody": "Start from a photo. You check the name and price.",
+        "rentalTitle": "Add a rental",
+        "rentalBody": "Start from a photo. Set a daily price."
+      },
+      "empty": {
+        "subtitle": "It takes about a minute:",
+        "sellTitle": "Add your first item",
+        "sellStep1": "Take a photo of your product.",
+        "sellStep2": "Check the name and the price.",
+        "sellStep3": "Publish. Orders will show up here.",
+        "sellCta": "Add my first item",
+        "rentTitle": "Add your first rental",
+        "rentStep1": "Take a photo of the item.",
+        "rentStep2": "Set a price per day.",
+        "rentStep3": "Publish. Requests will show up here.",
+        "rentCta": "Add my first rental"
+      },
+      "today": {
+        "title": "Today",
+        "sales": "Sales",
+        "orders": "Orders",
+        "views7d": "Views, 7 days"
+      },
+      "handovers": {
+        "title": "Hand-overs and returns today",
+        "handovers": "{{count}} hand-over",
+        "handovers_plural": "{{count}} hand-overs",
+        "returns": "{{count}} return",
+        "returns_plural": "{{count}} returns"
+      },
+      "attention": {
+        "more": "+{{count}} more",
+        "setupTitle": "Finish setup",
+        "setupBody": "{{count}} step left before you can take orders.",
+        "setupBody_plural": "{{count}} steps left before you can take orders.",
+        "continue": "Continue",
+        "verificationTitle": "Your store can’t take orders yet",
+        "verificationBody": "Check what is missing to start selling again.",
+        "itemsTitle": "{{count}} item needs attention",
+        "itemsTitle_plural": "{{count}} items need attention",
+        "rentalsTitle": "{{count}} rental needs attention",
+        "rentalsTitle_plural": "{{count}} rentals need attention",
+        "declined": "{{count}} declined",
+        "pending": "{{count}} waiting for approval",
+        "fix": "Fix",
+        "see": "See",
+        "aiTitle": "{{count}} AI result is ready",
+        "aiTitle_plural": "{{count}} AI results are ready",
+        "aiBody": "Keep or discard the cleaned-up photos and reels.",
+        "actionsTitle": "{{count}} thing needs you",
+        "actionsTitle_plural": "{{count}} things need you",
+        "actionsBody": "Open your to-do list to see what’s waiting.",
+        "healthTitle": "Your catalog needs a fix",
+        "healthBody": "Popular items are out of stock or not live yet."
+      },
+      "both": {
+        "sell": "Sell",
+        "rent": "Rent"
+      }
+    },
+    "focus": {
+      "choice": {
+        "title": "What does your business do?",
+        "subtitle": "Pick what fits today. You can change it anytime.",
+        "sellTitle": "Sell products",
+        "sellBody": "Add your products, receive orders and hand them over for delivery or pickup.",
+        "rentTitle": "Rent items",
+        "rentBody": "List what you rent out, answer rental requests and track hand-overs and returns.",
+        "bothTitle": "Both",
+        "bothBody": "Sell and rent. One Home screen, two tabs.",
+        "continue": "Continue",
+        "footer": "You can switch later from Home.",
+        "saveError": "Could not save your choice. Try again."
+      },
+      "switchLink": "Change what my business does",
+      "switchSheet": {
+        "title": "What does your business do?",
+        "subtitle": "Your Home adapts. Nothing is lost: items, rentals and orders stay as they are.",
+        "save": "Save"
+      },
+      "tutorial": {
+        "progress": "{{current}} of {{total}}",
+        "skip": "Skip",
+        "next": "Next",
+        "done": "Got it, let’s go",
+        "example": "Example",
+        "sellAdd": {
+          "title": "Add your items",
+          "body": "Take a photo, add a name and a price. Your item goes live once it is approved."
+        },
+        "sellOrders": {
+          "title": "Handle your orders",
+          "body": "New orders appear in Orders. Accept them, then mark them ready."
+        },
+        "sellHandover": {
+          "title": "Hand the order over",
+          "body": "Confirm the pickup or delivery. Completed sales count in your totals on Home."
+        },
+        "rentAdd": {
+          "title": "Add your rentals",
+          "body": "Add a photo, a daily price and where it is available."
+        },
+        "rentRequests": {
+          "title": "Answer rental requests",
+          "body": "Renters ask for dates. Accept or decline right from Home."
+        },
+        "rentHandback": {
+          "title": "Hand over and take back",
+          "body": "Confirm when the item leaves and when it comes back, and check its condition."
+        },
+        "panel": {
+          "baguette": "Baguette",
+          "live": "Live",
+          "order": "Order #1042",
+          "pickup": "Pickup · Akwa",
+          "accept": "Accept",
+          "decline": "Decline",
+          "accepted": "Accepted",
+          "ready": "Ready",
+          "handedOver": "Handed over",
+          "camera": "Sony A7 camera",
+          "perDay": "/ day",
+          "where": "Available in Akwa",
+          "dates": "Ama T. · 12–14 Dec · 3 days",
+          "handover": "Hand-over",
+          "return": "Return",
+          "confirmedAt": "Confirmed · 10:00"
+        }
+      }
+    },
+    "adminHub": {
+      "title": "Admin",
+      "button": "Admin",
+      "open": "Open admin tools",
+      "subtitle": "Admins only. Tiles depend on each admin’s permissions.",
+      "search": "Search admin tools",
+      "empty": "No admin tool matches “{{query}}”. Check the spelling or try a shorter word, like “order” or “reel”.",
+      "groups": {
+        "people": "People & businesses",
+        "operations": "Operations",
+        "moderation": "Moderation",
+        "catalog": "Catalog",
+        "finance": "Finance",
+        "platform": "Platform"
+      },
+      "contentReports": {
+        "title": "Content reports",
+        "subtitle": "Reports from shoppers on items, reels and stores"
+      }
+    },
+    "todo": {
+      "title": "To-do",
+      "section": {
+        "needsYou": "Needs you",
+        "tips": "Tips"
+      },
+      "progress": {
+        "done": "{{done}} of {{total}} done",
+        "left": "{{count}} left",
+        "tips": "plus {{count}} tip",
+        "tips_plural": "plus {{count}} tips",
+        "onlyTips": "{{count}} tip to look at",
+        "onlyTips_plural": "{{count}} tips to look at"
+      },
+      "empty": {
+        "title": "You’re all caught up",
+        "body": "New to-dos and tips will show up here. Meanwhile, Home shows what’s happening now.",
+        "cta": "Back to Home"
+      },
+      "tip": {
+        "tag": "Tip",
+        "dismiss": "Dismiss tip"
+      },
+      "verify": {
+        "blockedTitle": "Finish verification",
+        "uploadId": "Upload your ID so your store can take orders.",
+        "confirmPhone": "Confirm your Mobile Money number.",
+        "payouts": "Set up payouts to start taking orders.",
+        "agreement": "Sign the merchant agreement.",
+        "generic": "Check what is missing to start selling.",
+        "payoutsTitle": "Set up payouts",
+        "payoutsBody": "Add your payout details to get paid.",
+        "idTitle": "Check your ID",
+        "idBody": "Your ID is under review or needs another look.",
+        "phoneTitle": "Confirm your Mobile Money number",
+        "phoneBody": "We use it to pay you out."
+      },
+      "promoId": {
+        "title": "Complete identification"
+      },
+      "firstListing": {
+        "titleSell": "Add your first product",
+        "titleRent": "Add your first rental",
+        "titleBoth": "Add your first listing",
+        "body": "Your store needs one live listing to be found."
+      },
+      "tips": {
+        "restock": {
+          "title": "Restock a popular item",
+          "body": "Buyers are viewing something that is out of stock.",
+          "cta": "Manage inventory"
+        },
+        "catalog": {
+          "titleSell": "Add products",
+          "titleRent": "Add rentals",
+          "titleBoth": "Add listings",
+          "body": "{{approved}} of {{target}} live. Fuller catalogs get more discovery.",
+          "ctaSell": "Add a product",
+          "ctaRent": "Add a rental",
+          "ctaBoth": "Add a listing"
+        },
+        "share": {
+          "title": "Share your store",
+          "body": "Few people have seen your store yet. Send your link to customers.",
+          "cta": "Share store"
+        },
+        "offerRentals": {
+          "title": "Also offer rentals?",
+          "body": "Reach customers who want to rent instead of buy.",
+          "cta": "Add a rental"
+        },
+        "offerSale": {
+          "title": "Also sell products?",
+          "body": "Add items buyers can order and have delivered.",
+          "cta": "Add a product"
+        },
+        "aiPhotos": {
+          "title": "Clean up product photos",
+          "body": "Some photos look better with AI cleanup. You have tokens ready.",
+          "cta": "Clean up photos"
+        },
+        "aiTokens": {
+          "title": "Get more AI tokens",
+          "body": "You’re out of tokens and some photos could use cleanup.",
+          "cta": "Buy AI tokens"
+        },
+        "credits": {
+          "title": "Use your store credits",
+          "body": "Your credits expire in {{count}} day.",
+          "body_plural": "Your credits expire in {{count}} days.",
+          "cta": "Shop with credits"
+        }
+      }
+    },
     "follows": {
       "follow": "Follow store",
       "unfollow": "Unfollow store"
@@ -1806,6 +2434,15 @@
       "tipsRemindersSubtitle": "Dashboard tips, push nudges, and weekly digest emails"
     },
     "menu": {
+      "myStore": "My store",
+      "todoSubtitle": "Setup, store readiness, and what needs you",
+      "locations": "Locations",
+      "locationsSubtitle": "Addresses, hours, and pickup",
+      "grow": "Grow",
+      "insights": "Insights",
+      "insightsSubtitle": "Views, visitors, and store reach",
+      "reelsSubtitle": "Watch the reels feed",
+      "myReelsSubtitle": "Your reels and how they perform",
       "ordersSubtitle": "View and fulfill customer orders",
       "rentalsSubtitle": "Add and manage rental items and listings",
       "saleItemsSubtitle": "Add and manage products for sale"
@@ -1930,7 +2567,7 @@
     },
     "variants": {
       "title": "Item variants",
-      "description": "Manage colors, sizes, prices, and photos. Stock remains shared by location.",
+      "description": "Manage colors, sizes, prices, and photos. Each option has its own stock at each location.",
       "add": "Add variant",
       "addTitle": "Add variant",
       "editTitle": "Edit variant",
@@ -1973,7 +2610,7 @@
       "deleteTitle": "Delete variant?",
       "deleteMessage": "This option and its photos will be removed.",
       "locationOverrides": "Variant price overrides",
-      "overrideHint": "Leave blank to inherit the variant or inventory price. Quantity is shared."
+      "overrideHint": "Leave blank to use the option price. Each option has its own stock."
     },
     "tokens": {
       "navTitle": "AI tokens",
@@ -2217,10 +2854,13 @@
       "identifyReminder": "Complete identification within {{days}} days to keep this promo."
     },
     "tabs": {
+      "catalog": "Catalog",
+      "requests": "Requests",
       "dashboard": "Home",
       "orders": "Orders",
       "items": "Items",
       "rentals": "Rentals",
+      "locations": "Locations",
       "menu": "Menu",
       "reels": "Reels"
     },
@@ -2235,12 +2875,10 @@
       "legend": "Cities by client count"
     },
     "goLive": {
-      "title": "Your store is live!",
-      "body": "Customers can discover your products and place orders. Keep your catalog fresh and share your store.",
-      "bodyRental": "Customers can discover your rentals and request bookings. Keep your catalog fresh and share your store.",
-      "ctaAddProduct": "Add a product",
-      "ctaAddRental": "Add a rental",
-      "ctaContinue": "Continue to dashboard"
+      "title": "Your store is live",
+      "body": "Customers can discover your products and place orders.",
+      "bodyRental": "Customers can discover your rentals and request bookings.",
+      "ctaShare": "Share my store"
     },
     "verifiedBadgeTip": {
       "title": "Get a Verified badge",
@@ -2946,6 +3584,9 @@
       "search": "Search orders",
       "empty": "No orders found",
       "cashBanner": "Orders needing cash exception reconciliation",
+      "locationFilter": "Showing {{name}}",
+      "thisLocation": "this location",
+      "allLocations": "All locations",
       "confirm": "Confirm order",
       "cancel": "Cancel order",
       "readyForPickup": "Mark ready for pickup",
@@ -3159,7 +3800,59 @@
       "refundSummary": "Refund {{refund}} {{currency}} (fee {{fee}})"
     },
     "locations": {
+      "orders": {
+        "loading": "Checking orders…",
+        "accepting": "Accepting orders",
+        "paused": "Orders paused",
+        "pausedUntil": "Orders paused until {{time}}",
+        "allLocations": "Applies to all your locations.",
+        "failed": "Could not update. Try again.",
+        "pause": "Pause",
+        "resume": "Resume",
+        "logo": "Logo"
+      },
       "title": "Locations",
+      "overview": {
+        "addLogo": "Add logo",
+        "changeLogo": "Change logo",
+        "last30": "Last 30 days",
+        "today": "Today",
+        "sales": "Sales",
+        "orders": "Orders",
+        "items": "Items",
+        "rentals": "Rentals",
+        "views7d": "Views, 7 days",
+        "openOrders": "Open orders",
+        "lowStock": "Low stock",
+        "pendingRequests": "Requests",
+        "activeRentals": "Active rentals",
+        "balance": "Location balance",
+        "available": "Available",
+        "settings": "Settings",
+        "handleOrders": "Handle orders ({{count}})",
+        "viewOrders": "View orders",
+        "reviewRequests": "Review requests ({{count}})",
+        "viewRequests": "View requests",
+        "viewItems": "View items",
+        "viewListings": "View listings",
+        "addLocation": "Add a location",
+        "addAnother": "Add another location",
+        "onlyTitle": "This is your only location",
+        "onlyBody": "Its numbers are here. Add another location if you have a second shop.",
+        "rentalLine": "Rentals · {{listings}} listed · {{active}} out now",
+        "statsFailed": "Numbers are unavailable right now. Pull down to try again.",
+        "notFound": "This location is no longer available.",
+        "chip": {
+          "openOrders": "{{count}} open order",
+          "openOrders_plural": "{{count}} open orders",
+          "lowStock": "{{count}} low stock",
+          "lowStock_plural": "{{count}} low stock",
+          "pendingRequests": "{{count}} rental request",
+          "pendingRequests_plural": "{{count}} rental requests",
+          "handovers": "{{count}} hand-over today",
+          "handovers_plural": "{{count}} hand-overs today"
+        }
+      },
       "empty": "No locations yet",
       "emptyLine": "Add a place customers can order from.",
       "primary": "Primary",
@@ -4844,7 +5537,7 @@
     "loginSubtitle": "Sign in with your Rendasua agent account",
     "signup": "Sign up",
     "signupSubtitle": "Create your account in a few steps",
-    "logout": "Logout",
+    "logout": "Log out",
     "profile": "Profile",
     "email": "Email address",
     "password": "Password",
@@ -4966,7 +5659,7 @@
       },
       "cta": {
         "client": "Browse items",
-        "agent": "See available runs",
+        "agent": "Access dashboard",
         "business": "Set up my store"
       }
     },
@@ -5111,6 +5804,113 @@
     }
   },
   "agent": {
+    "earnHome": {
+      "choice": {
+        "title": "How do you want to earn?",
+        "subtitle": "Pick what fits you today. You can change it anytime.",
+        "deliveryTitle": "Deliver orders",
+        "deliveryBody": "Pick up orders from shops and bring them to customers. Earn on every delivery.",
+        "commercialTitle": "Bring in new businesses",
+        "commercialBody": "Refer a shop, help it sell, and earn 1% of each completed sale.",
+        "bothTitle": "Both",
+        "bothBody": "Deliver and bring in businesses. One home screen, two tabs.",
+        "continue": "Continue",
+        "footer": "You can switch later from Home.",
+        "saveError": "Could not save your choice. Try again."
+      },
+      "tutorial": {
+        "skip": "Skip",
+        "next": "Next",
+        "done": "Got it, let's go",
+        "example": "Example",
+        "progress": "{{current}} of {{total}}",
+        "refer": {
+          "title": "Refer a shop",
+          "body": "Share your code with a shop owner. They enter it when they sign up."
+        },
+        "start": {
+          "title": "Help it get started",
+          "body": "When the shop has {{items}} approved products and reaches {{minSales}} in sales within 30 days, you get a one-time bonus of {{bonus}} ({{selfBonus}} if you made the purchase yourself).",
+          "bodyAnySale": "When the shop has {{items}} approved products and makes a sale within 30 days, you get a one-time bonus of {{bonus}}.",
+          "itemsLine": "{{items}} products approved",
+          "salesLine": "{{minSales}} in sales within 30 days",
+          "anySaleLine": "A sale within 30 days",
+          "bonusLabel": "One-time bonus"
+        },
+        "share": {
+          "title": "Earn on its sales",
+          "body": "You earn 1% of each completed sale the shop makes, on the value of the products sold.",
+          "saleLabel": "Completed sale",
+          "youEarn": "You earn (1%)"
+        },
+        "choose": {
+          "title": "Choose an order",
+          "body": "Orders ready for pickup appear in Available. Check the route, then accept.",
+          "youEarn": "You earn",
+          "accept": "Accept"
+        },
+        "deliver": {
+          "title": "Pick up and deliver",
+          "body": "Tap each step as you go: picked up, on the way, delivered.",
+          "pickedUp": "Picked up",
+          "onTheWay": "On the way",
+          "delivered": "Delivered"
+        },
+        "finish": {
+          "title": "Finish the delivery",
+          "body": "Hand the order to the customer and confirm. Your earnings show up in Money.",
+          "earned": "Earned so far",
+          "deliveries": "Deliveries · {{count}}"
+        }
+      },
+      "home": {
+        "todayEarned": "Today · Earned",
+        "deliveries": "Deliveries",
+        "active": "Active",
+        "available": "Available deliveries",
+        "seeAll": "See all {{count}}",
+        "noOrders": "No deliveries right now. Pull down to refresh.",
+        "activeOrders": "Your active deliveries",
+        "switchToCommercial": "Switch to prospecting",
+        "switchToDelivery": "Switch to deliveries",
+        "switchChange": "Change what I do",
+        "tabDeliveries": "Deliveries",
+        "tabBusinesses": "Businesses",
+        "earnedSoFar": "Earned so far",
+        "title": "Home",
+        "seeAllAvailable": "See all {{count}} available",
+        "seeAllActive": "See all {{count}} active",
+        "checkBackSoon": "Pull down to refresh."
+      },
+      "prospect": {
+        "codeTitle": "Your referral code",
+        "share": "Share",
+        "copied": "Copied",
+        "earned": "Earned from referrals",
+        "pending": "Pending",
+        "listTitle": "Your businesses",
+        "seeAll": "See all",
+        "stateActive": "Active",
+        "stateSetup": "Setting up",
+        "products": "{{count}} product",
+        "products_plural": "{{count}} products",
+        "nextItems": "Next: add {{count}} more product",
+        "nextItems_plural": "Next: add {{count}} more products",
+        "emptyTitle": "No businesses yet",
+        "emptySubtitle": "Here's how to get your first:",
+        "emptyStep1": "Share your code with a shop owner.",
+        "emptyStep2": "They sign up and add their products.",
+        "emptyStep3": "You earn 1% of each completed sale.",
+        "emptyExample": "A {{sale}} sale earns you {{earn}}.",
+        "shareMyCode": "Share my code",
+        "loadError": "Could not load your businesses. Pull down to try again."
+      },
+      "switchSheet": {
+        "title": "What do you want to do?",
+        "subtitle": "Your home screen adapts. Nothing is lost.",
+        "save": "Save"
+      }
+    },
     "focus": {
       "deliveryTitle": "Delivery",
       "deliveryBody": "Pick up and deliver orders to customers.",
@@ -5571,7 +6371,9 @@
       "mapPrevOrder": "Previous order",
       "mapNextOrder": "Next order",
       "mapOrderPosition": "{{current}} of {{total}}",
-      "mapShowOnMap": "Show on map"
+      "mapShowOnMap": "Show on map",
+      "listView": "List",
+      "mapView": "Map"
     },
     "claimOrder": {
       "title": "Claim Order with Payment",
@@ -5662,6 +6464,27 @@
       "openingsTitleCount": "{{count}} store opening to apply",
       "openingsTitleCount_plural": "{{count}} store openings to apply",
       "openingsSubtitle": "New dedicated delivery spots at nearby stores — apply to join"
+    },
+    "ordersHub": {
+      "title": "Orders",
+      "seeAll": "See all",
+      "carouselLabel": "Active deliveries, swipe to see the next one",
+      "pageOf": "{{current}} of {{total}}",
+      "filterAll": "All",
+      "filterActive": "Active",
+      "filterAvailable": "Available",
+      "filterCompleted": "Completed",
+      "sectionActive": "Active",
+      "sectionAvailable": "Available to claim",
+      "noSearchMatch": "No orders match your search.",
+      "noneAvailable": "No deliveries to claim right now. Pull down to refresh.",
+      "statActive": "Active",
+      "statAvailable": "Available",
+      "statDeliveredToday": "Delivered today",
+      "statEarnedToday": "Earned today",
+      "searchPlaceholder": "Order #, business or address",
+      "emptyTitle": "No orders here yet",
+      "emptyBody": "Deliveries you claim show up here, with the ones you can claim below them."
     }
   },
   "agentOrder": {
@@ -5789,8 +6612,6 @@
       "forceFirstOrderHint": "Shows the first-order journey card on any business or client order on this device only.",
       "resetFirstOrder": "Reset first-order guidance",
       "resetFirstOrderDone": "First-order pin cleared. The next eligible order will teach again.",
-      "bannerDev": "D",
-      "bannerDevA11y": "Development",
       "bannerLocal": "LOCAL API",
       "bannerLocalA11y": "Local API"
     }
@@ -7195,6 +8016,9 @@
     }
   },
   "admin": {
+    "contentReports": {
+      "title": "Content reports"
+    },
     "reels": {
       "moderation": {
         "title": "Reel moderation",
@@ -8243,6 +9067,38 @@
     "invalid": "Enter valid timing values."
   },
   "ftue": {
+    "brandIntro": {
+      "skip": "Skip",
+      "next": "Next",
+      "continue": "Continue",
+      "audience": {
+        "business": "Businesses",
+        "agent": "Agents",
+        "shopper": "Shoppers"
+      },
+      "who": {
+        "title": "Your market, in one app.",
+        "business": "Bring your business online.",
+        "agent": "Take delivery jobs. Grow with referrals.",
+        "shopper": "Shop and rent online."
+      },
+      "why": {
+        "title": "Do it your way.",
+        "note": "Options vary by country or business."
+      },
+      "chips": {
+        "pickup": "Pickup",
+        "delivery": "Delivery",
+        "shipping": "Shipping",
+        "eatIn": "Eat-in",
+        "export": "Export",
+        "jobs": "Delivery jobs",
+        "referrals": "Referrals",
+        "shop": "Shop",
+        "rent": "Rent",
+        "pay": "Mobile Money or card"
+      }
+    },
     "onboarding": {
       "skip": "Skip",
       "continue": "Continue",
@@ -8268,13 +9124,15 @@
     },
     "intent": {
       "title": "What would you like to do today?",
-      "subtitle": "This personalizes recommendations. You can change it anytime.",
+      "subtitle": "Pick one to see how Rendasua works for you.",
       "buy": "Buy",
       "buySubtitle": "Shop local products near you",
       "sell": "Sell",
       "sellSubtitle": "Open your store in minutes",
-      "deliver": "Deliver",
-      "deliverSubtitle": "Earn money as a delivery partner",
+      "rent": "Rent",
+      "rentSubtitle": "Rent out your items",
+      "agent": "Agent",
+      "agentSubtitle": "Delivery and business agent",
       "explore": "Explore without an account",
       "change": "Change your goal"
     },
@@ -8862,7 +9720,9 @@
       "submit": "Submit report",
       "blockMerchant": "Block this store"
     },
-    "viewProduct": "View product"
+    "viewProduct": "View product",
+    "watchProductReel": "Watch reel",
+    "closeProductReel": "Close reel"
   },
   "restockAlerts": {
     "bellOn": "We'll tell you when it's back",

@@ -312,3 +312,47 @@ describe('HasuraUserService (singleton + CLS)', () => {
     await expect(service.getUser()).rejects.toBe(forbidden);
   });
 });
+
+describe('HasuraUserService.createUserWithBusiness focus confirmation', () => {
+  function setup() {
+    const { service, hasuraSystem } = makeService();
+    const executeMutation = jest
+      .spyOn(service, 'executeMutation')
+      .mockResolvedValue({ insert_users_one: { id: VALID_USER_ID } } as any);
+    (hasuraSystem as any).executeQuery = jest.fn().mockResolvedValue({
+      businesses: [{ id: 'biz-1', main_interest: 'both' }],
+    });
+    return { service, executeMutation };
+  }
+  const user = {
+    email: 'a@b.com',
+    first_name: 'Ada',
+    last_name: 'L',
+    user_type_id: 'business',
+  };
+
+  it('stamps main_interest_confirmed_at when the caller picked a focus', async () => {
+    const { service, executeMutation } = setup();
+    await service.createUserWithBusiness(user, {
+      name: 'Ada Rentals',
+      main_interest: 'both',
+      main_interest_confirmed: true,
+    });
+    const [mutation, variables] = executeMutation.mock.calls[0] as [string, any];
+    expect(mutation).toContain(
+      'main_interest_confirmed_at: $main_interest_confirmed_at'
+    );
+    expect(variables.main_interest).toBe('both');
+    expect(Number.isNaN(Date.parse(variables.main_interest_confirmed_at))).toBe(
+      false
+    );
+  });
+
+  it('leaves it null (the app asks once) when no focus was sent', async () => {
+    const { service, executeMutation } = setup();
+    await service.createUserWithBusiness(user, { name: 'Ada Shop' });
+    const [, variables] = executeMutation.mock.calls[0] as [string, any];
+    expect(variables.main_interest).toBe('sell_items');
+    expect(variables.main_interest_confirmed_at).toBeNull();
+  });
+});

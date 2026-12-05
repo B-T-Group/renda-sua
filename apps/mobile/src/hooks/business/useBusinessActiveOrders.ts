@@ -20,15 +20,19 @@ const ACTIVE_ORDERS_FILTER = {
  * Refreshes on focus, when the app returns to the foreground, and when the
  * business orders subscription reports a new or updated order.
  */
-export function useBusinessActiveOrders() {
+export function useBusinessActiveOrders(enabled = true) {
   const { incomingOrder } = useStore();
   const [orders, setOrders] = useState<BusinessOrder[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
   const focusedRef = useRef(false);
   const fetchRef = useRef<() => Promise<void>>(async () => undefined);
 
   const fetchOrders = useCallback(async () => {
+    if (!enabled) {
+      setLoading(false);
+      return;
+    }
     setError(null);
     try {
       const res = await businessApi.orders.list(ACTIVE_ORDERS_FILTER);
@@ -46,7 +50,7 @@ export function useBusinessActiveOrders() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [enabled]);
 
   fetchRef.current = fetchOrders;
 
@@ -56,13 +60,17 @@ export function useBusinessActiveOrders() {
 
   useFocusEffect(
     useCallback(() => {
+      if (!enabled) {
+        setLoading(false);
+        return;
+      }
       focusedRef.current = true;
       setLoading(true);
       void fetchOrders();
       return () => {
         focusedRef.current = false;
       };
-    }, [fetchOrders])
+    }, [enabled, fetchOrders])
   );
 
   useEffect(() => {

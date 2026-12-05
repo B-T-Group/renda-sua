@@ -9792,6 +9792,24 @@ export class OrdersService {
       };
     }
 
+    // Scope to one of the business's locations (Locations tab). The persona
+    // filter is ANDed in getOrders, so this can only narrow, never widen.
+    // A blank id is "all locations": do not turn it into `_eq: ""`.
+    if (
+      'business_location_id' in filters &&
+      typeof filters.business_location_id === 'string'
+    ) {
+      const { business_location_id, ...rest } = filters;
+      const locationId = business_location_id.trim();
+      const normalizedRest =
+        Object.keys(rest).length > 0 ? this.normalizeFilters(rest) : {};
+      if (!locationId) return normalizedRest;
+      return {
+        ...normalizedRest,
+        business_location_id: { _eq: locationId },
+      };
+    }
+
     // Convert 'status' to 'current_status' if present
     if ('status' in filters && !('current_status' in filters)) {
       const { status, ...rest } = filters;
@@ -9833,7 +9851,8 @@ export class OrdersService {
   /**
    * Fetch orders for the current user (client, agent, or business) with optional filters
    */
-  async getOrders(filters?: any): Promise<Orders[]> {
+  /** `limit` caps the list (newest first); omit it for the full list. */
+  async getOrders(filters?: any, limit?: number): Promise<Orders[]> {
     const user = await this.hasuraUserService.getUser();
     const persona = resolveActivePersona(
       user,
@@ -9912,7 +9931,7 @@ export class OrdersService {
       ? { _and: [personaFilter, normalizedFilters] }
       : personaFilter;
 
-    const variables = { filters: where };
+    const variables = { filters: where, limit: limit ?? null };
     const result = await this.hasuraSystemService.executeQuery(
       GET_ORDERS,
       variables

@@ -150,6 +150,12 @@ export const BusinessDashboardMorePage = lazy(() =>
 export const BusinessDashboardCatalogMenuPage = lazy(() =>
   import('../components/pages/BusinessDashboardCatalogMenuPage')
 );
+export const BusinessDashboardTodoPage = lazy(() =>
+  import('../components/pages/BusinessDashboardTodoPage')
+);
+export const BusinessReelsMinePage = lazy(() =>
+  import('../components/pages/BusinessReelsMinePage')
+);
 export const BusinessDashboardAdminPage = lazy(() =>
   import('../components/pages/BusinessDashboardAdminPage')
 );
@@ -322,9 +328,6 @@ export const BusinessMerchantAgreementPage = lazy(() =>
 );
 export const FirstSaleItemOnboardingPage = lazy(() =>
   import('../components/pages/FirstSaleItemOnboardingPage')
-);
-export const ItemFormPage = lazy(() =>
-  import('../components/pages/ItemFormPage')
 );
 export const OtpAuthPage = lazy(() =>
   import('../components/pages/OtpAuthPage')

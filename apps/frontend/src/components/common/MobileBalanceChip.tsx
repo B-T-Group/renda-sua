@@ -30,6 +30,7 @@ import {
 } from '../../contexts/UserProfileContext';
 import WithdrawModal from '../business/WithdrawModal';
 import PendingWithdrawalsPanel from './PendingWithdrawalsPanel';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 const XAF_CURRENCY = 'XAF';
 const TRANSACTIONS_LIMIT = 20;
@@ -149,6 +150,7 @@ const MobileBalanceChip: React.FC<MobileBalanceChipProps> = ({ inverted }) => {
   }, [walletAccount?.id]);
 
   const formatCurrency = (amount: number, currency: string) =>
+    isFcfaCurrency(currency) ? formatMoney(amount, currency) :
     new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency,

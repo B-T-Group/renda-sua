@@ -21,6 +21,7 @@ import { UserProfileHeaderCard } from '../../components/common/UserProfileHeader
 import { AccountSettingsSection } from '../../components/auth/AccountSettingsSection';
 import { LogoutAccountSheet } from '../../components/auth/LogoutAccountSheet';
 import { useLogoutAccountSheet } from '../../hooks/useLogoutAccountSheet';
+import { MenuConnectedServer } from '../../components/common/MenuConnectedServer';
 import { formatAppFooterLabel } from '../../utils/appVersion';
 import type { ClientAppNavScreen } from '../../navigation/ClientRootNavigator';
 import { agentDisplayName, agentInitial } from '../../utils/agentProfileDisplay';
@@ -47,7 +48,7 @@ const ROOT_STACK_SCREENS: ClientAppNavScreen[] = [
 
 function ClientMenuTabScreenBase() {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const { auth } = useStore();
   const tabScrollBottomPad = useMainTabContentBottomPadding(40);
   const {
@@ -265,7 +266,7 @@ function ClientMenuTabScreenBase() {
             {
               backgroundColor: colors.error.main + '0e',
               borderColor: colors.error.main + '40',
-              borderRadius: borderRadius.card,
+              ...swiftRadius.card,
               marginBottom: spacing.xl,
               opacity: pressed ? 0.85 : 1,
             },
@@ -281,6 +282,7 @@ function ClientMenuTabScreenBase() {
           <Text variant="bodySmall" style={[styles.footerText, { color: colors.text.disabled }]}>
             {formatAppFooterLabel('Rendasua')}
           </Text>
+          <MenuConnectedServer color={colors.text.disabled} />
         </View>
       </ScrollView>
 

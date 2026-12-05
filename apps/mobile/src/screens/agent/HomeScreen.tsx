@@ -1,15 +1,21 @@
 import { useTranslation } from 'react-i18next';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Alert,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Text } from 'react-native-paper';
+import {
+  SafeAreaInsetsContext,
+  SafeAreaView,
+  initialWindowMetrics,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
+import { SegmentedButtons, Text } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -22,11 +28,9 @@ import { useOpenOrders } from '../../hooks/useOpenOrders';
 import { useOpenOrderClaim } from '../../hooks/useOpenOrderClaim';
 import { useDedicatedStoreLocationIds } from '../../hooks/useDedicatedStoreLocationIds';
 import { compareOpenOrdersForAgent } from '../../utils/agentOpenOrderCard';
-import { useAgentOrders } from '../../hooks/useAgentOrders';
+import { useAgentHasCompletedDelivery, useAgentOrders } from '../../hooks/useAgentOrders';
 import { useAgentVerificationStatus } from '../../hooks/useAgentVerificationStatus';
-import { useHoldPercentage } from '../../hooks/useHoldPercentage';
 import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBottomPadding';
-import { shadows } from '../../theme/shadows';
 import { NoticeBanner } from '../../components/common/NoticeBanner';
 import { ListCardSkeleton } from '../../components/common/DashboardSkeleton';
 import { SkeletonBone } from '../../components/common/SkeletonBone';
@@ -35,13 +39,7 @@ import type { ActionLoadingKind } from '../../components/feedback/actionLoadingK
 import { APP_FEATURES } from '../../constants/appFeatures';
 import type { Order } from '../../types/agent';
 import { resolveAgentOrderPrimaryAction } from '../../utils/agentOrderPrimaryAction';
-import { ReferralPayoutSnapshot } from '../../components/common/ReferralPayoutSnapshot';
-import { StoreCreditsSnapshot } from '../../components/credits/StoreCreditsSnapshot';
-import { usePurchaseCredits } from '../../hooks/usePurchaseCredits';
 import { usePostSignupCreditShopNavigation } from '../../hooks/usePostSignupCreditShopNavigation';
-import { purchaseCreditShopTarget } from '../../utils/purchaseCredits';
-import { AgentWithdrawDialog } from '../../components/dialogs/AgentWithdrawDialog';
-import { AgentAccountTransactionsDialog } from '../../components/dialogs/AgentAccountTransactionsDialog';
 import { SimpleMessageDialog } from '../../components/dialogs/SimpleMessageDialog';
 import { ConfirmActionDialog } from '../../components/dialogs/ConfirmActionDialog';
 import { CompleteDeliveryPinDialog } from '../../components/dialogs/CompleteDeliveryPinDialog';
@@ -56,7 +54,6 @@ import {
   isAgentListLifecycleBusy,
   type AgentListLifecycleAction,
 } from '../../utils/agentListLifecycleConfirm';
-import { PendingWithdrawalsSection } from '../../components/wallet/PendingWithdrawalsSection';
 import { OrderCardCompact } from '../../components/agent/OrderCardCompact';
 import { OrderCardActive } from '../../components/agent/OrderCardCompact';
 import { statusToPrimaryAction } from '../../components/agent/DeliveryStatusIndicator';
@@ -65,21 +62,12 @@ import { NotificationBellButton } from '../../components/common/NotificationBell
 import { TintedHeaderBlock } from '../../components/common/TintedHeaderBlock';
 import { AgentActivationChecklist } from '../../components/agent/AgentActivationChecklist';
 import { AgentNowSection } from '../../components/agent/AgentNowSection';
-import { AgentObjectiveFocusCard } from '../../components/agent/AgentObjectiveFocusCard';
 import { FeatureCard } from '../../components/common/FeatureCard';
 import AgentStayNearbyTip from '../../components/agent/AgentStayNearbyTip';
-import DedicatedOpportunitiesHomeCard from '../../components/agent/DedicatedOpportunitiesHomeCard';
-import AgentBusinessesHomeCard from '../../components/agent/AgentBusinessesHomeCard';
 import { DesignatedHomeOffersSection } from '../../components/dedicated/DesignatedHomeOffersSection';
 import { useActionsNeeded } from '../../hooks/useActionsNeeded';
 import type { AppNavScreen } from '../../navigation/AppNavigator';
-import type { RootStackParamList as AgentRootStackParamList } from '../../navigation/AgentRootNavigator';
 import { useNotifications } from '../../hooks/useNotifications';
-import { formatCurrency } from '../../utils/formatters';
-import { initiatePaymentUserMessage } from '../../utils/initiatePaymentMessage';
-import { resolveWithdrawDefaultPhone } from '../../utils/resolveWithdrawDefaultPhone';
-import { useAgentReferredBusinesses } from '../../hooks/useAgentReferredBusinesses';
-import { useReferralProjectedPayout } from '../../hooks/useReferralProjectedPayout';
 import { useAgentFocus } from '../../hooks/useAgentFocus';
 import { useMobilePaymentPhones } from '../../hooks/useMobilePaymentPhones';
 import { mobilePaymentPhonesApi } from '../../services/mobilePaymentPhonesApi';
@@ -99,30 +87,97 @@ import {
   shouldHideAgentNowHero,
 } from '../../utils/agentHomeActiveDelivery';
 import { useAgentHomeFocus } from '../../contexts/AgentHomeFocusContext';
+import { useAgentPayBoard } from '../../hooks/useAgentPayBoard';
+import {
+  businessReferralPayoutSchedule,
+  payoutCountryCode,
+} from '../../utils/businessReferralPayoutSchedule';
+import {
+  agentHomeMode,
+  tutorialTracksFor,
+  type AgentBothTab,
+  type AgentTutorialTrack,
+  earnMoney,
+} from '../../utils/agentHomeMode';
+import { markTutorialSeen, unseenTutorialTracks } from '../../utils/agentTutorialSeen';
+import type { AgentFocus } from '../../types/agentFocus';
+import { AgentEarnChoice } from '../../components/agent/home/AgentEarnChoice';
+import { AgentEarnTutorial } from '../../components/agent/home/AgentEarnTutorial';
+import { useLauncherSuppressor } from '../../components/assistant/launcher/useLauncherSuppressor';
+import { setAgentEarnFlowCovering } from '../../utils/agentEarnFlowChrome';
+import { AgentFocusSwitchSheet } from '../../components/agent/home/AgentFocusSwitchSheet';
+import { AgentHomeSwitchLink } from '../../components/agent/home/AgentHomeSwitchLink';
+import { AgentProspectingHome } from '../../components/agent/home/AgentProspectingHome';
+import { AgentTodayStrip } from '../../components/agent/home/AgentTodayStrip';
+import { AgentDeliveriesTabSkeleton } from '../../components/agent/home/AgentDeliveriesTabSkeleton';
+import { ActiveDeliveriesCarousel } from '../../components/agent/home/ActiveDeliveriesCarousel';
 
-const MAX_HOME_ORDERS = 3;
+const MAX_HOME_AVAILABLE = 2;
 type LifecycleActionKey = AgentListLifecycleAction;
 
+type EdgeInsets = { top: number; right: number; bottom: number; left: number };
+
+function mergeInsets(a: EdgeInsets, b?: EdgeInsets | null): EdgeInsets {
+  return {
+    top: Math.max(a.top, b?.top ?? 0),
+    right: Math.max(a.right, b?.right ?? 0),
+    bottom: Math.max(a.bottom, b?.bottom ?? 0),
+    left: Math.max(a.left, b?.left ?? 0),
+  };
+}
+
+function EarnFlowShell({
+  insets,
+  children,
+}: {
+  insets: EdgeInsets;
+  children: ReactNode;
+}) {
+  useLauncherSuppressor(true);
+  const flowInsets = mergeInsets(insets, initialWindowMetrics?.insets);
+  return (
+    <SafeAreaInsetsContext.Provider value={flowInsets}>
+      {children}
+    </SafeAreaInsetsContext.Provider>
+  );
+}
+
 export default function HomeScreen() {
-  const { t } = useTranslation();
-  const { colors, spacing, borderRadius, typography } = useTheme();
-  const { auth } = useStore();
+  const { t, i18n } = useTranslation();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { auth, market } = useStore();
   const navigation = useNavigation<{
     navigate: (name: AppNavScreen) => void;
     getParent: () => { navigate: (name: AppNavScreen) => void } | undefined;
   }>();
 
-  const { showDelivery, showCommercial } = useAgentFocus(true);
-  const { me, refetch: refetchProfile } = useProfileMe(!!auth.isAuthenticated);
-  const { summary, loading: earningsLoading, refetch: refetchEarnings } = useAgentEarningsSummary(true);
   const {
-    count: referredBusinessCount,
-    loading: referredLoading,
-    refetch: refetchReferred,
-  } = useAgentReferredBusinesses(showCommercial);
-  const { projection: referralPayout, refresh: refetchReferralPayout } =
-    useReferralProjectedPayout('agent', !!auth.isAuthenticated);
-  const { currency: meCurrency } = useUserCurrency(!!auth.isAuthenticated);
+    focus,
+    needsChoice,
+    saveFocus,
+    saving: focusSaving,
+    userId,
+    showDelivery,
+  } = useAgentFocus(true);
+  const mode = agentHomeMode(focus);
+  const [bothTab, setBothTab] = useState<AgentBothTab>('deliveries');
+  const showDeliveriesView = showDelivery && (mode !== 'both' || bothTab === 'deliveries');
+  const showBusinessesView = mode === 'commercial' || (mode === 'both' && bothTab === 'businesses');
+  const [choiceDone, setChoiceDone] = useState(false);
+  const [choiceError, setChoiceError] = useState<string | null>(null);
+  const [switchOpen, setSwitchOpen] = useState(false);
+  const [switchError, setSwitchError] = useState<string | null>(null);
+  const [tutorialTracks, setTutorialTracks] = useState<AgentTutorialTrack[]>([]);
+  const [refreshKey, setRefreshKey] = useState(0);
+  // The earned strip only shows in 'both' mode.
+  const { board: payBoard, refetch: refetchPayBoard } = useAgentPayBoard('all', mode === 'both');
+  const { me, loading: profileLoading, refetch: refetchProfile } = useProfileMe(!!auth.isAuthenticated);
+  const { summary, refetch: refetchEarnings } = useAgentEarningsSummary(true);
+  const { currency: meCurrency, country: meCountry } = useUserCurrency(!!auth.isAuthenticated);
+  const referralSchedule = businessReferralPayoutSchedule(
+    payoutCountryCode(meCountry, market.selectedCountryCode)
+  );
   const {
     openOrders,
     loading: openOrdersLoading,
@@ -140,14 +195,15 @@ export default function HomeScreen() {
   } = useAgentVerificationStatus();
   const {
     categorized: agentOrdersCategorized,
-    refetch: refetchAgentOrders,
+    loading: agentOrdersLoading,
+    refetch: refetchActiveOrders,
     pickUp,
     startTransit,
     outForDelivery,
     markDelivered,
     completeDelivery,
     initiatePayAtDeliveryPayment,
-  } = useAgentOrders();
+  } = useAgentOrders({ activeOnly: true });
   const [lifecycle, setLifecycle] = useState<{ orderId: string; key: LifecycleActionKey } | null>(null);
   const [actionBusyOrderId, setActionBusyOrderId] = useState<string | null>(null);
   const [loadingOverlayKind, setLoadingOverlayKind] = useState<ActionLoadingKind | null>(null);
@@ -165,18 +221,10 @@ export default function HomeScreen() {
     noSharedPin,
     resetSharedPinState,
   } = useActiveDeliveryPinForComplete(completePinOrder?.id, completePinVisible);
-  const { holdPercentage, refetch: refetchHold } = useHoldPercentage(true);
   const {
-    wallet: xafWallet,
-    allAccounts: walletAllAccounts,
-    transactions: walletTransactions,
-    availableBalance: walletAvailable,
     currency: walletCurrency,
-    loading: walletLoading,
     refetch: refetchWallet,
     refetchStripe,
-    withdrawFromAccount,
-    stripeWithdrawFromAccount,
     isStripeRail: walletIsStripeRail,
     stripeReady: walletStripeReady,
     startStripeOnboarding,
@@ -193,11 +241,13 @@ export default function HomeScreen() {
   const tabScrollBottomPad = useMainTabContentBottomPadding(24);
 
   const [refreshing, setRefreshing] = useState(false);
-  const [txDialogOpen, setTxDialogOpen] = useState(false);
-  const [txDialogLoading, setTxDialogLoading] = useState(false);
-  const [withdrawOpen, setWithdrawOpen] = useState(false);
-  const [withdrawSubmitting, setWithdrawSubmitting] = useState(false);
-  const [walletSnack, setWalletSnack] = useState<string | null>(null);
+  const [deliveriesSettled, setDeliveriesSettled] = useState(false);
+  useEffect(() => {
+    if (!openOrdersLoading && !agentOrdersLoading && !profileLoading) {
+      setDeliveriesSettled(true);
+    }
+  }, [openOrdersLoading, agentOrdersLoading, profileLoading]);
+
   const [infoDialog, setInfoDialog] = useState<{ title: string; message: string } | null>(null);
   const [phoneModalOpen, setPhoneModalOpen] = useState(false);
   const dedicatedLocationIds = useDedicatedStoreLocationIds();
@@ -216,7 +266,6 @@ export default function HomeScreen() {
     refresh: refreshActionsNeeded,
     dismissAll,
   } = useActionsNeeded('agent');
-  const { summary: creditSummary, usable: usableCredits } = usePurchaseCredits(true);
   usePostSignupCreditShopNavigation(true);
   const { unreadCount: notifUnreadCount } = useNotifications();
 
@@ -284,12 +333,19 @@ export default function HomeScreen() {
     () =>
       [...openOrders]
         .sort((a, b) => compareOpenOrdersForAgent(a, b, dedicatedLocationIds))
-        .slice(0, MAX_HOME_ORDERS),
+        .slice(0, MAX_HOME_AVAILABLE),
     [dedicatedLocationIds, openOrders]
   );
-  const previewActiveOrders = activeOrders.slice(0, MAX_HOME_ORDERS);
-  const showActiveOrdersSection = showDelivery && activeOrders.length > 0;
-  const showActivationChecklist = showDelivery;
+  // Active deliveries are top priority: pinned first on Home whatever the tab or focus.
+  const showActiveOrdersSection = deliveriesSettled && activeOrders.length > 0;
+  const showActivationChecklist = showDeliveriesView;
+  const completedProbe = useAgentHasCompletedDelivery(showActivationChecklist);
+  const refreshCompletedProbe = completedProbe.refresh;
+  // Home loads active orders only; the checklist's "first delivery done" comes from a one-row probe.
+  const refetchAgentOrders = useCallback(async () => {
+    const [orders] = await Promise.all([refetchActiveOrders(), refreshCompletedProbe()]);
+    return orders;
+  }, [refetchActiveOrders, refreshCompletedProbe]);
   const homeActionsNeededItems = filterAgentHomeActionsNeeded(
     actionsNeededItems,
     showActiveOrdersSection,
@@ -298,16 +354,15 @@ export default function HomeScreen() {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
+    setRefreshKey((k) => k + 1);
     try {
       await Promise.all([
         refetchEarnings(),
         refetchOpenOrders(),
         refetchAgentOrders(),
-        refetchHold(),
         refetchWallet(),
         refetchStripe(),
-        refetchReferred(),
-        refetchReferralPayout(),
+        refetchPayBoard(),
         refetchVerification(),
         refetchProfile(),
         fetchPhones(),
@@ -320,11 +375,9 @@ export default function HomeScreen() {
     refetchEarnings,
     refetchOpenOrders,
     refetchAgentOrders,
-    refetchHold,
     refetchWallet,
     refetchStripe,
-    refetchReferred,
-    refetchReferralPayout,
+    refetchPayBoard,
     refetchVerification,
     refetchProfile,
     fetchPhones,
@@ -355,72 +408,6 @@ export default function HomeScreen() {
     },
     [navigation]
   );
-
-  const openTransactionsDialog = useCallback(async () => {
-    setTxDialogOpen(true);
-    setTxDialogLoading(true);
-    try {
-      await refetchWallet();
-    } finally {
-      setTxDialogLoading(false);
-    }
-  }, [refetchWallet]);
-
-  const handleWithdrawConfirm = useCallback(
-    async (amount: number, phoneE164?: string, pin?: string) => {
-      setWithdrawSubmitting(true);
-      try {
-        if (!xafWallet) {
-          return { success: false as const, message: 'No wallet' };
-        }
-        const res = walletIsStripeRail
-          ? await stripeWithdrawFromAccount(xafWallet, amount)
-          : await withdrawFromAccount(xafWallet, amount, phoneE164, pin);
-        if (res.success) {
-          await refetchWallet();
-          setWalletSnack(t('accounts.withdrawSuccess', 'Withdrawal started. Your balance will update when it completes.'));
-          return { success: true as const };
-        }
-        return {
-          success: false as const,
-          message: initiatePaymentUserMessage(res),
-        };
-      } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : undefined;
-        return { success: false as const, message };
-      } finally {
-        setWithdrawSubmitting(false);
-      }
-    },
-    [
-      xafWallet,
-      walletIsStripeRail,
-      stripeWithdrawFromAccount,
-      withdrawFromAccount,
-      refetchWallet,
-      t,
-    ]
-  );
-
-  const withdrawDisabled =
-    walletLoading ||
-    walletAvailable <= 0 ||
-    (walletIsStripeRail && !walletStripeReady) ||
-    (!walletIsStripeRail && (xafWallet?.mobile_payment_transactions?.length ?? 0) > 0);
-
-  const handlePendingResolved = useCallback(
-    (message: string) => {
-      setWalletSnack(message);
-      void refetchWallet();
-    },
-    [refetchWallet]
-  );
-
-  const defaultWithdrawPhone = resolveWithdrawDefaultPhone({
-    isLocationAccount: false,
-    userPhone: me?.phone_number,
-    authPhone: auth.user?.phoneNumber,
-  });
 
   const goToOrderDetail = useCallback(
     (orderId: string) => {
@@ -587,7 +574,7 @@ export default function HomeScreen() {
   );
 
   const goToAvailableOrders = useCallback(() => {
-    (navigation as any).navigate('OpenOrders');
+    (navigation as any).navigate('Orders', { screen: 'OrdersList', params: { filter: 'available' } });
   }, [navigation]);
 
   const goToDocuments = useCallback(() => {
@@ -678,9 +665,93 @@ export default function HomeScreen() {
             : t('agent.openOrders.uploadIdToClaim', 'Upload ID to claim')
     : undefined;
 
+  /** Save a focus pick, then queue the tutorial tracks this agent has not seen yet. */
+  const applyFocus = useCallback(
+    async (next: AgentFocus) => {
+      await saveFocus(next);
+      setBothTab('deliveries');
+      const unseen = userId ? await unseenTutorialTracks(userId, tutorialTracksFor(next)) : [];
+      setTutorialTracks(unseen);
+    },
+    [saveFocus, userId]
+  );
+
+  const handleChoice = useCallback(
+    async (next: AgentFocus) => {
+      setChoiceError(null);
+      try {
+        await applyFocus(next);
+        setChoiceDone(true);
+      } catch {
+        setChoiceError(t('agent.earnHome.choice.saveError', 'Could not save your choice. Try again.'));
+      }
+    },
+    [applyFocus, t]
+  );
+
+  const handleSwitch = useCallback(
+    async (next: AgentFocus) => {
+      setSwitchError(null);
+      try {
+        await applyFocus(next);
+        setSwitchOpen(false);
+      } catch {
+        setSwitchError(t('agent.earnHome.choice.saveError', 'Could not save your choice. Try again.'));
+      }
+    },
+    [applyFocus, t]
+  );
+
+  const closeTutorial = useCallback(() => {
+    if (userId) void markTutorialSeen(userId, tutorialTracks);
+    setTutorialTracks([]);
+  }, [tutorialTracks, userId]);
+
+  const tutorialCode = me?.referral_code?.trim() || me?.agent?.agent_code?.trim() || null;
+  const showChoice = needsChoice && !choiceDone;
+  const showTutorial = tutorialTracks.length > 0;
+  const earnFlowCovering = showChoice || showTutorial;
+
+  useLayoutEffect(() => {
+    setAgentEarnFlowCovering(earnFlowCovering);
+    return () => setAgentEarnFlowCovering(false);
+  }, [earnFlowCovering]);
+
+  const earnFlow = earnFlowCovering ? (
+    <Modal
+      visible
+      animationType="fade"
+      presentationStyle="fullScreen"
+      onRequestClose={showChoice ? undefined : closeTutorial}
+    >
+      <EarnFlowShell insets={insets}>
+        {showChoice ? (
+          <AgentEarnChoice
+            saving={focusSaving}
+            error={choiceError}
+            onContinue={(f) => void handleChoice(f)}
+          />
+        ) : (
+          <AgentEarnTutorial
+            visible={showTutorial}
+            tracks={tutorialTracks}
+            schedule={referralSchedule}
+            code={tutorialCode}
+            onClose={closeTutorial}
+            embedded
+          />
+        )}
+      </EarnFlowShell>
+    </Modal>
+  ) : null;
+
   const goToActiveOrders = useCallback(() => {
-    (navigation as any).navigate('Orders');
+    (navigation as any).navigate('Orders', { screen: 'OrdersList', params: { filter: 'active' } });
   }, [navigation]);
+
+  if (showChoice) {
+    return <View style={[styles.container, { backgroundColor: colors.pageBackground }]}>{earnFlow}</View>;
+  }
 
   return (
     <SafeAreaView
@@ -711,85 +782,92 @@ export default function HomeScreen() {
         >
           <View style={styles.header}>
             <Text variant="titleLarge" style={[styles.pageTitle, { color: colors.text.primary, flex: 1 }]}>
-              {t('nav.home', 'Home')}
+              {t('agent.earnHome.home.title', 'Home')}
             </Text>
             <NotificationBellButton
               unreadCount={notifUnreadCount}
               onPress={() => (navigation as any).navigate('NotificationsCenter')}
             />
           </View>
-          <AgentContractBanner />
-          <AgentNowSection
-            readiness={claimReadiness}
-            hideActiveDeliveryCard={
-              showActiveOrdersSection && shouldHideAgentNowHero(activeOrders.length)
-            }
+        </TintedHeaderBlock>
+        {/* Active deliveries first: top priority, above setup, tabs and available work. */}
+        {showActiveOrdersSection ? (
+          <ActiveDeliveriesCarousel
+            orders={activeOrders}
+            onSeeAll={goToActiveOrders}
+            renderCard={(order) => (
+              <OrderCardActive
+                order={order}
+                prominent
+                testID={`home-active-card-${order.id}`}
+                style={activeOrders.length > 1 ? styles.carouselCard : styles.carouselCardSingle}
+                primaryActionLabel={statusToPrimaryAction(order.current_status, t) ?? t('common.details', 'Details')}
+                onPrimaryAction={() => handleActiveOrderPrimaryAction(order)}
+                onViewDetails={() => goToOrderDetail(order.id)}
+                isBusy={isAgentListLifecycleBusy(order.id, actionBusyOrderId, lifecycle?.orderId)}
+              />
+            )}
           />
+        ) : null}
+        <View style={{ paddingHorizontal: spacing.md }}>
+          <AgentContractBanner />
+          {showDeliveriesView && deliveriesSettled ? (
+            <AgentNowSection
+              readiness={claimReadiness}
+              showTodayCount={false}
+              hideActiveDeliveryCard={
+                showActiveOrdersSection && shouldHideAgentNowHero(activeOrders.length)
+              }
+            />
+          ) : null}
           <ActionsNeededSection
             items={homeActionsNeededItems}
             dismissableCount={actionsDismissableCount}
             onMarkAllRead={() => void dismissAll()}
           />
-        </TintedHeaderBlock>
+        </View>
 
+        {mode === 'both' ? (
+          <View style={{ paddingHorizontal: spacing.md, marginBottom: spacing.sm, gap: spacing.sm }}>
+            <Pressable
+              testID="home-earned-strip"
+              accessibilityRole="button"
+              onPress={() => (navigation as any).navigate('Pay')}
+              style={[
+                styles.earnedStrip,
+                { backgroundColor: colors.surface, borderColor: colors.divider, ...swiftRadius.card },
+              ]}
+            >
+              <Text variant="bodyMedium" style={{ color: colors.text.secondary }}>
+                {t('agent.earnHome.home.earnedSoFar', 'Earned so far')}
+              </Text>
+              {payBoard ? (
+                <Text variant="titleLarge" style={{ color: colors.cta.main, fontWeight: '700' }}>
+                  {earnMoney(payBoard.summary?.earnedAmount ?? 0, payBoard.summary?.currency ?? displayCurrency, i18n.language)}
+                </Text>
+              ) : (
+                <SkeletonBone height={22} width={88} />
+              )}
+            </Pressable>
+            <SegmentedButtons
+              value={bothTab}
+              onValueChange={(value) => setBothTab(value as AgentBothTab)}
+              buttons={[
+                { value: 'deliveries', label: t('agent.earnHome.home.tabDeliveries', 'Deliveries') },
+                { value: 'businesses', label: t('agent.earnHome.home.tabBusinesses', 'Businesses') },
+              ]}
+            />
+          </View>
+        ) : null}
+
+        {(mode === 'both' || showDeliveriesView) ? (
+        <View style={showDeliveriesView ? undefined : styles.hiddenTab} testID={showDeliveriesView ? 'home-deliveries-tab' : 'home-deliveries-tab-hidden'}>
+        {!deliveriesSettled ? (
+          <AgentDeliveriesTabSkeleton includeToday={mode !== 'both'} />
+        ) : (
+        <>
+        {/* Action items only when they need the agent: setup, rejected ID, photo, designated offers. */}
         <View style={{ paddingHorizontal: spacing.md }}>
-          {showDelivery || showCommercial ? (
-            <AgentBusinessesHomeCard
-              showDedicated={showDelivery}
-              showReferred={showCommercial}
-              referredCount={referredBusinessCount}
-              referredLoading={referredLoading && referredBusinessCount == null}
-              onOpen={(tab) =>
-                (navigation.getParent() as any)?.navigate('AgentBusinessesHub', { tab })
-              }
-            />
-          ) : null}
-          {showDelivery ? (
-            <DedicatedOpportunitiesHomeCard
-              onPress={() =>
-                (navigation.getParent() as any)?.navigate('DedicatedHub', { segment: 'opportunities' })
-              }
-            />
-          ) : null}
-          <ReferralPayoutSnapshot
-            availableBalance={walletAvailable}
-            balanceCurrency={displayCurrency}
-            projectedAmount={referralPayout?.projectedAmount ?? 0}
-            projectedCurrency={referralPayout?.currency ?? displayCurrency}
-            onOpenWallet={() => goTo('AgentAccounts')}
-          />
-          <AgentObjectiveFocusCard />
-          {creditSummary.totalRemaining > 0 ? (
-            <StoreCreditsSnapshot
-              grants={usableCredits}
-              totalRemaining={creditSummary.totalRemaining}
-              currency={creditSummary.currency}
-              nearestExpiry={creditSummary.nearestExpiry}
-              primaryGrant={creditSummary.primaryGrant}
-              onShop={() => {
-                const grant = creditSummary.primaryGrant;
-                if (!grant) {
-                  goTo('StoresList');
-                  return;
-                }
-                const target = purchaseCreditShopTarget(grant);
-                if (target.kind === 'store') {
-                  (navigation.getParent() as any)?.navigate('StoreDetail', {
-                    businessId: target.businessId,
-                  });
-                  return;
-                }
-                if (target.kind === 'partners') {
-                  (navigation.getParent() as any)?.navigate('StoresList', {
-                    partnersOnly: true,
-                  });
-                  return;
-                }
-                goTo('StoresList');
-              }}
-              onViewDetails={() => goTo('UserPurchaseCredits')}
-            />
-          ) : null}
           {!me?.profile_picture_url && !auth.displayProfilePhotoUri ? (
             <FeatureCard
               title={t('ftue.education.agentPhotoTipTitle', 'Tip: add a profile photo')}
@@ -805,18 +883,15 @@ export default function HomeScreen() {
           {showActivationChecklist ? (
             <>
               <AgentActivationChecklist
-                hasCompletedDelivery={
-                  (agentOrdersCategorized?.completed?.length ?? 0) > 0
-                }
-                onRefreshOrders={() => refetchAgentOrders()}
+                hasCompletedDelivery={completedProbe.hasCompleted}
+                onRefreshOrders={async () => { await refetchAgentOrders(); }}
               />
-              <AgentStayNearbyTip />
+              {!completedProbe.hasCompleted ? <AgentStayNearbyTip /> : null}
             </>
           ) : null}
         </View>
-
         {/* Rejected ID only — other setup lives in the activation checklist. */}
-        {showDelivery && showVerificationBanner && idRejected ? (
+        {showVerificationBanner && idRejected ? (
           <NoticeBanner
             style={{ marginHorizontal: spacing.md, marginBottom: spacing.sm }}
             tone="warning"
@@ -830,8 +905,6 @@ export default function HomeScreen() {
           />
         ) : null}
 
-        {showDelivery ? (
-        <>
         <DesignatedHomeOffersSection
           onAccepted={() => {
             void refetchOpenOrders();
@@ -839,11 +912,23 @@ export default function HomeScreen() {
           }}
         />
 
+        {mode !== 'both' ? (
+          <View style={{ paddingHorizontal: spacing.md }}>
+            <AgentTodayStrip
+              earned={summary ? summary.todayEarnings : null}
+              deliveries={summary?.todayDeliveryCount ?? null}
+              active={summary?.activeOrderCount ?? null}
+              currency={displayCurrency}
+              onPress={() => goTo('Earnings')}
+            />
+          </View>
+        ) : null}
+
         {/* ── SECTION 1: Available Deliveries ── */}
         <View style={[styles.section, { paddingHorizontal: spacing.md }]}>
           <View style={styles.sectionHeader}>
             <Text variant="titleMedium" style={[styles.sectionTitle, { color: colors.text.primary }]}>
-              {t('agent.openOrders.available', 'Available Deliveries')}
+              {t('agent.earnHome.home.available', 'Available deliveries')}
             </Text>
             {openOrders.length > 0 && (
               <View style={[styles.countBadge, { backgroundColor: colors.primaryTint, borderRadius: borderRadius.full }]}>
@@ -889,7 +974,7 @@ export default function HomeScreen() {
               {t('agent.openOrders.noOrdersFound', 'No orders available right now')}
             </Text>
             <Text variant="bodySmall" style={[styles.emptySubtext, { color: colors.text.disabled }]}>
-              {t('agent.home.checkBackSoon', 'Pull to refresh or check the Available tab')}
+              {t('agent.earnHome.home.checkBackSoon', 'Pull down to refresh.')}
             </Text>
           </View>
         ) : (
@@ -905,7 +990,7 @@ export default function HomeScreen() {
                 dedicatedLocationIds={dedicatedLocationIds}
               />
             ))}
-            {openOrders.length > MAX_HOME_ORDERS && (
+            {openOrders.length > MAX_HOME_AVAILABLE && (
               <Pressable
                 onPress={goToAvailableOrders}
                 style={({ pressed }) => [
@@ -914,12 +999,12 @@ export default function HomeScreen() {
                 ]}
               >
                 <Text variant="labelMedium" style={[styles.viewAllText, { color: colors.primary.main }]}>
-                  {t('agent.home.viewAllAvailable', 'View all {{count}} available', { count: openOrders.length })}
+                  {t('agent.earnHome.home.seeAllAvailable', 'See all {{count}} available', { count: openOrders.length })}
                 </Text>
                 <MaterialCommunityIcons name="arrow-right" size={16} color={colors.primary.main} />
               </Pressable>
             )}
-            {openOrders.length > 0 && openOrders.length <= MAX_HOME_ORDERS && (
+            {openOrders.length > 0 && openOrders.length <= MAX_HOME_AVAILABLE && (
               <Pressable
                 onPress={goToAvailableOrders}
                 style={({ pressed }) => [
@@ -935,245 +1020,43 @@ export default function HomeScreen() {
             )}
           </>
         )}
-
-        {/* ── SECTION 2: Active Orders preview ── */}
-        {showActiveOrdersSection && (
-          <>
-            <View style={[styles.section, { paddingHorizontal: spacing.md, marginTop: spacing.sm }]}>
-              <View style={styles.sectionHeader}>
-                <Text variant="titleMedium" style={[styles.sectionTitle, { color: colors.text.primary }]}>
-                  {t('agent.activeOrders', 'Active Orders')}
-                </Text>
-                <View style={[styles.countBadge, { backgroundColor: colors.primaryTint, borderRadius: borderRadius.full }]}>
-                  <Text variant="labelSmall" style={{ color: colors.primary.main, fontWeight: '700' }}>
-                    {activeOrders.length}
-                  </Text>
-                </View>
-              </View>
-            </View>
-            {previewActiveOrders.map((order) => {
-              const primaryLabel = statusToPrimaryAction(order.current_status, t) ?? t('common.details', 'Details');
-              return (
-                <OrderCardActive
-                  key={order.id}
-                  order={order}
-                  primaryActionLabel={primaryLabel}
-                  onPrimaryAction={() => handleActiveOrderPrimaryAction(order)}
-                  onViewDetails={() => goToOrderDetail(order.id)}
-                  isBusy={isAgentListLifecycleBusy(order.id, actionBusyOrderId, lifecycle?.orderId)}
-                />
-              );
-            })}
-            {activeOrders.length > MAX_HOME_ORDERS && (
-              <Pressable
-                onPress={goToActiveOrders}
-                style={({ pressed }) => [
-                  styles.viewAllRow,
-                  { marginHorizontal: spacing.md, opacity: pressed ? 0.7 : 1 },
-                ]}
-              >
-                <Text variant="labelMedium" style={[styles.viewAllText, { color: colors.primary.main }]}>
-                  {t('agent.home.viewAllActive', 'View all {{count}} active', { count: activeOrders.length })}
-                </Text>
-                <MaterialCommunityIcons name="arrow-right" size={16} color={colors.primary.main} />
-              </Pressable>
-            )}
-          </>
-        )}
         </>
+        )}
+        </View>
         ) : null}
 
-        {/* ── SECTION 3: Today's Earnings ── */}
-        <View style={[styles.section, { paddingHorizontal: spacing.md, marginTop: spacing.sm }]}>
-          <View style={styles.sectionHeader}>
-            <Text variant="titleMedium" style={[styles.sectionTitle, { color: colors.text.primary }]}>
-              {t('agent.earnings.todaysEarnings', "Today's Earnings")}
-            </Text>
+        {(mode === 'both' || showBusinessesView) ? (
+          <View
+            style={[
+              { paddingHorizontal: spacing.md },
+              showBusinessesView ? undefined : styles.hiddenTab,
+            ]}
+            testID={showBusinessesView ? 'home-businesses-tab' : 'home-businesses-tab-hidden'}
+          >
+            <AgentProspectingHome
+              compact={mode === 'both'}
+              refreshKey={refreshKey}
+              onOpenBusinesses={() =>
+                (navigation.getParent() as any)?.navigate('AgentBusinessesHub', { tab: 'referred' })
+              }
+            />
           </View>
-        </View>
+        ) : null}
 
-        <View
-          style={[
-            styles.earningsCard,
-            shadows.sm,
-            {
-              backgroundColor: colors.surface,
-              borderRadius: borderRadius.md,
-              borderColor: colors.divider,
-              marginHorizontal: spacing.md,
-            },
-          ]}
-        >
-          {earningsLoading && !summary ? (
-            <View style={{ gap: spacing.sm }}>
-              <SkeletonBone height={36} width="55%" />
-              <SkeletonBone height={14} width="40%" />
-              <SkeletonBone height={40} width="100%" borderRadius={borderRadius.sm} />
-            </View>
-          ) : (
-            <>
-              <View style={styles.earningsRow}>
-                <View style={styles.earningsMain}>
-                  <Text variant="displaySmall" style={[styles.earningsAmount, { color: colors.text.primary }]}>
-                    {summary ? formatCurrency(summary.todayEarnings, displayCurrency) : '—'}
-                  </Text>
-                  <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
-                    {summary
-                      ? t('agent.home.deliveryCount', '{{count}} delivery', {
-                          count: summary.todayDeliveryCount,
-                          defaultValue_plural: '{{count}} deliveries',
-                        })
-                      : t('common.loading', 'Loading...')}
-                  </Text>
-                </View>
-                <Pressable
-                  onPress={() => goTo('Earnings')}
-                  style={({ pressed }) => [
-                    styles.earningsViewBtn,
-                    {
-                      backgroundColor: colors.primaryTint,
-                      borderRadius: borderRadius.sm,
-                      opacity: pressed ? 0.7 : 1,
-                    },
-                  ]}
-                >
-                  <Text variant="labelMedium" style={{ color: colors.primary.main, fontWeight: '700' }}>
-                    {t('dashboard.viewAll', 'View All')}
-                  </Text>
-                </Pressable>
-              </View>
-              {/* Quick stats */}
-              {summary && (
-                <View style={[styles.statsRow, { borderTopColor: colors.divider }]}>
-                  <View style={styles.statBlock}>
-                    <Text variant="labelSmall" style={{ color: colors.text.disabled, letterSpacing: 0.5 }}>
-                      {t('agent.earnings.avgCommission', 'Avg. commission').toUpperCase()}
-                    </Text>
-                    <Text variant="titleSmall" style={[styles.statValue, { color: colors.text.primary }]}>
-                      {summary.todayDeliveryCount > 0
-                        ? formatCurrency(
-                            summary.todayEarnings / summary.todayDeliveryCount,
-                            displayCurrency
-                          )
-                        : '—'}
-                    </Text>
-                  </View>
-                  <View style={[styles.statDivider, { backgroundColor: colors.divider }]} />
-                  <View style={styles.statBlock}>
-                    <Text variant="labelSmall" style={{ color: colors.text.disabled, letterSpacing: 0.5 }}>
-                      {t('agent.earnings.active', 'ACTIVE').toUpperCase()}
-                    </Text>
-                    <Text variant="titleSmall" style={[styles.statValue, { color: colors.text.primary }]}>
-                      {summary.activeOrderCount}
-                    </Text>
-                  </View>
-                </View>
-              )}
-            </>
-          )}
-        </View>
-
-        {/* ── SECTION 4: Wallet / Withdraw ── */}
-        {(walletLoading || xafWallet) && (
-          <>
-            <View style={[styles.section, { paddingHorizontal: spacing.md, marginTop: spacing.sm }]}>
-              <View style={styles.sectionHeader}>
-                <Text variant="titleMedium" style={[styles.sectionTitle, { color: colors.text.primary }]}>
-                  {t('agent.accounts.navTitle', 'Wallet')}
-                </Text>
-              </View>
-            </View>
-            <View
-              style={[
-                styles.walletCard,
-                shadows.sm,
-                {
-                  backgroundColor: colors.surface,
-                  borderRadius: borderRadius.md,
-                  borderColor: colors.divider,
-                  marginHorizontal: spacing.md,
-                },
-              ]}
-            >
-              <View style={styles.walletBalanceRow}>
-                <View>
-                  <Text variant="labelSmall" style={{ color: colors.text.disabled, letterSpacing: 0.5 }}>
-                    {t('dashboard.availableBalance', 'AVAILABLE BALANCE').toUpperCase()}
-                  </Text>
-                  {walletLoading ? (
-                    <SkeletonBone height={32} width={120} style={{ marginTop: 4 }} />
-                  ) : (
-                    <Text variant="headlineMedium" style={[styles.walletBalance, { color: colors.text.primary }]}>
-                      {new Intl.NumberFormat(undefined, {
-                        style: 'currency',
-                        currency: walletCurrency,
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      }).format(walletAvailable)}
-                    </Text>
-                  )}
-                </View>
-              </View>
-              <View style={styles.walletActions}>
-                <Button
-                  mode="contained"
-                  onPress={() => setWithdrawOpen(true)}
-                  disabled={withdrawDisabled}
-                  icon="bank-transfer-out"
-                  style={[styles.walletWithdrawBtn, { borderRadius: borderRadius.button }]}
-                  labelStyle={{ fontWeight: '700' }}
-                  contentStyle={{ height: 44 }}
-                >
-                  {t('dashboard.withdraw', 'Withdraw')}
-                </Button>
-                <Button
-                  mode="outlined"
-                  onPress={() => void openTransactionsDialog()}
-                  icon="history"
-                  style={[styles.walletTxBtn, { borderRadius: borderRadius.button }]}
-                  labelStyle={{ fontWeight: '600' }}
-                  contentStyle={{ height: 44 }}
-                >
-                  {t('accounts.viewTransactions', 'Transactions')}
-                </Button>
-              </View>
-              {holdPercentage != null && holdPercentage > 0 && (
-                <Text variant="bodySmall" style={[styles.holdNote, { color: colors.text.secondary }]}>
-                  {t('agent.unverifiedHoldNote', 'Verify your account to reduce hold amounts.')} ({holdPercentage}%)
-                </Text>
-              )}
-              {!walletIsStripeRail &&
-              (xafWallet?.mobile_payment_transactions?.length ?? 0) > 0 ? (
-                <PendingWithdrawalsSection
-                  items={xafWallet?.mobile_payment_transactions ?? []}
-                  onResolved={handlePendingResolved}
-                  compact
-                />
-              ) : null}
-            </View>
-          </>
-        )}
+        <AgentHomeSwitchLink mode={mode} onPress={() => setSwitchOpen(true)} />
       </ScrollView>
 
-      <AgentWithdrawDialog
-        visible={withdrawOpen}
-        onDismiss={() => setWithdrawOpen(false)}
-        onConfirm={handleWithdrawConfirm}
-        availableBalance={walletAvailable}
-        currency={displayCurrency}
-        defaultPhone={defaultWithdrawPhone}
-        submitting={withdrawSubmitting}
-        mode={walletIsStripeRail ? 'stripe' : 'mobile_money'}
-        accountId={xafWallet?.id}
-      />
-      <AgentAccountTransactionsDialog
-        visible={txDialogOpen}
-        onDismiss={() => setTxDialogOpen(false)}
-        transactions={walletTransactions}
-        loading={txDialogLoading}
-        currency={displayCurrency}
-        availableBalance={walletAvailable}
-        accounts={walletAllAccounts}
+      {earnFlow}
+      <AgentFocusSwitchSheet
+        visible={switchOpen}
+        current={focus ?? 'both'}
+        saving={focusSaving}
+        error={switchError}
+        onDismiss={() => {
+          setSwitchOpen(false);
+          setSwitchError(null);
+        }}
+        onSave={(f) => void handleSwitch(f)}
       />
       <SimpleMessageDialog
         visible={infoDialog != null}
@@ -1256,6 +1139,9 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  hiddenTab: { display: 'none' },
+  carouselCard: { flex: 1, marginHorizontal: 0, marginBottom: 0 },
+  carouselCardSingle: { marginHorizontal: 0, marginBottom: 0 },
   container: { flex: 1 },
   scroll: { flex: 1 },
   content: { paddingTop: 8 },
@@ -1268,6 +1154,14 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   pageTitle: { fontWeight: '700' },
+  earnedStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
   section: { marginBottom: 8 },
   sectionHeader: {
     flexDirection: 'row',
@@ -1279,10 +1173,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
     minWidth: 24,
-    alignItems: 'center',
-  },
-  placeholder: {
-    padding: 24,
     alignItems: 'center',
   },
   emptyState: {
@@ -1303,50 +1193,4 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   viewAllText: { fontWeight: '700' },
-  earningsCard: {
-    padding: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: 8,
-  },
-  earningsRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-  },
-  earningsMain: { gap: 2 },
-  earningsAmount: { fontWeight: '800', letterSpacing: -0.5 },
-  earningsViewBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    alignSelf: 'flex-start',
-  },
-  statsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingTop: 12,
-    marginTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  statBlock: { flex: 1, gap: 3 },
-  statValue: { fontWeight: '700' },
-  statDivider: { width: 1, height: 32, marginHorizontal: 16 },
-  walletCard: {
-    padding: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: 8,
-    gap: 14,
-  },
-  walletBalanceRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  walletBalance: { fontWeight: '800', letterSpacing: -0.5, marginTop: 2 },
-  walletActions: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  walletWithdrawBtn: { flex: 1 },
-  walletTxBtn: { flex: 1 },
-  holdNote: { lineHeight: 16 },
 });

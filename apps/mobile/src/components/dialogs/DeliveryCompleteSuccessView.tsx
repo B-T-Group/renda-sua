@@ -97,7 +97,7 @@ function ClientRatingCard({
   | 'submitting'
 >) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const hint = clientName
     ? t('orders.deliverySuccess.rateClientHintNamed', 'How was your experience with {{name}}?', {
         name: clientName,
@@ -111,7 +111,7 @@ function ClientRatingCard({
         {
           backgroundColor: colors.surface,
           borderColor: colors.divider,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           padding: spacing.md,
         },
       ]}

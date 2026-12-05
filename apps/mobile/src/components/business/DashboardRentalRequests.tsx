@@ -27,9 +27,23 @@ type ActionItem =
 /** Approved 26 Nov 2026 notice accent — softer than warning.light (the old solid amber fill). */
 const AMBER_EDGE = '#E8A23A';
 
-export function DashboardRentalRequests() {
+type Props = {
+  /**
+   * Rent Home block 1: always load pending requests, whatever
+   * rentals_dashboard_requests_enabled says, and render as a Home block.
+   */
+  homeBlock?: boolean;
+  /** Which cards to show: requests (Rent Home block 1), returns (block 3), or both (legacy). */
+  show?: 'all' | 'requests' | 'returns';
+  /** Reports the pending request count (tab badge, Both segment). */
+  onRequestCount?: (count: number) => void;
+  /** Home block "See all requests" target (Requests tab, or Rentals → Requests). */
+  onSeeAll?: () => void;
+};
+
+export function DashboardRentalRequests({ homeBlock = false, show = 'all', onRequestCount, onSeeAll }: Props = {}) {
   const { t } = useTranslation();
-  const { colors, spacing } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const { flags, loading } = useClientFlags();
   const navigation = useNavigation<NativeStackNavigationProp<BusinessRootStackParamList>>();
   const [requests, setRequests] = useState<BusinessRentalRequestRow[]>([]);
@@ -37,8 +51,10 @@ export function DashboardRentalRequests() {
   const [pageWidth, setPageWidth] = useState(0);
   const [target, setTarget] = useState<{ req: BusinessRentalRequestRow; mode: 'available' | 'unavailable' } | null>(null);
   const [snack, setSnack] = useState<string | null>(null);
-  const enabled = !loading && flags.rentals_dashboard_requests_enabled;
-  const returnsEnabled = !loading && flags.rentals_renter_return_report_enabled === true;
+  const wantsRequests = show !== 'returns';
+  const enabled = wantsRequests && !loading && (homeBlock || flags.rentals_dashboard_requests_enabled);
+  const returnsEnabled = show !== 'requests' && !loading && flags.rentals_renter_return_report_enabled === true;
+  const [loaded, setLoaded] = useState(false);
   const returns = useBusinessReturnConfirmations(returnsEnabled);
 
   const load = useCallback(async () => {
@@ -49,8 +65,14 @@ export function DashboardRentalRequests() {
 
   useEffect(() => {
     if (!enabled) return;
-    void load().catch(() => undefined);
+    void load()
+      .catch(() => undefined)
+      .finally(() => setLoaded(true));
   }, [enabled, load]);
+
+  useEffect(() => {
+    if (enabled && loaded) onRequestCount?.(requests.length);
+  }, [enabled, loaded, onRequestCount, requests.length]);
 
   const onSuccess = useCallback(() => {
     if (!target) return;
@@ -146,7 +168,7 @@ export function DashboardRentalRequests() {
   }, []);
 
   const items: ActionItem[] = [
-    ...returns.rows.map((row): ActionItem => ({ kind: 'return', key: `return-${row.id}`, row })),
+    ...(show === 'requests' ? [] : returns.rows).map((row): ActionItem => ({ kind: 'return', key: `return-${row.id}`, row })),
     ...requests.map((request): ActionItem => ({ kind: 'request', key: `request-${request.id}`, request })),
   ];
   const hasReturns = returns.rows.length > 0;
@@ -155,6 +177,97 @@ export function DashboardRentalRequests() {
       {snack ?? ''}
     </Snackbar>
   );
+  if (homeBlock) {
+    return (
+      <View
+        testID="home-requests-block"
+        style={{
+          backgroundColor: colors.surface,
+          borderColor: colors.primary.main,
+          borderWidth: 2,
+          ...swiftRadius.card,
+          padding: spacing.md - 1,
+          marginBottom: spacing.sm,
+        }}
+        onLayout={(event) => {
+          const next = event.nativeEvent.layout.width - 2 * (spacing.md - 1) - 4;
+          if (next > 0 && Math.abs(next - pageWidth) > 1) setPageWidth(next);
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ width: 48, height: 48, borderRadius: borderRadius.icon, backgroundColor: colors.primaryTint, alignItems: 'center', justifyContent: 'center' }}>
+            <MaterialCommunityIcons name="calendar-check-outline" size={24} color={colors.primary.main} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text variant="titleMedium" style={{ color: colors.text.primary, fontWeight: '700' }}>
+              {t('business.dashboard.rentalRequests.sectionTitle', 'Rental requests')}
+            </Text>
+            <Text variant="bodyMedium" style={{ color: colors.text.secondary }}>
+              {requests.length > 0 ? (
+                <>
+                  <Text style={{ color: colors.warning.main, fontWeight: '700' }}>{requests.length}</Text>{' '}
+                  {t('business.home.requests.waiting', 'waiting', { count: requests.length })}
+                </>
+              ) : loaded ? (
+                t('business.home.requests.emptyTitle', 'No requests yet')
+              ) : (
+                ' '
+              )}
+            </Text>
+          </View>
+          {loaded ? <Text style={{ fontSize: 36, fontWeight: '800', lineHeight: 40, color: colors.primary.main }}>{requests.length}</Text> : null}
+        </View>
+        {currentNotice ? (
+          <View style={{ marginTop: spacing.sm }}>
+            <ExpiryNotice
+              notice={currentNotice}
+              onDismiss={() => onDismissNotice(currentNotice.id)}
+              onView={() => navigation.navigate('BusinessRentalRequestDetail', { requestId: currentNotice.id })}
+            />
+          </View>
+        ) : null}
+        {requests.length > 0 && pageWidth > 0 ? (
+          <View style={{ marginTop: spacing.sm }}>
+            {items.length === 1 ? (
+              renderCard(items[0], pageWidth)
+            ) : (
+              <PagedCarousel
+                data={items}
+                keyExtractor={(item) => item.key}
+                pageWidth={pageWidth}
+                autoAdvanceMs={null}
+                showDots
+                accessibilityLabelForIndex={(current, total) =>
+                  t('business.dashboard.rentalRequests.pageA11y', 'Request {{current}} of {{total}}', { current: current + 1, total })
+                }
+                renderItem={({ item, width }) => renderCard(item, width)}
+              />
+            )}
+          </View>
+        ) : loaded && requests.length === 0 ? (
+          <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: spacing.sm }}>
+            {t('business.home.requests.emptyBody', 'You answer them here once a rental is live.')}
+          </Text>
+        ) : null}
+        <Text
+          testID="home-requests-see-all"
+          onPress={onSeeAll ?? openStudio}
+          style={{ color: colors.primary.main, fontWeight: '700', textAlign: 'center', marginTop: spacing.sm, paddingVertical: 6 }}
+        >
+          {t('business.home.requests.seeAll', 'See all requests')}
+        </Text>
+        <BusinessRentalRespondDialog
+          visible={target != null}
+          mode={target?.mode ?? null}
+          request={target?.req ?? null}
+          onDismiss={() => setTarget(null)}
+          onSuccess={onSuccess}
+        />
+        {snackbar}
+      </View>
+    );
+  }
+
   if (items.length === 0 && notices.length === 0) return snack != null ? snackbar : null;
 
   return (
@@ -233,7 +346,7 @@ function ExpiryNotice({
   onView: () => void;
 }) {
   const { t } = useTranslation();
-  const { colors, spacing, typography, borderRadius, shadows } = useTheme();
+  const { colors, spacing, typography, borderRadius, shadows, swiftRadius } = useTheme();
   const reason =
     notice.window === 'start'
       ? t(
@@ -256,7 +369,7 @@ function ExpiryNotice({
           marginBottom: spacing.sm,
           padding: spacing.md,
           paddingLeft: spacing.md + 4,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           borderColor: colors.divider,
           backgroundColor: colors.surface,
         },

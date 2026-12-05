@@ -22,7 +22,7 @@ export function ActionsNeededSection({
   dismissableCount,
 }: ActionsNeededSectionProps) {
   const { t } = useTranslation();
-  const { colors, borderRadius, shadows, spacing } = useTheme();
+  const { colors, borderRadius, shadows, spacing, swiftRadius } = useTheme();
 
   const visible = items.filter((i) => (i.count ?? 1) > 0);
   if (visible.length === 0) return null;
@@ -37,7 +37,7 @@ export function ActionsNeededSection({
         shadows.sm,
         {
           backgroundColor: colors.surface,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           marginBottom: spacing.sm,
         },
       ]}

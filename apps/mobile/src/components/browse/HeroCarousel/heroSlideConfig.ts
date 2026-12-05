@@ -98,7 +98,7 @@ export function buildHeroSlides(options: HeroSlideOptions): HeroSlideConfig[] {
     return prioritize(slides, 'become_courier');
   }
 
-  if (options.personaIntent === 'sell') {
+  if (options.personaIntent === 'sell' || options.personaIntent === 'rent') {
     return prioritize(slides, 'grow_business');
   }
   if (options.personaIntent === 'deliver') {

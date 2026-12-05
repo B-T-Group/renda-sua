@@ -4,6 +4,7 @@ import type {
   RentalSelectionWindow,
 } from '../hooks/useRentalApi';
 import { formatConfirmationMoney } from './rentals/confirmationFormat';
+import { formatMoney } from './money';
 
 /** A pending request never shows “the business changed the price”. */
 export function businessChangedThePrice(
@@ -103,24 +104,24 @@ function groupedDigits(amount: number, separator: string): string {
 }
 
 /**
- * XAF, XOF, and FCFA use `45 000 FCFA` (non-breaking spaces).
+ * XAF, XOF, and FCFA use the shared money format: `45,000 FCFA` in English, `45 000 FCFA` in French.
  * CAD uses the shared confirmation formatter: `$65.00` / `65,00 $`.
  */
 export function formatRequestAmount(amount: number, currency: string, language: string): string {
   const code = currency.toUpperCase();
   if (code === 'XAF' || code === 'XOF' || code === 'FCFA') {
-    return `${groupedDigits(amount, '\u00A0')}\u00A0FCFA`;
+    return formatMoney(amount, code, language);
   }
   return formatConfirmationMoney(amount, code, language).replace(/CA\$/g, '$');
 }
 
-/** Catalog cards: `45 000 FCFA`, `$45.00`, or `45,00 $`. */
+/** Catalog cards: `45,000 FCFA` (EN) / `45 000 FCFA` (FR), `$45.00`, or `45,00 $`. */
 export function formatCatalogMoney(amount: number, currency: string, locale: string): string {
   const code = currency.trim().toUpperCase();
   const value = Number.isFinite(amount) ? amount : 0;
   if (code === 'CAD') return formatCatalogCad(value, locale);
   if (code === 'XAF' || code === 'XOF' || code === 'FCFA') {
-    return `${groupedDigits(value, '\u00A0')}\u00A0FCFA`;
+    return formatMoney(value, code, locale);
   }
   return formatRequestAmount(value, currency, locale);
 }
@@ -134,8 +135,9 @@ function formatCatalogCad(amount: number, locale: string): string {
 /** CAD matches the other Stripe screens: `$25.00` / `25,00 $`. */
 export function formatAssistantMoney(amount: number, currency: string | undefined, locale: string): string {
   if ((currency || '').toUpperCase() === 'CAD') return formatCadAmount(amount, locale);
-  const groups = String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
   const code = currency === 'XAF' || currency === 'XOF' || !currency ? 'FCFA' : currency;
+  if (code === 'FCFA') return formatMoney(amount, currency || 'XAF', locale);
+  const groups = String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00A0');
   return `${groups}\u00A0${code}`;
 }
 
@@ -150,14 +152,14 @@ function formatCadAmount(amount: number, locale: string): string {
 }
 
 /**
- * XAF, XOF, and FCFA use `45 000 FCFA` (non-breaking spaces) in every locale.
+ * XAF, XOF, and FCFA use the shared money format: `45,000 FCFA` in English, `45 000 FCFA` in French.
  * Other currencies keep the runtime Intl currency format.
  */
 export function formatRentalMoney(amount: number, currency: string): string {
   const code = (currency || 'XAF').toUpperCase();
   const iso = code.length === 3 ? code : 'XAF';
   if (iso === 'XAF' || iso === 'XOF' || code === 'FCFA') {
-    return `${groupedDigits(Number.isFinite(amount) ? amount : 0, '\u00A0')}\u00A0FCFA`;
+    return formatMoney(Number.isFinite(amount) ? amount : 0, iso === 'XOF' ? 'XOF' : 'XAF');
   }
   try {
     return new Intl.NumberFormat(undefined, {

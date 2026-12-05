@@ -21,3 +21,17 @@ export function showsCommercialChrome(focus: unknown): boolean {
   const f = normalizeAgentFocus(focus);
   return f === 'commercial' || f === 'both';
 }
+
+/**
+ * Timestamp for agents.focus_confirmed_at when the agent explicitly chose a
+ * focus; null when the value is missing or invalid (column default applies,
+ * and the app asks once on Home).
+ */
+export function explicitFocusConfirmedAt(
+  raw: unknown,
+  now: Date = new Date()
+): string | null {
+  return raw === 'delivery' || raw === 'commercial' || raw === 'both'
+    ? now.toISOString()
+    : null;
+}

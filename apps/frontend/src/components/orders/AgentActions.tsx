@@ -42,6 +42,7 @@ import RequestPayAtDeliveryPaymentDialog from '../dialogs/RequestPayAtDeliveryPa
 import { orderNeedsPayAtDeliveryAgentActions } from '../../utils/orderPaymentAgentActions';
 import { hasCashExceptionBlockingDeposit } from '../../utils/depositRemainder';
 import ClaimOrderDialog from './ClaimOrderDialog';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 interface AgentActionsProps {
   order: OrderData;
@@ -123,6 +124,7 @@ const AgentActions: React.FC<AgentActionsProps> = ({
   };
 
   const formatCurrency = (amount: number, currency = 'USD') => {
+    if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: currency,

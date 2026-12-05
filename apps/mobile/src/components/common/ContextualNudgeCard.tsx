@@ -24,7 +24,7 @@ export function ContextualNudgeCard({
   illustration,
 }: Props) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius, shadows } = useTheme();
+  const { colors, spacing, borderRadius, shadows, swiftRadius} = useTheme();
   const tracked = useRef(false);
 
   useEffect(() => {
@@ -41,7 +41,7 @@ export function ContextualNudgeCard({
         {
           backgroundColor: colors.surface,
           borderColor: colors.divider,
-          borderRadius: borderRadius.lg,
+          ...swiftRadius.card,
           padding: spacing.md,
           gap: spacing.sm,
         },

@@ -8,7 +8,7 @@ import type { ReferredBusinessFollowUp } from '@/types/referredBusiness';
 export function useReferredBusinesses(enabled = true, includeList = false) {
   const [summary, setSummary] = useState<UserReferralsSummary | null>(null);
   const [businesses, setBusinesses] = useState<ReferredBusinessFollowUp[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {

@@ -79,6 +79,7 @@ import RentalRateBookingScreen from '../screens/client/RentalRateBookingScreen';
 import { EnrollPersonaExplainScreen } from '../screens/shared/enroll/EnrollPersonaExplainScreen';
 import { EnrollPersonaSetupScreen } from '../screens/shared/enroll/EnrollPersonaSetupScreen';
 import { EnrollPersonaSuccessScreen } from '../screens/shared/enroll/EnrollPersonaSuccessScreen';
+import { EnrollPersonaRoleIntroScreen } from '../screens/shared/enroll/EnrollPersonaRoleIntroScreen';
 import { useStore } from '../stores/RootStore';
 import { useMyRentalsTodoCount, useResumePendingMyRentals } from '../hooks/useMyRentalsLandingEntry';
 import { usePersonaAttentionBadge } from '../hooks/usePersonaAttentionBadge';
@@ -678,6 +679,11 @@ export function ClientRootNavigator() {
           name="EnrollPersonaSetup"
           component={EnrollPersonaSetupScreen}
           options={{ title: t('enrollPersona.setup.navTitle', 'Setup') }}
+        />
+        <ClientRootStack.Screen
+          name="EnrollPersonaRoleIntro"
+          component={EnrollPersonaRoleIntroScreen}
+          options={{ headerShown: false, gestureEnabled: false }}
         />
         <ClientRootStack.Screen
           name="EnrollPersonaSuccess"

@@ -47,15 +47,15 @@ describe('confirmation timezone', () => {
     expect(formatConfirmationMoney(65, 'CAD', 'en')).toBe('$65.00');
     expect(formatConfirmationMoney(65, 'CAD', 'fr')).toBe('65,00\u00a0$');
     expect(formatConfirmationMoney(45, 'CAD', 'en')).not.toContain('CA$');
-    expect(formatConfirmationMoney(45000, 'XAF', 'en')).toBe('45\u00a0000\u00a0FCFA');
+    expect(formatConfirmationMoney(45000, 'XAF', 'en')).toBe('45,000\u00a0FCFA');
     expect(inspectionExplainerRail('momo', 'CAD')).toBe('card');
     expect(inspectionExplainerRail('momo', 'XAF')).toBe('momo');
     expect(inspectionExplainerRail('card', 'XAF')).toBe('card');
     expect(inspectionExplainerRail('momo', 'usd')).toBe('card');
     expect(inspectionExplainerRail('momo', 'XOF')).toBe('momo');
     expect(inspectionExplainerRail('wallet', 'XAF')).toBe('card');
-    expect(formatConfirmationMoney(45000.4, 'XOF', 'en')).toBe('45\u00a0000\u00a0FCFA');
-    expect(formatConfirmationMoney(45000.5, 'XOF', 'en')).toBe('45\u00a0001\u00a0FCFA');
+    expect(formatConfirmationMoney(45000.4, 'XOF', 'en')).toBe('45,000\u00a0FCFA');
+    expect(formatConfirmationMoney(45000.5, 'XOF', 'en')).toBe('45,001\u00a0FCFA');
     expect(formatConfirmationDue('not-a-date', 'Africa/Douala', 'fr')).toBe('');
     expect(formatConfirmationDue(null, 'Africa/Douala', 'en')).toBe('');
     expect(

@@ -349,7 +349,7 @@ const EmailVerificationPage: React.FC = () => {
                   py: 1.5,
                 }}
               >
-                {t('auth.emailVerification.logoutButton', 'Logout')}
+                {t('auth.emailVerification.logoutButton', 'Log out')}
               </Button>
             </Box>
 

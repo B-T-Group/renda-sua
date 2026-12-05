@@ -17,7 +17,7 @@ function itemsSummary(order: ExportOrderRow, more: (count: number) => string): s
 
 export function ExportOrderListCard({ order, onPress }: { order: ExportOrderRow; onPress: () => void }) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const needsAction = exportOrderNeedsAction(order.status);
   const accent = needsAction ? colors.warning.main : colors.primary.main;
   const summary = itemsSummary(order, (count) => t('exportOrders.moreItems', '+{{count}} more', { count }));
@@ -31,7 +31,7 @@ export function ExportOrderListCard({ order, onPress }: { order: ExportOrderRow;
         alignItems: 'center',
         gap: spacing.sm,
         padding: spacing.md,
-        borderRadius: borderRadius.card,
+        ...swiftRadius.card,
         backgroundColor: colors.surface,
         borderWidth: 1,
         borderColor: needsAction ? `${accent}66` : colors.divider,

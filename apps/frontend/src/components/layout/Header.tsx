@@ -59,7 +59,6 @@ import UserBalanceSummary from '../common/UserBalanceSummary';
 import UserRatingSummary from '../common/UserRatingSummary';
 import { MarketSelector } from '../market/MarketSelector';
 import { HeaderSearchPopover } from './HeaderSearchPopover';
-import { useAgentFocus } from '../../hooks/useAgentFocus';
 import { useBusinessDashboardModules } from '../../hooks/useBusinessDashboardModules';
 import type { MarketStatesCatalog } from '../../types/market';
 import { brandTokens } from '../../theme/brandTokens';
@@ -130,7 +129,6 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
   });
   const { enqueueSnackbar } = useSnackbar();
   const { t } = useTranslation();
-  const { showDelivery } = useAgentFocus();
 
   const personaLabel = (p: UserType) => {
     switch (p) {
@@ -326,16 +324,15 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
     }
 
     if (userType === 'agent') {
+      // Home + one Orders menu (active, available to claim, history).
       return [
         {
-          label: showDelivery
-            ? t('agent.openOrders.title', 'Available Orders')
-            : t('common.dashboard', 'Dashboard'),
+          label: t('common.dashboard', 'Dashboard'),
           path: '/open-orders',
-          icon: showDelivery ? <Assignment /> : <Dashboard />,
+          icon: <Dashboard />,
         },
         {
-          label: t('agent.activeOrders', 'Active Orders'),
+          label: t('agent.ordersHub.title', 'Orders'),
           path: '/orders',
           icon: <Assignment />,
         },
@@ -371,7 +368,7 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
           icon: <Assignment />,
         },
         {
-          label: t('common.locations', 'Locations'),
+          label: t('business.locations.navLabel', 'Locations'),
           path: '/business/locations',
           icon: <Assignment />,
         },

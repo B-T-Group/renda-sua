@@ -85,6 +85,7 @@ import {
   isRecipientDraftIncomplete,
   type RecipientDraft,
 } from '../../utils/diasporaCheckout';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 // Loading Skeleton Component
 const CheckoutPageSkeleton: React.FC = () => (
@@ -1196,6 +1197,7 @@ const CheckoutPage: React.FC = () => {
   const cartCurrency = cartItems.length > 0 ? cartItems[0].itemData.currency : 'USD';
   
   const formatCurrency = (amount: number, currency: string = cartCurrency) => {
+    if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: currency,

@@ -7,7 +7,11 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import type { BusinessModuleCardModel } from '../../components/business/BusinessModuleCard';
 import { useDashboardAggregates } from './useDashboardAggregates';
+import { usePendingFailedPickupsCount } from './usePendingFailedPickupsCount';
 import { useBusinessActiveOrders } from './useBusinessActiveOrders';
+import type { BusinessOrderActionId } from '../../utils/businessOrderActions';
+import { useBusinessCashReconcileOrders } from './useBusinessCashReconcileOrders';
+import { mergeOrdersById } from '../../utils/businessHomeOrders';
 import { useProfileMe } from '../useProfileMe';
 import { useBusinessVerificationStatus } from '../useBusinessVerificationStatus';
 import { useMobilePaymentPhones } from '../useMobilePaymentPhones';
@@ -15,11 +19,14 @@ import { businessApi } from '../../services/businessApi';
 import { businessVerificationApi } from '../../services/businessVerificationApi';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useClientFlags } from '../../contexts/ClientFlagsContext';
-import { usePermissions } from '../usePermissions';
-import { useAdminDedicatedAgentsCapability } from '../useAdminDedicatedAgentsCapability';
-import { PlatformPermissions } from '../../constants/platformPermissions';
 import { useActionsNeeded } from '../useActionsNeeded';
 import { useAiReadyCards } from './useAiReadyCards';
+import {
+  getDashboardAggregatesCache,
+  getProfileMeCache,
+  getVerificationStatusCache,
+} from '../../utils/dashboardDataCache';
+
 import {
   hasCatalogItem,
   isSetupMode,
@@ -64,20 +71,31 @@ import {
   type ActiveOrderCardModel,
 } from '../../utils/buildActiveOrderCardModel';
 
+/** Returning to Home inside this window reuses the cached core data. */
+const DASHBOARD_RETURN_FRESH_MS = 10_000;
+
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
 
 function locationNeedsVerifiedPhone(loc: BusinessLocation): boolean {
   return loc.is_active && loc.mobile_payment_phone?.is_verified !== true;
 }
 
-export function useBusinessDashboardScreen() {
+export function useBusinessDashboardScreen(
+  options: { variant?: 'home' | 'todo' } = {}
+) {
+  const isHomeDashboard = options.variant !== 'todo';
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const { flags } = useClientFlags();
   const navigation = useNavigation<Nav>();
   const { ftue, incomingOrder } = useStore();
   const { data, loading, error, refresh } = useDashboardAggregates();
-  const activeOrdersState = useBusinessActiveOrders();
+  const activeOrdersState = useBusinessActiveOrders(isHomeDashboard);
+  const cashOrdersState = useBusinessCashReconcileOrders(isHomeDashboard);
+  const homeOrders = useMemo(
+    () => mergeOrdersById(activeOrdersState.orders, cashOrdersState.orders),
+    [activeOrdersState.orders, cashOrdersState.orders]
+  );
 
   useEffect(() => {
     return reaction(
@@ -93,6 +111,8 @@ export function useBusinessDashboardScreen() {
   const [activeOrderCtaOrder, setActiveOrderCtaOrder] =
     useState<BusinessOrder | null>(null);
   const [activeOrderCtaRequestId, setActiveOrderCtaRequestId] = useState(0);
+  const [activeOrderCtaActionId, setActiveOrderCtaActionId] =
+    useState<BusinessOrderActionId | null>(null);
   const [tipsRemindersOverride, setTipsRemindersOverride] = useState<
     boolean | null
   >(null);
@@ -163,6 +183,7 @@ export function useBusinessDashboardScreen() {
         'Pay-at-delivery orders with a cash exception—collect mobile payment per order.'
       ),
       icon: 'cash-multiple',
+      testID: 'home-exception-cash',
       count: data?.pendingCashReconciliationCount ?? 0,
       accentColor: colors.warning.dark,
       showBadge: true,
@@ -181,6 +202,7 @@ export function useBusinessDashboardScreen() {
         'Manage and resolve failed deliveries for your business.'
       ),
       icon: 'alert-circle-outline',
+      testID: 'home-exception-failedDeliveries',
       count: data?.pendingFailedDeliveriesCount ?? 0,
       accentColor: colors.error.dark,
       showBadge: true,
@@ -188,6 +210,9 @@ export function useBusinessDashboardScreen() {
     }),
     [t, data, navigation, colors.error.dark]
   );
+
+  const { count: pendingFailedPickupsCount, refresh: refreshFailedPickups } =
+    usePendingFailedPickupsCount(isHomeDashboard);
 
   const failedPickupsModule: BusinessModuleCardModel = useMemo(
     () => ({
@@ -198,10 +223,12 @@ export function useBusinessDashboardScreen() {
         'Cooked-food pickups marked as failed with partial refunds.'
       ),
       icon: 'food-off-outline',
-      count: null,
+      testID: 'home-exception-failedPickups',
+      count: pendingFailedPickupsCount,
+      showBadge: pendingFailedPickupsCount > 0,
       onPress: () => navigation.navigate('BusinessFailedPickupsList'),
     }),
-    [t, navigation]
+    [t, navigation, pendingFailedPickupsCount]
   );
 
   const itemsModule: BusinessModuleCardModel = useMemo(
@@ -272,198 +299,6 @@ export function useBusinessDashboardScreen() {
     [t, data, navigation, me?.business?.main_interest]
   );
 
-  const rentalModerationModule: BusinessModuleCardModel = useMemo(
-    () => ({
-      id: 'rental-moderation',
-      title: t('admin.rentals.moderation.dashboardTitle', 'Rental listing moderation'),
-      description: t(
-        'admin.rentals.moderation.dashboardDescription',
-        'Approve or reject rental listings before they appear in the catalog.'
-      ),
-      icon: 'clipboard-check-outline',
-      count: null,
-      accentColor: colors.warning.dark,
-      onPress: () => navigation.navigate('AdminRentalListingsModeration'),
-    }),
-    [t, navigation, colors.warning.dark]
-  );
-
-  const rentalAiReviewsModule: BusinessModuleCardModel = useMemo(
-    () => ({
-      id: 'rental-ai-reviews',
-      title: t('admin.rentals.aiReviews.dashboardTitle', 'AI review audit'),
-      description: t(
-        'admin.rentals.aiReviews.dashboardDescription',
-        'Review AI auto-approvals and rejections to tune prompts.'
-      ),
-      icon: 'robot-outline',
-      count: null,
-      accentColor: colors.info.dark ?? colors.info.main,
-      onPress: () => navigation.navigate('AdminRentalAiReviews'),
-    }),
-    [t, navigation, colors.info]
-  );
-
-  const itemModerationModule: BusinessModuleCardModel = useMemo(
-    () => ({
-      id: 'item-moderation',
-      title: t('admin.items.moderation.dashboardTitle', 'Sale item moderation'),
-      description: t(
-        'admin.items.moderation.dashboardDescription',
-        'Approve or reject sale items before they appear in the catalog.'
-      ),
-      icon: 'clipboard-text-outline',
-      count: null,
-      accentColor: colors.warning.dark,
-      onPress: () => navigation.navigate('AdminItemModeration'),
-    }),
-    [t, navigation, colors.warning.dark]
-  );
-
-  const itemAiReviewsModule: BusinessModuleCardModel = useMemo(
-    () => ({
-      id: 'item-ai-reviews',
-      title: t('admin.items.aiReviews.dashboardTitle', 'Sale item AI audit'),
-      description: t(
-        'admin.items.aiReviews.dashboardDescription',
-        'Review AI decisions on sale items to tune prompts.'
-      ),
-      icon: 'creation',
-      count: null,
-      accentColor: colors.info.dark ?? colors.info.main,
-      onPress: () => navigation.navigate('AdminItemAiReviews'),
-    }),
-    [t, navigation, colors.info]
-  );
-
-  const reelModerationModule: BusinessModuleCardModel = useMemo(
-    () => ({
-      id: 'reel-moderation',
-      title: t('admin.reels.moderation.dashboardTitle', 'Reel moderation'),
-      description: t(
-        'admin.reels.moderation.dashboardDescription',
-        'Watch uploaded reels and approve or reject them for the public feed.'
-      ),
-      icon: 'movie-open-outline',
-      count: null,
-      accentColor: colors.warning.dark,
-      onPress: () => navigation.navigate('AdminReelModeration'),
-    }),
-    [t, navigation, colors.warning.dark]
-  );
-
-  const reelAiReviewsModule: BusinessModuleCardModel = useMemo(
-    () => ({
-      id: 'reel-ai-reviews',
-      title: t('admin.reels.aiReviews.dashboardTitle', 'Reel AI audit'),
-      description: t(
-        'admin.reels.aiReviews.dashboardDescription',
-        'Review AI auto-approval decisions for reels and apply overrides.'
-      ),
-      icon: 'robot-outline',
-      count: null,
-      accentColor: colors.info.dark ?? colors.info.main,
-      onPress: () => navigation.navigate('AdminReelAiReviews'),
-    }),
-    [t, navigation, colors.info]
-  );
-
-  const itemsBrowserModule: BusinessModuleCardModel = useMemo(
-    () => ({
-      id: 'items-browser',
-      title: t('admin.itemsBrowser.dashboardTitle', 'All items'),
-      description: t(
-        'admin.itemsBrowser.dashboardDescription',
-        'Search and edit sale items across businesses, including image cleanup.'
-      ),
-      icon: 'package-variant-closed',
-      count: null,
-      accentColor: colors.primary.main,
-      onPress: () => navigation.navigate('AdminItemsBrowser'),
-    }),
-    [t, navigation, colors.primary.main]
-  );
-
-  const businessVerificationModule: BusinessModuleCardModel = useMemo(
-    () => ({
-      id: 'business-verification',
-      title: t('admin.businesses.dashboardTitle', 'Business verification'),
-      description: t(
-        'admin.businesses.dashboardDescription',
-        'Review merchant contracts, ID documents, and payment readiness.'
-      ),
-      icon: 'shield-check-outline',
-      count: null,
-      accentColor: colors.warning.dark,
-      onPress: () => navigation.navigate('AdminBusinessesList'),
-    }),
-    [t, navigation, colors.warning.dark]
-  );
-
-  const performanceModule: BusinessModuleCardModel = useMemo(
-    () => ({
-      id: 'platform-performance',
-      title: t('admin.performance.dashboardTitle', 'Platform performance'),
-      description: t(
-        'admin.performance.dashboardDescription',
-        'Enrollment and catalog growth by market, plus top performing agents.'
-      ),
-      icon: 'chart-line',
-      count: null,
-      accentColor: colors.success.dark ?? colors.success.main,
-      onPress: () => navigation.navigate('AdminPerformance'),
-    }),
-    [t, navigation, colors.success]
-  );
-
-  const broadcastsModule: BusinessModuleCardModel = useMemo(
-    () => ({
-      id: 'admin-broadcasts',
-      title: t('admin.broadcasts.title', 'Global messaging'),
-      description: t(
-        'admin.broadcasts.menuSubtitle',
-        'Send targeted notifications to users'
-      ),
-      icon: 'bullhorn-outline',
-      count: null,
-      accentColor: colors.primary.main,
-      onPress: () => navigation.navigate('AdminBroadcasts'),
-    }),
-    [t, navigation, colors.primary.main]
-  );
-
-  const dedicatedAgentsModule: BusinessModuleCardModel = useMemo(
-    () => ({
-      id: 'admin-dedicated-agents',
-      title: t('admin.dedicatedAgents.title', 'Dedicated agents'),
-      description: t(
-        'admin.dedicatedAgents.dashboardDescription',
-        'Assign agents to store pickup slots, pause or remove them.'
-      ),
-      icon: 'store-clock-outline',
-      count: null,
-      accentColor: colors.primary.main,
-      onPress: () => navigation.navigate('AdminDedicatedAgents'),
-    }),
-    [t, navigation, colors.primary.main]
-  );
-
-  const whatsappInboxModule = useMemo(
-    (): BusinessModuleCardModel => ({
-      id: 'admin-whatsapp-inbox',
-      title: t('admin.whatsappInbox.title', 'WhatsApp inbox'),
-      description: t(
-        'admin.whatsappInbox.menuSubtitle',
-        'Reply to customer support chats'
-      ),
-      icon: 'whatsapp',
-      count: null,
-      accentColor: colors.success.main,
-      onPress: () => navigation.navigate('AdminWhatsAppInbox'),
-    }),
-    [t, navigation, colors.success.main]
-  );
-
   const deliveryModules = useMemo(() => {
     if ((data?.ordersTotal ?? 0) > 0 || activeOrdersState.activeCount > 0) {
       return [ordersModule];
@@ -479,81 +314,20 @@ export function useBusinessDashboardScreen() {
     const modules: BusinessModuleCardModel[] = [];
     if ((cashModule.count ?? 0) > 0) modules.push(cashModule);
     if ((failedModule.count ?? 0) > 0) modules.push(failedModule);
-    modules.push(failedPickupsModule);
+    if ((failedPickupsModule.count ?? 0) > 0) modules.push(failedPickupsModule);
     return modules;
   }, [cashModule, failedModule, failedPickupsModule]);
-  const { isSuperuser, can } = usePermissions(me);
-  const canManageBusinesses =
-    isSuperuser || can(PlatformPermissions.MANAGE_BUSINESSES);
-  const canViewPlatformStats =
-    isSuperuser || can(PlatformPermissions.DASHBOARD_PLATFORM_STATS);
-  const canModerateRentals =
-    isSuperuser || can(PlatformPermissions.MODERATE_RENTALS);
-  const canModerateItems =
-    isSuperuser || can(PlatformPermissions.MODERATE_ITEMS);
-  const canBrowseCatalog =
-    isSuperuser || can(PlatformPermissions.CATALOG_CROSS_BUSINESS);
-  const canSendBroadcasts =
-    isSuperuser || can(PlatformPermissions.OPS_USER_MESSAGES);
-  const canSeeWhatsAppInbox =
-    isSuperuser || can(PlatformPermissions.OPS_WHATSAPP_INBOX);
-  // platform.manage.agents AND /admin/dedicated-agents/capability enabled.
-  const canManageAgents = isSuperuser || can(PlatformPermissions.MANAGE_AGENTS);
-  const { visible: canSeeDedicatedAgents } =
-    useAdminDedicatedAgentsCapability(canManageAgents);
-  const adminModules = useMemo(
-    () => [
-      ...(canViewPlatformStats ? [performanceModule] : []),
-      ...(canSendBroadcasts ? [broadcastsModule] : []),
-      ...(canSeeDedicatedAgents ? [dedicatedAgentsModule] : []),
-      ...(canSeeWhatsAppInbox ? [whatsappInboxModule] : []),
-      ...(canManageBusinesses ? [businessVerificationModule] : []),
-      ...(canModerateRentals
-        ? [rentalModerationModule, rentalAiReviewsModule]
-        : []),
-      ...(canModerateItems
-        ? [
-            itemModerationModule,
-            itemAiReviewsModule,
-            reelModerationModule,
-            reelAiReviewsModule,
-          ]
-        : []),
-      ...(canBrowseCatalog ? [itemsBrowserModule] : []),
-    ],
-    [
-      canManageBusinesses,
-      canViewPlatformStats,
-      canSendBroadcasts,
-      canSeeDedicatedAgents,
-      canSeeWhatsAppInbox,
-      canModerateRentals,
-      canModerateItems,
-      canBrowseCatalog,
-      performanceModule,
-      broadcastsModule,
-      dedicatedAgentsModule,
-      whatsappInboxModule,
-      businessVerificationModule,
-      rentalModerationModule,
-      rentalAiReviewsModule,
-      itemModerationModule,
-      itemAiReviewsModule,
-      reelModerationModule,
-      reelAiReviewsModule,
-      itemsBrowserModule,
-    ]
-  );
-
   const refreshDashboard = useCallback(async () => {
     await Promise.all([
       refresh({ silent: true }),
       refetchMe({ silent: true }),
-      verification.refetch(),
+      verification.refetch({ silent: true }),
       refreshActionsNeeded(),
       refreshAiReady(),
-      activeOrdersState.refresh(),
+      isHomeDashboard ? activeOrdersState.refresh() : Promise.resolve(),
+      isHomeDashboard ? cashOrdersState.refresh() : Promise.resolve(),
       isMobileMoneyRail ? fetchPhones() : Promise.resolve(),
+      isHomeDashboard ? refreshFailedPickups() : Promise.resolve(),
     ]);
   }, [
     refresh,
@@ -562,8 +336,11 @@ export function useBusinessDashboardScreen() {
     refreshActionsNeeded,
     refreshAiReady,
     activeOrdersState.refresh,
+    cashOrdersState.refresh,
+    isHomeDashboard,
     isMobileMoneyRail,
     fetchPhones,
+    refreshFailedPickups,
   ]);
 
   const onRefresh = useCallback(async () => {
@@ -575,14 +352,50 @@ export function useBusinessDashboardScreen() {
     }
   }, [refreshDashboard]);
 
+  // First focus: the hooks already fetch on mount, except AI-ready cards (focus-driven).
+  // On return: refetch only what is stale. Active orders, cash rows and actions
+  // needed refresh themselves on focus, so they are not called again here.
+  const firstFocusRef = useRef(true);
+  const refreshOnReturn = useCallback(async () => {
+    const stale = (updatedAt?: number) =>
+      !updatedAt || Date.now() - updatedAt >= DASHBOARD_RETURN_FRESH_MS;
+    await Promise.all([
+      stale(getDashboardAggregatesCache()?.updatedAt) ? refresh({ silent: true }) : Promise.resolve(),
+      stale(getProfileMeCache()?.updatedAt) ? refetchMe({ silent: true }) : Promise.resolve(),
+      stale(getVerificationStatusCache()?.updatedAt)
+        ? verification.refetch({ silent: true })
+        : Promise.resolve(),
+      refreshAiReady(),
+      isMobileMoneyRail ? fetchPhones() : Promise.resolve(),
+      isHomeDashboard ? refreshFailedPickups() : Promise.resolve(),
+    ]);
+  }, [
+    refresh,
+    refetchMe,
+    verification.refetch,
+    refreshAiReady,
+    isMobileMoneyRail,
+    fetchPhones,
+    isHomeDashboard,
+    refreshFailedPickups,
+  ]);
+
   useFocusEffect(
     useCallback(() => {
-      void refreshDashboard();
-    }, [refreshDashboard])
+      if (firstFocusRef.current) {
+        firstFocusRef.current = false;
+        void refreshAiReady();
+        return;
+      }
+      void refreshOnReturn();
+    }, [refreshOnReturn, refreshAiReady])
   );
 
   const mainInterest = me?.business?.main_interest ?? 'sell_items';
   const quietCatalogModules = useMemo(() => {
+    if (mainInterest === 'both') {
+      return [itemsModule, rentalsModule, locationsModule];
+    }
     if (mainInterest === 'rent_items') {
       const secondary =
         (data?.itemCount ?? 0) > 0 ? [itemsModule] : [];
@@ -608,7 +421,11 @@ export function useBusinessDashboardScreen() {
     (verification.loading && verification.status == null) ||
     isSetupMode(verification.status);
   const interestItemCount =
-    mainInterest === 'rent_items' ? rentalItemCount : itemCount;
+    mainInterest === 'both'
+      ? itemCount + rentalItemCount
+      : mainInterest === 'rent_items'
+        ? rentalItemCount
+        : itemCount;
   const showSetupPreviewStore =
     setupMode &&
     (hasCatalogItem(verification.status) || interestItemCount > 0);
@@ -728,13 +545,13 @@ export function useBusinessDashboardScreen() {
     !setupMode &&
     aggregatesReady &&
     !profileLoading &&
-    mainInterest === 'sell_items' &&
+    (mainInterest === 'sell_items' || mainInterest === 'both') &&
     (data?.itemCount ?? 0) === 0;
   const showFirstRentalCta =
     !setupMode &&
     aggregatesReady &&
     !profileLoading &&
-    mainInterest === 'rent_items' &&
+    (mainInterest === 'rent_items' || mainInterest === 'both') &&
     rentalItemCount === 0;
 
   const firstReelNudgeKey = 'dashboard:first-reel-cta';
@@ -934,16 +751,6 @@ export function useBusinessDashboardScreen() {
     }
   }, [businessId]);
 
-  const onGoLivePreviewStore = useCallback(() => {
-    onDismissGoLive();
-    onPreviewStore();
-  }, [onDismissGoLive, onPreviewStore]);
-
-  const onGoLiveAddProduct = useCallback(() => {
-    onDismissGoLive();
-    onSetupAddProduct();
-  }, [onDismissGoLive, onSetupAddProduct]);
-
   const actionsNeededPendingFocus = useMemo(
     () =>
       actionsNeededItems.some(
@@ -1100,6 +907,7 @@ export function useBusinessDashboardScreen() {
         return;
       }
       if (model.destination.kind === 'perform_action') {
+        setActiveOrderCtaActionId(null);
         setActiveOrderCtaOrder(order);
         setActiveOrderCtaRequestId((n) => n + 1);
         return;
@@ -1129,10 +937,24 @@ export function useBusinessDashboardScreen() {
     [incomingOrder.visible, incomingOrder.orderId, runActiveOrderCta]
   );
 
+  /** Decline from a Needs you card: the existing cancel flow, with its reason picker. */
+  const onActiveOrderDecline = useCallback(
+    (order: BusinessOrder) => {
+      if (incomingOrder.visible && incomingOrder.orderId === order.id) {
+        return;
+      }
+      setActiveOrderCtaActionId('cancel');
+      setActiveOrderCtaOrder(order);
+      setActiveOrderCtaRequestId((n) => n + 1);
+    },
+    [incomingOrder.visible, incomingOrder.orderId]
+  );
+
   const onActiveOrderCtaSuccess = useCallback(() => {
     void activeOrdersState.refresh();
+    void cashOrdersState.refresh();
     void refreshActionsNeeded();
-  }, [activeOrdersState.refresh, refreshActionsNeeded]);
+  }, [activeOrdersState.refresh, cashOrdersState.refresh, refreshActionsNeeded]);
 
   const onMerchantTipAction = useCallback(() => {
     if (!merchantTip) return;
@@ -1393,13 +1215,15 @@ export function useBusinessDashboardScreen() {
   return {
     loading: loading || profileLoading,
     initialLoading,
+    /** Raw /dashboard/aggregates (Home blocks: today, attention counts, empty state). */
+    aggregates: error ? null : (data ?? null),
+    aggregatesLoading: loading,
     refreshing,
     error,
     deliveryModules,
     catalogModules,
     quietCatalogModules,
     exceptionModules,
-    adminModules,
     setupMode,
     quietHomeMode,
     fulfillmentMode,
@@ -1441,6 +1265,7 @@ export function useBusinessDashboardScreen() {
     verificationLoading: verification.loading,
     onRefreshVerification: verification.refetch,
     businessId,
+    me,
     businessAccountType: me?.business?.account_type,
     actionsNeededItems,
     actionsNeededTotal,
@@ -1466,19 +1291,20 @@ export function useBusinessDashboardScreen() {
     onMobilePaymentPhoneVerified,
     goLiveOpen,
     onDismissGoLive,
-    onGoLivePreviewStore,
-    onGoLiveAddProduct,
     readinessSteps: setupMode ? [] : readinessSteps,
     merchantTip: quietHomeMode ? null : merchantTip,
     onReadinessStepPress,
     onMerchantTipAction,
     onMerchantTipDismiss,
     activeOrders: activeOrdersState.orders,
+    homeOrders,
     activeOrdersCount: activeOrdersState.activeCount,
     onOpenActiveOrder: openActiveOrder,
     onActiveOrderCta,
     activeOrderCtaOrder,
     activeOrderCtaRequestId,
+    activeOrderCtaActionId,
+    onActiveOrderDecline,
     onActiveOrderCtaSuccess,
     aiReady,
   };

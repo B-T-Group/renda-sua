@@ -59,7 +59,7 @@ function ModeChoiceCard({
   description: string;
   onPress: () => void;
 }) {
-  const { colors, borderRadius } = useTheme();
+  const { colors, borderRadius, swiftRadius } = useTheme();
   return (
     <Pressable
       onPress={onPress}
@@ -70,7 +70,7 @@ function ModeChoiceCard({
           backgroundColor: selected
             ? `${colors.primary.main}14`
             : colors.surface,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
         },
       ]}
     >
@@ -132,7 +132,7 @@ function BusinessResultRow({
   selected: boolean;
   onPress: () => void;
 }) {
-  const { colors, borderRadius } = useTheme();
+  const { colors, borderRadius, swiftRadius } = useTheme();
   return (
     <Pressable
       onPress={onPress}

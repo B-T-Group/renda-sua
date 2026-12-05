@@ -6,7 +6,7 @@ import { shadows } from '../../theme/shadows';
 
 function BusinessLocationCardSkeletonRow() {
   const { t } = useTranslation();
-  const { colors, borderRadius, spacing } = useTheme();
+  const { colors, borderRadius, spacing, swiftRadius } = useTheme();
   const bone = { backgroundColor: colors.divider };
 
   return (
@@ -17,7 +17,7 @@ function BusinessLocationCardSkeletonRow() {
         styles.card,
         shadows.sm,
         {
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           backgroundColor: colors.surface,
           marginBottom: spacing.lg,
         },

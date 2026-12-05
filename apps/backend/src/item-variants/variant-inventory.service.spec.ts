@@ -77,8 +77,9 @@ describe('VariantInventoryService.stockForPurchase', () => {
       expect.objectContaining({
         object: expect.objectContaining({
           item_variant_id: 'pack',
-          quantity: 8,
-          reserved_quantity: 1,
+          // 8 on hand, 1 reserved on the main row: the option starts with the 7 available.
+          quantity: 7,
+          reserved_quantity: 0,
         }),
       })
     );

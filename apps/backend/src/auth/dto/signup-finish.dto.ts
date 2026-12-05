@@ -28,10 +28,10 @@ class SignupFinishProfileDto {
   @IsString()
   name?: string;
 
-  @ApiPropertyOptional({ enum: ['sell_items', 'rent_items'] })
+  @ApiPropertyOptional({ enum: ['sell_items', 'rent_items', 'both'] })
   @IsOptional()
-  @IsIn(['sell_items', 'rent_items'])
-  main_interest?: 'sell_items' | 'rent_items';
+  @IsIn(['sell_items', 'rent_items', 'both'])
+  main_interest?: 'sell_items' | 'rent_items' | 'both';
 
   @ApiPropertyOptional({ enum: ['delivery', 'commercial', 'both'] })
   @IsOptional()

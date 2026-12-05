@@ -1,7 +1,7 @@
 import React from 'react';
-import { SignupWizard } from '../signup/wizard/SignupWizard';
+import { SignupEntry } from '../signup/intent/SignupEntry';
 
 /** Thin page shell — wizard logic lives under components/signup/. */
-const SignupPage: React.FC = () => <SignupWizard />;
+const SignupPage: React.FC = () => <SignupEntry />;
 
 export default SignupPage;

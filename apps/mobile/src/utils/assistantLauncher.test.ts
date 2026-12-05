@@ -64,6 +64,9 @@ describe('flag gating + allowlist', () => {
     expect(shouldShowLauncher({ ...visible, viewer: 'business' })).toBe(false);
     expect(shouldShowLauncher({ ...visible, viewer: 'agent', route: 'Dashboard' })).toBe(true);
     expect(shouldShowLauncher({ ...visible, viewer: 'agent', route: 'AssistantChat' })).toBe(false);
+    expect(
+      shouldShowLauncher({ ...visible, viewer: 'agent', route: 'Dashboard', earnFlowCovering: true })
+    ).toBe(false);
   });
 
   it('uses the per-persona allowlist', () => {

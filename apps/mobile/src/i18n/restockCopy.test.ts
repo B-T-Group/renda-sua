@@ -32,11 +32,11 @@ describe('restock alerts copy (#343 §6)', () => {
     expect(FR.undo).toBe('Annuler');
     expect(FR.backInStock).toBe('De retour');
     expect(FR.goneAgain).toBe('Déjà épuisé. Nous vous prévenons au prochain retour.');
-    expect(FR.emptyBackInStock).toBe("Rien de retour pour l'instant. Nous vous prévenons.");
+    expect(FR.emptyBackInStock).toBe("Rien de retour pour l’instant. Nous vous prévenons.");
     expect(FR.settingsTitle).toBe('Alertes de retour en stock');
     expect(FR.settingsSubtitle).toBe('Articles aimés qui reviennent en stock');
-    expect(FR.bellAccessibilityOn).toBe('Alerte de retour pour {{item}} : activée');
-    expect(FR.bellAccessibilityOff).toBe('Alerte de retour pour {{item}} : désactivée');
+    expect(FR.bellAccessibilityOn).toBe('Alerte de retour pour {{item}}\u00a0: activée');
+    expect(FR.bellAccessibilityOff).toBe('Alerte de retour pour {{item}}\u00a0: désactivée');
     expect(FR.stopAction).toBe('Arrêter les alertes');
   });
 

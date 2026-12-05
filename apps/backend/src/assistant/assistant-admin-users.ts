@@ -155,7 +155,7 @@ function toUserCard(row: AdminUserRow): AssistantCard {
     kind: 'user',
     id: row.id,
     title: displayName(row),
-    href: `/admin/${accountType}s/${row.id}/documents`,
+    href: documentsHref(accountType, row.id),
     user: details,
   };
 }
@@ -171,8 +171,16 @@ function serializeUser(row: AdminUserRow) {
     accountType,
     verified: isVerified(row, accountType),
     createdAt: row.created_at,
-    href: `/admin/${accountType}s/${row.id}/documents`,
+    href: documentsHref(accountType, row.id),
   };
+}
+
+function documentsHref(
+  accountType: AssistantUserAccountType,
+  userId: string
+): string {
+  const segment = accountType === 'business' ? 'businesses' : `${accountType}s`;
+  return `/admin/${segment}/${userId}/documents`;
 }
 
 export function resolveAccountType(row: AdminUserRow): AssistantUserAccountType {

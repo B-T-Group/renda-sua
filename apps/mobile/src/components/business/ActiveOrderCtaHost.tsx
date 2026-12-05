@@ -16,6 +16,7 @@ import {
   getBusinessOrderActions,
   type BusinessOrderActionId,
 } from '../../utils/businessOrderActions';
+import { BusinessCancelOrderDialog } from './BusinessCancelOrderDialog';
 import { BusinessConfirmOrderDialog } from './BusinessConfirmOrderDialog';
 import { CookedFoodConfirmOrderDialog } from './CookedFoodConfirmOrderDialog';
 import { shouldUseGuidedConfirmModal } from '../../utils/cookedFoodOrder';
@@ -51,8 +52,10 @@ type PendingConfirm = {
 
 type Props = {
   order: BusinessOrder | null;
-  /** Increment to fire the primary action for `order`. */
+  /** Increment to fire the primary action for `order` (or `actionId` when given). */
   requestId: number;
+  /** Run this action instead of the order's primary one, e.g. 'cancel' for Decline. */
+  actionId?: BusinessOrderActionId | null;
   onSuccess?: () => void;
   onNavigateDetail?: (orderId: string) => void;
 };
@@ -64,6 +67,7 @@ type Props = {
 export function ActiveOrderCtaHost({
   order,
   requestId,
+  actionId: requestedActionId,
   onSuccess,
   onNavigateDetail,
 }: Props) {
@@ -82,6 +86,7 @@ export function ActiveOrderCtaHost({
     markShipped,
     updateTracking,
     reconcileCash,
+    cancelOrder,
   } = useBusinessOrderActions(onSuccess);
 
   const acting = !!order && actingId === order.id;
@@ -101,6 +106,7 @@ export function ActiveOrderCtaHost({
     resetSharedPinState,
   } = useActivePickupPin(order?.id ?? '', pickupPinOpen);
   const [reconcileOpen, setReconcileOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [shipOpen, setShipOpen] = useState(false);
   const [shipMode, setShipMode] = useState<'ship' | 'update'>('ship');
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
@@ -168,6 +174,10 @@ export function ActiveOrderCtaHost({
         } else {
           setConfirmOpen(true);
         }
+        return;
+      }
+      if (actionId === 'cancel') {
+        setCancelOpen(true);
         return;
       }
       if (actionId === 'reconcileCash') {
@@ -240,13 +250,14 @@ export function ActiveOrderCtaHost({
       return;
     }
     lastRequestRef.current = requestId;
-    const primary = getBusinessOrderActions(order).find((a) => a.primary);
-    if (!primary) {
+    const actionId =
+      requestedActionId ?? getBusinessOrderActions(order).find((a) => a.primary)?.id;
+    if (!actionId) {
       onNavigateDetail?.(order.id);
       return;
     }
-    handlePrimary(order, primary.id);
-  }, [order, requestId, handlePrimary, onNavigateDetail]);
+    handlePrimary(order, actionId);
+  }, [order, requestId, requestedActionId, handlePrimary, onNavigateDetail]);
 
   const handlePickupPinSubmit = useCallback(
     async (pin: string) => {
@@ -362,6 +373,12 @@ export function ActiveOrderCtaHost({
         order={order}
         onDismiss={() => setConfirmOpen(false)}
         onConfirm={confirmOrderGuarded}
+      />
+      <BusinessCancelOrderDialog
+        visible={cancelOpen}
+        order={order}
+        onDismiss={() => setCancelOpen(false)}
+        onSubmit={(payload) => cancelOrder(order, payload)}
       />
       <CookedFoodConfirmOrderDialog
         visible={cookedConfirmOpen}

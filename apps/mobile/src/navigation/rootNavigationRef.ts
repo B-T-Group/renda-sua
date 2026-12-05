@@ -177,15 +177,18 @@ export function navigateToInventoryItemFromPush(
   return true;
 }
 
-/** Navigate the agent shell to the "Available" (open orders) tab. */
+/** Agent Orders tab, opened on what's available to claim (the old Available tab). */
+export function agentOpenOrdersNavigateAction() {
+  return CommonActions.navigate({
+    name: 'MainTabs',
+    params: { screen: 'Orders', params: { screen: 'OrdersList', params: { filter: 'available' } } },
+  });
+}
+
+/** Navigate the agent shell to the orders available to claim. */
 export function navigateToAgentOpenOrders(): void {
   if (!rootNavigationRef.isReady()) return;
-  rootNavigationRef.dispatch(
-    CommonActions.navigate({
-      name: 'MainTabs',
-      params: { screen: 'OpenOrders' },
-    })
-  );
+  rootNavigationRef.dispatch(agentOpenOrdersNavigateAction());
 }
 
 /**

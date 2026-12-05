@@ -95,6 +95,18 @@ describe('buildSignupPayload', () => {
     expect(payload.address).toBeUndefined();
   });
 
+  it('sends the Both focus so the backend stamps the confirmation', () => {
+    const values = createDefaultSignupValues('CA');
+    values.contact.firstName = 'Biz';
+    values.contact.lastName = 'Owner';
+    values.contact.email = 'biz@example.com';
+    values.personas = ['business'];
+    values.business.name = 'Acme';
+    values.business.mainInterest = 'both';
+    const payload = buildSignupPayload({ values, phoneE164: '+14165550100' });
+    expect(payload.profile.main_interest).toBe('both');
+  });
+
   it('includes referral for agent signup without store_location', () => {
     const values = createDefaultSignupValues('CM');
     values.contact.firstName = 'A';

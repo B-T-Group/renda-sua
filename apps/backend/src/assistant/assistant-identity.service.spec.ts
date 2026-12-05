@@ -149,6 +149,8 @@ describe('AssistantIdentityService', () => {
   it('treats anonymous userId as anonymous for app channel', async () => {
     const identity = await service.resolveFromUserId('anonymous');
     expect(identity.isVerified).toBe(false);
+    expect(identity.canAccessUsersRead).toBe(false);
+    expect(identity.canAccessPlatformStats).toBe(false);
     expect(hasura.executeQuery).not.toHaveBeenCalled();
   });
 
@@ -253,6 +255,35 @@ describe('AssistantIdentityService', () => {
     expect(identity.accountType).toBe('delegate');
     expect(identity.businessId).toBe('b1');
     expect(identity.userId).toBe('u-biz');
+  });
+
+  it('does not grant directory access to a delegate who is a superuser', async () => {
+    rbac.getEffectiveAccess.mockResolvedValue({
+      isSuperuser: true,
+      permissions: ['*'],
+      roles: ['superuser'],
+      scopes: {},
+      grants: [],
+    });
+    mockIdentityQueries(businessUser, []);
+    const identity = await service.resolveFromUserId(
+      'u-biz',
+      null,
+      null,
+      'grant-1'
+    );
+    expect(identity.canAccessUsersRead).toBe(false);
+    expect(identity.canAccessPlatformStats).toBe(false);
+    expect(rbac.getEffectiveAccess).not.toHaveBeenCalled();
+  });
+
+  it('does not grant directory access when the permission lookup throws', async () => {
+    rbac.getEffectiveAccess.mockRejectedValue(new Error('rbac down'));
+    mockIdentityQueries(businessUser, []);
+    const identity = await service.resolveFromUserId('u-biz');
+    expect(identity.isVerified).toBe(true);
+    expect(identity.canAccessUsersRead).toBe(false);
+    expect(identity.canAccessPlatformStats).toBe(false);
   });
 
   it('keeps a signed-out session free of personal ids', async () => {

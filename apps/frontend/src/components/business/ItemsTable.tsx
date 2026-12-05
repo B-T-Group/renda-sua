@@ -20,6 +20,7 @@ import {
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Item } from '../../hooks/useItems';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 interface ItemsTableProps {
   items: Item[];
@@ -39,6 +40,7 @@ const ItemsTable: React.FC<ItemsTableProps> = ({
   const { t } = useTranslation();
 
   const formatCurrency = (amount: number, currency: string) => {
+    if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: currency.toUpperCase(),

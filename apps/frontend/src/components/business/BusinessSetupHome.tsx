@@ -23,10 +23,11 @@ import {
   SetupAgreementIllustration,
   SetupCatalogIllustration,
 } from '../illustrations/BusinessSetupIllustrations';
+import { swiftRadius } from '../../theme/themeUtils';
 
 export interface BusinessSetupHomeProps {
   status: BusinessVerificationStatus;
-  mainInterest: 'sell_items' | 'rent_items';
+  mainInterest: 'sell_items' | 'rent_items' | 'both';
   businessId?: string;
   reachability?: {
     hasPush: boolean;
@@ -128,7 +129,7 @@ export const BusinessSetupHome: React.FC<BusinessSetupHomeProps> = ({
     <Card
       sx={{
         mb: 3,
-        borderRadius: 2,
+        borderRadius: swiftRadius.card,
         border: 1,
         borderColor: 'primary.light',
       }}

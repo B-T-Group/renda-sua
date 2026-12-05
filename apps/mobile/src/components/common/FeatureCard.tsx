@@ -22,7 +22,7 @@ export function FeatureCard({
   onDismiss,
   dismissLabel,
 }: Props) {
-  const { colors, spacing, borderRadius, shadows } = useTheme();
+  const { colors, spacing, borderRadius, shadows, swiftRadius} = useTheme();
   return (
     <View
       style={[
@@ -31,7 +31,7 @@ export function FeatureCard({
         {
           backgroundColor: colors.surface,
           borderColor: colors.divider,
-          borderRadius: borderRadius.lg,
+          ...swiftRadius.card,
           padding: spacing.md,
           marginBottom: spacing.md,
           gap: spacing.sm,

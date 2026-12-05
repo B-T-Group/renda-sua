@@ -1,5 +1,6 @@
 import { Box, Card, CardContent, Skeleton } from '@mui/material';
 import React from 'react';
+import { swiftRadius } from '../../theme/themeUtils';
 
 /** Catalog grid placeholder matching DashboardItemCard proportions. */
 const ItemCardSkeleton: React.FC = () => (
@@ -9,7 +10,7 @@ const ItemCardSkeleton: React.FC = () => (
       height: '100%',
       border: 1,
       borderColor: 'divider',
-      borderRadius: 2,
+      borderRadius: swiftRadius.card,
       overflow: 'hidden',
     }}
   >

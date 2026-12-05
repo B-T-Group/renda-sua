@@ -14,6 +14,7 @@ import {
   type WelcomeNextStep,
 } from '../../components/signup/SignupWelcomeNextSteps';
 import { useTheme } from '../../contexts/ThemeContext';
+import { openAgentDashboard } from '../../navigation/rootNavigationRef';
 import { useStore } from '../../stores/RootStore';
 
 type WelcomePersona = 'client' | 'agent' | 'business';
@@ -30,7 +31,7 @@ function personaBody(persona: WelcomePersona, t: TFunction): string {
 function personaCta(persona: WelcomePersona, t: TFunction): string {
   const defaults: Record<WelcomePersona, string> = {
     client: 'Browse items',
-    agent: 'See available runs',
+    agent: 'Access dashboard',
     business: 'Set up my store',
   };
   return t(`auth.signupWelcome.cta.${persona}`, defaults[persona]);
@@ -180,7 +181,11 @@ function SignupSuccessScreenBase() {
       >
         <Button
           mode="contained"
-          onPress={() => auth.dismissSignupWelcome()}
+          onPress={() =>
+            persona === 'agent'
+              ? openAgentDashboard(() => auth.dismissSignupWelcome())
+              : auth.dismissSignupWelcome()
+          }
           style={styles.cta}
           contentStyle={styles.ctaContent}
           labelStyle={styles.ctaLabel}

@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useApiClient } from './useApiClient';
+import {
+  dashboardCacheKeys,
+  getDashboardCacheGeneration,
+  isDashboardCacheFresh,
+  readDashboardCache,
+  shareInflight,
+  writeDashboardCache,
+} from '../utils/dashboardDataCache';
 
 export type VerificationNextAction =
   | 'sign_agreement'
@@ -92,31 +100,51 @@ export interface BusinessVerificationStatus {
   } | null;
 }
 
+type VerificationResponse = { success: boolean; data: BusinessVerificationStatus };
+
+/**
+ * GET /business-verification/status, shared by Home, To-do, Documents and the
+ * banner (cache + in-flight dedupe; fresh copy is reused on mount).
+ * refresh() always goes to the network.
+ */
 export function useBusinessVerification(enabled = true) {
   const apiClient = useApiClient();
-  const [status, setStatus] = useState<BusinessVerificationStatus | null>(null);
+  const key = dashboardCacheKeys.verification;
+  const [status, setStatus] = useState<BusinessVerificationStatus | null>(
+    () => (enabled ? readDashboardCache<BusinessVerificationStatus>(key)?.value ?? null : null)
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
+  const load = useCallback(async () => {
     if (!apiClient || !enabled) return;
-    setLoading(true);
+    const hit = readDashboardCache<BusinessVerificationStatus>(key);
+    if (!hit) setLoading(true);
     setError(null);
+    const gen = getDashboardCacheGeneration();
     try {
-      const res = await apiClient.get<{ success: boolean; data: BusinessVerificationStatus }>(
-        '/business-verification/status'
+      const res = await shareInflight(key, () =>
+        apiClient.get<VerificationResponse>('/business-verification/status')
       );
-      if (res.data.success) setStatus(res.data.data);
+      if (gen !== getDashboardCacheGeneration()) return;
+      if (res.data.success) {
+        writeDashboardCache(key, res.data.data, gen);
+        setStatus(res.data.data);
+      }
     } catch (e: any) {
       setError(e?.message || 'Failed to load verification status');
     } finally {
       setLoading(false);
     }
-  }, [apiClient, enabled]);
+  }, [apiClient, enabled, key]);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    if (!enabled) return;
+    const hit = readDashboardCache<BusinessVerificationStatus>(key);
+    if (hit) setStatus(hit.value);
+    if (isDashboardCacheFresh(key)) return;
+    void load();
+  }, [enabled, key, load]);
 
-  return { status, loading, error, refresh };
+  return { status, loading, error, refresh: load };
 }

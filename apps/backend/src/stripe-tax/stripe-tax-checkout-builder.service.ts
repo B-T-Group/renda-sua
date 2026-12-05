@@ -8,7 +8,7 @@ import {
 import {
   STRIPE_TAX_CODE_GENERAL_SERVICES,
   STRIPE_TAX_CODE_GENERAL_TANGIBLE,
-  STRIPE_TAX_CODE_SHIPPING,
+  STRIPE_TAX_CODE_NONTAXABLE,
 } from './stripe-tax.constants';
 
 export interface OrderTaxLineInput {
@@ -80,7 +80,7 @@ export class StripeTaxCheckoutBuilderService {
     ];
   }
 
-  /** Stripe Tax API: shipping must use `shipping_cost`, not a line item tax code. */
+  /** Stripe Tax API: delivery is a shipping cost with a nontaxable code, so the fee is charged and not taxed. */
   buildShippingCostForTax(
     deliveryFee: number,
     currency: string
@@ -88,7 +88,7 @@ export class StripeTaxCheckoutBuilderService {
     if (deliveryFee <= 0) return null;
     const amount = this.toMinorUnits(deliveryFee, currency);
     if (amount <= 0) return null;
-    return { amount, taxCode: STRIPE_TAX_CODE_SHIPPING };
+    return { amount, taxCode: STRIPE_TAX_CODE_NONTAXABLE };
   }
 
   private applyProportionalDiscount(

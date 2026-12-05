@@ -36,14 +36,6 @@ export function isSetupMode(
   return true;
 }
 
-export function firstItemOnboardingPath(
-  mainInterest: 'sell_items' | 'rent_items'
-): string {
-  return mainInterest === 'rent_items'
-    ? '/business/onboarding/add-rental-item'
-    : '/business/onboarding/first-sale-item';
-}
-
 const previewStorageKey = (businessId: string) =>
   `rendasua:business:${businessId}:previewed-store`;
 
@@ -66,7 +58,7 @@ export function markGoLiveCelebrated(businessId: string): void {
   localStorage.setItem(goLiveStorageKey(businessId), '1');
 }
 
-/** True when the merchant can accept orders and has not dismissed the celebration. */
+/** True when the merchant can accept orders and has not dismissed the go-live card. */
 export function shouldShowGoLiveCelebration(
   status: BusinessVerificationStatus | null | undefined,
   businessId: string | undefined

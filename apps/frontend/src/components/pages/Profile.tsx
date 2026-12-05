@@ -51,7 +51,9 @@ import {
   type UserType,
   useUserProfileContext,
 } from '../../contexts/UserProfileContext';
+import AddressAlert from '../common/AddressAlert';
 import { useApiClient } from '../../hooks/useApiClient';
+import { queueRoleIntro } from '../../utils/roleIntroStorage';
 import { useVehicleTypes } from '../../hooks/useVehicleTypes';
 
 import AccountManager, { AccountManagerRef } from '../common/AccountManager';
@@ -202,7 +204,7 @@ const Profile: React.FC = () => {
   const [agentFocus, setAgentFocus] = useState<AgentFocus>('both');
   const [businessName, setBusinessName] = useState('');
   const [businessMainInterest, setBusinessMainInterest] = useState<
-    'sell_items' | 'rent_items'
+    'sell_items' | 'rent_items' | 'both'
   >('sell_items');
   const [personaReferralCode, setPersonaReferralCode] = useState('');
   const [personaConfirmTarget, setPersonaConfirmTarget] =
@@ -337,6 +339,7 @@ const Profile: React.FC = () => {
     setPersonaError(null);
     try {
       await apiClient.post(`/users/me/personas/${persona}`, body);
+      queueRoleIntro(persona);
       await refetch();
       setAgentDialogOpen(false);
       setBusinessDialogOpen(false);
@@ -467,6 +470,9 @@ const Profile: React.FC = () => {
           )}
         </Stack>
       )}
+
+      {/* Business: the missing-address prompt lives here, not on the To-do page. */}
+      {profile && activePersona === 'business' && <AddressAlert sx={{ mb: 2 }} />}
 
       {personaError && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setPersonaError(null)}>
@@ -1301,7 +1307,9 @@ const Profile: React.FC = () => {
                 label={t('completeProfile.mainInterestLabel', 'Focus')}
                 value={businessMainInterest}
                 onChange={(e) =>
-                  setBusinessMainInterest(e.target.value as 'sell_items' | 'rent_items')
+                  setBusinessMainInterest(
+                    e.target.value as 'sell_items' | 'rent_items' | 'both'
+                  )
                 }
               >
                 <MenuItem value="sell_items">
@@ -1309,6 +1317,9 @@ const Profile: React.FC = () => {
                 </MenuItem>
                 <MenuItem value="rent_items">
                   {t('completeProfile.mainInterest.rentItems', 'Renting out items')}
+                </MenuItem>
+                <MenuItem value="both">
+                  {t('completeProfile.mainInterest.both', 'Both selling and renting')}
                 </MenuItem>
               </Select>
             </FormControl>

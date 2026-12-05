@@ -7,6 +7,9 @@ import PersonaSessionGate from '../screens/shared/PersonaSessionGate';
 import SignupSuccessScreen from '../screens/shared/SignupSuccessScreen';
 import SignupCreditsScreen from '../screens/shared/SignupCreditsScreen';
 import FirstRunOnboardingScreen from '../screens/shared/onboarding/FirstRunOnboardingScreen';
+import { BrandIntroScreen } from '../screens/shared/onboarding/BrandIntroScreen';
+import RoleIntroScreen from '../screens/shared/roleIntro/RoleIntroScreen';
+import { preSignupPlan, type PreSignupPlan } from '../constants/preSignupIntent';
 import type { OnboardingFinishResult } from '../screens/shared/onboarding/useFirstRunOnboarding';
 import { NonProdEnvBanner } from '../components/common/NonProdEnvBanner';
 import { EnableBiometricSheet } from '../components/auth/EnableBiometricSheet';
@@ -44,6 +47,8 @@ function AppNavigatorContent() {
   const { auth, persona, savedAccounts, ftue } = useStore();
   const [enablingBio, setEnablingBio] = useState(false);
   const [guestLaunch, setGuestLaunch] = useState<GuestLaunch | null>(null);
+  /** The chosen role's intro slides, shown before signup. */
+  const [preSignupIntro, setPreSignupIntro] = useState<PreSignupPlan | null>(null);
 
   useEffect(() => {
     if (auth.isAuthenticated) {
@@ -68,35 +73,52 @@ function AppNavigatorContent() {
     SessionService.dismissBiometricPrompt();
   }, []);
 
-  const handleOnboardingFinished = useCallback((result: OnboardingFinishResult) => {
-    if (result.intent === 'sell') {
-      setGuestLaunch({
-        preferBrowse: false,
-        initialAuthRoute: 'Signup',
-        initialSignupParams: {
-          preselectedPersona: 'business',
-          source: 'onboarding',
-        },
-      });
-      return;
-    }
-    if (result.intent === 'deliver') {
-      setGuestLaunch({
-        preferBrowse: false,
-        initialAuthRoute: 'Signup',
-        initialSignupParams: {
-          preselectedPersona: 'agent',
-          source: 'onboarding',
-        },
-      });
-      return;
-    }
-    setGuestLaunch({ preferBrowse: true });
+  const goToSignup = useCallback((plan: PreSignupPlan) => {
+    setPreSignupIntro(null);
+    setGuestLaunch({
+      preferBrowse: false,
+      initialAuthRoute: 'Signup',
+      initialSignupParams: plan.signup,
+    });
   }, []);
 
+  const handleOnboardingFinished = useCallback(
+    (result: OnboardingFinishResult) => {
+      const plan = preSignupPlan(result.intent);
+      if (!plan) {
+        setGuestLaunch({ preferBrowse: true });
+        return;
+      }
+      // Role intro slides first (once per role per device), then create the account.
+      if (ftue.shouldShowRoleIntro(plan.persona)) {
+        setPreSignupIntro(plan);
+        return;
+      }
+      goToSignup(plan);
+    },
+    [ftue, goToSignup]
+  );
+
   if (!auth.isAuthenticated) {
+    if (preSignupIntro && !guestLaunch) {
+      return (
+        <RoleIntroScreen
+          key={`pre-signup-intro-${preSignupIntro.track}`}
+          persona={preSignupIntro.persona}
+          track={preSignupIntro.track}
+          onDone={() => {
+            void ftue.markRoleIntroSeen(preSignupIntro.persona);
+            goToSignup(preSignupIntro);
+          }}
+        />
+      );
+    }
+
     // FTUE first (including upgrades), even when Continue-as accounts exist.
     if (!guestLaunch && ftue.shouldShowOnboarding) {
+      if (ftue.shouldShowBrandIntro) {
+        return <BrandIntroScreen onDone={() => void ftue.markBrandIntroSeen()} />;
+      }
       return <FirstRunOnboardingScreen onFinished={handleOnboardingFinished} />;
     }
 
@@ -121,6 +143,17 @@ function AppNavigatorContent() {
 
   const mainContent = (() => {
     if (auth.signupWelcomePending) {
+      // New account only: the role intro slides come first, once per role.
+      const introPersona = auth.signupWelcomePersona ?? 'client';
+      if (ftue.shouldShowRoleIntro(introPersona)) {
+        return (
+          <RoleIntroScreen
+            key={`role-intro-${introPersona}`}
+            persona={introPersona}
+            onDone={() => void ftue.markRoleIntroSeen(introPersona)}
+          />
+        );
+      }
       return <SignupSuccessScreen />;
     }
     if (auth.signupCreditsPending) {

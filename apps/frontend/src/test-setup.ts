@@ -124,3 +124,8 @@ jest.mock('./contexts/SessionAuthContext', () => ({
     clearPasswordlessSession: jest.fn(),
   }),
 }));
+
+import { clearDashboardDataCache } from './utils/dashboardDataCache';
+
+// Module-level dashboard cache must not leak between tests.
+afterEach(() => clearDashboardDataCache());

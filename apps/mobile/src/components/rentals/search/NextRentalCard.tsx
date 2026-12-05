@@ -21,7 +21,7 @@ export function NextRentalCard({
   onDismiss: () => void;
 }) {
   const { t } = useTranslation();
-  const { colors, borderRadius } = useTheme();
+  const { colors, borderRadius, swiftRadius } = useTheme();
   return (
     <Pressable
       onPress={onOpen}
@@ -32,7 +32,7 @@ export function NextRentalCard({
         {
           backgroundColor: colors.surface,
           borderColor: colors.divider,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
         },
       ]}
     >
