@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from './useApiClient';
+import {
+  dashboardCacheKeys,
+  getDashboardCacheGeneration,
+  isDashboardCacheFresh,
+  readDashboardCache,
+  shareInflight,
+  writeDashboardCache,
+} from '../utils/dashboardDataCache';
 
 type ActionDto = {
   kind?: string;
@@ -44,27 +52,35 @@ const TITLE_KEYS: Record<string, [string, string]> = {
   ],
 };
 
+type ActionsResponse = { success?: boolean; data?: { actions?: ActionDto[] } };
+
+/** GET /dashboard/actions for business Home and To-do (shared cache + in-flight dedupe). */
 export function useBusinessDashboardActions() {
   const api = useApiClient();
   const { t } = useTranslation();
-  const [raw, setRaw] = useState<ActionDto[]>([]);
+  const key = dashboardCacheKeys.actions;
+  const [raw, setRaw] = useState<ActionDto[]>(
+    () => readDashboardCache<ActionDto[]>(key)?.value ?? []
+  );
 
   const refresh = useCallback(async () => {
     if (!api) return;
+    const gen = getDashboardCacheGeneration();
     try {
-      const res = await api.get<{
-        success?: boolean;
-        data?: { actions?: ActionDto[] };
-      }>('/dashboard/actions');
-      setRaw(res.data?.data?.actions ?? []);
+      const res = await shareInflight(key, () => api.get<ActionsResponse>('/dashboard/actions'));
+      if (gen !== getDashboardCacheGeneration()) return;
+      const actions = res.data?.data?.actions ?? [];
+      writeDashboardCache(key, actions, gen);
+      setRaw(actions);
     } catch {
-      setRaw([]);
+      if (!readDashboardCache(key)) setRaw([]);
     }
-  }, [api]);
+  }, [api, key]);
 
   useEffect(() => {
+    if (isDashboardCacheFresh(key)) return;
     void refresh();
-  }, [refresh]);
+  }, [key, refresh]);
 
   const items = useMemo(
     () =>
