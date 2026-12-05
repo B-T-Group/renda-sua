@@ -10,8 +10,12 @@
 
 export type CacheEntry<T> = { value: T; updatedAt: number };
 
-/** How long a response counts as fresh: no refetch on mount inside this window. */
-export const DASHBOARD_CACHE_FRESH_MS = 30_000;
+/**
+ * How long a response counts as fresh: no refetch on mount inside this window.
+ * Short on purpose: it covers quick hops (Home -> To-do -> back) but a catalog
+ * or order change made on another screen is picked up on the next visit.
+ */
+export const DASHBOARD_CACHE_FRESH_MS = 10_000;
 
 let generation = 0;
 const entries = new Map<string, CacheEntry<unknown>>();
