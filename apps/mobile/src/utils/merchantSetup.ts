@@ -62,7 +62,7 @@ export async function markGoLiveCelebrated(businessId: string): Promise<void> {
   await StorageService.setString(goLiveStorageKey(businessId), '1');
 }
 
-/** True when the merchant can accept orders and has not dismissed the celebration. */
+/** True when the merchant can accept orders and has not dismissed the go-live card. */
 export async function shouldShowGoLiveCelebration(
   status: BusinessVerificationStatus | null | undefined,
   businessId: string | undefined
