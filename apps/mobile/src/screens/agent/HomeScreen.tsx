@@ -28,7 +28,7 @@ import { useOpenOrders } from '../../hooks/useOpenOrders';
 import { useOpenOrderClaim } from '../../hooks/useOpenOrderClaim';
 import { useDedicatedStoreLocationIds } from '../../hooks/useDedicatedStoreLocationIds';
 import { compareOpenOrdersForAgent } from '../../utils/agentOpenOrderCard';
-import { useAgentOrders } from '../../hooks/useAgentOrders';
+import { useAgentHasCompletedDelivery, useAgentOrders } from '../../hooks/useAgentOrders';
 import { useAgentVerificationStatus } from '../../hooks/useAgentVerificationStatus';
 import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBottomPadding';
 import { NoticeBanner } from '../../components/common/NoticeBanner';
@@ -170,7 +170,8 @@ export default function HomeScreen() {
   const [switchError, setSwitchError] = useState<string | null>(null);
   const [tutorialTracks, setTutorialTracks] = useState<AgentTutorialTrack[]>([]);
   const [refreshKey, setRefreshKey] = useState(0);
-  const { board: payBoard, refetch: refetchPayBoard } = useAgentPayBoard('all');
+  // The earned strip only shows in 'both' mode.
+  const { board: payBoard, refetch: refetchPayBoard } = useAgentPayBoard('all', mode === 'both');
   const { me, loading: profileLoading, refetch: refetchProfile } = useProfileMe(!!auth.isAuthenticated);
   const { summary, refetch: refetchEarnings } = useAgentEarningsSummary(true);
   const { currency: meCurrency, country: meCountry } = useUserCurrency(!!auth.isAuthenticated);
@@ -195,14 +196,14 @@ export default function HomeScreen() {
   const {
     categorized: agentOrdersCategorized,
     loading: agentOrdersLoading,
-    refetch: refetchAgentOrders,
+    refetch: refetchActiveOrders,
     pickUp,
     startTransit,
     outForDelivery,
     markDelivered,
     completeDelivery,
     initiatePayAtDeliveryPayment,
-  } = useAgentOrders();
+  } = useAgentOrders({ activeOnly: true });
   const [lifecycle, setLifecycle] = useState<{ orderId: string; key: LifecycleActionKey } | null>(null);
   const [actionBusyOrderId, setActionBusyOrderId] = useState<string | null>(null);
   const [loadingOverlayKind, setLoadingOverlayKind] = useState<ActionLoadingKind | null>(null);
@@ -338,6 +339,13 @@ export default function HomeScreen() {
   // Active deliveries are top priority: pinned first on Home whatever the tab or focus.
   const showActiveOrdersSection = deliveriesSettled && activeOrders.length > 0;
   const showActivationChecklist = showDeliveriesView;
+  const completedProbe = useAgentHasCompletedDelivery(showActivationChecklist);
+  const refreshCompletedProbe = completedProbe.refresh;
+  // Home loads active orders only; the checklist's "first delivery done" comes from a one-row probe.
+  const refetchAgentOrders = useCallback(async () => {
+    const [orders] = await Promise.all([refetchActiveOrders(), refreshCompletedProbe()]);
+    return orders;
+  }, [refetchActiveOrders, refreshCompletedProbe]);
   const homeActionsNeededItems = filterAgentHomeActionsNeeded(
     actionsNeededItems,
     showActiveOrdersSection,
@@ -875,12 +883,10 @@ export default function HomeScreen() {
           {showActivationChecklist ? (
             <>
               <AgentActivationChecklist
-                hasCompletedDelivery={
-                  (agentOrdersCategorized?.completed?.length ?? 0) > 0
-                }
+                hasCompletedDelivery={completedProbe.hasCompleted}
                 onRefreshOrders={async () => { await refetchAgentOrders(); }}
               />
-              {(agentOrdersCategorized?.completed?.length ?? 0) === 0 ? <AgentStayNearbyTip /> : null}
+              {!completedProbe.hasCompleted ? <AgentStayNearbyTip /> : null}
             </>
           ) : null}
         </View>
