@@ -47,7 +47,7 @@ function InventoryCatalogGridTileInner({
   onLikedChange,
 }: InventoryCatalogGridTileProps) {
   const { t } = useTranslation();
-  const { colors, typography, borderRadius, spacing, shadows } = useTheme();
+  const { colors, typography, borderRadius, swiftRadius, spacing, shadows } = useTheme();
   const exportAvailable = item.item.export_available === true;
   const exportDestinations = useMemo(
     () => (exportAvailable ? exportDestinationCodes(item) : []),
@@ -130,8 +130,8 @@ function InventoryCatalogGridTileInner({
       style={[
         styles.tile,
         shadows.sm,
+        swiftRadius.card,
         {
-          borderRadius: borderRadius.md,
           backgroundColor: colors.surface,
         },
       ]}

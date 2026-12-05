@@ -34,6 +34,19 @@ export const brandTokens = {
     soft: '#DCF5E5',
     contrastText: '#FFFFFF',
   },
+  /**
+   * Rendasua gold ("now"): the current step, a promo tag, something new.
+   * Fill it with `contrastText` (ink). Never use `main` as text on white (1.8:1);
+   * use `text` for gold text and `tint` for soft highlights.
+   */
+  accent: {
+    main: '#F5B91E',
+    light: '#F8CB5B',
+    dark: '#C9930A',
+    contrastText: '#1B1300',
+    text: '#7A5200',
+    tint: '#FBEFD0',
+  },
   success: {
     main: '#0F766E',
     light: '#14B8A6',

@@ -49,6 +49,16 @@ export type ThemeColors = {
     contrast: string;
     soft: string;
   };
+  /**
+   * Rendasua gold ("now"): the current step, a promo tag, something new. Fill it with
+   * `ink` text. Never use `main` as text on white (1.8:1); use `text` for gold text.
+   */
+  accent: {
+    main: string;
+    ink: string;
+    text: string;
+    tint: string;
+  };
   disabled: string;
   disabledText: string;
   overlay: string;
@@ -75,6 +85,12 @@ export const lightColors: ThemeColors = {
     dark: '#085C2C',
     contrast: '#ffffff',
     soft: '#DCF5E5',
+  },
+  accent: {
+    main: '#F5B91E',
+    ink: '#1B1300',
+    text: '#7A5200',
+    tint: '#FBEFD0',
   },
   secondary: {
     main: '#0B2E6F',
@@ -143,6 +159,12 @@ export const darkColors: ThemeColors = {
     dark: '#1A4F9C',
     contrast: '#ffffff',
     hover: '#2670D028',
+  },
+  accent: {
+    main: '#F5B91E',
+    ink: '#1B1300',
+    text: '#F5B91E',
+    tint: '#2E2509',
   },
   secondary: {
     main: '#2458B0',
