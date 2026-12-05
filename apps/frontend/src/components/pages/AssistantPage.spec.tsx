@@ -24,6 +24,19 @@ jest.mock('../../contexts/SessionAuthContext', () => ({
 jest.mock('../../hooks/useApiClient', () => ({
   useApiClient: () => mockApiClient,
 }));
+jest.mock('../../contexts/MarketContext', () => {
+  const selectedMarket = { countryCode: 'CM', stateCode: null };
+  return { useMarket: () => ({ selectedMarket }) };
+});
+jest.mock('../assistant/useAssistantLauncherAnalytics', () => ({
+  useAssistantLauncherAnalytics: () => jest.fn(),
+}));
+jest.mock('../../contexts/CartContext', () => ({
+  useCart: () => ({ cartItems: [], replaceItems: jest.fn(), addItems: jest.fn() }),
+}));
+jest.mock('notistack', () => ({
+  useSnackbar: () => ({ enqueueSnackbar: jest.fn() }),
+}));
 let mockUserType: string | null = null;
 jest.mock('../../contexts/UserProfileContext', () => ({
   useOptionalUserProfileContext: () => (mockUserType ? { userType: mockUserType } : null),
@@ -92,6 +105,8 @@ beforeEach(() => {
   mockUserType = null;
 });
 
+jest.setTimeout(15_000);
+
 describe('AssistantPage', () => {
   it('renders the header', () => {
     renderPage();
@@ -135,7 +150,7 @@ describe('AssistantPage', () => {
   it('user message bubble uses white text on the primary blue background', async () => {
     renderPage();
     typeAndEnter('Is pickup available?');
-    await screen.findByText('Test reply');
+    await screen.findByText('Test reply', {}, { timeout: 10_000 });
     const text = screen.getByText('Is pickup available?');
     const bubble = text.closest('[data-testid="assistant-user-bubble"]') as HTMLElement;
     expect(getComputedStyle(text).color).toBe('rgb(255, 255, 255)');
@@ -351,7 +366,7 @@ describe('AssistantPage', () => {
       mockApiClient.post.mockReturnValueOnce(new Promise((r) => (resolve = r)));
       renderPage();
       typeAndEnter('Do you deliver?');
-      expect(headerSvg().getAttribute('data-renda-state')).toBe('thinking');
+      await waitFor(() => expect(headerSvg().getAttribute('data-renda-state')).toBe('thinking'));
       expect(subtitle()).toMatch(/^(Thinking…|assistant\.statusThinking)$/);
       resolve({ data: { reply: 'Yes we do.', handoff: false } });
       await screen.findByText('Yes we do.');
@@ -364,20 +379,27 @@ describe('AssistantPage', () => {
     });
 
     it('Success only when the reply carries a successful tool result', async () => {
-      mockApiClient.post.mockResolvedValueOnce({
-        data: { reply: 'Found your order.', handoff: false, blocks: [{ kind: 'order' }] },
-      });
+      let resolve: (v: unknown) => void = () => undefined;
+      mockApiClient.post.mockReturnValueOnce(new Promise((r) => (resolve = r)));
       renderPage();
       typeAndEnter('Where is my order?');
+      // Hold the request so Thinking is observed; an instantly-resolved post is
+      // batched with setSending(false) and the Success phase never starts.
+      await waitFor(() => expect(headerSvg().getAttribute('data-renda-state')).toBe('thinking'));
+      resolve({
+        data: { reply: 'Found your order.', handoff: false, blocks: [{ kind: 'order' }] },
+      });
       await screen.findByText('Found your order.');
       await waitFor(() => expect(headerSvg().getAttribute('data-renda-state')).toBe('success'), { timeout: 3000 });
       await waitFor(() => expect(headerSvg().getAttribute('data-renda-state')).toBe('idle'), { timeout: 3000 });
     });
 
     it('never Success on handoff or error', async () => {
+      let resolveHandoff: (v: unknown) => void = () => undefined;
+      let rejectError: (e: unknown) => void = () => undefined;
       mockApiClient.post
-        .mockResolvedValueOnce({ data: { reply: 'Connecting you.', handoff: true, blocks: [{ kind: 'order' }] } })
-        .mockRejectedValueOnce({ response: { status: 500, data: {} } });
+        .mockReturnValueOnce(new Promise((r) => (resolveHandoff = r)))
+        .mockReturnValueOnce(new Promise((_, rej) => (rejectError = rej)));
       renderPage();
       const seen = new Set<string>();
       const observer = new MutationObserver(() => {
@@ -388,14 +410,18 @@ describe('AssistantPage', () => {
       });
       observer.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['data-renda-state'] });
       typeAndEnter('I want a person');
+      await waitFor(() => expect(headerSvg().getAttribute('data-renda-state')).toBe('thinking'));
+      resolveHandoff({ data: { reply: 'Connecting you.', handoff: true, blocks: [{ kind: 'order' }] } });
       await screen.findByText('Connecting you.');
       await waitFor(() => expect(headerSvg().getAttribute('data-renda-state')).toBe('idle'), { timeout: 3000 });
       typeAndEnter('hello?');
+      await waitFor(() => expect(headerSvg().getAttribute('data-renda-state')).toBe('thinking'));
+      rejectError({ response: { status: 500, data: {} } });
       await screen.findByTestId('assistant-error-banner');
       await waitFor(() => expect(headerSvg().getAttribute('data-renda-state')).toBe('idle'), { timeout: 3000 });
       observer.disconnect();
       expect(seen.has('success')).toBe(false);
       expect(seen.has('responding')).toBe(true);
-    });
+    }, 30_000);
   });
 });

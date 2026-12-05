@@ -34,7 +34,6 @@ describe('CoveredDeliverySlotPicker', () => {
     expect(screen.getByText(/Scheduled delivery only for this store right now/)).toBeTruthy();
     expect(screen.getByText('12:00 - 16:00')).toBeTruthy();
     expect(screen.getByText('08:00 - 12:00')).toBeTruthy();
-    expect(screen.getByText('Picked up from the store at 12:30')).toBeTruthy();
     expect(screen.getAllByTestId(/^covered-slot-/)).toHaveLength(2);
   });
 

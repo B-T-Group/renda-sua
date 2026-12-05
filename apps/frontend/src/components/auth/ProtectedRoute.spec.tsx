@@ -85,6 +85,7 @@ describe('ProtectedRoute admin sign-in', () => {
       expect(screen.getByTestId('path').textContent).toBe(path);
       fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
       expect(mockLoginWithRedirect).toHaveBeenCalledWith({
+        authorizationParams: { active_persona: undefined },
         appState: { returnTo: path },
       });
     }
@@ -94,6 +95,7 @@ describe('ProtectedRoute admin sign-in', () => {
     renderAdminRoutes('/admin/orders?status=late');
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(mockLoginWithRedirect).toHaveBeenCalledWith({
+      authorizationParams: { active_persona: undefined },
       appState: { returnTo: '/admin/orders?status=late' },
     });
   });
