@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useStore } from '../../stores/RootStore';
-import { useProfileMe } from '../useProfileMe';
 import { usePurchaseCredits } from '../usePurchaseCredits';
 import type { ActionNeededItemProps } from '../../components/common/ActionNeededItem';
 import type { BusinessRootStackParamList } from '../../navigation/types';
@@ -65,9 +64,9 @@ export function useBusinessTodoChecklist(
   const { t } = useTranslation();
   const navigation = useNavigation<Nav>();
   const { ftue } = useStore();
-  const { me } = useProfileMe();
   const credits = usePurchaseCredits(!!opts.withCredits);
   const {
+    me,
     setupMode,
     aggregates,
     mainInterest,
