@@ -1,5 +1,6 @@
 import { Box, Paper, Stack, Typography } from '@mui/material';
 import React from 'react';
+import { swiftRadius } from '../../theme/themeUtils';
 
 export interface BusinessDashboardSectionProps {
   title: string;
@@ -17,7 +18,7 @@ const BusinessDashboardSection: React.FC<BusinessDashboardSectionProps> = ({
     sx={{
       p: { xs: 2, sm: 3 },
       mb: 3,
-      borderRadius: 2,
+      borderRadius: swiftRadius.card,
       border: 1,
       borderColor: 'divider',
     }}

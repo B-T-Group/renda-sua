@@ -11,6 +11,7 @@ import { isMarkedUnavailableToday } from '../../utils/foodAvailability';
 import { getPrimaryOrFirstItemImage, itemImageDisplayUrl } from '../../utils/orderedItemImages';
 import { isCookedFood, itemListPrice, itemListStatus, itemListStock, type ItemListStatus, type ListItemLike } from '../../utils/items/itemListRow';
 import FoodSoldOutToggle from './food/FoodSoldOutToggle';
+import { swiftRadius } from '../../theme/themeUtils';
 
 type Props = {
   item: Item;
@@ -71,7 +72,7 @@ export function BusinessItemListRow({ item, onOpen, onToggleVisible, toggling = 
   }, [like, item.business_inventories, item.food_item_settings]);
 
   return (
-    <Paper variant="outlined" sx={{ borderRadius: 2, overflow: 'hidden' }} data-testid={`item-list-row-${item.id}`}>
+    <Paper variant="outlined" sx={{ borderRadius: swiftRadius.card, overflow: 'hidden' }} data-testid={`item-list-row-${item.id}`}>
       <Stack direction="row" alignItems="center" sx={{ pr: 1 }}>
         <ButtonBase
           onClick={() => onOpen(item)}

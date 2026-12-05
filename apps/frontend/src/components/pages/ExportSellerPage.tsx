@@ -36,6 +36,7 @@ import { useExportSellersRouteContext } from '../exports/useExportSellersRouteCo
 import SEOHead from '../seo/SEOHead';
 import { useExportContextLabel } from './ExportSellersPage';
 import { formatMoney, isFcfaCurrency } from '../../utils/money';
+import { swiftRadius } from '../../theme/themeUtils';
 
 const PAGE_SIZE = 24;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -202,7 +203,7 @@ const ExportSellerPage: React.FC = () => {
           </Box>
         </Box>
       ) : notFound || invalidCode ? (
-        <Paper variant="outlined" sx={{ p: 4, textAlign: 'center', borderRadius: 2 }} data-testid="export-seller-not-found">
+        <Paper variant="outlined" sx={{ p: 4, textAlign: 'center', borderRadius: swiftRadius.card }} data-testid="export-seller-not-found">
           <Storefront sx={{ fontSize: 40, color: 'text.secondary' }} aria-hidden />
           <Typography fontWeight={700} sx={{ mt: 1 }}>
             {t('exportSellers.sellerNotFound', 'We couldn’t find this seller.')}
@@ -264,7 +265,7 @@ const ExportSellerPage: React.FC = () => {
               ))}
             </Box>
           ) : items.length === 0 ? (
-            <Paper variant="outlined" sx={{ p: 4, textAlign: 'center', borderRadius: 2 }} data-testid="export-seller-items-empty">
+            <Paper variant="outlined" sx={{ p: 4, textAlign: 'center', borderRadius: swiftRadius.card }} data-testid="export-seller-items-empty">
               <Typography fontWeight={700}>
                 {search
                   ? t('exportSellers.itemsNoMatchTitle', 'No items match your search')

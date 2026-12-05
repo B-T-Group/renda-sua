@@ -14,6 +14,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { getOrderStatusBoxColor } from '../orders/shared';
+import { swiftRadius } from '../../theme/themeUtils';
 
 /** Admin hub side-nav category */
 export type AdminModuleSection =
@@ -74,7 +75,7 @@ const BusinessDashboardModuleCard: React.FC<BusinessDashboardModuleCardProps> = 
           borderColor: 'divider',
           borderLeft: 4,
           borderLeftColor: card.color,
-          borderRadius: 3,
+          borderRadius: swiftRadius.card,
           mb: 1.5,
         }}
       >
@@ -132,7 +133,7 @@ const BusinessDashboardModuleCard: React.FC<BusinessDashboardModuleCardProps> = 
         flexDirection: 'column',
         border: 1,
         borderColor: 'divider',
-        borderRadius: 2,
+        borderRadius: swiftRadius.card,
         transition: 'transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out',
         '&:hover': {
           transform: 'translateY(-4px)',

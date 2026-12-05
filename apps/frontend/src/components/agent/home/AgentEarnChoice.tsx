@@ -16,6 +16,7 @@ import {
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AgentFocus } from '../../../utils/agentFocus';
+import { swiftRadius } from '../../../theme/themeUtils';
 
 const OPTIONS: Array<{
   value: AgentFocus;
@@ -53,7 +54,7 @@ export const FocusOptionList: React.FC<FocusOptionListProps> = ({
               borderWidth: 2,
               borderColor: selected ? 'primary.main' : 'divider',
               bgcolor: selected ? 'rgba(10,79,181,0.06)' : 'background.paper',
-              borderRadius: 3,
+              borderRadius: swiftRadius.card,
             }}
           >
             <CardActionArea

@@ -34,6 +34,7 @@ import { earnMoney } from '../../../utils/agentHomeMode';
 import type { BusinessAttentionItem, BusinessHomeTrack } from '../../../utils/businessHomeMode';
 import { orderToPhaseInput, resolveOrderPhase, type OrderPhaseSource } from '../../../utils/orderPhase';
 import { Money } from '../../common/Money';
+import { swiftRadius } from '../../../theme/themeUtils';
 
 /** BusinessOrder rows carry the phase fields; the list type just doesn't declare all of them. */
 function phaseOf(order: BusinessOrder) {
@@ -69,7 +70,7 @@ function BlockIcon({ icon, tone = 'primary' }: { icon: React.ReactNode; tone?: '
   );
 }
 
-const cardSx = { borderRadius: 3, mb: 1.5 } as const;
+const cardSx = { borderRadius: swiftRadius.card, mb: 1.5 } as const;
 
 function OrderSectionLabel({ label, first = false }: { label: string; first?: boolean }) {
   return (
@@ -147,7 +148,7 @@ function NeedsYouOrderCard({
       variant="outlined"
       data-testid={`home-needs-card-${order.id}`}
       sx={{
-        borderRadius: 3,
+        borderRadius: swiftRadius.card,
         width: wide ? 'auto' : { xs: '86%', sm: 360 },
         flex: wide ? undefined : '0 0 auto',
         scrollSnapAlign: 'start',
@@ -372,7 +373,7 @@ export function BusinessOrdersBlock({
         </Box>
       ) : null}
       {split.shownInProgress.length > 0 ? (
-        <Card variant="outlined" data-testid="home-orders-in-progress" sx={{ borderRadius: 3, mt: 1.5, px: 2, py: 1 }}>
+        <Card variant="outlined" data-testid="home-orders-in-progress" sx={{ borderRadius: swiftRadius.card, mt: 1.5, px: 2, py: 1 }}>
           <OrderSectionLabel first label={t('business.home.orders.inProgressLabel')} />
           {split.shownInProgress.map((order, i) => (
             <HomeOrderRow key={order.id} order={order} last={i === split.shownInProgress.length - 1} onOpenOrder={onOpenOrder} />
@@ -734,12 +735,12 @@ export function BusinessHomeTabSkeleton({ testId }: { testId?: string }) {
         </Stack>
         <Skeleton variant="rounded" height={96} sx={{ mt: 1.5 }} />
       </Card>
-      <Skeleton variant="rounded" height={88} sx={{ mb: 1.5, borderRadius: 3 }} />
+      <Skeleton variant="rounded" height={88} sx={{ mb: 1.5, borderRadius: swiftRadius.card }} />
       <Card variant="outlined" sx={{ ...cardSx, p: 2 }}>
         <Skeleton width="30%" />
         <Skeleton width="80%" height={32} />
       </Card>
-      <Skeleton variant="rounded" height={72} sx={{ borderRadius: 3 }} />
+      <Skeleton variant="rounded" height={72} sx={{ borderRadius: swiftRadius.card }} />
     </Box>
   );
 }

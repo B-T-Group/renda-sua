@@ -14,6 +14,7 @@ import {
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStripeConnect } from '../../hooks/useStripeConnect';
+import { swiftRadius } from '../../theme/themeUtils';
 
 const StripeConnectOnboardingCard: React.FC = () => {
   const { t } = useTranslation();
@@ -22,7 +23,7 @@ const StripeConnectOnboardingCard: React.FC = () => {
   const isReady = !!status?.chargesEnabled && !!status?.payoutsEnabled;
 
   return (
-    <Card variant="outlined" sx={{ borderRadius: 2 }}>
+    <Card variant="outlined" sx={{ borderRadius: swiftRadius.card }}>
       <CardContent>
         <Stack direction="row" spacing={1.5} alignItems="center" mb={1.5}>
           <AccountBalanceWalletIcon color="primary" />

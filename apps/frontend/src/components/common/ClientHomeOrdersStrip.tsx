@@ -26,6 +26,7 @@ import {
   resolveOrderPhase,
   type OrderPrimaryActionId,
 } from '../../utils/orderPhase';
+import { swiftRadius } from '../../theme/themeUtils';
 
 const TRACK_STATUSES = new Set(['picked_up', 'in_transit', 'out_for_delivery']);
 
@@ -133,7 +134,7 @@ const ClientHomeOrdersStrip: React.FC<ClientHomeOrdersStripProps> = ({
               key={order.id}
               variant="outlined"
               sx={{
-                borderRadius: 2,
+                borderRadius: swiftRadius.card,
                 bgcolor: (theme) =>
                   alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.12 : 0.06),
                 borderColor: (theme) => alpha(theme.palette.primary.main, 0.35),
