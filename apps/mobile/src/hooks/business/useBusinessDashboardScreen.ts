@@ -22,6 +22,14 @@ import { useClientFlags } from '../../contexts/ClientFlagsContext';
 import { useActionsNeeded } from '../useActionsNeeded';
 import { useAiReadyCards } from './useAiReadyCards';
 import {
+  getDashboardAggregatesCache,
+  getProfileMeCache,
+  getVerificationStatusCache,
+} from '../../utils/dashboardDataCache';
+
+/** Returning to Home inside this window reuses the cached core data. */
+const DASHBOARD_RETURN_FRESH_MS = 30_000;
+import {
   hasCatalogItem,
   isSetupMode,
   markGoLiveCelebrated,
@@ -343,10 +351,43 @@ export function useBusinessDashboardScreen(
     }
   }, [refreshDashboard]);
 
+  // First focus: the hooks already fetch on mount, except AI-ready cards (focus-driven).
+  // On return: refetch only what is stale. Active orders, cash rows and actions
+  // needed refresh themselves on focus, so they are not called again here.
+  const firstFocusRef = useRef(true);
+  const refreshOnReturn = useCallback(async () => {
+    const stale = (updatedAt?: number) =>
+      !updatedAt || Date.now() - updatedAt >= DASHBOARD_RETURN_FRESH_MS;
+    await Promise.all([
+      stale(getDashboardAggregatesCache()?.updatedAt) ? refresh({ silent: true }) : Promise.resolve(),
+      stale(getProfileMeCache()?.updatedAt) ? refetchMe({ silent: true }) : Promise.resolve(),
+      stale(getVerificationStatusCache()?.updatedAt)
+        ? verification.refetch({ silent: true })
+        : Promise.resolve(),
+      refreshAiReady(),
+      isMobileMoneyRail ? fetchPhones() : Promise.resolve(),
+      isHomeDashboard ? refreshFailedPickups() : Promise.resolve(),
+    ]);
+  }, [
+    refresh,
+    refetchMe,
+    verification.refetch,
+    refreshAiReady,
+    isMobileMoneyRail,
+    fetchPhones,
+    isHomeDashboard,
+    refreshFailedPickups,
+  ]);
+
   useFocusEffect(
     useCallback(() => {
-      void refreshDashboard();
-    }, [refreshDashboard])
+      if (firstFocusRef.current) {
+        firstFocusRef.current = false;
+        void refreshAiReady();
+        return;
+      }
+      void refreshOnReturn();
+    }, [refreshOnReturn, refreshAiReady])
   );
 
   const mainInterest = me?.business?.main_interest ?? 'sell_items';

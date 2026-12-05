@@ -4,6 +4,7 @@ import type { AccountInfoRow, AccountTransactionRow } from '../types/accountWall
 import { initiatePaymentUserMessage } from '../utils/initiatePaymentMessage';
 import { isLegacyWallet } from '../utils/walletAccounts';
 import { useStripeConnect } from './useStripeConnect';
+import { shareInflight } from '../utils/dashboardDataCache';
 
 const XAF = 'XAF';
 
@@ -68,7 +69,7 @@ export function useAgentXafWallet(
     setLoading(true);
     setError(null);
     try {
-      const res = await agentApi.accounts.getInfo();
+      const res = await shareInflight('agent:accountsInfo', () => agentApi.accounts.getInfo());
       if (!res.success || !res.data?.accounts) {
         throw new Error(res.error || 'Failed to load account');
       }
@@ -85,11 +86,8 @@ export function useAgentXafWallet(
     if (enabled) void refetch();
   }, [enabled, refetch]);
 
-  useEffect(() => {
-    if (enabled && preferredCurrency) {
-      void refetch();
-    }
-  }, [enabled, preferredCurrency, refetch]);
+  // preferredCurrency only changes which loaded account is picked (memo below),
+  // so it must not trigger a second /accounts/info request.
 
   const account = useMemo(
     () => pickWalletAccount(accounts, !!isStripeRail, preferredCurrency),
