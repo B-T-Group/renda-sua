@@ -67,6 +67,7 @@ import { ReqContext } from '../auth/req-context.decorator';
 import type { RequestContext } from '../auth/request-context';
 import { isActivePersona } from '../users/persona.util';
 import { requireUuid } from '../common/uuid.util';
+import { parseOrdersListLimit } from './orders-list-limit.util';
 
 export interface UpdateOrderStatusRequest {
   status: string;
@@ -1168,7 +1169,10 @@ export class OrdersController {
   }
 
   @Get()
-  async getOrders(@Query('filters') filters?: string) {
+  async getOrders(
+    @Query('filters') filters?: string,
+    @Query('limit') limit?: string
+  ) {
     try {
       let parsedFilters = undefined;
       if (filters) {
@@ -1181,7 +1185,10 @@ export class OrdersController {
           );
         }
       }
-      const orders = await this.ordersService.getOrders(parsedFilters);
+      const orders = await this.ordersService.getOrders(
+        parsedFilters,
+        parseOrdersListLimit(limit)
+      );
       return { success: true, orders };
     } catch (error: any) {
       if (error instanceof HttpException) {
