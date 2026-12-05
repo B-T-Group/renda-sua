@@ -392,7 +392,11 @@ export type BusinessRootStackParamList = {
     | { locationId?: string; moderationStatus?: 'rejected' | 'proposal_pending' }
     | undefined;
   BusinessAddItemFromImage: { locationId?: string; returnToDashboard?: boolean } | undefined;
-  BusinessItemDetail: { itemId: string };
+  BusinessItemDetail: { itemId: string; savedMessage?: string };
+  BusinessItemEditor: {
+    itemId: string;
+    section: 'photos' | 'basics' | 'price' | 'stock' | 'delivery';
+  };
   BusinessItemForm: { itemId: string };
   BusinessItemFulfillment: { itemId: string };
   BusinessItemAiProposal: { itemId: string };

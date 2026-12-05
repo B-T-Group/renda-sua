@@ -34,6 +34,7 @@ import BusinessSetupStepSuccessScreen from '../screens/business/BusinessSetupSte
 import ConfigurePaymentsScreen from '../screens/shared/ConfigurePaymentsScreen';
 import UserMobilePaymentPhonesScreen from '../screens/shared/UserMobilePaymentPhonesScreen';
 import BusinessItemDetailScreen from '../screens/business/BusinessItemDetailScreen';
+import BusinessItemEditorScreen from '../screens/business/BusinessItemEditorScreen';
 import BusinessItemFormScreen from '../screens/business/BusinessItemFormScreen';
 import BusinessItemFulfillmentScreen from '../screens/business/BusinessItemFulfillmentScreen';
 import BusinessRentalsStudioScreen from '../screens/business/BusinessRentalsStudioScreen';
@@ -509,6 +510,11 @@ export function BusinessRootNavigator() {
             title: t('business.items.detailTitle', 'Item'),
             headerBackTitle: t('business.items.title', 'Items'),
           }}
+        />
+        <RootStack.Screen
+          name="BusinessItemEditor"
+          component={BusinessItemEditorScreen}
+          options={{ headerShown: false, presentation: 'modal' }}
         />
         <RootStack.Screen
           name="BusinessItemForm"
