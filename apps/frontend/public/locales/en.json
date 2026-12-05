@@ -3864,13 +3864,10 @@
       "identifyReminder": "Complete identification within {{days}} days to keep this promo."
     },
     "goLive": {
-      "title": "Your store is live!",
-      "body": "Customers can discover your products and place orders. Keep your catalog fresh and share your store.",
-      "bodyRental": "Customers can discover your rentals and request bookings. Keep your catalog fresh and share your store.",
-      "illustrationLabel": "Store is live",
-      "ctaAddProduct": "Add a product",
-      "ctaAddRental": "Add a rental",
-      "ctaContinue": "Continue to dashboard"
+      "title": "Your store is live",
+      "body": "Customers can discover your products and place orders.",
+      "bodyRental": "Customers can discover your rentals and request bookings.",
+      "ctaShare": "Share my store"
     },
     "verifiedBadgeTip": {
       "title": "Get a Verified badge",
