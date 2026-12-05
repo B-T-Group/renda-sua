@@ -6,6 +6,8 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ItemBasicsEditor } from '../../components/business/item-edit/ItemBasicsEditor';
 import { ItemLegacySectionEditor } from '../../components/business/item-edit/ItemLegacySectionEditor';
 import { ItemPhotosEditor } from '../../components/business/item-edit/ItemPhotosEditor';
+import { ItemPriceEditor } from '../../components/business/item-edit/ItemPriceEditor';
+import { ItemStockEditor } from '../../components/business/item-edit/ItemStockEditor';
 import { resubmitNote } from '../../components/business/item-edit/itemEditCopy';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useProfileMe } from '../../hooks/useProfileMe';
@@ -74,11 +76,22 @@ export default function BusinessItemEditorScreen({ route, navigation }: Props) {
         />
       ) : section === 'basics' ? (
         <ItemBasicsEditor itemId={itemId} note={note} onClose={close} onSaved={saved} />
+      ) : section === 'price' ? (
+        <ItemPriceEditor
+          item={item}
+          businessId={businessId}
+          note={note}
+          onClose={close}
+          onReload={() => void load()}
+          onSaved={saved}
+          onMessage={setSnack}
+        />
+      ) : section === 'stock' ? (
+        <ItemStockEditor item={item} onClose={close} onReload={() => void load()} onSaved={saved} onMessage={setSnack} />
       ) : (
         <ItemLegacySectionEditor
           item={item}
-          businessId={businessId}
-          section={section}
+          section="delivery"
           onClose={close}
           onReload={() => void load()}
           onMessage={setSnack}
