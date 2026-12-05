@@ -1750,7 +1750,68 @@
     }
   },
   "business": {
+    "itemList": {
+      "noPrice": "No price yet",
+      "priceFrom": "From {{price}}",
+      "visible": "Visible to customers",
+      "status": {
+        "hidden": "Hidden",
+        "draft": "Draft",
+        "review": "In review",
+        "needsChanges": "Needs changes",
+        "suggestions": "AI suggestions"
+      },
+      "stock": {
+        "out": "Out of stock",
+        "low": "{{count}} left",
+        "low_plural": "{{count}} left",
+        "in": "{{count}} in stock",
+        "in_plural": "{{count}} in stock"
+      },
+      "filters": {
+        "all": "All {{count}}",
+        "attention": "Needs attention {{count}}",
+        "hidden": "Hidden {{count}}",
+        "empty": "Nothing here right now."
+      }
+    },
     "itemEdit": {
+      "delivery": {
+        "howTitle": "How customers get it",
+        "rendasua": "Delivery by Rendasua",
+        "rendasuaHint": "Always on where we deliver. Nothing to set up.",
+        "pickup": "Store pickup",
+        "pickupHint": "Customers collect it at your store and pay there.",
+        "shipping": "Shipping",
+        "shippingHint": "Send it by courier for a fixed price.",
+        "shippingPrice": "Shipping price",
+        "shippingFree": "Use 0 for free shipping.",
+        "payTitle": "Payment",
+        "payAtDelivery": "Pay at delivery",
+        "payAtDeliveryHint": "Customers can pay when the item reaches them.",
+        "deposit": "Ask for a deposit",
+        "depositHint": "Customers who pay at delivery or pickup pay part of the price first.",
+        "depositPercent": "Deposit",
+        "depositRange": "From 1 to 25%.",
+        "limitsTitle": "Quantity per order",
+        "minQty": "Minimum",
+        "maxQty": "Maximum",
+        "noLimit": "No limit",
+        "maxHint": "Leave empty for no limit.",
+        "handlingTitle": "Tell the delivery agent",
+        "fragile": "Fragile",
+        "perishable": "Perishable",
+        "specialHandling": "Handle with care",
+        "saved": "Delivery & payment saved",
+        "saveFailed": "Couldn’t save. Try again.",
+        "errors": {
+          "shippingPrice": "Enter a shipping price. Use 0 for free shipping.",
+          "depositPercent": "Enter a whole number from 1 to 25.",
+          "minQty": "Enter 1 or more.",
+          "maxQty": "Enter a number at least as big as the minimum, or leave it empty.",
+          "fix": "Check the highlighted field."
+        }
+      },
       "price": {
         "price": "Price",
         "defaultPrice": "Default price",

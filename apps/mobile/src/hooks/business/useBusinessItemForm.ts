@@ -30,47 +30,8 @@ function formSaveError(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback;
 }
 
-function validateItemForm(
-  values: BusinessItemFormValues,
-  categories: ItemFormCategory[],
-  t: (key: string, fallback: string) => string
-): string | null {
-  if (!values.name.trim()) return t('business.items.nameRequired', 'Name is required');
-  if (depositPercentInvalid(values, categories)) {
-    return t('business.items.initialDepositPercentInvalid', 'Enter a deposit percent from 1 to 25.');
-  }
-  return null;
-}
 
-async function persistEditedItem(
-  itemId: string,
-  values: BusinessItemFormValues,
-  categories: ItemFormCategory[],
-  defaultCurrency: string | null | undefined,
-  selectedTagIds: string[],
-  confirmWithdraw: () => boolean | Promise<boolean>
-): Promise<boolean> {
-  const saved = await updateBusinessItemWithAppealConfirm(
-    itemId,
-    buildPayload(values, categories, defaultCurrency),
-    confirmWithdraw
-  );
-  if (!saved.ok) return false;
-  await setBusinessItemTags(itemId, selectedTagIds);
-  return true;
-}
 
-function depositPercentInvalid(
-  values: BusinessItemFormValues,
-  categories: ItemFormCategory[]
-): boolean {
-  const isFood = isFoodCategoryName(
-    categories.find((c) => c.id === values.categoryId)?.name
-  );
-  if (isFood || values.is_cooked_food || !values.initial_deposit_enabled) return false;
-  const percent = Number.parseInt(values.initial_deposit_percent, 10);
-  return !(Number.isInteger(percent) && percent >= 1 && percent <= 25);
-}
 
 function initialDepositPayload(
   values: BusinessItemFormValues,
@@ -251,31 +212,6 @@ export function useBusinessItemForm(itemId: string) {
 
   const { confirmWithdraw, dialog: withdrawDialog } = useAppealWithdrawConfirm();
 
-  const save = useCallback(async () => {
-    const invalid = validateItemForm(values, categories, t);
-    if (invalid) {
-      setError(invalid);
-      return false;
-    }
-    setSaving(true);
-    setError(null);
-    try {
-      return await persistEditedItem(
-        itemId,
-        values,
-        categories,
-        defaultCurrency,
-        selectedTagIds,
-        confirmWithdraw
-      );
-    } catch (e: unknown) {
-      setError(formSaveError(e, t('business.items.updateError', 'Failed to update item')));
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  }, [categories, confirmWithdraw, defaultCurrency, itemId, selectedTagIds, t, values]);
-
   /** Basics editor save: only name, description, category and details; then tags. */
   const saveBasics = useCallback(async () => {
     if (!values.name.trim()) {
@@ -397,7 +333,6 @@ export function useBusinessItemForm(itemId: string) {
     selectedTags,
     selectedTagIds,
     subCategories,
-    save,
     saveBasics,
     withdrawDialog,
     runAiDescription,

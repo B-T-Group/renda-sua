@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Snackbar, Text } from 'react-native-paper';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ItemBasicsEditor } from '../../components/business/item-edit/ItemBasicsEditor';
-import { ItemLegacySectionEditor } from '../../components/business/item-edit/ItemLegacySectionEditor';
+import { ItemDeliveryEditor } from '../../components/business/item-edit/ItemDeliveryEditor';
 import { ItemPhotosEditor } from '../../components/business/item-edit/ItemPhotosEditor';
 import { ItemPriceEditor } from '../../components/business/item-edit/ItemPriceEditor';
 import { ItemStockEditor } from '../../components/business/item-edit/ItemStockEditor';
@@ -89,14 +89,7 @@ export default function BusinessItemEditorScreen({ route, navigation }: Props) {
       ) : section === 'stock' ? (
         <ItemStockEditor item={item} onClose={close} onReload={() => void load()} onSaved={saved} onMessage={setSnack} />
       ) : (
-        <ItemLegacySectionEditor
-          item={item}
-          section="delivery"
-          onClose={close}
-          onReload={() => void load()}
-          onMessage={setSnack}
-          onOpenFulfillment={() => navigation.navigate('BusinessItemFulfillment', { itemId })}
-        />
+        <ItemDeliveryEditor item={item} note={note} onClose={close} onSaved={saved} />
       )}
       <Snackbar visible={!!snack} onDismiss={() => setSnack(null)} duration={3000}>
         {snack}
