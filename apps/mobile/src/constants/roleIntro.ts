@@ -5,6 +5,19 @@
  */
 export type RoleIntroPersona = 'agent' | 'business' | 'client';
 
+/**
+ * What a slide set is about. Same as the persona, plus 'rent' (renting out items), which is a
+ * business account whose main interest is renting. Only the pre-signup choice uses 'rent'.
+ */
+export type RoleIntroTrack = RoleIntroPersona | 'rent';
+
+export const ROLE_INTRO_TRACK_PERSONA: Record<RoleIntroTrack, RoleIntroPersona> = {
+  agent: 'agent',
+  business: 'business',
+  client: 'client',
+  rent: 'business',
+};
+
 export type RoleIntroChip = {
   icon: string;
   /** i18n key under roleIntro.chips */
@@ -33,7 +46,7 @@ const chip = (icon: string, key: string, label: string, accent = false): RoleInt
 });
 
 const slide = (
-  persona: RoleIntroPersona,
+  persona: RoleIntroTrack,
   id: string,
   icon: string,
   title: string,
@@ -49,7 +62,7 @@ const slide = (
   chips,
 });
 
-export const ROLE_INTRO_SLIDES: Record<RoleIntroPersona, RoleIntroSlide[]> = {
+export const ROLE_INTRO_SLIDES: Record<RoleIntroTrack, RoleIntroSlide[]> = {
   agent: [
     slide('agent', 'deliver', 'moped', 'Earn on every delivery',
       'Pick the orders near you, deliver them and keep most of the delivery fee.',
@@ -63,7 +76,7 @@ export const ROLE_INTRO_SLIDES: Record<RoleIntroPersona, RoleIntroSlide[]> = {
   ],
   business: [
     slide('business', 'channels', 'storefront-outline', 'Sell. Rent. Export.',
-      'Your products, your rentals and your exports, all in one app.',
+      'Your products, your rentals and your exports, all in one app. Commissions as low as 7%, depending on your region.',
       [chip('tag', 'sell', 'Sell'), chip('key-variant', 'rent', 'Rent'), chip('earth', 'export', 'Export', true)]),
     // Follow-up: once courier send (parcel sending) ships, add it as a
     // fulfilment option on this slide (and the shopper "receive" slide if
@@ -74,6 +87,17 @@ export const ROLE_INTRO_SLIDES: Record<RoleIntroPersona, RoleIntroSlide[]> = {
     slide('business', 'pay', 'cellphone-check', 'Get paid in the app',
       'Customers pay by Mobile Money or card, depending on the country. Follow every order from your phone.',
       [chip('cellphone-wireless', 'mobileMoney', 'Mobile Money', true), chip('credit-card-outline', 'card', 'Card')]),
+  ],
+  rent: [
+    slide('rent', 'list', 'key-variant', 'Rent out what you own',
+      'List an item with photos and your price. Renters find it in the app.',
+      [chip('camera', 'photos', 'Photos'), chip('tag', 'yourPrice', 'Your price', true)]),
+    slide('rent', 'accept', 'calendar-check', 'You choose who rents',
+      'Renters ask for dates. You accept or decline, and nothing is charged until they confirm.',
+      [chip('calendar-search', 'request', 'Request'), chip('check-circle', 'youAccept', 'You accept', true)]),
+    slide('rent', 'handover', 'handshake', 'Hand it over, get it back',
+      'Renters pick it up from you and the rental starts. You confirm the return when it’s back.',
+      [chip('store-marker', 'pickup', 'Pickup', true), chip('keyboard-return', 'return', 'Return')]),
   ],
   client: [
     slide('client', 'discover', 'shopping', 'Buy. Rent. Import.',
@@ -88,12 +112,20 @@ export const ROLE_INTRO_SLIDES: Record<RoleIntroPersona, RoleIntroSlide[]> = {
   ],
 };
 
-export const ROLE_INTRO_CTA: Record<RoleIntroPersona, { key: string; label: string }> = {
+export const ROLE_INTRO_CTA: Record<RoleIntroTrack, { key: string; label: string }> = {
   agent: { key: 'roleIntro.agent.cta', label: 'Start earning' },
   business: { key: 'roleIntro.business.cta', label: 'Set up my store' },
   client: { key: 'roleIntro.client.cta', label: 'Start shopping' },
+  rent: { key: 'roleIntro.rent.cta', label: 'Start renting out' },
 };
 
-export function roleIntroSlides(persona: RoleIntroPersona): RoleIntroSlide[] {
-  return ROLE_INTRO_SLIDES[persona] ?? ROLE_INTRO_SLIDES.client;
+export const ROLE_INTRO_BADGE: Record<RoleIntroTrack, { key: string; label: string }> = {
+  agent: { key: 'roleIntro.badge.agent', label: 'For agents' },
+  business: { key: 'roleIntro.badge.business', label: 'For businesses' },
+  client: { key: 'roleIntro.badge.client', label: 'For shoppers' },
+  rent: { key: 'roleIntro.badge.rent', label: 'For renting out' },
+};
+
+export function roleIntroSlides(track: RoleIntroTrack): RoleIntroSlide[] {
+  return ROLE_INTRO_SLIDES[track] ?? ROLE_INTRO_SLIDES.client;
 }

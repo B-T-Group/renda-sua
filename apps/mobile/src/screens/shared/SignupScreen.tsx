@@ -20,6 +20,7 @@ import { PersonasStep } from '../../components/signup/steps/PersonasStep';
 import { AgentFocusStep } from '../../components/signup/steps/AgentFocusStep';
 import { ReviewStep } from '../../components/signup/steps/ReviewStep';
 import { StoreLocationStep } from '../../components/signup/steps/StoreLocationStep';
+import { applySignupPreselection } from '../../components/signup/wizard/applyPreselection';
 import { buildSignupPayload } from '../../components/signup/wizard/buildSignupPayload';
 import {
   loadSignupDraft,
@@ -72,14 +73,11 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
   const { auth } = useStore();
   const defaultCountry = useMemo(() => getDeviceDefaultCountryCode(), []);
   const preselectedPersona = route.params?.preselectedPersona;
+  const preselectedMainInterest = route.params?.preselectedMainInterest;
   const signupSource = route.params?.source ?? 'organic';
 
   const [values, setValues] = useState<SignupWizardValues>(() => {
-    const base = createDefaultSignupValues(defaultCountry);
-    if (preselectedPersona) {
-      return { ...base, personas: [preselectedPersona] };
-    }
-    return base;
+    return applySignupPreselection(createDefaultSignupValues(defaultCountry), route.params);
   });
   const [draftReady, setDraftReady] = useState(false);
   const [restoredStepId, setRestoredStepId] = useState<WizardStepId | null>(null);
@@ -131,11 +129,7 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     void loadSignupDraft().then((draft) => {
       if (!active) return;
       if (draft?.values) {
-        setValues(
-          preselectedPersona
-            ? { ...draft.values, personas: [preselectedPersona] }
-            : draft.values
-        );
+        setValues(applySignupPreselection(draft.values, { preselectedPersona, preselectedMainInterest }));
         setRestoredStepId(draft.activeStepId);
       }
       setDraftReady(true);
@@ -143,17 +137,14 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     return () => {
       active = false;
     };
-  }, [preselectedPersona]);
+  }, [preselectedPersona, preselectedMainInterest]);
 
   useEffect(() => {
     if (!preselectedPersona) return;
-    setValues((prev) => {
-      if (prev.personas.length === 1 && prev.personas[0] === preselectedPersona) {
-        return prev;
-      }
-      return { ...prev, personas: [preselectedPersona] };
-    });
-  }, [preselectedPersona]);
+    setValues((prev) =>
+      applySignupPreselection(prev, { preselectedPersona, preselectedMainInterest })
+    );
+  }, [preselectedPersona, preselectedMainInterest]);
 
   useEffect(() => {
     if (!restoredStepId) return;

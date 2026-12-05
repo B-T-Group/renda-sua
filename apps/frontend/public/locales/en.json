@@ -3,6 +3,7 @@
     "skip": "Skip",
     "next": "Next",
     "badge": {
+      "rent": "For renting out",
       "agent": "For agents",
       "business": "For businesses",
       "client": "For shoppers"
@@ -22,7 +23,27 @@
       "mobileMoney": "Mobile Money",
       "card": "Card",
       "buy": "Buy",
-      "import": "Import"
+      "import": "Import",
+      "photos": "Photos",
+      "yourPrice": "Your price",
+      "request": "Request",
+      "youAccept": "You accept",
+      "return": "Return"
+    },
+    "rent": {
+      "cta": "Start renting out",
+      "list": {
+        "title": "Rent out what you own",
+        "body": "List an item with photos and your price. Renters find it in the app."
+      },
+      "accept": {
+        "title": "You choose who rents",
+        "body": "Renters ask for dates. You accept or decline, and nothing is charged until they confirm."
+      },
+      "handover": {
+        "title": "Hand it over, get it back",
+        "body": "Renters pick it up from you and the rental starts. You confirm the return when it’s back."
+      }
     },
     "agent": {
       "cta": "Start earning",
@@ -43,7 +64,7 @@
       "cta": "Set up my store",
       "channels": {
         "title": "Sell. Rent. Export.",
-        "body": "Your products, your rentals and your exports, all in one app."
+        "body": "Your products, your rentals and your exports, all in one app. Commissions as low as 7%, depending on your region."
       },
       "fulfil": {
         "title": "Deliver your way",
@@ -69,6 +90,18 @@
         "body": "Mobile Money or card, depending on your country. And your delivery isn’t done until you say so."
       }
     }
+  },
+  "signupIntent": {
+    "title": "What would you like to do today?",
+    "subtitle": "Pick one to see how Rendasua works for you.",
+    "buy": "Buy",
+    "buySubtitle": "Shop local products near you",
+    "sell": "Sell",
+    "sellSubtitle": "Open your store in minutes",
+    "rent": "Rent",
+    "rentSubtitle": "Rent out your items",
+    "agent": "Agent",
+    "agentSubtitle": "Delivery and business agent"
   },
   "home": {
     "seo": {
@@ -2518,7 +2551,7 @@
   "auth": {
     "emailVerification": {
       "helpText": "Having trouble? Contact support for assistance.",
-      "logoutButton": "Logout",
+      "logoutButton": "Log out",
       "pageDescription": "To access your account, please verify your email address. We sent a verification link to:",
       "pageTitle": "Verify Your Email Address",
       "refreshing": "Checking...",
@@ -2531,7 +2564,7 @@
     },
     "emailAddressLabel": "Email address",
     "emailPlaceholder": "name@example.com",
-    "logout": "Logout",
+    "logout": "Log out",
     "otp": {
       "backToHome": "Back to home",
       "enterCode": "Enter the OTP sent to your email.",

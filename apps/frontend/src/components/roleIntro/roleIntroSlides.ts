@@ -1,5 +1,11 @@
 import type { SvgIconComponent } from '@mui/icons-material';
+import CameraAlt from '@mui/icons-material/CameraAlt';
+import CheckCircle from '@mui/icons-material/CheckCircle';
+import EventAvailable from '@mui/icons-material/EventAvailable';
+import EventNote from '@mui/icons-material/EventNote';
 import Flight from '@mui/icons-material/Flight';
+import Handshake from '@mui/icons-material/Handshake';
+import KeyboardReturn from '@mui/icons-material/KeyboardReturn';
 import CreditCard from '@mui/icons-material/CreditCard';
 import Home from '@mui/icons-material/Home';
 import Key from '@mui/icons-material/Key';
@@ -21,6 +27,19 @@ import TrendingUp from '@mui/icons-material/TrendingUp';
 import TwoWheeler from '@mui/icons-material/TwoWheeler';
 import WhereToVote from '@mui/icons-material/WhereToVote';
 import type { RoleIntroPersona } from '../../utils/roleIntroStorage';
+
+/**
+ * What a slide set is about: the persona, plus 'rent' (renting out items), which is a business
+ * account whose main interest is renting. Only the pre-signup choice uses 'rent'.
+ */
+export type RoleIntroTrack = RoleIntroPersona | 'rent';
+
+export const ROLE_INTRO_TRACK_PERSONA: Record<RoleIntroTrack, RoleIntroPersona> = {
+  agent: 'agent',
+  business: 'business',
+  client: 'client',
+  rent: 'business',
+};
 
 /** Same slides and i18n keys as mobile (apps/mobile/src/constants/roleIntro.ts). */
 export type RoleIntroChip = {
@@ -48,7 +67,7 @@ const chip = (Icon: SvgIconComponent, key: string, label: string, accent = false
 });
 
 const slide = (
-  persona: RoleIntroPersona,
+  persona: RoleIntroTrack,
   id: string,
   Icon: SvgIconComponent,
   title: string,
@@ -64,7 +83,7 @@ const slide = (
   chips,
 });
 
-export const ROLE_INTRO_SLIDES: Record<RoleIntroPersona, RoleIntroSlide[]> = {
+export const ROLE_INTRO_SLIDES: Record<RoleIntroTrack, RoleIntroSlide[]> = {
   agent: [
     slide('agent', 'deliver', TwoWheeler, 'Earn on every delivery',
       'Pick the orders near you, deliver them and keep most of the delivery fee.',
@@ -78,7 +97,7 @@ export const ROLE_INTRO_SLIDES: Record<RoleIntroPersona, RoleIntroSlide[]> = {
   ],
   business: [
     slide('business', 'channels', Storefront, 'Sell. Rent. Export.',
-      'Your products, your rentals and your exports, all in one app.',
+      'Your products, your rentals and your exports, all in one app. Commissions as low as 7%, depending on your region.',
       [chip(Sell, 'sell', 'Sell'), chip(Key, 'rent', 'Rent'), chip(Public, 'export', 'Export', true)]),
     // Follow-up: once courier send (parcel sending) ships, add it as a
     // fulfilment option on this slide (and the shopper "receive" slide if
@@ -89,6 +108,17 @@ export const ROLE_INTRO_SLIDES: Record<RoleIntroPersona, RoleIntroSlide[]> = {
     slide('business', 'pay', MobileFriendly, 'Get paid in the app',
       'Customers pay by Mobile Money or card, depending on the country. Follow every order from your phone.',
       [chip(PhoneAndroid, 'mobileMoney', 'Mobile Money', true), chip(CreditCard, 'card', 'Card')]),
+  ],
+  rent: [
+    slide('rent', 'list', Key, 'Rent out what you own',
+      'List an item with photos and your price. Renters find it in the app.',
+      [chip(CameraAlt, 'photos', 'Photos'), chip(Sell, 'yourPrice', 'Your price', true)]),
+    slide('rent', 'accept', EventAvailable, 'You choose who rents',
+      'Renters ask for dates. You accept or decline, and nothing is charged until they confirm.',
+      [chip(EventNote, 'request', 'Request'), chip(CheckCircle, 'youAccept', 'You accept', true)]),
+    slide('rent', 'handover', Handshake, 'Hand it over, get it back',
+      'Renters pick it up from you and the rental starts. You confirm the return when it’s back.',
+      [chip(Store, 'pickup', 'Pickup', true), chip(KeyboardReturn, 'return', 'Return')]),
   ],
   client: [
     slide('client', 'discover', ShoppingBag, 'Buy. Rent. Import.',
@@ -103,14 +133,16 @@ export const ROLE_INTRO_SLIDES: Record<RoleIntroPersona, RoleIntroSlide[]> = {
   ],
 };
 
-export const ROLE_INTRO_CTA: Record<RoleIntroPersona, { key: string; label: string }> = {
+export const ROLE_INTRO_CTA: Record<RoleIntroTrack, { key: string; label: string }> = {
   agent: { key: 'roleIntro.agent.cta', label: 'Start earning' },
   business: { key: 'roleIntro.business.cta', label: 'Set up my store' },
   client: { key: 'roleIntro.client.cta', label: 'Start shopping' },
+  rent: { key: 'roleIntro.rent.cta', label: 'Start renting out' },
 };
 
-export const ROLE_INTRO_BADGE: Record<RoleIntroPersona, { key: string; label: string }> = {
+export const ROLE_INTRO_BADGE: Record<RoleIntroTrack, { key: string; label: string }> = {
   agent: { key: 'roleIntro.badge.agent', label: 'For agents' },
   business: { key: 'roleIntro.badge.business', label: 'For businesses' },
   client: { key: 'roleIntro.badge.client', label: 'For shoppers' },
+  rent: { key: 'roleIntro.badge.rent', label: 'For renting out' },
 };

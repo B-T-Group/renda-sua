@@ -64,6 +64,11 @@ export function pendingRoleIntro(): RoleIntroPersona | null {
   return state.pending;
 }
 
+/** True once this role's intro was finished or skipped on this browser (before or after signup). */
+export function hasSeenRoleIntro(persona: RoleIntroPersona): boolean {
+  return Boolean(read().seen[persona]);
+}
+
 export function markRoleIntroSeen(persona: RoleIntroPersona): void {
   const state = read();
   write({

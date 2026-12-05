@@ -3,6 +3,7 @@
     "skip": "Passer",
     "next": "Suivant",
     "badge": {
+      "rent": "Pour la location",
       "agent": "Pour les agents",
       "business": "Pour les commerces",
       "client": "Pour les acheteurs"
@@ -22,7 +23,27 @@
       "mobileMoney": "Mobile Money",
       "card": "Carte",
       "buy": "Acheter",
-      "import": "Importer"
+      "import": "Importer",
+      "photos": "Photos",
+      "yourPrice": "Votre prix",
+      "request": "Demande",
+      "youAccept": "Vous acceptez",
+      "return": "Retour"
+    },
+    "rent": {
+      "cta": "Commencer à louer",
+      "list": {
+        "title": "Louez ce que vous possédez",
+        "body": "Publiez un article avec vos photos et votre prix. Les locataires le trouvent dans l’app."
+      },
+      "accept": {
+        "title": "Vous choisissez qui loue",
+        "body": "Les locataires demandent des dates. Vous acceptez ou refusez, et rien n’est débité tant qu’ils n’ont pas confirmé."
+      },
+      "handover": {
+        "title": "Remettez-le, récupérez-le",
+        "body": "Le locataire vient le chercher et la location démarre. Vous confirmez le retour quand l’article est revenu."
+      }
     },
     "agent": {
       "cta": "Commencer à gagner",
@@ -43,7 +64,7 @@
       "cta": "Créer ma boutique",
       "channels": {
         "title": "Vendez. Louez. Exportez.",
-        "body": "Vos produits, vos locations et vos exportations, dans une seule app."
+        "body": "Vos produits, vos locations et vos exportations, dans une seule app. Commissions à partir de 7\u00a0%, selon votre région."
       },
       "fulfil": {
         "title": "Livrez à votre façon",
@@ -69,6 +90,18 @@
         "body": "Mobile Money ou carte, selon votre pays. Et votre livraison n’est terminée que lorsque vous le dites."
       }
     }
+  },
+  "signupIntent": {
+    "title": "Que souhaitez-vous faire aujourd’hui\u00a0?",
+    "subtitle": "Choisissez pour voir comment Rendasua fonctionne pour vous.",
+    "buy": "Acheter",
+    "buySubtitle": "Achetez des produits locaux près de chez vous",
+    "sell": "Vendre",
+    "sellSubtitle": "Ouvrez votre boutique en quelques minutes",
+    "rent": "Louer",
+    "rentSubtitle": "Mettez vos articles en location",
+    "agent": "Agent",
+    "agentSubtitle": "Livraison et agent d’affaires"
   },
   "aboutUs": {
     "accessibility": "Accessibilité",
@@ -2246,7 +2279,7 @@
   "auth": {
     "emailVerification": {
       "helpText": "Vous avez des difficultés ? Contactez le support pour obtenir de l'aide.",
-      "logoutButton": "Déconnexion",
+      "logoutButton": "Se déconnecter",
       "pageDescription": "Pour accéder à votre compte, veuillez vérifier votre adresse e-mail. Nous avons envoyé un lien de vérification à :",
       "pageTitle": "Vérifiez Votre Adresse E-mail",
       "refreshing": "Vérification en cours...",
@@ -2259,7 +2292,7 @@
     },
     "emailAddressLabel": "Adresse e-mail",
     "emailPlaceholder": "nom@exemple.com",
-    "logout": "Déconnexion",
+    "logout": "Se déconnecter",
     "otp": {
       "backToHome": "Retour à l’accueil",
       "enterCode": "Saisissez le code à usage unique envoyé à votre e-mail.",
@@ -10712,29 +10745,29 @@
   "agentContract": {
     "banner": "Lisez et signez votre contrat pour réclamer des livraisons et gagner des commissions.",
     "review": "Voir le contrat",
-    "illustration": "Contrat d'agent",
-    "title": "Signez votre contrat d'agent",
-    "body": "Lisez et signez votre contrat d'agent. Vous pourrez ensuite réclamer des livraisons et gagner des commissions.",
+    "illustration": "Contrat d’agent",
+    "title": "Signez votre contrat d’agent",
+    "body": "Lisez et signez votre contrat d’agent. Vous pourrez ensuite réclamer des livraisons et gagner des commissions.",
     "signed": "Votre contrat est signé. Vous pouvez réclamer des livraisons et gagner des commissions.",
     "back": "Retour au tableau de bord",
-    "contact": "Ajoutez votre e-mail sur votre profil avant l'envoi du contrat.",
+    "contact": "Ajoutez votre e-mail sur votre profil avant l’envoi du contrat.",
     "sendTo": "Nous enverrons le contrat à {{email}}.",
     "language": "Langue du contrat",
     "languageEn": "Anglais",
     "languageFr": "Français",
     "updateProfile": "Mettre à jour le profil",
-    "notSignedYet": "Nous n'avons pas encore reçu votre signature. Signez le courriel BoldSign, puis réessayez.",
+    "notSignedYet": "Nous n’avons pas encore reçu votre signature. Signez le courriel BoldSign, puis réessayez.",
     "emailed": "Consultez {{email}} pour le courriel BoldSign, puis actualisez.",
     "yourEmail": "votre e-mail",
     "nationality": "Nationalité",
-    "idNumber": "Numéro de pièce d'identité",
+    "idNumber": "Numéro de pièce d’identité",
     "resend": "Renvoyer le courriel",
-    "refresh": "J'ai signé – retour au tableau de bord",
+    "refresh": "J’ai signé – retour au tableau de bord",
     "send": "Recevoir le contrat par e-mail",
     "loadError": "Impossible de charger le contrat.",
     "checkTitle": "Vérification de la signature du document",
-    "checkBody": "Nous attendons que BoldSign confirme votre signature. Cela peut prendre jusqu'à une minute.",
-    "checkResult": "Votre document n'est pas encore signé. Statut actuel : {{status}}.",
+    "checkBody": "Nous attendons que BoldSign confirme votre signature. Cela peut prendre jusqu’à une minute.",
+    "checkResult": "Votre document n’est pas encore signé. Statut actuel\u00a0: {{status}}.",
     "checkAgain": "Vérifier à nouveau",
     "resume": "Reprendre la signature",
     "resumeHint": "Ouvrez le courriel BoldSign pour terminer la signature, ou nous pouvons vous renvoyer le lien.",
@@ -10745,7 +10778,7 @@
       "declined": "Refusé",
       "expired": "Expiré",
       "cancelled": "Annulé",
-      "failed": "Échec de l'envoi",
+      "failed": "Échec de l’envoi",
       "unknown": "Inconnu"
     }
   },

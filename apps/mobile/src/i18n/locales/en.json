@@ -3,6 +3,7 @@
     "skip": "Skip",
     "next": "Next",
     "badge": {
+      "rent": "For renting out",
       "agent": "For agents",
       "business": "For businesses",
       "client": "For shoppers"
@@ -22,7 +23,27 @@
       "mobileMoney": "Mobile Money",
       "card": "Card",
       "buy": "Buy",
-      "import": "Import"
+      "import": "Import",
+      "photos": "Photos",
+      "yourPrice": "Your price",
+      "request": "Request",
+      "youAccept": "You accept",
+      "return": "Return"
+    },
+    "rent": {
+      "cta": "Start renting out",
+      "list": {
+        "title": "Rent out what you own",
+        "body": "List an item with photos and your price. Renters find it in the app."
+      },
+      "accept": {
+        "title": "You choose who rents",
+        "body": "Renters ask for dates. You accept or decline, and nothing is charged until they confirm."
+      },
+      "handover": {
+        "title": "Hand it over, get it back",
+        "body": "Renters pick it up from you and the rental starts. You confirm the return when it’s back."
+      }
     },
     "agent": {
       "cta": "Start earning",
@@ -43,7 +64,7 @@
       "cta": "Set up my store",
       "channels": {
         "title": "Sell. Rent. Export.",
-        "body": "Your products, your rentals and your exports, all in one app."
+        "body": "Your products, your rentals and your exports, all in one app. Commissions as low as 7%, depending on your region."
       },
       "fulfil": {
         "title": "Deliver your way",
@@ -5517,7 +5538,7 @@
     "loginSubtitle": "Sign in with your Rendasua agent account",
     "signup": "Sign up",
     "signupSubtitle": "Create your account in a few steps",
-    "logout": "Logout",
+    "logout": "Log out",
     "profile": "Profile",
     "email": "Email address",
     "password": "Password",
@@ -5639,7 +5660,7 @@
       },
       "cta": {
         "client": "Browse items",
-        "agent": "See available runs",
+        "agent": "Access dashboard",
         "business": "Set up my store"
       }
     },
@@ -9051,13 +9072,15 @@
     },
     "intent": {
       "title": "What would you like to do today?",
-      "subtitle": "This personalizes recommendations. You can change it anytime.",
+      "subtitle": "Pick one to see how Rendasua works for you.",
       "buy": "Buy",
       "buySubtitle": "Shop local products near you",
       "sell": "Sell",
       "sellSubtitle": "Open your store in minutes",
-      "deliver": "Deliver",
-      "deliverSubtitle": "Earn money as a delivery partner",
+      "rent": "Rent",
+      "rentSubtitle": "Rent out your items",
+      "agent": "Agent",
+      "agentSubtitle": "Delivery and business agent",
       "explore": "Explore without an account",
       "change": "Change your goal"
     },

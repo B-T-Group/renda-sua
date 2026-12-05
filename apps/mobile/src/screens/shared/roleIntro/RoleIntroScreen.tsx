@@ -17,25 +17,23 @@ import { brandFaceStyle } from '@/theme/fonts';
 import { RoleIntroArt } from '@/components/roleIntro/RoleIntroArt';
 import { Trail } from '@/components/common/Trail';
 import {
+  ROLE_INTRO_BADGE,
   ROLE_INTRO_CTA,
   roleIntroSlides,
   type RoleIntroPersona,
   type RoleIntroSlide,
+  type RoleIntroTrack,
 } from '@/constants/roleIntro';
 
 export type RoleIntroOutcome = 'completed' | 'skipped';
 
 type Props = {
   persona: RoleIntroPersona;
+  /** Slide set to show when it differs from the persona (pre-signup "Rent"). */
+  track?: RoleIntroTrack;
   onDone: (outcome: RoleIntroOutcome) => void;
   /** Start on a given slide (screenshots, deep links). */
   initialIndex?: number;
-};
-
-const ROLE_LABEL: Record<RoleIntroPersona, { key: string; label: string }> = {
-  agent: { key: 'roleIntro.badge.agent', label: 'For agents' },
-  business: { key: 'roleIntro.badge.business', label: 'For businesses' },
-  client: { key: 'roleIntro.badge.client', label: 'For shoppers' },
 };
 
 function Dots({ count, index }: { count: number; index: number }) {
@@ -63,18 +61,19 @@ function Dots({ count, index }: { count: number; index: number }) {
 }
 
 /** Three full-screen slides a new user sees once, right after signing up as a role. */
-export function RoleIntroScreen({ persona, onDone, initialIndex = 0 }: Props) {
+export function RoleIntroScreen({ persona, track, onDone, initialIndex = 0 }: Props) {
+  const slideTrack: RoleIntroTrack = track ?? persona;
   const { t } = useTranslation();
   const { colors, spacing, typography, swiftRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const slides = useMemo(() => roleIntroSlides(persona), [persona]);
+  const slides = useMemo(() => roleIntroSlides(slideTrack), [slideTrack]);
   const [index, setIndex] = useState(Math.min(initialIndex, slides.length - 1));
   const listRef = useRef<FlatList<RoleIntroSlide>>(null);
   const isLast = index === slides.length - 1;
   const artHeight = Math.max(260, Math.round(height * 0.5) - insets.top);
-  const cta = ROLE_INTRO_CTA[persona];
-  const badge = ROLE_LABEL[persona];
+  const cta = ROLE_INTRO_CTA[slideTrack];
+  const badge = ROLE_INTRO_BADGE[slideTrack];
 
   const goTo = useCallback(
     (next: number) => {
