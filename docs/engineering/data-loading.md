@@ -15,7 +15,7 @@ This applies to web (`apps/frontend`), mobile (`apps/mobile`), the backend endpo
    - Mobile: `apps/mobile/src/utils/dashboardDataCache.ts`
 
    Key the cache by the owner (business id, user id) and clear it on logout.
-6. **Paint from cache, then revalidate.** A second screen shows the cached copy at once. Skip the refetch while the copy is fresh (30 s by default). Live events (order subscriptions, push) trigger a silent refetch. Pull-to-refresh and explicit refresh buttons always go to the network.
+6. **Paint from cache, then revalidate.** A second screen shows the cached copy at once. Skip the refetch while the copy is fresh (10 s by default; keep it short so changes made on another screen show on the next visit). Live events (order subscriptions, push) trigger a silent refetch. Pull-to-refresh and explicit refresh buttons always go to the network.
 7. **No double fetch on mount.** On mobile, a hook that fetches in `useEffect` must not be refetched again by the screen's `useFocusEffect` on the first focus. Refetch on *return* to a screen, and only if the data is stale. Don't call a hook's refresh from the screen if the hook already refreshes itself on focus.
 8. **No polling unless the user is waiting on something.** Prefer subscriptions or push. If polling is unavoidable (e.g. waiting for a payment), poll only while that state is on screen, stop when it resolves, and back off.
 9. **Reuse what you already have.** Don't call `/users/me` again in a hook when the profile is in context or cache. Don't fetch the same board twice because two components each call the hook. Lift it up or share the cache.
