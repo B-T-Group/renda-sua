@@ -2,16 +2,19 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   markRoleIntroSeen,
   pendingRoleIntro,
+  subscribeRoleIntro,
   type RoleIntroPersona,
 } from '../../utils/roleIntroStorage';
 import { RoleIntroDialog } from './RoleIntroDialog';
 
-/** Shows the role intro once, for a brand-new account, after sign-in lands in the app. */
+/** Shows the role intro once per role: after a new signup, or after an existing user adds a role. */
 export function RoleIntroGate({ isAuthenticated }: { isAuthenticated: boolean }) {
   const [persona, setPersona] = useState<RoleIntroPersona | null>(null);
 
   useEffect(() => {
-    setPersona(isAuthenticated ? pendingRoleIntro() : null);
+    const sync = () => setPersona(isAuthenticated ? pendingRoleIntro() : null);
+    sync();
+    return subscribeRoleIntro(sync);
   }, [isAuthenticated]);
 
   const handleDone = useCallback(() => {

@@ -1,4 +1,4 @@
-import { markRoleIntroSeen, pendingRoleIntro, queueRoleIntro } from './roleIntroStorage';
+import { markRoleIntroSeen, pendingRoleIntro, queueRoleIntro, subscribeRoleIntro } from './roleIntroStorage';
 
 describe('roleIntroStorage', () => {
   beforeEach(() => localStorage.clear());
@@ -17,6 +17,18 @@ describe('roleIntroStorage', () => {
     expect(pendingRoleIntro()).toBeNull();
     queueRoleIntro('client');
     expect(pendingRoleIntro()).toBe('client');
+  });
+
+  it('notifies subscribers when a new role is queued, including while already signed in', () => {
+    const heard: string[] = [];
+    const stop = subscribeRoleIntro(() => heard.push(pendingRoleIntro() ?? 'none'));
+    queueRoleIntro('agent');
+    expect(heard).toEqual(['agent']);
+    markRoleIntroSeen('agent');
+    expect(heard[heard.length - 1]).toBe('none');
+    stop();
+    queueRoleIntro('client');
+    expect(heard.filter((h) => h === 'client')).toEqual([]);
   });
 
   it('survives bad stored data', () => {

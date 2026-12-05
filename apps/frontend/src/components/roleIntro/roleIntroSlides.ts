@@ -80,6 +80,9 @@ export const ROLE_INTRO_SLIDES: Record<RoleIntroPersona, RoleIntroSlide[]> = {
     slide('business', 'channels', Storefront, 'Sell. Rent. Export.',
       'Your products, your rentals and your exports, all in one app.',
       [chip(Sell, 'sell', 'Sell'), chip(Key, 'rent', 'Rent'), chip(Public, 'export', 'Export', true)]),
+    // Follow-up: once courier send (parcel sending) ships, add it as a
+    // fulfilment option on this slide (and the shopper "receive" slide if
+    // clients can send parcels). Do not mention it in copy until then.
     slide('business', 'fulfil', LocalShipping, 'Deliver your way',
       'Delivery by our agents or pickup at your store. You choose for each location.',
       [chip(TwoWheeler, 'delivery', 'Delivery', true), chip(Store, 'pickup', 'Pickup')]),

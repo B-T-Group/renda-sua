@@ -1,5 +1,6 @@
 /**
- * Role intro: 3 full-screen slides a new user sees once, right after signing up as a role.
+ * Role intro: 3 full-screen slides shown once per role on this device, right after
+ * signing up as that role or after an existing user adds it.
  * Every promise here must be true in the product today (see PR description for the audit).
  */
 export type RoleIntroPersona = 'agent' | 'business' | 'client';
@@ -64,6 +65,9 @@ export const ROLE_INTRO_SLIDES: Record<RoleIntroPersona, RoleIntroSlide[]> = {
     slide('business', 'channels', 'storefront-outline', 'Sell. Rent. Export.',
       'Your products, your rentals and your exports, all in one app.',
       [chip('tag', 'sell', 'Sell'), chip('key-variant', 'rent', 'Rent'), chip('earth', 'export', 'Export', true)]),
+    // Follow-up: once courier send (parcel sending) ships, add it as a
+    // fulfilment option on this slide (and the shopper "receive" slide if
+    // clients can send parcels). Do not mention it in copy until then.
     slide('business', 'fulfil', 'truck-fast', 'Deliver your way',
       'Delivery by our agents or pickup at your store. You choose for each location.',
       [chip('moped', 'delivery', 'Delivery', true), chip('store-marker', 'pickup', 'Pickup')]),

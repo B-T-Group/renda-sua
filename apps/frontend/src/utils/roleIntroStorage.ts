@@ -1,6 +1,7 @@
 /**
- * Role intro (3 slides shown once after signing up as a role). Local to this browser:
- * `pending` is set right after a new account is verified, `seen` records each role's intro.
+ * Role intro (3 slides shown once per role on this browser). Local only:
+ * `pending` is set after a new signup is verified, or after an existing user adds a role.
+ * `seen` records each role whose intro was finished or skipped.
  */
 export type RoleIntroPersona = 'agent' | 'business' | 'client';
 
@@ -12,6 +13,22 @@ type State = {
 };
 
 const EMPTY: State = { pending: null, seen: {} };
+
+type Listener = () => void;
+const listeners = new Set<Listener>();
+
+/** Notify the in-app gate when a role intro is queued (e.g. after adding a role). */
+export function subscribeRoleIntro(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function notify(): void {
+  listeners.forEach((fn) => fn());
+}
+
 
 function read(): State {
   try {
@@ -32,11 +49,12 @@ function write(state: State): void {
   }
 }
 
-/** Call once a brand-new account is verified. */
+/** Queue the intro for a role just signed up for or just added. No-op if already seen. */
 export function queueRoleIntro(persona: RoleIntroPersona): void {
   const state = read();
   if (state.seen[persona]) return;
   write({ ...state, pending: persona });
+  notify();
 }
 
 /** The role whose intro should show now, or null. */
@@ -52,4 +70,5 @@ export function markRoleIntroSeen(persona: RoleIntroPersona): void {
     pending: state.pending === persona ? null : state.pending,
     seen: { ...state.seen, [persona]: new Date().toISOString() },
   });
+  notify();
 }

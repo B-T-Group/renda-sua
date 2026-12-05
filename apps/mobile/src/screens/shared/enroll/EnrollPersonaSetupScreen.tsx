@@ -7,6 +7,7 @@ import { Banner, Button, SegmentedButtons, Text, TextInput } from 'react-native-
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useStore } from '@/stores/RootStore';
+import { navigateAfterPersonaEnrolled } from '@/utils/navigateAfterPersonaEnrolled';
 import { ReferralCodeEntryButton } from '@/components/signup/ReferralCodeEntryButton';
 import {
   type AgentReferralLookupResult,
@@ -35,7 +36,7 @@ function EnrollPersonaSetupScreenBase({ navigation, route }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { colors, spacing } = useTheme();
-  const { persona } = useStore();
+  const { persona, ftue } = useStore();
 
   const [businessName, setBusinessName] = useState('');
   const [mainInterest, setMainInterest] = useState<'sell_items' | 'rent_items' | 'both'>('sell_items');
@@ -110,10 +111,13 @@ function EnrollPersonaSetupScreenBase({ navigation, route }: Props) {
         ...referralPayload,
       });
     }
-    navigation.replace('EnrollPersonaSuccess', { targetPersona });
+    navigateAfterPersonaEnrolled(navigation, targetPersona, (p) =>
+      ftue.shouldShowRoleIntro(p)
+    );
   }, [
     agentFocus,
     businessName,
+    ftue,
     mainInterest,
     navigation,
     persona,
