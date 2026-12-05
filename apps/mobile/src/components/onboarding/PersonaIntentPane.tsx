@@ -1,10 +1,11 @@
 import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 import type { PersonaIntent } from '../../constants/onboarding';
 import { Trail } from '../common/Trail';
+import { isChooserCompact } from './chooserLayout';
 import { PersonaIntentCard } from './PersonaIntentCard';
 
 type Props = {
@@ -59,26 +60,44 @@ const CARDS: Array<{
 export function PersonaIntentPane({ onSelect }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, typography } = useTheme();
+  const { height } = useWindowDimensions();
+  const compact = isChooserCompact(height);
 
   return (
     <ScrollView
       style={styles.scroll}
       contentContainerStyle={[
         styles.content,
-        { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.md, gap: spacing.sm },
+        {
+          paddingHorizontal: compact ? spacing.md : spacing.lg,
+          paddingTop: compact ? spacing.xs : spacing.md,
+          paddingBottom: compact ? spacing.xs : spacing.md,
+          gap: compact ? spacing.xs : spacing.sm,
+        },
       ]}
       showsVerticalScrollIndicator={false}
     >
-      <View style={{ marginBottom: spacing.xs }}>
-        <Trail width={28} color={colors.primary.main} style={{ marginBottom: spacing.sm }} />
+      <View style={{ marginBottom: compact ? 0 : spacing.xs }}>
+        <Trail
+          width={compact ? 22 : 28}
+          color={colors.primary.main}
+          style={{ marginBottom: compact ? spacing.xs : spacing.sm }}
+        />
         <Text
           accessibilityRole="header"
-          style={[typography.display, { color: colors.text.primary }]}
+          style={[
+            compact ? typography.h1 : typography.display,
+            compact ? styles.compactTitle : null,
+            { color: colors.text.primary },
+          ]}
         >
           {t('ftue.intent.title', 'What would you like to do today?')}
         </Text>
         <Text
-          style={[typography.body, { color: colors.text.secondary, marginTop: spacing.xs }]}
+          style={[
+            compact ? typography.bodySmall : typography.body,
+            { color: colors.text.secondary, marginTop: compact ? spacing.xxs : spacing.xs },
+          ]}
         >
           {t('ftue.intent.subtitle', 'Pick one to see how Rendasua works for you.')}
         </Text>
@@ -90,6 +109,7 @@ export function PersonaIntentPane({ onSelect }: Props) {
           icon={c.icon}
           title={t(c.titleKey, c.titleDefault)}
           subtitle={t(c.subtitleKey, c.subtitleDefault)}
+          compact={compact}
           onPress={() => onSelect(c.intent)}
         />
       ))}
@@ -97,7 +117,9 @@ export function PersonaIntentPane({ onSelect }: Props) {
         mode="text"
         onPress={() => onSelect('explore')}
         style={styles.explore}
+        compact={compact}
         labelStyle={[typography.subheading, { color: colors.primary.main }]}
+        contentStyle={styles.exploreHit}
         testID="intent-explore"
       >
         {t('ftue.intent.explore', 'Explore without an account')}
@@ -109,5 +131,7 @@ export function PersonaIntentPane({ onSelect }: Props) {
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: { flexGrow: 1 },
-  explore: { alignSelf: 'center', marginTop: 4 },
+  compactTitle: { fontSize: 22, lineHeight: 26, letterSpacing: -0.4 },
+  explore: { alignSelf: 'center', marginTop: 0 },
+  exploreHit: { minHeight: 44 },
 });

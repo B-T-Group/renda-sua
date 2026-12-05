@@ -107,13 +107,15 @@ function App() {
   }, [completeOnboarding, refetch]);
 
   const isHomePage = location.pathname === '/' && !isAuthenticated;
+  const isSignupPage = location.pathname === '/signup';
 
   // Determine which bottom nav should be visible (only one at a time)
   const earnFlowCovering = useAgentEarnFlowCovering();
   const showAgentBottomNav = userType === 'agent' && isMobile && !earnFlowCovering;
   const showClientBottomNav = userType === 'client' && isMobile;
-  // Suppress guest bottom nav on homepage — it competes with the scroll story
-  const showGuestBottomNav = !isAuthenticated && isMobile && !isHomePage;
+  // Suppress guest bottom nav on homepage (it competes with the scroll story) and on /signup
+  // (the chooser already has a log-in link; an 80px nav would push the four goals off a small phone).
+  const showGuestBottomNav = !isAuthenticated && isMobile && !isHomePage && !isSignupPage;
   const hasMobileBottomNav =
     showAgentBottomNav || showClientBottomNav || showGuestBottomNav;
   const whatsappBottomOffset = hasMobileBottomNav ? 92 : 24;
@@ -234,13 +236,13 @@ function App() {
         <Box
           sx={{
             flex: 1,
-            py: isHomePage || isAssistantPage ? 0 : (isBusinessItemsCatalog ? { xs: 1, sm: 1.5 } : 4),
+            py: isHomePage || isAssistantPage || isSignupPage ? 0 : (isBusinessItemsCatalog ? { xs: 1, sm: 1.5 } : 4),
             // The assistant is a full-height column that reserves the bottom nav itself.
             paddingBottom: isAssistantPage
               ? 0
               : showAgentBottomNav || showClientBottomNav || showGuestBottomNav
                 ? { xs: '80px', md: isBusinessItemsCatalog ? 1.5 : 4 }
-                : isHomePage
+                : isHomePage || isSignupPage
                   ? 0
                   : isBusinessItemsCatalog
                     ? { xs: 1, sm: 1.5 }
