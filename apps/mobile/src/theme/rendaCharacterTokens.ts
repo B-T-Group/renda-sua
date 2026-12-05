@@ -6,8 +6,8 @@
 export const rendaCharacterTokens = {
   /** Body: a solid blue jelly blob. */
   blue: '#2F6BFF',
-  /** Thinking: the body crossfades to violet. */
-  violet: '#8B5CF6',
+  /** Thinking: the body crossfades to the deeper brand blue (no purple in the brand). */
+  thinking: '#0A4FB5',
   /** Success motes. */
   mote: '#8FB4FF',
   eye: '#FFFFFF',

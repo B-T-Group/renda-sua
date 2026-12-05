@@ -54,5 +54,27 @@ export const borderRadius = {
   icon: 12,
 } as const;
 
+/**
+ * Sillage corners: cards and buttons lean forward, like the cat in the logo.
+ * Large on the top-left and bottom-right, small on the other two.
+ * Plain per-corner radii, so no extra views or images and no cost on low-end Android.
+ */
+export const swiftRadius = {
+  /** Cards, product tiles and panels. */
+  card: {
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 8,
+    borderBottomRightRadius: 22,
+    borderBottomLeftRadius: 8,
+  },
+  /** Buttons. */
+  button: {
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 6,
+    borderBottomRightRadius: 14,
+    borderBottomLeftRadius: 6,
+  },
+} as const;
+
 /** react-native-paper `theme.roundness` (MD3 buttons use × 5 for border radius). */
 export const paperRoundness = 3;

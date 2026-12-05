@@ -1,15 +1,18 @@
 import { alpha, createTheme } from '@mui/material/styles';
 import { brandTokens } from './brandTokens';
-import { spacing, borderRadius, shadows, transitions } from './themeUtils';
+import { spacing, borderRadius, swiftRadius, shadows, transitions } from './themeUtils';
 
-const { primary, secondary, cta, success, warning, error, info, surface, text } =
+const { primary, secondary, cta, accent, success, warning, error, info, surface, text } =
   brandTokens;
 
-// Page titles (h1–h4, display) and dialog titles use the same Inter stack as
-// body copy, matching mobile headings (brandFaceStyle). Inter Variable is
-// loaded in main.tsx via @fontsource-variable/inter.
+// Body copy, dialog titles and small headings use Inter Variable. Large page titles
+// (display, h1–h4) use Sora, like mobile display headings. Both are loaded in main.tsx
+// via @fontsource-variable/inter and @fontsource-variable/sora.
 const brandFont =
   '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+
+const displayFont =
+  '"Sora Variable", Sora, "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
 const brandShadow = (color: string, opacity: number, blur: number, y: number) =>
   `0 ${y}px ${blur}px ${alpha(color, opacity)}`;
@@ -20,6 +23,7 @@ export const theme = createTheme({
     primary, // Logo blue - app chrome, links and secondary actions
     secondary, // Navy - delivery and agent chrome
     cta, // Logo green - Buy / Pay / Checkout only
+    accent, // Gold - "now": current step, promo tag, new
     success,
     warning,
     error,
@@ -37,7 +41,7 @@ export const theme = createTheme({
   typography: {
     fontFamily: brandFont,
     h1: {
-      fontFamily: brandFont,
+      fontFamily: displayFont,
       fontWeight: 700,
       fontSize: '3rem',
       color: text.primary,
@@ -45,7 +49,7 @@ export const theme = createTheme({
       lineHeight: 1.1,
     },
     h2: {
-      fontFamily: brandFont,
+      fontFamily: displayFont,
       fontWeight: 600,
       fontSize: '2.25rem',
       color: text.primary,
@@ -53,7 +57,7 @@ export const theme = createTheme({
       lineHeight: 1.2,
     },
     h3: {
-      fontFamily: brandFont,
+      fontFamily: displayFont,
       fontWeight: 600,
       fontSize: '1.875rem',
       color: text.primary,
@@ -61,7 +65,7 @@ export const theme = createTheme({
       lineHeight: 1.25,
     },
     h4: {
-      fontFamily: brandFont,
+      fontFamily: displayFont,
       fontWeight: 600,
       fontSize: '1.5rem',
       color: text.primary,
@@ -115,7 +119,7 @@ export const theme = createTheme({
       lineHeight: 1.57,
     },
     display: {
-      fontFamily: brandFont,
+      fontFamily: displayFont,
       fontWeight: 700,
       fontSize: '2rem',
       lineHeight: 1.15,
@@ -177,6 +181,7 @@ export const theme = createTheme({
   custom: {
     spacing,
     borderRadius,
+    swiftRadius,
     shadows,
     transitions,
     // Additional design tokens
@@ -228,7 +233,7 @@ export const theme = createTheme({
     MuiButton: {
       styleOverrides: {
         root: {
-          borderRadius: 14,
+          borderRadius: swiftRadius.button,
           padding: '8px 20px',
           fontSize: '0.875rem',
           fontWeight: 400,
@@ -285,7 +290,7 @@ export const theme = createTheme({
       styleOverrides: {
         root: {
           boxShadow: shadows.sm,
-          borderRadius: borderRadius.card,
+          borderRadius: swiftRadius.card,
           border: `1px solid ${surface.border}`,
           backgroundImage: 'none',
         },
@@ -339,7 +344,7 @@ export const theme = createTheme({
     MuiChip: {
       styleOverrides: {
         root: {
-          borderRadius: 10,
+          borderRadius: 999,
           fontWeight: 600,
           fontSize: '0.75rem',
           letterSpacing: '0.025em',
