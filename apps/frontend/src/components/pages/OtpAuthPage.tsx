@@ -22,7 +22,9 @@ import { activePersonaAuthField } from '../../utils/activePersonaStorage';
 import LaunchPromoCongrats, {
   LaunchPromoCongratsData,
 } from '../business/LaunchPromoCongrats';
-import { clearSignupDraft } from '../signup/wizard/useSignupDraft';
+import { clearSignupDraft, loadSignupDraft } from '../signup/wizard/useSignupDraft';
+import { legacyUserTypeFromPersonas } from '../signup/wizard/types';
+import { queueRoleIntro } from '../../utils/roleIntroStorage';
 import Logo from '../common/Logo';
 import type { OtpChannelChoice } from '../auth/OtpChannelPicker';
 
@@ -311,6 +313,11 @@ const OtpAuthPage: React.FC = () => {
     launchPromo?: LaunchPromoCongratsData | null;
   }) => {
     setPasswordlessSession(data);
+    // Brand-new account from the signup wizard: show its role intro once in the app.
+    const draftPersonas = loadSignupDraft()?.values?.personas;
+    if (draftPersonas?.length) {
+      queueRoleIntro(legacyUserTypeFromPersonas(draftPersonas));
+    }
     clearSignupDraft();
     clearSignupSessionKeys();
     if (data.launchPromo) {

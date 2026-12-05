@@ -1,4 +1,75 @@
 {
+  "roleIntro": {
+    "skip": "Passer",
+    "next": "Suivant",
+    "badge": {
+      "agent": "Pour les agents",
+      "business": "Pour les commerces",
+      "client": "Pour les acheteurs"
+    },
+    "chips": {
+      "nearYou": "Près de vous",
+      "earnings": "Gains",
+      "yourCode": "Votre code",
+      "everySale": "Sur chaque vente",
+      "products": "Produits",
+      "firstOrders": "Premières commandes",
+      "sell": "Vendre",
+      "rent": "Louer",
+      "export": "Exporter",
+      "delivery": "Livraison",
+      "pickup": "Retrait",
+      "mobileMoney": "Mobile Money",
+      "card": "Carte",
+      "buy": "Acheter",
+      "import": "Importer"
+    },
+    "agent": {
+      "cta": "Commencer à gagner",
+      "deliver": {
+        "title": "Gagnez à chaque livraison",
+        "body": "Choisissez les commandes près de vous, livrez-les et gardez l’essentiel des frais de livraison."
+      },
+      "refer": {
+        "title": "Amenez des commerces. Gagnez sur leurs ventes.",
+        "body": "Partagez votre code agent. Touchez un bonus quand un commerce démarre, puis une commission sur chaque vente conclue."
+      },
+      "grow": {
+        "title": "Aidez-les à vendre plus",
+        "body": "Aidez vos commerces à ajouter leurs produits et à décrocher leurs premières commandes. Leur croissance, c’est votre revenu."
+      }
+    },
+    "business": {
+      "cta": "Créer ma boutique",
+      "channels": {
+        "title": "Vendez. Louez. Exportez.",
+        "body": "Vos produits, vos locations et vos exportations, dans une seule app."
+      },
+      "fulfil": {
+        "title": "Livrez à votre façon",
+        "body": "Livraison par nos agents ou retrait dans votre boutique. Vous choisissez pour chaque point de vente."
+      },
+      "pay": {
+        "title": "Encaissez dans l’app",
+        "body": "Vos clients paient par Mobile Money ou par carte, selon le pays. Suivez chaque commande depuis votre téléphone."
+      }
+    },
+    "client": {
+      "cta": "Commencer mes achats",
+      "discover": {
+        "title": "Achetez. Louez. Importez.",
+        "body": "Achetez dans les boutiques près de chez vous, louez ce qu’il vous faut et commandez des produits de l’étranger."
+      },
+      "receive": {
+        "title": "Livré ou à retirer",
+        "body": "Faites-vous livrer par un agent proche, ou retirez en boutique."
+      },
+      "pay": {
+        "title": "Payez directement dans l’app",
+        "body": "Mobile Money ou carte, selon votre pays. Et votre livraison n’est terminée que lorsque vous le dites."
+      }
+    }
+  },
   "aboutUs": {
     "accessibility": "Accessibilité",
     "accessibilityText": "Nous rendons notre plateforme accessible aux entreprises de toutes tailles, des petits commerces locaux aux grandes entreprises, garantissant que tout le monde puisse bénéficier de nos services.",

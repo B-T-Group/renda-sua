@@ -10,6 +10,7 @@ import {
 import { STORAGE_KEYS } from '../constants/storageKeys';
 import StorageService from '../services/storage/StorageService';
 import { resolveSkipTimingVariant } from '../utils/ftueExperiments';
+import type { RoleIntroPersona } from '../constants/roleIntro';
 
 export type NudgeRecord = {
   dismissedAt: string | null;
@@ -31,6 +32,8 @@ type PersistedFtueState = {
   personaIntent: PersonaIntent | null;
   nudgeState: Record<string, NudgeRecord>;
   browseCounters: BrowseCounters;
+  /** Role intro slides seen after signup, per persona (ISO time). */
+  roleIntroSeen?: Partial<Record<RoleIntroPersona, string>>;
 };
 
 const EMPTY_COUNTERS: BrowseCounters = {
@@ -55,6 +58,7 @@ export class FtueStore {
   personaIntent: PersonaIntent | null = null;
   nudgeState: Record<string, NudgeRecord> = {};
   browseCounters: BrowseCounters = { ...EMPTY_COUNTERS };
+  roleIntroSeen: Partial<Record<RoleIntroPersona, string>> = {};
   /** Session-only: how many nudges shown this app session. */
   sessionNudgeShows = 0;
   /** A/B: when skip is visible. */
@@ -84,6 +88,7 @@ export class FtueStore {
           this.outcome = raw.outcome ?? null;
           this.personaIntent = raw.personaIntent ?? null;
           this.nudgeState = raw.nudgeState ?? {};
+          this.roleIntroSeen = raw.roleIntroSeen ?? {};
           this.browseCounters = {
             ...EMPTY_COUNTERS,
             ...(raw.browseCounters ?? {}),
@@ -109,6 +114,7 @@ export class FtueStore {
       outcome: this.outcome,
       personaIntent: this.personaIntent,
       nudgeState: this.nudgeState,
+      roleIntroSeen: this.roleIntroSeen,
       browseCounters: {
         productViews: this.browseCounters.productViews,
         sessionProductViews: this.browseCounters.sessionProductViews,
@@ -144,6 +150,19 @@ export class FtueStore {
   async setPersonaIntent(intent: PersonaIntent): Promise<void> {
     runInAction(() => {
       this.personaIntent = intent;
+    });
+    await this.persist();
+  }
+
+  /** True until the new user has finished or skipped the intro slides for this role. */
+  shouldShowRoleIntro(persona: RoleIntroPersona): boolean {
+    if (!this.hydrated) return false;
+    return !this.roleIntroSeen[persona];
+  }
+
+  async markRoleIntroSeen(persona: RoleIntroPersona): Promise<void> {
+    runInAction(() => {
+      this.roleIntroSeen = { ...this.roleIntroSeen, [persona]: new Date().toISOString() };
     });
     await this.persist();
   }
@@ -209,6 +228,7 @@ export class FtueStore {
       this.outcome = null;
       this.personaIntent = null;
       this.nudgeState = {};
+      this.roleIntroSeen = {};
       this.browseCounters = { ...EMPTY_COUNTERS };
       this.sessionNudgeShows = 0;
     });
