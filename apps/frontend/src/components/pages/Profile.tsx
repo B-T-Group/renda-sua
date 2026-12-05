@@ -53,6 +53,7 @@ import {
 } from '../../contexts/UserProfileContext';
 import AddressAlert from '../common/AddressAlert';
 import { useApiClient } from '../../hooks/useApiClient';
+import { queueRoleIntro } from '../../utils/roleIntroStorage';
 import { useVehicleTypes } from '../../hooks/useVehicleTypes';
 
 import AccountManager, { AccountManagerRef } from '../common/AccountManager';
@@ -338,6 +339,7 @@ const Profile: React.FC = () => {
     setPersonaError(null);
     try {
       await apiClient.post(`/users/me/personas/${persona}`, body);
+      queueRoleIntro(persona);
       await refetch();
       setAgentDialogOpen(false);
       setBusinessDialogOpen(false);

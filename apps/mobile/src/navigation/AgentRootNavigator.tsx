@@ -60,6 +60,7 @@ import StoreDetailScreen from '../screens/shared/StoreDetailScreen';
 import { EnrollPersonaExplainScreen } from '../screens/shared/enroll/EnrollPersonaExplainScreen';
 import { EnrollPersonaSetupScreen } from '../screens/shared/enroll/EnrollPersonaSetupScreen';
 import { EnrollPersonaSuccessScreen } from '../screens/shared/enroll/EnrollPersonaSuccessScreen';
+import { EnrollPersonaRoleIntroScreen } from '../screens/shared/enroll/EnrollPersonaRoleIntroScreen';
 import { AgentStatusBar } from '../components/agent/AgentStatusBar';
 import { PersistentActiveDeliveryHeader } from '../components/agent/PersistentActiveDeliveryHeader';
 import { useAgentEarnFlowCovering } from '../utils/agentEarnFlowChrome';
@@ -136,6 +137,7 @@ export type AgentRootStackParamList = {
   StoreDetail: { businessId: string; previewMode?: boolean; foodOnly?: boolean };
   EnrollPersonaExplain: EnrollPersonaParams;
   EnrollPersonaSetup: EnrollPersonaParams;
+  EnrollPersonaRoleIntro: EnrollPersonaParams;
   EnrollPersonaSuccess: EnrollPersonaParams;
 };
 
@@ -482,6 +484,11 @@ function AgentNavigatorChrome() {
             name="EnrollPersonaSetup"
             component={EnrollPersonaSetupScreen}
             options={{ title: t('enrollPersona.setup.navTitle', 'Setup') }}
+          />
+          <RootStack.Screen
+            name="EnrollPersonaRoleIntro"
+            component={EnrollPersonaRoleIntroScreen}
+            options={{ headerShown: false, gestureEnabled: false }}
           />
           <RootStack.Screen
             name="EnrollPersonaSuccess"

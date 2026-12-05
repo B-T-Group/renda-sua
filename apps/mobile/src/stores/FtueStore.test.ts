@@ -63,4 +63,30 @@ describe('FtueStore', () => {
     await store.dismissNudge('sell-here');
     expect(store.isNudgeEligible('sell-here')).toBe(false);
   });
+
+  it('shows the role intro once per role, only after hydrate', async () => {
+    expect(store.shouldShowRoleIntro('agent')).toBe(false);
+    await store.hydrate();
+    expect(store.shouldShowRoleIntro('agent')).toBe(true);
+    await store.markRoleIntroSeen('agent');
+    expect(store.shouldShowRoleIntro('agent')).toBe(false);
+    expect(store.shouldShowRoleIntro('business')).toBe(true);
+  });
+
+  it('keeps role intro seen across restarts and clears it on reset', async () => {
+    const StorageService = (await import('../services/storage/StorageService')).default;
+    vi.mocked(StorageService.getObject).mockResolvedValueOnce({
+      completedVersion: ONBOARDING_VERSION,
+      completedAt: null,
+      outcome: 'completed',
+      personaIntent: null,
+      nudgeState: {},
+      browseCounters: { productViews: 0, sessionProductViews: 0, sessions: 0 },
+      roleIntroSeen: { client: '2026-12-04T00:00:00.000Z' },
+    });
+    await store.hydrate();
+    expect(store.shouldShowRoleIntro('client')).toBe(false);
+    await store.reset();
+    expect(store.shouldShowRoleIntro('client')).toBe(true);
+  });
 });
