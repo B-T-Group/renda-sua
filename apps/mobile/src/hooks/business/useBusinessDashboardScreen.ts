@@ -28,7 +28,7 @@ import {
 } from '../../utils/dashboardDataCache';
 
 /** Returning to Home inside this window reuses the cached core data. */
-const DASHBOARD_RETURN_FRESH_MS = 30_000;
+const DASHBOARD_RETURN_FRESH_MS = 10_000;
 import {
   hasCatalogItem,
   isSetupMode,
