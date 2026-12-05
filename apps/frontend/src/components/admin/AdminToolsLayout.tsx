@@ -23,6 +23,7 @@ import { useDashboardAggregates } from '../../hooks/useDashboardAggregates';
 import { useItemAppealsCount } from '../../hooks/useItemAppealsAdmin';
 import AdminToolsNav from './AdminToolsNav';
 import AdminScopeChip from './AdminScopeChip';
+import { rentsItems } from '../../utils/businessFocus';
 
 /** Wide enough for FR admin labels without ellipsis on a single line. */
 const NAV_WIDTH = 300;
@@ -146,8 +147,7 @@ const AdminToolsLayout: React.FC = () => {
 
   const { aggregates } = useDashboardAggregates(profile?.business?.id);
   const appealCounts = useItemAppealsCount();
-  const isRentalFocused =
-    (profile?.business?.main_interest ?? 'sell_items') === 'rent_items';
+  const isRentalFocused = rentsItems(profile?.business?.main_interest);
   const { adminModules, hasAdminAccess } = useBusinessDashboardModules({
     aggregates,
     isRentalFocused,

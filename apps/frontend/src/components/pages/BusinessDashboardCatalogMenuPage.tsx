@@ -4,6 +4,7 @@ import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import BusinessDashboardHubPage from '../business/BusinessDashboardHubPage';
 import { useBusinessDashboardModules } from '../../hooks/useBusinessDashboardModules';
 import { useDashboardAggregates } from '../../hooks/useDashboardAggregates';
+import { rentsItems } from '../../utils/businessFocus';
 
 const BusinessDashboardCatalogMenuPage: React.FC = () => {
   const { t } = useTranslation();
@@ -15,12 +16,13 @@ const BusinessDashboardCatalogMenuPage: React.FC = () => {
   const mainInterest =
     profile?.business?.main_interest ?? 'sell_items';
   const isRentalFocused = mainInterest === 'rent_items';
+  const includesRentals = rentsItems(mainInterest);
   const { catalogMenuModules } = useBusinessDashboardModules({
     aggregates,
     isRentalFocused,
   });
 
-  const modules = isRentalFocused
+  const modules = includesRentals
     ? catalogMenuModules
     : [catalogMenuModules[0]];
 

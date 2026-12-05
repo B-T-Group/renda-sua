@@ -20,6 +20,7 @@ import { PersonasStep } from '../../components/signup/steps/PersonasStep';
 import { AgentFocusStep } from '../../components/signup/steps/AgentFocusStep';
 import { ReviewStep } from '../../components/signup/steps/ReviewStep';
 import { StoreLocationStep } from '../../components/signup/steps/StoreLocationStep';
+import { applySignupPreselection } from '../../components/signup/wizard/applyPreselection';
 import { buildSignupPayload } from '../../components/signup/wizard/buildSignupPayload';
 import {
   loadSignupDraft,
@@ -63,61 +64,20 @@ import { getDeviceDefaultCountryCode } from '../../utils/deviceDefaultCountry';
 import { nationalDigitsToE164 } from '../../utils/phoneLoginUsername';
 import { getAuthFlowErrorKey } from '../../utils/authErrorI18nKey';
 import { trackSignupStarted } from '../../utils/ftueAnalytics';
-
-const PROGRESS_BAR_HEIGHT = 6;
-
-function SignupStepProgressBar({
-  progress,
-  trackColor,
-  fillColor,
-  borderRadius,
-  marginBottom,
-}: {
-  progress: number;
-  trackColor: string;
-  fillColor: string;
-  borderRadius: number;
-  marginBottom: number;
-}) {
-  const pct = Math.min(1, Math.max(0, progress));
-  return (
-    <View
-      style={{
-        height: PROGRESS_BAR_HEIGHT,
-        width: '100%',
-        marginBottom,
-        borderRadius,
-        backgroundColor: trackColor,
-        overflow: 'hidden',
-      }}
-    >
-      <View
-        style={{
-          height: PROGRESS_BAR_HEIGHT,
-          width: `${pct * 100}%`,
-          backgroundColor: fillColor,
-          borderRadius,
-        }}
-      />
-    </View>
-  );
-}
+import { ProgressTrail } from '../../components/common/ProgressTrail';
 
 function SignupScreen({ navigation, route }: SignupScreenProps) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const { auth } = useStore();
   const defaultCountry = useMemo(() => getDeviceDefaultCountryCode(), []);
   const preselectedPersona = route.params?.preselectedPersona;
+  const preselectedMainInterest = route.params?.preselectedMainInterest;
   const signupSource = route.params?.source ?? 'organic';
 
   const [values, setValues] = useState<SignupWizardValues>(() => {
-    const base = createDefaultSignupValues(defaultCountry);
-    if (preselectedPersona) {
-      return { ...base, personas: [preselectedPersona] };
-    }
-    return base;
+    return applySignupPreselection(createDefaultSignupValues(defaultCountry), route.params);
   });
   const [draftReady, setDraftReady] = useState(false);
   const [restoredStepId, setRestoredStepId] = useState<WizardStepId | null>(null);
@@ -169,11 +129,7 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     void loadSignupDraft().then((draft) => {
       if (!active) return;
       if (draft?.values) {
-        setValues(
-          preselectedPersona
-            ? { ...draft.values, personas: [preselectedPersona] }
-            : draft.values
-        );
+        setValues(applySignupPreselection(draft.values, { preselectedPersona, preselectedMainInterest }));
         setRestoredStepId(draft.activeStepId);
       }
       setDraftReady(true);
@@ -181,17 +137,14 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     return () => {
       active = false;
     };
-  }, [preselectedPersona]);
+  }, [preselectedPersona, preselectedMainInterest]);
 
   useEffect(() => {
     if (!preselectedPersona) return;
-    setValues((prev) => {
-      if (prev.personas.length === 1 && prev.personas[0] === preselectedPersona) {
-        return prev;
-      }
-      return { ...prev, personas: [preselectedPersona] };
-    });
-  }, [preselectedPersona]);
+    setValues((prev) =>
+      applySignupPreselection(prev, { preselectedPersona, preselectedMainInterest })
+    );
+  }, [preselectedPersona, preselectedMainInterest]);
 
   useEffect(() => {
     if (!restoredStepId) return;
@@ -539,7 +492,6 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
   const stepSubtitle = currentStep
     ? t(currentStep.subtitleKey, currentStep.subtitleDefault)
     : '';
-  const stepProgress = (stepIndex + 1) / Math.max(totalSteps, 1);
 
   const nextDisabled =
     submitting ||
@@ -628,12 +580,14 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
               total: totalSteps,
             })}
           </Text>
-          <SignupStepProgressBar
-            progress={stepProgress}
-            trackColor={colors.divider}
-            fillColor={colors.primary.main}
-            borderRadius={borderRadius.sm}
-            marginBottom={spacing.md}
+          <ProgressTrail
+            steps={totalSteps}
+            current={stepIndex}
+            accessibilityLabel={t('auth.signupFlow.stepProgress', 'Step {{current}} of {{total}}', {
+              current: stepIndex + 1,
+              total: totalSteps,
+            })}
+            style={{ marginBottom: spacing.md }}
           />
           <Text variant="titleMedium" style={{ color: colors.text.primary, marginBottom: spacing.xs }}>
             {stepTitle}

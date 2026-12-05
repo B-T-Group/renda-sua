@@ -23,6 +23,7 @@ import { useLoginMethodDialog } from '../../hooks/useLoginMethodDialog';
 import CatalogVariantPickerDialog from '../common/CatalogVariantPickerDialog';
 import DashboardItemCard from '../common/DashboardItemCard';
 import SEOHead from '../seo/SEOHead';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 const DealsPage: React.FC = () => {
   const { t } = useTranslation();
@@ -127,6 +128,7 @@ const DealsPage: React.FC = () => {
   };
 
   const formatCurrency = (amount: number, currency = 'USD') => {
+    if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: currency,

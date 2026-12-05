@@ -7,6 +7,11 @@ describe('buildHeroSlides', () => {
     expect(slides[0]?.id).toBe('grow_business');
   });
 
+  it('prioritizes merchant slide for rent intent (renting out is a business)', () => {
+    const slides = buildHeroSlides({ personaIntent: 'rent' });
+    expect(slides[0]?.id).toBe('grow_business');
+  });
+
   it('prioritizes courier slide for deliver intent', () => {
     const slides = buildHeroSlides({ personaIntent: 'deliver' });
     expect(slides[0]?.id).toBe('become_courier');

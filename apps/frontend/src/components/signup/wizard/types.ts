@@ -1,5 +1,5 @@
 export type PersonaId = 'client' | 'agent' | 'business';
-export type MainInterest = 'sell_items' | 'rent_items';
+export type MainInterest = 'sell_items' | 'rent_items' | 'both';
 
 export type AgentFocus = 'delivery' | 'commercial' | 'both';
 

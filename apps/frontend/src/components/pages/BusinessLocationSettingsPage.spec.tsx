@@ -11,6 +11,7 @@ jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, defaultValue?: string) =>
       typeof defaultValue === 'string' ? defaultValue : key,
+    i18n: { language: 'en' },
   }),
 }));
 
@@ -28,6 +29,14 @@ jest.mock('../../contexts/UserProfileContext', () => ({
 
 jest.mock('../../hooks/useBusinessCatalogScope', () => ({
   useBusinessCatalogScope: () => ({ isViewingOtherBusiness: false }),
+}));
+
+jest.mock('../../hooks/useBusinessFocus', () => ({
+  useBusinessFocus: () => ({ focus: 'sell_items' }),
+}));
+
+jest.mock('../../hooks/useLocationAggregates', () => ({
+  useLocationAggregates: () => ({ statsByLocation: {}, failed: false, loading: false }),
 }));
 
 jest.mock('../../hooks/useIsStripeRail', () => ({
@@ -55,6 +64,7 @@ jest.mock('../business/location-settings/OrderAlertsSection', () => () => null);
 jest.mock('../business/location-settings/BasicsSection', () => () => null);
 jest.mock('../business/location-settings/MoreOptionsSection', () => () => null);
 jest.mock('../business/location-settings/ForAllLocationsPanel', () => () => null);
+jest.mock('../business/location-settings/LocationOrdersCard', () => () => null);
 jest.mock('../business/dedicated-agents/DedicatedAgentsSection', () => () => null);
 jest.mock('../business/location-settings/OpenClosedSection', () => ({
   __esModule: true,

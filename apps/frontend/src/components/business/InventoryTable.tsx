@@ -24,6 +24,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Item } from '../../hooks/useItems';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 interface InventoryTableProps {
   items: Item[];
@@ -48,6 +49,7 @@ export default function InventoryTable({
   };
 
   const formatCurrency = (amount: number, currency: string) => {
+    if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: currency || 'USD',

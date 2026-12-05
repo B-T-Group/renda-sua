@@ -13,6 +13,13 @@ import { ID_DOCUMENT_TYPE_NAMES, parseIdRejectionReason } from '../services/uplo
 import { PaymentRoutingService } from '../stripe-payments/payment-routing.service';
 import { StripeConnectService } from '../stripe-payments/stripe-connect.service';
 import { isActivePersona } from '../users/persona.util';
+import {
+  HANDOVER_BOOKING_STATUSES,
+  NON_SALE_ORDER_STATUSES,
+  RETURN_BOOKING_STATUSES,
+  finiteAggregate,
+  todayWindow,
+} from './dashboard-today.util';
 
 export interface TopViewedProductDto {
   inventoryItemId: string;
@@ -54,8 +61,26 @@ export interface DashboardAggregatesDto {
   lastCatalogItemAt: string | null;
   /** Active items with images that have not been AI-cleaned. */
   itemsNeedingAiCleanupCount: number;
+  /** Items + rental listings awaiting moderation. */
   pendingItemCount: number;
+  /** Items + rental listings declined by moderation. */
   rejectedItemCount: number;
+  /** Rental listings awaiting moderation (subset of pendingItemCount). */
+  pendingRentalCount: number;
+  /** Rental listings declined by moderation (subset of rejectedItemCount). */
+  rejectedRentalCount: number;
+  /**
+   * Sum of order subtotals created today in the owner's time zone. Orders
+   * only: rentals are not included. Excludes unpaid, cancelled, failed and
+   * fully refunded orders.
+   */
+  salesToday: number;
+  /** Count of the orders behind salesToday. */
+  ordersToday: number;
+  /** Rental bookings starting today that still need a hand-over. */
+  rentalHandoversToday: number;
+  /** Rental bookings ending today that still need a return. */
+  rentalReturnsToday: number;
   /** Top-viewed products with available stock <= 0. */
   topViewedOutOfStockCount: number;
   /** Merchant preference: engagement tips / push / digest (default true). */
@@ -140,6 +165,7 @@ export class DashboardService {
       productViewStats,
       topViewed,
       readiness,
+      today,
       adminAggregates,
     ] = await Promise.all([
       this.getOrdersByStatus(businessId),
@@ -153,6 +179,7 @@ export class DashboardService {
       this.getProductViewStats(businessId),
       this.getTopViewedProducts(businessId),
       this.getStoreReadinessSignals(businessId),
+      this.getTodayStats(businessId, user.timezone),
       adminAggregatesPromise,
     ]);
 
@@ -170,6 +197,7 @@ export class DashboardService {
       productViewsLast7d: productViewStats.productViewsLast7d,
       topViewedProducts: topViewed.products,
       ...readiness,
+      ...today,
       topViewedOutOfStockCount: topViewed.topViewedOutOfStockCount,
     };
     if (adminAggregates) {
@@ -183,6 +211,71 @@ export class DashboardService {
     result.conditionDeclines90d = declines.conditionDeclines90d;
     result.pickupsReached90d = declines.pickupsReached90d;
     return result;
+  }
+
+  /**
+   * "Today" on Home: order sales and count (rentals excluded) plus rental
+   * hand-overs and returns due, all bounded by the owner's calendar day.
+   */
+  private async getTodayStats(
+    businessId: string,
+    timezone: string | null | undefined,
+    now: Date = new Date()
+  ): Promise<{
+    salesToday: number;
+    ordersToday: number;
+    rentalHandoversToday: number;
+    rentalReturnsToday: number;
+  }> {
+    const { startIso, endIso } = todayWindow(timezone, now);
+    const query = `
+      query DashboardToday(
+        $businessId: uuid!
+        $start: timestamptz!
+        $end: timestamptz!
+        $nonSale: [order_status!]!
+        $handover: [rental_booking_status_enum!]!
+        $returns: [rental_booking_status_enum!]!
+      ) {
+        orders_today: orders_aggregate(
+          where: {
+            business_id: { _eq: $businessId }
+            created_at: { _gte: $start, _lt: $end }
+            current_status: { _nin: $nonSale }
+          }
+        ) { aggregate { count sum { subtotal } } }
+        handovers_today: rental_bookings_aggregate(
+          where: {
+            business_id: { _eq: $businessId }
+            start_at: { _gte: $start, _lt: $end }
+            status: { _in: $handover }
+          }
+        ) { aggregate { count } }
+        returns_today: rental_bookings_aggregate(
+          where: {
+            business_id: { _eq: $businessId }
+            end_at: { _gte: $start, _lt: $end }
+            status: { _in: $returns }
+          }
+        ) { aggregate { count } }
+      }
+    `;
+    const res = await this.hasuraSystemService.executeQuery<any>(query, {
+      businessId,
+      start: startIso,
+      end: endIso,
+      nonSale: [...NON_SALE_ORDER_STATUSES],
+      handover: [...HANDOVER_BOOKING_STATUSES],
+      returns: [...RETURN_BOOKING_STATUSES],
+    });
+    return {
+      salesToday: finiteAggregate(res?.orders_today?.aggregate?.sum?.subtotal),
+      ordersToday: finiteAggregate(res?.orders_today?.aggregate?.count),
+      rentalHandoversToday: finiteAggregate(
+        res?.handovers_today?.aggregate?.count
+      ),
+      rentalReturnsToday: finiteAggregate(res?.returns_today?.aggregate?.count),
+    };
   }
 
   private async conditionDeclineStats(businessId: string): Promise<{
@@ -1047,6 +1140,8 @@ export class DashboardService {
     itemsNeedingAiCleanupCount: number;
     pendingItemCount: number;
     rejectedItemCount: number;
+    pendingRentalCount: number;
+    rejectedRentalCount: number;
     tipsRemindersEnabled: boolean;
     approvedReelCount: number;
     reelCount: number;
@@ -1147,6 +1242,8 @@ export class DashboardService {
     approvedRentalCount: number;
     pendingItemCount: number;
     rejectedItemCount: number;
+    pendingRentalCount: number;
+    rejectedRentalCount: number;
     lastCatalogItemAt: string | null;
   }> {
     const query = `
@@ -1217,6 +1314,8 @@ export class DashboardService {
     approvedRentalCount: number;
     pendingItemCount: number;
     rejectedItemCount: number;
+    pendingRentalCount: number;
+    rejectedRentalCount: number;
     lastCatalogItemAt: string | null;
   } {
     const itemAt = res?.latest_item?.[0]?.created_at as string | undefined;
@@ -1236,6 +1335,8 @@ export class DashboardService {
       rejectedItemCount:
         Number(res?.rejected?.aggregate?.count ?? 0) +
         Number(res?.rejected_rentals?.aggregate?.count ?? 0),
+      pendingRentalCount: Number(res?.pending_rentals?.aggregate?.count ?? 0),
+      rejectedRentalCount: Number(res?.rejected_rentals?.aggregate?.count ?? 0),
       lastCatalogItemAt,
     };
   }

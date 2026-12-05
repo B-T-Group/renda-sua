@@ -132,7 +132,7 @@ const rafAvailable = () =>
 
 /**
  * "Renda", the assistant character: a solid-colour jelly blob with pill eyes that
- * bobs, sways, wobbles and follows the pointer; thinking turns violet with rising dots.
+ * bobs, sways, wobbles and follows the pointer; thinking deepens to brand blue with rising dots.
  * Decorative only (`aria-hidden`); state changes are never announced through it.
  * Idle on the hero / launcher / catalog header runs the eye life cycle
  * (Rest→Wake→Glance→Blink→Drowse at size ≥36; blink-only at 20–35).

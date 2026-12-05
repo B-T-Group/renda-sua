@@ -147,13 +147,15 @@ export default function BusinessRentalsStudioScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute();
   const routeParams = (route.params ?? {}) as RentalsRouteParams;
-  const isCatalogTab = route.name === 'BusinessCatalog';
+  // Main-tab hosts: Catalog (rentals) and Requests (rent focus: requests + schedule only).
+  const isRequestsTab = route.name === 'BusinessRequests';
+  const isCatalogTab = route.name === 'BusinessCatalog' || isRequestsTab;
   const fabBottom =
     (isCatalogTab
       ? tabBarGeometry.tabBarOverlayHeight
       : tabBarGeometry.bottomInset) + 16;
   const moderationStatus = routeParams?.moderationStatus;
-  const [tab, setTab] = useState<Tab>(routeParams?.tab ?? 'catalog');
+  const [tab, setTab] = useState<Tab>(routeParams?.tab ?? (isRequestsTab ? 'requests' : 'catalog'));
   const [searchDraft, setSearchDraft] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
@@ -164,16 +166,16 @@ export default function BusinessRentalsStudioScreen() {
 
   useEffect(() => {
     const next = routeParams?.tab;
-    if (next === 'catalog' || next === 'requests' || next === 'schedule') {
+    if ((next === 'catalog' && !isRequestsTab) || next === 'requests' || next === 'schedule') {
       setTab(next);
     }
-  }, [routeParams?.tab]);
+  }, [routeParams?.tab, isRequestsTab]);
 
   useEffect(() => {
-    if (moderationStatus) {
+    if (moderationStatus && !isRequestsTab) {
       setTab('catalog');
     }
-  }, [moderationStatus]);
+  }, [moderationStatus, isRequestsTab]);
 
   const clearModerationFilter = useCallback(() => {
     navigation.setParams({ moderationStatus: undefined });
@@ -358,10 +360,14 @@ export default function BusinessRentalsStudioScreen() {
           value={tab}
           onValueChange={(v) => setTab(v as Tab)}
           buttons={[
-            {
-              value: 'catalog',
-              label: t('business.rentals.tabs.catalog', 'Catalog'),
-            },
+            ...(isRequestsTab
+              ? []
+              : [
+                  {
+                    value: 'catalog',
+                    label: t('business.rentals.tabs.catalog', 'Catalog'),
+                  },
+                ]),
             {
               value: 'requests',
               label: t('business.rentals.tabs.requests', 'Requests'),

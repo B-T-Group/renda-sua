@@ -23,7 +23,7 @@ export function DiasporaCheckoutBanner({
   style,
 }: DiasporaCheckoutBannerProps) {
   const { t, i18n } = useTranslation();
-  const { colors, borderRadius, spacing, shadows } = useTheme();
+  const { colors, borderRadius, spacing, shadows, swiftRadius } = useTheme();
 
   if (!diaspora?.is_diaspora) return null;
 
@@ -40,7 +40,7 @@ export function DiasporaCheckoutBanner({
         shadows.sm,
         {
           backgroundColor: colors.warningTint,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           borderColor: colors.warning.main,
           padding: spacing.md,
           gap: spacing.sm,

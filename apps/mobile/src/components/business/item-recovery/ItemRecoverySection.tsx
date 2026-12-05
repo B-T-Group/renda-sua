@@ -24,7 +24,8 @@ type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
 type Props = {
   item: BusinessCatalogItem;
   onChanged: () => Promise<unknown> | void;
-  onEdit: () => void;
+  /** Opens the matching editor: details or price. */
+  onEdit: (target: 'basics' | 'price') => void;
   onMessage: (text: string) => void;
 };
 
@@ -79,7 +80,8 @@ export function ItemRecoverySection({ item, onChanged, onEdit, onMessage }: Prop
       translationAvailable={Boolean(item.translation_available)}
       evidenceLabels={evidence.map((file) => file.label)}
       onAction={(id) => {
-        if (id === 'edit_fields' || id === 'edit_price') onEdit();
+        if (id === 'edit_fields') onEdit('basics');
+        if (id === 'edit_price') onEdit('price');
       }}
       onResubmit={async (confirmWithdraw) => {
         setBusy(true);

@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import type { Order } from '../types/agent';
+import { formatMoney, isFcfaCurrency } from './money';
 
 function resolveIso4217Currency(order: Order): string {
   const raw = (order.currency ?? '').trim().toUpperCase();
@@ -13,6 +14,7 @@ export function buildAgentClaimConfirmBody(order: Order, holdAmount: number, t: 
   const commission = order.delivery_commission ?? order.base_delivery_fee ?? 0;
   const currency = resolveIso4217Currency(order);
   const formatCur = (n: number) =>
+    isFcfaCurrency(currency) ? formatMoney(n, currency) :
     new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(Number.isFinite(n) ? n : 0);
   let extra = '';
   if (commission > 0) {

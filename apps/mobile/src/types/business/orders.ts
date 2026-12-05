@@ -17,6 +17,8 @@ export interface BusinessOrderFilters {
   status?: string;
   current_status?: BusinessOrderStatusFilter;
   reconciliation_status?: string;
+  /** Only orders placed at this business location. */
+  business_location_id?: string;
   dateFrom?: string;
   dateTo?: string;
 }

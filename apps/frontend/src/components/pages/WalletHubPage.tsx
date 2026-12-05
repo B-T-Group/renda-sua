@@ -3,6 +3,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import AccountManager from '../common/AccountManager';
+import ReferralPayoutSnapshot from '../common/ReferralPayoutSnapshot';
+import { AgentObjectiveFocusCard } from '../common/AgentObjectiveFocusCard';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 
 export default function WalletHubPage() {
@@ -34,6 +36,13 @@ export default function WalletHubPage() {
           </Button>
         )}
       </Stack>
+      {/* Moved from the agent Home: referral payout projection and objectives. */}
+      {persona === 'agent' ? (
+        <>
+          <ReferralPayoutSnapshot source="agent" walletPath="/accounts" />
+          <AgentObjectiveFocusCard />
+        </>
+      ) : null}
       {profile?.id && (
         <AccountManager
           entityType={

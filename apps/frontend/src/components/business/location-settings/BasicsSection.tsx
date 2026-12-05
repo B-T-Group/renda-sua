@@ -1,6 +1,6 @@
 import { Button, TextField, Typography } from '@mui/material';
 import { useSnackbar } from 'notistack';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   SUPPORTED_IMAGE_ACCEPT,
@@ -12,15 +12,18 @@ import AddressDialog, { AddressFormData } from '../../dialogs/AddressDialog';
 import SettingsSection from './SettingsSection';
 import { LocationSectionActions } from './sectionTypes';
 
-const BasicsSection: React.FC<LocationSectionActions> = ({
-  location,
-  businessId,
-  updateLocation,
-}) => {
+const BasicsSection: React.FC<
+  LocationSectionActions & { startEditing?: boolean }
+> = ({ location, businessId, updateLocation, startEditing = false }) => {
   const { t } = useTranslation();
   const { enqueueSnackbar } = useSnackbar();
   const { generateImageUploadUrl } = useAws();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startEditing);
+  useEffect(() => {
+    if (!startEditing) return;
+    setEditing(true);
+    document.getElementById('location-basics')?.scrollIntoView({ block: 'start' });
+  }, [startEditing]);
   const [name, setName] = useState(location.name);
   const [email, setEmail] = useState(location.email ?? '');
   const [logoUrl, setLogoUrl] = useState(location.logo_url ?? '');
@@ -67,6 +70,7 @@ const BasicsSection: React.FC<LocationSectionActions> = ({
   return (
     <>
       <SettingsSection
+        id="location-basics"
         title={t('business.locations.basics.title', 'Name, logo & address')}
         summary={<BasicsSummary location={location} />}
         editing={editing}

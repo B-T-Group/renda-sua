@@ -8,10 +8,12 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import LogoutIcon from '@mui/icons-material/Logout';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, type NavigateFunction } from 'react-router-dom';
 import { useAgentContractContext } from '../../contexts/AgentContractContext';
+import { useSessionAuth } from '../../contexts/SessionAuthContext';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { useApiClient } from '../../hooks/useApiClient';
 import { useSupportedCountries } from '../../hooks/useSupportedCountries';
@@ -27,6 +29,7 @@ const AgentAgreementPage: React.FC = () => {
   const { status, loading, error, submit, releaseLock } = useAgentContractContext();
   const { profile, refetch } = useUserProfileContext();
   const apiClient = useApiClient();
+  const { logout } = useSessionAuth();
   const [nationality, setNationality] = useState('');
   const [idNumber, setIdNumber] = useState('');
   const [language, setLanguage] = useState<'en' | 'fr' | null>(null);
@@ -108,6 +111,17 @@ const AgentAgreementPage: React.FC = () => {
   return (
     <Container maxWidth="sm" sx={{ py: 4 }}>
       <Stack spacing={2} alignItems="flex-start">
+        {/* Never trap an agent behind the contract: log out is always one click away. */}
+        <Button
+          color="inherit"
+          size="small"
+          startIcon={<LogoutIcon fontSize="small" />}
+          onClick={() => void logout()}
+          data-testid="agent-agreement-logout"
+          sx={{ alignSelf: 'flex-end', textTransform: 'none', fontWeight: 600 }}
+        >
+          {t('auth.logout', 'Log out')}
+        </Button>
         <AgentAgreementIllustration
           label={t('agentContract.illustration', 'Agent agreement')}
         />

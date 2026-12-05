@@ -818,6 +818,27 @@ const DELETE_BUSINESS_INVENTORY_BY_PK = `
   }
 `;
 
+const GET_INVENTORY_GROUP_FOR_DELETE = `
+  query GetInventoryGroupForDelete($ids: [uuid!]!) {
+    business_inventory(where: { id: { _in: $ids } }) {
+      id
+      item_id
+      business_location_id
+      reserved_quantity
+      business_location { business_id }
+      order_items(limit: 1) { id }
+    }
+  }
+`;
+
+const DELETE_INVENTORY_GROUP = `
+  mutation DeleteInventoryGroup($ids: [uuid!]!) {
+    delete_business_inventory(where: { id: { _in: $ids } }) {
+      affected_rows
+    }
+  }
+`;
+
 const UPDATE_ITEM_STATUS = `
   mutation UpdateItemStatus($itemId: uuid!, $status: item_status_enum!) {
     update_items_by_pk(pk_columns: { id: $itemId }, _set: { status: $status }) {
@@ -1924,6 +1945,23 @@ export class BusinessItemsService {
     this.triggerLifecycleRecompute(businessId);
   }
 
+  /**
+   * Remove every stock row for one item at one location, or none of them.
+   * A per-row delete would drop option quantities before the parent row's
+   * order history refuses the rest.
+   */
+  async deleteInventoryGroup(
+    businessId: string,
+    inventoryIds: string[]
+  ): Promise<void> {
+    const ids = [...new Set(inventoryIds)];
+    const rows = await this.loadInventoryGroupForDelete(ids);
+    this.assertInventoryGroupDeletable(businessId, ids, rows);
+    await this.deleteInventoryIds(ids);
+    this.triggerLifecycleRecompute(businessId);
+    void this.invalidateCatalogCache();
+  }
+
   private async getInventoryForDelete(businessId: string, inventoryId: string) {
     const invResult = await this.hasuraUserService.executeQuery<{
       business_inventory_by_pk: {
@@ -1970,6 +2008,79 @@ export class BusinessItemsService {
       );
     }
     if ((inv.order_items?.length ?? 0) > 0) {
+      throw new HttpException(
+        {
+          success: false,
+          error:
+            'Cannot remove inventory linked to past orders. Deactivate it instead.',
+        },
+        HttpStatus.CONFLICT
+      );
+    }
+  }
+
+  private async loadInventoryGroupForDelete(ids: string[]) {
+    const res = await this.hasuraUserService.executeQuery<{
+      business_inventory: Array<{
+        id: string;
+        item_id: string;
+        business_location_id: string;
+        reserved_quantity: number;
+        business_location: { business_id: string };
+        order_items: Array<{ id: string }>;
+      }>;
+    }>(GET_INVENTORY_GROUP_FOR_DELETE, { ids });
+    return res.business_inventory ?? [];
+  }
+
+  private assertInventoryGroupDeletable(
+    businessId: string,
+    ids: string[],
+    rows: Awaited<ReturnType<BusinessItemsService['loadInventoryGroupForDelete']>>
+  ): void {
+    this.assertGroupOwned(businessId, ids, rows);
+    this.assertSameItemLocation(rows);
+    for (const row of rows) this.assertInventoryDeletable(row);
+  }
+
+  private assertGroupOwned(
+    businessId: string,
+    ids: string[],
+    rows: Awaited<ReturnType<BusinessItemsService['loadInventoryGroupForDelete']>>
+  ): void {
+    const owned =
+      rows.length === ids.length &&
+      rows.every((row) => row.business_location.business_id === businessId);
+    if (!owned) {
+      throw new HttpException(
+        { success: false, error: 'Inventory not found' },
+        HttpStatus.NOT_FOUND
+      );
+    }
+  }
+
+  private assertSameItemLocation(
+    rows: Awaited<ReturnType<BusinessItemsService['loadInventoryGroupForDelete']>>
+  ): void {
+    const first = rows[0];
+    if (!first) return;
+    const mixed = rows.some(
+      (row) =>
+        row.item_id !== first.item_id ||
+        row.business_location_id !== first.business_location_id
+    );
+    if (!mixed) return;
+    throw new HttpException(
+      { success: false, error: 'Inventory rows must be one item at one location' },
+      HttpStatus.BAD_REQUEST
+    );
+  }
+
+  private async deleteInventoryIds(ids: string[]): Promise<void> {
+    try {
+      await this.hasuraUserService.executeMutation(DELETE_INVENTORY_GROUP, { ids });
+    } catch (error: any) {
+      if (!isOrderItemsInventoryFkViolation(error)) throw error;
       throw new HttpException(
         {
           success: false,

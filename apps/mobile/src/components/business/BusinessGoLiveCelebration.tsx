@@ -16,7 +16,7 @@ import { ProductLiveSuccessVector } from '../feedback/ProductLiveSuccessVector';
 
 type Props = {
   visible: boolean;
-  mainInterest: 'sell_items' | 'rent_items';
+  mainInterest: 'sell_items' | 'rent_items' | 'both';
   onPreviewStore: () => void;
   onAddProduct: () => void;
   onDismiss: () => void;

@@ -22,7 +22,7 @@ export interface MerchantEngagementCandidate {
   email: string | null;
   preferredLanguage: string | null;
   businessName: string;
-  mainInterest: 'sell_items' | 'rent_items' | string;
+  mainInterest: 'sell_items' | 'rent_items' | 'both' | string;
   aiTokens: number;
   tipsRemindersEnabled: boolean;
   canAcceptOrders: boolean;

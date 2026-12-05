@@ -3,6 +3,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useBusinessAccountType } from '../../hooks/useBusinessAccountType';
+import { swiftRadius } from '../../theme/themeUtils';
 
 export const BusinessAccountCard: React.FC = () => {
   const { t } = useTranslation();
@@ -14,7 +15,7 @@ export const BusinessAccountCard: React.FC = () => {
     <Card
       elevation={0}
       sx={{
-        borderRadius: 3,
+        borderRadius: swiftRadius.card,
         border: `1px solid`,
         borderColor: 'divider',
         borderLeft: `4px solid ${plan.color}`,

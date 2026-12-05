@@ -35,7 +35,7 @@ function displayName(m: DelegationTeamMember): string {
 
 export default function BusinessTeamScreen() {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius, shadows } = useTheme();
+  const { colors, spacing, borderRadius, shadows, swiftRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
   const {
@@ -279,7 +279,7 @@ export default function BusinessTeamScreen() {
                 {
                   backgroundColor: colors.background.paper,
                   borderColor: colors.divider,
-                  borderRadius: borderRadius.card,
+                  ...swiftRadius.card,
                   marginBottom: spacing.sm,
                   padding: spacing.md,
                 },
@@ -335,7 +335,7 @@ export default function BusinessTeamScreen() {
                 {
                   backgroundColor: colors.background.paper,
                   borderColor: colors.divider,
-                  borderRadius: borderRadius.card,
+                  ...swiftRadius.card,
                   marginBottom: spacing.sm,
                   padding: spacing.md,
                 },

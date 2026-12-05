@@ -9,6 +9,7 @@ import {
   type ActiveOrderCardModel,
   type ActiveOrderCardUrgency,
 } from '../../utils/buildActiveOrderCardModel';
+import { Money } from '../common/Money';
 
 export interface ActiveOrderCardProps {
   model: ActiveOrderCardModel;
@@ -47,7 +48,7 @@ export function ActiveOrderCard({
   onPressCta,
 }: ActiveOrderCardProps) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius, shadows } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius, shadows } = useTheme();
   const borderColor = urgencyBorder(model.urgency, colors);
   const ago = useMemo(() => receivedAgoParts(model.createdAt), [model.createdAt]);
   const receivedLabel =
@@ -72,7 +73,7 @@ export function ActiveOrderCard({
           width: cardWidth,
           alignSelf: 'center',
           marginHorizontal: spacing.md,
-          borderRadius: borderRadius.lg,
+          ...swiftRadius.card,
           borderColor,
           backgroundColor: colors.background.paper,
         },
@@ -197,12 +198,7 @@ export function ActiveOrderCard({
         ) : null}
 
         <View style={[styles.metaRow, { marginTop: spacing.sm, gap: spacing.sm }]}>
-          <Text
-            variant="bodyMedium"
-            style={{ color: colors.text.primary, fontWeight: '600' }}
-          >
-            {model.totalLabel}
-          </Text>
+          <Money amount={model.totalAmount} currency={model.currency} size="md" />
           <Text
             variant="bodySmall"
             style={{ color: colors.text.secondary }}

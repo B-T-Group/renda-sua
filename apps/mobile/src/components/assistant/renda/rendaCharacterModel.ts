@@ -119,7 +119,7 @@ export type RendaStateConfig = {
   sway: number;
   /** Tempo of the bob / sway clock (1 = idle). */
   tempo: number;
-  /** 0 = blue, 1 = violet. */
+  /** 0 = blue, 1 = thinking blue (deeper brand blue). */
   tint: number;
   dots: boolean;
   ticks: boolean;

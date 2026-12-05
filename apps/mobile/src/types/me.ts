@@ -11,6 +11,8 @@ export interface MeUser {
     id?: string;
     agent_code?: string;
     focus?: import('./agentFocus').AgentFocus;
+    /** Set once the agent picked a focus; null = show the earn choice once. */
+    focus_confirmed_at?: string | null;
     is_verified?: boolean;
     status?: string;
     is_available?: boolean;
@@ -21,7 +23,9 @@ export interface MeUser {
     id?: string;
     name?: string;
     is_verified?: boolean;
-    main_interest?: 'sell_items' | 'rent_items';
+    main_interest?: 'sell_items' | 'rent_items' | 'both';
+    /** Null = the business never picked a focus; ask "What does your business do?" once. */
+    main_interest_confirmed_at?: string | null;
     ai_tokens?: number;
     /** @deprecated Removed from API; use is_superuser / permissions */
     is_admin?: boolean;

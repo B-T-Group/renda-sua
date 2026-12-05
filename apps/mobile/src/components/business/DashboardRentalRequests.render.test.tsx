@@ -213,3 +213,54 @@ describe('business return confirmation card', () => {
     expect(view.queryByTestId('dashboard-return-card')).toBeNull();
   });
 });
+
+describe('Rent Home block 1 (homeBlock)', () => {
+  beforeEach(async () => {
+    mockNav.navigate.mockReset();
+    mockDashboard.requests = [];
+    mockDashboard.expiryNotices = [];
+    mockReturns.rows = [returnRow()];
+    await i18n.changeLanguage('en');
+  });
+
+  afterEach(async () => {
+    mockFlags.rentals_dashboard_requests_enabled = true;
+    mockFlags.rentals_renter_return_report_enabled = false;
+    await act(async () => undefined);
+    cleanup();
+  });
+
+  it('loads requests even when rentals_dashboard_requests_enabled is off, and reports the count', async () => {
+    mockFlags.rentals_dashboard_requests_enabled = false;
+    const onCount = jest.fn();
+    const onSeeAll = jest.fn();
+    const view = await renderWithProviders(
+      <ThemeProvider>
+        <DashboardRentalRequests homeBlock show="requests" onRequestCount={onCount} onSeeAll={onSeeAll} />
+      </ThemeProvider>
+    );
+    await waitFor(() => expect(view.getByTestId('home-requests-block')).toBeTruthy());
+    await waitFor(() => expect(view.getByText('No requests yet')).toBeTruthy());
+    expect(onCount).toHaveBeenCalledWith(0);
+    fireEvent.press(view.getByTestId('home-requests-see-all'));
+    expect(onSeeAll).toHaveBeenCalled();
+  });
+
+  it('keeps the legacy dashboard section behind the flag', async () => {
+    mockFlags.rentals_dashboard_requests_enabled = false;
+    const view = await renderNotice();
+    await act(async () => undefined);
+    expect(view.queryByTestId('home-requests-block')).toBeNull();
+  });
+
+  it('shows return confirmations only in the returns slot', async () => {
+    mockFlags.rentals_renter_return_report_enabled = true;
+    const view = await renderWithProviders(
+      <ThemeProvider>
+        <DashboardRentalRequests homeBlock show="requests" />
+      </ThemeProvider>
+    );
+    await waitFor(() => expect(view.getByText('No requests yet')).toBeTruthy());
+    expect(view.queryByTestId('dashboard-return-card')).toBeNull();
+  });
+});

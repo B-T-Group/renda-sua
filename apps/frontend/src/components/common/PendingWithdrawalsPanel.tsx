@@ -14,6 +14,7 @@ import {
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../hooks/useApiClient';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 const COLLAPSED_VISIBLE = 2;
 
@@ -34,6 +35,7 @@ interface PendingWithdrawalsPanelProps {
 }
 
 function formatAmount(amount: number, currency: string): string {
+  if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
   return new Intl.NumberFormat(undefined, {
     style: 'currency',
     currency,

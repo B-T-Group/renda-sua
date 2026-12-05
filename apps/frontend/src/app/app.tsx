@@ -12,6 +12,7 @@ import {
 } from 'react-router-dom';
 import * as LazyPages from './lazy-routes';
 import ProtectedRoute from '../components/auth/ProtectedRoute';
+import ItemEditRedirect from '../components/routing/ItemEditRedirect';
 import { AddPhoneBanner } from '../components/auth/AddPhoneBanner';
 import { DeferredFloatingWhatsApp } from '../components/common/DeferredFloatingWhatsApp';
 import { DeferredAssistantLauncher } from '../components/assistant/DeferredAssistantLauncher';
@@ -26,6 +27,7 @@ import ClientBottomNav from '../components/layout/ClientBottomNav';
 import Footer from '../components/layout/Footer';
 import GuestBottomNav from '../components/layout/GuestBottomNav';
 import Header from '../components/layout/Header';
+import { useAgentEarnFlowCovering } from '../utils/agentEarnFlowChrome';
 import AppRedirect from '../components/pages/AppRedirect';
 import { useUserProfileContext } from '../contexts/UserProfileContext';
 import { useAgentOnboarding } from '../hooks/useAgentOnboarding';
@@ -34,6 +36,7 @@ import LoadingPage from '../components/common/LoadingPage';
 import StickyDownloadBar from '../components/common/StickyDownloadBar';
 import IncomingOrderOverlay from '../components/incoming-order/IncomingOrderOverlay';
 import StorePickupReminderOverlay from '../components/orders/StorePickupReminderOverlay';
+import RoleIntroGate from '../components/roleIntro/RoleIntroGate';
 import SmartBatchOrders from '../components/routing/SmartBatchOrders';
 import SmartDashboard from '../components/routing/SmartDashboard';
 import SmartHome from '../components/routing/SmartHome';
@@ -104,12 +107,15 @@ function App() {
   }, [completeOnboarding, refetch]);
 
   const isHomePage = location.pathname === '/' && !isAuthenticated;
+  const isSignupPage = location.pathname === '/signup';
 
   // Determine which bottom nav should be visible (only one at a time)
-  const showAgentBottomNav = userType === 'agent' && isMobile;
+  const earnFlowCovering = useAgentEarnFlowCovering();
+  const showAgentBottomNav = userType === 'agent' && isMobile && !earnFlowCovering;
   const showClientBottomNav = userType === 'client' && isMobile;
-  // Suppress guest bottom nav on homepage — it competes with the scroll story
-  const showGuestBottomNav = !isAuthenticated && isMobile && !isHomePage;
+  // Suppress guest bottom nav on homepage (it competes with the scroll story) and on /signup
+  // (the chooser already has a log-in link; an 80px nav would push the four goals off a small phone).
+  const showGuestBottomNav = !isAuthenticated && isMobile && !isHomePage && !isSignupPage;
   const hasMobileBottomNav =
     showAgentBottomNav || showClientBottomNav || showGuestBottomNav;
   const whatsappBottomOffset = hasMobileBottomNav ? 92 : 24;
@@ -224,19 +230,19 @@ function App() {
           flexDirection: 'column',
         }}
       >
-        <Header assistantEntry={assistantEntry.headerEntry} />
+        {earnFlowCovering ? null : <Header assistantEntry={assistantEntry.headerEntry} />}
         <AddPhoneBanner />
 
         <Box
           sx={{
             flex: 1,
-            py: isHomePage || isAssistantPage ? 0 : (isBusinessItemsCatalog ? { xs: 1, sm: 1.5 } : 4),
+            py: isHomePage || isAssistantPage || isSignupPage ? 0 : (isBusinessItemsCatalog ? { xs: 1, sm: 1.5 } : 4),
             // The assistant is a full-height column that reserves the bottom nav itself.
             paddingBottom: isAssistantPage
               ? 0
               : showAgentBottomNav || showClientBottomNav || showGuestBottomNav
                 ? { xs: '80px', md: isBusinessItemsCatalog ? 1.5 : 4 }
-                : isHomePage
+                : isHomePage || isSignupPage
                   ? 0
                   : isBusinessItemsCatalog
                     ? { xs: 1, sm: 1.5 }
@@ -898,6 +904,14 @@ function App() {
               }
             />
             <Route
+              path="/business/dashboard/todo"
+              element={
+                <ProtectedRoute>
+                  <LazyPages.BusinessDashboardTodoPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/business/dashboard/catalog-menu"
               element={
                 <ProtectedRoute>
@@ -1190,25 +1204,18 @@ function App() {
               }
             />
 
-            {/* Item Form route - handles both add and edit */}
             <Route
-              path="/business/items/add"
+              path="/business/reels/mine"
               element={
                 <ProtectedRoute>
-                  <LazyPages.ItemFormPage />
+                  <LazyPages.BusinessReelsMinePage />
                 </ProtectedRoute>
               }
             />
 
-            {/* Edit Item route */}
-            <Route
-              path="/business/items/edit/:itemId"
-              element={
-                <ProtectedRoute>
-                  <LazyPages.ItemFormPage />
-                </ProtectedRoute>
-              }
-            />
+            {/* The old full item form is retired: adding starts from a photo, editing happens on the item page. */}
+            <Route path="/business/items/add" element={<Navigate to="/business/items/add-from-image" replace />} />
+            <Route path="/business/items/edit/:itemId" element={<ItemEditRedirect />} />
 
             <Route
               path="/business/items/:itemId/ai-proposal"
@@ -1258,7 +1265,7 @@ function App() {
         </Box>
 
         {/* The assistant chat fills the viewport, so a footer below it would only make the page scroll. */}
-        {!isAssistantPage && <Footer />}
+        {!isAssistantPage && !earnFlowCovering && <Footer />}
 
         {/* Agent Bottom Navigation - Only visible for agents on mobile */}
         <AgentBottomNav />
@@ -1271,11 +1278,11 @@ function App() {
 
         <DeferredFloatingWhatsApp
           whatsappBottomOffset={whatsappBottomOffset}
-          hidden={shouldHideWhatsappWidget}
+          hidden={shouldHideWhatsappWidget || earnFlowCovering}
         />
 
         <DeferredAssistantLauncher
-          hidden={!assistantEntry.showLauncher}
+          hidden={!assistantEntry.showLauncher || earnFlowCovering}
           isMobile={isMobile}
           bottomOffset={assistantLauncherBottomOffset}
           screen={assistantScreenName(location.pathname)}
@@ -1298,6 +1305,7 @@ function App() {
 
         <IncomingOrderOverlay />
         <StorePickupReminderOverlay />
+        <RoleIntroGate isAuthenticated={isAuthenticated} />
         <StickyDownloadBar />
       </Box>
       </AgentContractProvider>

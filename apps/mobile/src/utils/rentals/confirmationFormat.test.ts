@@ -52,8 +52,8 @@ describe('confirmation timezone', () => {
     expect(inspectionExplainerRail('momo', 'usd')).toBe('card');
     expect(inspectionExplainerRail('momo', 'XOF')).toBe('momo');
     expect(inspectionExplainerRail('wallet', 'XAF')).toBe('card');
-    expect(formatConfirmationMoney(45000.4, 'XOF', 'en')).toBe('45\u00a0000\u00a0FCFA');
-    expect(formatConfirmationMoney(45000.5, 'XOF', 'en')).toBe('45\u00a0001\u00a0FCFA');
+    expect(formatConfirmationMoney(45000.4, 'XOF', 'en')).toBe('45,000\u00a0FCFA');
+    expect(formatConfirmationMoney(45000.5, 'XOF', 'en')).toBe('45,001\u00a0FCFA');
     expect(formatConfirmationDue('not-a-date', 'Africa/Douala', 'fr')).toBe('');
     expect(
       formatBookedSpan('2026-11-17T15:00:00.000Z', '2026-11-17T20:00:00.000Z', 'America/Toronto', 'fr')

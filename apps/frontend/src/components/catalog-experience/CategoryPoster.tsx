@@ -1,5 +1,6 @@
 import { Box, Card, CardActionArea, Typography } from '@mui/material';
 import React from 'react';
+import { swiftRadius } from '../../theme/themeUtils';
 
 export function CategoryPoster({
   name,
@@ -15,7 +16,7 @@ export function CategoryPoster({
   onSelect: () => void;
 }) {
   return (
-    <Card sx={{ width: '100%', height: '100%', borderRadius: 2, overflow: 'hidden' }}>
+    <Card sx={{ width: '100%', height: '100%', borderRadius: swiftRadius.card, overflow: 'hidden' }}>
       <CardActionArea onClick={onSelect} aria-label={ariaLabel} sx={{ height: '100%', position: 'relative' }}>
         <CategoryArt name={name} imageUrl={imageUrl} />
         <CategoryCaption name={name} countLabel={countLabel} />

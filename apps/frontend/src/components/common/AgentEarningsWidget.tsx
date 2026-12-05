@@ -11,8 +11,10 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AgentEarningsSummary } from '../../hooks/useAgentEarningsSummary';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 function formatCurrency(amount: number, currency: string): string {
+  if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
   try {
     return new Intl.NumberFormat(undefined, {
       style: 'currency',

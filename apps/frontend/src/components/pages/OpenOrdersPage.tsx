@@ -7,7 +7,7 @@ import {
   Alert,
   Box,
   Button,
-  CircularProgress,
+  Skeleton,
   Collapse,
   Container,
   Paper,
@@ -178,20 +178,17 @@ const OpenOrdersPage: React.FC = () => {
     );
   };
 
-  if (loading) {
+  if (loading && orders.length === 0) {
     return (
       <Container
         maxWidth="lg"
         sx={{ mt: 4, mb: 4, px: { xs: 0, sm: 2 } }}
+        data-testid="home-deliveries-loading-orders"
       >
-        <Box
-          display="flex"
-          justifyContent="center"
-          alignItems="center"
-          minHeight="400px"
-        >
-          <CircularProgress />
-        </Box>
+        <Skeleton variant="text" width="40%" height={36} />
+        <Skeleton variant="text" width="70%" height={24} sx={{ mb: 2 }} />
+        <Skeleton variant="rounded" height={120} sx={{ mb: 1.5 }} />
+        <Skeleton variant="rounded" height={120} />
       </Container>
     );
   }

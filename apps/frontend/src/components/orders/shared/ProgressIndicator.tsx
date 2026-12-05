@@ -3,40 +3,16 @@ import {
   Box,
   Card,
   CardContent,
-  LinearProgress,
   Step,
-  StepConnector,
   StepLabel,
   Stepper,
   Typography,
-  stepConnectorClasses,
-  styled,
 } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { orderProgressSteps } from '../../../utils/orderPhase';
-
-const ColorlibConnector = styled(StepConnector)(({ theme }) => ({
-  [`&.${stepConnectorClasses.alternativeLabel}`]: { top: 22 },
-  [`&.${stepConnectorClasses.active}`]: {
-    [`& .${stepConnectorClasses.line}`]: {
-      backgroundImage:
-        'linear-gradient(95deg,rgb(25,118,210) 0%,rgb(33,150,243) 50%,rgb(66,165,245) 100%)',
-    },
-  },
-  [`&.${stepConnectorClasses.completed}`]: {
-    [`& .${stepConnectorClasses.line}`]: {
-      backgroundImage:
-        'linear-gradient(95deg,rgb(25,118,210) 0%,rgb(33,150,243) 50%,rgb(66,165,245) 100%)',
-    },
-  },
-  [`& .${stepConnectorClasses.line}`]: {
-    height: 3,
-    border: 0,
-    backgroundColor: theme.palette.grey[300],
-    borderRadius: 1,
-  },
-}));
+import { ProgressTrail } from '../../common/ProgressTrail';
+import { TrailStepConnector, TrailStepIcon } from '../../common/TrailStepper';
 
 export interface ProgressIndicatorProps {
   status: string;
@@ -81,7 +57,8 @@ export const ProgressIndicator: React.FC<ProgressIndicatorProps> = ({
   if (hide || ['cancelled', 'failed'].includes(status)) return null;
 
   const stepKeys = orderProgressSteps(fulfillmentMethod);
-  const progressMax = Math.max(stepKeys.length - 1, 1);
+  const isComplete = ['complete', 'delivered'].includes(status);
+  const currentKey = stepKeys[Math.min(activeStep, stepKeys.length - 1)] ?? stepKeys[0];
 
   return (
     <Card sx={{ mb: 3, overflow: 'visible' }}>
@@ -94,13 +71,13 @@ export const ProgressIndicator: React.FC<ProgressIndicatorProps> = ({
         </Box>
         <Stepper
           alternativeLabel
-          activeStep={activeStep}
-          connector={<ColorlibConnector />}
+          activeStep={isComplete ? stepKeys.length : activeStep}
+          connector={<TrailStepConnector />}
           sx={{ display: { xs: 'none', md: 'flex' } }}
         >
           {stepKeys.map((stepKey) => (
             <Step key={stepKey}>
-              <StepLabel>
+              <StepLabel StepIconComponent={TrailStepIcon}>
                 {t(`common.orderStatus.${stepKey}`, stepKey)}
               </StepLabel>
             </Step>
@@ -108,13 +85,17 @@ export const ProgressIndicator: React.FC<ProgressIndicatorProps> = ({
         </Stepper>
         <Box sx={{ display: { xs: 'block', md: 'none' } }}>
           <Typography variant="body2" color="text.secondary" gutterBottom>
-            {t('orders.progress', 'Progress')}:{' '}
-            {Math.round((activeStep / progressMax) * 100)}%
+            {t('orders.progressStepOf', 'Step {{current}} of {{total}}: {{status}}', {
+              current: Math.min(activeStep + 1, stepKeys.length),
+              total: stepKeys.length,
+              status: t(`common.orderStatus.${currentKey}`, currentKey),
+            })}
           </Typography>
-          <LinearProgress
-            variant="determinate"
-            value={(activeStep / progressMax) * 100}
-            sx={{ height: 8, borderRadius: 4 }}
+          <ProgressTrail
+            steps={stepKeys.length}
+            current={activeStep}
+            complete={isComplete}
+            label={t(`common.orderStatus.${currentKey}`, currentKey)}
           />
         </Box>
       </CardContent>

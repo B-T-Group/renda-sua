@@ -10,9 +10,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useStore } from '../../stores/RootStore';
 import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBottomPadding';
 import { useIsStripeRail } from '../../hooks/useIsStripeRail';
-import { usePermissions } from '../../hooks/usePermissions';
 import { useProfileMe } from '../../hooks/useProfileMe';
-import { useAdminDedicatedAgentsCapability } from '../../hooks/useAdminDedicatedAgentsCapability';
 import { useBusinessVerificationStatus } from '../../hooks/useBusinessVerificationStatus';
 import Logo from '../../components/Logo';
 import { PersonaQuickSwitch } from '../../components/persona/PersonaQuickSwitch';
@@ -27,14 +25,15 @@ import { LogoutAccountSheet } from '../../components/auth/LogoutAccountSheet';
 
 import { useLogoutAccountSheet } from '../../hooks/useLogoutAccountSheet';
 import { PERSONA_ACCENT } from '../../constants/personaTheme';
-import { PlatformPermissions } from '../../constants/platformPermissions';
+import { normalizeBusinessFocus } from '../../types/businessFocus';
+import { useClientFlags } from '../../contexts/ClientFlagsContext';
 import type { BusinessAppNavScreen } from '../../navigation/types';
 import { formatAppFooterLabel } from '../../utils/appVersion';
 import { agentDisplayName, agentInitial } from '../../utils/agentProfileDisplay';
 
 function BusinessMenuTabScreenBase() {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const { auth } = useStore();
   const tabScrollBottomPad = useMainTabContentBottomPadding(40);
   const { isStripeRail } = useIsStripeRail();
@@ -49,46 +48,13 @@ function BusinessMenuTabScreenBase() {
   const agreementSigned =
     verificationStatus?.contract?.complete === true ||
     verificationStatus?.steps?.agreement?.complete === true;
-  const { can, isSuperuser } = usePermissions(me);
   const navigation = useNavigation<{
     getParent: () => { navigate: (name: BusinessAppNavScreen) => void } | undefined;
   }>();
   const rootNav = navigation.getParent();
 
-  const canManageUsers =
-    isSuperuser ||
-    can(PlatformPermissions.MANAGE_CLIENTS) ||
-    can(PlatformPermissions.MANAGE_BUSINESSES) ||
-    can(PlatformPermissions.MANAGE_AGENTS);
-
-  const canSeeBusinessVerification =
-    isSuperuser || can(PlatformPermissions.MANAGE_BUSINESSES);
-
-  const canSeeModeration =
-    isSuperuser ||
-    can(PlatformPermissions.MODERATE_ITEMS) ||
-    can(PlatformPermissions.MODERATE_RENTALS);
-
-  const canBrowseCatalog =
-    isSuperuser || can(PlatformPermissions.CATALOG_CROSS_BUSINESS);
-
-  const canSeePerformance =
-    isSuperuser || can(PlatformPermissions.DASHBOARD_PLATFORM_STATS);
-
-  const canRechargeAccount =
-    isSuperuser || can(PlatformPermissions.RECHARGE_ACCOUNT);
-  const canSendBroadcasts =
-    isSuperuser || can(PlatformPermissions.OPS_USER_MESSAGES);
-  const canSeeWhatsAppInbox =
-    isSuperuser || can(PlatformPermissions.OPS_WHATSAPP_INBOX);
-  const canSeeOrderOps =
-    isSuperuser || can(PlatformPermissions.ORDERS_CROSS_BUSINESS);
-  const canSeeCredits =
-    isSuperuser || can(PlatformPermissions.OPS_CREDITS);
-
-  // platform.manage.agents AND /admin/dedicated-agents/capability enabled (flag on in scope).
-  const canManageAgents = isSuperuser || can(PlatformPermissions.MANAGE_AGENTS);
-  const { visible: canSeeDedicatedAgents } = useAdminDedicatedAgentsCapability(canManageAgents);
+  const { flags } = useClientFlags();
+  const focus = normalizeBusinessFocus(me?.business?.main_interest);
 
   const logoutSheet = useLogoutAccountSheet();
 
@@ -137,39 +103,53 @@ function BusinessMenuTabScreenBase() {
           <MenuLanguageSwitcher />
         </UserMenuSection>
 
-        <UserMenuSection title={t('menuTab.sections.catalog', 'Catalog')}>
-          {me?.business?.main_interest === 'rent_items' ? (
-            <UserMenuRow
-              icon="package-variant"
-              label={t('business.dashboard.itemsTitle', 'Items')}
-              subtitle={t(
-                'business.menu.saleItemsSubtitle',
-                'Add and manage products for sale'
-              )}
-              onPress={() => goTo('BusinessItemsList')}
-            />
-          ) : (
-            <UserMenuRow
-              icon="calendar-clock"
-              label={t('business.dashboard.rentalsTitle', 'Rentals')}
-              subtitle={t(
-                'business.menu.rentalsSubtitle',
-                'Add and manage rental items and listings'
-              )}
-              onPress={() => goTo('BusinessRentalsStudio')}
-            />
-          )}
-        </UserMenuSection>
-
-        <UserMenuSection title={t('menuTab.sections.operations', 'Operations')}>
-          <UserMenuRow
-            icon="hand-wave-outline"
-            label={t('productInterest.businessTitle', 'Product interest')}
-            subtitle={t(
-              'productInterest.businessMenuSubtitle',
-              'Leads from shoppers'
+        {/* Rent focus has no Orders tab; Both has everything in its tabs. */}
+        {focus !== 'both' ? (
+          <UserMenuSection title={t('menuTab.sections.catalog', 'Catalog')}>
+            {focus === 'rent_items' ? (
+              <>
+                <UserMenuRow
+                  icon="clipboard-text-outline"
+                  label={t('business.orders.title', 'Orders')}
+                  subtitle={t('business.menu.ordersSubtitle', 'View and fulfill customer orders')}
+                  onPress={() => goTo('BusinessOrdersList')}
+                />
+                <UserMenuRow
+                  icon="package-variant"
+                  label={t('business.dashboard.itemsTitle', 'Items')}
+                  subtitle={t(
+                    'business.menu.saleItemsSubtitle',
+                    'Add and manage products for sale'
+                  )}
+                  onPress={() => goTo('BusinessItemsList')}
+                />
+              </>
+            ) : (
+              <UserMenuRow
+                icon="calendar-clock"
+                label={t('business.dashboard.rentalsTitle', 'Rentals')}
+                subtitle={t(
+                  'business.menu.rentalsSubtitle',
+                  'Add and manage rental items and listings'
+                )}
+                onPress={() => goTo('BusinessRentalsStudio')}
+              />
             )}
-            onPress={() => goTo('BusinessProductInterest')}
+          </UserMenuSection>
+        ) : null}
+
+        <UserMenuSection title={t('business.menu.myStore', 'My store')}>
+          <UserMenuRow
+            icon="clipboard-check-outline"
+            label={t('business.todo.title', 'To-do')}
+            subtitle={t('business.menu.todoSubtitle', 'Setup, store readiness, and what needs you')}
+            onPress={() => goTo('BusinessTodo')}
+          />
+          <UserMenuRow
+            icon="map-marker-outline"
+            label={t('business.menu.locations', 'Locations')}
+            subtitle={t('business.menu.locationsSubtitle', 'Addresses, hours, and pickup')}
+            onPress={() => goTo('BusinessLocationsList')}
           />
           <UserMenuRow
             icon="account-multiple-outline"
@@ -179,6 +159,38 @@ function BusinessMenuTabScreenBase() {
               'Invite people to manage orders at a location'
             )}
             onPress={() => goTo('BusinessTeam')}
+          />
+          <UserMenuRow
+            icon="hand-wave-outline"
+            label={t('productInterest.businessTitle', 'Product interest')}
+            subtitle={t(
+              'productInterest.businessMenuSubtitle',
+              'Leads from shoppers'
+            )}
+            onPress={() => goTo('BusinessProductInterest')}
+          />
+        </UserMenuSection>
+
+        <UserMenuSection title={t('business.menu.grow', 'Grow')}>
+          <UserMenuRow
+            icon="chart-line"
+            label={t('business.menu.insights', 'Insights')}
+            subtitle={t('business.menu.insightsSubtitle', 'Views, visitors, and store reach')}
+            onPress={() => goTo('BusinessInsights')}
+          />
+          {flags.reels_enabled ? (
+            <UserMenuRow
+              icon="play-box-multiple-outline"
+              label={t('business.tabs.reels', 'Reels')}
+              subtitle={t('business.menu.reelsSubtitle', 'Watch the reels feed')}
+              onPress={() => goTo('BusinessReelsFeed')}
+            />
+          ) : null}
+          <UserMenuRow
+            icon="playlist-play"
+            label={t('business.reels.myReels', 'My reels')}
+            subtitle={t('business.menu.myReelsSubtitle', 'Your reels and how they perform')}
+            onPress={() => goTo('BusinessMyReels')}
           />
         </UserMenuSection>
 
@@ -325,149 +337,6 @@ function BusinessMenuTabScreenBase() {
           />
         </UserMenuSection>
 
-        {(canManageUsers ||
-          canSeeBusinessVerification ||
-          canSeeModeration ||
-          canBrowseCatalog ||
-          canSeePerformance ||
-          canRechargeAccount ||
-          canSendBroadcasts ||
-          canSeeWhatsAppInbox ||
-          canSeeOrderOps ||
-          canSeeCredits ||
-          canSeeDedicatedAgents) ? (
-          <UserMenuSection title={t('menuTab.sections.admin', 'Admin')}>
-            {canSeeOrderOps ? (
-              <UserMenuRow
-                icon="clipboard-alert-outline"
-                label={t('admin.orders.title', 'Order operations')}
-                subtitle={t(
-                  'admin.orders.menuSubtitle',
-                  'Intervene on at-risk orders across businesses'
-                )}
-                onPress={() => goTo('AdminOrders')}
-              />
-            ) : null}
-            {canSeeCredits ? (
-              <UserMenuRow
-                icon="trophy-outline"
-                label={t('admin.credits.pageTitle', 'Ops follow-ups')}
-                subtitle={t(
-                  'admin.credits.menuSubtitle',
-                  'Escalations, call-backs, and follow-up progress'
-                )}
-                onPress={() => goTo('AdminCredits')}
-              />
-            ) : null}
-            {canManageUsers ? (
-              <UserMenuRow
-                icon="account-group-outline"
-                label={t('admin.users.title', 'Manage users')}
-                subtitle={t('admin.users.menuSubtitle', 'Clients, businesses, agents')}
-                onPress={() => goTo('AdminUsers')}
-              />
-            ) : null}
-            {canSeeDedicatedAgents ? (
-              <UserMenuRow
-                icon="store-clock-outline"
-                label={t('admin.dedicatedAgents.title', 'Dedicated agents')}
-                subtitle={t(
-                  'admin.dedicatedAgents.menuSubtitle',
-                  'Assign agents to store pickup slots'
-                )}
-                onPress={() => goTo('AdminDedicatedAgents')}
-              />
-            ) : null}
-            {canSendBroadcasts ? (
-              <UserMenuRow
-                icon="bullhorn-outline"
-                label={t('admin.broadcasts.title', 'Global messaging')}
-                subtitle={t(
-                  'admin.broadcasts.menuSubtitle',
-                  'Send targeted notifications to users'
-                )}
-                onPress={() => goTo('AdminBroadcasts')}
-              />
-            ) : null}
-            {canSeeWhatsAppInbox ? (
-              <UserMenuRow
-                icon="whatsapp"
-                label={t('admin.whatsappInbox.title', 'WhatsApp inbox')}
-                subtitle={t(
-                  'admin.whatsappInbox.menuSubtitle',
-                  'Reply to customer support chats'
-                )}
-                onPress={() => goTo('AdminWhatsAppInbox')}
-              />
-            ) : null}
-            {canSeeBusinessVerification ? (
-              <UserMenuRow
-                icon="store-check-outline"
-                label={t('admin.businesses.dashboardTitle', 'Business verification')}
-                subtitle={t('admin.businesses.subtitle', 'Review merchant contracts and ID')}
-                onPress={() => goTo('AdminBusinessesList')}
-              />
-            ) : null}
-            {canSeeModeration ? (
-              <UserMenuRow
-                icon="shield-search"
-                label={t('admin.items.moderation.dashboardTitle', 'Item moderation')}
-                subtitle={t('admin.items.moderation.dashboardDescription', 'Approve or reject sale items')}
-                onPress={() => goTo('AdminItemModeration')}
-              />
-            ) : null}
-            {canSeeModeration ? (
-              <UserMenuRow
-                icon="movie-open-outline"
-                label={t('admin.reels.moderation.dashboardTitle', 'Reel moderation')}
-                subtitle={t(
-                  'admin.reels.moderation.dashboardDescription',
-                  'Watch and approve or reject reels'
-                )}
-                onPress={() => goTo('AdminReelModeration')}
-              />
-            ) : null}
-            {canSeeModeration ? (
-              <UserMenuRow
-                icon="robot-outline"
-                label={t('admin.reels.aiReviews.dashboardTitle', 'Reel AI audit')}
-                subtitle={t(
-                  'admin.reels.aiReviews.dashboardDescription',
-                  'Review AI decisions on reels'
-                )}
-                onPress={() => goTo('AdminReelAiReviews')}
-              />
-            ) : null}
-            {canBrowseCatalog ? (
-              <UserMenuRow
-                icon="package-variant-closed"
-                label={t('admin.itemsBrowser.dashboardTitle', 'All items')}
-                subtitle={t(
-                  'admin.itemsBrowser.menuSubtitle',
-                  'Search, edit, and clean up sale items'
-                )}
-                onPress={() => goTo('AdminItemsBrowser')}
-              />
-            ) : null}
-            {canSeePerformance ? (
-              <UserMenuRow
-                icon="chart-line"
-                label={t('admin.performance.title', 'Platform performance')}
-                subtitle={t('admin.performance.subtitle', 'Enrollment and catalog growth')}
-                onPress={() => goTo('AdminPerformance')}
-              />
-            ) : null}
-            {canRechargeAccount ? (
-              <UserMenuRow
-                icon="bank-plus"
-                label={t('admin.accountRecharge.screenTitle', 'HQ Account Recharge')}
-                subtitle={t('admin.accountRecharge.subtitle', 'Collect from a mobile number to top up the HQ account')}
-                onPress={() => goTo('AccountRecharge')}
-              />
-            ) : null}
-          </UserMenuSection>
-        ) : null}
-
         {/* Logout */}
         <Pressable
           onPress={() => logoutSheet.open()}
@@ -476,7 +345,7 @@ function BusinessMenuTabScreenBase() {
             {
               backgroundColor: colors.error.main + '0e',
               borderColor: colors.error.main + '40',
-              borderRadius: borderRadius.card,
+              ...swiftRadius.card,
               marginBottom: spacing.xl,
               opacity: pressed ? 0.85 : 1,
             },

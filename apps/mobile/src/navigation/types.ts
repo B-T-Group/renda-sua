@@ -9,12 +9,15 @@ export type EnrollPersonaParams = { targetPersona: PersonaSlug };
 export type EnrollStackParamList = {
   EnrollPersonaExplain: EnrollPersonaParams;
   EnrollPersonaSetup: EnrollPersonaParams;
+  EnrollPersonaRoleIntro: EnrollPersonaParams;
   EnrollPersonaSuccess: EnrollPersonaParams;
 };
 
 export type SignupParams = {
   /** Preselect a persona from FTUE / hero / nudge CTAs. */
   preselectedPersona?: 'client' | 'agent' | 'business';
+  /** With the business persona: start with "renting out items" as the main interest. */
+  preselectedMainInterest?: 'sell_items' | 'rent_items';
   /** Attribution source for analytics. */
   source?: 'onboarding' | 'hero' | 'nudge' | 'organic';
 };
@@ -322,6 +325,7 @@ export type ClientRootStackParamList = {
   NotificationPermission: undefined;
   EnrollPersonaExplain: EnrollPersonaParams;
   EnrollPersonaSetup: EnrollPersonaParams;
+  EnrollPersonaRoleIntro: EnrollPersonaParams;
   EnrollPersonaSuccess: EnrollPersonaParams;
 };
 
@@ -329,16 +333,23 @@ export type ClientAppNavScreen = keyof ClientRootStackParamList | keyof ClientMa
 
 export type BusinessMainTabParamList = {
   BusinessDashboard: undefined;
-  BusinessOrders: { cashReconciliation?: boolean } | undefined;
+  BusinessOrders:
+    | { cashReconciliation?: boolean; locationId?: string; locationName?: string }
+    | undefined;
   BusinessCatalog:
     | {
         locationId?: string;
         moderationStatus?: 'rejected' | 'proposal_pending';
-        /** Rentals studio tab when main_interest is rentals. */
+        /** Rentals studio tab when the catalog shows rentals. */
         tab?: 'catalog' | 'requests' | 'schedule';
+        /** Both focus: which side of the Items | Rentals switch to show. */
+        segment?: 'items' | 'rentals';
       }
     | undefined;
-  BusinessReels: undefined;
+  /** Rent focus: rental requests (and the hand-over schedule). */
+  BusinessRequests: { tab?: 'requests' | 'schedule' } | undefined;
+  /** Locations with per-location stats; opens the detail when there is one. */
+  BusinessLocations: undefined;
   BusinessMenu: undefined;
 };
 
@@ -350,6 +361,12 @@ export type BusinessPickupPaymentAwaitingParams = {
 };
 
 export type BusinessRootStackParamList = {
+  /** Home → attention "See all", Menu → My store → Store readiness. */
+  BusinessTodo: undefined;
+  /** Home → Admin (admins only). */
+  BusinessAdminHub: undefined;
+  /** Menu → Grow → Reels (reels_enabled); was the Reels tab. */
+  BusinessReelsFeed: undefined;
   BusinessMainTabs: NavigatorScreenParams<BusinessMainTabParamList> | undefined;
   NotificationsCenter: undefined;
   BusinessOrdersList:
@@ -368,6 +385,7 @@ export type BusinessRootStackParamList = {
   BusinessLocationsList:
     | { transferRequestId?: string; hoursUpdated?: boolean }
     | undefined;
+  BusinessLocationDetail: { locationId: string };
   BusinessTeam: undefined;
   BusinessLocationForm: { locationId?: string };
   BusinessLocationHours: { locationId: string };
@@ -378,9 +396,11 @@ export type BusinessRootStackParamList = {
     | { locationId?: string; moderationStatus?: 'rejected' | 'proposal_pending' }
     | undefined;
   BusinessAddItemFromImage: { locationId?: string; returnToDashboard?: boolean } | undefined;
-  BusinessItemDetail: { itemId: string };
-  BusinessItemForm: { itemId: string };
-  BusinessItemFulfillment: { itemId: string };
+  BusinessItemDetail: { itemId: string; savedMessage?: string };
+  BusinessItemEditor: {
+    itemId: string;
+    section: 'photos' | 'basics' | 'price' | 'stock' | 'delivery';
+  };
   BusinessItemAiProposal: { itemId: string };
   BusinessAiImageCleanupReview: { jobId: string };
   BusinessStockAvailabilityConfirm: { messageId: string };
@@ -471,6 +491,7 @@ export type BusinessRootStackParamList = {
   NotificationPermission: undefined;
   EnrollPersonaExplain: EnrollPersonaParams;
   EnrollPersonaSetup: EnrollPersonaParams;
+  EnrollPersonaRoleIntro: EnrollPersonaParams;
   EnrollPersonaSuccess: EnrollPersonaParams;
 };
 

@@ -1,6 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { observer } from 'mobx-react-lite';
+import { StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -10,7 +9,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { NavigatorScreenParams, StackActions } from '@react-navigation/native';
 import { useTheme } from '../contexts/ThemeContext';
 import { useStore } from '../stores/RootStore';
-import { PersonaQuickSwitch } from '../components/persona/PersonaQuickSwitch';
+import { AgentEntryLock } from './AgentEntryLock';
 
 import HomeScreen from '../screens/agent/HomeScreen';
 import OpenOrdersScreen from '../screens/agent/OpenOrdersScreen';
@@ -60,8 +59,10 @@ import StoreDetailScreen from '../screens/shared/StoreDetailScreen';
 import { EnrollPersonaExplainScreen } from '../screens/shared/enroll/EnrollPersonaExplainScreen';
 import { EnrollPersonaSetupScreen } from '../screens/shared/enroll/EnrollPersonaSetupScreen';
 import { EnrollPersonaSuccessScreen } from '../screens/shared/enroll/EnrollPersonaSuccessScreen';
+import { EnrollPersonaRoleIntroScreen } from '../screens/shared/enroll/EnrollPersonaRoleIntroScreen';
 import { AgentStatusBar } from '../components/agent/AgentStatusBar';
 import { PersistentActiveDeliveryHeader } from '../components/agent/PersistentActiveDeliveryHeader';
+import { useAgentEarnFlowCovering } from '../utils/agentEarnFlowChrome';
 import { AgentHomeFocusProvider } from '../contexts/AgentHomeFocusContext';
 import ClaimAwaitingPaymentScreen from '../screens/agent/ClaimAwaitingPaymentScreen';
 import type { CashAdvanceDrawSuccessParams, ClaimAwaitingPaymentParams, EnrollPersonaParams } from './types';
@@ -76,6 +77,9 @@ import { useAppIconBadge } from '../hooks/useAppIconBadge';
 import useCheckNotificationPermissionOnStart from '../hooks/useCheckNotificationPermissionOnStart';
 
 import { useAgentEntryGate } from '../hooks/useAgentContractStatus';
+import { useAgentFocus } from '../hooks/useAgentFocus';
+import { useAgentActiveDelivery } from '../contexts/AgentActiveDeliveryContext';
+import { showsBusinessesTab, showsDeliveryTabs } from '../utils/agentHomeMode';
 import type { OrdersStackParamList } from '../screens/shared/orderDetail/types';
 const OrdersStack = createNativeStackNavigator<OrdersStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -86,6 +90,7 @@ export type MainTabParamList = {
   Dashboard: undefined;
   OpenOrders: undefined;
   Orders: NavigatorScreenParams<OrdersStackParamList> | undefined;
+  Businesses: undefined;
   Pay: PayTabParams | undefined;
   Menu: undefined;
 };
@@ -131,6 +136,7 @@ export type AgentRootStackParamList = {
   StoreDetail: { businessId: string; previewMode?: boolean; foodOnly?: boolean };
   EnrollPersonaExplain: EnrollPersonaParams;
   EnrollPersonaSetup: EnrollPersonaParams;
+  EnrollPersonaRoleIntro: EnrollPersonaParams;
   EnrollPersonaSuccess: EnrollPersonaParams;
 };
 
@@ -162,6 +168,24 @@ function OrdersStackScreen() {
   );
 }
 
+/** Prospecting-only agents get their referred businesses as a bottom tab. */
+function BusinessesTabScreen(props: any) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: colors.pageBackground }}>
+      <Text variant="titleLarge" style={{ fontWeight: '700', paddingHorizontal: 16, paddingVertical: 8 }}>
+        {t('nav.tabs.businesses', 'Businesses')}
+      </Text>
+      <AgentBusinessesHubScreen
+        {...props}
+        route={{ ...props.route, params: { tab: 'referred' } }}
+      />
+    </View>
+  );
+}
+
 function MainTabsScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -170,6 +194,10 @@ function MainTabsScreen() {
   const { totalCount: attentionBadgeCount, appIconBadgeCount } = usePersonaAttentionBadge('agent');
   useAppIconBadge(appIconBadgeCount);
   useCheckNotificationPermissionOnStart();
+  const { focus } = useAgentFocus(true);
+  const { activeOrders } = useAgentActiveDelivery();
+  const deliveryTabs = showsDeliveryTabs(focus, activeOrders.length);
+  const businessesTab = showsBusinessesTab(focus);
 
   return (
     <Tab.Navigator
@@ -196,6 +224,7 @@ function MainTabsScreen() {
           ),
         }}
       />
+      {deliveryTabs && focus !== 'commercial' ? (
       <Tab.Screen
         name="OpenOrders"
         component={OpenOrdersScreen}
@@ -209,6 +238,8 @@ function MainTabsScreen() {
           ),
         }}
       />
+      ) : null}
+      {deliveryTabs ? (
       <Tab.Screen
         name="Orders"
         component={OrdersStackScreen}
@@ -243,6 +274,26 @@ function MainTabsScreen() {
           ),
         }}
       />
+      ) : null}
+      {businessesTab ? (
+        <Tab.Screen
+          name="Businesses"
+          component={BusinessesTabScreen}
+          options={{
+            tabBarLabel: t('nav.tabs.businesses', 'Businesses'),
+            tabBarAccessibilityLabel: t('nav.tabs.businesses', 'Businesses'),
+            tabBarIcon: ({ color, focused }) => (
+              <TabBarIconContent focused={focused} label={t('nav.tabs.businesses', 'Businesses')}>
+                <MaterialCommunityIcons
+                  name={focused ? 'storefront' : 'storefront-outline'}
+                  size={24}
+                  color={color}
+                />
+              </TabBarIconContent>
+            ),
+          }}
+        />
+      ) : null}
       <Tab.Screen
         name="Pay"
         component={AgentPayScreen}
@@ -297,16 +348,19 @@ function AgentNavigatorChrome() {
   const { colors, typography } = useTheme();
   const insets = useSafeAreaInsets();
   const store = useStore();
+  const earnFlowCovering = useAgentEarnFlowCovering();
   return (
     <AgentHomeFocusProvider>
       <View
         style={[styles.flex, { backgroundColor: colors.pageBackground }]}
         onTouchStart={onAgentRootTouch}
       >
+      {earnFlowCovering ? null : (
       <View style={{ paddingTop: insets.top }}>
         <AgentStatusBar />
         <PersistentActiveDeliveryHeader />
       </View>
+      )}
       <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0 }}>
         <RootStack.Navigator
           screenOptions={{
@@ -431,6 +485,11 @@ function AgentNavigatorChrome() {
             options={{ title: t('enrollPersona.setup.navTitle', 'Setup') }}
           />
           <RootStack.Screen
+            name="EnrollPersonaRoleIntro"
+            component={EnrollPersonaRoleIntroScreen}
+            options={{ headerShown: false, gestureEnabled: false }}
+          />
+          <RootStack.Screen
             name="EnrollPersonaSuccess"
             component={EnrollPersonaSuccessScreen}
             options={{ headerShown: false, gestureEnabled: false }}
@@ -505,75 +564,4 @@ const onAgentRootTouch = () => markLauncherInteraction();
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  center: { alignItems: 'center', justifyContent: 'center' },
-  switchFooter: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    gap: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
 });
-
-const LockStack = createNativeStackNavigator();
-
-const AgentEntryLock = observer(function AgentEntryLock({
-  phase,
-  onEntered,
-}: {
-  phase: 'loading' | 'locked';
-  onEntered: () => void;
-}) {
-  const { t } = useTranslation();
-  const { colors, typography } = useTheme();
-  if (phase === 'loading') {
-    return (
-      <View style={[styles.flex, styles.center, { backgroundColor: colors.pageBackground }]}>
-        <ActivityIndicator color={colors.primary.main} />
-      </View>
-    );
-  }
-  return (
-    <View style={[styles.flex, { backgroundColor: colors.pageBackground }]}>
-      <LockStack.Navigator
-        screenOptions={{
-          headerStyle: { backgroundColor: colors.pageBackground },
-          headerTintColor: colors.text.primary,
-          headerTitleStyle: typography.h6,
-          headerShadowVisible: false,
-        }}
-      >
-        <LockStack.Screen
-          name="AgentAgreement"
-          options={{ title: t('agentContract.title', 'Sign your agent agreement') }}
-        >
-          {() => <AgentAgreementScreen onEntered={onEntered} />}
-        </LockStack.Screen>
-        <LockStack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profil' }} />
-      </LockStack.Navigator>
-      <LockPersonaFooter />
-    </View>
-  );
-});
-
-function LockPersonaFooter() {
-  const { t } = useTranslation();
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  return (
-    <View
-      style={[
-        styles.switchFooter,
-        {
-          backgroundColor: colors.pageBackground,
-          borderTopColor: colors.divider,
-          paddingBottom: insets.bottom + 8,
-        },
-      ]}
-    >
-      <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
-        {t('agentContract.switchHint', 'Shop or run your business while you sign.')}
-      </Text>
-      <PersonaQuickSwitch switchesOnly />
-    </View>
-  );
-}

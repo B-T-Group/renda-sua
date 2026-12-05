@@ -8,9 +8,11 @@ import { merchantCanAcceptOrders } from '../../utils/merchantLifecycle';
 
 type Props = MerchantLifecycleFields & {
   style?: StyleProp<ViewStyle>;
+  /** On the blue hero: a solid white pill so the status stays readable. */
+  onDark?: boolean;
 };
 
-export function MerchantStatusChip({ style, ...fields }: Props) {
+export function MerchantStatusChip({ style, onDark = false, ...fields }: Props) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const lifecycleStatus = fields.lifecycle_status;
@@ -20,7 +22,7 @@ export function MerchantStatusChip({ style, ...fields }: Props) {
     return (
       <StatusPill
         label={t('business.lifecycle.suspended', 'Suspended')}
-        backgroundColor={colors.error.light + '30'}
+        backgroundColor={onDark ? colors.surface : colors.error.light + '30'}
         textColor={colors.error.dark}
         icon="pause-circle-outline"
         compact
@@ -33,7 +35,7 @@ export function MerchantStatusChip({ style, ...fields }: Props) {
     return (
       <StatusPill
         label={t('business.lifecycle.active', 'Active')}
-        backgroundColor={colors.success.light + '30'}
+        backgroundColor={onDark ? colors.surface : colors.success.light + '30'}
         textColor={colors.success.dark}
         icon="check-circle"
         compact
@@ -45,7 +47,7 @@ export function MerchantStatusChip({ style, ...fields }: Props) {
   return (
     <StatusPill
       label={t('business.lifecycle.onboarding', 'Onboarding')}
-      backgroundColor={colors.pageBackground}
+      backgroundColor={onDark ? colors.surface : colors.pageBackground}
       textColor={colors.text.secondary}
       icon="file-document-outline"
       compact

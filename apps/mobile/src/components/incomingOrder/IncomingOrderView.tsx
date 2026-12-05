@@ -12,6 +12,7 @@ import { OrderJourneyReceivedVector } from '../illustrations/OrderJourneyIllustr
 import { IncomingOrderDeliveryCard } from './IncomingOrderDeliveryCard';
 import { IncomingOrderItemsList } from './IncomingOrderItemsList';
 import { IncomingOrderActions } from './IncomingOrderActions';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 interface Props {
   uiState: IncomingOrderUiState;
@@ -80,6 +81,7 @@ function TimerPill({ secondsLeft }: { secondsLeft: number }) {
 }
 
 function formatAmount(amount: number, currency: string): string {
+  if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
   return new Intl.NumberFormat(undefined, {
     style: 'currency',
     currency,

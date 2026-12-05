@@ -122,15 +122,20 @@ export const ReviewStep: React.FC = () => {
               {reviewRow(
                 t('signupPage.review.business', 'Business'),
                 `${values.business?.name || ''} (${
-                  values.business?.mainInterest === 'rent_items'
+                  values.business?.mainInterest === 'both'
                     ? t(
-                        'completeProfile.mainInterest.rentItems',
-                        'Renting out items'
+                        'completeProfile.mainInterest.both',
+                        'Both selling and renting'
                       )
-                    : t(
-                        'completeProfile.mainInterest.sellItems',
-                        'Selling products'
-                      )
+                    : values.business?.mainInterest === 'rent_items'
+                      ? t(
+                          'completeProfile.mainInterest.rentItems',
+                          'Renting out items'
+                        )
+                      : t(
+                          'completeProfile.mainInterest.sellItems',
+                          'Selling products'
+                        )
                 })`
               )}
               {trimmedReferral.length === 6 &&

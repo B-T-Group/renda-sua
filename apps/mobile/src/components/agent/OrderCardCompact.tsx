@@ -72,7 +72,7 @@ export function OrderCardCompact({
   dedicatedLocationIds,
 }: OrderCardCompactProps) {
   const { t, i18n } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const vmCtx = useOrderViewModelContext();
   const vm = useMemo(
     () => buildDeliveryOrderViewModel(order, vmCtx),
@@ -114,7 +114,7 @@ export function OrderCardCompact({
         shadows.sm,
         {
           backgroundColor: colors.surface,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           borderColor: colors.divider,
           marginHorizontal: spacing.md,
           marginBottom: spacing.md,
@@ -246,7 +246,7 @@ export function OrderCardActive({
   isBusy = false,
 }: OrderCardActiveProps) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const vmCtx = useOrderViewModelContext();
   const vm = useMemo(
     () => buildDeliveryOrderViewModel(order, vmCtx),

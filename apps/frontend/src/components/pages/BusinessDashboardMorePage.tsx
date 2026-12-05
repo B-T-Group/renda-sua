@@ -1,9 +1,13 @@
+import { Box, Container } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import BusinessDashboardHubPage from '../business/BusinessDashboardHubPage';
+import BusinessReferralCodeCard from '../business/BusinessReferralCodeCard';
+import ReferralPayoutSnapshot from '../common/ReferralPayoutSnapshot';
 import { useBusinessDashboardModules } from '../../hooks/useBusinessDashboardModules';
 import { useDashboardAggregates } from '../../hooks/useDashboardAggregates';
+import { usePendingFailedPickupsCount } from '../../hooks/usePendingFailedPickupsCount';
 
 const BusinessDashboardMorePage: React.FC = () => {
   const { t } = useTranslation();
@@ -18,13 +22,24 @@ const BusinessDashboardMorePage: React.FC = () => {
     profile?.business?.main_interest ?? 'sell_items';
   const isRentalFocused = mainInterest === 'rent_items';
 
+  const { count: pendingFailedPickupsCount } = usePendingFailedPickupsCount();
   const {
     morePageOrderModules,
     rentalModules,
     insightModules,
-  } = useBusinessDashboardModules({ aggregates, isRentalFocused });
+    catalogMenuHubModule,
+  } = useBusinessDashboardModules({
+    aggregates,
+    isRentalFocused,
+    pendingFailedPickupsCount,
+  });
 
   const sections = [
+    {
+      title: t('business.dashboard.sections.catalog', 'Catalog & locations'),
+      subtitle: t('business.dashboard.moreCatalogHint', 'Image libraries and bulk media tools.'),
+      modules: [catalogMenuHubModule],
+    },
     {
       title: t(
         'business.dashboard.sections.ordersAndDelivery',
@@ -58,6 +73,7 @@ const BusinessDashboardMorePage: React.FC = () => {
   ];
 
   return (
+    <>
     <BusinessDashboardHubPage
       seoTitleKey="business.dashboard.morePageSeoTitle"
       seoTitleDefault="More business tools"
@@ -72,6 +88,16 @@ const BusinessDashboardMorePage: React.FC = () => {
       isLoading={loading}
       error={aggregatesError}
     />
+    {/* Money and referrals used to sit on the To-do page; they live with the other tools now. */}
+    <Container maxWidth="lg" sx={{ mb: 4 }}>
+      <Box sx={{ mb: 2 }} data-testid="more-wallet">
+        <ReferralPayoutSnapshot source="business" walletPath="/business/accounts" />
+      </Box>
+      <Box sx={{ mb: 2 }} data-testid="more-referral">
+        <BusinessReferralCodeCard />
+      </Box>
+    </Container>
+    </>
   );
 };
 

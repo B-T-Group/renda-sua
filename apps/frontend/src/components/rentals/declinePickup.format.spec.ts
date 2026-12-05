@@ -4,7 +4,7 @@ describe('decline display format', () => {
   it('uses the shared CAD and FCFA formatters', () => {
     expect(declineAmount(65, 'CAD', 'en')).toBe('$65.00');
     expect(declineAmount(65, 'CAD', 'fr')).toBe('65,00\u00a0$');
-    expect(declineAmount(45000, 'XAF', 'en')).toBe('45\u00a0000\u00a0FCFA');
+    expect(declineAmount(45000, 'XAF', 'en')).toBe('45,000\u00a0FCFA');
     expect(declineAmount(45000, 'XAF', 'fr')).toBe('45\u00a0000\u00a0FCFA');
     expect(declineAmount(65, 'CAD', 'en')).not.toMatch(/CA\$|CAD/);
   });

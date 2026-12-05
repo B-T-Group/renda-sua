@@ -22,12 +22,14 @@ import CancellationReasonModal from '../dialogs/CancellationReasonModal';
 import CookedFoodConfirmOrderModal from '../business/food/CookedFoodConfirmOrderModal';
 import { MobilePaymentPhoneVerifyModal } from '../dialogs/MobilePaymentPhoneVerifyModal';
 import { FoodServiceStyleLabel } from '../orders/FoodServiceStyleLabel';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 type WakeLockSentinelLike = {
   release: () => Promise<void>;
 };
 
 function formatCurrency(amount = 0, currency = 'XAF'): string {
+  if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
   return new Intl.NumberFormat(undefined, {
     style: 'currency',
     currency,

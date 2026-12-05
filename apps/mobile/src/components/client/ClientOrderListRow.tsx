@@ -48,7 +48,7 @@ function ClientOrderListRowInner({
   onRatePress,
 }: ClientOrderListRowProps) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius, shadows } = useTheme();
+  const { colors, spacing, borderRadius, shadows, swiftRadius } = useTheme();
   const vmCtx = useOrderViewModelContext();
   const vm = useMemo(
     () => buildClientOrderViewModel(order, vmCtx),
@@ -80,7 +80,7 @@ function ClientOrderListRowInner({
           styles.card,
           shadows.sm,
           {
-            borderRadius: borderRadius.card,
+            ...swiftRadius.card,
             backgroundColor: colors.surface,
           },
         ]}

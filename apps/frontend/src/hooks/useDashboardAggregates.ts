@@ -41,7 +41,20 @@ export interface DashboardAggregates {
   conditionDeclines90d?: number | null;
   pickupsReached90d?: number | null;
   tipsRemindersEnabled?: boolean;
+  /** Rental share of pendingItemCount / rejectedItemCount (those totals include rentals). */
+  pendingRentalCount?: number;
+  rejectedRentalCount?: number;
+  /** Today in the owner's timezone; sale orders only (rentals excluded). */
+  salesToday?: number;
+  ordersToday?: number;
+  rentalHandoversToday?: number;
+  rentalReturnsToday?: number;
+  approvedReelCount?: number;
+  reelCount?: number;
+  reelViewCount?: number;
+  reelLikeCount?: number;
 }
+
 
 export function useDashboardAggregates(businessId: string | undefined) {
   const apiClient = useApiClient();

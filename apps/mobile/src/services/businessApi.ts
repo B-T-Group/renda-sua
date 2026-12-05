@@ -4,6 +4,7 @@
 
 import { api } from './apiClient';
 import type { DashboardAggregatesResponse } from '../types/business/dashboard';
+import type { LocationAggregatesResponse } from '../types/business/locationAggregates';
 import type { ActionsNeededDto } from '../types/actions';
 import type {
   BusinessOrder,
@@ -86,6 +87,10 @@ export const businessApi = {
     getAggregates: (): Promise<DashboardAggregatesResponse> =>
       api.get<DashboardAggregatesResponse>('/dashboard/aggregates'),
 
+    /** One stats row per business location (Locations tab). */
+    getLocationAggregates: (): Promise<LocationAggregatesResponse> =>
+      api.get<LocationAggregatesResponse>('/dashboard/location-aggregates'),
+
     getActions: (): Promise<{ success: boolean; data: ActionsNeededDto }> =>
       api.get<{ success: boolean; data: ActionsNeededDto }>('/dashboard/actions'),
 
@@ -96,6 +101,20 @@ export const businessApi = {
         totalClientsWithCity: number;
       };
     }> => api.get('/dashboard/client-cities'),
+  },
+
+  focus: {
+    /** Save what the business does and stop asking on Home. */
+    update: (
+      mainInterest: 'sell_items' | 'rent_items' | 'both'
+    ): Promise<{
+      success: boolean;
+      business?: {
+        id: string;
+        main_interest: string;
+        main_interest_confirmed_at: string | null;
+      };
+    }> => api.patch('/businesses/me/focus', { main_interest: mainInterest }),
   },
 
   orders: {
@@ -648,6 +667,9 @@ export const businessApi = {
 
     deleteInventory: (inventoryId: string): Promise<{ success: boolean }> =>
       api.delete(`/business-items/inventory/${inventoryId}`),
+
+    removeInventoryGroup: (inventoryIds: string[]): Promise<{ success: boolean }> =>
+      api.post('/business-items/inventory/remove-group', { inventory_ids: inventoryIds }),
 
     updateInventory: (
       inventoryId: string,

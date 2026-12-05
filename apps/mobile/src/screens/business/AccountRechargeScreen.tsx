@@ -60,7 +60,7 @@ const AccountRechargeScreen: React.FC = () => {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { colors, spacing, borderRadius, shadows, typography } = useTheme();
+  const { colors, spacing, borderRadius, shadows, typography, swiftRadius } = useTheme();
 
   const {
     canAccess,
@@ -153,7 +153,7 @@ const AccountRechargeScreen: React.FC = () => {
             shadows.sm,
             {
               backgroundColor: colors.surface,
-              borderRadius: borderRadius.card,
+              ...swiftRadius.card,
               borderColor: colors.divider,
               padding: spacing.md,
               marginBottom: spacing.lg,
@@ -230,7 +230,7 @@ const AccountRechargeScreen: React.FC = () => {
               shadows.sm,
               {
                 backgroundColor: colors.surface,
-                borderRadius: borderRadius.card,
+                ...swiftRadius.card,
                 borderColor: colors.divider,
                 padding: spacing.md,
                 marginBottom: spacing.lg,
