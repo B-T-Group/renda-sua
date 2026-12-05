@@ -30,7 +30,7 @@ export interface MoneyProps {
 
 /**
  * The Rendasua price: Sora numerals, then a smaller FCFA. `12 000 FCFA`.
- * Same layout in English and French. Screen readers get the plain label.
+ * Same layout in English and French. The spans read as one plain label (`12 000 FCFA`).
  */
 export const Money: React.FC<MoneyProps> = ({
   amount,
@@ -61,8 +61,7 @@ export const Money: React.FC<MoneyProps> = ({
     <Box
       component="span"
       data-testid={testId}
-      aria-label={label}
-      title={label}
+      data-money-label={label}
       sx={[
         {
           color: strike ? 'text.secondary' : color ?? 'text.primary',
@@ -74,26 +73,26 @@ export const Money: React.FC<MoneyProps> = ({
       ]}
     >
       {around?.[0] ? (
-        <Box component="span" aria-hidden sx={{ fontSize: s.unit, fontWeight: 500 }}>
+        <Box component="span" sx={{ fontSize: s.unit, fontWeight: 500 }}>
           {around[0]}
         </Box>
       ) : null}
       {parts.unitFirst ? (
-        <Box component="span" aria-hidden sx={amountSx}>
+        <Box component="span" sx={amountSx}>
           {`${sign}${parts.unit}${parts.amount}`}
         </Box>
       ) : (
         <>
-          <Box component="span" aria-hidden sx={amountSx}>
+          <Box component="span" sx={amountSx}>
             {`${sign}${parts.amount}`}
           </Box>
-          <Box component="span" aria-hidden sx={unitSx}>
+          <Box component="span" sx={unitSx}>
             {`${NBSP}${parts.unit}`}
           </Box>
         </>
       )}
       {around?.[1] ? (
-        <Box component="span" aria-hidden sx={{ fontSize: s.unit, fontWeight: 500 }}>
+        <Box component="span" sx={{ fontSize: s.unit, fontWeight: 500 }}>
           {around[1]}
         </Box>
       ) : null}
