@@ -1,0 +1,17 @@
+---
+description: Load only what a screen needs, when it needs it; every query backed by an index
+globs:
+alwaysApply: true
+---
+
+# Data loading (all apps)
+
+Full standard: `docs/engineering/data-loading.md`. Apply it to every change and every review.
+
+- A screen fetches only what it renders. Lazy-load tabs, dialogs and below-the-fold content. A hidden section's hook gets `enabled=false`.
+- Filter and bound on the server (`filters`, `limit`). Never download a full history for a dashboard. Use `limit=1` for "has any?" checks and counts for badges.
+- Share data across screens through the dashboard cache (`utils/dashboardDataCache.ts` on web and mobile): one in-flight request per resource, paint from cache, skip the refetch while fresh, clear on logout.
+- No duplicate fetch on mount and first focus. No screen-level refresh of a hook that already refreshes itself.
+- No polling unless the user is waiting on a result. Stop when it resolves.
+- Backend: select only rendered fields, return counts not rows, run independent queries in parallel (one Hasura request with several root fields where possible), cap list sizes.
+- Database: every new filter/join/sort gets an index in the same PR (composite owner+status/created_at, or partial for hot subsets). Check `EXPLAIN` on DEV read-only. Avoid redundant indexes. Migrations via Hasura CLI with unique timestamps and `down.sql`.
