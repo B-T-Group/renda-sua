@@ -29,8 +29,8 @@ export interface MoneyProps {
 }
 
 /**
- * The Rendasua price: Sora numerals, then a smaller FCFA. `12 000 FCFA`.
- * Same layout in English and French. The spans read as one plain label (`12 000 FCFA`).
+ * The Rendasua price: Sora numerals, then a smaller FCFA: `12,000 FCFA` (EN), `12 000 FCFA` (FR).
+ * Same layout in English and French. The spans read as one plain label.
  */
 export const Money: React.FC<MoneyProps> = ({
   amount,

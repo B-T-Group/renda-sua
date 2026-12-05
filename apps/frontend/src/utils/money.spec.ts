@@ -3,28 +3,33 @@ import { MONEY_SLOT, formatMoney, moneyParts, splitMoneyTemplate } from './money
 const NB = '\u00A0';
 
 describe('formatMoney', () => {
-  it('puts FCFA after the amount in English and French', () => {
-    expect(formatMoney(12000, 'XAF', 'en')).toBe(`12${NB}000${NB}FCFA`);
+  it('puts FCFA after the amount: commas in English, spaces in French', () => {
+    expect(formatMoney(12000, 'XAF', 'en')).toBe(`12,000${NB}FCFA`);
     expect(formatMoney(12000, 'XAF', 'fr')).toBe(`12${NB}000${NB}FCFA`);
-    expect(formatMoney(1500, 'XOF', 'en')).toBe(`1${NB}500${NB}FCFA`);
-    expect(formatMoney(950, 'XAF')).toBe(`950${NB}FCFA`);
-    expect(formatMoney(1234567.6, 'XAF')).toBe(`1${NB}234${NB}568${NB}FCFA`);
+    expect(formatMoney(1500, 'XOF', 'en')).toBe(`1,500${NB}FCFA`);
+    expect(formatMoney(1500, 'XOF', 'fr')).toBe(`1${NB}500${NB}FCFA`);
+    expect(formatMoney(950, 'XAF', 'en')).toBe(`950${NB}FCFA`);
+    expect(formatMoney(1234567.6, 'XAF', 'fr')).toBe(`1${NB}234${NB}568${NB}FCFA`);
+    expect(formatMoney(1234567.6, 'XAF', 'en')).toBe(`1,234,568${NB}FCFA`);
   });
 
   it('defaults to FCFA and survives bad input', () => {
-    expect(formatMoney(null, null)).toBe(`0${NB}FCFA`);
-    expect(formatMoney('12 500', 'XAF')).toBe(`12${NB}500${NB}FCFA`);
-    expect(formatMoney(Number.NaN, 'XAF')).toBe(`0${NB}FCFA`);
-    expect(formatMoney(-2500, 'XAF')).toBe(`-2${NB}500${NB}FCFA`);
+    expect(formatMoney(null, null, 'fr')).toBe(`0${NB}FCFA`);
+    expect(formatMoney('12 500', 'XAF', 'fr')).toBe(`12${NB}500${NB}FCFA`);
+    expect(formatMoney(Number.NaN, 'XAF', 'fr')).toBe(`0${NB}FCFA`);
+    expect(formatMoney(-2500, 'XAF', 'fr')).toBe(`-2${NB}500${NB}FCFA`);
+    expect(formatMoney(-2500, 'XAF', 'en')).toBe(`-2,500${NB}FCFA`);
   });
 
   it('keeps the Stripe style for CAD', () => {
     expect(formatMoney(1250, 'CAD', 'en')).toBe('$1,250.00');
-    expect(formatMoney(1250, 'CAD', 'fr')).toBe(`1${NB}250,00${NB}$`);
+    expect(formatMoney(1250, 'CAD', 'fr')).toBe(`1${NB}250,00${NB}$CA`);
+    expect(formatMoney(1250, 'USD', 'fr')).toBe(`1${NB}250,00${NB}$`);
   });
 
   it('exposes parts for the styled component', () => {
-    expect(moneyParts(12000, 'XAF', 'en')).toMatchObject({ amount: `12${NB}000`, unit: 'FCFA', unitFirst: false });
+    expect(moneyParts(12000, 'XAF', 'en')).toMatchObject({ amount: '12,000', unit: 'FCFA', unitFirst: false });
+    expect(moneyParts(12000, 'XAF', 'fr')).toMatchObject({ amount: `12${NB}000`, unit: 'FCFA', unitFirst: false });
     expect(moneyParts(5, 'CAD', 'en')).toMatchObject({ amount: '5.00', unit: '$', unitFirst: true });
   });
 

@@ -1,8 +1,9 @@
 /**
  * One money style for the whole app.
- * FCFA (XAF, XOF): the amount first, digits grouped with a non-breaking space, then FCFA,
- * in English and French alike: `12 000 FCFA`. This matches the rental screens (#867).
- * CAD and USD keep the Stripe-screen style: `$25.00` in English, `25,00 $` in French.
+ * FCFA (XAF, XOF): the amount first, then FCFA. English groups with commas (`12,000 FCFA`),
+ * French with a non-breaking space (`12 000 FCFA`).
+ * CAD and USD keep the Stripe-screen style: `$25.00` in English; in French `25,00 $CA` for CAD
+ * and `25,00 $` for USD.
  * Any other code: `25.00 EUR`.
  */
 import i18n from 'i18next';
@@ -55,7 +56,7 @@ export function moneyParts(
   const fr = (locale || '').toLowerCase().startsWith('fr');
 
   if (isFcfaCurrency(currency)) {
-    const digits = group(String(Math.round(abs)), NBSP);
+    const digits = group(String(Math.round(abs)), fr ? NBSP : ',');
     return { amount: digits, unit: 'FCFA', unitFirst: false, negative, text: `${sign}${digits}${NBSP}FCFA` };
   }
 
@@ -64,7 +65,8 @@ export function moneyParts(
   if (code === 'CAD' || code === 'USD') {
     if (fr) {
       const digits = `${group(int, NBSP)},${dec}`;
-      return { amount: digits, unit: '$', unitFirst: false, negative, text: `${sign}${digits}${NBSP}$` };
+      const unit = code === 'CAD' ? '$CA' : '$';
+      return { amount: digits, unit, unitFirst: false, negative, text: `${sign}${digits}${NBSP}${unit}` };
     }
     const digits = `${group(int, ',')}.${dec}`;
     return { amount: digits, unit: '$', unitFirst: true, negative, text: `${sign}$${digits}` };

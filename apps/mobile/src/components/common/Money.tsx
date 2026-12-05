@@ -29,7 +29,7 @@ export type MoneyProps = {
 };
 
 /**
- * The Rendasua price: Sora numerals, then a smaller FCFA. `12 000 FCFA`.
+ * The Rendasua price: Sora numerals, then a smaller FCFA: `12,000 FCFA` (EN), `12 000 FCFA` (FR).
  * Same layout in English and French. Screen readers get the plain label.
  */
 export function Money({
