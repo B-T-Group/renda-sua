@@ -398,7 +398,9 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
             onClick={() => {
               const id = menu.variant.id;
               setMenu(null);
-              void setDefaultVariant(id).then(onReload);
+              void setDefaultVariant(id)
+                .then(onReload)
+                .catch(() => onMessage(t('common.error', 'Something went wrong'), 'error'));
             }}
           >
             <ListItemIcon>
