@@ -14,7 +14,7 @@ type Props = {
 /** First-load placeholder that matches the deliveries tab's list layout. */
 export function AgentDeliveriesTabSkeleton({ includeToday = false }: Props) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   return (
     <View testID="home-deliveries-loading">
       {includeToday ? (
@@ -24,7 +24,7 @@ export function AgentDeliveriesTabSkeleton({ includeToday = false }: Props) {
             {
               backgroundColor: colors.surface,
               borderColor: colors.divider,
-              borderRadius: borderRadius.card,
+              ...swiftRadius.card,
               marginHorizontal: spacing.md,
               marginBottom: spacing.sm,
               padding: spacing.md,

@@ -26,7 +26,7 @@ interface Props {
 
 export function BusinessModuleCard({ module: m, loading }: Props) {
   const { t } = useTranslation();
-  const { colors, typography, borderRadius } = useTheme();
+  const { colors, typography, borderRadius, swiftRadius} = useTheme();
   const accent = m.accentColor ?? PERSONA_ACCENT.business;
   const getStatusBackground = (status: string) => {
     if (status === 'pending') return colors.warning.light + '24';
@@ -48,7 +48,7 @@ export function BusinessModuleCard({ module: m, loading }: Props) {
         style={[
           styles.card,
           {
-            borderRadius: borderRadius.lg,
+            ...swiftRadius.card,
             borderLeftWidth: 4,
             borderLeftColor: accent,
             backgroundColor: colors.surface,

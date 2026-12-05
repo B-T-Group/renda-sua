@@ -34,7 +34,7 @@ export function ActivationChecklistCard({
   refreshing = false,
 }: Props) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius, shadows } = useTheme();
+  const { colors, spacing, borderRadius, shadows, swiftRadius} = useTheme();
   const doneCount = steps.filter((s) => s.done).length;
   const current = steps.find((s) => s.current && !s.done) ?? steps.find((s) => !s.done);
 
@@ -52,7 +52,7 @@ export function ActivationChecklistCard({
         {
           backgroundColor: colors.surface,
           borderColor: colors.primary.light,
-          borderRadius: borderRadius.lg,
+          ...swiftRadius.card,
           padding: spacing.md,
           marginBottom: spacing.md,
         },

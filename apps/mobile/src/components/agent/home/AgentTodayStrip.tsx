@@ -23,7 +23,7 @@ export function AgentTodayStrip({
   onPress,
 }: Props) {
   const { t, i18n } = useTranslation();
-  const { colors, borderRadius, spacing } = useTheme();
+  const { colors, borderRadius, spacing, swiftRadius } = useTheme();
   const loading = earned == null;
   const cell = (
     label: string,
@@ -68,7 +68,7 @@ export function AgentTodayStrip({
           opacity: pressed ? 0.85 : 1,
           backgroundColor: colors.surface,
           borderColor: colors.divider,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           marginBottom: spacing.sm,
         },
       ]}

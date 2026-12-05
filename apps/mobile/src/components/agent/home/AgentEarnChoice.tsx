@@ -22,7 +22,7 @@ type Props = {
 /** "How do you want to earn?" — asked once, before the first tailored Home. */
 export function AgentEarnChoice({ saving, error, onContinue }: Props) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const [picked, setPicked] = useState<AgentFocus | null>(null);
 
@@ -72,7 +72,7 @@ export function AgentEarnChoice({ saving, error, onContinue }: Props) {
               style={[
                 styles.option,
                 {
-                  borderRadius: borderRadius.card,
+                  ...swiftRadius.card,
                   borderColor: selected ? colors.primary.main : colors.divider,
                   borderWidth: selected ? 2 : 1,
                   backgroundColor: selected

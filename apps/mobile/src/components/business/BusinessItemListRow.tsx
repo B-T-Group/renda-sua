@@ -39,7 +39,7 @@ export function BusinessItemListRow({
 }: BusinessItemListRowProps) {
   const { t, i18n } = useTranslation();
   const language = i18n.language ?? 'en';
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const thumbUri = useMemo(() => itemThumbUrl(item), [item]);
   const status = itemListStatus(item);
   const stock = useMemo(() => itemListStock(item), [item]);
@@ -124,7 +124,7 @@ export function BusinessItemListRow({
       style={[
         styles.card,
         {
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           borderColor: colors.divider,
           backgroundColor: colors.surface,
           marginBottom: spacing.sm,

@@ -38,7 +38,7 @@ export function SelectionCard({
   style,
   accessibilityLabel,
 }: SelectionCardProps) {
-  const { colors, spacing, borderRadius, shadows, typography } = useTheme();
+  const { colors, spacing, borderRadius, shadows, typography, swiftRadius } = useTheme();
 
   return (
     <Pressable
@@ -52,7 +52,7 @@ export function SelectionCard({
         shadows.sm,
         {
           backgroundColor: colors.surface,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           borderColor: colors.border,
           padding: spacing.md,
           gap: spacing.sm,

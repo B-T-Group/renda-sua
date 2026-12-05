@@ -43,7 +43,7 @@ type Props = {
 
 export function DashboardRentalRequests({ homeBlock = false, show = 'all', onRequestCount, onSeeAll }: Props = {}) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const { flags, loading } = useClientFlags();
   const navigation = useNavigation<NativeStackNavigationProp<BusinessRootStackParamList>>();
   const [requests, setRequests] = useState<BusinessRentalRequestRow[]>([]);
@@ -185,7 +185,7 @@ export function DashboardRentalRequests({ homeBlock = false, show = 'all', onReq
           backgroundColor: colors.surface,
           borderColor: colors.primary.main,
           borderWidth: 2,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           padding: spacing.md - 1,
           marginBottom: spacing.sm,
         }}
@@ -346,7 +346,7 @@ function ExpiryNotice({
   onView: () => void;
 }) {
   const { t } = useTranslation();
-  const { colors, spacing, typography, borderRadius, shadows } = useTheme();
+  const { colors, spacing, typography, borderRadius, shadows, swiftRadius } = useTheme();
   const reason =
     notice.window === 'start'
       ? t(
@@ -369,7 +369,7 @@ function ExpiryNotice({
           marginBottom: spacing.sm,
           padding: spacing.md,
           paddingLeft: spacing.md + 4,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           borderColor: colors.divider,
           backgroundColor: colors.surface,
         },

@@ -64,6 +64,7 @@ import PersonaOrderCard from '../orders/PersonaOrderCard';
 import { getOrderStatusBoxColor } from '../orders/shared';
 
 import SEOHead from '../seo/SEOHead';
+import { BrandHero, onDarkContainedSx, onDarkOutlinedSx } from '../common/BrandHero';
 
 const QUEUE_LABELS: Record<BusinessOrderQueue, [string, string]> = {
   confirm: ['orders.queue.confirm', 'Confirm'],
@@ -548,6 +549,72 @@ const OrdersPage: React.FC = () => {
     </Stack>
   );
 
+  const headerRow = (
+    <Box
+      sx={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        mb: isOrdersBusiness ? 0 : 2,
+        gap: 2,
+      }}
+    >
+      <Box sx={{ minWidth: 0 }}>
+        <Typography
+          variant="h4"
+          component="h1"
+          gutterBottom={!isOrdersClient}
+          fontWeight="bold"
+          sx={{ fontSize: { xs: '1.75rem', md: '2.125rem' }, color: 'inherit' }}
+        >
+          {getPageTitle()}
+        </Typography>
+        {!isOrdersClient ? (
+          <Typography
+            variant="body1"
+            sx={{ color: isOrdersBusiness ? 'rgba(255,255,255,0.85)' : 'text.secondary' }}
+          >
+            {getPageSubtitle()}
+          </Typography>
+        ) : null}
+      </Box>
+      <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+        {isOrdersBusiness && (
+          <Button
+            variant="contained"
+            color="primary"
+            href="/orders/batch"
+            disableElevation
+            sx={{ display: { xs: 'none', sm: 'inline-flex' }, ...onDarkContainedSx }}
+          >
+            {t('orders.batch.button', 'Batch processing')}
+          </Button>
+        )}
+        <Button
+          variant="outlined"
+          onClick={() => refreshOrders()}
+          startIcon={<Refresh />}
+          sx={{
+            display: { xs: 'none', sm: 'flex' },
+            ...(isOrdersBusiness ? onDarkOutlinedSx : {}),
+          }}
+        >
+          {t('common.refresh', 'Refresh')}
+        </Button>
+        <IconButton
+          onClick={() => refreshOrders()}
+          aria-label={t('common.refresh', 'Refresh')}
+          sx={{
+            display: { xs: 'flex', sm: 'none' },
+            ...(isOrdersBusiness ? { color: 'common.white' } : {}),
+          }}
+        >
+          <Refresh />
+        </IconButton>
+      </Box>
+    </Box>
+  );
+
   return (
     <>
       <SEOHead title={getPageTitle()} description={getPageSubtitle()} />
@@ -557,57 +624,13 @@ const OrdersPage: React.FC = () => {
       >
         {/* Header Section */}
         <Box sx={{ mb: 4 }}>
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              mb: 2,
-            }}
-          >
-            <Box>
-              <Typography
-                variant="h4"
-                component="h1"
-                gutterBottom={!isOrdersClient}
-                fontWeight="bold"
-                sx={{ fontSize: { xs: '1.75rem', md: '2.125rem' } }}
-              >
-                {getPageTitle()}
-              </Typography>
-              {!isOrdersClient ? (
-                <Typography variant="body1" color="text.secondary">
-                  {getPageSubtitle()}
-                </Typography>
-              ) : null}
-            </Box>
-            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-              {isOrdersBusiness && (
-                <Button
-                  variant="contained"
-                  color="primary"
-                  href="/orders/batch"
-                  sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
-                >
-                  {t('orders.batch.button', 'Batch processing')}
-                </Button>
-              )}
-              <Button
-                variant="outlined"
-                onClick={() => refreshOrders()}
-                startIcon={<Refresh />}
-                sx={{ display: { xs: 'none', sm: 'flex' } }}
-              >
-                {t('common.refresh', 'Refresh')}
-              </Button>
-              <IconButton
-                onClick={() => refreshOrders()}
-                sx={{ display: { xs: 'flex', sm: 'none' } }}
-              >
-                <Refresh />
-              </IconButton>
-            </Box>
-          </Box>
+          {isOrdersBusiness ? (
+            <BrandHero data-testid="business-orders-hero" sx={{ mb: 2 }}>
+              {headerRow}
+            </BrandHero>
+          ) : (
+            headerRow
+          )}
 
           {/* Address Alert - Only for clients */}
           {isOrdersClient && <AddressAlert />}

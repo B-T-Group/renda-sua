@@ -15,7 +15,7 @@ export function AgentReferralCodeHero({
   compact?: boolean;
 }) {
   const { t } = useTranslation();
-  const { colors, borderRadius, spacing } = useTheme();
+  const { colors, borderRadius, spacing, swiftRadius } = useTheme();
 
   const share = useCallback(async () => {
     if (!code) return;
@@ -36,7 +36,7 @@ export function AgentReferralCodeHero({
       testID="home-referral-code"
       style={{
         backgroundColor: colors.primary.main,
-        borderRadius: borderRadius.card,
+        ...swiftRadius.card,
         padding: compact ? spacing.sm + 2 : spacing.md,
         paddingHorizontal: spacing.md,
         marginBottom: spacing.sm,

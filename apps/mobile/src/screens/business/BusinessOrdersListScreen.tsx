@@ -20,6 +20,7 @@ import { OrdersActivityGroupedFooter } from '@/components/orders/OrdersActivityG
 import { useOrdersActivityPartition } from '@/hooks/useOrdersActivityPartition';
 import { useMainTabContentBottomPadding } from '@/hooks/useMainTabContentBottomPadding';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BrandHero } from '@/components/common/BrandHero';
 import type { BusinessOrder, BusinessOrderFilters } from '@/types/business/orders';
 import { orderFiltersForLocation } from '@/utils/businessLocationStats';
 import { businessOrderItemTitle } from '@/utils/businessOrderListDisplay';
@@ -39,6 +40,8 @@ export type BusinessOrdersListViewProps = {
   locationName?: string;
   /** Drop the location filter and show every location again. */
   onClearLocation?: () => void;
+  /** Business owner Orders: search and queue chips sit on the blue Sillage hero. */
+  hero?: boolean;
 };
 
 /** Shared orders list UI for owner business and location delegates. */
@@ -48,6 +51,7 @@ export function BusinessOrdersListView({
   locationId,
   locationName,
   onClearLocation,
+  hero = false,
 }: BusinessOrdersListViewProps) {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
@@ -150,16 +154,8 @@ export function BusinessOrdersListView({
     [onOpenOrder, handleMutated]
   );
 
-  return (
-    <View style={[styles.container, { backgroundColor: colors.pageBackground }]}>
-      {cashMode ? (
-        <Banner visible icon="cash">
-          {t(
-            'business.orders.cashBanner',
-            'Orders needing cash exception reconciliation'
-          )}
-        </Banner>
-      ) : null}
+  const filterControls = (
+    <>
       {locationId && onClearLocation ? (
         <View
           testID="orders-location-filter"
@@ -226,15 +222,31 @@ export function BusinessOrdersListView({
                 style={[
                   styles.queueChip,
                   {
-                    borderColor: selected ? colors.primary.main : colors.divider,
-                    backgroundColor: selected ? colors.primaryTint : colors.surface,
+                    borderColor: selected
+                      ? hero
+                        ? colors.accent.main
+                        : colors.primary.main
+                      : hero
+                        ? colors.surface
+                        : colors.divider,
+                    backgroundColor: selected
+                      ? hero
+                        ? colors.accent.main
+                        : colors.primaryTint
+                      : colors.surface,
                   },
                 ]}
               >
                 <Text
                   style={[
                     styles.queueChipLabel,
-                    { color: selected ? colors.primary.main : colors.text.primary },
+                    {
+                      color: selected
+                        ? hero
+                          ? colors.accent.ink
+                          : colors.primary.main
+                        : colors.text.primary,
+                    },
                   ]}
                 >
                   {t(`orders.queue.${filter}`, defaults[filter])}
@@ -244,6 +256,26 @@ export function BusinessOrdersListView({
           })}
         </ScrollView>
       ) : null}
+    </>
+  );
+
+  return (
+    <View style={[styles.container, { backgroundColor: colors.pageBackground }]}>
+      {cashMode ? (
+        <Banner visible icon="cash">
+          {t(
+            'business.orders.cashBanner',
+            'Orders needing cash exception reconciliation'
+          )}
+        </Banner>
+      ) : null}
+      {hero ? (
+        <BrandHero testID="business-orders-hero" style={{ marginBottom: spacing.xs }}>
+          {filterControls}
+        </BrandHero>
+      ) : (
+        filterControls
+      )}
       {error ? (
         <Text style={{ color: colors.error.main, padding: 16 }}>{error}</Text>
       ) : null}
@@ -317,6 +349,7 @@ export default function BusinessOrdersListScreen() {
   const cashMode = params.cashReconciliation === true;
   return (
     <BusinessOrdersListView
+      hero
       cashMode={cashMode}
       locationId={params.locationId}
       locationName={params.locationName}

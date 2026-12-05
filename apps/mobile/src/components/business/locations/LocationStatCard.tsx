@@ -59,7 +59,7 @@ export function chipLabel(
 /** List card on the Locations tab: identity, 30-day numbers, and what needs you. */
 export function LocationStatCard({ overview, focus, currency, onPress }: Props) {
   const { t, i18n } = useTranslation();
-  const { colors, borderRadius, shadows } = useTheme();
+  const { colors, borderRadius, shadows, swiftRadius } = useTheme();
   const { location, stats } = overview;
   const address = formatBusinessLocationAddress(location.address);
   const open = location.is_active;
@@ -79,7 +79,7 @@ export function LocationStatCard({ overview, focus, currency, onPress }: Props) 
       style={[
         styles.card,
         shadows.sm,
-        { backgroundColor: colors.surface, borderRadius: borderRadius.card },
+        { backgroundColor: colors.surface, ...swiftRadius.card },
       ]}
     >
       <View style={styles.head}>

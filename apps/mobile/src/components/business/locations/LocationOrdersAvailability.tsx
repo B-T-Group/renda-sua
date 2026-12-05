@@ -19,7 +19,7 @@ import {
  */
 export function LocationOrdersAvailability({ allLocations }: { allLocations: boolean }) {
   const { t, i18n } = useTranslation();
-  const { colors, borderRadius, shadows } = useTheme();
+  const { colors, borderRadius, shadows, swiftRadius } = useTheme();
   const [state, setState] = useState<OrdersAvailability | null>(null);
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState(false);
@@ -68,7 +68,7 @@ export function LocationOrdersAvailability({ allLocations }: { allLocations: boo
   return (
     <View
       testID="location-orders-availability"
-      style={[styles.card, shadows.sm, { backgroundColor: colors.surface, borderRadius: borderRadius.card }]}
+      style={[styles.card, shadows.sm, { backgroundColor: colors.surface, ...swiftRadius.card }]}
     >
       <View style={styles.row}>
         <MaterialCommunityIcons

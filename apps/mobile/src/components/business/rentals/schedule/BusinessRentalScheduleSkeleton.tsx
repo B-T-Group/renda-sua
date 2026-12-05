@@ -6,7 +6,7 @@ import { SkeletonBone } from '../../../common/SkeletonBone';
 const PLACEHOLDER_COUNT = 3;
 
 export function BusinessRentalScheduleSkeleton() {
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   return (
     <View accessibilityRole="progressbar" testID="schedule-skeleton">
       {Array.from({ length: PLACEHOLDER_COUNT }, (_, index) => (
@@ -14,7 +14,7 @@ export function BusinessRentalScheduleSkeleton() {
           key={index}
           style={[
             styles.card,
-            { borderColor: colors.divider, backgroundColor: colors.surface, borderRadius: borderRadius.card, padding: spacing.md, gap: spacing.xs, marginBottom: spacing.sm },
+            { borderColor: colors.divider, backgroundColor: colors.surface, ...swiftRadius.card, padding: spacing.md, gap: spacing.xs, marginBottom: spacing.sm },
           ]}
         >
           <SkeletonBone height={18} width="55%" />

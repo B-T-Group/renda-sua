@@ -124,7 +124,7 @@ describe('RentalsDefaultCatalog', () => {
     expect(screen.getByText('Sony A7 IV kit')).toBeTruthy();
     expect(screen.getByText('Studio Akwa, Douala')).toBeTruthy();
     expect(screen.getByText('Inspection')).toBeTruthy();
-    const prices = screen.getAllByText((_, node) => (node?.textContent ?? '').includes('45\u00A0000\u00A0FCFA'));
+    const prices = screen.getAllByText((_, node) => (node?.textContent ?? '').includes('45,000\u00A0FCFA'));
     expect(prices.length).toBeGreaterThan(0);
     expect(search).toHaveBeenCalledWith(expect.objectContaining({ sort: 'recommended', q: '' }));
     fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
@@ -142,7 +142,7 @@ describe('RentalsDefaultCatalog', () => {
       ready: true,
     });
     renderCatalog();
-    expect(screen.getAllByText((_, node) => (node?.textContent ?? '') === 'from\u00A03\u00A0000\u00A0FCFA\u00A0/\u00A0h').length).toBeGreaterThan(0);
+    expect(screen.getAllByText((_, node) => (node?.textContent ?? '') === 'from\u00A03,000\u00A0FCFA\u00A0/\u00A0h').length).toBeGreaterThan(0);
     expect(screen.queryAllByText((_, node) => /(^|\D)0\u00A0FCFA/.test(node?.textContent ?? '')).length).toBe(0);
   });
 

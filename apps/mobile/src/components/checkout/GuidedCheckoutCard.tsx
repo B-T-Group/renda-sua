@@ -12,7 +12,7 @@ type Props = {
 
 /** Expandable checkout step. The children stay the existing checkout controls. */
 export function GuidedCheckoutCard({ title, children }: Props) {
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const reduced = useReducedMotion();
   const [open, setOpen] = useState(true);
   return (
@@ -20,7 +20,7 @@ export function GuidedCheckoutCard({ title, children }: Props) {
       style={{
         marginBottom: spacing.sm,
         backgroundColor: colors.surface,
-        borderRadius: borderRadius.card,
+        ...swiftRadius.card,
         borderWidth: 1,
         borderColor: colors.divider,
         padding: spacing.md,
