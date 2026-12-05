@@ -61,7 +61,7 @@ export const ABOUT_US_OFFICE_ENTRIES: readonly AboutUsOfficeEntry[] = [
   },
   {
     id: 'coteIvoire',
-    nameDefault: "B&T Côte d'Ivoire",
+    nameDefault: "B&T Côte d’Ivoire",
     address:
       'Marcoty Remblais, Lot 45 IIot 8, Section ST, Parcelle 550, Abidjan, 00225',
     phone: '+225 05 00 75 3737',
