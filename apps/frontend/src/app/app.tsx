@@ -12,6 +12,7 @@ import {
 } from 'react-router-dom';
 import * as LazyPages from './lazy-routes';
 import ProtectedRoute from '../components/auth/ProtectedRoute';
+import ItemEditRedirect from '../components/routing/ItemEditRedirect';
 import { AddPhoneBanner } from '../components/auth/AddPhoneBanner';
 import { DeferredFloatingWhatsApp } from '../components/common/DeferredFloatingWhatsApp';
 import { DeferredAssistantLauncher } from '../components/assistant/DeferredAssistantLauncher';
@@ -1210,25 +1211,9 @@ function App() {
               }
             />
 
-            {/* Item Form route - handles both add and edit */}
-            <Route
-              path="/business/items/add"
-              element={
-                <ProtectedRoute>
-                  <LazyPages.ItemFormPage />
-                </ProtectedRoute>
-              }
-            />
-
-            {/* Edit Item route */}
-            <Route
-              path="/business/items/edit/:itemId"
-              element={
-                <ProtectedRoute>
-                  <LazyPages.ItemFormPage />
-                </ProtectedRoute>
-              }
-            />
+            {/* The old full item form is retired: adding starts from a photo, editing happens on the item page. */}
+            <Route path="/business/items/add" element={<Navigate to="/business/items/add-from-image" replace />} />
+            <Route path="/business/items/edit/:itemId" element={<ItemEditRedirect />} />
 
             <Route
               path="/business/items/:itemId/ai-proposal"

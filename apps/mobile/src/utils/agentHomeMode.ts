@@ -7,6 +7,7 @@ import type {
   PaySourceKind,
 } from '../types/agentPayBoard';
 import type { ReferredBusinessFollowUp } from '../types/referredBusiness';
+import { formatMoney } from './money';
 
 /** Which Home the agent sees: one view per focus; "both" gets two tabs. */
 export type AgentHomeMode = 'delivery' | 'commercial' | 'both';
@@ -126,24 +127,11 @@ export function prospectBusinessRows(
     });
 }
 
-/** House money format for agent earn screens: "7 500 FCFA" (FCFA after the amount), "$25.00", "25,00 $". */
+/** House money format for agent earn and business Home screens; see utils/money (`12,000 FCFA` / `12 000 FCFA`). */
 export function earnMoney(
   amount: number | null | undefined,
   currency: string | null | undefined,
   language: string
 ): string {
-  const code = (currency || 'XAF').toUpperCase();
-  const value = Number.isFinite(amount as number) ? (amount as number) : 0;
-  if (code === 'XAF' || code === 'XOF' || code === 'FCFA') {
-    const grouped = String(Math.abs(Math.round(value))).replace(
-      /\B(?=(\d{3})+(?!\d))/g,
-      '\u00A0'
-    );
-    return `${value < 0 ? '-' : ''}${grouped}\u00A0FCFA`;
-  }
-  const fr = language.startsWith('fr');
-  const digits = value.toFixed(2);
-  if (code === 'CAD' || code === 'USD')
-    return fr ? `${digits.replace('.', ',')}\u00A0$` : `$${digits}`;
-  return `${fr ? digits.replace('.', ',') : digits}\u00A0${code}`;
+  return formatMoney(Number.isFinite(amount as number) ? (amount as number) : 0, currency || 'XAF', language);
 }

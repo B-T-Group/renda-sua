@@ -63,49 +63,11 @@ import { getDeviceDefaultCountryCode } from '../../utils/deviceDefaultCountry';
 import { nationalDigitsToE164 } from '../../utils/phoneLoginUsername';
 import { getAuthFlowErrorKey } from '../../utils/authErrorI18nKey';
 import { trackSignupStarted } from '../../utils/ftueAnalytics';
-
-const PROGRESS_BAR_HEIGHT = 6;
-
-function SignupStepProgressBar({
-  progress,
-  trackColor,
-  fillColor,
-  borderRadius,
-  marginBottom,
-}: {
-  progress: number;
-  trackColor: string;
-  fillColor: string;
-  borderRadius: number;
-  marginBottom: number;
-}) {
-  const pct = Math.min(1, Math.max(0, progress));
-  return (
-    <View
-      style={{
-        height: PROGRESS_BAR_HEIGHT,
-        width: '100%',
-        marginBottom,
-        borderRadius,
-        backgroundColor: trackColor,
-        overflow: 'hidden',
-      }}
-    >
-      <View
-        style={{
-          height: PROGRESS_BAR_HEIGHT,
-          width: `${pct * 100}%`,
-          backgroundColor: fillColor,
-          borderRadius,
-        }}
-      />
-    </View>
-  );
-}
+import { ProgressTrail } from '../../components/common/ProgressTrail';
 
 function SignupScreen({ navigation, route }: SignupScreenProps) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const { auth } = useStore();
   const defaultCountry = useMemo(() => getDeviceDefaultCountryCode(), []);
@@ -539,7 +501,6 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
   const stepSubtitle = currentStep
     ? t(currentStep.subtitleKey, currentStep.subtitleDefault)
     : '';
-  const stepProgress = (stepIndex + 1) / Math.max(totalSteps, 1);
 
   const nextDisabled =
     submitting ||
@@ -628,12 +589,14 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
               total: totalSteps,
             })}
           </Text>
-          <SignupStepProgressBar
-            progress={stepProgress}
-            trackColor={colors.divider}
-            fillColor={colors.primary.main}
-            borderRadius={borderRadius.sm}
-            marginBottom={spacing.md}
+          <ProgressTrail
+            steps={totalSteps}
+            current={stepIndex}
+            accessibilityLabel={t('auth.signupFlow.stepProgress', 'Step {{current}} of {{total}}', {
+              current: stepIndex + 1,
+              total: totalSteps,
+            })}
+            style={{ marginBottom: spacing.md }}
           />
           <Text variant="titleMedium" style={{ color: colors.text.primary, marginBottom: spacing.xs }}>
             {stepTitle}

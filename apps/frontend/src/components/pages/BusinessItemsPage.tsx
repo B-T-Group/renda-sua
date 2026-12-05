@@ -1,45 +1,33 @@
 import {
   AddPhotoAlternate as AddPhotoAlternateIcon,
-  CheckCircle as CheckCircleIcon,
   Download as DownloadIcon,
-  Inventory as InventoryIcon,
-  Warning as WarningIcon,
 } from '@mui/icons-material';
 import {
   Alert,
   Box,
   Button,
-  Card,
-  CardContent,
+  Chip,
   CircularProgress,
   Container,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-  Divider,
   Paper,
   Skeleton,
   Stack,
   Typography,
 } from '@mui/material';
 import { useSnackbar } from 'notistack';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
-import { useApiClient } from '../../hooks/useApiClient';
 import { useBusinessCatalogScope } from '../../hooks/useBusinessCatalogScope';
-import { businessItemsApiParams } from '../../utils/businessItemsApiParams';
 import AdminBusinessSelector from '../business/AdminBusinessSelector';
 import { BusinessVerificationBanner } from '../business/BusinessVerificationBanner';
 import { useBusinessItemsPageData } from '../../hooks/useBusinessItemsPageData';
 import { useBusinessInventory } from '../../hooks/useBusinessInventory';
-import { useSupportedPaymentSystems } from '../../hooks/useSupportedPaymentSystems';
 import { useItems, type Item } from '../../hooks/useItems';
 import { isFoodCategoryName } from '../../constants/food';
-import BusinessItemCardView from '../business/BusinessItemCardView';
+import BusinessItemListRow from '../business/BusinessItemListRow';
+import { listFilterCounts, matchesListFilter, type ItemListFilter } from '../../utils/items/itemListRow';
 import ItemsFilterBar, {
   ItemsFilterState,
   ItemsSortBy,
@@ -48,11 +36,7 @@ import {
   itemHasActiveDeal,
   itemHasActivePromotion,
 } from '../../utils/businessItemListing';
-import UpdateInventoryDialog from '../business/UpdateInventoryDialog';
-import ManageDealsDialog from '../business/ManageDealsDialog';
 import PromoteItemDialog from '../business/PromoteItemDialog';
-import RefineItemWithAiDialog from '../dialogs/RefineItemWithAiDialog';
-import { ManageItemCollectionsDialog } from '../dialogs/ManageItemCollectionsDialog';
 import SEOHead from '../seo/SEOHead';
 import { environment } from '../../config/environment';
 import { buildFacebookCatalogCsvFromBusinessItems } from '../../utils/facebookCatalogCsv';
@@ -77,117 +61,23 @@ function sortBusinessItemsBy(list: Item[], sortBy: ItemsSortBy): Item[] {
   }
 }
 
-// Skeleton loading components
-const ItemsCardsSkeleton: React.FC = () => {
-  return (
-    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'stretch' }}>
-      {Array.from(new Array(6)).map((_, index) => (
-        <Box
-          key={index}
-          sx={{
-            display: 'flex',
-            flexDirection: 'column',
-            flex: {
-              xs: '1 1 100%',
-              sm: '1 1 calc(50% - 12px)',
-              md: '1 1 calc(33.333% - 16px)',
-            },
-          }}
-        >
-          <Card
-            sx={{
-              height: '100%',
-              flex: 1,
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            <Box
-              sx={{
-                height: 280,
-                width: '100%',
-                display: 'flex',
-                flexDirection: 'column',
-                bgcolor: 'grey.100',
-                overflow: 'hidden',
-              }}
-            >
-              <Box
-                sx={{
-                  flex: '0 0 40px',
-                  minHeight: 40,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'flex-end',
-                  pr: 1,
-                  pt: 0.5,
-                }}
-                aria-hidden
-              >
-                <Skeleton variant="circular" width={34} height={34} />
-              </Box>
-              <Box
-                sx={{
-                  flex: 1,
-                  minHeight: 0,
-                  position: 'relative',
-                  display: 'flex',
-                  flexDirection: 'column',
-                }}
-              >
-                <Skeleton
-                  variant="rectangular"
-                  sx={{
-                    width: '100%',
-                    flex: 1,
-                    minHeight: 0,
-                    display: 'block',
-                    transform: 'none',
-                  }}
-                />
-                <Box
-                  sx={{
-                    position: 'absolute',
-                    bottom: 0,
-                    left: 0,
-                    right: 0,
-                    px: 1,
-                    py: 0.75,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 0.75,
-                  }}
-                  aria-hidden
-                >
-                  <Skeleton variant="rounded" height={28} width="100%" />
-                  <Skeleton variant="rounded" height={28} width="72%" />
-                </Box>
-              </Box>
-            </Box>
-            <CardContent sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
-              <Skeleton variant="text" height={24} sx={{ mb: 1 }} />
-              <Skeleton variant="text" height={20} sx={{ mb: 1 }} />
-              <Skeleton variant="text" height={20} width="60%" sx={{ mb: 2 }} />
-              <Skeleton variant="text" width={160} height={32} sx={{ mb: 2 }} />
-              <Stack spacing={0.75} sx={{ mt: 'auto' }}>
-                <Box display="flex" gap={1} flexWrap="wrap">
-                  <Skeleton variant="circular" width={34} height={34} />
-                  <Skeleton variant="circular" width={34} height={34} />
-                  <Skeleton variant="circular" width={34} height={34} />
-                  <Skeleton variant="circular" width={34} height={34} />
-                </Box>
-                <Box display="flex" gap={1}>
-                  <Skeleton variant="circular" width={34} height={34} />
-                  <Skeleton variant="circular" width={34} height={34} />
-                </Box>
-              </Stack>
-            </CardContent>
-          </Card>
-        </Box>
-      ))}
-    </Box>
-  );
-};
+// Skeleton rows while the list loads
+const ItemsCardsSkeleton: React.FC = () => (
+  <Stack spacing={1} sx={{ maxWidth: 960 }}>
+    {Array.from(new Array(5)).map((_, index) => (
+      <Paper key={index} variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
+        <Stack direction="row" spacing={1.5} alignItems="center">
+          <Skeleton variant="rounded" width={64} height={64} />
+          <Box sx={{ flex: 1 }}>
+            <Skeleton variant="text" width="50%" />
+            <Skeleton variant="text" width="30%" />
+            <Skeleton variant="rounded" width={110} height={22} />
+          </Box>
+        </Stack>
+      </Paper>
+    ))}
+  </Stack>
+);
 
 const BusinessItemsPage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -201,7 +91,6 @@ const BusinessItemsPage: React.FC = () => {
     effectiveBusinessId,
     isPlatformAdmin,
     isViewingOtherBusiness,
-    canDelete,
     canSuperUserActions,
     setSelectedBusinessId,
     ownBusinessId,
@@ -211,18 +100,9 @@ const BusinessItemsPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const locationFilterId = searchParams.get('location') || undefined;
   const moderationFilter = searchParams.get('moderation');
-  const [showUpdateInventoryDialog, setShowUpdateInventoryDialog] =
-    useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [updatingInventoryItem, setUpdatingInventoryItem] = useState<any>(null);
-  const [itemToDelete, setItemToDelete] = useState<any>(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [manageDealsItem, setManageDealsItem] = useState<any | null>(null);
-  const [refineAiItem, setRefineAiItem] = useState<Item | null>(null);
-  const [manageCollectionsItem, setManageCollectionsItem] = useState<Item | null>(
-    null
-  );
   const [promoteItem, setPromoteItem] = useState<any | null>(null);
+  const [listFilter, setListFilter] = useState<ItemListFilter>('all');
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   const [facebookExportSelectOpen, setFacebookExportSelectOpen] = useState(false);
 
   // Filter state
@@ -237,42 +117,19 @@ const BusinessItemsPage: React.FC = () => {
     favoritesFilter: 'all',
   });
 
-  const apiClient = useApiClient();
   const {
     items,
     businessLocations,
     loading: pageDataLoading,
     error: pageDataError,
-    refetch: refetchPageData,
     mergeItemIntoList,
     refreshListItem,
   } = useBusinessItemsPageData(effectiveBusinessId);
 
-  const { paymentSystems } = useSupportedPaymentSystems();
-
-  // Offline payment flows (pay at delivery / store pickup) are unavailable in
-  // card-payment (Stripe) markets; derive support from the business country.
-  const offlinePaymentsSupported = useMemo(() => {
-    const country = (
-      businessLocations?.find((loc: any) => loc.is_primary) ??
-      businessLocations?.[0]
-    )?.address?.country?.toUpperCase();
-    if (!country) return true;
-    const supportsStripe = paymentSystems.some(
-      (system) =>
-        system.country?.toUpperCase() === country &&
-        system.name?.toLowerCase() === 'stripe'
-    );
-    return !supportsStripe;
-  }, [businessLocations, paymentSystems]);
 
   const {
-    brands,
-    itemSubCategories,
     loading: itemsLoading,
     error: itemsError,
-    fetchBrands,
-    fetchItemSubCategories,
     updateItem,
   } = useItems(effectiveBusinessId, { skipInitialItemsFetch: true });
 
@@ -283,13 +140,6 @@ const BusinessItemsPage: React.FC = () => {
   const loading = pageDataLoading || itemsLoading;
   const error = pageDataError || itemsError;
 
-  // Fetch brands and subcategories when component mounts (items/locations come from page-data)
-  useEffect(() => {
-    if (effectiveBusinessId) {
-      fetchBrands();
-      fetchItemSubCategories();
-    }
-  }, [effectiveBusinessId, fetchBrands, fetchItemSubCategories]);
 
   const itemPathSuffix = businessQuerySuffix;
 
@@ -314,10 +164,6 @@ const BusinessItemsPage: React.FC = () => {
       ? `/business/items/add-from-image?${qs}`
       : '/business/items/add-from-image';
   }, [businessQueryParams?.businessId, locationFilterId]);
-
-  const handleEditItem = (item: any) => {
-    navigate(`/business/items/edit/${item.id}${itemPathSuffix}`);
-  };
 
   const downloadFacebookCatalogCsv = (selectedItemIds: Set<string>) => {
     if (selectedItemIds.size === 0) {
@@ -384,59 +230,6 @@ const BusinessItemsPage: React.FC = () => {
     navigate(`/business/items/${item.id}${itemPathSuffix}`, { state: { item } });
   };
 
-  const handleDeleteItem = (item: any) => {
-    setItemToDelete(item);
-    setShowDeleteConfirm(true);
-  };
-
-  const handleConfirmDelete = async () => {
-    if (!itemToDelete) return;
-
-    setDeleteLoading(true);
-    try {
-      await apiClient.delete(
-        '/business-items/' + itemToDelete.id,
-        businessItemsApiParams(effectiveBusinessId)
-      );
-      enqueueSnackbar(t('business.items.itemDeleted'), {
-        variant: 'success',
-      });
-      setShowDeleteConfirm(false);
-      setItemToDelete(null);
-      await refetchPageData(true);
-    } catch (err: any) {
-      const message =
-        err?.response?.data?.error ?? t('business.items.deleteError');
-      enqueueSnackbar(message, {
-        variant: 'error',
-      });
-    } finally {
-      setDeleteLoading(false);
-    }
-  };
-
-  const handleRestockInventoryItem = (item: any) => {
-    // If item has business_inventories, use the first one, otherwise use the item directly
-    const inventoryItem = item.business_inventories?.[0] || item;
-    setUpdatingInventoryItem(inventoryItem);
-    setShowUpdateInventoryDialog(true);
-  };
-
-  const handleManageDeals = (item: any) => {
-    const inventoryItem = item.business_inventories?.[0];
-    if (!inventoryItem) {
-      enqueueSnackbar(
-        t(
-          'business.items.deals.noInventory',
-          'Add inventory for this item before creating deals'
-        ),
-        { variant: 'warning' }
-      );
-      return;
-    }
-    setManageDealsItem(inventoryItem);
-  };
-
   const handlePromoteItem = (item: any) => {
     if (!item.business_inventories?.length) {
       enqueueSnackbar(
@@ -451,32 +244,6 @@ const BusinessItemsPage: React.FC = () => {
     setPromoteItem(item);
   };
 
-  const handleToggleFavorite = useCallback(
-    async (row: Item, favorited: boolean) => {
-      try {
-        await apiClient.put(
-          `/business-items/items/${row.id}/favorite`,
-          { favorited },
-          businessItemsApiParams(effectiveBusinessId)
-        );
-        mergeItemIntoList(row.id, { is_favorite: favorited });
-        enqueueSnackbar(
-          t('business.items.favoriteUpdated', 'Favorites updated'),
-          { variant: 'success' }
-        );
-      } catch (err: any) {
-        enqueueSnackbar(
-          t(
-            'business.items.favoriteUpdateError',
-            'Failed to update favorites'
-          ),
-          { variant: 'error' }
-        );
-      }
-    },
-    [apiClient, mergeItemIntoList, enqueueSnackbar, t, effectiveBusinessId]
-  );
-
   const handleToggleItemActive = useCallback(
     async (row: Item, isActive: boolean) => {
       if (isActive && row.moderation_status !== 'approved') {
@@ -489,6 +256,7 @@ const BusinessItemsPage: React.FC = () => {
         );
         return;
       }
+      setTogglingId(row.id);
       try {
         const updated = await updateItem(row.id, { is_active: isActive }, {
           skipRefetch: true,
@@ -508,68 +276,8 @@ const BusinessItemsPage: React.FC = () => {
           ),
           { variant: 'error' }
         );
-      }
-    },
-    [updateItem, mergeItemIntoList, enqueueSnackbar, t]
-  );
-
-  const handleTogglePayOnDelivery = useCallback(
-    async (row: Item, enabled: boolean) => {
-      try {
-        const updated = await updateItem(
-          row.id,
-          { pay_on_delivery_enabled: enabled },
-          { skipRefetch: true }
-        );
-        if (updated) {
-          mergeItemIntoList(row.id, updated);
-        }
-        enqueueSnackbar(
-          t(
-            'business.items.payOnDeliveryUpdated',
-            'Payment at delivery setting updated'
-          ),
-          { variant: 'success' }
-        );
-      } catch (err: any) {
-        enqueueSnackbar(
-          t(
-            'business.items.payOnDeliveryUpdateError',
-            'Failed to update payment at delivery'
-          ),
-          { variant: 'error' }
-        );
-      }
-    },
-    [updateItem, mergeItemIntoList, enqueueSnackbar, t]
-  );
-
-  const handleTogglePayAtPickup = useCallback(
-    async (row: Item, enabled: boolean) => {
-      try {
-        const updated = await updateItem(
-          row.id,
-          { pay_at_pickup_enabled: enabled },
-          { skipRefetch: true }
-        );
-        if (updated) {
-          mergeItemIntoList(row.id, updated);
-        }
-        enqueueSnackbar(
-          t(
-            'business.items.payAtPickupUpdated',
-            'Store pickup setting updated'
-          ),
-          { variant: 'success' }
-        );
-      } catch (err: any) {
-        enqueueSnackbar(
-          t(
-            'business.items.payAtPickupUpdateError',
-            'Failed to update store pickup'
-          ),
-          { variant: 'error' }
-        );
+      } finally {
+        setTogglingId(null);
       }
     },
     [updateItem, mergeItemIntoList, enqueueSnackbar, t]
@@ -674,6 +382,8 @@ const BusinessItemsPage: React.FC = () => {
     () => sortBusinessItemsBy(filteredItems, filters.sortBy),
     [filteredItems, filters.sortBy]
   );
+  const listCounts = listFilterCounts(sortedItems as never);
+  const visibleItems = sortedItems.filter((item) => matchesListFilter(item as never, listFilter));
 
   // Get unique categories and brands for filters
   const categories = Array.from(
@@ -688,17 +398,6 @@ const BusinessItemsPage: React.FC = () => {
   const categoryCount = new Set(
     (items ?? []).map((item) => item.item_sub_category?.name ?? '_no_category')
   ).size;
-
-  // Inventory stats for stat cards
-  const { inStockCount, lowStockCount } = (items || []).reduce(
-    (acc, item) => {
-      const status = getItemStockStatus(item);
-      if (status === 'inStock') acc.inStockCount += 1;
-      if (status === 'lowStock' || status === 'outOfStock') acc.lowStockCount += 1;
-      return acc;
-    },
-    { inStockCount: 0, lowStockCount: 0 }
-  );
 
   const brandsInItems = Array.from(
     new Set(
@@ -831,95 +530,6 @@ const BusinessItemsPage: React.FC = () => {
         </Stack>
       </Stack>
 
-      <Paper
-        variant="outlined"
-        sx={{
-          mb: 1.5,
-          borderRadius: 0,
-          px: { xs: 1.5, sm: 2 },
-          py: 1,
-        }}
-      >
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          spacing={{ xs: 1, sm: 0 }}
-          divider={
-            <Divider
-              flexItem
-              orientation="vertical"
-              sx={{ display: { xs: 'none', sm: 'block' }, mx: 1 }}
-            />
-          }
-        >
-          <Stack direction="row" alignItems="center" spacing={1} sx={{ flex: 1, minWidth: 0 }}>
-            <InventoryIcon sx={{ color: 'text.secondary', fontSize: 20 }} />
-            <Box>
-              <Typography variant="caption" color="text.secondary" display="block" lineHeight={1.2}>
-                {t('business.items.stats.totalItems')}
-              </Typography>
-              <Typography variant="subtitle1" fontWeight={700} lineHeight={1.2}>
-                {totalItemCount}
-              </Typography>
-            </Box>
-          </Stack>
-          <Stack direction="row" alignItems="center" spacing={1} sx={{ flex: 1, minWidth: 0 }}>
-            <CheckCircleIcon sx={{ color: 'success.main', fontSize: 20 }} />
-            <Box>
-              <Typography variant="caption" color="text.secondary" display="block" lineHeight={1.2}>
-                {t('business.items.stats.inStock')}
-              </Typography>
-              <Stack direction="row" alignItems="baseline" spacing={0.75} flexWrap="wrap">
-                <Typography variant="subtitle1" fontWeight={700} lineHeight={1.2}>
-                  {inStockCount}
-                </Typography>
-                {totalItemCount > 0 && (
-                  <Typography variant="caption" color="success.main">
-                    {((100 * inStockCount) / totalItemCount).toFixed(1)}%{' '}
-                    {t('business.items.stats.ofCatalogue')}
-                  </Typography>
-                )}
-              </Stack>
-            </Box>
-          </Stack>
-          <Stack direction="row" alignItems="center" spacing={1} sx={{ flex: 1, minWidth: 0 }}>
-            <WarningIcon sx={{ color: 'warning.main', fontSize: 20 }} />
-            <Box>
-              <Typography variant="caption" color="text.secondary" display="block" lineHeight={1.2}>
-                {t('business.items.stats.lowStock')}
-              </Typography>
-              <Stack direction="row" alignItems="baseline" spacing={0.75} flexWrap="wrap">
-                <Typography variant="subtitle1" fontWeight={700} lineHeight={1.2}>
-                  {lowStockCount}
-                </Typography>
-                {lowStockCount > 0 && (
-                  <Typography variant="caption" color="warning.main">
-                    {t('business.items.stats.needsRestocking')}
-                  </Typography>
-                )}
-              </Stack>
-            </Box>
-          </Stack>
-        </Stack>
-      </Paper>
-
-      {lowStockCount > 0 && (
-        <Alert
-          severity="warning"
-          sx={{ mb: 1.5, borderRadius: 0, py: 0.25 }}
-          action={
-            <Button
-              color="inherit"
-              size="small"
-              onClick={() => setFilters((f) => ({ ...f, stockFilter: 'lowStock' }))}
-            >
-              {t('business.items.viewLowStock')} →
-            </Button>
-          }
-        >
-          {t('business.items.lowStockBanner', { count: lowStockCount })}
-        </Alert>
-      )}
-
       <Paper sx={{ width: '100%' }} elevation={0}>
         <Box sx={{ pt: 0.5, pb: 0.5 }}>
           <ItemsFilterBar
@@ -931,97 +541,54 @@ const BusinessItemsPage: React.FC = () => {
             filteredItemsCount={filteredItems.length}
           />
 
+          {!moderationFilter && listCounts.all > 0 ? (
+            <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" sx={{ my: 1 }} data-testid="item-list-filters">
+              {(['all', 'attention', 'hidden'] as const)
+                .filter((key) => key === 'all' || listCounts[key] > 0 || listFilter === key)
+                .map((key) => {
+                  const fallback = { all: 'All {{count}}', attention: 'Needs attention {{count}}', hidden: 'Hidden {{count}}' }[key];
+                  const on = listFilter === key;
+                  return (
+                    <Chip
+                      key={key}
+                      label={t(`business.itemList.filters.${key}`, fallback, { count: listCounts[key] })}
+                      color={on ? 'primary' : 'default'}
+                      variant={on ? 'filled' : 'outlined'}
+                      onClick={() => setListFilter(key)}
+                      aria-pressed={on}
+                      data-testid={`item-list-filter-${key}`}
+                    />
+                  );
+                })}
+            </Stack>
+          ) : null}
+
           {loading ? (
             <ItemsCardsSkeleton />
           ) : error ? (
             <Alert severity="error">{error}</Alert>
           ) : !filteredItems || filteredItems.length === 0 ? (
             <Alert severity="info">{t('business.items.noItemsFound')}</Alert>
+          ) : visibleItems.length === 0 ? (
+            <Alert severity="info">{t('business.itemList.filters.empty', 'Nothing here right now.')}</Alert>
           ) : (
-            <Box
-              sx={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: 2,
-                alignItems: 'stretch',
-              }}
-            >
-              {sortedItems.map((item) => (
-                <Box
+            <Stack spacing={1} sx={{ maxWidth: 960 }} data-testid="item-list">
+              {visibleItems.map((item) => (
+                <BusinessItemListRow
                   key={item.id}
-                  sx={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    flex: {
-                      xs: '1 1 100%',
-                      sm: '1 1 calc(50% - 12px)',
-                      md: '1 1 calc(33.333% - 16px)',
-                    },
-                    // Cap width to the column basis so a single card doesn't
-                    // grow to fill the whole row.
-                    maxWidth: {
-                      xs: '100%',
-                      sm: 'calc(50% - 12px)',
-                      md: 'calc(33.333% - 16px)',
-                    },
-                  }}
-                >
-                  <BusinessItemCardView
-                    item={item}
-                    onViewItem={handleViewItem}
-                    onEditItem={handleEditItem}
-                    onDeleteItem={canDelete ? handleDeleteItem : undefined}
-                    onRestockInventoryItem={handleRestockInventoryItem}
-                    onManageDeals={
-                      canSuperUserActions ? handleManageDeals : undefined
-                    }
-                    onPromoteItem={
-                      canSuperUserActions ? handlePromoteItem : undefined
-                    }
-                    onRefineWithAi={(i) => setRefineAiItem(i)}
-                    onToggleItemActive={handleToggleItemActive}
-                    onTogglePayOnDelivery={handleTogglePayOnDelivery}
-                    onTogglePayAtPickup={handleTogglePayAtPickup}
-                    offlinePaymentsSupported={offlinePaymentsSupported}
-                    onToggleFavorite={handleToggleFavorite}
-                    onManageCollections={
-                      canSuperUserActions
-                        ? (i) => setManageCollectionsItem(i)
-                        : undefined
-                    }
-                  />
-                </Box>
+                  item={item}
+                  onOpen={handleViewItem}
+                  onToggleVisible={(row, visible) => void handleToggleItemActive(row, visible)}
+                  toggling={togglingId === item.id}
+                  onPromote={canSuperUserActions ? handlePromoteItem : undefined}
+                />
               ))}
-            </Box>
+            </Stack>
           )}
         </Box>
       </Paper>
 
       {/* Dialogs */}
-      <UpdateInventoryDialog
-        open={showUpdateInventoryDialog}
-        onClose={() => setShowUpdateInventoryDialog(false)}
-        businessId={effectiveBusinessId}
-        item={
-          updatingInventoryItem
-            ? items.find((item) => item.id === updatingInventoryItem.item_id) ||
-              null
-            : null
-        }
-        selectedInventory={updatingInventoryItem}
-        skipFetchInventory
-        onInventoryUpdated={(itemId) => {
-          void refreshListItem(itemId);
-        }}
-      />
-
-      <ManageDealsDialog
-        open={Boolean(manageDealsItem)}
-        onClose={() => setManageDealsItem(null)}
-        inventoryItem={manageDealsItem}
-        businessId={effectiveBusinessId}
-      />
-
       <PromoteItemDialog
         open={Boolean(promoteItem)}
         onClose={() => setPromoteItem(null)}
@@ -1031,68 +598,6 @@ const BusinessItemsPage: React.FC = () => {
           if (promoteItem?.id) void refreshListItem(promoteItem.id);
         }}
       />
-
-      <RefineItemWithAiDialog
-        open={Boolean(refineAiItem)}
-        item={refineAiItem}
-        brands={brands}
-        itemSubCategories={itemSubCategories}
-        onClose={() => setRefineAiItem(null)}
-        onApplied={(itemId) => {
-          void refreshListItem(itemId);
-        }}
-        updateItem={updateItem}
-      />
-
-      <ManageItemCollectionsDialog
-        open={Boolean(manageCollectionsItem)}
-        itemId={manageCollectionsItem?.id ?? null}
-        businessId={effectiveBusinessId}
-        onClose={() => setManageCollectionsItem(null)}
-        onSaved={() => {
-          if (manageCollectionsItem?.id) {
-            void refreshListItem(manageCollectionsItem.id);
-          }
-        }}
-      />
-
-      {/* Delete Confirmation Dialog */}
-      <Dialog
-        open={showDeleteConfirm}
-        onClose={() => setShowDeleteConfirm(false)}
-      >
-        <DialogTitle>{t('business.items.confirmDelete')}</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            {itemToDelete
-              ? t('business.items.deleteItemConfirm', {
-                  name: itemToDelete.name,
-                })
-              : t('business.inventory.deleteInventoryConfirm')}
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button
-            onClick={() => setShowDeleteConfirm(false)}
-            disabled={deleteLoading}
-          >
-            {t('common.cancel')}
-          </Button>
-          <Button
-            onClick={handleConfirmDelete}
-            color="error"
-            variant="contained"
-            disabled={deleteLoading}
-            startIcon={
-              deleteLoading ? (
-                <CircularProgress size={16} color="inherit" />
-              ) : undefined
-            }
-          >
-            {deleteLoading ? t('common.loading') : t('common.delete')}
-          </Button>
-        </DialogActions>
-      </Dialog>
 
       <FacebookExportSelectDialog
         open={facebookExportSelectOpen}

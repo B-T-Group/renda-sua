@@ -23,17 +23,8 @@ import { resolveProductCardHint } from '../../utils/resolveProductCardHint';
 import { exportDestinationCodes } from '../../utils/exportItemRules';
 import { ExportOnlyBadge } from '../exports/ExportOnlyBadge';
 import { ExportDestinationsLine } from '../exports/ExportViewerNote';
-
-function formatMoney(amount: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: currency || 'XAF',
-    }).format(amount);
-  } catch {
-    return `${amount} ${currency}`;
-  }
-}
+import { MONEY_SLOT } from '../../utils/money';
+import { Money } from '../common/Money';
 
 export interface InventoryCatalogGridTileProps {
   item: CatalogInventoryItem;
@@ -207,18 +198,19 @@ function InventoryCatalogGridTileInner({
             {t('productInterest.priceNotApplicable', 'Price on request')}
           </Text>
         ) : (
-          <Text
-            style={[
-              typography.subtitle2,
-              { color: colors.primary.main, fontWeight: '700', marginTop: 2 },
-            ]}
-          >
-            {hasVariantOptions
-              ? t('public.items.card.fromPrice', 'From {{price}}', {
-                  price: formatMoney(fromPrice, currency),
-                })
-              : formatMoney(unitPrice, currency)}
-          </Text>
+          <Money
+            testID="catalog-tile-price"
+            amount={hasVariantOptions ? fromPrice : unitPrice}
+            currency={currency}
+            size="md"
+            color={colors.primary.main}
+            style={{ marginTop: 2 }}
+            template={
+              hasVariantOptions
+                ? t('public.items.card.fromPrice', 'From {{price}}', { price: MONEY_SLOT })
+                : undefined
+            }
+          />
         )}
 
         {distanceKm ? (

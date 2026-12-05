@@ -18,8 +18,10 @@ import { useAgentXafWallet } from '../../hooks/useAgentXafWallet';
 import { resolveDisplayCurrency, useUserCurrency } from '../../hooks/useUserCurrency';
 import { shadows } from '../../theme/shadows';
 import type { RecentCommission } from '../../types/agent';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 function formatCurrency(amount: number, currency: string): string {
+  if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
   return new Intl.NumberFormat(undefined, {
     style: 'currency',
     currency,

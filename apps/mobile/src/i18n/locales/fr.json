@@ -1787,7 +1787,68 @@
     }
   },
   "business": {
+    "itemList": {
+      "noPrice": "Pas encore de prix",
+      "priceFrom": "À partir de {{price}}",
+      "visible": "Visible pour les clients",
+      "status": {
+        "hidden": "Masqué",
+        "draft": "Brouillon",
+        "review": "En vérification",
+        "needsChanges": "À modifier",
+        "suggestions": "Suggestions IA"
+      },
+      "stock": {
+        "out": "Rupture de stock",
+        "low": "{{count}} restant",
+        "low_plural": "{{count}} restants",
+        "in": "{{count}} en stock",
+        "in_plural": "{{count}} en stock"
+      },
+      "filters": {
+        "all": "Tous {{count}}",
+        "attention": "À traiter {{count}}",
+        "hidden": "Masqués {{count}}",
+        "empty": "Rien ici pour le moment."
+      }
+    },
     "itemEdit": {
+      "delivery": {
+        "howTitle": "Comment les clients le reçoivent",
+        "rendasua": "Livraison par Rendasua",
+        "rendasuaHint": "Toujours activée là où nous livrons. Rien à configurer.",
+        "pickup": "Retrait en magasin",
+        "pickupHint": "Les clients le récupèrent dans votre magasin et paient sur place.",
+        "shipping": "Expédition",
+        "shippingHint": "Envoyez-le par transporteur à prix fixe.",
+        "shippingPrice": "Frais d’expédition",
+        "shippingFree": "Mettez 0 pour une expédition gratuite.",
+        "payTitle": "Paiement",
+        "payAtDelivery": "Paiement à la livraison",
+        "payAtDeliveryHint": "Les clients peuvent payer à la réception de l’article.",
+        "deposit": "Demander un acompte",
+        "depositHint": "Les clients qui paient à la livraison ou au retrait paient d’abord une partie du prix.",
+        "depositPercent": "Acompte",
+        "depositRange": "De 1 à 25\u00a0%.",
+        "limitsTitle": "Quantité par commande",
+        "minQty": "Minimum",
+        "maxQty": "Maximum",
+        "noLimit": "Sans limite",
+        "maxHint": "Laissez vide pour ne pas limiter.",
+        "handlingTitle": "À signaler à l’agent de livraison",
+        "fragile": "Fragile",
+        "perishable": "Périssable",
+        "specialHandling": "À manipuler avec soin",
+        "saved": "Livraison et paiement enregistrés",
+        "saveFailed": "Impossible d’enregistrer. Réessayez.",
+        "errors": {
+          "shippingPrice": "Saisissez des frais d’expédition. Mettez 0 pour une expédition gratuite.",
+          "depositPercent": "Saisissez un nombre entier de 1 à 25.",
+          "minQty": "Saisissez 1 ou plus.",
+          "maxQty": "Saisissez un nombre au moins égal au minimum, ou laissez vide.",
+          "fix": "Vérifiez le champ signalé."
+        }
+      },
       "price": {
         "price": "Prix",
         "defaultPrice": "Prix par défaut",

@@ -40,6 +40,7 @@ function valuesOf(item: Item): BasicsValues {
     weight: item.weight != null ? String(item.weight) : '',
     weight_unit: item.weight_unit ?? 'g',
     dimensions: item.dimensions ?? '',
+    color: item.color ?? '',
   };
 }
 
@@ -303,6 +304,30 @@ export function ItemBasicsDrawer({ open, item, brands, note, onClose, onSaved, u
               onChange={(e) => patch({ dimensions: e.target.value })}
               fullWidth
             />
+            <Box>
+              <Stack direction="row" spacing={1.5} alignItems="center">
+                <TextField
+                  type="color"
+                  label={t('business.itemEdit.basics.color', 'Color')}
+                  value={values.color || '#000000'}
+                  onChange={(e) => patch({ color: e.target.value })}
+                  sx={{ width: 120, '& input[type="color"]': { height: 40, cursor: 'pointer', opacity: values.color ? 1 : 0.35 } }}
+                  inputProps={{ 'data-testid': 'item-basics-color' }}
+                />
+                {values.color ? (
+                  <Button size="small" onClick={() => patch({ color: '' })} data-testid="item-basics-color-clear">
+                    {t('business.itemEdit.basics.colorClear', 'No color')}
+                  </Button>
+                ) : (
+                  <Typography variant="body2" color="text.secondary">
+                    {t('business.itemEdit.basics.colorClear', 'No color')}
+                  </Typography>
+                )}
+              </Stack>
+              <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+                {t('business.itemEdit.basics.colorHint', 'Only if the color sets this item apart.')}
+              </Typography>
+            </Box>
           </Stack>
         </Collapse>
       </Stack>

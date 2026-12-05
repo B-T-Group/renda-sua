@@ -399,8 +399,6 @@ export type BusinessRootStackParamList = {
     itemId: string;
     section: 'photos' | 'basics' | 'price' | 'stock' | 'delivery';
   };
-  BusinessItemForm: { itemId: string };
-  BusinessItemFulfillment: { itemId: string };
   BusinessItemAiProposal: { itemId: string };
   BusinessAiImageCleanupReview: { jobId: string };
   BusinessStockAvailabilityConfirm: { messageId: string };
