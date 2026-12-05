@@ -1,5 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../services/apiClient';
+import { agentApi } from '../services/agentApi';
+import {
+  DASHBOARD_CACHE_KEYS,
+  getDashboardCacheGeneration,
+  setProfileMeCache,
+  shareInflight,
+} from '../utils/dashboardDataCache';
+
+type IdDocumentResponse = { hasIdDocument: boolean; idDocumentStatus?: IdDocumentStatus };
+
+/** Same /users/me request (and cache) as useProfileMe, so Home asks once. */
+async function loadMe() {
+  const gen = getDashboardCacheGeneration();
+  const res = await shareInflight(DASHBOARD_CACHE_KEYS.profileMe, () => agentApi.users.getMe());
+  if (res?.success && res.user && gen === getDashboardCacheGeneration()) {
+    setProfileMeCache({ me: res.user, auth0User: res.auth0User });
+  }
+  return res;
+}
 
 type AgentStatus = 'active' | 'suspended';
 
@@ -28,14 +47,10 @@ export function useAgentVerificationStatus(): AgentVerificationStatus {
     setError(null);
     try {
       const [meRes, idRes] = await Promise.all([
-        api.get<{
-          success: boolean;
-          user?: { agent?: { is_verified: boolean; status?: AgentStatus | null } };
-        }>('/users/me'),
-        api.get<{
-          hasIdDocument: boolean;
-          idDocumentStatus?: IdDocumentStatus;
-        }>('/uploads/me/has-id-document'),
+        loadMe(),
+        shareInflight('agent:idDocument', () =>
+          api.get<IdDocumentResponse>('/uploads/me/has-id-document')
+        ),
       ]);
 
       const agent = meRes?.user?.agent;

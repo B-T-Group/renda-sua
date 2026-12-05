@@ -219,8 +219,13 @@ const orders = {
   getOpen: (): Promise<OpenOrdersResponse> =>
     api.get<OpenOrdersResponse>('/orders/open'),
 
-  getList: (filters?: string): Promise<OrdersResponse> =>
-    api.get<OrdersResponse>(filters ? `/orders?filters=${encodeURIComponent(filters)}` : '/orders'),
+  /** `limit` caps the list newest-first (servers without it ignore the param). */
+  getList: (filters?: string, limit?: number): Promise<OrdersResponse> => {
+    const params: string[] = [];
+    if (filters) params.push(`filters=${encodeURIComponent(filters)}`);
+    if (limit != null) params.push(`limit=${limit}`);
+    return api.get<OrdersResponse>(params.length ? `/orders?${params.join('&')}` : '/orders');
+  },
 
   getById: async (orderId: string): Promise<Order> => {
     const res = await api.get<{ success: boolean; order: Order }>(`/orders/${orderId}`);
