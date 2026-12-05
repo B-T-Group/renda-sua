@@ -13,6 +13,14 @@ describe('fontFamilyForWeight', () => {
   });
 });
 
+describe('display faces', () => {
+  it('uses Sora for headings and keeps Inter for body', () => {
+    expect(fontFamily.display).toContain('Sora_600SemiBold');
+    expect(fontFamily.displayBold).toContain('Sora_700Bold');
+    expect(fontFamily.regular).toContain('Inter_400Regular');
+  });
+});
+
 describe('brandFaceStyle (R5)', () => {
   it('keeps the bold Inter face on Android without asking Android for a bold variant', () => {
     expect(brandFaceStyle('800', 'android')).toEqual({ fontFamily: fontFamily.bold, fontWeight: 'normal' });
