@@ -16,6 +16,8 @@ export type EnrollStackParamList = {
 export type SignupParams = {
   /** Preselect a persona from FTUE / hero / nudge CTAs. */
   preselectedPersona?: 'client' | 'agent' | 'business';
+  /** With the business persona: start with "renting out items" as the main interest. */
+  preselectedMainInterest?: 'sell_items' | 'rent_items';
   /** Attribution source for analytics. */
   source?: 'onboarding' | 'hero' | 'nudge' | 'organic';
 };

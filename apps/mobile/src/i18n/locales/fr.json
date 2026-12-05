@@ -3,6 +3,7 @@
     "skip": "Passer",
     "next": "Suivant",
     "badge": {
+      "rent": "Pour la location",
       "agent": "Pour les agents",
       "business": "Pour les commerces",
       "client": "Pour les acheteurs"
@@ -22,7 +23,27 @@
       "mobileMoney": "Mobile Money",
       "card": "Carte",
       "buy": "Acheter",
-      "import": "Importer"
+      "import": "Importer",
+      "photos": "Photos",
+      "yourPrice": "Votre prix",
+      "request": "Demande",
+      "youAccept": "Vous acceptez",
+      "return": "Retour"
+    },
+    "rent": {
+      "cta": "Commencer à louer",
+      "list": {
+        "title": "Louez ce que vous possédez",
+        "body": "Publiez un article avec vos photos et votre prix. Les locataires le trouvent dans l’app."
+      },
+      "accept": {
+        "title": "Vous choisissez qui loue",
+        "body": "Les locataires demandent des dates. Vous acceptez ou refusez, et rien n’est débité tant qu’ils n’ont pas confirmé."
+      },
+      "handover": {
+        "title": "Remettez-le, récupérez-le",
+        "body": "Le locataire vient le chercher et la location démarre. Vous confirmez le retour quand l’article est revenu."
+      }
     },
     "agent": {
       "cta": "Commencer à gagner",
@@ -43,7 +64,7 @@
       "cta": "Créer ma boutique",
       "channels": {
         "title": "Vendez. Louez. Exportez.",
-        "body": "Vos produits, vos locations et vos exportations, dans une seule app."
+        "body": "Vos produits, vos locations et vos exportations, dans une seule app. Commissions à partir de 7\u00a0%, selon votre région."
       },
       "fulfil": {
         "title": "Livrez à votre façon",
@@ -9059,14 +9080,16 @@
       }
     },
     "intent": {
-      "title": "Que souhaitez-vous faire aujourd'hui ?",
-      "subtitle": "Cela personnalise vos recommandations. Vous pourrez changer à tout moment.",
+      "title": "Que souhaitez-vous faire aujourd’hui\u00a0?",
+      "subtitle": "Choisissez pour voir comment Rendasua fonctionne pour vous.",
       "buy": "Acheter",
       "buySubtitle": "Achetez des produits locaux près de chez vous",
       "sell": "Vendre",
       "sellSubtitle": "Ouvrez votre boutique en quelques minutes",
-      "deliver": "Livrer",
-      "deliverSubtitle": "Gagnez de l'argent comme livreur",
+      "rent": "Louer",
+      "rentSubtitle": "Mettez vos articles en location",
+      "agent": "Agent",
+      "agentSubtitle": "Livraison et agent d’affaires",
       "explore": "Explorer sans compte",
       "change": "Changer d'objectif"
     },

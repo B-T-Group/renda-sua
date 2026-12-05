@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import en from '../i18n/locales/en.json';
 import fr from '../i18n/locales/fr.json';
-import { ROLE_INTRO_CTA, ROLE_INTRO_SLIDES, roleIntroSlides, type RoleIntroPersona } from './roleIntro';
+import {
+  ROLE_INTRO_BADGE,
+  ROLE_INTRO_CTA,
+  ROLE_INTRO_SLIDES,
+  ROLE_INTRO_TRACK_PERSONA,
+  roleIntroSlides,
+  type RoleIntroTrack,
+} from './roleIntro';
 
-const personas: RoleIntroPersona[] = ['agent', 'business', 'client'];
+// Slide sets: the three roles plus "rent" (renting out items), shown from the pre-signup choice.
+const personas: RoleIntroTrack[] = ['agent', 'business', 'client', 'rent'];
 
 function lookup(dict: unknown, key: string): unknown {
   return key.split('.').reduce<unknown>(
@@ -12,17 +20,34 @@ function lookup(dict: unknown, key: string): unknown {
   );
 }
 
-function keysFor(persona: RoleIntroPersona): string[] {
+function keysFor(persona: RoleIntroTrack): string[] {
   return [
     ROLE_INTRO_CTA[persona].key,
     ...ROLE_INTRO_SLIDES[persona].flatMap((s) => [s.titleKey, s.bodyKey, ...s.chips.map((c) => c.key)]),
     'roleIntro.skip',
     'roleIntro.next',
-    `roleIntro.badge.${persona}`,
+    ROLE_INTRO_BADGE[persona].key,
   ];
 }
 
 describe('role intro slides', () => {
+  it('maps every slide set to a persona (rent is a business)', () => {
+    expect(ROLE_INTRO_TRACK_PERSONA).toEqual({ agent: 'agent', business: 'business', client: 'client', rent: 'business' });
+  });
+
+  it('business slides say commissions are as low as 7%, depending on the region', () => {
+    const first = ROLE_INTRO_SLIDES.business[0];
+    expect(lookup(en, first.bodyKey)).toContain('Commissions as low as 7%, depending on your region.');
+    expect(lookup(fr, first.bodyKey)).toContain('Commissions à partir de 7\u00a0%, selon votre région.');
+    for (const d of [en, fr]) expect(String(lookup(d, first.bodyKey))).not.toMatch(/12/);
+  });
+
+  it('rent slides do not quote a commission (rental rates are set per country)', () => {
+    const text = [en, fr].flatMap((d) => keysFor('rent').map((k) => String(lookup(d, k)))).join(' ');
+    expect(text.toLowerCase()).not.toContain('commission');
+    expect(text).not.toMatch(/\d\s?%/);
+  });
+
   it.each(personas)('%s has 2 or 3 slides with at most 3 chips and one gold chip', (p) => {
     const slides = roleIntroSlides(p);
     expect(slides.length).toBeGreaterThanOrEqual(2);
@@ -59,6 +84,11 @@ describe('role intro slides', () => {
     for (const banned of ['held', 'protected', 'protégé', 'bloqué', 'before the seller', 'agent pay', 'commission']) {
       expect(text).not.toContain(banned);
     }
+  });
+
+  it('French puts a non-breaking space before % ? ! :', () => {
+    const text = personas.flatMap((p) => keysFor(p).map((k) => String(lookup(fr, k)))).join(' ');
+    expect(text).not.toMatch(/[^\u00a0] [%?!:]/);
   });
 
   it('French uses the curly apostrophe', () => {

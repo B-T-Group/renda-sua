@@ -4,16 +4,19 @@ import { Button, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 import type { PersonaIntent } from '../../constants/onboarding';
+import { Trail } from '../common/Trail';
 import { PersonaIntentCard } from './PersonaIntentCard';
 
 type Props = {
-  width: number;
   onSelect: (intent: PersonaIntent) => void;
 };
 
+type IntentIcon = 'shopping-outline' | 'storefront-outline' | 'key-variant' | 'moped';
+
+/** Buy, Sell, Rent, Agent. `deliver` is the Agent goal (deliveries and referring businesses). */
 const CARDS: Array<{
   intent: PersonaIntent;
-  icon: 'shopping-outline' | 'storefront-outline' | 'moped' | 'compass-outline';
+  icon: IntentIcon;
   titleKey: string;
   titleDefault: string;
   subtitleKey: string;
@@ -36,52 +39,50 @@ const CARDS: Array<{
     subtitleDefault: 'Open your store in minutes',
   },
   {
+    intent: 'rent',
+    icon: 'key-variant',
+    titleKey: 'ftue.intent.rent',
+    titleDefault: 'Rent',
+    subtitleKey: 'ftue.intent.rentSubtitle',
+    subtitleDefault: 'Rent out your items',
+  },
+  {
     intent: 'deliver',
     icon: 'moped',
-    titleKey: 'ftue.intent.deliver',
-    titleDefault: 'Deliver',
-    subtitleKey: 'ftue.intent.deliverSubtitle',
-    subtitleDefault: 'Earn money as a delivery partner',
+    titleKey: 'ftue.intent.agent',
+    titleDefault: 'Agent',
+    subtitleKey: 'ftue.intent.agentSubtitle',
+    subtitleDefault: 'Delivery and business agent',
   },
 ];
 
-export function PersonaIntentPane({ width, onSelect }: Props) {
+export function PersonaIntentPane({ onSelect }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, typography } = useTheme();
 
   return (
     <ScrollView
-      style={{ width }}
+      style={styles.scroll}
       contentContainerStyle={[
         styles.content,
-        { paddingHorizontal: spacing.lg, paddingBottom: spacing.md, gap: spacing.sm },
+        { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.md, gap: spacing.sm },
       ]}
       showsVerticalScrollIndicator={false}
     >
-      <Text
-        style={[
-          styles.title,
-          typography.display,
-          { color: colors.text.primary, marginBottom: spacing.sm },
-        ]}
-      >
-        {t('ftue.intent.title', 'What would you like to do today?')}
-      </Text>
-      <Text
-        style={[
-          typography.body,
-          {
-            color: colors.text.secondary,
-            textAlign: 'center',
-            marginBottom: spacing.md,
-          },
-        ]}
-      >
-        {t(
-          'ftue.intent.subtitle',
-          'This personalizes recommendations. You can change it anytime.'
-        )}
-      </Text>
+      <View style={{ marginBottom: spacing.xs }}>
+        <Trail width={28} color={colors.primary.main} style={{ marginBottom: spacing.sm }} />
+        <Text
+          accessibilityRole="header"
+          style={[typography.display, { color: colors.text.primary }]}
+        >
+          {t('ftue.intent.title', 'What would you like to do today?')}
+        </Text>
+        <Text
+          style={[typography.body, { color: colors.text.secondary, marginTop: spacing.xs }]}
+        >
+          {t('ftue.intent.subtitle', 'Pick one to see how Rendasua works for you.')}
+        </Text>
+      </View>
       {CARDS.map((c) => (
         <PersonaIntentCard
           key={c.intent}
@@ -95,8 +96,9 @@ export function PersonaIntentPane({ width, onSelect }: Props) {
       <Button
         mode="text"
         onPress={() => onSelect('explore')}
-        style={{ marginTop: spacing.sm }}
-        labelStyle={{ fontWeight: '600' }}
+        style={styles.explore}
+        labelStyle={[typography.subheading, { color: colors.primary.main }]}
+        testID="intent-explore"
       >
         {t('ftue.intent.explore', 'Explore without an account')}
       </Button>
@@ -105,6 +107,7 @@ export function PersonaIntentPane({ width, onSelect }: Props) {
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, justifyContent: 'center' },
-  title: { textAlign: 'center' },
+  scroll: { flex: 1 },
+  content: { flexGrow: 1 },
+  explore: { alignSelf: 'center', marginTop: 4 },
 });

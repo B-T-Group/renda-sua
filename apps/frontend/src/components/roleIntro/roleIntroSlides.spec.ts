@@ -2,7 +2,7 @@ import en from '../../../public/locales/en.json';
 import fr from '../../../public/locales/fr.json';
 import { ROLE_INTRO_BADGE, ROLE_INTRO_CTA, ROLE_INTRO_SLIDES } from './roleIntroSlides';
 
-const personas = ['agent', 'business', 'client'] as const;
+const personas = ['agent', 'business', 'client', 'rent'] as const;
 
 function lookup(dict: unknown, key: string): unknown {
   return key.split('.').reduce<unknown>(
@@ -30,5 +30,31 @@ describe('role intro slides (web)', () => {
       expect(lookup(en, k.key)).toBe(k.label);
       expect(typeof lookup(fr, k.key)).toBe('string');
     }
+  });
+
+  it('business slides say commissions are as low as 7%, depending on the region', () => {
+    const first = ROLE_INTRO_SLIDES.business[0];
+    expect(lookup(en, first.bodyKey)).toContain('Commissions as low as 7%, depending on your region.');
+    expect(lookup(fr, first.bodyKey)).toContain('Commissions à partir de 7\u00a0%, selon votre région.');
+  });
+
+  it('rent slides quote no commission or percentage', () => {
+    const keys = [
+      ...ROLE_INTRO_SLIDES.rent.flatMap((s) => [s.titleKey, s.bodyKey, ...s.chips.map((c) => c.key)]),
+      ROLE_INTRO_CTA.rent.key,
+    ];
+    const text = [en, fr].flatMap((d) => keys.map((k) => String(lookup(d, k)))).join(' ');
+    expect(text.toLowerCase()).not.toContain('commission');
+    expect(text).not.toMatch(/\d\s?%/);
+  });
+
+  it('French uses the curly apostrophe and a non-breaking space before % ? ! :', () => {
+    const keys = personas.flatMap((p) => [
+      ROLE_INTRO_CTA[p].key,
+      ...ROLE_INTRO_SLIDES[p].flatMap((s) => [s.titleKey, s.bodyKey]),
+    ]);
+    const text = keys.map((k) => String(lookup(fr, k))).join(' ');
+    expect(text).not.toContain("'");
+    expect(text).not.toMatch(/[^\u00a0] [%?!:]/);
   });
 });

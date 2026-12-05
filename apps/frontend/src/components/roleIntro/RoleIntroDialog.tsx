@@ -4,13 +4,20 @@ import ArrowForward from '@mui/icons-material/ArrowForward';
 import { useTranslation } from 'react-i18next';
 import type { RoleIntroPersona } from '../../utils/roleIntroStorage';
 import { RoleIntroArt } from './RoleIntroArt';
-import { ROLE_INTRO_BADGE, ROLE_INTRO_CTA, ROLE_INTRO_SLIDES } from './roleIntroSlides';
+import {
+  ROLE_INTRO_BADGE,
+  ROLE_INTRO_CTA,
+  ROLE_INTRO_SLIDES,
+  type RoleIntroTrack,
+} from './roleIntroSlides';
 
 export type RoleIntroOutcome = 'completed' | 'skipped';
 
 type Props = {
   open: boolean;
   persona: RoleIntroPersona;
+  /** Slide set when it differs from the persona (pre-signup "Rent"). */
+  track?: RoleIntroTrack;
   onDone: (outcome: RoleIntroOutcome) => void;
   /** Start on a given slide (screenshots). */
   initialIndex?: number;
@@ -52,14 +59,15 @@ function Dots({ count, index }: { count: number; index: number }) {
 }
 
 /** Three full-screen slides a new user sees once, right after signing up as a role. */
-export function RoleIntroDialog({ open, persona, onDone, initialIndex = 0 }: Props) {
+export function RoleIntroDialog({ open, persona, track, onDone, initialIndex = 0 }: Props) {
   const { t } = useTranslation();
-  const slides = ROLE_INTRO_SLIDES[persona] ?? ROLE_INTRO_SLIDES.client;
+  const slideTrack: RoleIntroTrack = track ?? persona;
+  const slides = ROLE_INTRO_SLIDES[slideTrack] ?? ROLE_INTRO_SLIDES.client;
   const [index, setIndex] = useState(Math.min(initialIndex, slides.length - 1));
   const slide = slides[index];
   const isLast = index === slides.length - 1;
-  const cta = ROLE_INTRO_CTA[persona];
-  const badge = ROLE_INTRO_BADGE[persona];
+  const cta = ROLE_INTRO_CTA[slideTrack];
+  const badge = ROLE_INTRO_BADGE[slideTrack];
 
   const next = useCallback(() => {
     if (isLast) onDone('completed');
