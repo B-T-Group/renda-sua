@@ -105,7 +105,12 @@ describe('orderFiltersForLocation', () => {
   it('returns the base unchanged (or undefined) without a location', () => {
     expect(orderFiltersForLocation(undefined)).toBeUndefined();
     expect(orderFiltersForLocation(null, {})).toBeUndefined();
+    expect(orderFiltersForLocation('   ', {})).toBeUndefined();
     expect(orderFiltersForLocation(undefined, { a: 1 })).toEqual({ a: 1 });
+    expect(orderFiltersForLocation(' loc-1 ', { a: 1 })).toEqual({
+      a: 1,
+      business_location_id: 'loc-1',
+    });
   });
 });
 

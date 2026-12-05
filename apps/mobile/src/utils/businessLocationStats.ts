@@ -109,6 +109,7 @@ export function orderFiltersForLocation(
   locationId: string | null | undefined,
   base?: Record<string, unknown>
 ): Record<string, unknown> | undefined {
-  if (!locationId) return base && Object.keys(base).length ? base : undefined;
-  return { ...(base ?? {}), business_location_id: locationId };
+  const id = locationId?.trim();
+  if (!id) return base && Object.keys(base).length ? base : undefined;
+  return { ...(base ?? {}), business_location_id: id };
 }

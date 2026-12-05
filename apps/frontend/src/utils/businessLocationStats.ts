@@ -100,9 +100,8 @@ export function withLocationFilter<T extends Record<string, unknown>>(
   filters: T,
   locationId: string | null | undefined
 ): T & { business_location_id?: string } {
-  return locationId
-    ? { ...filters, business_location_id: locationId }
-    : filters;
+  const id = locationId?.trim();
+  return id ? { ...filters, business_location_id: id } : filters;
 }
 
 export function ordersPathForLocation(locationId: string): string {

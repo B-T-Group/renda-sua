@@ -6,6 +6,7 @@ import {
   HANDOVER_BOOKING_STATUSES,
   NON_SALE_ORDER_STATUSES,
   RETURN_BOOKING_STATUSES,
+  finiteAggregate,
   todayWindow,
 } from './dashboard-today.util';
 
@@ -71,11 +72,11 @@ type Agg =
   | undefined;
 
 function count(agg: Agg): number {
-  return Number(agg?.aggregate?.count ?? 0);
+  return finiteAggregate(agg?.aggregate?.count);
 }
 
 function subtotal(agg: Agg): number {
-  return Number(agg?.aggregate?.sum?.subtotal ?? 0);
+  return finiteAggregate(agg?.aggregate?.sum?.subtotal);
 }
 
 /** Per-location stats for the business Locations tab. Scoped to the caller's business. */

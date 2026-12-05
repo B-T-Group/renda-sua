@@ -686,6 +686,27 @@ describe('DashboardService', () => {
       const vars = hasuraSystemService.executeQuery.mock.calls[0][1];
       expect(vars.start).toBe('2026-12-03T23:00:00.000Z');
     });
+
+    it('keeps a decimal subtotal and treats a junk count as zero', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        orders_today: {
+          aggregate: { count: '4', sum: { subtotal: '15000.50' } },
+        },
+        handovers_today: { aggregate: { count: 'nope' } },
+        returns_today: { aggregate: { count: null } },
+      });
+      const result = await (service as any).getTodayStats(
+        'biz-1',
+        'Africa/Douala',
+        new Date('2026-12-04T10:00:00.000Z')
+      );
+      expect(result).toEqual({
+        salesToday: 15000.5,
+        ordersToday: 4,
+        rentalHandoversToday: 0,
+        rentalReturnsToday: 0,
+      });
+    });
   });
 
   describe('mapCatalogModerationCounts', () => {

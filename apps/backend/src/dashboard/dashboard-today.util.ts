@@ -4,6 +4,15 @@ import {
   isValidIanaTimezone,
 } from '../users/user-timezone.util';
 
+/**
+ * Hasura numeric aggregates arrive as numbers, numeric strings, or null.
+ * A missing or non-numeric value is 0 so a dashboard never renders NaN.
+ */
+export function finiteAggregate(value: unknown): number {
+  const n = Number(value ?? 0);
+  return Number.isFinite(n) ? n : 0;
+}
+
 /** [start, end) of the business owner's calendar day, as ISO instants. */
 export function todayWindow(
   timezone: string | null | undefined,
