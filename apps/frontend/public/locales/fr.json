@@ -107,13 +107,32 @@
     "skip": "Passer",
     "next": "Suivant",
     "continue": "Continuer",
-    "slide1": {
-      "title": "Achetez. Vendez. Louez. Livrez.",
-      "body": "Rendasua est la place de marché qui rassemble tout cela dans une seule application."
+    "audience": {
+      "business": "Entreprises",
+      "agent": "Agents",
+      "shopper": "Clients"
     },
-    "slide2": {
-      "title": "Payez dans l’app. Recevez comme vous voulez.",
-      "body": "Mobile Money ou carte, selon votre pays. Livraison par un agent local, ou retrait en magasin."
+    "who": {
+      "title": "Votre marché, dans une seule app.",
+      "business": "Mettez votre entreprise en ligne.",
+      "agent": "Prenez des livraisons. Développez-vous par parrainage.",
+      "shopper": "Achetez et louez en ligne."
+    },
+    "why": {
+      "title": "Faites-le à votre façon.",
+      "note": "Options variables selon le pays ou l’entreprise."
+    },
+    "chips": {
+      "pickup": "Retrait",
+      "delivery": "Livraison",
+      "courier": "Coursier",
+      "eatIn": "Sur place",
+      "export": "Export",
+      "jobs": "Missions",
+      "referrals": "Parrainage",
+      "shop": "Achat",
+      "rent": "Location",
+      "pay": "Mobile Money ou carte"
     }
   },
   "aboutUs": {
