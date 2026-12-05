@@ -6,7 +6,9 @@ import { Button, IconButton, Menu, Text, TextInput } from 'react-native-paper';
 import { ConfirmActionDialog } from '@/components/dialogs/ConfirmActionDialog';
 import { VariantWizard } from '@/components/business/variants/VariantWizard';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useAppealWithdrawConfirm } from '@/hooks/useAppealWithdrawConfirm';
 import { businessApi } from '@/services/businessApi';
+import { updateBusinessItemWithAppealConfirm } from '@/services/businessItemFormService';
 import type { BusinessCatalogItem } from '@/types/business/items';
 import type { ItemVariant } from '@/types/business/itemVariant';
 import { earnMoney } from '@/utils/agentHomeMode';
@@ -43,9 +45,8 @@ type Props = {
   onMessage: (message: string) => void;
 };
 
-async function runPriceOp(itemId: string, op: PriceOp): Promise<void> {
-  if (op.kind === 'item') await businessApi.catalog.updateItem(itemId, { price: op.price });
-  else if (op.kind === 'option') await businessApi.variants.update(op.variantId, { price: op.price });
+async function runPriceOp(op: Exclude<PriceOp, { kind: 'item' }>): Promise<void> {
+  if (op.kind === 'option') await businessApi.variants.update(op.variantId, { price: op.price });
   else if (op.kind === 'location') await businessApi.catalog.updateInventory(op.inventoryId, { selling_price: op.sellingPrice });
   else await businessApi.catalog.updateVariantPriceOverrides(op.inventoryId, op.overrides);
 }
@@ -115,6 +116,7 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [wizard, setWizard] = useState<{ variant: ItemVariant | null } | null>(null);
   const [deleting, setDeleting] = useState<ItemVariant | null>(null);
+  const { confirmWithdraw, dialog: withdrawDialog } = useAppealWithdrawConfirm();
 
   // Options added or removed in the wizard reload the item; keep what was typed.
   useEffect(() => {
@@ -155,7 +157,14 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
     setSaving(true);
     setError(null);
     try {
-      for (const op of ops) await runPriceOp(item.id, op);
+      // The item price goes first: on a rejected item with a pending appeal the seller
+      // confirms withdrawing it, and cancelling saves nothing.
+      const itemOp = ops.find((op) => op.kind === 'item');
+      if (itemOp) {
+        const saved = await updateBusinessItemWithAppealConfirm(item.id, { price: itemOp.price }, confirmWithdraw);
+        if (!saved.ok) return;
+      }
+      for (const op of ops) if (op.kind !== 'item') await runPriceOp(op);
       dirtyRef.current = false;
       onSaved(t('business.itemEdit.price.saved', 'Prices saved'));
     } catch {
@@ -417,6 +426,7 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
         onDismiss={() => setDeleting(null)}
         onConfirm={() => void removeOption()}
       />
+      {withdrawDialog}
     </ItemEditorFrame>
   );
 }
