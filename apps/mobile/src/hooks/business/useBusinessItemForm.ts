@@ -22,6 +22,7 @@ import type {
 } from '../../types/business/itemForm';
 import type { UpdateBusinessItemPayload } from '../../types/business/items';
 import { isFoodCategoryName } from '../../utils/foodAvailability';
+import { BASICS_FIELDS, pickPayload } from '../../utils/items/itemBasicsPayload';
 import { useAppealWithdrawConfirm } from '../useAppealWithdrawConfirm';
 import { useSupportedCurrencies } from './useSupportedCurrencies';
 
@@ -150,6 +151,13 @@ function buildPayload(
   };
 }
 
+export function buildBasicsPayload(
+  values: BusinessItemFormValues,
+  categories: ItemFormCategory[]
+): UpdateBusinessItemPayload {
+  return pickPayload(buildPayload(values, categories), BASICS_FIELDS);
+}
+
 const EMPTY_FORM: BusinessItemFormValues = {
   name: '',
   description: '',
@@ -268,6 +276,31 @@ export function useBusinessItemForm(itemId: string) {
     }
   }, [categories, confirmWithdraw, defaultCurrency, itemId, selectedTagIds, t, values]);
 
+  /** Basics editor save: only name, description, category and details; then tags. */
+  const saveBasics = useCallback(async () => {
+    if (!values.name.trim()) {
+      setError(t('business.items.nameRequired', 'Name is required'));
+      return false;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const saved = await updateBusinessItemWithAppealConfirm(
+        itemId,
+        buildBasicsPayload(values, categories),
+        confirmWithdraw
+      );
+      if (!saved.ok) return false;
+      await setBusinessItemTags(itemId, selectedTagIds);
+      return true;
+    } catch (e: unknown) {
+      setError(formSaveError(e, t('business.items.updateError', 'Failed to update item')));
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }, [categories, confirmWithdraw, itemId, selectedTagIds, t, values]);
+
   const runAiDescription = useCallback(async () => {
     if (!values.name.trim()) return;
     setAiLoading(true);
@@ -365,6 +398,7 @@ export function useBusinessItemForm(itemId: string) {
     selectedTagIds,
     subCategories,
     save,
+    saveBasics,
     withdrawDialog,
     runAiDescription,
     addTagById,
