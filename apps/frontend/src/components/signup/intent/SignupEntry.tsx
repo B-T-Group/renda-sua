@@ -1,5 +1,5 @@
 import { Button } from '@mui/material';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { hasSeenRoleIntro, markRoleIntroSeen } from '../../../utils/roleIntroStorage';
@@ -40,6 +40,12 @@ export const SignupEntry: React.FC = () => {
     () => !intent && !hasDraft && !hasSeenBrandIntro()
   );
   const [loginOpen, setLoginOpen] = useState(false);
+
+  // Intro slides live in the same document as the site header/footer, so the page
+  // can be mid-scroll when the chooser mounts. Reset so every step starts at the top.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [brandIntro, intro, intent]);
 
   const startSignup = useCallback(
     (choice: SignupIntentChoice) => navigate(signupPathForChoice(choice), { replace: true }),

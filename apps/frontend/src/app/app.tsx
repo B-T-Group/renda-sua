@@ -140,6 +140,7 @@ function App() {
   });
   const shouldHideWhatsappWidget =
     isAssistantPage ||
+    isSignupPage ||
     (isMobile && (isItemDetailPage || isPlaceOrderFlowPage)) ||
     assistantEntry.whatsappYieldsToOrb;
   const isBusinessItemsCatalog = location.pathname.startsWith('/business/items');
@@ -1265,7 +1266,9 @@ function App() {
         </Box>
 
         {/* The assistant chat fills the viewport, so a footer below it would only make the page scroll. */}
-        {!isAssistantPage && !earnFlowCovering && <Footer />}
+        {/* Signup is a focused first-run flow: the marketing footer would make the
+            intro and chooser pages long, which is what left the chooser pre-scrolled. */}
+        {!isAssistantPage && !isSignupPage && !earnFlowCovering && <Footer />}
 
         {/* Agent Bottom Navigation - Only visible for agents on mobile */}
         <AgentBottomNav />
@@ -1273,16 +1276,19 @@ function App() {
         {/* Client Bottom Navigation - Only visible for clients on mobile */}
         <ClientBottomNav />
 
-        {/* Guest Bottom Navigation - Only visible for unauthenticated users on mobile */}
-        <GuestBottomNav />
+        {/* Guest Bottom Navigation - Only visible for unauthenticated users on mobile.
+            Hidden on /signup: #1036 turned off the reserved padding, but the bar itself
+            still rendered and covered the last chooser cards. */}
+        {!isSignupPage && <GuestBottomNav />}
 
+        {/* Hidden on /signup so the bubbles cannot cover Log in / the last chooser cards. */}
         <DeferredFloatingWhatsApp
           whatsappBottomOffset={whatsappBottomOffset}
           hidden={shouldHideWhatsappWidget || earnFlowCovering}
         />
 
         <DeferredAssistantLauncher
-          hidden={!assistantEntry.showLauncher || earnFlowCovering}
+          hidden={!assistantEntry.showLauncher || isSignupPage || earnFlowCovering}
           isMobile={isMobile}
           bottomOffset={assistantLauncherBottomOffset}
           screen={assistantScreenName(location.pathname)}
@@ -1306,7 +1312,9 @@ function App() {
         <IncomingOrderOverlay />
         <StorePickupReminderOverlay />
         <RoleIntroGate isAuthenticated={isAuthenticated} />
-        <StickyDownloadBar />
+        {/* Hidden on /signup: after the intro, leftover scroll made this "Open in App"
+            bar appear and cover Rent / Agent on small phones. */}
+        {!isSignupPage && <StickyDownloadBar />}
       </Box>
       </AgentContractProvider>
       </StorePickupReminderProvider>

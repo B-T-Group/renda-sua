@@ -12,7 +12,7 @@ import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
 import Storefront from '@mui/icons-material/Storefront';
 import TwoWheeler from '@mui/icons-material/TwoWheeler';
 import { alpha, Box, Button, Typography, useMediaQuery, useTheme } from '@mui/material';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import rendasuaLogo from '../../assets/rendasua.svg';
 import LanguageSwitcher from '../common/LanguageSwitcher';
@@ -179,6 +179,10 @@ export function BrandIntro({ onDone, initialIndex = 0 }: Props) {
     if (isLast) onDone();
     else setIndex((i) => i + 1);
   }, [isLast, onDone]);
+
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [index]);
 
   return (
     <Box
