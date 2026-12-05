@@ -39,6 +39,7 @@ import {
   useAccountManager,
 } from '../../hooks/useAccountManager';
 import UserAccount from './UserAccount';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 interface AccountManagerProps {
   entityType: EntityType;
@@ -118,6 +119,7 @@ const AccountManager = forwardRef<AccountManagerRef, AccountManagerProps>(
 
     // Format currency amount
     const formatCurrency = (amount: number, currency: string) => {
+      if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
       return new Intl.NumberFormat('en-US', {
         style: 'currency',
         currency: currency,

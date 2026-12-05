@@ -88,6 +88,7 @@ import { catalogSearchShouldFocus } from '../../utils/catalogSearchFocus';
 import { selectClientHomeOrders } from '../../utils/selectClientHomeOrders';
 import type { Order } from '../../hooks/useOrders';
 import { useMarket } from '../../hooks/useMarket';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 /** Same columns/gap as the main catalog grid below curated sections. */
 const ITEMS_CATALOG_GRID_SX = {
@@ -822,6 +823,7 @@ const ItemsPage: React.FC = () => {
 
   // Format currency helper
   const formatCurrency = (amount: number, currency = 'USD') => {
+    if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: currency,

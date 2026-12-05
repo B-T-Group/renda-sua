@@ -38,7 +38,7 @@ describe('agentHomeMode', () => {
 
   it('puts FCFA after the amount', () => {
     expect(earnMoney(7500, 'XAF', 'fr')).toBe('7\u00A0500\u00A0FCFA');
-    expect(earnMoney(7500, 'XAF', 'en')).toBe('7\u00A0500\u00A0FCFA');
+    expect(earnMoney(7500, 'XAF', 'en')).toBe('7,500\u00A0FCFA');
   });
 
   it('stores tutorial seen state per user and track', () => {

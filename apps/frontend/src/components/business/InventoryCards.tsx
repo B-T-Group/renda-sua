@@ -30,6 +30,7 @@ import {
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BusinessInventoryItem } from '../../hooks/useBusinessInventory';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 interface InventoryCardsProps {
   items: BusinessInventoryItem[];
@@ -62,6 +63,7 @@ const InventoryCards: React.FC<InventoryCardsProps> = ({
   });
 
   const formatCurrency = (amount: number, currency: string) => {
+    if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: currency || 'USD',

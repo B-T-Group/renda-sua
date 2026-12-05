@@ -32,6 +32,7 @@ import DashboardItemCard from '../common/DashboardItemCard';
 import SEOHead from '../seo/SEOHead';
 import { MarketSelector } from '../market/MarketSelector';
 import { useCollections } from '../../hooks/useCollections';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 const ITEMS_PER_PAGE = 24;
 
@@ -72,6 +73,7 @@ const CollectionLandingPage: React.FC = () => {
   const trackAddToCart = useMetaAddToCartTrack();
 
   const formatCurrency = (amount: number, currency = 'USD') =>
+    isFcfaCurrency(currency) ? formatMoney(amount, currency) :
     new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount);
 
   const onCartBuilt = useCallback(

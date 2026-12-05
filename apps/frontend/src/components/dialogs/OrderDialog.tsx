@@ -7,6 +7,7 @@ import { InventoryItem } from '../../hooks/useInventoryItems';
 import { useCatalogVariantFlow } from '../../hooks/useCatalogVariantFlow';
 import { catalogRequiresVariantSelection } from '../../utils/catalogVariantCart';
 import CatalogVariantPickerDialog from '../common/CatalogVariantPickerDialog';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 interface OrderDialogProps {
   selectedItem: InventoryItem | null;
@@ -31,6 +32,7 @@ const OrderDialog: React.FC<OrderDialogProps> = ({ selectedItem, onClose }) => {
   const variantFlow = useCatalogVariantFlow({ onCartBuilt });
 
   const formatCurrency = (amount: number, currency = 'USD') =>
+    isFcfaCurrency(currency) ? formatMoney(amount, currency) :
     new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(
       amount
     );

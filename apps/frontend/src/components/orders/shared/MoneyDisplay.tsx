@@ -1,6 +1,8 @@
 import { Typography, type TypographyProps } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatMoney as formatMoneyText, isFcfaCurrency } from '../../../utils/money';
+import { Money } from '../../common/Money';
 
 export interface MoneyDisplayProps {
   amount?: number | null;
@@ -18,6 +20,7 @@ export function formatMoney(
   locale = 'en'
 ): string {
   if (amount == null || Number.isNaN(amount)) return '—';
+  if (isFcfaCurrency(currency)) return formatMoneyText(amount, currency, locale);
   try {
     return new Intl.NumberFormat(locale, {
       style: 'currency',
@@ -28,6 +31,14 @@ export function formatMoney(
   } catch {
     return `${amount.toFixed(2)} ${currency || ''}`.trim();
   }
+}
+
+/** Order screens: totals are the large size, line amounts the body size. */
+function moneySizeFor(variant: TypographyProps['variant']): 'sm' | 'md' | 'lg' | 'xl' {
+  if (variant === 'h4' || variant === 'h3' || variant === 'h2' || variant === 'h1') return 'xl';
+  if (variant === 'h5' || variant === 'h6') return 'lg';
+  if (variant === 'body2' || variant === 'caption') return 'sm';
+  return 'md';
 }
 
 export const MoneyDisplay: React.FC<MoneyDisplayProps> = ({
@@ -44,6 +55,14 @@ export const MoneyDisplay: React.FC<MoneyDisplayProps> = ({
     amount == null
       ? fallback
       : formatMoney(amount, currency, i18n.language || 'en');
+
+  if (amount != null && !Number.isNaN(amount)) {
+    return (
+      <Typography variant={variant} color={color} fontWeight={fontWeight} sx={sx} component="span">
+        <Money amount={amount} currency={currency} size={moneySizeFor(variant)} color="inherit" />
+      </Typography>
+    );
+  }
 
   return (
     <Typography
