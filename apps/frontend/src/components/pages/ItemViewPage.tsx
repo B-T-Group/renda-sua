@@ -24,18 +24,17 @@ import ImageUploadDialog from '../business/ImageUploadDialog';
 import ManageDealsDialog from '../business/ManageDealsDialog';
 import UpdateInventoryDialog from '../business/UpdateInventoryDialog';
 import ItemImageLightbox from '../business/item-view/ItemImageLightbox';
-import ItemInventoryTab from '../business/item-view/ItemInventoryTab';
 import { ItemRecoverySection } from '../business/item-recovery/ItemRecoverySection';
 import { AnyInventory } from '../business/item-view/itemViewHelpers';
 import { ItemBasicsDrawer } from '../business/item-edit/ItemBasicsDrawer';
 import { ItemHub } from '../business/item-edit/ItemHub';
-import { ItemHubLegacyDrawer } from '../business/item-edit/ItemHubLegacyDrawer';
 import { ItemPhotosDrawer } from '../business/item-edit/ItemPhotosDrawer';
-import { resubmitNote, sectionTitle, type ItemSection } from '../business/item-edit/itemEditCopy';
+import { ItemPriceDrawer } from '../business/item-edit/ItemPriceDrawer';
+import { ItemStockDrawer } from '../business/item-edit/ItemStockDrawer';
+import { resubmitNote, type ItemSection } from '../business/item-edit/itemEditCopy';
 import ConfirmationModal from '../common/ConfirmationModal';
 import { useApiClient } from '../../hooks/useApiClient';
 import { businessItemsApiParams } from '../../utils/businessItemsApiParams';
-import VariantsManagerSection from '../business/variants/VariantsManagerSection';
 import { ManageItemCollectionsDialog } from '../dialogs/ManageItemCollectionsDialog';
 import RefineItemWithAiDialog from '../dialogs/RefineItemWithAiDialog';
 import SEOHead from '../seo/SEOHead';
@@ -469,52 +468,37 @@ export default function ItemViewPage() {
         updateItem={(id, data) => updateItem(id, data, { skipRefetch: true })}
       />
 
-      <ItemHubLegacyDrawer
+      <ItemPriceDrawer
         open={section === 'price'}
-        title={sectionTitle(t, 'price')}
-        onClose={() => {
-          closeSection();
-          void fetchItemDetails({ silent: true });
-        }}
-        testId="item-price-drawer"
-      >
-        {itemId ? (
-          <VariantsManagerSection
-            itemId={itemId}
-            parentItem={{
-              name: item.name,
-              price: item.price,
-              currency: item.currency,
-              weight: item.weight,
-              weight_unit: item.weight_unit,
-              dimensions: item.dimensions,
-              color: item.color,
-            }}
-          />
-        ) : null}
-      </ItemHubLegacyDrawer>
+        item={item}
+        businessId={effectiveBusinessId}
+        note={note}
+        onClose={closeSection}
+        onSaved={() => savedSection(t('business.itemEdit.price.saved', 'Prices saved'))}
+        onReload={() => void fetchItemDetails({ silent: true })}
+        onMessage={(message, variant = 'success') => enqueueSnackbar(message, { variant })}
+        updateItem={(id, data) => updateItem(id, data, { skipRefetch: true })}
+      />
 
-      <ItemHubLegacyDrawer
+      <ItemStockDrawer
         open={section === 'stock'}
-        title={sectionTitle(t, 'stock')}
-        onClose={() => {
-          closeSection();
-          void fetchItemDetails({ silent: true });
+        item={item}
+        businessId={effectiveBusinessId}
+        canSuperUserActions={canSuperUserActions}
+        onClose={closeSection}
+        onSaved={() => savedSection(t('business.itemEdit.stock.saved', 'Stock saved'))}
+        onReload={() => void fetchItemDetails({ silent: true })}
+        onMessage={(message, variant = 'success') => enqueueSnackbar(message, { variant })}
+        onAddLocation={() => handleUpdateInventory()}
+        onMoreSettings={(id) => {
+          const row = item.business_inventories?.find((inv) => inv.id === id);
+          if (row) handleUpdateInventory(row as AnyInventory);
         }}
-        testId="item-stock-drawer"
-      >
-        <ItemInventoryTab
-          item={item}
-          businessId={effectiveBusinessId}
-          canSuperUserActions={canSuperUserActions}
-          onUpdateInventory={handleUpdateInventory}
-          onAddLocation={() => handleUpdateInventory()}
-          onManageDeals={(inventory) => setManageDealsInventory(inventory)}
-          onInventoryChanged={() => {
-            void fetchItemDetails({ silent: true });
-          }}
-        />
-      </ItemHubLegacyDrawer>
+        onManageDeals={(id) => {
+          const row = item.business_inventories?.find((inv) => inv.id === id);
+          if (row) setManageDealsInventory(row as AnyInventory);
+        }}
+      />
 
       <ConfirmationModal
         open={deleteOpen}
