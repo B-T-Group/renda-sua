@@ -26,7 +26,7 @@ export function SectionCard({
   titleAction,
   noPadding = false,
 }: SectionCardProps) {
-  const { colors, spacing, borderRadius, shadows, typography } = useTheme();
+  const { colors, spacing, swiftRadius, shadows, typography } = useTheme();
 
   return (
     <View
@@ -35,8 +35,8 @@ export function SectionCard({
         shadows.sm,
         {
           backgroundColor: colors.surface,
-          borderRadius: borderRadius.card,
         },
+        swiftRadius.card,
         style,
       ]}
     >

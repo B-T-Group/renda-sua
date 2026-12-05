@@ -97,7 +97,7 @@ export function AppButton({
   accessibilityLabel,
   size = 'large',
 }: AppButtonProps) {
-  const { colors, spacing, borderRadius, typography } = useTheme();
+  const { colors, spacing, swiftRadius, typography } = useTheme();
   const variants = useMemo(() => variantStyles(colors), [colors]);
   const vStyle = variants[variant];
   const isInert = loading || disabled;
@@ -116,7 +116,7 @@ export function AppButton({
       accessibilityState={{ disabled: isInert, busy: loading }}
       style={({ pressed }) => [
         {
-          borderRadius: borderRadius.button,
+          ...swiftRadius.button,
           alignItems: 'center' as const,
           justifyContent: 'center' as const,
           paddingHorizontal: spacing.lg,
