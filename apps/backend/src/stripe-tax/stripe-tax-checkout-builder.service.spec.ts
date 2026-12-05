@@ -35,7 +35,7 @@ describe('StripeTaxCheckoutBuilderService', () => {
 
   it('builds shipping cost for Stripe Tax API', () => {
     const shipping = service.buildShippingCostForTax(5, 'CAD');
-    expect(shipping).toEqual({ amount: 500, taxCode: 'txcd_92010001' });
+    expect(shipping).toEqual({ amount: 500, taxCode: 'txcd_00000000' });
     expect(service.buildShippingCostForTax(0, 'CAD')).toBeNull();
   });
 

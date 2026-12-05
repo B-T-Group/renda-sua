@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Stripe from 'stripe';
 import { StripeConfig } from '../config/configuration';
-import { STRIPE_TAX_CODE_SHIPPING } from '../stripe-tax/stripe-tax.constants';
+import { STRIPE_TAX_CODE_NONTAXABLE } from '../stripe-tax/stripe-tax.constants';
 import {
   httpExceptionFromStripeError,
   usableCustomerEmail,
@@ -113,7 +113,7 @@ export class StripeService {
         fixed_amount: { amount, currency: currency.toLowerCase() },
         display_name: 'Delivery',
         tax_behavior: 'exclusive',
-        tax_code: STRIPE_TAX_CODE_SHIPPING,
+        tax_code: STRIPE_TAX_CODE_NONTAXABLE,
       },
     };
   }
