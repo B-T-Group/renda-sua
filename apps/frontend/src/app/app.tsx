@@ -140,6 +140,7 @@ function App() {
   });
   const shouldHideWhatsappWidget =
     isAssistantPage ||
+    isSignupPage ||
     (isMobile && (isItemDetailPage || isPlaceOrderFlowPage)) ||
     assistantEntry.whatsappYieldsToOrb;
   const isBusinessItemsCatalog = location.pathname.startsWith('/business/items');
@@ -1280,13 +1281,14 @@ function App() {
             still rendered and covered the last chooser cards. */}
         {!isSignupPage && <GuestBottomNav />}
 
+        {/* Hidden on /signup so the bubbles cannot cover Log in / the last chooser cards. */}
         <DeferredFloatingWhatsApp
           whatsappBottomOffset={whatsappBottomOffset}
           hidden={shouldHideWhatsappWidget || earnFlowCovering}
         />
 
         <DeferredAssistantLauncher
-          hidden={!assistantEntry.showLauncher || earnFlowCovering}
+          hidden={!assistantEntry.showLauncher || isSignupPage || earnFlowCovering}
           isMobile={isMobile}
           bottomOffset={assistantLauncherBottomOffset}
           screen={assistantScreenName(location.pathname)}
