@@ -1351,7 +1351,8 @@
     "tabs": {
       "businesses": "Commerces",
       "account": "Compte",
-      "pay": "Argent"
+      "pay": "Argent",
+      "agentOrders": "Commandes"
     }
   },
   "public": {
@@ -6338,7 +6339,9 @@
       "mapPrevOrder": "Commande précédente",
       "mapNextOrder": "Commande suivante",
       "mapOrderPosition": "{{current}} sur {{total}}",
-      "mapShowOnMap": "Voir sur la carte"
+      "mapShowOnMap": "Voir sur la carte",
+      "listView": "Liste",
+      "mapView": "Carte"
     },
     "claimOrder": {
       "title": "Réclamer la Commande avec Paiement",
@@ -6429,6 +6432,27 @@
       "openingsTitleCount": "{{count}} ouverture de magasin à postuler",
       "openingsTitleCount_plural": "{{count}} ouvertures de magasins à postuler",
       "openingsSubtitle": "Nouveaux postes de livraison dédiée près de vous — postulez pour rejoindre"
+    },
+    "ordersHub": {
+      "title": "Commandes",
+      "seeAll": "Tout voir",
+      "carouselLabel": "Livraisons en cours, balayez pour voir la suivante",
+      "pageOf": "{{current}} sur {{total}}",
+      "filterAll": "Toutes",
+      "filterActive": "En cours",
+      "filterAvailable": "Disponibles",
+      "filterCompleted": "Terminées",
+      "sectionActive": "En cours",
+      "sectionAvailable": "Disponibles",
+      "noSearchMatch": "Aucune commande ne correspond à votre recherche.",
+      "noneAvailable": "Aucune livraison disponible pour le moment. Tirez vers le bas pour actualiser.",
+      "statActive": "En cours",
+      "statAvailable": "Disponibles",
+      "statDeliveredToday": "Livrées aujourd’hui",
+      "statEarnedToday": "Gagné aujourd’hui",
+      "searchPlaceholder": "N° de commande, commerce ou adresse",
+      "emptyTitle": "Aucune commande pour l’instant",
+      "emptyBody": "Les livraisons que vous acceptez s’affichent ici, avec celles disponibles en dessous."
     }
   },
   "agentOrder": {

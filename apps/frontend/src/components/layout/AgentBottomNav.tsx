@@ -1,4 +1,4 @@
-import { Assignment, Dashboard, LocalShipping } from '@mui/icons-material';
+import { Assignment, Dashboard } from '@mui/icons-material';
 import { Badge, Box, Paper, useTheme, useMediaQuery } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,13 +16,13 @@ const AgentBottomNav: React.FC = () => {
   const navigate = useNavigate();
   const { userType } = useUserProfileContext();
   const contract = useAgentContractContext();
-  const { showDelivery, focus } = useAgentFocus();
+  const { focus } = useAgentFocus();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const { summary } = useAgentEarningsSummary(userType === 'agent' && isMobile);
 
   const activeOrderCount = summary?.activeOrderCount ?? 0;
-  // Prospecting-only agents lose Active Orders unless they still hold an order.
+  // Prospecting-only agents lose Orders unless they still hold an order.
   const showActiveTab = showsActiveOrdersNav(focus, activeOrderCount);
 
   const earnFlowCovering = useAgentEarnFlowCovering();
@@ -36,7 +36,7 @@ const AgentBottomNav: React.FC = () => {
   }
 
   const isHomeActive = location.pathname === '/open-orders';
-  // Active orders is active for /orders or /orders/:orderId (but not /orders/batch, /orders/confirmation, etc.)
+  // Orders (active, available, history) is active for /orders or /orders/:orderId (not /orders/batch, /orders/confirmation, etc.)
   const isActiveOrdersActive =
     location.pathname === '/orders' ||
     (location.pathname.startsWith('/orders/') &&
@@ -96,21 +96,12 @@ const AgentBottomNav: React.FC = () => {
             },
           }}
         >
-          {showDelivery ? (
-            <LocalShipping
-              sx={{
-                fontSize: 24,
-                color: isHomeActive ? 'primary.main' : 'text.secondary',
-              }}
-            />
-          ) : (
-            <Dashboard
-              sx={{
-                fontSize: 24,
-                color: isHomeActive ? 'primary.main' : 'text.secondary',
-              }}
-            />
-          )}
+          <Dashboard
+            sx={{
+              fontSize: 24,
+              color: isHomeActive ? 'primary.main' : 'text.secondary',
+            }}
+          />
           <Box
             component="span"
             sx={{
@@ -120,15 +111,14 @@ const AgentBottomNav: React.FC = () => {
               lineHeight: 1.2,
             }}
           >
-            {showDelivery
-              ? t('agent.openOrders.title', 'Available Orders')
-              : t('common.dashboard', 'Dashboard')}
+            {t('common.dashboard', 'Dashboard')}
           </Box>
         </Box>
 
-        {/* Active Orders Tab with count badge */}
+        {/* Orders tab (active + available + history), badge = active count */}
         {showActiveTab ? (
         <Box
+          data-testid="agent-nav-orders"
           onClick={() => handleNavigate('/orders')}
           sx={{
             flex: 1,
@@ -176,7 +166,7 @@ const AgentBottomNav: React.FC = () => {
               lineHeight: 1.2,
             }}
           >
-            {t('agent.activeOrders', 'Active Orders')}
+            {t('agent.ordersHub.title', 'Orders')}
           </Box>
         </Box>
         ) : null}

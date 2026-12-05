@@ -12,7 +12,6 @@ import { useStore } from '../stores/RootStore';
 import { AgentEntryLock } from './AgentEntryLock';
 
 import HomeScreen from '../screens/agent/HomeScreen';
-import OpenOrdersScreen from '../screens/agent/OpenOrdersScreen';
 import OrdersScreen from '../screens/agent/OrdersScreen';
 import AgentOrderDetailScreen from '../screens/agent/AgentOrderDetailScreen';
 import UserOrderMessagesScreen from '../screens/shared/UserOrderMessagesScreen';
@@ -88,7 +87,7 @@ export type PayTabParams = { segment?: 'commissions' | 'deliveries' | 'objective
 
 export type MainTabParamList = {
   Dashboard: undefined;
-  OpenOrders: undefined;
+  /** One Orders tab: active pinned, then available to claim, then history. */
   Orders: NavigatorScreenParams<OrdersStackParamList> | undefined;
   Businesses: undefined;
   Pay: PayTabParams | undefined;
@@ -148,6 +147,7 @@ export type AgentMainTabParamList = MainTabParamList;
 export type AgentAppNavScreen = keyof AgentRootStackParamList | keyof MainTabParamList;
 
 function OrdersStackScreen() {
+  const { t } = useTranslation();
   const { colors, typography } = useTheme();
   return (
     <OrdersStack.Navigator
@@ -157,7 +157,12 @@ function OrdersStackScreen() {
         headerTitleStyle: typography.h6,
       }}
     >
-      <OrdersStack.Screen name="OrdersList" component={OrdersScreen} options={{ title: 'Mes commandes' }} />
+      <OrdersStack.Screen
+        name="OrdersList"
+        component={OrdersScreen}
+        // The Orders screen draws its own title, search and filters.
+        options={{ headerShown: false, title: t('agent.ordersHub.title', 'Orders') }}
+      />
       <OrdersStack.Screen name="OrderDetail" component={AgentOrderDetailScreen} options={{ title: 'Détail commande' }} />
       <OrdersStack.Screen
         name="OrderMessages"
@@ -224,21 +229,6 @@ function MainTabsScreen() {
           ),
         }}
       />
-      {deliveryTabs && focus !== 'commercial' ? (
-      <Tab.Screen
-        name="OpenOrders"
-        component={OpenOrdersScreen}
-        options={{
-          tabBarLabel: t('nav.tabs.openOrders', 'Disponibles'),
-          tabBarAccessibilityLabel: t('nav.tabs.openOrders', 'Disponibles'),
-          tabBarIcon: ({ color, focused }) => (
-            <TabBarIconContent focused={focused} label={t('nav.tabs.openOrders', 'Disponibles')}>
-              <MaterialCommunityIcons name="package-variant" size={24} color={color} />
-            </TabBarIconContent>
-          ),
-        }}
-      />
-      ) : null}
       {deliveryTabs ? (
       <Tab.Screen
         name="Orders"
@@ -257,14 +247,16 @@ function MainTabsScreen() {
                 target: nestedStack.key,
               });
             }
-            navigation.navigate('Orders', { screen: 'OrdersList' });
+            navigation.navigate('Orders', { screen: 'OrdersList', params: { filter: 'all' } });
           },
         })}
         options={{
-          tabBarLabel: t('nav.tabs.orders', 'Actives'),
-          tabBarAccessibilityLabel: t('nav.tabs.orders', 'Actives'),
+          tabBarLabel: t('nav.tabs.agentOrders', 'Orders'),
+          tabBarAccessibilityLabel: t('nav.tabs.agentOrders', 'Orders'),
+          tabBarBadge: activeOrders.length > 0 ? activeOrders.length : undefined,
+          tabBarBadgeStyle: { backgroundColor: colors.primary.main, fontSize: 10 },
           tabBarIcon: ({ color, focused }) => (
-            <TabBarIconContent focused={focused} label={t('nav.tabs.orders', 'Actives')}>
+            <TabBarIconContent focused={focused} label={t('nav.tabs.agentOrders', 'Orders')}>
               <MaterialCommunityIcons
                 name={focused ? 'truck-delivery' : 'truck-delivery-outline'}
                 size={24}

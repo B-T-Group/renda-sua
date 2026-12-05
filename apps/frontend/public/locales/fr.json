@@ -2306,6 +2306,28 @@
       "momoBody": "Ajoutez un numéro de versement pour commencer à prendre des livraisons.",
       "pendingTitle": "Pièce d’identité en cours de vérification",
       "pendingBody": "Vous pourrez prendre des livraisons une fois votre pièce approuvée."
+    },
+    "ordersHub": {
+      "title": "Commandes",
+      "seeAll": "Tout voir",
+      "carouselLabel": "Livraisons en cours, balayez pour voir la suivante",
+      "pageOf": "{{current}} sur {{total}}",
+      "filterAll": "Toutes",
+      "filterActive": "En cours",
+      "filterAvailable": "Disponibles",
+      "filterCompleted": "Terminées",
+      "sectionActive": "En cours",
+      "sectionAvailable": "Disponibles",
+      "noSearchMatch": "Aucune commande ne correspond à votre recherche.",
+      "noneAvailable": "Aucune livraison disponible pour le moment. Revenez bientôt.",
+      "statActive": "En cours",
+      "statAvailable": "Disponibles",
+      "statDeliveredToday": "Livrées aujourd’hui",
+      "statEarnedToday": "Gagné aujourd’hui",
+      "searchPlaceholder": "N° de commande, commerce ou adresse",
+      "emptyTitle": "Aucune commande pour l’instant",
+      "emptyBody": "Les livraisons que vous acceptez s’affichent ici, avec celles disponibles en dessous.",
+      "sectionHistory": "Terminées et annulées"
     }
   },
   "auth": {

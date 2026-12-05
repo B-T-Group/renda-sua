@@ -1,50 +1,35 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import {
-  ActivityIndicator,
-  Platform,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
-import { FlashList } from '@shopify/flash-list';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Text } from 'react-native-paper';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useTheme } from '../../contexts/ThemeContext';
-import { AgentContractBanner } from '../../components/agent/AgentContractBanner';
-import { useOpenOrders } from '../../hooks/useOpenOrders';
-import { useAgentVerificationStatus } from '../../hooks/useAgentVerificationStatus';
-import { useStripeConnect } from '../../hooks/useStripeConnect';
-import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBottomPadding';
-import type { Order } from '../../types/agent';
-import { clientDisplayName } from '../../utils/orderCardHelpers';
-import { compareOpenOrdersForAgent } from '../../utils/agentOpenOrderCard';
-import { NoticeBanner } from '../../components/common/NoticeBanner';
-import { SimpleMessageDialog } from '../../components/dialogs/SimpleMessageDialog';
-import { useOpenOrderClaim } from '../../hooks/useOpenOrderClaim';
-import { useDedicatedStoreLocationIds } from '../../hooks/useDedicatedStoreLocationIds';
-import { OrderCardCompact } from '../../components/agent/OrderCardCompact';
-import { OrderMapView } from '../../components/agent/OrderMapView';
-import { OrderViewToggle } from '../../components/agent/OrderViewToggle';
-import type { OrderViewMode } from '../../components/agent/OrderViewToggle';
+import { useTheme } from '../contexts/ThemeContext';
+import { useOpenOrders } from './useOpenOrders';
+import { useAgentVerificationStatus } from './useAgentVerificationStatus';
+import { useStripeConnect } from './useStripeConnect';
+import type { Order } from '../types/agent';
+import { compareOpenOrdersForAgent } from '../utils/agentOpenOrderCard';
+import { NoticeBanner } from '../components/common/NoticeBanner';
+import { SimpleMessageDialog } from '../components/dialogs/SimpleMessageDialog';
+import { useOpenOrderClaim } from './useOpenOrderClaim';
+import { useDedicatedStoreLocationIds } from './useDedicatedStoreLocationIds';
 import {
   agentClaimEnabled,
   agentIdVerificationPending,
   agentNeedsContract,
   agentNeedsIdUpload,
   agentNeedsMomoSetup,
-} from '../../utils/agentClaimSetupGate';
-import { useAgentContractStatus } from '../../hooks/useAgentContractStatus';
+} from '../utils/agentClaimSetupGate';
+import { useAgentContractStatus } from './useAgentContractStatus';
 
-export default function OpenOrdersScreen() {
+/**
+ * Available (claimable) orders for the unified agent Orders screen: the list,
+ * the claim flow, the setup banners and their dialogs. Moved from the old
+ * Available tab so its claim gating stays identical.
+ */
+export function useAvailableOrdersPanel() {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { spacing } = useTheme();
   const navigation = useNavigation<any>();
-  const tabScrollBottomPad = useMainTabContentBottomPadding(24);
   const { openOrders, loading, error, refetch, claimOrder, claimOrderWithTopup, canClaim: ordersCanClaim } = useOpenOrders();
   const {
     agentStatus,
@@ -95,9 +80,6 @@ export default function OpenOrdersScreen() {
   }, [stripeReady, refetch]);
 
   const [infoDialog, setInfoDialog] = useState<{ title: string; message: string } | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [showSearch, setShowSearch] = useState(false);
-  const [viewMode, setViewMode] = useState<OrderViewMode>('list');
   const dedicatedLocationIds = useDedicatedStoreLocationIds();
   const claim = useOpenOrderClaim({
     orders: openOrders,
@@ -201,130 +183,18 @@ export default function OpenOrdersScreen() {
     [claim, effectiveCanClaim, handleSetupRequired]
   );
 
-  const filteredOrders = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return openOrders;
-    return openOrders.filter((o) => {
-      const num = (o.order_number ?? '').toLowerCase();
-      const biz = (o.business?.name ?? '').toLowerCase();
-      const client = clientDisplayName(o.client).toLowerCase();
-      return num.includes(q) || biz.includes(q) || client.includes(q);
-    });
-  }, [openOrders, searchQuery]);
 
+  /** Ready-for-pickup orders, dedicated stores and express first. */
   const sortedOrders = useMemo(
     () =>
-      filteredOrders
+      openOrders
         .filter((o) => o.current_status === 'ready_for_pickup')
         .sort((a, b) => compareOpenOrdersForAgent(a, b, dedicatedLocationIds)),
-    [dedicatedLocationIds, filteredOrders]
+    [dedicatedLocationIds, openOrders]
   );
 
-  const goToOrderDetail = useCallback(
-    (orderId: string) => {
-      (navigation as any).navigate('Orders', { screen: 'OrderDetail', params: { orderId } });
-    },
-    [navigation]
-  );
-
-  const renderItem = useCallback(
-    ({ item }: { item: Order }) => (
-      <OrderCardCompact
-        order={item}
-        onAccept={() => handleAccept(item)}
-        onViewDetails={() => goToOrderDetail(item.id)}
-        isBusy={claim.claimingId === item.id}
-        claimEnabled={effectiveCanClaim}
-        acceptLabel={effectiveCanClaim ? undefined : claimBlockedLabel}
-        dedicatedLocationIds={dedicatedLocationIds}
-      />
-    ),
-    [claim.claimingId, claimBlockedLabel, effectiveCanClaim, goToOrderDetail, handleAccept]
-  );
-
-  const keyExtractor = useCallback((item: Order) => item.id, []);
-
-  return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.pageBackground }]} edges={[]}>
-      <AgentContractBanner />
-      {/* Header */}
-      <View style={[styles.header, { paddingHorizontal: spacing.md }]}>
-        <View style={styles.headerRow}>
-          <Text variant="headlineSmall" style={[styles.title, { color: colors.text.primary }]}>
-            {t('agent.openOrders.available', 'Available Orders')}
-          </Text>
-          <View style={styles.headerActions}>
-            <OrderViewToggle mode={viewMode} onToggle={setViewMode} />
-            <Pressable
-              onPress={() => setShowSearch((v) => !v)}
-              hitSlop={8}
-              style={({ pressed }) => [
-                styles.iconBtn,
-                {
-                  backgroundColor: showSearch ? colors.primaryTint : 'transparent',
-                  borderRadius: borderRadius.sm,
-                  opacity: pressed ? 0.7 : 1,
-                },
-              ]}
-            >
-              <MaterialCommunityIcons
-                name={showSearch ? 'magnify-close' : 'magnify'}
-                size={22}
-                color={showSearch ? colors.primary.main : colors.text.secondary}
-              />
-            </Pressable>
-            <Pressable
-              onPress={() => void refetch()}
-              hitSlop={8}
-              style={({ pressed }) => [styles.iconBtn, { opacity: pressed ? 0.7 : 1 }]}
-            >
-              <MaterialCommunityIcons name="refresh" size={22} color={colors.text.secondary} />
-            </Pressable>
-          </View>
-        </View>
-        {openOrders.length > 0 && (
-          <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
-            {t('agent.openOrders.ordersAvailable', '{{count}} order available', {
-              count: openOrders.length,
-              defaultValue_plural: '{{count}} orders available',
-            })}
-          </Text>
-        )}
-      </View>
-
-      {/* Search bar */}
-      {showSearch && (
-        <View
-          style={[
-            styles.searchBar,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.divider,
-              borderRadius: borderRadius.md,
-              marginHorizontal: spacing.md,
-              marginBottom: spacing.sm,
-            },
-          ]}
-        >
-          <MaterialCommunityIcons name="magnify" size={18} color={colors.text.secondary} />
-          <TextInput
-            style={[styles.searchInput, { color: colors.text.primary }]}
-            placeholder={t('orders.searchPlaceholder', 'Search order #, business, client...')}
-            placeholderTextColor={colors.text.disabled}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            returnKeyType="search"
-            autoFocus
-          />
-          {searchQuery.length > 0 && (
-            <Pressable onPress={() => setSearchQuery('')} hitSlop={12}>
-              <MaterialCommunityIcons name="close-circle" size={18} color={colors.text.secondary} />
-            </Pressable>
-          )}
-        </View>
-      )}
-
-      {/* Banners */}
+  const banners: ReactNode = (
+    <>
       {agentStatus === 'suspended' ? (
         <NoticeBanner
           style={[styles.banner, { marginHorizontal: spacing.md }]}
@@ -446,69 +316,11 @@ export default function OpenOrdersScreen() {
           onAction={() => navigation.navigate('Documents')}
         />
       ) : null}
+    </>
+  );
 
-      {/* Orders list / map */}
-      {viewMode === 'map' ? (
-        <OrderMapView
-          orders={sortedOrders}
-          onAccept={handleAccept}
-          onViewDetails={goToOrderDetail}
-          busyOrderId={claim.claimingId}
-          refreshing={loading}
-          onRefresh={() => void refetch()}
-          contentBottomPadding={tabScrollBottomPad}
-          claimEnabled={effectiveCanClaim}
-          claimBlockedLabel={claimBlockedLabel}
-          dedicatedLocationIds={dedicatedLocationIds}
-        />
-      ) : (
-      <FlashList
-        data={sortedOrders}
-        keyExtractor={keyExtractor}
-        renderItem={renderItem}
-        style={styles.list}
-        contentContainerStyle={{ paddingTop: spacing.xs, paddingBottom: tabScrollBottomPad }}
-        alwaysBounceVertical={Platform.OS === 'ios'}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={loading}
-            onRefresh={() => void refetch()}
-            colors={[colors.primary.main]}
-          />
-        }
-        ListEmptyComponent={
-          loading ? (
-            <View style={styles.centered}>
-              <ActivityIndicator size="large" color={colors.primary.main} />
-            </View>
-          ) : error ? (
-            <View style={styles.centered}>
-              <MaterialCommunityIcons name="cloud-off-outline" size={48} color={colors.text.disabled} />
-              <Text variant="bodyMedium" style={[styles.emptyText, { color: colors.text.secondary }]}>
-                {t('common.listLoadError', 'Unable to load orders. Pull to refresh.')}
-              </Text>
-              <Pressable onPress={() => void refetch()} style={{ padding: 8 }}>
-                <Text variant="labelMedium" style={{ color: colors.primary.main, fontWeight: '700' }}>
-                  {t('common.retry', 'Retry')}
-                </Text>
-              </Pressable>
-            </View>
-          ) : (
-            <View style={styles.emptyState}>
-              <MaterialCommunityIcons name="package-variant-closed" size={56} color={colors.text.disabled} />
-              <Text variant="titleMedium" style={[styles.emptyTitle, { color: colors.text.primary }]}>
-                {t('agent.openOrders.noOrdersFound', 'No orders available')}
-              </Text>
-              <Text variant="bodyMedium" style={[styles.emptyText, { color: colors.text.secondary }]}>
-                {t('agent.home.checkBackSoon', 'Pull to refresh to check for new orders')}
-              </Text>
-            </View>
-          )
-        }
-      />
-      )}
-
+  const dialogs: ReactNode = (
+    <>
       {claim.dialogs}
       <SimpleMessageDialog
         visible={!!infoDialog}
@@ -517,29 +329,25 @@ export default function OpenOrdersScreen() {
         dismissLabel={t('common.ok', { defaultValue: 'OK' })}
         onDismiss={() => setInfoDialog(null)}
       />
-    </SafeAreaView>
+    </>
   );
+
+  return {
+    orders: sortedOrders,
+    loading,
+    error,
+    refetch,
+    refetchVerification,
+    handleAccept,
+    claimingId: claim.claimingId,
+    effectiveCanClaim,
+    claimBlockedLabel,
+    dedicatedLocationIds,
+    banners,
+    dialogs,
+  };
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: { paddingTop: 16, paddingBottom: 8 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  title: { fontWeight: '700', flex: 1, minWidth: 0 },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  iconBtn: { padding: 6 },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 10,
-    gap: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  searchInput: { flex: 1, fontSize: 15, paddingVertical: 0 },
   banner: { marginBottom: 8 },
-  list: { flex: 1 },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40, gap: 12 },
-  emptyState: { alignItems: 'center', padding: 40, gap: 10 },
-  emptyTitle: { textAlign: 'center', fontWeight: '700' },
-  emptyText: { textAlign: 'center', lineHeight: 22 },
 });

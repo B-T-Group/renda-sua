@@ -2578,6 +2578,28 @@
       "momoBody": "Add a payout number to start claiming deliveries.",
       "pendingTitle": "ID under review",
       "pendingBody": "You can claim deliveries once your ID is approved."
+    },
+    "ordersHub": {
+      "title": "Orders",
+      "seeAll": "See all",
+      "carouselLabel": "Active deliveries, swipe to see the next one",
+      "pageOf": "{{current}} of {{total}}",
+      "filterAll": "All",
+      "filterActive": "Active",
+      "filterAvailable": "Available",
+      "filterCompleted": "Completed",
+      "sectionActive": "Active",
+      "sectionAvailable": "Available to claim",
+      "noSearchMatch": "No orders match your search.",
+      "noneAvailable": "No deliveries to claim right now. Check back soon.",
+      "statActive": "Active",
+      "statAvailable": "Available",
+      "statDeliveredToday": "Delivered today",
+      "statEarnedToday": "Earned today",
+      "searchPlaceholder": "Order #, business or address",
+      "emptyTitle": "No orders here yet",
+      "emptyBody": "Deliveries you claim show up here, with the ones you can claim below them.",
+      "sectionHistory": "Completed and cancelled"
     }
   },
   "auth": {

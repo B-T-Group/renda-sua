@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Text, Button } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +12,7 @@ import { buildDeliveryOrderViewModel } from '../../orders/model/buildDeliveryOrd
 import { useOrderViewModelContext } from '../../orders/model/useOrderViewModelContext';
 import { getTotalItemQuantity } from '../../utils/orderCardHelpers';
 import { formatKm } from '../../utils/formatKm';
+import { formatMoney } from '../../utils/money';
 import {
   agentDropoffFact,
   compactDropoff,
@@ -39,9 +40,10 @@ function formatAddress(
   return [addr.address_line_1, addr.city].filter(Boolean).join(', ');
 }
 
-function formatCurrency(amount: number | undefined, currency: string): string {
+/** House money format: `1,200 FCFA` / `1 200 FCFA`, `$CA` in French. */
+function formatCurrency(amount: number | undefined, currency: string, language: string): string {
   if (amount == null) return '—';
-  return `${currency} ${amount.toFixed(0)}`;
+  return formatMoney(amount, currency, language);
 }
 
 function shortKm(label: string | null): string | null {
@@ -135,7 +137,7 @@ export function OrderCardCompact({
             ]}
           >
             <Text style={[styles.commissionAmount, { color: colors.success.dark }]}>
-              {formatCurrency(commission, currency)}
+              {formatCurrency(commission, currency, i18n.language)}
             </Text>
           </View>
         </View>
@@ -236,6 +238,14 @@ export interface OrderCardActiveProps {
   onViewDetails: () => void;
   primaryActionLabel: string;
   isBusy?: boolean;
+  /**
+   * Pinned "you're on it" look for active orders on Home and Orders:
+   * primary border, leaning corners. Off keeps the list look.
+   */
+  prominent?: boolean;
+  /** Layout override (e.g. carousel page width, no side margin). */
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
 }
 
 export function OrderCardActive({
@@ -244,8 +254,11 @@ export function OrderCardActive({
   onViewDetails,
   primaryActionLabel,
   isBusy = false,
+  prominent = false,
+  style,
+  testID,
 }: OrderCardActiveProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const vmCtx = useOrderViewModelContext();
   const vm = useMemo(
@@ -261,6 +274,7 @@ export function OrderCardActive({
 
   return (
     <Pressable
+      testID={testID}
       onPress={onViewDetails}
       style={({ pressed }) => [
         styles.card,
@@ -273,6 +287,10 @@ export function OrderCardActive({
           marginHorizontal: spacing.md,
           marginBottom: spacing.sm,
         },
+        prominent
+          ? { ...swiftRadius.card, borderColor: colors.primary.main, borderWidth: 1.5 }
+          : null,
+        style,
       ]}
     >
       {/* Status + earnings header */}
@@ -295,7 +313,7 @@ export function OrderCardActive({
         </View>
         <View style={[styles.commissionBox, { backgroundColor: colors.success.main + '18', borderRadius: borderRadius.sm }]}>
           <Text style={[styles.commissionAmount, { color: colors.success.dark }]}>
-            {formatCurrency(commission, currency)}
+            {formatCurrency(commission, currency, i18n.language)}
           </Text>
         </View>
       </View>
