@@ -9078,7 +9078,7 @@
       "chips": {
         "pickup": "Retrait",
         "delivery": "Livraison",
-        "courier": "Coursier",
+        "shipping": "Expédition",
         "eatIn": "Sur place",
         "export": "Export",
         "jobs": "Missions",

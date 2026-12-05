@@ -33,7 +33,7 @@ describe('brand intro slides', () => {
     expect(BRAND_INTRO_WHY.groups[0].chips.map((c) => c.label)).toEqual([
       'Pickup',
       'Delivery',
-      'Courier',
+      'Shipping',
       'Eat-in',
       'Export',
     ]);

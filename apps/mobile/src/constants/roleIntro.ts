@@ -78,9 +78,10 @@ export const ROLE_INTRO_SLIDES: Record<RoleIntroTrack, RoleIntroSlide[]> = {
     slide('business', 'channels', 'storefront-outline', 'Sell. Rent. Export.',
       'Your products, your rentals and your exports, all in one app. Commissions as low as 7%, depending on your region.',
       [chip('tag', 'sell', 'Sell'), chip('key-variant', 'rent', 'Rent'), chip('earth', 'export', 'Export', true)]),
-    // Follow-up: once courier send (parcel sending) ships, add it as a
-    // fulfilment option on this slide (and the shopper "receive" slide if
-    // clients can send parcels). Do not mention it in copy until then.
+    // Brand intro already lists carrier shipping as "Shipping" / "Expédition".
+    // Follow-up: once parcel sending ships, add it here (and on the shopper
+    // "receive" slide if clients can send parcels). Do not mention parcel
+    // sending in copy until then.
     slide('business', 'fulfil', 'truck-fast', 'Deliver your way',
       'Delivery by our agents or pickup at your store. You choose for each location.',
       [chip('moped', 'delivery', 'Delivery', true), chip('store-marker', 'pickup', 'Pickup')]),

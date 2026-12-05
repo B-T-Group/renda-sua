@@ -9069,7 +9069,7 @@
       "chips": {
         "pickup": "Pickup",
         "delivery": "Delivery",
-        "courier": "Courier",
+        "shipping": "Shipping",
         "eatIn": "Eat-in",
         "export": "Export",
         "jobs": "Delivery jobs",

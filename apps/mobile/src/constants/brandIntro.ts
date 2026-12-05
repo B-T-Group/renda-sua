@@ -77,7 +77,7 @@ export const BRAND_INTRO_WHY = {
       chips: [
         { icon: 'store-marker', key: 'ftue.brandIntro.chips.pickup', label: 'Pickup' },
         { icon: 'moped', key: 'ftue.brandIntro.chips.delivery', label: 'Delivery' },
-        { icon: 'truck-fast-outline', key: 'ftue.brandIntro.chips.courier', label: 'Courier' },
+        { icon: 'truck-fast-outline', key: 'ftue.brandIntro.chips.shipping', label: 'Shipping' },
         { icon: 'silverware-fork-knife', key: 'ftue.brandIntro.chips.eatIn', label: 'Eat-in' },
         { icon: 'earth', key: 'ftue.brandIntro.chips.export', label: 'Export', accent: true },
       ],

@@ -35,7 +35,7 @@ const ICONS: Record<string, React.ElementType> = {
   cart: ShoppingCartOutlined,
   pickup: Storefront,
   delivery: TwoWheeler,
-  courier: LocalShippingOutlined,
+  shipping: LocalShippingOutlined,
   eatIn: Restaurant,
   export: Public,
   jobs: FmdGood,
