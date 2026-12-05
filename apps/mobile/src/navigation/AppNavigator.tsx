@@ -7,6 +7,7 @@ import PersonaSessionGate from '../screens/shared/PersonaSessionGate';
 import SignupSuccessScreen from '../screens/shared/SignupSuccessScreen';
 import SignupCreditsScreen from '../screens/shared/SignupCreditsScreen';
 import FirstRunOnboardingScreen from '../screens/shared/onboarding/FirstRunOnboardingScreen';
+import { BrandIntroScreen } from '../screens/shared/onboarding/BrandIntroScreen';
 import RoleIntroScreen from '../screens/shared/roleIntro/RoleIntroScreen';
 import { preSignupPlan, type PreSignupPlan } from '../constants/preSignupIntent';
 import type { OnboardingFinishResult } from '../screens/shared/onboarding/useFirstRunOnboarding';
@@ -115,6 +116,9 @@ function AppNavigatorContent() {
 
     // FTUE first (including upgrades), even when Continue-as accounts exist.
     if (!guestLaunch && ftue.shouldShowOnboarding) {
+      if (ftue.shouldShowBrandIntro) {
+        return <BrandIntroScreen onDone={() => void ftue.markBrandIntroSeen()} />;
+      }
       return <FirstRunOnboardingScreen onFinished={handleOnboardingFinished} />;
     }
 

@@ -3,6 +3,8 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { hasSeenRoleIntro, markRoleIntroSeen } from '../../../utils/roleIntroStorage';
+import { hasSeenBrandIntro, markBrandIntroSeen } from '../../../utils/brandIntroStorage';
+import { BrandIntro } from '../../brandIntro/BrandIntro';
 import LoginMethodDialog from '../../auth/LoginMethodDialog';
 import { RoleIntroDialog } from '../../roleIntro/RoleIntroDialog';
 import { loadSignupDraft } from '../wizard/useSignupDraft';
@@ -17,7 +19,7 @@ import {
 
 /**
  * `/signup` front door.
- * - No `?intent=` and no draft: ask "What would you like to do today?", then that role's
+ * - No `?intent=` and no draft: show the brand intro once per device, then ask "What would you like to do today?", then that role's
  *   3 slides, then the wizard with the role preselected.
  * - Links that already carry an intent (landing pages) skip the chooser (the role is known)
  *   but still show that role's 3 slides once per role per device, then the wizard.
@@ -32,6 +34,10 @@ export const SignupEntry: React.FC = () => {
   const hasDraft = useMemo(() => loadSignupDraft() !== null, []);
   const [intro, setIntro] = useState<SignupIntentChoice | null>(() =>
     intentChoice && !hasSeenRoleIntro(intentChoice.persona) ? intentChoice : null
+  );
+  // Brand intro only in front of the chooser, never in front of ?intent= role slides.
+  const [brandIntro, setBrandIntro] = useState(
+    () => !intent && !hasDraft && !hasSeenBrandIntro()
   );
   const [loginOpen, setLoginOpen] = useState(false);
 
@@ -76,6 +82,17 @@ export const SignupEntry: React.FC = () => {
   }
 
   if (intent || hasDraft) return <SignupWizard />;
+
+  if (brandIntro) {
+    return (
+      <BrandIntro
+        onDone={() => {
+          markBrandIntroSeen();
+          setBrandIntro(false);
+        }}
+      />
+    );
+  }
 
   return (
     <>

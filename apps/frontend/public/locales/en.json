@@ -103,6 +103,19 @@
     "agent": "Agent",
     "agentSubtitle": "Delivery and business agent"
   },
+  "brandIntro": {
+    "skip": "Skip",
+    "next": "Next",
+    "continue": "Continue",
+    "slide1": {
+      "title": "Buy. Sell. Rent. Deliver.",
+      "body": "Rendasua is the marketplace that brings them together in one app."
+    },
+    "slide2": {
+      "title": "Pay in the app. Get it your way.",
+      "body": "Mobile Money or card, depending on your country. Delivered by a local agent, or pick it up at the store."
+    }
+  },
   "home": {
     "seo": {
       "title": "Rendasua — Own It or Rent It, Locally",

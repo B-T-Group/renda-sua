@@ -21,10 +21,12 @@ const LOGO_SOURCE = Platform.select({
 export default function Logo({ variant = 'full' }: LogoProps) {
   const isCompact = variant === 'compact';
 
+  const source = typeof LOGO_SOURCE === 'string' ? { uri: LOGO_SOURCE } : LOGO_SOURCE;
+
   return (
     <View style={[styles.wrapper, isCompact && styles.wrapperCompact]}>
       <Image
-        source={LOGO_SOURCE}
+        source={source}
         style={[styles.image, isCompact && styles.imageCompact]}
         resizeMode="contain"
         accessibilityLabel="Rendasua"
