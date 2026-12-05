@@ -51,7 +51,7 @@ describe('RentalDayHoursDialog', () => {
     const onContinue = renderDialog();
     expect(screen.getByTestId('day-hours-empty')).toBeTruthy();
     fireEvent.click(screen.getByTestId('day-hours-day-2026-11-27'));
-    expect(screen.getByTestId('day-hours-total').textContent).toBe('27\u00A0000\u00A0FCFA');
+    expect(screen.getByTestId('day-hours-total').textContent).toBe('27,000\u00A0FCFA');
     fireEvent.click(screen.getByTestId('day-hours-continue'));
     const [rows] = onContinue.mock.calls[0];
     expect(rows).toHaveLength(1);
@@ -63,7 +63,7 @@ describe('RentalDayHoursDialog', () => {
     fireEvent.click(screen.getByTestId('day-hours-day-2026-11-28'));
     expect(screen.getByTestId('day-hours-row-2026-11-28-bar')).toBeTruthy();
     expect(screen.getByTestId('day-hours-row-2026-11-28-lock')).toBeTruthy();
-    expect(screen.getByTestId('day-hours-total').textContent).toBe('6\u00A0000\u00A0FCFA');
+    expect(screen.getByTestId('day-hours-total').textContent).toBe('6,000\u00A0FCFA');
     fireEvent.click(screen.getByTestId('day-hours-day-2026-11-28'));
     fireEvent.click(screen.getByTestId('day-hours-day-2026-11-27'));
     fireEvent.click(screen.getByTestId('day-hours-day-2026-11-30'));

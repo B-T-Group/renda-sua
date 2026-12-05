@@ -537,11 +537,29 @@ export function BusinessDashboardView(props: Props) {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void onRefresh()}
-            colors={[colors.primary.main]}
-            tintColor={colors.primary.main}
+            colors={[colors.primary.contrast]}
+            tintColor={colors.primary.contrast}
+            progressBackgroundColor={colors.primary.main}
           />
         }
       >
+        {/* Fills the overscroll above the hero so pull-to-refresh stays on brand blue. */}
+        <View
+          testID="business-home-hero-overscroll"
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ height: 0, overflow: 'visible' }}
+        >
+          <View
+            style={{
+              height: 420,
+              marginTop: -420,
+              marginHorizontal: -16,
+              backgroundColor: colors.primary.main,
+            }}
+          />
+        </View>
         <BrandHero
           testID="business-home-hero"
           style={{ marginHorizontal: -16, marginTop: -(insets.top + 16) }}
