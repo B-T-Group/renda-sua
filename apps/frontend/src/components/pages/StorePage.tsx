@@ -62,6 +62,7 @@ import SEOHead from '../seo/SEOHead';
 import { StoreDefaultAvatar } from '../illustrations/StoreDefaultAvatar';
 import { storeAvatarPalette } from '../../utils/storeAvatarPalette';
 import { formatDistanceKm } from '../../utils/formatDistanceKm';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 const ITEMS_PER_PAGE = 24;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -284,6 +285,7 @@ const StorePage: React.FC = () => {
   const trackAddToCart = useMetaAddToCartTrack();
 
   const formatCurrency = (amount: number, currency = 'USD') =>
+    isFcfaCurrency(currency) ? formatMoney(amount, currency) :
     new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(
       amount
     );

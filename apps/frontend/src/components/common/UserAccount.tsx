@@ -41,6 +41,7 @@ import TopUpModal from '../business/TopUpModal';
 import WithdrawModal from '../business/WithdrawModal';
 import PendingWithdrawalsPanel from './PendingWithdrawalsPanel';
 import { resolveTopUpRequest } from '../../utils/topUpRouting';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 // GraphQL query for fetching account transactions
 const GET_ACCOUNT_TRANSACTIONS = `
@@ -237,6 +238,7 @@ const UserAccount: React.FC<UserAccountProps> = ({
   }
 
   const formatCurrency = (amount: number, currency: string) => {
+    if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: currency,

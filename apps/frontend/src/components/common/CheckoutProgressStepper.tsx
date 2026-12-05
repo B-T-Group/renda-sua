@@ -1,7 +1,7 @@
-import { CheckCircle } from '@mui/icons-material';
 import { Box, Step, StepLabel, Stepper } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { TrailStepConnector, TrailStepIcon } from './TrailStepper';
 
 interface CheckoutProgressStepperProps {
   /** Current step: 0 = Cart, 1 = Checkout, 2 = Pay */
@@ -9,46 +9,27 @@ interface CheckoutProgressStepperProps {
 }
 
 /**
- * Shared progress stepper for Cart → Checkout → Pay flow
- * Used in CartPage and CheckoutPage
+ * Shared progress stepper for Cart → Checkout → Pay flow, used in CartPage and CheckoutPage.
+ * Done steps are blue, the current step is gold, and the speed-line trail leads into it.
  */
 const CheckoutProgressStepper: React.FC<CheckoutProgressStepperProps> = ({
   activeStep,
 }) => {
   const { t } = useTranslation();
+  const steps = [
+    t('cart.steps.cart', 'Cart'),
+    t('cart.steps.checkout', 'Checkout'),
+    t('cart.steps.pay', 'Pay'),
+  ];
 
   return (
     <Box sx={{ mb: 4 }}>
-      <Stepper activeStep={activeStep} alternativeLabel>
-        <Step completed={activeStep > 0}>
-          <StepLabel
-            StepIconComponent={
-              activeStep > 0
-                ? () => (
-                    <CheckCircle sx={{ color: 'success.main', fontSize: 24 }} />
-                  )
-                : undefined
-            }
-          >
-            {t('cart.steps.cart', 'Cart')}
-          </StepLabel>
-        </Step>
-        <Step completed={activeStep > 1}>
-          <StepLabel
-            StepIconComponent={
-              activeStep > 1
-                ? () => (
-                    <CheckCircle sx={{ color: 'success.main', fontSize: 24 }} />
-                  )
-                : undefined
-            }
-          >
-            {t('cart.steps.checkout', 'Checkout')}
-          </StepLabel>
-        </Step>
-        <Step>
-          <StepLabel>{t('cart.steps.pay', 'Pay')}</StepLabel>
-        </Step>
+      <Stepper activeStep={activeStep} alternativeLabel connector={<TrailStepConnector />}>
+        {steps.map((label, i) => (
+          <Step key={label} completed={activeStep > i}>
+            <StepLabel StepIconComponent={TrailStepIcon}>{label}</StepLabel>
+          </Step>
+        ))}
       </Stepper>
     </Box>
   );

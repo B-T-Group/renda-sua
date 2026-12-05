@@ -125,8 +125,10 @@ import { DeliveryExpectationsCard } from '../common/DeliveryExpectationsCard';
 import { useDeliveryEstimate } from '../../hooks/useDeliveryEstimate';
 import { useMarket } from '../../contexts/MarketContext';
 import { MarketPickerDialog } from '../market/MarketPickerDialog';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 const formatCurrency = (amount: number, currency = 'USD') => {
+  if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: currency,

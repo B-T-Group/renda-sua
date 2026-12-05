@@ -46,6 +46,7 @@ import SEOHead from '../seo/SEOHead';
 import ExportsDirectionBar from '../exports/ExportsDirectionBar';
 import { useExportOrigins } from '../../hooks/useExportOrigins';
 import { exportCountryPlace } from '../../utils/exportCountries';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 const ITEMS_PER_PAGE = 24;
 const EXPORT_SKELETON_COUNT = 8;
@@ -136,6 +137,7 @@ const ExportsPage: React.FC = () => {
   const trackAddToCart = useMetaAddToCartTrack();
 
   const formatCurrency = (amount: number, currency = 'USD') =>
+    isFcfaCurrency(currency) ? formatMoney(amount, currency) :
     new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(
       amount
     );
