@@ -4,8 +4,8 @@ export const STRIPE_TAX_CODE_GENERAL_TANGIBLE = 'txcd_99999999';
 /** Stripe Tax code for a general service (the Rendasua service fee). */
 export const STRIPE_TAX_CODE_GENERAL_SERVICES = 'txcd_10000000';
 
-/** Stripe Tax Code: Shipping (delivery fees). */
-export const STRIPE_TAX_CODE_SHIPPING = 'txcd_92010001';
+/** Stripe Tax code that collects no tax. Delivery fees use this so the fee is charged untaxed. */
+export const STRIPE_TAX_CODE_NONTAXABLE = 'txcd_00000000';
 
 /**
  * `void`: tax was estimated at checkout but the order was cancelled/expired before
