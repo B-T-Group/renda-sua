@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import RecipientDetailsSection from './RecipientDetailsSection';
 import { EMPTY_RECIPIENT_DRAFT } from '../../utils/diasporaCheckout';
@@ -7,6 +7,20 @@ jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (_key: string, fallback?: string) => fallback ?? _key,
   }),
+}));
+
+const mockCreate = jest.fn();
+jest.mock('../../hooks/useRecipients', () => {
+  const actual = jest.requireActual('../../hooks/useRecipients');
+  return {
+    ...actual,
+    useCreateRecipient: () => ({ mutateAsync: mockCreate, isPending: false }),
+  };
+});
+
+jest.mock('../dialogs/RecipientPickerDialog', () => ({
+  __esModule: true,
+  default: () => null,
 }));
 
 jest.mock('../common/PhoneInput', () => ({
@@ -35,6 +49,10 @@ jest.mock('../common/PhoneInput', () => ({
 }));
 
 describe('RecipientDetailsSection', () => {
+  beforeEach(() => {
+    mockCreate.mockReset();
+  });
+
   it('explains that the recipient needs no account', () => {
     render(
       <RecipientDetailsSection
@@ -47,12 +65,9 @@ describe('RecipientDetailsSection', () => {
     expect(
       screen.getByText(/no Rendasua account needed/i)
     ).toBeTruthy();
-    expect(
-      screen.getByText(/receives their own delivery code/i)
-    ).toBeTruthy();
   });
 
-  it('flags the required fields while they are empty', () => {
+  it('asks the shopper to pick or add a recipient before placing the order', () => {
     render(
       <RecipientDetailsSection
         recipient={EMPTY_RECIPIENT_DRAFT}
@@ -62,11 +77,15 @@ describe('RecipientDetailsSection', () => {
     );
 
     expect(
-      screen.getByText('The agent needs a name to hand the order to.')
+      screen.getByText('Select a recipient for this order')
     ).toBeTruthy();
     expect(
-      screen.getByText('A local number in the delivery country is required.')
+      screen.getByText('Required before you can place your order')
     ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Select saved recipient' })
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add new' })).toBeTruthy();
   });
 
   it('surfaces a server-side recipient blocker', () => {
@@ -90,27 +109,14 @@ describe('RecipientDetailsSection', () => {
     ).toBeTruthy();
   });
 
-  it('reports name edits to the parent', () => {
-    const onChange = jest.fn();
-    render(
-      <RecipientDetailsSection
-        recipient={EMPTY_RECIPIENT_DRAFT}
-        onChange={onChange}
-        fulfillmentCountry="GA"
-      />
-    );
-
-    fireEvent.change(screen.getByLabelText(/Recipient full name/i), {
-      target: { value: 'Awa Ndong' },
-    });
-
-    expect(onChange).toHaveBeenCalledWith({
-      ...EMPTY_RECIPIENT_DRAFT,
+  it('reports a newly added recipient to the parent', async () => {
+    mockCreate.mockResolvedValue({
+      id: 'r1',
       name: 'Awa Ndong',
+      phone: '+24160000000',
+      notify_whatsapp: false,
+      address_id: null,
     });
-  });
-
-  it('reports the WhatsApp opt-in to the parent', () => {
     const onChange = jest.fn();
     render(
       <RecipientDetailsSection
@@ -120,11 +126,64 @@ describe('RecipientDetailsSection', () => {
       />
     );
 
-    fireEvent.click(screen.getByRole('checkbox'));
-
-    expect(onChange).toHaveBeenCalledWith({
-      ...EMPTY_RECIPIENT_DRAFT,
-      notifyWhatsapp: true,
+    fireEvent.click(screen.getByRole('button', { name: 'Add new' }));
+    const nameField = await screen.findByLabelText(/Full Name/i);
+    fireEvent.change(nameField, { target: { value: 'Awa Ndong' } });
+    fireEvent.change(screen.getByLabelText(/Phone Number/i), {
+      target: { value: '+24160000000' },
     });
-  });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(onChange).toHaveBeenCalledWith({
+        name: 'Awa Ndong',
+        phone: '+24160000000',
+        notifyWhatsapp: false,
+        recipient_id: 'r1',
+        address_id: null,
+      })
+    );
+  }, 15_000);
+
+  it('reports the WhatsApp opt-in to the parent', async () => {
+    mockCreate.mockResolvedValue({
+      id: 'r1',
+      name: 'Awa Ndong',
+      phone: '+24160000000',
+      notify_whatsapp: true,
+      address_id: null,
+    });
+    const onChange = jest.fn();
+    render(
+      <RecipientDetailsSection
+        recipient={EMPTY_RECIPIENT_DRAFT}
+        onChange={onChange}
+        fulfillmentCountry="GA"
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add new' }));
+    const nameField = await screen.findByLabelText(/Full Name/i);
+    fireEvent.change(nameField, { target: { value: 'Awa Ndong' } });
+    fireEvent.change(screen.getByLabelText(/Phone Number/i), {
+      target: { value: '+24160000000' },
+    });
+    fireEvent.click(screen.getByLabelText(/Send updates on WhatsApp/i));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(mockCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ notify_whatsapp: true })
+      )
+    );
+    await waitFor(() =>
+      expect(onChange).toHaveBeenCalledWith({
+        name: 'Awa Ndong',
+        phone: '+24160000000',
+        notifyWhatsapp: true,
+        recipient_id: 'r1',
+        address_id: null,
+      })
+    );
+  }, 15_000);
 });

@@ -15,8 +15,8 @@ describe('dashboard rental request display', () => {
     const now = new Date('2026-11-18T15:00:00.000Z');
     const soon = new Date(now.getTime() + 20 * 60 * 1000).toISOString();
     const later = new Date(now.getTime() + 72 * 60 * 60 * 1000).toISOString();
-    expect(contractHoursOffer(soon, now).hidden).toBe(true);
-    expect(contractHoursOffer(later, now)).toEqual({ hidden: false, hours: 48, maxHours: 48 });
+    expect(contractHoursOffer(soon, now, 'UTC').hidden).toBe(true);
+    expect(contractHoursOffer(later, now, 'UTC')).toEqual({ hidden: false, hours: 48, maxHours: 48 });
   });
 
   it('counts whole hours and turns amber under 4 hours', () => {
