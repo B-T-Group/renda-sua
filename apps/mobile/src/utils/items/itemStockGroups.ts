@@ -37,7 +37,7 @@ export type LocationStock = {
   active: boolean;
 };
 
-const DEFAULT_LOW_THRESHOLD = 5;
+export const DEFAULT_LOW_THRESHOLD = 5;
 
 export function rowAvailable(row: StockRow | null | undefined): number {
   if (!row) return 0;

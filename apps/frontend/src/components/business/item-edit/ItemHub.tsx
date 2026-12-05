@@ -6,6 +6,8 @@ import LocalShippingOutlinedIcon from '@mui/icons-material/LocalShippingOutlined
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
 import PhotoLibraryOutlinedIcon from '@mui/icons-material/PhotoLibraryOutlined';
+import StarIcon from '@mui/icons-material/Star';
+import StarOutlineIcon from '@mui/icons-material/StarOutline';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import {
   Box,
@@ -52,8 +54,8 @@ type Props = {
   onOpen: (section: ItemSection) => void;
   onOpenPhoto: (index: number) => void;
   onPreview: () => void;
-  onEditAll: () => void;
   onCollections: () => void;
+  onToggleFavorite: () => void;
   onRefine: () => void;
   onDelete: () => void;
   /** Recovery card, AI proposal banner: shown above the sections. */
@@ -279,7 +281,12 @@ export function ItemHub(props: Props) {
 
       <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
         {[
-          { key: 'all', icon: <DescriptionOutlinedIcon fontSize="small" />, label: t('business.itemEdit.editAll', 'Edit all details'), run: props.onEditAll },
+          {
+            key: 'favorite',
+            icon: item.is_favorite ? <StarIcon fontSize="small" /> : <StarOutlineIcon fontSize="small" />,
+            label: item.is_favorite ? t('business.itemEdit.unfavorite', 'Remove from favorites') : t('business.itemEdit.favorite', 'Add to favorites'),
+            run: props.onToggleFavorite,
+          },
           { key: 'collections', icon: <CollectionsOutlinedIcon fontSize="small" />, label: t('business.itemEdit.collections', 'Collections'), run: props.onCollections },
           { key: 'refine', icon: <DescriptionOutlinedIcon fontSize="small" />, label: t('business.itemEdit.refine', 'Refine with AI'), run: props.onRefine },
           ...(approved
