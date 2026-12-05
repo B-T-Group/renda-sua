@@ -9,26 +9,47 @@ import { loadSignupDraft } from '../wizard/useSignupDraft';
 import { parseSignupIntent } from '../wizard/types';
 import { SignupWizard } from '../wizard/SignupWizard';
 import { SignupIntentChooser } from './SignupIntentChooser';
-import { signupPathForChoice, type SignupIntentChoice } from './signupIntentChoices';
+import {
+  choiceForIntent,
+  signupPathForChoice,
+  type SignupIntentChoice,
+} from './signupIntentChoices';
 
 /**
- * `/signup` front door. With no role chosen yet (no `?intent=` and no saved draft) it asks
- * "What would you like to do today?", shows that role's 3 slides once per device, then opens
- * the signup wizard with the role preselected. Links that already carry an intent (landing
- * pages) and people resuming a draft go straight to the wizard.
+ * `/signup` front door.
+ * - No `?intent=` and no draft: ask "What would you like to do today?", then that role's
+ *   3 slides, then the wizard with the role preselected.
+ * - Links that already carry an intent (landing pages) skip the chooser (the role is known)
+ *   but still show that role's 3 slides once per role per device, then the wizard.
+ * - People resuming a draft with no intent go straight to the wizard.
  */
 export const SignupEntry: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [search] = useSearchParams();
-  const hasIntent = parseSignupIntent(search.get('intent')) !== null;
+  const intent = parseSignupIntent(search.get('intent'));
+  const intentChoice = choiceForIntent(intent);
   const hasDraft = useMemo(() => loadSignupDraft() !== null, []);
-  const [intro, setIntro] = useState<SignupIntentChoice | null>(null);
+  const [intro, setIntro] = useState<SignupIntentChoice | null>(() =>
+    intentChoice && !hasSeenRoleIntro(intentChoice.persona) ? intentChoice : null
+  );
   const [loginOpen, setLoginOpen] = useState(false);
 
   const startSignup = useCallback(
     (choice: SignupIntentChoice) => navigate(signupPathForChoice(choice), { replace: true }),
     [navigate]
+  );
+
+  const finishIntro = useCallback(
+    (choice: SignupIntentChoice) => {
+      // Seen now, so the same slides are not shown again after the account is created.
+      markRoleIntroSeen(choice.persona);
+      setIntro(null);
+      // Already on /signup?intent=… (landing page, or the chooser just navigated here).
+      if (intent) return;
+      startSignup(choice);
+    },
+    [intent, startSignup]
   );
 
   const handleChoose = useCallback(
@@ -42,14 +63,19 @@ export const SignupEntry: React.FC = () => {
     [startSignup]
   );
 
-  const handleIntroDone = useCallback(() => {
-    if (!intro) return;
-    // Seen now, so the same slides are not shown again after the account is created.
-    markRoleIntroSeen(intro.persona);
-    startSignup(intro);
-  }, [intro, startSignup]);
+  // Landing (or any visit) with ?intent=: slides first when that role has not been seen yet.
+  if (intent && intro) {
+    return (
+      <RoleIntroDialog
+        open
+        persona={intro.persona}
+        track={intro.track}
+        onDone={() => finishIntro(intro)}
+      />
+    );
+  }
 
-  if (hasIntent || hasDraft) return <SignupWizard />;
+  if (intent || hasDraft) return <SignupWizard />;
 
   return (
     <>
@@ -66,7 +92,7 @@ export const SignupEntry: React.FC = () => {
         }
       />
       {intro ? (
-        <RoleIntroDialog open persona={intro.persona} track={intro.track} onDone={handleIntroDone} />
+        <RoleIntroDialog open persona={intro.persona} track={intro.track} onDone={() => finishIntro(intro)} />
       ) : null}
       <LoginMethodDialog open={loginOpen} onClose={() => setLoginOpen(false)} />
     </>

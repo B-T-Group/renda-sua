@@ -48,9 +48,36 @@ describe('SignupEntry', () => {
     expect(screen.queryByTestId('wizard')).toBeNull();
   });
 
-  it('goes straight to the wizard when a landing page already chose a role', () => {
+  it('landing ?intent= skips the chooser, shows that role\'s slides, then the wizard, and marks them seen', () => {
+    renderAt('/signup?intent=agent');
+    expect(screen.queryByTestId('signup-intent-chooser')).toBeNull();
+    expect(screen.queryByTestId('wizard')).toBeNull();
+    const slides = screen.getByTestId('slides');
+    expect(slides.getAttribute('data-persona')).toBe('agent');
+    expect(slides.getAttribute('data-track')).toBe('agent');
+    expect(hasSeenRoleIntro('agent')).toBe(false);
+    fireEvent.click(slides);
+    expect(screen.getByTestId('wizard')).toBeTruthy();
+    expect(hasSeenRoleIntro('agent')).toBe(true);
+    expect(screen.getByTestId('where').textContent).toBe('/signup?intent=agent');
+  });
+
+  it('landing ?intent=business_rent shows the rent slides, then signup as business_rent', () => {
+    renderAt('/signup?intent=business_rent');
+    expect(screen.queryByTestId('signup-intent-chooser')).toBeNull();
+    const slides = screen.getByTestId('slides');
+    expect(slides.getAttribute('data-persona')).toBe('business');
+    expect(slides.getAttribute('data-track')).toBe('rent');
+    fireEvent.click(slides);
+    expect(screen.getByTestId('wizard')).toBeTruthy();
+    expect(hasSeenRoleIntro('business')).toBe(true);
+  });
+
+  it('landing ?intent= goes straight to the wizard when that role was already seen', () => {
+    markRoleIntroSeen('business');
     renderAt('/signup?intent=business_sell');
     expect(screen.getByTestId('wizard')).toBeTruthy();
+    expect(screen.queryByTestId('slides')).toBeNull();
     expect(screen.queryByTestId('signup-intent-chooser')).toBeNull();
   });
 

@@ -2279,7 +2279,7 @@
   "auth": {
     "emailVerification": {
       "helpText": "Vous avez des difficultés ? Contactez le support pour obtenir de l'aide.",
-      "logoutButton": "Déconnexion",
+      "logoutButton": "Se déconnecter",
       "pageDescription": "Pour accéder à votre compte, veuillez vérifier votre adresse e-mail. Nous avons envoyé un lien de vérification à :",
       "pageTitle": "Vérifiez Votre Adresse E-mail",
       "refreshing": "Vérification en cours...",
@@ -2292,7 +2292,7 @@
     },
     "emailAddressLabel": "Adresse e-mail",
     "emailPlaceholder": "nom@exemple.com",
-    "logout": "Déconnexion",
+    "logout": "Se déconnecter",
     "otp": {
       "backToHome": "Retour à l’accueil",
       "enterCode": "Saisissez le code à usage unique envoyé à votre e-mail.",

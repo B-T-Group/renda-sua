@@ -80,3 +80,8 @@ export const SIGNUP_INTENT_CHOICES: SignupIntentChoice[] = [
 export function signupPathForChoice(choice: SignupIntentChoice): string {
   return `/signup?intent=${choice.intent}`;
 }
+
+export function choiceForIntent(intent: SignupIntent | null): SignupIntentChoice | null {
+  if (!intent) return null;
+  return SIGNUP_INTENT_CHOICES.find((c) => c.intent === intent) ?? null;
+}

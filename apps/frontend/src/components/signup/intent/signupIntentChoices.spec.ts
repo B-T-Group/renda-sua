@@ -1,7 +1,7 @@
 import en from '../../../../public/locales/en.json';
 import fr from '../../../../public/locales/fr.json';
 import { mainInterestFromIntent, personasFromIntent } from '../wizard/types';
-import { SIGNUP_INTENT_CHOICES, signupPathForChoice } from './signupIntentChoices';
+import { SIGNUP_INTENT_CHOICES, choiceForIntent, signupPathForChoice } from './signupIntentChoices';
 
 const byId = (id: string) => SIGNUP_INTENT_CHOICES.find((c) => c.id === id)!;
 
@@ -45,3 +45,11 @@ describe('signup intent choices', () => {
     expect(JSON.stringify(fr.signupIntent)).not.toContain("'");
   });
 });
+
+  it('resolves a landing ?intent= to the matching choice and slide track', () => {
+    expect(choiceForIntent('agent')?.id).toBe('agent');
+    expect(choiceForIntent('business_rent')?.track).toBe('rent');
+    expect(choiceForIntent('business_sell')?.track).toBe('business');
+    expect(choiceForIntent('client')?.id).toBe('buy');
+    expect(choiceForIntent(null)).toBeNull();
+  });

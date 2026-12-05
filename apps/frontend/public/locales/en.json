@@ -2551,7 +2551,7 @@
   "auth": {
     "emailVerification": {
       "helpText": "Having trouble? Contact support for assistance.",
-      "logoutButton": "Logout",
+      "logoutButton": "Log out",
       "pageDescription": "To access your account, please verify your email address. We sent a verification link to:",
       "pageTitle": "Verify Your Email Address",
       "refreshing": "Checking...",
@@ -2564,7 +2564,7 @@
     },
     "emailAddressLabel": "Email address",
     "emailPlaceholder": "name@example.com",
-    "logout": "Logout",
+    "logout": "Log out",
     "otp": {
       "backToHome": "Back to home",
       "enterCode": "Enter the OTP sent to your email.",

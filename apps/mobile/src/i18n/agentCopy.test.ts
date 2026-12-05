@@ -11,9 +11,11 @@ describe('agent contract and welcome copy', () => {
     expect(fr.agentContract.checkResult).toContain('Statut actuel\u00a0:');
   });
 
-  it('has an existing Log out label in both languages for the contract screen', () => {
+  it('Log out wording is consistent in both languages', () => {
     expect(en.persona.logout).toBe('Log out');
     expect(fr.persona.logout).toBe('Se déconnecter');
+    expect(en.auth.logout).toBe('Log out');
+    expect(fr.auth.logout).toBe('Se déconnecter');
   });
 
   it('agent welcome button opens the dashboard', () => {
