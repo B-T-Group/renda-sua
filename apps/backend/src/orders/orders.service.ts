@@ -9851,7 +9851,8 @@ export class OrdersService {
   /**
    * Fetch orders for the current user (client, agent, or business) with optional filters
    */
-  async getOrders(filters?: any): Promise<Orders[]> {
+  /** `limit` caps the list (newest first); omit it for the full list. */
+  async getOrders(filters?: any, limit?: number): Promise<Orders[]> {
     const user = await this.hasuraUserService.getUser();
     const persona = resolveActivePersona(
       user,
@@ -9930,7 +9931,7 @@ export class OrdersService {
       ? { _and: [personaFilter, normalizedFilters] }
       : personaFilter;
 
-    const variables = { filters: where };
+    const variables = { filters: where, limit: limit ?? null };
     const result = await this.hasuraSystemService.executeQuery(
       GET_ORDERS,
       variables

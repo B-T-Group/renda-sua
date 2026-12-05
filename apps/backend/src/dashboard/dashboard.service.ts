@@ -167,6 +167,7 @@ export class DashboardService {
       readiness,
       today,
       adminAggregates,
+      declines,
     ] = await Promise.all([
       this.getOrdersByStatus(businessId),
       this.getPendingCashReconciliationCount(businessId),
@@ -181,6 +182,7 @@ export class DashboardService {
       this.getStoreReadinessSignals(businessId),
       this.getTodayStats(businessId, user.timezone),
       adminAggregatesPromise,
+      this.conditionDeclineStats(businessId),
     ]);
 
     const result: DashboardAggregatesDto = {
@@ -207,7 +209,6 @@ export class DashboardService {
       result.businessesVerified = adminAggregates.businessesVerified;
       result.businessesNotVerified = adminAggregates.businessesNotVerified;
     }
-    const declines = await this.conditionDeclineStats(businessId);
     result.conditionDeclines90d = declines.conditionDeclines90d;
     result.pickupsReached90d = declines.pickupsReached90d;
     return result;
@@ -278,57 +279,52 @@ export class DashboardService {
     };
   }
 
+  /**
+   * Rental pickup-decline stats for Home, hidden (null) unless
+   * rentals_pickup_decline_enabled is on. The flag and both counts come back
+   * in one Hasura request so this does not add a round trip after the others.
+   */
   private async conditionDeclineStats(businessId: string): Promise<{
     conditionDeclines90d: number | null;
     pickupsReached90d: number | null;
   }> {
     const hidden = { conditionDeclines90d: null, pickupsReached90d: null };
     try {
-      if (!(await this.pickupDeclineOn())) return hidden;
-      return await this.readDeclineStats(businessId);
-    } catch (error: any) {
-      void error;
+      const result = await this.hasuraSystemService.executeQuery<{
+        application_configurations: Array<{ boolean_value?: boolean | null }>;
+        rental_condition_decline_counts_90d: Array<{ decline_count: number }>;
+        rental_business_pickup_reach_90d: Array<{ pickups_reached: number }>;
+      }>(
+        `query BusinessDeclineStat($id: uuid!) {
+          application_configurations(
+            where: {
+              config_key: { _eq: "rentals_pickup_decline_enabled" }
+              status: { _eq: "active" }
+            }
+          ) { boolean_value }
+          rental_condition_decline_counts_90d(
+            where: { role: { _eq: "business" }, party_id: { _eq: $id } }
+            limit: 1
+          ) { decline_count }
+          rental_business_pickup_reach_90d(where: { business_id: { _eq: $id } }, limit: 1) {
+            pickups_reached
+          }
+        }`,
+        { id: businessId }
+      );
+      const on = (result.application_configurations ?? []).some(
+        (row) => row.boolean_value === true
+      );
+      if (!on) return hidden;
+      return {
+        conditionDeclines90d:
+          result.rental_condition_decline_counts_90d?.[0]?.decline_count ?? 0,
+        pickupsReached90d:
+          result.rental_business_pickup_reach_90d?.[0]?.pickups_reached ?? 0,
+      };
+    } catch {
       return hidden;
     }
-  }
-
-  private async pickupDeclineOn(): Promise<boolean> {
-    const flag = await this.hasuraSystemService.executeQuery<{
-      application_configurations: Array<{ boolean_value?: boolean | null }>;
-    }>(
-      `query PickupDeclineFlag {
-        application_configurations(
-          where: {
-            config_key: { _eq: "rentals_pickup_decline_enabled" }
-            status: { _eq: "active" }
-          }
-        ) { boolean_value }
-      }`,
-      {}
-    );
-    return (flag.application_configurations ?? []).some((row) => row.boolean_value === true);
-  }
-
-  private async readDeclineStats(businessId: string) {
-    const result = await this.hasuraSystemService.executeQuery<{
-      rental_condition_decline_counts_90d: Array<{ decline_count: number }>;
-      rental_business_pickup_reach_90d: Array<{ pickups_reached: number }>;
-    }>(
-      `query BusinessDeclineStat($id: uuid!) {
-        rental_condition_decline_counts_90d(
-          where: { role: { _eq: "business" }, party_id: { _eq: $id } }
-          limit: 1
-        ) { decline_count }
-        rental_business_pickup_reach_90d(where: { business_id: { _eq: $id } }, limit: 1) {
-          pickups_reached
-        }
-      }`,
-      { id: businessId }
-    );
-    return {
-      conditionDeclines90d: result.rental_condition_decline_counts_90d?.[0]?.decline_count ?? 0,
-      pickupsReached90d: result.rental_business_pickup_reach_90d?.[0]?.pickups_reached ?? 0,
-    };
   }
 
   private async canViewPlatformStats(userId: string): Promise<boolean> {
