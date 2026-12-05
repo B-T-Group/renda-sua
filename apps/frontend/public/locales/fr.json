@@ -2604,6 +2604,134 @@
     }
   },
   "business": {
+    "itemEdit": {
+      "deleteItem": "Supprimer l’article",
+      "collections": "Collections",
+      "refine": "Affiner avec l’IA",
+      "addOption": "Ajouter « {{name}} »",
+      "deleted": "Article supprimé",
+      "photosSaved": "Photos enregistrées",
+      "detailsSaved": "Informations enregistrées",
+      "sections": {
+        "photos": "Photos",
+        "basics": "Informations",
+        "price": "Prix et options",
+        "stock": "Stock par lieu",
+        "delivery": "Livraison et paiement"
+      },
+      "readiness": {
+        "title": "Terminez pour commencer à vendre",
+        "count": "{{done}} sur {{total}}",
+        "publishHint": "Ajoutez un prix et du stock pour publier.",
+        "photos": "Ajouter une photo",
+        "basics": "Nom et catégorie",
+        "price": "Définir un prix",
+        "stock": "Ajouter du stock dans un lieu",
+        "readyTitle": "Prêt à vendre",
+        "delivery": "Livraison et paiement",
+        "publish": "Publier"
+      },
+      "summary": {
+        "noPhotos": "Pas encore de photo",
+        "photos_one": "{{count}} photo",
+        "photos_other": "{{count}} photos",
+        "coverSet": "couverture choisie",
+        "noCategory": "Pas encore de catégorie",
+        "tags_one": "{{count}} étiquette",
+        "tags_other": "{{count}} étiquettes",
+        "noPrice": "Pas encore de prix",
+        "priceFrom": "À partir de {{price}}",
+        "options_one": "{{count}} option",
+        "options_other": "{{count}} options",
+        "locationPrice": "prix différent selon le lieu",
+        "noStock": "En vente dans aucun lieu",
+        "inStock": "{{count}} en stock",
+        "locations_one": "{{count}} lieu",
+        "locations_other": "{{count}} lieux",
+        "delivery": "Livraison",
+        "pickup": "Retrait en magasin",
+        "shipping": "Expédition",
+        "payAtDelivery": "Paiement à la livraison",
+        "low": "{{count}} bas"
+      },
+      "todo": "À faire",
+      "status": {
+        "live": "En ligne",
+        "hidden": "Masqué"
+      },
+      "visible": {
+        "title": "Visible pour les clients",
+        "hint": "Désactivez pour le masquer sans le supprimer.",
+        "locked": "Disponible après approbation.",
+        "shown": "Les clients voient cet article.",
+        "hidden": "Masqué pour les clients.",
+        "minPhotos": "Ajoutez au moins {{count}} photos pour afficher cet article."
+      },
+      "photos": {
+        "unsupported": "Certaines photos ont été ignorées. Utilisez JPEG, PNG ou WebP.",
+        "saved": "Photos enregistrées",
+        "cover": "Couverture",
+        "selected": "Photo sélectionnée ({{n}} sur {{total}})",
+        "keep": "Garder cette photo",
+        "isCover": "C’est la couverture",
+        "makeCover": "Définir comme couverture",
+        "removeBg": "Retirer l’arrière-plan · Gratuit",
+        "aiCleanup": "Retouche IA · 1 jeton",
+        "delete": "Supprimer la photo",
+        "hint": "Il vous reste {{count}} jetons IA. Les nouvelles photos et les retouches démarrent tout de suite. La couverture et les suppressions s’appliquent quand vous enregistrez.",
+        "add": "Ajouter des photos",
+        "empty": "Pas encore de photo. Ajoutez-en au moins 2 pour que les clients voient l’article.",
+        "undo": "Annuler"
+      },
+      "basics": {
+        "saved": "Informations enregistrées",
+        "writeWithAi": "Rédiger pour moi",
+        "moreDetails": "Plus de détails",
+        "moreHint": "Marque, SKU, étiquettes, taille",
+        "fields": {
+          "name": "Nom",
+          "description": "Description",
+          "category": "Catégorie",
+          "subCategory": "Sous-catégorie",
+          "brand": "Marque",
+          "model": "Modèle",
+          "sku": "SKU",
+          "tags": "Étiquettes",
+          "weight": "Poids",
+          "weightUnit": "Unité",
+          "dimensions": "Dimensions (L × l × H)"
+        },
+        "nameRequired": "Saisissez un nom.",
+        "aiFailed": "Impossible de rédiger la description. Veuillez réessayer.",
+        "aiNeedsName": "Ajoutez d’abord un nom.",
+        "selectCategory": "Choisissez une catégorie",
+        "selectSubCategory": "Choisissez une sous-catégorie",
+        "addTag": "Ajouter une étiquette"
+      },
+      "resubmitNote": "Enregistrer une modification renvoie cet article en vérification.",
+      "delete": {
+        "title": "Supprimer cet article ?",
+        "body": "Les clients ne le verront plus et son stock sera retiré. Pour seulement le masquer, désactivez « Visible pour les clients »."
+      },
+      "undo": "Annuler",
+      "where": {
+        "title": "Où il se vend",
+        "none": "En vente dans aucun lieu pour l’instant.",
+        "low": "Bas"
+      },
+      "edit": "Modifier",
+      "preview": "Voir comme un client",
+      "more": "Plus d’actions",
+      "editAll": "Modifier tous les détails",
+      "breadcrumb": "Articles",
+      "cancel": "Annuler",
+      "save": "Enregistrer",
+      "done": "Terminé",
+      "close": "Fermer",
+      "legacy": {
+        "note": "Cette section aura bientôt un éditeur plus simple. Les modifications ici sont enregistrées tout de suite."
+      }
+    },
     "todo": {
       "title": "À faire",
       "open": "À faire",
@@ -4599,9 +4727,9 @@
           "inReview": "En cours d'examen · généralement sous 24 h"
         },
         "action": {
-          "aiFix": "Corriger les photos avec l'IA",
+          "aiFix": "Retoucher avec l’IA",
           "retake": "Reprendre la photo",
-          "condition": "Modifier l'état",
+          "condition": "Modifier l’état",
           "resubmit": "Soumettre à nouveau",
           "appeal": "Contester la décision",
           "editFields": "Modifier les détails",
@@ -4635,7 +4763,7 @@
           "wearRequired": "Décrivez l'usure",
           "wearTooShort": "Utilisez au moins 10 caractères",
           "wearTooLong": "Utilisez au plus 300 caractères",
-          "save": "Enregistrer l'état"
+          "save": "Enregistrer l’état"
         },
         "appeal": {
           "reason": "Pourquoi devrions-nous reconsidérer ?",
@@ -4662,7 +4790,7 @@
           "confirmNoChanges": "Soumettre à nouveau cet article sans autres modifications ?",
           "confirmTitle": "Soumettre à nouveau"
         },
-        "tokensUsed": "Jetons utilisés pour cet article : {{n}}",
+        "tokensUsed": "Jetons utilisés pour cet article : {{n}}",
         "translate": "Traduire",
         "showOriginal": "Afficher l'original",
         "cat": {

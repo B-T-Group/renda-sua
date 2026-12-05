@@ -2931,6 +2931,134 @@
     }
   },
   "business": {
+    "itemEdit": {
+      "deleteItem": "Delete item",
+      "collections": "Collections",
+      "refine": "Refine with AI",
+      "addOption": "Add “{{name}}”",
+      "deleted": "Item deleted",
+      "photosSaved": "Photos saved",
+      "detailsSaved": "Details saved",
+      "sections": {
+        "photos": "Photos",
+        "basics": "Basics",
+        "price": "Price & options",
+        "stock": "Stock by location",
+        "delivery": "Delivery & payment"
+      },
+      "readiness": {
+        "title": "Finish to start selling",
+        "count": "{{done}} of {{total}}",
+        "publishHint": "Add a price and stock to publish.",
+        "photos": "Add a photo",
+        "basics": "Name and category",
+        "price": "Set a price",
+        "stock": "Add stock at a location",
+        "readyTitle": "Ready to sell",
+        "delivery": "Delivery & payment",
+        "publish": "Publish"
+      },
+      "summary": {
+        "noPhotos": "No photos yet",
+        "photos_one": "{{count}} photo",
+        "photos_other": "{{count}} photos",
+        "coverSet": "cover set",
+        "noCategory": "No category yet",
+        "tags_one": "{{count}} tag",
+        "tags_other": "{{count}} tags",
+        "noPrice": "No price yet",
+        "priceFrom": "From {{price}}",
+        "options_one": "{{count}} option",
+        "options_other": "{{count}} options",
+        "locationPrice": "price varies by location",
+        "noStock": "Not on sale at any location",
+        "inStock": "{{count}} in stock",
+        "locations_one": "{{count}} location",
+        "locations_other": "{{count}} locations",
+        "delivery": "Delivery",
+        "pickup": "Store pickup",
+        "shipping": "Shipping",
+        "payAtDelivery": "Pay at delivery",
+        "low": "{{count}} low"
+      },
+      "todo": "To do",
+      "status": {
+        "live": "Live",
+        "hidden": "Hidden"
+      },
+      "visible": {
+        "title": "Visible to customers",
+        "hint": "Turn off to hide it without deleting.",
+        "locked": "Available once approved.",
+        "shown": "Customers can see this item.",
+        "hidden": "Hidden from customers.",
+        "minPhotos": "Add at least {{count}} photos to show this item."
+      },
+      "photos": {
+        "unsupported": "Some photos were skipped. Use JPEG, PNG or WebP.",
+        "saved": "Photos saved",
+        "cover": "Cover",
+        "selected": "Selected photo ({{n}} of {{total}})",
+        "keep": "Keep this photo",
+        "isCover": "This is the cover",
+        "makeCover": "Make cover",
+        "removeBg": "Remove background · Free",
+        "aiCleanup": "AI cleanup · 1 token",
+        "delete": "Delete photo",
+        "hint": "{{count}} AI tokens left. New photos and cleanups start right away. Cover and deletions apply when you save.",
+        "add": "Add photos",
+        "empty": "No photos yet. Add at least 2 so customers can see the item.",
+        "undo": "Undo"
+      },
+      "basics": {
+        "saved": "Details saved",
+        "writeWithAi": "Write it for me",
+        "moreDetails": "More details",
+        "moreHint": "Brand, SKU, tags, size",
+        "fields": {
+          "name": "Name",
+          "description": "Description",
+          "category": "Category",
+          "subCategory": "Sub-category",
+          "brand": "Brand",
+          "model": "Model",
+          "sku": "SKU",
+          "tags": "Tags",
+          "weight": "Weight",
+          "weightUnit": "Unit",
+          "dimensions": "Size (L × W × H)"
+        },
+        "nameRequired": "Enter a name.",
+        "aiFailed": "Couldn’t write a description. Please try again.",
+        "aiNeedsName": "Add a name first.",
+        "selectCategory": "Choose a category",
+        "selectSubCategory": "Choose a sub-category",
+        "addTag": "Add a tag"
+      },
+      "resubmitNote": "Saving a change sends this item back for review.",
+      "delete": {
+        "title": "Delete this item?",
+        "body": "Customers will no longer see it and its stock is removed. To only hide it, turn off “Visible to customers”."
+      },
+      "undo": "Undo",
+      "where": {
+        "title": "Where it sells",
+        "none": "Not on sale at any location yet.",
+        "low": "Low"
+      },
+      "edit": "Edit",
+      "preview": "Preview as customer",
+      "more": "More actions",
+      "editAll": "Edit all details",
+      "breadcrumb": "Items",
+      "cancel": "Cancel",
+      "save": "Save",
+      "done": "Done",
+      "close": "Close",
+      "legacy": {
+        "note": "This section gets a simpler editor soon. Changes here save right away."
+      }
+    },
     "todo": {
       "title": "To-do",
       "open": "To-do",
