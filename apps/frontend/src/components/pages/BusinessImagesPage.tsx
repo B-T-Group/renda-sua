@@ -1645,7 +1645,7 @@ const BusinessImagesPage: React.FC = () => {
                               variant="contained"
                               startIcon={<OpenInNewIcon />}
                               onClick={() =>
-                                navigate(`/business/items/edit/${img.item_id}`)
+                                navigate(`/business/items/${img.item_id}`)
                               }
                               disabled={submitting}
                               fullWidth
