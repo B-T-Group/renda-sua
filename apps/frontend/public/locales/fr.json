@@ -6187,6 +6187,7 @@
     "title": "Historique des Commandes"
   },
   "orders": {
+    "progressStepOf": "Étape {{current}} sur {{total}} : {{status}}",
     "locationFilter": "Affichage de {{name}}",
     "thisLocation": "ce point de vente",
     "allLocations": "Tous les points de vente",

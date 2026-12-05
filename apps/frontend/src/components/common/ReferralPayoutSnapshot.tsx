@@ -10,10 +10,12 @@ import {
 import { useIsStripeRail } from '../../hooks/useIsStripeRail';
 import { useReferralProjectedPayout } from '../../hooks/useReferralProjectedPayout';
 import { ReferralSaturdayPayoutIllustration } from '../illustrations/ReferralSaturdayPayoutIllustration';
+import { formatMoney as formatMoneyText, isFcfaCurrency } from '../../utils/money';
 
 const XAF = 'XAF';
 
 function formatMoney(amount: number, currency: string): string {
+  if (isFcfaCurrency(currency)) return formatMoneyText(amount, currency);
   try {
     return new Intl.NumberFormat(undefined, {
       style: 'currency',

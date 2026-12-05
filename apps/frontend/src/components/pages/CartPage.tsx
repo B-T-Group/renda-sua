@@ -35,6 +35,7 @@ import {
 } from '../common/CheckoutTaxSummaryLines';
 import CheckoutProgressStepper from '../common/CheckoutProgressStepper';
 import { EXPORT_BRAND_BLUE } from '../exports/ExportOnlyBadge';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 const CartPage: React.FC = () => {
   const { t } = useTranslation();
@@ -102,6 +103,7 @@ const CartPage: React.FC = () => {
     checkoutPreflight?.tax_notice === 'calculated_at_checkout';
 
   const formatCurrency = (amount: number, currency = 'USD') => {
+    if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: currency,

@@ -6514,6 +6514,7 @@
     "title": "Order History"
   },
   "orders": {
+    "progressStepOf": "Step {{current}} of {{total}}: {{status}}",
     "locationFilter": "Showing {{name}}",
     "thisLocation": "this location",
     "allLocations": "All locations",

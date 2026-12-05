@@ -137,7 +137,7 @@ describe('business Home', () => {
     expect(screen.getByTestId('home-sell-tab')).toBeInTheDocument();
     expect(screen.getByTestId('home-orders-empty')).toBeInTheDocument();
     expect(screen.getByTestId('home-add-item')).toBeInTheDocument();
-    expect(screen.getByTestId('home-today-block').textContent).toContain('25\u00a0000\u00a0FCFA');
+    expect(screen.getByTestId('home-today-block').textContent).toContain('25,000\u00a0FCFA');
     expect(screen.queryByTestId('home-promo-chip')).not.toBeInTheDocument();
     expect(screen.getByTestId('home-share-store')).toBeInTheDocument();
     expect(screen.queryByTestId('home-admin-button')).not.toBeInTheDocument();
@@ -331,7 +331,7 @@ describe('business Home', () => {
     expect(card.textContent).toContain('Qty 2 · +1 more item');
     expect(card.textContent).toContain('Delivery · Bonanjo, Douala');
     expect(card.textContent).toContain('“Call before you arrive”');
-    expect(card.textContent).toContain('8\u00a0500\u00a0FCFA');
+    expect(card.textContent).toContain('8,500\u00a0FCFA');
     expect(screen.getByTestId('home-needs-image-n2').getAttribute('src')).toBe('https://cdn.example/pagne.jpg');
     const progress = screen.getByTestId('home-orders-in-progress');
     expect(progress.textContent).toContain('Order #1042 · Delivery');

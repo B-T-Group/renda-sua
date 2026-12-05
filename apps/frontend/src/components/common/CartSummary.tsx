@@ -17,6 +17,7 @@ import {
   checkoutTotalLabelDefault,
   checkoutTotalLabelKey,
 } from '../common/CheckoutTaxSummaryLines';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 interface CartSummaryProps {
   showCheckoutButton?: boolean;
@@ -72,6 +73,7 @@ const CartSummary: React.FC<CartSummaryProps> = ({
   const currency = cartItems.length > 0 ? cartItems[0].itemData.currency : 'USD';
 
   const formatCurrency = (amount: number, currencyCode: string = currency) => {
+    if (isFcfaCurrency(currencyCode)) return formatMoney(amount, currencyCode);
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: currencyCode,

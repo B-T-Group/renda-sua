@@ -1,5 +1,5 @@
 import { normalizeAgentFocus, type AgentFocus } from './agentFocus';
-import { pickerMoney } from './rentalDayHoursCopy';
+import { formatMoney } from './money';
 
 export type AgentHomeMode = 'deliveries' | 'prospecting' | 'both';
 export type AgentBothTab = 'deliveries' | 'businesses';
@@ -39,13 +39,13 @@ export function showsActiveOrdersNav(
   return normalizeAgentFocus(focus) !== 'commercial' || activeOrderCount > 0;
 }
 
-/** House money format: "7 500 FCFA", "$25.00", "25,00 $". */
+/** House money format for agent earn and business Home screens; see utils/money (`12,000 FCFA` / `12 000 FCFA`). */
 export function earnMoney(
   amount: number,
   currency: string,
   language: string
 ): string {
-  return pickerMoney(amount, currency, language.startsWith('fr') ? 'fr' : 'en');
+  return formatMoney(amount, currency, language);
 }
 
 const SEEN_PREFIX = 'agent_earn_tutorial_seen_v1';
