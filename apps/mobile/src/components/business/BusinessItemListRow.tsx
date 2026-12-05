@@ -2,204 +2,272 @@ import { useMemo } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Divider, Text } from 'react-native-paper';
+import { Switch, Text } from 'react-native-paper';
 import { StatusPill } from '../common/StatusPill';
 import { useTheme } from '../../contexts/ThemeContext';
-import { shadows } from '../../theme/shadows';
-import { useLanguage } from '../../hooks/useLanguage';
 import type { BusinessCatalogItem } from '../../types/business/items';
-import {
-  itemHasLowStock,
-  itemIsOutOfStock,
-  itemLocationCount,
-  itemThumbUrl,
-} from '../../utils/businessItemUtils';
-import {
-  canToggleItemActive,
-  itemModerationColors,
-  itemModerationDefaultLabel,
-  itemModerationLabelKey,
-} from '../../utils/items/itemStatusUi';
+import { earnMoney } from '../../utils/agentHomeMode';
 import { resolveFoodToggleTarget } from '../../utils/businessFood';
-import { formatCurrency } from '../../utils/formatters';
+import { itemThumbUrl } from '../../utils/businessItemUtils';
+import {
+  itemListPrice,
+  itemListStatus,
+  itemListStock,
+  type ItemListStatus,
+} from '../../utils/items/itemListRow';
 import { FoodSoldOutToggle } from './food/FoodSoldOutToggle';
-import { BusinessItemRowActions } from './BusinessItemRowActions';
 
-const THUMB = 96;
+const THUMB = 60;
 
 export interface BusinessItemListRowProps {
   item: BusinessCatalogItem;
-  onPressDetails?: () => void;
-  onPressEdit?: () => void;
+  /** Opens the item page, where every change is made. */
+  onPress: () => void;
+  /** Live items only: show or hide without opening the item. */
+  onToggleVisible: (next: boolean) => void;
+  toggling?: boolean;
   onItemMutated?: () => void;
 }
 
-export function BusinessItemListRow({ item, onPressDetails, onPressEdit, onItemMutated }: BusinessItemListRowProps) {
-  const { t } = useTranslation();
-  const { currentLanguage } = useLanguage();
-  const locale = currentLanguage === 'fr' ? 'fr-FR' : 'en-US';
+/** One calm row per item: photo, name, price, stock, status. Everything else is on the item page. */
+export function BusinessItemListRow({
+  item,
+  onPress,
+  onToggleVisible,
+  toggling = false,
+  onItemMutated,
+}: BusinessItemListRowProps) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language ?? 'en';
   const { colors, spacing, borderRadius } = useTheme();
-
   const thumbUri = useMemo(() => itemThumbUrl(item), [item]);
-  const locCount = useMemo(() => itemLocationCount(item), [item]);
+  const status = itemListStatus(item);
+  const stock = useMemo(() => itemListStock(item), [item]);
+  const price = useMemo(() => itemListPrice(item), [item]);
   const foodToggle = useMemo(() => resolveFoodToggleTarget(item), [item]);
-  const outOfStock = useMemo(() => itemIsOutOfStock(item), [item]);
-  const lowStock = useMemo(() => itemHasLowStock(item), [item]);
-  const cur = item.currency || 'XAF';
-  const moderation = item.moderation_status;
-  const showActivePill = canToggleItemActive(moderation) || !moderation;
-  const modColors =
-    moderation && moderation !== 'approved'
-      ? itemModerationColors(moderation, colors, {
-          category: item.rejection_category,
+  const canToggle = status === 'live' || status === 'hidden';
+
+  const priceText =
+    price.amount == null
+      ? t('business.itemList.noPrice', 'No price yet')
+      : price.from
+      ? t('business.itemList.priceFrom', {
+          price: earnMoney(price.amount, item.currency, language),
+          defaultValue: 'From {{price}}',
         })
-      : null;
+      : earnMoney(price.amount, item.currency, language);
+
+  const statusPill = (s: ItemListStatus) => {
+    const tone = (main: string) => ({
+      backgroundColor: `${main}1A`,
+      textColor: main,
+    });
+    switch (s) {
+      case 'hidden':
+        return {
+          label: t('business.itemList.status.hidden', 'Hidden'),
+          backgroundColor: colors.divider,
+          textColor: colors.text.secondary,
+        };
+      case 'draft':
+        return {
+          label: t('business.itemList.status.draft', 'Draft'),
+          backgroundColor: colors.divider,
+          textColor: colors.text.secondary,
+        };
+      case 'review':
+        return {
+          label: t('business.itemList.status.review', 'In review'),
+          ...tone(colors.warning.dark),
+        };
+      case 'needsChanges':
+        return {
+          label: t('business.itemList.status.needsChanges', 'Needs changes'),
+          ...tone(colors.error.main),
+        };
+      case 'suggestions':
+        return {
+          label: t('business.itemList.status.suggestions', 'AI suggestions'),
+          ...tone(colors.primary.main),
+        };
+      default:
+        return null;
+    }
+  };
+  const pill = statusPill(status);
+  const stockPill =
+    stock.kind === 'none'
+      ? null
+      : stock.kind === 'out'
+      ? {
+          label: t('business.itemList.stock.out', 'Out of stock'),
+          color: colors.error.main,
+        }
+      : stock.kind === 'low'
+      ? {
+          label: t('business.itemList.stock.low', {
+            count: stock.count,
+            defaultValue: '{{count}} left',
+          }),
+          color: colors.error.main,
+        }
+      : {
+          label: t('business.itemList.stock.in', {
+            count: stock.count,
+            defaultValue: '{{count}} in stock',
+          }),
+          color: colors.primary.main,
+        };
 
   return (
-    <View style={{ marginBottom: spacing.sm }}>
-      <View
-        style={[
-          {
-            borderRadius: borderRadius.card,
-            overflow: 'hidden',
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: colors.divider,
-            backgroundColor: colors.surface,
-          },
-          shadows.sm,
-        ]}
-      >
+    <View
+      style={[
+        styles.card,
+        {
+          borderRadius: borderRadius.card,
+          borderColor: colors.divider,
+          backgroundColor: colors.surface,
+          marginBottom: spacing.sm,
+        },
+      ]}
+      testID={`item-list-row-${item.id}`}
+    >
+      {/* The switch sits outside the pressable area so flipping it never opens the item. */}
+      <View style={[styles.row, { padding: spacing.sm, gap: spacing.sm }]}>
         <Pressable
-          onPress={onPressDetails}
-          style={({ pressed }) => ({ opacity: pressed ? 0.92 : 1 })}
+          onPress={onPress}
           accessibilityRole="button"
+          accessibilityLabel={item.name}
+          style={({ pressed }) => [
+            styles.row,
+            styles.press,
+            { gap: spacing.sm, opacity: pressed ? 0.9 : 1 },
+          ]}
         >
-          <View style={{ flexDirection: 'row', padding: spacing.md, gap: spacing.md }}>
-            <View
-              style={{
-                width: THUMB,
-                height: THUMB,
+          <View
+            style={[
+              styles.thumb,
+              {
                 borderRadius: borderRadius.md,
-                overflow: 'hidden',
-                backgroundColor: colors.divider,
+                backgroundColor: colors.surfaceInput,
+              },
+            ]}
+          >
+            {thumbUri ? (
+              <Image
+                source={{ uri: thumbUri }}
+                style={styles.thumbImg}
+                resizeMode="cover"
+              />
+            ) : (
+              <MaterialCommunityIcons
+                name="image-off-outline"
+                size={24}
+                color={colors.text.secondary}
+              />
+            )}
+          </View>
+          <View style={styles.body}>
+            <Text
+              variant="titleSmall"
+              style={{ fontWeight: '700', color: colors.text.primary }}
+              numberOfLines={2}
+            >
+              {item.name}
+            </Text>
+            <Text
+              variant="bodyMedium"
+              style={{
+                fontWeight: '600',
+                color:
+                  price.amount == null
+                    ? colors.text.secondary
+                    : colors.text.primary,
+                marginTop: 2,
               }}
             >
-              {thumbUri ? (
-                <Image source={{ uri: thumbUri }} style={{ width: THUMB, height: THUMB }} resizeMode="cover" />
-              ) : (
-                <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-                  <MaterialCommunityIcons name="image-off-outline" size={32} color={colors.text.secondary} />
-                </View>
-              )}
-            </View>
-
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: spacing.xxs }}>
-                {modColors ? (
+              {priceText}
+            </Text>
+            {stockPill || pill ? (
+              <View style={[styles.pills, { marginTop: spacing.xs }]}>
+                {stockPill ? (
                   <StatusPill
                     compact
-                    label={t(
-                      itemModerationLabelKey(moderation, {
-                        category: item.rejection_category,
-                      }),
-                      itemModerationDefaultLabel(moderation, {
-                        category: item.rejection_category,
-                      })
-                    )}
-                    backgroundColor={modColors.backgroundColor}
-                    textColor={modColors.textColor}
+                    icon="package-variant-closed"
+                    label={stockPill.label}
+                    backgroundColor="transparent"
+                    borderColor={stockPill.color}
+                    textColor={stockPill.color}
                   />
                 ) : null}
-                {showActivePill && item.is_active === false ? (
+                {pill ? (
                   <StatusPill
                     compact
-                    label={t('business.items.inactive', 'Inactive')}
-                    backgroundColor={colors.divider}
-                    textColor={colors.text.secondary}
+                    label={pill.label}
+                    backgroundColor={pill.backgroundColor}
+                    textColor={pill.textColor}
                   />
-                ) : null}
-                {outOfStock ? (
-                  <StatusPill
-                    compact
-                    label={t('business.items.outOfStock', 'Out of stock')}
-                    backgroundColor={`${colors.error.light}44`}
-                    textColor={colors.error.dark}
-                  />
-                ) : lowStock ? (
-                  <StatusPill
-                    compact
-                    label={t('business.items.lowStock', 'Low stock')}
-                    backgroundColor={`${colors.warning.light}66`}
-                    textColor={colors.warning.dark}
-                  />
-                ) : null}
-                {item.is_favorite ? (
-                  <MaterialCommunityIcons name="star" size={16} color={colors.warning.dark} />
                 ) : null}
               </View>
-              <Text variant="titleMedium" style={{ fontWeight: '700' }} numberOfLines={2}>
-                {item.name}
-              </Text>
-              {item.sku ? (
-                <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: 2 }}>
-                  {t('business.items.sku', 'SKU')}: {item.sku}
-                </Text>
-              ) : null}
-              {item.price != null ? (
-                <Text variant="titleSmall" style={{ color: colors.primary.main, fontWeight: '700', marginTop: 4 }}>
-                  {formatCurrency(item.price, cur, locale)}
-                </Text>
-              ) : null}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: spacing.xs }}>
-                <MaterialCommunityIcons name="map-marker-outline" size={14} color={colors.text.secondary} />
-                <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
-                  {locCount} {t('business.items.locationsCount', 'location(s)')}
-                </Text>
-              </View>
-            </View>
+            ) : null}
           </View>
         </Pressable>
-
-        <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.md }}>
-          {foodToggle ? (
-            <View style={{ marginBottom: spacing.sm }}>
-              <FoodSoldOutToggle
-                itemId={item.id}
-                businessLocationId={foodToggle.businessLocationId}
-                initialSoldOut={foodToggle.soldOut}
-                onChanged={onItemMutated}
-              />
-            </View>
+        <View style={styles.side}>
+          {canToggle ? (
+            <Switch
+              value={status === 'live'}
+              onValueChange={onToggleVisible}
+              disabled={toggling}
+              accessibilityLabel={t(
+                'business.itemList.visible',
+                'Visible to customers'
+              )}
+              testID={`item-list-visible-${item.id}`}
+            />
           ) : null}
-          <BusinessItemRowActions
-            item={item}
-            toggleVariant="inline"
-            hideViewButton={Boolean(onPressDetails)}
-            onView={onPressDetails}
-            onEdit={onPressEdit}
-            onSuccess={onItemMutated}
-          />
-          {onPressDetails ? (
-            <>
-              <Divider style={{ marginVertical: spacing.sm }} />
-              <Pressable
-                onPress={onPressDetails}
-                style={({ pressed }) => ({
-                  flexDirection: 'row',
-                  justifyContent: 'flex-end',
-                  alignItems: 'center',
-                  opacity: pressed ? 0.85 : 1,
-                })}
-              >
-                <Text variant="labelLarge" style={{ color: colors.primary.main, fontWeight: '600' }}>
-                  {t('business.items.viewDetails', 'View details')}
-                </Text>
-                <MaterialCommunityIcons name="chevron-right" size={22} color={colors.primary.main} />
-              </Pressable>
-            </>
-          ) : null}
+          <Pressable
+            onPress={onPress}
+            hitSlop={8}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          >
+            <MaterialCommunityIcons
+              name="chevron-right"
+              size={22}
+              color={colors.text.secondary}
+            />
+          </Pressable>
         </View>
       </View>
+      {foodToggle ? (
+        <View
+          style={{ paddingHorizontal: spacing.sm, paddingBottom: spacing.sm }}
+        >
+          <FoodSoldOutToggle
+            itemId={item.id}
+            businessLocationId={foodToggle.businessLocationId}
+            initialSoldOut={foodToggle.soldOut}
+            onChanged={onItemMutated}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  card: { borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  press: { flex: 1, minWidth: 0 },
+  thumb: {
+    width: THUMB,
+    height: THUMB,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  thumbImg: { width: THUMB, height: THUMB },
+  body: { flex: 1, minWidth: 0 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  side: { alignItems: 'flex-end', justifyContent: 'center', gap: 6 },
+});
