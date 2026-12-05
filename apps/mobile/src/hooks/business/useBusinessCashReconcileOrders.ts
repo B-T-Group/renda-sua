@@ -11,12 +11,16 @@ import { CASH_RECONCILIATION_STATUS } from '../../utils/businessHomeOrders';
  * delivered, so the active-orders query (which skips terminal statuses)
  * never returns them, yet the business still has to act on them from Home.
  */
-export function useBusinessCashReconcileOrders() {
+export function useBusinessCashReconcileOrders(enabled = true) {
   const { incomingOrder } = useStore();
   const [orders, setOrders] = useState<BusinessOrder[]>([]);
   const fetchRef = useRef<() => Promise<void>>(async () => undefined);
 
   const refresh = useCallback(async () => {
+    if (!enabled) {
+      setOrders([]);
+      return;
+    }
     try {
       const res = await businessApi.orders.list({
         reconciliation_status: CASH_RECONCILIATION_STATUS,
@@ -26,13 +30,13 @@ export function useBusinessCashReconcileOrders() {
       // Home keeps working without the cash rows; the exceptions card still counts them.
       setOrders([]);
     }
-  }, []);
+  }, [enabled]);
   fetchRef.current = refresh;
 
   useFocusEffect(
     useCallback(() => {
-      void refresh();
-    }, [refresh])
+      if (enabled) void refresh();
+    }, [enabled, refresh])
   );
 
   useEffect(
