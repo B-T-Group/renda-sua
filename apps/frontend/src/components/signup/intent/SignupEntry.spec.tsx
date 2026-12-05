@@ -41,9 +41,22 @@ const renderAt = (url: string) =>
   );
 
 describe('SignupEntry', () => {
+  const scrollTo = jest.fn();
+
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    scrollTo.mockReset();
+    Object.defineProperty(window, 'scrollTo', { writable: true, value: scrollTo });
+  });
+
+  it('scrolls to the top when the brand intro finishes and the chooser opens', () => {
+    renderAt('/signup');
+    expect(screen.getByTestId('brand-intro')).toBeTruthy();
+    scrollTo.mockClear();
+    fireEvent.click(screen.getByTestId('brand-intro'));
+    expect(screen.getByTestId('signup-intent-chooser')).toBeTruthy();
+    expect(scrollTo).toHaveBeenCalledWith(0, 0);
   });
 
   it('shows the brand intro once, then the chooser, and marks it seen', () => {
