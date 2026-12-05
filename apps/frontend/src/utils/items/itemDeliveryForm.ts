@@ -140,7 +140,8 @@ export function buildDeliveryPayload(values: DeliveryValues, ctx: DeliveryContex
     preparation_minutes: food && values.prepMinutes.trim() ? wholeNumber(values.prepMinutes) : null,
     export_available: values.exportAvailable,
   };
-  if (values.exportAvailable) payload['export_market_country_codes'] = values.exportMarkets;
+  // Like the old form: markets clear when export is off, so no stale markets stay behind.
+  payload['export_market_country_codes'] = values.exportAvailable ? values.exportMarkets : [];
   if (values.shipping) {
     payload['shipping_price'] = money(values.shippingPrice);
     payload['shipping_currency'] = ctx.currency;

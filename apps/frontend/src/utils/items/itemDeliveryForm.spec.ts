@@ -77,6 +77,7 @@ describe('buildDeliveryPayload', () => {
       is_cooked_food: false,
       preparation_minutes: null,
       export_available: false,
+      export_market_country_codes: [],
       pay_on_delivery_enabled: true,
     });
   });
