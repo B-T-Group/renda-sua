@@ -34,6 +34,8 @@ type PersistedFtueState = {
   browseCounters: BrowseCounters;
   /** Role intro slides seen after signup, per persona (ISO time). */
   roleIntroSeen?: Partial<Record<RoleIntroPersona, string>>;
+  /** Brand intro (who Rendasua is) shown once per device before the chooser. */
+  brandIntroSeen?: string | null;
 };
 
 const EMPTY_COUNTERS: BrowseCounters = {
@@ -59,6 +61,7 @@ export class FtueStore {
   nudgeState: Record<string, NudgeRecord> = {};
   browseCounters: BrowseCounters = { ...EMPTY_COUNTERS };
   roleIntroSeen: Partial<Record<RoleIntroPersona, string>> = {};
+  brandIntroSeen: string | null = null;
   /** Session-only: how many nudges shown this app session. */
   sessionNudgeShows = 0;
   /** A/B: when skip is visible. */
@@ -89,6 +92,7 @@ export class FtueStore {
           this.personaIntent = raw.personaIntent ?? null;
           this.nudgeState = raw.nudgeState ?? {};
           this.roleIntroSeen = raw.roleIntroSeen ?? {};
+          this.brandIntroSeen = raw.brandIntroSeen ?? null;
           this.browseCounters = {
             ...EMPTY_COUNTERS,
             ...(raw.browseCounters ?? {}),
@@ -115,6 +119,7 @@ export class FtueStore {
       personaIntent: this.personaIntent,
       nudgeState: this.nudgeState,
       roleIntroSeen: this.roleIntroSeen,
+      brandIntroSeen: this.brandIntroSeen,
       browseCounters: {
         productViews: this.browseCounters.productViews,
         sessionProductViews: this.browseCounters.sessionProductViews,
@@ -163,6 +168,20 @@ export class FtueStore {
   async markRoleIntroSeen(persona: RoleIntroPersona): Promise<void> {
     runInAction(() => {
       this.roleIntroSeen = { ...this.roleIntroSeen, [persona]: new Date().toISOString() };
+    });
+    await this.persist();
+  }
+
+  /** True until the brand intro was finished or skipped on this device. */
+  get shouldShowBrandIntro(): boolean {
+    if (!this.hydrated) return false;
+    return !this.brandIntroSeen;
+  }
+
+  async markBrandIntroSeen(): Promise<void> {
+    if (this.brandIntroSeen) return;
+    runInAction(() => {
+      this.brandIntroSeen = new Date().toISOString();
     });
     await this.persist();
   }
@@ -229,6 +248,7 @@ export class FtueStore {
       this.personaIntent = null;
       this.nudgeState = {};
       this.roleIntroSeen = {};
+      this.brandIntroSeen = null;
       this.browseCounters = { ...EMPTY_COUNTERS };
       this.sessionNudgeShows = 0;
     });

@@ -4,6 +4,7 @@ import React from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { theme } from '../../../theme/theme';
 import { hasSeenRoleIntro, markRoleIntroSeen } from '../../../utils/roleIntroStorage';
+import { hasSeenBrandIntro, markBrandIntroSeen } from '../../../utils/brandIntroStorage';
 import { SignupEntry } from './SignupEntry';
 
 jest.mock('react-i18next', () => ({
@@ -16,6 +17,11 @@ jest.mock('../../auth/LoginMethodDialog', () => ({ __esModule: true, default: ()
 jest.mock('../../roleIntro/RoleIntroDialog', () => ({
   RoleIntroDialog: ({ persona, track, onDone }: any) => (
     <button data-testid="slides" data-persona={persona} data-track={track} onClick={() => onDone('completed')} />
+  ),
+}));
+jest.mock('../../brandIntro/BrandIntro', () => ({
+  BrandIntro: ({ onDone }: { onDone: () => void }) => (
+    <button data-testid="brand-intro" onClick={() => onDone()} />
   ),
 }));
 
@@ -40,8 +46,13 @@ describe('SignupEntry', () => {
     sessionStorage.clear();
   });
 
-  it('asks what you want to do when no role is chosen', () => {
+  it('shows the brand intro once, then the chooser, and marks it seen', () => {
     renderAt('/signup');
+    expect(screen.getByTestId('brand-intro')).toBeTruthy();
+    expect(screen.queryByTestId('signup-intent-chooser')).toBeNull();
+    expect(hasSeenBrandIntro()).toBe(false);
+    fireEvent.click(screen.getByTestId('brand-intro'));
+    expect(hasSeenBrandIntro()).toBe(true);
     expect(screen.getByText('What would you like to do today?')).toBeTruthy();
     for (const id of ['buy', 'sell', 'rent', 'agent']) expect(screen.getByTestId(`signup-intent-${id}`)).toBeTruthy();
     expect(screen.getByText('Delivery and business agent')).toBeTruthy();
@@ -82,6 +93,7 @@ describe('SignupEntry', () => {
   });
 
   it('Agent shows the agent slides, then signup with the agent role, and marks them seen', () => {
+    markBrandIntroSeen();
     renderAt('/signup');
     fireEvent.click(screen.getByTestId('signup-intent-agent'));
     const slides = screen.getByTestId('slides');
@@ -94,6 +106,7 @@ describe('SignupEntry', () => {
   });
 
   it('Rent shows the rent slides for a business and opens signup as business_rent', () => {
+    markBrandIntroSeen();
     renderAt('/signup');
     fireEvent.click(screen.getByTestId('signup-intent-rent'));
     const slides = screen.getByTestId('slides');
@@ -104,6 +117,7 @@ describe('SignupEntry', () => {
   });
 
   it('skips the slides when that role was already seen on this device', () => {
+    markBrandIntroSeen();
     markRoleIntroSeen('client');
     renderAt('/signup');
     fireEvent.click(screen.getByTestId('signup-intent-buy'));

@@ -9056,6 +9056,19 @@
     "invalid": "Saisissez des valeurs valides."
   },
   "ftue": {
+    "brandIntro": {
+      "skip": "Passer",
+      "next": "Suivant",
+      "continue": "Continuer",
+      "slide1": {
+        "title": "Achetez. Vendez. Louez. Livrez.",
+        "body": "Rendasua est la place de marché qui rassemble tout cela dans une seule application."
+      },
+      "slide2": {
+        "title": "Payez dans l’app. Recevez comme vous voulez.",
+        "body": "Mobile Money ou carte, selon votre pays. Livraison par un agent local, ou retrait en magasin."
+      }
+    },
     "onboarding": {
       "skip": "Passer",
       "continue": "Continuer",
