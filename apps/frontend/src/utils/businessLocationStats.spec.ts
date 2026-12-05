@@ -57,6 +57,11 @@ describe('orders location scope', () => {
     });
     const filters = { status: 'pending' };
     expect(withLocationFilter(filters, null)).toBe(filters);
+    expect(withLocationFilter(filters, '   ')).toBe(filters);
+    expect(withLocationFilter(filters, ' loc-1 ')).toEqual({
+      status: 'pending',
+      business_location_id: 'loc-1',
+    });
   });
 
   it('builds the orders and preview store paths', () => {

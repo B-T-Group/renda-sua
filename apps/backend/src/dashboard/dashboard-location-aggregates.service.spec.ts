@@ -207,4 +207,28 @@ describe('DashboardLocationAggregatesService', () => {
     );
     expect(out.salesWindowStart).toBe('2026-11-04T23:00:00.000Z');
   });
+
+  it('reads decimal sale totals and turns null or junk aggregates into 0', async () => {
+    executeQuery.mockImplementation(async (query: string) => {
+      if (query.includes('DashboardLocationIds')) {
+        return { business_locations: [{ id: 'loc-a' }] };
+      }
+      if (query.includes('DashboardLocationLowStock')) {
+        return { business_inventory: [] };
+      }
+      return {
+        s30_0: { aggregate: { count: '2', sum: { subtotal: '186000.50' } } },
+        std_0: { aggregate: { count: null, sum: { subtotal: null } } },
+        items_0: { aggregate: { count: 'nope' } },
+      };
+    });
+    const out = await service.getLocationAggregates();
+    expect(out.locations[0]).toMatchObject({
+      sales30dAmount: 186000.5,
+      sales30dCount: 2,
+      salesTodayAmount: 0,
+      salesTodayCount: 0,
+      itemCount: 0,
+    });
+  });
 });

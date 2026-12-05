@@ -17,6 +17,7 @@ import {
   HANDOVER_BOOKING_STATUSES,
   NON_SALE_ORDER_STATUSES,
   RETURN_BOOKING_STATUSES,
+  finiteAggregate,
   todayWindow,
 } from './dashboard-today.util';
 
@@ -268,12 +269,12 @@ export class DashboardService {
       returns: [...RETURN_BOOKING_STATUSES],
     });
     return {
-      salesToday: Number(res?.orders_today?.aggregate?.sum?.subtotal ?? 0),
-      ordersToday: Number(res?.orders_today?.aggregate?.count ?? 0),
-      rentalHandoversToday: Number(
-        res?.handovers_today?.aggregate?.count ?? 0
+      salesToday: finiteAggregate(res?.orders_today?.aggregate?.sum?.subtotal),
+      ordersToday: finiteAggregate(res?.orders_today?.aggregate?.count),
+      rentalHandoversToday: finiteAggregate(
+        res?.handovers_today?.aggregate?.count
       ),
-      rentalReturnsToday: Number(res?.returns_today?.aggregate?.count ?? 0),
+      rentalReturnsToday: finiteAggregate(res?.returns_today?.aggregate?.count),
     };
   }
 

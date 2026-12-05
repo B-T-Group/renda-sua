@@ -36,5 +36,6 @@ export function payoutCountryCode(
 export function businessReferralPayoutSchedule(
   countryCode: string | null | undefined
 ): BusinessReferralPayoutSchedule {
-  return countryCode?.toUpperCase() === 'CA' ? CAD_SCHEDULE : XAF_SCHEDULE;
+  const code = countryCode?.trim().toUpperCase();
+  return code === 'CA' ? CAD_SCHEDULE : XAF_SCHEDULE;
 }
