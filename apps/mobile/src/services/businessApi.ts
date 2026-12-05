@@ -668,6 +668,9 @@ export const businessApi = {
     deleteInventory: (inventoryId: string): Promise<{ success: boolean }> =>
       api.delete(`/business-items/inventory/${inventoryId}`),
 
+    removeInventoryGroup: (inventoryIds: string[]): Promise<{ success: boolean }> =>
+      api.post('/business-items/inventory/remove-group', { inventory_ids: inventoryIds }),
+
     updateInventory: (
       inventoryId: string,
       body: UpdateInventoryPayload

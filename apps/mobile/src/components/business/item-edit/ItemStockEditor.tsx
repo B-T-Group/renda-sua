@@ -97,8 +97,7 @@ export function ItemStockEditor({ item, presentation, onClose, onReload, onSaved
     if (!removing) return;
     setRemoveBusy(true);
     try {
-      // Option rows first, so a refusal never leaves options without their Default row.
-      for (const id of removing.rowIds) await businessApi.catalog.deleteInventory(id);
+      await businessApi.catalog.removeInventoryGroup(removing.rowIds);
       onMessage(t('business.itemEdit.stock.removed', { location: removing.locationName, defaultValue: 'Removed from {{location}}' }));
       onReload();
     } catch (caught: unknown) {

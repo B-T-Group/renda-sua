@@ -28,6 +28,7 @@ import { AuthGuard } from '../auth/auth.guard';
 import { HasuraUserService } from '../hasura/hasura-user.service';
 import { CsvUploadRequestDto } from './dto/csv-upload.dto';
 import { BulkVariantPriceOverridesDto } from './dto/bulk-variant-price-overrides.dto';
+import { RemoveInventoryGroupDto } from './dto/remove-inventory-group.dto';
 import { BusinessItemsService } from './business-items.service';
 import { BusinessItemsAccessService } from './business-items-access.service';
 import { BusinessLocationTransferService } from './business-location-transfer.service';
@@ -610,6 +611,36 @@ export class BusinessItemsController {
       body
     );
     return { success: true, data: { inventory } };
+  }
+
+  @Post('inventory/remove-group')
+  @HttpCode(HttpStatus.OK)
+  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  @ApiOperation({
+    summary: 'Remove an item from one location, including every option row',
+    description:
+      'Deletes the given inventory rows only when every row belongs to the caller, is the same item at the same location, and none has reserved stock or order history. Otherwise nothing is deleted.',
+  })
+  @ApiQuery({ name: 'businessId', required: false })
+  @ApiBody({ type: RemoveInventoryGroupDto })
+  @ApiResponse({ status: 200, description: 'Inventory rows removed' })
+  @ApiResponse({ status: 400, description: 'Rows are not one item at one location' })
+  @ApiResponse({ status: 403, description: 'User has no business' })
+  @ApiResponse({ status: 404, description: 'Inventory not found' })
+  @ApiResponse({
+    status: 409,
+    description: 'A row has reserved stock or order history; nothing was removed',
+  })
+  async removeInventoryGroup(
+    @Query('businessId') businessId: string | undefined,
+    @Body() body: RemoveInventoryGroupDto
+  ) {
+    const ctx = await this.accessService.resolveAccess(businessId);
+    await this.businessItemsService.deleteInventoryGroup(
+      ctx.targetBusinessId,
+      body.inventory_ids
+    );
+    return { success: true };
   }
 
   @Delete('inventory/:inventoryId')
