@@ -2841,12 +2841,10 @@
       "legend": "Villes par nombre de clients"
     },
     "goLive": {
-      "title": "Votre boutique est en ligne !",
-      "body": "Les clients peuvent découvrir vos produits et passer des commandes. Enrichissez votre catalogue et partagez votre boutique.",
-      "bodyRental": "Les clients peuvent découvrir vos locations et demander des réservations. Enrichissez votre catalogue et partagez votre boutique.",
-      "ctaAddProduct": "Ajouter un produit",
-      "ctaAddRental": "Ajouter une location",
-      "ctaContinue": "Continuer vers le tableau de bord"
+      "title": "Votre boutique est en ligne",
+      "body": "Les clients peuvent découvrir vos produits et passer des commandes.",
+      "bodyRental": "Les clients peuvent découvrir vos locations et demander des réservations.",
+      "ctaShare": "Partager ma boutique"
     },
     "verifiedBadgeTip": {
       "title": "Obtenez un badge Vérifié",

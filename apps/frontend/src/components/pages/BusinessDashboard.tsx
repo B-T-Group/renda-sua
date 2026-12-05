@@ -39,7 +39,7 @@ import { isSetupMode, markGoLiveCelebrated, shouldShowGoLiveCelebration } from '
 import { hasAnyItemForFocus, mobileMoneyBlockers } from '../../utils/businessTodoChecklist';
 import { brandTokens } from '../../theme/brandTokens';
 import { BusinessDashboardRentalRequests } from '../business/BusinessDashboardRentalRequests';
-import { BusinessGoLiveCelebration } from '../business/BusinessGoLiveCelebration';
+import { BusinessGoLiveCard } from '../business/home/BusinessGoLiveCard';
 import BusinessDashboardModuleCard from '../business/BusinessDashboardModuleCard';
 import BusinessPreviewStoreCta from '../business/BusinessPreviewStoreCta';
 import BusinessReelsPerformanceCta from '../business/BusinessReelsPerformanceCta';
@@ -158,7 +158,7 @@ const BusinessDashboard: React.FC = () => {
     return () => setAgentEarnFlowCovering(false);
   }, [flowCovering]);
 
-  // —— Go-live celebration (stays on Home) ——
+  // —— Go-live card (stays on Home until dismissed) ——
   const [goLiveOpen, setGoLiveOpen] = useState(false);
   const goLiveDismissedRef = useRef(false);
   const canAcceptOrders = verificationStatus?.can_accept_orders === true;
@@ -569,13 +569,21 @@ const BusinessDashboard: React.FC = () => {
       ) : null}
 
       {!firstLoad ? (
-        <BusinessHomeCelebration
-          userId={profile?.id}
-          aggregates={aggregates}
-          mainInterest={mainInterest}
-          setupMode={setupMode}
-          onShare={() => void shareStore()}
-        />
+        <>
+          <BusinessGoLiveCard
+            visible={goLiveOpen && !flowCovering}
+            mainInterest={mainInterest === 'rent_items' ? 'rent_items' : 'sell_items'}
+            onShare={() => void shareStore()}
+            onDismiss={dismissGoLive}
+          />
+          <BusinessHomeCelebration
+            userId={profile?.id}
+            aggregates={aggregates}
+            mainInterest={mainInterest}
+            setupMode={setupMode}
+            onShare={() => void shareStore()}
+          />
+        </>
       ) : null}
 
       {wide ? (
@@ -631,12 +639,6 @@ const BusinessDashboard: React.FC = () => {
         error={switchError}
         onClose={() => setSwitchOpen(false)}
         onSave={(next) => void handleSwitch(next)}
-      />
-      <BusinessGoLiveCelebration
-        open={goLiveOpen && !flowCovering}
-        businessId={profile.business.id}
-        mainInterest={mainInterest === 'rent_items' ? 'rent_items' : 'sell_items'}
-        onDismiss={dismissGoLive}
       />
     </Container>
   );
