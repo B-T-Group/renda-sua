@@ -71,15 +71,18 @@ function locationNeedsVerifiedPhone(loc: BusinessLocation): boolean {
   return loc.is_active && loc.mobile_payment_phone?.is_verified !== true;
 }
 
-export function useBusinessDashboardScreen() {
+export function useBusinessDashboardScreen(
+  options: { variant?: 'home' | 'todo' } = {}
+) {
+  const isHomeDashboard = options.variant !== 'todo';
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
   const { flags } = useClientFlags();
   const navigation = useNavigation<Nav>();
   const { ftue, incomingOrder } = useStore();
   const { data, loading, error, refresh } = useDashboardAggregates();
-  const activeOrdersState = useBusinessActiveOrders();
-  const cashOrdersState = useBusinessCashReconcileOrders();
+  const activeOrdersState = useBusinessActiveOrders(isHomeDashboard);
+  const cashOrdersState = useBusinessCashReconcileOrders(isHomeDashboard);
   const homeOrders = useMemo(
     () => mergeOrdersById(activeOrdersState.orders, cashOrdersState.orders),
     [activeOrdersState.orders, cashOrdersState.orders]
@@ -200,7 +203,7 @@ export function useBusinessDashboardScreen() {
   );
 
   const { count: pendingFailedPickupsCount, refresh: refreshFailedPickups } =
-    usePendingFailedPickupsCount();
+    usePendingFailedPickupsCount(isHomeDashboard);
 
   const failedPickupsModule: BusinessModuleCardModel = useMemo(
     () => ({
@@ -309,13 +312,13 @@ export function useBusinessDashboardScreen() {
     await Promise.all([
       refresh({ silent: true }),
       refetchMe({ silent: true }),
-      verification.refetch(),
+      verification.refetch({ silent: true }),
       refreshActionsNeeded(),
       refreshAiReady(),
-      activeOrdersState.refresh(),
-      cashOrdersState.refresh(),
+      isHomeDashboard ? activeOrdersState.refresh() : Promise.resolve(),
+      isHomeDashboard ? cashOrdersState.refresh() : Promise.resolve(),
       isMobileMoneyRail ? fetchPhones() : Promise.resolve(),
-      refreshFailedPickups(),
+      isHomeDashboard ? refreshFailedPickups() : Promise.resolve(),
     ]);
   }, [
     refresh,
@@ -325,6 +328,7 @@ export function useBusinessDashboardScreen() {
     refreshAiReady,
     activeOrdersState.refresh,
     cashOrdersState.refresh,
+    isHomeDashboard,
     isMobileMoneyRail,
     fetchPhones,
     refreshFailedPickups,
@@ -1229,6 +1233,7 @@ export function useBusinessDashboardScreen() {
     verificationLoading: verification.loading,
     onRefreshVerification: verification.refetch,
     businessId,
+    me,
     businessAccountType: me?.business?.account_type,
     actionsNeededItems,
     actionsNeededTotal,
