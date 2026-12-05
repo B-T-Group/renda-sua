@@ -102,7 +102,7 @@ export const SignupEntry: React.FC = () => {
           <Button
             color="inherit"
             onClick={() => setLoginOpen(true)}
-            sx={{ textTransform: 'none', fontWeight: 600 }}
+            sx={{ textTransform: 'none', fontWeight: 600, minHeight: 44 }}
           >
             {t('signupPage.alreadyHaveAccount', 'Already have an account? Log in')}
           </Button>

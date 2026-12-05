@@ -11,13 +11,32 @@ type Props = {
   footer?: React.ReactNode;
 };
 
+/**
+ * Short phone viewports (iPhone SE 1/2/3). 390×844 and larger keep the comfortable sizes.
+ * Pair with max-width so a short, wide desktop window is not compacted.
+ */
+export const SIGNUP_INTENT_COMPACT_MQ = '@media (max-width: 600px) and (max-height: 700px)';
+
 /** Buy, Sell, Rent, Agent: one big card per goal, then that role's intro slides, then signup. */
 export const SignupIntentChooser: React.FC<Props> = ({ onChoose, footer }) => {
   const { t } = useTranslation();
   return (
-    <Container maxWidth="md" sx={{ py: { xs: 3, md: 8 } }} data-testid="signup-intent-chooser">
-      <Box sx={{ maxWidth: 560, mb: { xs: 3, md: 5 } }}>
-        <Trail width={32} sx={{ mb: 1.5 }} />
+    <Container
+      maxWidth="md"
+      sx={{
+        py: { xs: 3, md: 8 },
+        [SIGNUP_INTENT_COMPACT_MQ]: { py: 1 },
+      }}
+      data-testid="signup-intent-chooser"
+    >
+      <Box
+        sx={{
+          maxWidth: 560,
+          mb: { xs: 3, md: 5 },
+          [SIGNUP_INTENT_COMPACT_MQ]: { mb: 1 },
+        }}
+      >
+        <Trail width={32} sx={{ mb: 1.5, [SIGNUP_INTENT_COMPACT_MQ]: { mb: 1, width: 22 } }} />
         <Typography
           component="h1"
           sx={{
@@ -26,11 +45,19 @@ export const SignupIntentChooser: React.FC<Props> = ({ onChoose, footer }) => {
             fontSize: { xs: 30, md: 40 },
             lineHeight: 1.15,
             letterSpacing: '-0.02em',
+            [SIGNUP_INTENT_COMPACT_MQ]: { fontSize: 22, lineHeight: 1.2 },
           }}
         >
           {t('signupIntent.title', 'What would you like to do today?')}
         </Typography>
-        <Typography sx={{ mt: 1.5, fontSize: { xs: 16, md: 18 }, color: 'text.secondary' }}>
+        <Typography
+          sx={{
+            mt: 1.5,
+            fontSize: { xs: 16, md: 18 },
+            color: 'text.secondary',
+            [SIGNUP_INTENT_COMPACT_MQ]: { mt: 0.5, fontSize: 14, lineHeight: 1.35 },
+          }}
+        >
           {t('signupIntent.subtitle', 'Pick one to see how Rendasua works for you.')}
         </Typography>
       </Box>
@@ -40,6 +67,7 @@ export const SignupIntentChooser: React.FC<Props> = ({ onChoose, footer }) => {
           display: 'grid',
           gap: 1.5,
           gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)' },
+          [SIGNUP_INTENT_COMPACT_MQ]: { gap: 1 },
         }}
       >
         {SIGNUP_INTENT_CHOICES.map((choice) => {
@@ -72,6 +100,12 @@ export const SignupIntentChooser: React.FC<Props> = ({ onChoose, footer }) => {
                   boxShadow: '0px 4px 12px rgba(15, 23, 42, 0.06)',
                 },
                 '&:focus-visible': { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
+                [SIGNUP_INTENT_COMPACT_MQ]: {
+                  minHeight: 56,
+                  gap: 1.5,
+                  px: 1.5,
+                  py: 1,
+                },
               })}
             >
               <Box
@@ -84,9 +118,10 @@ export const SignupIntentChooser: React.FC<Props> = ({ onChoose, footer }) => {
                   bgcolor: 'primary.main',
                   color: 'primary.contrastText',
                   borderRadius: swiftRadius.button,
+                  [SIGNUP_INTENT_COMPACT_MQ]: { width: 40, height: 40 },
                 }}
               >
-                <choice.Icon sx={{ fontSize: 30 }} />
+                <choice.Icon sx={{ fontSize: 30, [SIGNUP_INTENT_COMPACT_MQ]: { fontSize: 22 } }} />
               </Box>
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Typography
@@ -96,18 +131,28 @@ export const SignupIntentChooser: React.FC<Props> = ({ onChoose, footer }) => {
                     fontSize: 20,
                     lineHeight: 1.2,
                     color: 'text.primary',
+                    [SIGNUP_INTENT_COMPACT_MQ]: { fontSize: 18, lineHeight: 1.2 },
                   }}
                 >
                   {title}
                 </Typography>
-                <Typography sx={{ mt: 0.25, fontSize: 15, color: 'text.secondary' }}>{subtitle}</Typography>
+                <Typography
+                  sx={{
+                    mt: 0.25,
+                    fontSize: 15,
+                    color: 'text.secondary',
+                    [SIGNUP_INTENT_COMPACT_MQ]: { mt: 0, fontSize: 13, lineHeight: 1.25 },
+                  }}
+                >
+                  {subtitle}
+                </Typography>
               </Box>
-              <ArrowForward sx={{ color: 'primary.main' }} />
+              <ArrowForward sx={{ color: 'primary.main', [SIGNUP_INTENT_COMPACT_MQ]: { fontSize: 20 } }} />
             </ButtonBase>
           );
         })}
       </Box>
-      {footer ? <Box sx={{ mt: 3 }}>{footer}</Box> : null}
+      {footer ? <Box sx={{ mt: 3, [SIGNUP_INTENT_COMPACT_MQ]: { mt: 1 } }}>{footer}</Box> : null}
     </Container>
   );
 };

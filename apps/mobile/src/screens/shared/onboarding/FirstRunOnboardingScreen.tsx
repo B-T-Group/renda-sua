@@ -1,9 +1,10 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { observer } from 'mobx-react-lite';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { PersonaIntentPane } from '../../../components/onboarding/PersonaIntentPane';
+import { isChooserCompact } from '../../../components/onboarding/chooserLayout';
 import { LanguageFlagToggle } from '../../../components/common/LanguageFlagToggle';
 import { useFirstRunOnboarding, type OnboardingFinishResult } from './useFirstRunOnboarding';
 
@@ -14,6 +15,8 @@ type Props = {
 function FirstRunOnboardingScreenBase({ onFinished }: Props) {
   const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const compact = isChooserCompact(height);
   const { onSelectIntent } = useFirstRunOnboarding({ onFinished });
 
   return (
@@ -22,8 +25,8 @@ function FirstRunOnboardingScreenBase({ onFinished }: Props) {
         styles.root,
         {
           backgroundColor: colors.pageBackground,
-          paddingTop: insets.top + spacing.sm,
-          paddingBottom: insets.bottom + spacing.md,
+          paddingTop: insets.top + (compact ? spacing.xxs : spacing.sm),
+          paddingBottom: insets.bottom + (compact ? spacing.xs : spacing.md),
         },
       ]}
     >
