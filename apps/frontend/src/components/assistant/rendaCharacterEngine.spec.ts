@@ -67,7 +67,7 @@ describe('eye shape per state (spec §1 table)', () => {
 describe('state profiles', () => {
   const s = RENDA_STATES;
   const states = Object.keys(s) as RendaState[];
-  it('only thinking turns violet, shows the dots and scans with its eyes', () => {
+  it('only thinking tints the body, shows the dots and scans with its eyes', () => {
     expect(states.filter((k) => s[k].tint > 0)).toEqual(['thinking']);
     expect(states.filter((k) => s[k].dots > 0)).toEqual(['thinking']);
     expect(states.filter((k) => s[k].scan > 0)).toEqual(['thinking']);
@@ -94,16 +94,16 @@ describe('state profiles', () => {
 });
 
 describe('palette', () => {
-  it('solid blue body; thinking violet; white eyes', () => {
+  it('solid blue body; thinking deeper blue (no purple); white eyes', () => {
     expect(RENDA_COLORS.blue).toBe('#2F6BFF');
-    expect(RENDA_COLORS.violet).toBe('#8B5CF6');
+    expect(RENDA_COLORS.thinking).toBe('#0A4FB5');
     expect(RENDA_COLORS.eye).toBe('#FFFFFF');
   });
 
   it('mixHex blends channel by channel', () => {
     expect(mixHex('#000000', '#ffffff', 0.5)).toBe('#808080');
-    expect(mixHex(RENDA_COLORS.blue, RENDA_COLORS.violet, 0)).toBe('#2f6bff');
-    expect(mixHex(RENDA_COLORS.blue, RENDA_COLORS.violet, 1)).toBe('#8b5cf6');
+    expect(mixHex(RENDA_COLORS.blue, RENDA_COLORS.thinking, 0)).toBe('#2f6bff');
+    expect(mixHex(RENDA_COLORS.blue, RENDA_COLORS.thinking, 1)).toBe('#0a4fb5');
   });
 });
 
@@ -230,11 +230,11 @@ describe('RendaEngine eyes', () => {
 });
 
 describe('RendaEngine motion', () => {
-  it('thinking turns violet and bounces its dots', () => {
+  it('thinking tints the body and bounces its dots', () => {
     const { engine, raw } = make();
     engine.setState('thinking', false);
     run(engine, 1500);
-    expect(raw.shape.attrs.fill).toBe('#8b5cf6');
+    expect(raw.shape.attrs.fill).toBe('#0a4fb5');
     expect(Number(raw.dots.attrs.opacity)).toBeGreaterThan(0.95);
     const before = raw.dot[0].attrs.transform;
     run(engine, 200);
@@ -304,13 +304,13 @@ describe('RendaEngine battery', () => {
     expect(totalWrites()).toBe(writes);
   });
 
-  it('reduce motion: a still pose; thinking still reads (violet, dots, eyes up-right)', () => {
+  it('reduce motion: a still pose; thinking still reads (deeper blue, dots, eyes up-right)', () => {
     const { engine, raw } = make();
     engine.setState('thinking', true);
     engine.step(0, true, 0);
     expect(raw.eyes[0].g.attrs.transform).toBe('translate(2 -2)');
     expect(raw.dots.attrs.opacity).toBe('1');
-    expect(raw.shape.attrs.fill).toBe('#8b5cf6');
+    expect(raw.shape.attrs.fill).toBe('#0a4fb5');
     expect(raw.body.attrs.transform).toContain('scale(1 1)');
     expect(raw.shape.attrs.d).toBe(RENDA_REST_PATH);
     expect(engine.isQuiescent(true, 0)).toBe(true);
