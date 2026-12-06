@@ -33,7 +33,7 @@ function values(node: unknown): string[] {
 }
 
 describe('brand intro copy', () => {
-  it('covers businesses, agents and shoppers on both slides, with the five fulfilment chips', () => {
+  it('covers businesses, agents and shoppers on both slides, with the fulfilment chips including Rentals', () => {
     expect(BRAND_INTRO_WHO.rows.map((r) => r.id)).toEqual(['business', 'agent', 'shopper']);
     expect(BRAND_INTRO_WHY.groups.map((g) => g.id)).toEqual(['business', 'agent', 'shopper']);
     expect(BRAND_INTRO_WHY.groups[0].chips.map((c) => c.label)).toEqual([
@@ -41,6 +41,7 @@ describe('brand intro copy', () => {
       'Delivery',
       'Shipping',
       'Eat-in',
+      'Rentals',
       'Export',
     ]);
   });

@@ -14,7 +14,7 @@ type Props = {
 
 type IntentIcon = 'shopping-outline' | 'storefront-outline' | 'key-variant' | 'moped';
 
-/** Buy, Sell, Rent, Agent. `deliver` is the Agent goal (deliveries and referring businesses). */
+/** Buy or rent, Sell, Rent out, Agent. `deliver` is the Agent goal (deliveries and referring businesses). */
 const CARDS: Array<{
   intent: PersonaIntent;
   icon: IntentIcon;
@@ -27,9 +27,9 @@ const CARDS: Array<{
     intent: 'buy',
     icon: 'shopping-outline',
     titleKey: 'ftue.intent.buy',
-    titleDefault: 'Buy',
+    titleDefault: 'Buy or rent',
     subtitleKey: 'ftue.intent.buySubtitle',
-    subtitleDefault: 'Shop local products near you',
+    subtitleDefault: 'Shop or rent items near you',
   },
   {
     intent: 'sell',
@@ -43,7 +43,7 @@ const CARDS: Array<{
     intent: 'rent',
     icon: 'key-variant',
     titleKey: 'ftue.intent.rent',
-    titleDefault: 'Rent',
+    titleDefault: 'Rent out',
     subtitleKey: 'ftue.intent.rentSubtitle',
     subtitleDefault: 'Rent out your items',
   },

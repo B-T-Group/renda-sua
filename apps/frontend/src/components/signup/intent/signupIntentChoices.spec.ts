@@ -6,7 +6,7 @@ import { SIGNUP_INTENT_CHOICES, choiceForIntent, signupPathForChoice } from './s
 const byId = (id: string) => SIGNUP_INTENT_CHOICES.find((c) => c.id === id)!;
 
 describe('signup intent choices', () => {
-  it('offers Buy, Sell, Rent, Agent in that order', () => {
+  it('offers Buy or rent, Sell, Rent out, Agent in that order', () => {
     expect(SIGNUP_INTENT_CHOICES.map((c) => c.id)).toEqual(['buy', 'sell', 'rent', 'agent']);
   });
 

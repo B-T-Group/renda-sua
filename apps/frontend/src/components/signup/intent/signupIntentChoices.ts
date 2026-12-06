@@ -10,9 +10,9 @@ import type { SignupIntent } from '../wizard/types';
 /**
  * The pre-signup "What would you like to do today?" choice.
  *
- * - Buy → client
+ * - Buy or rent → client (shoppers who want to rent items start here)
  * - Sell → business, selling items
- * - Rent → business, renting out items (main interest `rent_items`); same as `?intent=business_rent`.
+ * - Rent out → business, renting out items (main interest `rent_items`); same as `?intent=business_rent`.
  *   Shoppers who want to rent something start from Buy: the shopper slides cover renting.
  * - Agent → agent (deliveries and referring businesses)
  */
@@ -38,9 +38,9 @@ export const SIGNUP_INTENT_CHOICES: SignupIntentChoice[] = [
     track: 'client',
     Icon: ShoppingBagOutlined,
     titleKey: 'signupIntent.buy',
-    titleDefault: 'Buy',
+    titleDefault: 'Buy or rent',
     subtitleKey: 'signupIntent.buySubtitle',
-    subtitleDefault: 'Shop local products near you',
+    subtitleDefault: 'Shop or rent items near you',
   },
   {
     id: 'sell',
@@ -60,7 +60,7 @@ export const SIGNUP_INTENT_CHOICES: SignupIntentChoice[] = [
     track: 'rent',
     Icon: KeyOutlined,
     titleKey: 'signupIntent.rent',
-    titleDefault: 'Rent',
+    titleDefault: 'Rent out',
     subtitleKey: 'signupIntent.rentSubtitle',
     subtitleDefault: 'Rent out your items',
   },
