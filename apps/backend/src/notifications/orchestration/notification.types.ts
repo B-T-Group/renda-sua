@@ -31,6 +31,7 @@ export type NotificationType =
   | 'order.acceptance.reminder'
   | 'order.mark_ready.prompt'
   | 'order.ready.nudge'
+  | 'order.ready.reminder'
   | 'order.busy'
   | 'order.missed'
   | 'order.auto_declined'

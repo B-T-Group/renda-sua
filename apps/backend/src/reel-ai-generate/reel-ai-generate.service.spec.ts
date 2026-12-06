@@ -88,14 +88,12 @@ describe('ReelAiGenerateService.generate', () => {
 
   it('skips token debit for superusers', async () => {
     rbac.getEffectiveAccess.mockResolvedValue({ isSuperuser: true });
-    jest
-      .spyOn(service as never, 'loadProduct' as never)
-      .mockResolvedValue({
-        name: 'Soap',
-        description: null,
-        brand: null,
-        imageUrls: ['https://cdn/x.jpg'],
-      } as never);
+    jest.spyOn(service as never, 'loadProduct' as never).mockResolvedValue({
+      name: 'Soap',
+      description: null,
+      brand: null,
+      imageUrls: ['https://cdn/x.jpg'],
+    } as never);
     jest
       .spyOn(service as never, 'insertGeneratingReel' as never)
       .mockResolvedValue({
@@ -119,14 +117,12 @@ describe('ReelAiGenerateService.generate', () => {
 
   it('refunds reserved tokens when reel insert fails', async () => {
     rbac.getEffectiveAccess.mockResolvedValue({ isSuperuser: false });
-    jest
-      .spyOn(service as never, 'loadProduct' as never)
-      .mockResolvedValue({
-        name: 'Soap',
-        description: null,
-        brand: null,
-        imageUrls: ['https://cdn/x.jpg'],
-      } as never);
+    jest.spyOn(service as never, 'loadProduct' as never).mockResolvedValue({
+      name: 'Soap',
+      description: null,
+      brand: null,
+      imageUrls: ['https://cdn/x.jpg'],
+    } as never);
     tokens.tryReserveTokens.mockResolvedValue(0);
     jest
       .spyOn(service as never, 'insertGeneratingReel' as never)
@@ -146,14 +142,12 @@ describe('ReelAiGenerateService.generate', () => {
 
   it('debits one token for default fast tier', async () => {
     rbac.getEffectiveAccess.mockResolvedValue({ isSuperuser: false });
-    jest
-      .spyOn(service as never, 'loadProduct' as never)
-      .mockResolvedValue({
-        name: 'Soap',
-        description: null,
-        brand: null,
-        imageUrls: ['https://cdn/x.jpg'],
-      } as never);
+    jest.spyOn(service as never, 'loadProduct' as never).mockResolvedValue({
+      name: 'Soap',
+      description: null,
+      brand: null,
+      imageUrls: ['https://cdn/x.jpg'],
+    } as never);
     tokens.tryReserveTokens.mockResolvedValue(3);
     jest
       .spyOn(service as never, 'insertGeneratingReel' as never)
@@ -178,14 +172,12 @@ describe('ReelAiGenerateService.generate', () => {
 
   it('persists provider metadata from the router response', async () => {
     rbac.getEffectiveAccess.mockResolvedValue({ isSuperuser: true });
-    jest
-      .spyOn(service as never, 'loadProduct' as never)
-      .mockResolvedValue({
-        name: 'Soap',
-        description: null,
-        brand: null,
-        imageUrls: ['https://cdn/x.jpg'],
-      } as never);
+    jest.spyOn(service as never, 'loadProduct' as never).mockResolvedValue({
+      name: 'Soap',
+      description: null,
+      brand: null,
+      imageUrls: ['https://cdn/x.jpg'],
+    } as never);
     jest
       .spyOn(service as never, 'insertGeneratingReel' as never)
       .mockResolvedValue({
@@ -431,14 +423,12 @@ describe('ReelAiGenerateService.generate', () => {
 
   it('throws payment required when no tokens remain', async () => {
     rbac.getEffectiveAccess.mockResolvedValue({ isSuperuser: false });
-    jest
-      .spyOn(service as never, 'loadProduct' as never)
-      .mockResolvedValue({
-        name: 'Soap',
-        description: null,
-        brand: null,
-        imageUrls: ['https://cdn/x.jpg'],
-      } as never);
+    jest.spyOn(service as never, 'loadProduct' as never).mockResolvedValue({
+      name: 'Soap',
+      description: null,
+      brand: null,
+      imageUrls: ['https://cdn/x.jpg'],
+    } as never);
     tokens.tryReserveTokens.mockResolvedValue(null);
 
     await expect(
@@ -853,14 +843,12 @@ describe('ReelAiGenerateService.generatePlatformSponsored', () => {
   });
 
   it('skips token debit and sets platform_sponsored', async () => {
-    jest
-      .spyOn(service as never, 'loadProduct' as never)
-      .mockResolvedValue({
-        name: 'Soap',
-        description: null,
-        brand: null,
-        imageUrls: ['https://cdn/x.jpg'],
-      } as never);
+    jest.spyOn(service as never, 'loadProduct' as never).mockResolvedValue({
+      name: 'Soap',
+      description: null,
+      brand: null,
+      imageUrls: ['https://cdn/x.jpg'],
+    } as never);
     hasura.executeMutation.mockResolvedValueOnce({
       insert_reels_one: {
         id: 'reel-sponsored',
@@ -899,14 +887,12 @@ describe('ReelAiGenerateService.generatePlatformSponsored', () => {
   });
 
   it('marks the reel failed without refunding tokens when start throws', async () => {
-    jest
-      .spyOn(service as never, 'loadProduct' as never)
-      .mockResolvedValue({
-        name: 'Soap',
-        description: null,
-        brand: null,
-        imageUrls: ['https://cdn/x.jpg'],
-      } as never);
+    jest.spyOn(service as never, 'loadProduct' as never).mockResolvedValue({
+      name: 'Soap',
+      description: null,
+      brand: null,
+      imageUrls: ['https://cdn/x.jpg'],
+    } as never);
     hasura.executeMutation
       .mockResolvedValueOnce({
         insert_reels_one: {
@@ -941,5 +927,278 @@ describe('ReelAiGenerateService.generatePlatformSponsored', () => {
     }
     expect(tokens.refundTokens).not.toHaveBeenCalled();
     expect(tokens.tryReserveTokens).not.toHaveBeenCalled();
+  });
+});
+
+describe('ReelAiGenerateService.retryGeneration', () => {
+  const hasura = {
+    executeQuery: jest.fn(),
+    executeMutation: jest.fn(),
+  };
+  const config = {
+    get: jest.fn((key: string) => {
+      if (key === 'veo') {
+        return {
+          tier: 'fast',
+          modelOverride: '',
+          resolution: '720p',
+          durationSeconds: 8,
+          aspectRatio: '9:16',
+        };
+      }
+      if (key === 'videoGeneration') {
+        return {
+          primaryProvider: 'google',
+          fallbackProviders: ['runway'],
+          enableFallback: true,
+        };
+      }
+      return undefined;
+    }),
+  };
+  const tokens = {
+    tryReserveTokens: jest.fn(),
+    refundTokens: jest.fn(),
+    recordUsage: jest.fn(),
+  };
+  const videoRouter = {
+    submit: jest.fn(),
+    getJobStatus: jest.fn(),
+    retrieveVideo: jest.fn(),
+    fallbackAfterPrimaryJobFailure: jest.fn(),
+  };
+
+  let service: ReelAiGenerateService;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    service = new ReelAiGenerateService(
+      hasura as never,
+      config as never,
+      { getS3Client: jest.fn(), getBucketName: jest.fn() } as never,
+      { getEffectiveAccess: jest.fn() } as never,
+      tokens as never,
+      videoRouter as never,
+      { enqueue: jest.fn() } as never,
+      { notifyFailed: jest.fn() } as never
+    );
+    jest
+      .spyOn(service as never, 'requireAllowedBusiness' as never)
+      .mockResolvedValue({ id: 'business-1' } as never);
+    jest.spyOn(service as never, 'loadProduct' as never).mockResolvedValue({
+      name: 'Engineer Mug',
+      description: '',
+      brand: '',
+      imageUrls: ['https://cdn/mug.jpg'],
+    } as never);
+    jest
+      .spyOn(service as never, 'buildGenerateRequest' as never)
+      .mockResolvedValue({ prompt: 'ad', images: [] } as never);
+  });
+
+  function claimedReel(overrides: Record<string, unknown> = {}) {
+    return {
+      id: 'reel-1',
+      business_id: 'business-1',
+      subject_type: 'item',
+      subject_id: 'item-1',
+      caption: null,
+      market_country: 'CA',
+      prompt_preset: 'dynamic',
+      generation_prompt: null,
+      generation_source: 'ai',
+      processing_status: 'generating',
+      generation_retry_count: 1,
+      moderation_status: 'draft',
+      ...overrides,
+    };
+  }
+
+  it('re-queues a failed AI reel without charging tokens', async () => {
+    hasura.executeMutation
+      .mockResolvedValueOnce({
+        update_reels: { returning: [claimedReel()] },
+      })
+      .mockResolvedValueOnce({
+        update_reel_ai_generations: { affected_rows: 1 },
+      })
+      .mockResolvedValueOnce({
+        update_reel_ai_generations: { affected_rows: 1 },
+      });
+    hasura.executeQuery.mockResolvedValue({
+      reel_ai_generations: [
+        { preset_id: 'dynamic', user_prompt: null, generation_tier: 'fast' },
+      ],
+    });
+    videoRouter.submit.mockResolvedValue({
+      jobId: 'operations/retry-1',
+      provider: 'google',
+      providerModel: 'veo',
+      tier: 'fast',
+      status: 'PROCESSING',
+      fallbackUsed: false,
+    });
+
+    const result = await service.retryGeneration('user-1', 'reel-1');
+
+    expect(tokens.tryReserveTokens).not.toHaveBeenCalled();
+    expect(tokens.refundTokens).not.toHaveBeenCalled();
+    expect(videoRouter.submit).toHaveBeenCalledTimes(1);
+    expect(result.processing_status).toBe('generating');
+    expect(result.processing_error).toBeNull();
+    expect(result.generation_retry_count).toBe(1);
+    expect(result.can_retry_generation).toBe(false);
+  });
+
+  it('is idempotent when a retry is already in progress', async () => {
+    hasura.executeMutation.mockResolvedValueOnce({
+      update_reels: { returning: [] },
+    });
+    hasura.executeQuery.mockResolvedValueOnce({
+      reels_by_pk: claimedReel({ generation_retry_count: 1 }),
+    });
+
+    const result = await service.retryGeneration('user-1', 'reel-1');
+
+    expect(videoRouter.submit).not.toHaveBeenCalled();
+    expect(result.processing_status).toBe('generating');
+    expect(result.processing_error).toBeNull();
+  });
+
+  it('rejects a second start when retries are exhausted', async () => {
+    hasura.executeMutation.mockResolvedValueOnce({
+      update_reels: { returning: [] },
+    });
+    hasura.executeQuery.mockResolvedValueOnce({
+      reels_by_pk: claimedReel({
+        processing_status: 'failed',
+        generation_retry_count: 3,
+      }),
+    });
+
+    await expect(
+      service.retryGeneration('user-1', 'reel-1')
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(videoRouter.submit).not.toHaveBeenCalled();
+  });
+
+  it('does not refund tokens when a free retry fails to start', async () => {
+    hasura.executeMutation
+      .mockResolvedValueOnce({
+        update_reels: { returning: [claimedReel()] },
+      })
+      .mockResolvedValueOnce({
+        update_reel_ai_generations: { affected_rows: 1 },
+      })
+      .mockResolvedValueOnce({ update_reels_by_pk: { id: 'reel-1' } })
+      .mockResolvedValueOnce({
+        update_reel_ai_generations: { affected_rows: 1 },
+      });
+    hasura.executeQuery.mockResolvedValue({
+      reel_ai_generations: [
+        { preset_id: 'dynamic', user_prompt: null, generation_tier: 'fast' },
+      ],
+    });
+    videoRouter.submit.mockRejectedValue(
+      new VideoGenerationError({
+        message: 'Your prepayment credits are depleted.',
+        category: 'QUOTA_EXCEEDED',
+        provider: 'google',
+      })
+    );
+
+    await expect(
+      service.retryGeneration('user-1', 'reel-1')
+    ).rejects.toBeInstanceOf(HttpException);
+    expect(tokens.refundTokens).not.toHaveBeenCalled();
+    const failCall = hasura.executeMutation.mock.calls.find((call: unknown[]) =>
+      String(call[0]).includes('processing_error:$err')
+    );
+    expect(failCall?.[1]).toEqual(
+      expect.objectContaining({
+        category: 'provider_quota',
+        err: 'Your prepayment credits are depleted.',
+      })
+    );
+  });
+});
+
+describe('ReelAiGenerateService.failAndRefund categorization', () => {
+  const hasura = {
+    executeQuery: jest.fn(),
+    executeMutation: jest.fn(),
+  };
+  const tokens = {
+    tryReserveTokens: jest.fn(),
+    refundTokens: jest.fn(),
+    recordUsage: jest.fn(),
+  };
+  const videoRouter = {
+    submit: jest.fn(),
+    getJobStatus: jest.fn(),
+    retrieveVideo: jest.fn(),
+    fallbackAfterPrimaryJobFailure: jest.fn(),
+  };
+  const config = {
+    get: jest.fn((key: string) => {
+      if (key === 'videoGeneration') {
+        return {
+          primaryProvider: 'google',
+          fallbackProviders: ['runway'],
+          enableFallback: false,
+        };
+      }
+      return undefined;
+    }),
+  };
+
+  it('stores a client-safe category and keeps raw text server-side when prepaid credits run out', async () => {
+    const service = new ReelAiGenerateService(
+      hasura as never,
+      config as never,
+      { getS3Client: jest.fn(), getBucketName: jest.fn() } as never,
+      { getEffectiveAccess: jest.fn() } as never,
+      tokens as never,
+      videoRouter as never,
+      { enqueue: jest.fn() } as never,
+      { notifyFailed: jest.fn() } as never
+    );
+    hasura.executeQuery.mockResolvedValue({
+      reel_ai_generations: [
+        pendingJob({ fallback_used: true, provider: 'runway' }),
+      ],
+    });
+    videoRouter.getJobStatus.mockResolvedValue({
+      jobId: 'operations/1',
+      status: 'FAILED',
+      errorMessage:
+        'Your prepayment credits are depleted. Please go to AI Studio.',
+      failureCategory: 'UNKNOWN_PROVIDER_ERROR',
+    });
+    hasura.executeMutation
+      .mockResolvedValueOnce({ update_reels_by_pk: { id: 'reel-1' } })
+      .mockResolvedValueOnce({
+        update_reel_ai_generations: { affected_rows: 1 },
+      });
+
+    await service.pollPendingGenerations();
+
+    const reelFail = hasura.executeMutation.mock.calls.find((call: unknown[]) =>
+      String(call[0]).includes('processing_error_category')
+    );
+    expect(reelFail?.[1]).toEqual(
+      expect.objectContaining({
+        category: 'provider_quota',
+        err: expect.stringContaining('prepayment credits are depleted'),
+      })
+    );
+    const genFail = hasura.executeMutation.mock.calls.find((call: unknown[]) =>
+      String(call[0]).includes('failure_category')
+    );
+    expect(genFail?.[1]).toEqual(
+      expect.objectContaining({
+        category: 'QUOTA_EXCEEDED',
+      })
+    );
   });
 });

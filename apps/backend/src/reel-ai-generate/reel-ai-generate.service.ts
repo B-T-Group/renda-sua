@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ForbiddenException,
+  NotFoundException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -35,6 +36,14 @@ import {
   detectImageMime,
   pickOriginalProductImageUrl,
 } from './veo-source-image.util';
+import {
+  classifyVideoGenerationFailure,
+  isBillingOrQuotaFailure,
+  MAX_AI_GENERATION_RETRIES,
+  toClientReelFailureCategory,
+} from './reel-ai-failure-category.util';
+import { reportReelAiProviderQuota } from './reel-ai-provider-alert.util';
+import { toMerchantReelView } from '../reels/merchant-reel.util';
 import { isVideoGenerationError } from './video-generation/video-generation.error';
 import { VIDEO_GENERATION_EVENTS } from './video-generation/video-generation-events';
 import { VideoGenerationRouter } from './video-generation/video-generation-router.service';
@@ -117,7 +126,8 @@ export class ReelAiGenerateService {
   async generate(userId: string, dto: GenerateAiReelDto): Promise<ReelRow> {
     this.assertPreset(dto);
     const business = await this.requireAllowedBusiness(userId);
-    const isSuperuser = (await this.rbac.getEffectiveAccess(userId)).isSuperuser;
+    const isSuperuser = (await this.rbac.getEffectiveAccess(userId))
+      .isSuperuser;
     await this.assertDailyQuota(business.id, isSuperuser);
     const product = await this.loadProduct(business.id, dto);
     const options = this.resolveGenerateOptions(dto, isSuperuser);
@@ -218,6 +228,282 @@ export class ReelAiGenerateService {
     }
   }
 
+  /**
+   * Re-queue a failed AI generation in place. Provider failures are free
+   * (tokens were refunded on the original failure; this does not debit again
+   * and does not refund again if the retry also fails). Capped at
+   * MAX_AI_GENERATION_RETRIES user-initiated retries.
+   */
+  async retryGeneration(userId: string, reelId: string): Promise<ReelRow> {
+    const business = await this.requireAllowedBusiness(userId);
+    const claimed = await this.claimGenerationRetry(business.id, reelId);
+    if (!claimed) {
+      return this.resolveUnclaimedRetry(business.id, reelId);
+    }
+    try {
+      const dto = await this.dtoFromRetryReel(claimed);
+      const product = await this.loadProduct(business.id, dto);
+      const tier = parseVeoReelTier(dto.tier) as ReelAiVeoTier;
+      await this.resubmitGenerationJob({
+        reelId,
+        businessId: business.id,
+        userId,
+        dto,
+        product,
+        tokensReserved: 0,
+        tier,
+      });
+    } catch (error: any) {
+      await this.failAndRefund({
+        reelId,
+        businessId: business.id,
+        userId,
+        tokensReserved: 0,
+        message: error?.message || 'Failed to restart AI generation',
+        failureCategory: isVideoGenerationError(error)
+          ? error.category
+          : undefined,
+      });
+      throw this.toHttpError(error);
+    }
+    return toMerchantReelView({
+      ...claimed,
+      processing_status: 'generating',
+      processing_error: null,
+      processing_error_category: null,
+    });
+  }
+
+  private async claimGenerationRetry(
+    businessId: string,
+    reelId: string
+  ): Promise<ReelRow | null> {
+    const now = new Date().toISOString();
+    const result = await this.hasura.executeMutation<{
+      update_reels: { returning: ReelRow[] };
+    }>(
+      `mutation($id:uuid!,$businessId:uuid!,$max:Int!,$now:timestamptz!){
+        update_reels(
+          where:{
+            id:{_eq:$id}
+            business_id:{_eq:$businessId}
+            generation_source:{_eq:ai}
+            processing_status:{_eq:failed}
+            deleted_at:{_is_null:true}
+            moderation_status:{_nin:[rejected]}
+            generation_retry_count:{_lt:$max}
+          }
+          _set:{
+            processing_status:generating
+            processing_error:null
+            processing_error_category:null
+            updated_at:$now
+          }
+          _inc:{generation_retry_count:1}
+        ){
+          returning{
+            id business_id subject_type subject_id caption market_country
+            prompt_preset generation_prompt generation_source
+            processing_status generation_retry_count moderation_status
+          }
+        }
+      }`,
+      { id: reelId, businessId, max: MAX_AI_GENERATION_RETRIES, now }
+    );
+    return result.update_reels?.returning?.[0] ?? null;
+  }
+
+  private async resolveUnclaimedRetry(
+    businessId: string,
+    reelId: string
+  ): Promise<ReelRow> {
+    const result = await this.hasura.executeQuery<{
+      reels_by_pk: ReelRow | null;
+    }>(
+      `query($id:uuid!){
+        reels_by_pk(id:$id){
+          id business_id subject_type subject_id caption market_country
+          prompt_preset generation_prompt generation_source
+          processing_status processing_error_category generation_retry_count
+          moderation_status deleted_at
+        }
+      }`,
+      { id: reelId }
+    );
+    const reel = result.reels_by_pk;
+    if (!reel || reel.business_id !== businessId || reel.deleted_at) {
+      throw new NotFoundException('Reel not found');
+    }
+    const inProgress = ['generating', 'queued', 'processing'].includes(
+      reel.processing_status || ''
+    );
+    if (inProgress) {
+      return toMerchantReelView(reel);
+    }
+    if (reel.generation_source !== 'ai') {
+      throw new BadRequestException(
+        'Only AI-generated reels can be retried this way'
+      );
+    }
+    if (reel.moderation_status === 'rejected') {
+      throw new BadRequestException('Rejected reels cannot be retried');
+    }
+    if (
+      reel.processing_status === 'failed' &&
+      (reel.generation_retry_count ?? 0) >= MAX_AI_GENERATION_RETRIES
+    ) {
+      throw new BadRequestException(
+        'This reel cannot be retried again. You can create a new one.'
+      );
+    }
+    throw new BadRequestException('Only failed AI reels can be retried');
+  }
+
+  private async dtoFromRetryReel(reel: ReelRow): Promise<GenerateAiReelDto> {
+    if (reel.subject_type !== 'item' && reel.subject_type !== 'rental') {
+      throw new BadRequestException('This reel cannot be regenerated');
+    }
+    if (!reel.subject_id || !reel.market_country) {
+      throw new BadRequestException('This reel is missing product details');
+    }
+    const generation = await this.loadGenerationForRetry(reel.id);
+    const presetId = (reel.prompt_preset ||
+      generation?.preset_id ||
+      'dynamic') as GenerateAiReelDto['presetId'];
+    const prompt =
+      reel.generation_prompt || generation?.user_prompt || undefined;
+    const tier = parseVeoReelTier(
+      generation?.generation_tier || 'fast'
+    ) as GenerateAiReelDto['tier'];
+    return {
+      subjectType: reel.subject_type,
+      subjectId: reel.subject_id,
+      presetId,
+      prompt,
+      caption: reel.caption || undefined,
+      marketCountry: reel.market_country,
+      tier,
+    };
+  }
+
+  private async loadGenerationForRetry(reelId: string): Promise<{
+    preset_id: string;
+    user_prompt: string | null;
+    generation_tier: string | null;
+  } | null> {
+    const result = await this.hasura.executeQuery<{
+      reel_ai_generations: Array<{
+        preset_id: string;
+        user_prompt: string | null;
+        generation_tier: string | null;
+      }>;
+    }>(
+      `query($reelId:uuid!){
+        reel_ai_generations(where:{reel_id:{_eq:$reelId}},limit:1){
+          preset_id user_prompt generation_tier
+        }
+      }`,
+      { reelId }
+    );
+    return result.reel_ai_generations?.[0] ?? null;
+  }
+
+  private async resubmitGenerationJob(params: {
+    reelId: string;
+    businessId: string;
+    userId?: string;
+    dto: GenerateAiReelDto;
+    product: ProductSubject;
+    tokensReserved: number;
+    tier: ReelAiVeoTier;
+  }): Promise<void> {
+    await this.prepareGenerationForRetry(params.reelId);
+    const presetId = normalizeReelAiPresetId(params.dto.presetId);
+    const request = await this.buildGenerateRequest(params, presetId);
+    const response = await this.videoRouter.submit(request);
+    const updated = await this.updateGenerationForRetry(
+      params,
+      response,
+      presetId
+    );
+    if (!updated) {
+      await this.insertGenerationRow({
+        reelId: params.reelId,
+        businessId: params.businessId,
+        response,
+        presetId,
+        userPrompt: params.dto.prompt?.trim() || null,
+        tokensReserved: 0,
+      });
+    }
+  }
+
+  /** Clear the previous job id so the sweeper cannot fail the in-flight retry. */
+  private async prepareGenerationForRetry(reelId: string): Promise<void> {
+    const now = new Date().toISOString();
+    await this.hasura.executeMutation(
+      `mutation($reelId:uuid!,$now:timestamptz!){
+        update_reel_ai_generations(
+          where:{reel_id:{_eq:$reelId}}
+          _set:{
+            status:pending
+            provider_job_id:null
+            gemini_operation_name:null
+            fallback_used:false
+            original_provider:null
+            error:null
+            failure_category:null
+            tokens_reserved:0
+            updated_at:$now
+          }
+        ){affected_rows}
+      }`,
+      { reelId, now }
+    );
+  }
+
+  private async updateGenerationForRetry(
+    params: {
+      reelId: string;
+      dto: GenerateAiReelDto;
+    },
+    response: GenerateVideoResponse,
+    presetId: string
+  ): Promise<boolean> {
+    const now = new Date().toISOString();
+    const isGoogle = response.provider === 'google';
+    const result = await this.hasura.executeMutation<{
+      update_reel_ai_generations: { affected_rows: number };
+    }>(
+      `mutation($reelId:uuid!,$set:reel_ai_generations_set_input!){
+        update_reel_ai_generations(
+          where:{reel_id:{_eq:$reelId}}
+          _set:$set
+        ){affected_rows}
+      }`,
+      {
+        reelId: params.reelId,
+        set: {
+          status: 'running',
+          provider: response.provider,
+          provider_job_id: response.jobId,
+          gemini_operation_name: isGoogle ? response.jobId : null,
+          model: response.providerModel,
+          generation_tier: response.tier,
+          fallback_used: response.fallbackUsed,
+          original_provider: response.originalProvider || null,
+          preset_id: presetId,
+          user_prompt: params.dto.prompt?.trim() || null,
+          error: null,
+          failure_category: null,
+          tokens_reserved: 0,
+          updated_at: now,
+        },
+      }
+    );
+    return (result.update_reel_ai_generations?.affected_rows ?? 0) > 0;
+  }
+
   async pollPendingGenerations(): Promise<void> {
     const rows = await this.listPendingGenerations();
     for (const row of rows) {
@@ -225,7 +511,9 @@ export class ReelAiGenerateService {
         await this.pollOne(row);
       } catch (error: any) {
         this.logger.error(
-          `Video poll failed for reel ${row.reel_id}: ${error?.message || error}`
+          `Video poll failed for reel ${row.reel_id}: ${
+            error?.message || error
+          }`
         );
       }
     }
@@ -415,9 +703,9 @@ export class ReelAiGenerateService {
     if (!claimed) return true;
     try {
       const request = await this.rebuildRequestFromRow(row);
-      const response = await this.videoRouter.getProvider('runway').submit(
-        request
-      );
+      const response = await this.videoRouter
+        .getProvider('runway')
+        .submit(request);
       await this.updateGenerationForFallback(row.id, {
         ...response,
         fallbackUsed: true,
@@ -666,10 +954,9 @@ export class ReelAiGenerateService {
         deleted_at?: string | null;
         moderation_status?: string;
       } | null;
-    }>(
-      `query($id:uuid!){reels_by_pk(id:$id){deleted_at moderation_status}}`,
-      { id: reelId }
-    );
+    }>(`query($id:uuid!){reels_by_pk(id:$id){deleted_at moderation_status}}`, {
+      id: reelId,
+    });
     return result.reels_by_pk;
   }
 
@@ -684,8 +971,26 @@ export class ReelAiGenerateService {
   }): Promise<void> {
     const now = new Date().toISOString();
     const err = params.message.slice(0, 500);
-    await this.markReelFailed(params.reelId, err, now);
-    const claimed = await this.claimFailedGeneration(params, err, now);
+    const internal = classifyVideoGenerationFailure({
+      category: params.failureCategory,
+      message: params.message,
+    });
+    const clientCategory = toClientReelFailureCategory(internal);
+    if (isBillingOrQuotaFailure(internal)) {
+      reportReelAiProviderQuota({
+        logger: this.logger,
+        reelId: params.reelId,
+        businessId: params.businessId,
+        message: params.message,
+        category: internal,
+      });
+    }
+    await this.markReelFailed(params.reelId, err, clientCategory, now);
+    const claimed = await this.claimFailedGeneration(
+      { ...params, failureCategory: internal },
+      err,
+      now
+    );
     if (params.generationId && !claimed) return;
     await this.refundReservedToken(
       params.businessId,
@@ -699,15 +1004,17 @@ export class ReelAiGenerateService {
   private async markReelFailed(
     reelId: string,
     err: string,
+    category: string,
     now: string
   ): Promise<void> {
     await this.hasura.executeMutation(
-      `mutation($id:uuid!,$err:String!,$now:timestamptz!){
+      `mutation($id:uuid!,$err:String!,$category:String!,$now:timestamptz!){
         update_reels_by_pk(pk_columns:{id:$id},_set:{
-          processing_status:failed,processing_error:$err,updated_at:$now
+          processing_status:failed,processing_error:$err,
+          processing_error_category:$category,updated_at:$now
         }){id}
       }`,
-      { id: reelId, err, now }
+      { id: reelId, err, category, now }
     );
   }
 
