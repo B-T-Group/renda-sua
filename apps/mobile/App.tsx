@@ -50,6 +50,7 @@ import { PersonaSwitchOverlay } from './src/components/deliveryConfirm/PersonaSw
 import { useNotificationOpenedDeliveryConfirm } from './src/hooks/useNotificationOpenedDeliveryConfirm';
 import { IncomingOrderOverlay } from './src/components/incomingOrder/IncomingOrderOverlay';
 import { StockAvailabilityOverlay } from './src/components/stockAvailability/StockAvailabilityOverlay';
+import { OrderReadyReminderOverlay } from './src/components/business/OrderReadyReminderOverlay';
 import { AdminBroadcastOverlay } from './src/components/admin/AdminBroadcastOverlay';
 import { StoreUpdateModal } from './src/components/common/StoreUpdateModal';
 import { ReferralRejectionOverlay } from './src/components/agent/ReferralRejectionOverlay';
@@ -132,6 +133,7 @@ function AppContentBase() {
               <OrderOfferOverlay />
               <IncomingOrderOverlay />
               <StockAvailabilityOverlay />
+              <OrderReadyReminderOverlay />
               <AdminBroadcastOverlay />
               <StoreUpdateModal
                 visible={storeUpdate.visible}

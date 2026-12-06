@@ -245,8 +245,16 @@ export const businessApi = {
       return assertActionSuccess(res, 'Failed to update order timing');
     },
 
-    completePreparation: async (body: OrderActionPayload): Promise<OrderActionResponse> => {
-      const res = await api.post<OrderActionResponse>('/orders/complete_preparation', body);
+    completePreparation: async (
+      body: OrderActionPayload,
+      headerOverrides?: Record<string, string>
+    ): Promise<OrderActionResponse> => {
+      const res = await api.post<OrderActionResponse>(
+        '/orders/complete_preparation',
+        body,
+        undefined,
+        headerOverrides
+      );
       return assertActionSuccess(res, 'Failed to complete preparation');
     },
 
