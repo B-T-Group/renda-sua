@@ -20,6 +20,7 @@
       "export": "Exporter",
       "delivery": "Livraison",
       "pickup": "Retrait",
+      "eatIn": "Sur place",
       "mobileMoney": "Mobile Money",
       "card": "Carte",
       "buy": "Acheter",
@@ -68,7 +69,7 @@
       },
       "fulfil": {
         "title": "Livrez à votre façon",
-        "body": "Livraison par nos agents ou retrait dans votre boutique. Vous choisissez pour chaque point de vente."
+        "body": "Livraison par nos agents, retrait dans votre boutique, ou sur place pour les restaurants. Vous choisissez pour chaque point de vente."
       },
       "pay": {
         "title": "Encaissez dans l’app",
@@ -9100,6 +9101,7 @@
         "delivery": "Livraison",
         "shipping": "Expédition",
         "eatIn": "Sur place",
+        "rentals": "Locations",
         "export": "Export",
         "jobs": "Missions",
         "referrals": "Parrainage",
@@ -9134,11 +9136,11 @@
     "intent": {
       "title": "Que souhaitez-vous faire aujourd’hui\u00a0?",
       "subtitle": "Choisissez pour voir comment Rendasua fonctionne pour vous.",
-      "buy": "Acheter",
-      "buySubtitle": "Achetez des produits locaux près de chez vous",
+      "buy": "Acheter ou louer",
+      "buySubtitle": "Achetez ou louez des articles près de chez vous",
       "sell": "Vendre",
       "sellSubtitle": "Ouvrez votre boutique en quelques minutes",
-      "rent": "Louer",
+      "rent": "Mettre en location",
       "rentSubtitle": "Mettez vos articles en location",
       "agent": "Agent",
       "agentSubtitle": "Livraison et agent d’affaires",

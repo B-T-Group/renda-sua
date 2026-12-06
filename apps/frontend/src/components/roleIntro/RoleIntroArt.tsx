@@ -69,6 +69,7 @@ export function RoleIntroArt({ slide }: { slide: RoleIntroSlide }) {
           ml: { xs: '-80px', md: '-100px' },
           mt: { xs: '-80px', md: '-100px' },
           animation: `${rise} 420ms cubic-bezier(0.2,0,0,1) both`,
+          '@media (max-height: 699px)': { width: 112, height: 112, ml: '-56px', mt: '-56px' },
         }}
       >
         <Box
@@ -101,7 +102,7 @@ export function RoleIntroArt({ slide }: { slide: RoleIntroSlide }) {
             animation: `${float} 3.2s ease-in-out infinite`,
           }}
         >
-          <Hero sx={{ fontSize: { xs: 84, md: 104 }, color: 'primary.main' }} />
+          <Hero sx={{ fontSize: { xs: 84, md: 104 }, color: 'primary.main', '@media (max-height: 699px)': { fontSize: 60 } }} />
         </Box>
         {slide.chips.map((c, i) => {
           const spot = CHIP_SPOTS[i % CHIP_SPOTS.length];

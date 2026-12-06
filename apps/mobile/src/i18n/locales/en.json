@@ -20,6 +20,7 @@
       "export": "Export",
       "delivery": "Delivery",
       "pickup": "Pickup",
+      "eatIn": "Eat-in",
       "mobileMoney": "Mobile Money",
       "card": "Card",
       "buy": "Buy",
@@ -68,7 +69,7 @@
       },
       "fulfil": {
         "title": "Deliver your way",
-        "body": "Delivery by our agents or pickup at your store. You choose for each location."
+        "body": "Delivery by our agents, pickup at your store, or eat-in for restaurants. You choose for each location."
       },
       "pay": {
         "title": "Get paid in the app",
@@ -9091,6 +9092,7 @@
         "delivery": "Delivery",
         "shipping": "Shipping",
         "eatIn": "Eat-in",
+        "rentals": "Rentals",
         "export": "Export",
         "jobs": "Delivery jobs",
         "referrals": "Referrals",
@@ -9125,11 +9127,11 @@
     "intent": {
       "title": "What would you like to do today?",
       "subtitle": "Pick one to see how Rendasua works for you.",
-      "buy": "Buy",
-      "buySubtitle": "Shop local products near you",
+      "buy": "Buy or rent",
+      "buySubtitle": "Shop or rent items near you",
       "sell": "Sell",
       "sellSubtitle": "Open your store in minutes",
-      "rent": "Rent",
+      "rent": "Rent out",
       "rentSubtitle": "Rent out your items",
       "agent": "Agent",
       "agentSubtitle": "Delivery and business agent",

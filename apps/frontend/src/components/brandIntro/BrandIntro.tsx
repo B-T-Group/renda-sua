@@ -42,6 +42,7 @@ const ICONS: Record<string, React.ElementType> = {
   referrals: PersonAddAlt1,
   shop: ShoppingCart,
   rent: Key,
+  rentals: Key,
   pay: PhoneIphone,
 };
 

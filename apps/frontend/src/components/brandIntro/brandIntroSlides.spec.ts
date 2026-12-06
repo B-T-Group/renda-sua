@@ -35,6 +35,7 @@ describe('brand intro slides', () => {
       'Delivery',
       'Shipping',
       'Eat-in',
+      'Rentals',
       'Export',
     ]);
   });
