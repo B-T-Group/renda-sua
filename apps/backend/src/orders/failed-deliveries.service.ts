@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { AccountsService } from '../accounts/accounts.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { HasuraUserService } from '../hasura/hasura-user.service';
@@ -18,6 +18,9 @@ import {
 import { reportMoneyAnomaly } from '../common/utils/money-alert.util';
 import { isActivePersona } from '../users/persona.util';
 import type { AuthorizedBusinessActor } from './authorized-business-actor';
+import { StripeRefundService } from '../stripe-payments/stripe-refund.service';
+import { StripePaymentsDatabaseService } from '../stripe-payments/stripe-payments-database.service';
+import { stripeRefundWalletKey } from '../stripe-payments/stripe-refund-wallet';
 
 export interface ResolutionRequest {
   resolution_type: 'agent_fault' | 'client_fault' | 'item_fault';
@@ -26,6 +29,50 @@ export interface ResolutionRequest {
 }
 
 const roundMoney = (value: number): number => Math.round(value * 100) / 100;
+
+type FaultKey = 'agent-fault' | 'item-fault' | 'client-fault';
+
+interface LedgerRow {
+  account_id: string;
+  amount: number | string;
+}
+
+/**
+ * What already happened to the money for a failed order, read from the ledger (not
+ * from order_holds alone: after item settlement the item hold is zeroed and the
+ * merchant has been paid).
+ */
+export interface FailedDeliveryMoney {
+  /** Client "Order item payment" rows (item settlement ran at pickup). */
+  itemPayments: LedgerRow[];
+  /** Merchant earnings credited to the seller for this order. */
+  merchantEarnings: LedgerRow[];
+  /** Card orders: the captured charge, if any. */
+  card: {
+    stripeTransactionId: string;
+    walletAccountId: string | null;
+    amount: number;
+    captured: boolean;
+  } | null;
+}
+
+export const NO_SETTLED_MONEY: FailedDeliveryMoney = {
+  itemPayments: [],
+  merchantEarnings: [],
+  card: null,
+};
+
+/** A resolution claimed by another request is left alone for this long. */
+const RESOLUTION_LEASE_MS = 60_000;
+
+const sumRows = (rows: LedgerRow[]): number =>
+  roundMoney(rows.reduce((acc, r) => acc + Number(r.amount || 0), 0));
+
+const FAULT_KEY: Record<ResolutionRequest['resolution_type'], FaultKey> = {
+  agent_fault: 'agent-fault',
+  item_fault: 'item-fault',
+  client_fault: 'client-fault',
+};
 
 /** application_configurations key: client-fault failed delivery fee, % of the item subtotal. */
 export const FAILED_DELIVERY_FEE_PERCENT_KEY = 'failed_delivery_fee_percent';
@@ -38,7 +85,9 @@ export class FailedDeliveriesService {
     private readonly hasuraUserService: HasuraUserService,
     private readonly hasuraSystemService: HasuraSystemService,
     private readonly accountsService: AccountsService,
-    private readonly ordersService: OrdersService
+    private readonly ordersService: OrdersService,
+    @Optional() private readonly stripeRefundService?: StripeRefundService,
+    @Optional() private readonly stripeDb?: StripePaymentsDatabaseService
   ) {}
 
   /**
@@ -244,6 +293,8 @@ export class FailedDeliveriesService {
             currency
             business_id
             business_location_id
+            payment_source
+            payment_status
             created_at
             client {
               id
@@ -386,82 +437,86 @@ export class FailedDeliveriesService {
     }
 
     const order = failedDelivery.order;
-
-    // Get order hold
-    const getOrderHoldQuery = `
-      query GetOrderHold($orderId: uuid!) {
-        order_holds(where: { order_id: { _eq: $orderId } }) {
-          id
-          client_hold_amount
-          agent_hold_amount
-          delivery_fees
-          currency
-        }
-      }
-    `;
-
-    const holdResult = await this.hasuraSystemService.executeQuery(
-      getOrderHoldQuery,
-      { orderId }
-    );
-
-    if (!holdResult.order_holds || holdResult.order_holds.length === 0) {
-      throw new HttpException('Order hold not found', HttpStatus.NOT_FOUND);
+    if (order.current_status !== 'failed') {
+      throw new HttpException(
+        `Only failed orders can be resolved (order is ${order.current_status})`,
+        HttpStatus.CONFLICT
+      );
+    }
+    const resolutionType = resolution.resolution_type;
+    if (!FAULT_KEY[resolutionType]) {
+      throw new HttpException('Invalid resolution type', HttpStatus.BAD_REQUEST);
     }
 
-    const orderHold = holdResult.order_holds[0];
+    // One resolution at a time, and never two different fault types: CAS on
+    // failed_deliveries (status pending, resolution_type null) -> resolution_type.
+    // A same-type retry resumes after the lease; every money leg below is keyed.
+    const resumed = await this.claimResolution(failedDelivery, resolutionType);
 
-    // Process resolution based on type
     let clientFeeShortfall = 0;
-    switch (resolution.resolution_type) {
-      case 'agent_fault':
-        await this.resolveAgentFault(order, orderHold);
-        break;
-      case 'item_fault':
-        await this.resolveItemFault(
-          order,
-          orderHold,
-          resolution.restore_inventory ?? true
-        );
-        break;
-      case 'client_fault':
-        clientFeeShortfall = await this.resolveClientFault(order, orderHold);
-        break;
-      default:
+    let claimHeld = true;
+    try {
+      const { hold, money, blockers } = await this.loadMoney(order);
+      if (blockers.length) {
+        throw new HttpException(blockers.join('; '), HttpStatus.CONFLICT);
+      }
+      if (!resumed && money.priorRefunds) {
         throw new HttpException(
-          'Invalid resolution type',
-          HttpStatus.BAD_REQUEST
+          'This order already has a refund; resolve it from the refund case instead',
+          HttpStatus.CONFLICT
         );
+      }
+
+      // Fee before any money moves (a config read error aborts cleanly).
+      const fee =
+        resolutionType === 'client_fault' ? await this.resolveClientFaultFee(order) : 0;
+
+      // Card first: if Stripe refuses, nothing in the ledger has moved yet.
+      await this.refundCard(order, money, fee);
+      claimHeld = false; // money may have moved: keep the claim for a same-type retry
+
+      switch (resolutionType) {
+        case 'agent_fault':
+          await this.resolveAgentFault(order, hold, money);
+          break;
+        case 'item_fault':
+          await this.resolveItemFault(order, hold, money);
+          break;
+        case 'client_fault':
+          clientFeeShortfall = await this.resolveClientFault(order, hold, money, fee);
+          break;
+      }
+    } catch (error) {
+      if (claimHeld) await this.releaseResolutionClaim(failedDelivery.id, resolutionType);
+      throw error;
     }
 
-    // Update failed delivery status
-    const updateMutation = `
-      mutation UpdateFailedDelivery($id: uuid!, $updates: failed_deliveries_set_input!) {
-        update_failed_deliveries_by_pk(pk_columns: { id: $id }, _set: $updates) {
-          id
-          status
-          resolution_type
-          outcome
-          resolved_by
-          resolved_at
-        }
-      }
-    `;
-
-    await this.hasuraSystemService.executeMutation(updateMutation, {
-      id: failedDelivery.id,
-      updates: {
-        status: 'completed',
-        resolution_type: resolution.resolution_type,
-        outcome: this.outcomeWithShortfall(
-          resolution.outcome,
-          clientFeeShortfall,
-          order.currency
-        ),
-        resolved_by: resolvedBy,
-        resolved_at: new Date().toISOString(),
-      },
+    const completed = await this.completeResolution(failedDelivery.id, resolutionType, {
+      outcome: this.outcomeWithShortfall(
+        resolution.outcome,
+        clientFeeShortfall,
+        order.currency
+      ),
+      resolved_by: resolvedBy,
+      resolved_at: new Date().toISOString(),
     });
+
+    // Not idempotent: only the request that completed the resolution restocks.
+    if (
+      completed &&
+      resolutionType === 'item_fault' &&
+      (resolution.restore_inventory ?? true) &&
+      order.order_items
+    ) {
+      try {
+        await this.ordersService.updateReservedQuantities(order.order_items, 'decrement');
+      } catch (error: any) {
+        this.logger.error(
+          `Failed to restore inventory for order ${order.order_number}: ${error.message}`
+        );
+        // Don't fail the resolution if inventory restoration fails
+      }
+    }
 
     return {
       success: true,
@@ -470,6 +525,404 @@ export class FailedDeliveriesService {
         ? { client_fee_shortfall: clientFeeShortfall }
         : {}),
     };
+  }
+
+  /**
+   * CAS-claim the resolution. Returns true when this is a resumed same-type retry
+   * (an earlier attempt claimed it and may have moved money).
+   */
+  private async claimResolution(
+    failedDelivery: { id: string; resolution_type?: string | null; updated_at?: string | null },
+    resolutionType: string
+  ): Promise<boolean> {
+    const fresh = await this.hasuraSystemService.executeMutation<{
+      update_failed_deliveries: { affected_rows: number } | null;
+    }>(
+      `mutation ClaimFailedDeliveryResolution($id: uuid!, $type: failed_delivery_resolution_type_enum!, $now: timestamptz!) {
+        update_failed_deliveries(
+          where: { id: { _eq: $id }, status: { _eq: pending }, resolution_type: { _is_null: true } }
+          _set: { resolution_type: $type, updated_at: $now }
+        ) { affected_rows }
+      }`,
+      { id: failedDelivery.id, type: resolutionType, now: new Date().toISOString() }
+    );
+    if ((fresh?.update_failed_deliveries?.affected_rows ?? 0) === 1) return false;
+
+    // Someone claimed it already. Same type and the lease expired -> resume.
+    const leaseCutoff = new Date(Date.now() - RESOLUTION_LEASE_MS).toISOString();
+    const resume = await this.hasuraSystemService.executeMutation<{
+      update_failed_deliveries: { affected_rows: number } | null;
+    }>(
+      `mutation ResumeFailedDeliveryResolution($id: uuid!, $type: failed_delivery_resolution_type_enum!, $cutoff: timestamptz!, $now: timestamptz!) {
+        update_failed_deliveries(
+          where: {
+            id: { _eq: $id }
+            status: { _eq: pending }
+            resolution_type: { _eq: $type }
+            updated_at: { _lt: $cutoff }
+          }
+          _set: { updated_at: $now }
+        ) { affected_rows }
+      }`,
+      { id: failedDelivery.id, type: resolutionType, cutoff: leaseCutoff, now: new Date().toISOString() }
+    );
+    if ((resume?.update_failed_deliveries?.affected_rows ?? 0) === 1) return true;
+    throw new HttpException(
+      failedDelivery.resolution_type && failedDelivery.resolution_type !== resolutionType
+        ? `This failed delivery is already being resolved as ${failedDelivery.resolution_type}`
+        : 'This failed delivery is being resolved; try again in a minute',
+      HttpStatus.CONFLICT
+    );
+  }
+
+  /** Nothing moved: give the claim back so any resolution type can be chosen. */
+  private async releaseResolutionClaim(id: string, resolutionType: string): Promise<void> {
+    await this.hasuraSystemService
+      .executeMutation(
+        `mutation ReleaseFailedDeliveryResolution($id: uuid!, $type: failed_delivery_resolution_type_enum!) {
+          update_failed_deliveries(
+            where: { id: { _eq: $id }, status: { _eq: pending }, resolution_type: { _eq: $type } }
+            _set: { resolution_type: null }
+          ) { affected_rows }
+        }`,
+        { id, type: resolutionType }
+      )
+      .catch((error: unknown) =>
+        this.logger.error(
+          `Failed to release failed-delivery claim ${id}: ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        )
+      );
+  }
+
+  private async completeResolution(
+    id: string,
+    resolutionType: string,
+    updates: Record<string, unknown>
+  ): Promise<boolean> {
+    const res = await this.hasuraSystemService.executeMutation<{
+      update_failed_deliveries: { affected_rows: number } | null;
+    }>(
+      `mutation CompleteFailedDeliveryResolution($id: uuid!, $type: failed_delivery_resolution_type_enum!, $updates: failed_deliveries_set_input!) {
+        update_failed_deliveries(
+          where: { id: { _eq: $id }, status: { _eq: pending }, resolution_type: { _eq: $type } }
+          _set: $updates
+        ) { affected_rows }
+      }`,
+      { id, type: resolutionType, updates: { ...updates, status: 'completed' } }
+    );
+    return (res?.update_failed_deliveries?.affected_rows ?? 0) === 1;
+  }
+
+  /**
+   * Holds (zeros when there is no order_holds row: no 404), settled item money and
+   * the card charge. Blockers: settlement in flight, delivery already settled.
+   */
+  private async loadMoney(order: any): Promise<{
+    hold: { client_hold_amount: number; agent_hold_amount: number; delivery_fees: number };
+    money: FailedDeliveryMoney & { priorRefunds: boolean };
+    blockers: string[];
+  }> {
+    const res = await this.hasuraSystemService.executeQuery<any>(
+      `query FailedDeliveryMoney($orderId: uuid!) {
+        order_holds(where: { order_id: { _eq: $orderId } }, limit: 1) {
+          id
+          client_hold_amount
+          agent_hold_amount
+          delivery_fees
+          currency
+          item_settlement_completed_at
+          item_settlement_claimed_at
+          delivery_settlement_completed_at
+        }
+        item_payments: account_transactions(
+          where: {
+            reference_id: { _eq: $orderId }
+            transaction_type: { _eq: payment }
+            _or: [
+              { idempotency_key: { _like: "settle:item:payment:%" } }
+              { memo: { _like: "Order item payment for order %" } }
+            ]
+          }
+        ) { account_id amount }
+        merchant_earnings: account_transactions(
+          where: {
+            reference_id: { _eq: $orderId }
+            transaction_type: { _eq: deposit }
+            memo: { _like: "Merchant earnings for order %" }
+          }
+        ) { account_id amount }
+        order_refund_payments(
+          where: { order_id: { _eq: $orderId }, status: { _in: [pending, processing, succeeded] } }
+          limit: 1
+        ) { id }
+        stripe_refunds(
+          where: { order_id: { _eq: $orderId }, status: { _in: ["pending", "succeeded"] } }
+          limit: 1
+        ) { id }
+      }`,
+      { orderId: order.id }
+    );
+    const row = res?.order_holds?.[0] ?? null;
+    const hold = {
+      client_hold_amount: Number(row?.client_hold_amount ?? 0),
+      agent_hold_amount: Number(row?.agent_hold_amount ?? 0),
+      delivery_fees: Number(row?.delivery_fees ?? 0),
+    };
+    const blockers: string[] = [];
+    if (row?.item_settlement_claimed_at && !row?.item_settlement_completed_at) {
+      blockers.push('Item settlement is still running for this order; try again in a few minutes');
+    }
+    if (row?.delivery_settlement_completed_at) {
+      blockers.push('Delivery was already settled for this order; use an admin refund');
+    }
+    const card = await this.loadCardCharge(order);
+    return {
+      hold,
+      money: {
+        itemPayments: res?.item_payments ?? [],
+        merchantEarnings: res?.merchant_earnings ?? [],
+        card,
+        priorRefunds:
+          (res?.order_refund_payments?.length ?? 0) > 0 ||
+          (res?.stripe_refunds?.length ?? 0) > 0,
+      },
+      blockers,
+    };
+  }
+
+  private async loadCardCharge(order: any): Promise<FailedDeliveryMoney['card']> {
+    if (order.payment_source !== 'credit_card') return null;
+    if (!this.stripeDb || !this.stripeRefundService) {
+      throw new HttpException(
+        'Card refunds are unavailable; try again later',
+        HttpStatus.SERVICE_UNAVAILABLE
+      );
+    }
+    const tx = await this.stripeDb.getTransactionByEntityId(order.order_number);
+    if (!tx) {
+      if (order.payment_status === 'paid') {
+        throw new HttpException(
+          'Card payment record not found for this order',
+          HttpStatus.CONFLICT
+        );
+      }
+      return null;
+    }
+    return {
+      stripeTransactionId: tx.id,
+      walletAccountId: tx.account_id ?? null,
+      amount: Number(tx.amount || 0),
+      captured: tx.status === 'success' || tx.status === 'refunded',
+    };
+  }
+
+  /**
+   * Card orders. Captured: refund the card (charge minus the client-fault fee) with
+   * the order's cancellation refund (key refund_<orderId>, capped by earlier refunds,
+   * tax-inclusive aware; a retry finds it already refunded). Uncaptured: the same
+   * call cancels the authorization. A refusal throws before any ledger move.
+   */
+  private async refundCard(order: any, money: FailedDeliveryMoney, fee: number): Promise<void> {
+    if (!money.card || !this.stripeRefundService) return;
+    const result = await this.stripeRefundService.initiateOrderRefund({
+      orderId: order.id,
+      orderNumber: order.order_number,
+      cancellationFee: money.card.captured ? fee : 0,
+      cancelledBy: 'system',
+    });
+    if (!result.success) {
+      throw new HttpException(
+        `Card refund failed: ${result.message}`,
+        HttpStatus.BAD_GATEWAY
+      );
+    }
+  }
+
+  /**
+   * Client side of every fault: release the order holds, give back the item money if
+   * item settlement already took it, and for a captured card move the refunded amount
+   * out of the wallet mirror (same once-only key as the Stripe refund webhook, so it
+   * is withdrawn exactly once). Returns what is available for a client-fault fee.
+   */
+  private async refundClient(
+    order: any,
+    hold: any,
+    money: FailedDeliveryMoney,
+    fault: FaultKey,
+    fee: number
+  ): Promise<number> {
+    const clientHold = Number(hold.client_hold_amount || 0);
+    const deliveryHold = Number(hold.delivery_fees || 0);
+    const itemsPaid = sumRows(money.itemPayments);
+    let available = 0;
+    if (clientHold > 0 || deliveryHold > 0) {
+      const account = await this.hasuraSystemService.getAccount(
+        order.client.user.id,
+        order.currency
+      );
+      if (clientHold > 0) {
+        await this.releaseClientHold(
+          order,
+          account.id,
+          clientHold,
+          `Hold released for failed delivery - order ${order.order_number}`,
+          fault,
+          'client-release'
+        );
+        available += clientHold;
+      }
+      if (deliveryHold > 0) {
+        await this.releaseClientHold(
+          order,
+          account.id,
+          deliveryHold,
+          `Delivery fee hold released for failed delivery - order ${order.order_number}`,
+          fault,
+          'delivery-release'
+        );
+        available += deliveryHold;
+      }
+    }
+
+    // Item settlement already moved the item money to the seller: credit it back.
+    for (const [index, row] of money.itemPayments.entries()) {
+      const amount = roundMoney(Number(row.amount || 0));
+      if (amount <= 0) continue;
+      const result = await this.accountsService.registerTransaction({
+        accountId: row.account_id,
+        amount,
+        transactionType: 'refund',
+        memo: `Refund for failed delivery - order ${order.order_number} (items)`,
+        referenceId: order.id,
+        idempotencyKey: this.failedDeliveryKey(
+          fault,
+          index === 0 ? 'items-refund' : `items-refund-${index}`,
+          order.id
+        ),
+      });
+      if (!result?.success) {
+        throw new HttpException(
+          `Item refund failed: ${result?.error ?? 'unknown'}`,
+          HttpStatus.INTERNAL_SERVER_ERROR
+        );
+      }
+    }
+    available += itemsPaid;
+
+    if (money.card?.captured) {
+      available -= await this.withdrawCardMirror(order, money.card, fee);
+    }
+    return roundMoney(Math.max(0, available));
+  }
+
+  /** The card refund leaves the wallet mirror once (webhook shares the key). */
+  private async withdrawCardMirror(
+    order: any,
+    card: NonNullable<FailedDeliveryMoney['card']>,
+    fee: number
+  ): Promise<number> {
+    const target = roundMoney(Math.max(0, card.amount - fee));
+    if (target <= 0) return 0;
+    const accountId =
+      card.walletAccountId ??
+      (await this.hasuraSystemService.getAccount(order.client.user.id, order.currency))?.id;
+    if (!accountId) {
+      throw new HttpException('Client wallet not found', HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+    const key = stripeRefundWalletKey(card.stripeTransactionId);
+    const existing = await this.existingTransactionAmount(key);
+    if (existing !== null) return roundMoney(existing);
+    const balance = await this.availableBalance(accountId);
+    const amount = roundMoney(Math.min(target, Math.max(0, balance)));
+    if (amount < target) {
+      reportMoneyAnomaly(
+        this.logger,
+        'failed_delivery_card_mirror_short',
+        `order=${order.order_number} orderId=${order.id} card refund ${target} but wallet has ${balance} ${order.currency}`,
+        { orderId: order.id, target, balance }
+      );
+    }
+    if (amount <= 0) return 0;
+    const result = await this.accountsService.registerWithdrawalIfNotExists({
+      accountId,
+      amount,
+      memo: `Refunded to card - order ${order.order_number} (failed delivery)`,
+      referenceId: card.stripeTransactionId,
+      idempotencyKey: key,
+    });
+    if (!result?.success) {
+      // The card was refunded; leaving the wallet credited would refund twice.
+      throw new HttpException(
+        `Card refund wallet update failed: ${(result as { error?: string })?.error ?? 'unknown'}`,
+        HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+    return amount;
+  }
+
+  /**
+   * Take back the seller's net merchant earnings for this order (what item settlement
+   * credited, after platform commission), from the same account, once. If the seller
+   * already withdrew it, take what is available and alert the shortfall.
+   */
+  private async clawbackSeller(
+    order: any,
+    money: FailedDeliveryMoney,
+    fault: FaultKey
+  ): Promise<void> {
+    for (const [index, row] of money.merchantEarnings.entries()) {
+      const target = roundMoney(Number(row.amount || 0));
+      if (target <= 0) continue;
+      const key = this.failedDeliveryKey(
+        fault,
+        index === 0 ? 'seller-clawback' : `seller-clawback-${index}`,
+        order.id
+      );
+      if ((await this.existingTransactionAmount(key)) !== null) continue;
+      const balance = await this.availableBalance(row.account_id);
+      const amount = roundMoney(Math.min(target, Math.max(0, balance)));
+      if (amount > 0) {
+        const result = await this.accountsService.registerTransaction({
+          accountId: row.account_id,
+          amount,
+          transactionType: 'withdrawal',
+          memo: `Failed delivery clawback - order ${order.order_number}`,
+          referenceId: order.id,
+          idempotencyKey: key,
+        });
+        if (!result?.success) {
+          reportMoneyAnomaly(
+            this.logger,
+            'failed_delivery_seller_clawback_failed',
+            `order=${order.order_number} orderId=${order.id} account=${row.account_id} amount=${amount} ${order.currency}: ${result?.error ?? 'unknown'}`,
+            { orderId: order.id, accountId: row.account_id, amount }
+          );
+          continue;
+        }
+      }
+      if (amount < target) {
+        reportMoneyAnomaly(
+          this.logger,
+          'failed_delivery_seller_clawback_short',
+          `order=${order.order_number} orderId=${order.id} account=${row.account_id} expected=${target} taken=${amount} ${order.currency} (seller already withdrew)`,
+          { orderId: order.id, accountId: row.account_id, expected: target, actual: amount }
+        );
+      }
+    }
+  }
+
+  private async availableBalance(accountId: string): Promise<number> {
+    const res = await this.hasuraSystemService.executeQuery<{
+      accounts_by_pk: { available_balance: number | string } | null;
+    }>(
+      `query FailedDeliveryAccountBalance($id: uuid!) {
+        accounts_by_pk(id: $id) { available_balance }
+      }`,
+      { id: accountId }
+    );
+    return Number(res?.accounts_by_pk?.available_balance ?? 0);
   }
 
   /**
@@ -583,26 +1036,17 @@ export class FailedDeliveriesService {
   }
 
   /**
-   * Resolve agent fault: release the client's hold, forfeit the agent's hold to the
-   * business (forfeitAgentHold), release the client's delivery-fee hold.
+   * Agent fault: the client gets everything back (holds released, settled item money
+   * refunded, card refunded in full), the seller's merchant earnings are clawed back,
+   * and the agent's hold for this order is forfeited to the business (existing
+   * policy: compensation for the lost delivery; forfeitAgentHold).
    */
-  private async resolveAgentFault(order: any, orderHold: any) {
-    // Release client hold
-    if (orderHold.client_hold_amount > 0) {
-      const clientAccount = await this.hasuraSystemService.getAccount(
-        order.client.user.id,
-        order.currency
-      );
-
-      await this.accountsService.registerTransaction({
-        accountId: clientAccount.id,
-        amount: orderHold.client_hold_amount,
-        transactionType: 'release',
-        memo: `Hold released for failed delivery - order ${order.order_number}`,
-        referenceId: order.id,
-        idempotencyKey: this.failedDeliveryKey('agent-fault', 'client-release', order.id),
-      });
-    }
+  private async resolveAgentFault(
+    order: any,
+    orderHold: any,
+    money: FailedDeliveryMoney = NO_SETTLED_MONEY
+  ) {
+    await this.refundClient(order, orderHold, money, 'agent-fault', 0);
 
     // Forfeit the agent hold to the business (QA F2: one atomic SQL function).
     if (orderHold.agent_hold_amount > 0 && order.assigned_agent) {
@@ -622,50 +1066,21 @@ export class FailedDeliveriesService {
       );
     }
 
-    // Release delivery fees if any
-    if (orderHold.delivery_fees > 0) {
-      const clientAccount = await this.hasuraSystemService.getAccount(
-        order.client.user.id,
-        order.currency
-      );
-
-      await this.accountsService.registerTransaction({
-        accountId: clientAccount.id,
-        amount: orderHold.delivery_fees,
-        transactionType: 'release',
-        memo: `Delivery fee hold released for failed delivery - order ${order.order_number}`,
-        referenceId: order.id,
-        idempotencyKey: this.failedDeliveryKey('agent-fault', 'delivery-release', order.id),
-      });
-    }
+    await this.clawbackSeller(order, money, 'agent-fault');
   }
 
   /**
-   * Resolve item fault: Refund both client and agent, optionally restore inventory
+   * Item fault: the client gets everything back, the seller's merchant earnings are
+   * clawed back, the agent's hold is released to the agent (existing policy). Stock is
+   * restored by the caller, once, after the resolution is completed.
    */
   private async resolveItemFault(
     order: any,
     orderHold: any,
-    restoreInventory: boolean
+    money: FailedDeliveryMoney = NO_SETTLED_MONEY
   ) {
-    // Release client hold
-    if (orderHold.client_hold_amount > 0) {
-      const clientAccount = await this.hasuraSystemService.getAccount(
-        order.client.user.id,
-        order.currency
-      );
+    await this.refundClient(order, orderHold, money, 'item-fault', 0);
 
-      await this.accountsService.registerTransaction({
-        accountId: clientAccount.id,
-        amount: orderHold.client_hold_amount,
-        transactionType: 'release',
-        memo: `Hold released for failed delivery - order ${order.order_number}`,
-        referenceId: order.id,
-        idempotencyKey: this.failedDeliveryKey('item-fault', 'client-release', order.id),
-      });
-    }
-
-    // Release agent hold
     if (orderHold.agent_hold_amount > 0 && order.assigned_agent) {
       const agentAccount = await this.hasuraSystemService.getAccount(
         order.assigned_agent.user.id,
@@ -675,37 +1090,7 @@ export class FailedDeliveriesService {
       await this.releaseAgentHold(order, agentAccount.id, orderHold.agent_hold_amount, 'item-fault');
     }
 
-    // Release delivery fees if any
-    if (orderHold.delivery_fees > 0) {
-      const clientAccount = await this.hasuraSystemService.getAccount(
-        order.client.user.id,
-        order.currency
-      );
-
-      await this.accountsService.registerTransaction({
-        accountId: clientAccount.id,
-        amount: orderHold.delivery_fees,
-        transactionType: 'release',
-        memo: `Delivery fee hold released for failed delivery - order ${order.order_number}`,
-        referenceId: order.id,
-        idempotencyKey: this.failedDeliveryKey('item-fault', 'delivery-release', order.id),
-      });
-    }
-
-    // Restore inventory if requested
-    if (restoreInventory && order.order_items) {
-      try {
-        await this.ordersService.updateReservedQuantities(
-          order.order_items,
-          'decrement'
-        );
-      } catch (error: any) {
-        this.logger.error(
-          `Failed to restore inventory for order ${order.order_number}: ${error.message}`
-        );
-        // Don't fail the resolution if inventory restoration fails
-      }
-    }
+    await this.clawbackSeller(order, money, 'item-fault');
   }
 
   /**
@@ -746,41 +1131,23 @@ export class FailedDeliveriesService {
    */
   private async resolveClientFault(
     order: any,
-    orderHold: any
+    orderHold: any,
+    money: FailedDeliveryMoney = NO_SETTLED_MONEY,
+    presetFee?: number
   ): Promise<number> {
     // Resolve the fee BEFORE any money moves: a config read error / invalid value throws
     // here, so nothing has been released or debited and the resolution can be retried.
-    const failureFee = await this.resolveClientFaultFee(order);
+    const failureFee = presetFee ?? (await this.resolveClientFaultFee(order));
 
-    const clientHold = Number(orderHold.client_hold_amount || 0);
-    const deliveryHold = Number(orderHold.delivery_fees || 0);
-    const heldFunds = roundMoney(clientHold + deliveryHold);
-
-    // Release client hold, delivery-fee hold (these are the funds the fee is paid from)
-    if (clientHold > 0 || deliveryHold > 0) {
-      const holdAccount = await this.hasuraSystemService.getAccount(
-        order.client.user.id,
-        order.currency
-      );
-      if (clientHold > 0) {
-        await this.releaseClientHold(
-          order,
-          holdAccount.id,
-          clientHold,
-          `Hold released for failed delivery - order ${order.order_number}`,
-          'client-release'
-        );
-      }
-      if (deliveryHold > 0) {
-        await this.releaseClientHold(
-          order,
-          holdAccount.id,
-          deliveryHold,
-          `Delivery fee hold released for failed delivery - order ${order.order_number}`,
-          'delivery-release'
-        );
-      }
-    }
+    // Release the holds, refund settled item money, refund the card minus the fee:
+    // what is left in the wallet for this order is what the fee is paid from.
+    const heldFunds = await this.refundClient(
+      order,
+      orderHold,
+      money,
+      'client-fault',
+      failureFee
+    );
 
     // Release agent hold
     if (orderHold.agent_hold_amount > 0 && order.assigned_agent) {
@@ -827,7 +1194,10 @@ export class FailedDeliveriesService {
         { orderId: order.id, fee: failureFee, collected, shortfall }
       );
     }
-    if (collected <= 0) return shortfall;
+    if (collected <= 0) {
+      await this.clawbackSeller(order, money, 'client-fault');
+      return shortfall;
+    }
 
     // Split only what was actually collected, 50/50 agent / business.
     const agentShare = roundMoney(collected / 2);
@@ -859,6 +1229,9 @@ export class FailedDeliveriesService {
         'business-share'
       );
     }
+    // The order goes back to the store: the seller returns its merchant earnings and
+    // keeps its half of the fee (credited above).
+    await this.clawbackSeller(order, money, 'client-fault');
     return shortfall;
   }
 
@@ -868,6 +1241,7 @@ export class FailedDeliveriesService {
     accountId: string,
     amount: number,
     memo: string,
+    fault: FaultKey,
     leg: string
   ): Promise<void> {
     const result = await this.accountsService.registerTransaction({
@@ -876,7 +1250,7 @@ export class FailedDeliveriesService {
       transactionType: 'release',
       memo,
       referenceId: order.id,
-      idempotencyKey: this.failedDeliveryKey('client-fault', leg, order.id),
+      idempotencyKey: this.failedDeliveryKey(fault, leg, order.id),
     });
     if (!result?.success) {
       reportMoneyAnomaly(
