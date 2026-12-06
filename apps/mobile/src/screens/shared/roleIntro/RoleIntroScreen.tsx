@@ -1,13 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
-  FlatList,
   Pressable,
   StyleSheet,
   View,
   useWindowDimensions,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
 } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,7 +18,6 @@ import {
   ROLE_INTRO_CTA,
   roleIntroSlides,
   type RoleIntroPersona,
-  type RoleIntroSlide,
   type RoleIntroTrack,
 } from '@/constants/roleIntro';
 
@@ -69,8 +65,8 @@ export function RoleIntroScreen({ persona, track, onDone, initialIndex = 0 }: Pr
   const { width, height } = useWindowDimensions();
   const slides = useMemo(() => roleIntroSlides(slideTrack), [slideTrack]);
   const [index, setIndex] = useState(Math.min(initialIndex, slides.length - 1));
-  const listRef = useRef<FlatList<RoleIntroSlide>>(null);
   const isLast = index === slides.length - 1;
+  const slide = slides[index];
   // Same short-phone cutoff as the role chooser (iPhone SE class, height < 700).
   const compact = height < 700;
   const artHeight = compact
@@ -79,11 +75,12 @@ export function RoleIntroScreen({ persona, track, onDone, initialIndex = 0 }: Pr
   const cta = ROLE_INTRO_CTA[slideTrack];
   const badge = ROLE_INTRO_BADGE[slideTrack];
 
+  // Index-driven pager (not a FlatList). The CTA and visible slide share one
+  // source of truth, so a failed scrollToIndex can never leave the previous
+  // slide on screen with the last-slide button.
   const goTo = useCallback(
     (next: number) => {
-      const clamped = Math.min(Math.max(0, next), slides.length - 1);
-      listRef.current?.scrollToIndex({ index: clamped, animated: true });
-      setIndex(clamped);
+      setIndex(Math.min(Math.max(0, next), slides.length - 1));
     },
     [slides.length]
   );
@@ -109,49 +106,19 @@ export function RoleIntroScreen({ persona, track, onDone, initialIndex = 0 }: Pr
     return () => sub.remove();
   }, [goTo, index]);
 
-  const onMomentumEnd = useCallback(
-    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const next = Math.round(e.nativeEvent.contentOffset.x / Math.max(1, width));
-      if (next !== index) setIndex(next);
+  const swipeX = useRef(0);
+  const onSwipeStart = useCallback((x: number) => {
+    swipeX.current = x;
+  }, []);
+  const onSwipeEnd = useCallback(
+    (x: number) => {
+      const dx = x - swipeX.current;
+      if (dx < -48) goTo(index + 1);
+      else if (dx > 48) goTo(index - 1);
     },
-    [index, width]
+    [goTo, index]
   );
 
-  const renderItem = useCallback(
-    ({ item, index: i }: { item: RoleIntroSlide; index: number }) => (
-      <View style={{ width }}>
-        <View style={{ backgroundColor: colors.primary.main }}>
-          <RoleIntroArt slide={item} width={width} height={artHeight} active={i === index} />
-        </View>
-        <View
-          style={[
-            styles.panel,
-            {
-              backgroundColor: colors.surface,
-              paddingHorizontal: compact ? spacing.md : spacing.lg,
-              paddingTop: compact ? spacing.md : spacing.xl,
-            },
-          ]}
-        >
-          <Text
-            accessibilityRole="header"
-            style={[compact ? typography.h1 : typography.display, { color: colors.text.primary }]}
-          >
-            {t(item.titleKey, item.title)}
-          </Text>
-          <Text
-            style={[
-              compact ? typography.body : typography.bodyLarge,
-              { color: colors.text.secondary, marginTop: compact ? spacing.sm : spacing.md },
-            ]}
-          >
-            {t(item.bodyKey, item.body)}
-          </Text>
-        </View>
-      </View>
-    ),
-    [artHeight, colors, compact, index, spacing, t, typography, width]
-  );
 
   return (
     <View style={[styles.root, { backgroundColor: colors.primary.main }]} testID="role-intro">
@@ -178,21 +145,45 @@ export function RoleIntroScreen({ persona, track, onDone, initialIndex = 0 }: Pr
         ) : null}
       </View>
 
-      <FlatList
-        ref={listRef}
-        data={slides}
-        keyExtractor={(s) => s.id}
-        renderItem={renderItem}
-        horizontal
-        pagingEnabled
-        bounces={false}
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={onMomentumEnd}
-        initialScrollIndex={index}
-        getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
-        extraData={index}
+      <View
         style={[styles.list, { backgroundColor: colors.surface }]}
-      />
+        onTouchStart={(e) => onSwipeStart(e.nativeEvent.pageX)}
+        onTouchEnd={(e) => onSwipeEnd(e.nativeEvent.pageX)}
+        accessibilityRole="adjustable"
+        accessibilityValue={{ min: 1, max: slides.length, now: index + 1 }}
+        testID="role-intro-slide"
+      >
+        <View key={slide.id} style={{ flex: 1, width }}>
+          <View style={{ backgroundColor: colors.primary.main }}>
+            <RoleIntroArt slide={slide} width={width} height={artHeight} active />
+          </View>
+          <View
+            style={[
+              styles.panel,
+              {
+                backgroundColor: colors.surface,
+                paddingHorizontal: compact ? spacing.md : spacing.lg,
+                paddingTop: compact ? spacing.md : spacing.xl,
+              },
+            ]}
+          >
+            <Text
+              accessibilityRole="header"
+              style={[compact ? typography.h1 : typography.display, { color: colors.text.primary }]}
+            >
+              {t(slide.titleKey, slide.title)}
+            </Text>
+            <Text
+              style={[
+                compact ? typography.body : typography.bodyLarge,
+                { color: colors.text.secondary, marginTop: compact ? spacing.sm : spacing.md },
+              ]}
+            >
+              {t(slide.bodyKey, slide.body)}
+            </Text>
+          </View>
+        </View>
+      </View>
 
       <View
         style={[
@@ -239,7 +230,7 @@ const styles = StyleSheet.create({
   },
   badgeText: { fontSize: 13, ...brandFaceStyle(600) },
   skip: { fontSize: 15, paddingVertical: 8, ...brandFaceStyle(600) },
-  list: { flexGrow: 1 },
+  list: { flex: 1 },
   panel: {
     flex: 1,
     marginTop: -28,

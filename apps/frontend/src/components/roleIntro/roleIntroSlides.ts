@@ -136,10 +136,10 @@ export const ROLE_INTRO_SLIDES: Record<RoleIntroTrack, RoleIntroSlide[]> = {
 };
 
 export const ROLE_INTRO_CTA: Record<RoleIntroTrack, { key: string; label: string }> = {
-  agent: { key: 'roleIntro.agent.cta', label: 'Start earning' },
-  business: { key: 'roleIntro.business.cta', label: 'Set up my store' },
+  agent: { key: 'roleIntro.agent.cta', label: 'Begin your journey' },
+  business: { key: 'roleIntro.business.cta', label: 'Start now' },
   client: { key: 'roleIntro.client.cta', label: 'Start shopping' },
-  rent: { key: 'roleIntro.rent.cta', label: 'Start renting out' },
+  rent: { key: 'roleIntro.rent.cta', label: 'Start now' },
 };
 
 export const ROLE_INTRO_BADGE: Record<RoleIntroTrack, { key: string; label: string }> = {

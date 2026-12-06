@@ -12,10 +12,11 @@ function lookup(dict: unknown, key: string): unknown {
 }
 
 describe('role intro slides (web)', () => {
-  it.each(personas)('%s has 2-3 slides, copy in EN and FR matching the code defaults', (p) => {
+  it.each(personas)('%s has exactly 3 uniquely titled slides, copy in EN and FR matching the code defaults', (p) => {
     const slides = ROLE_INTRO_SLIDES[p];
-    expect(slides.length).toBeGreaterThanOrEqual(2);
-    expect(slides.length).toBeLessThanOrEqual(3);
+    expect(slides).toHaveLength(3);
+    expect(new Set(slides.map((s) => s.id)).size).toBe(3);
+    expect(new Set(slides.map((s) => s.title)).size).toBe(3);
     for (const s of slides) {
       expect(lookup(en, s.titleKey)).toBe(s.title);
       expect(lookup(en, s.bodyKey)).toBe(s.body);
@@ -30,6 +31,21 @@ describe('role intro slides (web)', () => {
       expect(lookup(en, k.key)).toBe(k.label);
       expect(typeof lookup(fr, k.key)).toBe('string');
     }
+  });
+
+  it('last-slide CTA depends on the chooser persona', () => {
+    expect(ROLE_INTRO_CTA.client.label).toBe('Start shopping');
+    expect(ROLE_INTRO_CTA.business.label).toBe('Start now');
+    expect(ROLE_INTRO_CTA.rent.label).toBe('Start now');
+    expect(ROLE_INTRO_CTA.agent.label).toBe('Begin your journey');
+    expect(lookup(en, ROLE_INTRO_CTA.client.key)).toBe('Start shopping');
+    expect(lookup(en, ROLE_INTRO_CTA.business.key)).toBe('Start now');
+    expect(lookup(en, ROLE_INTRO_CTA.rent.key)).toBe('Start now');
+    expect(lookup(en, ROLE_INTRO_CTA.agent.key)).toBe('Begin your journey');
+    expect(lookup(fr, ROLE_INTRO_CTA.client.key)).toBe('Commencer mes achats');
+    expect(lookup(fr, ROLE_INTRO_CTA.business.key)).toBe('Commencer');
+    expect(lookup(fr, ROLE_INTRO_CTA.rent.key)).toBe('Commencer');
+    expect(lookup(fr, ROLE_INTRO_CTA.agent.key)).toBe('Commencer l’aventure');
   });
 
   it('business slides say commissions are as low as 7%, depending on the region', () => {
