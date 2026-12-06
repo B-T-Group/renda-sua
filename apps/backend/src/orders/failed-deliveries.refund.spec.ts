@@ -182,7 +182,7 @@ describe('failed delivery resolution: settled wallet / MoMo order (seller alread
   const noSellerWithdrawal = (w: World) =>
     expect(tx(w, 'seller-loc-acc', 'withdrawal')).toHaveLength(0);
 
-  it('agent fault: platform funds the client refund, seller untouched, agent hold forfeited to the business', async () => {
+  it('agent fault: platform funds the client refund, seller untouched, agent hold forfeited to Rendasua', async () => {
     const w = world({ type: 'agent_fault' });
     await w.resolve();
     expect(tx(w, 'client-acc', 'release')).toEqual([
@@ -203,6 +203,32 @@ describe('failed delivery resolution: settled wallet / MoMo order (seller alread
     noSellerWithdrawal(w);
     expect(mutationNames(w)).toContain('ForfeitAgentOrderHold');
     expect(w.initiateOrderRefund).not.toHaveBeenCalled();
+  });
+
+  const forfeitVars = (w: World) =>
+    w.executeMutation.mock.calls
+      .filter(([q]) => String(q).includes('ForfeitAgentOrderHold'))
+      .map(([, v]) => v);
+
+  it('agent fault, seller already paid: the forfeited hold goes to Rendasua (HQ), not to the business', async () => {
+    const w = world({ type: 'agent_fault' });
+    await w.resolve();
+    expect(forfeitVars(w)).toEqual([
+      expect.objectContaining({
+        agentAccountId: 'agent-acc',
+        businessAccountId: 'hq-acc',
+        cap: 700,
+        businessMemo: expect.stringContaining('offsets the platform-funded refund'),
+      }),
+    ]);
+  });
+
+  it('agent fault, seller not paid yet: the forfeited hold still goes to the business', async () => {
+    const w = world({ type: 'agent_fault', settled: false });
+    await w.resolve();
+    expect(forfeitVars(w)).toEqual([
+      expect.objectContaining({ businessAccountId: 'biz-acc', cap: 700 }),
+    ]);
   });
 
   it('records the platform refund and opens an ops follow-up in the completing CAS, and alerts once', async () => {
