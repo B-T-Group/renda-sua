@@ -48,10 +48,11 @@ describe('role intro slides', () => {
     expect(text).not.toMatch(/\d\s?%/);
   });
 
-  it.each(personas)('%s has 2 or 3 slides with at most 3 chips and one gold chip', (p) => {
+  it.each(personas)('%s has exactly 3 uniquely titled slides, with at most 3 chips and one gold chip', (p) => {
     const slides = roleIntroSlides(p);
-    expect(slides.length).toBeGreaterThanOrEqual(2);
-    expect(slides.length).toBeLessThanOrEqual(3);
+    expect(slides).toHaveLength(3);
+    expect(new Set(slides.map((s) => s.id)).size).toBe(3);
+    expect(new Set(slides.map((s) => s.title)).size).toBe(3);
     for (const s of slides) {
       expect(s.chips.length).toBeLessThanOrEqual(3);
       expect(s.chips.filter((c) => c.accent).length).toBeLessThanOrEqual(1);
@@ -89,6 +90,21 @@ describe('role intro slides', () => {
   it('French puts a non-breaking space before % ? ! :', () => {
     const text = personas.flatMap((p) => keysFor(p).map((k) => String(lookup(fr, k)))).join(' ');
     expect(text).not.toMatch(/[^\u00a0] [%?!:]/);
+  });
+
+  it('last-slide CTA depends on the chooser persona', () => {
+    expect(ROLE_INTRO_CTA.client.label).toBe('Start shopping');
+    expect(ROLE_INTRO_CTA.business.label).toBe('Start now');
+    expect(ROLE_INTRO_CTA.rent.label).toBe('Start now');
+    expect(ROLE_INTRO_CTA.agent.label).toBe('Begin your journey');
+    expect(lookup(en, ROLE_INTRO_CTA.client.key)).toBe('Start shopping');
+    expect(lookup(en, ROLE_INTRO_CTA.business.key)).toBe('Start now');
+    expect(lookup(en, ROLE_INTRO_CTA.rent.key)).toBe('Start now');
+    expect(lookup(en, ROLE_INTRO_CTA.agent.key)).toBe('Begin your journey');
+    expect(lookup(fr, ROLE_INTRO_CTA.client.key)).toBe('Commencer mes achats');
+    expect(lookup(fr, ROLE_INTRO_CTA.business.key)).toBe('Commencer');
+    expect(lookup(fr, ROLE_INTRO_CTA.rent.key)).toBe('Commencer');
+    expect(lookup(fr, ROLE_INTRO_CTA.agent.key)).toBe('Commencer l’aventure');
   });
 
   it('French uses the curly apostrophe', () => {
