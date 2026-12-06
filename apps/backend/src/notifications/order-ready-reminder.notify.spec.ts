@@ -101,16 +101,27 @@ describe('NotificationsService.sendOrderReadyReminderNotifications', () => {
     );
     expect(req.channels.push.data.reminderKind).toBe('15');
     expect(req.dedupeKey).toBe('order.ready.reminder:ord-1:owner-1:15');
+    expect(req.channels.whatsapp).toBeUndefined();
   });
 
-  it('also reaches order-manager delegates on the delegate order path, once each', async () => {
+  it('also reaches order-manager delegates by push only, once each', async () => {
     const self = fakeService({ delegates: ['del-1', 'owner-1', 'del-2'] });
     await send(self);
     const calls = self.orchestrator.notify.mock.calls.map((c: any[]) => c[0]);
     expect(calls.map((r: any) => r.recipientUserId)).toEqual(['owner-1', 'del-1', 'del-2']);
     expect(calls[0].channels.push.data.url).toBe('/orders/ord-1');
+    expect(calls[0].channels.whatsapp.templateKey).toBe('order_mark_ready_business');
     expect(calls[1].channels.push.data.url).toBe('/delegate/orders/ord-1');
+    expect(calls[1].channels.whatsapp).toBeUndefined();
+    expect(calls[2].channels.push).toBeDefined();
+    expect(calls[2].channels.whatsapp).toBeUndefined();
     expect(calls.every((r: any) => r.preferenceCategory === 'order_updates')).toBe(true);
+
+    await send(self, { reminderKind: 15 });
+    const t15 = self.orchestrator.notify.mock.calls.slice(3).map((c: any[]) => c[0]);
+    expect(t15.map((r: any) => r.recipientUserId)).toEqual(['owner-1', 'del-1', 'del-2']);
+    expect(t15.every((r: any) => r.channels.push.data.reminderKind === '15')).toBe(true);
+    expect(t15.every((r: any) => r.channels.whatsapp === undefined)).toBe(true);
   });
 
   it('skips push when push is disabled but still offers WhatsApp', async () => {
@@ -121,29 +132,16 @@ describe('NotificationsService.sendOrderReadyReminderNotifications', () => {
     expect(req.channels.whatsapp.templateKey).toBe('order_mark_ready_business');
   });
 
-  it('sends the WhatsApp template to the location alert phone and binds the reply to the reminder type', async () => {
+  it('does not send WhatsApp to the location alert phone for either reminder', async () => {
     const self = fakeService({ alertPhone: '+237600000001' });
     self.whatsappService = {
       isConfigured: () => true,
       sendTemplateMessage: jest.fn().mockResolvedValue({ messages: [{ id: 'wamid.till' }] }),
     };
-    self.whatsAppTemplateService = {
-      resolveMetaName: jest.fn().mockReturnValue('rs_order_mark_ready'),
-      buildComponents: jest.fn().mockReturnValue([]),
-    };
     self.bindWhatsAppMessageToOrder = jest.fn().mockResolvedValue(undefined);
     await send(self);
-    expect(self.whatsAppTemplateService.resolveMetaName).toHaveBeenCalledWith(
-      'order_mark_ready_business',
-      'en'
-    );
-    expect(self.whatsAppTemplateService.buildComponents).toHaveBeenCalledWith(
-      expect.objectContaining({ variables: { orderNumber: 'ORD-1234' } })
-    );
-    expect(self.bindWhatsAppMessageToOrder).toHaveBeenCalledWith(
-      'wamid.till',
-      'ord-1',
-      'order.ready.reminder'
-    );
+    await send(self, { reminderKind: 15 });
+    expect(self.whatsappService.sendTemplateMessage).not.toHaveBeenCalled();
+    expect(self.bindWhatsAppMessageToOrder).not.toHaveBeenCalled();
   });
 });

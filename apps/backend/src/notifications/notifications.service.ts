@@ -1319,9 +1319,11 @@ export class NotificationsService {
 
   /**
    * Scheduled-order reminder (T-30 / T-15 before pickup): "Is order N of
-   * <item> ready?" to the owner and order-manager delegates by push, plus the
-   * approved mark-ready WhatsApp template (order number only). The template's
-   * Yes/No quick replies resolve through the `order.ready.reminder` type.
+   * <item> ready?" by push to the owner and order-manager delegates. WhatsApp
+   * (the approved mark-ready template, order number only) goes only to the
+   * business owner, and only for the T-30 reminder. T-15 and delegates stay
+   * push-only. The template's Yes/No quick replies resolve through the
+   * `order.ready.reminder` type.
    */
   async sendOrderReadyReminderNotifications(params: {
     orderId: string;
@@ -1352,6 +1354,10 @@ export class NotificationsService {
       includeCta: true,
       interruptible: false,
       dedupeSuffix: String(params.reminderKind),
+      // WhatsApp only to the owner, and only on the T-30 reminder.
+      includeOwnerWhatsApp: params.reminderKind === 30,
+      includeDelegateWhatsApp: false,
+      includeLocationAlertWhatsApp: false,
       pushData: {
         itemName: params.itemName?.trim() ?? '',
         itemCount: String(Math.max(0, Math.floor(Number(params.itemCount) || 0))),
@@ -1407,6 +1413,10 @@ export class NotificationsService {
     pushData?: Record<string, string>;
     interruptible?: boolean;
     dedupeSuffix?: string;
+    /** Defaults to true so the ASAP mark-ready / ready-nudge fan-out is unchanged. */
+    includeOwnerWhatsApp?: boolean;
+    includeDelegateWhatsApp?: boolean;
+    includeLocationAlertWhatsApp?: boolean;
   }): Promise<void> {
     const locale = normalizeLanguage(params.preferredLanguage);
     const title = locale === 'fr' ? params.pushTitleFr : params.pushTitleEn;
@@ -1422,6 +1432,7 @@ export class NotificationsService {
         body,
         ctaUrl: links.universal,
         urlPath: `/orders/${params.orderId}`,
+        includeWhatsApp: params.includeOwnerWhatsApp !== false,
       });
     }
     const delegates = await this.listOrderManagerDelegates(
@@ -1437,9 +1448,12 @@ export class NotificationsService {
         body,
         ctaUrl: links.universal,
         urlPath: `/delegate/orders/${params.orderId}`,
+        includeWhatsApp: params.includeDelegateWhatsApp !== false,
       });
     }
-    await this.sendLocationAlertMarkReadyWhatsApp(params, locale, links.universal);
+    if (params.includeLocationAlertWhatsApp !== false) {
+      await this.sendLocationAlertMarkReadyWhatsApp(params, locale, links.universal);
+    }
   }
 
   private async notifyMerchantMarkReadyUser(params: {
@@ -1458,6 +1472,7 @@ export class NotificationsService {
     pushData?: Record<string, string>;
     interruptible?: boolean;
     dedupeSuffix?: string;
+    includeWhatsApp?: boolean;
   }): Promise<void> {
     const pushEnabled =
       !!this.configService.get<Configuration['push']>('push')?.enabled;
@@ -1488,11 +1503,15 @@ export class NotificationsService {
               },
             }
           : {}),
-        whatsapp: {
-          templateKey: params.templateKey,
-          ctaUrl: params.includeCta ? params.ctaUrl : undefined,
-          variables: { orderNumber: params.orderNumber },
-        },
+        ...(params.includeWhatsApp !== false
+          ? {
+              whatsapp: {
+                templateKey: params.templateKey,
+                ctaUrl: params.includeCta ? params.ctaUrl : undefined,
+                variables: { orderNumber: params.orderNumber },
+              },
+            }
+          : {}),
       },
     });
   }

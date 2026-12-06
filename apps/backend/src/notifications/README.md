@@ -175,9 +175,11 @@ Delivery uses the same anchor (the slot start). ASAP orders keep the existing
 mark-ready prompt, and ASAP cooked food is auto-marked ready.
 
 - Channels: push (event `order_ready_reminder`, data `orderId`, `orderNumber`,
-  `itemName`, `itemCount`, `pickupAt`, `reminderKind`, `url`) and the approved
-  `rs_order_mark_ready` WhatsApp template (order number only), to the owner and
-  order-manager delegates, honouring the `order_updates` preference.
+  `itemName`, `itemCount`, `pickupAt`, `reminderKind`, `url`) to the owner and
+  order-manager delegates, honouring the `order_updates` preference. The
+  approved `rs_order_mark_ready` WhatsApp template (order number only) goes
+  only to the business owner, and only for the T-30 reminder. T-15 and
+  delegates stay push-only.
 - WhatsApp Yes/No quick replies resolve through the `order.ready.reminder`
   notification type (`whatsapp-order-action.service.ts`): Yes marks the order
   ready, No only acknowledges.
