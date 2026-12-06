@@ -72,6 +72,50 @@ describe('DashboardService decline stats', () => {
     expect(result.pickupsReached90d).toBeNull();
   });
 
+  it('hides the counts when no active flag row exists, even if the views have numbers', async () => {
+    const { service } = build(async () => ({
+      application_configurations: [],
+      rental_condition_decline_counts_90d: [{ decline_count: 9 }],
+      rental_business_pickup_reach_90d: [{ pickups_reached: 4 }],
+    }));
+    const result = await service.getAggregates();
+    expect(result.conditionDeclines90d).toBeNull();
+    expect(result.pickupsReached90d).toBeNull();
+  });
+
+  it('hides the counts unless boolean_value is strictly true', async () => {
+    const { service } = build(async () => ({
+      application_configurations: [{ boolean_value: 'true' }],
+      rental_condition_decline_counts_90d: [{ decline_count: 9 }],
+      rental_business_pickup_reach_90d: [{ pickups_reached: 4 }],
+    }));
+    const result = await service.getAggregates();
+    expect(result.conditionDeclines90d).toBeNull();
+    expect(result.pickupsReached90d).toBeNull();
+  });
+
+  it('shows the counts when any active flag row is true', async () => {
+    const { service } = build(async () => ({
+      application_configurations: [{ boolean_value: false }, { boolean_value: true }],
+      rental_condition_decline_counts_90d: [{ decline_count: 2 }],
+      rental_business_pickup_reach_90d: [{ pickups_reached: 8 }],
+    }));
+    const result = await service.getAggregates();
+    expect(result.conditionDeclines90d).toBe(2);
+    expect(result.pickupsReached90d).toBe(8);
+  });
+
+  it('returns zero when the flag is on and the business has no decline rows', async () => {
+    const { service } = build(async () => ({
+      application_configurations: [{ boolean_value: true }],
+      rental_condition_decline_counts_90d: [],
+      rental_business_pickup_reach_90d: [],
+    }));
+    const result = await service.getAggregates();
+    expect(result.conditionDeclines90d).toBe(0);
+    expect(result.pickupsReached90d).toBe(0);
+  });
+
   it('starts the decline request alongside the other aggregate queries', async () => {
     const { service, completedBeforeDecline } = build(async () => declineStat(true));
     await service.getAggregates();
