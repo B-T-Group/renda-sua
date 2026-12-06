@@ -497,7 +497,7 @@ function statusLabel(
     return t('business.reels.mine.statusStuck', 'Stuck');
   }
   if (PENDING_PROCESSING.has(reel.processing_status)) {
-    return t('business.reels.mine.statusProcessing', 'Processing');
+    return t('business.reels.mine.statusProcessing', 'In progress');
   }
   if (
     reel.moderation_status === 'pending' ||

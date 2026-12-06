@@ -2738,7 +2738,7 @@
         "statusFailed": "Échoué",
         "statusLive": "En ligne",
         "statusHidden": "Masqué",
-        "statusProcessing": "Traitement",
+        "statusProcessing": "En cours",
         "statusPendingReview": "En attente de revue",
         "sourceAi": "Pub IA",
         "sourceUpload": "Import",

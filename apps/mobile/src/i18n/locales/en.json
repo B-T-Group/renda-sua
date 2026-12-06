@@ -2772,7 +2772,7 @@
         "statusFailed": "Failed",
         "statusLive": "Live",
         "statusHidden": "Hidden",
-        "statusProcessing": "Processing",
+        "statusProcessing": "In progress",
         "statusPendingReview": "Pending review",
         "sourceAi": "AI ad",
         "sourceUpload": "Upload",
