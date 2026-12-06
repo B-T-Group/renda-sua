@@ -4211,7 +4211,20 @@
         "live": "Live",
         "pending": "In progress",
         "failed": "Failed",
-        "inactive": "Inactive"
+        "inactive": "Inactive",
+        "tryAgain": "Try again",
+        "tryAgainQueued": "Trying again…",
+        "generateFailed": "We couldn’t create this reel. Please try again.",
+        "generateFailedPhoto": "We couldn’t create this reel from this photo. Try a different product photo.",
+        "retriesExhausted": "We couldn’t create this reel, and it can’t be retried again. You can create a new one.",
+        "delete": "Delete",
+        "deleteTitle": "Delete this reel?",
+        "deleteBody": "This removes the failed reel from your list. You can create a new one anytime.",
+        "deleteConfirm": "Delete",
+        "deleteError": "Could not delete reel",
+        "retryError": "Could not retry reel",
+        "viewProduct": "View product",
+        "aiAd": "AI ad"
       },
       "sections": {
         "ordersAndDelivery": "Orders & delivery",
