@@ -19,7 +19,6 @@ select_permissions:
         - preset_id
         - user_prompt
         - status
-        - error
         - provider
         - generation_tier
         - fallback_used
