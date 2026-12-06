@@ -21,3 +21,16 @@ export const MID_FULFILLMENT_STATUSES = [
 ] as const;
 
 export type MidFulfillmentStatus = (typeof MID_FULFILLMENT_STATUSES)[number];
+
+/** Assigned but not picked up: past window + grace, cancelled like a missed pickup. */
+export const PRE_PICKUP_AGENT_STATUSES = ['assigned_to_agent'] as const;
+
+/**
+ * The item is with the agent. Past window + grace these are marked overdue
+ * (orders.delivery_overdue_at), never auto-failed: the agent can still deliver.
+ */
+export const IN_DELIVERY_OVERDUE_STATUSES = [
+  'picked_up',
+  'in_transit',
+  'out_for_delivery',
+] as const;

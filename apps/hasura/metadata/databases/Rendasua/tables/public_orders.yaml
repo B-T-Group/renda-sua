@@ -247,6 +247,7 @@ select_permissions:
         - pay_after_merchant_confirm
         - promised_ready_at
         - promised_fulfill_by
+        - delivery_overdue_at
         - dispatch_round
         - dispatch_exhausted_at
         - assigned_at
@@ -371,6 +372,7 @@ select_permissions:
         - pay_after_merchant_confirm
         - promised_ready_at
         - promised_fulfill_by
+        - delivery_overdue_at
         - dispatch_round
         - dispatch_exhausted_at
         - assigned_at
@@ -492,6 +494,7 @@ select_permissions:
         - pay_after_merchant_confirm
         - promised_ready_at
         - promised_fulfill_by
+        - delivery_overdue_at
         - dispatch_round
         - dispatch_exhausted_at
         - assigned_at

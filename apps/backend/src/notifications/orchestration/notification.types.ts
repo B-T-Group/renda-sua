@@ -65,6 +65,7 @@ export type NotificationType =
   | 'merchant.tip'
   | 'admin.broadcast'
   | 'admin.order_risk'
+  | 'order.delivery_overdue'
   | 'reel.moderation.approved'
   | 'reel.moderation.rejected'
   | 'reel.processing.ready'
