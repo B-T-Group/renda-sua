@@ -95,6 +95,10 @@ import {
   buildPickupReassignedCustomerPushMessage,
   buildPickupReminderPushMessage,
 } from './pickup-push.messages';
+import {
+  buildOrderReadyReminderCopy,
+  ORDER_READY_REMINDER_EVENT,
+} from './order-ready-reminder-push.messages';
 import { buildStorePickupReminderNotify } from './store-pickup-reminder-push';
 import {
   buildBusinessOrderCreatedPushMessage,
@@ -193,6 +197,12 @@ import {
   buildExportOrderAdminAlert,
   type ExportOrderAdminAlertParams,
 } from './export-order-admin-alert.messages';
+
+/** Merchant "mark ready" notifications; the WhatsApp Yes/No reply path keys off these. */
+export type MerchantMarkReadyNotificationType =
+  | 'order.mark_ready.prompt'
+  | 'order.ready.nudge'
+  | 'order.ready.reminder';
 
 export type {
   AgentOrderPaymentFailedEmailPayload,
@@ -1307,6 +1317,50 @@ export class NotificationsService {
     });
   }
 
+  /**
+   * Scheduled-order reminder (T-30 / T-15 before pickup): "Is order N of
+   * <item> ready?" to the owner and order-manager delegates by push, plus the
+   * approved mark-ready WhatsApp template (order number only). The template's
+   * Yes/No quick replies resolve through the `order.ready.reminder` type.
+   */
+  async sendOrderReadyReminderNotifications(params: {
+    orderId: string;
+    orderNumber: string;
+    itemName?: string | null;
+    itemCount?: number | null;
+    pickupAt: string;
+    reminderKind: 15 | 30;
+    businessUserId?: string | null;
+    businessLocationId?: string | null;
+    preferredLanguage?: string | null;
+  }): Promise<void> {
+    const en = buildOrderReadyReminderCopy({ ...params, preferredLanguage: 'en' });
+    const fr = buildOrderReadyReminderCopy({ ...params, preferredLanguage: 'fr' });
+    await this.fanOutMerchantMarkReadyMessage({
+      orderId: params.orderId,
+      orderNumber: params.orderNumber,
+      businessUserId: params.businessUserId,
+      businessLocationId: params.businessLocationId,
+      preferredLanguage: params.preferredLanguage,
+      notificationType: 'order.ready.reminder',
+      templateKey: 'order_mark_ready_business',
+      event: ORDER_READY_REMINDER_EVENT,
+      pushTitleEn: en.title,
+      pushTitleFr: fr.title,
+      pushBodyEn: en.body,
+      pushBodyFr: fr.body,
+      includeCta: true,
+      interruptible: false,
+      dedupeSuffix: String(params.reminderKind),
+      pushData: {
+        itemName: params.itemName?.trim() ?? '',
+        itemCount: String(Math.max(0, Math.floor(Number(params.itemCount) || 0))),
+        pickupAt: params.pickupAt,
+        reminderKind: String(params.reminderKind),
+      },
+    });
+  }
+
   /** After merchant taps No on a client ready nudge. */
   async notifyClientOrderNotReady(params: {
     clientUserId: string;
@@ -1342,7 +1396,7 @@ export class NotificationsService {
     businessUserId?: string | null;
     businessLocationId?: string | null;
     preferredLanguage?: string | null;
-    notificationType: 'order.mark_ready.prompt' | 'order.ready.nudge';
+    notificationType: MerchantMarkReadyNotificationType;
     templateKey: 'order_mark_ready_business' | 'order_ready_nudge_business';
     event: string;
     pushTitleEn: string;
@@ -1350,6 +1404,9 @@ export class NotificationsService {
     pushBodyEn: string;
     pushBodyFr: string;
     includeCta: boolean;
+    pushData?: Record<string, string>;
+    interruptible?: boolean;
+    dedupeSuffix?: string;
   }): Promise<void> {
     const locale = normalizeLanguage(params.preferredLanguage);
     const title = locale === 'fr' ? params.pushTitleFr : params.pushTitleEn;
@@ -1390,7 +1447,7 @@ export class NotificationsService {
     orderId: string;
     orderNumber: string;
     locale: EmailLocale;
-    notificationType: 'order.mark_ready.prompt' | 'order.ready.nudge';
+    notificationType: MerchantMarkReadyNotificationType;
     templateKey: 'order_mark_ready_business' | 'order_ready_nudge_business';
     event: string;
     title: string;
@@ -1398,6 +1455,9 @@ export class NotificationsService {
     ctaUrl: string;
     urlPath: string;
     includeCta: boolean;
+    pushData?: Record<string, string>;
+    interruptible?: boolean;
+    dedupeSuffix?: string;
   }): Promise<void> {
     const pushEnabled =
       !!this.configService.get<Configuration['push']>('push')?.enabled;
@@ -1409,20 +1469,21 @@ export class NotificationsService {
       preferenceCategory: 'order_updates',
       entityType: 'order',
       entityId: params.orderId,
-      dedupeKey: `${params.notificationType}:${params.orderId}:${params.userId}`,
+      dedupeKey: `${params.notificationType}:${params.orderId}:${params.userId}${params.dedupeSuffix ? `:${params.dedupeSuffix}` : ''}`,
       channels: {
         ...(pushEnabled
           ? {
               push: {
                 title: params.title,
                 body: params.body,
-                interruptible: true,
+                interruptible: params.interruptible ?? true,
                 data: {
                   url: params.urlPath,
                   orderId: params.orderId,
                   orderNumber: params.orderNumber,
                   event: params.event,
                   persona: 'business',
+                  ...(params.pushData ?? {}),
                 },
               },
             }
@@ -1442,7 +1503,7 @@ export class NotificationsService {
       orderNumber: string;
       businessUserId?: string | null;
       businessLocationId?: string | null;
-      notificationType: 'order.mark_ready.prompt' | 'order.ready.nudge';
+      notificationType: MerchantMarkReadyNotificationType;
       templateKey: 'order_mark_ready_business' | 'order_ready_nudge_business';
       includeCta: boolean;
     },
