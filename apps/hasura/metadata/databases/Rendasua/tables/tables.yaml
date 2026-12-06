@@ -115,6 +115,7 @@
 - "!include public_order_items.yaml"
 - "!include public_order_label_prints.yaml"
 - "!include public_order_offers.yaml"
+- "!include public_order_ready_reminders.yaml"
 - "!include public_order_refund_events.yaml"
 - "!include public_order_refund_evidence.yaml"
 - "!include public_order_refund_payments.yaml"
