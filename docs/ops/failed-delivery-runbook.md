@@ -87,7 +87,7 @@ Rules of thumb:
 
 | Fault | Money (today) | Proposed extra |
 |---|---|---|
-| Agent fault | The agent's hold for the order is **forfeited to the business**. **Q5:** the seller was already paid, so the business receives the forfeit on top. Should it go to the platform instead when the seller was paid? | Warning on the first agent-fault failure; review after 2 in 30 days; suspend after 3 (**Q6**). |
+| Agent fault | The agent's hold for the order is **forfeited**. If the seller was **already paid**, it goes to **Rendasua (HQ)** to offset the platform-funded refund (decided 2026-12-06). If the seller was not paid, it goes to the business as before. | Warning on the first agent-fault failure; review after 2 in 30 days; suspend after 3 (**Q6**). |
 | Client fault | The agent's hold is released, the agent gets 50 % of the fee. | None. |
 | Item fault | The agent's hold is released. | None. |
 | Item not returned within 72 h | Hold already settled by the fault rule. | Ops decides: treat as agent fault for the item value (**Q7**: who recovers it, and from what? The agent's hold may already be gone). |
@@ -115,7 +115,7 @@ The admin web page for this queue is not built yet (API only). **Q8:** build it 
 2. Q2: do we have a hub or drop point, or only the store?
 3. Q3: perishables: skip the return and write off by fault?
 4. Q4: is manual netting acceptable until we build debt records?
-5. Q5: agent-fault hold: forfeit to the business or to the platform when the seller was already paid?
+5. ~~Q5~~ Decided: the forfeit goes to Rendasua when the seller was already paid.
 6. Q6: agent penalties (warning, review, suspension thresholds)?
 7. Q7: item not returned: who recovers the item value?
 8. Q8: where should the admin queue live in the admin UI?

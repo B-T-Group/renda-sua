@@ -1025,7 +1025,10 @@ export class FailedDeliveriesService {
   }
 
   /**
-   * Agent fault: the agent's hold for this order is FORFEITED to the business.
+   * Agent fault: the agent's hold for this order is FORFEITED to the business, or to
+   * Rendasua (HQ) when the seller was already paid (Samuel 2026-12-06): then the platform
+   * funded the client's refund and the forfeit offsets it, so the business is not paid
+   * twice.
    *
    * QA F2: one SQL function, forfeit_agent_order_hold, moves min(net held,
    * agent_hold_amount) from the agent's withheld balance straight to the business
@@ -1042,16 +1045,20 @@ export class FailedDeliveriesService {
   private async forfeitAgentHold(
     order: any,
     agentAccountId: string,
-    businessAccountId: string | null,
-    expected: number
+    /** Where the forfeit goes: the business account, or the HQ account when toPlatform. */
+    destinationAccountId: string | null,
+    expected: number,
+    toPlatform = false
   ): Promise<number> {
+    const businessAccountId = destinationAccountId;
+    const who = toPlatform ? 'Rendasua' : 'the business';
     const forfeitKey = this.failedDeliveryKey('agent-fault', 'agent-forfeit', order.id);
     let moved = 0;
     let reason = '';
     if (!businessAccountId) {
       // Nothing to forfeit to: leave the hold in place (withheld) for a human or the
       // stranded-hold reconciler rather than take money from the agent for nobody.
-      reason = ' (no business account: hold left in place)';
+      reason = ` (no ${toPlatform ? 'Rendasua' : 'business'} account: hold left in place)`;
     } else {
       const result = await forfeitAgentOrderHold(this.hasuraSystemService, {
         agentAccountId,
@@ -1059,7 +1066,9 @@ export class FailedDeliveriesService {
         orderId: order.id,
         cap: Number(expected || 0),
         forfeitMemo: `Agent hold forfeited for failed delivery - order ${order.order_number} (agent fault)`,
-        businessMemo: `Agent hold retained for failed delivery - order ${order.order_number} (agent fault)`,
+        businessMemo: toPlatform
+          ? `Agent hold forfeited to Rendasua - order ${order.order_number} (agent fault; offsets the platform-funded refund)`
+          : `Agent hold retained for failed delivery - order ${order.order_number} (agent fault)`,
       });
       if (!result.success) {
         reportMoneyAnomaly(
@@ -1082,7 +1091,7 @@ export class FailedDeliveriesService {
         this.logger,
         AGENT_FAULT_COMPENSATION_SHORT_MARKER,
         `order=${order.order_number} orderId=${order.id} agent-fault compensation short: ` +
-          `expected=${expected} actual=${moved} ${order.currency}${reason} (only what was taken from the agent is paid to the business)`,
+          `expected=${expected} actual=${moved} ${order.currency}${reason} (only what was taken from the agent is paid to ${who})`,
         { orderId: order.id, accountId: agentAccountId, expected, actual: moved }
       );
     }
@@ -1138,8 +1147,8 @@ export class FailedDeliveriesService {
    * Agent fault: the client gets everything back (holds released, card refunded in
    * full, settled item money refunded from the platform's own account). The seller is
    * not touched (ops follow up) and the platform keeps its commission. The agent's
-   * hold for this order is forfeited to the business (existing policy;
-   * forfeitAgentHold).
+   * hold for this order is forfeited to the business, or to Rendasua when the seller
+   * was already paid (forfeitAgentHold).
    */
   private async resolveAgentFault(
     order: any,
@@ -1154,15 +1163,19 @@ export class FailedDeliveriesService {
         order.assigned_agent.user.id,
         order.currency
       );
+      // Seller already paid: the platform funded the refund, so the forfeit offsets it.
+      const toPlatform = sumRows(money.merchantEarnings) > 0 && !!money.hqAccountId;
       const businessUserId = order.business?.user_id;
-      const businessAccount = businessUserId
-        ? await this.hasuraSystemService.getAccount(businessUserId, order.currency)
-        : null;
+      const businessAccount =
+        !toPlatform && businessUserId
+          ? await this.hasuraSystemService.getAccount(businessUserId, order.currency)
+          : null;
       await this.forfeitAgentHold(
         order,
         agentAccount.id,
-        businessAccount?.id ?? null,
-        Number(orderHold.agent_hold_amount)
+        toPlatform ? money.hqAccountId ?? null : businessAccount?.id ?? null,
+        Number(orderHold.agent_hold_amount),
+        toPlatform
       );
     }
 
