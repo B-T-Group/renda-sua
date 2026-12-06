@@ -2,6 +2,7 @@ jest.mock('../notifications/notifications.service', () => ({
   NotificationsService: class NotificationsService {},
 }));
 import { HttpException } from '@nestjs/common';
+import { parse } from 'graphql';
 import type { ReturnActor } from './failed-delivery-returns.service';
 import {
   FailedDeliveryReturnsService,
@@ -187,6 +188,7 @@ function harness(
     updateReservedQuantities,
     sendFailedDeliveryReturnPush,
     notifyOpsFailedDeliveryFollowup,
+    executeQuery,
     executeMutation,
     handoverCalls,
   };
@@ -598,6 +600,23 @@ describe('FailedDeliveryReturnsService', () => {
         taken: 10,
         shortfall: 34,
       });
+    });
+
+    it('FailedDeliveryMerchantEarnings is valid GraphQL (NODE-NESTJS-4V)', async () => {
+      const h = harness();
+      await h.service.recoverEarnings(
+        { id: 'o1', order_number: 'ORD-1', currency: 'CAD' },
+        'item_fault',
+        44
+      );
+      const query = h.executeQuery.mock.calls.find(([document]: [string]) =>
+        document.includes('FailedDeliveryMerchantEarnings')
+      )?.[0] as string;
+      expect(query).toBeDefined();
+      expect(() => parse(query)).not.toThrow();
+      expect(query).toMatch(
+        /transaction_type: \{ _eq: deposit \}\s*\}\s*\) \{ account_id amount \}/
+      );
     });
   });
 
