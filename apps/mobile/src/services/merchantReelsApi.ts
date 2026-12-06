@@ -11,6 +11,14 @@ export type MerchantReel = {
   moderation_status: string;
   processing_status: string;
   processing_error?: string | null;
+  processing_error_category?:
+    | 'provider_quota'
+    | 'provider_unavailable'
+    | 'content_rejected'
+    | 'other'
+    | null;
+  generation_retry_count?: number;
+  can_retry_generation?: boolean;
   source_s3_key?: string | null;
   is_active?: boolean;
   video_url: string | null;
@@ -45,7 +53,9 @@ export async function listMerchantReels(filters?: {
     `/reels/merchant${qs ? `?${qs}` : ''}`,
     { method: 'GET' }
   );
-  return Array.isArray(res) ? res : ((res as { data?: MerchantReel[] }).data ?? []);
+  return Array.isArray(res)
+    ? res
+    : (res as { data?: MerchantReel[] }).data ?? [];
 }
 
 export async function setMerchantReelActive(
@@ -61,6 +71,15 @@ export async function setMerchantReelActive(
 export async function retryMerchantReel(reelId: string): Promise<MerchantReel> {
   return apiRequest<MerchantReel>(
     `/reels/${encodeURIComponent(reelId)}/retry`,
+    { method: 'POST', body: JSON.stringify({}) }
+  );
+}
+
+export async function retryAiMerchantReel(
+  reelId: string
+): Promise<MerchantReel> {
+  return apiRequest<MerchantReel>(
+    `/reels/${encodeURIComponent(reelId)}/ai-retry`,
     { method: 'POST', body: JSON.stringify({}) }
   );
 }

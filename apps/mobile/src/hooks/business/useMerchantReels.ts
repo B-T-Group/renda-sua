@@ -2,10 +2,12 @@ import { useCallback, useState } from 'react';
 import {
   deleteMerchantReel,
   listMerchantReels,
+  retryAiMerchantReel,
   retryMerchantReel,
   setMerchantReelActive,
   type MerchantReel,
 } from '@/services/merchantReelsApi';
+import { canRetryAiGeneration } from '@/utils/merchantReelRetry';
 
 export function useMerchantReels(opts?: {
   subjectType?: 'item' | 'rental' | 'business';
@@ -41,7 +43,9 @@ export function useMerchantReels(opts?: {
     try {
       const updated = await setMerchantReelActive(reelId, isActive);
       setReels((prev) =>
-        prev.map((reel) => (reel.id === reelId ? { ...reel, ...updated } : reel))
+        prev.map((reel) =>
+          reel.id === reelId ? { ...reel, ...updated } : reel
+        )
       );
       return updated;
     } finally {
@@ -49,12 +53,14 @@ export function useMerchantReels(opts?: {
     }
   }, []);
 
-  const retry = useCallback(async (reelId: string) => {
-    setMutatingId(reelId);
+  const retry = useCallback(async (reel: MerchantReel) => {
+    setMutatingId(reel.id);
     try {
-      const updated = await retryMerchantReel(reelId);
+      const updated = canRetryAiGeneration(reel)
+        ? await retryAiMerchantReel(reel.id)
+        : await retryMerchantReel(reel.id);
       setReels((prev) =>
-        prev.map((reel) => (reel.id === reelId ? { ...reel, ...updated } : reel))
+        prev.map((row) => (row.id === reel.id ? { ...row, ...updated } : row))
       );
       return updated;
     } finally {
