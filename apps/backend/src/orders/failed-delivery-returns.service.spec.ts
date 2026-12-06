@@ -10,8 +10,9 @@ type Row = Record<string, any>;
 /** In-memory Hasura + ledger: just enough for the return state machine and clawback. */
 function harness(
   over: Partial<Row> = {},
-  opts: { balance?: number; earnings?: number[] } = {}
+  opts: { balance?: number; earnings?: number[]; staleReads?: number } = {}
 ) {
+  let staleReads = opts.staleReads ?? 0;
   const ret: Row = {
     id: 'r1',
     failed_delivery_id: 'fd1',
@@ -63,6 +64,11 @@ function harness(
     }
     if (q.includes('FindTransactionByIdempotencyKey')) {
       const k = v.keys[0];
+      if (staleReads > 0) {
+        // Simulates the other request registering between our read and our write.
+        staleReads -= 1;
+        return { account_transactions: [] };
+      }
       return {
         account_transactions: ledger.has(k) ? [{ amount: ledger.get(k) }] : [],
       };
@@ -317,6 +323,20 @@ describe('FailedDeliveryReturnsService', () => {
     expect(
       h.ledger.get('failed-delivery:item-fault:seller-clawback-hq:o1')
     ).toBe(44);
+  });
+
+  it('a concurrent request that registered the withdrawal first: the amount actually taken is used', async () => {
+    // Our first read misses (stale); the other request has already withdrawn 44 and the
+    // balance is now low, so recomputing from the balance would wrongly give 14.
+    const h = harness({ state: 'handed_over' }, { balance: 14, staleReads: 1 });
+    h.ledger.set('failed-delivery:item-fault:seller-clawback:o1', 44);
+    await expect(h.service.accept('o1', seller)).resolves.toMatchObject({
+      clawback_shortfall: 0,
+    });
+    expect(
+      h.ledger.get('failed-delivery:item-fault:seller-clawback-hq:o1')
+    ).toBe(44);
+    expect(h.ret.clawback_taken).toBe(44);
   });
 
   it('a seller that already cashed out is only partly recovered: shortfall alerted, follow-up stays open', async () => {

@@ -504,6 +504,10 @@ export class FailedDeliveryReturnsService {
             HttpStatus.INTERNAL_SERVER_ERROR
           );
         }
+        if (result.alreadyExists) {
+          // A concurrent retry already took it: use what was actually withdrawn.
+          amount = (await this.transactionAmount(key)) ?? amount;
+        }
       }
     }
     if (amount > 0) {
