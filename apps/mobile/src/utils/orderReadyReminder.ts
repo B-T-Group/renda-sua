@@ -55,7 +55,16 @@ export function formatReminderItemLabel(itemName: string, itemCount: number): st
   return extra > 0 ? `${name} +${extra}` : name;
 }
 
-/** Local clock time of the pickup instant, e.g. "3:30 PM" (EN) or "15 h 30" (FR). */
+/**
+ * French typographic clock: "8 h 30", "14 h 30", or "8 h" on the hour.
+ * Non-breaking spaces around "h", same convention as clockLabel in businessHomeOrders.
+ */
+function formatFrenchClock(hour: number, minute: number): string {
+  const h = String(hour);
+  return minute === 0 ? `${h}\u00a0h` : `${h}\u00a0h\u00a0${String(minute).padStart(2, '0')}`;
+}
+
+/** Local clock time of the pickup instant, e.g. "8:30 AM" (EN) or "8 h 30" (FR). */
 export function formatReminderPickupTime(
   pickupAt: string | null | undefined,
   language: string
@@ -63,9 +72,11 @@ export function formatReminderPickupTime(
   if (!pickupAt) return null;
   const date = new Date(pickupAt);
   if (Number.isNaN(date.getTime())) return null;
-  const locale = language.toLowerCase().startsWith('fr') ? 'fr-FR' : 'en-US';
+  if (language.toLowerCase().startsWith('fr')) {
+    return formatFrenchClock(date.getHours(), date.getMinutes());
+  }
   return date
-    .toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
+    .toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
     .replace(/\u202f/g, ' ');
 }
 

@@ -41,11 +41,19 @@ describe('formatReminderItemLabel', () => {
 });
 
 describe('formatReminderPickupTime', () => {
-  const iso = '2026-12-08T17:30:00.000Z';
-  it('returns a clock time in the given language', () => {
-    expect(formatReminderPickupTime(iso, 'en')).toMatch(/\d{1,2}:30/);
-    expect(formatReminderPickupTime(iso, 'fr')).toMatch(/\d{1,2}[ h:]+30/);
+  const at = (h: number, m: number) => new Date(2026, 11, 8, h, m).toISOString();
+
+  it('keeps English as a 12-hour clock', () => {
+    expect(formatReminderPickupTime(at(8, 30), 'en')).toMatch(/8:30\s?AM/i);
+    expect(formatReminderPickupTime(at(14, 30), 'en')).toMatch(/2:30\s?PM/i);
   });
+
+  it('formats French as 8 h 30, 14 h 30, and 8 h on the hour (NBSP around h)', () => {
+    expect(formatReminderPickupTime(at(8, 30), 'fr')).toBe('8\u00a0h\u00a030');
+    expect(formatReminderPickupTime(at(14, 30), 'fr')).toBe('14\u00a0h\u00a030');
+    expect(formatReminderPickupTime(at(8, 0), 'fr')).toBe('8\u00a0h');
+  });
+
   it('returns null without a usable instant', () => {
     expect(formatReminderPickupTime(null, 'en')).toBeNull();
     expect(formatReminderPickupTime('soon', 'en')).toBeNull();
