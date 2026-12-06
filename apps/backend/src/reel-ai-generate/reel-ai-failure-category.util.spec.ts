@@ -37,6 +37,15 @@ describe('classifyVideoGenerationFailure', () => {
     ).toBe('QUOTA_EXCEEDED');
   });
 
+  it('upgrades a 403-style authentication category when the message is billing', () => {
+    expect(
+      classifyVideoGenerationFailure({
+        category: 'AUTHENTICATION_ERROR',
+        message: 'Your prepayment credits are depleted.',
+      })
+    ).toBe('QUOTA_EXCEEDED');
+  });
+
   it('keeps an explicit quota category', () => {
     expect(
       classifyVideoGenerationFailure({
