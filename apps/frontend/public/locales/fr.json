@@ -6768,6 +6768,24 @@
         "markDelivered": "Marquer comme livrée",
         "waitClient": "En attente de la confirmation du client"
       },
+      "keyFacts": {
+        "orderNumber": "Numéro de commande",
+        "orderNumberA11y": "Numéro de commande {{number}}",
+        "pickupBy": "À récupérer avant",
+        "deliverBy": "À livrer avant",
+        "pickedUp": "Récupérée",
+        "delivered": "Livrée",
+        "asap": "Dès que possible",
+        "in": "dans {{duration}}",
+        "late": "En retard de {{duration}}",
+        "minutes": "{{mins}} min",
+        "hours": "{{hours}} h",
+        "hoursMinutes": "{{hours}} h {{mins}} min",
+        "tomorrowAt": "Demain, {{time}}",
+        "yesterdayAt": "Hier, {{time}}",
+        "dayAt": "{{day}}, {{time}}",
+        "slot": "Créneau {{start}} – {{end}}"
+      },
       "urgency": {
         "pickupWithin": "Retrait dans",
         "deliverBy": "Livrer avant"

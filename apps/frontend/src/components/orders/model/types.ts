@@ -183,6 +183,11 @@ export interface OrderLike {
   uses_legacy_pin?: boolean | null;
   acceptance_deadline_at?: string | null;
   estimated_delivery_time?: string | null;
+  actual_delivery_time?: string | null;
+  fulfillment_timing?: 'asap' | 'scheduled' | null;
+  promised_fulfill_by?: string | null;
+  pickup_due_at?: string | null;
+  pickup_by?: string | null;
   preferred_delivery_time?: string | null;
   special_instructions?: string | null;
   subtotal?: number | null;

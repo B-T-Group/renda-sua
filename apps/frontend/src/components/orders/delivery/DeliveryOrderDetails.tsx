@@ -24,9 +24,9 @@ import {
   ContactCard,
   HeroActionCard,
   MoneyDisplay,
-  OrderHeader,
   ProductList,
 } from '../shared';
+import { AgentOrderKeyFacts } from './AgentOrderKeyFacts';
 import DeliveryOrderActions from './DeliveryOrderActions';
 
 export interface DeliveryOrderDetailsProps {
@@ -132,9 +132,8 @@ export const DeliveryOrderDetails: React.FC<DeliveryOrderDetailsProps> = ({
 
   return (
     <Box>
-      <OrderHeader
-        orderNumber={vm.orderNumber}
-        status={vm.status}
+      <AgentOrderKeyFacts
+        order={order}
         statusLabel={vm.statusMessage}
         live={live}
         onRefresh={onRefresh}
@@ -155,8 +154,6 @@ export const DeliveryOrderDetails: React.FC<DeliveryOrderDetailsProps> = ({
               )
             : vm.nextStepMessage
         }
-        deadlineAt={claimPending ? null : vm.urgency?.deadlineAt}
-        deadlineLabel={vm.urgency?.label}
         accent="secondary"
       >
         {!hideActions ? (
@@ -215,17 +212,6 @@ export const DeliveryOrderDetails: React.FC<DeliveryOrderDetailsProps> = ({
           </Grid>
         ))}
       </Grid>
-
-      {vm.deliveryWindowLabel ? (
-        <Card variant="outlined" sx={{ mb: 2 }}>
-          <CardContent>
-            <Typography variant="subtitle1" fontWeight={700}>
-              {t('orders.deliveryTimeWindow.title', 'Delivery Time Window')}
-            </Typography>
-            <Typography variant="body2">{vm.deliveryWindowLabel}</Typography>
-          </CardContent>
-        </Card>
-      ) : null}
 
       <Card variant="outlined" sx={{ mb: 2 }}>
         <CardContent>

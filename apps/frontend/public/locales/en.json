@@ -7095,6 +7095,24 @@
         "markDelivered": "Mark as delivered",
         "waitClient": "Waiting for the client to confirm"
       },
+      "keyFacts": {
+        "orderNumber": "Order number",
+        "orderNumberA11y": "Order number {{number}}",
+        "pickupBy": "Pick up by",
+        "deliverBy": "Deliver by",
+        "pickedUp": "Picked up",
+        "delivered": "Delivered",
+        "asap": "As soon as possible",
+        "in": "in {{duration}}",
+        "late": "Late by {{duration}}",
+        "minutes": "{{mins}} min",
+        "hours": "{{hours}} h",
+        "hoursMinutes": "{{hours}} h {{mins}} min",
+        "tomorrowAt": "Tomorrow, {{time}}",
+        "yesterdayAt": "Yesterday, {{time}}",
+        "dayAt": "{{day}}, {{time}}",
+        "slot": "Slot {{start}} – {{end}}"
+      },
       "urgency": {
         "pickupWithin": "Pickup within",
         "deliverBy": "Deliver by"
