@@ -33,6 +33,8 @@ function world(
     orderStatus?: string;
     refundResult?: { success: boolean; message: string };
     withReturns?: boolean;
+    perishable?: boolean | 'mixed';
+    recoverShortfall?: number;
     returnOpens?: boolean;
   } = {}
 ) {
@@ -66,7 +68,22 @@ function world(
               assigned_agent: { user: { id: 'agent-user' } },
               business: { user_id: 'biz-user' },
               order_items: [
-                { id: 'oi-1', business_inventory_id: 'inv-1', quantity: 1 },
+                {
+                  id: 'oi-1',
+                  business_inventory_id: 'inv-1',
+                  quantity: 1,
+                  item: { is_perishable: !!opts.perishable },
+                },
+                ...(opts.perishable === 'mixed'
+                  ? [
+                      {
+                        id: 'oi-2',
+                        business_inventory_id: 'inv-2',
+                        quantity: 1,
+                        item: { is_perishable: false },
+                      },
+                    ]
+                  : []),
               ],
             },
           },
@@ -161,18 +178,22 @@ function world(
     .mockResolvedValue(
       opts.refundResult ?? { success: true, message: 'Refund initiated' }
     );
-  const getTransactionByEntityId = jest
-    .fn()
-    .mockResolvedValue(
-      opts.card === null || opts.card === undefined
-        ? null
-        : {
-            id: 'stx-1',
-            account_id: 'client-acc',
-            amount: opts.card.amount ?? 1400,
-            status: opts.card.status,
-          }
-    );
+  const getTransactionByEntityId = jest.fn().mockResolvedValue(
+    opts.card === null || opts.card === undefined
+      ? null
+      : {
+          id: 'stx-1',
+          account_id: 'client-acc',
+          amount: opts.card.amount ?? 1400,
+          status: opts.card.status,
+        }
+  );
+  const recoverEarnings = jest.fn(
+    async (_o: unknown, _f: string, expected: number) => {
+      const shortfall = opts.recoverShortfall ?? 0;
+      return { expected, taken: expected - shortfall, shortfall };
+    }
+  );
   const openReturn = jest.fn().mockResolvedValue(opts.returnOpens ?? true);
   const service = new FailedDeliveriesService(
     { getUser } as never,
@@ -183,7 +204,7 @@ function world(
     { getTransactionByEntityId } as never,
     { notifyOpsFailedDeliveryFollowup } as never,
     { load: jest.fn().mockResolvedValue(undefined) } as never,
-    opts.withReturns ? ({ openReturn } as never) : undefined
+    opts.withReturns ? ({ openReturn, recoverEarnings } as never) : undefined
   );
   const resolve = (type = opts.type ?? 'agent_fault', restore = true) =>
     service.resolveFailedDelivery(
@@ -202,6 +223,7 @@ function world(
     initiateOrderRefund,
     notifyOpsFailedDeliveryFollowup,
     openReturn,
+    recoverEarnings,
   };
 }
 
@@ -271,7 +293,9 @@ describe('failed delivery resolution: settled wallet / MoMo order (seller alread
         agentAccountId: 'agent-acc',
         businessAccountId: 'hq-acc',
         cap: 700,
-        businessMemo: expect.stringContaining('offsets the platform-funded refund'),
+        businessMemo: expect.stringContaining(
+          'offsets the platform-funded refund'
+        ),
       }),
     ]);
   });
@@ -403,6 +427,95 @@ describe('failed delivery resolution: settled wallet / MoMo order (seller alread
     });
     await w.resolve();
     expect(w.updateReservedQuantities).toHaveBeenCalledTimes(1);
+  });
+
+  describe('perishable orders: no return, written off by fault', () => {
+    it('item fault, seller paid: earnings taken back at resolution, no return, no restock, follow-up closed', async () => {
+      const w = world({
+        type: 'item_fault',
+        perishable: true,
+        withReturns: true,
+      });
+      await w.resolve();
+      expect(w.recoverEarnings).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'order-1' }),
+        'item_fault',
+        880
+      );
+      expect(w.openReturn).not.toHaveBeenCalled();
+      expect(w.updateReservedQuantities).not.toHaveBeenCalled();
+      expect(completeUpdates(w)).toMatchObject({
+        seller_followup_state: 'closed',
+        seller_followup_note: expect.stringContaining(
+          'earnings taken back at resolution'
+        ),
+      });
+      expect(w.notifyOpsFailedDeliveryFollowup).not.toHaveBeenCalled();
+    });
+
+    it('item fault, seller already cashed out: shortfall alerted, follow-up stays open', async () => {
+      const w = world({
+        type: 'item_fault',
+        perishable: true,
+        withReturns: true,
+        recoverShortfall: 300,
+      });
+      await w.resolve();
+      expect(completeUpdates(w)).toMatchObject({
+        seller_followup_state: 'open',
+        seller_followup_note: expect.stringContaining('300 XAF short'),
+      });
+      expect(w.notifyOpsFailedDeliveryFollowup).toHaveBeenCalledTimes(1);
+      expect(w.notifyOpsFailedDeliveryFollowup).toHaveBeenCalledWith(
+        expect.objectContaining({
+          reason: 'clawback_short',
+          amountLabel: '300 XAF not recovered',
+        })
+      );
+    });
+
+    it('agent and client fault: platform bears the refund by the fault rules, no return, no restock, no seller money', async () => {
+      for (const type of ['agent_fault', 'client_fault'] as const) {
+        const w = world({ type, perishable: true, withReturns: true });
+        await w.resolve();
+        expect(w.openReturn).not.toHaveBeenCalled();
+        expect(w.recoverEarnings).not.toHaveBeenCalled();
+        expect(w.updateReservedQuantities).not.toHaveBeenCalled();
+        expect(tx(w, 'seller-loc-acc', 'withdrawal')).toHaveLength(0);
+        expect(tx(w, 'hq-acc', 'payment')[0].amount).toBe(1000);
+        expect(completeUpdates(w)).toMatchObject({
+          seller_followup_state: 'closed',
+          seller_followup_note: expect.stringContaining('written off by fault'),
+        });
+        expect(w.notifyOpsFailedDeliveryFollowup).not.toHaveBeenCalled();
+      }
+    });
+
+    it('seller not paid yet: nothing to recover, no return, no restock', async () => {
+      const w = world({
+        type: 'item_fault',
+        perishable: true,
+        settled: false,
+        withReturns: true,
+      });
+      await w.resolve();
+      expect(w.recoverEarnings).not.toHaveBeenCalled();
+      expect(w.openReturn).not.toHaveBeenCalled();
+      expect(w.updateReservedQuantities).not.toHaveBeenCalled();
+      expect(completeUpdates(w).seller_followup_state).toBeUndefined();
+    });
+
+    it('a mixed order (some items not perishable) follows the normal return flow', async () => {
+      const w = world({
+        type: 'item_fault',
+        perishable: 'mixed',
+        withReturns: true,
+      });
+      await w.resolve();
+      expect(w.openReturn).toHaveBeenCalledTimes(1);
+      expect(w.recoverEarnings).not.toHaveBeenCalled();
+      expect(completeUpdates(w).seller_followup_state).toBe('open');
+    });
   });
 
   it('seller not paid yet (nothing settled): no platform funding, no follow-up, item fault restocks', async () => {

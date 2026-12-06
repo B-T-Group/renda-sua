@@ -70,17 +70,19 @@ export class AdminFailedDeliveriesController {
 
   @Post(':orderId/return/handover')
   @ApiOperation({
-    summary: 'Ops: mark the item as handed back on the agent’s behalf',
+    summary:
+      'Ops: record the handover for the agent, or the hub delivering the item to the seller',
   })
   handover(
     @Param('orderId', new ParseUUIDPipe()) orderId: string,
-    @Body() body: { note?: string },
+    @Body()
+    body: { destination?: 'store' | 'hub'; reference?: string; note?: string },
     @Req() req: RequestWithUser
   ) {
     return this.returns.handover(
       orderId,
       { kind: 'admin', userId: req.user.id },
-      body?.note
+      body ?? {}
     );
   }
 

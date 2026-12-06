@@ -335,6 +335,9 @@ export class FailedDeliveriesService {
               item_variant_id
               quantity
               variant_snapshot
+              item {
+                is_perishable
+              }
             }
             delivery_address {
               id
@@ -467,6 +470,8 @@ export class FailedDeliveriesService {
     let sellerPaid = 0;
     let platformRefund = 0;
     let returnOpened = false;
+    let perishable = false;
+    let perishableShortfall = 0;
     try {
       const { hold, money, blockers } = await this.loadMoney(order);
       if (blockers.length) {
@@ -506,17 +511,33 @@ export class FailedDeliveriesService {
       }
       sellerPaid = sumRows(money.merchantEarnings);
       platformRefund = sumRows(money.itemPayments);
-      // The item is with the agent: open the return (agent hands it over, seller accepts).
-      // Stock and, for an item fault, the seller clawback happen when it is accepted.
-      returnOpened =
-        (await this.returns?.openReturn({
-          failedDeliveryId: failedDelivery.id,
-          order,
-          fault: resolutionType,
-          clawbackAmount: sellerPaid,
-          restoreInventory:
-            resolutionType === 'item_fault' ? (resolution.restore_inventory ?? true) : true,
-        })) ?? false;
+      perishable = this.isPerishableOrder(order);
+      if (perishable) {
+        // Perishable items are not returned (nothing to put back on a shelf): the fault
+        // decides who bears the loss. Item fault: the seller bears it, so their earnings
+        // are taken back now (keyed, safe to retry). Agent / client fault: the platform
+        // bears the refund (fault rules above). No return, no restock.
+        if (resolutionType === 'item_fault' && sellerPaid > 0) {
+          if (!this.returns) {
+            throw new HttpException('Seller recovery is not available', HttpStatus.INTERNAL_SERVER_ERROR);
+          }
+          perishableShortfall = (
+            await this.returns.recoverEarnings(order, 'item_fault', sellerPaid)
+          ).shortfall;
+        }
+      } else {
+        // The item is with the agent: open the return (agent hands it over, seller
+        // accepts). Stock and, for an item fault, the seller clawback happen on accept.
+        returnOpened =
+          (await this.returns?.openReturn({
+            failedDeliveryId: failedDelivery.id,
+            order,
+            fault: resolutionType,
+            clawbackAmount: sellerPaid,
+            restoreInventory:
+              resolutionType === 'item_fault' ? (resolution.restore_inventory ?? true) : true,
+          })) ?? false;
+      }
     } catch (error) {
       if (claimHeld) await this.releaseResolutionClaim(failedDelivery.id, resolutionType);
       throw error;
@@ -525,6 +546,21 @@ export class FailedDeliveriesService {
     // Seller already paid: the platform funded the refund, and ops follow up with the
     // seller (durable, listable record written in the same CAS that completes it).
     const followUp = sellerPaid > 0;
+    // Perishables have no return to wait for: the follow-up is closed on the spot unless
+    // the earnings could not be fully taken back (item fault), which ops settle by hand.
+    const followUpState = !followUp
+      ? null
+      : perishable && perishableShortfall <= 0
+        ? 'closed'
+        : 'open';
+    const followUpNote =
+      !perishable || !followUp
+        ? null
+        : resolutionType !== 'item_fault'
+          ? 'Perishable: no return, written off by fault. Rendasua bore the refund.'
+          : perishableShortfall > 0
+            ? `Perishable item fault: no return. Earnings taken back at resolution, ${perishableShortfall} ${order.currency} short. Settle the rest with the seller.`
+            : 'Perishable item fault: no return. Seller earnings taken back at resolution.';
     const completed = await this.completeResolution(failedDelivery.id, resolutionType, {
       outcome: this.outcomeWithShortfall(
         resolution.outcome,
@@ -537,12 +573,24 @@ export class FailedDeliveriesService {
         ? {
             platform_refund_amount: platformRefund,
             platform_refund_at: new Date().toISOString(),
-            seller_followup_state: 'open',
+            seller_followup_state: followUpState,
+            ...(followUpNote ? { seller_followup_note: followUpNote } : {}),
           }
         : {}),
     });
-    if (completed && followUp) {
-      await this.alertFollowUp(order, resolutionType, platformRefund, sellerPaid);
+    if (completed && followUpState === 'open') {
+      await this.alertFollowUp(
+        order,
+        resolutionType,
+        platformRefund,
+        sellerPaid,
+        perishableShortfall > 0
+          ? {
+              reason: 'clawback_short',
+              amountLabel: `${perishableShortfall} ${order.currency} not recovered`,
+            }
+          : undefined
+      );
     }
 
     // Not idempotent: only the request that completed the resolution restocks. The item
@@ -552,6 +600,7 @@ export class FailedDeliveriesService {
       completed &&
       !followUp &&
       !returnOpened &&
+      !perishable &&
       resolutionType === 'item_fault' &&
       (resolution.restore_inventory ?? true) &&
       order.order_items
@@ -946,19 +995,32 @@ export class FailedDeliveriesService {
   }
 
   /** Ops alert for the follow-up with the seller. Never fails the resolution. */
+  /**
+   * Perishable = every item on the order is marked perishable (items.is_perishable, the
+   * existing marker). A mixed order still has something to bring back, so it follows the
+   * normal return flow.
+   */
+  private isPerishableOrder(order: any): boolean {
+    const items: any[] = order.order_items ?? [];
+    return items.length > 0 && items.every((i) => i.item?.is_perishable === true);
+  }
+
   private async alertFollowUp(
     order: any,
     fault: string,
     platformRefund: number,
-    sellerPaid: number
+    sellerPaid: number,
+    override?: { reason: 'clawback_short'; amountLabel: string }
   ): Promise<void> {
     try {
       await this.notifications?.notifyOpsFailedDeliveryFollowup({
         orderId: order.id,
         orderNumber: order.order_number,
-        reason: 'platform_refund',
+        reason: override?.reason ?? 'platform_refund',
         fault,
-        amountLabel: `${platformRefund} ${order.currency} refunded by Rendasua; seller paid ${sellerPaid} ${order.currency}`,
+        amountLabel:
+          override?.amountLabel ??
+          `${platformRefund} ${order.currency} refunded by Rendasua; seller paid ${sellerPaid} ${order.currency}`,
         action: await this.riskContext?.load(order.id),
       });
     } catch (error: unknown) {

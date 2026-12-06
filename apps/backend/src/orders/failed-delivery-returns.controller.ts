@@ -48,18 +48,22 @@ export class FailedDeliveryReturnsController {
   }
 
   @Post('order/:orderId/handover')
-  @ApiOperation({ summary: 'Agent: the item is back at the store' })
+  @ApiOperation({
+    summary:
+      'Agent: the item is back at the store, or dropped at a hub (destination + reference)',
+  })
   async handover(
     @ReqContext() ctx: RequestContext,
     @Param('orderId', new ParseUUIDPipe()) orderId: string,
-    @Body() body: { note?: string }
+    @Body()
+    body: { destination?: 'store' | 'hub'; reference?: string; note?: string }
   ) {
     return {
       success: true,
       ...(await this.returns.handover(
         orderId,
         await this.actor(ctx),
-        body?.note
+        body ?? {}
       )),
     };
   }

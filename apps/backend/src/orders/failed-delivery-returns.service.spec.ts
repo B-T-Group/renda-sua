@@ -3,7 +3,10 @@ jest.mock('../notifications/notifications.service', () => ({
 }));
 import { HttpException } from '@nestjs/common';
 import type { ReturnActor } from './failed-delivery-returns.service';
-import { FailedDeliveryReturnsService } from './failed-delivery-returns.service';
+import {
+  FailedDeliveryReturnsService,
+  RETURN_OPS_ALERT_AFTER_DAYS,
+} from './failed-delivery-returns.service';
 
 type Row = Record<string, any>;
 
@@ -38,6 +41,7 @@ function harness(
     },
     ...over,
   };
+  const handoverCalls: Array<{ q: string; v: Row }> = [];
   const followup = { state: 'open', note: null as string | null };
   const ledger = new Map<string, number>();
   let balance = opts.balance ?? 100;
@@ -81,9 +85,22 @@ function harness(
     if (q.includes('OpenFailedDeliveryReturn'))
       return { insert_failed_delivery_returns_one: { id: 'r1' } };
     if (q.includes('HandOverFailedDeliveryReturn')) {
-      if (ret.state !== 'pending')
+      const from = [
+        ...(/state: \{ _in: \[([^\]]*)\]/.exec(q)?.[1] ?? '').matchAll(
+          /"(\w+)"/g
+        ),
+      ].map((m) => m[1]);
+      const to = /_set: \{ state: "(\w+)"/.exec(q)?.[1] as string;
+      if (!from.includes(ret.state))
         return { update_failed_delivery_returns: affected(0) };
-      Object.assign(ret, { state: 'handed_over', handed_over_at: v.now });
+      Object.assign(ret, { state: to, ops_alerted_at: null });
+      if (to === 'at_hub') ret.at_hub_at = v.now;
+      else ret.handed_over_at = v.now;
+      if (q.includes('handover_destination')) {
+        ret.handover_destination = /handover_destination: "(\w+)"/.exec(q)?.[1];
+        ret.handover_reference = v.reference ?? null;
+      }
+      handoverCalls.push({ q, v });
       return { update_failed_delivery_returns: affected(1) };
     }
     if (q.includes('AcceptFailedDeliveryReturn')) {
@@ -99,7 +116,7 @@ function harness(
       return { update_failed_delivery_returns: affected(1) };
     }
     if (q.includes('CloseFailedDeliveryReturn')) {
-      if (!['pending', 'handed_over', 'disputed'].includes(ret.state))
+      if (!['pending', 'at_hub', 'handed_over', 'disputed'].includes(ret.state))
         return { update_failed_delivery_returns: affected(0) };
       ret.state = 'closed';
       return { update_failed_delivery_returns: affected(1) };
@@ -171,6 +188,7 @@ function harness(
     sendFailedDeliveryReturnPush,
     notifyOpsFailedDeliveryFollowup,
     executeMutation,
+    handoverCalls,
   };
 }
 
@@ -230,7 +248,7 @@ describe('FailedDeliveryReturnsService', () => {
         h.service.handover('o1', { kind: 'agent', userId: 'someone-else' })
       )
     ).toBe(404);
-    await h.service.handover('o1', agent, 'at the counter');
+    await h.service.handover('o1', agent, { note: 'at the counter' });
     expect(h.ret.state).toBe('handed_over');
     expect(h.sendFailedDeliveryReturnPush).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -418,14 +436,16 @@ describe('FailedDeliveryReturnsService', () => {
     expect(h.followup.state).toBe('closed');
   });
 
-  it('sweep alerts ops once for an item not handed over and once for an unanswered return', async () => {
+  it('sweep alerts ops once for an item not handed over and once for an unanswered return (1 day)', async () => {
     const h = harness();
     await expect(h.service.sweepStale()).resolves.toEqual({
       notHandedOver: 1,
+      atHub: 0,
       noAnswer: 0,
     });
     await expect(h.service.sweepStale()).resolves.toEqual({
       notHandedOver: 0,
+      atHub: 0,
       noAnswer: 0,
     });
     expect(h.notifyOpsFailedDeliveryFollowup).toHaveBeenCalledWith(
@@ -435,11 +455,150 @@ describe('FailedDeliveryReturnsService', () => {
     const h2 = harness({ state: 'handed_over' });
     await expect(h2.service.sweepStale()).resolves.toEqual({
       notHandedOver: 0,
+      atHub: 0,
       noAnswer: 1,
     });
     expect(h2.notifyOpsFailedDeliveryFollowup).toHaveBeenCalledWith(
       expect.objectContaining({ reason: 'return_no_answer' })
     );
+  });
+
+  it('the alert window is 1 day', () => {
+    expect(RETURN_OPS_ALERT_AFTER_DAYS).toBe(1);
+  });
+
+  describe('hub / drop point', () => {
+    it('the agent drops the item at a hub: a reference is required, ops are alerted, the seller is not asked yet', async () => {
+      const h = harness();
+      expect(
+        await status(h.service.handover('o1', agent, { destination: 'hub' }))
+      ).toBe(400);
+      expect(
+        await status(
+          h.service.handover('o1', agent, {
+            destination: 'hub',
+            reference: '  ',
+          })
+        )
+      ).toBe(400);
+      await expect(
+        h.service.handover('o1', agent, {
+          destination: 'hub',
+          reference: ' Hub Akwa, Douala ',
+        })
+      ).resolves.toEqual({ state: 'at_hub' });
+      expect(h.ret.state).toBe('at_hub');
+      expect(h.ret.handover_destination).toBe('hub');
+      expect(h.ret.handover_reference).toBe('Hub Akwa, Douala');
+      expect(h.notifyOpsFailedDeliveryFollowup).toHaveBeenCalledWith(
+        expect.objectContaining({ reason: 'return_at_hub' })
+      );
+      expect(h.sendFailedDeliveryReturnPush).not.toHaveBeenCalled();
+      // the seller cannot accept an item that has not reached them
+      expect(await status(h.service.accept('o1', seller))).toBe(409);
+      expect(h.registerTransaction).not.toHaveBeenCalled();
+      // repeating is a no-op
+      await h.service.handover('o1', agent, {
+        destination: 'hub',
+        reference: 'x',
+      });
+      expect(h.notifyOpsFailedDeliveryFollowup).toHaveBeenCalledTimes(1);
+    });
+
+    it('only ops move the item from the hub to the seller; then the seller is pushed and can accept', async () => {
+      const h = harness({
+        state: 'at_hub',
+        handover_destination: 'hub',
+        handover_reference: 'Hub Akwa',
+      });
+      // the agent already handed over once: they cannot also say "at the store"
+      expect(await status(h.service.handover('o1', agent))).toBe(409);
+      await h.service.handover('o1', admin, {
+        note: 'delivered by hub courier',
+      });
+      expect(h.ret.state).toBe('handed_over');
+      // the hub record is kept
+      expect(h.ret.handover_destination).toBe('hub');
+      expect(h.ret.handover_reference).toBe('Hub Akwa');
+      expect(h.sendFailedDeliveryReturnPush).toHaveBeenCalledWith(
+        expect.objectContaining({ persona: 'business', stage: 'handed_over' })
+      );
+      await expect(h.service.accept('o1', seller)).resolves.toMatchObject({
+        state: 'accepted',
+      });
+    });
+
+    it('the sweep alerts ops once when the item has been at the hub for a day, and each stage can alert again', async () => {
+      const h = harness({ state: 'at_hub' });
+      await expect(h.service.sweepStale()).resolves.toEqual({
+        notHandedOver: 0,
+        atHub: 1,
+        noAnswer: 0,
+      });
+      await expect(h.service.sweepStale()).resolves.toEqual({
+        notHandedOver: 0,
+        atHub: 0,
+        noAnswer: 0,
+      });
+      expect(h.notifyOpsFailedDeliveryFollowup).toHaveBeenCalledWith(
+        expect.objectContaining({ reason: 'return_stuck_at_hub' })
+      );
+      // moving to the next stage resets the alert flag
+      await h.service.handover('o1', admin);
+      expect(h.ret.ops_alerted_at).toBeNull();
+    });
+
+    it('ops can close a return that is at the hub, and getForOrder shows where it went', async () => {
+      const h = harness({
+        state: 'at_hub',
+        handover_destination: 'hub',
+        handover_reference: 'Hub Akwa',
+      });
+      await expect(h.service.getForOrder('o1', seller)).resolves.toMatchObject({
+        return: {
+          state: 'at_hub',
+          handover_destination: 'hub',
+          handover_reference: 'Hub Akwa',
+        },
+      });
+      await h.service.close('o1', admin, 'item lost at the hub');
+      expect(h.ret.state).toBe('closed');
+    });
+
+    it('store handover records the destination', async () => {
+      const h = harness();
+      await h.service.handover('o1', agent, { reference: 'counter 2' });
+      expect(h.ret.handover_destination).toBe('store');
+      expect(h.ret.state).toBe('handed_over');
+    });
+  });
+
+  describe('recoverEarnings (also used at resolution for perishables)', () => {
+    it('takes the earnings back once, credits HQ, and repeats safely', async () => {
+      const h = harness();
+      const order = { id: 'o1', order_number: 'ORD-1', currency: 'CAD' };
+      await expect(
+        h.service.recoverEarnings(order, 'item_fault', 44)
+      ).resolves.toEqual({
+        expected: 44,
+        taken: 44,
+        shortfall: 0,
+      });
+      await h.service.recoverEarnings(order, 'item_fault', 44);
+      expect(h.ledger.size).toBe(2);
+    });
+
+    it('reports the shortfall when the seller already cashed out', async () => {
+      const h = harness({}, { balance: 10 });
+      const order = { id: 'o1', order_number: 'ORD-1', currency: 'CAD' };
+      await expect(
+        h.service.recoverEarnings(order, 'item_fault', 44)
+      ).resolves.toEqual({
+        expected: 44,
+        taken: 10,
+        shortfall: 34,
+      });
+    });
   });
 
   it('getForOrder returns null without a return and hides it from strangers', async () => {

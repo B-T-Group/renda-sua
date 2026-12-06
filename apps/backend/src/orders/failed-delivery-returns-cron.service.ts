@@ -16,9 +16,9 @@ export class FailedDeliveryReturnsCronService {
     this.running = true;
     try {
       const result = await this.returns.sweepStale();
-      if (result.notHandedOver + result.noAnswer > 0) {
+      if (result.notHandedOver + result.atHub + result.noAnswer > 0) {
         this.logger.log(
-          `Failed-delivery returns: notHandedOver=${result.notHandedOver} noAnswer=${result.noAnswer}`
+          `Failed-delivery returns: notHandedOver=${result.notHandedOver} atHub=${result.atHub} noAnswer=${result.noAnswer}`
         );
       }
     } catch (error: unknown) {

@@ -18,11 +18,11 @@ export function buildFailedDeliveryReturnPush(params: {
     return fr
       ? {
           title: 'Rapportez l’article',
-          body: `La commande ${n} n’a pas abouti. Rapportez l’article au magasin, puis touchez «\u00a0Je l’ai rapporté\u00a0».`,
+          body: `La commande ${n} n’a pas abouti. Rapportez l’article au magasin (ou au point relais indiqué), puis touchez «\u00a0Je l’ai rapporté\u00a0».`,
         }
       : {
           title: 'Bring the item back',
-          body: `Order ${n} didn’t go through. Bring the item back to the store, then tap “I brought it back”.`,
+          body: `Order ${n} didn’t go through. Bring the item back to the store (or the hub you were given), then tap “I brought it back”.`,
         };
   }
   const stake = params.earningsAtStake

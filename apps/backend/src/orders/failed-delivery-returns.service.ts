@@ -14,8 +14,10 @@ import { OrderRiskContextService } from './order-risk-context.service';
 import { OrdersService } from './orders.service';
 
 export type ReturnFault = 'agent_fault' | 'client_fault' | 'item_fault';
+export type HandoverDestination = 'store' | 'hub';
 export type ReturnState =
   | 'pending'
+  | 'at_hub'
   | 'handed_over'
   | 'accepted'
   | 'disputed'
@@ -26,8 +28,11 @@ export type ReturnActor =
   | { kind: 'business'; userId: string; businessId: string }
   | { kind: 'admin'; userId: string };
 
-/** Ops are alerted once when the agent / the seller has not acted for this long. */
-export const RETURN_OPS_ALERT_AFTER_DAYS = 3;
+/**
+ * Ops are alerted once when the agent has not handed the item over, the hub has not
+ * got it to the seller, or the seller has not answered, for this long (Samuel 2026-12-06).
+ */
+export const RETURN_OPS_ALERT_AFTER_DAYS = 1;
 
 const roundMoney = (value: number): number => Math.round(value * 100) / 100;
 const faultKey = (fault: ReturnFault): string => fault.replace('_', '-');
@@ -45,6 +50,9 @@ interface ReturnRow {
   clawback_done_at: string | null;
   restore_inventory: boolean;
   restocked_at: string | null;
+  handover_destination: HandoverDestination | null;
+  handover_reference: string | null;
+  at_hub_at: string | null;
   handed_over_at: string | null;
   handover_note: string | null;
   responded_at: string | null;
@@ -65,6 +73,7 @@ interface ReturnRow {
 const RETURN_FIELDS = `
   id failed_delivery_id order_id business_id agent_id fault state
   clawback_amount clawback_taken clawback_done_at restore_inventory restocked_at
+  handover_destination handover_reference at_hub_at
   handed_over_at handover_note responded_at response_note
   order {
     id order_number currency
@@ -155,45 +164,118 @@ export class FailedDeliveryReturnsService {
         state: row.state,
         clawback_amount: Number(row.clawback_amount || 0),
         currency: row.order.currency,
+        handover_destination: row.handover_destination,
+        handover_reference: row.handover_reference,
+        at_hub_at: row.at_hub_at,
         handed_over_at: row.handed_over_at,
         responded_at: row.responded_at,
       },
     };
   }
 
-  /** The agent (or ops on the agent's behalf) says the item is back at the store. */
-  async handover(orderId: string, actor: ReturnActor, note?: string) {
+  /**
+   * The agent (or ops on the agent's behalf) records where the item went.
+   *  - destination 'store' (default): the item is back at the seller's store, so the
+   *    seller is asked to accept it (state handed_over).
+   *  - destination 'hub': it was dropped at a Rendasua hub / drop point (state at_hub).
+   *    A reference (which hub, free text) is required and ops are alerted to get it to
+   *    the seller. Ops then record 'store' (the hub delivered it), which asks the seller.
+   * There is no hub table: the reference is free text. Repeating a call is a no-op.
+   */
+  async handover(
+    orderId: string,
+    actor: ReturnActor,
+    input: {
+      destination?: HandoverDestination;
+      reference?: string;
+      note?: string;
+    } = {}
+  ) {
     if (actor.kind === 'business') {
       throw new HttpException(
         'Only the agent or ops can hand the item over',
         HttpStatus.FORBIDDEN
       );
     }
+    const destination = input.destination ?? 'store';
+    if (destination !== 'store' && destination !== 'hub') {
+      throw new HttpException(
+        'destination must be store or hub',
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    const reference = input.reference?.trim().slice(0, 200) || null;
+    if (destination === 'hub' && !reference) {
+      throw new HttpException(
+        'Say which hub the item was dropped at',
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    const note = input.note?.trim().slice(0, 500) || null;
     const row = await this.requireByOrder(orderId);
     this.assertCanSee(row, actor);
-    const res = await this.hasura.executeMutation<{
-      update_failed_delivery_returns: { affected_rows: number } | null;
-    }>(
-      `mutation HandOverFailedDeliveryReturn($id: uuid!, $by: uuid!, $note: String, $now: timestamptz!) {
+    const to: ReturnState = destination === 'hub' ? 'at_hub' : 'handed_over';
+    if (row.state === to) return { state: to };
+
+    // Only ops can take an item from the hub to the seller; the agent hands over once.
+    const from =
+      actor.kind === 'admin' && destination === 'store'
+        ? ['pending', 'at_hub']
+        : ['pending'];
+    const first = row.state === 'pending';
+    const set = [
+      `state: "${to}"`,
+      'updated_at: $now',
+      'ops_alerted_at: null',
+      'handed_over_by: $by',
+      to === 'at_hub' ? 'at_hub_at: $now' : 'handed_over_at: $now',
+      ...(first
+        ? [
+            `handover_destination: "${destination}"`,
+            'handover_reference: $reference',
+            'handover_note: $note',
+          ]
+        : note
+        ? ['handover_note: $note']
+        : []),
+    ].join(', ');
+    // Declare only the variables the _set uses (GraphQL rejects unused ones).
+    const usesNote = first || !!note;
+    const declared = [
+      '$id: uuid!',
+      '$by: uuid!',
+      '$now: timestamptz!',
+      ...(usesNote ? ['$note: String'] : []),
+      ...(first ? ['$reference: String'] : []),
+    ].join(', ');
+    const changed = await this.cas(
+      `mutation HandOverFailedDeliveryReturn(${declared}) {
         update_failed_delivery_returns(
-          where: { id: { _eq: $id }, state: { _eq: "pending" } }
-          _set: { state: "handed_over", handed_over_at: $now, handed_over_by: $by, handover_note: $note, updated_at: $now }
+          where: { id: { _eq: $id }, state: { _in: [${from
+            .map((f) => `"${f}"`)
+            .join(', ')}] } }
+          _set: { ${set} }
         ) { affected_rows }
       }`,
       {
         id: row.id,
         by: actor.userId,
-        note: note?.trim().slice(0, 500) || null,
         now: new Date().toISOString(),
+        ...(usesNote ? { note } : {}),
+        ...(first ? { reference } : {}),
       }
     );
-    if ((res?.update_failed_delivery_returns?.affected_rows ?? 0) !== 1) {
-      if (row.state === 'handed_over')
-        return { state: 'handed_over' as ReturnState };
+    if (!changed) {
+      if (row.state === to) return { state: to };
       throw new HttpException(
         `The return is ${row.state}`,
         HttpStatus.CONFLICT
       );
+    }
+    if (to === 'at_hub') {
+      // The seller is asked only once the item reaches them; ops move it from the hub.
+      if (actor.kind === 'agent') await this.alertOps(row, 'return_at_hub');
+      return { state: to };
     }
     await this.safely('seller return push', () =>
       this.notifications?.sendFailedDeliveryReturnPush({
@@ -208,7 +290,7 @@ export class FailedDeliveryReturnsService {
         earningsAtStake: Number(row.clawback_amount) > 0,
       })
     );
-    return { state: 'handed_over' as ReturnState };
+    return { state: to };
   }
 
   /**
@@ -303,7 +385,7 @@ export class FailedDeliveryReturnsService {
     const closed = await this.cas(
       `mutation CloseFailedDeliveryReturn($id: uuid!, $note: String!, $now: timestamptz!) {
         update_failed_delivery_returns(
-          where: { id: { _eq: $id }, state: { _in: ["pending", "handed_over", "disputed"] } }
+          where: { id: { _eq: $id }, state: { _in: ["pending", "at_hub", "handed_over", "disputed"] } }
           _set: { state: "closed", response_note: $note, responded_at: $now, updated_at: $now }
         ) { affected_rows }
       }`,
@@ -320,13 +402,15 @@ export class FailedDeliveryReturnsService {
   }
 
   /**
-   * Cron sweep: ops are alerted once when the agent has not handed the item over, or the
-   * seller has not answered, for RETURN_OPS_ALERT_AFTER_DAYS days. Served by the partial
+   * Cron sweep: ops are alerted once when the agent has not handed the item over, the
+   * hub has not got it to the seller, or the seller has not answered, for
+   * RETURN_OPS_ALERT_AFTER_DAYS day(s). The alert flag is reset on every transition, so
+   * each stage can alert once. Served by the partial
    * sweep indexes; the alert is claimed first (ops_alerted_at IS NULL) so it goes once.
    */
   async sweepStale(
     now: Date = new Date()
-  ): Promise<{ notHandedOver: number; noAnswer: number }> {
+  ): Promise<{ notHandedOver: number; atHub: number; noAnswer: number }> {
     const cutoff = new Date(
       now.getTime() - RETURN_OPS_ALERT_AFTER_DAYS * 86_400_000
     ).toISOString();
@@ -336,18 +420,24 @@ export class FailedDeliveryReturnsService {
       cutoff,
       'return_not_handed_over'
     );
+    const atHub = await this.sweep(
+      'at_hub',
+      'at_hub_at',
+      cutoff,
+      'return_stuck_at_hub'
+    );
     const noAnswer = await this.sweep(
       'handed_over',
       'handed_over_at',
       cutoff,
       'return_no_answer'
     );
-    return { notHandedOver, noAnswer };
+    return { notHandedOver, atHub, noAnswer };
   }
 
   private async sweep(
-    state: 'pending' | 'handed_over',
-    column: 'created_at' | 'handed_over_at',
+    state: 'pending' | 'at_hub' | 'handed_over',
+    column: 'created_at' | 'at_hub_at' | 'handed_over_at',
     cutoff: string,
     reason: FailedDeliveryFollowupReason
   ): Promise<number> {
@@ -399,6 +489,50 @@ export class FailedDeliveryReturnsService {
       );
     }
     const order = row.order;
+    const recovered = await this.recoverEarnings(
+      order,
+      row.fault,
+      Number(row.clawback_amount)
+    );
+    const { expected, taken } = recovered;
+    const shortfall = roundMoney(Math.max(0, expected - taken));
+    const done = await this.cas(
+      `mutation FinishFailedDeliveryClawback($id: uuid!, $taken: numeric!, $now: timestamptz!) {
+        update_failed_delivery_returns(
+          where: { id: { _eq: $id }, clawback_done_at: { _is_null: true } }
+          _set: { clawback_done_at: $now, clawback_taken: $taken, updated_at: $now }
+        ) { affected_rows }
+      }`,
+      { id: row.id, taken, now: new Date().toISOString() }
+    );
+    if (shortfall > 0 && done) {
+      reportMoneyAnomaly(
+        this.logger,
+        'failed_delivery_seller_clawback_short',
+        `order=${order.order_number} orderId=${order.id} expected=${expected} taken=${taken} ${order.currency} (seller already withdrew)`,
+        { orderId: order.id, expected, actual: taken }
+      );
+      await this.alertOps(
+        row,
+        'clawback_short',
+        `${shortfall} ${order.currency} not recovered`
+      );
+    }
+    return shortfall;
+  }
+
+  /**
+   * Withdraws the seller's net merchant earnings for the order, once per earnings row
+   * (keys failed-delivery:<fault>:seller-clawback[-i]:<order>), min(earnings, available),
+   * and credits the same amount to Rendasua HQ. Safe to call again: every leg is keyed,
+   * and a retry returns the same figures. Used on accept (item fault) and at resolution
+   * (item fault on a perishable item, where nothing comes back).
+   */
+  async recoverEarnings(
+    order: { id: string; order_number: string; currency: string },
+    fault: ReturnFault,
+    fallbackExpected = 0
+  ): Promise<{ expected: number; taken: number; shortfall: number }> {
     const earnings = await this.hasura.executeQuery<{
       account_transactions: Array<{
         account_id: string;
@@ -433,55 +567,37 @@ export class FailedDeliveryReturnsService {
       if (target <= 0) continue;
       expected += target;
       taken += await this.takeBack(
-        row,
+        order,
+        fault,
         earned.account_id,
         target,
         hqAccount.id,
         index
       );
     }
-    expected = roundMoney(expected || Number(row.clawback_amount));
+    expected = roundMoney(expected || fallbackExpected);
     taken = roundMoney(taken);
-    const shortfall = roundMoney(Math.max(0, expected - taken));
-    const done = await this.cas(
-      `mutation FinishFailedDeliveryClawback($id: uuid!, $taken: numeric!, $now: timestamptz!) {
-        update_failed_delivery_returns(
-          where: { id: { _eq: $id }, clawback_done_at: { _is_null: true } }
-          _set: { clawback_done_at: $now, clawback_taken: $taken, updated_at: $now }
-        ) { affected_rows }
-      }`,
-      { id: row.id, taken, now: new Date().toISOString() }
-    );
-    if (shortfall > 0 && done) {
-      reportMoneyAnomaly(
-        this.logger,
-        'failed_delivery_seller_clawback_short',
-        `order=${order.order_number} orderId=${order.id} expected=${expected} taken=${taken} ${order.currency} (seller already withdrew)`,
-        { orderId: order.id, expected, actual: taken }
-      );
-      await this.alertOps(
-        row,
-        'clawback_short',
-        `${shortfall} ${order.currency} not recovered`
-      );
-    }
-    return shortfall;
+    return {
+      expected,
+      taken,
+      shortfall: roundMoney(Math.max(0, expected - taken)),
+    };
   }
 
   private async takeBack(
-    row: ReturnRow,
+    order: { id: string; order_number: string; currency: string },
+    fault: ReturnFault,
     accountId: string,
     target: number,
     hqAccountId: string,
     index: number
   ): Promise<number> {
-    const order = row.order;
     const suffix = index === 0 ? '' : `-${index}`;
-    const key = `failed-delivery:${faultKey(
-      row.fault
-    )}:seller-clawback${suffix}:${order.id}`;
+    const key = `failed-delivery:${faultKey(fault)}:seller-clawback${suffix}:${
+      order.id
+    }`;
     const hqKey = `failed-delivery:${faultKey(
-      row.fault
+      fault
     )}:seller-clawback-hq${suffix}:${order.id}`;
     let amount = await this.transactionAmount(key);
     if (amount === null) {
