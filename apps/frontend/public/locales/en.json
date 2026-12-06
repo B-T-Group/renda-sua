@@ -7911,6 +7911,19 @@
       "cancelOrder": "Cancel order",
       "draftMessage": "Hi! Just confirming I'm still coming to pick up order {{orderNumber}}. See you soon."
     },
+    "readyReminder": {
+      "title": "Is order {{orderNumber}} ready?",
+      "titleNoNumber": "Is this order ready?",
+      "readyBy": "Ready by {{time}}",
+      "yes": "Yes, it’s ready",
+      "notYet": "Not yet",
+      "viewOrder": "View order",
+      "done": "Order marked ready.",
+      "alreadyReady": "This order is already marked ready.",
+      "closed": "This order was cancelled.",
+      "notReadyToMark": "This order can’t be marked ready right now.",
+      "error": "Could not mark the order ready. Please try again."
+    },
     "outForRecipient": "Out for {{name}}",
     "recipientNotifiedNotice": "{{name}} gets tracking updates and the delivery code by text. They do not need your login.",
     "deliveryContactRecipient": "Recipient",

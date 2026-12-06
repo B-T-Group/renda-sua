@@ -7581,6 +7581,19 @@
       "cancelOrder": "Annuler la commande",
       "draftMessage": "Bonjour ! Je confirme que je viens toujours récupérer la commande {{orderNumber}}. À bientôt."
     },
+    "readyReminder": {
+      "title": "La commande {{orderNumber}} est-elle prête ?",
+      "titleNoNumber": "Cette commande est-elle prête ?",
+      "readyBy": "Prête pour {{time}}",
+      "yes": "Oui, elle est prête",
+      "notYet": "Pas encore",
+      "viewOrder": "Voir la commande",
+      "done": "Commande marquée comme prête.",
+      "alreadyReady": "Cette commande est déjà marquée comme prête.",
+      "closed": "Cette commande a été annulée.",
+      "notReadyToMark": "Cette commande ne peut pas être marquée comme prête pour le moment.",
+      "error": "Impossible de marquer la commande comme prête. Veuillez réessayer."
+    },
     "outForRecipient": "Pour {{name}}",
     "recipientNotifiedNotice": "{{name}} reçoit le suivi et le code de livraison par SMS. Aucune connexion de votre part n’est nécessaire.",
     "deliveryContactRecipient": "Destinataire",
