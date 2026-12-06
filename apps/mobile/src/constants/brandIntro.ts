@@ -79,6 +79,7 @@ export const BRAND_INTRO_WHY = {
         { icon: 'moped', key: 'ftue.brandIntro.chips.delivery', label: 'Delivery' },
         { icon: 'truck-fast-outline', key: 'ftue.brandIntro.chips.shipping', label: 'Shipping' },
         { icon: 'silverware-fork-knife', key: 'ftue.brandIntro.chips.eatIn', label: 'Eat-in' },
+        { icon: 'key-variant', key: 'ftue.brandIntro.chips.rentals', label: 'Rentals' },
         { icon: 'earth', key: 'ftue.brandIntro.chips.export', label: 'Export', accent: true },
       ],
     },

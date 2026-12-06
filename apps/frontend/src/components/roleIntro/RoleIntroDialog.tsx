@@ -95,10 +95,59 @@ export function RoleIntroDialog({ open, persona, track, onDone, initialIndex = 0
       data-testid="role-intro"
     >
       <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, height: '100%', bgcolor: 'background.paper' }}>
-        <Box sx={{ position: 'relative', flex: { xs: '0 0 50%', md: '1 1 56%' }, minHeight: { xs: 280, md: 'auto' } }}>
-          <RoleIntroArt slide={slide} />
+        <Box
+          sx={{
+            position: 'relative',
+            display: 'flex',
+            flexDirection: 'column',
+            flex: { xs: '0 0 50%', md: '1 1 56%' },
+            minHeight: { xs: 280, md: 'auto' },
+            bgcolor: 'primary.main',
+            // Short phones: shrink the art so the longer fulfil body (eat-in) still fits.
+            '@media (max-height: 699px)': { flex: { xs: '0 0 46%' }, minHeight: { xs: 220 } },
+          }}
+        >
           <Box
             sx={{
+              display: { xs: 'flex', md: 'none' },
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              px: 2.5,
+              pt: 1.5,
+              pb: 0.5,
+              flexShrink: 0,
+              zIndex: 1,
+            }}
+          >
+            <Box
+              sx={{
+                px: 1.5,
+                py: 0.75,
+                borderRadius: '14px 6px 14px 6px',
+                bgcolor: 'rgba(255,255,255,0.16)',
+                color: '#FFFFFF',
+                fontSize: 13,
+                fontWeight: 600,
+              }}
+            >
+              {t(badge.key, badge.label)}
+            </Box>
+            {!isLast ? (
+              <Button
+                onClick={() => onDone('skipped')}
+                sx={{ color: '#FFFFFF', fontWeight: 600, minWidth: 0 }}
+                data-testid="role-intro-skip"
+              >
+                {t('roleIntro.skip', 'Skip')}
+              </Button>
+            ) : null}
+          </Box>
+          <Box sx={{ flex: 1, minHeight: 0, position: 'relative' }}>
+            <RoleIntroArt slide={slide} />
+          </Box>
+          <Box
+            sx={{
+              display: { xs: 'none', md: 'block' },
               position: 'absolute',
               top: 16,
               left: 20,
@@ -113,15 +162,6 @@ export function RoleIntroDialog({ open, persona, track, onDone, initialIndex = 0
           >
             {t(badge.key, badge.label)}
           </Box>
-          {!isLast ? (
-            <Button
-              onClick={() => onDone('skipped')}
-              sx={{ position: 'absolute', top: 10, right: 12, color: '#FFFFFF', fontWeight: 600, display: { md: 'none' } }}
-              data-testid="role-intro-skip"
-            >
-              {t('roleIntro.skip', 'Skip')}
-            </Button>
-          ) : null}
         </Box>
 
         <Box
@@ -137,6 +177,7 @@ export function RoleIntroDialog({ open, persona, track, onDone, initialIndex = 0
             px: { xs: 3, md: 8 },
             pt: { xs: 4, md: 6 },
             pb: { xs: 3, md: 6 },
+            '@media (max-height: 699px)': { px: 2, pt: 2, pb: 1.5 },
           }}
         >
           {!isLast ? (
@@ -151,23 +192,23 @@ export function RoleIntroDialog({ open, persona, track, onDone, initialIndex = 0
             <Typography
               id="role-intro-title"
               component="h1"
-              sx={{ fontFamily: (theme) => theme.typography.h1.fontFamily, fontWeight: 700, fontSize: { xs: 30, md: 40 }, lineHeight: 1.15, letterSpacing: '-0.02em', color: 'text.primary' }}
+              sx={{ fontFamily: (theme) => theme.typography.h1.fontFamily, fontWeight: 700, fontSize: { xs: 30, md: 40 }, lineHeight: 1.15, letterSpacing: '-0.02em', color: 'text.primary', '@media (max-height: 699px)': { fontSize: 26 } }}
             >
               {t(slide.titleKey, slide.title)}
             </Typography>
-            <Typography sx={{ mt: 2, fontSize: { xs: 17, md: 19 }, lineHeight: 1.45, color: 'text.secondary' }}>
+            <Typography sx={{ mt: 2, fontSize: { xs: 17, md: 19 }, lineHeight: 1.45, color: 'text.secondary', '@media (max-height: 699px)': { mt: 1, fontSize: 15, lineHeight: 1.4 } }}>
               {t(slide.bodyKey, slide.body)}
             </Typography>
           </Box>
 
-          <Box sx={{ mt: 'auto', pt: 4, maxWidth: 460, display: 'flex', flexDirection: 'column', gap: 3, '@media (min-width: 900px)': { mt: 6 } }}>
+          <Box sx={{ mt: 'auto', pt: 4, maxWidth: 460, display: 'flex', flexDirection: 'column', gap: 3, '@media (min-width: 900px)': { mt: 6 }, '@media (max-height: 699px)': { pt: 1.5, gap: 1.5 } }}>
             <Dots count={slides.length} index={index} />
             <Button
               variant="contained"
               size="large"
               onClick={next}
               endIcon={isLast ? undefined : <ArrowForward />}
-              sx={{ height: 54, fontSize: 17, fontWeight: 700 }}
+              sx={{ height: 54, fontSize: 17, fontWeight: 700, '@media (max-height: 699px)': { height: 48 } }}
               data-testid="role-intro-next"
             >
               {isLast ? t(cta.key, cta.label) : t('roleIntro.next', 'Next')}

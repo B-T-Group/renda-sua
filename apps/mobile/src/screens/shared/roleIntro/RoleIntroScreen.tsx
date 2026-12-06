@@ -71,7 +71,11 @@ export function RoleIntroScreen({ persona, track, onDone, initialIndex = 0 }: Pr
   const [index, setIndex] = useState(Math.min(initialIndex, slides.length - 1));
   const listRef = useRef<FlatList<RoleIntroSlide>>(null);
   const isLast = index === slides.length - 1;
-  const artHeight = Math.max(260, Math.round(height * 0.5) - insets.top);
+  // Same short-phone cutoff as the role chooser (iPhone SE class, height < 700).
+  const compact = height < 700;
+  const artHeight = compact
+    ? Math.max(188, Math.round(height * 0.36) - insets.top)
+    : Math.max(260, Math.round(height * 0.5) - insets.top);
   const cta = ROLE_INTRO_CTA[slideTrack];
   const badge = ROLE_INTRO_BADGE[slideTrack];
 
@@ -124,21 +128,21 @@ export function RoleIntroScreen({ persona, track, onDone, initialIndex = 0 }: Pr
             styles.panel,
             {
               backgroundColor: colors.surface,
-              paddingHorizontal: spacing.lg,
-              paddingTop: spacing.xl,
+              paddingHorizontal: compact ? spacing.md : spacing.lg,
+              paddingTop: compact ? spacing.md : spacing.xl,
             },
           ]}
         >
           <Text
             accessibilityRole="header"
-            style={[typography.display, { color: colors.text.primary }]}
+            style={[compact ? typography.h1 : typography.display, { color: colors.text.primary }]}
           >
             {t(item.titleKey, item.title)}
           </Text>
           <Text
             style={[
-              typography.bodyLarge,
-              { color: colors.text.secondary, marginTop: spacing.md },
+              compact ? typography.body : typography.bodyLarge,
+              { color: colors.text.secondary, marginTop: compact ? spacing.sm : spacing.md },
             ]}
           >
             {t(item.bodyKey, item.body)}
@@ -146,7 +150,7 @@ export function RoleIntroScreen({ persona, track, onDone, initialIndex = 0 }: Pr
         </View>
       </View>
     ),
-    [artHeight, colors, index, spacing, t, typography, width]
+    [artHeight, colors, compact, index, spacing, t, typography, width]
   );
 
   return (
@@ -195,9 +199,9 @@ export function RoleIntroScreen({ persona, track, onDone, initialIndex = 0 }: Pr
           styles.footer,
           {
             backgroundColor: colors.surface,
-            paddingHorizontal: spacing.lg,
-            paddingBottom: insets.bottom + spacing.lg,
-            gap: spacing.lg,
+            paddingHorizontal: compact ? spacing.md : spacing.lg,
+            paddingBottom: insets.bottom + (compact ? spacing.md : spacing.lg),
+            gap: compact ? spacing.md : spacing.lg,
           },
         ]}
       >
@@ -206,7 +210,7 @@ export function RoleIntroScreen({ persona, track, onDone, initialIndex = 0 }: Pr
           mode="contained"
           onPress={handleNext}
           icon={isLast ? undefined : 'arrow-right'}
-          contentStyle={[styles.ctaContent, { flexDirection: 'row-reverse' }]}
+          contentStyle={[styles.ctaContent, { height: compact ? 48 : 54, flexDirection: 'row-reverse' }]}
           labelStyle={styles.ctaLabel}
           style={swiftRadius.button}
           buttonColor={colors.primary.main}

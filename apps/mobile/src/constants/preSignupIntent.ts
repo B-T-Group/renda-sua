@@ -6,11 +6,11 @@ import type { SignupParams } from '../navigation/types';
  * What the pre-signup "What would you like to do today?" choice leads to:
  * that role's 3 intro slides, then Signup with the role preselected.
  *
- * - Buy → client
+ * - Buy or rent → client (shoppers who want to rent items start here)
  * - Sell → business (selling items)
- * - Rent → business with "renting out items" as the main interest (same as the web
- *   `?intent=business_rent`). Renters who want to rent something start from Buy: the
- *   shopper slides cover renting.
+ * - Rent out → business with "renting out items" as the main interest (same as the web
+ *   `?intent=business_rent`). People who want to rent something start from Buy or rent:
+ *   the shopper slides cover renting.
  * - Agent (`deliver`) → agent
  * - Explore → no signup, browse as a guest
  */
