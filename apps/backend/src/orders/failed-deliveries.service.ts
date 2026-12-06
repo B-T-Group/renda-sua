@@ -21,6 +21,8 @@ import type { AuthorizedBusinessActor } from './authorized-business-actor';
 import { StripeRefundService } from '../stripe-payments/stripe-refund.service';
 import { StripePaymentsDatabaseService } from '../stripe-payments/stripe-payments-database.service';
 import { stripeRefundWalletKey } from '../stripe-payments/stripe-refund-wallet';
+import { NotificationsService } from '../notifications/notifications.service';
+import { OrderRiskContextService } from './order-risk-context.service';
 
 export interface ResolutionRequest {
   resolution_type: 'agent_fault' | 'client_fault' | 'item_fault';
@@ -47,6 +49,8 @@ export interface FailedDeliveryMoney {
   itemPayments: LedgerRow[];
   /** Merchant earnings credited to the seller for this order. */
   merchantEarnings: LedgerRow[];
+  /** Rendasua HQ ledger account that funds the refund when the seller was already paid. */
+  hqAccountId?: string | null;
   /** Card orders: the captured charge, if any. */
   card: {
     stripeTransactionId: string;
@@ -87,7 +91,9 @@ export class FailedDeliveriesService {
     private readonly accountsService: AccountsService,
     private readonly ordersService: OrdersService,
     @Optional() private readonly stripeRefundService?: StripeRefundService,
-    @Optional() private readonly stripeDb?: StripePaymentsDatabaseService
+    @Optional() private readonly stripeDb?: StripePaymentsDatabaseService,
+    @Optional() private readonly notifications?: NotificationsService,
+    @Optional() private readonly riskContext?: OrderRiskContextService
   ) {}
 
   /**
@@ -455,10 +461,18 @@ export class FailedDeliveriesService {
 
     let clientFeeShortfall = 0;
     let claimHeld = true;
+    let sellerPaid = 0;
+    let platformRefund = 0;
     try {
       const { hold, money, blockers } = await this.loadMoney(order);
       if (blockers.length) {
         throw new HttpException(blockers.join('; '), HttpStatus.CONFLICT);
+      }
+      if (sumRows(money.itemPayments) > 0 && !money.hqAccountId) {
+        throw new HttpException(
+          'Rendasua account not found for the platform-funded refund',
+          HttpStatus.INTERNAL_SERVER_ERROR
+        );
       }
       if (!resumed && money.priorRefunds) {
         throw new HttpException(
@@ -486,11 +500,16 @@ export class FailedDeliveriesService {
           clientFeeShortfall = await this.resolveClientFault(order, hold, money, fee);
           break;
       }
+      sellerPaid = sumRows(money.merchantEarnings);
+      platformRefund = sumRows(money.itemPayments);
     } catch (error) {
       if (claimHeld) await this.releaseResolutionClaim(failedDelivery.id, resolutionType);
       throw error;
     }
 
+    // Seller already paid: the platform funded the refund, and ops follow up with the
+    // seller (durable, listable record written in the same CAS that completes it).
+    const followUp = sellerPaid > 0;
     const completed = await this.completeResolution(failedDelivery.id, resolutionType, {
       outcome: this.outcomeWithShortfall(
         resolution.outcome,
@@ -499,11 +518,24 @@ export class FailedDeliveriesService {
       ),
       resolved_by: resolvedBy,
       resolved_at: new Date().toISOString(),
+      ...(followUp
+        ? {
+            platform_refund_amount: platformRefund,
+            platform_refund_at: new Date().toISOString(),
+            seller_followup_state: 'open',
+          }
+        : {}),
     });
+    if (completed && followUp) {
+      await this.alertFollowUp(order, resolutionType, platformRefund, sellerPaid);
+    }
 
-    // Not idempotent: only the request that completed the resolution restocks.
+    // Not idempotent: only the request that completed the resolution restocks. When the
+    // seller was already paid the item is still with the agent: stock is not restored
+    // until it is back at the store.
     if (
       completed &&
+      !followUp &&
       resolutionType === 'item_fault' &&
       (resolution.restore_inventory ?? true) &&
       order.order_items
@@ -678,11 +710,13 @@ export class FailedDeliveriesService {
       blockers.push('Delivery was already settled for this order; use an admin refund');
     }
     const card = await this.loadCardCharge(order);
+    const itemPayments: LedgerRow[] = res?.item_payments ?? [];
     return {
       hold,
       money: {
-        itemPayments: res?.item_payments ?? [],
+        itemPayments,
         merchantEarnings: res?.merchant_earnings ?? [],
+        hqAccountId: sumRows(itemPayments) > 0 ? await this.loadHqAccountId(order) : null,
         card,
         priorRefunds:
           (res?.order_refund_payments?.length ?? 0) > 0 ||
@@ -690,6 +724,13 @@ export class FailedDeliveriesService {
       },
       blockers,
     };
+  }
+
+  private async loadHqAccountId(order: any): Promise<string | null> {
+    const hq = await this.hasuraSystemService.getRendasuaHQUser();
+    if (!hq?.id) return null;
+    const account = await this.hasuraSystemService.getAccount(hq.id, order.currency);
+    return account?.id ?? null;
   }
 
   private async loadCardCharge(order: any): Promise<FailedDeliveryMoney['card']> {
@@ -786,7 +827,33 @@ export class FailedDeliveriesService {
       }
     }
 
-    // Item settlement already moved the item money to the seller: credit it back.
+    // Item settlement already moved the item money to the seller. The platform refunds
+    // the client from its own (HQ) account and does NOT take anything back from the
+    // seller here; ops follow up (failed_deliveries.seller_followup_state). The HQ debit
+    // comes first so the platform never mints the client's refund.
+    if (itemsPaid > 0) {
+      if (!money.hqAccountId) {
+        throw new HttpException(
+          'Rendasua account not found for the platform-funded refund',
+          HttpStatus.INTERNAL_SERVER_ERROR
+        );
+      }
+      const funded = await this.accountsService.registerTransaction({
+        accountId: money.hqAccountId,
+        amount: itemsPaid,
+        transactionType: 'payment',
+        memo: `Platform-funded refund - order ${order.order_number} (${fault.replace('-', ' ')}; seller already paid)`,
+        referenceId: order.id,
+        allowNegative: true,
+        idempotencyKey: this.failedDeliveryKey(fault, 'platform-funding', order.id),
+      });
+      if (!funded?.success) {
+        throw new HttpException(
+          `Platform-funded refund failed: ${funded?.error ?? 'unknown'}`,
+          HttpStatus.INTERNAL_SERVER_ERROR
+        );
+      }
+    }
     for (const [index, row] of money.itemPayments.entries()) {
       const amount = roundMoney(Number(row.amount || 0));
       if (amount <= 0) continue;
@@ -794,7 +861,7 @@ export class FailedDeliveriesService {
         accountId: row.account_id,
         amount,
         transactionType: 'refund',
-        memo: `Refund for failed delivery - order ${order.order_number} (items)`,
+        memo: `Refund for failed delivery - order ${order.order_number} (items, funded by Rendasua)`,
         referenceId: order.id,
         idempotencyKey: this.failedDeliveryKey(
           fault,
@@ -862,55 +929,70 @@ export class FailedDeliveriesService {
     return amount;
   }
 
-  /**
-   * Take back the seller's net merchant earnings for this order (what item settlement
-   * credited, after platform commission), from the same account, once. If the seller
-   * already withdrew it, take what is available and alert the shortfall.
-   */
-  private async clawbackSeller(
+  /** Ops alert for the follow-up with the seller. Never fails the resolution. */
+  private async alertFollowUp(
     order: any,
-    money: FailedDeliveryMoney,
-    fault: FaultKey
+    fault: string,
+    platformRefund: number,
+    sellerPaid: number
   ): Promise<void> {
-    for (const [index, row] of money.merchantEarnings.entries()) {
-      const target = roundMoney(Number(row.amount || 0));
-      if (target <= 0) continue;
-      const key = this.failedDeliveryKey(
+    try {
+      await this.notifications?.notifyOpsFailedDeliveryFollowup({
+        orderId: order.id,
+        orderNumber: order.order_number,
+        reason: 'platform_refund',
         fault,
-        index === 0 ? 'seller-clawback' : `seller-clawback-${index}`,
-        order.id
+        amountLabel: `${platformRefund} ${order.currency} refunded by Rendasua; seller paid ${sellerPaid} ${order.currency}`,
+        action: await this.riskContext?.load(order.id),
+      });
+    } catch (error: unknown) {
+      this.logger.error(
+        `failed_delivery_followup alert failed for ${order.id}: ${
+          error instanceof Error ? error.message : String(error)
+        }`
       );
-      if ((await this.existingTransactionAmount(key)) !== null) continue;
-      const balance = await this.availableBalance(row.account_id);
-      const amount = roundMoney(Math.min(target, Math.max(0, balance)));
-      if (amount > 0) {
-        const result = await this.accountsService.registerTransaction({
-          accountId: row.account_id,
-          amount,
-          transactionType: 'withdrawal',
-          memo: `Failed delivery clawback - order ${order.order_number}`,
-          referenceId: order.id,
-          idempotencyKey: key,
-        });
-        if (!result?.success) {
-          reportMoneyAnomaly(
-            this.logger,
-            'failed_delivery_seller_clawback_failed',
-            `order=${order.order_number} orderId=${order.id} account=${row.account_id} amount=${amount} ${order.currency}: ${result?.error ?? 'unknown'}`,
-            { orderId: order.id, accountId: row.account_id, amount }
-          );
-          continue;
-        }
-      }
-      if (amount < target) {
-        reportMoneyAnomaly(
-          this.logger,
-          'failed_delivery_seller_clawback_short',
-          `order=${order.order_number} orderId=${order.id} account=${row.account_id} expected=${target} taken=${amount} ${order.currency} (seller already withdrew)`,
-          { orderId: order.id, accountId: row.account_id, expected: target, actual: amount }
-        );
-      }
     }
+  }
+
+  /** Admin queue: failed deliveries the platform refunded after the seller was paid. */
+  async listSellerFollowups(state: 'open' | 'closed' = 'open', limit = 100) {
+    const res = await this.hasuraSystemService.executeQuery<{
+      failed_deliveries: unknown[];
+    }>(
+      `query AdminFailedDeliveryFollowups($state: String!, $limit: Int!) {
+        failed_deliveries(
+          where: { seller_followup_state: { _eq: $state } }
+          order_by: { platform_refund_at: asc }
+          limit: $limit
+        ) {
+          id order_id resolution_type outcome platform_refund_amount platform_refund_at
+          seller_followup_state seller_followup_note
+          order {
+            order_number currency total_amount
+            business { name user { phone_number } }
+            assigned_agent { user { first_name last_name phone_number } }
+          }
+        }
+      }`,
+      { state, limit: Math.min(Math.max(limit, 1), 200) }
+    );
+    return { followups: res?.failed_deliveries ?? [] };
+  }
+
+  /** Ops closes a follow-up (settled with the seller by hand). Idempotent. */
+  async closeSellerFollowup(orderId: string, note: string): Promise<{ closed: boolean }> {
+    const res = await this.hasuraSystemService.executeMutation<{
+      update_failed_deliveries: { affected_rows: number } | null;
+    }>(
+      `mutation CloseFailedDeliveryFollowup($orderId: uuid!, $note: String!) {
+        update_failed_deliveries(
+          where: { order_id: { _eq: $orderId }, seller_followup_state: { _eq: "open" } }
+          _set: { seller_followup_state: "closed", seller_followup_note: $note }
+        ) { affected_rows }
+      }`,
+      { orderId, note: note.trim().slice(0, 500) }
+    );
+    return { closed: (res?.update_failed_deliveries?.affected_rows ?? 0) > 0 };
   }
 
   private async availableBalance(accountId: string): Promise<number> {
@@ -1036,10 +1118,11 @@ export class FailedDeliveriesService {
   }
 
   /**
-   * Agent fault: the client gets everything back (holds released, settled item money
-   * refunded, card refunded in full), the seller's merchant earnings are clawed back,
-   * and the agent's hold for this order is forfeited to the business (existing
-   * policy: compensation for the lost delivery; forfeitAgentHold).
+   * Agent fault: the client gets everything back (holds released, card refunded in
+   * full, settled item money refunded from the platform's own account). The seller is
+   * not touched (ops follow up) and the platform keeps its commission. The agent's
+   * hold for this order is forfeited to the business (existing policy;
+   * forfeitAgentHold).
    */
   private async resolveAgentFault(
     order: any,
@@ -1066,13 +1149,14 @@ export class FailedDeliveriesService {
       );
     }
 
-    await this.clawbackSeller(order, money, 'agent-fault');
   }
 
   /**
-   * Item fault: the client gets everything back, the seller's merchant earnings are
-   * clawed back, the agent's hold is released to the agent (existing policy). Stock is
-   * restored by the caller, once, after the resolution is completed.
+   * Item fault: the client gets everything back, funded by the platform when the seller
+   * was already paid. The seller's earnings are NOT taken back here: they are taken
+   * back only after the item is returned and the seller accepts the return (return
+   * flow). The agent's hold is released to the agent (existing policy). Stock is
+   * restored by the caller, once, after completion, unless the seller was paid.
    */
   private async resolveItemFault(
     order: any,
@@ -1090,7 +1174,6 @@ export class FailedDeliveriesService {
       await this.releaseAgentHold(order, agentAccount.id, orderHold.agent_hold_amount, 'item-fault');
     }
 
-    await this.clawbackSeller(order, money, 'item-fault');
   }
 
   /**
@@ -1194,10 +1277,7 @@ export class FailedDeliveriesService {
         { orderId: order.id, fee: failureFee, collected, shortfall }
       );
     }
-    if (collected <= 0) {
-      await this.clawbackSeller(order, money, 'client-fault');
-      return shortfall;
-    }
+    if (collected <= 0) return shortfall;
 
     // Split only what was actually collected, 50/50 agent / business.
     const agentShare = roundMoney(collected / 2);
@@ -1229,9 +1309,6 @@ export class FailedDeliveriesService {
         'business-share'
       );
     }
-    // The order goes back to the store: the seller returns its merchant earnings and
-    // keeps its half of the fee (credited above).
-    await this.clawbackSeller(order, money, 'client-fault');
     return shortfall;
   }
 

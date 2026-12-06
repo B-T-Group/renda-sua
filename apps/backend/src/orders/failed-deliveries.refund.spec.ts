@@ -1,14 +1,18 @@
 import { FailedDeliveriesService } from './failed-deliveries.service';
 import { reportMoneyAnomaly } from '../common/utils/money-alert.util';
 
+jest.mock('../notifications/notifications.service', () => ({
+  NotificationsService: class NotificationsService {},
+}));
 jest.mock('../common/utils/money-alert.util', () => ({
   reportMoneyAnomaly: jest.fn(),
 }));
 
 /**
- * Failed-delivery resolution money (settled items, captured cards, seller clawback,
- * no hold row, claim / retry / concurrency). Amounts: items 1000, delivery 400,
- * total 1400; merchant earnings 880 (12% commission); client-fault fee 30% = 300.
+ * Failed-delivery resolution money (settled items, captured cards, platform-funded
+ * refund, ops follow-up, no hold row, claim / retry / concurrency). Amounts: items 1000,
+ * delivery 400, total 1400; merchant earnings 880 (12% commission); client-fault fee
+ * 30% = 300. The seller is never touched at resolution.
  */
 type World = ReturnType<typeof world>;
 
@@ -18,7 +22,7 @@ function world(opts: {
   settled?: boolean;
   hold?: Record<string, unknown> | null;
   card?: { status: string; amount?: number } | null;
-  sellerAvailable?: number;
+  hqMissing?: boolean;
   clientAvailable?: number;
   claim?: number;
   resume?: number;
@@ -91,12 +95,7 @@ function world(opts: {
       return { application_configurations: [{ country_code: 'CM', number_value: 30 }] };
     }
     if (q.includes('FailedDeliveryAccountBalance')) {
-      return {
-        accounts_by_pk: {
-          available_balance:
-            vars.id === 'seller-loc-acc' ? (opts.sellerAvailable ?? 5000) : 1400,
-        },
-      };
+      return { accounts_by_pk: { available_balance: 1400 } };
     }
     if (q.includes('FindTransactionByIdempotencyKey')) {
       const key = vars.keys[0];
@@ -118,8 +117,11 @@ function world(opts: {
   const getAccount = jest.fn(async (userId: string) => {
     if (userId === 'client-user') return { id: 'client-acc', available_balance: opts.clientAvailable ?? 1400 };
     if (userId === 'agent-user') return { id: 'agent-acc' };
+    if (userId === 'hq-user') return { id: 'hq-acc' };
     return { id: 'biz-acc' };
   });
+  const getRendasuaHQUser = jest.fn(async () => (opts.hqMissing ? null : { id: 'hq-user' }));
+  const notifyOpsFailedDeliveryFollowup = jest.fn().mockResolvedValue(1);
   const registerTransaction = jest.fn().mockResolvedValue({ success: true });
   const registerWithdrawalIfNotExists = jest.fn().mockResolvedValue({ success: true });
   const updateReservedQuantities = jest.fn().mockResolvedValue(undefined);
@@ -133,11 +135,13 @@ function world(opts: {
   );
   const service = new FailedDeliveriesService(
     { getUser } as never,
-    { executeQuery, executeMutation, getAccount } as never,
+    { executeQuery, executeMutation, getAccount, getRendasuaHQUser } as never,
     { registerTransaction, registerWithdrawalIfNotExists } as never,
     { updateReservedQuantities } as never,
     { initiateOrderRefund } as never,
-    { getTransactionByEntityId } as never
+    { getTransactionByEntityId } as never,
+    { notifyOpsFailedDeliveryFollowup } as never,
+    { load: jest.fn().mockResolvedValue(undefined) } as never
   );
   const resolve = (type = opts.type ?? 'agent_fault', restore = true) =>
     service.resolveFailedDelivery(
@@ -154,8 +158,14 @@ function world(opts: {
     registerWithdrawalIfNotExists,
     updateReservedQuantities,
     initiateOrderRefund,
+    notifyOpsFailedDeliveryFollowup,
   };
 }
+
+const completeUpdates = (w: World) =>
+  w.executeMutation.mock.calls.find(([q]) =>
+    String(q).includes('CompleteFailedDeliveryResolution')
+  )?.[1]?.updates;
 
 const tx = (w: World, accountId: string, type: string) =>
   w.registerTransaction.mock.calls
@@ -168,57 +178,117 @@ const markers = () => anomaly.mock.calls.map((c) => c[1]);
 
 beforeEach(() => anomaly.mockClear());
 
-describe('failed delivery resolution: settled wallet / MoMo order', () => {
-  it('agent fault: client gets items + delivery back, seller returns merchant earnings, agent hold forfeited', async () => {
+describe('failed delivery resolution: settled wallet / MoMo order (seller already paid)', () => {
+  const noSellerWithdrawal = (w: World) =>
+    expect(tx(w, 'seller-loc-acc', 'withdrawal')).toHaveLength(0);
+
+  it('agent fault: platform funds the client refund, seller untouched, agent hold forfeited to the business', async () => {
     const w = world({ type: 'agent_fault' });
     await w.resolve();
     expect(tx(w, 'client-acc', 'release')).toEqual([
       expect.objectContaining({ amount: 400, idempotencyKey: 'failed-delivery:agent-fault:delivery-release:order-1' }),
     ]);
+    expect(tx(w, 'hq-acc', 'payment')).toEqual([
+      expect.objectContaining({
+        amount: 1000,
+        allowNegative: true,
+        referenceId: 'order-1',
+        idempotencyKey: 'failed-delivery:agent-fault:platform-funding:order-1',
+        memo: expect.stringContaining('Platform-funded refund'),
+      }),
+    ]);
     expect(tx(w, 'client-acc', 'refund')).toEqual([
       expect.objectContaining({ amount: 1000, idempotencyKey: 'failed-delivery:agent-fault:items-refund:order-1' }),
     ]);
-    expect(tx(w, 'seller-loc-acc', 'withdrawal')).toEqual([
-      expect.objectContaining({ amount: 880, idempotencyKey: 'failed-delivery:agent-fault:seller-clawback:order-1' }),
-    ]);
+    noSellerWithdrawal(w);
     expect(mutationNames(w)).toContain('ForfeitAgentOrderHold');
     expect(w.initiateOrderRefund).not.toHaveBeenCalled();
-    expect(mutationNames(w)).toContain('CompleteFailedDeliveryResolution');
   });
 
-  it('item fault: same client refund and clawback, agent hold released, stock restored once', async () => {
+  it('records the platform refund and opens an ops follow-up in the completing CAS, and alerts once', async () => {
+    const w = world({ type: 'agent_fault' });
+    await w.resolve();
+    expect(completeUpdates(w)).toEqual(
+      expect.objectContaining({
+        status: 'completed',
+        platform_refund_amount: 1000,
+        seller_followup_state: 'open',
+      })
+    );
+    expect(w.notifyOpsFailedDeliveryFollowup).toHaveBeenCalledTimes(1);
+    expect(w.notifyOpsFailedDeliveryFollowup).toHaveBeenCalledWith(
+      expect.objectContaining({ orderNumber: 'RS-1', reason: 'platform_refund', fault: 'agent_fault' })
+    );
+  });
+
+  it('a request that loses the completion CAS does not alert again', async () => {
+    const w = world({ type: 'agent_fault', complete: 0 });
+    await w.resolve();
+    expect(w.notifyOpsFailedDeliveryFollowup).not.toHaveBeenCalled();
+  });
+
+  it('an alert failure never fails the resolution', async () => {
+    const w = world({ type: 'agent_fault' });
+    w.notifyOpsFailedDeliveryFollowup.mockRejectedValueOnce(new Error('push down'));
+    await expect(w.resolve()).resolves.toMatchObject({ success: true });
+  });
+
+  it('platform debit comes before the client credit (never mints the refund)', async () => {
+    const w = world({ type: 'agent_fault' });
+    await w.resolve();
+    const order = w.registerTransaction.mock.calls.map(([r]) => `${r.accountId}:${r.transactionType}`);
+    expect(order.indexOf('hq-acc:payment')).toBeLessThan(order.indexOf('client-acc:refund'));
+  });
+
+  it('item fault: same platform-funded refund, NO clawback at resolution, agent hold released, stock not restored yet', async () => {
     const w = world({ type: 'item_fault' });
     await w.resolve();
     expect(tx(w, 'client-acc', 'refund')[0].amount).toBe(1000);
-    expect(tx(w, 'seller-loc-acc', 'withdrawal')[0].amount).toBe(880);
+    expect(tx(w, 'hq-acc', 'payment')[0].amount).toBe(1000);
+    noSellerWithdrawal(w);
     expect(mutationNames(w)).not.toContain('ForfeitAgentOrderHold');
-    expect(w.updateReservedQuantities).toHaveBeenCalledTimes(1);
+    expect(mutationNames(w)).toContain('ReleaseAgentOrderHold');
+    expect(w.updateReservedQuantities).not.toHaveBeenCalled();
+    expect(completeUpdates(w).seller_followup_state).toBe('open');
   });
 
-  it('client fault: fee from the refunded funds, split 50/50, seller returns earnings and keeps half the fee', async () => {
+  it('client fault: fee from the refunded funds, split 50/50, seller untouched, platform keeps commission', async () => {
     const w = world({ type: 'client_fault' });
     await w.resolve();
+    expect(tx(w, 'hq-acc', 'payment')[0].amount).toBe(1000);
     expect(tx(w, 'client-acc', 'refund')[0].amount).toBe(1000);
     expect(tx(w, 'client-acc', 'withdrawal')).toEqual([
       expect.objectContaining({ amount: 300, idempotencyKey: 'failed-delivery:client-fault:fee:order-1' }),
     ]);
     expect(tx(w, 'agent-acc', 'deposit')[0].amount).toBe(150);
     expect(tx(w, 'biz-acc', 'deposit')[0].amount).toBe(150);
-    expect(tx(w, 'seller-loc-acc', 'withdrawal')[0].amount).toBe(880);
+    noSellerWithdrawal(w);
     expect(markers()).not.toContain('failed_delivery_fee_hold_insufficient');
   });
 
-  it('seller already withdrew: takes what is available and alerts the shortfall', async () => {
-    const w = world({ sellerAvailable: 200 });
+  it('seller not paid yet (nothing settled): no platform funding, no follow-up, item fault restocks', async () => {
+    const w = world({ type: 'item_fault', settled: false });
     await w.resolve();
-    expect(tx(w, 'seller-loc-acc', 'withdrawal')[0].amount).toBe(200);
-    expect(markers()).toContain('failed_delivery_seller_clawback_short');
+    expect(tx(w, 'hq-acc', 'payment')).toHaveLength(0);
+    expect(completeUpdates(w).seller_followup_state).toBeUndefined();
+    expect(w.notifyOpsFailedDeliveryFollowup).not.toHaveBeenCalled();
+    expect(w.updateReservedQuantities).toHaveBeenCalledTimes(1);
   });
 
-  it('seller clawback already done on a retry is not taken again', async () => {
-    const w = world({ existingKeys: { 'failed-delivery:agent-fault:seller-clawback:order-1': 880 } });
-    await w.resolve();
-    expect(tx(w, 'seller-loc-acc', 'withdrawal')).toHaveLength(0);
+  it('no Rendasua account: refused before anything moves', async () => {
+    const w = world({ hqMissing: true });
+    await expect(w.resolve()).rejects.toMatchObject({ status: 500 });
+    expect(w.registerTransaction).not.toHaveBeenCalled();
+    expect(mutationNames(w)).toContain('ReleaseFailedDeliveryResolution');
+  });
+
+  it('platform debit refused: client is not credited', async () => {
+    const w = world({ type: 'agent_fault' });
+    w.registerTransaction.mockImplementation(async (r: any) =>
+      r.accountId === 'hq-acc' ? { success: false, error: 'nope' } : { success: true }
+    );
+    await expect(w.resolve()).rejects.toMatchObject({ status: 500 });
+    expect(tx(w, 'client-acc', 'refund')).toHaveLength(0);
   });
 });
 
@@ -243,7 +313,7 @@ describe('failed delivery resolution: card orders', () => {
         idempotencyKey: 'stripe-refund:stx-1',
       })
     );
-    expect(tx(w, 'seller-loc-acc', 'withdrawal')[0].amount).toBe(880);
+    expect(tx(w, 'seller-loc-acc', 'withdrawal')).toHaveLength(0);
   });
 
   it('captured, client fault: card refunded minus the fee, fee collected from what is left', async () => {
@@ -351,7 +421,7 @@ describe('failed delivery resolution: guards, retry and concurrency', () => {
   });
 
   it('stock is restored only by the request that completed the resolution', async () => {
-    const w = world({ type: 'item_fault', complete: 0 });
+    const w = world({ type: 'item_fault', settled: false, complete: 0 });
     await w.resolve();
     expect(w.updateReservedQuantities).not.toHaveBeenCalled();
   });

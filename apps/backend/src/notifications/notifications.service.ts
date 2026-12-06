@@ -182,6 +182,11 @@ import {
   buildOrderRiskSuperuserPushMessage,
   orderRiskLabel,
 } from './order-risk-push.messages';
+import {
+  buildFailedDeliveryFollowupEmail,
+  buildFailedDeliveryFollowupPush,
+  type FailedDeliveryFollowupReason,
+} from './failed-delivery-followup.messages';
 import type {
   OrderRiskActionContext,
   OrderRiskSeverity,
@@ -7028,7 +7033,7 @@ export class NotificationsService {
   }
 
   private async listOrderRiskRecipients(
-    params: OrderRiskAlertParams
+    params: Pick<OrderRiskAlertParams, 'action'>
   ): Promise<OrderRiskRecipient[]> {
     const agentUserId = params.action?.referringAgentUserId?.trim();
     const [staff, agent, countryCode] = await Promise.all([
@@ -7094,6 +7099,77 @@ export class NotificationsService {
           : undefined,
       },
     };
+  }
+
+  /**
+   * Ops alert for a failed delivery that needs a human follow-up with the seller or the
+   * agent (platform-funded refund, short clawback, disputed or unanswered return).
+   * Same recipients as order-risk alerts (superusers / order managers, country-filtered,
+   * one staff member); push + email through the orchestrator.
+   */
+  async notifyOpsFailedDeliveryFollowup(params: {
+    orderId: string;
+    orderNumber: string;
+    reason: FailedDeliveryFollowupReason;
+    fault?: string | null;
+    amountLabel?: string | null;
+    action?: OrderRiskActionContext;
+  }): Promise<number> {
+    try {
+      const recipients = await this.listOrderRiskRecipients({
+        action: params.action,
+      });
+      const links = this.deepLinkService.adminOrder(params.orderId);
+      const requests: NotifyRequest[] = recipients.map((recipient) => {
+        const copy = {
+          orderNumber: params.orderNumber,
+          reason: params.reason,
+          fault: params.fault,
+          amountLabel: params.amountLabel,
+        };
+        const push = buildFailedDeliveryFollowupPush({
+          ...copy,
+          preferredLanguage: recipient.preferredLanguage,
+        });
+        const email = buildFailedDeliveryFollowupEmail({
+          ...copy,
+          adminUrl: links.universal,
+        });
+        return {
+          type: 'admin.failed_delivery_followup',
+          category: 'actionable',
+          recipientUserId: recipient.userId,
+          locale: normalizeLanguage(recipient.preferredLanguage),
+          preferenceCategory: 'order_updates',
+          entityType: 'order',
+          entityId: params.orderId,
+          dedupeKey: `failed_delivery_followup:${params.orderId}:${params.reason}:${recipient.userId}`,
+          channels: {
+            push: {
+              ...push,
+              interruptible: true,
+              data: {
+                type: 'admin_failed_delivery_followup',
+                orderId: params.orderId,
+                orderNumber: params.orderNumber,
+                reason: params.reason,
+                url: links.path,
+              },
+            },
+            email: recipient.email
+              ? { to: recipient.email, subject: email.subject, html: email.html }
+              : undefined,
+          },
+        } as NotifyRequest;
+      });
+      const results = await this.orchestrator.notifyMany(requests);
+      return results.length;
+    } catch (error: any) {
+      this.logger.error(
+        `notifyOpsFailedDeliveryFollowup: ${error?.message ?? String(error)}`
+      );
+      return 0;
+    }
   }
 
   async notifyWhatsAppInboxInbound(params: {

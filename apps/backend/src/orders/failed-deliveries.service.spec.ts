@@ -1,3 +1,6 @@
+jest.mock('../notifications/notifications.service', () => ({
+  NotificationsService: class NotificationsService {},
+}));
 import { FailedDeliveriesService } from './failed-deliveries.service';
 import { reportMoneyAnomaly } from '../common/utils/money-alert.util';
 

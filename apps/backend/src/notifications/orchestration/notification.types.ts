@@ -44,6 +44,7 @@ export type NotificationType =
   | 'order.delivery_pin'
   | 'order.delivery_confirm.reminder'
   | 'order.delivery_confirm.auto_completed'
+  | 'admin.failed_delivery_followup'
   | 'rental.request'
   | 'rental.request.accepted'
   | 'rental.request.rejected'
