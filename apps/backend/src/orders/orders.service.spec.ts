@@ -1050,6 +1050,131 @@ describe('OrdersService', () => {
       );
     });
 
+    it('rejects pay_at_delivery for Stripe-rail sellers even when the item flag is on', async () => {
+      hasuraUserService.getUser.mockResolvedValue(mockClientUser);
+      hasuraUserService.sessionPersonaContext.mockReturnValue({
+        jwtDefaultRole: 'client',
+        jwtAllowedRoles: ['client'],
+      });
+      hasuraSystemService.getAllUserAddresses.mockResolvedValue([
+        {
+          id: 'address-ca-1',
+          address_line_1: '100 King St',
+          city: 'Toronto',
+          state: 'ON',
+          postal_code: 'M5H 1A1',
+          country: 'CA',
+        },
+      ] as any);
+      hasuraSystemService.getAccount.mockResolvedValue({
+        id: 'account-ca-1',
+        available_balance: 0,
+      } as any);
+
+      const stripePadInventory = {
+        id: 'inventory-stripe-pad',
+        computed_available_quantity: 10,
+        selling_price: 20,
+        is_active: true,
+        business_location_id: 'location-ca',
+        item_variant_id: null,
+        variant_price_overrides: [],
+        item_variant: null,
+        business_location: {
+          business_id: 'business-ca',
+          is_active: true,
+          operating_hours: null,
+          mobile_payment_phone: { is_verified: true },
+          address: {
+            country: 'CA',
+            address_line_1: '100 King St',
+            city: 'Toronto',
+            state: 'ON',
+            postal_code: 'M5H 1A1',
+          },
+          business: {
+            id: 'business-ca',
+            name: 'CA Store',
+            can_accept_orders: true,
+            is_verified: true,
+            user: {
+              id: 'merchant-ca',
+              email: 'ca@example.com',
+              first_name: 'CA',
+              last_name: 'Merchant',
+              country: 'CA',
+            },
+          },
+        },
+        item: {
+          id: 'item-stripe-pad',
+          name: 'Stale PAD flag',
+          description: 'Item still marked pay at delivery',
+          moderation_status: 'approved',
+          pay_on_delivery_enabled: true,
+          pay_at_pickup_enabled: true,
+          shipping_enabled: false,
+          currency: 'CAD',
+          weight: 1,
+          max_order_quantity: null,
+          stripe_tax_code_id: null,
+          item_variants: [],
+          item_sub_category: {
+            item_category: { name: 'Test Category' },
+          },
+        },
+      };
+
+      (service as any).paymentRoutingService = {
+        resolveOrderRail: jest.fn().mockResolvedValue({
+          rail: 'stripe',
+          isDiaspora: false,
+        }),
+        getUserCountryCode: jest.fn().mockResolvedValue('CA'),
+        getBusinessCountryCode: jest.fn().mockResolvedValue('CA'),
+        resolveTrustedPayerCountry: jest.fn().mockResolvedValue('CA'),
+      };
+      jest.spyOn(service as any, 'updateReservedQuantities').mockResolvedValue(undefined);
+      jest.spyOn(service as any, 'isMarketFlagEnabled').mockResolvedValue(true);
+      jest.spyOn(service as any, 'assertDeliveryAvailable').mockResolvedValue(undefined);
+      jest.spyOn(service as any, 'calculateItemDeliveryFee').mockResolvedValue({
+        baseDeliveryFee: 2,
+        perKmDeliveryFee: 0,
+        deliveryFee: 2,
+        method: 'flat_fee',
+        currency: 'CAD',
+        country: 'CA',
+        isFirstOrderClient: false,
+        firstOrderDeliveryFeePromo: false,
+        firstOrderBaseDeliveryDiscountAmount: 0,
+        baseDeliveryFeeBeforeDiscount: 2,
+      });
+
+      hasuraSystemService.executeQuery
+        .mockResolvedValueOnce({ business_inventory: [stripePadInventory] })
+        .mockResolvedValueOnce({ supported_payment_systems: [] })
+        .mockResolvedValueOnce({ item_deals: [] });
+
+      await expect(
+        service.createOrder({
+          fulfillment_method: 'delivery',
+          payment_timing: 'pay_at_delivery',
+          phone_number: '+14165550123',
+          items: [{ business_inventory_id: 'inventory-stripe-pad', quantity: 1 }],
+          delivery_address_id: 'address-ca-1',
+        })
+      ).rejects.toMatchObject({
+        status: HttpStatus.BAD_REQUEST,
+        response: expect.objectContaining({
+          error: 'PAY_AT_DELIVERY_STRIPE_NOT_SUPPORTED',
+        }),
+      });
+      expect(hasuraSystemService.executeMutation).not.toHaveBeenCalledWith(
+        expect.stringContaining('mutation CreateOrderWithItems'),
+        expect.anything()
+      );
+    });
+
     it('does not wallet-hold cooked-food MoMo pay-after orders at create', async () => {
       hasuraUserService.getUser.mockResolvedValue(mockClientUser);
       hasuraUserService.sessionPersonaContext.mockReturnValue({
