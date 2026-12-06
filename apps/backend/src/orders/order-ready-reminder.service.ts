@@ -134,8 +134,9 @@ export interface ReadyReminderSweepResult {
 /**
  * Per-minute sweep behind the "Is order X ready?" reminders for scheduled
  * (slot) orders: one at the slot start - 30 min, one at - 15 min, to the
- * business owner and order-manager delegates (push, plus the mark-ready
- * WhatsApp template). The send is claimed first by inserting
+ * business owner and order-manager delegates by push. The mark-ready WhatsApp
+ * template goes only to the business owner, and only for the T-30 reminder
+ * (T-15 and delegates stay push-only). The send is claimed first by inserting
  * (order, kind, pickup instant) into order_ready_reminders on its primary key,
  * so concurrent instances and repeated sweeps notify once, a moved slot
  * re-arms both reminders, and an order confirmed late gets one reminder now
