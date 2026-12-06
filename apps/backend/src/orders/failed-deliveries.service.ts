@@ -23,6 +23,7 @@ import { StripePaymentsDatabaseService } from '../stripe-payments/stripe-payment
 import { stripeRefundWalletKey } from '../stripe-payments/stripe-refund-wallet';
 import { NotificationsService } from '../notifications/notifications.service';
 import { OrderRiskContextService } from './order-risk-context.service';
+import { FailedDeliveryReturnsService } from './failed-delivery-returns.service';
 
 export interface ResolutionRequest {
   resolution_type: 'agent_fault' | 'client_fault' | 'item_fault';
@@ -93,7 +94,8 @@ export class FailedDeliveriesService {
     @Optional() private readonly stripeRefundService?: StripeRefundService,
     @Optional() private readonly stripeDb?: StripePaymentsDatabaseService,
     @Optional() private readonly notifications?: NotificationsService,
-    @Optional() private readonly riskContext?: OrderRiskContextService
+    @Optional() private readonly riskContext?: OrderRiskContextService,
+    @Optional() private readonly returns?: FailedDeliveryReturnsService
   ) {}
 
   /**
@@ -235,6 +237,7 @@ export class FailedDeliveriesService {
               id
               user {
                 id
+                preferred_language
                 first_name
                 last_name
                 email
@@ -463,6 +466,7 @@ export class FailedDeliveriesService {
     let claimHeld = true;
     let sellerPaid = 0;
     let platformRefund = 0;
+    let returnOpened = false;
     try {
       const { hold, money, blockers } = await this.loadMoney(order);
       if (blockers.length) {
@@ -502,6 +506,17 @@ export class FailedDeliveriesService {
       }
       sellerPaid = sumRows(money.merchantEarnings);
       platformRefund = sumRows(money.itemPayments);
+      // The item is with the agent: open the return (agent hands it over, seller accepts).
+      // Stock and, for an item fault, the seller clawback happen when it is accepted.
+      returnOpened =
+        (await this.returns?.openReturn({
+          failedDeliveryId: failedDelivery.id,
+          order,
+          fault: resolutionType,
+          clawbackAmount: sellerPaid,
+          restoreInventory:
+            resolutionType === 'item_fault' ? (resolution.restore_inventory ?? true) : true,
+        })) ?? false;
     } catch (error) {
       if (claimHeld) await this.releaseResolutionClaim(failedDelivery.id, resolutionType);
       throw error;
@@ -530,12 +545,13 @@ export class FailedDeliveriesService {
       await this.alertFollowUp(order, resolutionType, platformRefund, sellerPaid);
     }
 
-    // Not idempotent: only the request that completed the resolution restocks. When the
-    // seller was already paid the item is still with the agent: stock is not restored
-    // until it is back at the store.
+    // Not idempotent: only the request that completed the resolution restocks. The item
+    // is still with the agent, so when a return is open (or the seller was already paid)
+    // stock is restored when the seller accepts the return instead.
     if (
       completed &&
       !followUp &&
+      !returnOpened &&
       resolutionType === 'item_fault' &&
       (resolution.restore_inventory ?? true) &&
       order.order_items
@@ -967,6 +983,7 @@ export class FailedDeliveriesService {
         ) {
           id order_id resolution_type outcome platform_refund_amount platform_refund_at
           seller_followup_state seller_followup_note
+          failed_delivery_return { state handed_over_at clawback_amount clawback_taken }
           order {
             order_number currency total_amount
             business { name user { phone_number } }

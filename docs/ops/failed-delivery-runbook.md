@@ -2,7 +2,9 @@
 
 Status: **proposal**, not yet agreed. Items marked **Q** are open decisions for Samuel.
 Code: refund and follow-up record in PR #1061; return handover / accept in the stacked
-return PR. Everything below describes the intended behaviour once both are merged.
+return PR (**merge them together**). Everything below describes the intended behaviour once
+both are merged. Screens and copy for the return: `docs/ops/failed-delivery-return-ui-spec.md`
+(the apps are not built yet; until then ops uses the admin endpoints in section 7).
 
 ## 1. What the platform does automatically
 
@@ -11,7 +13,8 @@ return PR. Everything below describes the intended behaviour once both are merge
 | Agent marks the delivery failed (or the order is failed by ops) | Order is `failed`; a `failed_deliveries` row opens for the store. Money is **not** moved yet. |
 | Store (or ops) resolves it as agent fault / client fault / item fault | The client is refunded **immediately**. Card: back to the card (client fault keeps the percentage fee). Wallet / Mobile Money: back to the wallet. |
 | Seller was **already paid** (the item was picked up) | The refund is **funded by Rendasua** (HQ account, ledger memo "Platform-funded refund"). The seller is **not** debited. An ops alert is sent and an **open follow-up** is recorded on the failed delivery. |
-| Seller was not paid yet | Nothing to follow up with the seller; holds are simply released. |
+| Item is with the agent | A **return** opens for the order: the agent is pushed "Bring the item back", marks it handed over, and the seller accepts or disputes it in the app (section 3). Stock is restored, and for an item fault the seller's earnings are taken back, **only when the seller accepts**. |
+| Seller was not paid yet | Nothing to follow up with the seller; holds are simply released. The return still tracks the item back to the store. |
 
 The platform keeps its commission on agent-fault and client-fault orders (nothing is reversed, the seller is untouched).
 
@@ -20,8 +23,8 @@ The platform keeps its commission on agent-fault and client-fault orders (nothin
 | Step | Owner |
 |---|---|
 | Choosing the fault type | The store (existing screen). If the store does not act within 24 h, ops resolves it. **Q1:** should ops resolve after 24 h, or should the platform auto-resolve as "agent fault"? |
-| Getting the item back from the agent | **Ops** (order manager for the order's country). |
-| Accepting the returned item | The **seller**, in the app (Accept / Dispute). |
+| Getting the item back from the agent | The **agent** brings it to the store; **ops** (order manager for the order's country) chases and can mark it handed over on the agent's behalf. |
+| Accepting the returned item | The **seller**, in the app (Accept / Dispute). Ops can accept on the seller's behalf (for example after a call). |
 | Settling money with the seller when the platform refunded | **Ops**, from the admin follow-up queue. |
 | Agent consequences | Ops, per section 6. |
 
@@ -35,8 +38,8 @@ Timeline, from the moment the delivery fails:
 |---|---|
 | T+0 | Agent is pushed "Bring the item back" (after the resolution, since the fault type decides what happens next). Ops sees the failure in the order-risk alerts. |
 | T+2 h (daytime) | Ops calls or WhatsApps the agent (script: confirm where the item is, agree a drop time, confirm it is intact). |
-| T+24 h | Item should be back. If not handed over, ops gets a second alert and calls again. |
-| T+72 h | Escalation: ops lead decides (see section 6, "item not returned"). |
+| T+24 h | Item should be back. If not handed over, ops calls again. |
+| T+72 h (3 days after the resolution) | Automatic ops alert "item not handed over" (once). Ops lead decides (see section 6, "item not returned"). |
 
 Where the item goes:
 - **Default: back to the seller's store** (the pickup location on the order).
@@ -45,14 +48,17 @@ Where the item goes:
 - Canada: a courier-style delivery is usually same day; 24 h too, but allow 48 h for rural addresses.
 
 The agent confirms the drop in the app ("I brought it back"); ops can mark it handed over on the agent's behalf (phone confirmation, for example a store photo on WhatsApp). The seller then gets a push and an in-app request: **Accept** (item is back and fine) or **Dispute** (item missing, damaged, wrong).
+- **Accept** on an item fault: the seller's net earnings for the order are taken back (see section 5). On an agent or client fault nothing is taken from the seller.
+- **Dispute** (a note is required): ops are alerted and decide by hand. Ops can still accept on the seller's behalf afterwards, or close the return with a note.
+- **No answer in 3 days** after the handover: ops are alerted (once). Nothing is taken from the seller until the return is accepted.
 
 ## 4. What happens to the item
 
 | Case | Outcome |
 |---|---|
-| Sealed, non-perishable | Back into the seller's stock. Stock is restored when the seller accepts the return. |
+| Sealed, non-perishable | Back into the seller's stock. Stock is restored **once**, when the seller accepts the return (agent and client fault always; item fault only if the store chose "restore inventory"). |
 | Opened or damaged by the agent | Seller disputes; ops decides who bears the loss (agent fault: see section 6). |
-| Item had the issue (item fault) | The seller decides: repair, replace, or write off. Stock is **not** restored automatically unless the store chose "restore inventory" when resolving. |
+| Item had the issue (item fault) | The seller decides: repair, replace, or write off. Stock is **not** restored unless the store chose "restore inventory" when resolving. The seller's earnings are taken back on accept either way. |
 | Perishable (food, fresh goods) | No return. After the delivery window, the agent may be allowed to keep or discard it; the seller still follows the same payout rules below. **Q3:** for perishables, do we skip the return step entirely and treat it as a write-off by fault (agent fault: platform absorbs; client fault: keep the fee; item fault: seller absorbs)? |
 | Client refuses at the door and the item is reusable | Back to stock after seller accept, like sealed items. |
 | Item lost | Ops records it and uses section 5 to settle with the seller. |
@@ -65,7 +71,7 @@ By fault:
 |---|---|---|
 | **Agent fault** | Seller **keeps** them. The platform absorbs the refund. | Make sure the item is back and accepted, then close the follow-up. |
 | **Client fault** | Seller **keeps** them plus its 50 % of the fee. | Same: item back and accepted, close the follow-up. |
-| **Item fault** (the item had an issue) | Taken back **only after** the item is returned and the seller accepts the return in the app. The net earnings are withdrawn automatically (once; what is available if the seller already withdrew). | If the seller disputes or does not answer in 3 days: ops decides. If the clawback came up short (the seller already cashed out), ops asks the seller to top up or nets it against the next payouts **by hand** (no automatic debt or netting yet). Close the follow-up with a note. |
+| **Item fault** (the item had an issue) | Taken back **only after** the item is returned and the seller accepts the return in the app. The net earnings (after commission) are withdrawn automatically, once, and credited to the Rendasua account that funded the client's refund. If the seller already cashed out, what is available is taken and the rest is the shortfall. | If the seller disputes or does not answer in 3 days: ops decides. If the clawback came up short (the seller already cashed out), ops asks the seller to top up or nets it against the next payouts **by hand** (no automatic debt or netting yet). Close the follow-up with a note. |
 
 Manual netting steps (Q4: is this acceptable until we build debt records?):
 1. Open the follow-up. Note the shortfall (also in the alert).
@@ -89,7 +95,11 @@ Rules of thumb:
 ## 7. What the admin queue shows
 
 `GET /admin/failed-deliveries/followups?state=open` (permission: financial refunds), oldest first. Each row:
-order number and currency, resolution (`agent_fault` / `client_fault` / `item_fault`), amount the platform refunded, when, the seller (name, phone), the agent (name, phone), the follow-up state and note. After the return flow ships it also shows the return state (waiting for the agent, handed over, accepted, disputed). `POST /admin/failed-deliveries/:orderId/followup/close` closes it with a required note.
+order number and currency, resolution (`agent_fault` / `client_fault` / `item_fault`), amount the platform refunded, when, the seller (name, phone), the agent (name, phone), the follow-up state and note. It also shows the return (`state`: pending = waiting for the agent, handed_over, accepted, disputed, closed; the earnings to take back and how much was taken). Actions, all by order id:
+- `POST /admin/failed-deliveries/:orderId/followup/close` closes the follow-up with a required note.
+- `POST /admin/failed-deliveries/:orderId/return/handover` marks the item handed over for the agent.
+- `POST /admin/failed-deliveries/:orderId/return/accept` accepts for the seller (runs the item-fault clawback, restocks, closes the follow-up).
+- `POST /admin/failed-deliveries/:orderId/return/close` closes the return by hand with a required note (no clawback, no restock).
 
 Ops alerts (push and email, one order manager per order, by country) are sent when the platform refunds a paid-out order, when a clawback is short, when a return is disputed, and when the agent or the seller has not acted in time.
 The admin web page for this queue is not built yet (API only). **Q8:** build it as a tab on the admin Orders page?
@@ -110,3 +120,5 @@ The admin web page for this queue is not built yet (API only). **Q8:** build it 
 7. Q7: item not returned: who recovers the item value?
 8. Q8: where should the admin queue live in the admin UI?
 9. Is 3 days (no handover, or no seller answer) the right wait before ops are alerted?
+10. Agent and client fault returns also restore stock on accept (the item goes back to the shelf). Today only an item fault with "restore inventory" restocked, and an agent or client fault left stock reserved. OK to change?
+11. Should a seller be able to dispute an item-fault return whose item really is faulty (the whole point of the fault), or is Dispute only for "item missing or not what was sent"? Today any return can be disputed, and ops decides.
