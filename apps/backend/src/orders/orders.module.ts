@@ -61,6 +61,8 @@ import { OrderCleanupInternalController } from './order-cleanup-internal.control
 import { OrderCleanupService } from './order-cleanup.service';
 import { StorePickupReminderCronService } from './store-pickup-reminder-cron.service';
 import { StorePickupReminderService } from './store-pickup-reminder.service';
+import { OrderDeliveryOverdueCronService } from './order-delivery-overdue-cron.service';
+import { OrderDeliveryOverdueService } from './order-delivery-overdue.service';
 import { OrderReadyReminderCronService } from './order-ready-reminder-cron.service';
 import { OrderReadyReminderService } from './order-ready-reminder.service';
 import { OrderSystemJobsService } from './order-system-jobs.service';
@@ -180,6 +182,8 @@ import { DeliveryConfirmNotifier } from '../client-confirm-delivery/delivery-con
     StorePickupReminderCronService,
     OrderReadyReminderService,
     OrderReadyReminderCronService,
+    OrderDeliveryOverdueService,
+    OrderDeliveryOverdueCronService,
     OrderSystemJobsService,
     OrderAcceptanceService,
     OrderMarkReadyService,

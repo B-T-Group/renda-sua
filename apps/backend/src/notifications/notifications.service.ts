@@ -194,6 +194,11 @@ import type {
 import type { RatingType } from '../ratings/dto/create-rating.dto';
 import { maskEmailForLog, maskPhoneForLog } from '../common/utils/safe-error-log.util';
 import {
+  buildDeliveryOverduePush,
+  type DeliveryOverduePersona,
+  type DeliveryOverdueStage,
+} from './delivery-overdue-push.messages';
+import {
   buildExportOrderAdminAlert,
   type ExportOrderAdminAlertParams,
 } from './export-order-admin-alert.messages';
@@ -1365,6 +1370,74 @@ export class NotificationsService {
         reminderKind: String(params.reminderKind),
       },
     });
+  }
+
+  /**
+   * Overdue delivery notice (push only; free). One request per recipient through the
+   * orchestrator, so preferences and channel analytics apply. Returns the number of
+   * recipients a push actually reached.
+   */
+  async sendDeliveryOverdueNotices(params: {
+    orderId: string;
+    orderNumber: string;
+    stage: DeliveryOverdueStage;
+    step: number;
+    recipients: Array<{
+      userId?: string | null;
+      persona: DeliveryOverduePersona;
+      preferredLanguage?: string | null;
+    }>;
+  }): Promise<number> {
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return 0;
+    const links = this.deepLinkService.order(params.orderId);
+    const requests: NotifyRequest[] = [];
+    const seen = new Set<string>();
+    for (const recipient of params.recipients) {
+      const userId = recipient.userId?.trim();
+      // One person can hold several personas on a test order: notify once per persona.
+      const key = `${userId}:${recipient.persona}`;
+      if (!userId || seen.has(key)) continue;
+      seen.add(key);
+      const copy = buildDeliveryOverduePush({
+        persona: recipient.persona,
+        stage: params.stage,
+        orderNumber: params.orderNumber,
+        preferredLanguage: recipient.preferredLanguage,
+      });
+      requests.push({
+        type: 'order.delivery_overdue',
+        category: 'actionable',
+        recipientUserId: userId,
+        locale: normalizeLanguage(recipient.preferredLanguage),
+        preferenceCategory: 'order_updates',
+        entityType: 'order',
+        entityId: params.orderId,
+        dedupeKey: `order.delivery_overdue:${params.orderId}:${params.step}:${recipient.persona}:${userId}`,
+        channels: {
+          push: {
+            title: copy.title,
+            body: copy.body,
+            interruptible: false,
+            data: {
+              type: 'order_status',
+              url: links.path,
+              orderId: params.orderId,
+              orderNumber: params.orderNumber,
+              event: 'delivery_overdue',
+              stage: params.stage,
+              persona: recipient.persona,
+            },
+          },
+        },
+      });
+    }
+    if (!requests.length) return 0;
+    const results = await this.orchestrator.notifyMany(requests);
+    return results.filter((result) =>
+      result.attempts.some(
+        (attempt) => attempt.status === 'sent' || attempt.status === 'delivered'
+      )
+    ).length;
   }
 
   /** After merchant taps No on a client ready nudge. */
