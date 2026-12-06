@@ -2738,7 +2738,7 @@
         "statusFailed": "Échoué",
         "statusLive": "En ligne",
         "statusHidden": "Masqué",
-        "statusProcessing": "Traitement",
+        "statusProcessing": "En cours",
         "statusPendingReview": "En attente de revue",
         "sourceAi": "Pub IA",
         "sourceUpload": "Import",
@@ -2749,7 +2749,12 @@
         "hideConfirm": "Masquer",
         "hidden": "Reel masqué des Reels",
         "shown": "Reel de nouveau visible dans Reels",
-        "activeError": "Impossible de mettre à jour la visibilité"
+        "activeError": "Impossible de mettre à jour la visibilité",
+        "tryAgain": "Réessayer",
+        "tryAgainQueued": "Nouvelle tentative…",
+        "generateFailed": "Nous n’avons pas pu créer cette vidéo. Veuillez réessayer.",
+        "generateFailedPhoto": "Nous n’avons pas pu créer cette vidéo à partir de cette photo. Essayez une autre photo du produit.",
+        "retriesExhausted": "Nous n’avons pas pu créer cette vidéo, et elle ne peut plus être relancée. Vous pouvez en créer une nouvelle."
       },
       "itemDetail": {
         "title": "Reels du produit",
