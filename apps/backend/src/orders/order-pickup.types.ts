@@ -39,7 +39,11 @@ export type OrderEventType =
   | 'agent_hold_stranded'
   | 'agent_hold_stranded_released'
   /** #627 C7: one row per admin cancel; per-step done markers + a CAS-claimed lease. */
-  | 'admin_cancel_progress';
+  | 'admin_cancel_progress'
+  /** In-delivery order past window + grace (orders.delivery_overdue_at set). */
+  | 'delivery_overdue_marked'
+  | 'delivery_overdue_notice_sent'
+  | 'delivery_overdue_escalated';
 
 export type OrderEventActorType =
   | 'client'
