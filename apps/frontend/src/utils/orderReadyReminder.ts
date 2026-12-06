@@ -70,11 +70,21 @@ export function formatReminderItemLabel(
   return extra > 0 ? `${name} +${extra}` : name;
 }
 
+/**
+ * French typographic clock: "8 h 30", "14 h 30", or "8 h" on the hour.
+ * Non-breaking spaces around "h", same convention as clockLabel in businessHomeOrders.
+ */
+function formatFrenchClock(hour: number, minute: number): string {
+  const h = String(hour);
+  return minute === 0 ? `${h}\u00a0h` : `${h}\u00a0h\u00a0${String(minute).padStart(2, '0')}`;
+}
+
 function clock(hour: number, minute: number, language: string): string {
-  const date = new Date(2000, 0, 1, hour, minute);
-  const locale = language.toLowerCase().startsWith('fr') ? 'fr-FR' : 'en-US';
-  return date
-    .toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
+  if (language.toLowerCase().startsWith('fr')) {
+    return formatFrenchClock(hour, minute);
+  }
+  return new Date(2000, 0, 1, hour, minute)
+    .toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
     .replace(/\u202f/g, ' ');
 }
 

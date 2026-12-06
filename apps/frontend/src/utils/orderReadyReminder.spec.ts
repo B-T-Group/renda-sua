@@ -45,13 +45,21 @@ describe('formatReminderItemLabel', () => {
 describe('formatReminderPickupTime', () => {
   it('prefers the order slot start (the business wall clock)', () => {
     expect(formatReminderPickupTime('14:30:00', null, 'en')).toMatch(/2:30\s?PM/i);
-    expect(formatReminderPickupTime('14:30:00', null, 'fr')).toMatch(/14[ h:]+30/);
+    expect(formatReminderPickupTime('08:30:00', null, 'en')).toMatch(/8:30\s?AM/i);
   });
+
+  it('formats French as 8 h 30, 14 h 30, and 8 h on the hour (NBSP around h)', () => {
+    expect(formatReminderPickupTime('08:30:00', null, 'fr')).toBe('8\u00a0h\u00a030');
+    expect(formatReminderPickupTime('14:30:00', null, 'fr')).toBe('14\u00a0h\u00a030');
+    expect(formatReminderPickupTime('08:00:00', null, 'fr')).toBe('8\u00a0h');
+  });
+
   it('falls back to the push instant', () => {
     expect(
       formatReminderPickupTime(null, '2026-12-08T17:30:00.000Z', 'en')
     ).toMatch(/\d{1,2}:30/);
   });
+
   it('returns null without a usable time', () => {
     expect(formatReminderPickupTime(null, null, 'en')).toBeNull();
     expect(formatReminderPickupTime('soon', 'later', 'en')).toBeNull();
