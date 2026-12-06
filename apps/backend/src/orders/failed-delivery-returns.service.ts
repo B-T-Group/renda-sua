@@ -544,6 +544,8 @@ export class FailedDeliveryReturnsService {
           where: {
             reference_id: { _eq: $orderId }
             transaction_type: { _eq: deposit }
+            memo: { _like: "Merchant earnings for order %" }
+          }
         ) { account_id amount }
       }`,
       { orderId: order.id }
