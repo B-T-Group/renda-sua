@@ -32,7 +32,7 @@
       "return": "Retour"
     },
     "rent": {
-      "cta": "Commencer à louer",
+      "cta": "Commencer",
       "list": {
         "title": "Louez ce que vous possédez",
         "body": "Publiez un article avec vos photos et votre prix. Les locataires le trouvent dans l’app."
@@ -47,7 +47,7 @@
       }
     },
     "agent": {
-      "cta": "Commencer à gagner",
+      "cta": "Commencer l’aventure",
       "deliver": {
         "title": "Gagnez à chaque livraison",
         "body": "Choisissez les commandes près de vous, livrez-les et gardez l’essentiel des frais de livraison."
@@ -62,7 +62,7 @@
       }
     },
     "business": {
-      "cta": "Créer ma boutique",
+      "cta": "Commencer",
       "channels": {
         "title": "Vendez. Louez. Exportez.",
         "body": "Vos produits, vos locations et vos exportations, dans une seule app. Commissions à partir de 7\u00a0%, selon votre région."

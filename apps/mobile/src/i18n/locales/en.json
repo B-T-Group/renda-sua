@@ -32,7 +32,7 @@
       "return": "Return"
     },
     "rent": {
-      "cta": "Start renting out",
+      "cta": "Start now",
       "list": {
         "title": "Rent out what you own",
         "body": "List an item with photos and your price. Renters find it in the app."
@@ -47,7 +47,7 @@
       }
     },
     "agent": {
-      "cta": "Start earning",
+      "cta": "Begin your journey",
       "deliver": {
         "title": "Earn on every delivery",
         "body": "Pick the orders near you, deliver them and keep most of the delivery fee."
@@ -62,7 +62,7 @@
       }
     },
     "business": {
-      "cta": "Set up my store",
+      "cta": "Start now",
       "channels": {
         "title": "Sell. Rent. Export.",
         "body": "Your products, your rentals and your exports, all in one app. Commissions as low as 7%, depending on your region."
