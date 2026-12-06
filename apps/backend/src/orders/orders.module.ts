@@ -29,6 +29,7 @@ import { StripeAuthReconcilerService } from '../stripe-payments/stripe-auth-reco
 import { CancellationPolicyService } from './cancellation-policy.service';
 import { CheckoutPreflightService } from './checkout-preflight.service';
 import { FailedDeliveriesController } from './failed-deliveries.controller';
+import { AdminFailedDeliveriesController } from './admin-failed-deliveries.controller';
 import { FailedDeliveriesService } from './failed-deliveries.service';
 import { FailedPickupsController } from './failed-pickups.controller';
 import { FailedPickupsService } from './failed-pickups.service';
@@ -143,6 +144,7 @@ import { DeliveryConfirmNotifier } from '../client-confirm-delivery/delivery-con
     AdminOrdersController,
     AdminDeliveryDisputesController,
     FailedDeliveriesController,
+    AdminFailedDeliveriesController,
     FailedPickupsController,
     OrderNotificationsInternalController,
     OrderAcceptanceInternalController,

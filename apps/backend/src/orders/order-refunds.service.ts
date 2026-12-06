@@ -329,6 +329,9 @@ export class OrderRefundsService {
         HttpStatus.BAD_REQUEST
       );
     }
+    if (order.current_status === 'failed') {
+      await this.assertNoFailedDeliveryResolution(order.id);
+    }
     const user = await this.hasuraUserService.getUser();
     const itemAmt = dto.amount ?? Number(order.subtotal);
     const destination = this.destinationRouter.resolve(
@@ -371,6 +374,30 @@ export class OrderRefundsService {
       );
     }
     return { success: payResult.success, payment: payResult, refundRequestId: reqRow.id };
+  }
+
+  /**
+   * A failed delivery resolution (claimed or completed) already refunds the client
+   * and claws back the seller; a force refund on top would refund twice.
+   */
+  private async assertNoFailedDeliveryResolution(orderId: string): Promise<void> {
+    const res = await this.hasuraSystemService.executeQuery<{
+      failed_deliveries: Array<{ id: string; status: string }>;
+    }>(
+      `query ForceRefundFailedDeliveryGuard($orderId: uuid!) {
+        failed_deliveries(
+          where: { order_id: { _eq: $orderId }, resolution_type: { _is_null: false } }
+          limit: 1
+        ) { id status }
+      }`,
+      { orderId }
+    );
+    if ((res?.failed_deliveries?.length ?? 0) > 0) {
+      throw new HttpException(
+        'This failed delivery was already resolved (or is being resolved) with its own refund',
+        HttpStatus.CONFLICT
+      );
+    }
   }
 
   async listAllRefundRequestsForAdmin(status?: string) {
