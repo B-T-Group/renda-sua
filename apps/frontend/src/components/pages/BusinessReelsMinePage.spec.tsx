@@ -126,5 +126,15 @@ describe('BusinessReelsMinePage failed AI reel', () => {
     expect(
       screen.getByRole('button', { name: 'Supprimer' })
     ).toBeInTheDocument();
+    expect(screen.getByText('Échoué')).toBeInTheDocument();
+    expect(screen.queryByText('Échoués')).not.toBeInTheDocument();
+  });
+
+  it('shows a neutral placeholder when the reel has no thumbnail', async () => {
+    renderPage('en');
+    expect(
+      await screen.findByTestId('reel-thumb-placeholder')
+    ).toBeInTheDocument();
+    expect(document.querySelector('img')).toBeNull();
   });
 });

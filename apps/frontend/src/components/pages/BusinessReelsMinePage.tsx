@@ -66,6 +66,16 @@ const STATUS_FALLBACK: Record<
   inactive: 'Inactive',
 };
 
+const STATUS_I18N_KEY: Record<
+  'live' | 'pending' | 'failed' | 'inactive',
+  'statusLive' | 'statusPending' | 'statusFailed' | 'statusInactive'
+> = {
+  live: 'statusLive',
+  pending: 'statusPending',
+  failed: 'statusFailed',
+  inactive: 'statusInactive',
+};
+
 function reelStatus(
   reel: MerchantReel
 ): 'live' | 'pending' | 'failed' | 'inactive' {
@@ -261,19 +271,33 @@ const BusinessReelsMinePage: React.FC = () => {
                 data-testid={`reel-card-${reel.id}`}
               >
                 <Stack direction="row" spacing={1.5} alignItems="center">
-                  <Box
-                    component="img"
-                    src={reel.thumbnail_url || '/icons/reels-tab-brand.png'}
-                    alt=""
-                    sx={{
-                      width: 64,
-                      height: 96,
-                      borderRadius: 1,
-                      objectFit: 'cover',
-                      bgcolor: 'action.hover',
-                      flexShrink: 0,
-                    }}
-                  />
+                  {reel.thumbnail_url ? (
+                    <Box
+                      component="img"
+                      src={reel.thumbnail_url}
+                      alt=""
+                      sx={{
+                        width: 64,
+                        height: 96,
+                        borderRadius: 1,
+                        objectFit: 'cover',
+                        bgcolor: 'divider',
+                        flexShrink: 0,
+                      }}
+                    />
+                  ) : (
+                    <Box
+                      aria-hidden
+                      data-testid="reel-thumb-placeholder"
+                      sx={{
+                        width: 64,
+                        height: 96,
+                        borderRadius: 1,
+                        bgcolor: 'divider',
+                        flexShrink: 0,
+                      }}
+                    />
+                  )}
                   <Box sx={{ minWidth: 0, flex: 1 }}>
                     <Typography variant="subtitle2" fontWeight={700} noWrap>
                       {label}
@@ -287,7 +311,7 @@ const BusinessReelsMinePage: React.FC = () => {
                       <Chip
                         size="small"
                         label={t(
-                          `business.dashboard.reelsMine.${status}`,
+                          `business.dashboard.reelsMine.${STATUS_I18N_KEY[status]}`,
                           STATUS_FALLBACK[status]
                         )}
                         color={failed ? 'error' : 'default'}
