@@ -187,6 +187,7 @@ function harness(
     updateReservedQuantities,
     sendFailedDeliveryReturnPush,
     notifyOpsFailedDeliveryFollowup,
+    executeQuery,
     executeMutation,
     handoverCalls,
   };
@@ -586,6 +587,19 @@ describe('FailedDeliveryReturnsService', () => {
       });
       await h.service.recoverEarnings(order, 'item_fault', 44);
       expect(h.ledger.size).toBe(2);
+    });
+
+    it('reads only the seller earnings rows, with a well-formed query', async () => {
+      const h = harness();
+      const order = { id: 'o1', order_number: 'ORD-1', currency: 'CAD' };
+      await h.service.recoverEarnings(order, 'item_fault', 44);
+      const q = h.executeQuery.mock.calls
+        .map((c: unknown[]) => String(c[0]))
+        .find((text: string) =>
+          text.includes('FailedDeliveryMerchantEarnings')
+        );
+      expect(q).toContain('memo: { _like: "Merchant earnings for order %" }');
+      expect(q?.split('{').length).toBe(q?.split('}').length);
     });
 
     it('reports the shortfall when the seller already cashed out', async () => {
