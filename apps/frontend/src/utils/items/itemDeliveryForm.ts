@@ -146,8 +146,10 @@ export function buildDeliveryPayload(values: DeliveryValues, ctx: DeliveryContex
     payload['shipping_price'] = money(values.shippingPrice);
     payload['shipping_currency'] = ctx.currency;
   }
-  // Pay at delivery is a mobile-money option; Stripe countries keep whatever is stored.
-  if (!ctx.isStripeRail) payload['pay_on_delivery_enabled'] = values.payAtDelivery;
+  // Stripe cannot collect at the door; always clear a leftover MoMo flag.
+  payload['pay_on_delivery_enabled'] = ctx.isStripeRail
+    ? false
+    : values.payAtDelivery;
   if (ctx.isStripeRail && values.taxCodeId) payload['stripe_tax_code_id'] = values.taxCodeId;
   return payload;
 }
