@@ -182,6 +182,11 @@ import {
   buildOrderRiskSuperuserPushMessage,
   orderRiskLabel,
 } from './order-risk-push.messages';
+import { buildFailedDeliveryReturnPush } from './failed-delivery-return-push.messages';
+import type {
+  FailedDeliveryReturnPersona,
+  FailedDeliveryReturnStage,
+} from './failed-delivery-return-push.messages';
 import {
   buildFailedDeliveryFollowupEmail,
   buildFailedDeliveryFollowupPush,
@@ -7243,6 +7248,66 @@ export class NotificationsService {
       );
       return 0;
     }
+  }
+
+  /**
+   * Push for the failed-delivery return: the agent is asked to bring the item back, and
+   * the seller is asked to accept or dispute it once handed over. Orchestrator push
+   * only; one per (order, stage, user).
+   */
+  async sendFailedDeliveryReturnPush(params: {
+    orderId: string;
+    orderNumber: string;
+    persona: FailedDeliveryReturnPersona;
+    stage: FailedDeliveryReturnStage;
+    recipient: { userId?: string | null; preferredLanguage?: string | null };
+    earningsAtStake?: boolean;
+  }): Promise<boolean> {
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return false;
+    const userId = params.recipient.userId?.trim();
+    if (!userId) return false;
+    const links = this.deepLinkService.order(params.orderId);
+    const copy = buildFailedDeliveryReturnPush({
+      persona: params.persona,
+      stage: params.stage,
+      orderNumber: params.orderNumber,
+      earningsAtStake: params.earningsAtStake,
+      preferredLanguage: params.recipient.preferredLanguage,
+    });
+    const type =
+      params.stage === 'requested' ? 'order.return.requested' : 'order.return.handed_over';
+    const results = await this.orchestrator.notifyMany([
+      {
+        type,
+        category: 'actionable',
+        recipientUserId: userId,
+        locale: normalizeLanguage(params.recipient.preferredLanguage),
+        preferenceCategory: 'order_updates',
+        entityType: 'order',
+        entityId: params.orderId,
+        dedupeKey: `${type}:${params.orderId}:${userId}`,
+        channels: {
+          push: {
+            title: copy.title,
+            body: copy.body,
+            interruptible: false,
+            data: {
+              type: 'order_status',
+              url: links.path,
+              orderId: params.orderId,
+              orderNumber: params.orderNumber,
+              event: params.stage === 'requested' ? 'return_requested' : 'return_handed_over',
+              persona: params.persona,
+            },
+          },
+        },
+      } as NotifyRequest,
+    ]);
+    return results.some((result) =>
+      result.attempts.some(
+        (attempt) => attempt.status === 'sent' || attempt.status === 'delivered'
+      )
+    );
   }
 
   async notifyWhatsAppInboxInbound(params: {

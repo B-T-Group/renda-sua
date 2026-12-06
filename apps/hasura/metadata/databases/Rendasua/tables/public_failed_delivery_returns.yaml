@@ -1,0 +1,10 @@
+table:
+  name: failed_delivery_returns
+  schema: public
+object_relationships:
+  - name: failed_delivery
+    using:
+      foreign_key_constraint_on: failed_delivery_id
+  - name: order
+    using:
+      foreign_key_constraint_on: order_id

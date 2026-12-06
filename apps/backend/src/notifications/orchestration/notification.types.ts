@@ -45,6 +45,8 @@ export type NotificationType =
   | 'order.delivery_confirm.reminder'
   | 'order.delivery_confirm.auto_completed'
   | 'admin.failed_delivery_followup'
+  | 'order.return.requested'
+  | 'order.return.handed_over'
   | 'rental.request'
   | 'rental.request.accepted'
   | 'rental.request.rejected'

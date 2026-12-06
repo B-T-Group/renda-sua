@@ -31,6 +31,9 @@ import { CheckoutPreflightService } from './checkout-preflight.service';
 import { FailedDeliveriesController } from './failed-deliveries.controller';
 import { AdminFailedDeliveriesController } from './admin-failed-deliveries.controller';
 import { FailedDeliveriesService } from './failed-deliveries.service';
+import { FailedDeliveryReturnsController } from './failed-delivery-returns.controller';
+import { FailedDeliveryReturnsService } from './failed-delivery-returns.service';
+import { FailedDeliveryReturnsCronService } from './failed-delivery-returns-cron.service';
 import { FailedPickupsController } from './failed-pickups.controller';
 import { FailedPickupsService } from './failed-pickups.service';
 import { BusinessAvailabilityController } from './business-availability.controller';
@@ -145,6 +148,7 @@ import { DeliveryConfirmNotifier } from '../client-confirm-delivery/delivery-con
     AdminDeliveryDisputesController,
     FailedDeliveriesController,
     AdminFailedDeliveriesController,
+    FailedDeliveryReturnsController,
     FailedPickupsController,
     OrderNotificationsInternalController,
     OrderAcceptanceInternalController,
@@ -172,6 +176,8 @@ import { DeliveryConfirmNotifier } from '../client-confirm-delivery/delivery-con
     { provide: DEDICATED_ORDER_CLAIMER, useExisting: OrdersService },
     WaitAndExecuteScheduleService,
     FailedDeliveriesService,
+    FailedDeliveryReturnsService,
+    FailedDeliveryReturnsCronService,
     FailedPickupsService,
     OrderPaymentCallbackHandler,
     CheckoutPreflightService,
