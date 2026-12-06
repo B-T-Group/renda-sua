@@ -17,6 +17,7 @@ import type {
   VideoJobStatus,
   VideoProviderMetadata,
 } from '../video-generation.types';
+import { classifyFailureMessage } from '../../reel-ai-failure-category.util';
 
 @Injectable()
 export class GoogleVideoGenerationProvider implements VideoGenerationProvider {
@@ -99,47 +100,14 @@ export class GoogleVideoGenerationProvider implements VideoGenerationProvider {
   private classifyOperationFailure(
     message: string
   ): VideoJobStatus['failureCategory'] {
-    const lower = message.toLowerCase();
+    const classified = classifyFailureMessage(message);
     if (
-      lower.includes('quota') ||
-      lower.includes('resource_exhausted') ||
-      lower.includes('resource exhausted')
-    ) {
-      return 'QUOTA_EXCEEDED';
-    }
-    if (
-      lower.includes('rate') ||
-      lower.includes('too many') ||
-      lower.includes('throttl')
-    ) {
-      return 'RATE_LIMITED';
-    }
-    if (
-      lower.includes('unavailable') ||
-      lower.includes('temporarily') ||
-      lower.includes('deadline') ||
-      lower.includes('internal')
+      classified === 'UNKNOWN_PROVIDER_ERROR' &&
+      /not found|not supported for predict/i.test(message)
     ) {
       return 'PROVIDER_UNAVAILABLE';
     }
-    if (lower.includes('timeout') || lower.includes('timed out')) {
-      return 'TIMEOUT';
-    }
-    if (
-      lower.includes('not found') ||
-      lower.includes('not supported for predict')
-    ) {
-      return 'PROVIDER_UNAVAILABLE';
-    }
-    if (
-      lower.includes('invalid') ||
-      lower.includes('safety') ||
-      lower.includes('blocked') ||
-      lower.includes('policy')
-    ) {
-      return 'INVALID_REQUEST';
-    }
-    return 'UNKNOWN_PROVIDER_ERROR';
+    return classified;
   }
 
   private resolveModel(tier: VideoGenerationTier): string {

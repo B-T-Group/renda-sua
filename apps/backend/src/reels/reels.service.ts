@@ -24,6 +24,7 @@ import {
   isReelStuckInProgress,
   REEL_RETRYABLE_STUCK_STATUSES,
 } from './reel-stuck.util';
+import { toMerchantReelView, toMerchantReelViews } from './merchant-reel.util';
 
 interface MerchantBusiness {
   id: string;
@@ -37,7 +38,13 @@ export interface ReelRow {
   moderation_status: string;
   processing_status?: string;
   processing_error?: string | null;
+  processing_error_category?: string | null;
+  generation_retry_count?: number;
+  can_retry_generation?: boolean;
   generation_source?: string | null;
+  prompt_preset?: string | null;
+  generation_prompt?: string | null;
+  market_country?: string | null;
   video_url?: string | null;
   thumbnail_url?: string | null;
   caption?: string | null;
@@ -75,7 +82,8 @@ export class ReelsService {
       `query($where:reels_bool_exp!){
         reels(where:$where,order_by:{created_at:desc}){
           id business_id subject_type subject_id caption generation_source
-          moderation_status processing_status processing_error is_active
+          moderation_status processing_status processing_error_category
+          generation_retry_count is_active
           source_s3_key video_url thumbnail_url published_at created_at updated_at
           view_count like_count
         }
@@ -98,7 +106,8 @@ export class ReelsService {
       `mutation($id:uuid!,$isActive:Boolean!,$now:timestamptz!){
         update_reels_by_pk(pk_columns:{id:$id},_set:{is_active:$isActive,updated_at:$now}){
           id business_id subject_type subject_id caption generation_source
-          moderation_status processing_status processing_error is_active
+          moderation_status processing_status processing_error_category
+          generation_retry_count is_active
           video_url thumbnail_url published_at created_at updated_at
         }
       }`,
@@ -108,7 +117,8 @@ export class ReelsService {
         now: new Date().toISOString(),
       }
     );
-    if (!result.update_reels_by_pk) throw new NotFoundException('Reel not found');
+    if (!result.update_reels_by_pk)
+      throw new NotFoundException('Reel not found');
     const titles = await this.attachSubjectTitles([result.update_reels_by_pk]);
     return titles[0];
   }
@@ -116,7 +126,11 @@ export class ReelsService {
   async create(userId: string, dto: CreateReelDto): Promise<ReelRow> {
     const business = await this.requireAllowedBusiness(userId);
     await this.assertDailyQuota(userId, business.id);
-    await this.assertSubjectOwnership(business.id, dto.subjectType, dto.subjectId);
+    await this.assertSubjectOwnership(
+      business.id,
+      dto.subjectType,
+      dto.subjectId
+    );
     const result = await this.hasura.executeMutation<{
       insert_reels_one: ReelRow | null;
     }>(
@@ -131,22 +145,36 @@ export class ReelsService {
         },
       }
     );
-    if (!result.insert_reels_one) throw new BadRequestException('Failed to create reel');
+    if (!result.insert_reels_one)
+      throw new BadRequestException('Failed to create reel');
     return result.insert_reels_one;
   }
 
-  async update(userId: string, reelId: string, dto: UpdateReelDto): Promise<ReelRow> {
+  async update(
+    userId: string,
+    reelId: string,
+    dto: UpdateReelDto
+  ): Promise<ReelRow> {
     const reel = await this.requireOwnedReel(userId, reelId);
     if (!['draft', 'rejected'].includes(reel.moderation_status)) {
-      throw new BadRequestException('Only draft or rejected reels can be edited');
+      throw new BadRequestException(
+        'Only draft or rejected reels can be edited'
+      );
     }
     const result = await this.hasura.executeMutation<{
       update_reels_by_pk: ReelRow | null;
     }>(
       `mutation($id:uuid!,$changes:reels_set_input!){update_reels_by_pk(pk_columns:{id:$id},_set:$changes){id business_id moderation_status}}`,
-      { id: reelId, changes: { caption: dto.caption?.trim() || null, updated_at: new Date() } }
+      {
+        id: reelId,
+        changes: {
+          caption: dto.caption?.trim() || null,
+          updated_at: new Date(),
+        },
+      }
     );
-    if (!result.update_reels_by_pk) throw new NotFoundException('Reel not found');
+    if (!result.update_reels_by_pk)
+      throw new NotFoundException('Reel not found');
     return result.update_reels_by_pk;
   }
 
@@ -170,7 +198,10 @@ export class ReelsService {
   }
 
   private async refundCancelledAiGeneration(reel: ReelRow): Promise<void> {
-    if (reel.generation_source !== 'ai' || reel.processing_status !== 'generating') {
+    if (
+      reel.generation_source !== 'ai' ||
+      reel.processing_status !== 'generating'
+    ) {
       return;
     }
     const reserved = await this.claimRunningGenerationTokens(reel.id);
@@ -210,7 +241,9 @@ export class ReelsService {
     return result.reel_ai_generations?.[0] ?? null;
   }
 
-  private async markGenerationCancelled(generationId: string): Promise<boolean> {
+  private async markGenerationCancelled(
+    generationId: string
+  ): Promise<boolean> {
     const result = await this.hasura.executeMutation<{
       update_reel_ai_generations: { affected_rows: number };
     }>(
@@ -268,12 +301,20 @@ export class ReelsService {
     });
   }
 
-  async createUpload(userId: string, reelId: string, fileName: string, contentType: string) {
+  async createUpload(
+    userId: string,
+    reelId: string,
+    fileName: string,
+    contentType: string
+  ) {
     const reel = await this.requireOwnedReel(userId, reelId);
     const bucketName = this.config.get('reels')?.bucketName;
-    if (!bucketName) throw new BadRequestException('Reels bucket is not configured');
+    if (!bucketName)
+      throw new BadRequestException('Reels bucket is not configured');
     const extension = fileName.split('.').pop()?.toLowerCase() || 'mp4';
-    const key = `source/${reel.business_id}/${reel.id}/${Date.now()}.${extension}`;
+    const key = `source/${reel.business_id}/${
+      reel.id
+    }/${Date.now()}.${extension}`;
     const signed = await this.aws.generatePresignedUploadUrl({
       bucketName,
       key,
@@ -314,13 +355,19 @@ export class ReelsService {
     await this.hasura.executeMutation(
       `mutation($id:uuid!,$now:timestamptz!){
         update_reels_by_pk(pk_columns:{id:$id},_set:{
-          processing_status:queued,processing_error:null,updated_at:$now
+          processing_status:queued,processing_error:null,
+          processing_error_category:null,updated_at:$now
         }){id}
       }`,
       { id: reelId, now }
     );
     await this.mediaQueue.enqueue(reelId, reel.source_s3_key!, sourceKind);
-    return { ...reel, processing_status: 'queued', processing_error: null };
+    return toMerchantReelView({
+      ...reel,
+      processing_status: 'queued',
+      processing_error: null,
+      processing_error_category: null,
+    });
   }
 
   async moderationQueue(limit = 50): Promise<ReelRow[]> {
@@ -331,10 +378,16 @@ export class ReelsService {
     return result.reels;
   }
 
-  async moderate(reelId: string, userId: string, dto: ModerateReelDto): Promise<void> {
+  async moderate(
+    reelId: string,
+    userId: string,
+    dto: ModerateReelDto
+  ): Promise<void> {
     const approved = dto.status === 'approved';
     await this.hasura.executeMutation(
-      `mutation($id:uuid!,$status:reel_moderation_status!,$userId:uuid!,$reason:String,$now:timestamptz!){update_reels_by_pk(pk_columns:{id:$id},_set:{moderation_status:$status,moderated_by_user_id:$userId,moderation_reason:$reason,moderated_at:$now,published_at:${approved ? '$now' : 'null'},updated_at:$now}){id}}`,
+      `mutation($id:uuid!,$status:reel_moderation_status!,$userId:uuid!,$reason:String,$now:timestamptz!){update_reels_by_pk(pk_columns:{id:$id},_set:{moderation_status:$status,moderated_by_user_id:$userId,moderation_reason:$reason,moderated_at:$now,published_at:${
+        approved ? '$now' : 'null'
+      },updated_at:$now}){id}}`,
       {
         id: reelId,
         status: dto.status,
@@ -350,7 +403,9 @@ export class ReelsService {
   }
 
   private async requireBusiness(userId: string): Promise<MerchantBusiness> {
-    const result = await this.hasura.executeQuery<{ businesses: MerchantBusiness[] }>(
+    const result = await this.hasura.executeQuery<{
+      businesses: MerchantBusiness[];
+    }>(
       `query($userId:uuid!){businesses(where:{user_id:{_eq:$userId}},limit:1){id reels_enabled_allowlist}}`,
       { userId }
     );
@@ -359,7 +414,9 @@ export class ReelsService {
     return business;
   }
 
-  private async requireAllowedBusiness(userId: string): Promise<MerchantBusiness> {
+  private async requireAllowedBusiness(
+    userId: string
+  ): Promise<MerchantBusiness> {
     const business = await this.requireBusiness(userId);
     if (!business.reels_enabled_allowlist) {
       throw new ForbiddenException('Merchant is not allowlisted for reels');
@@ -367,9 +424,14 @@ export class ReelsService {
     return business;
   }
 
-  private async requireOwnedReel(userId: string, reelId: string): Promise<ReelRow> {
+  private async requireOwnedReel(
+    userId: string,
+    reelId: string
+  ): Promise<ReelRow> {
     const business = await this.requireBusiness(userId);
-    const result = await this.hasura.executeQuery<{ reels_by_pk: ReelRow | null }>(
+    const result = await this.hasura.executeQuery<{
+      reels_by_pk: ReelRow | null;
+    }>(
       `query($id:uuid!){
         reels_by_pk(id:$id){
           id business_id source_s3_key moderation_status processing_status
@@ -413,12 +475,14 @@ export class ReelsService {
   private async attachSubjectTitles(reels: ReelRow[]): Promise<ReelRow[]> {
     if (!reels.length) return reels;
     const titleByKey = await this.loadSubjectTitles(reels);
-    return reels.map((reel) => ({
-      ...reel,
-      is_active: reel.is_active !== false,
-      subject_title:
-        titleByKey.get(`${reel.subject_type}:${reel.subject_id}`) ?? null,
-    }));
+    return toMerchantReelViews(
+      reels.map((reel) => ({
+        ...reel,
+        is_active: reel.is_active !== false,
+        subject_title:
+          titleByKey.get(`${reel.subject_type}:${reel.subject_id}`) ?? null,
+      }))
+    );
   }
 
   private async loadSubjectTitles(
@@ -493,7 +557,10 @@ export class ReelsService {
     >(`query($id:uuid!){subject:${table}_by_pk(id:$id){id business_id}}`, {
       id: subjectId,
     });
-    const subject = result.subject as { id: string; business_id?: string } | null;
+    const subject = result.subject as {
+      id: string;
+      business_id?: string;
+    } | null;
     if (!subject || subject.business_id !== businessId) {
       throw new ForbiddenException('Subject does not belong to this business');
     }
