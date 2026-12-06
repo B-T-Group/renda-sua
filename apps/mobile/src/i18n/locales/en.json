@@ -2783,7 +2783,12 @@
         "hideConfirm": "Hide",
         "hidden": "Reel hidden from Reels",
         "shown": "Reel is visible in Reels again",
-        "activeError": "Could not update reel visibility"
+        "activeError": "Could not update reel visibility",
+        "tryAgain": "Try again",
+        "tryAgainQueued": "Trying again…",
+        "generateFailed": "We couldn’t create this reel. Please try again.",
+        "generateFailedPhoto": "We couldn’t create this reel from this photo. Try a different product photo.",
+        "retriesExhausted": "We couldn’t create this reel, and it can’t be retried again. You can create a new one."
       },
       "itemDetail": {
         "title": "Product reels",
