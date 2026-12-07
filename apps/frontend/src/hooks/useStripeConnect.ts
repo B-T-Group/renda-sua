@@ -17,12 +17,38 @@ export function useStripeConnect(enabled = true) {
   // Guests never have a Connect account — skip /stripe-connect/status.
   const shouldFetch = enabled && isAuthenticated && isSessionReady;
   const [status, setStatus] = useState<StripeConnectStatus | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(!!shouldFetch);
+  const [settled, setSettled] = useState(!enabled);
   const [error, setError] = useState<string | null>(null);
+
+  // Same-render reset when enablement changes, so callers never see a stale
+  // "settled" default (isStripeRail is false until the first status arrives).
+  const [prevEnabled, setPrevEnabled] = useState(enabled);
+  const [prevShouldFetch, setPrevShouldFetch] = useState(shouldFetch);
+  if (enabled !== prevEnabled || shouldFetch !== prevShouldFetch) {
+    setPrevEnabled(enabled);
+    setPrevShouldFetch(shouldFetch);
+    if (!enabled) {
+      setLoading(false);
+      setSettled(true);
+    } else if (shouldFetch) {
+      setLoading(true);
+      setSettled(false);
+    } else if (!isSessionReady) {
+      setLoading(false);
+      setSettled(false);
+    } else {
+      setLoading(false);
+      setSettled(true);
+    }
+  }
 
   const fetchStatus = useCallback(async (): Promise<void> => {
     if (!shouldFetch) {
       setLoading(false);
+      if (!enabled || (isSessionReady && !isAuthenticated)) {
+        setSettled(true);
+      }
       return;
     }
     setLoading(true);
@@ -34,8 +60,9 @@ export function useStripeConnect(enabled = true) {
       setError(err.response?.data?.message || err.message);
     } finally {
       setLoading(false);
+      setSettled(true);
     }
-  }, [apiClient, shouldFetch]);
+  }, [apiClient, shouldFetch, enabled, isSessionReady, isAuthenticated]);
 
   const startOnboarding = useCallback(async (): Promise<void> => {
     setLoading(true);
@@ -73,5 +100,5 @@ export function useStripeConnect(enabled = true) {
     void fetchStatus();
   }, [fetchStatus]);
 
-  return { status, loading, error, fetchStatus, startOnboarding, openDashboard };
+  return { status, loading, settled, error, fetchStatus, startOnboarding, openDashboard };
 }
