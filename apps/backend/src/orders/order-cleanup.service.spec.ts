@@ -630,7 +630,8 @@ describe('OrderCleanupService', () => {
 
     function mockQueries(
       inFlight: Array<Record<string, unknown>>,
-      orders = [assignedOrder]
+      orders = [assignedOrder],
+      paymentStatus = 'authorized'
     ) {
       let inFlightCall = 0;
       hasura.executeQuery.mockImplementation((query: string) => {
@@ -639,10 +640,15 @@ describe('OrderCleanupService', () => {
         if (q.includes('AgentPickupInFlight')) {
           const row = inFlight[Math.min(inFlightCall, inFlight.length - 1)];
           inFlightCall += 1;
-          return Promise.resolve({ orders_by_pk: row });
+          return Promise.resolve({
+            orders_by_pk: row,
+            stripe_payment_transactions: row.capture_method
+              ? [{ capture_method: row.capture_method }]
+              : [],
+          });
         }
         return Promise.resolve({
-          orders_by_pk: { payment_status: 'authorized', payment_source: 'credit_card' },
+          orders_by_pk: { payment_status: paymentStatus, payment_source: 'credit_card' },
         });
       });
     }
@@ -699,8 +705,14 @@ describe('OrderCleanupService', () => {
       ).toBe(false);
     });
 
-    it('skips an order whose card was already captured by an in-flight pickup', async () => {
-      mockQueries([{ ...notStarted, payment_captured_at: '2026-08-03T12:59:00.000Z' }]);
+    it('skips an order whose manual-capture card was taken during pickup', async () => {
+      mockQueries([
+        {
+          ...notStarted,
+          payment_captured_at: '2026-08-03T12:59:00.000Z',
+          capture_method: 'manual',
+        },
+      ]);
       jest.useFakeTimers().setSystemTime(new Date('2026-08-03T13:00:00.000Z'));
       const n = await service.cancelMissedAgentPickupOrders(24, 100);
       jest.useRealTimers();
@@ -712,6 +724,34 @@ describe('OrderCleanupService', () => {
         )
       ).toBe(false);
       expect(stripeCapture.cancelOrderPaymentIntent).not.toHaveBeenCalled();
+    });
+
+    it('refunds an automatic-capture card charged at checkout when the agent never picks up', async () => {
+      mockQueries(
+        [
+          {
+            ...notStarted,
+            payment_captured_at: '2026-08-01T10:00:00.000Z',
+            capture_method: 'automatic',
+          },
+        ],
+        [{ ...assignedOrder, payment_status: 'paid' }],
+        'paid'
+      );
+      jest.useFakeTimers().setSystemTime(new Date('2026-08-03T13:00:00.000Z'));
+      const n = await service.cancelMissedAgentPickupOrders(24, 100);
+      jest.useRealTimers();
+
+      expect(n).toBe(1);
+      expect(stripeRefund.initiateOrderRefund).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderId: 'o1',
+          orderNumber: 'D1',
+          cancellationFee: 0,
+          cancelledBy: 'system',
+        })
+      );
+      expect(orderQueue.sendOrderCancelledMessage).toHaveBeenCalled();
     });
 
     it('reverts the claim when item settlement starts between the pre-check and the claim', async () => {
