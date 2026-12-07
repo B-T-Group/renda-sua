@@ -133,7 +133,7 @@ export function PlaceOrderPaymentBlock({
                   disabled={linkingBusy}
                   onPress={onLinkProfilePress}
                 >
-                  {t('mobilePaymentPhone.useProfilePhone', 'Use {{phone}} for Mobile Money', {
+                  {t('mobilePaymentPhone.useProfilePhone', 'Use {{phone}}', {
                     phone: profilePhone,
                   })}
                 </Button>

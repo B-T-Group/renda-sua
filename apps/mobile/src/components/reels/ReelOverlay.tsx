@@ -17,6 +17,12 @@ import { AppImage } from '../common/AppImage';
 import { ExportOnlyBadge, EXPORT_BRAND_BLUE } from '../exports/ExportOnlyBadge';
 import { ReportContentSheet } from './ReportContentSheet';
 import { ReelCommentsSheet } from './ReelCommentsSheet';
+import {
+  REELS_FEED_CHROME_ROW_HEIGHT,
+  REELS_FEED_MUTE_TOP_WHEN_CLEAR,
+  REELS_FEED_MUTE_TOP_WHEN_HEADER,
+  REELS_FEED_NEXT_TOP_OFFSET,
+} from './reelsFeedChrome';
 
 type Nav = { navigate: (name: string, params?: object) => void };
 
@@ -135,7 +141,7 @@ export function ReelOverlay({
           }
           style={[
             showShopperActions ? styles.muteBtnRight : styles.muteBtnLeft,
-            { top: insets.top + (showShopperActions ? 4 : 52) },
+            { top: insets.top + (showShopperActions ? REELS_FEED_MUTE_TOP_WHEN_CLEAR : REELS_FEED_MUTE_TOP_WHEN_HEADER) },
           ]}
         />
         {showNext && onNext ? (
@@ -145,7 +151,7 @@ export function ReelOverlay({
             onPress={onNext}
             style={[
               styles.nextBtn,
-              { top: insets.top + (showShopperActions ? 8 : 56) },
+              { top: insets.top + (showShopperActions ? REELS_FEED_MUTE_TOP_WHEN_CLEAR : REELS_FEED_MUTE_TOP_WHEN_HEADER) + REELS_FEED_NEXT_TOP_OFFSET },
             ]}
             buttonColor={colors.primary.main}
           >
@@ -393,8 +399,22 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     paddingHorizontal: 16,
   },
-  muteBtnRight: { position: 'absolute', right: 4, zIndex: 20, margin: 0 },
-  muteBtnLeft: { position: 'absolute', left: 4, zIndex: 20, margin: 0 },
+  muteBtnRight: {
+    position: 'absolute',
+    right: 4,
+    zIndex: 20,
+    margin: 0,
+    width: REELS_FEED_CHROME_ROW_HEIGHT,
+    height: REELS_FEED_CHROME_ROW_HEIGHT,
+  },
+  muteBtnLeft: {
+    position: 'absolute',
+    left: 4,
+    zIndex: 20,
+    margin: 0,
+    width: REELS_FEED_CHROME_ROW_HEIGHT,
+    height: REELS_FEED_CHROME_ROW_HEIGHT,
+  },
   nextBtn: {
     position: 'absolute',
     alignSelf: 'center',

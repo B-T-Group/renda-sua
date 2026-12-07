@@ -5,46 +5,66 @@ import {
   ActivationChecklistCard,
   type ActivationStep,
 } from '../common/ActivationChecklistCard';
-import { useAgentVerificationStatus } from '../../hooks/useAgentVerificationStatus';
-import { useMobilePaymentPhones } from '../../hooks/useMobilePaymentPhones';
-import { useAgentXafWallet } from '../../hooks/useAgentXafWallet';
-import { useStore } from '../../stores/RootStore';
+import type { IdDocumentStatus } from '../../hooks/useAgentVerificationStatus';
 import { agentApi } from '../../services/agentApi';
 import StorageService from '../../services/storage/StorageService';
 import { STORAGE_KEYS } from '../../constants/storageKeys';
+import { agentActivationVisibility } from '../../utils/agentActivationVisibility';
 
-type Props = {
-  hasCompletedDelivery?: boolean;
-  onRefreshOrders?: () => Promise<void> | void;
+export type AgentActivationChecklistProps = {
+  hasCompletedDelivery: boolean;
+  completedLoading: boolean;
+  completedError: string | null;
+  isVerified: boolean;
+  idDocumentStatus: IdDocumentStatus;
+  verificationLoading: boolean;
+  verificationError: string | null;
+  isStripeRail: boolean;
+  stripeReady: boolean;
+  stripeSettled: boolean;
+  stripeError: string | null;
+  hasVerifiedPhone: boolean;
+  phonesSettled: boolean;
+  phonesError: string | null;
+  onRefresh?: () => Promise<void> | void;
 };
 
 export function AgentActivationChecklist({
-  hasCompletedDelivery = false,
-  onRefreshOrders,
-}: Props) {
+  hasCompletedDelivery,
+  completedLoading,
+  completedError,
+  isVerified,
+  idDocumentStatus,
+  verificationLoading,
+  verificationError,
+  isStripeRail,
+  stripeReady,
+  stripeSettled,
+  stripeError,
+  hasVerifiedPhone,
+  phonesSettled,
+  phonesError,
+  onRefresh,
+}: AgentActivationChecklistProps) {
   const { t } = useTranslation();
-  const { auth } = useStore();
   const navigation = useNavigation<any>();
-  const { isVerified, idDocumentStatus, loading, refetch: refetchVerification } =
-    useAgentVerificationStatus();
-  const wallet = useAgentXafWallet(!!auth.isAuthenticated);
-  const isStripeRail = wallet.isStripeRail;
-  const stripeReady = wallet.stripeReady;
-  const { hasVerifiedPhone, fetchPhones } = useMobilePaymentPhones(!isStripeRail);
   const [collapsed, setCollapsed] = useState(false);
   const [availabilityDone, setAvailabilityDone] = useState(false);
+  const [availabilitySettled, setAvailabilitySettled] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    if (!loading) setReady(true);
-  }, [loading]);
 
   useEffect(() => {
     let active = true;
-    void StorageService.getString(STORAGE_KEYS.agentWentAvailable).then((v) => {
-      if (active && v) setAvailabilityDone(true);
-    });
+    void StorageService.getString(STORAGE_KEYS.agentWentAvailable)
+      .then((v) => {
+        if (active) setAvailabilityDone(!!v);
+      })
+      .catch(() => {
+        if (active) setAvailabilityDone(false);
+      })
+      .finally(() => {
+        if (active) setAvailabilitySettled(true);
+      });
     return () => {
       active = false;
     };
@@ -80,27 +100,14 @@ export function AgentActivationChecklist({
   const refreshChecklist = useCallback(async () => {
     setRefreshing(true);
     try {
-      const tasks: Array<Promise<unknown>> = [
-        refetchVerification(),
-        wallet.refetchStripe(),
-        wallet.refetch(),
-      ];
-      if (!isStripeRail) tasks.push(fetchPhones());
-      if (onRefreshOrders) tasks.push(Promise.resolve(onRefreshOrders()));
-      await Promise.all(tasks);
+      if (onRefresh) await Promise.resolve(onRefresh());
       const went = await StorageService.getString(STORAGE_KEYS.agentWentAvailable);
       setAvailabilityDone(!!went);
+      setAvailabilitySettled(true);
     } finally {
       setRefreshing(false);
     }
-  }, [
-    fetchPhones,
-    isStripeRail,
-    onRefreshOrders,
-    refetchVerification,
-    wallet.refetch,
-    wallet.refetchStripe,
-  ]);
+  }, [onRefresh]);
 
   const steps: ActivationStep[] = useMemo(() => {
     const list: ActivationStep[] = [];
@@ -166,7 +173,26 @@ export function AgentActivationChecklist({
     vehicleDone,
   ]);
 
-  if (!ready) return null;
+  const visibility = agentActivationVisibility({
+    verificationLoading,
+    verificationError,
+    isVerified,
+    idDocumentStatus,
+    stripeSettled,
+    stripeError,
+    isStripeRail,
+    stripeReady,
+    phonesSettled,
+    phonesError,
+    hasVerifiedPhone,
+    completedLoading,
+    completedError,
+    hasCompletedDelivery,
+    availabilitySettled,
+    availabilityDone,
+  });
+
+  if (visibility !== 'visible') return null;
 
   return (
     <ActivationChecklistCard

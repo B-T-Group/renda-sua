@@ -18,6 +18,7 @@ import { useAgentEarningsSummary } from '../../hooks/useAgentEarningsSummary';
 import { useAgentOrders } from '../../hooks/useAgentOrders';
 import { useIsStripeRail } from '../../hooks/useIsStripeRail';
 import { useMobilePaymentPhones } from '../../hooks/useMobilePaymentPhones';
+import { agentMomoAlertVisibility } from '../../utils/agentMomoAlertVisibility';
 import AssistantHomeEntry from '../common/AssistantHomeEntry';
 import { AgentPaymentPlanActions } from '../common/AgentPaymentPlanActions';
 import { MobilePaymentPhoneVerifyModal } from '../dialogs/MobilePaymentPhoneVerifyModal';
@@ -58,10 +59,23 @@ const AgentDashboard: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { profile } = useUserProfileContext();
-  const { isStripeRail } = useIsStripeRail();
-  const { hasVerifiedPhone, phones, fetchPhones } = useMobilePaymentPhones(
-    !isStripeRail && !!profile?.agent
-  );
+  const { isStripeRail, settled: railSettled, error: railError } = useIsStripeRail();
+  const {
+    hasVerifiedPhone,
+    phones,
+    fetchPhones,
+    settled: phonesSettled,
+    error: phonesError,
+  } = useMobilePaymentPhones(!isStripeRail && !!profile?.agent);
+  const momoAlertVisibility = agentMomoAlertVisibility({
+    isAgent: !!profile?.agent,
+    railSettled,
+    railError,
+    isStripeRail,
+    phonesSettled,
+    phonesError,
+    hasVerifiedPhone,
+  });
   const [phoneModalOpen, setPhoneModalOpen] = useState(false);
   const agentCode = profile?.agent?.agent_code || '';
   const { focus, userId, needsChoice, saving, saveFocus } = useAgentFocus();
@@ -174,7 +188,7 @@ const AgentDashboard: React.FC = () => {
         {/* Action items: each one renders only when the agent needs to act. */}
         <AgentContractBanner />
         {profile?.agent ? <AgentDesignatedBanner /> : null}
-        {!isStripeRail && profile?.agent && !hasVerifiedPhone ? (
+        {momoAlertVisibility === 'visible' ? (
           <Alert
             severity="warning"
             sx={{ mb: 2 }}

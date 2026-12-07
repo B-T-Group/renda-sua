@@ -9026,7 +9026,7 @@
     "profileHelper": "Payment requests go to this number.",
     "noneYet": "No Mobile Money number linked yet.",
     "linkNumber": "Link a Mobile Money number",
-    "useProfilePhone": "Use {{phone}} for Mobile Money",
+    "useProfilePhone": "Use {{phone}}",
     "profileNotMobileMoney": "Your profile phone is not a Mobile Money number"
   },
   "incomingOrder": {

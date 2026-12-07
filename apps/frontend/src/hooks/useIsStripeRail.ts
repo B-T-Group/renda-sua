@@ -6,6 +6,9 @@ export interface UseIsStripeRailResult {
   /** True when the connected Stripe account is active and ready for payouts. */
   stripeReady: boolean;
   loading: boolean;
+  /** False until the first status fetch has finished (or we know it will not run). */
+  settled: boolean;
+  error: string | null;
   status: StripeConnectStatus | null;
 }
 
@@ -15,7 +18,7 @@ export interface UseIsStripeRailResult {
  * their Connect account is ready for payouts.
  */
 export function useIsStripeRail(enabled = true): UseIsStripeRailResult {
-  const { status, loading } = useStripeConnect(enabled);
+  const { status, loading, settled, error } = useStripeConnect(enabled);
 
   const isStripeRail = status?.paymentRail === 'stripe';
   const stripeReady =
@@ -23,5 +26,5 @@ export function useIsStripeRail(enabled = true): UseIsStripeRailResult {
     (status?.status === 'active' ||
       (!!status?.chargesEnabled && !!status?.payoutsEnabled));
 
-  return { isStripeRail, stripeReady, loading, status };
+  return { isStripeRail, stripeReady, loading, settled, error, status };
 }

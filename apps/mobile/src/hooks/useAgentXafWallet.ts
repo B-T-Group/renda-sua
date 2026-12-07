@@ -55,6 +55,8 @@ export function useAgentXafWallet(
     openDashboard: openStripeDashboard,
     startOnboarding: startStripeOnboarding,
     actionLoading: stripeActionLoading,
+    settled: stripeSettled,
+    error: stripeError,
   } = useStripeConnect();
 
   const isStripeRail = connectStatus?.paymentRail === 'stripe';
@@ -219,6 +221,8 @@ export function useAgentXafWallet(
     isStripeRail: !!isStripeRail,
     stripeConnected,
     stripeReady,
+    stripeSettled,
+    stripeError,
     stripeActionLoading,
     openStripeDashboard,
     startStripeOnboarding,

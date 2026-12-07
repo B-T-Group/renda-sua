@@ -11,6 +11,12 @@ import type { UserAddress } from '../../types/agent';
 import { isAddressComplete } from '../../utils/addressCompleteness';
 import { useStore } from '../../stores/RootStore';
 import { useClientOrders } from '../../hooks/useClientOrders';
+import { useClientHasLeftReview } from '../../hooks/useClientHasLeftReview';
+import {
+  clientReviewQueryNeeded,
+  customerActivationVisibility,
+  hasClientPlacedOrder,
+} from '../../utils/customerActivationVisibility';
 
 type Props = {
   me: MeUser | null;
@@ -27,7 +33,7 @@ export function CustomerActivationChecklist({
   me,
   addresses = [],
   hasPlacedOrder: hasPlacedOrderProp,
-  hasLeftReview = false,
+  hasLeftReview: hasLeftReviewProp,
   onAddAddress,
   onVerifyPhone,
   compact = false,
@@ -36,9 +42,25 @@ export function CustomerActivationChecklist({
   const { ftue } = useStore();
   const navigation = useNavigation<any>();
   const [collapsed, setCollapsed] = useState(true);
-  const { orders } = useClientOrders(true);
+  const ordersEnabled = hasPlacedOrderProp === undefined;
+  const { orders, loading: ordersLoading, error: ordersError } = useClientOrders(
+    ordersEnabled
+  );
   const hasPlacedOrder =
-    hasPlacedOrderProp ?? orders.some((o) => o.current_status !== 'cancelled');
+    hasPlacedOrderProp ?? hasClientPlacedOrder(orders);
+  const reviewEnabled = clientReviewQueryNeeded({
+    ordersProvided: !ordersEnabled,
+    ordersLoading,
+    ordersError,
+    hasPlacedOrder,
+    reviewProvided: hasLeftReviewProp !== undefined,
+  });
+  const {
+    hasLeftReview: hasLeftReviewFetched,
+    loading: reviewLoading,
+    error: reviewError,
+  } = useClientHasLeftReview(reviewEnabled, me?.id);
+  const hasLeftReview = hasLeftReviewProp ?? hasLeftReviewFetched;
 
   const hasBrowsed = ftue.browseCounters.productViews > 0;
   const hasAccount = true;
@@ -113,6 +135,18 @@ export function CustomerActivationChecklist({
   );
 
   const done = steps.filter((s) => s.done).length;
+  const visibility = customerActivationVisibility({
+    ordersProvided: !ordersEnabled,
+    ordersLoading,
+    ordersError,
+    hasPlacedOrder,
+    reviewProvided: hasLeftReviewProp !== undefined,
+    reviewLoading,
+    reviewError,
+    allStepsComplete: done === steps.length,
+  });
+
+  if (visibility !== 'visible') return null;
 
   if (compact) {
     return (
