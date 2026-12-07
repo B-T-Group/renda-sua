@@ -159,6 +159,9 @@ export const ReturnDialog: React.FC<ReturnDialogProps> = ({
       onClose={busy ? undefined : onClose}
       fullWidth
       maxWidth="xs"
+      PaperProps={{
+        sx: { mx: 1, width: 'calc(100% - 16px)' },
+      }}
     >
       {view === 'question' ? (
         <>
@@ -190,6 +193,8 @@ export const ReturnDialog: React.FC<ReturnDialogProps> = ({
                       variant="body2"
                       color="text.primary"
                       sx={{ flex: 1, minWidth: 0 }}
+                      noWrap
+                      title={l.name}
                     >
                       {l.name}
                     </Typography>
@@ -206,6 +211,8 @@ export const ReturnDialog: React.FC<ReturnDialogProps> = ({
                     color: 'accent.text',
                     borderRadius: 1,
                     p: 1.5,
+                    width: '100%',
+                    boxSizing: 'border-box',
                   }}
                 >
                   <Typography variant="body2" color="inherit" fontWeight={600}>
@@ -263,7 +270,7 @@ export const ReturnDialog: React.FC<ReturnDialogProps> = ({
               <TextField
                 size="small"
                 fullWidth
-                placeholder={t('failedReturn.seller.detailPlaceholder')}
+                label={t('failedReturn.seller.detailPlaceholder')}
                 value={line}
                 onChange={(e) => setLine(e.target.value)}
                 disabled={busy}
