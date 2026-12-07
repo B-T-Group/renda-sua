@@ -49,3 +49,57 @@ describe('ClientMobileMoneyPhoneSection Togo market', () => {
     expect(container.firstChild).toBeNull();
   });
 });
+
+describe('ClientMobileMoneyPhoneSection profile rail', () => {
+  it('hides the profile card for a Stripe-rail user with a Canadian phone', () => {
+    const { container } = render(
+      <ClientMobileMoneyPhoneSection
+        variant="profile"
+        isStripeEnabled
+        profileCountry="CA"
+        profilePhone="+15145550100"
+      />
+    );
+    expect(container.firstChild).toBeNull();
+  });
+
+  it('hides the profile card while the rail is still unresolved', () => {
+    const { container } = render(
+      <ClientMobileMoneyPhoneSection
+        variant="profile"
+        railUnresolved
+        isStripeEnabled={false}
+        profileCountry="CM"
+        profilePhone="+237600000000"
+      />
+    );
+    expect(container.firstChild).toBeNull();
+  });
+
+  it('shows the profile card for a Cameroon Mobile Money user', () => {
+    render(
+      <ClientMobileMoneyPhoneSection
+        variant="profile"
+        isStripeEnabled={false}
+        profileCountry="CM"
+        profilePhone="+237600000000"
+      />
+    );
+    expect(screen.getByText('Mobile Money number')).toBeTruthy();
+    expect(screen.getByText('No Mobile Money number linked yet.')).toBeTruthy();
+  });
+
+  it('does not change checkout visibility based on the shopper rail flag', () => {
+    render(
+      <ClientMobileMoneyPhoneSection
+        variant="checkout"
+        requireLinkedPhone
+        isStripeEnabled
+        profileCountry="TG"
+      />
+    );
+    expect(
+      screen.getByText('Link a Mobile Money number to continue.')
+    ).toBeTruthy();
+  });
+});

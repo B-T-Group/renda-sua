@@ -15,6 +15,7 @@ import {
   useMobilePaymentPhones,
 } from '../../hooks/useMobilePaymentPhones';
 import { isMobileMoneyCountry } from '../../utils/mobileMoneyCountry';
+import { shouldShowProfileMobileMoneySection } from '../../utils/profileMobileMoneyVisibility';
 import { MobilePaymentPhoneVerifyModal } from '../dialogs/MobilePaymentPhoneVerifyModal';
 
 export type ClientMobileMoneyPhoneSectionProps = {
@@ -29,6 +30,10 @@ export type ClientMobileMoneyPhoneSectionProps = {
   onSelectedPhoneChange?: (phone: MobilePaymentPhone | null) => void;
   /** When true, place-order must wait until a registry phone is linked. */
   requireLinkedPhone?: boolean;
+  /** GET /users/me `is_stripe_enabled`. Used only for the profile card, not checkout. */
+  isStripeEnabled?: boolean;
+  /** True until /users/me has resolved; hides the profile card so it cannot flash. */
+  railUnresolved?: boolean;
 };
 
 export function ClientMobileMoneyPhoneSection({
@@ -38,9 +43,17 @@ export function ClientMobileMoneyPhoneSection({
   selectedPhoneId,
   onSelectedPhoneChange,
   requireLinkedPhone = false,
+  isStripeEnabled,
+  railUnresolved = false,
 }: ClientMobileMoneyPhoneSectionProps) {
   const { t } = useTranslation();
   const momoMarket = isMobileMoneyCountry(profileCountry);
+  const fetchProfilePhones =
+    !railUnresolved &&
+    isStripeEnabled !== true &&
+    (isStripeEnabled === false || momoMarket);
+  const fetchPhonesEnabled =
+    variant === 'checkout' ? momoMarket : fetchProfilePhones;
   const {
     phones,
     loading,
@@ -48,7 +61,7 @@ export function ClientMobileMoneyPhoneSection({
     fetchPhones,
     setDefaultPhone,
     linkProfilePhone,
-  } = useMobilePaymentPhones(momoMarket);
+  } = useMobilePaymentPhones(fetchPhonesEnabled);
   const [modalOpen, setModalOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -57,19 +70,29 @@ export function ClientMobileMoneyPhoneSection({
     () => phones.find((p) => p.is_default) ?? phones[0] ?? null,
     [phones]
   );
-  const selected =
-    phones.find((p) => p.id === selectedPhoneId) ?? defaultPhone;
+  const selected = phones.find((p) => p.id === selectedPhoneId) ?? defaultPhone;
 
   // Seed parent selection when registry phones load but checkout never got a
   // preflight suggestion (parent gate would otherwise block Place Order).
   useEffect(() => {
-    if (!momoMarket || !onSelectedPhoneChange || selectedPhoneId || !defaultPhone) {
+    if (
+      !momoMarket ||
+      !onSelectedPhoneChange ||
+      selectedPhoneId ||
+      !defaultPhone
+    ) {
       return;
     }
     onSelectedPhoneChange(defaultPhone);
   }, [defaultPhone, momoMarket, onSelectedPhoneChange, selectedPhoneId]);
 
-  if (!momoMarket) return null;
+  const showProfileCard = shouldShowProfileMobileMoneySection({
+    railUnresolved,
+    isStripeEnabled,
+    profileCountry,
+    hasLinkedPhones: phones.length > 0,
+  });
+  if (variant === 'profile' ? !showProfileCard : !momoMarket) return null;
 
   const handleSelect = async (phone: MobilePaymentPhone) => {
     setBusy(true);
@@ -176,7 +199,10 @@ export function ClientMobileMoneyPhoneSection({
                   <Chip
                     size="small"
                     color="primary"
-                    label={t('checkout.selectedForPayment', 'Selected for payment')}
+                    label={t(
+                      'checkout.selectedForPayment',
+                      'Selected for payment'
+                    )}
                   />
                 )}
               </Stack>
@@ -214,9 +240,13 @@ export function ClientMobileMoneyPhoneSection({
                 disabled={busy}
                 onClick={() => void handleLinkProfile()}
               >
-                {t('mobilePaymentPhone.useProfilePhone', 'Use {{phone}} for Mobile Money', {
-                  phone: profilePhone,
-                })}
+                {t(
+                  'mobilePaymentPhone.useProfilePhone',
+                  'Use {{phone}} for Mobile Money',
+                  {
+                    phone: profilePhone,
+                  }
+                )}
               </Button>
             )}
             <Button

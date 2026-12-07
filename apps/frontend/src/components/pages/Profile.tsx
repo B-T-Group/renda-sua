@@ -720,6 +720,8 @@ const Profile: React.FC = () => {
                     variant="profile"
                     profilePhone={profile?.phone_number}
                     profileCountry={profile?.country}
+                    isStripeEnabled={profile?.is_stripe_enabled}
+                    railUnresolved={!profile}
                   />
                   <Autocomplete
                     size="small"
@@ -830,6 +832,8 @@ const Profile: React.FC = () => {
                     variant="profile"
                     profilePhone={profile?.phone_number}
                     profileCountry={profile?.country}
+                    isStripeEnabled={profile?.is_stripe_enabled}
+                    railUnresolved={!profile}
                   />
                   <Box>
                     <Typography variant="caption" color="text.secondary" display="block">
