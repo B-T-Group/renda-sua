@@ -233,7 +233,15 @@ export function PhoneVerificationDialog({
           )}
         </Stack>
       </DialogContent>
-      <DialogActions>
+      <DialogActions
+        sx={{
+          // Narrow screens: primary action on top, full width, so long FR labels don't wrap.
+          flexDirection: { xs: 'column-reverse', sm: 'row' },
+          alignItems: { xs: 'stretch', sm: 'center' },
+          gap: 1,
+          '& > :not(style) ~ :not(style)': { ml: 0 },
+        }}
+      >
         <Button onClick={onClose} disabled={loading || step === 'success'}>
           {step === 'success' ? t('common.close', 'Close') : t('common.cancel', 'Cancel')}
         </Button>

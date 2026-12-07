@@ -15,7 +15,8 @@ export interface PhoneVerifyError {
 const ERROR_KEYS: Record<string, { key: string; fallback: string }> = {
   PHONE_VERIFY_MAX_ATTEMPTS: {
     key: 'profile.phoneVerifyErrorMaxAttempts',
-    fallback: 'You’ve requested too many codes for this number. Please wait before trying again.',
+    fallback:
+      'You’ve requested too many codes for this number. Please wait before trying again.',
   },
   PHONE_VERIFY_RATE_LIMITED: {
     key: 'profile.phoneVerifyErrorRateLimited',
@@ -31,7 +32,8 @@ const ERROR_KEYS: Record<string, { key: string; fallback: string }> = {
   },
   PHONE_VERIFY_BLOCKED: {
     key: 'profile.phoneVerifyErrorBlocked',
-    fallback: 'We couldn’t send a code to this number. Try again later or use another number.',
+    fallback:
+      'We couldn’t send a code to this number. Try again later or use another number.',
   },
   PHONE_VERIFY_MAX_CHECKS: {
     key: 'profile.phoneVerifyErrorMaxChecks',
@@ -57,7 +59,9 @@ export function phoneVerifyErrorText(code: string | null | undefined): {
 }
 
 /** Whether an error code is a cooldown that the UI should count down. */
-export function isPhoneVerifyCooldownCode(code: string | null | undefined): boolean {
+export function isPhoneVerifyCooldownCode(
+  code: string | null | undefined
+): boolean {
   return (
     code === 'PHONE_VERIFY_MAX_ATTEMPTS' ||
     code === 'PHONE_VERIFY_RATE_LIMITED' ||
@@ -67,7 +71,9 @@ export function isPhoneVerifyCooldownCode(code: string | null | undefined): bool
 
 function positiveInt(value: unknown): number | null {
   const n = typeof value === 'string' ? Number(value) : (value as number);
-  return typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.ceil(n) : null;
+  return typeof n === 'number' && Number.isFinite(n) && n > 0
+    ? Math.ceil(n)
+    : null;
 }
 
 /** Reads the structured error from the mobile apiClient Error (code + data). */
@@ -78,7 +84,10 @@ export function parsePhoneVerifyError(err: unknown): PhoneVerifyError {
     data?: { code?: unknown; retry_after_seconds?: unknown };
   };
   const rawCode = e.code ?? e.data?.code;
-  const code = typeof rawCode === 'string' && rawCode.startsWith('PHONE_VERIFY_') ? rawCode : null;
+  const code =
+    typeof rawCode === 'string' && rawCode.startsWith('PHONE_VERIFY_')
+      ? rawCode
+      : null;
   return {
     code,
     message: typeof e.message === 'string' ? e.message : '',
@@ -95,7 +104,9 @@ export function formatCountdown(totalSeconds: number): string {
 }
 
 /** After a fallback to SMS, resend by SMS directly instead of failing on WhatsApp again. */
-export function resendChannel(lastUsed: PhoneVerifyChannel | null): PhoneVerifyChannel {
+export function resendChannel(
+  lastUsed: PhoneVerifyChannel | null
+): PhoneVerifyChannel {
   return lastUsed === 'sms' ? 'sms' : 'whatsapp';
 }
 

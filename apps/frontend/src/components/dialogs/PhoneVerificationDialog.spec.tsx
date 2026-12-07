@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import React from 'react';
 import { PhoneVerificationDialog } from './PhoneVerificationDialog';
 
@@ -45,7 +51,9 @@ describe('PhoneVerificationDialog', () => {
     mockPost.mockResolvedValue(sent('whatsapp'));
     renderDialog();
     fireEvent.click(screen.getByText('Send verification code'));
-    expect(await screen.findByText('We sent a code on WhatsApp to ***0000.')).toBeTruthy();
+    expect(
+      await screen.findByText('We sent a code on WhatsApp to ***0000.')
+    ).toBeTruthy();
     expect(mockPost).toHaveBeenCalledWith('/twilio-verify/start', {
       phone_number: '+237670000000',
       channel: 'whatsapp',
@@ -56,9 +64,13 @@ describe('PhoneVerificationDialog', () => {
     mockPost.mockResolvedValue(sent('sms', true));
     renderDialog();
     fireEvent.click(screen.getByText('Send verification code'));
-    expect(await screen.findByText('We sent a code by text message to ***0000.')).toBeTruthy();
     expect(
-      screen.getByText('WhatsApp isn’t available for this number, so we sent a text message instead.')
+      await screen.findByText('We sent a code by text message to ***0000.')
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'WhatsApp isn’t available for this number, so we sent a text message instead.'
+      )
     ).toBeTruthy();
   });
 

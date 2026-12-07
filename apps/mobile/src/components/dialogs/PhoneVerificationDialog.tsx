@@ -324,12 +324,14 @@ const styles = StyleSheet.create({
   successMessage: {
     fontWeight: '500',
   },
+  // Primary action on top, full width: long FR labels ("Envoyer le code de vérification",
+  // "Réessayez dans 9:59") no longer truncate beside Cancel.
   actions: {
-    flexDirection: 'row',
-    gap: 12,
+    flexDirection: 'column-reverse',
+    gap: 10,
     marginTop: 24,
   },
   button: {
-    flex: 1,
+    alignSelf: 'stretch',
   },
 });

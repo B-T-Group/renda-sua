@@ -3,7 +3,13 @@
  * friendly max-attempts error with a countdown, and one tap = one request.
  */
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { I18nextProvider } from 'react-i18next';
 import { PaperProvider } from 'react-native-paper';
 import i18n from '@/i18n';
@@ -13,7 +19,9 @@ import { PhoneVerificationDialog } from '../PhoneVerificationDialog';
 import { agentApi } from '../../../services/agentApi';
 
 jest.mock('../../../services/agentApi', () => ({
-  agentApi: { users: { startPhoneVerification: jest.fn(), verifyPhoneCode: jest.fn() } },
+  agentApi: {
+    users: { startPhoneVerification: jest.fn(), verifyPhoneCode: jest.fn() },
+  },
 }));
 
 const start = jest.mocked(agentApi.users.startPhoneVerification);
@@ -52,27 +60,39 @@ it('asks for WhatsApp first and says the code was sent on WhatsApp', async () =>
   start.mockResolvedValue(sent('whatsapp') as never);
   await renderDialog();
   await fireEvent.press(await screen.findByText('Send verification code'));
-  expect(await screen.findByText('We sent a code on WhatsApp to ***0000.')).toBeTruthy();
-  expect(start).toHaveBeenCalledWith({ phone_number: '+237670000000', channel: 'whatsapp' });
+  expect(
+    await screen.findByText('We sent a code on WhatsApp to ***0000.')
+  ).toBeTruthy();
+  expect(start).toHaveBeenCalledWith({
+    phone_number: '+237670000000',
+    channel: 'whatsapp',
+  });
 });
 
 it('says it was a text message, and why, when WhatsApp fell back to SMS', async () => {
   start.mockResolvedValue(sent('sms', true) as never);
   await renderDialog();
   await fireEvent.press(await screen.findByText('Send verification code'));
-  expect(await screen.findByText('We sent a code by text message to ***0000.')).toBeTruthy();
   expect(
-    screen.getByText('WhatsApp isn’t available for this number, so we sent a text message instead.')
+    await screen.findByText('We sent a code by text message to ***0000.')
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      'WhatsApp isn’t available for this number, so we sent a text message instead.'
+    )
   ).toBeTruthy();
 });
 
 it('turns max attempts into friendly copy with a countdown and no raw provider text', async () => {
   start.mockRejectedValue(
-    Object.assign(new Error('Too many code requests for this number. Try again later.'), {
-      code: 'PHONE_VERIFY_MAX_ATTEMPTS',
-      status: 429,
-      data: { code: 'PHONE_VERIFY_MAX_ATTEMPTS', retry_after_seconds: 599 },
-    })
+    Object.assign(
+      new Error('Too many code requests for this number. Try again later.'),
+      {
+        code: 'PHONE_VERIFY_MAX_ATTEMPTS',
+        status: 429,
+        data: { code: 'PHONE_VERIFY_MAX_ATTEMPTS', retry_after_seconds: 599 },
+      }
+    )
   );
   await renderDialog();
   await fireEvent.press(await screen.findByText('Send verification code'));
