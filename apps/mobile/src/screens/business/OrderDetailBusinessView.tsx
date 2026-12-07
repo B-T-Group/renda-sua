@@ -21,6 +21,7 @@ import { SectionCard } from '../../components/common/SectionCard';
 import { ContactCard } from '../../components/orders/shared/ContactCard';
 import { InfoRow } from '../../components/common/InfoRow';
 import { OrderPhaseBanner } from '../../components/orders/OrderPhaseBanner';
+import { BusinessOrderTableSection } from '../../components/business/BusinessOrderTableSection';
 import { ShippingTrackingCard } from '../../components/orders/ShippingTrackingCard';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useBusinessOrderDetail } from '../../hooks/business/useBusinessOrderDetail';
@@ -222,6 +223,12 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
         ) : (
           <OrderPhaseBanner order={order} role="business" />
         )}
+
+        <BusinessOrderTableSection
+          order={order}
+          onSaved={() => void refetch()}
+          onNotify={(msg) => setSnack(msg)}
+        />
 
         <OrderClientSummaryCard
           order={order}

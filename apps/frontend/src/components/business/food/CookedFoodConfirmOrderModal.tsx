@@ -1,4 +1,4 @@
-import { CheckCircle } from '@mui/icons-material';
+import { CheckCircle, TableRestaurant } from '@mui/icons-material';
 import {
   Alert,
   Box,
@@ -8,6 +8,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  InputAdornment,
   Stack,
   TextField,
   Typography,
@@ -24,6 +25,12 @@ import type { OrderData } from '../../../hooks/useOrderById';
 import type { FoodConfirmationStockUpdate } from '../../../types/food';
 import { isStorePayAfterConfirmOrder } from '../../../utils/cookedFoodOrder';
 import { PAY_AFTER_GOODS_UNPAID_CANCEL_MINUTES } from '../../../utils/payAfterConfirm';
+import {
+  ORDER_TABLE_MAX_LENGTH,
+  normalizeTableInput,
+  orderTakesTable,
+  tableErrorCopy,
+} from '../../../utils/orderTable';
 import { EatInIllustration } from '../../orders/EatInIllustration';
 import { TakeOutIllustration } from '../../orders/TakeOutIllustration';
 import { foodServiceStyle } from '../../../utils/cookedFoodOrder';
@@ -61,6 +68,7 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
     Record<string, FoodConfirmationStockUpdate>
   >({});
   const [noTable, setNoTable] = useState(false);
+  const [table, setTable] = useState('');
 
   const foodLines: FoodOrderLine[] = useMemo(
     () =>
@@ -88,6 +96,7 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
     setError('');
     setFoodStockUpdates({});
     setNoTable(false);
+    setTable('');
   }, [open, order?.id]);
 
   // Flagged-location goods: no ready-in prompt; explain pay-after + 45-min auto-cancel.
@@ -118,12 +127,15 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
       setError(t('orders.confirmModal.noOrder', 'No order selected'));
       return;
     }
+    const tableLabel =
+      !eatInUnavailable && orderTakesTable(order) ? normalizeTableInput(table) : null;
     setSubmitting(true);
     try {
       const payload: ConfirmOrderData = {
         orderId: order.id,
         ...(readyInMinutes != null ? { ready_in_minutes: readyInMinutes } : {}),
         ...(eatInUnavailable ? { eat_in_unavailable: true } : {}),
+        ...(tableLabel ? { table_label: tableLabel } : {}),
       };
       const stockUpdates = Object.values(foodStockUpdates);
       if (stockUpdates.length > 0) {
@@ -137,14 +149,16 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
         onClose();
       }
     } catch (err: unknown) {
-      const message =
-        (err as { message?: string })?.message ||
-        t('orders.confirmModal.confirmError', 'Failed to confirm order');
+      const tableCopy = tableErrorCopy((err as { code?: string })?.code);
+      const message = tableCopy
+        ? t(tableCopy.key, tableCopy.fallback)
+        : (err as { message?: string })?.message ||
+          t('orders.confirmModal.confirmError', 'Failed to confirm order');
       setError(message);
     } finally {
       setSubmitting(false);
     }
-  }, [foodStockUpdates, onClose, onConfirm, order, resolveReadyMinutes, storePayAfter, t]);
+  }, [foodStockUpdates, onClose, onConfirm, order, resolveReadyMinutes, storePayAfter, t, table]);
 
   if (!order) return null;
 
@@ -210,6 +224,33 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
         ) : (
           <WaitPaymentStep isPickup={isPickup} noTable={noTable} />
         )}
+        {step === 1 && orderTakesTable(order) ? (
+          <Box sx={{ mt: 2 }}>
+            <TextField
+              fullWidth
+              label={t('orders.eatInTable.optionalLabel', 'Table (optional)')}
+              placeholder={t('orders.eatInTable.placeholder', 'e.g. 4 or Terrace')}
+              value={table}
+              onChange={(e) => setTable(e.target.value)}
+              disabled={busy}
+              inputProps={{
+                maxLength: ORDER_TABLE_MAX_LENGTH,
+                'data-testid': 'confirm-table-input',
+              }}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <TableRestaurant color="action" />
+                  </InputAdornment>
+                ),
+              }}
+              helperText={t(
+                'orders.eatInTable.confirmHint',
+                'The customer chose to eat in. They get the table in their notification. You can also add it later.'
+              )}
+            />
+          </Box>
+        ) : null}
       </DialogContent>
 
       <DialogActions sx={{ p: 2, flexDirection: 'column', alignItems: 'stretch' }}>

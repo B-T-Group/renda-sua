@@ -28,6 +28,8 @@ export interface ConfirmOrderPayload {
   notes?: string;
   ready_in_minutes?: number;
   eat_in_unavailable?: boolean;
+  /** Eat-in only: table given with confirm (optional, max 40 chars). */
+  table_label?: string;
   delivery_time_window_id?: string;
   delivery_window_details?: {
     slot_id: string;

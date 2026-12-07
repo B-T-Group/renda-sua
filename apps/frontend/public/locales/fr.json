@@ -6443,6 +6443,32 @@
       "noTableKitchen": "Il n’y a pas de table. Le client a été prévenu. S’il approuve le paiement, préparez la commande à emporter.",
       "noTableClient": "Il n’y a pas de table. Approuvez la demande de paiement pour emporter, ou annulez la commande."
     },
+    "eatInTable": {
+      "title": "Table",
+      "clientTitle": "Votre table",
+      "value": "Table\u00a0: {{table}}",
+      "none": "Pas encore de table",
+      "assign": "Attribuer une table",
+      "change": "Changer de table",
+      "sheetTitle": "Quelle table\u00a0?",
+      "inputLabel": "Table",
+      "optionalLabel": "Table (facultatif)",
+      "placeholder": "ex. 4 ou Terrasse",
+      "notifyHint": "Le client reçoit une notification avec la table.",
+      "confirmHint": "Le client a choisi de manger sur place. Il reçoit la table dans sa notification. Vous pouvez aussi l’ajouter plus tard.",
+      "save": "Enregistrer",
+      "remove": "Retirer",
+      "saved": "Table enregistrée. Le client a été prévenu.",
+      "removed": "Table retirée.",
+      "saveFailed": "Impossible d’enregistrer la table. Réessayez.",
+      "errors": {
+        "tooLong": "40 caractères maximum.",
+        "invalid": "Utilisez du texte simple sur une seule ligne.",
+        "notEatIn": "Le client n’a pas choisi de manger sur place.",
+        "noTable": "Vous avez indiqué qu’il n’y a pas de table pour cette commande.",
+        "closed": "Cette commande est terminée. La table ne peut plus changer."
+      }
+    },
     "cashReconciliationViewBanner": "Affichage des commandes en attente de rapprochement espèces. Ouvrez une commande pour encaisser le paiement mobile et déclencher les versements.",
     "cashReconciliationClearFilter": "Afficher toutes les commandes",
     "noCashReconciliationOrders": "Aucune commande n’est en attente de rapprochement espèces pour le moment.",
