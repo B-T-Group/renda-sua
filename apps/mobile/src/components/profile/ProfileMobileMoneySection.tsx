@@ -196,7 +196,7 @@ export function ProfileMobileMoneySection({
               >
                 {t(
                   'mobilePaymentPhone.useProfilePhone',
-                  'Use {{phone}} for Mobile Money',
+                  'Use {{phone}}',
                   {
                     phone: profilePhone,
                   }

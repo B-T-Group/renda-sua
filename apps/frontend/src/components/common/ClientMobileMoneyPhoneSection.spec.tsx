@@ -4,8 +4,22 @@ import { ClientMobileMoneyPhoneSection } from './ClientMobileMoneyPhoneSection';
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, defaultValue?: string) =>
-      typeof defaultValue === 'string' ? defaultValue : key,
+    t: (
+      key: string,
+      defaultValue?: string | Record<string, unknown>,
+      options?: Record<string, unknown>
+    ) => {
+      const template = typeof defaultValue === 'string' ? defaultValue : key;
+      const vars =
+        options ??
+        (defaultValue && typeof defaultValue === 'object'
+          ? defaultValue
+          : undefined);
+      if (vars && typeof vars.phone === 'string') {
+        return template.replace(/\{\{phone\}\}/g, vars.phone);
+      }
+      return template;
+    },
   }),
 }));
 
@@ -101,5 +115,20 @@ describe('ClientMobileMoneyPhoneSection profile rail', () => {
     expect(
       screen.getByText('Link a Mobile Money number to continue.')
     ).toBeTruthy();
+  });
+});
+
+describe('ClientMobileMoneyPhoneSection profile phone CTA', () => {
+  it('shows the short English label with the full phone number', () => {
+    render(
+      <ClientMobileMoneyPhoneSection
+        variant="profile"
+        isStripeEnabled={false}
+        profileCountry="CM"
+        profilePhone="+237670123456"
+      />
+    );
+    expect(screen.getByText('Use +237670123456')).toBeTruthy();
+    expect(screen.queryByText(/for Mobile Money/)).toBeNull();
   });
 });
