@@ -25,6 +25,7 @@ import SavedAccountService from '../services/savedAccount/SavedAccountService';
 import StorageService from '../services/storage/StorageService';
 import { STORAGE_KEYS as APP_STORAGE_KEYS } from '../constants/storageKeys';
 import { clearDashboardDataCache } from '../utils/dashboardDataCache';
+import { clearFailedDeliveryReturnCache } from '../utils/failedDeliveryReturnCache';
 
 const STORAGE_PREFIX = '@RendasuaAgent:';
 const STORAGE_KEYS = {
@@ -455,6 +456,7 @@ export class AuthStore {
 
   async clearSessionOnly(): Promise<void> {
     clearDashboardDataCache();
+    clearFailedDeliveryReturnCache();
     runInAction(() => {
       this.user = null;
       this.tokens = null;

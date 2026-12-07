@@ -29,6 +29,9 @@ import { useFirstOrderJourney } from '../../hooks/business/useFirstOrderJourney'
 import type { Address } from '../../types/agent';
 import { getBusinessOrderActions } from '../../utils/businessOrderActions';
 import { useOrdersApi } from '../../contexts/OrdersApiContext';
+import { useFailedDeliveryReturn } from '../../hooks/useFailedDeliveryReturn';
+import { SellerReturnSection } from '../../components/failedReturn/SellerReturnSection';
+import { orderMayHaveReturn } from '../../utils/failedDeliveryReturn';
 import {
   businessOrderAgentLabel,
   isStorePickupOrder,
@@ -99,6 +102,11 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
   const { mode } = useOrdersApi();
   const { order, loading, error, refetch } = useBusinessOrderDetail(orderId);
+  // Only the owner answers a return, and only a failed order can have one.
+  const { value: failedReturn, refetch: refetchReturn } = useFailedDeliveryReturn(
+    orderId,
+    mode === 'owner' && orderMayHaveReturn(order?.current_status)
+  );
   const { data: aggregates } = useDashboardAggregates(Boolean(order?.business_id));
   const firstOrderJourney = useFirstOrderJourney({
     order,
@@ -166,10 +174,26 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
           paddingBottom: showStickyActions ? 120 : spacing.xl,
         }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void refetch()} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={() => {
+              void refetch();
+              if (failedReturn) void refetchReturn();
+            }}
+          />
+        }
       >
         <BusinessOrderHeroCard order={order} locale={locale} onRefetch={() => void refetch()} />
         <BusinessOrderTimingCard order={order} locale={locale} />
+
+        {failedReturn ? (
+          <SellerReturnSection
+            order={order}
+            ret={failedReturn}
+            style={{ marginBottom: spacing.xs }}
+          />
+        ) : null}
 
         {order.acceptance_state === 'scheduled' ? (
           <SectionCard

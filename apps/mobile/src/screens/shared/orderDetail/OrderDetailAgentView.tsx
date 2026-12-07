@@ -67,6 +67,9 @@ import {
 } from '../../../utils/agentOrderDetailMoreItems';
 import { resolveAgentOrderPrimaryCta } from '../../../utils/resolveAgentOrderPrimaryCta';
 import { useDeliveryConfirmation } from '../../../hooks/useDeliveryConfirmation';
+import { useFailedDeliveryReturn } from '../../../hooks/useFailedDeliveryReturn';
+import { AgentReturnCard } from '../../../components/failedReturn/AgentReturnCard';
+import { orderMayHaveReturn } from '../../../utils/failedDeliveryReturn';
 import { captureAndUploadDeliveryProof } from '../../../services/deliveryProofUpload';
 import { resolveUsesLegacyPin } from '../../../utils/deliveryConfirmationUi';
 import type { DeliveryProofPhotoInput } from '../../../types/deliveryConfirmation';
@@ -157,6 +160,11 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
     orderId,
     order?.current_status,
     order?.fulfillment_method
+  );
+  // Only a failed order can have a return, so no other order asks the backend.
+  const { value: failedReturn } = useFailedDeliveryReturn(
+    orderId,
+    orderMayHaveReturn(order?.current_status)
   );
   const usesLegacyPin = resolveUsesLegacyPin(confirmState);
   const [fallbackSheetVisible, setFallbackSheetVisible] = useState(false);
@@ -857,6 +865,8 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
         {showWaitingCard && confirmState ? (
           <AgentWaitingForClientCard state={confirmState} payAtDeliveryPaid={payAtDeliveryPaid} />
         ) : null}
+
+        {failedReturn && order ? <AgentReturnCard order={order} ret={failedReturn} /> : null}
 
         <AgentOrderStatusUrgencyRow
           statusLabel={statusLabel}
