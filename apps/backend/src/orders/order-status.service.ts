@@ -768,6 +768,7 @@ export class OrderStatusService {
             estimated_prep_minutes
             is_cooked_food_pickup
             pay_after_merchant_confirm
+            table_label
             subtotal
             base_delivery_fee
             per_km_delivery_fee
@@ -963,6 +964,7 @@ export class OrderStatusService {
         payAfterMerchantConfirm:
           (order as any).pay_after_merchant_confirm ?? null,
         cancellationFeePercent: await this.unpaidPayAfterFeePercent(order),
+        tableLabel: (order as any).table_label ?? null,
       };
     } catch (error: any) {
       this.logger.error(
