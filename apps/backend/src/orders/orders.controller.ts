@@ -471,6 +471,28 @@ export class OrdersController {
     return this.ordersService.confirmOrder(request);
   }
 
+  @Post(':id/table')
+  @ApiOperation({
+    summary: 'Assign, change or clear the table on an eat-in order (business only)',
+    description:
+      'Eat-in cooked-food orders only, while confirmed, preparing or ready_for_pickup. Free text, max 40 characters; empty clears it. The client gets a push when a table is set or changed.',
+  })
+  @ApiParam({ name: 'id', description: 'Order ID' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { table_label: { type: 'string', nullable: true, maxLength: 40 } },
+    },
+  })
+  @ApiResponse({ status: 200, description: 'Table saved' })
+  @ApiResponse({ status: 400, description: 'Not an eat-in order, wrong status or invalid table' })
+  async assignTable(
+    @Param('id') orderId: string,
+    @Body() body: { table_label?: string | null }
+  ) {
+    return this.ordersService.assignOrderTable(orderId, body?.table_label ?? null);
+  }
+
   @Post('complete_preparation')
   @ApiOperation({
     summary: 'Mark order ready for pickup',
