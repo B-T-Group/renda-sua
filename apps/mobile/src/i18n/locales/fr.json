@@ -9035,7 +9035,7 @@
     "profileHelper": "Les demandes de paiement sont envoyées à ce numéro.",
     "noneYet": "Aucun numéro Mobile Money lié pour le moment.",
     "linkNumber": "Lier un numéro Mobile Money",
-    "useProfilePhone": "Utiliser {{phone}} pour le Mobile Money",
+    "useProfilePhone": "Utiliser le {{phone}}",
     "profileNotMobileMoney": "Le numéro de votre profil n’est pas un numéro Mobile Money"
   },
   "incomingOrder": {
