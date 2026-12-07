@@ -10587,6 +10587,7 @@ export class OrdersService {
           first_order_delivery_fee_promo
           currency
           current_status
+          delivery_overdue_at
           acceptance_state
           acceptance_deadline_at
           acceptance_activates_at
@@ -10829,6 +10830,7 @@ export class OrdersService {
           total_amount
           currency
           current_status
+          delivery_overdue_at
           acceptance_state
           acceptance_deadline_at
           acceptance_activates_at
