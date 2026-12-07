@@ -22,6 +22,35 @@ import { OrderQueueService } from './order-queue.service';
 import { releaseReservedInventory } from './release-reserved-inventory.util';
 import { reportMoneyAnomaly } from '../common/utils/money-alert.util';
 
+const PICKUP_FLIGHT_QUERY = `
+  query AgentPickupInFlight($orderId: uuid!, $orderNumber: String!) {
+    orders_by_pk(id: $orderId) {
+      payment_source
+      payment_captured_at
+      order_holds(limit: 1) { item_settlement_completed_at item_settlement_claimed_at }
+    }
+    stripe_payment_transactions(
+      where: {
+        entity_id: { _eq: $orderNumber }
+        payment_entity: { _eq: "order" }
+        status: { _in: ["success", "authorized", "capture_pending"] }
+      }
+      order_by: { created_at: desc }
+      limit: 1
+    ) { capture_method }
+  }
+`;
+
+interface PickupFlightRow {
+  payment_source?: string | null;
+  payment_captured_at?: string | null;
+  capture_method?: string | null;
+  order_holds?: Array<{
+    item_settlement_completed_at?: string | null;
+    item_settlement_claimed_at?: string | null;
+  }>;
+}
+
 interface CleanupOrderRow extends CleanupWindowOrder {
   id: string;
   order_number: string;
@@ -626,35 +655,52 @@ export class OrderCleanupService {
   }
 
   /**
-   * True when an agent pickup has already moved money: the card was captured
-   * (captured auth on an order that is not picked up yet only happens mid-pickup)
-   * or the item settlement lease / completion is set on the hold row.
+   * True when pickup has already moved money. Item settlement is the signal for
+   * every rail. A captured card counts only when capture_method is manual:
+   * that capture runs inside pickup, while status is still assigned_to_agent.
+   * Automatic capture is taken at checkout, so its timestamp must not block
+   * a later missed-pickup refund.
    */
   private async agentPickupInFlight(order: CleanupOrderRow): Promise<boolean> {
-    const res = await this.hasuraSystemService.executeQuery<{
-      orders_by_pk: {
-        payment_source?: string | null;
-        payment_captured_at?: string | null;
-        order_holds?: Array<{
-          item_settlement_completed_at?: string | null;
-          item_settlement_claimed_at?: string | null;
-        }>;
-      } | null;
-    }>(
-      `query AgentPickupInFlight($orderId: uuid!) {
-        orders_by_pk(id: $orderId) {
-          payment_source
-          payment_captured_at
-          order_holds(limit: 1) { item_settlement_completed_at item_settlement_claimed_at }
-        }
-      }`,
-      { orderId: order.id }
-    );
-    const row = res.orders_by_pk;
+    const row = await this.loadPickupFlight(order);
     if (!row) return true;
-    if (row.payment_source === 'credit_card' && row.payment_captured_at) return true;
+    if (this.itemSettlementStarted(row)) return true;
+    return this.manualCaptureDuringPickup(row);
+  }
+
+  private async loadPickupFlight(
+    order: CleanupOrderRow
+  ): Promise<PickupFlightRow | null> {
+    const res = await this.hasuraSystemService.executeQuery<{
+      orders_by_pk: Omit<PickupFlightRow, 'capture_method'> | null;
+      stripe_payment_transactions: Array<{ capture_method?: string | null }>;
+    }>(PICKUP_FLIGHT_QUERY, {
+      orderId: order.id,
+      orderNumber: order.order_number,
+    });
+    const row = res.orders_by_pk;
+    if (!row) return null;
+    return {
+      ...row,
+      capture_method: res.stripe_payment_transactions?.[0]?.capture_method ?? null,
+    };
+  }
+
+  private itemSettlementStarted(row: PickupFlightRow): boolean {
     const hold = row.order_holds?.[0];
-    return !!(hold?.item_settlement_completed_at || hold?.item_settlement_claimed_at);
+    return !!(
+      hold?.item_settlement_completed_at || hold?.item_settlement_claimed_at
+    );
+  }
+
+  /**
+   * Manual capture while still assigned means pickup is between capture and status change.
+   * Only a confirmed automatic (checkout) capture lets the cancel proceed; when no live
+   * Stripe transaction is found the capture method is unknown, so stay fail-closed.
+   */
+  private manualCaptureDuringPickup(row: PickupFlightRow): boolean {
+    if (row.payment_source !== 'credit_card' || !row.payment_captured_at) return false;
+    return row.capture_method !== 'automatic';
   }
 
   private async isStaleWindowOrder(
