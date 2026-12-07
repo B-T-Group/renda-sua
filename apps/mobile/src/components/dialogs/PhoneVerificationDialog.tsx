@@ -1,9 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Modal, Portal, Button, Text, ActivityIndicator, HelperText } from 'react-native-paper';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { Modal, Portal, Button, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useTwilioVerify } from '../../hooks/useTwilioVerify';
+import { useTheme } from '../../contexts/ThemeContext';
 import { OtpInput } from '../OtpInput';
+import { NoticeBanner } from '../common/NoticeBanner';
+import {
+  formatCountdown,
+  isPhoneVerifyCooldownCode,
+  normalizeUsedChannel,
+  parsePhoneVerifyError,
+  phoneVerifyErrorText,
+  resendChannel,
+  type PhoneVerifyChannel,
+  type PhoneVerifyError,
+} from '../../utils/phoneVerify';
 
 interface PhoneVerificationDialogProps {
   visible: boolean;
@@ -13,6 +26,9 @@ interface PhoneVerificationDialogProps {
 }
 
 type VerificationStep = 'confirm' | 'code-entry' | 'success';
+type WaitReason = 'resend' | 'limit';
+
+const RESEND_SECONDS = 60;
 
 export function PhoneVerificationDialog({
   visible,
@@ -21,38 +37,75 @@ export function PhoneVerificationDialog({
   onVerified,
 }: PhoneVerificationDialogProps) {
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const { startVerification, verifyCode, loading, error, reset } = useTwilioVerify();
   const [step, setStep] = useState<VerificationStep>('confirm');
   const [code, setCode] = useState('');
-  const [resendCountdown, setResendCountdown] = useState(0);
+  const [waitSeconds, setWaitSeconds] = useState(0);
+  const [waitReason, setWaitReason] = useState<WaitReason>('resend');
+  const [usedChannel, setUsedChannel] = useState<PhoneVerifyChannel | null>(null);
+  const [fallbackUsed, setFallbackUsed] = useState(false);
+  const [invalidCode, setInvalidCode] = useState(false);
+  // One tap = one request: ignore taps while a send is in flight (state updates are async).
+  const sendingRef = useRef(false);
 
   useEffect(() => {
     if (!visible) {
       setStep('confirm');
       setCode('');
-      setResendCountdown(0);
+      setWaitSeconds(0);
+      setUsedChannel(null);
+      setFallbackUsed(false);
+      setInvalidCode(false);
+      sendingRef.current = false;
       reset();
     }
   }, [visible, reset]);
 
   useEffect(() => {
-    if (resendCountdown > 0) {
-      const timer = setTimeout(() => setResendCountdown(resendCountdown - 1), 1000);
+    if (waitSeconds > 0) {
+      const timer = setTimeout(() => setWaitSeconds((s) => s - 1), 1000);
       return () => clearTimeout(timer);
     }
-  }, [resendCountdown]);
+  }, [waitSeconds]);
 
-  const handleSendCode = async () => {
-    try {
-      await startVerification(phoneNumber, 'sms');
-      setStep('code-entry');
-      setResendCountdown(60);
-    } catch {
-      // Error is handled by the hook and displayed via the error state
+  const applyError = useCallback((err: PhoneVerifyError | null) => {
+    if (err && isPhoneVerifyCooldownCode(err.code) && err.retryAfterSeconds) {
+      setWaitReason('limit');
+      setWaitSeconds(err.retryAfterSeconds);
     }
-  };
+  }, []);
+
+  const send = useCallback(
+    async (channel: PhoneVerifyChannel, isResend: boolean) => {
+      if (sendingRef.current || waitSeconds > 0) return;
+      sendingRef.current = true;
+      setInvalidCode(false);
+      try {
+        const result = await startVerification(phoneNumber, channel);
+        setUsedChannel(normalizeUsedChannel(result?.channel));
+        setFallbackUsed(Boolean(result?.fallback_used));
+        setStep('code-entry');
+        if (isResend) setCode('');
+        setWaitReason('resend');
+        setWaitSeconds(RESEND_SECONDS);
+      } catch (err) {
+        // The hook already stored the parsed error; start the cooldown from it.
+        applyError(parsePhoneVerifyError(err));
+      } finally {
+        sendingRef.current = false;
+      }
+    },
+    [applyError, phoneNumber, startVerification, waitSeconds]
+  );
+
+  const handleSendCode = () => void send('whatsapp', false);
+  const handleResend = () => void send(resendChannel(usedChannel), true);
 
   const handleVerifyCode = async () => {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    setInvalidCode(false);
     try {
       const result = await verifyCode(phoneNumber, code);
       if (result.valid) {
@@ -61,19 +114,13 @@ export function PhoneVerificationDialog({
           onVerified();
           onDismiss();
         }, 1500);
+      } else {
+        setInvalidCode(true);
       }
-    } catch {
-      // Error is handled by the hook and displayed via the error state
-    }
-  };
-
-  const handleResend = async () => {
-    try {
-      await startVerification(phoneNumber, 'sms');
-      setCode('');
-      setResendCountdown(60);
-    } catch {
-      // Error is handled by the hook and displayed via the error state
+    } catch (err) {
+      applyError(parsePhoneVerifyError(err));
+    } finally {
+      sendingRef.current = false;
     }
   };
 
@@ -82,6 +129,24 @@ export function PhoneVerificationDialog({
     return `***${phone.slice(-4)}`;
   };
 
+  const errorText = error
+    ? (() => {
+        const info = phoneVerifyErrorText(error.code);
+        return t(info.key, info.fallback);
+      })()
+    : invalidCode
+      ? t('profile.phoneVerifyInvalidCode', 'Invalid or expired code. Please try again.')
+      : null;
+
+  const onWhatsApp = usedChannel === 'whatsapp';
+  const sentKey = onWhatsApp ? 'profile.phoneVerifySentWhatsApp' : 'profile.phoneVerifySentSms';
+  const sentDefault = onWhatsApp
+    ? 'We sent a code on WhatsApp to {{phone}}.'
+    : 'We sent a code by text message to {{phone}}.';
+  const tryAgainLabel = t('profile.phoneVerifyTryAgainIn', 'Try again in {{time}}', {
+    time: formatCountdown(waitSeconds),
+  });
+
   return (
     <Portal>
       <Modal
@@ -89,23 +154,24 @@ export function PhoneVerificationDialog({
         onDismiss={onDismiss}
         contentContainerStyle={styles.container}
       >
-        <View style={styles.content}>
-          <Text variant="headlineSmall" style={styles.title}>
+        <View style={[styles.content, { backgroundColor: colors.surfaceModal }]}>
+          <Text variant="headlineSmall" style={[styles.title, { color: colors.text.primary }]}>
             {t('profile.phoneVerifyDialogTitle', 'Verify your phone number')}
           </Text>
 
-          {error && (
-            <HelperText type="error" visible={!!error} style={styles.error}>
-              {error}
-            </HelperText>
-          )}
+          {errorText ? (
+            <NoticeBanner tone="error" message={errorText} style={styles.error} />
+          ) : null}
 
           {step === 'confirm' && (
             <View style={styles.section}>
-              <Text variant="bodyMedium" style={styles.message}>
-                {t('profile.phoneVerifyConfirmMessage', 'We will send a verification code to:')}
+              <Text variant="bodyMedium" style={[styles.message, { color: colors.text.secondary }]}>
+                {t(
+                  'profile.phoneVerifyConfirmMessage',
+                  'We will send a verification code by WhatsApp, or by text message if WhatsApp isn’t available, to:'
+                )}
               </Text>
-              <Text variant="bodyLarge" style={styles.phoneNumber}>
+              <Text variant="bodyLarge" style={[styles.phoneNumber, { color: colors.text.primary }]}>
                 {phoneNumber}
               </Text>
             </View>
@@ -113,13 +179,31 @@ export function PhoneVerificationDialog({
 
           {step === 'code-entry' && (
             <View style={styles.section}>
-              <Text variant="bodyMedium" style={styles.message}>
-                {t('profile.phoneVerifyCodeMessage', 'Enter the 6-digit code sent to')} {maskPhoneNumber(phoneNumber)}
+              <View style={styles.sentRow}>
+                <MaterialCommunityIcons
+                  name={onWhatsApp ? 'whatsapp' : 'message-text-outline'}
+                  size={20}
+                  color={onWhatsApp ? colors.success.main : colors.primary.main}
+                />
+                <Text variant="bodyMedium" style={[styles.sentText, { color: colors.text.primary }]}>
+                  {t(sentKey, sentDefault, { phone: maskPhoneNumber(phoneNumber) })}
+                </Text>
+              </View>
+              {fallbackUsed ? (
+                <Text variant="bodySmall" style={[styles.fallbackNote, { color: colors.text.secondary }]}>
+                  {t(
+                    'profile.phoneVerifySentSmsFallback',
+                    'WhatsApp isn’t available for this number, so we sent a text message instead.'
+                  )}
+                </Text>
+              ) : null}
+              <Text variant="bodyMedium" style={[styles.message, { color: colors.text.secondary }]}>
+                {t('profile.phoneVerifyEnterCode', 'Enter the 6-digit code.')}
               </Text>
               <View style={styles.otpContainer}>
                 <OtpInput
                   value={code}
-                  onChangeText={setCode}
+                  onChange={setCode}
                   length={6}
                   disabled={loading}
                 />
@@ -127,13 +211,15 @@ export function PhoneVerificationDialog({
               <Button
                 mode="text"
                 onPress={handleResend}
-                disabled={resendCountdown > 0 || loading}
+                disabled={waitSeconds > 0 || loading}
                 style={styles.resendButton}
               >
-                {resendCountdown > 0
-                  ? t('profile.phoneVerifyResendIn', 'Resend in {{seconds}}s', {
-                      seconds: resendCountdown,
-                    })
+                {waitSeconds > 0
+                  ? waitReason === 'limit'
+                    ? tryAgainLabel
+                    : t('profile.phoneVerifyResendIn', 'Resend in {{seconds}}s', {
+                        seconds: waitSeconds,
+                      })
                   : t('profile.phoneVerifyResend', 'Resend code')}
               </Button>
             </View>
@@ -141,7 +227,7 @@ export function PhoneVerificationDialog({
 
           {step === 'success' && (
             <View style={styles.section}>
-              <Text variant="bodyMedium" style={styles.successMessage}>
+              <Text variant="bodyMedium" style={[styles.successMessage, { color: colors.success.dark }]}>
                 {t('profile.phoneVerifySuccess', 'Phone number verified successfully')}
               </Text>
             </View>
@@ -160,11 +246,13 @@ export function PhoneVerificationDialog({
               <Button
                 mode="contained"
                 onPress={handleSendCode}
-                disabled={loading}
+                disabled={loading || waitSeconds > 0}
                 loading={loading}
                 style={styles.button}
               >
-                {t('profile.phoneVerifySendCode', 'Send verification code')}
+                {waitSeconds > 0
+                  ? tryAgainLabel
+                  : t('profile.phoneVerifySendCode', 'Send verification code')}
               </Button>
             )}
             {step === 'code-entry' && (
@@ -191,7 +279,6 @@ const styles = StyleSheet.create({
     margin: 0,
   },
   content: {
-    backgroundColor: 'white',
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     padding: 24,
@@ -206,7 +293,19 @@ const styles = StyleSheet.create({
   },
   message: {
     marginBottom: 12,
-    color: '#666',
+  },
+  sentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 6,
+  },
+  sentText: {
+    flex: 1,
+    fontWeight: '600',
+  },
+  fallbackNote: {
+    marginBottom: 10,
   },
   phoneNumber: {
     fontWeight: '600',
@@ -221,10 +320,8 @@ const styles = StyleSheet.create({
   },
   error: {
     marginBottom: 12,
-    backgroundColor: '#ffebee',
   },
   successMessage: {
-    color: '#4caf50',
     fontWeight: '500',
   },
   actions: {

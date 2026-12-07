@@ -864,7 +864,10 @@ const users = {
     timezone?: string;
   }): Promise<UpdateMeResponse> => api.post<UpdateMeResponse>('/users/me/update', body),
 
-  startPhoneVerification: (body: { phone_number: string }): Promise<{ success: boolean; data: any }> =>
+  startPhoneVerification: (body: {
+    phone_number: string;
+    channel?: 'whatsapp' | 'sms' | 'call';
+  }): Promise<{ success: boolean; data: any }> =>
     api.post<{ success: boolean; data: any }>('/twilio-verify/start', body),
 
   verifyPhoneCode: (body: { phone_number: string; code: string }): Promise<{ success: boolean; data: any }> =>
