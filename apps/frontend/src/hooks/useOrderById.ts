@@ -24,6 +24,8 @@ export interface OrderData {
   pickup_state?: string | null;
   pickup_extension_minutes?: number | null;
   pickup_paused_at?: string | null;
+  /** When the delivery went past its promised time (ISO); set by the overdue cron, null otherwise. */
+  delivery_overdue_at?: string | null;
   pickup_pause_reason?: string | null;
   reassignment_count?: number | null;
   dispatch_round?: number | null;

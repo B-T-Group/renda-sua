@@ -4781,9 +4781,9 @@
         "item_fault": "Item Fault"
       },
       "resolutionDescription": {
-        "agent_fault": "Client will be refunded. The agent hold will be released and deposited into the agent's account.",
-        "item_fault": "Both client and agent will be refunded. Inventory can optionally be restored.",
-        "client_fault": "Both client and agent will be refunded. Client will be charged a failed delivery fee (split 50/50 between agent and business)."
+        "agent_fault": "The client is refunded in full. If you were already paid, Rendasua covers the refund and you keep your earnings.",
+        "item_fault": "The client is refunded in full. Once the item is back and you accept the return, the earnings paid to you for this order are taken back. You can restore inventory.",
+        "client_fault": "The client is refunded minus a failed-delivery fee, and you receive a share of that fee. If you were already paid, Rendasua covers the refund and you keep your earnings."
       },
       "pending": "Pending Resolutions",
       "completed": "Resolved Deliveries",
@@ -6536,7 +6536,7 @@
       },
       "failedDeliveries": {
         "q": "How are failed deliveries managed?",
-        "a": "When a delivery fails, the agent marks it with a failure reason. In your dashboard, go to Failed Deliveries to resolve it. Options: Agent Fault (client refunded; agent hold released to the agent); Item Fault (client and agent refunded, optional inventory restore); Client Fault (both refunded, client charged a failed delivery fee split 50/50 between agent and business)."
+        "a": "When a delivery fails, the agent marks it with a failure reason. In your dashboard, go to Failed Deliveries to pick who was at fault: the agent, the client or the item. The client is refunded right away. If you were already paid for the order, the refund comes from Rendasua, so you are not charged. The agent brings the item back to your store, or to a Rendasua hub that passes it on, and you accept it in the app. If the item was at fault, your earnings for the order are taken back only once the item is back and you accept it. Perishable items are not returned, so for those the earnings are taken back right away when the item was at fault."
       },
       "addProducts": {
         "q": "How do I add products to sell?",
@@ -11133,13 +11133,13 @@
     "badge": "Delivery confirmed by you",
     "oneLiner": "Your order is complete only when you confirm it, or automatically {{hours}} h after delivery if you report no problem.",
     "orderLine": "Received it? Confirm, or tell us if something is wrong.",
-    "orderLineInfo": "Your courier is paid only once your order is complete. If you report a problem, their payment waits until we sort it out.",
+    "orderLineInfo": "If you report a problem, Rendasua looks into it and gets back to you.",
     "sheet": {
       "title": "How it works",
       "step1": "The courier marks your order Delivered.",
       "step2": "You confirm, report an issue, or tell us it never arrived.",
       "step3": "No answer within {{hours}} h? It completes automatically. You can still report an issue for {{reportHours}} h.",
-      "step4": "Your courier is paid only once your order is complete. If you report a problem, their payment waits until we sort it out."
+      "step4": "If you report a problem, Rendasua looks into it and gets back to you."
     },
     "success": "Thanks! Your order is complete.",
     "notif": {
@@ -11731,5 +11731,62 @@
     "sellerSeoDescription_other": "{{count}} export items from {{name}} ({{place}}) on Rendasua. Price on request. Send interest, no account needed.",
     "sellerNotFound": "We couldn’t find this seller.",
     "showMore": "Show more sellers"
+  },
+  "failedReturn": {
+    "agent": {
+      "title": "Bring the item back to {{store}}",
+      "titleNoStore": "Bring the item back to the store",
+      "lead": "{{address}}. Hand it to the store, then confirm here.",
+      "leadNoAddress": "Hand it to the store, then confirm here.",
+      "confirm": "I brought it back",
+      "addNote": "Add a note",
+      "notePlaceholder": "Note (optional)",
+      "hubInstead": "Drop it at a hub instead",
+      "hubLabel": "Which hub?",
+      "hubPlaceholder": "For example, Hub Akwa",
+      "hubConfirm": "I dropped it at the hub",
+      "storeInstead": "Bring it to the store instead",
+      "waiting": "Waiting for {{store}} to confirm",
+      "waitingNoStore": "Waiting for the store to confirm",
+      "atHub": "Dropped at {{hub}}. Rendasua will get it to {{store}}.",
+      "atHubNoStore": "Dropped at {{hub}}. Rendasua will get it to the store.",
+      "checking": "Rendasua is checking",
+      "error": "Couldn’t save. Check your connection and try again."
+    },
+    "seller": {
+      "awaitingHandover": "Waiting for the agent to bring the item back",
+      "atHub": "Item on its way back via {{hub}}",
+      "atHubNoRef": "Item on its way back",
+      "questionTitle": "Is the item back at your store?",
+      "questionLead": "Check it, then accept the return or tell us what is wrong.",
+      "checkItem": "Check the item",
+      "bodyAgent": "{{agent}} says they brought back order {{number}}. Check the item before you answer.",
+      "bodyNoAgent": "The agent says they brought back order {{number}}. Check the item before you answer.",
+      "earnings": "If you accept, the {{amount}} paid to you for this order is taken back.",
+      "accept": "Accept the return",
+      "problem": "There is a problem",
+      "quantity": "× {{count}}",
+      "disputeTitle": "What is wrong?",
+      "choiceMissing": "Item missing",
+      "choiceDamaged": "Item damaged",
+      "choiceWrong": "Not what was sent",
+      "detailPlaceholder": "Add a detail (optional)",
+      "send": "Send to Rendasua",
+      "back": "Back",
+      "close": "Close",
+      "error": "Couldn’t send. Try again.",
+      "disputed": "Sent. Rendasua will contact you.",
+      "accepted": "Return accepted",
+      "acceptedThanks": "Return accepted. Thank you.",
+      "takenBack": "{{amount}} was taken back.",
+      "takenBackShort": "{{amount}} was taken back. Rendasua will contact you about the rest.",
+      "takenBackNone": "Rendasua will contact you about the {{amount}}.",
+      "closed": "Closed by Rendasua",
+      "done": "Done"
+    }
+  },
+  "deliveryOverdue": {
+    "badge": "Running late",
+    "line": "Your delivery is late. We’re following up with the agent and the store."
   }
 }
