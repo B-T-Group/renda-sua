@@ -3129,7 +3129,7 @@
         "footer": "Vous pourrez changer plus tard depuis l’accueil.",
         "saveError": "Impossible d’enregistrer votre choix. Réessayez."
       },
-      "switchLink": "Changer l’activité de mon commerce",
+      "switchLink": "Changer l’activité",
       "switchSheet": {
         "title": "Que fait votre commerce ?",
         "subtitle": "Votre accueil s’adapte. Rien n’est perdu : articles, locations et commandes restent tels quels.",

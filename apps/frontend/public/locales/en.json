@@ -2389,7 +2389,7 @@
         "activeOrders": "Your active deliveries",
         "switchToCommercial": "Switch to prospecting",
         "switchToDelivery": "Switch to deliveries",
-        "switchChange": "Change what I do",
+        "switchChange": "Change my focus",
         "tabDeliveries": "Deliveries",
         "tabBusinesses": "Businesses",
         "earnedSoFar": "Earned so far"
@@ -3456,7 +3456,7 @@
         "footer": "You can switch later from Home.",
         "saveError": "Could not save your choice. Try again."
       },
-      "switchLink": "Change what my business does",
+      "switchLink": "Change my focus",
       "switchSheet": {
         "title": "What does your business do?",
         "subtitle": "Your Home adapts. Nothing is lost: items, rentals and orders stay as they are.",

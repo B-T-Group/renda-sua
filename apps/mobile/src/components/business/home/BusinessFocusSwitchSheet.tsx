@@ -22,7 +22,7 @@ type Props = {
   onSave: (focus: BusinessFocus) => void;
 };
 
-/** Bottom sheet behind the Home "Change what my business does" link. */
+/** Bottom sheet behind the Home "Change my focus" link. */
 export function BusinessFocusSwitchSheet({ visible, current, saving, error, onDismiss, onSave }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();

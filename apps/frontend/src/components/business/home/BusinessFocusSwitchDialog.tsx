@@ -13,7 +13,7 @@ interface Props {
   onSave: (focus: BusinessFocus) => void;
 }
 
-/** "Change what my business does" from Home. Nothing in the catalog changes. */
+/** "Change my focus" from Home. Nothing in the catalog changes. */
 export const BusinessFocusSwitchDialog: React.FC<Props> = ({ open, current, saving, error, onClose, onSave }) => {
   const { t } = useTranslation();
   const [value, setValue] = useState<BusinessFocus>(current);

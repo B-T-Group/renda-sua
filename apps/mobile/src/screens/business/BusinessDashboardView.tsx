@@ -652,7 +652,7 @@ export function BusinessDashboardView(props: Props) {
         >
           <MaterialCommunityIcons name="swap-horizontal" size={20} color={colors.primary.main} />
           <Text style={{ color: colors.primary.main, fontWeight: '700' }}>
-            {t('business.focus.switchLink', 'Change what my business does')}
+            {t('business.focus.switchLink', 'Change my focus')}
           </Text>
         </Pressable>
       </ScrollView>
