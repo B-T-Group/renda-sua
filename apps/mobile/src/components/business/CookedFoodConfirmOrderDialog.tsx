@@ -14,6 +14,12 @@ import { isStorePayAfterConfirmOrder, foodServiceStyle } from '../../utils/cooke
 import { EatInIllustration } from '../illustrations/EatInIllustration';
 import { TakeOutIllustration } from '../illustrations/TakeOutIllustration';
 import { PAY_AFTER_GOODS_UNPAID_CANCEL_MINUTES } from '../../utils/payAfterConfirm';
+import {
+  ORDER_TABLE_MAX_LENGTH,
+  normalizeTableInput,
+  orderTakesTable,
+  tableErrorCopy,
+} from '../../utils/orderTable';
 
 const PRESETS = [15, 30, 45, 60] as const;
 const MIN_CUSTOM = 5;
@@ -67,6 +73,7 @@ export function CookedFoodConfirmOrderDialog({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [noTable, setNoTable] = useState(false);
+  const [table, setTable] = useState('');
 
   useEffect(() => {
     if (!visible) return;
@@ -75,6 +82,7 @@ export function CookedFoodConfirmOrderDialog({
     setCustomMinutes('');
     setError(null);
     setNoTable(false);
+    setTable('');
   }, [visible, order?.id]);
 
   const resolveMinutes = useCallback((): number | null => {
@@ -101,6 +109,10 @@ export function CookedFoodConfirmOrderDialog({
       );
       return;
     }
+    const tableLabel =
+      !eatInUnavailable && order && orderTakesTable(order)
+        ? normalizeTableInput(table)
+        : null;
     setSubmitting(true);
     setError(null);
     try {
@@ -108,6 +120,7 @@ export function CookedFoodConfirmOrderDialog({
         orderId: order.id,
         ...(readyInMinutes != null ? { ready_in_minutes: readyInMinutes } : {}),
         ...(eatInUnavailable ? { eat_in_unavailable: true } : {}),
+        ...(tableLabel ? { table_label: tableLabel } : {}),
       });
       if (eatInUnavailable) setNoTable(true);
       if (result.pay_after_merchant_confirm) {
@@ -116,7 +129,14 @@ export function CookedFoodConfirmOrderDialog({
         onDismiss();
       }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : t('business.orders.confirmFailed', 'Failed to confirm'));
+      const tableCopy = tableErrorCopy((e as { code?: string } | null)?.code);
+      setError(
+        tableCopy
+          ? t(tableCopy.key, tableCopy.fallback)
+          : e instanceof Error
+            ? e.message
+            : t('business.orders.confirmFailed', 'Failed to confirm')
+      );
     } finally {
       setSubmitting(false);
     }
@@ -174,6 +194,7 @@ export function CookedFoodConfirmOrderDialog({
           <ScrollView
             contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}
             keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
           >
             {serviceStyle && step === 1 ? (
               <View style={{ alignItems: 'center' }}>
@@ -200,6 +221,30 @@ export function CookedFoodConfirmOrderDialog({
             ) : (
               <WaitPaymentBody isPickup={isPickup} noTable={noTable} />
             )}
+            {step === 1 && orderTakesTable(order) ? (
+              <View>
+                <TextInput
+                  testID="confirm-table-input"
+                  mode="outlined"
+                  label={t('orders.eatInTable.optionalLabel', 'Table (optional)')}
+                  placeholder={t('orders.eatInTable.placeholder', 'e.g. 4 or Terrace')}
+                  value={table}
+                  onChangeText={setTable}
+                  maxLength={ORDER_TABLE_MAX_LENGTH}
+                  left={<TextInput.Icon icon="table-chair" />}
+                  disabled={submitting}
+                />
+                <Text
+                  variant="bodySmall"
+                  style={{ color: colors.text.secondary, marginTop: spacing.xs }}
+                >
+                  {t(
+                    'orders.eatInTable.confirmHint',
+                    'The customer chose to eat in. They get the table in their notification. You can also add it later.'
+                  )}
+                </Text>
+              </View>
+            ) : null}
           </ScrollView>
           <View style={[styles.actions, { paddingHorizontal: spacing.lg, gap: spacing.sm }]}>
             {step === 1 ? (

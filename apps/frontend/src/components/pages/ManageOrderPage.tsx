@@ -54,6 +54,7 @@ import BusinessOrderActions from '../orders/business/BusinessOrderActions';
 import ClientOrderActions from '../orders/client/ClientOrderActions';
 import DeliveryOrderActions from '../orders/delivery/DeliveryOrderActions';
 import { OrderPhaseBanner } from '../orders/OrderPhaseBanner';
+import { OrderTableSection } from '../orders/OrderTableSection';
 import { OrderJourneyTimeline } from '../orders/OrderJourneyTimeline';
 import PersonaOrderDetails, {
   type OrderPersona,
@@ -477,6 +478,11 @@ const ManageOrderPageContent: React.FC = () => {
       {persona === 'business' && (
         <SellerReturnSection order={order} enabled={!isDelegationContext} />
       )}
+      <OrderTableSection
+        order={order}
+        persona={persona}
+        onUpdated={() => void refetch()}
+      />
       {persona === 'business' && (
         <BusinessOrderAlerts
           order={order as never}
