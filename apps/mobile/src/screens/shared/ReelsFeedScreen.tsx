@@ -49,7 +49,12 @@ const REELS_TAB_ROUTES = new Set([
   'BusinessReels',
 ]);
 
-function ReelsFeedScreen() {
+type ReelsFeedScreenProps = {
+  /** When true, the parent owns the back control (e.g. merchant header row). */
+  hideBack?: boolean;
+};
+
+function ReelsFeedScreen({ hideBack = false }: ReelsFeedScreenProps) {
   const { height } = useWindowDimensions();
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -76,7 +81,9 @@ function ReelsFeedScreen() {
 
   const showShopperActions = persona.activePersona !== 'business';
   const showBack =
-    !REELS_TAB_ROUTES.has(route.name) && navigation.canGoBack();
+    !hideBack &&
+    !REELS_TAB_ROUTES.has(route.name) &&
+    navigation.canGoBack();
 
   const scrollToReel = useCallback((index: number) => {
     listRef.current?.scrollToIndex({ index, animated: true });
