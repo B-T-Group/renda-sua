@@ -1242,6 +1242,9 @@ export class DashboardService {
     rejectedRentalCount: number;
     lastCatalogItemAt: string | null;
   }> {
+    // Match GET_ITEMS / listItemsByModeration (status=active) and the
+    // rentals studio (listing + parent rental_item not soft-deleted), so
+    // Home "needs attention" counts only listings the merchant can still fix.
     const query = `
       query DashboardCatalogReadiness($businessId: uuid!) {
         approved: items_aggregate(
@@ -1254,12 +1257,14 @@ export class DashboardService {
         pending: items_aggregate(
           where: {
             business_id: { _eq: $businessId }
+            status: { _eq: active }
             moderation_status: { _in: [pending, ai_reviewing, proposal_pending] }
           }
         ) { aggregate { count } }
         rejected: items_aggregate(
           where: {
             business_id: { _eq: $businessId }
+            status: { _eq: active }
             moderation_status: { _eq: rejected }
           }
         ) { aggregate { count } }
@@ -1278,6 +1283,7 @@ export class DashboardService {
             deleted_at: { _is_null: true }
             moderation_status: { _in: [pending, ai_reviewing, proposal_pending] }
             business_location: { business_id: { _eq: $businessId } }
+            rental_item: { deleted_at: { _is_null: true } }
           }
         ) { aggregate { count } }
         rejected_rentals: rental_location_listings_aggregate(
@@ -1285,6 +1291,7 @@ export class DashboardService {
             deleted_at: { _is_null: true }
             moderation_status: { _eq: rejected }
             business_location: { business_id: { _eq: $businessId } }
+            rental_item: { deleted_at: { _is_null: true } }
           }
         ) { aggregate { count } }
         latest_item: items(
