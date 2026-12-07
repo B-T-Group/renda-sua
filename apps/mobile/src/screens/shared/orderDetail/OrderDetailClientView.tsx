@@ -25,6 +25,8 @@ import { AssistantIconButton } from '../../../components/common/AssistantIconBut
 import { useAssistantEntryTap } from '../../../components/assistant/launcher/useAssistantEntryTap';
 import { RateOrderModal, type RateOrderMode } from '../../../components/dialogs/RateOrderModal';
 import { OrderPhaseBanner } from '../../../components/orders/OrderPhaseBanner';
+import { DeliveryOverdueNotice } from '../../../components/failedReturn/DeliveryOverdueNotice';
+import { isDeliveryOverdue } from '../../../utils/failedDeliveryReturn';
 import { OrderFulfillmentCard } from '../../../components/orders/OrderFulfillmentCard';
 import { OrderJourneyTimeline } from '../../../components/client/OrderJourneyTimeline';
 import { ClientRefundRequestButton } from '../../../components/client/ClientRefundRequestButton';
@@ -804,6 +806,10 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
 
         {!firstOrderJourney && payAfterPayByDeadline(order) ? (
           <OrderPhaseBanner order={order} role="client" omitNextStep />
+        ) : null}
+
+        {isDeliveryOverdue(order) ? (
+          <DeliveryOverdueNotice style={{ marginBottom: spacing.md }} />
         ) : null}
 
         {canConfirmDelivery ? (

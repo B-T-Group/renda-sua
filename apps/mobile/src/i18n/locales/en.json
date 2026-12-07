@@ -3807,9 +3807,9 @@
         "item_fault": "Item fault"
       },
       "resolutionDescription": {
-        "agent_fault": "Client is refunded. Agent hold is released to the agent.",
-        "client_fault": "Client and agent holds are released. Client is charged the failed-delivery fee (split with the agent).",
-        "item_fault": "Client and agent are refunded. You can restore inventory."
+        "agent_fault": "The client is refunded in full. If you were already paid, Rendasua covers the refund and you keep your earnings.",
+        "client_fault": "The client is refunded minus a failed-delivery fee, and you receive a share of that fee. If you were already paid, Rendasua covers the refund and you keep your earnings.",
+        "item_fault": "The client is refunded in full. Once the item is back and you accept the return, the earnings paid to you for this order are taken back. You can restore inventory."
       }
     },
     "failedPickups": {
@@ -6936,7 +6936,7 @@
       },
       "failedDeliveries": {
         "q": "How are failed deliveries handled?",
-        "a": "When a delivery fails, the agent marks it with a failure reason. The business can resolve the failed delivery (agent fault, item issue, customer fault). Resolutions are tracked in the Failed deliveries section."
+        "a": "When a delivery fails, the agent says why in the app, and the store picks who was at fault: the agent, the client or the item. The client is refunded right away. If the store was already paid for the order, the refund comes from Rendasua, so the store is not charged. The agent brings the item back to the store, or to a Rendasua hub that passes it on, and the store accepts it in the app. If the item was at fault, the store’s earnings for the order are taken back only once the item is back and accepted. Perishable items are not returned, so for those the earnings are taken back right away when the item was at fault."
       },
       "howToClaim": {
         "q": "How do I claim an order?",
@@ -10130,13 +10130,13 @@
     "badge": "Delivery confirmed by you",
     "oneLiner": "Your order is complete only when you confirm it, or automatically {{hours}} h after delivery if you report no problem.",
     "orderLine": "Received it? Confirm, or tell us if something is wrong.",
-    "orderLineInfo": "Your courier is paid only once your order is complete. If you report a problem, their payment waits until we sort it out.",
+    "orderLineInfo": "If you report a problem, Rendasua looks into it and gets back to you.",
     "sheet": {
       "title": "How it works",
       "step1": "The courier marks your order Delivered.",
       "step2": "You confirm, report an issue, or tell us it never arrived.",
       "step3": "No answer within {{hours}} h? It completes automatically. You can still report an issue for {{reportHours}} h.",
-      "step4": "Your courier is paid only once your order is complete. If you report a problem, their payment waits until we sort it out."
+      "step4": "If you report a problem, Rendasua looks into it and gets back to you."
     },
     "success": "Thanks! Your order is complete.",
     "notif": {
@@ -10687,5 +10687,63 @@
     "openSeller": "Open {{name}}",
     "loadError": "We couldn’t load sellers. Try again.",
     "backToExports": "Back to exports"
+  },
+  "failedReturn": {
+    "agent": {
+      "title": "Bring the item back to {{store}}",
+      "titleNoStore": "Bring the item back to the store",
+      "lead": "{{address}}. Hand it to the store, then confirm here.",
+      "leadNoAddress": "Hand it to the store, then confirm here.",
+      "confirm": "I brought it back",
+      "addNote": "Add a note",
+      "notePlaceholder": "Note (optional)",
+      "hubInstead": "Drop it at a hub instead",
+      "hubLabel": "Which hub?",
+      "hubPlaceholder": "For example, Hub Akwa",
+      "hubConfirm": "I dropped it at the hub",
+      "storeInstead": "Bring it to the store instead",
+      "supportHint": "Can’t reach the store? Use “{{report}}” in the menu to reach Rendasua.",
+      "waiting": "Waiting for {{store}} to confirm",
+      "waitingNoStore": "Waiting for the store to confirm",
+      "atHub": "Dropped at {{hub}}. Rendasua will get it to {{store}}.",
+      "atHubNoStore": "Dropped at {{hub}}. Rendasua will get it to the store.",
+      "checking": "Rendasua is checking",
+      "error": "Couldn’t save. Check your connection and try again."
+    },
+    "seller": {
+      "awaitingHandover": "Waiting for the agent to bring the item back",
+      "atHub": "Item on its way back via {{hub}}",
+      "atHubNoRef": "Item on its way back",
+      "questionTitle": "Is the item back at your store?",
+      "questionLead": "Check it, then accept the return or tell us what is wrong.",
+      "checkItem": "Check the item",
+      "bodyAgent": "{{agent}} says they brought back order {{number}}. Check the item before you answer.",
+      "bodyNoAgent": "The agent says they brought back order {{number}}. Check the item before you answer.",
+      "earnings": "If you accept, the {{amount}} paid to you for this order is taken back.",
+      "accept": "Accept the return",
+      "problem": "There is a problem",
+      "quantity": "× {{count}}",
+      "disputeTitle": "What is wrong?",
+      "choiceMissing": "Item missing",
+      "choiceDamaged": "Item damaged",
+      "choiceWrong": "Not what was sent",
+      "detailPlaceholder": "Add a detail (optional)",
+      "send": "Send to Rendasua",
+      "back": "Back",
+      "close": "Close",
+      "error": "Couldn’t send. Try again.",
+      "disputed": "Sent. Rendasua will contact you.",
+      "accepted": "Return accepted",
+      "acceptedThanks": "Return accepted. Thank you.",
+      "takenBack": "{{amount}} was taken back.",
+      "takenBackShort": "{{amount}} was taken back. Rendasua will contact you about the rest.",
+      "takenBackNone": "Rendasua will contact you about the {{amount}}.",
+      "closed": "Closed by Rendasua",
+      "done": "Done"
+    }
+  },
+  "deliveryOverdue": {
+    "badge": "Running late",
+    "line": "Your delivery is late. We’re following up with the agent and the store."
   }
 }
