@@ -11,7 +11,9 @@ import type { UserAddress } from '../../types/agent';
 import { isAddressComplete } from '../../utils/addressCompleteness';
 import { useStore } from '../../stores/RootStore';
 import { useClientOrders } from '../../hooks/useClientOrders';
+import { useClientHasLeftReview } from '../../hooks/useClientHasLeftReview';
 import {
+  clientReviewQueryNeeded,
   customerActivationVisibility,
   hasClientPlacedOrder,
 } from '../../utils/customerActivationVisibility';
@@ -31,7 +33,7 @@ export function CustomerActivationChecklist({
   me,
   addresses = [],
   hasPlacedOrder: hasPlacedOrderProp,
-  hasLeftReview = false,
+  hasLeftReview: hasLeftReviewProp,
   onAddAddress,
   onVerifyPhone,
   compact = false,
@@ -46,6 +48,19 @@ export function CustomerActivationChecklist({
   );
   const hasPlacedOrder =
     hasPlacedOrderProp ?? hasClientPlacedOrder(orders);
+  const reviewEnabled = clientReviewQueryNeeded({
+    ordersProvided: !ordersEnabled,
+    ordersLoading,
+    ordersError,
+    hasPlacedOrder,
+    reviewProvided: hasLeftReviewProp !== undefined,
+  });
+  const {
+    hasLeftReview: hasLeftReviewFetched,
+    loading: reviewLoading,
+    error: reviewError,
+  } = useClientHasLeftReview(reviewEnabled, me?.id);
+  const hasLeftReview = hasLeftReviewProp ?? hasLeftReviewFetched;
 
   const hasBrowsed = ftue.browseCounters.productViews > 0;
   const hasAccount = true;
@@ -124,6 +139,10 @@ export function CustomerActivationChecklist({
     ordersProvided: !ordersEnabled,
     ordersLoading,
     ordersError,
+    hasPlacedOrder,
+    reviewProvided: hasLeftReviewProp !== undefined,
+    reviewLoading,
+    reviewError,
     allStepsComplete: done === steps.length,
   });
 
