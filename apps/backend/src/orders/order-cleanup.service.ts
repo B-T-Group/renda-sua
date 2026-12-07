@@ -693,10 +693,14 @@ export class OrderCleanupService {
     );
   }
 
-  /** Manual capture while still assigned means pickup is between capture and status change. */
+  /**
+   * Manual capture while still assigned means pickup is between capture and status change.
+   * Only a confirmed automatic (checkout) capture lets the cancel proceed; when no live
+   * Stripe transaction is found the capture method is unknown, so stay fail-closed.
+   */
   private manualCaptureDuringPickup(row: PickupFlightRow): boolean {
     if (row.payment_source !== 'credit_card' || !row.payment_captured_at) return false;
-    return row.capture_method === 'manual';
+    return row.capture_method !== 'automatic';
   }
 
   private async isStaleWindowOrder(

@@ -754,6 +754,17 @@ describe('OrderCleanupService', () => {
       expect(orderQueue.sendOrderCancelledMessage).toHaveBeenCalled();
     });
 
+    it('skips a captured card when no live Stripe transaction reveals the capture method', async () => {
+      mockQueries([{ ...notStarted, payment_captured_at: '2026-08-03T12:59:00.000Z' }]);
+      jest.useFakeTimers().setSystemTime(new Date('2026-08-03T13:00:00.000Z'));
+      const n = await service.cancelMissedAgentPickupOrders(24, 100);
+      jest.useRealTimers();
+
+      expect(n).toBe(0);
+      expect(stripeRefund.initiateOrderRefund).not.toHaveBeenCalled();
+      expect(stripeCapture.cancelOrderPaymentIntent).not.toHaveBeenCalled();
+    });
+
     it('reverts the claim when item settlement starts between the pre-check and the claim', async () => {
       mockQueries([
         notStarted,
