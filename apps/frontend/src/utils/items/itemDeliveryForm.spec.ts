@@ -103,9 +103,9 @@ describe('buildDeliveryPayload', () => {
     ).toMatchObject({ initial_deposit_enabled: false, initial_deposit_percent: null, min_order_quantity: 1, is_cooked_food: true, preparation_minutes: 25 });
   });
 
-  it('on the Stripe rail sends the tax category and leaves pay at delivery alone', () => {
+  it('on the Stripe rail sends the tax category and turns pay at delivery off', () => {
     const p = buildDeliveryPayload(values({ taxCodeId: 'txcd_99999999' }), stripe);
-    expect(p).not.toHaveProperty('pay_on_delivery_enabled');
+    expect(p['pay_on_delivery_enabled']).toBe(false);
     expect(p['stripe_tax_code_id']).toBe('txcd_99999999');
   });
 });

@@ -29,7 +29,11 @@ import { StripeAuthReconcilerService } from '../stripe-payments/stripe-auth-reco
 import { CancellationPolicyService } from './cancellation-policy.service';
 import { CheckoutPreflightService } from './checkout-preflight.service';
 import { FailedDeliveriesController } from './failed-deliveries.controller';
+import { AdminFailedDeliveriesController } from './admin-failed-deliveries.controller';
 import { FailedDeliveriesService } from './failed-deliveries.service';
+import { FailedDeliveryReturnsController } from './failed-delivery-returns.controller';
+import { FailedDeliveryReturnsService } from './failed-delivery-returns.service';
+import { FailedDeliveryReturnsCronService } from './failed-delivery-returns-cron.service';
 import { FailedPickupsController } from './failed-pickups.controller';
 import { FailedPickupsService } from './failed-pickups.service';
 import { BusinessAvailabilityController } from './business-availability.controller';
@@ -61,6 +65,10 @@ import { OrderCleanupInternalController } from './order-cleanup-internal.control
 import { OrderCleanupService } from './order-cleanup.service';
 import { StorePickupReminderCronService } from './store-pickup-reminder-cron.service';
 import { StorePickupReminderService } from './store-pickup-reminder.service';
+import { OrderDeliveryOverdueCronService } from './order-delivery-overdue-cron.service';
+import { OrderDeliveryOverdueService } from './order-delivery-overdue.service';
+import { OrderReadyReminderCronService } from './order-ready-reminder-cron.service';
+import { OrderReadyReminderService } from './order-ready-reminder.service';
 import { OrderSystemJobsService } from './order-system-jobs.service';
 import { AdminPickupOpsController } from './admin-pickup-ops.controller';
 import { AdminOrdersController } from './admin-orders.controller';
@@ -139,6 +147,8 @@ import { DeliveryConfirmNotifier } from '../client-confirm-delivery/delivery-con
     AdminOrdersController,
     AdminDeliveryDisputesController,
     FailedDeliveriesController,
+    AdminFailedDeliveriesController,
+    FailedDeliveryReturnsController,
     FailedPickupsController,
     OrderNotificationsInternalController,
     OrderAcceptanceInternalController,
@@ -166,6 +176,8 @@ import { DeliveryConfirmNotifier } from '../client-confirm-delivery/delivery-con
     { provide: DEDICATED_ORDER_CLAIMER, useExisting: OrdersService },
     WaitAndExecuteScheduleService,
     FailedDeliveriesService,
+    FailedDeliveryReturnsService,
+    FailedDeliveryReturnsCronService,
     FailedPickupsService,
     OrderPaymentCallbackHandler,
     CheckoutPreflightService,
@@ -176,6 +188,10 @@ import { DeliveryConfirmNotifier } from '../client-confirm-delivery/delivery-con
     UnpaidPayAfterSweeperService,
     StorePickupReminderService,
     StorePickupReminderCronService,
+    OrderReadyReminderService,
+    OrderReadyReminderCronService,
+    OrderDeliveryOverdueService,
+    OrderDeliveryOverdueCronService,
     OrderSystemJobsService,
     OrderAcceptanceService,
     OrderMarkReadyService,

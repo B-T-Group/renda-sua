@@ -73,6 +73,64 @@ describe('matchInterrupt', () => {
     });
   });
 
+  it('matches a scheduled-order ready reminder and parses its payload', () => {
+    expect(
+      matchInterrupt({
+        event: 'order_ready_reminder',
+        orderId,
+        orderNumber: 'ORD-1042',
+        itemName: ' Jollof Rice ',
+        itemCount: '3',
+        pickupAt: '2026-12-08T17:30:00.000Z',
+        reminderKind: '15',
+        url: `/orders/${orderId}`,
+      })
+    ).toEqual({
+      kind: 'order_ready_reminder',
+      orderId,
+      orderNumber: 'ORD-1042',
+      itemName: 'Jollof Rice',
+      itemCount: 3,
+      pickupAt: '2026-12-08T17:30:00.000Z',
+      reminderKind: 15,
+      delegate: false,
+    });
+  });
+
+  it('flags delegate reminders from the delegate order url', () => {
+    const match = matchInterrupt({
+      event: 'order_ready_reminder',
+      orderId,
+      url: `/delegate/orders/${orderId}`,
+    });
+    expect(match).toMatchObject({ kind: 'order_ready_reminder', delegate: true });
+  });
+
+  it('tolerates a sparse or malformed reminder payload', () => {
+    expect(
+      matchInterrupt({
+        event: 'order_ready_reminder',
+        orderId,
+        itemCount: 'many',
+        pickupAt: 'soon',
+        reminderKind: '45',
+      })
+    ).toEqual({
+      kind: 'order_ready_reminder',
+      orderId,
+      orderNumber: '',
+      itemName: '',
+      itemCount: 0,
+      pickupAt: null,
+      reminderKind: null,
+      delegate: false,
+    });
+  });
+
+  it('ignores a ready reminder without an order id', () => {
+    expect(matchInterrupt({ event: 'order_ready_reminder' })).toBeNull();
+  });
+
   it('returns null for unrelated payloads', () => {
     expect(matchInterrupt({ type: 'order_status', orderId })).toBeNull();
     expect(matchInterrupt(undefined)).toBeNull();

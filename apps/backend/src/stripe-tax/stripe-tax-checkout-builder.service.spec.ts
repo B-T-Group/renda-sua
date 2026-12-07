@@ -39,6 +39,33 @@ describe('StripeTaxCheckoutBuilderService', () => {
     expect(service.buildShippingCostForTax(0, 'CAD')).toBeNull();
   });
 
+  it('charges the Canada per-km fee in cents and leaves it untaxed', () => {
+    expect(service.buildShippingCostForTax(0.7, 'CAD')).toEqual({
+      amount: 70,
+      taxCode: 'txcd_00000000',
+    });
+    expect(service.buildShippingCostForTax(0.7, 'cad')).toEqual({
+      amount: 70,
+      taxCode: 'txcd_00000000',
+    });
+  });
+
+  it('does not multiply a zero-decimal delivery fee by 100', () => {
+    expect(service.buildShippingCostForTax(1500, 'XAF')).toEqual({
+      amount: 1500,
+      taxCode: 'txcd_00000000',
+    });
+    expect(service.buildShippingCostForTax(1500, 'xof')).toEqual({
+      amount: 1500,
+      taxCode: 'txcd_00000000',
+    });
+  });
+
+  it('omits a negative or sub-cent delivery fee from tax', () => {
+    expect(service.buildShippingCostForTax(-2, 'CAD')).toBeNull();
+    expect(service.buildShippingCostForTax(0.004, 'CAD')).toBeNull();
+  });
+
   it('adds the service fee after the item discount', () => {
     const lines = service.buildLineItems({
       currency: 'CAD',

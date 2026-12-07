@@ -10587,6 +10587,7 @@ export class OrdersService {
           first_order_delivery_fee_promo
           currency
           current_status
+          delivery_overdue_at
           acceptance_state
           acceptance_deadline_at
           acceptance_activates_at
@@ -10829,6 +10830,7 @@ export class OrdersService {
           total_amount
           currency
           current_status
+          delivery_overdue_at
           acceptance_state
           acceptance_deadline_at
           acceptance_activates_at
@@ -16248,13 +16250,21 @@ export class OrdersService {
       !isZeroOrNegativeOrder &&
       paymentRail === 'stripe';
 
-    if (paymentTiming === 'pay_at_pickup' && paymentRail === 'stripe') {
+    if (
+      (paymentTiming === 'pay_at_pickup' || paymentTiming === 'pay_at_delivery') &&
+      paymentRail === 'stripe'
+    ) {
       throw new HttpException(
         {
           success: false,
           message:
-            'Pay at pickup is not supported for card payment sellers. Pay online when placing your order.',
-          error: 'PAY_AT_PICKUP_STRIPE_NOT_SUPPORTED',
+            paymentTiming === 'pay_at_pickup'
+              ? 'Pay at pickup is not supported for card payment sellers. Pay online when placing your order.'
+              : 'Pay at delivery is not supported for card payment sellers.',
+          error:
+            paymentTiming === 'pay_at_pickup'
+              ? 'PAY_AT_PICKUP_STRIPE_NOT_SUPPORTED'
+              : 'PAY_AT_DELIVERY_STRIPE_NOT_SUPPORTED',
         },
         HttpStatus.BAD_REQUEST
       );

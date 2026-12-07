@@ -1222,7 +1222,6 @@ const PlaceOrderPage: React.FC = () => {
     );
   }, [orderedSelectedItemImages.length]);
 
-  const isPayAtDeliveryEligible = !!selectedItem?.item?.pay_on_delivery_enabled;
   const isPickupEligible = !!selectedItem?.item?.pay_at_pickup_enabled;
   const cookedFoodAsapOnly =
     !!selectedItem && isFoodCatalogItem(selectedItem);
@@ -1237,6 +1236,9 @@ const PlaceOrderPage: React.FC = () => {
         system.name?.toLowerCase() === 'stripe'
     );
   }, [selectedItem, paymentSystems]);
+
+  const isPayAtDeliveryEligible =
+    !!selectedItem?.item?.pay_on_delivery_enabled && !itemCountrySupportsStripe;
 
   useEffect(() => {
     if (pickupAtStore && isPickupEligible) {

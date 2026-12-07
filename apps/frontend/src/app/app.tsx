@@ -36,6 +36,7 @@ import LoadingPage from '../components/common/LoadingPage';
 import StickyDownloadBar from '../components/common/StickyDownloadBar';
 import IncomingOrderOverlay from '../components/incoming-order/IncomingOrderOverlay';
 import StorePickupReminderOverlay from '../components/orders/StorePickupReminderOverlay';
+import OrderReadyReminderOverlay from '../components/orders/OrderReadyReminderOverlay';
 import RoleIntroGate from '../components/roleIntro/RoleIntroGate';
 import SmartBatchOrders from '../components/routing/SmartBatchOrders';
 import SmartDashboard from '../components/routing/SmartDashboard';
@@ -49,6 +50,7 @@ import { useFlushPendingLike } from '../hooks/useFlushPendingLike';
 import { BusinessOrdersLiveProvider } from '../hooks/useBusinessOrdersLive';
 import { IncomingOrderInterruptProvider } from '../hooks/useIncomingOrderInterrupt';
 import { StorePickupReminderProvider } from '../hooks/useStorePickupReminder';
+import { OrderReadyReminderProvider } from '../hooks/useOrderReadyReminder';
 import { useMetaPixelAdvancedMatching } from '../hooks/useMetaPixelAdvancedMatching';
 import { usePullToRefresh } from '../hooks/usePullToRefresh';
 import { usePushSubscription } from '../hooks/usePushSubscription';
@@ -222,6 +224,7 @@ function App() {
     <BusinessOrdersLiveProvider>
     <IncomingOrderInterruptProvider>
       <StorePickupReminderProvider>
+      <OrderReadyReminderProvider>
       <AgentContractProvider>
       <Box
         sx={{
@@ -1311,12 +1314,14 @@ function App() {
 
         <IncomingOrderOverlay />
         <StorePickupReminderOverlay />
+        <OrderReadyReminderOverlay />
         <RoleIntroGate isAuthenticated={isAuthenticated} />
         {/* Hidden on /signup: after the intro, leftover scroll made this "Open in App"
             bar appear and cover Rent / Agent on small phones. */}
         {!isSignupPage && <StickyDownloadBar />}
       </Box>
       </AgentContractProvider>
+      </OrderReadyReminderProvider>
       </StorePickupReminderProvider>
     </IncomingOrderInterruptProvider>
     </BusinessOrdersLiveProvider>

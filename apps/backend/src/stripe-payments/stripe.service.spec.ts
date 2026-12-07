@@ -106,6 +106,101 @@ describe('StripeService', () => {
     );
   });
 
+  it('sends a Canada delivery fee as an untaxed shipping option, in cents', async () => {
+    const create = jest.fn().mockResolvedValue({ id: 'cs_ca' });
+    (service as any).client = { checkout: { sessions: { create } } };
+
+    await service.createCheckoutSession({
+      amount: 20,
+      currency: 'CAD',
+      description: 'Order',
+      reference: 'ord-ca-1',
+      successUrl: 'https://example.com/ok',
+      cancelUrl: 'https://example.com/cancel',
+      automaticTax: true,
+      deliveryFee: 0.7,
+      taxLineItems: [
+        { name: 'Widget', unitAmount: 2000, quantity: 1, taxCode: 'txcd_99999999' },
+      ],
+    });
+
+    const params = create.mock.calls[0][0];
+    expect(params.automatic_tax).toEqual({ enabled: true });
+    expect(params.shipping_options).toEqual([
+      {
+        shipping_rate_data: {
+          type: 'fixed_amount',
+          fixed_amount: { amount: 70, currency: 'cad' },
+          display_name: 'Delivery',
+          tax_behavior: 'exclusive',
+          tax_code: 'txcd_00000000',
+        },
+      },
+    ]);
+    expect(params.line_items).toEqual([
+      expect.objectContaining({
+        price_data: expect.objectContaining({
+          product_data: expect.objectContaining({ tax_code: 'txcd_99999999' }),
+        }),
+      }),
+    ]);
+    expect(JSON.stringify(params)).not.toContain('txcd_92010001');
+    expect(create).toHaveBeenCalledWith(params, { idempotencyKey: 'checkout_ord-ca-1' });
+  });
+
+  it('keeps an XAF delivery fee in francs and still untaxed', async () => {
+    const create = jest.fn().mockResolvedValue({ id: 'cs_xaf' });
+    (service as any).client = { checkout: { sessions: { create } } };
+
+    await service.createCheckoutSession({
+      amount: 5000,
+      currency: 'XAF',
+      description: 'Order',
+      reference: 'ord-cm-1',
+      successUrl: 'https://example.com/ok',
+      cancelUrl: 'https://example.com/cancel',
+      automaticTax: true,
+      deliveryFee: 1500,
+      taxLineItems: [
+        { name: 'Plat', unitAmount: 3500, quantity: 1, taxCode: 'txcd_99999999' },
+      ],
+    });
+
+    const shipping = create.mock.calls[0][0].shipping_options[0];
+    expect(shipping.shipping_rate_data.fixed_amount).toEqual({
+      amount: 1500,
+      currency: 'xaf',
+    });
+    expect(shipping.shipping_rate_data.tax_code).toBe('txcd_00000000');
+  });
+
+  it('omits shipping when the delivery fee is zero, negative, or under one cent', async () => {
+    const create = jest.fn().mockResolvedValue({ id: 'cs_free' });
+    (service as any).client = { checkout: { sessions: { create } } };
+    const base = {
+      amount: 20,
+      currency: 'CAD',
+      description: 'Order',
+      reference: 'ord-free',
+      successUrl: 'https://example.com/ok',
+      cancelUrl: 'https://example.com/cancel',
+      automaticTax: true,
+      taxLineItems: [
+        { name: 'Widget', unitAmount: 2000, quantity: 1, taxCode: 'txcd_99999999' },
+      ],
+    };
+
+    for (const deliveryFee of [0, -2, 0.004]) {
+      await service.createCheckoutSession({ ...base, deliveryFee });
+    }
+
+    expect(create).toHaveBeenCalledTimes(3);
+    for (const [params] of create.mock.calls) {
+      expect(params.shipping_options).toBeUndefined();
+      expect(params.automatic_tax).toEqual({ enabled: true });
+    }
+  });
+
   it('passes a valid receipt_email through to PaymentIntent create', async () => {
     const create = jest.fn().mockResolvedValue({ id: 'pi_123' });
     (service as any).client = { paymentIntents: { create } };

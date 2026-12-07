@@ -2,6 +2,15 @@ table:
   name: failed_deliveries
   schema: public
 object_relationships:
+  - name: failed_delivery_return
+    using:
+      manual_configuration:
+        column_mapping:
+          id: failed_delivery_id
+        insertion_order: null
+        remote_table:
+          name: failed_delivery_returns
+          schema: public
   - name: failure_reason
     using:
       foreign_key_constraint_on: failure_reason_id

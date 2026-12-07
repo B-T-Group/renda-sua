@@ -563,6 +563,19 @@
       "cancelOrder": "Annuler la commande",
       "draftMessage": "Bonjour ! Je confirme que je viens toujours récupérer la commande {{orderNumber}}. À bientôt."
     },
+    "readyReminder": {
+      "title": "La commande {{orderNumber}} est-elle prête ?",
+      "titleNoNumber": "Cette commande est-elle prête ?",
+      "readyBy": "Prête pour {{time}}",
+      "yes": "Oui, elle est prête",
+      "notYet": "Pas encore",
+      "viewOrder": "Voir la commande",
+      "done": "Commande marquée comme prête.",
+      "alreadyReady": "Cette commande est déjà marquée comme prête.",
+      "closed": "Cette commande a été annulée.",
+      "notReadyToMark": "Cette commande ne peut pas être marquée comme prête pour le moment.",
+      "error": "Impossible de marquer la commande comme prête. Veuillez réessayer."
+    },
     "actions": {
       "completePayment": "Finaliser le paiement",
       "cancel": "Annuler la commande",
@@ -2738,7 +2751,7 @@
         "statusFailed": "Échoué",
         "statusLive": "En ligne",
         "statusHidden": "Masqué",
-        "statusProcessing": "Traitement",
+        "statusProcessing": "En cours",
         "statusPendingReview": "En attente de revue",
         "sourceAi": "Pub IA",
         "sourceUpload": "Import",
@@ -2749,7 +2762,12 @@
         "hideConfirm": "Masquer",
         "hidden": "Reel masqué des Reels",
         "shown": "Reel de nouveau visible dans Reels",
-        "activeError": "Impossible de mettre à jour la visibilité"
+        "activeError": "Impossible de mettre à jour la visibilité",
+        "tryAgain": "Réessayer",
+        "tryAgainQueued": "Nouvelle tentative…",
+        "generateFailed": "Nous n’avons pas pu créer cette vidéo. Veuillez réessayer.",
+        "generateFailedPhoto": "Nous n’avons pas pu créer cette vidéo à partir de cette photo. Essayez une autre photo du produit.",
+        "retriesExhausted": "Nous n’avons pas pu créer cette vidéo, et elle ne peut plus être relancée. Vous pouvez en créer une nouvelle."
       },
       "itemDetail": {
         "title": "Reels du produit",
@@ -3733,9 +3751,9 @@
         "item_fault": "Problème d’article"
       },
       "resolutionDescription": {
-        "agent_fault": "Le client est remboursé. La caution de l’agent lui est libérée.",
-        "client_fault": "Les cautions client et agent sont libérées. Le client est facturé les frais d’échec (partagés avec l’agent).",
-        "item_fault": "Le client et l’agent sont remboursés. Vous pouvez restaurer le stock."
+        "agent_fault": "Le client est remboursé en totalité. Si vous avez déjà reçu votre paiement, Rendasua prend le remboursement en charge et vous conservez vos gains.",
+        "client_fault": "Le client est remboursé, moins des frais de livraison échouée dont une part vous revient. Si vous avez déjà reçu votre paiement, Rendasua prend le remboursement en charge et vous conservez vos gains.",
+        "item_fault": "Le client est remboursé en totalité. Une fois l’article revenu et le retour accepté par vous, les gains versés pour cette commande sont repris. Vous pouvez restaurer le stock."
       }
     },
     "failedPickups": {
@@ -6884,7 +6902,7 @@
       },
       "failedDeliveries": {
         "q": "Comment les livraisons échouées sont-elles gérées ?",
-        "a": "Lorsqu’une livraison échoue, l’agent la marque avec une raison d’échec. L’entreprise peut résoudre la livraison échouée (faute de l’agent, problème d’article, faute du client). Les résolutions sont suivies dans la section Livraisons échouées."
+        "a": "Lorsqu’une livraison échoue, l’agent indique pourquoi dans l’application et le magasin choisit qui est en cause : l’agent, le client ou l’article. Le client est remboursé tout de suite. Si le magasin a déjà été payé pour la commande, le remboursement vient de Rendasua, donc le magasin n’est pas débité. L’agent rapporte l’article au magasin, ou à un point relais Rendasua qui le lui fait parvenir, et le magasin l’accepte dans l’application. Si l’article était en cause, les gains du magasin pour la commande ne sont repris qu’une fois l’article revenu et accepté. Les articles périssables ne sont pas retournés, donc pour eux les gains sont repris tout de suite lorsque l’article était en cause."
       },
       "howToClaim": {
         "q": "Comment réclamer une commande ?",
@@ -10121,13 +10139,13 @@
     "badge": "Livraison confirmée par vous",
     "oneLiner": "Votre commande n’est terminée que lorsque vous la confirmez, ou automatiquement {{hours}} h après la livraison si vous ne signalez aucun problème.",
     "orderLine": "Bien reçu ? Confirmez, ou dites-nous si quelque chose ne va pas.",
-    "orderLineInfo": "Votre livreur n’est payé qu’une fois votre commande terminée. Si vous signalez un problème, son paiement attend que nous le réglions.",
+    "orderLineInfo": "Si vous signalez un problème, Rendasua l’examine et revient vers vous.",
     "sheet": {
       "title": "Comment ça marche",
       "step1": "Le livreur marque votre commande comme livrée.",
       "step2": "Vous confirmez, signalez un problème ou indiquez qu’elle n’est jamais arrivée.",
       "step3": "Pas de réponse sous {{hours}} h ? Elle se termine automatiquement. Vous pouvez encore signaler un problème pendant {{reportHours}} h.",
-      "step4": "Votre livreur n’est payé qu’une fois votre commande terminée. Si vous signalez un problème, son paiement attend que nous le réglions."
+      "step4": "Si vous signalez un problème, Rendasua l’examine et revient vers vous."
     },
     "success": "Merci ! Votre commande est terminée.",
     "notif": {
@@ -10688,5 +10706,63 @@
     "openSeller": "Ouvrir {{name}}",
     "loadError": "Nous n’avons pas pu charger les vendeurs. Réessayez.",
     "backToExports": "Retour aux exports"
+  },
+  "failedReturn": {
+    "agent": {
+      "title": "Rapportez l’article à {{store}}",
+      "titleNoStore": "Rapportez l’article au magasin",
+      "lead": "{{address}}. Remettez-le au magasin, puis confirmez ici.",
+      "leadNoAddress": "Remettez-le au magasin, puis confirmez ici.",
+      "confirm": "Je l’ai rapporté",
+      "addNote": "Ajouter une note",
+      "notePlaceholder": "Note (facultatif)",
+      "hubInstead": "Le déposer dans un point relais",
+      "hubLabel": "Quel point relais ?",
+      "hubPlaceholder": "Par exemple, Point relais Akwa",
+      "hubConfirm": "Je l’ai déposé au point relais",
+      "storeInstead": "Le rapporter au magasin plutôt",
+      "supportHint": "Magasin injoignable ? Utilisez « {{report}} » dans le menu pour joindre Rendasua.",
+      "waiting": "En attente de la confirmation de {{store}}",
+      "waitingNoStore": "En attente de la confirmation du magasin",
+      "atHub": "Déposé à {{hub}}. Rendasua le fera parvenir à {{store}}.",
+      "atHubNoStore": "Déposé à {{hub}}. Rendasua le fera parvenir au magasin.",
+      "checking": "Rendasua vérifie",
+      "error": "Enregistrement impossible. Vérifiez votre connexion et réessayez."
+    },
+    "seller": {
+      "awaitingHandover": "En attente du retour de l’article par l’agent",
+      "atHub": "Article en retour via {{hub}}",
+      "atHubNoRef": "Article en retour",
+      "questionTitle": "L’article est-il revenu à votre magasin ?",
+      "questionLead": "Vérifiez-le, puis acceptez le retour ou dites-nous ce qui ne va pas.",
+      "checkItem": "Vérifier l’article",
+      "bodyAgent": "{{agent}} indique avoir rapporté la commande {{number}}. Vérifiez l’article avant de répondre.",
+      "bodyNoAgent": "L’agent indique avoir rapporté la commande {{number}}. Vérifiez l’article avant de répondre.",
+      "earnings": "Si vous acceptez, les {{amount}} versés pour cette commande seront repris.",
+      "accept": "Accepter le retour",
+      "problem": "Il y a un problème",
+      "quantity": "× {{count}}",
+      "disputeTitle": "Quel est le problème ?",
+      "choiceMissing": "Article manquant",
+      "choiceDamaged": "Article abîmé",
+      "choiceWrong": "Pas l’article envoyé",
+      "detailPlaceholder": "Ajouter un détail (facultatif)",
+      "send": "Envoyer à Rendasua",
+      "back": "Retour",
+      "close": "Fermer",
+      "error": "Envoi impossible. Réessayez.",
+      "disputed": "Envoyé. Rendasua vous contactera.",
+      "accepted": "Retour accepté",
+      "acceptedThanks": "Retour accepté. Merci.",
+      "takenBack": "{{amount}} ont été repris.",
+      "takenBackShort": "{{amount}} ont été repris. Rendasua vous contactera pour le reste.",
+      "takenBackNone": "Rendasua vous contactera au sujet des {{amount}}.",
+      "closed": "Retour clôturé par Rendasua",
+      "done": "Terminé"
+    }
+  },
+  "deliveryOverdue": {
+    "badge": "En retard",
+    "line": "Votre livraison est en retard. Nous relançons l’agent et le magasin."
   }
 }

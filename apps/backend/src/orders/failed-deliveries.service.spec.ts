@@ -1,3 +1,6 @@
+jest.mock('../notifications/notifications.service', () => ({
+  NotificationsService: class NotificationsService {},
+}));
 import { FailedDeliveriesService } from './failed-deliveries.service';
 import { reportMoneyAnomaly } from '../common/utils/money-alert.util';
 
@@ -12,12 +15,17 @@ function createService() {
   const executeMutation = jest.fn();
   const getAccount = jest.fn();
   const registerTransaction = jest.fn().mockResolvedValue({ success: true });
+  const registerWithdrawalIfNotExists = jest.fn().mockResolvedValue({ success: true });
   const updateReservedQuantities = jest.fn().mockResolvedValue(undefined);
+  const initiateOrderRefund = jest.fn().mockResolvedValue({ success: true, message: 'ok' });
+  const getTransactionByEntityId = jest.fn().mockResolvedValue(null);
   const service = new FailedDeliveriesService(
     { getUser } as never,
     { executeQuery, executeMutation, getAccount } as never,
-    { registerTransaction } as never,
-    { updateReservedQuantities } as never
+    { registerTransaction, registerWithdrawalIfNotExists } as never,
+    { updateReservedQuantities } as never,
+    { initiateOrderRefund } as never,
+    { getTransactionByEntityId } as never
   );
   return {
     service,
@@ -25,7 +33,10 @@ function createService() {
     executeMutation,
     getAccount,
     registerTransaction,
+    registerWithdrawalIfNotExists,
     updateReservedQuantities,
+    initiateOrderRefund,
+    getTransactionByEntityId,
   };
 }
 
@@ -44,6 +55,7 @@ function failedDeliveryRow(overrides?: Record<string, unknown>) {
     order: {
       id: 'order-1',
       order_number: 'RS-1',
+      current_status: 'failed',
       currency: 'XAF',
       business_id: 'biz-1',
       business_location_id: 'loc-1',
@@ -92,7 +104,7 @@ describe('FailedDeliveriesService item-fault restore', () => {
         ],
       });
     executeMutation.mockResolvedValue({
-      update_failed_deliveries_by_pk: { id: 'fd-1' },
+      update_failed_deliveries: { affected_rows: 1 },
     });
     getAccount.mockResolvedValue({ id: 'acct-1' });
 
@@ -132,7 +144,7 @@ describe('FailedDeliveriesService item-fault restore', () => {
         ],
       });
     executeMutation.mockResolvedValue({
-      update_failed_deliveries_by_pk: { id: 'fd-1' },
+      update_failed_deliveries: { affected_rows: 1 },
     });
 
     await service.resolveFailedDelivery(
@@ -203,7 +215,7 @@ describe('FailedDeliveriesService client-fault fee', () => {
         ],
       };
     });
-    executeMutation.mockResolvedValue({});
+    executeMutation.mockResolvedValue({ update_failed_deliveries: { affected_rows: 1 } });
     getAccount.mockImplementation(async (userId: string) => {
       if (userId === 'client-user') return clientAccount(opts.clientAvailable);
       if (userId === 'agent-user') return { id: 'agent-acc' };

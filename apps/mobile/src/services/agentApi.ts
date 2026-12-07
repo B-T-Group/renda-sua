@@ -23,6 +23,13 @@ import type {
   UserAddress,
 } from '../types/agent';
 
+import type {
+  FailedDeliveryAcceptResponse,
+  FailedDeliveryDisputeResponse,
+  FailedDeliveryHandoverBody,
+  FailedDeliveryHandoverResponse,
+  FailedDeliveryReturnResponse,
+} from '../types/failedDeliveryReturn';
 import type { CreateOrderPayload, CreateOrderResponse } from '../types/clientOrder';
 import type { CheckoutPreflightRequest, ResolvedCheckoutConfig } from '../types/checkout';
 import type { OrderOfferResponse } from '../types/orderOffer';
@@ -962,8 +969,33 @@ const notifications = {
     api.post<RegisterPushTokenResponse>('/notifications/push-token', body),
 };
 
+/** The item coming back after a failed delivery (agent hands over, seller accepts or disputes). */
+const failedDeliveryReturns = {
+  get: (orderId: string): Promise<FailedDeliveryReturnResponse> =>
+    api.get<FailedDeliveryReturnResponse>(`/failed-delivery-returns/order/${orderId}`),
+  handover: (
+    orderId: string,
+    body: FailedDeliveryHandoverBody
+  ): Promise<FailedDeliveryHandoverResponse> =>
+    api.post<FailedDeliveryHandoverResponse>(
+      `/failed-delivery-returns/order/${orderId}/handover`,
+      body
+    ),
+  accept: (orderId: string): Promise<FailedDeliveryAcceptResponse> =>
+    api.post<FailedDeliveryAcceptResponse>(
+      `/failed-delivery-returns/order/${orderId}/accept`,
+      {}
+    ),
+  dispute: (orderId: string, note: string): Promise<FailedDeliveryDisputeResponse> =>
+    api.post<FailedDeliveryDisputeResponse>(
+      `/failed-delivery-returns/order/${orderId}/dispute`,
+      { note }
+    ),
+};
+
 export const agentApi = {
   orders,
+  failedDeliveryReturns,
   locations,
   agents,
   clients,

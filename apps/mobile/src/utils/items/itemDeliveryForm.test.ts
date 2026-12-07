@@ -160,10 +160,10 @@ describe('buildDeliveryPayload', () => {
     });
   });
 
-  it('leaves pay at delivery alone and sends the tax category on the Stripe rail', () => {
+  it('turns pay at delivery off and sends the tax category on the Stripe rail', () => {
     const stripe = { ...MM, isStripeRail: true };
-    const payload = buildDeliveryPayload(values({ payAtDelivery: false, taxCodeId: 'txcd_9' }), stripe);
-    expect(payload).not.toHaveProperty('pay_on_delivery_enabled');
+    const payload = buildDeliveryPayload(values({ payAtDelivery: true, taxCodeId: 'txcd_9' }), stripe);
+    expect(payload.pay_on_delivery_enabled).toBe(false);
     expect(payload.stripe_tax_code_id).toBe('txcd_9');
     expect(buildDeliveryPayload(values({ taxCodeId: 'txcd_9' }), MM)).not.toHaveProperty('stripe_tax_code_id');
   });
