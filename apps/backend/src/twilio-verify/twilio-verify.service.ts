@@ -1,7 +1,17 @@
-import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
+import { Injectable, HttpException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios, { AxiosInstance } from 'axios';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
+import {
+  DEFAULT_PHONE_VERIFY_CHANNEL,
+  PhoneVerifyChannel,
+  PhoneVerifyErrorInfo,
+  TwilioErrorLike,
+  extractTwilioError,
+  mapCheckError,
+  mapStartError,
+  shouldFallbackToSms,
+} from './twilio-verify.errors';
 
 export interface StartVerificationResponse {
   account_sid: string;
@@ -20,6 +30,15 @@ export interface StartVerificationResponse {
   }>;
 }
 
+export interface StartVerificationResult extends StartVerificationResponse {
+  /** Channel the code was actually sent on (after any fallback). */
+  channel: string;
+  requested_channel: PhoneVerifyChannel;
+  fallback_used: boolean;
+  /** Stable code of the WhatsApp failure that triggered the SMS fallback. */
+  fallback_reason?: string;
+}
+
 export interface VerifyCodeResponse {
   account_sid: string;
   service_sid: string;
@@ -34,6 +53,12 @@ export interface VerifyCodeResponse {
 
 @Injectable()
 export class TwilioVerifyService {
+  private readonly logger = new Logger(TwilioVerifyService.name);
+  /** One send per phone+channel at a time: concurrent taps share one request. */
+  private readonly inFlightStarts = new Map<
+    string,
+    Promise<StartVerificationResult>
+  >();
   private readonly client: AxiosInstance;
   private readonly accountSid: string;
   private readonly authToken: string;
@@ -70,32 +95,104 @@ export class TwilioVerifyService {
     });
   }
 
-  async startVerification(
+  startVerification(
     phoneNumber: string,
-    channel: 'sms' | 'call' = 'sms'
-  ): Promise<StartVerificationResponse> {
+    channel: PhoneVerifyChannel = DEFAULT_PHONE_VERIFY_CHANNEL
+  ): Promise<StartVerificationResult> {
+    const key = `${phoneNumber}|${channel}`;
+    const existing = this.inFlightStarts.get(key);
+    if (existing) return existing;
+    const pending = this.sendWithFallback(phoneNumber, channel).finally(() => {
+      this.inFlightStarts.delete(key);
+    });
+    this.inFlightStarts.set(key, pending);
+    return pending;
+  }
+
+  private async sendWithFallback(
+    phoneNumber: string,
+    requested: PhoneVerifyChannel
+  ): Promise<StartVerificationResult> {
     try {
-      const response = await this.client.post<StartVerificationResponse>(
-        `/Services/${this.serviceSid}/Verifications`,
-        new URLSearchParams({
-          To: phoneNumber,
-          Channel: channel,
-        })
-      );
-      return response.data;
+      const data = await this.createVerification(phoneNumber, requested);
+      return this.toResult(data, requested, requested);
     } catch (error: any) {
-      const errorMessage =
-        error.response?.data?.message ||
-        error.message ||
-        'Failed to start verification';
-      throw new HttpException(
-        {
-          success: false,
-          error: errorMessage,
-        },
-        error.response?.status || HttpStatus.BAD_REQUEST
+      const twilioError = extractTwilioError(error);
+      if (requested !== 'whatsapp' || !shouldFallbackToSms(twilioError)) {
+        throw this.toHttpException(mapStartError(twilioError), twilioError);
+      }
+      this.logger.warn(
+        `WhatsApp verification failed (twilio ${
+          twilioError.twilioCode ?? 'n/a'
+        }, http ${twilioError.httpStatus ?? 'n/a'}); retrying once over SMS`
       );
+      return this.sendSmsFallback(phoneNumber, twilioError);
     }
+  }
+
+  private async sendSmsFallback(
+    phoneNumber: string,
+    whatsappError: TwilioErrorLike
+  ): Promise<StartVerificationResult> {
+    try {
+      const data = await this.createVerification(phoneNumber, 'sms');
+      return {
+        ...this.toResult(data, 'whatsapp', 'sms'),
+        fallback_used: true,
+        fallback_reason: `TWILIO_${
+          whatsappError.twilioCode ?? whatsappError.httpStatus ?? 'UNKNOWN'
+        }`,
+      };
+    } catch (error: any) {
+      const twilioError = extractTwilioError(error);
+      throw this.toHttpException(mapStartError(twilioError), twilioError);
+    }
+  }
+
+  private async createVerification(
+    phoneNumber: string,
+    channel: PhoneVerifyChannel
+  ): Promise<StartVerificationResponse> {
+    const response = await this.client.post<StartVerificationResponse>(
+      `/Services/${this.serviceSid}/Verifications`,
+      new URLSearchParams({ To: phoneNumber, Channel: channel })
+    );
+    return response.data;
+  }
+
+  private toResult(
+    data: StartVerificationResponse,
+    requested: PhoneVerifyChannel,
+    used: PhoneVerifyChannel
+  ): StartVerificationResult {
+    return {
+      ...data,
+      channel: used,
+      requested_channel: requested,
+      fallback_used: false,
+    };
+  }
+
+  private toHttpException(
+    info: PhoneVerifyErrorInfo,
+    twilioError: TwilioErrorLike
+  ): HttpException {
+    this.logger.warn(
+      `Twilio Verify error mapped to ${info.code} (twilio ${
+        twilioError.twilioCode ?? 'n/a'
+      }, http ${twilioError.httpStatus ?? 'n/a'})`
+    );
+    return new HttpException(
+      {
+        success: false,
+        error: info.message,
+        code: info.code,
+        ...(info.retryAfterSeconds !== undefined
+          ? { retry_after_seconds: info.retryAfterSeconds }
+          : {}),
+      },
+      info.status
+    );
   }
 
   async verifyCode(
@@ -118,17 +215,8 @@ export class TwilioVerifyService {
 
       return response.data;
     } catch (error: any) {
-      const errorMessage =
-        error.response?.data?.message ||
-        error.message ||
-        'Failed to verify code';
-      throw new HttpException(
-        {
-          success: false,
-          error: errorMessage,
-        },
-        error.response?.status || HttpStatus.BAD_REQUEST
-      );
+      const twilioError = extractTwilioError(error);
+      throw this.toHttpException(mapCheckError(twilioError), twilioError);
     }
   }
 

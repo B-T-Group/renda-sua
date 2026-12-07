@@ -107,7 +107,11 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   cell: {
-    width: 48,
+    // 48px by default; shrinks on narrow screens (320px) instead of overflowing the row.
+    flexBasis: 48,
+    flexShrink: 1,
+    minWidth: 0,
+    maxWidth: 48,
     height: 52,
     textAlign: 'center',
     borderWidth: 1.5,
