@@ -2260,7 +2260,7 @@
       },
       "switchLink": "Change my focus",
       "switchSheet": {
-        "title": "What does your business do?",
+        "title": "What’s your focus?",
         "subtitle": "Your Home adapts. Nothing is lost: items, rentals and orders stay as they are.",
         "save": "Save"
       },
@@ -5965,7 +5965,7 @@
         "loadError": "Could not load your businesses. Pull down to try again."
       },
       "switchSheet": {
-        "title": "What do you want to do?",
+        "title": "What’s your focus?",
         "subtitle": "Your home screen adapts. Nothing is lost.",
         "save": "Save"
       }

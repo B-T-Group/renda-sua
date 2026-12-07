@@ -53,7 +53,7 @@ export function BusinessFocusSwitchSheet({ visible, current, saving, error, onDi
       >
         <View style={[styles.grabber, { backgroundColor: colors.borderStrong ?? colors.divider }]} />
         <Text variant="titleLarge" style={{ color: colors.text.primary, fontWeight: '700' }}>
-          {t('business.focus.switchSheet.title', 'What does your business do?')}
+          {t('business.focus.switchSheet.title', 'What’s your focus?')}
         </Text>
         <Text variant="bodyMedium" style={{ color: colors.text.secondary, marginTop: 4, marginBottom: spacing.xs }}>
           {t(
