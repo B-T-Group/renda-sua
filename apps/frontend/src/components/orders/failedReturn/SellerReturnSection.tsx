@@ -19,6 +19,7 @@ import {
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  fetchFailedDeliveryReturn,
   setFailedDeliveryReturn,
   useFailedDeliveryReturn,
 } from '../../../hooks/useFailedDeliveryReturn';
@@ -84,6 +85,22 @@ export const ReturnDialog: React.FC<ReturnDialogProps> = ({
   const money = formatMoney(ret.clawback_amount, ret.currency);
   const stake = earningsAtStake(ret);
 
+  /** After a failed answer: if someone else already answered, show that state instead of a retry. */
+  const recoverFromError = async () => {
+    try {
+      const latest = await fetchFailedDeliveryReturn(api, order.id, {
+        force: true,
+      });
+      if (latest && latest.state !== ret.state) {
+        onClose();
+        return;
+      }
+    } catch {
+      // keep the retry message below
+    }
+    setFailed(true);
+  };
+
   const accept = async () => {
     if (busy) return;
     setBusy(true);
@@ -97,7 +114,7 @@ export const ReturnDialog: React.FC<ReturnDialogProps> = ({
       setView('accepted');
       setFailedDeliveryReturn(order.id, { ...ret, state: res.data.state });
     } catch {
-      setFailed(true);
+      await recoverFromError();
     } finally {
       setBusy(false);
     }
@@ -115,7 +132,7 @@ export const ReturnDialog: React.FC<ReturnDialogProps> = ({
       setView('disputed');
       setFailedDeliveryReturn(order.id, { ...ret, state: res.data.state });
     } catch {
-      setFailed(true);
+      await recoverFromError();
     } finally {
       setBusy(false);
     }

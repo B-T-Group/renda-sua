@@ -9,7 +9,10 @@ import {
 } from '@mui/material';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { setFailedDeliveryReturn } from '../../../hooks/useFailedDeliveryReturn';
+import {
+  fetchFailedDeliveryReturn,
+  setFailedDeliveryReturn,
+} from '../../../hooks/useFailedDeliveryReturn';
 import { useApiClient } from '../../../hooks/useApiClient';
 import {
   afterHandover,
@@ -96,6 +99,10 @@ const AgentReturnCard: React.FC<AgentReturnCardProps> = ({ order, ret }) => {
       );
     } catch {
       setFailed(true);
+      // If the state moved on meanwhile (store or ops already answered), the card follows it.
+      void fetchFailedDeliveryReturn(api, order.id, { force: true }).catch(
+        () => undefined
+      );
     } finally {
       setSaving(false);
     }
