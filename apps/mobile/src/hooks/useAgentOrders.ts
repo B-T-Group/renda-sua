@@ -42,18 +42,26 @@ export async function fetchAgentHasCompletedDelivery(): Promise<boolean> {
 /** Has-completed flag for the activation checklist (one-row probe, refreshable). */
 export function useAgentHasCompletedDelivery(enabled: boolean) {
   const [hasCompleted, setHasCompleted] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const refresh = useCallback(async () => {
     if (!enabled) return;
     try {
       setHasCompleted(await fetchAgentHasCompletedDelivery());
-    } catch {
-      // Keep the last answer; the checklist stays usable.
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to load delivery history');
+    } finally {
+      setSettled(true);
     }
   }, [enabled]);
   useEffect(() => {
+    if (!enabled) return;
     void refresh();
-  }, [refresh]);
-  return { hasCompleted, refresh };
+  }, [refresh, enabled]);
+  // `enabled && !settled` is true on the same render the Deliveries tab is selected,
+  // so the checklist never sees a false "not completed" default.
+  return { hasCompleted, loading: enabled && !settled, error, refresh };
 }
 
 /**

@@ -9,7 +9,8 @@ export function useMobilePaymentPhones(autoFetch = true) {
   const [phones, setPhones] = useState<MobilePaymentPhone[]>([]);
   const [verificationMethod, setVerificationMethod] =
     useState<MobileMoneyVerificationMethod | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(!!autoFetch);
+  const [settled, setSettled] = useState(!autoFetch);
   const [error, setError] = useState<string | null>(null);
 
   const fetchPhones = useCallback(async () => {
@@ -26,6 +27,7 @@ export function useMobilePaymentPhones(autoFetch = true) {
       setError(e instanceof Error ? e.message : 'Failed to load phones');
     } finally {
       setLoading(false);
+      setSettled(true);
     }
   }, []);
 
@@ -59,6 +61,7 @@ export function useMobilePaymentPhones(autoFetch = true) {
     phones,
     verificationMethod,
     loading,
+    settled,
     error,
     hasVerifiedPhone,
     fetchPhones,
