@@ -1357,6 +1357,7 @@
     "phoneVerifySentSmsFallback": "WhatsApp isn’t available for this number, so we sent a text message instead.",
     "phoneVerifyEnterCode": "Enter the 6-digit code.",
     "phoneVerifyTryAgainIn": "Try again in {{time}}",
+    "phoneVerifySwitchToSms": "Send by text message instead",
     "phoneVerifyErrorMaxAttempts": "You’ve requested too many codes for this number. Please wait before trying again.",
     "phoneVerifyErrorRateLimited": "Too many attempts. Please wait a moment and try again.",
     "phoneVerifyErrorInvalidNumber": "This phone number doesn’t look valid. Check it in your profile.",

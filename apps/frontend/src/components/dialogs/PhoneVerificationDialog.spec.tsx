@@ -58,6 +58,8 @@ describe('PhoneVerificationDialog', () => {
       phone_number: '+237670000000',
       channel: 'whatsapp',
     });
+    // Twilio can fail over to SMS after accepting the request, so the user can always ask for SMS.
+    expect(screen.getByText('Send by text message instead')).toBeTruthy();
   });
 
   it('explains the SMS fallback', async () => {
@@ -72,6 +74,7 @@ describe('PhoneVerificationDialog', () => {
         'WhatsApp isn’t available for this number, so we sent a text message instead.'
       )
     ).toBeTruthy();
+    expect(screen.queryByText('Send by text message instead')).toBeNull();
   });
 
   it('shows friendly max-attempts copy with a countdown, not the provider text', async () => {

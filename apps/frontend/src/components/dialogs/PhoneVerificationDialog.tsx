@@ -108,6 +108,7 @@ export function PhoneVerificationDialog({
 
   const handleSendCode = () => void send('whatsapp', false);
   const handleResend = () => void send(resendChannel(usedChannel), true);
+  const handleSendSms = () => void send('sms', true);
 
   const handleVerifyCode = async () => {
     if (busyRef.current) return;
@@ -208,7 +209,7 @@ export function PhoneVerificationDialog({
                 disabled={loading}
                 autoFocus
               />
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
                 <Button
                   size="small"
                   onClick={handleResend}
@@ -222,6 +223,11 @@ export function PhoneVerificationDialog({
                         })
                     : t('profile.phoneVerifyResend', 'Resend code')}
                 </Button>
+                {onWhatsApp && (
+                  <Button size="small" onClick={handleSendSms} disabled={waitSeconds > 0 || loading}>
+                    {t('profile.phoneVerifySwitchToSms', 'Send by text message instead')}
+                  </Button>
+                )}
               </Box>
             </>
           )}

@@ -1323,6 +1323,7 @@
     "phoneVerifySentSmsFallback": "WhatsApp n’est pas disponible pour ce numéro, nous vous avons donc envoyé un SMS.",
     "phoneVerifyEnterCode": "Entrez le code à 6 chiffres.",
     "phoneVerifyTryAgainIn": "Réessayez dans {{time}}",
+    "phoneVerifySwitchToSms": "Recevoir un SMS à la place",
     "phoneVerifyErrorMaxAttempts": "Vous avez demandé trop de codes pour ce numéro. Veuillez patienter avant de réessayer.",
     "phoneVerifyErrorRateLimited": "Trop de tentatives. Veuillez patienter un instant, puis réessayer.",
     "phoneVerifyErrorInvalidNumber": "Ce numéro de téléphone semble invalide. Vérifiez-le dans votre profil.",

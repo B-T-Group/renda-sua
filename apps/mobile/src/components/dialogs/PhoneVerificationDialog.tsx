@@ -101,6 +101,7 @@ export function PhoneVerificationDialog({
 
   const handleSendCode = () => void send('whatsapp', false);
   const handleResend = () => void send(resendChannel(usedChannel), true);
+  const handleSendSms = () => void send('sms', true);
 
   const handleVerifyCode = async () => {
     if (sendingRef.current) return;
@@ -222,6 +223,16 @@ export function PhoneVerificationDialog({
                       })
                   : t('profile.phoneVerifyResend', 'Resend code')}
               </Button>
+              {onWhatsApp ? (
+                <Button
+                  mode="text"
+                  onPress={handleSendSms}
+                  disabled={waitSeconds > 0 || loading}
+                  style={styles.resendButton}
+                >
+                  {t('profile.phoneVerifySwitchToSms', 'Send by text message instead')}
+                </Button>
+              ) : null}
             </View>
           )}
 
@@ -315,7 +326,7 @@ const styles = StyleSheet.create({
     marginVertical: 20,
   },
   resendButton: {
-    marginTop: 12,
+    marginTop: 4,
     alignSelf: 'flex-start',
   },
   error: {
