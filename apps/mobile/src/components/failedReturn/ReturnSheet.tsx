@@ -16,7 +16,10 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { agentApi } from '../../services/agentApi';
 import type { Order } from '../../types/agent';
 import type { FailedDeliveryReturn } from '../../types/failedDeliveryReturn';
-import { setFailedDeliveryReturn } from '../../hooks/useFailedDeliveryReturn';
+import {
+  fetchFailedDeliveryReturn,
+  setFailedDeliveryReturn,
+} from '../../hooks/useFailedDeliveryReturn';
 import { orderItemImageUrl } from '../../utils/clientOrderListDisplay';
 import {
   amountTakenBack,
@@ -77,6 +80,20 @@ export function ReturnSheet({
   const stake = earningsAtStake(ret);
   const lines = order.order_items ?? [];
 
+  /** After a failed answer: if someone else already answered, show that state instead of a retry. */
+  const recoverFromError = async () => {
+    try {
+      const latest = await fetchFailedDeliveryReturn(order.id, { force: true });
+      if (latest && latest.state !== ret.state) {
+        onDismiss();
+        return;
+      }
+    } catch {
+      // keep the retry message below
+    }
+    setFailed(true);
+  };
+
   const accept = async () => {
     if (busy) return;
     setBusy(true);
@@ -87,7 +104,7 @@ export function ReturnSheet({
       setView('accepted');
       setFailedDeliveryReturn(order.id, { ...ret, state: res.state });
     } catch {
-      setFailed(true);
+      await recoverFromError();
     } finally {
       setBusy(false);
     }
@@ -102,7 +119,7 @@ export function ReturnSheet({
       setView('disputed');
       setFailedDeliveryReturn(order.id, { ...ret, state: res.state });
     } catch {
-      setFailed(true);
+      await recoverFromError();
     } finally {
       setBusy(false);
     }

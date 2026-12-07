@@ -13,7 +13,10 @@ import {
   returnStoreAddress,
   returnStoreName,
 } from '../../utils/failedDeliveryReturn';
-import { setFailedDeliveryReturn } from '../../hooks/useFailedDeliveryReturn';
+import {
+  fetchFailedDeliveryReturn,
+  setFailedDeliveryReturn,
+} from '../../hooks/useFailedDeliveryReturn';
 import { NoticeBanner } from '../common/NoticeBanner';
 
 type Props = {
@@ -94,6 +97,8 @@ export function AgentReturnCard({ order, ret }: Props) {
       setFailedDeliveryReturn(order.id, afterHandover(ret, destination, reference, res.state));
     } catch {
       setFailed(true);
+      // If the state moved on meanwhile (store or ops already answered), the card follows it.
+      void fetchFailedDeliveryReturn(order.id, { force: true }).catch(() => undefined);
     } finally {
       setSaving(false);
     }
