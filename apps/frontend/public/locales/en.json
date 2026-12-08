@@ -2389,7 +2389,7 @@
         "activeOrders": "Your active deliveries",
         "switchToCommercial": "Switch to prospecting",
         "switchToDelivery": "Switch to deliveries",
-        "switchChange": "Change what I do",
+        "switchChange": "Change my focus",
         "tabDeliveries": "Deliveries",
         "tabBusinesses": "Businesses",
         "earnedSoFar": "Earned so far"
@@ -2418,7 +2418,7 @@
         "nextItems_other": "Next: add {{count}} more products"
       },
       "switchSheet": {
-        "title": "What do you want to do?",
+        "title": "What’s your focus?",
         "subtitle": "Your home screen adapts. Nothing is lost.",
         "save": "Save"
       }
@@ -3456,9 +3456,9 @@
         "footer": "You can switch later from Home.",
         "saveError": "Could not save your choice. Try again."
       },
-      "switchLink": "Change what my business does",
+      "switchLink": "Change my focus",
       "switchSheet": {
-        "title": "What does your business do?",
+        "title": "What’s your focus?",
         "subtitle": "Your Home adapts. Nothing is lost: items, rentals and orders stay as they are.",
         "save": "Save"
       },
@@ -6769,6 +6769,32 @@
       "noTable": "No table",
       "noTableKitchen": "There is no table. The customer was told. If they approve the payment, prepare this as take out.",
       "noTableClient": "There is no table. Approve the payment request to take this order out, or cancel it."
+    },
+    "eatInTable": {
+      "title": "Table",
+      "clientTitle": "Your table",
+      "value": "Table: {{table}}",
+      "none": "No table yet",
+      "assign": "Assign table",
+      "change": "Change table",
+      "sheetTitle": "Which table?",
+      "inputLabel": "Table",
+      "optionalLabel": "Table (optional)",
+      "placeholder": "e.g. 4 or Terrace",
+      "notifyHint": "The customer gets a notification with the table.",
+      "confirmHint": "The customer chose to eat in. They get the table in their notification. You can also add it later.",
+      "save": "Save",
+      "remove": "Remove",
+      "saved": "Table saved. The customer was told.",
+      "removed": "Table removed.",
+      "saveFailed": "Could not save the table. Try again.",
+      "errors": {
+        "tooLong": "Use 40 characters or fewer.",
+        "invalid": "Use plain text on one line.",
+        "notEatIn": "The customer did not choose to eat in.",
+        "noTable": "You said there is no table for this order.",
+        "closed": "This order is closed. The table can no longer change."
+      }
     },
     "cashReconciliationViewBanner": "Showing only orders pending cash reconciliation. Open an order to collect mobile payment and settle payouts.",
     "cashReconciliationClearFilter": "Show all orders",

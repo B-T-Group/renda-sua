@@ -22,7 +22,7 @@ type Props = {
   onSave: (focus: BusinessFocus) => void;
 };
 
-/** Bottom sheet behind the Home "Change what my business does" link. */
+/** Bottom sheet behind the Home "Change my focus" link. */
 export function BusinessFocusSwitchSheet({ visible, current, saving, error, onDismiss, onSave }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
@@ -53,7 +53,7 @@ export function BusinessFocusSwitchSheet({ visible, current, saving, error, onDi
       >
         <View style={[styles.grabber, { backgroundColor: colors.borderStrong ?? colors.divider }]} />
         <Text variant="titleLarge" style={{ color: colors.text.primary, fontWeight: '700' }}>
-          {t('business.focus.switchSheet.title', 'What does your business do?')}
+          {t('business.focus.switchSheet.title', 'What’s your focus?')}
         </Text>
         <Text variant="bodyMedium" style={{ color: colors.text.secondary, marginTop: 4, marginBottom: spacing.xs }}>
           {t(

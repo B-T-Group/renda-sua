@@ -268,6 +268,12 @@ import { cookedFoodIgnoresStock } from '../food/food-inventory-quantity.util';
 import { shouldReuseConfirmedDeliveryWindow } from './confirm-existing-delivery-window.util';
 import { TERMINAL_ORDER_STATUSES } from '../users/account-deletion.constants';
 import { OrderCleanupService } from './order-cleanup.service';
+import {
+  assertOrderTakesTable,
+  assertTableEditable,
+  normalizeTableLabel,
+  tableChangeNeedsNotify,
+} from './order-table.util';
 import { remainderTimingLabel } from './remainder-timing-label.util';
 import { DepositCalculationService } from './deposit-calculation.service';
 import { ServiceFeeService } from './service-fee.service';
@@ -349,6 +355,11 @@ export interface ConfirmOrderRequest {
   ready_in_minutes?: number;
   /** Kitchen has no table for an eat-in request. Payment request is unchanged. */
   eat_in_unavailable?: boolean;
+  /**
+   * Eat-in cooked food only: free-text table (max 40 chars) given at confirm.
+   * Empty is ignored. Rejected for orders where the client did not choose eat in.
+   */
+  table_label?: string | null;
 }
 
 export interface GetOrderRequest {
@@ -1829,6 +1840,88 @@ export class OrdersService {
     order.eat_in_unavailable = true;
   }
 
+  /**
+   * Table given with confirm. Only for a pending eat-in order (a replay of an
+   * already-confirmed order never rewrites the table). Empty input is ignored.
+   */
+  private resolveConfirmTable(
+    request: ConfirmOrderRequest,
+    order: {
+      current_status?: string | null;
+      eat_in?: boolean | null;
+      eat_in_unavailable?: boolean | null;
+    }
+  ): string | null {
+    const table = normalizeTableLabel(request.table_label);
+    if (!table) return null;
+    assertOrderTakesTable(order);
+    if (order.current_status !== 'pending') return null;
+    return table;
+  }
+
+  private async writeOrderTable(
+    orderId: string,
+    table: string | null
+  ): Promise<void> {
+    await this.hasuraSystemService.executeMutation(
+      `mutation SetOrderTable($id: uuid!, $table: String) {
+        update_orders_by_pk(
+          pk_columns: { id: $id }
+          _set: { table_label: $table }
+        ) { id }
+      }`,
+      { id: orderId, table }
+    );
+  }
+
+  /**
+   * Business assigns, changes or clears the table on an eat-in cooked-food
+   * order (confirmed, preparing or ready). The client gets a push when a table
+   * is set or changed; clearing or re-sending the same value is silent.
+   */
+  async assignOrderTable(
+    orderId: string,
+    rawTable: unknown,
+    actor?: AuthorizedBusinessActor
+  ): Promise<{
+    success: true;
+    order: any;
+    table_label: string | null;
+    changed: boolean;
+  }> {
+    await this.requireBusinessOrderAccess(
+      orderId,
+      'Only business users can assign a table',
+      'Unauthorized to assign a table for this order',
+      actor
+    );
+    const order = (await this.getOrderDetails(orderId)) as any;
+    if (!order) throw new HttpException('Order not found', HttpStatus.NOT_FOUND);
+    const table = normalizeTableLabel(rawTable);
+    assertTableEditable(order);
+    const previous: string | null = order.table_label ?? null;
+    if (previous === table) {
+      return { success: true, order, table_label: table, changed: false };
+    }
+    await this.writeOrderTable(orderId, table);
+    if (tableChangeNeedsNotify(previous, table)) {
+      void this.notificationsService.sendOrderTablePush({
+        clientUserId: order.client?.user_id,
+        orderId: order.id,
+        orderNumber: order.order_number,
+        table: table as string,
+        changed: previous !== null,
+        preferredLanguage: order.client?.user?.preferred_language,
+      });
+    }
+    return {
+      success: true,
+      order: { ...order, table_label: table },
+      table_label: table,
+      changed: true,
+    };
+  }
+
   private notifyEatInUnavailable(order: any): void {
     const awaitingPayment =
       order.pay_after_merchant_confirm === true &&
@@ -1886,6 +1979,7 @@ export class OrdersService {
     this.orderAcceptanceService.assertConfirmableAcceptance(order as any);
     await this.assertMerchantConfirmPhoneReady(order as any);
     await this.applyEatInUnavailable(request, order as any);
+    const confirmTable = this.resolveConfirmTable(request, order as any);
 
     const isAsapConfirm =
       (order as any).fulfillment_timing === 'asap' ||
@@ -2014,8 +2108,24 @@ export class OrdersService {
       }
     }
 
-    const { order: updatedOrder, alreadyConfirmed } =
-      await this.confirmPendingOrderStatus(request.orderId, actor);
+    // Written before the status flip so the confirm notification (loaded
+    // async from the status queue) carries the table in the same push.
+    if (confirmTable) {
+      await this.writeOrderTable(request.orderId, confirmTable);
+    }
+    let confirmed: { order: any; alreadyConfirmed: boolean };
+    try {
+      confirmed = await this.confirmPendingOrderStatus(request.orderId, actor);
+    } catch (error) {
+      if (confirmTable) {
+        await this.writeOrderTable(
+          request.orderId,
+          (order as any).table_label ?? null
+        ).catch(() => undefined);
+      }
+      throw error;
+    }
+    const { order: updatedOrder, alreadyConfirmed } = confirmed;
     if (alreadyConfirmed) {
       return this.alreadyConfirmedResult(updatedOrder);
     }
@@ -10617,6 +10727,7 @@ export class OrdersService {
           is_cooked_food_pickup
           eat_in
           eat_in_unavailable
+          table_label
           pay_after_merchant_confirm
           verified_agent_delivery
           created_at
@@ -10852,6 +10963,7 @@ export class OrdersService {
           is_cooked_food_pickup
           eat_in
           eat_in_unavailable
+          table_label
           pay_after_merchant_confirm
           verified_agent_delivery
           deposit_amount
@@ -11569,6 +11681,7 @@ export class OrdersService {
           is_cooked_food_pickup
           eat_in
           eat_in_unavailable
+          table_label
           pay_after_merchant_confirm
           deposit_amount
           deposit_mobile_payment_transaction_id
@@ -11778,6 +11891,7 @@ export class OrdersService {
           is_cooked_food_pickup
           eat_in
           eat_in_unavailable
+          table_label
           pay_after_merchant_confirm
           deposit_amount
           deposit_mobile_payment_transaction_id
@@ -16588,6 +16702,7 @@ export class OrdersService {
           is_cooked_food_pickup
           eat_in
           eat_in_unavailable
+          table_label
           pay_after_merchant_confirm
           order_items {
             id

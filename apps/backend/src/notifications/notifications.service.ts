@@ -124,6 +124,10 @@ import {
   type WalletCreditCommissionType,
 } from './wallet-credit-push.messages';
 import {
+  appendTableToConfirmBody,
+  buildOrderTablePushMessage,
+} from './order-table-push.messages';
+import {
   buildRatePromptPushMessage,
   buildRatingReceivedPushMessage,
   type RatePromptKind,
@@ -1053,6 +1057,40 @@ export class NotificationsService {
     } catch (error: any) {
       this.logger.warn(
         `sendEatInUnavailablePush failed: ${error?.message ?? String(error)}`
+      );
+    }
+  }
+
+  /** Kitchen assigned or changed the table on an eat-in order after confirm. */
+  async sendOrderTablePush(params: {
+    clientUserId?: string | null;
+    orderId: string;
+    orderNumber: string;
+    table: string;
+    changed: boolean;
+    preferredLanguage?: string | null;
+  }): Promise<void> {
+    const userId = params.clientUserId?.trim();
+    if (!userId) return;
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
+    const { title, body } = buildOrderTablePushMessage(params);
+    try {
+      await this.sendPushNotificationByUserId(
+        userId,
+        title,
+        body,
+        {
+          url: `/orders/${params.orderId}`,
+          orderId: params.orderId,
+          orderNumber: params.orderNumber,
+          event: params.changed ? 'order_table_changed' : 'order_table_assigned',
+          persona: 'client',
+        },
+        { priority: 'high', sound: 'default', channelId: 'order_updates' }
+      );
+    } catch (error: any) {
+      this.logger.warn(
+        `sendOrderTablePush failed: ${error?.message ?? String(error)}`
       );
     }
   }
@@ -5511,11 +5549,19 @@ export class NotificationsService {
         );
         let webSent = 0;
         let expoSent = 0;
+        const recipientBody =
+          status === 'confirmed' && recipient.type === 'client'
+            ? appendTableToConfirmBody(
+                body,
+                data.tableLabel,
+                data.clientPreferredLanguage
+              )
+            : body;
         if (recipient.userId?.trim()) {
           const result = await this.sendPushNotificationByUserId(
             recipient.userId.trim(),
             title,
-            body,
+            recipientBody,
             pushPayload,
             pushOptions
           );
@@ -5528,7 +5574,7 @@ export class NotificationsService {
             await this.sendPushNotificationByEmail(
               recipient.email.trim(),
               title,
-              body,
+              recipientBody,
               pushPayload,
               { skipIfUserId: recipient.userId.trim() }
             );
@@ -5537,7 +5583,7 @@ export class NotificationsService {
           await this.sendPushNotificationByEmail(
             recipient.email.trim(),
             title,
-            body,
+            recipientBody,
             pushPayload
           );
         }

@@ -269,6 +269,16 @@ export const businessApi = {
       return assertActionSuccess(res, 'Failed to mark order as shipped');
     },
 
+    assignTable: async (
+      orderId: string,
+      tableLabel: string | null
+    ): Promise<OrderActionResponse> => {
+      const res = await api.post<OrderActionResponse>(`/orders/${orderId}/table`, {
+        table_label: tableLabel,
+      });
+      return assertActionSuccess(res, 'Failed to save table');
+    },
+
     updateTracking: async (
       orderId: string,
       body: { tracking_number: string; carrier?: string }

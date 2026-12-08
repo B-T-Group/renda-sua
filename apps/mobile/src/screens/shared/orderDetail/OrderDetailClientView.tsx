@@ -78,6 +78,8 @@ import {
 } from '../../../utils/assistantLauncher';
 import { OrderClientSummaryCard } from './OrderClientSummaryCard';
 import { EatInUnavailableNotice } from '../../../components/orders/EatInUnavailableNotice';
+import { OrderTableCard } from '../../../components/orders/OrderTableCard';
+import { clientTableLabel } from '../../../utils/orderTable';
 import { ClientOrderJourneyCard } from '../../../components/client/ClientOrderJourneyCard';
 import {
   buildClientOrderViewModel,
@@ -757,6 +759,14 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
           vm={clientVm}
           journeyTitle={journeyTitle}
         />
+
+        {clientTableLabel(order) ? (
+          <OrderTableCard
+            role="client"
+            table={clientTableLabel(order)}
+            marginBottom={SECTION_GAP}
+          />
+        ) : null}
 
         {firstOrderJourney ? (
           <FirstOrderJourneyCard

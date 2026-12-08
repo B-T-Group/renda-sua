@@ -235,6 +235,23 @@ export class DelegateOrdersController {
     return this.service.confirm(req.delegation, body);
   }
 
+  @Post('orders/:id/table')
+  @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_MANAGE)
+  @ApiOperation({ summary: 'Assign, change or clear the table on an eat-in order' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { table_label: { type: 'string', nullable: true, maxLength: 40 } },
+    },
+  })
+  async assignTable(
+    @Req() req: { delegation: DelegationAccessContext },
+    @Param('id') id: string,
+    @Body() body: { table_label?: string | null }
+  ) {
+    return this.service.assignTable(req.delegation, id, body?.table_label ?? null);
+  }
+
   @Post('orders/complete_preparation')
   @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_MANAGE)
   async completePreparation(

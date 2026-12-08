@@ -9,7 +9,7 @@ import type { AgentHomeMode } from '../../../utils/agentHomeMode';
 const LABEL: Record<AgentHomeMode, [string, string]> = {
   delivery: ['agent.earnHome.home.switchToCommercial', 'Switch to prospecting'],
   commercial: ['agent.earnHome.home.switchToDelivery', 'Switch to deliveries'],
-  both: ['agent.earnHome.home.switchChange', 'Change what I do'],
+  both: ['agent.earnHome.home.switchChange', 'Change my focus'],
 };
 
 export function AgentHomeSwitchLink({
