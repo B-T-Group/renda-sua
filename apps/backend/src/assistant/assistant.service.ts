@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { ContentBlock, Message } from '@aws-sdk/client-bedrock-runtime';
+import type { ContentBlock, Message, ToolConfiguration } from '@aws-sdk/client-bedrock-runtime';
 import { BedrockLunaService } from '../ai/bedrock-luna.service';
 import type { Configuration } from '../config/configuration';
 import { GET_BACK_SHORTLY, TECHNICAL_FAILURE } from './assistant-fallback';
@@ -10,7 +10,9 @@ import { guestAsksForPersonalData, staticKnowledgeTopic } from './assistant-inte
 import { needsKnowledgeGrounding } from './needs-knowledge-grounding';
 import { sanitizeAssistantReply } from './sanitize-assistant-reply';
 import { rentalPromptAddendum } from './assistant-rental-prompt';
-import { alignRentalCountClaim, sanitizeRentalModelText } from './assistant-rental-guard';
+import { alignRentalCountClaim, listedToolNames, sanitizeRentalModelText } from './assistant-rental-guard';
+import { claimsItemsWithoutCards, couldNotFindReply } from './assistant-card-claims';
+import { skippedSearchTool, skippedSearchNudge } from './assistant-skipped-search';
 import { AssistantToolsService } from './assistant-tools.service';
 import type { AssistantRentalTurn } from './assistant-rental.service';
 import type {
@@ -20,6 +22,7 @@ import type {
   AssistantLocale,
   AssistantRentalMeta,
   AssistantReply,
+  AssistantToolResult,
   AssistantTurnInput,
 } from './assistant.types';
 import { SiteEventsService } from '../site-events/site-events.service';
@@ -116,6 +119,7 @@ export class AssistantService implements OnModuleInit {
     let rentalMeta: AssistantRentalMeta | undefined;
     let listMeta: AssistantListMeta | undefined;
     const toolsUsed = new Set<string>();
+    let groundedSearch = false;
     const maxLoops = Math.max(1, settings?.maxToolIterations || 5);
     const toolConfig = await this.tools.buildToolConfig(input.identity, input.channel);
     const hasShoppingTools = toolConfig.tools?.some(
@@ -164,6 +168,23 @@ export class AssistantService implements OnModuleInit {
           usedKnowledge = true;
           continue;
         }
+        if (!groundedSearch) {
+          const searched = await this.injectSearchIfSkipped(
+            input,
+            locale,
+            messages,
+            turn,
+            toolsUsed,
+            toolConfig
+          );
+          if (searched) {
+            groundedSearch = true;
+            toolsUsed.add(searched.name);
+            cards = collectCards([cards, searched.cards]);
+            if (searched.rental) rentalMeta = mergeRentalMeta(rentalMeta, searched.rental);
+            continue;
+          }
+        }
         const reply = this.finalize(
           result.text,
           handoff,
@@ -172,7 +193,8 @@ export class AssistantService implements OnModuleInit {
           cards,
           rentalMeta,
           rentalOn,
-          listMeta
+          listMeta,
+          toolsUsed
         );
         this.emitMessageClassified(input, locale, toolsUsed, handoff);
         return reply;
@@ -395,6 +417,35 @@ export class AssistantService implements OnModuleInit {
     return true;
   }
 
+  /**
+   * The model sometimes answers a "je cherche X" turn without calling search_catalog
+   * or search_rentals, so no cards can be attached. Run the search once and let the
+   * model answer again from its result.
+   */
+  private async injectSearchIfSkipped(
+    input: Omit<AssistantChatInput, 'locale'>,
+    locale: AssistantLocale,
+    messages: Message[],
+    turn: AssistantRentalTurn,
+    toolsUsed: ReadonlySet<string>,
+    toolConfig: ToolConfiguration
+  ): Promise<(AssistantToolResult & { name: string }) | null> {
+    if (input.channel !== 'app') return null;
+    const available = new Set(listedToolNames(toolConfig.tools || []));
+    const name = skippedSearchTool(latestUserText(input.messages), toolsUsed, available);
+    if (!name) return null;
+    const result = await this.tools.executeTool({
+      name,
+      input: {},
+      identity: input.identity,
+      locale,
+      turn,
+    });
+    this.logger.warn(`Assistant grounded via ${name} (model skipped the search)`);
+    messages.push({ role: 'user', content: [{ text: skippedSearchNudge(name, result) }] });
+    return { ...result, name };
+  }
+
   private stoppedReply(
     signal: AbortSignal | undefined,
     locale: AssistantLocale
@@ -447,7 +498,7 @@ export class AssistantService implements OnModuleInit {
       content.push({
         toolResult: {
           toolUseId: use.toolUseId,
-          content: [{ text: cardNote(result.content, result.cards, input.channel) }],
+          content: [{ text: cardNote(result.content, result.cards, input.channel, use.name) }],
           status: 'success',
         },
       });
@@ -576,12 +627,14 @@ Never include chain-of-thought, scratchpads, or tags such as <thinking>, <reason
     cards: AssistantCard[],
     rental?: AssistantRentalMeta,
     rentalIntent = false,
-    listMeta?: AssistantListMeta
+    listMeta?: AssistantListMeta,
+    toolsUsed: ReadonlySet<string> = new Set()
   ): AssistantReply {
     const beside = replyBesideCards(text, channel, cards, locale);
     const rentalCardCount = cards.filter((card) => card.kind === 'rental' || card.rental).length;
     const counted = alignRentalReply(beside, rentalCardCount, locale, rental, rentalIntent);
-    const cleaned = sanitizeAssistantReply(counted);
+    const honest = this.withoutEmptyCardClaim(counted, channel, locale, cards, rental, toolsUsed);
+    const cleaned = sanitizeAssistantReply(honest);
     if (!cleaned || this.isNoReplyToken(cleaned)) {
       if (channel === 'whatsapp') {
         return { reply: '', handoff, locale, silent: true };
@@ -597,6 +650,27 @@ Never include chain-of-thought, scratchpads, or tags such as <thinking>, <reason
       rental: channel === 'app' ? rental : undefined,
       listMeta: channel === 'app' ? listMeta : undefined,
     };
+  }
+
+  /**
+   * The app only shows cards the tools returned. When none came back, a reply that
+   * says it found items or points at "attached cards" is false, so say so plainly.
+   */
+  private withoutEmptyCardClaim(
+    text: string,
+    channel: AssistantChatInput['channel'],
+    locale: AssistantLocale,
+    cards: AssistantCard[],
+    rental: AssistantRentalMeta | undefined,
+    toolsUsed: ReadonlySet<string>
+  ): string {
+    if (channel !== 'app' || cards.length || !text.trim()) return text;
+    if (rental?.status && rental.status !== 'ok' && rental.status !== 'needs_dates') return text;
+    if (!claimsItemsWithoutCards(text, toolsUsed)) return text;
+    this.logger.warn(
+      `Assistant reply claimed items with no cards attached (tools: ${[...toolsUsed].join(',') || 'none'}); replaced with could-not-find copy`
+    );
+    return couldNotFindReply(locale);
   }
 
   private isNoReplyToken(text: string): boolean {
@@ -733,12 +807,18 @@ function rentalTurn(input: Omit<AssistantChatInput, 'locale'>): AssistantRentalT
   };
 }
 
+const SEARCH_TOOLS = new Set(['search_catalog', 'search_rentals', 'search_restaurants']);
+
 function cardNote(
   content: string,
   cards: AssistantCard[] | undefined,
-  channel: AssistantChatInput['channel']
+  channel: AssistantChatInput['channel'],
+  toolName?: string
 ): string {
-  if (!cards?.length) return content;
+  if (!cards?.length) {
+    if (!toolName || !SEARCH_TOOLS.has(toolName) || channel === 'whatsapp') return content;
+    return `No app cards are attached to this result. Do not say you found items and do not mention attached cards.\n${content}`;
+  }
   if (cards.some((card) => card.rental)) {
     return `App rental cards are attached (${cards.length}). Do not repeat prices. Mentioning the dates once is fine.\n${content}`;
   }

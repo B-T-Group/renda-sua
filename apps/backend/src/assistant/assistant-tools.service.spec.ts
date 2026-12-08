@@ -289,6 +289,45 @@ describe('AssistantToolsService', () => {
     expect(result.content).not.toContain('200 null');
   });
 
+  it('search_catalog retries a broader term when the full phrase has no product', async () => {
+    inventoryItems.getInventorySearchSuggestions.mockImplementation(async ({ q }: { q: string }) =>
+      q === 'parfum'
+        ? [
+            { kind: 'term', value: 'parfum' },
+            { kind: 'product', inventoryId: 'inv-9', title: 'Eau de Parfum', price: 5000, currency: 'XAF' },
+          ]
+        : [{ kind: 'term', value: q }]
+    );
+    const result = await service.executeTool({
+      name: 'search_catalog',
+      input: { query: 'parfum pour homme' },
+      identity: { ...anonymous, market: { country_code: 'CM' } },
+      locale: 'fr',
+    });
+    expect(inventoryItems.getInventorySearchSuggestions.mock.calls.map(([arg]) => arg.q)).toEqual([
+      'parfum pour homme',
+      'parfum',
+    ]);
+    expect(result.cards).toHaveLength(1);
+    expect(result.content).toContain('broader search "parfum"');
+    expect(result.content).toContain('/items?search=parfum');
+  });
+
+  it('search_catalog tells the model plainly when nothing matches, with no cards', async () => {
+    inventoryItems.getInventorySearchSuggestions.mockImplementation(async ({ q }: { q: string }) => [
+      { kind: 'term', value: q },
+    ]);
+    const result = await service.executeTool({
+      name: 'search_catalog',
+      input: { query: 'échelle' },
+      identity: { ...anonymous, market: { country_code: 'CM' } },
+      locale: 'fr',
+    });
+    expect(result.cards).toBeUndefined();
+    expect(result.content).toContain('No products found for "échelle"');
+    expect(result.content).toContain('No app cards are attached');
+  });
+
   it('search_catalog requires market context', async () => {
     const result = await service.executeTool({
       name: 'search_catalog',
