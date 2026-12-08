@@ -1,3 +1,4 @@
+import { formatMoney } from '../../utils/money';
 import {
   Alert,
   Box,
@@ -144,20 +145,18 @@ const FailedPickupsPage: React.FC = () => {
                       size="small"
                       label={t(
                         'business.failedPickups.refundChip',
-                        'Refund {{amount}} {{currency}}',
+                        'Refund {{amount}}',
                         {
-                          amount: row.refund_amount,
-                          currency: row.currency,
+                          amount: formatMoney(row.refund_amount, row.currency),
                         }
                       )}
                     />
                     <Typography variant="caption" color="text.secondary">
                       {t(
                         'business.failedPickups.feeRetained',
-                        'Fee retained: {{amount}} {{currency}}',
+                        'Fee retained: {{amount}}',
                         {
-                          amount: row.fee_retained,
-                          currency: row.currency,
+                          amount: formatMoney(row.fee_retained, row.currency),
                         }
                       )}
                     </Typography>

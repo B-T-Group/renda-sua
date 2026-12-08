@@ -1,3 +1,4 @@
+import { formatMoney } from '../../utils/money';
 import { ContentCopy, Share } from '@mui/icons-material';
 import {
   Box,
@@ -71,10 +72,9 @@ const BusinessReferralCodeCard: React.FC<BusinessReferralCodeCardProps> = ({
         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
           {t('business.referrals.sideCashBody', {
             defaultValue:
-              'Share your code. When a referred business is identified and adds at least {{minItems}} approved items, you earn {{amount}} {{currency}}.',
+              'Share your code. When a referred business is identified and adds at least {{minItems}} approved items, you earn {{amount}}.',
             minItems: summary.minApprovedItems,
-            amount: summary.referralAmount,
-            currency: summary.currency,
+            amount: formatMoney(summary.referralAmount, summary.currency),
           })}
         </Typography>
         <Typography

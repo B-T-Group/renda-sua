@@ -9,15 +9,18 @@ import { orderStatusChipColors } from '../../../utils/orderStatusChipColors';
 
 type HistoryEntry = NonNullable<Order['order_status_history']>[number];
 
+/**
+ * Buyer view of the order history: status label and time only.
+ * Notes and the staff member who made the change are internal and never shown here.
+ */
+
 function formatWhen(locale: string, iso: string): string {
   return new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-function actorName(entry: HistoryEntry): string | null {
-  const u = entry.changed_by_user;
-  if (!u) return null;
-  const n = [u.first_name, u.last_name].filter(Boolean).join(' ').trim();
-  return n || null;
+function humanStatus(status: string): string {
+  const words = status.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 type Props = {
@@ -40,7 +43,6 @@ export function OrderStatusHistoryTimeline({ entries, locale }: Props) {
   return (
     <View style={{ paddingTop: spacing.xs, paddingBottom: spacing.sm, paddingHorizontal: spacing.xxs }}>
       {sorted.map((h, idx) => {
-        const actor = actorName(h);
         const tone = orderStatusChipColors(h.status, colors);
         return (
           <View key={h.id} style={styles.row}>
@@ -65,7 +67,7 @@ export function OrderStatusHistoryTimeline({ entries, locale }: Props) {
               <View style={styles.chipRow}>
                 <StatusPill
                   compact
-                  label={t(`common.orderStatus.${h.status}`, h.status)}
+                  label={t(`common.orderStatus.${h.status}`, humanStatus(h.status))}
                   backgroundColor={tone.backgroundColor}
                   borderColor={tone.borderColor}
                   textColor={tone.textColor}
@@ -73,20 +75,10 @@ export function OrderStatusHistoryTimeline({ entries, locale }: Props) {
                 {h.previous_status ? (
                   <Text variant="bodySmall" style={{ color: colors.text.secondary, flex: 1 }} numberOfLines={2}>
                     {t('orders.clientManage.historyFrom', 'From')}{' '}
-                    {t(`common.orderStatus.${h.previous_status}`, h.previous_status)}
+                    {t(`common.orderStatus.${h.previous_status}`, humanStatus(h.previous_status))}
                   </Text>
                 ) : null}
               </View>
-              {h.notes ? (
-                <Text variant="bodySmall" style={{ color: colors.text.primary, marginTop: 4 }} numberOfLines={5}>
-                  {h.notes}
-                </Text>
-              ) : null}
-              {actor ? (
-                <Text variant="labelSmall" style={{ color: colors.text.secondary, marginTop: 4 }}>
-                  {t('orders.clientManage.historyBy', 'Updated by {{name}}', { name: actor })}
-                </Text>
-              ) : null}
             </View>
           </View>
         );

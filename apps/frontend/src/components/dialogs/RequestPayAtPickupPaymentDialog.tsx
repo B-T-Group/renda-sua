@@ -33,6 +33,7 @@ import {
   remainingAfterDeposit,
 } from '../../utils/depositRemainder';
 import { useNavigate } from 'react-router-dom';
+import { formatMoney } from '../../utils/money';
 
 function isPickupMomoPhone(phone: string): boolean {
   if (!phone.trim()) return false;
@@ -176,7 +177,7 @@ export default function RequestPayAtPickupPaymentDialog({
                   {t('deposit.summaryPaid', 'Deposit paid')}
                 </Typography>
                 <Typography variant="body2" fontWeight={600}>
-                  {depositAmount} {currency}
+                  {formatMoney(depositAmount, currency)}
                 </Typography>
               </Stack>
               <Stack direction="row" justifyContent="space-between">
@@ -184,7 +185,7 @@ export default function RequestPayAtPickupPaymentDialog({
                   {t('deposit.requestAmount', 'Amount to request')}
                 </Typography>
                 <Typography variant="subtitle2" fontWeight={700} color="primary.main">
-                  {remainder} {currency}
+                  {formatMoney(remainder, currency)}
                 </Typography>
               </Stack>
             </Stack>

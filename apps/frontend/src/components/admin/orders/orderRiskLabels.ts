@@ -1,3 +1,4 @@
+import { formatMoney } from '../../../utils/money';
 import type { TFunction } from 'i18next';
 import type {
   AdminOrderNextAction,
@@ -123,8 +124,5 @@ export function formatOrderAmount(
   currency: string | null
 ): string {
   if (amount === null || amount === undefined) return '—';
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: currency || 'XAF',
-  }).format(amount);
+  return formatMoney(amount, currency || 'XAF');
 }

@@ -100,6 +100,7 @@ import {
   requiresStripePayNow,
   usableDeliveryAddressId,
 } from '../../utils/diasporaCheckout';
+import { formatMoney } from '../../utils/money';
 
 type PayTiming = 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
 type Fulfillment = OrderFulfillment;
@@ -1652,11 +1653,11 @@ export default observer(function CartCheckoutScreen() {
                   fulfillment === 'pickup'
                     ? t(
                         'diaspora.paymentNoticePickup',
-                        'Pay by card now. Funds held until the recipient picks up the order.'
+                        'Pay by card now. The order is complete once the recipient picks it up.'
                       )
                     : t(
                         'diaspora.paymentNoticeDelivery',
-                        'Pay by card now. Funds held until the recipient receives the order.'
+                        'Pay by card now. The order is complete once the recipient receives it.'
                       )
                 }
               />
@@ -1785,6 +1786,7 @@ export default observer(function CartCheckoutScreen() {
                     onChangePhonePress={linkedMoMo.openChangePhone}
                     onLinkProfilePress={() => void linkedMoMo.linkProfilePhone()}
                     linkingBusy={linkedMoMo.linkingBusy}
+                    fulfillment={fulfillment}
                   />
                 ) : null}
               </>
@@ -1879,9 +1881,8 @@ export default observer(function CartCheckoutScreen() {
               resolvedIsStripeRail
                 ? t('checkout.payNow', 'Pay now')
                 : depositAmount != null && depositAmount > 0
-                  ? t('deposit.payDepositCta', 'Pay deposit · {{amount}} {{currency}}', {
-                      amount: depositAmount,
-                      currency,
+                  ? t('deposit.payDepositCta', 'Pay deposit · {{amount}}', {
+                      amount: formatMoney(depositAmount, currency),
                     })
                   : isCookedFoodMoMoPayAfter
                     ? t('client.placeOrder.submit', 'Place order')

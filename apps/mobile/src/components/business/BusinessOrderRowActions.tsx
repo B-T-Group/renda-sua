@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { formatMoney } from '../../utils/money';
 import { InteractionManager } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
@@ -419,7 +420,7 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
             phoneE164: phone,
             orderNumber: order.order_number ?? undefined,
             amount: order.total_amount
-              ? `${order.currency} ${order.total_amount.toLocaleString()}`
+              ? formatMoney(order.total_amount, order.currency)
               : undefined,
           });
         }}

@@ -5,6 +5,7 @@ import { Portal, Dialog, Button, Text } from 'react-native-paper';
 import { useTheme } from '../../contexts/ThemeContext';
 import type { Order } from '../../types/agent';
 import { resolveAmountDueAfterDeposit } from '../../utils/depositResume';
+import { formatMoney } from '../../utils/money';
 
 export interface MarkPaidCashExceptionDialogProps {
   visible: boolean;
@@ -47,9 +48,8 @@ export function MarkPaidCashExceptionDialog({
             {showRemainder
               ? t('agent.orders.payAtDelivery.cashWarningRemainder', {
                   defaultValue:
-                    'Collect only the remaining {{amount}} {{currency}} in cash (deposit already paid). The business will need to reconcile this manually.',
-                  amount: remainder,
-                  currency,
+                    'Collect only the remaining {{amount}} in cash (deposit already paid). The business will need to reconcile this manually.',
+                  amount: formatMoney(remainder, currency),
                 })
               : t('agent.orders.payAtDelivery.cashWarning', {
                   defaultValue:

@@ -60,13 +60,13 @@ const PayerChargeSummary: React.FC<PayerChargeSummaryProps> = ({
         <Typography variant="caption" color="text.secondary">
           {recipientName?.trim()
             ? t(
-                'checkout.diaspora.heldForRecipient',
-                'Paid · Held until {{name}} receives the order',
+                'checkout.diaspora.completeForRecipient',
+                'Paid · Complete once {{name}} receives the order',
                 { name: recipientName.trim() }
               )
             : t(
-                'checkout.diaspora.heldUntilHandover',
-                'Paid · Held until delivery or pickup'
+                'checkout.diaspora.completeOnHandover',
+                'Paid · Complete once delivered or picked up'
               )}
         </Typography>
       </Stack>

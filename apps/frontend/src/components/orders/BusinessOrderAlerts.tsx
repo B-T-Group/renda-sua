@@ -1,3 +1,4 @@
+import { formatMoney } from '../../utils/money';
 import { Alert, Box, Button } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -23,10 +24,7 @@ const BusinessOrderAlerts: React.FC<BusinessOrderAlertsProps> = ({
   const { t } = useTranslation();
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: order.order_items[0].item.currency || 'XAF',
-    }).format(amount);
+    return formatMoney(amount, order.order_items[0].item.currency || 'XAF');
   };
 
   const getExpectedRevenue = () => {
