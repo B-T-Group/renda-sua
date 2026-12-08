@@ -10,14 +10,16 @@ import { useFirstRunOnboarding, type OnboardingFinishResult } from './useFirstRu
 
 type Props = {
   onFinished: (result: OnboardingFinishResult) => void;
+  /** Shown again after Back from the personalise step: don't re-send started/completed events. */
+  revisit?: boolean;
 };
 
-function FirstRunOnboardingScreenBase({ onFinished }: Props) {
+function FirstRunOnboardingScreenBase({ onFinished, revisit }: Props) {
   const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const compact = isChooserCompact(height);
-  const { onSelectIntent } = useFirstRunOnboarding({ onFinished });
+  const { onSelectIntent } = useFirstRunOnboarding({ onFinished, revisit });
 
   return (
     <View

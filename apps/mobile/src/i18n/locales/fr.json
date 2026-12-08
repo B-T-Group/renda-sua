@@ -90,6 +90,54 @@
         "title": "Payez directement dans l’app",
         "body": "Mobile Money ou carte, selon votre pays. Et votre livraison n’est terminée que lorsque vous le dites."
       }
+    },
+    "moment": {
+      "example": "Exemple",
+      "item": "Enceinte portable",
+      "tote": "Sac en wax",
+      "shoes": "Baskets",
+      "perDay": "/ jour",
+      "near": "Près de {{city}}",
+      "received": "{{amount}} reçu",
+      "order": "Commande",
+      "pending": "En attente",
+      "paid": "Payée",
+      "onWay": "En route",
+      "readyPick": "Prêt à retirer",
+      "table": "Table 4",
+      "accept": "Accepter",
+      "accepted": "Acceptée",
+      "decline": "Refuser",
+      "dates": "12 – 14 déc.",
+      "commission": "Commission",
+      "sale": "Vente",
+      "newShop": "Nouveau commerce",
+      "bonus": "Bonus",
+      "firstOrder": "Première commande",
+      "job": "Mission de livraison",
+      "total": "Total",
+      "pay": "Payer",
+      "rentalStarted": "Location démarrée",
+      "pickup": "Retrait",
+      "returned": "Rendu",
+      "yourCode": "Votre code",
+      "distance": "1,2 km"
+    },
+    "final": {
+      "title": "Prêt quand vous l’êtes.",
+      "body": {
+        "business": "Ajoutez votre premier article et les clients près de chez vous pourront le trouver.",
+        "rent": "Publiez votre premier article et les locataires près de chez vous pourront le trouver.",
+        "client": "Parcourez ce qui est près de vous et commandez en quelques touches.",
+        "agent": "Ouvrez votre première mission et c’est parti."
+      },
+      "store": "Chez {{name}}",
+      "storeFallback": "Votre boutique",
+      "open": "Ouvert",
+      "items": "Articles près de {{city}}",
+      "itemsFallback": "Articles près de chez vous",
+      "agent": "{{name}}, votre première livraison vous attend",
+      "agentFallback": "Votre première livraison vous attend"
     }
   },
   "actionLoading": {
@@ -9281,6 +9329,29 @@
     "dev": {
       "resetFtue": "Réinitialiser FTUE / onboarding",
       "resetFtueDone": "FTUE réinitialisé. Relancez l’app pour voir l’onboarding."
+    },
+    "personalize": {
+      "storeName": {
+        "question": "Comment s’appelle votre boutique\u00a0?",
+        "label": "Nom de la boutique",
+        "placeholder": "Mama Ngono",
+        "hint": "Vous pourrez le modifier à tout moment."
+      },
+      "city": {
+        "question": "Où faites-vous vos achats\u00a0?",
+        "label": "Ville",
+        "hint": "Nous vous montrerons les articles près de chez vous."
+      },
+      "firstName": {
+        "question": "Comment doit-on vous appeler\u00a0?",
+        "label": "Prénom",
+        "placeholder": "Marie",
+        "hint": "Vous pourrez le modifier à tout moment."
+      },
+      "continue": "Continuer",
+      "skip": "Passer pour l’instant",
+      "preview": "Aperçu en direct",
+      "back": "Retour"
     }
   },
   "catalog": {
