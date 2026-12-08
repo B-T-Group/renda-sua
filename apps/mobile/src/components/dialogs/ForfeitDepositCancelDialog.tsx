@@ -153,7 +153,7 @@ export function ForfeitDepositCancelDialog({
                 { color: colors.text.primary, fontWeight: '700' },
               ]}
             >
-              {depositAmount} {currency}
+              {formatMoney(depositAmount, currency)}
             </Text>
             <Text
               variant="bodySmall"

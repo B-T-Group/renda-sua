@@ -146,7 +146,7 @@ export function ClientPickupPaymentSheet({
                   {t('deposit.summaryPaid', 'Deposit paid')}
                 </Text>
                 <Text variant="bodySmall" style={{ fontWeight: '600' }}>
-                  {order.deposit_amount} {currency}
+                  {formatMoney(order.deposit_amount, currency)}
                 </Text>
               </View>
               <View style={styles.row}>
@@ -157,7 +157,7 @@ export function ClientPickupPaymentSheet({
                   variant="titleSmall"
                   style={{ fontWeight: '700', color: colors.primary.main }}
                 >
-                  {remainder} {currency}
+                  {formatMoney(remainder, currency)}
                 </Text>
               </View>
             </View>

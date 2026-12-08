@@ -6041,6 +6041,7 @@
       "paid": "Payé",
       "authorized": "Carte autorisée",
       "capture_pending": "Paiement en cours",
+      "partially_refunded": "Partiellement remboursé",
       "failed": "Échec du paiement",
       "refunded": "Remboursé",
       "cancelled": "Annulé"

@@ -6369,6 +6369,7 @@
       "paid": "Paid",
       "authorized": "Card authorized",
       "capture_pending": "Processing payment",
+      "partially_refunded": "Partially refunded",
       "failed": "Payment failed",
       "refunded": "Refunded",
       "cancelled": "Cancelled"

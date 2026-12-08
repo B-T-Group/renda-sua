@@ -151,6 +151,7 @@ export function PlaceOrderPaymentBlock({
           )}
           {fulfillment === 'delivery' ? (
             <TrustBadge
+              variant="secure_checkout"
               label={t(
                 'buyerProtection.marketing.headline',
                 'Your delivery isn’t done until you say so.'

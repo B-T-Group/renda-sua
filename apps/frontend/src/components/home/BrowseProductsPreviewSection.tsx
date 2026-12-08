@@ -8,6 +8,7 @@ import AppStoreBadges from '../common/AppStoreBadges';
 import { useInventoryItems, InventoryItem } from '../../hooks/useInventoryItems';
 import { HOME_ACCENTS } from './homeTheme';
 import { swiftRadius } from '../../theme/themeUtils';
+import { formatMoney } from '../../utils/money';
 
 const ProductPreviewCard: React.FC<{ item: InventoryItem }> = ({ item }) => {
   const image = item.item?.item_images?.[0]?.image_url ?? '';
@@ -41,7 +42,7 @@ const ProductPreviewCard: React.FC<{ item: InventoryItem }> = ({ item }) => {
             {item.item?.name}
           </Typography>
           <Typography variant="body2" sx={{ color: 'primary.main', fontWeight: 700 }}>
-            {price} {currency}
+            {formatMoney(price, currency)}
           </Typography>
         </CardContent>
       </CardActionArea>
