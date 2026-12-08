@@ -283,7 +283,10 @@ import {
   DepositRefundService,
   RESOLVED_DEPOSIT_STATUSES,
 } from './deposit-refund.service';
-import { insertOrderStatusHistory as writeOrderStatusHistory } from './order-status-history.util';
+import {
+  insertOrderStatusHistory as writeOrderStatusHistory,
+  withClientSafeStatusHistory,
+} from './order-status-history.util';
 import {
   ADMIN_CANCEL_LEASE_MS,
   ADMIN_CANCEL_NON_REPEATABLE,
@@ -10065,6 +10068,14 @@ export class OrdersService {
       }
     );
 
+    // Buyers never see staff notes or staff identities in status history.
+    const visibleOrders =
+      persona === 'client'
+        ? ordersWithPendingClaimMetadata.map((order) =>
+            withClientSafeStatusHistory(order, user.id)
+          )
+        : ordersWithPendingClaimMetadata;
+
     // Transform orders for agents to show commission amounts
     const agentInfo = await this.getAgentInfo();
     if (agentInfo?.isAgent) {
@@ -10073,14 +10084,14 @@ export class OrdersService {
         await this.commissionsService.getCommissionConfigs();
       const holdPercentage = await this.agentHoldService.getHoldPercentageForAgent();
       return this.transformOrdersForAgentSync(
-        ordersWithPendingClaimMetadata,
+        visibleOrders,
         agentInfo.isVerified,
         commissionConfig,
         holdPercentage
       );
     }
 
-    return ordersWithPendingClaimMetadata;
+    return visibleOrders;
   }
 
   async getOpenOrders() {
@@ -11214,8 +11225,13 @@ export class OrdersService {
       };
     }
 
+    // Buyers never see staff notes or staff identities in status history.
+    const orderForViewer = isActivePersona(user, 'client')
+      ? withClientSafeStatusHistory(orderData, user.id)
+      : orderData;
+
     return {
-      ...withDeliveryContact(orderData),
+      ...withDeliveryContact(orderForViewer),
       access_reason: accessReason,
       // Clients need remainder for deposit UI (not a DB column)
       ...(Number(orderData.deposit_amount) > 0
