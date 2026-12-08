@@ -162,7 +162,7 @@ function AppNavigatorContent() {
     }
 
     if (chooserAgain && !guestLaunch) {
-      return <FirstRunOnboardingScreen onFinished={handleOnboardingFinished} />;
+      return <FirstRunOnboardingScreen revisit onFinished={handleOnboardingFinished} />;
     }
 
     // FTUE first (including upgrades), even when Continue-as accounts exist.
