@@ -90,7 +90,7 @@ export class CategoriesService {
     return result.item_categories || [];
   }
 
-  async getCategoryById(id: string) {
+  async getCategoryById(id: number) {
     const query = `
       query GetCategoryById($id: Int!) {
         item_categories_by_pk(id: $id) {
@@ -111,7 +111,7 @@ export class CategoriesService {
     `;
 
     const result = await this.hasuraSystemService.executeQuery(query, {
-      id: parseInt(id, 10),
+      id,
     });
     return result.item_categories_by_pk;
   }
@@ -185,7 +185,7 @@ export class CategoriesService {
     }
   }
 
-  async updateCategory(id: string, updateCategoryDto: UpdateCategoryDto) {
+  async updateCategory(id: number, updateCategoryDto: UpdateCategoryDto) {
     // If updating the name, check if another category with that name already exists
     if (updateCategoryDto.name !== undefined) {
       const checkQuery = `
@@ -204,7 +204,7 @@ export class CategoriesService {
         checkQuery,
         {
           name: updateCategoryDto.name,
-          excludeId: parseInt(id, 10),
+          excludeId: id,
         }
       );
 
@@ -247,7 +247,7 @@ export class CategoriesService {
 
     try {
       const result = await this.hasuraSystemService.executeMutation(mutation, {
-        id: parseInt(id, 10),
+        id,
         ...updateData,
       });
 
@@ -271,7 +271,7 @@ export class CategoriesService {
     }
   }
 
-  async deleteCategory(id: string) {
+  async deleteCategory(id: number) {
     // First check if category has associated subcategories
     const checkQuery = `
       query CheckCategorySubcategories($id: Int!) {
@@ -290,7 +290,7 @@ export class CategoriesService {
     const checkResult = await this.hasuraSystemService.executeQuery(
       checkQuery,
       {
-        id: parseInt(id, 10),
+        id,
       }
     );
 
@@ -315,7 +315,7 @@ export class CategoriesService {
     `;
 
     const result = await this.hasuraSystemService.executeMutation(mutation, {
-      id: parseInt(id, 10),
+      id,
     });
 
     if (result.delete_item_categories_by_pk) {

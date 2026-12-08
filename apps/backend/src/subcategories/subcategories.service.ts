@@ -78,7 +78,7 @@ export class SubcategoriesService {
     return result.item_sub_categories || [];
   }
 
-  async getSubcategoryById(id: string) {
+  async getSubcategoryById(id: number) {
     const query = `
       query GetSubcategoryById($id: Int!) {
         item_sub_categories_by_pk(id: $id) {
@@ -103,7 +103,7 @@ export class SubcategoriesService {
     `;
 
     const result = await this.hasuraSystemService.executeQuery(query, {
-      id: parseInt(id, 10),
+      id,
     });
     return result.item_sub_categories_by_pk;
   }
@@ -169,7 +169,7 @@ export class SubcategoriesService {
   }
 
   async updateSubcategory(
-    id: string,
+    id: number,
     updateSubcategoryDto: UpdateSubcategoryDto
   ) {
     // If updating category_id, verify that the new category exists
@@ -234,7 +234,7 @@ export class SubcategoriesService {
     }
 
     const result = await this.hasuraSystemService.executeMutation(mutation, {
-      id: parseInt(id, 10),
+      id,
       ...updateData,
     });
 
@@ -246,7 +246,7 @@ export class SubcategoriesService {
     return result.update_item_sub_categories_by_pk;
   }
 
-  async deleteSubcategory(id: string) {
+  async deleteSubcategory(id: number) {
     // First check if subcategory has associated items
     const checkQuery = `
       query CheckSubcategoryItems($id: Int!) {
@@ -265,7 +265,7 @@ export class SubcategoriesService {
     const checkResult = await this.hasuraSystemService.executeQuery(
       checkQuery,
       {
-        id: parseInt(id, 10),
+        id,
       }
     );
 
@@ -290,7 +290,7 @@ export class SubcategoriesService {
     `;
 
     const result = await this.hasuraSystemService.executeMutation(mutation, {
-      id: parseInt(id, 10),
+      id,
     });
 
     if (result.delete_item_sub_categories_by_pk) {
