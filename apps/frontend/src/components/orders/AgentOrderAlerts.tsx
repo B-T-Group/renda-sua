@@ -1,3 +1,4 @@
+import { formatMoney } from '../../utils/money';
 import { TrendingUp } from '@mui/icons-material';
 import {
   Alert,
@@ -32,10 +33,7 @@ const AgentOrderAlerts: React.FC<AgentOrderAlertsProps> = ({ order }) => {
   };
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: order.currency || 'USD',
-    }).format(amount);
+    return formatMoney(amount, order.currency || 'USD');
   };
 
   const getAlertsForStatus = () => {

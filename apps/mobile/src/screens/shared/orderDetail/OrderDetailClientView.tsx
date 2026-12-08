@@ -66,6 +66,7 @@ import {
 import { formatPreferredDate, formatTimeSlotValue } from '../../../utils/deliveryWindowUtils';
 import { payAfterPayByDeadline } from '../../../utils/payAfterConfirm';
 import { formatCurrency } from '../../../utils/formatters';
+import { formatMoney } from '../../../utils/money';
 import { isCarrierShipping } from '../../../utils/fulfillmentMethod';
 import {
   ORDER_PRIMARY_ACTION_LABEL,
@@ -221,7 +222,9 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   const { auth, persona } = useStore();
   const trackEntryTap = useAssistantEntryTap();
   const viewer = assistantViewer(auth.isAuthenticated, persona.activePersona);
-  const { order, loading, error, refetch } = useOrderDetail(orderId);
+  const { order, loading, error, refetch } = useOrderDetail(orderId, {
+    withAgentEarnings: false,
+  });
 
   const openAssistant = useCallback(() => {
     trackEntryTap('header_icon', 'header_icon');
@@ -304,7 +307,7 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   const [payPickupOpen, setPayPickupOpen] = useState(false);
   const [payPickupLoading, setPayPickupLoading] = useState(false);
   const [payDepositLoading, setPayDepositLoading] = useState(false);
-  const [progressOpen, setProgressOpen] = useState(false);
+  const [progressOpen, setProgressOpen] = useState(true);
   const scrollRef = useRef<ScrollView>(null);
   const paymentSectionY = useRef(0);
   // Keyed by order + intent so a new deep link (same mounted screen, different
@@ -450,12 +453,12 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
     if (depositIsPending) {
       // Deposit pending: show "Pay deposit" CTA
       primaryLabelKey = 'deposit.payDepositCta';
-      primaryLabelDefault = 'Pay deposit · {{amount}} {{currency}}';
+      primaryLabelDefault = 'Pay deposit · {{amount}}';
     } else if (order.payment_timing === 'pay_at_pickup') {
       // Pay at pickup: show remainder when deposit already paid
       if ((order.deposit_amount ?? 0) > 0 && order.deposit_status === 'paid') {
         primaryLabelKey = 'orders.payAtPickup.ctaAmount';
-        primaryLabelDefault = 'Pay now · {{amount}} {{currency}}';
+        primaryLabelDefault = 'Pay now · {{amount}}';
       } else {
         primaryLabelKey = 'orders.payAtPickup.cta';
         primaryLabelDefault = 'Pay now';
@@ -1080,17 +1083,15 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
               }
             >
               {depositIsPending
-                ? t('deposit.payDepositCta', 'Pay deposit · {{amount}} {{currency}}', {
-                    amount: order.deposit_amount ?? 0,
-                    currency: order.currency || 'XAF',
+                ? t('deposit.payDepositCta', 'Pay deposit · {{amount}}', {
+                    amount: formatMoney(order.deposit_amount ?? 0, order.currency || 'XAF'),
                   })
                 : stickyPrimaryId === 'pay' &&
                     order.payment_timing === 'pay_at_pickup' &&
                     (order.deposit_amount ?? 0) > 0 &&
                     order.deposit_status === 'paid'
                   ? t(primaryLabelKey, primaryLabelDefault, {
-                      amount: remainingAfterDeposit(order),
-                      currency: order.currency || 'XAF',
+                      amount: formatMoney(remainingAfterDeposit(order), order.currency || 'XAF'),
                     })
                   : t(primaryLabelKey, primaryLabelDefault)}
             </Button>

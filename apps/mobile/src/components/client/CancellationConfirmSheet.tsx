@@ -22,6 +22,7 @@ import type { CancellationPreview, CancellationReason, Order, RefundType } from 
 import { useCancellationPreview } from '../../hooks/useCancellationPreview';
 import { ActionLoadingDialog } from '../feedback/ActionLoadingDialog';
 import { trackCancellationEvent } from '../../utils/cancellationAnalytics';
+import { formatMoney } from '../../utils/money';
 
 interface Props {
   visible: boolean;
@@ -144,7 +145,7 @@ export function CancellationConfirmSheet({ visible, order, onDismiss, onSuccess 
               {(order as any).business?.name ?? ''}
             </Text>
             <Text variant="bodyMedium" style={{ marginTop: spacing.xs, fontWeight: '600' }}>
-              {order.total_amount?.toLocaleString()} {order.currency}
+              {formatMoney(order.total_amount ?? 0, order.currency)}
             </Text>
           </View>
 
@@ -318,9 +319,8 @@ function CancellationDetails({
               variant="bodySmall"
               style={{ color: colors.text.secondary, marginTop: spacing.xs }}
             >
-              {t('cancellation.refund.feeDeducted', 'Cancellation fee: {{amount}} {{currency}}', {
-                amount: preview.cancellationFee.toLocaleString(),
-                currency: preview.refundCurrency,
+              {t('cancellation.refund.feeDeducted', 'Cancellation fee: {{amount}}', {
+                amount: formatMoney(preview.cancellationFee, preview.refundCurrency),
               })}
               {preview.cancellationFeePercent
                 ? t(
@@ -339,9 +339,8 @@ function CancellationDetails({
               variant="bodySmall"
               style={{ color: colors.text.secondary, marginTop: spacing.xs }}
             >
-              {t('cancellation.refund.netRefund', 'Net refund: {{amount}} {{currency}}', {
-                amount: preview.refundAmount.toLocaleString(),
-                currency: preview.refundCurrency,
+              {t('cancellation.refund.netRefund', 'Net refund: {{amount}}', {
+                amount: formatMoney(preview.refundAmount, preview.refundCurrency),
               })}
             </Text>
           )}

@@ -74,7 +74,7 @@ export function ClientConfirmReceiptCard({
           <Text style={[{ color: colors.text.secondary }, typography.caption]}>
             {t(
               'buyerProtection.orderLineInfo',
-              'Your courier is paid only once your order is complete. If you report a problem, their payment waits until we sort it out.'
+              'If you report a problem, Rendasua looks into it and gets back to you.'
             )}
           </Text>
           <Button mode="contained" onPress={onOpenConfirmScreen} disabled={busy} testID="open-delivery-confirm">

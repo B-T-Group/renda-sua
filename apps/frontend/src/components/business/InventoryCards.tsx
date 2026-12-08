@@ -64,10 +64,7 @@ const InventoryCards: React.FC<InventoryCardsProps> = ({
 
   const formatCurrency = (amount: number, currency: string) => {
     if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency || 'USD',
-    }).format(amount);
+    return formatMoney(amount, currency || 'USD');
   };
 
   const getStockStatus = (item: BusinessInventoryItem) => {

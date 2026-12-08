@@ -35,7 +35,7 @@ import { ExportSellerAvatar, ExportSellerPlace } from '../exports/ExportSellerAv
 import { useExportSellersRouteContext } from '../exports/useExportSellersRouteContext';
 import SEOHead from '../seo/SEOHead';
 import { useExportContextLabel } from './ExportSellersPage';
-import { formatMoney, isFcfaCurrency } from '../../utils/money';
+import { formatMoney } from '../../utils/money';
 import { swiftRadius } from '../../theme/themeUtils';
 
 const PAGE_SIZE = 24;
@@ -48,8 +48,7 @@ const GRID_SX = {
 };
 
 const formatCurrency = (amount: number, currency = 'USD') =>
-  isFcfaCurrency(currency) ? formatMoney(amount, currency) :
-  new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount);
+  formatMoney(amount, currency);
 
 /**
  * Export-only seller page (not /store/:id): header, "Search this seller", export items

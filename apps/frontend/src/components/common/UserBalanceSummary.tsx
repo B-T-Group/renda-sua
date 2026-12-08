@@ -7,7 +7,7 @@ import {
   isLegacyWalletAccount,
   useUserProfileContext,
 } from '../../contexts/UserProfileContext';
-import { formatMoney, isFcfaCurrency } from '../../utils/money';
+import { formatMoney } from '../../utils/money';
 
 interface UserBalanceSummaryProps {
   compact?: boolean;
@@ -66,13 +66,7 @@ const UserBalanceSummary: React.FC<UserBalanceSummaryProps> = ({
 
   // Format currency helper
   const formatCurrency = (amount: number, currency: string) => {
-    if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(amount);
+    return formatMoney(amount, currency);
   };
 
   if (compact) {

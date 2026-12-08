@@ -159,7 +159,8 @@ describe('firstOrderClientJourney', () => {
     expect(view.fulfillmentPath).toBe('pickup');
     expect(view.currentStepId).toBe('ready_for_pickup');
     expect(view.pinExplainerKey).toBe('client.firstOrder.pinExplainerPickup');
-    expect(view.pinExplainerDefault).toMatch(/merchant is paid only/i);
+    expect(view.pinExplainerDefault).toMatch(/once you have your order in hand/i);
+    expect(view.pinExplainerDefault).not.toMatch(/paid/i);
     expect(view.steps.some((step) => step.id === 'courier_assigned')).toBe(false);
   });
 

@@ -24,7 +24,7 @@ import { formatCurrency } from '../../utils/formatters';
 import { remainingAfterDeposit } from '../../utils/depositResume';
 
 export default function MobileMoneyAwaitingPaymentScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { cart } = useStore();
   const { colors, spacing, borderRadius } = useTheme();
   const insets = useSafeAreaInsets();
@@ -340,7 +340,7 @@ export default function MobileMoneyAwaitingPaymentScreen() {
     const remainingLabel = formatCurrency(
       remainingAfterDepositAmount,
       currencyParam || orderData?.currency || 'XAF',
-      'en-US'
+      i18n.language
     );
     return (
       <OrderPlacedSuccessView
@@ -438,7 +438,7 @@ export default function MobileMoneyAwaitingPaymentScreen() {
                     amount: formatCurrency(
                       remainingAfterDepositAmount,
                       currencyParam || orderData?.currency || 'XAF',
-                      'en-US'
+                      i18n.language
                     ),
                   }
                 )
@@ -465,7 +465,7 @@ export default function MobileMoneyAwaitingPaymentScreen() {
                       amount: formatCurrency(
                         depositAmountParam ?? orderData?.deposit_amount ?? 0,
                         currencyParam || orderData?.currency || 'XAF',
-                        'en-US'
+                        i18n.language
                       ),
                     }
                   )

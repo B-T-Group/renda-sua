@@ -25,6 +25,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import MissingEmailBanner from '../common/MissingEmailBanner';
 import MissingEmailDialog from '../dialogs/MissingEmailDialog';
+import { formatMoney } from '../../utils/money';
 
 type PaymentSource =
   | 'wallet'
@@ -221,13 +222,13 @@ const OrderConfirmationPage: React.FC = () => {
               })}
               <br />
               {t('orders.totalAmount', 'Total Amount')}:{' '}
-              {totalAmount.toLocaleString()} {currency}
+              {formatMoney(totalAmount, currency)}
               {serviceFeeTotal > 0 ? (
                 <>
                   <br />
                   <Typography variant="caption" color="text.secondary" component="span">
                     {t('checkout.serviceFee', 'Service fee')}:{' '}
-                    {serviceFeeTotal.toLocaleString()} {currency}
+                    {formatMoney(serviceFeeTotal, currency)}
                     {' · '}
                     {t('checkout.serviceFeeHint', 'Helps us run secure checkout')}
                   </Typography>
@@ -695,8 +696,7 @@ const OrderConfirmationPage: React.FC = () => {
                             variant="body1"
                             sx={{ fontWeight: 'medium' }}
                           >
-                            {order.total_amount.toLocaleString()}{' '}
-                            {order.currency}
+                            {formatMoney(order.total_amount, order.currency)}
                           </Typography>
                         </Box>
                       </Grid>
@@ -752,7 +752,7 @@ const OrderConfirmationPage: React.FC = () => {
                       color="primary.main"
                       sx={{ fontWeight: 'bold' }}
                     >
-                      {totalAmount.toLocaleString()} {currency}
+                      {formatMoney(totalAmount, currency)}
                     </Typography>
                   </Box>
                 </CardContent>
@@ -794,13 +794,12 @@ const OrderConfirmationPage: React.FC = () => {
                     color="primary.main"
                     sx={{ fontWeight: 'bold' }}
                   >
-                    {orders[0].total_amount.toLocaleString()}{' '}
-                    {orders[0].currency}
+                    {formatMoney(orders[0].total_amount, orders[0].currency)}
                   </Typography>
                   {(Number(orders[0].service_fee) || 0) > 0 ? (
                     <Typography variant="caption" color="text.secondary">
                       {t('checkout.serviceFee', 'Service fee')}:{' '}
-                      {Number(orders[0].service_fee).toLocaleString()} {orders[0].currency}
+                      {formatMoney(Number(orders[0].service_fee), orders[0].currency)}
                       {' · '}
                       {t('checkout.serviceFeeHint', 'Helps us run secure checkout')}
                     </Typography>
