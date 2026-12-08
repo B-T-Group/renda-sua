@@ -27,7 +27,10 @@ import { StripeTaxCodesService } from '../stripe-tax/stripe-tax-codes.service';
 import { MerchantLifecycleService } from '../merchant-lifecycle/merchant-lifecycle.service';
 import { ItemAiReviewService } from '../item-ai-review/item-ai-review.service';
 import { CollectionAutoAssignService } from '../collections/collection-auto-assign.service';
-import { resolveSaleItemRejectionReason } from '../common/moderation-rejection-reason';
+import {
+  resolveSaleItemRejectionReason,
+  resolveSaleItemRejectionReasons,
+} from '../common/moderation-rejection-reason';
 import { resolvePayOnDeliveryDefault } from './item-payment-defaults.util';
 import {
   cookedFoodIgnoresStock,
@@ -43,6 +46,11 @@ import {
   isBusinessLocationAddressUniqueViolation,
   locationAddressInUseException,
 } from './business-location-address.util';
+
+import {
+  ALL_PAGE_DATA_PARTS,
+  type PageDataPart,
+} from './page-data-include.util';
 
 const GET_ITEMS = `
   query GetItems($businessId: uuid!) {
@@ -1054,12 +1062,32 @@ export class BusinessItemsService {
     };
   }
 
+  /**
+   * Catalog items for one business. Reads with admin rights, like the dashboard
+   * counts on Home, so Home and the Items list share one source of truth. The
+   * caller must already have resolved `businessId` to the signed-in user's own
+   * business (or a platform admin's permitted target) with
+   * `BusinessItemsAccessService.resolveAccess`; do not pass a client-supplied id.
+   *
+   * Reading with the caller's Hasura role is not reliable: the token's allowed
+   * roles are a snapshot from the last interactive login, so an account that
+   * added a business later can fall back to `client` and see nothing (or error).
+   */
   async getItems(
     businessId: string,
-    options?: { moderationStatus?: string }
+    options?: { moderationStatus?: string; withRejectionReasons?: boolean }
   ) {
+    const items = await this.loadCatalogItems(businessId, options);
+    if (!options?.withRejectionReasons) return items;
+    return this.attachRejectionReasons(items);
+  }
+
+  private async loadCatalogItems(
+    businessId: string,
+    options?: { moderationStatus?: string }
+  ): Promise<any[]> {
     if (options?.moderationStatus) {
-      const result = await this.hasuraUserService.executeQuery<{
+      const result = await this.hasuraSystemService.executeQuery<{
         items: any[];
       }>(GET_ITEMS_BY_MODERATION_STATUS, {
         businessId,
@@ -1067,11 +1095,31 @@ export class BusinessItemsService {
       });
       return result.items ?? [];
     }
-    const result = await this.hasuraUserService.executeQuery<{ items: any[] }>(
-      GET_ITEMS,
-      { businessId }
-    );
+    const result = await this.hasuraSystemService.executeQuery<{
+      items: any[];
+    }>(GET_ITEMS, { businessId });
     return result.items ?? [];
+  }
+
+  /**
+   * Adds `rejection_reason` (admin message first, then the AI reviewer's reason)
+   * to each declined item, in two batched queries for the whole list. Other items
+   * are returned untouched.
+   */
+  private async attachRejectionReasons(items: any[]): Promise<any[]> {
+    const rejectedIds = items
+      .filter((it) => it?.moderation_status === 'rejected')
+      .map((it) => it.id as string);
+    if (rejectedIds.length === 0) return items;
+    const reasons = await resolveSaleItemRejectionReasons(
+      this.hasuraSystemService,
+      rejectedIds
+    );
+    return items.map((it) =>
+      it?.moderation_status === 'rejected'
+        ? { ...it, rejection_reason: reasons.get(it.id) ?? null }
+        : it
+    );
   }
 
   async getItemSubCategoryIds(): Promise<Set<number>> {
@@ -1714,22 +1762,40 @@ export class BusinessItemsService {
   }
 
   /**
-   * Fetch all data needed for the business items page in one call.
-   * Runs items, locations, and available-items queries in parallel.
+   * Fetch the data the business items page needs in one call. `include` picks the
+   * parts to load (default: all, which is what the web page expects). Mobile asks
+   * for `items,locations` only, so the storefront-wide `available_items` list is
+   * never fetched for it.
    */
-  async getPageData(businessId: string) {
+  async getPageData(
+    businessId: string,
+    include: ReadonlySet<PageDataPart> = ALL_PAGE_DATA_PARTS
+  ) {
     const [rawItems, business_locations, available_items, favoriteIds] =
       await Promise.all([
-        this.getItems(businessId),
-        this.getBusinessLocations(businessId),
-        this.getAvailableItems(),
-        this.getFavoriteItemIds(businessId),
+        include.has('items')
+          ? this.getItems(businessId, { withRejectionReasons: true })
+          : Promise.resolve([] as any[]),
+        include.has('locations')
+          ? this.getBusinessLocations(businessId)
+          : Promise.resolve([] as any[]),
+        include.has('available_items')
+          ? this.getAvailableItems()
+          : Promise.resolve(undefined),
+        include.has('items')
+          ? this.getFavoriteItemIds(businessId)
+          : Promise.resolve(new Set<string>()),
       ]);
-    const items = rawItems.map((it: { id: string }) => ({
-      ...it,
-      is_favorite: favoriteIds.has(it.id),
-    }));
-    return { items, business_locations, available_items };
+    const data: Record<string, unknown> = {};
+    if (include.has('items')) {
+      data.items = rawItems.map((it: { id: string }) => ({
+        ...it,
+        is_favorite: favoriteIds.has(it.id),
+      }));
+    }
+    if (include.has('locations')) data.business_locations = business_locations;
+    if (include.has('available_items')) data.available_items = available_items;
+    return data;
   }
 
   async getFavoriteItemIds(businessId: string): Promise<Set<string>> {

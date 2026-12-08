@@ -31,6 +31,7 @@ import { BulkVariantPriceOverridesDto } from './dto/bulk-variant-price-overrides
 import { RemoveInventoryGroupDto } from './dto/remove-inventory-group.dto';
 import { BusinessItemsService } from './business-items.service';
 import { BusinessItemsAccessService } from './business-items-access.service';
+import { parsePageDataInclude } from './page-data-include.util';
 import { BusinessLocationTransferService } from './business-location-transfer.service';
 import { ItemDealsService } from '../item-deals/item-deals.service';
 import { CreateItemDealDto } from './dto/create-item-deal.dto';
@@ -108,12 +109,24 @@ export class BusinessItemsController {
       'Get all page data for business items (items, locations, available-items) in one request',
   })
   @ApiQuery({ name: 'businessId', required: false })
+  @ApiQuery({
+    name: 'include',
+    required: false,
+    description:
+      'Comma-separated parts to load: items, locations, available_items. Omit for all (web). Mobile sends items,locations.',
+  })
   @ApiResponse({ status: 200, description: 'Page data retrieved successfully' })
+  @ApiResponse({ status: 400, description: 'Unknown include value' })
   @ApiResponse({ status: 403, description: 'User has no business' })
-  async getPageData(@Query('businessId') businessId?: string) {
+  async getPageData(
+    @Query('businessId') businessId?: string,
+    @Query('include') include?: string | string[]
+  ) {
+    const parts = parsePageDataInclude(include);
     const ctx = await this.accessService.resolveAccess(businessId);
     const data = await this.businessItemsService.getPageData(
-      ctx.targetBusinessId
+      ctx.targetBusinessId,
+      parts
     );
     return { success: true, data };
   }
@@ -136,7 +149,7 @@ export class BusinessItemsController {
     const ctx = await this.accessService.resolveAccess(businessId);
     const items = await this.businessItemsService.getItems(
       ctx.targetBusinessId,
-      moderationStatus ? { moderationStatus } : undefined
+      { moderationStatus, withRejectionReasons: true }
     );
     return { success: true, data: { items } };
   }

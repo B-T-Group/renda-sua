@@ -45,3 +45,9 @@ The `location_delegations` feature flag is on in production. The Auth0 Action mu
 ## No `app_metadata` for personas
 
 Do not store persona list or active persona in Auth0 `app_metadata` for this design; Hasura remains the source of truth.
+
+## Allowed roles stay in step with profiles (mid-session persona added)
+
+The Credentials Exchange (token refresh) path reads `app_metadata.rendasua_allowed_roles`, which signup writes once. An interactive login recomputes it from the profile rows, but a refresh does not, so an account that adds a persona later keeps a token whose `x-hasura-allowed-roles` lacks it (the Hasura role then falls back to the old default, and business-only columns error out).
+
+The backend now closes that gap: `POST /users/me/personas/:persona` and (throttled to once per 10 minutes per account) `GET /users/me` call `Auth0Service.ensureAllowedRolesForPersonas`. It reads the user's own persona rows from the database and **adds** any missing `client` / `agent` / `business` role (plus `user`) to `rendasua_allowed_roles`. It never removes a role, never writes the user id or default role, and ignores any name outside those four. The next refresh picks the roles up. Item lists for the business do not wait for that: they are read with admin rights after the business is resolved from the caller's own profile.
