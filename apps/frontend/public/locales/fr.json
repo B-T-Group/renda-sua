@@ -2151,7 +2151,7 @@
         "nextItems_other": "Prochaine étape : ajouter {{count}} produits"
       },
       "switchSheet": {
-        "title": "Que voulez-vous faire ?",
+        "title": "Quelle est votre activité ?",
         "subtitle": "Votre accueil s’adapte. Rien n’est perdu.",
         "save": "Enregistrer"
       }
@@ -3129,9 +3129,9 @@
         "footer": "Vous pourrez changer plus tard depuis l’accueil.",
         "saveError": "Impossible d’enregistrer votre choix. Réessayez."
       },
-      "switchLink": "Changer l’activité de mon commerce",
+      "switchLink": "Changer l’activité",
       "switchSheet": {
-        "title": "Que fait votre commerce ?",
+        "title": "Quelle est votre activité ?",
         "subtitle": "Votre accueil s’adapte. Rien n’est perdu : articles, locations et commandes restent tels quels.",
         "save": "Enregistrer"
       },

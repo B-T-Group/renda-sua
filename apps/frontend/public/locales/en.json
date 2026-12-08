@@ -2389,7 +2389,7 @@
         "activeOrders": "Your active deliveries",
         "switchToCommercial": "Switch to prospecting",
         "switchToDelivery": "Switch to deliveries",
-        "switchChange": "Change what I do",
+        "switchChange": "Change my focus",
         "tabDeliveries": "Deliveries",
         "tabBusinesses": "Businesses",
         "earnedSoFar": "Earned so far"
@@ -2418,7 +2418,7 @@
         "nextItems_other": "Next: add {{count}} more products"
       },
       "switchSheet": {
-        "title": "What do you want to do?",
+        "title": "What’s your focus?",
         "subtitle": "Your home screen adapts. Nothing is lost.",
         "save": "Save"
       }
@@ -3456,9 +3456,9 @@
         "footer": "You can switch later from Home.",
         "saveError": "Could not save your choice. Try again."
       },
-      "switchLink": "Change what my business does",
+      "switchLink": "Change my focus",
       "switchSheet": {
-        "title": "What does your business do?",
+        "title": "What’s your focus?",
         "subtitle": "Your Home adapts. Nothing is lost: items, rentals and orders stay as they are.",
         "save": "Save"
       },

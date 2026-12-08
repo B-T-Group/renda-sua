@@ -191,7 +191,7 @@ describe('business Home', () => {
     await i18n.changeLanguage('fr');
     renderHome();
     expect(screen.getByText('Accueil')).toBeInTheDocument();
-    expect(screen.getByText('Changer l’activité de mon commerce')).toBeInTheDocument();
+    expect(screen.getByText('Changer l’activité')).toBeInTheDocument();
   });
 
   it('hides cash & delivery exceptions when counts are zero', () => {
