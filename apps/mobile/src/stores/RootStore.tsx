@@ -3,6 +3,7 @@
  * Thème géré par ThemeContext, pas par un store.
  */
 
+import { clearClientOrdersCache } from '../services/clientOrdersCache';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { makeAutoObservable } from 'mobx';
 import React, { createContext, useContext } from 'react';
@@ -87,6 +88,7 @@ export class RootStore {
     this.persona.reset();
     this.auth.reset();
     this.cart.clear();
+    clearClientOrdersCache();
     // Rotate assistant thread on sign-out (auth state change)
     this.assistant.rotateThread();
   }

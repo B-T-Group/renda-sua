@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { RECENT_CLIENT_ORDERS_LIMIT } from '../../services/clientOrdersCache';
 import { Pressable, View } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Badge } from 'react-native-paper';
@@ -40,7 +41,7 @@ import { buildAssistantContextFromRoute } from '../../utils/buildAssistantContex
 import { NotificationBellButton } from '../../components/common/NotificationBellButton';
 import { useActionsNeeded } from '../../hooks/useActionsNeeded';
 import { usePurchaseCredits } from '../../hooks/usePurchaseCredits';
-import { useNotifications } from '../../hooks/useNotifications';
+import { useUnreadNotificationsCount } from '../../hooks/useNotifications';
 import { usePostSignupCreditShopNavigation } from '../../hooks/usePostSignupCreditShopNavigation';
 import { useMarket } from '../../hooks/useMarket';
 import { useReelsMarketPresence } from '../../hooks/useReelsMarketPresence';
@@ -64,9 +65,11 @@ function ClientBrowseHomeScreenBase() {
   const { auth, persona } = useStore();
   const [snack, setSnack] = useState<string | null>(null);
   const clientBrowseOrders = auth.isAuthenticated && persona.activePersona === 'client';
-  const { orders, refresh: refreshOrders } = useClientOrders(clientBrowseOrders);
+  const { orders, refresh: refreshOrders } = useClientOrders(clientBrowseOrders, {
+    limit: RECENT_CLIENT_ORDERS_LIMIT,
+  });
   const { count: nearbyAgentsCount } = useNearbyAgentsCount(clientBrowseOrders);
-  const { unreadCount } = useNotifications();
+  const { unreadCount } = useUnreadNotificationsCount();
 
   const rootNav =
     navigation.getParent<NativeStackNavigationProp<ClientRootStackParamList> | undefined>();

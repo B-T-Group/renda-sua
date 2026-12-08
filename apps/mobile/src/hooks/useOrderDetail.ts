@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { agentApi } from '../services/agentApi';
+import { upsertClientOrderInCache } from '../services/clientOrdersCache';
 import type { Order, AgentEarnings } from '../types/agent';
 
 export function useOrderDetail(orderId: string | undefined) {
@@ -26,6 +27,7 @@ export function useOrderDetail(orderId: string | undefined) {
         agentApi.orders.getAgentEarnings(orderId).catch(() => null),
       ]);
       setOrder(orderRes);
+      upsertClientOrderInCache(orderRes);
       setEarnings(earningsRes);
       hadSuccessfulLoad.current = true;
     } catch (err) {
@@ -48,6 +50,7 @@ export function useOrderDetail(orderId: string | undefined) {
     const next = (res as { order?: Order }).order;
     if (next) {
       setOrder(next);
+      upsertClientOrderInCache(next);
       hadSuccessfulLoad.current = true;
       setError(null);
     }
