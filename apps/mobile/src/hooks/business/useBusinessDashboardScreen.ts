@@ -143,6 +143,7 @@ export function useBusinessDashboardScreen(
     dismissableCount: actionsNeededDismissableCount,
     refresh: refreshActionsNeeded,
     dismissAll: dismissAllActionsNeeded,
+    loaded: actionsNeededLoaded,
   } = useActionsNeeded('business');
   const aiReady = useAiReadyCards({
     enabled: true,
@@ -1268,6 +1269,7 @@ export function useBusinessDashboardScreen(
     me,
     businessAccountType: me?.business?.account_type,
     actionsNeededItems,
+    actionsNeededLoaded,
     actionsNeededTotal,
     actionsNeededDismissableCount,
     dismissAllActionsNeeded,
@@ -1298,6 +1300,7 @@ export function useBusinessDashboardScreen(
     onMerchantTipDismiss,
     activeOrders: activeOrdersState.orders,
     homeOrders,
+    homeOrdersLoaded: activeOrdersState.loaded && cashOrdersState.loaded,
     activeOrdersCount: activeOrdersState.activeCount,
     onOpenActiveOrder: openActiveOrder,
     onActiveOrderCta,

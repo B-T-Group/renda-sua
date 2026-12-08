@@ -14,6 +14,7 @@ import { useBusinessReturnConfirmations } from '../../hooks/useBusinessReturnCon
 import type { BusinessRentalRequestRow, BusinessReturnConfirmationRow } from '../../types/rentals';
 import { compareSoonestRequestStart } from '../../utils/rentals/dashboardRentalRequests';
 import { PagedCarousel } from '../common/PagedCarousel';
+import { SkeletonBone } from '../common/SkeletonBone';
 import { BusinessRentalRespondDialog } from './rentals/BusinessRentalRespondDialog';
 import { isInspectionEnrolled } from '../../utils/rentals/rentalInspection';
 import { DashboardRentalRequestCard } from './DashboardRentalRequestCard';
@@ -215,7 +216,11 @@ export function DashboardRentalRequests({ homeBlock = false, show = 'all', onReq
               )}
             </Text>
           </View>
-          {loaded ? <Text style={{ fontSize: 36, fontWeight: '800', lineHeight: 40, color: colors.primary.main }}>{requests.length}</Text> : null}
+          {loaded ? (
+            <Text style={{ fontSize: 36, fontWeight: '800', lineHeight: 40, color: colors.primary.main }}>{requests.length}</Text>
+          ) : (
+            <SkeletonBone testID="home-requests-count-loading" height={36} width={28} />
+          )}
         </View>
         {currentNotice ? (
           <View style={{ marginTop: spacing.sm }}>

@@ -721,26 +721,97 @@ export function attentionCopy(
   }
 }
 
-/** First-load placeholder for one Home tab: the four block shapes, no flash of empty states. */
-export function BusinessHomeTabSkeleton({ testId }: { testId?: string }) {
+/** Orders card: section label, one needs-you card. */
+function OrdersSkeleton() {
+  return (
+    <Card variant="outlined" sx={{ ...cardSx, p: 2 }}>
+      <Skeleton width={90} />
+      <Skeleton variant="rounded" height={148} sx={{ mt: 1.5 }} />
+    </Card>
+  );
+}
+
+/** "Add an item / rental" row: same height as the blue button, in grey. */
+function AddBlockSkeleton() {
+  return <Skeleton variant="rounded" height={104} sx={{ mb: 1.5, borderRadius: swiftRadius.card }} />;
+}
+
+/** Today card: title and three stat cells. */
+function TodaySkeleton() {
+  return (
+    <Card variant="outlined" sx={{ ...cardSx, p: 2 }}>
+      <Skeleton width="25%" sx={{ mb: 1 }} />
+      <Stack direction="row" spacing={2}>
+        {[1.5, 1, 1.2].map((flex) => (
+          <Box key={flex} sx={{ flex, textAlign: 'center' }}>
+            <Skeleton width="60%" sx={{ mx: 'auto' }} />
+            <Skeleton width="50%" height={28} sx={{ mx: 'auto' }} />
+          </Box>
+        ))}
+      </Stack>
+    </Card>
+  );
+}
+
+/** Rental requests card: title, count, link. */
+function RequestsSkeleton() {
+  return (
+    <Card variant="outlined" sx={{ ...cardSx, p: 2 }}>
+      <Stack direction="row" spacing={1.5} alignItems="center">
+        <Skeleton variant="rounded" width={48} height={48} />
+        <Box sx={{ flex: 1 }}>
+          <Skeleton width="55%" />
+          <Skeleton width="35%" />
+        </Box>
+        <Skeleton variant="rounded" width={28} height={36} />
+      </Stack>
+      <Skeleton width={120} sx={{ mx: 'auto', mt: 1.5 }} />
+    </Card>
+  );
+}
+
+/** Hand-overs and returns card: title and a line. */
+function HandoversSkeleton() {
+  return (
+    <Card variant="outlined" sx={{ ...cardSx, p: 2 }}>
+      <Skeleton width="50%" sx={{ mb: 1 }} />
+      <Skeleton width={160} />
+    </Card>
+  );
+}
+
+/**
+ * First-load placeholder for one Home tab, in the shape of the blocks that
+ * replace it (sell: orders, add, today. rent: requests, add, hand-overs), so
+ * the swap to content does not move the page. Banners that only sometimes
+ * exist (to-do summary, attention) are not drawn.
+ */
+export function BusinessHomeTabSkeleton({ testId, track = 'sell' }: { testId?: string; track?: BusinessHomeTrack }) {
   return (
     <Box data-testid={testId} role="progressbar" aria-busy="true">
-      <Card variant="outlined" sx={{ ...cardSx, p: 2 }}>
-        <Stack direction="row" spacing={1.5} alignItems="center">
-          <Skeleton variant="rounded" width={48} height={48} />
-          <Box sx={{ flex: 1 }}>
-            <Skeleton width="55%" />
-            <Skeleton width="35%" />
-          </Box>
-        </Stack>
-        <Skeleton variant="rounded" height={96} sx={{ mt: 1.5 }} />
-      </Card>
-      <Skeleton variant="rounded" height={88} sx={{ mb: 1.5, borderRadius: swiftRadius.card }} />
-      <Card variant="outlined" sx={{ ...cardSx, p: 2 }}>
-        <Skeleton width="30%" />
-        <Skeleton width="80%" height={32} />
-      </Card>
-      <Skeleton variant="rounded" height={72} sx={{ borderRadius: swiftRadius.card }} />
+      {track === 'rent' ? (
+        <>
+          <RequestsSkeleton />
+          <AddBlockSkeleton />
+          <HandoversSkeleton />
+        </>
+      ) : (
+        <>
+          <OrdersSkeleton />
+          <AddBlockSkeleton />
+          <TodaySkeleton />
+        </>
+      )}
+    </Box>
+  );
+}
+
+/** Wide layout side column while Home loads: a Today-shaped card and the add row. */
+export function BusinessHomeSideSkeleton({ testId }: { testId?: string }) {
+  return (
+    <Box data-testid={testId} role="progressbar" aria-busy="true">
+      <TodaySkeleton />
+      <AddBlockSkeleton />
     </Box>
   );
 }

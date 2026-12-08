@@ -1,4 +1,4 @@
-import { Box, Button, Chip, IconButton, Stack, Typography } from '@mui/material';
+import { Box, Button, Chip, IconButton, Skeleton, Stack, Typography } from '@mui/material';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import CloseIcon from '@mui/icons-material/Close';
@@ -125,7 +125,16 @@ export function BusinessDashboardRentalRequests({
   const hasReturns = returnRows.length > 0;
   const itemCount = returnRows.length + requests.length;
   if (homeBlock) {
-    if (!requestsLoaded) return null;
+    if (!requestsLoaded) {
+      return (
+        <Skeleton
+          variant="rounded"
+          height={96}
+          data-testid="home-requests-loading"
+          sx={{ mb: 1.5, borderRadius: 3 }}
+        />
+      );
+    }
     return (
       <HomeRequestsBlock count={requests.length} onSeeAll={onSeeAll ?? (() => navigate('/business/rentals/requests'))}>
         {currentNotice ? (

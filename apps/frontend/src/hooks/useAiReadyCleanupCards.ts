@@ -20,6 +20,7 @@ export function useAiReadyCleanupCards(enabled: boolean) {
   const [cards, setCards] = useState<AiReadyCleanupCard[]>([]);
   const [nonCardPending, setNonCardPending] = useState(0);
   const [firstNonCardJobId, setFirstNonCardJobId] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [failedId, setFailedId] = useState<string | null>(null);
   const [done, setDone] = useState<Record<string, AiReadyOutcome>>({});
@@ -45,6 +46,8 @@ export function useAiReadyCleanupCards(enabled: boolean) {
       setFirstNonCardJobId(withOther?.id ?? null);
     } catch {
       // Keep what is on screen; the dashboard stays usable without the cards.
+    } finally {
+      setLoaded(true);
     }
   }, [enabled, getPending]);
 
@@ -96,6 +99,8 @@ export function useAiReadyCleanupCards(enabled: boolean) {
 
   return {
     cards,
+    /** True once the first pending-jobs request has settled. */
+    loaded,
     nonCardPending,
     firstNonCardJobId,
     busyId,

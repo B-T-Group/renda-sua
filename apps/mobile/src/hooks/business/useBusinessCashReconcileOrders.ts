@@ -14,11 +14,14 @@ import { CASH_RECONCILIATION_STATUS } from '../../utils/businessHomeOrders';
 export function useBusinessCashReconcileOrders(enabled = true) {
   const { incomingOrder } = useStore();
   const [orders, setOrders] = useState<BusinessOrder[]>([]);
+  /** True once the first fetch has finished (success or failure). */
+  const [loaded, setLoaded] = useState(!enabled);
   const fetchRef = useRef<() => Promise<void>>(async () => undefined);
 
   const refresh = useCallback(async () => {
     if (!enabled) {
       setOrders([]);
+      setLoaded(true);
       return;
     }
     try {
@@ -29,6 +32,8 @@ export function useBusinessCashReconcileOrders(enabled = true) {
     } catch {
       // Home keeps working without the cash rows; the exceptions card still counts them.
       setOrders([]);
+    } finally {
+      setLoaded(true);
     }
   }, [enabled]);
   fetchRef.current = refresh;
@@ -48,5 +53,5 @@ export function useBusinessCashReconcileOrders(enabled = true) {
     [incomingOrder]
   );
 
-  return useMemo(() => ({ orders, refresh }), [orders, refresh]);
+  return useMemo(() => ({ orders, loaded, refresh }), [orders, loaded, refresh]);
 }
