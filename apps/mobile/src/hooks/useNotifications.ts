@@ -35,30 +35,21 @@ export function useNotifications(): UseNotificationsResult {
     }
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-    }, [load])
-  );
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
-  const refresh = useCallback(
-    async (silent = false) => {
-      if (!silent) setRefreshing(true);
-      try {
-        await load(true);
-      } finally {
-        if (!silent) setRefreshing(false);
-      }
-    },
-    [load]
-  );
+  const refresh = useCallback(async (silent = false) => {
+    if (!silent) setRefreshing(true);
+    try {
+      await load(true);
+    } finally {
+      if (!silent) setRefreshing(false);
+    }
+  }, [load]);
 
   const markRead = useCallback(async (id: string) => {
     await messagesApi.markRead(id);
     setMessages((prev) =>
-      prev.map((m) =>
-        m.id === id ? { ...m, read_at: new Date().toISOString() } : m
-      )
+      prev.map((m) => (m.id === id ? { ...m, read_at: new Date().toISOString() } : m))
     );
     setUnreadCount((c) => Math.max(0, c - 1));
   }, []);
@@ -66,31 +57,18 @@ export function useNotifications(): UseNotificationsResult {
   const markAllRead = useCallback(async () => {
     await messagesApi.markAllRead();
     const now = new Date().toISOString();
-    setMessages((prev) =>
-      prev.map((m) => ({ ...m, read_at: m.read_at ?? now }))
-    );
+    setMessages((prev) => prev.map((m) => ({ ...m, read_at: m.read_at ?? now })));
     setUnreadCount(0);
   }, []);
 
-  return {
-    messages,
-    unreadCount,
-    loading,
-    refreshing,
-    refresh,
-    markRead,
-    markAllRead,
-  };
+  return { messages, unreadCount, loading, refreshing, refresh, markRead, markAllRead };
 }
 
 /**
  * Badge-only variant: GET /messages/unread-count on focus, without downloading
  * the message list (Home and dashboards only render the number).
  */
-export function useUnreadNotificationsCount(): {
-  unreadCount: number;
-  refresh: () => Promise<void>;
-} {
+export function useUnreadNotificationsCount(): { unreadCount: number; refresh: () => Promise<void> } {
   const [unreadCount, setUnreadCount] = useState(0);
   const refresh = useCallback(async () => {
     try {
@@ -100,10 +78,6 @@ export function useUnreadNotificationsCount(): {
       // keep the last count
     }
   }, []);
-  useFocusEffect(
-    useCallback(() => {
-      void refresh();
-    }, [refresh])
-  );
+  useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
   return { unreadCount, refresh };
 }
