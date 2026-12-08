@@ -4,8 +4,11 @@ const DRAFT_PREFIX = '@RendasuaAgent:listingWizardDraft';
 
 export type ListingWizardKind = 'sale' | 'rental';
 
-/** Bump when wizard step indices change so restored drafts can be migrated. */
-export const LISTING_WIZARD_STEP_VERSION = 2;
+/**
+ * Bump when wizard step indices change so restored drafts can be migrated.
+ * 3: photo-first sale flow (Photos, Building, Looks right, Done). See `restoreSaleWizardStep`.
+ */
+export const LISTING_WIZARD_STEP_VERSION = 3;
 
 export interface ListingWizardFormSnapshot {
   name?: string;
@@ -116,13 +119,4 @@ export function buildListingWizardDraft(input: {
     savedAt: Date.now(),
   };
   return draftHasRestorableContent(draft) ? draft : null;
-}
-
-/** Fulfillment was inserted at index 4; bump legacy steps at/after the old publish index. */
-export function migrateListingWizardDraftStep(
-  step: number,
-  version?: number
-): number {
-  if ((version ?? 1) >= LISTING_WIZARD_STEP_VERSION) return step;
-  return step >= 4 ? step + 1 : step;
 }
