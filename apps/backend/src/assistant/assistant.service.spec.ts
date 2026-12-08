@@ -1032,7 +1032,9 @@ describe('AssistantService', () => {
         messages: [{ role: 'user', content: 'Je cherche un parfum pour homme' }],
         identity: clientFr,
       });
-      expect(tools.executeTool).toHaveBeenCalledWith(expect.objectContaining({ name: 'search_catalog' }));
+      expect(tools.executeTool).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'search_catalog', input: { query: 'parfum' } })
+      );
       expect(result.cards).toEqual([card]);
       expect(result.reply).toBe('Voici ce que j’ai trouvé.');
     });

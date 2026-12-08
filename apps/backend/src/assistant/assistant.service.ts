@@ -12,6 +12,7 @@ import { sanitizeAssistantReply } from './sanitize-assistant-reply';
 import { rentalPromptAddendum } from './assistant-rental-prompt';
 import { alignRentalCountClaim, listedToolNames, sanitizeRentalModelText } from './assistant-rental-guard';
 import { claimsItemsWithoutCards, couldNotFindReply } from './assistant-card-claims';
+import { broaderCatalogTerms } from './assistant-catalog-query';
 import { skippedSearchTool, skippedSearchNudge } from './assistant-skipped-search';
 import { AssistantToolsService } from './assistant-tools.service';
 import type { AssistantRentalTurn } from './assistant-rental.service';
@@ -434,9 +435,10 @@ export class AssistantService implements OnModuleInit {
     const available = new Set(listedToolNames(toolConfig.tools || []));
     const name = skippedSearchTool(latestUserText(input.messages), toolsUsed, available);
     if (!name) return null;
+    const userText = latestUserText(input.messages);
     const result = await this.tools.executeTool({
       name,
-      input: {},
+      input: { query: broaderCatalogTerms(userText)[0] || userText },
       identity: input.identity,
       locale,
       turn,
