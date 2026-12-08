@@ -205,10 +205,10 @@ const CANCELLED: StepTemplate = {
 
 const PIN_DELIVERY_KEY = 'client.firstOrder.pinExplainerDelivery';
 const PIN_DELIVERY_DEFAULT =
-  'Your delivery PIN is required. The courier is paid only when you share it — that confirms you received the order.';
+  'Your delivery PIN is required. Share it with the courier only once you have your order. Your delivery isn’t done until you say so.';
 const PIN_PICKUP_KEY = 'client.firstOrder.pinExplainerPickup';
 const PIN_PICKUP_DEFAULT =
-  'Your pickup PIN is required. The merchant is paid only when you share it — that confirms you collected your order.';
+  'Your pickup PIN is required. Share it at the store only once you have your order in hand.';
 
 const FIRST_ORDER_WAVE_MS = 15 * 60 * 1000;
 

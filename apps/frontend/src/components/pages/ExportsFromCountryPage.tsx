@@ -40,7 +40,7 @@ import { EXPORT_BRAND_BLUE } from '../exports/ExportOnlyBadge';
 import ExportsDirectionBar from '../exports/ExportsDirectionBar';
 import ExportCatalogIllustration from '../illustrations/ExportCatalogIllustration';
 import SEOHead from '../seo/SEOHead';
-import { formatMoney, isFcfaCurrency } from '../../utils/money';
+import { formatMoney } from '../../utils/money';
 
 const SECTION_PREVIEW = 4;
 
@@ -80,8 +80,7 @@ export function groupExportsByCategory(
 }
 
 const formatCurrency = (amount: number, currency = 'USD') =>
-  isFcfaCurrency(currency) ? formatMoney(amount, currency) :
-  new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount);
+  formatMoney(amount, currency);
 
 /**
  * Public, indexed page: what one country exports (AC3, AC4). Signed-out access, no login

@@ -1,3 +1,4 @@
+import { formatMoney } from '../../utils/money';
 import {
   Box,
   Button,
@@ -200,11 +201,10 @@ const ClientRefundRequestDialog: React.FC<ClientRefundRequestDialogProps> = ({
             <Typography variant="body2">
               {t(
                 'orders.refunds.bringToBusiness',
-                'Bring the item to the business registered address below for inspection. Refunds apply to the item total ({{amount}} {{currency}}), not the delivery fee ({{delivery}} {{currency}}), unless the business approves otherwise.',
+                'Bring the item to the business registered address below for inspection. Refunds apply to the item total ({{amount}}), not the delivery fee ({{delivery}}), unless the business approves otherwise.',
                 {
-                  amount: nextPayload.itemSubtotal.toFixed(2),
-                  currency: nextPayload.currency,
-                  delivery: nextPayload.deliveryFeeTotal.toFixed(2),
+                  amount: formatMoney(nextPayload.itemSubtotal, nextPayload.currency),
+                  delivery: formatMoney(nextPayload.deliveryFeeTotal, nextPayload.currency),
                 }
               )}
             </Typography>

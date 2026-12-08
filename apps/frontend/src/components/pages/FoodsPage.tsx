@@ -37,7 +37,7 @@ import RestaurantCard from '../foods/RestaurantCard';
 import FoodsEmptyStateIllustration from '../illustrations/FoodsEmptyStateIllustration';
 import { useMarket } from '../../hooks/useMarket';
 import { selectClientHomeOrders } from '../../utils/selectClientHomeOrders';
-import { formatMoney, isFcfaCurrency } from '../../utils/money';
+import { formatMoney } from '../../utils/money';
 
 const PAGE_SIZE = 24;
 
@@ -195,11 +195,7 @@ const FoodsPage: React.FC = () => {
   );
 
   const formatCurrency = useCallback((amount: number, currency = 'XAF') => {
-    if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency,
-    }).format(amount);
+    return formatMoney(amount, currency);
   }, []);
 
   const totalPages = pagination?.totalPages ?? 1;

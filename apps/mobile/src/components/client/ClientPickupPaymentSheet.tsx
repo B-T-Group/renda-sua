@@ -24,6 +24,7 @@ import {
   pickMobileMoneyDefaultCountry,
 } from '../../utils/placeOrderPhoneValidation';
 import { remainingAfterDeposit } from '../../utils/depositResume';
+import { formatMoney } from '../../utils/money';
 
 function isPickupMomoPhone(phone: string, allowed: readonly string[]): boolean {
   return isMobileMoneyCountry(e164ToCountryAndNational(phone)?.countryIso, allowed);
@@ -130,8 +131,8 @@ export function ClientPickupPaymentSheet({
             {depositPaid
               ? t(
                   'orders.payAtPickup.hintRemainder',
-                  'You already paid a deposit. We will request the remaining {{amount}} {{currency}} on this number.',
-                  { amount: remainder, currency }
+                  'You already paid a deposit. We will request the remaining {{amount}} on this number.',
+                  { amount: formatMoney(remainder, currency) }
                 )
               : t(
                   'orders.payAtPickup.hint',
@@ -202,8 +203,8 @@ export function ClientPickupPaymentSheet({
               {depositPaid
                 ? t(
                     'orders.payAtPickup.ctaAmount',
-                    'Pay now · {{amount}} {{currency}}',
-                    { amount: remainder, currency }
+                    'Pay now · {{amount}}',
+                    { amount: formatMoney(remainder, currency) }
                   )
                 : t('orders.payAtPickup.cta', 'Pay now')}
             </Button>

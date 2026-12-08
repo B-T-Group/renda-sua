@@ -21,6 +21,8 @@ export interface PlaceOrderPaymentBlockProps {
   onChangePhonePress: () => void;
   onLinkProfilePress?: () => void;
   linkingBusy?: boolean;
+  /** Trust line shows only for delivery, where the buyer confirms receipt. */
+  fulfillment?: string;
 }
 
 /** Payment method + linked Mobile Money number. */
@@ -32,6 +34,7 @@ export function PlaceOrderPaymentBlock({
   onChangePhonePress,
   onLinkProfilePress,
   linkingBusy = false,
+  fulfillment,
 }: PlaceOrderPaymentBlockProps) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
@@ -146,12 +149,14 @@ export function PlaceOrderPaymentBlock({
               </Button>
             </View>
           )}
-          <TrustBadge
-            label={t(
-              'client.placeOrder.payment.trust',
-              'Payment is held until the store accepts'
-            )}
-          />
+          {fulfillment === 'delivery' ? (
+            <TrustBadge
+              label={t(
+                'buyerProtection.marketing.headline',
+                'Your delivery isn’t done until you say so.'
+              )}
+            />
+          ) : null}
         </>
       )}
     </View>

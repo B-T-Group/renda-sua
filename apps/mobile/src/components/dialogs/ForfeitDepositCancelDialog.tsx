@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../contexts/ThemeContext';
+import { formatMoney } from '../../utils/money';
 
 export interface ForfeitDepositCancelDialogProps {
   visible: boolean;
@@ -61,9 +62,8 @@ export function ForfeitDepositCancelDialog({
       ? t('deposit.forfeit.keepOrderCta', 'Keep my order')
       : t('deposit.forfeit.pickUpCta', 'I will pick it up');
 
-  const dangerCta = t('deposit.forfeit.cancelAndForfeitCta', 'Cancel and forfeit {{amount}} {{currency}}', {
-    amount: depositAmount,
-    currency,
+  const dangerCta = t('deposit.forfeit.cancelAndForfeitCta', 'Cancel and forfeit {{amount}}', {
+    amount: formatMoney(depositAmount, currency),
   });
 
   return (

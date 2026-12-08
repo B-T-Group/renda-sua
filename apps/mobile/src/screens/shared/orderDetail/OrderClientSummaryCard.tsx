@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { paymentPillLabel, paymentPillTone } from '../../../utils/paymentStatusDisplay';
 import { Linking, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -17,6 +18,7 @@ import {
   hasLivePendingDepositTx,
   remainingAfterDeposit,
 } from '../../../utils/depositResume';
+import { formatMoney } from '../../../utils/money';
 
 function formatWhen(locale: string, iso: string): string {
   return new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
@@ -70,19 +72,18 @@ function paymentChipColors(
   status: string | undefined,
   c: Theme['colors']
 ): { backgroundColor: string; textColor: string } {
-  if (!status) {
-    return { backgroundColor: c.divider, textColor: c.text.secondary };
+  switch (paymentPillTone(status)) {
+    case 'success':
+      return { backgroundColor: `${c.success.light}55`, textColor: c.success.dark };
+    case 'info':
+      return { backgroundColor: `${c.info.light}55`, textColor: c.info.dark };
+    case 'error':
+      return { backgroundColor: `${c.error.light}55`, textColor: c.error.dark };
+    case 'warning':
+      return { backgroundColor: `${c.warning.light}90`, textColor: c.warning.dark };
+    default:
+      return { backgroundColor: c.divider, textColor: c.text.secondary };
   }
-  if (status === 'paid') {
-    return { backgroundColor: `${c.success.light}55`, textColor: c.success.dark };
-  }
-  if (status === 'authorized' || status === 'capture_pending') {
-    return { backgroundColor: `${c.info.light}55`, textColor: c.info.dark };
-  }
-  if (status === 'failed') {
-    return { backgroundColor: `${c.error.light}55`, textColor: c.error.dark };
-  }
-  return { backgroundColor: `${c.warning.light}90`, textColor: c.warning.dark };
 }
 
 function isStripeCardOrder(order: Order): boolean {
@@ -117,16 +118,14 @@ export function OrderClientSummaryCard({
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
   const { pay: payWithStripeSheet } = useOrderStripePayment();
-  const [historyOpen, setHistoryOpen] = useState(true);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [payingDeposit, setPayingDeposit] = useState(false);
 
   const pricing = useMemo(() => resolveOrderPricing(order), [order]);
   const cur = order.currency || 'XAF';
   const history = order.order_status_history ?? [];
-  const payLabel = order.payment_status
-    ? t(`common.paymentStatus.${order.payment_status}`, order.payment_status)
-    : '—';
+  const payLabel = paymentPillLabel(order.payment_status, t);
 
   const paymentChipStyle = useMemo(
     () => paymentChipColors(order.payment_status, colors),
@@ -390,9 +389,8 @@ export function OrderClientSummaryCard({
             loading={payingDeposit}
             disabled={payingDeposit}
           >
-            {t('deposit.payDepositCta', 'Pay deposit · {{amount}} {{currency}}', {
-              amount: order.deposit_amount ?? 0,
-              currency: cur,
+            {t('deposit.payDepositCta', 'Pay deposit · {{amount}}', {
+              amount: formatMoney(order.deposit_amount ?? 0, cur),
             })}
           </Button>
           <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: spacing.xs }}>

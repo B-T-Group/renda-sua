@@ -1,3 +1,4 @@
+import { formatMoney } from '../../utils/money';
 import { Cancel, CheckCircle, Lens, RadioButtonUnchecked } from '@mui/icons-material';
 import {
   Alert,
@@ -1232,8 +1233,8 @@ const RentalBookingDetailPage: React.FC = () => {
                       <Typography variant="body2" color="warning.main" fontWeight={700}>
                         {t(
                           'rentals.bookingDetail.overtimeDue',
-                          'Extra hours: {{amount}} {{currency}}',
-                          { amount: overtimeAmount, currency: booking.currency }
+                          'Extra hours: {{amount}}',
+                          { amount: formatMoney(overtimeAmount, booking.currency) }
                         )}
                       </Typography>
                     ) : null}

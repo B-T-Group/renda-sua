@@ -119,6 +119,7 @@ import {
   requiresStripePayNow,
   usableDeliveryAddressId,
 } from '../../utils/diasporaCheckout';
+import { formatMoney } from '../../utils/money';
 
 const BLANK_ADDRESS_FORM: DeliveryAddressFormValue = {
   address_line_1: '',
@@ -1969,11 +1970,11 @@ export default function PlaceOrderScreen() {
                   fulfillment === 'pickup'
                     ? t(
                         'diaspora.paymentNoticePickup',
-                        'Pay by card now. Funds held until the recipient picks up the order.'
+                        'Pay by card now. The order is complete once the recipient picks it up.'
                       )
                     : t(
                         'diaspora.paymentNoticeDelivery',
-                        'Pay by card now. Funds held until the recipient receives the order.'
+                        'Pay by card now. The order is complete once the recipient receives it.'
                       )
                 }
               />
@@ -2046,6 +2047,7 @@ export default function PlaceOrderScreen() {
                     onChangePhonePress={linkedMoMo.openChangePhone}
                     onLinkProfilePress={() => void linkedMoMo.linkProfilePhone()}
                     linkingBusy={linkedMoMo.linkingBusy}
+                    fulfillment={fulfillment}
                   />
                 ) : null}
               </>
@@ -2177,9 +2179,8 @@ export default function PlaceOrderScreen() {
               resolvedIsStripeRail
                 ? t('checkout.payNow', 'Pay now')
                 : depositAmount != null && depositAmount > 0
-                  ? t('deposit.payDepositCta', 'Pay deposit · {{amount}} {{currency}}', {
-                      amount: depositAmount,
-                      currency,
+                  ? t('deposit.payDepositCta', 'Pay deposit · {{amount}}', {
+                      amount: formatMoney(depositAmount, currency),
                     })
                   : isCookedFoodMoMoPayAfter || payTiming !== 'pay_now'
                     ? t('client.placeOrder.submit', 'Place order')

@@ -38,7 +38,7 @@ import type { OrderData } from '../../hooks/useOrderById';
 import ClaimOrderDialog from '../orders/ClaimOrderDialog';
 import ClaimingOrderOverlay from './ClaimingOrderOverlay';
 import ConfirmationModal from './ConfirmationModal';
-import { formatMoney, isFcfaCurrency } from '../../utils/money';
+import { formatMoney } from '../../utils/money';
 
 interface AvailableOrderCardProps {
   order: Order;
@@ -129,11 +129,7 @@ const AvailableOrderCard: React.FC<AvailableOrderCardProps> = ({
   );
 
   const formatCurrency = (amount: number, currency = 'USD') => {
-    if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency,
-    }).format(amount);
+    return formatMoney(amount, currency);
   };
 
   // Calculate cost to claim order (hold amount + service charge)

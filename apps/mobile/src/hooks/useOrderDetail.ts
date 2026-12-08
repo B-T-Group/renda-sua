@@ -2,7 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { agentApi } from '../services/agentApi';
 import type { Order, AgentEarnings } from '../types/agent';
 
-export function useOrderDetail(orderId: string | undefined) {
+type UseOrderDetailOptions = {
+  /** Agent-only endpoint (403 for buyers and businesses). Default true. */
+  withAgentEarnings?: boolean;
+};
+
+export function useOrderDetail(
+  orderId: string | undefined,
+  { withAgentEarnings = true }: UseOrderDetailOptions = {}
+) {
   const [order, setOrder] = useState<Order | null>(null);
   const [earnings, setEarnings] = useState<AgentEarnings | null>(null);
   const [loading, setLoading] = useState(false);
@@ -23,7 +31,9 @@ export function useOrderDetail(orderId: string | undefined) {
     try {
       const [orderRes, earningsRes] = await Promise.all([
         agentApi.orders.getById(orderId),
-        agentApi.orders.getAgentEarnings(orderId).catch(() => null),
+        withAgentEarnings
+          ? agentApi.orders.getAgentEarnings(orderId).catch(() => null)
+          : Promise.resolve(null),
       ]);
       setOrder(orderRes);
       setEarnings(earningsRes);
@@ -40,7 +50,7 @@ export function useOrderDetail(orderId: string | undefined) {
     } finally {
       setLoading(false);
     }
-  }, [orderId]);
+  }, [orderId, withAgentEarnings]);
 
   /** When POST actions return `{ order }`, merge immediately so the detail UI updates even if GET refetch fails. */
   const applyOrderFromActionResponse = useCallback((res: unknown) => {

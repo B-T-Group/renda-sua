@@ -720,6 +720,7 @@ const ManageOrderPageContent: React.FC = () => {
           })) || []
         }
         orderNumber={order.order_number}
+        showInternalDetails={persona !== 'client'}
       />
 
       <ReportIssueDialog
