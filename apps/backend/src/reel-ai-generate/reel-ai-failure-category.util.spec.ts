@@ -25,6 +25,22 @@ describe('classifyFailureMessage', () => {
       'INVALID_REQUEST'
     );
   });
+
+  it('keeps billing ahead of a content word in the same message', () => {
+    expect(
+      classifyFailureMessage('Request blocked: prepayment credits are depleted')
+    ).toBe('QUOTA_EXCEEDED');
+    expect(classifyFailureMessage('payment required')).toBe('QUOTA_EXCEEDED');
+  });
+
+  it('splits timeouts, rate limits, outages, and blank text', () => {
+    expect(classifyFailureMessage('deadline exceeded')).toBe('TIMEOUT');
+    expect(classifyFailureMessage('too many requests')).toBe('RATE_LIMITED');
+    expect(classifyFailureMessage('service unavailable')).toBe(
+      'PROVIDER_UNAVAILABLE'
+    );
+    expect(classifyFailureMessage('   ')).toBe('UNKNOWN_PROVIDER_ERROR');
+  });
 });
 
 describe('classifyVideoGenerationFailure', () => {
@@ -55,6 +71,15 @@ describe('classifyVideoGenerationFailure', () => {
     ).toBe('QUOTA_EXCEEDED');
   });
 
+  it('keeps an explicit rate limit when the message is not billing', () => {
+    expect(
+      classifyVideoGenerationFailure({
+        category: 'RATE_LIMITED',
+        message: 'temporarily unavailable',
+      })
+    ).toBe('RATE_LIMITED');
+  });
+
   it('maps client categories', () => {
     expect(toClientReelFailureCategory('QUOTA_EXCEEDED')).toBe(
       'provider_quota'
@@ -64,6 +89,15 @@ describe('classifyVideoGenerationFailure', () => {
       'content_rejected'
     );
     expect(toClientReelFailureCategory('UNKNOWN_PROVIDER_ERROR')).toBe('other');
+    expect(toClientReelFailureCategory('RATE_LIMITED')).toBe(
+      'provider_unavailable'
+    );
+    expect(toClientReelFailureCategory('AUTHENTICATION_ERROR')).toBe(
+      'provider_unavailable'
+    );
+    expect(toClientReelFailureCategory('UNSUPPORTED_CONFIGURATION')).toBe(
+      'content_rejected'
+    );
   });
 
   it('flags billing/quota for admin alerts', () => {

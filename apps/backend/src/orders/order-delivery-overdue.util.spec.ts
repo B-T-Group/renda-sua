@@ -56,4 +56,39 @@ describe('order-delivery-overdue.util', () => {
       planDeliveryOverdue({ ...state(0), delivery_overdue_at: null }, t(1), 'UTC')
     ).toEqual({ kind: 'none' });
   });
+
+  it('does not escalate during the night', () => {
+    // 84h after 10:00 UTC is 22:00, step 3, still outside 08:00–20:59.
+    expect(planDeliveryOverdue(state(3), t(84), 'UTC')).toEqual({ kind: 'none' });
+  });
+
+  it('ignores a corrupt overdue timestamp and a missing notice count', () => {
+    expect(
+      planDeliveryOverdue(
+        {
+          delivery_overdue_at: 'not-a-date',
+          delivery_overdue_notices_sent: 0,
+          delivery_overdue_escalated_at: null,
+        },
+        t(80),
+        'UTC'
+      )
+    ).toEqual({ kind: 'none' });
+    expect(
+      planDeliveryOverdue(
+        {
+          delivery_overdue_at: at,
+          delivery_overdue_notices_sent: null,
+          delivery_overdue_escalated_at: null,
+        },
+        t(1),
+        'UTC'
+      )
+    ).toEqual({ kind: 'notice', step: 0, fromSent: 0 });
+  });
+
+  it('falls back to UTC hours when the timezone is not a real zone', () => {
+    expect(isLocalDaytime(new Date('2026-08-03T10:00:00Z'), 'Not/AZone')).toBe(true);
+    expect(isLocalDaytime(new Date('2026-08-03T22:00:00Z'), 'Not/AZone')).toBe(false);
+  });
 });

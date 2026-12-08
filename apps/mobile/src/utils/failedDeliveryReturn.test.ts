@@ -70,6 +70,10 @@ describe('failed delivery return view state', () => {
     expect(amountTakenBack(465, 465)).toBe(0);
     expect(amountTakenBack(465, 900)).toBe(0);
     expect(amountTakenBack(465, null)).toBe(465);
+    expect(amountTakenBack(465, -50)).toBe(465);
+    expect(amountTakenBack('465.5' as unknown as number, '100.25' as unknown as number)).toBe(
+      365.25
+    );
   });
 
   it('builds the dispute note and needs something to send', () => {
