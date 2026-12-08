@@ -52,6 +52,8 @@ export interface DashboardAggregates {
   /** Rental share of pendingItemCount / rejectedItemCount (those totals include rentals). */
   pendingRentalCount?: number;
   rejectedRentalCount?: number;
+  /** The declined sale item, set only when exactly one sale item is declined. */
+  rejectedItemId?: string | null;
   /** Today in the owner's timezone; sale orders only (rentals excluded). */
   salesToday?: number;
   ordersToday?: number;

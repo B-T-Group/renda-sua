@@ -55,6 +55,7 @@ import {
   businessAttentionItems,
   businessHomeTracks,
   businessTutorialTracksFor,
+  catalogAttentionTarget,
   isTrackEmpty,
   preselectBusinessFocus,
   setupStepsLeft,
@@ -273,11 +274,17 @@ export function BusinessDashboardView(props: Props) {
       goTodo();
       return;
     }
-    const moderationStatus = rejected > 0 ? 'rejected' : 'proposal_pending';
-    if (track === 'rent') {
-      navigation.navigate('BusinessRentalsStudio', { tab: 'catalog', moderationStatus });
+    const target = catalogAttentionTarget({
+      track,
+      rejected,
+      rejectedItemId: aggregates?.rejectedItemId,
+    });
+    if (target.screen === 'BusinessItemDetail') {
+      navigation.navigate('BusinessItemDetail', target.params);
+    } else if (target.screen === 'BusinessRentalsStudio') {
+      navigation.navigate('BusinessRentalsStudio', target.params);
     } else {
-      navigation.navigate('BusinessItemsList', { moderationStatus });
+      navigation.navigate('BusinessItemsList', target.params);
     }
   };
   const openRentalsTab = (tab: 'requests' | 'schedule') => {

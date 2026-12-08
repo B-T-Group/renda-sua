@@ -1915,6 +1915,7 @@
       "noPrice": "Pas encore de prix",
       "priceFrom": "À partir de {{price}}",
       "visible": "Visible pour les clients",
+      "rejectedReason": "Motif : {{reason}}",
       "status": {
         "hidden": "Masqué",
         "draft": "Brouillon",

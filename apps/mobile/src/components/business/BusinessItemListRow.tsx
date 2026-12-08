@@ -46,6 +46,9 @@ export function BusinessItemListRow({
   const price = useMemo(() => itemListPrice(item), [item]);
   const foodToggle = useMemo(() => resolveFoodToggleTarget(item), [item]);
   const canToggle = status === 'live' || status === 'hidden';
+  // Why a declined item was turned down, so the seller knows what to change before opening it.
+  const declinedReason =
+    status === 'needsChanges' ? item.rejection_reason?.trim() || null : null;
 
   const priceText =
     price.amount == null
@@ -209,6 +212,19 @@ export function BusinessItemListRow({
                   />
                 ) : null}
               </View>
+            ) : null}
+            {declinedReason ? (
+              <Text
+                variant="bodySmall"
+                numberOfLines={2}
+                testID={`item-list-reason-${item.id}`}
+                style={{ color: colors.text.secondary, marginTop: spacing.xs }}
+              >
+                {t('business.itemList.rejectedReason', {
+                  reason: declinedReason,
+                  defaultValue: 'Reason: {{reason}}',
+                })}
+              </Text>
             ) : null}
           </View>
         </Pressable>

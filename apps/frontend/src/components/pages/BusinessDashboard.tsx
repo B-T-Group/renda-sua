@@ -26,6 +26,7 @@ import type { BusinessFocus } from '../../utils/businessFocus';
 import {
   businessAttentionItems,
   businessHomeTracks,
+  catalogAttentionPath,
   exceptionKindsToShow,
   isTrackEmpty,
   markBusinessTutorialSeen,
@@ -202,8 +203,7 @@ const BusinessDashboard: React.FC = () => {
   });
   const openAttention = (track: BusinessHomeTrack, kind: string, rejected = 0) => {
     if (kind !== 'catalog') return goTodo();
-    const query = rejected > 0 ? '?moderation=rejected' : '';
-    navigate(track === 'rent' ? `/business/rentals/catalog${query}` : `/business/items${query}`);
+    navigate(catalogAttentionPath({ track, rejected, rejectedItemId: aggregates?.rejectedItemId }));
   };
   const renderAttention = (track: BusinessHomeTrack) => {
     const items = attentionFor(track);
