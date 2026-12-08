@@ -34,6 +34,7 @@ import {
 import { STORAGE_KEYS } from '../../constants/storageKeys';
 import StorageService from '../../services/storage/StorageService';
 import { clearSignupDraft } from '../../components/signup/wizard/useSignupDraft';
+import { clearFtueSignupPrefill } from '../../utils/ftueSignupPrefill';
 import { trackSignupCompleted } from '../../utils/ftueAnalytics';
 
 const RESEND_COOLDOWN_SEC = 120;
@@ -112,6 +113,7 @@ function OtpVerificationScreen() {
             persona: auth.signupWelcomePersona,
           });
           await clearSignupDraft();
+          void clearFtueSignupPrefill();
           void StorageService.remove(STORAGE_KEYS.pendingSignupAttemptId);
           return;
         }

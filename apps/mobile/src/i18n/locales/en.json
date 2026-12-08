@@ -90,6 +90,54 @@
         "title": "Pay right in the app",
         "body": "Mobile Money or card, depending on your country. And your delivery isn’t done until you say so."
       }
+    },
+    "moment": {
+      "example": "Example",
+      "item": "Portable speaker",
+      "tote": "Wax print tote",
+      "shoes": "Sneakers",
+      "perDay": "/ day",
+      "near": "Near {{city}}",
+      "received": "Received {{amount}}",
+      "order": "Order",
+      "pending": "Pending",
+      "paid": "Paid",
+      "onWay": "On its way",
+      "readyPick": "Ready to pick up",
+      "table": "Table 4",
+      "accept": "Accept",
+      "accepted": "Accepted",
+      "decline": "Decline",
+      "dates": "Dec 12 – 14",
+      "commission": "Commission",
+      "sale": "Sale",
+      "newShop": "New shop",
+      "bonus": "Bonus",
+      "firstOrder": "First order",
+      "job": "Delivery job",
+      "total": "Total",
+      "pay": "Pay",
+      "rentalStarted": "Rental started",
+      "pickup": "Pickup",
+      "returned": "Returned",
+      "yourCode": "Your code",
+      "distance": "1.2 km"
+    },
+    "final": {
+      "title": "Ready when you are.",
+      "body": {
+        "business": "Add your first item and shoppers nearby can find it.",
+        "rent": "List your first item and renters nearby can find it.",
+        "client": "Browse what’s near you and order in a few taps.",
+        "agent": "Open your first delivery job and you’re on your way."
+      },
+      "store": "Chez {{name}}",
+      "storeFallback": "Your store",
+      "open": "Open",
+      "items": "Items near {{city}}",
+      "itemsFallback": "Items near you",
+      "agent": "{{name}}, your first delivery is waiting",
+      "agentFallback": "Your first delivery is waiting"
     }
   },
   "actionLoading": {
@@ -9272,6 +9320,29 @@
     "dev": {
       "resetFtue": "Reset FTUE / onboarding",
       "resetFtueDone": "FTUE reset. Restart the app to see onboarding."
+    },
+    "personalize": {
+      "storeName": {
+        "question": "What’s your store called?",
+        "label": "Store name",
+        "placeholder": "Mama Ngono",
+        "hint": "You can change it any time."
+      },
+      "city": {
+        "question": "Where are you shopping?",
+        "label": "City",
+        "hint": "We’ll show you items near you."
+      },
+      "firstName": {
+        "question": "What should we call you?",
+        "label": "First name",
+        "placeholder": "Marie",
+        "hint": "You can change it any time."
+      },
+      "continue": "Continue",
+      "skip": "Skip for now",
+      "preview": "Live preview",
+      "back": "Back"
     }
   },
   "catalog": {
