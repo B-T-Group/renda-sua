@@ -2030,6 +2030,7 @@
       "noPrice": "No price yet",
       "priceFrom": "From {{price}}",
       "visible": "Visible to customers",
+      "rejectedReason": "Reason: {{reason}}",
       "status": {
         "hidden": "Hidden",
         "draft": "Draft",

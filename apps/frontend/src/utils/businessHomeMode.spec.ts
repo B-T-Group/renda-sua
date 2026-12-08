@@ -5,6 +5,7 @@ import {
   todoAttentionFrom,
   businessHomeTracks,
   businessTutorialKey,
+  catalogAttentionPath,
   isTrackEmpty,
   itemAttentionCounts,
   markBusinessTutorialSeen,
@@ -165,5 +166,37 @@ describe('todoAttentionFrom', () => {
   it('returns null when there is nothing to show', () => {
     expect(todoAttentionFrom([], null)).toBeNull();
     expect(todoAttentionFrom([{ title: '  ', count: 0 }], '')).toBeNull();
+  });
+});
+
+describe('catalogAttentionPath (Home "Fix" on declined listings)', () => {
+  it('opens the item itself when exactly one sale item is declined', () => {
+    expect(catalogAttentionPath({ track: 'sell', rejected: 1, rejectedItemId: 'item-7' })).toBe(
+      '/business/items/item-7'
+    );
+  });
+
+  it('opens the declined list when there are several, even with a stale id', () => {
+    expect(catalogAttentionPath({ track: 'sell', rejected: 2, rejectedItemId: null })).toBe(
+      '/business/items?moderation=rejected'
+    );
+    expect(catalogAttentionPath({ track: 'sell', rejected: 2, rejectedItemId: 'item-7' })).toBe(
+      '/business/items?moderation=rejected'
+    );
+  });
+
+  it('falls back to the list when the id is missing (older backend)', () => {
+    expect(catalogAttentionPath({ track: 'sell', rejected: 1 })).toBe('/business/items?moderation=rejected');
+  });
+
+  it('never sends a rental card to a sale item', () => {
+    expect(catalogAttentionPath({ track: 'rent', rejected: 1, rejectedItemId: 'item-7' })).toBe(
+      '/business/rentals/catalog?moderation=rejected'
+    );
+  });
+
+  it('no declined listings: unfiltered list', () => {
+    expect(catalogAttentionPath({ track: 'sell', rejected: 0 })).toBe('/business/items');
+    expect(catalogAttentionPath({ track: 'rent', rejected: 0 })).toBe('/business/rentals/catalog');
   });
 });

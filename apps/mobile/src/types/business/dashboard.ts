@@ -43,6 +43,8 @@ export interface DashboardAggregates {
   pendingRentalCount?: number;
   /** Rental listings declined (included in rejectedItemCount). */
   rejectedRentalCount?: number;
+  /** The declined sale item, set only when exactly one sale item is declined. */
+  rejectedItemId?: string | null;
   /** Order subtotals created today in the owner's zone; rentals excluded. */
   salesToday?: number;
   ordersToday?: number;

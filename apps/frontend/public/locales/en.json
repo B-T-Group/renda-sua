@@ -3094,6 +3094,7 @@
     "itemList": {
       "noPrice": "No price yet",
       "priceFrom": "From {{price}}",
+      "rejectedReason": "Reason: {{reason}}",
       "visible": "Visible to customers",
       "status": {
         "hidden": "Hidden",

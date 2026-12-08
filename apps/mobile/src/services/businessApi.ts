@@ -82,6 +82,9 @@ function buildFiltersQuery(filters?: BusinessOrderFilters): string {
   return `?filters=${encodeURIComponent(JSON.stringify(clean))}`;
 }
 
+/** Parts of `/business-items/page-data` the mobile Items list uses. */
+export const PAGE_DATA_INCLUDE = 'items,locations';
+
 export const businessApi = {
   dashboard: {
     getAggregates: (): Promise<DashboardAggregatesResponse> =>
@@ -631,7 +634,8 @@ export const businessApi = {
   catalog: {
     getPageData: async (): Promise<{ success: boolean; data: BusinessPageData }> => {
       const res = await api.get<{ success: boolean; data: BusinessPageData }>(
-        '/business-items/page-data'
+        // Mobile never reads the storefront-wide `available_items` list, so do not fetch it.
+        `/business-items/page-data?include=${PAGE_DATA_INCLUDE}`
       );
       if (res.success && res.data?.items) {
         res.data.items = normalizePageDataItems(res.data.items);
