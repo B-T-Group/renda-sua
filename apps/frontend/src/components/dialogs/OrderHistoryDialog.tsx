@@ -147,7 +147,17 @@ const OrderHistoryDialog: React.FC<OrderHistoryDialogProps> = ({
     if (user?.client) {
       return `${user.client.user.first_name} ${user.client.user.last_name} (Client)`;
     }
-    return 'System';
+    // Buyers get no actor identity from the API, only the actor type.
+    switch (historyItem.changed_by_type) {
+      case 'agent':
+        return 'Agent';
+      case 'business':
+        return 'Business';
+      case 'client':
+        return 'Client';
+      default:
+        return 'System';
+    }
   };
 
   const formatDate = (dateString: string) => {

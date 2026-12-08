@@ -4,6 +4,8 @@ import {
   normalizeChangedByType,
   statusHistoryUserId,
   statusHistoryVariables,
+  toClientSafeStatusHistoryRow,
+  withClientSafeStatusHistory,
 } from './order-status-history.util';
 
 describe('order-status-history.util', () => {
@@ -102,6 +104,78 @@ describe('order-status-history.util', () => {
           changedByUserId: null,
         })
       );
+    });
+  });
+
+  describe('buyer-safe status history', () => {
+    const buyerId = '22222222-2222-4222-8222-222222222222';
+    const staffRow = {
+      id: 'h1',
+      order_id: 'o1',
+      status: 'cancelled',
+      previous_status: 'confirmed',
+      notes: 'QA ready-reminder teardown',
+      changed_by_type: 'business',
+      changed_by_user_id: validUserId,
+      created_at: '2026-12-08T10:00:00Z',
+      changed_by_user: {
+        id: validUserId,
+        first_name: 'Samuel',
+        last_name: 'Besong',
+        email: 'staff@example.com',
+        business: { user: { email: 'staff@example.com' } },
+      },
+      location_lat: 1.23,
+    };
+
+    it('drops staff notes, names, emails, user ids and extra fields', () => {
+      const safe = toClientSafeStatusHistoryRow(staffRow, buyerId);
+      expect(safe).toEqual({
+        id: 'h1',
+        order_id: 'o1',
+        status: 'cancelled',
+        previous_status: 'confirmed',
+        notes: null,
+        changed_by_type: 'business',
+        created_at: '2026-12-08T10:00:00Z',
+      });
+      const json = JSON.stringify(safe);
+      expect(json).not.toContain('Samuel');
+      expect(json).not.toContain('staff@example.com');
+      expect(json).not.toContain('QA ready-reminder');
+    });
+
+    it("keeps the buyer's own note but never their identity", () => {
+      const own = {
+        ...staffRow,
+        changed_by_type: 'client',
+        changed_by_user_id: buyerId,
+        notes: 'Changed my mind',
+      };
+      const safe = toClientSafeStatusHistoryRow(own, buyerId);
+      expect(safe.notes).toBe('Changed my mind');
+      expect(safe).not.toHaveProperty('changed_by_user');
+      expect(safe).not.toHaveProperty('changed_by_user_id');
+    });
+
+    it('does not keep a note labelled client when another user wrote it', () => {
+      const safe = toClientSafeStatusHistoryRow(
+        { ...staffRow, changed_by_type: 'client', notes: 'internal' },
+        buyerId
+      );
+      expect(safe.notes).toBeNull();
+    });
+
+    it('sanitises every row and leaves orders without history untouched', () => {
+      const order = { id: 'o1', order_status_history: [staffRow, staffRow] };
+      const safe = withClientSafeStatusHistory(order, buyerId);
+      expect(safe.order_status_history).toHaveLength(2);
+      expect(JSON.stringify(safe)).not.toContain('Samuel');
+      expect(order.order_status_history[0].notes).toBe(
+        'QA ready-reminder teardown'
+      );
+      const bare = { id: 'o2' };
+      expect(withClientSafeStatusHistory(bare, buyerId)).toBe(bare);
     });
   });
 });
