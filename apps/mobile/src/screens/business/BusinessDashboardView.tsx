@@ -16,6 +16,7 @@ import { useUserCurrency } from '../../hooks/useUserCurrency';
 import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBottomPadding';
 import { useBusinessFocus } from '../../hooks/business/useBusinessFocus';
 import { useBusinessAdminTiles } from '../../hooks/business/useBusinessAdminTiles';
+import { useResumableSaleDraft } from '../../hooks/business/useResumableSaleDraft';
 import { useLauncherSuppressor } from '../../components/assistant/launcher/useLauncherSuppressor';
 import { MerchantStatusChip } from '../../components/business/MerchantStatusChip';
 import { NotificationBellButton } from '../../components/common/NotificationBellButton';
@@ -30,6 +31,7 @@ import { BusinessFocusTutorial } from '../../components/business/home/BusinessFo
 import { BusinessFocusSwitchSheet } from '../../components/business/home/BusinessFocusSwitchSheet';
 import {
   BusinessAddBlock,
+  BusinessResumeDraftRow,
   BusinessAttentionBlock,
   BusinessFirstListingHero,
   BusinessHandoversBlock,
@@ -55,6 +57,7 @@ import {
   businessAttentionItems,
   businessHomeTracks,
   businessTutorialTracksFor,
+  catalogAttentionTarget,
   isTrackEmpty,
   preselectBusinessFocus,
   setupStepsLeft,
@@ -166,6 +169,7 @@ export function BusinessDashboardView(props: Props) {
   const { focus, needsChoice, saveFocus, saving, userId } = useBusinessFocus();
   const currentFocus: BusinessFocus = focus ?? 'sell_items';
   const tracks = businessHomeTracks(currentFocus);
+  const saleDraft = useResumableSaleDraft(tracks.includes('sell'));
   const isBoth = tracks.length === 2;
   const [bothTab, setBothTab] = useState<BusinessHomeTrack>('sell');
   const [rentRequestCount, setRentRequestCountState] = useState<number | null>(null);
@@ -273,11 +277,17 @@ export function BusinessDashboardView(props: Props) {
       goTodo();
       return;
     }
-    const moderationStatus = rejected > 0 ? 'rejected' : 'proposal_pending';
-    if (track === 'rent') {
-      navigation.navigate('BusinessRentalsStudio', { tab: 'catalog', moderationStatus });
+    const target = catalogAttentionTarget({
+      track,
+      rejected,
+      rejectedItemId: aggregates?.rejectedItemId,
+    });
+    if (target.screen === 'BusinessItemDetail') {
+      navigation.navigate('BusinessItemDetail', target.params);
+    } else if (target.screen === 'BusinessRentalsStudio') {
+      navigation.navigate('BusinessRentalsStudio', target.params);
     } else {
-      navigation.navigate('BusinessItemsList', { moderationStatus });
+      navigation.navigate('BusinessItemsList', target.params);
     }
   };
   const openRentalsTab = (tab: 'requests' | 'schedule') => {
@@ -304,7 +314,15 @@ export function BusinessDashboardView(props: Props) {
 
   const sellEmpty = isTrackEmpty('sell', aggregates);
   const sellSkeleton = <BusinessHomeTabSkeleton testID="home-sell-loading" />;
-  const sellHero = sellEmpty ? <BusinessFirstListingHero track="sell" onPress={onStartFirstItem} /> : null;
+  const resumeNode = saleDraft ? (
+    <BusinessResumeDraftRow name={saleDraft.name} photoCount={saleDraft.photoCount} onPress={onStartFirstItem} />
+  ) : null;
+  const sellHero = sellEmpty ? (
+    <>
+      <BusinessFirstListingHero track="sell" onPress={onStartFirstItem} />
+      {resumeNode}
+    </>
+  ) : null;
   const ordersNode = (
     <BusinessOrdersBlock
       orders={homeOrders}
@@ -316,7 +334,12 @@ export function BusinessDashboardView(props: Props) {
       wide={wide}
     />
   );
-  const addNode = !sellEmpty ? <BusinessAddBlock track="sell" onPress={onStartFirstItem} /> : null;
+  const addNode = !sellEmpty ? (
+    <>
+      <BusinessAddBlock track="sell" onPress={onStartFirstItem} />
+      {resumeNode}
+    </>
+  ) : null;
   const todayNode = !sellEmpty ? (
     <BusinessTodayBlock
       salesToday={aggregates?.salesToday}

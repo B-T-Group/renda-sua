@@ -90,6 +90,54 @@
         "title": "Pay right in the app",
         "body": "Mobile Money or card, depending on your country. And your delivery isn’t done until you say so."
       }
+    },
+    "moment": {
+      "example": "Example",
+      "item": "Portable speaker",
+      "tote": "Wax print tote",
+      "shoes": "Sneakers",
+      "perDay": "/ day",
+      "near": "Near {{city}}",
+      "received": "Received {{amount}}",
+      "order": "Order",
+      "pending": "Pending",
+      "paid": "Paid",
+      "onWay": "On its way",
+      "readyPick": "Ready to pick up",
+      "table": "Table 4",
+      "accept": "Accept",
+      "accepted": "Accepted",
+      "decline": "Decline",
+      "dates": "Dec 12 – 14",
+      "commission": "Commission",
+      "sale": "Sale",
+      "newShop": "New shop",
+      "bonus": "Bonus",
+      "firstOrder": "First order",
+      "job": "Delivery job",
+      "total": "Total",
+      "pay": "Pay",
+      "rentalStarted": "Rental started",
+      "pickup": "Pickup",
+      "returned": "Returned",
+      "yourCode": "Your code",
+      "distance": "1.2 km"
+    },
+    "final": {
+      "title": "Ready when you are.",
+      "body": {
+        "business": "Add your first item and shoppers nearby can find it.",
+        "rent": "List your first item and renters nearby can find it.",
+        "client": "Browse what’s near you and order in a few taps.",
+        "agent": "Open your first delivery job and you’re on your way."
+      },
+      "store": "Chez {{name}}",
+      "storeFallback": "Your store",
+      "open": "Open",
+      "items": "Items near {{city}}",
+      "itemsFallback": "Items near you",
+      "agent": "{{name}}, your first delivery is waiting",
+      "agentFallback": "Your first delivery is waiting"
     }
   },
   "actionLoading": {
@@ -1897,10 +1945,92 @@
     }
   },
   "business": {
+    "addItem": {
+      "title": "Add an item",
+      "untitled": "Untitled product",
+      "steps": {
+        "photos": "Photos",
+        "building": "Getting ready",
+        "looks": "Check and publish"
+      },
+      "photos": {
+        "intro": "One clear photo is enough. We fill in the name, price and category for you.",
+        "continue": "Fill it in for me",
+        "uploaded": "Uploaded",
+        "uploading": "Uploading…"
+      },
+      "building": {
+        "title": "Getting your listing ready",
+        "subtitle": "A few seconds. We open the listing as soon as it’s ready.",
+        "upload": "Uploading your photo",
+        "draft": "Creating your listing",
+        "analyze": "Reading the photo with AI",
+        "failedTitle": "That didn’t go through",
+        "failedBody": "Check your connection and try again. Your photos are still here.",
+        "retry": "Try again",
+        "backToPhotos": "Back to photos",
+        "slow": "Taking longer than usual. We’ll keep going."
+      },
+      "looks": {
+        "title": "Looks right?",
+        "subtitle": "We filled this in from your photo. Change anything that’s off.",
+        "subtitleManual": "Add the name and price. Everything else is ready.",
+        "stillReading": "Still reading your photo. Empty lines fill in when it’s done.",
+        "aiFailedTitle": "We couldn’t read this photo",
+        "aiFailedBody": "Your photo is saved. Type the name and price yourself, or try reading it again.",
+        "aiRetry": "Try again",
+        "filledPill": "Filled from your photo",
+        "nameEmpty": "Name your product",
+        "priceEmpty": "Add a price",
+        "checkName": "Check the name. We weren’t sure.",
+        "checkPrice": "Check the price. It’s our best guess.",
+        "similarOne": "Similar in your store: {{price}}",
+        "similarRange": "Similar in your store: {{low}} – {{high}}",
+        "usePrice": "Use {{price}}",
+        "category": "Category",
+      "categoryEmpty": "Choose a category",
+        "categoryAlternate": "Try: {{name}}",
+        "stock": "Stock",
+        "stockValue": "{{count}} in stock",
+        "stockLess": "One less",
+        "stockMore": "One more",
+        "location": "Sold at",
+        "locationEmpty": "Choose a location",
+        "newLocation": "New location",
+        "delivery": "How buyers get it",
+        "deliveryRendasua": "Rendasua delivery",
+        "deliveryPickup": "Pickup",
+        "deliveryShipping": "Shipping",
+        "more": "More details",
+        "moreValue": "Brand, description, condition",
+        "publish": "Publish",
+        "nameRequired": "Add a name for your product.",
+        "priceRequired": "Add a price buyers will pay.",
+        "locationRequired": "Choose where this item is sold.",
+        "depositInvalid": "Set a deposit between 1 and 25 percent, or turn it off."
+      },
+      "done": {
+        "title": "It’s in your store",
+        "body": "Buyers can find it once our team approves it.",
+        "draftBody": "Find it in your items when you’re ready to publish.",
+        "makeReel": "Make a reel from this photo",
+        "reelCost": "A short video for your store. Uses {{count}} AI reel token.",
+        "reelCost_other": "A short video for your store. Uses {{count}} AI reel tokens.",
+        "addAnother": "Add another item",
+        "home": "Back to Home"
+      },
+      "resume": {
+        "title": "Finish your item",
+        "photos": "{{count}} photo ready",
+        "photos_other": "{{count}} photos ready",
+        "action": "Resume"
+      }
+    },
     "itemList": {
       "noPrice": "No price yet",
       "priceFrom": "From {{price}}",
       "visible": "Visible to customers",
+      "rejectedReason": "Reason: {{reason}}",
       "status": {
         "hidden": "Hidden",
         "draft": "Draft",
@@ -4392,7 +4522,7 @@
           "tagsFailed": "Could not apply AI tags. Please try again."
         },
         "upload": {
-          "hintAdditional": "Take or choose photos — we upload them instantly and fill the listing for you.",
+          "hintAdditional": "Take or choose clear photos of your product.",
           "heroTitle": "Show your product clearly",
           "hintWithPhotos": "Add more angles if you can. The main photo is used for your listing cover.",
           "minPhotosOne": "At least 1 photo is required to continue.",
@@ -9272,6 +9402,29 @@
     "dev": {
       "resetFtue": "Reset FTUE / onboarding",
       "resetFtueDone": "FTUE reset. Restart the app to see onboarding."
+    },
+    "personalize": {
+      "storeName": {
+        "question": "What’s your store called?",
+        "label": "Store name",
+        "placeholder": "Mama Ngono",
+        "hint": "You can change it any time."
+      },
+      "city": {
+        "question": "Where are you shopping?",
+        "label": "City",
+        "hint": "We’ll show you items near you."
+      },
+      "firstName": {
+        "question": "What should we call you?",
+        "label": "First name",
+        "placeholder": "Marie",
+        "hint": "You can change it any time."
+      },
+      "continue": "Continue",
+      "skip": "Skip for now",
+      "preview": "Live preview",
+      "back": "Back"
     }
   },
   "catalog": {

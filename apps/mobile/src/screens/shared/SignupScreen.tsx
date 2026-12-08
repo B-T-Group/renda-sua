@@ -52,7 +52,8 @@ import {
 } from '../../hooks/useKeyboardVerticalOffset';
 import type { SignupScreenProps } from '../../navigation/types';
 import { STORAGE_KEYS } from '../../constants/storageKeys';
-import { isAfricanMarketCountry } from '../../constants/marketCountries';
+import { isAfricanMarketCountry, SIGNUP_COUNTRY_CODES } from '../../constants/marketCountries';
+import { applyFtueSignupPrefill, loadFtueSignupPrefill } from '../../utils/ftueSignupPrefill';
 import {
   getPhoneAvailability,
   postSignupStart,
@@ -126,11 +127,25 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
 
   useEffect(() => {
     let active = true;
-    void loadSignupDraft().then((draft) => {
+    void Promise.all([loadSignupDraft(), loadFtueSignupPrefill()]).then(([draft, prefill]) => {
       if (!active) return;
       if (draft?.values) {
-        setValues(applySignupPreselection(draft.values, { preselectedPersona, preselectedMainInterest }));
+        // A saved draft already chose a country: only fill still-empty name fields.
+        setValues(
+          applyFtueSignupPrefill(
+            applySignupPreselection(draft.values, { preselectedPersona, preselectedMainInterest }),
+            prefill,
+            { allowCountry: false }
+          )
+        );
         setRestoredStepId(draft.activeStepId);
+      } else if (prefill) {
+        setValues((prev) =>
+          applyFtueSignupPrefill(prev, prefill, {
+            allowCountry: true,
+            allowedCountries: SIGNUP_COUNTRY_CODES,
+          })
+        );
       }
       setDraftReady(true);
     });

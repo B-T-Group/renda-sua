@@ -10,6 +10,9 @@ import FirstRunOnboardingScreen from '../screens/shared/onboarding/FirstRunOnboa
 import { BrandIntroScreen } from '../screens/shared/onboarding/BrandIntroScreen';
 import RoleIntroScreen from '../screens/shared/roleIntro/RoleIntroScreen';
 import { preSignupPlan, type PreSignupPlan } from '../constants/preSignupIntent';
+import { PersonalizeScreen } from '../screens/shared/onboarding/PersonalizeScreen';
+import type { PersonaIntent } from '../constants/onboarding';
+import { buildFtueSignupPrefill, saveFtueSignupPrefill } from '../utils/ftueSignupPrefill';
 import type { OnboardingFinishResult } from '../screens/shared/onboarding/useFirstRunOnboarding';
 import { NonProdEnvBanner } from '../components/common/NonProdEnvBanner';
 import { EnableBiometricSheet } from '../components/auth/EnableBiometricSheet';
@@ -43,12 +46,25 @@ function waitForSheetHide(): Promise<void> {
   });
 }
 
+type PreSignupFlow = {
+  plan: PreSignupPlan;
+  intent: PersonaIntent;
+  step: 'personalize' | 'intro';
+  /** Answer from the personalise step ('' when skipped). */
+  value: string;
+};
+
 function AppNavigatorContent() {
   const { auth, persona, savedAccounts, ftue } = useStore();
   const [enablingBio, setEnablingBio] = useState(false);
   const [guestLaunch, setGuestLaunch] = useState<GuestLaunch | null>(null);
-  /** The chosen role's intro slides, shown before signup. */
-  const [preSignupIntro, setPreSignupIntro] = useState<PreSignupPlan | null>(null);
+  /**
+   * Before signup: the one-question personalise step for the chosen role, then that role's
+   * intro slides (with a personalised last slide), then Signup prefilled with the answer.
+   */
+  const [preSignup, setPreSignup] = useState<PreSignupFlow | null>(null);
+  /** Back from the personalise step shows the chooser again (onboarding is already marked done). */
+  const [chooserAgain, setChooserAgain] = useState(false);
 
   useEffect(() => {
     if (auth.isAuthenticated) {
@@ -74,7 +90,8 @@ function AppNavigatorContent() {
   }, []);
 
   const goToSignup = useCallback((plan: PreSignupPlan) => {
-    setPreSignupIntro(null);
+    setPreSignup(null);
+    setChooserAgain(false);
     setGuestLaunch({
       preferBrowse: false,
       initialAuthRoute: 'Signup',
@@ -85,33 +102,67 @@ function AppNavigatorContent() {
   const handleOnboardingFinished = useCallback(
     (result: OnboardingFinishResult) => {
       const plan = preSignupPlan(result.intent);
+      setChooserAgain(false);
       if (!plan) {
+        void saveFtueSignupPrefill(null);
         setGuestLaunch({ preferBrowse: true });
         return;
       }
-      // Role intro slides first (once per role per device), then create the account.
-      if (ftue.shouldShowRoleIntro(plan.persona)) {
-        setPreSignupIntro(plan);
+      // One question first, then the role intro (once per role per device), then signup.
+      setPreSignup({ plan, intent: result.intent, step: 'personalize', value: '' });
+    },
+    []
+  );
+
+  const handlePersonalized = useCallback(
+    (value: string) => {
+      if (!preSignup) return;
+      // Local only: kept on the device to prefill signup, cleared once signup succeeds.
+      void saveFtueSignupPrefill(buildFtueSignupPrefill(preSignup.intent, value));
+      if (ftue.shouldShowRoleIntro(preSignup.plan.persona)) {
+        setPreSignup({ ...preSignup, step: 'intro', value });
         return;
       }
-      goToSignup(plan);
+      goToSignup(preSignup.plan);
     },
-    [ftue, goToSignup]
+    [ftue, goToSignup, preSignup]
   );
 
   if (!auth.isAuthenticated) {
-    if (preSignupIntro && !guestLaunch) {
+    if (preSignup && !guestLaunch) {
+      const { plan } = preSignup;
+      if (preSignup.step === 'personalize') {
+        return (
+          <PersonalizeScreen
+            key={`pre-signup-personalize-${plan.track}`}
+            intent={preSignup.intent}
+            track={plan.track}
+            initialValue={preSignup.value}
+            onSubmit={handlePersonalized}
+            onBack={() => {
+              setPreSignup(null);
+              setChooserAgain(true);
+            }}
+          />
+        );
+      }
       return (
         <RoleIntroScreen
-          key={`pre-signup-intro-${preSignupIntro.track}`}
-          persona={preSignupIntro.persona}
-          track={preSignupIntro.track}
+          key={`pre-signup-intro-${plan.track}`}
+          persona={plan.persona}
+          track={plan.track}
+          personal={{ value: preSignup.value }}
+          onBack={() => setPreSignup({ ...preSignup, step: 'personalize' })}
           onDone={() => {
-            void ftue.markRoleIntroSeen(preSignupIntro.persona);
-            goToSignup(preSignupIntro);
+            void ftue.markRoleIntroSeen(plan.persona);
+            goToSignup(plan);
           }}
         />
       );
+    }
+
+    if (chooserAgain && !guestLaunch) {
+      return <FirstRunOnboardingScreen revisit onFinished={handleOnboardingFinished} />;
     }
 
     // FTUE first (including upgrades), even when Continue-as accounts exist.

@@ -2767,6 +2767,7 @@
     "itemList": {
       "noPrice": "Pas encore de prix",
       "priceFrom": "À partir de {{price}}",
+      "rejectedReason": "Motif : {{reason}}",
       "visible": "Visible pour les clients",
       "status": {
         "hidden": "Masqué",

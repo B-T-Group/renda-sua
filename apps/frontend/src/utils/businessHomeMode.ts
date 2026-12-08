@@ -73,6 +73,23 @@ export function businessAttentionItems(input: {
   return out;
 }
 
+/**
+ * Where the catalog card on Home goes. When exactly one sale item is declined
+ * the card opens that item (its page holds the reason and the recovery actions)
+ * instead of a list of one; otherwise it opens the filtered list.
+ */
+export function catalogAttentionPath(input: {
+  track: BusinessHomeTrack;
+  rejected: number;
+  rejectedItemId?: string | null;
+}): string {
+  if (input.track === 'sell' && input.rejected === 1 && input.rejectedItemId) {
+    return `/business/items/${encodeURIComponent(input.rejectedItemId)}`;
+  }
+  const query = input.rejected > 0 ? '?moderation=rejected' : '';
+  return input.track === 'rent' ? `/business/rentals/catalog${query}` : `/business/items${query}`;
+}
+
 export function isTrackEmpty(
   track: BusinessHomeTrack,
   aggregates: Pick<DashboardAggregates, 'itemCount' | 'rentalItemCount'> | null | undefined

@@ -376,6 +376,7 @@ export class UsersController {
         return this.getCurrentUserWithDelegations(ctx, auth0User);
       }
       const user = await this.hasuraUserService.getUser(ctx);
+      this.healStaleSessionRoles(ctx, auth0User, derivePersonas(user));
       const verifiedViaAuthSession =
         await this.syncVerificationAndContractAfterAuth(user, auth0User?.sub);
       const verifiedFlags = verifiedViaAuthSession
@@ -470,6 +471,7 @@ export class UsersController {
     const identity = await this.hasuraUserService.getUserIdentity(ctx);
     const delegations = await this.delegationAccess.listActiveForUser(identity.id);
     const activePersona = this.resolveIdentityPersona(identity, ctx, delegations);
+    this.healStaleSessionRoles(ctx, auth0User, derivePersonas(identity));
     const user = await this.hydrateIdentityUser(identity, activePersona);
     return this.buildMeResponse(user, auth0User, ctx, delegations);
   }
@@ -686,14 +688,20 @@ export class UsersController {
       name?: string;
       main_interest?: 'sell_items' | 'rent_items' | 'both';
       referral_agent_code?: string;
-    }
+    },
+    @CurrentUser() auth0User?: { sub?: string }
   ) {
     const persona = personaParam?.trim().toLowerCase();
     if (!isPersonaId(persona)) {
       throw new HttpException('Invalid persona', HttpStatus.BAD_REQUEST);
     }
     try {
-      return await this.ensurePersonaRecord(persona, body, ctx);
+      const result = await this.ensurePersonaRecord(persona, body, ctx);
+      await this.syncSessionRoles(ctx, auth0User, undefined, {
+        force: true,
+        include: persona,
+      });
+      return result;
     } catch (error: any) {
       if (error instanceof HttpException) {
         throw error;
@@ -1495,6 +1503,69 @@ export class UsersController {
       return [userData.user_type_id as PersonaId];
     }
     return [];
+  }
+
+  /**
+   * Keep the Auth0 allowed roles (which become the JWT `x-hasura-allowed-roles`)
+   * in step with the profiles the user really has, so a business added after
+   * signup can use the `business` Hasura role on its next token. Personas are read
+   * from the database for the authenticated user (`auth0User.sub` comes from the
+   * verified JWT); nothing from the request body decides which roles are added.
+   * Best-effort: a failure is logged and never fails the request.
+   */
+  private async syncSessionRoles(
+    ctx: RequestContext,
+    auth0User: { sub?: string } | undefined,
+    knownPersonas: PersonaId[] | undefined,
+    options: { force?: boolean; include?: PersonaId }
+  ): Promise<void> {
+    const sub = auth0User?.sub?.trim();
+    if (!sub) return;
+    try {
+      const personas = [
+        ...(knownPersonas ?? (await this.personasFromDatabase(ctx))),
+        // The profile row was just created or confirmed by ensurePersonaRecord.
+        ...(options.include ? [options.include] : []),
+      ];
+      const added = await this.auth0Service.ensureAllowedRolesForPersonas({
+        auth0Sub: sub,
+        personas,
+        force: options.force,
+      });
+      if (added.length > 0) {
+        this.logger.log(
+          `Added Auth0 allowed roles [${added.join(', ')}] for user ${this.hasuraUserService.getUserId(ctx)}`
+        );
+      }
+    } catch (error: any) {
+      this.logger.warn(
+        `Could not sync Auth0 allowed roles: ${error?.message ?? error}`
+      );
+    }
+  }
+
+  private async personasFromDatabase(ctx: RequestContext): Promise<PersonaId[]> {
+    try {
+      return derivePersonas(await this.hasuraUserService.getUser(ctx));
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * On `/users/me`: when the token's allowed roles miss a profile the user has,
+   * sync them in the background (throttled per account). The current token stays
+   * as it is; the next refresh picks the roles up.
+   */
+  private healStaleSessionRoles(
+    ctx: RequestContext,
+    auth0User: { sub?: string } | undefined,
+    personas: PersonaId[]
+  ): void {
+    const allowed = ctx.jwtAllowedRoles;
+    if (!allowed?.length) return;
+    if (!personas.some((p) => !allowed.includes(p))) return;
+    void this.syncSessionRoles(ctx, auth0User, personas, { force: false });
   }
 
   private assertUserHasPersona(user: any, p: PersonaId) {

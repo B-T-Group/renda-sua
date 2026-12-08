@@ -7,6 +7,7 @@ import {
   businessHomeTracks,
   businessTabsFor,
   businessTutorialTracksFor,
+  catalogAttentionTarget,
   filterAdminTiles,
   isTrackEmpty,
   itemAttentionCounts,
@@ -213,5 +214,47 @@ describe('todoAttentionFrom', () => {
   it('returns null when there is nothing to show', () => {
     expect(todoAttentionFrom([], null)).toBeNull();
     expect(todoAttentionFrom([{ title: '  ', count: 0 }], '')).toBeNull();
+  });
+});
+
+describe('catalogAttentionTarget (Home "Fix" on declined listings)', () => {
+  it('opens the item itself when exactly one sale item is declined', () => {
+    expect(catalogAttentionTarget({ track: 'sell', rejected: 1, rejectedItemId: 'item-7' })).toEqual({
+      screen: 'BusinessItemDetail',
+      params: { itemId: 'item-7' },
+    });
+  });
+
+  it('opens the declined list when there are several', () => {
+    expect(catalogAttentionTarget({ track: 'sell', rejected: 2, rejectedItemId: null })).toEqual({
+      screen: 'BusinessItemsList',
+      params: { moderationStatus: 'rejected' },
+    });
+    // A stale id never wins over a count that says "several".
+    expect(catalogAttentionTarget({ track: 'sell', rejected: 2, rejectedItemId: 'item-7' })).toEqual({
+      screen: 'BusinessItemsList',
+      params: { moderationStatus: 'rejected' },
+    });
+  });
+
+  it('falls back to the list when the id is missing (older backend)', () => {
+    expect(catalogAttentionTarget({ track: 'sell', rejected: 1 })).toEqual({
+      screen: 'BusinessItemsList',
+      params: { moderationStatus: 'rejected' },
+    });
+  });
+
+  it('never sends a rental card to a sale item', () => {
+    expect(catalogAttentionTarget({ track: 'rent', rejected: 1, rejectedItemId: 'item-7' })).toEqual({
+      screen: 'BusinessRentalsStudio',
+      params: { tab: 'catalog', moderationStatus: 'rejected' },
+    });
+  });
+
+  it('waiting-for-approval opens the suggestions list', () => {
+    expect(catalogAttentionTarget({ track: 'sell', rejected: 0 })).toEqual({
+      screen: 'BusinessItemsList',
+      params: { moderationStatus: 'proposal_pending' },
+    });
   });
 });

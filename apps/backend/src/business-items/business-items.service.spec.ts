@@ -67,6 +67,21 @@ describe('BusinessItemsService CSV upload', () => {
             business_locations: [{ id: 'location-1', name: 'Main Store' }],
           });
         }
+        // The catalog list is read with admin rights (see BusinessItemsService.getItems).
+        if (query.includes('query GetItems')) {
+          return Promise.resolve({
+            items: [
+              {
+                id: 'item-1',
+                name: row.name,
+                sku: row.sku,
+                is_active: existingItem.is_active,
+                moderation_status: existingItem.moderation_status,
+                business_inventories: [],
+              },
+            ],
+          });
+        }
         return Promise.resolve({
           items_by_pk: {
             id: 'item-1',

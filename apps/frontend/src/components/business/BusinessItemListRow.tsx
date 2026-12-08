@@ -58,6 +58,8 @@ export function BusinessItemListRow({ item, onOpen, onToggleVisible, toggling = 
           ? { label: t('business.itemList.stock.low', { count: stock.count, defaultValue: '{{count}} left' }), color: 'error' as const }
           : { label: t('business.itemList.stock.in', { count: stock.count, defaultValue: '{{count}} in stock' }), color: 'primary' as const };
   const pill = status === 'live' ? null : PILL[status];
+  // Why a declined item was turned down, so the seller knows what to change before opening it.
+  const declinedReason = status === 'needsChanges' ? item.rejection_reason?.trim() || null : null;
 
   // Cooked food at a single location keeps its "sold out today" switch on the list.
   const foodToggle = useMemo(() => {
@@ -126,6 +128,16 @@ export function BusinessItemListRow({ item, onOpen, onToggleVisible, toggling = 
                   />
                 ) : null}
               </Stack>
+            ) : null}
+            {declinedReason ? (
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                data-testid={`item-list-reason-${item.id}`}
+                sx={{ mt: 0.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+              >
+                {t('business.itemList.rejectedReason', 'Reason: {{reason}}', { reason: declinedReason })}
+              </Typography>
             ) : null}
           </Box>
         </ButtonBase>
