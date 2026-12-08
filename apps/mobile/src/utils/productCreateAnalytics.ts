@@ -25,7 +25,9 @@ export type ProductCreateEventName =
   | 'product_create.enrichment_nudge_shown'
   | 'product_create.enrichment_nudge_accepted'
   | 'product_create.cleanup_opted_in'
-  | 'product_create.cleanup_skipped';
+  | 'product_create.cleanup_skipped'
+  | 'product_create.price_hint_used'
+  | 'product_create.reel_tapped';
 
 export function trackProductCreateEvent(
   event: ProductCreateEventName,

@@ -563,6 +563,54 @@ export function BusinessAddBlock({ track, onPress }: { track: BusinessHomeTrack;
   );
 }
 
+/** Under "Add an item": the unfinished item on this phone, one tap back to it. */
+export function BusinessResumeDraftRow({
+  name,
+  photoCount,
+  onPress,
+}: {
+  name: string | null;
+  photoCount: number;
+  onPress: () => void;
+}) {
+  const { t } = useTranslation();
+  const { colors, spacing, swiftRadius } = useTheme();
+  const detail = name
+    ? name
+    : t('business.addItem.resume.photos', '{{count}} photo ready', { count: photoCount });
+  return (
+    <Pressable
+      testID="home-resume-item"
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.row,
+        {
+          backgroundColor: colors.accent.tint,
+          ...swiftRadius.card,
+          padding: spacing.md,
+          marginBottom: spacing.sm,
+          opacity: pressed ? 0.85 : 1,
+        },
+      ]}
+    >
+      <MaterialCommunityIcons name="progress-pencil" size={24} color={colors.accent.text} />
+      <View style={styles.flex}>
+        <Text variant="titleSmall" style={{ color: colors.accent.text, fontWeight: '700' }}>
+          {t('business.addItem.resume.title', 'Finish your item')}
+        </Text>
+        <Text variant="bodyMedium" numberOfLines={1} style={{ color: colors.accent.text }}>
+          {detail}
+        </Text>
+      </View>
+      <Text variant="labelLarge" style={{ color: colors.accent.text, fontWeight: '700' }}>
+        {t('business.addItem.resume.action', 'Resume')}
+      </Text>
+      <MaterialCommunityIcons name="chevron-right" size={22} color={colors.accent.text} />
+    </Pressable>
+  );
+}
+
 /** Block 1+2 for an empty catalog: three steps and one button. */
 export function BusinessFirstListingHero({ track, onPress }: { track: BusinessHomeTrack; onPress: () => void }) {
   const { t } = useTranslation();

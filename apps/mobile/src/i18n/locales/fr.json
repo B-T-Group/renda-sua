@@ -1911,6 +1911,87 @@
     }
   },
   "business": {
+    "addItem": {
+      "title": "Ajouter un article",
+      "untitled": "Produit sans nom",
+      "steps": {
+        "photos": "Photos",
+        "building": "Préparation",
+        "looks": "Vérifier et publier"
+      },
+      "photos": {
+        "intro": "Une photo nette suffit. Nous remplissons le nom, le prix et la catégorie pour vous.",
+        "continue": "Remplir pour moi",
+        "uploaded": "Envoyée",
+        "uploading": "Envoi…"
+      },
+      "building": {
+        "title": "Nous préparons votre annonce",
+        "subtitle": "Quelques secondes. L’annonce s’ouvre dès qu’elle est prête.",
+        "upload": "Envoi de votre photo",
+        "draft": "Création de votre annonce",
+        "analyze": "Lecture de la photo par l’IA",
+        "failedTitle": "Ça n’a pas marché",
+        "failedBody": "Vérifiez votre connexion et réessayez. Vos photos sont toujours là.",
+        "retry": "Réessayer",
+        "backToPhotos": "Revenir aux photos",
+        "slow": "C’est plus long que d’habitude. Nous continuons."
+      },
+      "looks": {
+        "title": "C’est bon ?",
+        "subtitle": "Nous avons rempli ceci à partir de votre photo. Corrigez ce qui ne va pas.",
+        "subtitleManual": "Ajoutez le nom et le prix. Le reste est prêt.",
+        "stillReading": "Nous lisons encore votre photo. Les lignes vides se rempliront ensuite.",
+        "aiFailedTitle": "Nous n’avons pas pu lire cette photo",
+        "aiFailedBody": "Votre photo est enregistrée. Saisissez le nom et le prix vous-même, ou relancez la lecture.",
+        "aiRetry": "Réessayer",
+        "filledPill": "Rempli d’après votre photo",
+        "nameEmpty": "Nommez votre produit",
+        "priceEmpty": "Ajoutez un prix",
+        "checkName": "Vérifiez le nom. Nous n’étions pas sûrs.",
+        "checkPrice": "Vérifiez le prix. C’est notre meilleure estimation.",
+        "similarOne": "Similaire dans votre boutique : {{price}}",
+        "similarRange": "Similaire dans votre boutique : {{low}} – {{high}}",
+        "usePrice": "Utiliser {{price}}",
+        "category": "Catégorie",
+      "categoryEmpty": "Choisissez une catégorie",
+        "categoryAlternate": "Essayez : {{name}}",
+        "stock": "Stock",
+        "stockValue": "{{count}} en stock",
+        "stockLess": "Un de moins",
+        "stockMore": "Un de plus",
+        "location": "Vendu à",
+        "locationEmpty": "Choisissez un lieu",
+        "newLocation": "Nouveau lieu",
+        "delivery": "Comment les clients le reçoivent",
+        "deliveryRendasua": "Livraison Rendasua",
+        "deliveryPickup": "Retrait",
+        "deliveryShipping": "Expédition",
+        "more": "Plus de détails",
+        "moreValue": "Marque, description, état",
+        "publish": "Publier",
+        "nameRequired": "Ajoutez un nom pour votre produit.",
+        "priceRequired": "Ajoutez le prix que les clients paieront.",
+        "locationRequired": "Choisissez où cet article est vendu.",
+        "depositInvalid": "Choisissez un acompte entre 1 et 25 %, ou désactivez-le."
+      },
+      "done": {
+        "title": "C’est dans votre boutique",
+        "body": "Les clients le verront dès que notre équipe l’aura approuvé.",
+        "draftBody": "Retrouvez-le dans vos articles quand vous serez prêt à publier.",
+        "makeReel": "Créer un reel avec cette photo",
+        "reelCost": "Une courte vidéo pour votre boutique. Utilise {{count}} jeton reel IA.",
+        "reelCost_other": "Une courte vidéo pour votre boutique. Utilise {{count}} jetons reel IA.",
+        "addAnother": "Ajouter un autre article",
+        "home": "Retour à l’accueil"
+      },
+      "resume": {
+        "title": "Terminez votre article",
+        "photos": "{{count}} photo prête",
+        "photos_other": "{{count}} photos prêtes",
+        "action": "Reprendre"
+      }
+    },
     "itemList": {
       "noPrice": "Pas encore de prix",
       "priceFrom": "À partir de {{price}}",
@@ -4384,7 +4465,7 @@
           "tagsFailed": "Impossible d’appliquer les tags IA. Réessayez."
         },
         "upload": {
-          "hintAdditional": "Prenez ou choisissez des photos — nous les envoyons immédiatement et remplissons la fiche pour vous.",
+          "hintAdditional": "Prenez ou choisissez des photos nettes de votre produit.",
           "heroTitle": "Montrez clairement votre produit",
           "hintWithPhotos": "Ajoutez d’autres angles si possible. La photo principale sert de couverture.",
           "minPhotosOne": "Au moins 1 photo est requise pour continuer.",
