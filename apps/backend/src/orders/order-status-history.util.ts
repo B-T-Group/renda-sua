@@ -84,3 +84,56 @@ export async function insertOrderStatusHistory(
     statusHistoryVariables(input)
   );
 }
+
+/** Shape of one order_status_history row as returned by the orders queries. */
+export type OrderStatusHistoryRow = {
+  id?: string;
+  order_id?: string;
+  status?: string;
+  previous_status?: string | null;
+  notes?: string | null;
+  changed_by_type?: string | null;
+  changed_by_user_id?: string | null;
+  created_at?: string | null;
+  changed_by_user?: unknown;
+  [key: string]: unknown;
+};
+
+/**
+ * Buyer-safe view of one status-history row. Internal staff notes and the
+ * actor's identity (name, email, user id, agent/business/client profile) never
+ * reach the client persona. The status, previous status, time and the actor
+ * *type* ('business', 'agent', 'system', 'client') stay, so the timeline
+ * still renders. A note survives only when the viewer wrote it themselves.
+ */
+export function toClientSafeStatusHistoryRow(
+  row: OrderStatusHistoryRow,
+  viewerUserId: string | null | undefined
+): OrderStatusHistoryRow {
+  const own =
+    !!viewerUserId &&
+    !!row.changed_by_user_id &&
+    row.changed_by_user_id === viewerUserId;
+  return {
+    id: row.id,
+    order_id: row.order_id,
+    status: row.status,
+    previous_status: row.previous_status ?? null,
+    notes: own ? row.notes ?? null : null,
+    changed_by_type: row.changed_by_type ?? null,
+    created_at: row.created_at ?? null,
+  };
+}
+
+/** Returns a copy of the order whose status history is safe for the buyer. */
+export function withClientSafeStatusHistory<
+  T extends { order_status_history?: OrderStatusHistoryRow[] | null }
+>(order: T, viewerUserId: string | null | undefined): T {
+  if (!order || !Array.isArray(order.order_status_history)) return order;
+  return {
+    ...order,
+    order_status_history: order.order_status_history.map((row) =>
+      toClientSafeStatusHistoryRow(row, viewerUserId)
+    ),
+  };
+}

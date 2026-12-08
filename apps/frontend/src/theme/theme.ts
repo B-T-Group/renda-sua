@@ -230,6 +230,17 @@ export const theme = createTheme({
     '0px 11px 15px -7px rgba(0,0,0,0.05),0px 24px 38px 3px rgba(0,0,0,0.03),0px 9px 46px 8px rgba(0,0,0,0.02)',
   ],
   components: {
+    // Loading placeholders stay still when the system asks for reduced motion.
+    MuiSkeleton: {
+      styleOverrides: {
+        root: {
+          '@media (prefers-reduced-motion: reduce)': {
+            animation: 'none',
+            '&::after': { animation: 'none' },
+          },
+        },
+      },
+    },
     MuiButton: {
       styleOverrides: {
         root: {

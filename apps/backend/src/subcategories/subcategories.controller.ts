@@ -23,6 +23,7 @@ import { AdminAuthGuard } from '../admin/admin-auth.guard';
 import { RequirePermissions } from '../rbac/permissions.decorator';
 import { PlatformPermissions } from '../rbac/platform-permissions';
 import { Public } from '../auth/public.decorator';
+import { requireIntId } from '../common/int-id.util';
 import { SubcategoriesService } from './subcategories.service';
 
 interface RequestWithUser extends Request {
@@ -92,13 +93,17 @@ export class SubcategoriesController {
     description: 'Subcategory retrieved successfully',
   })
   @ApiResponse({
+    status: 400,
+    description: 'Bad request - id must be an integer',
+  })
+  @ApiResponse({
     status: 404,
     description: 'Subcategory not found',
   })
   async getSubcategoryById(@Param('id') id: string) {
     try {
       const subcategory = await this.subcategoriesService.getSubcategoryById(
-        id
+        requireIntId(id)
       );
       if (!subcategory) {
         throw new HttpException(
@@ -193,7 +198,7 @@ export class SubcategoriesController {
   ) {
     try {
       const subcategory = await this.subcategoriesService.updateSubcategory(
-        id,
+        requireIntId(id),
         updateSubcategoryDto
       );
       if (!subcategory) {
@@ -251,7 +256,9 @@ export class SubcategoriesController {
     @Req() request: RequestWithUser
   ) {
     try {
-      const result = await this.subcategoriesService.deleteSubcategory(id);
+      const result = await this.subcategoriesService.deleteSubcategory(
+        requireIntId(id)
+      );
       if (!result) {
         throw new HttpException(
           {

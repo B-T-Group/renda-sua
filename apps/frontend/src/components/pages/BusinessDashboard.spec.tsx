@@ -16,7 +16,11 @@ const mockState = {
   aggregates: { itemCount: 3, rentalItemCount: 2, salesToday: 25000, ordersToday: 2, totalProductViews: 140 } as Record<
     string,
     number
-  >,
+  > | null,
+  aggregatesLoaded: true,
+  verificationLoaded: true,
+  actionsLoaded: true,
+  aiReadyLoaded: true,
   orders: [] as unknown[],
   failedPickups: 0,
   actions: [] as { kind?: string; title: string; count?: number }[],
@@ -41,13 +45,23 @@ jest.mock('../../contexts/UserProfileContext', () => ({
   }),
 }));
 jest.mock('../../hooks/useDashboardAggregates', () => ({
-  useDashboardAggregates: () => ({ aggregates: mockState.aggregates, loading: false, error: null }),
+  useDashboardAggregates: () => ({
+    aggregates: mockState.aggregates,
+    loading: false,
+    loaded: mockState.aggregatesLoaded,
+    error: null,
+  }),
 }));
 jest.mock('../../hooks/useBusinessVerification', () => ({
-  useBusinessVerification: () => ({ status: mockState.verification, loading: false, refresh: jest.fn() }),
+  useBusinessVerification: () => ({
+    status: mockState.verification,
+    loading: false,
+    loaded: mockState.verificationLoaded,
+    refresh: jest.fn(),
+  }),
 }));
 jest.mock('../../hooks/useAiReadyCleanupCards', () => ({
-  useAiReadyCleanupCards: () => ({ cards: [] }),
+  useAiReadyCleanupCards: () => ({ cards: [], loaded: mockState.aiReadyLoaded }),
 }));
 jest.mock('../../hooks/useBusinessDashboardModules', () => ({
   useBusinessDashboardModules: () => ({ hasAdminAccess: mockState.admin }),
@@ -73,6 +87,7 @@ jest.mock('../../hooks/usePendingFailedPickupsCount', () => ({
 jest.mock('../../hooks/useBusinessDashboardActions', () => ({
   useBusinessDashboardActions: () => ({
     items: mockState.actions,
+    loaded: mockState.actionsLoaded,
     refresh: jest.fn(),
   }),
 }));
@@ -89,7 +104,7 @@ jest.mock('../business/BusinessDashboardRentalRequests', () => ({
 jest.mock('../../hooks/useShareBusinessStore', () => ({
   useShareBusinessStore: () => mockShare,
 }));
-jest.mock('../business/MerchantStatusChip', () => ({ MerchantStatusChip: () => null }));
+jest.mock('../business/MerchantStatusChip', () => ({ MerchantStatusChip: () => <span data-testid="home-status-chip" /> }));
 jest.mock('../business/home/BusinessGoLiveCard', () => ({ BusinessGoLiveCard: () => null }));
 jest.mock('../seo/SEOHead', () => () => null);
 
@@ -125,12 +140,54 @@ describe('business Home', () => {
     mockState.orders = [];
     mockState.actions = [];
     mockState.verification = null;
+    mockState.aggregatesLoaded = true;
+    mockState.verificationLoaded = true;
+    mockState.actionsLoaded = true;
+    mockState.aiReadyLoaded = true;
     mockState.reelsEnabled = false;
     mockShare.mockReset();
     window.localStorage.clear();
     await i18n.changeLanguage('en');
   });
   afterEach(() => cleanup());
+
+  it('first load: one skeleton in the shape of the blocks, then the content with its banners, in place', () => {
+    mockState.aggregates = null;
+    mockState.aggregatesLoaded = false;
+    mockState.verificationLoaded = false;
+    mockState.actionsLoaded = false;
+    mockState.aiReadyLoaded = false;
+    const { rerender } = renderHome();
+    // A fresh element each time: React skips a rerender of the same element.
+    const ui = () => (
+      <ThemeProvider theme={theme}>
+        <I18nextProvider i18n={i18n}>
+          <MemoryRouter>
+            <BusinessDashboard />
+          </MemoryRouter>
+        </I18nextProvider>
+      </ThemeProvider>
+    );
+    expect(screen.getByTestId('home-sell-loading')).toBeInTheDocument();
+    expect(screen.getByTestId('home-status-chip-loading')).toBeInTheDocument();
+    expect(screen.queryByTestId('home-orders-empty')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('home-add-item')).not.toBeInTheDocument();
+
+    // Core data is in but the to-do items and status are not: still the skeleton.
+    mockState.aggregates = { itemCount: 3, rentalItemCount: 2, salesToday: 25000, ordersToday: 2, totalProductViews: 140 };
+    mockState.aggregatesLoaded = true;
+    rerender(ui());
+    expect(screen.getByTestId('home-sell-loading')).toBeInTheDocument();
+
+    mockState.verificationLoaded = true;
+    mockState.actionsLoaded = true;
+    mockState.aiReadyLoaded = true;
+    rerender(ui());
+    expect(screen.queryByTestId('home-sell-loading')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('home-status-chip-loading')).not.toBeInTheDocument();
+    expect(screen.getByTestId('home-orders-empty')).toBeInTheDocument();
+    expect(screen.getByTestId('home-add-item')).toBeInTheDocument();
+  });
 
   it('sell: four blocks, FCFA after the amount, no admin button for non-admins', () => {
     renderHome();

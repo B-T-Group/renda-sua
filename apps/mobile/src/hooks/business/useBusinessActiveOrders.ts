@@ -24,6 +24,8 @@ export function useBusinessActiveOrders(enabled = true) {
   const { incomingOrder } = useStore();
   const [orders, setOrders] = useState<BusinessOrder[]>([]);
   const [loading, setLoading] = useState(enabled);
+  /** True once the first fetch has finished; unlike `loading`, never goes back to false. */
+  const [loaded, setLoaded] = useState(!enabled);
   const [error, setError] = useState<string | null>(null);
   const focusedRef = useRef(false);
   const fetchRef = useRef<() => Promise<void>>(async () => undefined);
@@ -49,6 +51,7 @@ export function useBusinessActiveOrders(enabled = true) {
       setOrders([]);
     } finally {
       setLoading(false);
+      setLoaded(true);
     }
   }, [enabled]);
 
@@ -105,9 +108,10 @@ export function useBusinessActiveOrders(enabled = true) {
       orders,
       activeCount,
       loading,
+      loaded,
       error,
       refresh,
     }),
-    [orders, activeCount, loading, error, refresh]
+    [orders, activeCount, loading, loaded, error, refresh]
   );
 }

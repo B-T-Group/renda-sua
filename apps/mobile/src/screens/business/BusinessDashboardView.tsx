@@ -17,10 +17,12 @@ import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBot
 import { useBusinessFocus } from '../../hooks/business/useBusinessFocus';
 import { useBusinessAdminTiles } from '../../hooks/business/useBusinessAdminTiles';
 import { useResumableSaleDraft } from '../../hooks/business/useResumableSaleDraft';
+import { useBusinessHomeReveal } from '../../hooks/business/useBusinessHomeReveal';
 import { useLauncherSuppressor } from '../../components/assistant/launcher/useLauncherSuppressor';
 import { MerchantStatusChip } from '../../components/business/MerchantStatusChip';
 import { NotificationBellButton } from '../../components/common/NotificationBellButton';
 import { BrandHero } from '../../components/common/BrandHero';
+import { SkeletonBone } from '../../components/common/SkeletonBone';
 import { DashboardRentalRequests } from '../../components/business/DashboardRentalRequests';
 import { ActiveOrderCtaHost } from '../../components/business/ActiveOrderCtaHost';
 import { BusinessGoLiveCard } from '../../components/business/home/BusinessGoLiveCard';
@@ -35,6 +37,7 @@ import {
   BusinessAttentionBlock,
   BusinessFirstListingHero,
   BusinessHandoversBlock,
+  BusinessHomeSideSkeleton,
   BusinessHomeTabSkeleton,
   BusinessOrdersBlock,
   BusinessTodayBlock,
@@ -117,6 +120,9 @@ export function BusinessDashboardView(props: Props) {
     aggregatesLoading,
     aiReady,
     homeOrders,
+    homeOrdersLoaded,
+    actionsNeededLoaded,
+    verificationLoading,
     onOpenActiveOrder,
     onActiveOrderCta,
     activeOrderCtaOrder,
@@ -166,10 +172,10 @@ export function BusinessDashboardView(props: Props) {
   const { currency } = useUserCurrency(!!auth.isAuthenticated);
   const { isAdmin } = useBusinessAdminTiles();
 
-  const { focus, needsChoice, saveFocus, saving, userId } = useBusinessFocus();
+  const { focus, needsChoice, saveFocus, saving, userId, me: focusMe, loading: focusLoading } = useBusinessFocus();
   const currentFocus: BusinessFocus = focus ?? 'sell_items';
   const tracks = businessHomeTracks(currentFocus);
-  const saleDraft = useResumableSaleDraft(tracks.includes('sell'));
+  const { draft: saleDraft, ready: saleDraftReady } = useResumableSaleDraft(tracks.includes('sell'));
   const isBoth = tracks.length === 2;
   const [bothTab, setBothTab] = useState<BusinessHomeTrack>('sell');
   const [rentRequestCount, setRentRequestCountState] = useState<number | null>(null);
@@ -177,6 +183,20 @@ export function BusinessDashboardView(props: Props) {
     setRentRequestCountState(next);
     publishBusinessRentalRequestCount(next);
   }, []);
+
+  // First load only: hold one skeleton until the core data and everything that
+  // adds a banner or row (focus, status chip, orders, to-do items, AI-ready
+  // cards, the local draft, rental requests) is known, so nothing pops in
+  // after the content. Refreshes keep the content on screen.
+  const homePending =
+    (focusLoading && !focusMe?.business) ||
+    (verificationLoading && !verificationStatus) ||
+    !homeOrdersLoaded ||
+    !actionsNeededLoaded ||
+    !aiReady.loaded ||
+    !saleDraftReady ||
+    (tracks.includes('rent') && rentRequestCount === null);
+  const firstLoad = useBusinessHomeReveal(initialLoading && !error, homePending && !error);
 
   // —— Ask once, then the tutorial for tracks this user has not seen ——
   const [choiceDone, setChoiceDone] = useState(false);
@@ -239,7 +259,8 @@ export function BusinessDashboardView(props: Props) {
   const layout = useHomeLayout();
   const wide = layout !== 'phone';
   const needActionCount = useMemo(() => splitHomeOrders(homeOrders).needsYou.length, [homeOrders]);
-  const ordersLoading = initialLoading;
+  // The orders request is separate from the aggregates: wait for it, not just for the first.
+  const ordersLoading = !homeOrdersLoaded;
   const stepsLeft = setupStepsLeft(verificationStatus);
   const attentionFor = (track: BusinessHomeTrack) =>
     businessAttentionItems({
@@ -310,10 +331,8 @@ export function BusinessDashboardView(props: Props) {
     );
   };
 
-  const firstLoad = initialLoading && !error;
-
   const sellEmpty = isTrackEmpty('sell', aggregates);
-  const sellSkeleton = <BusinessHomeTabSkeleton testID="home-sell-loading" />;
+  const sellSkeleton = <BusinessHomeTabSkeleton track="sell" testID="home-sell-loading" />;
   const resumeNode = saleDraft ? (
     <BusinessResumeDraftRow name={saleDraft.name} photoCount={saleDraft.photoCount} onPress={onStartFirstItem} />
   ) : null;
@@ -375,7 +394,7 @@ export function BusinessDashboardView(props: Props) {
   const rentEmpty = isTrackEmpty('rent', aggregates);
   const rentView = (
     <>
-      {firstLoad ? <BusinessHomeTabSkeleton testID="home-rent-loading" /> : null}
+      {firstLoad ? <BusinessHomeTabSkeleton track="rent" testID="home-rent-loading" /> : null}
       {/* Kept mounted under the skeleton so its request count is ready for the segment. */}
       <View style={firstLoad ? styles.hidden : undefined}>
         {rentEmpty ? <BusinessFirstListingHero track="rent" onPress={onStartFirstRental} /> : null}
@@ -488,9 +507,16 @@ export function BusinessDashboardView(props: Props) {
           showSell ? renderAttention('sell') : null,
         ]
       : [];
-  const sideKeyed = sideCards
-    .map((node, i) => (node ? <View key={i}>{node}</View> : null))
-    .filter((n): n is React.ReactElement => n !== null);
+  const sideKeyed =
+    wide && firstLoad
+      ? [
+          <View key="side-skeleton">
+            <BusinessHomeSideSkeleton testID="home-side-loading" />
+          </View>,
+        ]
+      : sideCards
+          .map((node, i) => (node ? <View key={i}>{node}</View> : null))
+          .filter((n): n is React.ReactElement => n !== null);
 
   const tabViews = (
     <>
@@ -594,6 +620,16 @@ export function BusinessDashboardView(props: Props) {
               {t('business.tabs.dashboard', 'Home')}
             </Text>
             <View style={styles.headerActions}>
+              {!verificationStatus && verificationLoading ? (
+                <SkeletonBone
+                  testID="home-status-chip-loading"
+                  height={28}
+                  width={84}
+                  borderRadius={14}
+                  color="rgba(255,255,255,0.35)"
+                  style={styles.statusChip}
+                />
+              ) : null}
               {verificationStatus ? (
                 <MerchantStatusChip
                   lifecycle_status={verificationStatus.lifecycle_status}

@@ -7969,6 +7969,113 @@ describe('OrdersService', () => {
     });
   });
 
+  describe('buyer-safe status history (client persona)', () => {
+    const staffHistory = [
+      {
+        id: 'h1',
+        order_id: 'order-sh-1',
+        status: 'cancelled',
+        previous_status: 'confirmed',
+        notes: 'QA ready-reminder teardown',
+        changed_by_type: 'business',
+        changed_by_user_id: 'user-123',
+        created_at: '2026-12-08T10:00:00Z',
+        changed_by_user: {
+          id: 'user-123',
+          first_name: 'Samuel',
+          last_name: 'Besong',
+          email: 'staff@example.com',
+        },
+      },
+    ];
+    const orderRow = {
+      id: 'order-sh-1',
+      order_number: '60000001',
+      business_id: 'business-123',
+      client_id: 'client-123',
+      assigned_agent_id: null,
+      current_status: 'cancelled',
+      currency: 'XAF',
+      order_items: [],
+      order_status_history: staffHistory,
+    };
+
+    it('getOrderById strips staff notes and names for the client', async () => {
+      hasuraUserService.getUser.mockResolvedValue(mockClientUser);
+      jest.spyOn(service as any, 'getOrderDetails').mockResolvedValue({
+        ...orderRow,
+        client: { user_id: 'client-456' },
+      });
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        orders_by_pk: orderRow,
+      });
+
+      const result: any = await service.getOrderById('order-sh-1');
+
+      expect(result.order_status_history).toHaveLength(1);
+      expect(result.order_status_history[0].status).toBe('cancelled');
+      const json = JSON.stringify(result.order_status_history);
+      expect(json).not.toContain('Samuel');
+      expect(json).not.toContain('staff@example.com');
+      expect(json).not.toContain('QA ready-reminder');
+    });
+
+    it('getOrderById keeps the full history for the business', async () => {
+      hasuraUserService.getUser.mockResolvedValue(mockUser);
+      jest.spyOn(service as any, 'getOrderDetails').mockResolvedValue({
+        ...orderRow,
+        client: { user_id: 'client-456' },
+      });
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        orders_by_pk: orderRow,
+      });
+
+      const result: any = await service.getOrderById('order-sh-1');
+
+      expect(result.order_status_history[0].notes).toBe(
+        'QA ready-reminder teardown'
+      );
+      expect(result.order_status_history[0].changed_by_user.first_name).toBe(
+        'Samuel'
+      );
+    });
+
+    it('getOrders strips staff notes and names for the client list', async () => {
+      hasuraUserService.getUser.mockResolvedValue(mockClientUser);
+      hasuraUserService.sessionPersonaContext.mockReturnValue({
+        jwtDefaultRole: 'client',
+        jwtAllowedRoles: ['client'],
+      });
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        orders: [orderRow],
+      });
+
+      const result: any = await service.getOrders(undefined, 2);
+
+      const json = JSON.stringify(result[0].order_status_history);
+      expect(json).not.toContain('Samuel');
+      expect(json).not.toContain('QA ready-reminder');
+      expect(result[0].order_status_history[0].status).toBe('cancelled');
+    });
+
+    it('getOrders keeps the full history for the business list', async () => {
+      hasuraUserService.getUser.mockResolvedValue(mockUser);
+      hasuraUserService.sessionPersonaContext.mockReturnValue({
+        jwtDefaultRole: 'business',
+        jwtAllowedRoles: ['business'],
+      });
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        orders: [orderRow],
+      });
+
+      const result: any = await service.getOrders(undefined, 2);
+
+      expect(result[0].order_status_history[0].notes).toBe(
+        'QA ready-reminder teardown'
+      );
+    });
+  });
+
   describe('settlement copy for pay-at-pickup deposit orders', () => {
     it('labels the settlement deposit release as a settlement, not a refund', async () => {
       jest
