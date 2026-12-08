@@ -70,6 +70,11 @@ export interface DashboardAggregatesDto {
   /** Rental listings declined by moderation (subset of rejectedItemCount). */
   rejectedRentalCount: number;
   /**
+   * Id of the declined sale item when exactly one sale item is declined (and
+   * no more), so Home can open it directly. Null when there are none or many.
+   */
+  rejectedItemId: string | null;
+  /**
    * Sum of order subtotals created today in the owner's time zone. Orders
    * only: rentals are not included. Excludes unpaid, cancelled, failed and
    * fully refunded orders.
@@ -1138,6 +1143,7 @@ export class DashboardService {
     rejectedItemCount: number;
     pendingRentalCount: number;
     rejectedRentalCount: number;
+    rejectedItemId: string | null;
     tipsRemindersEnabled: boolean;
     approvedReelCount: number;
     reelCount: number;
@@ -1240,6 +1246,7 @@ export class DashboardService {
     rejectedItemCount: number;
     pendingRentalCount: number;
     rejectedRentalCount: number;
+    rejectedItemId: string | null;
     lastCatalogItemAt: string | null;
   }> {
     // Match GET_ITEMS / listItemsByModeration (status=active) and the
@@ -1268,6 +1275,15 @@ export class DashboardService {
             moderation_status: { _eq: rejected }
           }
         ) { aggregate { count } }
+        rejected_first: items(
+          where: {
+            business_id: { _eq: $businessId }
+            status: { _eq: active }
+            moderation_status: { _eq: rejected }
+          }
+          order_by: { updated_at: desc }
+          limit: 1
+        ) { id }
         approved_rentals: rental_location_listings_aggregate(
           where: {
             is_active: { _eq: true }
@@ -1319,6 +1335,7 @@ export class DashboardService {
     rejectedItemCount: number;
     pendingRentalCount: number;
     rejectedRentalCount: number;
+    rejectedItemId: string | null;
     lastCatalogItemAt: string | null;
   } {
     const itemAt = res?.latest_item?.[0]?.created_at as string | undefined;
@@ -1340,6 +1357,11 @@ export class DashboardService {
         Number(res?.rejected_rentals?.aggregate?.count ?? 0),
       pendingRentalCount: Number(res?.pending_rentals?.aggregate?.count ?? 0),
       rejectedRentalCount: Number(res?.rejected_rentals?.aggregate?.count ?? 0),
+      // Only when exactly one sale item is declined, so "Fix" can open it.
+      rejectedItemId:
+        Number(res?.rejected?.aggregate?.count ?? 0) === 1
+          ? (res?.rejected_first?.[0]?.id ?? null)
+          : null,
       lastCatalogItemAt,
     };
   }

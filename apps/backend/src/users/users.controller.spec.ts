@@ -44,6 +44,7 @@ describe('UsersController', () => {
   let businessContractsService: {
     ensureContractForBusiness: jest.Mock;
   };
+  let auth0Service: { ensureAllowedRolesForPersonas: jest.Mock };
 
   const currentUser = {
     id: 'user-123',
@@ -80,10 +81,13 @@ describe('UsersController', () => {
     businessContractsService = {
       ensureContractForBusiness: jest.fn().mockResolvedValue(undefined),
     };
+    auth0Service = {
+      ensureAllowedRolesForPersonas: jest.fn().mockResolvedValue([]),
+    };
     controller = new UsersController(
       hasuraUserService as any,
       hasuraSystemService as any,
-      {} as any,
+      auth0Service as any,
       addressesService as any,
       {} as any,
       {} as any,
@@ -254,6 +258,68 @@ describe('UsersController', () => {
         expect.stringContaining('delete_clients_by_pk'),
         { id: 'client-new' }
       );
+    });
+  });
+
+  describe('session roles follow the real profiles', () => {
+    const auth0User = { sub: 'auth0|abc' };
+    const clientOnly = {
+      ...currentUser,
+      user_type_id: 'client',
+      client: { id: 'client-1' },
+      personas: ['client'],
+    };
+
+    it('adds the business role to Auth0 right after a business is added', async () => {
+      hasuraUserService.getUser.mockResolvedValue({
+        ...clientOnly,
+        business: { id: 'biz-1' },
+        personas: ['client', 'business'],
+      });
+      await controller.addPersona(ctx, 'business', {}, auth0User);
+      expect(auth0Service.ensureAllowedRolesForPersonas).toHaveBeenCalledWith({
+        auth0Sub: 'auth0|abc',
+        personas: expect.arrayContaining(['client', 'business']),
+        force: true,
+      });
+    });
+
+    it('never fails the request when the Auth0 sync fails', async () => {
+      auth0Service.ensureAllowedRolesForPersonas.mockRejectedValue(
+        new Error('auth0 down')
+      );
+      hasuraUserService.getUser.mockResolvedValue(clientOnly);
+      await expect(
+        controller.addPersona(ctx, 'client', {}, auth0User)
+      ).resolves.toEqual({ success: true, client: { id: 'client-1' } });
+    });
+
+    it('does nothing without a verified Auth0 sub', async () => {
+      hasuraUserService.getUser.mockResolvedValue(clientOnly);
+      await controller.addPersona(ctx, 'client', {});
+      expect(auth0Service.ensureAllowedRolesForPersonas).not.toHaveBeenCalled();
+    });
+
+    it('heals on /me only when the token misses a profile the user has', async () => {
+      const heal = (allowed: string[] | undefined, personas: string[]) =>
+        (controller as any).healStaleSessionRoles(
+          { ...ctx, jwtAllowedRoles: allowed },
+          auth0User,
+          personas
+        );
+      heal(['user', 'client'], ['client', 'business']);
+      await Promise.resolve();
+      expect(auth0Service.ensureAllowedRolesForPersonas).toHaveBeenCalledTimes(1);
+      expect(auth0Service.ensureAllowedRolesForPersonas).toHaveBeenLastCalledWith({
+        auth0Sub: 'auth0|abc',
+        personas: ['client', 'business'],
+        force: false,
+      });
+      heal(['user', 'client', 'business'], ['client', 'business']);
+      heal(undefined, ['client', 'business']);
+      heal([], ['client', 'business']);
+      await Promise.resolve();
+      expect(auth0Service.ensureAllowedRolesForPersonas).toHaveBeenCalledTimes(1);
     });
   });
 
