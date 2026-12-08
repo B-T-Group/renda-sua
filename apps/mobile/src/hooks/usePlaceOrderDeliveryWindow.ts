@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { fetchDeliverySlots, fetchNextAvailableDay } from '../services/deliveryWindowsApi';
+import {
+  fetchDeliverySlots,
+  fetchDeliverySlotsRange,
+  fetchNextAvailableDay,
+} from '../services/deliveryWindowsApi';
 import type { DeliveryTimeSlot } from '../types/deliveryWindow';
 import {
   buildDayOptionYmDs,
@@ -49,10 +53,25 @@ async function loadSlotsForDate(
   }
 }
 
-async function prefetchHorizon(params: SlotParams): Promise<
-  Array<{ date: string; slots: DeliveryTimeSlot[] }>
-> {
-  const candidates = buildDayOptionYmDs(null, DAY_HORIZON);
+/** Whole horizon in one request. */
+async function loadHorizonInOneCall(
+  params: SlotParams,
+  candidates: string[]
+): Promise<Array<{ date: string; slots: DeliveryTimeSlot[] }>> {
+  const range = await fetchDeliverySlotsRange({
+    ...params,
+    startDate: candidates[0],
+    days: candidates.length,
+  });
+  const byDate = new Map(range.map((day) => [day.date, day.slots]));
+  return candidates.map((date) => ({ date, slots: byDate.get(date) ?? [] }));
+}
+
+/** Old path (one request per day), only for a backend without the range endpoint yet. */
+async function loadHorizonPerDay(
+  params: SlotParams,
+  candidates: string[]
+): Promise<Array<{ date: string; slots: DeliveryTimeSlot[] }>> {
   return Promise.all(
     candidates.map(async (date) => ({
       date,
@@ -61,7 +80,23 @@ async function prefetchHorizon(params: SlotParams): Promise<
   );
 }
 
-async function resolveBookableCalendar(params: SlotParams): Promise<{
+async function prefetchHorizon(params: SlotParams): Promise<
+  Array<{ date: string; slots: DeliveryTimeSlot[] }>
+> {
+  const candidates = buildDayOptionYmDs(null, DAY_HORIZON);
+  try {
+    return await loadHorizonInOneCall(params, candidates);
+  } catch (e: unknown) {
+    if ((e as { status?: number } | null)?.status === 404) {
+      return loadHorizonPerDay(params, candidates);
+    }
+    // Same as before: a failed lookup counts as "no slots", and the caller then
+    // asks for the next available day (one more call) instead of failing checkout.
+    return candidates.map((date) => ({ date, slots: [] }));
+  }
+}
+
+export async function resolveBookableCalendar(params: SlotParams): Promise<{
   days: string[];
   firstSlots: DeliveryTimeSlot[];
   firstDate: string | null;
