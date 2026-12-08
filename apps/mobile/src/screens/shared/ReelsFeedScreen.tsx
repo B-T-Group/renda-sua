@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   FlatList,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -9,7 +11,7 @@ import {
   useWindowDimensions,
   type ViewToken,
 } from 'react-native';
-import { Button, IconButton, Snackbar, Text } from 'react-native-paper';
+import { Button, Snackbar, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,6 +34,11 @@ import { useReportTabBarScroll } from '../../navigation/floatingTabBarVisibility
 import { placeOrderParamsFromCatalog, useCatalogVariantFlow } from '../../hooks/useCatalogVariantFlow';
 import { useStore } from '../../stores/RootStore';
 import {
+  shopperReelsHomeTab,
+  shouldShowReelsFeedBack,
+} from '../../utils/reelsFeedBack';
+import { ReelsFeedBackButton } from '../../components/reels/ReelsFeedBackButton';
+import {
   getReelSessionMuted,
   setReelSessionMuted,
 } from '../../utils/reelSessionMute';
@@ -41,13 +48,6 @@ const HOME_TAB: Record<string, string> = {
   business: 'BusinessDashboard',
   agent: 'Dashboard',
 };
-
-/** Main-tab Reels routes — never show an in-feed Back (tab history makes canGoBack true). */
-const REELS_TAB_ROUTES = new Set([
-  'ClientReels',
-  'GuestReels',
-  'BusinessReels',
-]);
 
 type ReelsFeedScreenProps = {
   /** When true, the parent owns the back control (e.g. merchant header row). */
@@ -80,10 +80,12 @@ function ReelsFeedScreen({ hideBack = false }: ReelsFeedScreenProps) {
   activeIndexRef.current = activeIndex;
 
   const showShopperActions = persona.activePersona !== 'business';
-  const showBack =
-    !hideBack &&
-    !REELS_TAB_ROUTES.has(route.name) &&
-    navigation.canGoBack();
+  const shopperHomeTab = shopperReelsHomeTab(route.name);
+  const showBack = shouldShowReelsFeedBack({
+    hideBack,
+    routeName: route.name,
+    canGoBack: navigation.canGoBack(),
+  });
 
   const scrollToReel = useCallback((index: number) => {
     listRef.current?.scrollToIndex({ index, animated: true });
@@ -129,13 +131,33 @@ function ReelsFeedScreen({ hideBack = false }: ReelsFeedScreenProps) {
   }, []);
 
   const onBack = useCallback(() => {
+    const nav = navigation as { navigate: (name: string) => void };
+    // Shopper Reels tabs: always leave the feed for the Home tab.
+    if (shopperHomeTab) {
+      nav.navigate(shopperHomeTab);
+      return;
+    }
     if (navigation.canGoBack()) {
       navigation.goBack();
       return;
     }
     const home = HOME_TAB[persona.activePersona] ?? 'GuestHome';
-    (navigation as { navigate: (name: string) => void }).navigate(home);
-  }, [navigation, persona.activePersona]);
+    nav.navigate(home);
+  }, [navigation, persona.activePersona, shopperHomeTab]);
+
+  // Android hardware back on the shopper Reels tabs leaves reels for Home.
+  // React Navigation 7 no longer forwards an untargeted GO_BACK from the root
+  // stack into the nested tab navigator, so without this the root (single
+  // ClientMainTabs screen) would let Android exit the app.
+  useEffect(() => {
+    if (!shopperHomeTab || Platform.OS !== 'android') return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!isFocused) return false;
+      onBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [isFocused, onBack, shopperHomeTab]);
 
   const onGoHome = useCallback(() => {
     const home = HOME_TAB[persona.activePersona] ?? 'GuestHome';
@@ -286,14 +308,7 @@ function ReelsFeedScreen({ hideBack = false }: ReelsFeedScreenProps) {
   );
 
   const backButton = showBack ? (
-    <IconButton
-      icon="arrow-left"
-      iconColor="#fff"
-      containerColor="rgba(0,0,0,0.45)"
-      style={[styles.backBtn, { top: insets.top + 4 }]}
-      onPress={onBack}
-      accessibilityLabel={t('reels.back', 'Back')}
-    />
+    <ReelsFeedBackButton onPress={onBack} topInset={insets.top} />
   ) : null;
 
   if (loading && !items.length) {
@@ -452,5 +467,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   muted: { marginTop: 8, textAlign: 'center' },
-  backBtn: { position: 'absolute', left: 4, zIndex: 20, elevation: 20 },
 });
