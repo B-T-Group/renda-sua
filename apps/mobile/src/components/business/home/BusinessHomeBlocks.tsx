@@ -897,35 +897,106 @@ const styles = StyleSheet.create({
   cell: { alignItems: 'center', paddingHorizontal: 4 },
 });
 
-/** First-load placeholder for one Home tab: the four block shapes, no flash of empty states. */
-export function BusinessHomeTabSkeleton({ testID }: { testID?: string }) {
-  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
-  const box = {
-    backgroundColor: colors.surface,
-    borderColor: colors.divider,
-    borderWidth: 1,
-    ...swiftRadius.card,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-  };
+/** Orders card: section label, one needs-you card. */
+function OrdersSkeleton() {
+  const { spacing, card } = useCard();
+  return (
+    <View style={card}>
+      <SkeletonBone height={14} width={90} />
+      <SkeletonBone height={148} style={{ marginTop: spacing.sm, borderRadius: 12 }} />
+    </View>
+  );
+}
+
+/** "Add an item / rental" row: same height as the blue button, in grey. */
+function AddBlockSkeleton() {
+  const { spacing, borderRadius } = useCard();
+  return <SkeletonBone height={118} borderRadius={borderRadius.card} style={{ marginBottom: spacing.sm }} />;
+}
+
+/** Today card: title and three stat cells. */
+function TodaySkeleton() {
+  const { colors, card } = useCard();
+  return (
+    <View style={card}>
+      <SkeletonBone height={14} width="25%" style={{ marginBottom: 12 }} />
+      <View style={{ flexDirection: 'row' }}>
+        {[1.5, 1, 1.2].map((flex, i) => (
+          <View
+            key={flex}
+            style={[styles.cell, { flex, borderRightWidth: i === 2 ? 0 : StyleSheet.hairlineWidth, borderRightColor: colors.divider }]}
+          >
+            <SkeletonBone height={12} width="60%" />
+            <SkeletonBone height={20} width="50%" style={{ marginTop: 6 }} />
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Rental requests card: icon, title, count, link. */
+function RequestsSkeleton() {
+  const { card, borderRadius } = useCard();
+  return (
+    <View style={card}>
+      <View style={styles.row}>
+        <SkeletonBone height={48} width={48} borderRadius={borderRadius.icon} />
+        <View style={styles.flex}>
+          <SkeletonBone height={18} width="55%" />
+          <SkeletonBone height={14} width="35%" style={{ marginTop: 6 }} />
+        </View>
+        <SkeletonBone height={36} width={28} />
+      </View>
+      <SkeletonBone height={16} width={120} style={{ alignSelf: 'center', marginTop: 14 }} />
+    </View>
+  );
+}
+
+/** Hand-overs and returns card: title and two lines. */
+function HandoversSkeleton() {
+  const { card } = useCard();
+  return (
+    <View style={card}>
+      <SkeletonBone height={14} width="50%" style={{ marginBottom: 12 }} />
+      <SkeletonBone height={16} width={140} style={{ marginBottom: 12 }} />
+      <SkeletonBone height={16} width={110} />
+    </View>
+  );
+}
+
+/**
+ * First-load placeholder for one Home tab, in the shape of the blocks that
+ * replace it (sell: orders, add, today. rent: requests, add, hand-overs), so
+ * the swap to content does not move the page. Banners that only sometimes
+ * exist (to-do summary, declined items, "Finish your item") are not drawn.
+ */
+export function BusinessHomeTabSkeleton({ testID, track = 'sell' }: { testID?: string; track?: BusinessHomeTrack }) {
   return (
     <View testID={testID} accessibilityRole="progressbar">
-      <View style={box}>
-        <View style={styles.row}>
-          <SkeletonBone height={48} width={48} borderRadius={borderRadius.icon} />
-          <View style={styles.flex}>
-            <SkeletonBone height={18} width="55%" />
-            <SkeletonBone height={14} width="35%" style={{ marginTop: 6 }} />
-          </View>
-        </View>
-        <SkeletonBone height={96} width="100%" borderRadius={borderRadius.md} style={{ marginTop: spacing.sm }} />
-      </View>
-      <SkeletonBone height={88} width="100%" borderRadius={borderRadius.card} style={{ marginBottom: spacing.sm }} />
-      <View style={box}>
-        <SkeletonBone height={14} width="30%" />
-        <SkeletonBone height={24} width="80%" style={{ marginTop: 8 }} />
-      </View>
-      <SkeletonBone height={72} width="100%" borderRadius={borderRadius.card} />
+      {track === 'rent' ? (
+        <>
+          <RequestsSkeleton />
+          <AddBlockSkeleton />
+          <HandoversSkeleton />
+        </>
+      ) : (
+        <>
+          <OrdersSkeleton />
+          <AddBlockSkeleton />
+          <TodaySkeleton />
+        </>
+      )}
+    </View>
+  );
+}
+
+/** Tablet side column while Home loads: one Today-shaped card. */
+export function BusinessHomeSideSkeleton({ testID }: { testID?: string }) {
+  return (
+    <View testID={testID} accessibilityRole="progressbar">
+      <TodaySkeleton />
+      <AddBlockSkeleton />
     </View>
   );
 }

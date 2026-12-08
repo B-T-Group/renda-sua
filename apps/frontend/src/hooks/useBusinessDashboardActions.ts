@@ -62,6 +62,8 @@ export function useBusinessDashboardActions() {
   const [raw, setRaw] = useState<ActionDto[]>(
     () => readDashboardCache<ActionDto[]>(key)?.value ?? []
   );
+  /** True once actions are known: from the cache, or after the first request settles. */
+  const [loaded, setLoaded] = useState(() => !!readDashboardCache<ActionDto[]>(key));
 
   const refresh = useCallback(async () => {
     if (!api) return;
@@ -74,6 +76,8 @@ export function useBusinessDashboardActions() {
       setRaw(actions);
     } catch {
       if (!readDashboardCache(key)) setRaw([]);
+    } finally {
+      setLoaded(true);
     }
   }, [api, key]);
 
@@ -94,5 +98,5 @@ export function useBusinessDashboardActions() {
     [raw, t]
   );
 
-  return { items, refresh };
+  return { items, loaded, refresh };
 }
