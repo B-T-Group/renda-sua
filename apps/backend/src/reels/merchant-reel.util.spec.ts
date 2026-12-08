@@ -35,4 +35,31 @@ describe('toMerchantReelView', () => {
     );
     expect(view.can_retry_generation).toBe(false);
   });
+
+  it('strips a leftover provider error once the reel is no longer failed', () => {
+    const view = toMerchantReelView(
+      reel({
+        processing_status: 'ready',
+        processing_error: 'Your prepayment credits are depleted.',
+        processing_error_category: 'provider_quota',
+        generation_retry_count: 0,
+      })
+    );
+    expect(view.processing_error).toBeNull();
+    expect(view.processing_error_category).toBeNull();
+    expect(view.can_retry_generation).toBe(false);
+  });
+
+  it('allows the first retry when the count and category are missing', () => {
+    const view = toMerchantReelView(
+      reel({
+        processing_error_category: null,
+        generation_retry_count: null as unknown as number,
+      })
+    );
+    expect(view.processing_error).toBeNull();
+    expect(view.processing_error_category).toBe('other');
+    expect(view.generation_retry_count).toBe(0);
+    expect(view.can_retry_generation).toBe(true);
+  });
 });

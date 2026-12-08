@@ -13,7 +13,11 @@ type Row = Record<string, any>;
 /** In-memory Hasura + ledger: just enough for the return state machine and clawback. */
 function harness(
   over: Partial<Row> = {},
-  opts: { balance?: number; earnings?: number[]; staleReads?: number } = {}
+  opts: {
+    balance?: number;
+    earnings?: Array<number | string>;
+    staleReads?: number;
+  } = {}
 ) {
   let staleReads = opts.staleReads ?? 0;
   const ret: Row = {
@@ -612,6 +616,54 @@ describe('FailedDeliveryReturnsService', () => {
         taken: 10,
         shortfall: 34,
       });
+    });
+
+    it('sums numeric-string earnings and skips zero, blank, sub-cent, and negative rows', async () => {
+      const h = harness(
+        {},
+        { earnings: ['20.50', '0', '-5', '', '10.25', '0.004'], balance: 100 }
+      );
+      const order = { id: 'o1', order_number: 'ORD-1', currency: 'CAD' };
+      await expect(
+        h.service.recoverEarnings(order, 'item_fault', 999)
+      ).resolves.toEqual({
+        expected: 30.75,
+        taken: 30.75,
+        shortfall: 0,
+      });
+      const withdrawals = h.registerTransaction.mock.calls
+        .map((c: unknown[]) => c[0] as { transactionType: string; amount: number; idempotencyKey: string })
+        .filter((p) => p.transactionType === 'withdrawal');
+      // Skipped rows keep their index so a later retry cannot reuse another row's key.
+      expect(withdrawals.map((p) => p.amount)).toEqual([20.5, 10.25]);
+      expect(withdrawals.map((p) => p.idempotencyKey)).toEqual([
+        'failed-delivery:item-fault:seller-clawback:o1',
+        'failed-delivery:item-fault:seller-clawback-4:o1',
+      ]);
+    });
+
+    it('reports the full fallback as a shortfall when there are no earnings rows', async () => {
+      const h = harness({}, { earnings: [] });
+      const order = { id: 'o1', order_number: 'ORD-1', currency: 'CAD' };
+      await expect(
+        h.service.recoverEarnings(order, 'item_fault', 44)
+      ).resolves.toEqual({
+        expected: 44,
+        taken: 0,
+        shortfall: 44,
+      });
+      expect(h.registerTransaction).not.toHaveBeenCalled();
+    });
+  });
+
+  it('coerces a numeric-string clawback and treats a blank amount as zero', async () => {
+    const priced = harness({ clawback_amount: '44.50' });
+    await expect(priced.service.getForOrder('o1', seller)).resolves.toMatchObject({
+      return: { clawback_amount: 44.5 },
+    });
+    const blank = harness({ clawback_amount: '' });
+    await expect(blank.service.getForOrder('o1', seller)).resolves.toMatchObject({
+      return: { clawback_amount: 0 },
     });
   });
 
