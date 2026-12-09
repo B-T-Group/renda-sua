@@ -5770,7 +5770,7 @@
       "notSaved": "Pas enregistrée dans vos tables.",
       "addToTables": "Ajouter aux tables",
       "adding": "Ajout…",
-      "busyShort": "n°{{number}} · occupée",
+      "busy": "Occupée",
       "busyA11y": "{{name}}, occupée par la commande n°{{number}}",
       "saveFailed": "Enregistrement impossible. Réessayez.",
       "zoneOptional": "Zone (facultatif)",

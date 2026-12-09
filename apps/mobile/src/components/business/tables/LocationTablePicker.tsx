@@ -186,7 +186,7 @@ function TableChip({
   const others = (table.active_orders ?? []).filter((o) => o.id !== currentOrderId);
   const busy = others[0]?.order_number ?? null;
   const sub = busy
-    ? t('business.tables.busyShort', '#{{number}} · busy', { number: busy })
+    ? t('business.tables.busy', 'In use')
     : table.seats
       ? t('business.tables.seats', '{{count}} seats', { count: table.seats })
       : null;

@@ -5165,7 +5165,7 @@
       "notSaved": "Not saved to your table list.",
       "addToTables": "Add to tables",
       "adding": "Adding…",
-      "busyShort": "#{{number}} · busy",
+      "busy": "In use",
       "busyA11y": "{{name}}, in use by order {{number}}",
       "saveFailed": "Could not save. Try again.",
       "zoneOptional": "Zone (optional)",
