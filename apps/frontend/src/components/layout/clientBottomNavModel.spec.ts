@@ -41,4 +41,15 @@ describe('clientBottomNavModel', () => {
     });
     expect(tabs.find((tab) => tab.key === 'search')?.active).toBe(true);
   });
+
+  it('sends Home to the remembered lane path and keeps Home active there', () => {
+    const tabs = clientBottomNavModel({
+      rentalsTabEnabled: false,
+      pathname: '/foods',
+      search: '',
+      homePath: '/foods',
+    });
+    expect(tabs.find((tab) => tab.key === 'home')?.path).toBe('/foods');
+    expect(active(tabs)).toBe('home');
+  });
 });

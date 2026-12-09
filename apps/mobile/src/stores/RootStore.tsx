@@ -30,6 +30,7 @@ import { AssistantStore } from './AssistantStore';
 import { AssistantCharacterStore } from './AssistantCharacterStore';
 import { resetStockAvailabilityPending } from '../hooks/useStockAvailabilityChecks';
 import { hydrateFirstOrderJourneyPins } from '../utils/firstOrderJourneyStorage';
+import { hydrateHomeLaneMemory } from '../utils/homeLaneMemory';
 
 export class RootStore {
   public auth: AuthStore;
@@ -107,6 +108,7 @@ export class RootStore {
       await this.nudge.hydrate();
       await this.ftue.hydrate();
       await this.market.hydrate();
+      await hydrateHomeLaneMemory();
       if (this.auth.isAuthenticated) {
         await this.ftue.markCompletedIfNeeded();
         const { AppEventsService } = await import(
