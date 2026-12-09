@@ -36,6 +36,9 @@ object_relationships:
         table:
           name: order_holds
           schema: public
+  - name: location_table
+    using:
+      foreign_key_constraint_on: table_id
   - name: tax_snapshot
     using:
       foreign_key_constraint_on:
@@ -370,6 +373,7 @@ select_permissions:
         - eat_in
         - eat_in_unavailable
         - table_label
+        - table_id
         - pay_after_merchant_confirm
         - promised_ready_at
         - promised_fulfill_by

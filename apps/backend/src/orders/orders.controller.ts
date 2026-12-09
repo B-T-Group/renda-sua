@@ -465,7 +465,7 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Confirm an order (business only)',
     description:
-      'Optionally accepts food_stock_updates so a kitchen can say how many portions of a dish are left after this order, or flag it as the last one, which takes the dish off the menu for the rest of the day.',
+      'Optionally accepts food_stock_updates so a kitchen can say how many portions of a dish are left after this order, or flag it as the last one, which takes the dish off the menu for the rest of the day. Eat-in orders may send table_id (one of the location tables, wins) or table_label (free text).',
   })
   async confirmOrder(@Body() request: ConfirmOrderRequest) {
     return this.ordersService.confirmOrder(request);
@@ -475,22 +475,35 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Assign, change or clear the table on an eat-in order (business only)',
     description:
-      'Eat-in cooked-food orders only, while confirmed, preparing or ready_for_pickup. Free text, max 40 characters; empty clears it. The client gets a push when a table is set or changed.',
+      'Eat-in cooked-food orders only, while confirmed, preparing or ready_for_pickup. Send table_id (one of the location tables) or table_label (free text, max 40 characters); both empty clears it. The client gets a push when the table name is set or changed.',
   })
   @ApiParam({ name: 'id', description: 'Order ID' })
   @ApiBody({
     schema: {
       type: 'object',
-      properties: { table_label: { type: 'string', nullable: true, maxLength: 40 } },
+      properties: {
+        table_id: {
+          type: 'string',
+          format: 'uuid',
+          nullable: true,
+          description: 'One of the location tables; wins over table_label',
+        },
+        table_label: { type: 'string', nullable: true, maxLength: 40 },
+      },
     },
   })
   @ApiResponse({ status: 200, description: 'Table saved' })
   @ApiResponse({ status: 400, description: 'Not an eat-in order, wrong status or invalid table' })
   async assignTable(
     @Param('id') orderId: string,
-    @Body() body: { table_label?: string | null }
+    @Body() body: { table_label?: string | null; table_id?: string | null }
   ) {
-    return this.ordersService.assignOrderTable(orderId, body?.table_label ?? null);
+    return this.ordersService.assignOrderTable(
+      orderId,
+      body?.table_label ?? null,
+      undefined,
+      body?.table_id ?? null
+    );
   }
 
   @Post('complete_preparation')

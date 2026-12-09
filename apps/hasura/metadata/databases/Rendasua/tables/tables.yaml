@@ -30,6 +30,7 @@
 - "!include public_business_item_favorites.yaml"
 - "!include public_business_lifecycle_status_history.yaml"
 - "!include public_business_location_pickup_slots.yaml"
+- "!include public_business_location_tables.yaml"
 - "!include public_business_location_transfer_requests.yaml"
 - "!include public_business_locations.yaml"
 - "!include public_business_merchant_agreement_acceptances.yaml"
