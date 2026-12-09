@@ -44,7 +44,7 @@ function clientHero(order: OrderLike, ctx: OrderViewModelContext): string {
         );
   }
   if (s === 'delivered') {
-    return ctx.t('orders.client.hero.delivered', 'Delivered — please confirm');
+    return ctx.t('orders.client.hero.delivered', 'Delivered');
   }
   if (s === 'complete') {
     return ctx.t('orders.client.hero.complete', 'Order complete');

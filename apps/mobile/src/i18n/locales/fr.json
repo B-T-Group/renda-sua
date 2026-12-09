@@ -710,6 +710,7 @@
         "problem": "Signaler un problème"
       },
       "confirmDone": "Merci ! Votre commande est terminée.",
+      "onTheWayTitle": "Vous avez reçu votre commande ?",
       "giftWa": "Bonjour {{name}}, {{sender}} vous a envoyé une commande via Rendasua. L’avez-vous reçue ?",
       "giftQrYes": "Reçu",
       "giftQrNo": "Problème",
@@ -817,10 +818,18 @@
       "progressTitle": "Suivi de la commande"
     },
     "client": {
-      "actionRequired": {
-        "delivered": "Action Requise : Terminer la commande pour libérer le paiement"
-      },
       "etaBy": "Estimé pour {{when}}",
+      "end": {
+        "cancelledByYou": "Vous avez annulé cette commande.",
+        "storeDeclined": "La boutique n’a pas pu accepter votre commande.",
+        "storeCancelled": "La boutique a annulé cette commande.",
+        "notAccepted": "La boutique n’a pas accepté votre commande à temps.",
+        "paymentIncomplete": "Le paiement n’a pas abouti, la commande a donc été annulée.",
+        "failed": "La livraison n’a pas pu être effectuée.",
+        "refunded": "Remboursement effectué : {{amount}}.",
+        "refundedPartial": "Une partie de votre paiement a été remboursée.",
+        "refundPending": "Votre remboursement de {{amount}} est en cours de traitement."
+      },
       "when": {
         "today": "aujourd’hui, {{time}}",
         "tomorrow": "demain, {{time}}"
@@ -832,7 +841,7 @@
         "readyPickup": "Prête pour le retrait",
         "preparingPickup": "Le magasin prépare votre commande pour le retrait",
         "waitingAgent": "En attente d’un livreur",
-        "delivered": "Livrée — veuillez confirmer",
+        "delivered": "Livrée",
         "complete": "Commande terminée"
       },
       "actions": {
@@ -1257,7 +1266,7 @@
       "awaitingClientConfirm": "Confirmez la réception ou signalez un problème.",
       "awaitingAgentConfirm": "En attente de la confirmation du client.",
       "awaitingBusinessConfirm": "En attente de la confirmation du client.",
-      "deliveredClient": "Terminez cette commande lorsque vous êtes satisfait.",
+      "deliveredClient": "Votre commande a été livrée.",
       "deliveredBusiness": "Terminez cette commande pour clôturer la livraison.",
       "deliveredAgent": "Cette livraison est enregistrée comme livrée.",
       "completeClient": "Cette commande est terminée. Vous pouvez laisser un avis.",
@@ -5563,13 +5572,13 @@
         "orderNumbers": "Commandes : {{numbers}}",
         "trackHint": "Suivez l’avancement dans Mes commandes",
         "chipPayNow": "Confirmation de paiement requise",
-        "chipPaid": "Commande confirmée et payée",
+        "chipPaid": "Paiement reçu",
         "chipDepositPaid": "Acompte payé",
         "chipCardAuthorized": "Carte autorisée",
         "cardAuthorizedTitle": "Carte autorisée",
         "cardAuthorizedBody": "Votre carte a été autorisée. Le débit n’interviendra que lorsque le livreur récupérera votre commande chez le commerce.",
         "cardAuthorizedBodyPickup": "Votre carte a été autorisée. Le débit n’interviendra que lorsque vous récupérerez votre commande en magasin.",
-        "paidTitle": "Commande confirmée et payée",
+        "paidTitle": "Et ensuite",
         "paidBody": "Votre paiement a été effectué avec succès. Aucune autre action n’est requise.",
         "chipPayAtDelivery": "Paiement à la livraison",
         "chipPayAtPickup": "Paiement au retrait",
@@ -5597,6 +5606,7 @@
           "foodReadyDelivery": "Quand elle est prête, un livreur la récupère et vous la livre.",
           "foodOnTheWay": "Vous êtes prévenu quand elle est en route. Il n’y a pas de paiement supplémentaire à la porte.",
           "storePrepares": "La boutique prépare votre commande.",
+          "waitingAccept": "En attente de l’acceptation de votre commande par la boutique.",
           "readyNotice": "Vous serez prévenu quand elle sera prête.",
           "pickupPayNow": "En magasin, appuyez sur Payer maintenant pour envoyer une demande de paiement sur votre numéro mobile.",
           "pickupDone": "Une fois approuvée, la commande est terminée et vous pouvez la récupérer.",
@@ -5623,6 +5633,9 @@
         },
         "viewOrders": "Mes commandes",
         "goToOrder": "Aller à la commande",
+        "viewOrder": "Voir la commande",
+        "viewAllOrders": "Voir toutes les commandes",
+        "yourOrders": "Vos commandes",
         "goToHome": "Aller à l’accueil",
         "returnToDashboard": "Retour au tableau de bord",
         "continueShopping": "Continuer mes achats",

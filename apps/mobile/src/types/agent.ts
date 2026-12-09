@@ -87,6 +87,8 @@ export interface Order {
   deposit_paid?: number | null;
   amount_due?: number | null;
   /** Deposit payment status (backend enum: none|pending|paid|failed|forfeited|refunded; pending_payment is current_status). #275 merged @ 3ed60fab. */
+  /** Deposit refund state: none | pending | refunded | failed. */
+  deposit_refund_status?: 'none' | 'pending' | 'refunded' | 'failed' | null;
   deposit_status?: 'none' | 'pending' | 'paid' | 'failed' | 'forfeited' | 'refunded' | null;
   /** Database transaction ID for MoMo deposit collect (FK to mobile_payment_transactions). #275 merged @ 3ed60fab. */
   deposit_mobile_payment_transaction_id?: string | null;
@@ -169,6 +171,8 @@ export interface Order {
     previous_status?: string;
     notes?: string;
     created_at: string;
+    /** 'client' | 'business' | 'agent' | 'system'. The only actor detail a buyer receives. */
+    changed_by_type?: string | null;
     changed_by_user?: { first_name?: string; last_name?: string };
   }>;
   delivery_time_window_id?: string | null;
