@@ -61,8 +61,22 @@ describe('excludeActorFromOrderStatusRecipients keepClient', () => {
     ).toEqual([{ email: 'a@x.com', type: 'client', userId: 'u-same' }]);
   });
 
-  it('keepClientWhenActor is on for ready_for_pickup only', () => {
+  it('keepClientWhenActor is on for ready_for_pickup and confirmed', () => {
     expect(keepClientWhenActor('ready_for_pickup')).toEqual({ keepClient: true });
-    expect(keepClientWhenActor('confirmed')).toEqual({ keepClient: false });
+    expect(keepClientWhenActor('confirmed')).toEqual({ keepClient: true });
+  });
+
+  it('keepClientWhenActor stays off for other statuses', () => {
+    for (const status of [
+      'pending',
+      'preparing',
+      'assigned_to_agent',
+      'picked_up',
+      'delivered',
+      'complete',
+      'cancelled',
+    ]) {
+      expect(keepClientWhenActor(status)).toEqual({ keepClient: false });
+    }
   });
 });
