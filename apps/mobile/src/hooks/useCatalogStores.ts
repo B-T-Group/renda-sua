@@ -34,6 +34,13 @@ export function useCatalogStores({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  // Switching to the Food lane turns this on: report loading from that render, so the
+  // restaurant carousel shows its loader instead of nothing until the effect starts.
+  const [wasEnabled, setWasEnabled] = useState(enabled);
+  if (enabled !== wasEnabled) {
+    setWasEnabled(enabled);
+    if (enabled) setLoading(true);
+  }
 
   const refetch = useCallback(async () => {
     if (!enabled) return;

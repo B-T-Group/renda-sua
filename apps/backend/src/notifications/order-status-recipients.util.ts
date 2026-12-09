@@ -9,11 +9,24 @@ export type OrderStatusRecipient = {
  */
 export function excludeActorFromOrderStatusRecipients(
   recipients: OrderStatusRecipient[],
-  actorUserId?: string | null
+  actorUserId?: string | null,
+  options?: { keepClient?: boolean }
 ): OrderStatusRecipient[] {
   if (actorUserId == null || String(actorUserId).trim() === '') {
     return recipients;
   }
   const id = String(actorUserId).trim();
-  return recipients.filter((r) => !r.userId || r.userId !== id);
+  return recipients.filter(
+    (r) =>
+      !r.userId ||
+      r.userId !== id ||
+      // The client still gets client milestones (ready) when they are also the
+      // business account that marked the order ready (same-account testing).
+      (options?.keepClient === true && r.type === 'client')
+  );
+}
+
+/** Statuses where the client must be told even if the client's own user acted. */
+export function keepClientWhenActor(status: string): { keepClient: boolean } {
+  return { keepClient: status === 'ready_for_pickup' };
 }

@@ -232,3 +232,104 @@ describe('useInventoryCatalog export_only clearing', () => {
     );
   });
 });
+
+describe('useInventoryCatalog lane switching (Shop <-> Food)', () => {
+  beforeEach(() => {
+    fetchPublic.mockReset();
+  });
+
+  type LaneProps = { food_only?: boolean; export_only?: boolean };
+
+  async function renderLanes(initialProps: LaneProps) {
+    return renderHook(
+      ({ food_only, export_only }: LaneProps) =>
+        useInventoryCatalog({
+          search: '',
+          sort: 'relevance',
+          countryCode: 'CM',
+          food_only,
+          export_only,
+          enabled: true,
+        }),
+      { initialProps }
+    );
+  }
+
+  function pending() {
+    let resolve: ((value: unknown) => void) | undefined;
+    const promise = new Promise<never>((r) => {
+      resolve = r as (value: unknown) => void;
+    });
+    return { promise, resolve: (value: unknown) => resolve?.(value) };
+  }
+
+  it('clears shop items and shows loading as soon as the Food lane is selected', async () => {
+    const food = pending();
+    fetchPublic
+      .mockResolvedValueOnce(
+        pageEnvelope([kettle], 40, [{ id: 'shop-store' }]) as never
+      )
+      .mockImplementationOnce(() => food.promise);
+
+    const { result, rerender } = await renderLanes({ food_only: undefined });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.items.map((i) => i.id)).toEqual(['kettle-1']);
+
+    await act(async () => {
+      rerender({ food_only: true });
+    });
+
+    expect(result.current.items).toEqual([]);
+    expect(result.current.matchedStores).toEqual([]);
+    expect(result.current.loading).toBe(true);
+    expect(result.current.total).toBe(0);
+
+    await act(async () => {
+      food.resolve(pageEnvelope([dish], 1));
+    });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.items.map((i) => i.id)).toEqual(['dish-1']);
+    expect(fetchPublic).toHaveBeenCalledTimes(2);
+  });
+
+  it('clears food items and shows loading as soon as the Shop lane is selected', async () => {
+    const shop = pending();
+    fetchPublic
+      .mockResolvedValueOnce(pageEnvelope([dish], 1) as never)
+      .mockImplementationOnce(() => shop.promise);
+
+    const { result, rerender } = await renderLanes({ food_only: true });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.items.map((i) => i.id)).toEqual(['dish-1']);
+
+    await act(async () => {
+      rerender({ food_only: undefined });
+    });
+
+    expect(result.current.items).toEqual([]);
+    expect(result.current.loading).toBe(true);
+
+    await act(async () => {
+      shop.resolve(pageEnvelope([kettle], 1));
+    });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.items.map((i) => i.id)).toEqual(['kettle-1']);
+  });
+
+  it('clears food items when switching from Food to Exports', async () => {
+    const exportsLane = pending();
+    fetchPublic
+      .mockResolvedValueOnce(pageEnvelope([dish], 1) as never)
+      .mockImplementationOnce(() => exportsLane.promise);
+
+    const { result, rerender } = await renderLanes({ food_only: true });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(async () => {
+      rerender({ food_only: undefined, export_only: true });
+    });
+
+    expect(result.current.items).toEqual([]);
+    expect(result.current.loading).toBe(true);
+  });
+});

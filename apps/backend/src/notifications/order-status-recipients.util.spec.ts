@@ -1,4 +1,7 @@
-import { excludeActorFromOrderStatusRecipients } from './order-status-recipients.util';
+import {
+  excludeActorFromOrderStatusRecipients,
+  keepClientWhenActor,
+} from './order-status-recipients.util';
 
 describe('excludeActorFromOrderStatusRecipients', () => {
   const recipients = [
@@ -39,5 +42,27 @@ describe('excludeActorFromOrderStatusRecipients', () => {
     expect(excludeActorFromOrderStatusRecipients(mixed, 'u1')).toEqual([
       { email: 'orphan@x.com', type: 'business' },
     ]);
+  });
+});
+
+describe('excludeActorFromOrderStatusRecipients keepClient', () => {
+  const same = [
+    { email: 'a@x.com', type: 'client', userId: 'u-same' },
+    { email: 'a@x.com', type: 'business', userId: 'u-same' },
+  ];
+
+  it('drops the client when the client user is the actor by default', () => {
+    expect(excludeActorFromOrderStatusRecipients(same, 'u-same')).toEqual([]);
+  });
+
+  it('keeps the client (only) when keepClient is set', () => {
+    expect(
+      excludeActorFromOrderStatusRecipients(same, 'u-same', { keepClient: true })
+    ).toEqual([{ email: 'a@x.com', type: 'client', userId: 'u-same' }]);
+  });
+
+  it('keepClientWhenActor is on for ready_for_pickup only', () => {
+    expect(keepClientWhenActor('ready_for_pickup')).toEqual({ keepClient: true });
+    expect(keepClientWhenActor('confirmed')).toEqual({ keepClient: false });
   });
 });
