@@ -5258,7 +5258,8 @@
       "pendingPickup": {
         "title": "Order received",
         "now": "The business has received your order.",
-        "next": "It will be confirmed shortly and prepared for store pickup."
+        "next": "It will be confirmed shortly and prepared for store pickup.",
+        "nextEatIn": "The restaurant will confirm it shortly and give you a table."
       },
       "confirmed": {
         "title": "Order confirmed",

@@ -89,15 +89,19 @@ function pendingStage(): ClientOrderJourney {
   });
 }
 
-function pendingPickupStage(): ClientOrderJourney {
+function pendingPickupStage(eatIn = false): ClientOrderJourney {
   return stage({
     stageId: 'pending_pickup',
     titleKey: 'client.orderJourney.pendingPickup.title',
     titleDefault: 'Order received',
     nowKey: 'client.orderJourney.pendingPickup.now',
     nowDefault: 'The business has received your order.',
-    nextKey: 'client.orderJourney.pendingPickup.next',
-    nextDefault: 'It will be confirmed shortly and prepared for store pickup.',
+    nextKey: eatIn
+      ? 'client.orderJourney.pendingPickup.nextEatIn'
+      : 'client.orderJourney.pendingPickup.next',
+    nextDefault: eatIn
+      ? 'The restaurant will confirm it shortly and give you a table.'
+      : 'It will be confirmed shortly and prepared for store pickup.',
     tone: 'info',
     illustrationId: 'received',
     agentFirstName: null,
@@ -640,7 +644,7 @@ export function getClientOrderJourney(order: Order): ClientOrderJourney {
     case 'pending_payment':
       return pendingPaymentStage();
     case 'pending':
-      return pickup ? pendingPickupStage() : pendingStage();
+      return pickup ? pendingPickupStage(eatIn) : pendingStage();
     case 'confirmed':
       return confirmedStage();
     case 'preparing':

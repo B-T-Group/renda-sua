@@ -6491,8 +6491,7 @@
       "customerGets": "Le client reçoit\u00a0: «\u00a0La table {{table}} vous est réservée.\u00a0»",
       "confirmHintTop": "Le client a choisi de manger sur place. Indiquez-lui où s’asseoir. Vous pouvez aussi l’ajouter plus tard.",
       "readyInTitle": "Prête dans",
-      "readyInHint": "Le client paie après votre confirmation. Commencez à cuisiner quand le paiement arrive.",
-      "whichTable": "Quelle table\u00a0?"
+      "readyInHint": "Le client paie après votre confirmation. Commencez à cuisiner quand le paiement arrive."
     },
     "cashReconciliationViewBanner": "Affichage des commandes en attente de rapprochement espèces. Ouvrez une commande pour encaisser le paiement mobile et déclencher les versements.",
     "cashReconciliationClearFilter": "Afficher toutes les commandes",

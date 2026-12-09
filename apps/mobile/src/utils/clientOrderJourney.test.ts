@@ -110,6 +110,12 @@ describe('getClientOrderJourney eat-in copy', () => {
     payment_status: 'paid',
   };
 
+  it('says the restaurant will give a table while the order is pending', () => {
+    expect(
+      getClientOrderJourney(order({ ...eatIn, current_status: 'pending' })).nextKey
+    ).toBe('client.orderJourney.pendingPickup.nextEatIn');
+  });
+
   it('talks about the kitchen, not collecting, while preparing', () => {
     const journey = getClientOrderJourney(order({ ...eatIn, current_status: 'preparing' }));
     expect(journey.nowKey).toBe('client.orderJourney.preparing.nowEatIn');

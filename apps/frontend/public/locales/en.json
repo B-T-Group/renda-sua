@@ -6818,8 +6818,7 @@
       "customerGets": "The customer gets: “Table {{table}} is reserved for you.”",
       "confirmHintTop": "The customer chose to eat in. Tell them where to sit. You can also add it later.",
       "readyInTitle": "Ready in",
-      "readyInHint": "The customer pays after you confirm. Start cooking when the payment arrives.",
-      "whichTable": "Which table?"
+      "readyInHint": "The customer pays after you confirm. Start cooking when the payment arrives."
     },
     "cashReconciliationViewBanner": "Showing only orders pending cash reconciliation. Open an order to collect mobile payment and settle payouts.",
     "cashReconciliationClearFilter": "Show all orders",

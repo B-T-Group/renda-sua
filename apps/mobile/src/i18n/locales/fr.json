@@ -5224,7 +5224,8 @@
       "pendingPickup": {
         "title": "Commande reçue",
         "now": "Le commerce a bien reçu votre commande.",
-        "next": "Elle sera confirmée sous peu puis préparée pour un retrait en magasin."
+        "next": "Elle sera confirmée sous peu puis préparée pour un retrait en magasin.",
+        "nextEatIn": "Le restaurant va la confirmer sous peu et vous attribuer une table."
       },
       "confirmed": {
         "title": "Commande confirmée",
