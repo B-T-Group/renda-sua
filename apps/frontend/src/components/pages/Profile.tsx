@@ -58,6 +58,7 @@ import { queueRoleIntro } from '../../utils/roleIntroStorage';
 import { useVehicleTypes } from '../../hooks/useVehicleTypes';
 
 import AccountManager, { AccountManagerRef } from '../common/AccountManager';
+import { BusinessNameCard } from '../profile/BusinessNameCard';
 import { BusinessAccountCard } from '../business/BusinessAccountCard';
 import AddressManager from '../common/AddressManager';
 import AgentReferralCodeCard from '../common/AgentReferralCodeCard';
@@ -251,6 +252,15 @@ const Profile: React.FC = () => {
     setMissingEmailOpen(false);
     await refetch();
   }, [refetch]);
+
+  const handleRenameBusiness = useCallback(
+    async (name: string) => {
+      if (!apiClient) throw new Error('Not signed in');
+      await apiClient.patch('/businesses/me/name', { name });
+      await refetch();
+    },
+    [apiClient, refetch]
+  );
 
   const handleProfileSave = async () => {
     if (!profile) return;
@@ -885,6 +895,12 @@ const Profile: React.FC = () => {
         {/* Quick links: Documents and Addresses */}
         <Grid size={{ xs: 12, md: 6 }}>
           <Stack spacing={2}>
+            {activePersona === 'business' && profile?.business?.id ? (
+              <BusinessNameCard
+                name={profile.business.name ?? ''}
+                onRename={handleRenameBusiness}
+              />
+            ) : null}
             {profile && (
               <Card variant="outlined" sx={{ p: 2 }}>
                 <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
