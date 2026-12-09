@@ -40,6 +40,7 @@ import OrderReadyReminderOverlay from '../components/orders/OrderReadyReminderOv
 import RoleIntroGate from '../components/roleIntro/RoleIntroGate';
 import SmartBatchOrders from '../components/routing/SmartBatchOrders';
 import SmartDashboard from '../components/routing/SmartDashboard';
+import RememberBrowseLane from '../components/routing/RememberBrowseLane';
 import SmartHome from '../components/routing/SmartHome';
 import SmartOrders from '../components/routing/SmartOrders';
 import { useAgentLocationTracker } from '../hooks/useAgentLocationTracker';
@@ -268,6 +269,7 @@ function App() {
           >
             <Suspense fallback={<RouteSuspenseFallback />}>
               <AgentContractLock>
+              <RememberBrowseLane />
               <Routes>
             <Route path="/" element={<SmartHome />} />
             {/* Legacy marketing page — redirect to homepage */}
