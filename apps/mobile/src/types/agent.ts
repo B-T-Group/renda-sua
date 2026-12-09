@@ -103,6 +103,7 @@ export interface Order {
   eat_in_unavailable?: boolean | null;
   /** Table the kitchen gave an eat-in order (free text). */
   table_label?: string | null;
+  table_id?: string | null;
   pay_after_merchant_confirm?: boolean | null;
   client_ready_nudge_sent_at?: string | null;
   estimated_delivery_time?: string;

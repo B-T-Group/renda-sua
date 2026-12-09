@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Button, IconButton, Modal, Portal, Text, TextInput } from 'react-native-paper';
+import { ActivityIndicator, Button, IconButton, Modal, Portal, Text, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { CommonActions } from '@react-navigation/native';
@@ -21,6 +21,11 @@ import {
   tableCore,
   tableErrorCopy,
 } from '../../utils/orderTable';
+import { locationTableErrorCopy, resolveTablePick } from '../../utils/locationTables';
+import { locationTablesCache, useLocationTables } from '../../hooks/business/useLocationTables';
+import { locationTablesService } from '../../services/locationTablesService';
+import { LocationTablePicker, type TablePick } from './tables/LocationTablePicker';
+import type { LocationTable } from '../../types/locationTables';
 
 const PRESETS = [15, 30, 45, 60] as const;
 const MIN_CUSTOM = 5;
@@ -75,6 +80,15 @@ export function CookedFoodConfirmOrderDialog({
   const [submitting, setSubmitting] = useState(false);
   const [noTable, setNoTable] = useState(false);
   const [table, setTable] = useState('');
+  const [pick, setPick] = useState<TablePick>(null);
+  const [adding, setAdding] = useState(false);
+  const takesTable = !!order && orderTakesTable(order) && !isStorePayAfterConfirmOrder(order);
+  // Loaded only when this sheet opens for an eat-in order; cached per location.
+  const { tables, loading: tablesLoading } = useLocationTables(
+    order?.business_location_id,
+    visible && takesTable
+  );
+  const hasTables = (tables?.length ?? 0) > 0;
 
   useEffect(() => {
     if (!visible) return;
@@ -84,6 +98,7 @@ export function CookedFoodConfirmOrderDialog({
     setError(null);
     setNoTable(false);
     setTable('');
+    setPick(null);
   }, [visible, order?.id]);
 
   const resolveMinutes = useCallback((): number | null => {
@@ -96,6 +111,26 @@ export function CookedFoodConfirmOrderDialog({
 
   // Flagged-location goods: no ready-in prompt; explain pay-after + auto-cancel.
   const storePayAfter = order ? isStorePayAfterConfirmOrder(order) : false;
+
+  // A picked chip sends table_id; typed text that matches a table links it too.
+  const resolvedTable = resolveTablePick(hasTables ? pick : null, table, tables ?? []);
+
+  const addToTables = async (name: string) => {
+    const locationId = order?.business_location_id;
+    if (!locationId) return;
+    setAdding(true);
+    setError(null);
+    try {
+      const created = await locationTablesService.create(locationId, { name: name.trim() });
+      locationTablesCache.update(locationId, (list) => [...list, { ...created, active_orders: [] }]);
+      setPick({ kind: 'table', table: created });
+    } catch (e: unknown) {
+      const copy = locationTableErrorCopy((e as { code?: string } | null)?.code);
+      setError(copy ? t(copy.key, copy.fallback) : t('business.tables.saveFailed', 'Could not save. Try again.'));
+    } finally {
+      setAdding(false);
+    }
+  };
 
   const handleSubmit = async (eatInUnavailable = false, skipTable = false) => {
     if (!order) return;
@@ -110,10 +145,12 @@ export function CookedFoodConfirmOrderDialog({
       );
       return;
     }
-    const tableLabel =
+    const chosen =
       !eatInUnavailable && !skipTable && order && orderTakesTable(order)
-        ? normalizeTableInput(table)
+        ? resolvedTable
         : null;
+    const tableLabel = chosen?.label ?? null;
+    const tableId = chosen?.tableId ?? null;
     setSubmitting(true);
     setError(null);
     try {
@@ -122,6 +159,7 @@ export function CookedFoodConfirmOrderDialog({
         ...(readyInMinutes != null ? { ready_in_minutes: readyInMinutes } : {}),
         ...(eatInUnavailable ? { eat_in_unavailable: true } : {}),
         ...(tableLabel ? { table_label: tableLabel } : {}),
+        ...(tableId ? { table_id: tableId } : {}),
       });
       if (eatInUnavailable) setNoTable(true);
       if (result.pay_after_merchant_confirm) {
@@ -130,7 +168,11 @@ export function CookedFoodConfirmOrderDialog({
         onDismiss();
       }
     } catch (e: unknown) {
-      const tableCopy = tableErrorCopy((e as { code?: string } | null)?.code);
+      const code = (e as { code?: string } | null)?.code;
+      if (code === 'TABLE_NOT_AT_LOCATION' && order.business_location_id) {
+        void locationTablesCache.load(order.business_location_id).catch(() => undefined);
+      }
+      const tableCopy = tableErrorCopy(code) ?? locationTableErrorCopy(code);
       setError(
         tableCopy
           ? t(tableCopy.key, tableCopy.fallback)
@@ -158,7 +200,7 @@ export function CookedFoodConfirmOrderDialog({
   const readyMinutes = resolveMinutes();
   // Eat-in: the table comes first, above the fold (Samuel, 2026-12-09).
   const tableFirst = step === 1 && !storePayAfter && orderTakesTable(order);
-  const typedTable = normalizeTableInput(table);
+  const typedTable = resolvedTable?.label ?? null;
 
   return (
     <>
@@ -218,6 +260,20 @@ export function CookedFoodConfirmOrderDialog({
                 onChange={setTable}
                 disabled={submitting}
                 typedTable={typedTable}
+                tables={hasTables ? tables : null}
+                loadingTables={tablesLoading && tables == null}
+                pick={pick}
+                onPick={setPick}
+                onAddToTables={addToTables}
+                adding={adding}
+                onSetupTables={
+                  canOpenTablesScreen() && order.business_location_id
+                    ? () => {
+                        onDismiss();
+                        openTablesScreen(order.business_location_id);
+                      }
+                    : undefined
+                }
               />
             ) : null}
             {serviceStyle && step === 1 && !tableFirst ? (
@@ -275,6 +331,7 @@ export function CookedFoodConfirmOrderDialog({
                     disabled={submitting || readyMinutes == null}
                     onPress={() => {
                       setTable('');
+                      setPick(null);
                       void handleSubmit(false, true);
                     }}
                   >
@@ -556,11 +613,26 @@ function TableFirstCard({
   onChange,
   disabled,
   typedTable,
+  tables,
+  loadingTables,
+  pick,
+  onPick,
+  onAddToTables,
+  adding,
+  onSetupTables,
 }: {
   value: string;
   onChange: (value: string) => void;
   disabled: boolean;
   typedTable: string | null;
+  /** The location's tables, or null to show the free-text field (A0). */
+  tables: LocationTable[] | null;
+  loadingTables: boolean;
+  pick: TablePick;
+  onPick: (next: TablePick) => void;
+  onAddToTables: (name: string) => Promise<void>;
+  adding: boolean;
+  onSetupTables?: () => void;
 }) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
@@ -576,7 +648,26 @@ function TableFirstCard({
         backgroundColor: colors.surface,
       }}
     >
-      <StepHeading step={1} gold title={t('orders.eatInTable.sheetTitle', 'Which table?')} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <StepHeading step={1} gold title={t('orders.eatInTable.sheetTitle', 'Which table?')} />
+        <Text variant="labelSmall" style={{ color: colors.accent.text, fontWeight: '700' }}>
+          {t('business.tables.recommended', 'Recommended')}
+        </Text>
+      </View>
+      {loadingTables ? (
+        <View style={{ paddingVertical: spacing.md, alignItems: 'center' }}>
+          <ActivityIndicator accessibilityLabel={t('business.tables.loading', 'Loading tables')} />
+        </View>
+      ) : tables ? (
+        <LocationTablePicker
+          tables={tables}
+          value={pick}
+          onChange={onPick}
+          disabled={disabled}
+          onAddToTables={onAddToTables}
+          addingToTables={adding}
+        />
+      ) : (
       <TextInput
         testID="confirm-table-input"
         mode="outlined"
@@ -589,6 +680,14 @@ function TableFirstCard({
         disabled={disabled}
         returnKeyType="done"
       />
+      )}
+      {!tables && !loadingTables && onSetupTables ? (
+        <Pressable accessibilityRole="button" onPress={onSetupTables} hitSlop={8}>
+          <Text variant="bodySmall" style={{ color: colors.primary.main, fontWeight: '700' }}>
+            {t('business.tables.setUp', 'Set up your tables')}
+          </Text>
+        </Pressable>
+      ) : null}
       <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
         {typedTable
           ? t('orders.eatInTable.customerGets', 'The customer gets: “Table {{table}} is reserved for you.”', {
@@ -713,3 +812,15 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   actions: { marginTop: 'auto' },
 });
+
+function canOpenTablesScreen(): boolean {
+  if (!rootNavigationRef.isReady()) return false;
+  const names = (rootNavigationRef.getRootState()?.routeNames ?? []) as string[];
+  return names.includes('BusinessLocationTables');
+}
+
+function openTablesScreen(locationId: string) {
+  rootNavigationRef.dispatch(
+    CommonActions.navigate({ name: 'BusinessLocationTables', params: { locationId } })
+  );
+}

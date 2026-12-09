@@ -17,6 +17,7 @@ import {
   type LocationOverview,
 } from '../../../utils/businessLocationStats';
 import { spacing } from '../../../theme/spacing';
+import { useLocationTablesEntry } from '../../../hooks/business/useLocationTablesEntry';
 
 export type LocationDetailActions = {
   onOrders: () => void;
@@ -28,6 +29,8 @@ export type LocationDetailActions = {
   onLogo: () => void;
   onListings: () => void;
   onRequests: () => void;
+  /** Location → Tables (cooked-food locations only). */
+  onTables?: () => void;
   /** Only on the one-location tab: a way to add a second location. */
   onAddAnother?: () => void;
 };
@@ -58,6 +61,7 @@ export function LocationDetailView({
   const { t, i18n } = useTranslation();
   const { colors, borderRadius, shadows, swiftRadius } = useTheme();
   const { location, account } = overview;
+  const tablesEntry = useLocationTablesEntry(actions.onTables ? location.id : null);
   const stats = overview.stats ?? emptyLocationAggregate(location.id);
   const sells = sellsItems(focus);
   const rents = rentsItems(focus);
@@ -186,6 +190,32 @@ export function LocationDetailView({
                 : t('business.locations.overview.addLogo', 'Add logo')}
             </Text>
           </Pressable>
+          {tablesEntry.show && actions.onTables ? (
+            <Pressable
+              testID="location-tables"
+              accessibilityRole="button"
+              onPress={actions.onTables}
+              hitSlop={8}
+              style={[
+                styles.link,
+                {
+                  paddingHorizontal: 10,
+                  paddingVertical: 4,
+                  borderRadius: 999,
+                  backgroundColor: colors.accent.tint,
+                },
+              ]}
+            >
+              <MaterialCommunityIcons name="table-furniture" size={18} color={colors.accent.text} />
+              <Text variant="labelLarge" style={{ color: colors.accent.text, fontWeight: '700' }}>
+                {tablesEntry.count
+                  ? t('business.tables.entryCount', 'Tables · {{count}}', { count: tablesEntry.count })
+                  : tablesEntry.count === 0
+                    ? t('business.tables.entryAdd', 'Add tables')
+                    : t('business.tables.title', 'Tables')}
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
 

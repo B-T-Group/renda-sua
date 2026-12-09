@@ -1,3 +1,4 @@
+import { isEatInOrder } from '../../utils/orderTable';
 import { useCallback, useState, type ComponentProps } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -152,6 +153,7 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
   const agentPhone = order.assigned_agent?.user?.phone_number;
   const agentEmail = order.assigned_agent?.user?.email?.trim() || null;
   const isPickup = isStorePickupOrder(order);
+  const eatIn = isEatInOrder(order);
   const isShipping = isCarrierShipping(order.fulfillment_method);
   const phaseInfo = resolveOrderPhase(orderToPhaseInput(order), 'business');
   const showStickyActions =
@@ -260,6 +262,8 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
               value: 'delivery',
               label: isShipping
                 ? t('business.orders.tabShipping', 'Shipping')
+                : eatIn
+                ? t('orders.eatIn.eatIn', 'Eat in')
                 : isPickup
                 ? t('business.orders.tabFulfillment', 'Pickup')
                 : t('business.orders.tabDelivery', 'Delivery'),
@@ -302,7 +306,9 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
 
             <SectionCard
               title={
-                isPickup
+                eatIn
+                  ? t('orders.eatIn.section', 'Eat in at')
+                  : isPickup
                   ? t('business.orders.detailPickupLocation', 'Store pickup')
                   : isShipping
                     ? t('orders.shipping.shipTo', 'Ship to')
@@ -312,7 +318,11 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
             >
               <InfoRow
                 icon="store-outline"
-                label={t('business.orders.card.pickupLocation', 'Pickup')}
+                label={
+                  eatIn
+                    ? t('business.orders.card.restaurant', 'Restaurant')
+                    : t('business.orders.card.pickupLocation', 'Pickup')
+                }
                 value={
                   [order.business_location?.name, formatAddress(order.business_location?.address)]
                     .filter(Boolean)
