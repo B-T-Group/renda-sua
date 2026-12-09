@@ -1914,6 +1914,8 @@ export class OrdersService {
         orderNumber: order.order_number,
         table: table as string,
         changed: previous !== null,
+        previousTable: previous,
+        businessName: order.business?.name ?? null,
         preferredLanguage: order.client?.user?.preferred_language,
       });
     }
@@ -11742,6 +11744,7 @@ export class OrdersService {
           }
           business {
             user_id
+            name
           }
           business_location_id
           business_location {

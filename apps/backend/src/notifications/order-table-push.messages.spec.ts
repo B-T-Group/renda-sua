@@ -1,42 +1,126 @@
 import {
-  appendTableToConfirmBody,
   buildOrderTablePushMessage,
-  tableLine,
+  inAppTableMessage,
+  tableChangedTitle,
+  tableCore,
+  tableName,
+  tableReservedTitle,
 } from './order-table-push.messages';
 
+const NBSP = '\u00A0';
+
 describe('order table push copy', () => {
-  it('formats the table line in EN and FR (non-breaking space before colon)', () => {
-    expect(tableLine('T4', 'en')).toBe('Your table: T4');
-    expect(tableLine('T4', 'fr')).toBe('Votre table\u00A0: T4');
+  it('drops a leading "Table" word and keeps other labels as typed', () => {
+    expect(tableCore('5')).toBe('5');
+    expect(tableCore('Table 5')).toBe('5');
+    expect(tableCore(' table 12 ')).toBe('12');
+    expect(tableCore('T3')).toBe('T3');
+    expect(tableCore('Terrasse 2')).toBe('Terrasse 2');
+    expect(tableCore('Table')).toBe('Table');
+    expect(tableName('5', 'en')).toBe('Table 5');
+    expect(tableName('Table 5', 'fr')).toBe('table 5');
   });
 
-  it('appends the table to the confirm body once', () => {
-    expect(
-      appendTableToConfirmBody('Order 1001 confirmed. Ready in about 30 minutes.', 'Terrasse 2', 'en')
-    ).toBe('Order 1001 confirmed. Ready in about 30 minutes. Your table: Terrasse 2.');
-    expect(appendTableToConfirmBody('Commande 1001 confirmée', 'T4', 'fr')).toBe(
-      'Commande 1001 confirmée. Votre table\u00A0: T4.'
+  it('puts the table and business in the reserved title (EN/FR)', () => {
+    expect(tableReservedTitle('5', 'Chez Mama Ngo', 'en')).toBe(
+      'Table 5 is reserved for you at Chez Mama Ngo'
+    );
+    expect(tableReservedTitle('5', 'Chez Mama Ngo', 'fr-CA')).toBe(
+      'La table 5 vous est réservée chez Chez Mama Ngo'
+    );
+    expect(tableReservedTitle('T4', null, 'en')).toBe('Table T4 is reserved for you');
+    expect(tableReservedTitle('T4', 'Unknown Business', 'fr')).toBe(
+      'La table T4 vous est réservée'
     );
   });
 
-  it('leaves the confirm body alone without a table', () => {
-    expect(appendTableToConfirmBody('Order 1001 confirmed.', null, 'en')).toBe(
-      'Order 1001 confirmed.'
+  it('builds the changed title with a non-breaking space before the FR colon', () => {
+    expect(tableChangedTitle('T3', 'Chez Mama Ngo', 'en')).toBe(
+      'Your table changed: Table T3 at Chez Mama Ngo'
     );
-    expect(appendTableToConfirmBody('Order 1001 confirmed.', '  ', 'en')).toBe(
-      'Order 1001 confirmed.'
+    expect(tableChangedTitle('T3', 'Chez Mama Ngo', 'fr')).toBe(
+      `Votre table a changé${NBSP}: table T3 chez Chez Mama Ngo`
     );
   });
 
-  it('builds assigned and changed pushes', () => {
+  it('builds the assigned-after-confirm push', () => {
     expect(
-      buildOrderTablePushMessage({ orderNumber: '1001', table: 'T4', changed: false, preferredLanguage: 'en' })
-    ).toEqual({ title: 'Your table: T4', body: 'For your order 1001.' });
-    expect(
-      buildOrderTablePushMessage({ orderNumber: '1001', table: 'T6', changed: true, preferredLanguage: 'fr-CA' })
+      buildOrderTablePushMessage({
+        orderNumber: '1001',
+        table: '5',
+        changed: false,
+        businessName: 'Chez Mama Ngo',
+        preferredLanguage: 'en',
+      })
     ).toEqual({
-      title: 'Votre table\u00A0: T6',
-      body: 'La table de votre commande 1001 a changé.',
+      title: 'Table 5 is reserved for you at Chez Mama Ngo',
+      body: 'For order 1001. Sit there when you arrive.',
     });
+    expect(
+      buildOrderTablePushMessage({
+        orderNumber: '1001',
+        table: '5',
+        changed: false,
+        businessName: 'Chez Mama Ngo',
+        preferredLanguage: 'fr',
+      })
+    ).toEqual({
+      title: 'La table 5 vous est réservée chez Chez Mama Ngo',
+      body: 'Pour la commande 1001. Installez-vous à cette table à votre arrivée.',
+    });
+  });
+
+  it('builds the changed push with the previous table', () => {
+    expect(
+      buildOrderTablePushMessage({
+        orderNumber: '1001',
+        table: 'T3',
+        previousTable: '5',
+        changed: true,
+        businessName: 'Chez Mama Ngo',
+        preferredLanguage: 'en',
+      })
+    ).toEqual({
+      title: 'Your table changed: Table T3 at Chez Mama Ngo',
+      body: 'Order 1001 is now at Table T3 instead of Table 5.',
+    });
+    expect(
+      buildOrderTablePushMessage({
+        orderNumber: '1001',
+        table: 'T3',
+        previousTable: '5',
+        changed: true,
+        businessName: 'Chez Mama Ngo',
+        preferredLanguage: 'fr',
+      })
+    ).toEqual({
+      title: `Votre table a changé${NBSP}: table T3 chez Chez Mama Ngo`,
+      body: 'La commande 1001 est maintenant à la table T3 au lieu de la table 5.',
+    });
+    expect(
+      buildOrderTablePushMessage({
+        orderNumber: '1001',
+        table: 'T3',
+        changed: true,
+        preferredLanguage: 'en',
+      }).body
+    ).toBe('Order 1001 is now at Table T3.');
+  });
+
+  it('joins title and body for the in-app feed', () => {
+    expect(inAppTableMessage('Table 5 is reserved for you', 'For order 1.')).toBe(
+      'Table 5 is reserved for you. For order 1.'
+    );
+  });
+
+  it('never uses a straight apostrophe in FR copy', () => {
+    const fr = buildOrderTablePushMessage({
+      orderNumber: '1',
+      table: '5',
+      changed: false,
+      businessName: 'X',
+      preferredLanguage: 'fr',
+    });
+    expect(`${fr.title} ${fr.body}`).not.toContain("'");
   });
 });
