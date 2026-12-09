@@ -36,7 +36,7 @@ object_relationships:
         table:
           name: order_holds
           schema: public
-  - name: table
+  - name: location_table
     using:
       foreign_key_constraint_on: table_id
   - name: tax_snapshot
