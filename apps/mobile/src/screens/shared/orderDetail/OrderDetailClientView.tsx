@@ -82,8 +82,9 @@ import {
 } from '../../../utils/assistantLauncher';
 import { OrderClientSummaryCard } from './OrderClientSummaryCard';
 import { EatInUnavailableNotice } from '../../../components/orders/EatInUnavailableNotice';
-import { OrderTableCard } from '../../../components/orders/OrderTableCard';
-import { clientTableLabel } from '../../../utils/orderTable';
+import { ClientTableCard, EatInChip } from '../../../components/orders/OrderTableCard';
+import { clientTableLabel, clientTableState, isEatInOrder } from '../../../utils/orderTable';
+import { readyAtCopy } from '../../../utils/readyAt';
 import { ClientOrderJourneyCard } from '../../../components/client/ClientOrderJourneyCard';
 import {
   buildClientOrderViewModel,
@@ -152,6 +153,7 @@ function ClientOrderHeroCard({
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
   const statusLabel = vm?.statusMessage ?? t(`common.orderStatus.${status}`, status);
+  const readyAt = readyAtCopy(order, locale);
   const heroTitle = vm?.heroTitle?.trim() ?? '';
   const journeyNorm = journeyTitle.trim().toLowerCase();
   const endNote = useMemo(() => clientOrderEndNote(order), [order]);
@@ -178,7 +180,16 @@ function ClientOrderHeroCard({
       <Text variant="titleLarge" numberOfLines={1} style={{ color: colors.primary.main }}>
         #{order.order_number}
       </Text>
-      <View style={{ marginTop: spacing.xxs, alignSelf: 'flex-start' }}>
+      <View
+        style={{
+          marginTop: spacing.xxs,
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: spacing.xs,
+        }}
+      >
+        {isEatInOrder(order) ? <EatInChip /> : null}
         <StatusPill
           compact
           label={statusLabel}
@@ -201,7 +212,19 @@ function ClientOrderHeroCard({
           {vm?.heroTitle}
         </Text>
       ) : null}
-      {vm?.etaText ? (
+      {readyAt ? (
+        <Text
+          testID="order-ready-at"
+          variant="titleSmall"
+          style={{ color: colors.text.primary, fontWeight: '700', marginTop: spacing.xs }}
+        >
+          {readyAt.kind === 'at'
+            ? t('orders.cookedFood.readyAtAbout', 'Ready at about {{time}}', { time: readyAt.time })
+            : t('orders.cookedFood.readyAfterPay', 'Ready about {{m}} min after you pay', {
+                m: readyAt.minutes,
+              })}
+        </Text>
+      ) : vm?.etaText ? (
         <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: spacing.xxs }}>
           {vm.etaText}
         </Text>
@@ -431,6 +454,9 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
 
   const status = order.current_status ?? 'unknown';
   const isPickup = isStorePickupOrder(order);
+  const eatIn = isEatInOrder(order);
+  const tableState = clientTableState(order);
+  const readyAtForCard = eatIn ? readyAtCopy(order, locale) : null;
   const slotWindow = resolveOrderTimeWindow(order);
   const slotLabel = formatOrderTimeWindowLabel(order, locale);
   const windowRows =
@@ -792,10 +818,12 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
           journeyTitle={journeyTitle}
         />
 
-        {clientTableLabel(order) ? (
-          <OrderTableCard
-            role="client"
+        {tableState ? (
+          <ClientTableCard
+            state={tableState}
             table={clientTableLabel(order)}
+            businessName={order.business?.name ?? order.business_location?.name}
+            showArrivalHint={status !== 'complete'}
             marginBottom={SECTION_GAP}
           />
         ) : null}
@@ -839,6 +867,7 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
             {progressOpen ? (
               <OrderJourneyTimeline
                 input={orderToPhaseInput(order)}
+                eatIn={eatIn}
                 agentName={order.assigned_agent?.user?.first_name}
                 showMessage={false}
               />
@@ -1032,17 +1061,21 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
         <OrderFulfillmentCard
           style={styles.section}
           title={
-            isPickup
-              ? t('orders.pickupSection', 'Store pickup')
-              : t('orders.deliveryLabel', 'Delivery')
+            eatIn
+              ? t('orders.eatIn.section', 'Eat in at')
+              : isPickup
+                ? t('orders.pickupSection', 'Store pickup')
+                : t('orders.deliveryLabel', 'Delivery')
           }
           locale={locale}
           places={[
             {
-              icon: 'storefront-outline',
-              label: isPickup
-                ? t('orders.pickupLabel', 'Pick up from')
-                : t('orders.merchantLocationLabel', 'From store'),
+              icon: eatIn ? ('silverware-fork-knife' as const) : ('storefront-outline' as const),
+              label: eatIn
+                ? t('orders.eatIn.restaurantLabel', 'Restaurant')
+                : isPickup
+                  ? t('orders.pickupLabel', 'Pick up from')
+                  : t('orders.merchantLocationLabel', 'From store'),
               name: order.business_location?.name,
               address: order.business_location?.address,
             },
@@ -1057,13 +1090,23 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
               : []),
           ]}
           windowLabel={
-            windowValue
-              ? isPickup
-                ? t('orders.clientManage.pickupTime', 'Pickup time')
-                : t('orders.clientManage.deliveryTime', 'Delivery time')
-              : null
+            eatIn
+              ? readyAtForCard?.kind === 'at'
+                ? t('orders.eatIn.readyLabel', 'Ready at')
+                : null
+              : windowValue
+                ? isPickup
+                  ? t('orders.clientManage.pickupTime', 'Pickup time')
+                  : t('orders.clientManage.deliveryTime', 'Delivery time')
+                : null
           }
-          windowValue={windowValue}
+          windowValue={
+            eatIn
+              ? readyAtForCard?.kind === 'at'
+                ? t('orders.cookedFood.aboutTime', 'About {{time}}', { time: readyAtForCard.time })
+                : ''
+              : windowValue
+          }
         />
         {isPickup && clientVm?.contacts.business ? (
           <View style={styles.section}>

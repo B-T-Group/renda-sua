@@ -29,8 +29,10 @@ import {
   ORDER_TABLE_MAX_LENGTH,
   normalizeTableInput,
   orderTakesTable,
+  tableCore,
   tableErrorCopy,
 } from '../../../utils/orderTable';
+import { brandTokens } from '../../../theme/brandTokens';
 import { EatInIllustration } from '../../orders/EatInIllustration';
 import { TakeOutIllustration } from '../../orders/TakeOutIllustration';
 import { foodServiceStyle } from '../../../utils/cookedFoodOrder';
@@ -110,7 +112,7 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
     return parsed;
   }, [customMinutes, selectedMinutes]);
 
-  const handleConfirmReady = useCallback(async (eatInUnavailable = false) => {
+  const handleConfirmReady = useCallback(async (eatInUnavailable = false, skipTable = false) => {
     setError('');
     const readyInMinutes = storePayAfter ? undefined : resolveReadyMinutes();
     if (!storePayAfter && readyInMinutes == null) {
@@ -128,7 +130,9 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
       return;
     }
     const tableLabel =
-      !eatInUnavailable && orderTakesTable(order) ? normalizeTableInput(table) : null;
+      !eatInUnavailable && !skipTable && orderTakesTable(order)
+        ? normalizeTableInput(table)
+        : null;
     setSubmitting(true);
     try {
       const payload: ConfirmOrderData = {
@@ -166,6 +170,9 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
   const isPickup = order.fulfillment_method === 'pickup';
   const serviceStyle = foodServiceStyle(order);
   const readyMinutes = resolveReadyMinutes();
+  // Eat-in: the table comes first, above the fold (Samuel, 2026-12-09).
+  const tableFirst = step === 1 && !storePayAfter && orderTakesTable(order);
+  const typedTable = normalizeTableInput(table);
   const serviceLabel =
     serviceStyle === 'eat_in'
       ? t('orders.eatIn.eatIn', 'Eat in')
@@ -186,7 +193,9 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
           {serviceLabel}
         </Typography>
         <Typography variant="h6">
-          {storePayAfter
+          {tableFirst
+            ? t('orders.eatInTable.confirmTitle', 'Confirm eat-in order')
+            : storePayAfter
             ? step === 1
               ? t('orders.payAfterConfirm.business.confirmTitle', 'Confirm this order')
               : t('orders.payAfterConfirm.business.waitPaymentTitle', 'Wait for payment before preparing')
@@ -197,7 +206,15 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
       </DialogTitle>
 
       <DialogContent>
-        {serviceStyle && step === 1 ? (
+        {tableFirst ? (
+          <TableFirstCard
+            value={table}
+            onChange={setTable}
+            disabled={busy}
+            typedTable={typedTable}
+          />
+        ) : null}
+        {serviceStyle && step === 1 && !tableFirst ? (
           <Stack alignItems="center" sx={{ mb: 1 }}>
             {serviceStyle === 'eat_in' ? <EatInIllustration /> : <TakeOutIllustration />}
           </Stack>
@@ -210,6 +227,8 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
           )
         ) : step === 1 ? (
           <ReadyTimeStep
+            compact={tableFirst}
+            payAfter={order.pay_after_merchant_confirm === true}
             lines={foodLines}
             selectedMinutes={selectedMinutes}
             customMinutes={customMinutes}
@@ -224,37 +243,20 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
         ) : (
           <WaitPaymentStep isPickup={isPickup} noTable={noTable} />
         )}
-        {step === 1 && orderTakesTable(order) ? (
-          <Box sx={{ mt: 2 }}>
-            <TextField
-              fullWidth
-              label={t('orders.eatInTable.optionalLabel', 'Table (optional)')}
-              placeholder={t('orders.eatInTable.placeholder', 'e.g. 4 or Terrace')}
-              value={table}
-              onChange={(e) => setTable(e.target.value)}
-              disabled={busy}
-              inputProps={{
-                maxLength: ORDER_TABLE_MAX_LENGTH,
-                'data-testid': 'confirm-table-input',
-              }}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <TableRestaurant color="action" />
-                  </InputAdornment>
-                ),
-              }}
-              helperText={t(
-                'orders.eatInTable.confirmHint',
-                'The customer chose to eat in. They get the table in their notification. You can also add it later.'
-              )}
-            />
-          </Box>
-        ) : null}
       </DialogContent>
 
       <DialogActions sx={{ p: 2, flexDirection: 'column', alignItems: 'stretch' }}>
-        {step === 1 ? (
+        {tableFirst ? (
+          <TableFirstActions
+            busy={busy}
+            readyMinutes={readyMinutes}
+            typedTable={typedTable}
+            onClose={onClose}
+            onConfirm={() => void handleConfirmReady(false)}
+            onConfirmWithout={() => void handleConfirmReady(false, true)}
+            onNoTable={() => void handleConfirmReady(true)}
+          />
+        ) : step === 1 ? (
           <ConfirmActions
             busy={busy}
             readyMinutes={storePayAfter ? 0 : readyMinutes}
@@ -277,6 +279,8 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
 };
 
 function ReadyTimeStep({
+  compact = false,
+  payAfter = false,
   lines,
   selectedMinutes,
   customMinutes,
@@ -288,6 +292,9 @@ function ReadyTimeStep({
   onCustomChange,
   onStockChange,
 }: {
+  /** Eat-in with the table card above: no clock or long hint, a "Ready in" heading. */
+  compact?: boolean;
+  payAfter?: boolean;
   lines: FoodOrderLine[];
   selectedMinutes: number | 'custom';
   customMinutes: string;
@@ -301,16 +308,35 @@ function ReadyTimeStep({
 }) {
   const { t } = useTranslation();
   return (
-    <Stack spacing={2}>
-      <CookedFoodReadyClockIllustration />
-      <DishSummary lines={lines} />
-      <Typography variant="body2" color="text.secondary" textAlign="center">
-        {t(
-          'orders.cookedFood.readyHint',
-          'Tell the client how long you need. They pay after you confirm. Start cooking only after that payment arrives.'
-        )}
-      </Typography>
-      <ReadyMinuteGrid selected={selectedMinutes} disabled={busy} onSelect={onSelect} />
+    <Stack spacing={2} sx={compact ? { mt: 2 } : undefined}>
+      {compact ? (
+        <StepHeading step={2} title={t('orders.eatInTable.readyInTitle', 'Ready in')} />
+      ) : (
+        <>
+          <CookedFoodReadyClockIllustration />
+          <DishSummary lines={lines} />
+          <Typography variant="body2" color="text.secondary" textAlign="center">
+            {t(
+              'orders.cookedFood.readyHint',
+              'Tell the client how long you need. They pay after you confirm. Start cooking only after that payment arrives.'
+            )}
+          </Typography>
+        </>
+      )}
+      <ReadyMinuteGrid
+        compact={compact}
+        selected={selectedMinutes}
+        disabled={busy}
+        onSelect={onSelect}
+      />
+      {compact && payAfter ? (
+        <Typography variant="body2" color="text.secondary">
+          {t(
+            'orders.eatInTable.readyInHint',
+            'The customer pays after you confirm. Start cooking when the payment arrives.'
+          )}
+        </Typography>
+      ) : null}
       {selectedMinutes === 'custom' ? (
         <TextField
           type="number"
@@ -326,7 +352,7 @@ function ReadyTimeStep({
           fullWidth
         />
       ) : null}
-      {readyMinutes != null ? (
+      {readyMinutes != null && !compact ? (
         <Typography variant="subtitle1" textAlign="center" fontWeight={700}>
           {t('orders.cookedFood.readyIn', 'Ready in {{m}} minutes', { m: readyMinutes })}
         </Typography>
@@ -356,10 +382,12 @@ function DishSummary({ lines }: { lines: FoodOrderLine[] }) {
 }
 
 function ReadyMinuteGrid({
+  compact = false,
   selected,
   disabled,
   onSelect,
 }: {
+  compact?: boolean;
   selected: number | 'custom';
   disabled: boolean;
   onSelect: (value: number | 'custom') => void;
@@ -367,7 +395,7 @@ function ReadyMinuteGrid({
   const { t } = useTranslation();
   const options: Array<number | 'custom'> = [...PRESET_MINUTES, 'custom'];
   return (
-    <Box display="grid" gridTemplateColumns="1fr 1fr" gap={1}>
+    <Box display="grid" gridTemplateColumns={compact ? 'repeat(5, 1fr)' : '1fr 1fr'} gap={1}>
       {options.map((option) => (
         <MinuteTile
           key={String(option)}
@@ -375,8 +403,12 @@ function ReadyMinuteGrid({
           disabled={disabled}
           label={
             option === 'custom'
-              ? t('orders.cookedFood.customChip', 'Custom')
-              : t('orders.cookedFood.minutesChip', '{{m}} min', { m: option })
+              ? compact
+                ? t('orders.cookedFood.otherChip', 'Other')
+                : t('orders.cookedFood.customChip', 'Custom')
+              : compact
+                ? String(option)
+                : t('orders.cookedFood.minutesChip', '{{m}} min', { m: option })
           }
           onPress={() => onSelect(option)}
         />
@@ -510,6 +542,153 @@ function StoreWaitPaymentStep({ isPickup }: { isPickup: boolean }) {
               'When it is ready, a courier picks it up for delivery.'
             )}
       </Alert>
+    </Stack>
+  );
+}
+
+function StepHeading({ step, title, gold = false }: { step: number; title: string; gold?: boolean }) {
+  return (
+    <Stack direction="row" spacing={1} alignItems="center">
+      <Box
+        sx={{
+          width: 24,
+          height: 24,
+          borderRadius: '50%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          bgcolor: gold ? brandTokens.accent.main : 'action.selected',
+          color: gold ? brandTokens.accent.contrastText : 'primary.main',
+          fontWeight: 800,
+          fontSize: 13,
+        }}
+      >
+        {step}
+      </Box>
+      <Typography variant="subtitle1" fontWeight={700}>
+        {title}
+      </Typography>
+    </Stack>
+  );
+}
+
+/** Eat-in confirm, step 1: which table. Required-looking, skippable below. */
+function TableFirstCard({
+  value,
+  onChange,
+  disabled,
+  typedTable,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+  typedTable: string | null;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Box
+      data-testid="confirm-table-card"
+      sx={{ p: 2, borderRadius: 2, border: `1.5px solid ${brandTokens.accent.main}`, mt: 0.5 }}
+    >
+      <StepHeading step={1} gold title={t('orders.eatInTable.sheetTitle', 'Which table?')} />
+      <TextField
+        autoFocus
+        fullWidth
+        sx={{ mt: 1.5 }}
+        label={t('orders.eatInTable.inputLabel', 'Table')}
+        placeholder={t('orders.eatInTable.placeholder', 'e.g. 4 or Terrace')}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={disabled}
+        inputProps={{
+          maxLength: ORDER_TABLE_MAX_LENGTH,
+          'data-testid': 'confirm-table-input',
+        }}
+        InputProps={{
+          startAdornment: (
+            <InputAdornment position="start">
+              <TableRestaurant color="action" />
+            </InputAdornment>
+          ),
+        }}
+        helperText={
+          typedTable
+            ? t(
+                'orders.eatInTable.customerGets',
+                'The customer gets: “Table {{table}} is reserved for you.”',
+                { table: tableCore(typedTable) }
+              )
+            : t(
+                'orders.eatInTable.confirmHintTop',
+                'The customer chose to eat in. Tell them where to sit. You can also add it later.'
+              )
+        }
+      />
+    </Box>
+  );
+}
+
+function TableFirstActions({
+  busy,
+  readyMinutes,
+  typedTable,
+  onClose,
+  onConfirm,
+  onConfirmWithout,
+  onNoTable,
+}: {
+  busy: boolean;
+  readyMinutes: number | null;
+  typedTable: string | null;
+  onClose: () => void;
+  onConfirm: () => void;
+  onConfirmWithout: () => void;
+  onNoTable: () => void;
+}) {
+  const { t } = useTranslation();
+  const label =
+    readyMinutes == null
+      ? t('orders.cookedFood.confirmReady', 'Confirm ready time')
+      : typedTable
+        ? t('orders.eatInTable.confirmWithTable', 'Confirm · Table {{table}} · {{m}} min', {
+            table: tableCore(typedTable),
+            m: readyMinutes,
+          })
+        : t('orders.eatInTable.confirmPickTable', 'Add a table to confirm');
+  return (
+    <Stack spacing={1} width="100%">
+      <Button
+        data-testid="confirm-with-table"
+        variant="contained"
+        size="large"
+        onClick={onConfirm}
+        disabled={busy || readyMinutes == null || !typedTable}
+        startIcon={<CheckCircle />}
+      >
+        {busy ? t('orders.confirmModal.confirming', 'Confirming...') : label}
+      </Button>
+      <Box display="flex" justifyContent="space-between" flexWrap="wrap" gap={1}>
+        <Button onClick={onClose} disabled={busy}>
+          {t('common.back', 'Back')}
+        </Button>
+        <Box display="flex" gap={1}>
+          <Button
+            data-testid="confirm-without-table"
+            onClick={onConfirmWithout}
+            disabled={busy || readyMinutes == null}
+          >
+            {t('orders.eatInTable.confirmWithout', 'Confirm without a table')}
+          </Button>
+          <Button
+            data-testid="confirm-no-table-free"
+            color="inherit"
+            onClick={onNoTable}
+            disabled={busy || readyMinutes == null}
+          >
+            {t('orders.eatIn.noTable', 'No table free')}
+          </Button>
+        </Box>
+      </Box>
     </Stack>
   );
 }

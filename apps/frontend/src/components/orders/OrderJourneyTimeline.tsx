@@ -27,10 +27,13 @@ export function OrderJourneyTimeline({
   const phase = resolveOrderPhase(input, 'client').phase;
   const active = clientJourneyActiveIndex(phase, steps.length);
   const copy = clientJourneyMessage(phase, pickup);
+  const eatIn = pickup && input.eatIn === true;
   const message =
     phase === 'in_delivery' && !pickup
       ? t('client.journey.onTheWay', 'Your order is on the way.')
-      : t(copy.key, copy.fallback);
+      : eatIn && phase === 'ready'
+        ? t('client.journey.messageReadyEatIn', 'Your food is ready.')
+        : t(copy.key, copy.fallback);
   return (
     <Box sx={{ mb: stepsOnly ? 0 : 2 }}>
       {stepsOnly ? null : (
@@ -44,7 +47,9 @@ export function OrderJourneyTimeline({
           <Box key={step} sx={{ flex: 1, textAlign: 'center' }}>
             <Box sx={{ width: 8, height: 8, borderRadius: '50%', mx: 'auto', bgcolor: index <= active ? 'primary.main' : 'divider' }} />
             <Typography variant="caption">
-              {t(`client.journey.${step}`, clientJourneyStepFallback(step))}
+              {eatIn && step === 'picked_up'
+                ? t('client.journey.served', 'Served')
+                : t(`client.journey.${step}`, clientJourneyStepFallback(step))}
             </Typography>
           </Box>
         ))}

@@ -87,7 +87,7 @@ const ClientOrderAlerts: React.FC<ClientOrderAlertsProps> = ({ order }) => {
               severity: 'success' as const,
               message: t(
                 'client.orders.storeReadyCompletePaid',
-                'When you arrive, tap Complete order so the merchant gets paid, then collect your order.'
+                'When you arrive, collect your order, then tap Complete order once you have it.'
               ),
             });
           } else {

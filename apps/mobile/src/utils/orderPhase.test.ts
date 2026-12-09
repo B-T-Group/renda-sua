@@ -7,6 +7,7 @@ import {
   orderProgressSteps,
   orderToPhaseInput,
   resolveOrderPhase,
+  type OrderPhaseSource,
 } from './orderPhase';
 
 describe('clientJourneySteps', () => {
@@ -309,5 +310,68 @@ describe('resolveOrderPhase pickup ready', () => {
       order_items: [{ is_cooked_food: true } as never],
     });
     expect(input.isCookedFoodPickup).toBe(false);
+  });
+});
+
+describe('eat-in next steps', () => {
+  const src = (o: Record<string, unknown>) => o as OrderPhaseSource;
+  const base = {
+    fulfillment_method: 'pickup',
+    is_cooked_food_pickup: true,
+    eat_in: true,
+    payment_timing: 'pay_now',
+    payment_status: 'paid',
+  };
+
+  it('tells the business to mark it ready when it is ready to serve', () => {
+    const input = orderToPhaseInput(src({ ...base, current_status: 'preparing' }));
+    expect(resolveOrderPhase(input, 'business').nextStepKey).toBe(
+      'orders.nextStep.prepareEatInBusiness'
+    );
+  });
+
+  it('uses eat-in wording for the client when the food is ready', () => {
+    const input = orderToPhaseInput(src({ ...base, current_status: 'ready_for_pickup' }));
+    expect(resolveOrderPhase(input, 'client').nextStepKey).toBe(
+      'orders.nextStep.readyEatInCompleteClient'
+    );
+  });
+
+  it('asks an unpaid pay-at-the-restaurant eat-in client to pay', () => {
+    const input = orderToPhaseInput(
+      src({
+        ...base,
+        payment_timing: 'pay_at_pickup',
+        payment_status: 'pending',
+        current_status: 'ready_for_pickup',
+      })
+    );
+    expect(resolveOrderPhase(input, 'client').nextStepKey).toBe(
+      'orders.nextStep.readyEatInPayClient'
+    );
+  });
+
+  it('falls back to take-out wording when the kitchen had no table', () => {
+    const input = orderToPhaseInput(
+      src({ ...base, eat_in_unavailable: true, current_status: 'ready_for_pickup' })
+    );
+    expect(resolveOrderPhase(input, 'client').nextStepKey).toBe(
+      'orders.nextStep.readyPickupCompleteClient'
+    );
+  });
+});
+
+describe('friendlyStatus eat-in', () => {
+  const ctx = { t: (_k: string, d?: unknown) => String(d ?? _k) } as never;
+  it('says Ready to serve for a ready eat-in order', async () => {
+    const { friendlyStatus } = await import('../orders/model/helpers');
+    const o = {
+      current_status: 'ready_for_pickup',
+      fulfillment_method: 'pickup',
+      is_cooked_food_pickup: true,
+      eat_in: true,
+    } as never;
+    expect(friendlyStatus(o, 'client', ctx)).toBe('Ready to serve');
+    expect(friendlyStatus(o, 'business', ctx)).toBe('Ready to serve');
   });
 });

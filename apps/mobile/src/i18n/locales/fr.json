@@ -573,9 +573,13 @@
     "eatIn": {
       "eatIn": "Sur place",
       "takeOut": "À emporter",
-      "noTable": "Pas de table",
+      "noTable": "Aucune table libre",
       "noTableKitchen": "Il n’y a pas de table. Le client a été prévenu. S’il approuve le paiement, préparez la commande à emporter.",
-      "noTableClient": "Il n’y a pas de table. Approuvez la demande de paiement pour emporter, ou annulez la commande."
+      "noTableClient": "Il n’y a pas de table. Approuvez la demande de paiement pour emporter, ou annulez la commande.",
+      "chipWithTable": "Sur place · Table {{table}}",
+      "section": "Sur place chez",
+      "restaurantLabel": "Restaurant",
+      "readyLabel": "Prête vers"
     },
     "eatInTable": {
       "title": "Table",
@@ -601,7 +605,23 @@
         "notEatIn": "Le client n’a pas choisi de manger sur place.",
         "noTable": "Vous avez indiqué qu’il n’y a pas de table pour cette commande.",
         "closed": "Cette commande est terminée. La table ne peut plus changer."
-      }
+      },
+      "tableName": "Table {{table}}",
+      "arrivalHint": "À votre arrivée chez {{business}}, installez-vous à la table {{table}}. Montrez cet écran si on vous le demande.",
+      "arrivalHintNoName": "À votre arrivée, installez-vous à la table {{table}}. Montrez cet écran si on vous le demande.",
+      "notAssigned": "Pas encore attribuée",
+      "assignedOnConfirm": "Votre table sera attribuée quand le restaurant confirmera.",
+      "atArrival": "Le restaurant vous indiquera une table à votre arrivée.",
+      "serveHint": "Servez-la à la table {{table}}, puis marquez-la prête.",
+      "addHint": "Ajoutez la table pour que le client sache où s’asseoir.",
+      "confirmTitle": "Confirmer la commande sur place",
+      "confirmWithTable": "Confirmer · Table {{table}} · {{m}} min",
+      "confirmPickTable": "Ajoutez une table pour confirmer",
+      "confirmWithout": "Confirmer sans table",
+      "customerGets": "Le client reçoit\u00a0: «\u00a0La table {{table}} vous est réservée.\u00a0»",
+      "confirmHintTop": "Le client a choisi de manger sur place. Indiquez-lui où s’asseoir. Vous pouvez aussi l’ajouter plus tard.",
+      "readyInTitle": "Prête dans",
+      "readyInHint": "Le client paie après votre confirmation. Commencez à cuisiner quand le paiement arrive."
     },
     "item": "article",
     "items": "articles",
@@ -842,7 +862,10 @@
         "preparingPickup": "Le magasin prépare votre commande pour le retrait",
         "waitingAgent": "En attente d’un livreur",
         "delivered": "Livrée",
-        "complete": "Commande terminée"
+        "complete": "Commande terminée",
+        "preparingEatIn": "La cuisine prépare votre commande",
+        "readyEatIn": "Votre repas est prêt",
+        "payToStartEatIn": "Approuvez le paiement pour que la cuisine commence"
       },
       "actions": {
         "track": "Suivre la livraison",
@@ -860,7 +883,8 @@
         "picked_up": "Récupérée par le livreur",
         "in_transit": "En route",
         "delivered": "Livrée",
-        "complete": "Terminée"
+        "complete": "Terminée",
+        "ready_for_pickup_eat_in": "Prête à servir"
       }
     },
     "business": {
@@ -1206,7 +1230,11 @@
       "confirmReady": "Confirmer le délai",
       "waitPaymentBody": "Nous avons envoyé une demande de paiement mobile money au client. Attendez la notification de paiement avant de commencer à cuisiner.",
       "returnDashboard": "Retour au tableau de bord",
-      "viewOrdersToCook": "Voir les commandes à préparer"
+      "viewOrdersToCook": "Voir les commandes à préparer",
+      "readyAtAbout": "Prête vers {{time}}",
+      "readyAfterPay": "Prête environ {{m}} min après votre paiement",
+      "aboutTime": "Vers {{time}}",
+      "otherChip": "Autre"
     },
     "phases": {
       "pay": "Paiement requis",
@@ -1277,12 +1305,15 @@
       "prepareShippingBusiness": "Marquez comme expédiée lorsque le colis est chez le transporteur.",
       "shippingClient": "Votre commande est en route. Confirmez à la réception.",
       "shippingBusiness": "En attente que le client confirme la réception du colis.",
-      "readyPickupCompleteClient": "La commande est prête. Appuyez sur Terminer la commande à la collecte pour payer le commerçant.",
-      "readyPickupCompleteOrderClient": "Votre commande est prête. Appuyez sur Terminer la commande à la collecte pour payer le commerçant.",
+      "readyPickupCompleteClient": "Votre repas est prêt. Appuyez sur Terminer la commande une fois votre repas récupéré.",
+      "readyPickupCompleteOrderClient": "Votre commande est prête. Appuyez sur Terminer la commande une fois que vous l’avez récupérée.",
       "readyPickupAskClientCompleteBusiness": "Demandez au client d’appuyer sur Terminer la commande dans l’app pour que vous soyez payé (et la commission).",
       "payAfterWaitPaymentBusiness": "En attente du paiement du client (les commandes impayées sont annulées automatiquement après 45 minutes). Ne préparez pas la commande avant la réussite du paiement.",
       "payAfterWaitPaymentClient": "Approuvez la demande de paiement sur votre téléphone dans les 45 minutes pour que le magasin puisse préparer votre commande.",
-      "payAfterPaidMarkReadyBusiness": "Payée — marquez la commande prête une fois préparée."
+      "payAfterPaidMarkReadyBusiness": "Payée — marquez la commande prête une fois préparée.",
+      "prepareEatInBusiness": "Marquez la commande prête quand le repas est prêt à servir.",
+      "readyEatInCompleteClient": "Votre repas est prêt. Appuyez sur Terminer la commande une fois votre repas servi.",
+      "readyEatInPayClient": "Votre repas est prêt. Appuyez sur Payer maintenant, puis approuvez la demande Mobile Money."
     },
     "busy": {
       "banner": "Le commerçant a une demande plus élevée que d’habitude. Préparation estimée : {{minutes}} minutes.",
@@ -1967,7 +1998,7 @@
         "similarRange": "Similaire dans votre boutique : {{low}} – {{high}}",
         "usePrice": "Utiliser {{price}}",
         "category": "Catégorie",
-      "categoryEmpty": "Choisissez une catégorie",
+        "categoryEmpty": "Choisissez une catégorie",
         "categoryAlternate": "Essayez : {{name}}",
         "stock": "Stock",
         "stockValue": "{{count}} en stock",
@@ -2865,7 +2896,6 @@
         "productStepAiHint": "Choisissez le produit pour votre pub IA. Il faut au moins une photo.",
         "productStepUploadHint": "Choisissez le produit concerné par cette vidéo.",
         "emptyCatalog": "Aucun produit pour l’instant. Ajoutez d’abord un produit avec des photos.",
-        "addProduct": "Ajouter un produit",
         "settingsTitle": "Style et modèle",
         "settingsSubtitle": "Choisissez un style, une direction optionnelle et la qualité—puis générez.",
         "promptRequired": "Direction (obligatoire)",
@@ -3726,7 +3756,8 @@
         "asapDelivery": "Le client veut cette livraison dès que possible.",
         "asapPickup": "Le client viendra chercher la commande dès qu’elle sera prête.",
         "deliveryTitle": "Créneau de livraison choisi par le client",
-        "pickupTitle": "Créneau de retrait choisi par le client"
+        "pickupTitle": "Créneau de retrait choisi par le client",
+        "asapEatIn": "Le client mange sur place. Préparez la commande dès que possible."
       },
       "detailOrderNotes": "Notes de commande",
       "detailMessagesTitle": "Messages de commande",
@@ -5204,7 +5235,8 @@
       "pendingPickup": {
         "title": "Commande reçue",
         "now": "Le commerce a bien reçu votre commande.",
-        "next": "Elle sera confirmée sous peu puis préparée pour un retrait en magasin."
+        "next": "Elle sera confirmée sous peu puis préparée pour un retrait en magasin.",
+        "nextEatIn": "Le restaurant va la confirmer sous peu et vous attribuer une table."
       },
       "confirmed": {
         "title": "Commande confirmée",
@@ -5215,7 +5247,9 @@
         "title": "En préparation",
         "now": "Votre commande est en cours de préparation.",
         "nextDelivery": "Quand elle sera prête, elle sera proposée aux livreurs.",
-        "nextPickup": "Quand elle sera prête, vous pourrez la récupérer en magasin."
+        "nextPickup": "Quand elle sera prête, vous pourrez la récupérer en magasin.",
+        "nowEatIn": "La cuisine prépare votre commande.",
+        "nextEatIn": "Nous vous préviendrons quand elle sera prête à servir."
       },
       "readyWaiting": {
         "title": "Prête pour la livraison",
@@ -5228,7 +5262,7 @@
         "next": "Rendez-vous au commerce et appuyez sur Terminer la commande lorsque vous la récupérez.",
         "nextPin": "Rendez-vous au commerce et appuyez sur Terminer la commande lorsque vous la récupérez.",
         "nextPayAtPickup": "À votre arrivée, appuyez sur Terminer la commande et approuvez la demande de paiement mobile sur votre téléphone. Le magasin verra le paiement, puis vous pourrez récupérer votre commande.",
-        "nextCompletePaid": "À votre arrivée, appuyez sur Terminer la commande pour que le commerçant soit payé, puis récupérez votre commande."
+        "nextCompletePaid": "À votre arrivée, récupérez votre commande, puis appuyez sur Terminer la commande une fois qu’elle est entre vos mains."
       },
       "shippingPending": {
         "title": "Commande reçue",
@@ -5314,6 +5348,13 @@
         "title": "Mise à jour",
         "now": "Nous mettons à jour le statut de votre commande.",
         "next": "Revenez sous peu pour la prochaine étape."
+      },
+      "readyEatIn": {
+        "title": "Votre repas est prêt",
+        "now": "Votre repas est prêt. Il vous sera servi à la table {{table}}.",
+        "next": "Appuyez sur Terminer la commande une fois votre repas servi.",
+        "nextPayAtPickup": "Appuyez sur Payer maintenant, puis approuvez la demande Mobile Money.",
+        "nowNoTable": "Votre repas est prêt. Il vous sera servi à votre table."
       }
     },
     "firstOrder": {
@@ -5366,7 +5407,7 @@
           "title": "Prête en magasin",
           "whatHappens": "Rendez-vous au magasin et partagez votre code PIN de retrait à l’arrivée.",
           "whatHappensPayAtPickup": "À votre arrivée, appuyez sur Payer et approuvez la demande de paiement mobile sur votre téléphone. Le magasin verra le paiement, puis vous pourrez récupérer votre commande.",
-          "whatHappensCompletePaid": "À votre arrivée, appuyez sur Terminer la commande pour que le commerçant soit payé, puis récupérez votre commande."
+          "whatHappensCompletePaid": "À votre arrivée, récupérez votre commande, puis appuyez sur Terminer la commande une fois qu’elle est entre vos mains."
         },
         "pickedUp": {
           "title": "Récupérée",
@@ -5686,7 +5727,9 @@
       "messagePreparing": "Votre commande est en préparation.",
       "messageReadyPickup": "Prête pour le retrait.",
       "messageDelivered": "Votre commande a été livrée.",
-      "messagePickedUp": "Votre commande a été récupérée."
+      "messagePickedUp": "Votre commande a été récupérée.",
+      "served": "Servie",
+      "messageReadyEatIn": "Votre repas est prêt."
     },
     "card": {
       "onlyLeft": "Plus que {{count}}",
@@ -9874,7 +9917,6 @@
       "playStore": "Google Play",
       "openUrl": "Ouvrir {{label}} \u2014 {{url}}"
     }
-
   },
   "diaspora": {
     "someoneElseReceiving": "Quelqu’un d’autre recevra cette commande",

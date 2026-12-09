@@ -164,7 +164,7 @@ const READY_PICKUP_COMPLETE_PAID: StepTemplate = {
   ...READY_PICKUP,
   whatHappensKey: 'client.firstOrder.steps.readyForPickup.whatHappensCompletePaid',
   whatHappensDefault:
-    'When you arrive, tap Complete order so the merchant gets paid, then collect your order.',
+    'When you arrive, collect your order, then tap Complete order once you have it.',
 };
 
 const PICKED_UP: StepTemplate = {

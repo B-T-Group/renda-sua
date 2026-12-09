@@ -564,9 +564,13 @@
     "eatIn": {
       "eatIn": "Eat in",
       "takeOut": "Take out",
-      "noTable": "No table",
+      "noTable": "No table free",
       "noTableKitchen": "There is no table. The customer was told. If they approve the payment, prepare this as take out.",
-      "noTableClient": "There is no table. Approve the payment request to take this order out, or cancel it."
+      "noTableClient": "There is no table. Approve the payment request to take this order out, or cancel it.",
+      "chipWithTable": "Eat in · Table {{table}}",
+      "section": "Eat in at",
+      "restaurantLabel": "Restaurant",
+      "readyLabel": "Ready at"
     },
     "eatInTable": {
       "title": "Table",
@@ -592,7 +596,23 @@
         "notEatIn": "The customer did not choose to eat in.",
         "noTable": "You said there is no table for this order.",
         "closed": "This order is closed. The table can no longer change."
-      }
+      },
+      "tableName": "Table {{table}}",
+      "arrivalHint": "When you arrive at {{business}}, sit at Table {{table}}. Show this screen if anyone asks.",
+      "arrivalHintNoName": "When you arrive, sit at Table {{table}}. Show this screen if anyone asks.",
+      "notAssigned": "Not assigned yet",
+      "assignedOnConfirm": "Your table will be assigned when the restaurant confirms.",
+      "atArrival": "The restaurant will show you a table when you arrive.",
+      "serveHint": "Serve it at Table {{table}}, then mark it ready.",
+      "addHint": "Add the table so the customer knows where to sit.",
+      "confirmTitle": "Confirm eat-in order",
+      "confirmWithTable": "Confirm · Table {{table}} · {{m}} min",
+      "confirmPickTable": "Add a table to confirm",
+      "confirmWithout": "Confirm without a table",
+      "customerGets": "The customer gets: “Table {{table}} is reserved for you.”",
+      "confirmHintTop": "The customer chose to eat in. Tell them where to sit. You can also add it later.",
+      "readyInTitle": "Ready in",
+      "readyInHint": "The customer pays after you confirm. Start cooking when the payment arrives."
     },
     "item": "item",
     "items": "items",
@@ -889,7 +909,10 @@
         "preparingPickup": "The store is preparing your order for pickup",
         "waitingAgent": "Waiting for a delivery agent",
         "delivered": "Delivered",
-        "complete": "Order complete"
+        "complete": "Order complete",
+        "preparingEatIn": "The kitchen is cooking your order",
+        "readyEatIn": "Your food is ready",
+        "payToStartEatIn": "Approve the payment so the kitchen can start"
       },
       "actions": {
         "track": "Track delivery",
@@ -907,7 +930,8 @@
         "picked_up": "Picked up by agent",
         "in_transit": "On the way",
         "delivered": "Delivered",
-        "complete": "Complete"
+        "complete": "Complete",
+        "ready_for_pickup_eat_in": "Ready to serve"
       }
     },
     "business": {
@@ -1197,7 +1221,11 @@
       "confirmReady": "Confirm ready time",
       "waitPaymentBody": "We sent the client a mobile money payment request. Wait until you receive a payment notification before you start cooking.",
       "returnDashboard": "Return to dashboard",
-      "viewOrdersToCook": "View orders to cook"
+      "viewOrdersToCook": "View orders to cook",
+      "readyAtAbout": "Ready at about {{time}}",
+      "readyAfterPay": "Ready about {{m}} min after you pay",
+      "aboutTime": "About {{time}}",
+      "otherChip": "Other"
     },
     "phases": {
       "pay": "Payment needed",
@@ -1268,12 +1296,15 @@
       "prepareShippingBusiness": "Mark as shipped when the package is with the carrier.",
       "shippingClient": "Your order is on the way. Confirm when you receive it.",
       "shippingBusiness": "Waiting for the customer to confirm they received the shipment.",
-      "readyPickupCompleteClient": "Food is ready. Tap Complete order when you collect it so the merchant gets paid.",
-      "readyPickupCompleteOrderClient": "Your order is ready. Tap Complete order when you collect it so the merchant gets paid.",
+      "readyPickupCompleteClient": "Your food is ready. Tap Complete order once you have your food.",
+      "readyPickupCompleteOrderClient": "Your order is ready. Tap Complete order once you have it.",
       "readyPickupAskClientCompleteBusiness": "Ask the client to tap Complete order in the app so you and commission are paid.",
       "payAfterWaitPaymentBusiness": "Waiting for the client to pay (unpaid orders are cancelled automatically after 45 minutes). Do not prepare the order until payment succeeds.",
       "payAfterWaitPaymentClient": "Approve the payment request on your phone within 45 minutes so the store can prepare your order.",
-      "payAfterPaidMarkReadyBusiness": "Paid — mark ready when prepared."
+      "payAfterPaidMarkReadyBusiness": "Paid — mark ready when prepared.",
+      "prepareEatInBusiness": "Mark the order ready when the food is ready to serve.",
+      "readyEatInCompleteClient": "Your food is ready. Tap Complete order once you’ve been served.",
+      "readyEatInPayClient": "Your food is ready. Tap Pay now, then approve the Mobile Money request."
     },
     "busy": {
       "banner": "The merchant is experiencing higher demand than usual. Estimated preparation time: {{minutes}} minutes.",
@@ -2001,7 +2032,7 @@
         "similarRange": "Similar in your store: {{low}} – {{high}}",
         "usePrice": "Use {{price}}",
         "category": "Category",
-      "categoryEmpty": "Choose a category",
+        "categoryEmpty": "Choose a category",
         "categoryAlternate": "Try: {{name}}",
         "stock": "Stock",
         "stockValue": "{{count}} in stock",
@@ -2899,7 +2930,6 @@
         "productStepAiHint": "Pick the product for your AI ad. It needs at least one photo.",
         "productStepUploadHint": "Pick the product this video is about.",
         "emptyCatalog": "No products yet. Add a product with photos first.",
-        "addProduct": "Add a product",
         "settingsTitle": "Style and model",
         "settingsSubtitle": "Choose an ad style, optional direction, and model quality—then generate.",
         "promptRequired": "Direction (required)",
@@ -3760,7 +3790,8 @@
         "asapDelivery": "The customer wants this delivered as soon as possible.",
         "asapPickup": "The customer will pick this up as soon as it is ready.",
         "deliveryTitle": "Delivery time the customer chose",
-        "pickupTitle": "Pickup time the customer chose"
+        "pickupTitle": "Pickup time the customer chose",
+        "asapEatIn": "The customer eats in. Cook it as soon as you can."
       },
       "detailOrderNotes": "Order notes",
       "detailMessagesTitle": "Order messages",
@@ -5238,7 +5269,8 @@
       "pendingPickup": {
         "title": "Order received",
         "now": "The business has received your order.",
-        "next": "It will be confirmed shortly and prepared for store pickup."
+        "next": "It will be confirmed shortly and prepared for store pickup.",
+        "nextEatIn": "The restaurant will confirm it shortly and give you a table."
       },
       "confirmed": {
         "title": "Order confirmed",
@@ -5249,7 +5281,9 @@
         "title": "Being prepared",
         "now": "Your order is being prepared carefully.",
         "nextDelivery": "When ready, it will be offered to delivery agents.",
-        "nextPickup": "When ready, you can collect it at the store."
+        "nextPickup": "When ready, you can collect it at the store.",
+        "nowEatIn": "The kitchen is cooking your order.",
+        "nextEatIn": "We’ll let you know when it’s ready to serve."
       },
       "readyWaiting": {
         "title": "Ready for delivery",
@@ -5262,7 +5296,7 @@
         "next": "Head to the store and tap Complete order when you collect it.",
         "nextPin": "Head to the store and tap Complete order when you collect it.",
         "nextPayAtPickup": "When you arrive, tap Complete order and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
-        "nextCompletePaid": "When you arrive, tap Complete order so the merchant gets paid, then collect your order."
+        "nextCompletePaid": "When you arrive, collect your order, then tap Complete order once you have it."
       },
       "shippingPending": {
         "title": "Order received",
@@ -5348,6 +5382,13 @@
         "title": "Order update",
         "now": "We are updating the status of your order.",
         "next": "Check back shortly for the next step."
+      },
+      "readyEatIn": {
+        "title": "Your food is ready",
+        "now": "Your food is ready. It will be served at Table {{table}}.",
+        "next": "Tap Complete order once you’ve been served.",
+        "nextPayAtPickup": "Tap Pay now, then approve the Mobile Money request.",
+        "nowNoTable": "Your food is ready. It will be served at your table."
       }
     },
     "firstOrder": {
@@ -5400,7 +5441,7 @@
           "title": "Ready at the store",
           "whatHappens": "Head to the store and share your pickup PIN when you arrive.",
           "whatHappensPayAtPickup": "When you arrive, tap Pay and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
-          "whatHappensCompletePaid": "When you arrive, tap Complete order so the merchant gets paid, then collect your order."
+          "whatHappensCompletePaid": "When you arrive, collect your order, then tap Complete order once you have it."
         },
         "pickedUp": {
           "title": "Picked up",
@@ -5720,7 +5761,9 @@
       "messagePreparing": "Your order is being prepared.",
       "messageReadyPickup": "Ready for pickup.",
       "messageDelivered": "Your order was delivered.",
-      "messagePickedUp": "Your order was picked up."
+      "messagePickedUp": "Your order was picked up.",
+      "served": "Served",
+      "messageReadyEatIn": "Your food is ready."
     },
     "card": {
       "onlyLeft": "Only {{count}} left",
@@ -9865,7 +9908,6 @@
       "playStore": "Google Play",
       "openUrl": "Open {{label}} \u2014 {{url}}"
     }
-
   },
   "diaspora": {
     "someoneElseReceiving": "Someone else is receiving this order",
