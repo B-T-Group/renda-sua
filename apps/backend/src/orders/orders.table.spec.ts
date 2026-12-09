@@ -19,6 +19,7 @@ function baseOrder(over: AnyOrder = {}): AnyOrder {
     table_label: null,
     delivery_time_windows: [],
     client: { user_id: 'client-user', user: { preferred_language: 'fr' } },
+    business: { user_id: 'biz-user', name: 'Chez Mama Ngo' },
     ...over,
   };
 }
@@ -57,6 +58,7 @@ describe('OrdersService.assignOrderTable', () => {
         clientUserId: 'client-user',
         table: 'T 4',
         changed: false,
+        businessName: 'Chez Mama Ngo',
         preferredLanguage: 'fr',
       })
     );
@@ -68,7 +70,7 @@ describe('OrdersService.assignOrderTable', () => {
     );
     await service.assignOrderTable('o1', 'T6');
     expect(sendOrderTablePush).toHaveBeenCalledWith(
-      expect.objectContaining({ table: 'T6', changed: true })
+      expect.objectContaining({ table: 'T6', changed: true, previousTable: 'T4' })
     );
   });
 

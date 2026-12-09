@@ -1,0 +1,6 @@
+DELETE FROM public.message_types
+WHERE id IN ('ORDER_TABLE_ASSIGNED', 'ORDER_TABLE_CHANGED')
+  AND NOT EXISTS (
+    SELECT 1 FROM public.user_messages
+    WHERE message_type IN ('ORDER_TABLE_ASSIGNED', 'ORDER_TABLE_CHANGED')
+  );
