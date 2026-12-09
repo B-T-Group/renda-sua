@@ -7,6 +7,7 @@ import {
   orderProgressSteps,
   orderToPhaseInput,
   resolveOrderPhase,
+  type OrderPhaseSource,
 } from './orderPhase';
 
 describe('clientJourneySteps', () => {
@@ -313,6 +314,7 @@ describe('resolveOrderPhase pickup ready', () => {
 });
 
 describe('eat-in next steps', () => {
+  const src = (o: Record<string, unknown>) => o as OrderPhaseSource;
   const base = {
     fulfillment_method: 'pickup',
     is_cooked_food_pickup: true,
@@ -322,25 +324,23 @@ describe('eat-in next steps', () => {
   };
 
   it('tells the business to mark it ready when it is ready to serve', () => {
-    const input = orderToPhaseInput({ ...base, current_status: 'preparing' });
+    const input = orderToPhaseInput(src({ ...base, current_status: 'preparing' }));
     expect(resolveOrderPhase(input, 'business').nextStepKey).toBe(
       'orders.nextStep.prepareEatInBusiness'
     );
   });
 
   it('uses eat-in wording for the client when the food is ready', () => {
-    const input = orderToPhaseInput({ ...base, current_status: 'ready_for_pickup' });
+    const input = orderToPhaseInput(src({ ...base, current_status: 'ready_for_pickup' }));
     expect(resolveOrderPhase(input, 'client').nextStepKey).toBe(
       'orders.nextStep.readyEatInCompleteClient'
     );
   });
 
   it('falls back to take-out wording when the kitchen had no table', () => {
-    const input = orderToPhaseInput({
-      ...base,
-      eat_in_unavailable: true,
-      current_status: 'ready_for_pickup',
-    });
+    const input = orderToPhaseInput(
+      src({ ...base, eat_in_unavailable: true, current_status: 'ready_for_pickup' })
+    );
     expect(resolveOrderPhase(input, 'client').nextStepKey).toBe(
       'orders.nextStep.readyPickupCompleteClient'
     );
