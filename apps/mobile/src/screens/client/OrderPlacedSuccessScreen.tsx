@@ -10,7 +10,7 @@ export default observer(function OrderPlacedSuccessScreen() {
   const { t } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<ClientRootStackParamList>>();
   const route = useRoute<RouteProp<{ OrderPlacedSuccess: OrderPlacedSuccessParams }, 'OrderPlacedSuccess'>>();
-  const { orderNumbers, paymentTiming, paymentCompleted, cardAuthorized, fulfillment, cookedFoodPayAfterConfirm } =
+  const { orderNumbers, orderIds, paymentTiming, paymentCompleted, cardAuthorized, fulfillment, cookedFoodPayAfterConfirm } =
     route.params;
 
   useLayoutEffect(() => {
@@ -24,6 +24,7 @@ export default observer(function OrderPlacedSuccessScreen() {
   return (
     <OrderPlacedSuccessView
       orderNumbers={orderNumbers}
+      orderIds={orderIds}
       paymentTiming={paymentTiming}
       paymentCompleted={paymentCompleted}
       cardAuthorized={cardAuthorized}

@@ -97,6 +97,8 @@ export type CashAdvanceDrawSuccessParams = {
 export type OrderPlacedSuccessParams = {
   /** One or more order numbers (multi-business cart → multiple orders). */
   orderNumbers: string[];
+  /** Ids of the placed orders (same order as orderNumbers), so View order opens the right one without a lookup. */
+  orderIds?: string[];
   paymentTiming: 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
   /** True when payment is already settled (e.g. Stripe automatic capture), so no confirmation is required. */
   paymentCompleted?: boolean;

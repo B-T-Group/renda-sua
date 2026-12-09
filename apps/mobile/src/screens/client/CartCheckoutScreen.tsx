@@ -1308,6 +1308,7 @@ export default observer(function CartCheckoutScreen() {
           name: 'OrderPlacedSuccess',
           params: {
             orderNumbers: outcome.orderNumbers,
+            orderIds: outcome.orderIds,
             paymentTiming: payTiming,
             paymentCompleted,
             cardAuthorized,

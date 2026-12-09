@@ -1536,6 +1536,7 @@ export default function PlaceOrderScreen() {
           name: 'OrderPlacedSuccess',
           params: {
             orderNumbers: [orderNumber],
+            orderIds: outcome.orderIds,
             paymentTiming: payTiming,
             paymentCompleted,
             cardAuthorized,
