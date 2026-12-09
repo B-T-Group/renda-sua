@@ -17,7 +17,7 @@ function baseOrder(over: AnyOrder = {}): AnyOrder {
     client_arrived_at: null,
     business_location_id: 'loc1',
     client_id: 'client-1',
-    client: { user_id: 'client-user' },
+    client: { user_id: 'client-user', user: { first_name: 'Jean', last_name: 'Dupont' } },
     business: { user_id: 'biz-user', user: { preferred_language: 'fr' } },
     ...over,
   };
@@ -77,9 +77,11 @@ describe('OrdersService.markClientArrived', () => {
       orderNumber: 'ORD-1',
       arrivedAt: res.client_arrived_at,
       table: 'T4',
+      clientFirstName: 'Jean',
+      clientLastName: 'Dupont',
       businessUserId: 'biz-user',
       businessLocationId: 'loc1',
-      preferredLanguage: 'fr',
+      businessPreferredLanguage: 'fr',
     });
   });
 
