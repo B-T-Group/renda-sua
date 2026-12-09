@@ -27,6 +27,14 @@ export function useCatalogExperience(
   const { i18n } = useTranslation();
   const [modules, setModules] = useState<ExperienceProductModule[]>([]);
   const [loading, setLoading] = useState(false);
+  // Lane switch (e.g. Shop -> Food) changes `surface`: drop the previous lane's rails during
+  // render so they never show under the new lane while its rails load.
+  const [activeSurface, setActiveSurface] = useState(surface);
+  if (surface !== activeSurface) {
+    setActiveSurface(surface);
+    setModules([]);
+    setLoading(enabled);
+  }
 
   useEffect(() => {
     if (!enabled) {

@@ -79,12 +79,16 @@ export function useInventoryCatalog({
   const [effectiveSort, setEffectiveSort] = useState<DiscoverySortMode | undefined>(undefined);
   const [sortControl, setSortControl] = useState<SortControlState | undefined>(undefined);
   const abortRef = useRef<AbortController | null>(null);
-  const exportOnlyKey =
-    export_only === true ? `export:${origin_country?.trim().toUpperCase() ?? ''}` : '';
-  const [activeExportOnly, setActiveExportOnly] = useState(exportOnlyKey);
-  // Clear immediately when Exports is toggled so skeletons show (not stale local items).
-  if (exportOnlyKey !== activeExportOnly) {
-    setActiveExportOnly(exportOnlyKey);
+  // Home lanes (Shop / Food / Exports) share one mounted catalog on client Home, so the
+  // previous lane's rows would stay visible until the new lane's first page arrives.
+  // Clear them during render on a lane change so the skeleton shows right away.
+  const laneKey = [
+    food_only === true ? 'food' : 'shop',
+    export_only === true ? `export:${origin_country?.trim().toUpperCase() ?? ''}` : '',
+  ].join('|');
+  const [activeLaneKey, setActiveLaneKey] = useState(laneKey);
+  if (laneKey !== activeLaneKey) {
+    setActiveLaneKey(laneKey);
     setItems([]);
     setMatchedStores([]);
     setLoading(true);
