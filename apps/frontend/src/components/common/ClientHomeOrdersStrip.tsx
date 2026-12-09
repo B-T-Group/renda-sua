@@ -168,30 +168,30 @@ const ClientHomeOrdersStrip: React.FC<ClientHomeOrdersStripProps> = ({
                       #{order.order_number}
                     </Typography>
                   </Box>
-                  <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap" justifyContent="flex-end">
-                    <Chip size="small" label={title} color="primary" variant="outlined" />
-                    {table ? (
-                      <Chip
-                        size="small"
-                        icon={<TableRestaurant />}
-                        label={t('orders.eatInTable.tableName', 'Table {{table}}', { table: tableCore(table) })}
-                        variant="outlined"
-                        data-testid="home-order-table-chip"
-                        sx={{
-                          bgcolor: brandTokens.accent.tint,
-                          borderColor: brandTokens.accent.main,
-                          color: brandTokens.accent.text,
-                          fontWeight: 700,
-                          '& .MuiChip-icon': { color: brandTokens.accent.text },
-                        }}
-                      />
-                    ) : null}
-                  </Stack>
+                  <Chip size="small" label={title} color="primary" variant="outlined" />
                 </Stack>
                 {subtitle ? (
                   <Typography variant="body2" color="text.secondary">
                     {subtitle}
                   </Typography>
+                ) : null}
+                {table ? (
+                  <Box sx={{ mt: 1 }}>
+                    <Chip
+                      size="small"
+                      icon={<TableRestaurant />}
+                      label={t('orders.eatInTable.tableName', 'Table {{table}}', { table: tableCore(table) })}
+                      variant="outlined"
+                      data-testid="home-order-table-chip"
+                      sx={{
+                        bgcolor: brandTokens.accent.tint,
+                        borderColor: brandTokens.accent.main,
+                        color: brandTokens.accent.text,
+                        fontWeight: 700,
+                        '& .MuiChip-icon': { color: brandTokens.accent.text },
+                      }}
+                    />
+                  </Box>
                 ) : null}
               </CardContent>
               <CardActions sx={{ px: 2, pb: 1.5, pt: 0 }}>
