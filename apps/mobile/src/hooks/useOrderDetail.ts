@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { agentApi } from '../services/agentApi';
+import { upsertClientOrderInCache } from '../services/clientOrdersCache';
 import type { Order, AgentEarnings } from '../types/agent';
 
 type UseOrderDetailOptions = {
@@ -36,6 +37,7 @@ export function useOrderDetail(
           : Promise.resolve(null),
       ]);
       setOrder(orderRes);
+      upsertClientOrderInCache(orderRes);
       setEarnings(earningsRes);
       hadSuccessfulLoad.current = true;
     } catch (err) {
@@ -58,6 +60,7 @@ export function useOrderDetail(
     const next = (res as { order?: Order }).order;
     if (next) {
       setOrder(next);
+      upsertClientOrderInCache(next);
       hadSuccessfulLoad.current = true;
       setError(null);
     }

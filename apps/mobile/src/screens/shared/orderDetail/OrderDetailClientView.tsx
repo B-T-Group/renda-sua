@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { RECENT_CLIENT_ORDERS_LIMIT } from '../../../services/clientOrdersCache';
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -285,10 +286,17 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
     payAfterMerchantConfirm: order?.pay_after_merchant_confirm,
   });
   const [problemOpen, setProblemOpen] = useState(false);
-  const { orders, loading: ordersLoading, error: ordersError } = useClientOrders(true);
+  // Newest few orders, shared with Home: enough to tell a first order from a repeat buyer.
+  const {
+    orders,
+    loading: ordersLoading,
+    error: ordersError,
+    hasMore: hasOlderOrders,
+  } = useClientOrders(true, { limit: RECENT_CLIENT_ORDERS_LIMIT });
   const firstOrderJourney = useFirstOrderClientJourney({
     order,
-    clientOrders: ordersLoading || ordersError ? null : orders,
+    // A full page means older orders exist, so this cannot be the first order.
+    clientOrders: ordersLoading || ordersError ? null : hasOlderOrders ? [] : orders,
   });
 
   const [mapOpen, setMapOpen] = useState(false);

@@ -67,7 +67,7 @@ import AgentStayNearbyTip from '../../components/agent/AgentStayNearbyTip';
 import { DesignatedHomeOffersSection } from '../../components/dedicated/DesignatedHomeOffersSection';
 import { useActionsNeeded } from '../../hooks/useActionsNeeded';
 import type { AppNavScreen } from '../../navigation/AppNavigator';
-import { useNotifications } from '../../hooks/useNotifications';
+import { useUnreadNotificationsCount } from '../../hooks/useNotifications';
 import { useAgentFocus } from '../../hooks/useAgentFocus';
 import { useMobilePaymentPhones } from '../../hooks/useMobilePaymentPhones';
 import { mobilePaymentPhonesApi } from '../../services/mobilePaymentPhonesApi';
@@ -277,7 +277,7 @@ export default function HomeScreen() {
     dismissAll,
   } = useActionsNeeded('agent');
   usePostSignupCreditShopNavigation(true);
-  const { unreadCount: notifUnreadCount } = useNotifications();
+  const { unreadCount: notifUnreadCount } = useUnreadNotificationsCount();
 
   const idVerificationPending = agentIdVerificationPending({
     isStripeRail: walletIsStripeRail,

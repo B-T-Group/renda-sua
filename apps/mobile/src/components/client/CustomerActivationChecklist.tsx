@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
+import { RECENT_CLIENT_ORDERS_LIMIT } from '../../services/clientOrdersCache';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import {
@@ -44,7 +45,8 @@ export function CustomerActivationChecklist({
   const [collapsed, setCollapsed] = useState(true);
   const ordersEnabled = hasPlacedOrderProp === undefined;
   const { orders, loading: ordersLoading, error: ordersError } = useClientOrders(
-    ordersEnabled
+    ordersEnabled,
+    { limit: RECENT_CLIENT_ORDERS_LIMIT }
   );
   const hasPlacedOrder =
     hasPlacedOrderProp ?? hasClientPlacedOrder(orders);
