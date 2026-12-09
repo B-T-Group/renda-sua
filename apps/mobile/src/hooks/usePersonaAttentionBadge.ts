@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { useActionsNeeded } from '@/hooks/useActionsNeeded';
-import { useNotifications } from '@/hooks/useNotifications';
+import { useUnreadNotificationsCount } from '@/hooks/useNotifications';
 
 type Persona = 'business' | 'agent' | 'client';
 
@@ -21,17 +21,18 @@ export interface PersonaAttentionBadge {
  */
 export function usePersonaAttentionBadge(persona: Persona | null): PersonaAttentionBadge {
   const { totalCount: actionsCount, refresh: refreshActions } = useActionsNeeded(persona);
-  const { unreadCount, refresh: refreshNotifications } = useNotifications();
+  // Count only: no need to download the message list for a badge.
+  const { unreadCount, refresh: refreshNotifications } = useUnreadNotificationsCount();
 
   const refresh = useCallback(async () => {
-    await Promise.all([refreshActions(), refreshNotifications(true)]);
+    await Promise.all([refreshActions(), refreshNotifications()]);
   }, [refreshActions, refreshNotifications]);
 
   useFocusEffect(
     useCallback(() => {
       void refresh();
       const id = setInterval(() => {
-        void refreshNotifications(true);
+        void refreshNotifications();
       }, 30_000);
       return () => clearInterval(id);
     }, [refresh, refreshNotifications])
