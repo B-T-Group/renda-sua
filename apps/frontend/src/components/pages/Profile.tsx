@@ -10,6 +10,7 @@ import {
   Notifications as NotificationsIcon,
   PersonOff as PersonOffIcon,
   Save as SaveIcon,
+  ArrowBack as ArrowBackIcon,
 } from '@mui/icons-material';
 import {
   Alert,
@@ -45,7 +46,7 @@ import {
 import axios from 'axios';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   type UserProfile,
   type UserType,
@@ -157,6 +158,16 @@ const PERSONA_CONFIRM_DEFAULTS: Record<
 
 const Profile: React.FC = () => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const location = useLocation();
+  // Back to where the user came from; a direct visit (no history) goes to the dashboard.
+  const handleBack = useCallback(() => {
+    if (location.key !== 'default') {
+      navigate(-1);
+      return;
+    }
+    navigate('/dashboard');
+  }, [location.key, navigate]);
   const [editingProfile, setEditingProfile] = useState(false);
 
   // Form states
@@ -529,18 +540,26 @@ const Profile: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Typography
-        variant="h5"
-        component="h1"
-        sx={{
-          fontWeight: 500,
-          color: 'text.primary',
-          mb: 3,
-          fontSize: { xs: '1.25rem', sm: '1.5rem' },
-        }}
-      >
-        {t('profile.title')}
-      </Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3 }}>
+        <IconButton
+          onClick={handleBack}
+          aria-label={t('common.back', 'Back')}
+          edge="start"
+        >
+          <ArrowBackIcon />
+        </IconButton>
+        <Typography
+          variant="h5"
+          component="h1"
+          sx={{
+            fontWeight: 500,
+            color: 'text.primary',
+            fontSize: { xs: '1.25rem', sm: '1.5rem' },
+          }}
+        >
+          {t('profile.title')}
+        </Typography>
+      </Box>
 
       <Grid container spacing={3} sx={{ width: '100%' }}>
         {/* Profile card: avatar + personal info */}

@@ -25,6 +25,8 @@ import { InfoRow } from '../../../components/common/InfoRow';
 import { AssistantIconButton } from '../../../components/common/AssistantIconButton';
 import { useAssistantEntryTap } from '../../../components/assistant/launcher/useAssistantEntryTap';
 import { RateOrderModal, type RateOrderMode } from '../../../components/dialogs/RateOrderModal';
+import { shouldPollOrderStatus, useOrderStatusPolling } from '../../../hooks/useOrderStatusPolling';
+import { clientOrderEndNote } from '../../../utils/clientOrderEndNote';
 import { OrderPhaseBanner } from '../../../components/orders/OrderPhaseBanner';
 import { DeliveryOverdueNotice } from '../../../components/failedReturn/DeliveryOverdueNotice';
 import { isDeliveryOverdue } from '../../../utils/failedDeliveryReturn';
@@ -154,6 +156,7 @@ function ClientOrderHeroCard({
   const readyAt = readyAtCopy(order, locale);
   const heroTitle = vm?.heroTitle?.trim() ?? '';
   const journeyNorm = journeyTitle.trim().toLowerCase();
+  const endNote = useMemo(() => clientOrderEndNote(order), [order]);
   const showHeroTitle =
     heroTitle.length > 0 &&
     heroTitle.toLowerCase() !== statusLabel.trim().toLowerCase() &&
@@ -232,6 +235,22 @@ function ClientOrderHeroCard({
           {t(`common.orderStatus.${status}`, status)}
         </Text>
       ) : null}
+
+      {endNote?.reason ? (
+        <Text variant="bodyMedium" style={{ color: colors.text.primary, marginTop: spacing.sm }}>
+          {t(endNote.reason.key, endNote.reason.defaultValue)}
+        </Text>
+      ) : null}
+      {endNote?.refund ? (
+        <Text variant="bodyMedium" style={{ color: colors.text.primary, marginTop: spacing.xs, fontWeight: '600' }}>
+          {t(endNote.refund.key, {
+            defaultValue: endNote.refund.defaultValue,
+            amount: endNote.refund.money
+              ? formatMoney(endNote.refund.money.amount, endNote.refund.money.currency)
+              : '',
+          })}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -246,9 +265,11 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   const { auth, persona } = useStore();
   const trackEntryTap = useAssistantEntryTap();
   const viewer = assistantViewer(auth.isAuthenticated, persona.activePersona);
-  const { order, loading, error, refetch } = useOrderDetail(orderId, {
+  const { order, loading, error, refetch, refreshQuietly } = useOrderDetail(orderId, {
     withAgentEarnings: false,
   });
+  // The buyer sees the store accept, the courier assign and so on without leaving the screen.
+  useOrderStatusPolling(shouldPollOrderStatus(order?.current_status), refreshQuietly);
 
   const openAssistant = useCallback(() => {
     trackEntryTap('header_icon', 'header_icon');
@@ -865,6 +886,7 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
         {canConfirmDelivery ? (
           <ClientConfirmReceiptCard
             state={confirmState}
+            orderStatus={order.current_status}
             busy={actionLoading}
             onConfirm={() => void runConfirmReceipt()}
             onReportProblem={() => setProblemOpen(true)}

@@ -6787,7 +6787,7 @@
         "preparing": "Le commerce prépare votre commande",
         "readyPickup": "Prête pour le retrait",
         "waitingAgent": "En attente d’un livreur",
-        "delivered": "Livrée — veuillez confirmer",
+        "delivered": "Livrée",
         "complete": "Commande terminée",
         "preparingEatIn": "La cuisine prépare votre commande",
         "readyEatIn": "Votre repas est prêt",
@@ -7472,6 +7472,9 @@
       "progressLabel": "Avancement"
     },
     "viewMyOrders": "Voir Mes Commandes",
+    "viewOrder": "Voir la commande",
+    "yourOrders": "Vos commandes",
+    "paymentReceived": "Paiement reçu",
     "viewOrderDetails": "Voir les Détails de la Commande",
     "shippingLabel": {
       "printSuccess": "Étiquette prête à imprimer",

@@ -438,7 +438,7 @@ function AgentNavigatorChrome() {
               title: t('agent.myBusinesses.navTitle', 'Businesses'),
             }}
           />
-          <RootStack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profil' }} />
+          <RootStack.Screen name="Profile" component={ProfileScreen} options={{ title: t('nav.profile', 'Profile') }} />
           <RootStack.Screen
             name="MyRatings"
             component={MyRatingsScreen}

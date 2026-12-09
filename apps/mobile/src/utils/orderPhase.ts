@@ -343,11 +343,9 @@ function hubGroupFor(
 ): OrderHubGroup {
   if (phase === 'done') {
     const s = input.status ?? '';
-    // Client: delivered still needs confirm/complete. Fully complete orders
-    // (rate / order-again) belong in Past — not Action.
-    if (role === 'client' && s === 'delivered') {
-      return 'action_needed';
-    }
+    // Client: confirm-receipt only works from out_for_delivery,
+    // awaiting_client_confirmation and pending_auto_complete, so a plain
+    // `delivered` order has nothing to do and belongs in Past with the rest.
     if (
       role === 'business' &&
       (s === 'delivered' || s === 'refund_requested')
@@ -461,7 +459,6 @@ function standardPrimaryAction(
     ) {
       return 'confirm_receipt';
     }
-    if (s === 'delivered') return 'complete';
     if (s === 'complete') return 'rate';
     return 'none';
   }

@@ -7114,7 +7114,7 @@
         "preparing": "The business is preparing your order",
         "readyPickup": "Ready for pickup",
         "waitingAgent": "Waiting for a delivery agent",
-        "delivered": "Delivered — please confirm",
+        "delivered": "Delivered",
         "complete": "Order complete",
         "preparingEatIn": "The kitchen is cooking your order",
         "readyEatIn": "Your food is ready",
@@ -7802,6 +7802,9 @@
       "progressLabel": "Progress"
     },
     "viewMyOrders": "View My Orders",
+    "viewOrder": "View order",
+    "yourOrders": "Your orders",
+    "paymentReceived": "Payment received",
     "viewOrderDetails": "View Order Details",
     "shippingLabel": {
       "printSuccess": "Shipping label ready to print",
