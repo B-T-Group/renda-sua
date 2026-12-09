@@ -25,6 +25,7 @@ import { InfoRow } from '../../../components/common/InfoRow';
 import { AssistantIconButton } from '../../../components/common/AssistantIconButton';
 import { useAssistantEntryTap } from '../../../components/assistant/launcher/useAssistantEntryTap';
 import { RateOrderModal, type RateOrderMode } from '../../../components/dialogs/RateOrderModal';
+import { shouldPollOrderStatus, useOrderStatusPolling } from '../../../hooks/useOrderStatusPolling';
 import { clientOrderEndNote } from '../../../utils/clientOrderEndNote';
 import { OrderPhaseBanner } from '../../../components/orders/OrderPhaseBanner';
 import { DeliveryOverdueNotice } from '../../../components/failedReturn/DeliveryOverdueNotice';
@@ -241,9 +242,11 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   const { auth, persona } = useStore();
   const trackEntryTap = useAssistantEntryTap();
   const viewer = assistantViewer(auth.isAuthenticated, persona.activePersona);
-  const { order, loading, error, refetch } = useOrderDetail(orderId, {
+  const { order, loading, error, refetch, refreshQuietly } = useOrderDetail(orderId, {
     withAgentEarnings: false,
   });
+  // The buyer sees the store accept, the courier assign and so on without leaving the screen.
+  useOrderStatusPolling(shouldPollOrderStatus(order?.current_status), refreshQuietly);
 
   const openAssistant = useCallback(() => {
     trackEntryTap('header_icon', 'header_icon');
