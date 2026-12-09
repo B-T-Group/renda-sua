@@ -333,6 +333,12 @@ export class IncomingOrderStore {
 
   async confirm(opts?: {
     ready_in_minutes?: number;
+    /** Eat-in: the kitchen has no table. */
+    eat_in_unavailable?: boolean;
+    /** Eat-in: free-text table given at confirm. */
+    table_label?: string;
+    /** Eat-in: one of the location's tables; wins over table_label. */
+    table_id?: string;
   }): Promise<{ success: boolean; pay_after_merchant_confirm?: boolean; message?: string }> {
     if (!this.orderId || !this.details || this.uiState === 'confirming') {
       return { success: false };
@@ -353,6 +359,9 @@ export class IncomingOrderStore {
           ...(opts?.ready_in_minutes != null
             ? { ready_in_minutes: opts.ready_in_minutes }
             : {}),
+          ...(opts?.eat_in_unavailable ? { eat_in_unavailable: true } : {}),
+          ...(opts?.table_label ? { table_label: opts.table_label } : {}),
+          ...(opts?.table_id ? { table_id: opts.table_id } : {}),
         },
         BUSINESS_PERSONA_HEADERS
       );
