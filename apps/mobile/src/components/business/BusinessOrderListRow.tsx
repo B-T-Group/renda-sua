@@ -30,6 +30,7 @@ import { formatCurrency } from '../../utils/formatters';
 import { resolveOrderPricing } from '../../utils/orderAmounts';
 import { BusinessOrderRowActions } from './BusinessOrderRowActions';
 import { OrderItemThumbStack } from './OrderItemThumbStack';
+import { OrderArrivedBadge } from './OrderArrivedBadge';
 
 export interface BusinessOrderListRowProps {
   order: BusinessOrder;
@@ -110,6 +111,7 @@ export function BusinessOrderListRow({
               #{order.order_number}
             </Text>
             <FoodServiceStyleLabel order={order} />
+            <OrderArrivedBadge order={order} />
             <StatusPill
               compact
               label={statusLabel}

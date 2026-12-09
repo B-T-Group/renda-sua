@@ -104,6 +104,8 @@ export interface Order {
   /** Table the kitchen gave an eat-in order (free text). */
   table_label?: string | null;
   table_id?: string | null;
+  /** Eat-in: when the customer tapped "I'm here" (null until then, or after Undo). */
+  client_arrived_at?: string | null;
   pay_after_merchant_confirm?: boolean | null;
   client_ready_nudge_sent_at?: string | null;
   estimated_delivery_time?: string;
@@ -208,6 +210,14 @@ export interface OrderActionResponse {
   message: string;
   pay_after_merchant_confirm?: boolean;
   ready_in_minutes?: number;
+}
+
+/** POST / DELETE /orders/:id/arrived. `changed` is false when nothing needed to change. */
+export interface OrderArrivedResponse {
+  success: boolean;
+  order_id: string;
+  client_arrived_at: string | null;
+  changed: boolean;
 }
 
 export interface ClaimOrderTopupResponse extends OrderActionResponse {

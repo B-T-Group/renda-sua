@@ -86,6 +86,7 @@ function shouldSkipGlobalLoadingForUrl(url: string | undefined): boolean {
     '/report-delivery-problem',
     '/client-could-not-confirm',
     '/confirm-receipt',
+    '/arrived',
     '/availability-check',
     '/payment-programs/schedules/focus',
     '/admin/payment-programs/assignments/progress',

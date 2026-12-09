@@ -14,6 +14,7 @@ import type {
   OpenOrdersResponse,
   OrdersResponse,
   OrderActionResponse,
+  OrderArrivedResponse,
   ClaimOrderTopupResponse,
   OrderCancelResponse,
   CancellationPreview,
@@ -239,6 +240,16 @@ const orders = {
     if (!res.success || !res.order) throw new Error((res as { message?: string }).message || 'Order not found');
     return res.order;
   },
+
+  /**
+   * Eat-in "I'm here". Only a signal to the restaurant; payment is untouched.
+   * Both calls are idempotent (`changed: false` on a repeat).
+   */
+  markArrived: async (orderId: string): Promise<OrderArrivedResponse> =>
+    api.post<OrderArrivedResponse>(`/orders/${orderId}/arrived`, {}),
+
+  undoArrived: async (orderId: string): Promise<OrderArrivedResponse> =>
+    api.delete<OrderArrivedResponse>(`/orders/${orderId}/arrived`),
 
   getDeliveryPin: async (orderId: string): Promise<{ pin: string }> => {
     const res = await api.get<{ pin?: string }>(`/orders/${orderId}/delivery-pin`);

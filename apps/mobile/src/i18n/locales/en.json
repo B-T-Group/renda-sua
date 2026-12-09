@@ -1367,6 +1367,28 @@
       "wait": "You can cancel for a no-show after the order has been ready for {{hours}} hours.",
       "cancel": "Cancel — client did not pick up",
       "cancelError": "Could not cancel this pickup"
+    },
+    "arrived": {
+      "cta": "I’m here",
+      "hint": "Tap when you arrive. The restaurant gets a notice.",
+      "checkedIn": "You’re checked in",
+      "checkedInTable": "You’re checked in · Table {{table}}",
+      "knows": "The restaurant knows you’re here",
+      "since": "The restaurant knows you’re here. Since {{time}}",
+      "undo": "Undo",
+      "undoA11y": "Undo: tell the restaurant you are not here yet",
+      "badge": "Arrived",
+      "badgeAt": "Arrived · {{time}}",
+      "bannerName": "{{name}} is here",
+      "bannerNoName": "Your customer is here",
+      "bannerAt": "Arrived {{time}}",
+      "bannerAtTable": "{{arrived}} · Table {{table}}",
+      "errors": {
+        "notEatIn": "Check-in is only for orders you eat in.",
+        "noTable": "The restaurant has no table for this order, so there is nothing to check in to.",
+        "closed": "This order is no longer open, so check-in is closed.",
+        "generic": "Could not reach the restaurant. Check your connection and try again."
+      }
     }
   },
   "orderActions": {
