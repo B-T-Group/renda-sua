@@ -82,6 +82,7 @@ import {
 } from './whatsapp-inbox-push.util';
 import {
   excludeActorFromOrderStatusRecipients,
+  keepClientWhenActor,
   type OrderStatusRecipient,
 } from './order-status-recipients.util';
 import {
@@ -137,6 +138,7 @@ import {
   ORDER_TABLE_CHANGED_MESSAGE_TYPE,
   tableReservedTitle,
 } from './order-table-push.messages';
+import { buildClientReadyPushMessage } from './order-ready-client-push.messages';
 import {
   buildRatePromptPushMessage,
   buildRatingReceivedPushMessage,
@@ -5573,7 +5575,13 @@ export class NotificationsService {
       // Client templates only — business/agent keep email/push paths.
       if (recipient.type !== 'client') continue;
       const userId = recipient.userId?.trim();
-      if (!userId || (actorUserId && userId === actorUserId)) continue;
+      if (!userId) continue;
+      if (
+        actorUserId &&
+        userId === actorUserId &&
+        !keepClientWhenActor(data.orderStatus).keepClient
+      )
+        continue;
       const locale = this.languageForRecipient(data, 'client');
       const statusLabel = this.whatsAppStatusLabel(data.orderStatus, locale);
       const result = await this.orchestrator.notify({
@@ -5661,7 +5669,8 @@ export class NotificationsService {
       const templateKey = this.getTemplateKey(data.orderStatus);
       const recipients = excludeActorFromOrderStatusRecipients(
         this.getRecipientsForStatus(data.orderStatus, data),
-        options?.actorUserId
+        options?.actorUserId,
+        keepClientWhenActor(data.orderStatus)
       );
 
       const itemsVariant =
@@ -5764,7 +5773,8 @@ export class NotificationsService {
     try {
       const recipients = excludeActorFromOrderStatusRecipients(
         this.getRecipientsForStatus(status, data),
-        actorUserId
+        actorUserId,
+        keepClientWhenActor(status)
       );
       for (const recipient of recipients) {
         const pushPayload = {
@@ -5795,15 +5805,30 @@ export class NotificationsService {
                 data.clientPreferredLanguage
               )
             : title;
-        const recipientBody = body;
+        // Ready: the client gets "Your order is ready" (pickup: ready to
+        // collect; eat-in: food ready, with the table when one is set), in the
+        // client's own language. Other recipients keep the shared copy.
+        const clientReady =
+          status === 'ready_for_pickup' &&
+          recipient.type === 'client' &&
+          (data.fulfillmentMethod === 'pickup' || data.eatIn === true)
+            ? buildClientReadyPushMessage({
+                orderNumber: data.orderNumber,
+                language: data.clientPreferredLanguage,
+                eatIn: data.eatIn,
+                tableLabel: data.tableLabel,
+              })
+            : null;
+        const finalTitle = clientReady ? clientReady.title : recipientTitle;
+        const recipientBody = clientReady ? clientReady.body : body;
         const pushData =
-          recipientTitle !== title
+          finalTitle !== title
             ? { ...pushPayload, table: data.tableLabel?.trim() }
             : pushPayload;
         if (recipient.userId?.trim()) {
           const result = await this.sendPushNotificationByUserId(
             recipient.userId.trim(),
-            recipientTitle,
+            finalTitle,
             recipientBody,
             pushData,
             pushOptions
@@ -5816,7 +5841,7 @@ export class NotificationsService {
           ) {
             await this.sendPushNotificationByEmail(
               recipient.email.trim(),
-              recipientTitle,
+              finalTitle,
               recipientBody,
               pushData,
               { skipIfUserId: recipient.userId.trim() }
@@ -5825,7 +5850,7 @@ export class NotificationsService {
         } else if (recipient.email?.trim()) {
           await this.sendPushNotificationByEmail(
             recipient.email.trim(),
-            recipientTitle,
+            finalTitle,
             recipientBody,
             pushData
           );
