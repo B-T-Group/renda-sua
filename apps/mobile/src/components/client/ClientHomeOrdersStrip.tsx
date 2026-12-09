@@ -74,6 +74,7 @@ export function ClientHomeOrdersStrip({
           ) : undefined
         }
         arrivalReplacesCta={item.model.primaryActionId === 'none'}
+        tableOrder={item.order}
       />
     ),
     [ctaBusyOrderId, onOpenOrder, onPressCta]

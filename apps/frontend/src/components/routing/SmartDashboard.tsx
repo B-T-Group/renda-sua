@@ -2,12 +2,18 @@ import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import LoadingPage from '../common/LoadingPage';
+import {
+  homeLaneAccountKey,
+  rememberedHomeLanePath,
+} from '../../utils/homeLaneMemory';
 import AgentDashboard from '../pages/AgentDashboard';
 import BusinessDashboard from '../pages/BusinessDashboard';
 
 const SmartDashboard: React.FC = () => {
   const location = useLocation();
-  const { loading, userType, isDelegationContext } = useUserProfileContext();
+  const { loading, userType, isDelegationContext, profile } = useUserProfileContext();
+  // Client Home: the lane this account last browsed (Shop when nothing is saved).
+  const clientHomePath = rememberedHomeLanePath(homeLaneAccountKey(true, profile?.id));
   if (loading) {
     return (
       <LoadingPage
@@ -30,7 +36,7 @@ const SmartDashboard: React.FC = () => {
     case 'client':
       return (
         <Navigate
-          to={{ pathname: '/items', search: location.search }}
+          to={{ pathname: clientHomePath, search: location.search }}
           replace
         />
       );

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ACTIVE_CLIENT_ORDERS_FILTER,
   RECENT_CLIENT_ORDERS_LIMIT,
@@ -50,7 +50,13 @@ import { useMarket } from '../../hooks/useMarket';
 import { useReelsMarketPresence } from '../../hooks/useReelsMarketPresence';
 import { useTheme } from '../../contexts/ThemeContext';
 import { spacing } from '../../theme';
-import { laneFromSegment, segmentFromLane } from '../../utils/homeLaneSegment';
+import { segmentFromLane } from '../../utils/homeLaneSegment';
+import {
+  homeLaneAccountKey,
+  rememberHomeLane,
+  resolveHomeLane,
+  useRememberedHomeLane,
+} from '../../utils/homeLaneMemory';
 import { selectClientHomeOrders } from '../../utils/selectClientHomeOrders';
 import { purchaseCreditShopTarget } from '../../utils/purchaseCredits';
 import { useClientHomeOrderCta } from '../../hooks/useClientHomeOrderCta';
@@ -110,7 +116,15 @@ function ClientBrowseHomeScreenBase() {
     rootNav?.navigate('AssistantChat', context ? { context } : undefined);
   }, [rootNav, trackEntryTap]);
 
-  const lane: HomeLane = laneFromSegment(route.params?.segment);
+  // Explicit route param (lane tap, deep link, "browse rentals") wins; otherwise the
+  // lane this account last used on Home; otherwise Shop.
+  const laneAccountKey = homeLaneAccountKey(auth.isAuthenticated, auth.user?.id);
+  const rememberedLane = useRememberedHomeLane(laneAccountKey);
+  const explicitSegment = route.params?.segment;
+  const lane: HomeLane = resolveHomeLane(explicitSegment, rememberedLane);
+  useEffect(() => {
+    if (explicitSegment) rememberHomeLane(laneAccountKey, lane);
+  }, [explicitSegment, lane, laneAccountKey]);
   const shopCountry = marketHydrated
     ? selectedMarket?.countryCode
     : undefined;
@@ -256,9 +270,10 @@ function ClientBrowseHomeScreenBase() {
 
   const onLaneChange = useCallback(
     (next: HomeLane) => {
+      rememberHomeLane(laneAccountKey, next);
       tabNav.setParams({ segment: segmentFromLane(next) });
     },
-    [tabNav]
+    [tabNav, laneAccountKey]
   );
 
   const onShopCredits = useCallback(() => {
