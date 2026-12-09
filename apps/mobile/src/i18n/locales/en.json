@@ -866,6 +866,17 @@
     },
     "client": {
       "etaBy": "Estimated by {{when}}",
+      "end": {
+        "cancelledByYou": "You cancelled this order.",
+        "storeDeclined": "The store couldn’t accept your order.",
+        "storeCancelled": "The store cancelled this order.",
+        "notAccepted": "The store didn’t accept your order in time.",
+        "paymentIncomplete": "Payment wasn’t completed, so the order was cancelled.",
+        "failed": "The delivery couldn’t be completed.",
+        "refunded": "Refunded: {{amount}}.",
+        "refundedPartial": "Part of your payment was refunded.",
+        "refundPending": "Your refund of {{amount}} is being processed."
+      },
       "when": {
         "today": "today, {{time}}",
         "tomorrow": "tomorrow, {{time}}"

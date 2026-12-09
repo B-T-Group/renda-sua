@@ -819,6 +819,17 @@
     },
     "client": {
       "etaBy": "Estimé pour {{when}}",
+      "end": {
+        "cancelledByYou": "Vous avez annulé cette commande.",
+        "storeDeclined": "La boutique n’a pas pu accepter votre commande.",
+        "storeCancelled": "La boutique a annulé cette commande.",
+        "notAccepted": "La boutique n’a pas accepté votre commande à temps.",
+        "paymentIncomplete": "Le paiement n’a pas abouti, la commande a donc été annulée.",
+        "failed": "La livraison n’a pas pu être effectuée.",
+        "refunded": "Remboursement effectué : {{amount}}.",
+        "refundedPartial": "Une partie de votre paiement a été remboursée.",
+        "refundPending": "Votre remboursement de {{amount}} est en cours de traitement."
+      },
       "when": {
         "today": "aujourd’hui, {{time}}",
         "tomorrow": "demain, {{time}}"

@@ -25,6 +25,7 @@ import { InfoRow } from '../../../components/common/InfoRow';
 import { AssistantIconButton } from '../../../components/common/AssistantIconButton';
 import { useAssistantEntryTap } from '../../../components/assistant/launcher/useAssistantEntryTap';
 import { RateOrderModal, type RateOrderMode } from '../../../components/dialogs/RateOrderModal';
+import { clientOrderEndNote } from '../../../utils/clientOrderEndNote';
 import { OrderPhaseBanner } from '../../../components/orders/OrderPhaseBanner';
 import { DeliveryOverdueNotice } from '../../../components/failedReturn/DeliveryOverdueNotice';
 import { isDeliveryOverdue } from '../../../utils/failedDeliveryReturn';
@@ -152,6 +153,7 @@ function ClientOrderHeroCard({
   const statusLabel = vm?.statusMessage ?? t(`common.orderStatus.${status}`, status);
   const heroTitle = vm?.heroTitle?.trim() ?? '';
   const journeyNorm = journeyTitle.trim().toLowerCase();
+  const endNote = useMemo(() => clientOrderEndNote(order), [order]);
   const showHeroTitle =
     heroTitle.length > 0 &&
     heroTitle.toLowerCase() !== statusLabel.trim().toLowerCase() &&
@@ -207,6 +209,22 @@ function ClientOrderHeroCard({
       {isTerminalClientOrder(status) && !vm?.heroTitle ? (
         <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: spacing.sm }}>
           {t(`common.orderStatus.${status}`, status)}
+        </Text>
+      ) : null}
+
+      {endNote?.reason ? (
+        <Text variant="bodyMedium" style={{ color: colors.text.primary, marginTop: spacing.sm }}>
+          {t(endNote.reason.key, endNote.reason.defaultValue)}
+        </Text>
+      ) : null}
+      {endNote?.refund ? (
+        <Text variant="bodyMedium" style={{ color: colors.text.primary, marginTop: spacing.xs, fontWeight: '600' }}>
+          {t(endNote.refund.key, {
+            defaultValue: endNote.refund.defaultValue,
+            amount: endNote.refund.money
+              ? formatMoney(endNote.refund.money.amount, endNote.refund.money.currency)
+              : '',
+          })}
         </Text>
       ) : null}
     </View>
