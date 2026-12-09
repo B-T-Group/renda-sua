@@ -68,7 +68,7 @@ export const AgentEntryLock = observer(function AgentEntryLock({
         >
           {() => <AgentAgreementScreen onEntered={onEntered} />}
         </LockStack.Screen>
-        <LockStack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profil' }} />
+        <LockStack.Screen name="Profile" component={ProfileScreen} options={{ title: t('nav.profile', 'Profile') }} />
       </LockStack.Navigator>
       <LockPersonaFooter />
     </View>

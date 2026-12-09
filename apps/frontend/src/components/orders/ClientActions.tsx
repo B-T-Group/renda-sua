@@ -60,7 +60,6 @@ const ClientActions: React.FC<ClientActionsProps> = ({
 }) => {
   const { t } = useTranslation();
   const {
-    completeOrder,
     completeClientPickup,
     confirmOrderReceipt,
     reportDeliveryProblem,
@@ -112,26 +111,6 @@ const ClientActions: React.FC<ClientActionsProps> = ({
     setCompleting(true);
     try {
       await completeClientPickup(order.id);
-      onShowNotification?.(
-        t('messages.orderCompleteSuccess', 'Order completed successfully'),
-        'success'
-      );
-      onActionComplete?.();
-    } catch (error: any) {
-      onShowNotification?.(
-        error?.message ||
-          t('messages.orderCompleteError', 'Failed to complete order'),
-        'error'
-      );
-    } finally {
-      setCompleting(false);
-    }
-  };
-
-  const handleCompleteOrder = async () => {
-    setCompleting(true);
-    try {
-      await completeOrder({ orderId: order.id });
       onShowNotification?.(
         t('messages.orderCompleteSuccess', 'Order completed successfully'),
         'success'
@@ -288,17 +267,6 @@ const ClientActions: React.FC<ClientActionsProps> = ({
       actions.push({
         label: t('orders.actions.complete', 'Complete order'),
         action: () => void handleCompletePickup(),
-        color: 'success',
-        icon: <CheckCircle />,
-        variant: 'contained',
-        loading: completing,
-      });
-    }
-
-    if (order.current_status === 'delivered') {
-      actions.push({
-        label: t('orders.actions.completeOrder', 'Complete Order'),
-        action: () => void handleCompleteOrder(),
         color: 'success',
         icon: <CheckCircle />,
         variant: 'contained',

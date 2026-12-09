@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { RECENT_CLIENT_ORDERS_LIMIT } from '../../services/clientOrdersCache';
+import {
+  invalidateClientOrders,
+  RECENT_CLIENT_ORDERS_LIMIT,
+} from '../../services/clientOrdersCache';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { observer } from 'mobx-react-lite';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import LottieView from 'lottie-react-native';
 import { haptics } from '@/services/haptics';
-import { ActivityIndicator, Button, Chip, Snackbar, Text } from 'react-native-paper';
+import { Button, Chip, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useClientProfileForPlaceOrder } from '../../hooks/useClientProfileForPlaceOrder';
@@ -31,7 +34,12 @@ export type OrderPlacedSuccessViewProps = OrderPlacedSuccessParams & {
   /** Deposit MoMo just succeeded; remainder is due at delivery/pickup. */
   depositConfirmed?: boolean;
   remainingAmountLabel?: string;
-  primaryAction: OrderPlacedSuccessAction;
+  /** Ids index-aligned with `orderNumbers`, when the caller already has them. */
+  orderIds?: string[];
+  /** Open one order's detail. */
+  onViewOrder: (orderId: string) => void;
+  /** Open the My orders list. */
+  onViewAllOrders: () => void;
   secondaryAction: OrderPlacedSuccessAction;
 };
 
@@ -66,7 +74,7 @@ function paymentChipLabel(
     );
   }
   if (params.paymentCompleted) {
-    return t('client.placeOrder.successScreen.chipPaid', 'Order confirmed and paid');
+    return t('client.placeOrder.successScreen.chipPaid', 'Payment received');
   }
   if (params.paymentTiming === 'pay_at_delivery') {
     return t('client.placeOrder.successScreen.chipPayAtDelivery', 'Pay at delivery');
@@ -95,7 +103,9 @@ export const OrderPlacedSuccessView = observer(function OrderPlacedSuccessView(
     depositConfirmed,
     cookedFoodPayAfterConfirm,
     payAfterCopyVariant,
-    primaryAction,
+    orderIds,
+    onViewOrder,
+    onViewAllOrders,
     secondaryAction,
   } = props;
   const { t } = useTranslation();
@@ -103,6 +113,8 @@ export const OrderPlacedSuccessView = observer(function OrderPlacedSuccessView(
   const insets = useSafeAreaInsets();
   useEffect(() => {
     void haptics.success();
+    // A new order exists: every cached list (My orders, Home) is now out of date.
+    invalidateClientOrders();
   }, []);
   const primaryOrderLabel = orderNumbers.length === 1 ? orderNumbers[0] : orderNumbers.join(', ');
   const { user: meUser, loading: profileLoading, refetch: refetchProfile } = useClientProfileForPlaceOrder();
@@ -131,7 +143,6 @@ export const OrderPlacedSuccessView = observer(function OrderPlacedSuccessView(
         )));
   const { nudge } = useStore();
   const [contactSnack, setContactSnack] = useState<string | null>(null);
-  const isContentReady = !profileLoading && !stripeRailLoading;
   const chipIcon =
     depositConfirmed || (paymentCompleted && !cookedFoodPayAfterConfirm)
       ? 'check-circle-outline'
@@ -154,30 +165,19 @@ export const OrderPlacedSuccessView = observer(function OrderPlacedSuccessView(
     payAfterCopyVariant,
   });
 
+  // Ids for the placed orders: from the caller, else matched in the shared cache.
+  const placedOrders = orderNumbers.map((number, index) => ({
+    number,
+    id:
+      orderIds?.[index] ??
+      orders.find((o) => o.order_number === number || o.id === number)?.id ??
+      null,
+  }));
+  const singleOrderId = placedOrders.length === 1 ? placedOrders[0].id : null;
   const missingEmail = !profileLoading && !(meUser?.email ?? '').trim();
   const missingPhone = !profileLoading && !(meUser?.phone_number ?? '').trim();
   const missingField: 'email' | 'phone' | null = missingEmail ? 'email' : missingPhone ? 'phone' : null;
   const showContactNudge = missingField !== null && !nudge.contactNudgeDismissed;
-
-  if (!isContentReady) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: colors.pageBackground,
-          padding: spacing.md,
-          paddingBottom: insets.bottom + spacing.xl,
-        }}
-      >
-        <ActivityIndicator size="large" color={colors.primary.main} />
-        <Text variant="bodyMedium" style={{ color: colors.text.secondary, marginTop: spacing.md }}>
-          {t('client.placeOrder.successScreen.preparing', 'Preparing your confirmation…')}
-        </Text>
-      </View>
-    );
-  }
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.pageBackground }}>
@@ -219,23 +219,47 @@ export const OrderPlacedSuccessView = observer(function OrderPlacedSuccessView(
             <Chip icon={chipIcon} accessibilityLabel={paymentChip}>
               {paymentChip}
             </Chip>
-            <Chip
-              icon="clipboard-text-outline"
-              accessibilityLabel={t(
-                'client.placeOrder.successScreen.trackHint',
-                'Track progress in My orders'
-              )}
-            >
-              {t('client.placeOrder.successScreen.trackHint', 'Track progress in My orders')}
-            </Chip>
           </View>
         </View>
+
+        {placedOrders.length > 1 ? (
+          <View style={{ marginBottom: spacing.md, gap: spacing.xs }}>
+            <Text variant="titleSmall" style={{ color: colors.text.primary, fontWeight: '700' }}>
+              {t('client.placeOrder.successScreen.yourOrders', 'Your orders')}
+            </Text>
+            {placedOrders.map((placed) => (
+              <View
+                key={placed.number}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingVertical: spacing.xs,
+                }}
+              >
+                <Text variant="bodyLarge" style={{ color: colors.text.primary }}>
+                  {t('client.placeOrder.successScreen.orderNumber', 'Order: {{number}}', {
+                    number: placed.number,
+                  })}
+                </Text>
+                <Button
+                  mode="outlined"
+                  compact
+                  disabled={!placed.id}
+                  onPress={() => placed.id && onViewOrder(placed.id)}
+                >
+                  {t('client.placeOrder.successScreen.viewOrder', 'View order')}
+                </Button>
+              </View>
+            ))}
+          </View>
+        ) : null}
 
         {showFirstOrderPreview ? (
           <FirstOrderNextStepsPreview fulfillmentPath={fulfillmentPath} />
         ) : null}
 
-        <SuccessNextSteps {...props} isStripeRail={isStripeRail} />
+        {stripeRailLoading ? null : <SuccessNextSteps {...props} isStripeRail={isStripeRail} />}
 
         {cookedFoodPayAfterConfirm && payAfterCopyVariant === 'store' ? (
           <Text
@@ -278,8 +302,16 @@ export const OrderPlacedSuccessView = observer(function OrderPlacedSuccessView(
           gap: spacing.xs,
         }}
       >
-        <Button mode="contained" onPress={primaryAction.onPress} style={{ borderRadius: borderRadius.md }}>
-          {primaryAction.label}
+        <Button
+          mode="contained"
+          onPress={() =>
+            singleOrderId ? onViewOrder(singleOrderId) : onViewAllOrders()
+          }
+          style={{ borderRadius: borderRadius.md }}
+        >
+          {placedOrders.length > 1
+            ? t('client.placeOrder.successScreen.viewAllOrders', 'View all orders')
+            : t('client.placeOrder.successScreen.viewOrder', 'View order')}
         </Button>
         <Button mode="text" onPress={secondaryAction.onPress}>
           {secondaryAction.label}

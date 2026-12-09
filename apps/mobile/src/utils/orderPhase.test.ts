@@ -97,13 +97,13 @@ describe('resolveOrderPhase shipping', () => {
 });
 
 describe('resolveOrderPhase client hub groups', () => {
-  it('keeps delivered in Action for complete follow-up, complete in Past', () => {
-    expect(
-      resolveOrderPhase(
-        { status: 'delivered', fulfillmentMethod: 'delivery' },
-        'client'
-      ).hubGroup
-    ).toBe('action_needed');
+  it('puts delivered in Past: confirm-receipt does not accept it, so there is nothing to do', () => {
+    const delivered = resolveOrderPhase(
+      { status: 'delivered', fulfillmentMethod: 'delivery' },
+      'client'
+    );
+    expect(delivered.hubGroup).toBe('past');
+    expect(delivered.primaryActionId).toBe('none');
     expect(
       resolveOrderPhase(
         { status: 'complete', fulfillmentMethod: 'delivery' },
