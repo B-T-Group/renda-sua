@@ -1,3 +1,4 @@
+import { isEatInOrder } from './orderTable';
 import {
   orderToPhaseInput,
   resolveOrderPhase,
@@ -87,6 +88,9 @@ function fulfillmentCopy(order: BusinessOrder): {
       key: 'business.dashboard.activeOrders.fulfillment.shipping',
       defaultValue: 'Shipping',
     };
+  }
+  if (isEatInOrder(order)) {
+    return { key: 'orders.eatIn.eatIn', defaultValue: 'Eat in' };
   }
   if (isPickup(order)) {
     return {

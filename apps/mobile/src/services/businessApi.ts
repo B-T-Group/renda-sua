@@ -274,10 +274,12 @@ export const businessApi = {
 
     assignTable: async (
       orderId: string,
-      tableLabel: string | null
+      tableLabel: string | null,
+      tableId: string | null = null
     ): Promise<OrderActionResponse> => {
       const res = await api.post<OrderActionResponse>(`/orders/${orderId}/table`, {
         table_label: tableLabel,
+        ...(tableId ? { table_id: tableId } : {}),
       });
       return assertActionSuccess(res, 'Failed to save table');
     },

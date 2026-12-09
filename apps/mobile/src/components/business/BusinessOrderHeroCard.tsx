@@ -22,7 +22,10 @@ export function BusinessOrderHeroCard({ order, locale, onRefetch }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
   const status = order.current_status || 'unknown';
-  const statusLabel = t(`common.orderStatus.${status}`, status.replace(/_/g, ' '));
+  const statusLabel =
+    status === 'ready_for_pickup' && isEatInOrder(order)
+      ? t('orders.client.status.ready_for_pickup_eat_in', 'Ready to serve')
+      : t(`common.orderStatus.${status}`, status.replace(/_/g, ' '));
   const stripeColor = orderStatusStripeColor(status, colors);
   const heroUri = orderListHeroImageUrl(order);
   const pendingCash = order.reconciliation_status === 'pending_manual_reconciliation';

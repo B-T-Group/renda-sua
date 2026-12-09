@@ -86,6 +86,8 @@ export interface ConfirmOrderData {
   eat_in_unavailable?: boolean;
   /** Eat-in only: table given with confirm (optional, max 40 chars). */
   table_label?: string;
+  /** Eat-in only: one of the location tables; wins over table_label. */
+  table_id?: string;
 }
 
 export interface GetOrderRequest {
@@ -297,7 +299,8 @@ export const useBackendOrders = () => {
   /** Eat-in only: assign, change or clear (null) the table. */
   const assignOrderTable = async (
     orderId: string,
-    tableLabel: string | null
+    tableLabel: string | null,
+    tableId: string | null = null
   ): Promise<OrderStatusChangeResponse> => {
     if (!apiClient) {
       throw new Error(
@@ -308,7 +311,7 @@ export const useBackendOrders = () => {
       try {
         const response = await apiClient.post<OrderStatusChangeResponse>(
           op(`/orders/${orderId}/table`),
-          { table_label: tableLabel }
+          { table_label: tableLabel, ...(tableId ? { table_id: tableId } : {}) }
         );
         if (!response.data.success) {
           throw new Error(response.data.message || 'Failed to save table');

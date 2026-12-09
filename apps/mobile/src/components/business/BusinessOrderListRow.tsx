@@ -1,3 +1,4 @@
+import { isEatInOrder } from '../../utils/orderTable';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -185,7 +186,11 @@ export function BusinessOrderListRow({
                 {pickupLoc ? (
                   <MetaRow
                     icon="store-outline"
-                    label={t('business.orders.card.pickupLocation', 'Pickup')}
+                    label={
+                      isEatInOrder(order)
+                        ? t('orders.eatIn.eatIn', 'Eat in')
+                        : t('business.orders.card.pickupLocation', 'Pickup')
+                    }
                     value={pickupLoc}
                     colors={colors}
                   />
