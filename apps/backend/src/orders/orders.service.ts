@@ -11001,6 +11001,7 @@ export class OrdersService {
           eat_in_unavailable
           table_label
           table_id
+          client_arrived_at
           pay_after_merchant_confirm
           verified_agent_delivery
           created_at
@@ -11238,6 +11239,7 @@ export class OrdersService {
           eat_in_unavailable
           table_label
           table_id
+          client_arrived_at
           pay_after_merchant_confirm
           verified_agent_delivery
           deposit_amount
@@ -11962,6 +11964,7 @@ export class OrdersService {
           eat_in_unavailable
           table_label
           table_id
+          client_arrived_at
           pay_after_merchant_confirm
           deposit_amount
           deposit_mobile_payment_transaction_id
@@ -12174,6 +12177,7 @@ export class OrdersService {
           eat_in_unavailable
           table_label
           table_id
+          client_arrived_at
           pay_after_merchant_confirm
           deposit_amount
           deposit_mobile_payment_transaction_id
