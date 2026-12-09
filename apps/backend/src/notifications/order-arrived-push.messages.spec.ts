@@ -4,43 +4,89 @@ import {
   inAppArrivedMessage,
 } from './order-arrived-push.messages';
 
-describe('client arrived copy', () => {
-  it('names the table in the title (EN)', () => {
-    expect(clientArrivedTitle('T4', 'en')).toBe('Client has arrived · Table T4');
-    expect(clientArrivedTitle('Table 5', 'en')).toBe('Client has arrived · Table 5');
-    expect(clientArrivedTitle('5')).toBe('Client has arrived · Table 5');
+const NBSP = '\u00A0';
+
+describe('client arrived copy (EN)', () => {
+  it('names the client in the title', () => {
+    expect(
+      clientArrivedTitle({ clientFirstName: 'Jean', clientLastName: 'Dupont', language: 'en' })
+    ).toBe('Jean Dupont has arrived');
   });
 
-  it('names the table in the title (FR)', () => {
-    expect(clientArrivedTitle('T4', 'fr')).toBe('Le client est arrivé · Table T4');
-    expect(clientArrivedTitle('terrasse 2', 'fr-CA')).toBe(
-      'Le client est arrivé · Table terrasse 2'
+  it('uses whichever name part exists and trims spaces', () => {
+    expect(clientArrivedTitle({ clientFirstName: ' Jean ', language: 'en' })).toBe(
+      'Jean has arrived'
     );
-  });
-
-  it('drops the table part when there is none', () => {
-    expect(clientArrivedTitle(null, 'en')).toBe('Client has arrived');
-    expect(clientArrivedTitle('  ', 'fr')).toBe('Le client est arrivé');
-  });
-
-  it('body names the order; FR puts a non-breaking space before the colon', () => {
-    expect(clientArrivedBody({ orderNumber: 'ORD-1', table: 'T4', language: 'en' })).toBe(
-      'Order ORD-1: the client is at their table.'
-    );
-    expect(clientArrivedBody({ orderNumber: 'ORD-1', language: 'en' })).toBe(
-      'Order ORD-1: the client is here.'
-    );
-    expect(clientArrivedBody({ orderNumber: 'ORD-1', table: 'T4', language: 'fr' })).toBe(
-      'Commande ORD-1\u00A0: le client est à sa table.'
-    );
-    expect(clientArrivedBody({ orderNumber: 'ORD-1', language: 'fr' })).toBe(
-      'Commande ORD-1\u00A0: le client est sur place.'
+    expect(clientArrivedTitle({ clientLastName: 'Dupont', language: 'en' })).toBe(
+      'Dupont has arrived'
     );
   });
 
-  it('joins title and body for the in-app feed', () => {
-    expect(inAppArrivedMessage('Client has arrived · Table T4', 'Order ORD-1: the client is at their table.')).toBe(
-      'Client has arrived · Table T4. Order ORD-1: the client is at their table.'
+  it('falls back to "Your client" when the name is missing', () => {
+    expect(clientArrivedTitle({ language: 'en' })).toBe('Your client has arrived');
+    expect(
+      clientArrivedTitle({ clientFirstName: '  ', clientLastName: null, language: 'en' })
+    ).toBe('Your client has arrived');
+  });
+
+  it('body names the table and the order', () => {
+    expect(clientArrivedBody({ orderNumber: '70755812', table: 'T4', language: 'en' })).toBe(
+      'Reserved for table T4 · Order #70755812'
+    );
+    expect(clientArrivedBody({ orderNumber: '70755812', table: 'Table 5', language: 'en' })).toBe(
+      'Reserved for table 5 · Order #70755812'
+    );
+  });
+
+  it('body without a table says eat-in order', () => {
+    expect(clientArrivedBody({ orderNumber: '70755812', language: 'en' })).toBe(
+      'Eat-in order #70755812'
+    );
+    expect(clientArrivedBody({ orderNumber: '70755812', table: '  ', language: 'en' })).toBe(
+      'Eat-in order #70755812'
+    );
+  });
+
+  it('does not double the # when the number already has one', () => {
+    expect(clientArrivedBody({ orderNumber: '#123', language: 'en' })).toBe('Eat-in order #123');
+  });
+
+  it('defaults to English when the language is unknown', () => {
+    expect(clientArrivedBody({ orderNumber: '1' })).toBe('Eat-in order #1');
+  });
+});
+
+describe('client arrived copy (FR)', () => {
+  it('names the client in a neutral title', () => {
+    expect(
+      clientArrivedTitle({ clientFirstName: 'Jean', clientLastName: 'Dupont', language: 'fr' })
+    ).toBe('Votre client Jean Dupont est là');
+    expect(clientArrivedTitle({ clientFirstName: 'Jean', language: 'fr-CA' })).toBe(
+      'Votre client Jean est là'
+    );
+  });
+
+  it('falls back to "Votre client" when the name is missing', () => {
+    expect(clientArrivedTitle({ language: 'fr' })).toBe('Votre client est là');
+  });
+
+  it('body names the table with a non-breaking space before the colon', () => {
+    expect(clientArrivedBody({ orderNumber: '70755812', table: 'T4', language: 'fr' })).toBe(
+      `Table réservée${NBSP}: T4 · Commande n° 70755812`
+    );
+  });
+
+  it('body without a table says commande sur place', () => {
+    expect(clientArrivedBody({ orderNumber: '70755812', language: 'fr' })).toBe(
+      'Commande sur place n° 70755812'
+    );
+  });
+});
+
+describe('in-app line', () => {
+  it('joins title and body', () => {
+    expect(inAppArrivedMessage('Jean Dupont has arrived', 'Eat-in order #1')).toBe(
+      'Jean Dupont has arrived. Eat-in order #1'
     );
   });
 });

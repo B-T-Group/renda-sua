@@ -354,6 +354,12 @@ const RENTAL_NOTICE_INSERT = `mutation InsertRentalNotice($object: user_messages
   ) { id }
 }`;
 
+/** A delegate who manages orders at a location, with their own language. */
+interface OrderManagerDelegate {
+  userId: string;
+  preferredLanguage: string | null;
+}
+
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
@@ -881,6 +887,12 @@ export class NotificationsService {
     await this.fanOutPushToOrderManagers(params.businessLocationId, {
       title,
       body,
+      copyFor: (language) =>
+        buildOrderAcceptanceEscalationPushMessage({
+          orderNumber: params.orderNumber,
+          preferredLanguage: language,
+          graceSeconds,
+        }),
       data: {
         url: `/orders/${params.orderId}`,
         orderId: params.orderId,
@@ -1180,24 +1192,37 @@ export class NotificationsService {
   /**
    * Eat-in client tapped "I'm here". The business owner and the location's
    * order-manager delegates each get an in-app entry (always) and a push (when
-   * push is on). Copy follows the owner's language. One entry per person per
-   * arrival (idempotency key carries the arrival time, so arriving again after
-   * an undo notifies again, but a double tap never does). Never throws.
+   * push is on). The copy names the client and the table, and is built per
+   * recipient in that person's own language (owner and delegates can differ).
+   * One entry per person per arrival (idempotency key carries the arrival
+   * time, so arriving again after an undo notifies again, but a double tap
+   * never does). Never throws.
    */
   async sendClientArrivedNotices(params: {
     orderId: string;
     orderNumber: string;
     arrivedAt: string;
     table?: string | null;
+    clientFirstName?: string | null;
+    clientLastName?: string | null;
     businessUserId?: string | null;
     businessLocationId?: string | null;
-    preferredLanguage?: string | null;
+    /** The business owner's own language. Delegates use theirs. */
+    businessPreferredLanguage?: string | null;
   }): Promise<void> {
     try {
       const ownerId = params.businessUserId?.trim() || null;
-      const recipients: Array<{ userId: string; path: string }> = [];
+      const recipients: Array<{
+        userId: string;
+        path: string;
+        preferredLanguage?: string | null;
+      }> = [];
       if (ownerId) {
-        recipients.push({ userId: ownerId, path: `/orders/${params.orderId}` });
+        recipients.push({
+          userId: ownerId,
+          path: `/orders/${params.orderId}`,
+          preferredLanguage: params.businessPreferredLanguage,
+        });
       }
       const delegates = await this.listOrderManagerDelegates(
         params.businessLocationId
@@ -1207,17 +1232,23 @@ export class NotificationsService {
         recipients.push({
           userId: delegate.userId,
           path: `/delegate/orders/${params.orderId}`,
+          preferredLanguage: delegate.preferredLanguage,
         });
       }
-      const title = clientArrivedTitle(params.table, params.preferredLanguage);
-      const body = clientArrivedBody({
-        orderNumber: params.orderNumber,
-        table: params.table,
-        language: params.preferredLanguage,
-      });
       const pushEnabled =
         !!this.configService.get<Configuration['push']>('push')?.enabled;
       for (const recipient of recipients) {
+        const language = normalizeLanguage(recipient.preferredLanguage);
+        const title = clientArrivedTitle({
+          clientFirstName: params.clientFirstName,
+          clientLastName: params.clientLastName,
+          language,
+        });
+        const body = clientArrivedBody({
+          orderNumber: params.orderNumber,
+          table: params.table,
+          language,
+        });
         await this.writeClientArrivedInApp({
           userId: recipient.userId,
           orderId: params.orderId,
@@ -1439,6 +1470,13 @@ export class NotificationsService {
     await this.fanOutPushToOrderManagers(params.businessLocationId, {
       title,
       body,
+      copyFor: (language) =>
+        buildBusinessOrderCreatedPushMessage({
+          orderNumber: params.orderNumber,
+          clientName: params.clientName || '',
+          preferredLanguage: language,
+          acceptanceTimeoutSeconds: params.acceptanceTimeoutSeconds,
+        }),
       data: {
         url: `/orders/${params.orderId}`,
         orderId: params.orderId,
@@ -1513,10 +1551,22 @@ export class NotificationsService {
     );
     for (const delegate of delegates) {
       if (userId && delegate.userId === userId) continue;
+      // Each delegate gets the reminder in their own language.
+      const delegateLocale = normalizeLanguage(delegate.preferredLanguage);
+      const { title, body } = buildOrderAcceptanceReminderPushMessage({
+        orderNumber: params.orderNumber,
+        preferredLanguage: delegateLocale,
+        remainingSeconds: params.remainingSeconds,
+      });
+      const smsBody = merchantOrderReminderSmsBody({
+        orderNumber: params.orderNumber,
+        locale: delegateLocale,
+        remainingSeconds: params.remainingSeconds,
+      });
       await this.notifyMerchantWithWaFallback({
         type: 'order.acceptance.reminder',
         userId: delegate.userId,
-        locale,
+        locale: delegateLocale,
         orderId: params.orderId,
         dedupeKey: `order.acceptance.reminder:delegate:${params.orderId}:${delegate.userId}:${isoMinute}`,
         push: {
@@ -1794,12 +1844,14 @@ export class NotificationsService {
     );
     for (const delegate of delegates) {
       if (ownerId && delegate.userId === ownerId) continue;
+      // Each delegate gets the copy in their own language.
+      const delegateLocale = normalizeLanguage(delegate.preferredLanguage);
       await this.notifyMerchantMarkReadyUser({
         ...params,
         userId: delegate.userId,
-        locale,
-        title,
-        body,
+        locale: delegateLocale,
+        title: delegateLocale === 'fr' ? params.pushTitleFr : params.pushTitleEn,
+        body: delegateLocale === 'fr' ? params.pushBodyFr : params.pushBodyEn,
         ctaUrl: links.universal,
         urlPath: `/delegate/orders/${params.orderId}`,
         includeWhatsApp: params.includeDelegateWhatsApp !== false,
@@ -2242,7 +2294,9 @@ export class NotificationsService {
   private async notifyMerchantOrderCreatedUser(
     data: NotificationData,
     userId: string,
-    isDelegate: boolean
+    isDelegate: boolean,
+    /** Delegates pass their own language; the owner uses the order's business language. */
+    recipientLanguage?: string | null
   ): Promise<boolean> {
     const links = isDelegate
       ? {
@@ -2253,10 +2307,14 @@ export class NotificationsService {
     const { title, body } = buildBusinessOrderCreatedPushMessage({
       orderNumber: data.orderNumber,
       clientName: data.clientName,
-      preferredLanguage: data.businessPreferredLanguage,
+      preferredLanguage: isDelegate
+        ? normalizeLanguage(recipientLanguage)
+        : data.businessPreferredLanguage,
       acceptanceTimeoutSeconds: data.acceptanceTimeoutSeconds,
     });
-    const locale = this.languageForRecipient(data, 'business');
+    const locale = isDelegate
+      ? normalizeLanguage(recipientLanguage)
+      : this.languageForRecipient(data, 'business');
     const vars = {
       orderNumber: data.orderNumber,
       customerName: data.clientName || 'Customer',
@@ -2398,6 +2456,8 @@ export class NotificationsService {
       {
         title,
         body,
+        copyFor: (language) =>
+          pendingOrdersDigestPushMessage(params.count, language),
         data,
         excludeUserId: userId,
         expoOptions: MERCHANT_INCOMING_ORDER_PUSH,
@@ -2587,7 +2647,12 @@ export class NotificationsService {
     );
     for (const delegate of delegates) {
       if (delegate.userId === ownerUserId) continue;
-      await this.notifyMerchantOrderCreatedUser(data, delegate.userId, true);
+      await this.notifyMerchantOrderCreatedUser(
+        data,
+        delegate.userId,
+        true,
+        delegate.preferredLanguage
+      );
     }
     await this.notifyLocationAlertPhoneCreated(data, ownerUserId, delegates);
   }
@@ -7912,10 +7977,17 @@ export class NotificationsService {
     const interruptible = data.acceptanceMode !== 'scheduled';
     for (const delegate of delegates) {
       if (delegate.userId === data.businessUserId) continue;
+      const fr = normalizeLanguage(delegate.preferredLanguage) === 'fr';
       await this.sendPushNotificationByUserId(
         delegate.userId,
-        `New order ${data.orderNumber}`,
-        data.clientName ? `From ${data.clientName}` : 'A customer placed an order',
+        fr ? `Nouvelle commande ${data.orderNumber}` : `New order ${data.orderNumber}`,
+        data.clientName
+          ? fr
+            ? `De la part de ${data.clientName}`
+            : `From ${data.clientName}`
+          : fr
+            ? 'Un client a passé une commande'
+            : 'A customer placed an order',
         {
           url: `/delegate/orders/${data.orderId}`,
           orderId: data.orderId,
@@ -7938,10 +8010,12 @@ export class NotificationsService {
     for (const delegate of delegates) {
       if (delegate.userId === data.businessUserId) continue;
       if (actorUserId && delegate.userId === actorUserId) continue;
+      const locale = normalizeLanguage(delegate.preferredLanguage);
+      const label = this.whatsAppStatusLabel(data.orderStatus, locale);
       await this.sendPushNotificationByUserId(
         delegate.userId,
-        `Order ${data.orderNumber}`,
-        `Status: ${data.orderStatus}`,
+        locale === 'fr' ? `Commande ${data.orderNumber}` : `Order ${data.orderNumber}`,
+        locale === 'fr' ? `Statut\u00A0: ${label}` : `Status: ${label}`,
         {
           url: `/delegate/orders/${data.orderId}`,
           orderId: data.orderId,
@@ -7960,6 +8034,8 @@ export class NotificationsService {
     payload: {
       title: string;
       body: string;
+      /** Builds the copy in a delegate's own language (title/body above are the owner's). */
+      copyFor?: (locale: EmailLocale) => { title: string; body: string };
       data: Record<string, string | undefined>;
       excludeUserId?: string;
       expoOptions?: ExpoPushOptions;
@@ -7972,9 +8048,15 @@ export class NotificationsService {
       if (payload.excludeUserId && delegate.userId === payload.excludeUserId) {
         continue;
       }
+      const copy = payload.copyFor
+        ? payload.copyFor(normalizeLanguage(delegate.preferredLanguage))
+        : payload;
       delivered =
-        (await this.pushOneDelegate(delegate.userId, payload, data)) ||
-        delivered;
+        (await this.pushOneDelegate(
+          delegate.userId,
+          { ...payload, title: copy.title, body: copy.body },
+          data
+        )) || delivered;
     }
     return delivered;
   }
@@ -8013,13 +8095,16 @@ export class NotificationsService {
 
   private async listOrderManagerDelegates(
     locationId?: string | null
-  ): Promise<Array<{ userId: string }>> {
+  ): Promise<OrderManagerDelegate[]> {
     if (!locationId || !(await this.isLocationDelegationsEnabled())) return [];
     try {
       const rows = await this.queryActiveLocationDelegates(locationId);
       return rows
         .filter((row) => this.roleHasOrdersManage(row.role))
-        .map((row) => ({ userId: row.user_id }));
+        .map((row) => ({
+          userId: row.user_id,
+          preferredLanguage: row.user?.preferred_language ?? null,
+        }));
     } catch (error: any) {
       this.logger.warn(`listOrderManagerDelegates failed: ${error?.message}`);
       return [];
@@ -8030,6 +8115,7 @@ export class NotificationsService {
     const result = await this.hasuraSystemService.executeQuery<{
       location_delegations: Array<{
         user_id: string;
+        user?: { preferred_language?: string | null } | null;
         role?: {
           role_permissions?: Array<{ permission?: { key?: string } | null }>;
         } | null;
@@ -8044,6 +8130,7 @@ export class NotificationsService {
           }
         ) {
           user_id
+          user { preferred_language }
           role { role_permissions { permission { key } } }
         }
       }

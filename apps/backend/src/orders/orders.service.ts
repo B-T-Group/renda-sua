@@ -2020,7 +2020,10 @@ export class OrdersService {
     client_arrived_at: string | null;
     business_location_id: string | null;
     client_id: string | null;
-    client?: { user_id?: string | null } | null;
+    client?: {
+      user_id?: string | null;
+      user?: { first_name?: string | null; last_name?: string | null } | null;
+    } | null;
     business?: {
       user_id?: string | null;
       user?: { preferred_language?: string | null } | null;
@@ -2040,7 +2043,7 @@ export class OrdersService {
           client_arrived_at
           business_location_id
           client_id
-          client { user_id }
+          client { user_id user { first_name last_name } }
           business { user_id user { preferred_language } }
         }
       }`,
@@ -2128,9 +2131,11 @@ export class OrdersService {
       orderNumber: order.order_number,
       arrivedAt,
       table: order.table_label,
+      clientFirstName: order.client?.user?.first_name,
+      clientLastName: order.client?.user?.last_name,
       businessUserId: order.business?.user_id,
       businessLocationId: order.business_location_id,
-      preferredLanguage: order.business?.user?.preferred_language,
+      businessPreferredLanguage: order.business?.user?.preferred_language,
     });
     return {
       success: true,

@@ -1,5 +1,6 @@
 import {
   LocalShipping,
+  TableRestaurant,
   Payment,
   Pin,
   ShoppingBag,
@@ -27,6 +28,8 @@ import {
   type OrderPrimaryActionId,
 } from '../../utils/orderPhase';
 import { swiftRadius } from '../../theme/themeUtils';
+import { clientTableLabel, tableCore } from '../../utils/orderTable';
+import { brandTokens } from '../../theme/brandTokens';
 
 const TRACK_STATUSES = new Set(['picked_up', 'in_transit', 'out_for_delivery']);
 
@@ -125,6 +128,7 @@ const ClientHomeOrdersStrip: React.FC<ClientHomeOrdersStripProps> = ({
           const isTrack =
             phase.primaryActionId === 'none' &&
             TRACK_STATUSES.has(order.current_status || '');
+          const table = clientTableLabel(order);
           const identity = orderIdentity(order, (count) =>
             t('orders.itemSummaryMore', '+{{count}} more', { count })
           );
@@ -170,6 +174,24 @@ const ClientHomeOrdersStrip: React.FC<ClientHomeOrdersStripProps> = ({
                   <Typography variant="body2" color="text.secondary">
                     {subtitle}
                   </Typography>
+                ) : null}
+                {table ? (
+                  <Box sx={{ mt: 1 }}>
+                    <Chip
+                      size="small"
+                      icon={<TableRestaurant />}
+                      label={t('orders.eatInTable.tableName', 'Table {{table}}', { table: tableCore(table) })}
+                      variant="outlined"
+                      data-testid="home-order-table-chip"
+                      sx={{
+                        bgcolor: brandTokens.accent.tint,
+                        borderColor: brandTokens.accent.main,
+                        color: brandTokens.accent.text,
+                        fontWeight: 700,
+                        '& .MuiChip-icon': { color: brandTokens.accent.text },
+                      }}
+                    />
+                  </Box>
                 ) : null}
               </CardContent>
               <CardActions sx={{ px: 2, pb: 1.5, pt: 0 }}>
