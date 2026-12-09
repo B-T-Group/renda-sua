@@ -153,6 +153,7 @@ function readyPickupClientNextStepKey(input: OrderPhaseInput): string {
   if (isPayAtPickupPending(input)) {
     return 'orders.nextStep.readyPickupPayAtPickupClient';
   }
+  if (input.eatIn) return 'orders.nextStep.readyEatInCompleteClient';
   if (isCookedFoodPickup(input)) {
     return 'orders.nextStep.readyPickupCompleteClient';
   }

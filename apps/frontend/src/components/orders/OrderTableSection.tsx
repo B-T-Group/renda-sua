@@ -1,6 +1,7 @@
-import { EditOutlined, TableRestaurant } from '@mui/icons-material';
+import { EditOutlined, Restaurant, TableRestaurant } from '@mui/icons-material';
 import {
   Alert,
+  Box,
   Button,
   Dialog,
   DialogActions,
@@ -20,38 +21,197 @@ import {
   canAssignOrderTable,
   clientTableLabel,
   normalizeTableInput,
+  clientTableState,
+  isEatInOrder,
   showBusinessTableCard,
+  tableCore,
   tableErrorCopy,
+  type ClientTableState,
   type OrderTableLike,
 } from '../../utils/orderTable';
+import { readyAtCopy, type ReadyAtSource } from '../../utils/readyAt';
+import { brandTokens } from '../../theme/brandTokens';
 import { EatInIllustration } from './EatInIllustration';
 
+type TableOrder = OrderTableLike &
+  ReadyAtSource & {
+    id: string;
+    business?: { name?: string | null } | null;
+    business_location?: { name?: string | null } | null;
+  };
+
 type Props = {
-  order: OrderTableLike & { id: string };
+  order: TableOrder;
   persona: 'client' | 'business' | 'agent' | string;
   onUpdated?: () => void;
 };
 
 /**
- * Eat-in table on order details. Client: read-only "Your table".
- * Business: the table with Assign / Change while the order is open.
+ * Eat-in on order details. Client: "Eat in" chip, ready time and the table
+ * (or when it comes). Business: "Eat in · Table 5" with Assign / Change.
  */
 export function OrderTableSection({ order, persona, onUpdated }: Props) {
   if (persona === 'client') {
-    const table = clientTableLabel(order);
-    return table ? <TableCard title="client" table={table} /> : null;
+    const state = clientTableState(order);
+    if (!isEatInOrder(order) || !state) return null;
+    return <ClientEatInCard order={order} state={state} />;
   }
   if (persona !== 'business' || !showBusinessTableCard(order)) return null;
   return <BusinessTableCard order={order} onUpdated={onUpdated} />;
 }
 
+/** Gold "Eat in" pill (optionally with the table). */
+export function EatInChip({ table }: { table?: string | null }) {
+  const { t } = useTranslation();
+  return (
+    <Box
+      data-testid="eat-in-chip"
+      component="span"
+      sx={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 0.5,
+        px: 1.25,
+        py: 0.25,
+        borderRadius: 999,
+        bgcolor: brandTokens.accent.tint,
+        border: `1px solid ${brandTokens.accent.main}`,
+        color: brandTokens.accent.text,
+        fontWeight: 700,
+        fontSize: 13,
+      }}
+    >
+      <Restaurant sx={{ fontSize: 16 }} />
+      {table
+        ? t('orders.eatIn.chipWithTable', 'Eat in · Table {{table}}', { table: tableCore(table) })
+        : t('orders.eatIn.eatIn', 'Eat in')}
+    </Box>
+  );
+}
+
+function ClientEatInCard({ order, state }: { order: TableOrder; state: ClientTableState }) {
+  const { t, i18n } = useTranslation();
+  const table = clientTableLabel(order);
+  const readyAt = readyAtCopy(order, i18n.language || 'en');
+  const business = (order.business?.name || order.business_location?.name || '').trim();
+  const assigned = state === 'assigned' && table;
+  const core = table ? tableCore(table) : '';
+  return (
+    <Paper
+      variant="outlined"
+      data-testid="order-table-card"
+      sx={{ mb: 2, p: 2, borderRadius: 2 }}
+    >
+      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+        <EatInChip />
+        {readyAt ? (
+          <Typography data-testid="order-ready-at" variant="subtitle2" fontWeight={700}>
+            {readyAt.kind === 'at'
+              ? t('orders.cookedFood.readyAtAbout', 'Ready at about {{time}}', { time: readyAt.time })
+              : t('orders.cookedFood.readyAfterPay', 'Ready about {{m}} min after you pay', {
+                  m: readyAt.minutes,
+                })}
+          </Typography>
+        ) : null}
+      </Stack>
+      {assigned ? (
+        <Box
+          sx={{
+            mt: 1.5,
+            p: 2,
+            borderRadius: 2,
+            bgcolor: 'primary.main',
+            color: 'primary.contrastText',
+          }}
+        >
+          <Stack direction="row" spacing={2} alignItems="center">
+            <Box
+              sx={{
+                width: 52,
+                height: 52,
+                borderRadius: '14px',
+                bgcolor: brandTokens.accent.main,
+                color: brandTokens.accent.contrastText,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <TableRestaurant />
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="overline" sx={{ opacity: 0.85, lineHeight: 1.4 }}>
+                {t('orders.eatInTable.clientTitle', 'Your table')}
+              </Typography>
+              <Typography
+                data-testid="order-table-value"
+                variant="h4"
+                fontWeight={800}
+                sx={{ wordBreak: 'break-word', lineHeight: 1.1 }}
+              >
+                {t('orders.eatInTable.tableName', 'Table {{table}}', { table: core })}
+              </Typography>
+            </Box>
+          </Stack>
+          {order.current_status !== 'complete' ? (
+            <Typography variant="body2" sx={{ mt: 1.5 }}>
+              {business
+                ? t(
+                    'orders.eatInTable.arrivalHint',
+                    'When you arrive at {{business}}, sit at Table {{table}}. Show this screen if anyone asks.',
+                    { business, table: core }
+                  )
+                : t(
+                    'orders.eatInTable.arrivalHintNoName',
+                    'When you arrive, sit at Table {{table}}. Show this screen if anyone asks.',
+                    { table: core }
+                  )}
+            </Typography>
+          ) : null}
+        </Box>
+      ) : (
+        <Stack
+          direction="row"
+          spacing={2}
+          alignItems="center"
+          sx={{ mt: 1.5, p: 2, borderRadius: 2, border: '1.5px dashed', borderColor: 'divider' }}
+        >
+          <TableRestaurant color="action" />
+          <Box>
+            <Typography variant="caption" color="text.secondary" fontWeight={700}>
+              {t('orders.eatInTable.clientTitle', 'Your table')}
+            </Typography>
+            <Typography data-testid="order-table-value" variant="subtitle1" fontWeight={700}>
+              {t('orders.eatInTable.notAssigned', 'Not assigned yet')}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {state === 'awaiting_confirm'
+                ? t(
+                    'orders.eatInTable.assignedOnConfirm',
+                    'Your table will be assigned when the restaurant confirms.'
+                  )
+                : t(
+                    'orders.eatInTable.atArrival',
+                    'The restaurant will show you a table when you arrive.'
+                  )}
+            </Typography>
+          </Box>
+        </Stack>
+      )}
+    </Paper>
+  );
+}
+
 function TableCard({
   title,
   table,
+  hint,
   action,
 }: {
   title: 'client' | 'business';
   table: string | null;
+  hint?: string | null;
   action?: React.ReactNode;
 }) {
   const { t } = useTranslation();
@@ -76,10 +236,18 @@ function TableCard({
             color={table ? 'text.primary' : 'text.secondary'}
             sx={{ wordBreak: 'break-word' }}
           >
-            {table ?? t('orders.eatInTable.none', 'No table yet')}
+            {table
+              ? t('orders.eatInTable.tableName', 'Table {{table}}', { table: tableCore(table) })
+              : t('orders.eatInTable.none', 'No table yet')}
           </Typography>
         </Stack>
+        {title === 'business' ? <EatInChip /> : null}
       </Stack>
+      {hint ? (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+          {hint}
+        </Typography>
+      ) : null}
       {action ? <Stack sx={{ mt: 1.5 }}>{action}</Stack> : null}
     </Paper>
   );
@@ -98,6 +266,14 @@ function BusinessTableCard({
   const [open, setOpen] = useState(false);
   const table = order.table_label?.trim() || null;
   const editable = canAssignOrderTable(order);
+  const kitchenHasIt = ['confirmed', 'preparing'].includes(order.current_status ?? '');
+  const hint = !kitchenHasIt
+    ? null
+    : table
+      ? t('orders.eatInTable.serveHint', 'Serve it at Table {{table}}, then mark it ready.', {
+          table: tableCore(table),
+        })
+      : t('orders.eatInTable.addHint', 'Add the table so the customer knows where to sit.');
 
   const save = async (next: string | null) => {
     await assignOrderTable(order.id, next);
@@ -116,6 +292,7 @@ function BusinessTableCard({
       <TableCard
         title="business"
         table={table}
+        hint={hint}
         action={
           editable ? (
             <Button

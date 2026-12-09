@@ -69,3 +69,50 @@ export function tableErrorCopy(
   if (!code) return null;
   return TABLE_ERRORS[code] ?? null;
 }
+
+/** Customer chose to eat in and the kitchen did not say "no table free". */
+export function isEatInOrder(order: OrderTableLike | null | undefined): boolean {
+  return orderTakesTable(order);
+}
+
+const CLIENT_TABLE_HIDDEN_STATUSES = new Set([
+  'cancelled',
+  'failed',
+  'refunded',
+  'rejected',
+  'expired',
+]);
+
+export type ClientTableState = 'assigned' | 'awaiting_confirm' | 'at_arrival';
+
+/**
+ * What the customer's table card shows on an eat-in order, or null (no card).
+ * - assigned: the kitchen gave a table.
+ * - awaiting_confirm: still pending; the table comes with the confirmation.
+ * - at_arrival: confirmed without a table; the restaurant seats them on arrival.
+ * A finished order without a table shows nothing.
+ */
+export function clientTableState(
+  order: OrderTableLike | null | undefined
+): ClientTableState | null {
+  if (!isEatInOrder(order)) return null;
+  const status = order?.current_status ?? '';
+  if (CLIENT_TABLE_HIDDEN_STATUSES.has(status)) return null;
+  if (order?.table_label?.trim()) return 'assigned';
+  if (status === 'pending' || status === 'pending_payment' || status === '') {
+    return 'awaiting_confirm';
+  }
+  if (status === 'complete') return null;
+  return 'at_arrival';
+}
+
+/**
+ * Table as people say it: a bare number or "Table 5" reads "5" so the UI can
+ * write "Table 5"; other labels ("T3", "Terrace 2") are kept as typed.
+ * Mirrors backend `tableCore` in order-table-push.messages.ts and mobile utils/orderTable.ts.
+ */
+export function tableCore(table: string): string {
+  const value = table.trim();
+  const stripped = value.replace(/^(table|tbl\.?)\s*/i, '').trim();
+  return stripped || value;
+}

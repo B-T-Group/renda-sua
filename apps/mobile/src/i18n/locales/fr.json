@@ -1301,7 +1301,8 @@
       "payAfterWaitPaymentBusiness": "En attente du paiement du client (les commandes impayées sont annulées automatiquement après 45 minutes). Ne préparez pas la commande avant la réussite du paiement.",
       "payAfterWaitPaymentClient": "Approuvez la demande de paiement sur votre téléphone dans les 45 minutes pour que le magasin puisse préparer votre commande.",
       "payAfterPaidMarkReadyBusiness": "Payée — marquez la commande prête une fois préparée.",
-      "prepareEatInBusiness": "Marquez la commande prête quand le repas est prêt à servir."
+      "prepareEatInBusiness": "Marquez la commande prête quand le repas est prêt à servir.",
+      "readyEatInCompleteClient": "Votre repas est prêt. Appuyez sur Terminer la commande une fois votre repas servi."
     },
     "busy": {
       "banner": "Le commerçant a une demande plus élevée que d’habitude. Préparation estimée : {{minutes}} minutes.",
@@ -5710,7 +5711,8 @@
       "messageReadyPickup": "Prête pour le retrait.",
       "messageDelivered": "Votre commande a été livrée.",
       "messagePickedUp": "Votre commande a été récupérée.",
-      "served": "Servie"
+      "served": "Servie",
+      "messageReadyEatIn": "Votre repas est prêt."
     },
     "card": {
       "onlyLeft": "Plus que {{count}}",

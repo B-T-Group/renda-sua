@@ -63,6 +63,8 @@ export interface OrderPhaseInput {
   /** Pay-after order that is NOT cooked food (flagged-location goods): use "store" wording. */
   payAfterStoreWording?: boolean | null;
   usesLegacyPin?: boolean | null;
+  /** Cooked-food eat-in order (the kitchen did not say "no table free"). */
+  eatIn?: boolean | null;
 }
 
 export interface OrderPhaseInfo {
@@ -145,6 +147,7 @@ function readyPickupClientNextStepKey(input: OrderPhaseInput): string {
   if (isPayAtPickupPending(input)) {
     return 'orders.nextStep.readyPickupPayAtPickupClient';
   }
+  if (input.eatIn) return 'orders.nextStep.readyEatInCompleteClient';
   if (isCookedFoodPickup(input)) {
     return 'orders.nextStep.readyPickupCompleteClient';
   }
@@ -242,6 +245,9 @@ function nextStepKeyFor(
       role === 'business'
     ) {
       return 'orders.nextStep.payAfterPaidMarkReadyBusiness';
+    }
+    if (input.eatIn && role === 'business') {
+      return 'orders.nextStep.prepareEatInBusiness';
     }
     return role === 'client'
       ? 'orders.nextStep.prepareClient'
@@ -666,5 +672,6 @@ export function orderToPhaseInput(
       order.pay_after_merchant_confirm === true &&
       !isCookedFoodOrderSnapshot(order),
     usesLegacyPin: extras?.usesLegacyPin ?? order.uses_legacy_pin,
+    eatIn: order.eat_in === true && order.eat_in_unavailable !== true,
   };
 }

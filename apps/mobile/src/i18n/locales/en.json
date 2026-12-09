@@ -1292,7 +1292,8 @@
       "payAfterWaitPaymentBusiness": "Waiting for the client to pay (unpaid orders are cancelled automatically after 45 minutes). Do not prepare the order until payment succeeds.",
       "payAfterWaitPaymentClient": "Approve the payment request on your phone within 45 minutes so the store can prepare your order.",
       "payAfterPaidMarkReadyBusiness": "Paid — mark ready when prepared.",
-      "prepareEatInBusiness": "Mark the order ready when the food is ready to serve."
+      "prepareEatInBusiness": "Mark the order ready when the food is ready to serve.",
+      "readyEatInCompleteClient": "Your food is ready. Tap Complete order once you have your food."
     },
     "busy": {
       "banner": "The merchant is experiencing higher demand than usual. Estimated preparation time: {{minutes}} minutes.",
@@ -5744,7 +5745,8 @@
       "messageReadyPickup": "Ready for pickup.",
       "messageDelivered": "Your order was delivered.",
       "messagePickedUp": "Your order was picked up.",
-      "served": "Served"
+      "served": "Served",
+      "messageReadyEatIn": "Your food is ready."
     },
     "card": {
       "onlyLeft": "Only {{count}} left",
