@@ -124,6 +124,13 @@ import {
   type WalletCreditCommissionType,
 } from './wallet-credit-push.messages';
 import {
+  clientArrivedBody,
+  clientArrivedTitle,
+  inAppArrivedMessage,
+  ORDER_CLIENT_ARRIVED_EVENT,
+  ORDER_CLIENT_ARRIVED_MESSAGE_TYPE,
+} from './order-arrived-push.messages';
+import {
   buildOrderTablePushMessage,
   inAppTableMessage,
   ORDER_TABLE_ASSIGNED_MESSAGE_TYPE,
@@ -1164,6 +1171,127 @@ export class NotificationsService {
     } catch (error: unknown) {
       this.logger.warn(
         `order table in-app notice failed for order ${params.orderId}: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+  }
+
+  /**
+   * Eat-in client tapped "I'm here". The business owner and the location's
+   * order-manager delegates each get an in-app entry (always) and a push (when
+   * push is on). Copy follows the owner's language. One entry per person per
+   * arrival (idempotency key carries the arrival time, so arriving again after
+   * an undo notifies again, but a double tap never does). Never throws.
+   */
+  async sendClientArrivedNotices(params: {
+    orderId: string;
+    orderNumber: string;
+    arrivedAt: string;
+    table?: string | null;
+    businessUserId?: string | null;
+    businessLocationId?: string | null;
+    preferredLanguage?: string | null;
+  }): Promise<void> {
+    try {
+      const ownerId = params.businessUserId?.trim() || null;
+      const recipients: Array<{ userId: string; path: string }> = [];
+      if (ownerId) {
+        recipients.push({ userId: ownerId, path: `/orders/${params.orderId}` });
+      }
+      const delegates = await this.listOrderManagerDelegates(
+        params.businessLocationId
+      );
+      for (const delegate of delegates) {
+        if (ownerId && delegate.userId === ownerId) continue;
+        recipients.push({
+          userId: delegate.userId,
+          path: `/delegate/orders/${params.orderId}`,
+        });
+      }
+      const title = clientArrivedTitle(params.table, params.preferredLanguage);
+      const body = clientArrivedBody({
+        orderNumber: params.orderNumber,
+        table: params.table,
+        language: params.preferredLanguage,
+      });
+      const pushEnabled =
+        !!this.configService.get<Configuration['push']>('push')?.enabled;
+      for (const recipient of recipients) {
+        await this.writeClientArrivedInApp({
+          userId: recipient.userId,
+          orderId: params.orderId,
+          path: recipient.path,
+          message: inAppArrivedMessage(title, body),
+          table: params.table ?? null,
+          idempotencyKey: `order-arrived:${params.orderId}:${recipient.userId}:${params.arrivedAt}`,
+        });
+        if (!pushEnabled) continue;
+        try {
+          await this.sendPushNotificationByUserId(
+            recipient.userId,
+            title,
+            body,
+            {
+              url: recipient.path,
+              orderId: params.orderId,
+              orderNumber: params.orderNumber,
+              event: ORDER_CLIENT_ARRIVED_EVENT,
+              persona: recipient.path.startsWith('/delegate') ? 'delegate' : 'business',
+              ...(params.table?.trim() ? { table: params.table.trim() } : {}),
+            },
+            { priority: 'high', sound: 'default', channelId: 'order_updates' }
+          );
+        } catch (error: unknown) {
+          this.logger.warn(
+            `client arrived push failed for order ${params.orderId}: ${error instanceof Error ? error.message : String(error)}`
+          );
+        }
+      }
+    } catch (error: unknown) {
+      this.logger.warn(
+        `sendClientArrivedNotices failed for order ${params.orderId}: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+  }
+
+  private async writeClientArrivedInApp(params: {
+    userId: string;
+    orderId: string;
+    path: string;
+    message: string;
+    table: string | null;
+    idempotencyKey: string;
+  }): Promise<void> {
+    try {
+      await this.hasuraSystemService.executeMutation(
+        `
+          mutation InsertClientArrivedNotice($object: user_messages_insert_input!) {
+            insert_user_messages_one(
+              object: $object
+              on_conflict: { constraint: user_messages_notice_idempotency_key_key, update_columns: [] }
+            ) { id }
+          }
+        `,
+        {
+          object: {
+            user_id: params.userId,
+            entity_type: 'order',
+            entity_id: params.orderId,
+            message_type: ORDER_CLIENT_ARRIVED_MESSAGE_TYPE,
+            message: params.message,
+            message_payload: {
+              path: params.path,
+              event: ORDER_CLIENT_ARRIVED_EVENT,
+              persona: params.path.startsWith('/delegate') ? 'delegate' : 'business',
+              orderId: params.orderId,
+              ...(params.table ? { table: params.table } : {}),
+            },
+            notice_idempotency_key: params.idempotencyKey,
+          },
+        }
+      );
+    } catch (error: unknown) {
+      this.logger.warn(
+        `client arrived in-app notice failed for order ${params.orderId}: ${error instanceof Error ? error.message : String(error)}`
       );
     }
   }

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
   HttpException,
@@ -504,6 +505,40 @@ export class OrdersController {
       undefined,
       body?.table_id ?? null
     );
+  }
+
+  @Post(':id/arrived')
+  @ApiOperation({
+    summary: "Client says \"I'm here\" on their own eat-in order",
+    description:
+      "Eat-in orders only, while confirmed, preparing or ready_for_pickup. Tells the restaurant (push + in-app notice naming the table) that the client has arrived. A signal only: no location check, and payment is unchanged (Complete order still releases the money). Idempotent: a repeat returns changed:false and sends nothing.",
+  })
+  @ApiParam({ name: 'id', description: 'Order ID' })
+  @ApiResponse({ status: 200, description: '{ success, order_id, client_arrived_at, changed }' })
+  @ApiResponse({
+    status: 400,
+    description: 'ARRIVED_NOT_EAT_IN, ARRIVED_EAT_IN_UNAVAILABLE or ARRIVED_ORDER_NOT_ACTIVE',
+  })
+  @ApiResponse({ status: 403, description: 'Not the order owner' })
+  async markClientArrived(@Param('id') orderId: string) {
+    return this.ordersService.markClientArrived(orderId);
+  }
+
+  @Delete(':id/arrived')
+  @ApiOperation({
+    summary: "Client takes \"I'm here\" back",
+    description:
+      'Same guards as marking arrived. Idempotent and silent: no push, no notice. Returns changed:false when the client had not arrived.',
+  })
+  @ApiParam({ name: 'id', description: 'Order ID' })
+  @ApiResponse({ status: 200, description: '{ success, order_id, client_arrived_at: null, changed }' })
+  @ApiResponse({
+    status: 400,
+    description: 'ARRIVED_NOT_EAT_IN, ARRIVED_EAT_IN_UNAVAILABLE or ARRIVED_ORDER_NOT_ACTIVE',
+  })
+  @ApiResponse({ status: 403, description: 'Not the order owner' })
+  async undoClientArrived(@Param('id') orderId: string) {
+    return this.ordersService.undoClientArrived(orderId);
   }
 
   @Post('complete_preparation')

@@ -279,6 +279,10 @@ import {
   type OrderTablePick,
   tableChangeNeedsNotify,
 } from './order-table.util';
+import {
+  ORDER_ARRIVED_ACTIVE_STATUSES,
+  assertCanSignalArrival,
+} from './order-arrived.util';
 import { remainderTimingLabel } from './remainder-timing-label.util';
 import { DepositCalculationService } from './deposit-calculation.service';
 import { ServiceFeeService } from './service-fee.service';
@@ -2002,6 +2006,178 @@ export class OrdersService {
       table_label: table,
       table_id: pick.tableId,
       changed: previous !== table,
+    };
+  }
+
+  /** Slim read for "I'm here": primary key only, just what the guards and the notice need. */
+  private async loadOrderForArrival(orderId: string): Promise<{
+    id: string;
+    order_number: string;
+    current_status: string;
+    eat_in: boolean | null;
+    eat_in_unavailable: boolean | null;
+    table_label: string | null;
+    client_arrived_at: string | null;
+    business_location_id: string | null;
+    client_id: string | null;
+    client?: { user_id?: string | null } | null;
+    business?: {
+      user_id?: string | null;
+      user?: { preferred_language?: string | null } | null;
+    } | null;
+  }> {
+    const res = await this.hasuraSystemService.executeQuery<{
+      orders_by_pk: any;
+    }>(
+      `query OrderForArrival($id: uuid!) {
+        orders_by_pk(id: $id) {
+          id
+          order_number
+          current_status
+          eat_in
+          eat_in_unavailable
+          table_label
+          client_arrived_at
+          business_location_id
+          client_id
+          client { user_id }
+          business { user_id user { preferred_language } }
+        }
+      }`,
+      { id: orderId }
+    );
+    if (!res.orders_by_pk) {
+      throw new HttpException('Order not found', HttpStatus.NOT_FOUND);
+    }
+    return res.orders_by_pk;
+  }
+
+  /** The signed-in client, who must own the order (403 for anyone else). */
+  private async requireArrivalOwner(order: {
+    client_id?: string | null;
+    client?: { user_id?: string | null } | null;
+  }): Promise<void> {
+    const user = await this.hasuraUserService.getUser();
+    const owns =
+      this.idsMatch(order.client?.user_id, user?.id) ||
+      this.idsMatch(order.client_id, user?.client?.id);
+    if (!owns) {
+      throw new HttpException(
+        'Unauthorized to update this order',
+        HttpStatus.FORBIDDEN
+      );
+    }
+  }
+
+  /**
+   * Client taps "I'm here" on their own eat-in order (confirmed, preparing or
+   * ready). A signal only: no location check, payment unchanged. Idempotent:
+   * the conditional update only matches while client_arrived_at is null, so a
+   * repeat or a double tap changes nothing and sends no second notice.
+   */
+  async markClientArrived(orderId: string): Promise<{
+    success: true;
+    order_id: string;
+    client_arrived_at: string;
+    changed: boolean;
+  }> {
+    const order = await this.loadOrderForArrival(orderId);
+    await this.requireArrivalOwner(order);
+    assertCanSignalArrival(order);
+    if (order.client_arrived_at) {
+      return {
+        success: true,
+        order_id: order.id,
+        client_arrived_at: order.client_arrived_at,
+        changed: false,
+      };
+    }
+    const arrivedAt = new Date().toISOString();
+    const res = await this.hasuraSystemService.executeMutation<{
+      update_orders: { affected_rows: number };
+    }>(
+      `mutation MarkClientArrived($id: uuid!, $at: timestamptz!, $statuses: [String!]!) {
+        update_orders(
+          where: {
+            id: { _eq: $id }
+            client_arrived_at: { _is_null: true }
+            current_status: { _in: $statuses }
+          }
+          _set: { client_arrived_at: $at }
+        ) { affected_rows }
+      }`,
+      {
+        id: order.id,
+        at: arrivedAt,
+        statuses: [...ORDER_ARRIVED_ACTIVE_STATUSES],
+      }
+    );
+    if ((res?.update_orders?.affected_rows ?? 0) === 0) {
+      // Lost a race: another tap won, or the order just left the active states.
+      const fresh = await this.loadOrderForArrival(orderId);
+      assertCanSignalArrival(fresh);
+      return {
+        success: true,
+        order_id: fresh.id,
+        client_arrived_at: fresh.client_arrived_at ?? arrivedAt,
+        changed: false,
+      };
+    }
+    void this.notificationsService.sendClientArrivedNotices({
+      orderId: order.id,
+      orderNumber: order.order_number,
+      arrivedAt,
+      table: order.table_label,
+      businessUserId: order.business?.user_id,
+      businessLocationId: order.business_location_id,
+      preferredLanguage: order.business?.user?.preferred_language,
+    });
+    return {
+      success: true,
+      order_id: order.id,
+      client_arrived_at: arrivedAt,
+      changed: true,
+    };
+  }
+
+  /** Client takes "I'm here" back. Idempotent, silent (no push), same guards. */
+  async undoClientArrived(orderId: string): Promise<{
+    success: true;
+    order_id: string;
+    client_arrived_at: null;
+    changed: boolean;
+  }> {
+    const order = await this.loadOrderForArrival(orderId);
+    await this.requireArrivalOwner(order);
+    assertCanSignalArrival(order);
+    if (!order.client_arrived_at) {
+      return {
+        success: true,
+        order_id: order.id,
+        client_arrived_at: null,
+        changed: false,
+      };
+    }
+    const res = await this.hasuraSystemService.executeMutation<{
+      update_orders: { affected_rows: number };
+    }>(
+      `mutation UndoClientArrived($id: uuid!, $statuses: [String!]!) {
+        update_orders(
+          where: {
+            id: { _eq: $id }
+            client_arrived_at: { _is_null: false }
+            current_status: { _in: $statuses }
+          }
+          _set: { client_arrived_at: null }
+        ) { affected_rows }
+      }`,
+      { id: order.id, statuses: [...ORDER_ARRIVED_ACTIVE_STATUSES] }
+    );
+    return {
+      success: true,
+      order_id: order.id,
+      client_arrived_at: null,
+      changed: (res?.update_orders?.affected_rows ?? 0) > 0,
     };
   }
 
