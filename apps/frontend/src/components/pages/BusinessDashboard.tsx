@@ -6,7 +6,7 @@ import {
   MoreHoriz,
   SwapHoriz,
 } from '@mui/icons-material';
-import { Alert, Box, Button, ButtonBase, CircularProgress, Container, Stack, Typography, useMediaQuery } from '@mui/material';
+import { Alert, Box, Button, ButtonBase, CircularProgress, Container, Skeleton, Stack, Typography, useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +16,7 @@ import { useAiReadyCleanupCards } from '../../hooks/useAiReadyCleanupCards';
 import { useBusinessDashboardModules } from '../../hooks/useBusinessDashboardModules';
 import { useBusinessFocus } from '../../hooks/useBusinessFocus';
 import { useBusinessHomeOrders } from '../../hooks/useBusinessHomeOrders';
+import { useBusinessHomeReveal } from '../../hooks/useBusinessHomeReveal';
 import { useBusinessVerification } from '../../hooks/useBusinessVerification';
 import { useBusinessDashboardActions } from '../../hooks/useBusinessDashboardActions';
 import { useClientFlags } from '../../hooks/useClientFlags';
@@ -26,6 +27,7 @@ import type { BusinessFocus } from '../../utils/businessFocus';
 import {
   businessAttentionItems,
   businessHomeTracks,
+  catalogAttentionPath,
   exceptionKindsToShow,
   isTrackEmpty,
   markBusinessTutorialSeen,
@@ -59,6 +61,7 @@ import {
   BusinessAttentionBlock,
   BusinessFirstListingHero,
   BusinessHandoversBlock,
+  BusinessHomeSideSkeleton,
   BusinessHomeTabSkeleton,
   BusinessOrdersBlock,
   BusinessTodayBlock,
@@ -76,10 +79,19 @@ const BusinessDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { profile, loading: profileLoading } = useUserProfileContext();
   const businessId = profile?.business?.id;
-  const { aggregates, loading: aggregatesLoading, error: aggregatesError } = useDashboardAggregates(businessId);
-  const { status: verificationStatus, refresh: refreshVerification } = useBusinessVerification(!!businessId);
+  const {
+    aggregates,
+    loading: aggregatesLoading,
+    loaded: aggregatesLoaded,
+    error: aggregatesError,
+  } = useDashboardAggregates(businessId);
+  const {
+    status: verificationStatus,
+    loaded: verificationLoaded,
+    refresh: refreshVerification,
+  } = useBusinessVerification(!!businessId);
   const shareStore = useShareBusinessStore();
-  const { items: actionsNeededItems } = useBusinessDashboardActions();
+  const { items: actionsNeededItems, loaded: actionsLoaded } = useBusinessDashboardActions();
   const { flags } = useClientFlags();
   const setupMode = isSetupMode(verificationStatus);
   const aiReady = useAiReadyCleanupCards(!!businessId);
@@ -202,8 +214,7 @@ const BusinessDashboard: React.FC = () => {
   });
   const openAttention = (track: BusinessHomeTrack, kind: string, rejected = 0) => {
     if (kind !== 'catalog') return goTodo();
-    const query = rejected > 0 ? '?moderation=rejected' : '';
-    navigate(track === 'rent' ? `/business/rentals/catalog${query}` : `/business/items${query}`);
+    navigate(catalogAttentionPath({ track, rejected, rejectedItemId: aggregates?.rejectedItemId }));
   };
   const renderAttention = (track: BusinessHomeTrack) => {
     const items = attentionFor(track);
@@ -220,7 +231,17 @@ const BusinessDashboard: React.FC = () => {
     );
   };
 
-  const firstLoad = aggregatesLoading && !aggregates;
+  // First load only: hold one skeleton until the core data and everything that
+  // adds a banner or row (status chip, orders, to-do items, AI-ready cards,
+  // rental requests) is known, so nothing pops in after the content.
+  // Refreshes keep the content on screen.
+  const homePending =
+    (!!businessId && !verificationLoaded) ||
+    !actionsLoaded ||
+    (!!businessId && !aiReady.loaded) ||
+    (sells && ordersLoading) ||
+    (tracks.includes('rent') && rentRequestCount === null);
+  const firstLoad = useBusinessHomeReveal(!aggregates && !aggregatesLoaded && !aggregatesError, homePending && !aggregatesError);
   const sellEmpty = isTrackEmpty('sell', aggregates);
   const rentEmpty = isTrackEmpty('rent', aggregates);
   const startFirstItem = () => navigate('/business/onboarding/first-sale-item');
@@ -326,7 +347,7 @@ const BusinessDashboard: React.FC = () => {
   // Narrow: one column, as before. Wide: orders (and exceptions) in the main
   // column, everything else as side cards.
   const sellView = firstLoad ? (
-    <BusinessHomeTabSkeleton testId="home-sell-loading" />
+    <BusinessHomeTabSkeleton track="sell" testId="home-sell-loading" />
   ) : wide ? (
     <>
       {sellHero}
@@ -346,7 +367,7 @@ const BusinessDashboard: React.FC = () => {
 
   const rentView = (
     <>
-      {firstLoad ? <BusinessHomeTabSkeleton testId="home-rent-loading" /> : null}
+      {firstLoad ? <BusinessHomeTabSkeleton track="rent" testId="home-rent-loading" /> : null}
       {/* Kept mounted under the skeleton so its request count is ready for the segment. */}
       <Box sx={firstLoad ? { display: 'none' } : undefined}>
         {rentEmpty ? <BusinessFirstListingHero track="rent" onClick={startFirstRental} /> : null}
@@ -519,12 +540,22 @@ const BusinessDashboard: React.FC = () => {
         <Typography variant="h4" component="h1" sx={{ flex: 1, minWidth: 0, color: 'inherit' }} noWrap>
           {t('business.home.title')}
         </Typography>
-        <MerchantStatusChip
-          lifecycleStatus={verificationStatus?.lifecycle_status}
-          canAcceptOrders={verificationStatus?.can_accept_orders}
-          isStorefrontVisible={verificationStatus?.is_storefront_visible}
-          onDark
-        />
+        {verificationStatus ? (
+          <MerchantStatusChip
+            lifecycleStatus={verificationStatus?.lifecycle_status}
+            canAcceptOrders={verificationStatus?.can_accept_orders}
+            isStorefrontVisible={verificationStatus?.is_storefront_visible}
+            onDark
+          />
+        ) : !verificationLoaded ? (
+          <Skeleton
+            variant="rounded"
+            width={60}
+            height={24}
+            data-testid="home-status-chip-loading"
+            sx={{ borderRadius: 3, bgcolor: 'rgba(255,255,255,0.35)' }}
+          />
+        ) : null}
         <Button
           variant="outlined"
           size="small"
@@ -593,7 +624,11 @@ const BusinessDashboard: React.FC = () => {
         >
           <Box sx={{ minWidth: 0 }}>{tabViews}</Box>
           <Box data-testid="home-side-column" sx={{ minWidth: 0 }}>
-            {sideCards.map((node, i) => (node ? <Box key={i}>{node}</Box> : null))}
+            {firstLoad ? (
+              <BusinessHomeSideSkeleton testId="home-side-loading" />
+            ) : (
+              sideCards.map((node, i) => (node ? <Box key={i}>{node}</Box> : null))
+            )}
           </Box>
         </Box>
       ) : (

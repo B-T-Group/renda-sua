@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   FlatList,
   Image,
@@ -9,7 +15,12 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import {
+  useFocusEffect,
+  useNavigation,
+  useRoute,
+  type RouteProp,
+} from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTranslation } from 'react-i18next';
 import {
@@ -33,6 +44,10 @@ import {
   canForceRetryMerchantReel,
   isMerchantReelStuck,
 } from '@/utils/merchantReelStuck';
+import {
+  canRetryAiGeneration,
+  failedAiReelCopy,
+} from '@/utils/merchantReelRetry';
 
 type FilterId = 'all' | 'pending' | 'failed' | 'live' | 'inactive';
 
@@ -66,7 +81,8 @@ export default function BusinessMyReelsScreen() {
   const [deleteTarget, setDeleteTarget] = useState<MerchantReel | null>(null);
   const [playTarget, setPlayTarget] = useState<MerchantReel | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const route = useRoute<RouteProp<BusinessRootStackParamList, 'BusinessMyReels'>>();
+  const route =
+    useRoute<RouteProp<BusinessRootStackParamList, 'BusinessMyReels'>>();
   const playReelId = route.params?.playReelId;
   const autoPlayedRef = useRef<string | null>(null);
 
@@ -100,10 +116,10 @@ export default function BusinessMyReelsScreen() {
   );
 
   const onRetry = useCallback(
-    async (reelId: string) => {
+    async (reel: MerchantReel) => {
       try {
-        await retry(reelId);
-        setSnack(t('business.reels.mine.retryQueued', 'Retry queued'));
+        await retry(reel);
+        setSnack(t('business.reels.mine.tryAgainQueued', 'Trying again…'));
       } catch (err: unknown) {
         setSnack(
           err instanceof Error
@@ -139,12 +155,17 @@ export default function BusinessMyReelsScreen() {
       }
       try {
         await setActive(reel.id, true);
-        setSnack(t('business.reels.mine.shown', 'Reel is visible in Reels again'));
+        setSnack(
+          t('business.reels.mine.shown', 'Reel is visible in Reels again')
+        );
       } catch (err: unknown) {
         setSnack(
           err instanceof Error
             ? err.message
-            : t('business.reels.mine.activeError', 'Could not update reel visibility')
+            : t(
+                'business.reels.mine.activeError',
+                'Could not update reel visibility'
+              )
         );
       }
     },
@@ -162,7 +183,10 @@ export default function BusinessMyReelsScreen() {
       setSnack(
         err instanceof Error
           ? err.message
-          : t('business.reels.mine.activeError', 'Could not update reel visibility')
+          : t(
+              'business.reels.mine.activeError',
+              'Could not update reel visibility'
+            )
       );
     }
   }, [hideTarget, setActive, t]);
@@ -196,7 +220,9 @@ export default function BusinessMyReelsScreen() {
 
   if (loading) {
     return (
-      <View style={[styles.centered, { backgroundColor: colors.pageBackground }]}>
+      <View
+        style={[styles.centered, { backgroundColor: colors.pageBackground }]}
+      >
         <ActivityIndicator />
       </View>
     );
@@ -211,7 +237,10 @@ export default function BusinessMyReelsScreen() {
           styles.filters,
           { paddingHorizontal: spacing.md, gap: spacing.xs },
         ]}
-        accessibilityLabel={t('business.reels.mine.filtersA11y', 'Reel filters')}
+        accessibilityLabel={t(
+          'business.reels.mine.filtersA11y',
+          'Reel filters'
+        )}
       >
         {filters.map(([id, label]) => {
           const selected = filter === id;
@@ -228,7 +257,9 @@ export default function BusinessMyReelsScreen() {
                 backgroundColor={
                   selected ? `${colors.primary.main}22` : colors.surface
                 }
-                textColor={selected ? colors.primary.main : colors.text.secondary}
+                textColor={
+                  selected ? colors.primary.main : colors.text.secondary
+                }
                 borderColor={selected ? colors.primary.main : colors.divider}
               />
             </Pressable>
@@ -286,11 +317,11 @@ export default function BusinessMyReelsScreen() {
           </View>
         }
         renderItem={({ item }) => (
-          <ReelRowCard
+          <MerchantReelCard
             reel={item}
             nowMs={nowMs}
             mutating={mutatingId === item.id}
-            onRetry={() => void onRetry(item.id)}
+            onRetry={() => void onRetry(item)}
             onDelete={() => setDeleteTarget(item)}
             onPlay={() => setPlayTarget(item)}
             onViewProduct={() => onViewProduct(item)}
@@ -322,7 +353,8 @@ export default function BusinessMyReelsScreen() {
       <ConfirmActionDialog
         visible={!!deleteTarget}
         title={
-          deleteTarget && isMerchantReelStuck({
+          deleteTarget &&
+          isMerchantReelStuck({
             processingStatus: deleteTarget.processing_status,
             updatedAt: deleteTarget.updated_at,
             nowMs,
@@ -331,7 +363,8 @@ export default function BusinessMyReelsScreen() {
             : t('business.reels.mine.deleteTitle', 'Delete this reel?')
         }
         message={
-          deleteTarget && isMerchantReelStuck({
+          deleteTarget &&
+          isMerchantReelStuck({
             processingStatus: deleteTarget.processing_status,
             updatedAt: deleteTarget.updated_at,
             nowMs,
@@ -347,7 +380,8 @@ export default function BusinessMyReelsScreen() {
         }
         cancelLabel={t('common.dismiss', 'Keep')}
         confirmLabel={
-          deleteTarget && isMerchantReelStuck({
+          deleteTarget &&
+          isMerchantReelStuck({
             processingStatus: deleteTarget.processing_status,
             updatedAt: deleteTarget.updated_at,
             nowMs,
@@ -387,7 +421,11 @@ export default function BusinessMyReelsScreen() {
         </View>
       </Modal>
 
-      <Snackbar visible={!!snack} onDismiss={() => setSnack(null)} duration={3500}>
+      <Snackbar
+        visible={!!snack}
+        onDismiss={() => setSnack(null)}
+        duration={3500}
+      >
         {snack}
       </Snackbar>
     </View>
@@ -405,6 +443,7 @@ function isLiveVisible(reel: MerchantReel): boolean {
 }
 
 function canRetry(reel: MerchantReel, nowMs: number): boolean {
+  if (canRetryAiGeneration(reel)) return true;
   return canForceRetryMerchantReel({
     processingStatus: reel.processing_status,
     updatedAt: reel.updated_at,
@@ -458,7 +497,7 @@ function statusLabel(
     return t('business.reels.mine.statusStuck', 'Stuck');
   }
   if (PENDING_PROCESSING.has(reel.processing_status)) {
-    return t('business.reels.mine.statusProcessing', 'Processing');
+    return t('business.reels.mine.statusProcessing', 'In progress');
   }
   if (
     reel.moderation_status === 'pending' ||
@@ -492,7 +531,7 @@ function statusColors(
   return { bg: colors.surface, fg: colors.text.secondary };
 }
 
-function ReelRowCard(props: {
+export function MerchantReelCard(props: {
   reel: MerchantReel;
   nowMs: number;
   mutating: boolean;
@@ -588,7 +627,9 @@ function ReelRowCard(props: {
               backgroundColor={pill.bg}
               textColor={pill.fg}
             />
-            <Text style={[typography.caption, { color: colors.text.secondary }]}>
+            <Text
+              style={[typography.caption, { color: colors.text.secondary }]}
+            >
               {reel.generation_source === 'ai'
                 ? t('business.reels.mine.sourceAi', 'AI ad')
                 : t('business.reels.mine.sourceUpload', 'Upload')}
@@ -609,22 +650,26 @@ function ReelRowCard(props: {
                 { color: colors.text.secondary, marginTop: 4 },
               ]}
             >
-              {t('business.reels.mine.stats', '{{views}} views · {{likes}} likes', {
-                views: reel.view_count ?? 0,
-                likes: reel.like_count ?? 0,
-              })}
+              {t(
+                'business.reels.mine.stats',
+                '{{views}} views · {{likes}} likes',
+                {
+                  views: reel.view_count ?? 0,
+                  likes: reel.like_count ?? 0,
+                }
+              )}
             </Text>
           ) : null}
         </View>
       </View>
-      {failed && reel.processing_error ? (
+      {failed ? (
         <Text
           style={[
             typography.caption,
             { color: colors.error.main, marginTop: spacing.xs },
           ]}
         >
-          {reel.processing_error}
+          {t(failedAiReelCopy(reel).key, failedAiReelCopy(reel).fallback)}
         </Text>
       ) : null}
       {stuck ? (
@@ -651,7 +696,12 @@ function ReelRowCard(props: {
         </Button>
       ) : null}
       {showActions ? (
-        <View style={[styles.actionsRow, { marginTop: spacing.sm, gap: spacing.sm }]}>
+        <View
+          style={[
+            styles.actionsRow,
+            { marginTop: spacing.sm, gap: spacing.sm },
+          ]}
+        >
           {retryable ? (
             <Button
               mode="contained"
@@ -662,7 +712,7 @@ function ReelRowCard(props: {
             >
               {stuck
                 ? t('business.reels.mine.forceRetry', 'Force retry')
-                : t('business.reels.mine.retry', 'Retry')}
+                : t('business.reels.mine.tryAgain', 'Try again')}
             </Button>
           ) : null}
           <Button
@@ -681,7 +731,9 @@ function ReelRowCard(props: {
       ) : null}
       {liveCapable ? (
         <View style={[styles.toggleRow, { marginTop: spacing.sm }]}>
-          <Text style={[typography.body2, { color: colors.text.primary, flex: 1 }]}>
+          <Text
+            style={[typography.body2, { color: colors.text.primary, flex: 1 }]}
+          >
             {active
               ? t('business.reels.mine.showOnFeed', 'Visible in Reels')
               : t('business.reels.mine.hiddenFromFeed', 'Hidden from Reels')}

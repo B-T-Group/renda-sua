@@ -99,6 +99,8 @@ export interface Order {
   is_cooked_food_pickup?: boolean | null;
   eat_in?: boolean | null;
   eat_in_unavailable?: boolean | null;
+  /** Table the kitchen gave an eat-in order (free text). */
+  table_label?: string | null;
   pay_after_merchant_confirm?: boolean | null;
   client_ready_nudge_sent_at?: string | null;
   estimated_delivery_time?: string;
@@ -154,6 +156,8 @@ export interface Order {
   dispatch_round?: number | null;
   dispatch_exhausted_at?: string | null;
   completed_at?: string | null;
+  /** When the delivery went past its promised time (ISO); set by the overdue cron, null otherwise. */
+  delivery_overdue_at?: string | null;
   assigned_agent?: {
     id: string;
     user_id: string;

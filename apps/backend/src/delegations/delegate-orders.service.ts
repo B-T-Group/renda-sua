@@ -73,6 +73,15 @@ export class DelegateOrdersService {
     return this.orders.confirmOrder(request, this.actor(ctx));
   }
 
+  async assignTable(
+    ctx: DelegationAccessContext,
+    orderId: string,
+    table: string | null
+  ) {
+    await this.requireOrderInLocation(ctx, orderId);
+    return this.orders.assignOrderTable(orderId, table, this.actor(ctx));
+  }
+
   async completePreparation(
     ctx: DelegationAccessContext,
     request: OrderStatusChangeRequest

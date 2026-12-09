@@ -68,7 +68,7 @@ export function AgentFocusSwitchSheet({
           variant="titleLarge"
           style={{ color: colors.text.primary, fontWeight: '700' }}
         >
-          {t('agent.earnHome.switchSheet.title', 'What do you want to do?')}
+          {t('agent.earnHome.switchSheet.title', 'What’s your focus?')}
         </Text>
         <Text
           variant="bodyMedium"

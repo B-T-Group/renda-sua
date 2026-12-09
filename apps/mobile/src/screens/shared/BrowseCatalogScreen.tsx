@@ -428,12 +428,14 @@ function BrowseCatalogScreenInner({
     enabled: forcedExportOnly && catalogReady,
   });
 
+  // Filter options come from a 250-item facet query: load it only once the shopper opens Filters.
+  const [facetsWanted, setFacetsWanted] = useState(false);
   const { facetItems, facetLoading, refetchFacets } = useInventoryCatalogFacets({
     withAuth: inventoryRequestsWithAuth,
     countryCode: catalogCountryCode,
     state: catalogState,
     food_only: foodOnly || undefined,
-    enabled: catalogReady,
+    enabled: catalogReady && facetsWanted,
   });
 
   const filterOptions = useMemo(
@@ -854,7 +856,8 @@ function BrowseCatalogScreenInner({
   const onListRefresh = useCallback(async () => {
     setPullRefreshing(true);
     try {
-      const tasks: Promise<unknown>[] = [refetch(), refetchFacets()];
+      const tasks: Promise<unknown>[] = [refetch()];
+      if (facetsWanted) tasks.push(refetchFacets());
       if (showAllRestaurants) tasks.push(refetchRestaurants());
       else if (foodOnly) tasks.push(refetchRestaurantPreview());
       if (dealsStopEnabled) tasks.push(refetchDealsStop());
@@ -869,6 +872,7 @@ function BrowseCatalogScreenInner({
   }, [
     refetch,
     refetchFacets,
+    facetsWanted,
     dealsStopEnabled,
     refetchDealsStop,
     categoryStopEnabled,
@@ -1163,7 +1167,10 @@ function BrowseCatalogScreenInner({
           catalogFilters={catalogFilters}
           onClearFilterField={onClearFilterField}
           onClearAllFilters={onClearAllFilters}
-          onOpenFilterSheet={() => setFilterSheetVisible(true)}
+          onOpenFilterSheet={() => {
+            setFacetsWanted(true);
+            setFilterSheetVisible(true);
+          }}
           activeFilterCount={activeFilterCount}
           sortSummaryLabel={sortSummaryLabel}
           discoverySort={discoverySortControl}

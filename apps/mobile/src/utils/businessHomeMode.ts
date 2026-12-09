@@ -164,6 +164,36 @@ export function businessAttentionItems(
   return out;
 }
 
+export type CatalogAttentionTarget =
+  | { screen: 'BusinessItemDetail'; params: { itemId: string } }
+  | {
+      screen: 'BusinessRentalsStudio';
+      params: { tab: 'catalog'; moderationStatus: 'rejected' | 'proposal_pending' };
+    }
+  | {
+      screen: 'BusinessItemsList';
+      params: { moderationStatus: 'rejected' | 'proposal_pending' };
+    };
+
+/**
+ * Where the catalog card on Home goes. When exactly one sale item is declined
+ * the card opens that item (its page holds the reason and the recovery actions)
+ * instead of a list of one; otherwise it opens the filtered list.
+ */
+export function catalogAttentionTarget(input: {
+  track: BusinessHomeTrack;
+  rejected: number;
+  rejectedItemId?: string | null;
+}): CatalogAttentionTarget {
+  if (input.track === 'sell' && input.rejected === 1 && input.rejectedItemId) {
+    return { screen: 'BusinessItemDetail', params: { itemId: input.rejectedItemId } };
+  }
+  const moderationStatus = input.rejected > 0 ? 'rejected' : 'proposal_pending';
+  return input.track === 'rent'
+    ? { screen: 'BusinessRentalsStudio', params: { tab: 'catalog', moderationStatus } }
+    : { screen: 'BusinessItemsList', params: { moderationStatus } };
+}
+
 /** Empty Home: nothing in the catalog for this track yet. */
 export function isTrackEmpty(
   track: BusinessHomeTrack,

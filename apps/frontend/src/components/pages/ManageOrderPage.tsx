@@ -46,10 +46,15 @@ import ReportIssueDialog from '../dialogs/ReportIssueDialog';
 import AgentOrderAlerts from '../orders/AgentOrderAlerts';
 import BusinessOrderAlerts from '../orders/BusinessOrderAlerts';
 import ClientOrderAlerts from '../orders/ClientOrderAlerts';
+import AgentReturnSection from '../orders/failedReturn/AgentReturnSection';
+import DeliveryOverdueAlert from '../orders/failedReturn/DeliveryOverdueAlert';
+import SellerReturnSection from '../orders/failedReturn/SellerReturnSection';
+import { isDeliveryOverdue } from '../../utils/failedDeliveryReturn';
 import BusinessOrderActions from '../orders/business/BusinessOrderActions';
 import ClientOrderActions from '../orders/client/ClientOrderActions';
 import DeliveryOrderActions from '../orders/delivery/DeliveryOrderActions';
 import { OrderPhaseBanner } from '../orders/OrderPhaseBanner';
+import { OrderTableSection } from '../orders/OrderTableSection';
 import { OrderJourneyTimeline } from '../orders/OrderJourneyTimeline';
 import PersonaOrderDetails, {
   type OrderPersona,
@@ -469,12 +474,24 @@ const ManageOrderPageContent: React.FC = () => {
         </Alert>
       )}
       {persona === 'agent' && <AgentOrderAlerts order={order as never} />}
+      {persona === 'agent' && <AgentReturnSection order={order} />}
+      {persona === 'business' && (
+        <SellerReturnSection order={order} enabled={!isDelegationContext} />
+      )}
+      <OrderTableSection
+        order={order}
+        persona={persona}
+        onUpdated={() => void refetch()}
+      />
       {persona === 'business' && (
         <BusinessOrderAlerts
           order={order as never}
           onCancelOrder={() => handleCancelOrder()}
           onOrderUpdated={() => void refetch()}
         />
+      )}
+      {persona === 'client' && isDeliveryOverdue(order) && (
+        <DeliveryOverdueAlert />
       )}
       {persona === 'client' && <ClientOrderAlerts order={order as never} />}
       {isRefundOrderStatus(order.current_status) && (
@@ -703,6 +720,7 @@ const ManageOrderPageContent: React.FC = () => {
           })) || []
         }
         orderNumber={order.order_number}
+        showInternalDetails={persona !== 'client'}
       />
 
       <ReportIssueDialog

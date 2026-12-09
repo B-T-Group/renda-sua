@@ -15,7 +15,7 @@ describe('pre-signup choice copy', () => {
   it('matches the agreed wording', () => {
     expect(en.ftue.intent.agentSubtitle).toBe('Delivery and business agent');
     expect(fr.ftue.intent.agentSubtitle).toBe('Livraison et agent d’affaires');
-    expect([en.ftue.intent.buy, en.ftue.intent.sell, en.ftue.intent.rent, en.ftue.intent.agent]).toEqual(['Buy', 'Sell', 'Rent', 'Agent']);
+    expect([en.ftue.intent.buy, en.ftue.intent.sell, en.ftue.intent.rent, en.ftue.intent.agent]).toEqual(['Buy or rent', 'Sell', 'Rent out', 'Agent']);
   });
 
   it('French follows the typography rules', () => {

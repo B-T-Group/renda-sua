@@ -67,7 +67,7 @@ import AgentStayNearbyTip from '../../components/agent/AgentStayNearbyTip';
 import { DesignatedHomeOffersSection } from '../../components/dedicated/DesignatedHomeOffersSection';
 import { useActionsNeeded } from '../../hooks/useActionsNeeded';
 import type { AppNavScreen } from '../../navigation/AppNavigator';
-import { useNotifications } from '../../hooks/useNotifications';
+import { useUnreadNotificationsCount } from '../../hooks/useNotifications';
 import { useAgentFocus } from '../../hooks/useAgentFocus';
 import { useMobilePaymentPhones } from '../../hooks/useMobilePaymentPhones';
 import { mobilePaymentPhonesApi } from '../../services/mobilePaymentPhonesApi';
@@ -110,6 +110,7 @@ import { AgentHomeSwitchLink } from '../../components/agent/home/AgentHomeSwitch
 import { AgentProspectingHome } from '../../components/agent/home/AgentProspectingHome';
 import { AgentTodayStrip } from '../../components/agent/home/AgentTodayStrip';
 import { AgentDeliveriesTabSkeleton } from '../../components/agent/home/AgentDeliveriesTabSkeleton';
+import { agentActivationRemoteStatus } from '../../utils/agentActivationVisibility';
 import { ActiveDeliveriesCarousel } from '../../components/agent/home/ActiveDeliveriesCarousel';
 
 const MAX_HOME_AVAILABLE = 2;
@@ -191,6 +192,7 @@ export default function HomeScreen() {
     isVerified,
     idDocumentStatus,
     loading: verificationLoading,
+    error: verificationError,
     refetch: refetchVerification,
   } = useAgentVerificationStatus();
   const {
@@ -227,10 +229,18 @@ export default function HomeScreen() {
     refetchStripe,
     isStripeRail: walletIsStripeRail,
     stripeReady: walletStripeReady,
+    stripeSettled: walletStripeSettled,
+    stripeError: walletStripeError,
     startStripeOnboarding,
   } = useAgentXafWallet(!!auth.isAuthenticated, meCurrency);
 
-  const { phones, fetchPhones } = useMobilePaymentPhones(!walletIsStripeRail);
+  const {
+    phones,
+    fetchPhones,
+    hasVerifiedPhone,
+    settled: phonesSettled,
+    error: phonesError,
+  } = useMobilePaymentPhones(!walletIsStripeRail);
 
   const displayCurrency = resolveDisplayCurrency(
     walletCurrency,
@@ -267,7 +277,7 @@ export default function HomeScreen() {
     dismissAll,
   } = useActionsNeeded('agent');
   usePostSignupCreditShopNavigation(true);
-  const { unreadCount: notifUnreadCount } = useNotifications();
+  const { unreadCount: notifUnreadCount } = useUnreadNotificationsCount();
 
   const idVerificationPending = agentIdVerificationPending({
     isStripeRail: walletIsStripeRail,
@@ -346,6 +356,38 @@ export default function HomeScreen() {
     const [orders] = await Promise.all([refetchActiveOrders(), refreshCompletedProbe()]);
     return orders;
   }, [refetchActiveOrders, refreshCompletedProbe]);
+  const refreshActivation = useCallback(async () => {
+    const tasks: Array<Promise<unknown>> = [
+      refetchVerification(),
+      refetchStripe(),
+      refetchWallet(),
+      refetchAgentOrders(),
+    ];
+    if (!walletIsStripeRail) tasks.push(fetchPhones());
+    await Promise.all(tasks);
+  }, [
+    fetchPhones,
+    refetchAgentOrders,
+    refetchStripe,
+    refetchVerification,
+    refetchWallet,
+    walletIsStripeRail,
+  ]);
+  const activationRemoteStatus = agentActivationRemoteStatus({
+    verificationLoading,
+    verificationError,
+    stripeSettled: walletStripeSettled,
+    stripeError: walletStripeError,
+    isStripeRail: walletIsStripeRail,
+    phonesSettled,
+    phonesError,
+    completedLoading: completedProbe.loading,
+    completedError: completedProbe.error,
+  });
+  const showStayNearbyTip =
+    showActivationChecklist &&
+    activationRemoteStatus === 'ready' &&
+    !completedProbe.hasCompleted;
   const homeActionsNeededItems = filterAgentHomeActionsNeeded(
     actionsNeededItems,
     showActiveOrdersSection,
@@ -884,9 +926,22 @@ export default function HomeScreen() {
             <>
               <AgentActivationChecklist
                 hasCompletedDelivery={completedProbe.hasCompleted}
-                onRefreshOrders={async () => { await refetchAgentOrders(); }}
+                completedLoading={completedProbe.loading}
+                completedError={completedProbe.error}
+                isVerified={isVerified}
+                idDocumentStatus={idDocumentStatus}
+                verificationLoading={verificationLoading}
+                verificationError={verificationError}
+                isStripeRail={walletIsStripeRail}
+                stripeReady={walletStripeReady}
+                stripeSettled={walletStripeSettled}
+                stripeError={walletStripeError}
+                hasVerifiedPhone={hasVerifiedPhone}
+                phonesSettled={phonesSettled}
+                phonesError={phonesError}
+                onRefresh={refreshActivation}
               />
-              {!completedProbe.hasCompleted ? <AgentStayNearbyTip /> : null}
+              {showStayNearbyTip ? <AgentStayNearbyTip /> : null}
             </>
           ) : null}
         </View>

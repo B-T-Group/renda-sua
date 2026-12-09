@@ -67,7 +67,7 @@ jest.mock('../../../hooks/useReelsMarketPresence', () => ({
 }));
 
 jest.mock('../../../hooks/useNotifications', () => ({
-  useNotifications: () => ({ unreadCount: mockUnreadCount }),
+  useUnreadNotificationsCount: () => ({ unreadCount: mockUnreadCount }),
 }));
 
 jest.mock('../../../hooks/useClientOrders', () => ({

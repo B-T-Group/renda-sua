@@ -82,6 +82,9 @@ function buildFiltersQuery(filters?: BusinessOrderFilters): string {
   return `?filters=${encodeURIComponent(JSON.stringify(clean))}`;
 }
 
+/** Parts of `/business-items/page-data` the mobile Items list uses. */
+export const PAGE_DATA_INCLUDE = 'items,locations';
+
 export const businessApi = {
   dashboard: {
     getAggregates: (): Promise<DashboardAggregatesResponse> =>
@@ -245,8 +248,16 @@ export const businessApi = {
       return assertActionSuccess(res, 'Failed to update order timing');
     },
 
-    completePreparation: async (body: OrderActionPayload): Promise<OrderActionResponse> => {
-      const res = await api.post<OrderActionResponse>('/orders/complete_preparation', body);
+    completePreparation: async (
+      body: OrderActionPayload,
+      headerOverrides?: Record<string, string>
+    ): Promise<OrderActionResponse> => {
+      const res = await api.post<OrderActionResponse>(
+        '/orders/complete_preparation',
+        body,
+        undefined,
+        headerOverrides
+      );
       return assertActionSuccess(res, 'Failed to complete preparation');
     },
 
@@ -259,6 +270,16 @@ export const businessApi = {
         body ?? {}
       );
       return assertActionSuccess(res, 'Failed to mark order as shipped');
+    },
+
+    assignTable: async (
+      orderId: string,
+      tableLabel: string | null
+    ): Promise<OrderActionResponse> => {
+      const res = await api.post<OrderActionResponse>(`/orders/${orderId}/table`, {
+        table_label: tableLabel,
+      });
+      return assertActionSuccess(res, 'Failed to save table');
     },
 
     updateTracking: async (
@@ -613,7 +634,8 @@ export const businessApi = {
   catalog: {
     getPageData: async (): Promise<{ success: boolean; data: BusinessPageData }> => {
       const res = await api.get<{ success: boolean; data: BusinessPageData }>(
-        '/business-items/page-data'
+        // Mobile never reads the storefront-wide `available_items` list, so do not fetch it.
+        `/business-items/page-data?include=${PAGE_DATA_INCLUDE}`
       );
       if (res.success && res.data?.items) {
         res.data.items = normalizePageDataItems(res.data.items);

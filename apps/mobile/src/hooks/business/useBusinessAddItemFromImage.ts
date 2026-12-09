@@ -8,6 +8,7 @@ import { Alert } from 'react-native';
 import { businessApi } from '../../services/businessApi';
 import { uploadSingleBusinessImage } from '../../services/businessImageUpload';
 import type { BusinessRootStackParamList } from '../../navigation/types';
+import type { BusinessLocation } from '../../types/business/locations';
 import type {
   CreatedSaleItemSummary,
   ImageItemSuggestionConfidence,
@@ -16,12 +17,11 @@ import type {
   DuplicateCandidate,
   UpdateBusinessItemPayload,
 } from '../../types/business/items';
-import type { AiReviewFormValues } from '../../components/business/add-item/AddItemAiReviewStep';
+import type { AiReviewFormValues } from '../../components/business/add-item/addItemFormValues';
 import {
   buildListingWizardDraft,
   clearListingWizardDraft,
   draftHasRestorableContent,
-  migrateListingWizardDraftStep,
   readListingWizardDraft,
   writeListingWizardDraft,
 } from '../../utils/listingWizardDraftStorage';
@@ -44,13 +44,22 @@ import {
 import type { ImageCleanupKindSelection } from '../../types/imageCleanup';
 import {
   PROCESSING_TIMEOUTS_MS,
-  PACED_STAGE_MS,
-  delay,
   initialProcessingStages,
   withTimeout,
   type ProcessingStageKey,
   type ProcessingStageState,
 } from '../../utils/productCreateProcessing';
+import {
+  SALE_STEP,
+  SALE_STEP_COUNT,
+  SIMILAR_PRICE_LOOKUPS,
+  isDepositValid,
+  looksRightProblem,
+  photoSetKey,
+  restoreSaleWizardStep,
+  similarPriceHint,
+  type LooksRightProblem,
+} from '../../utils/addItemPhotoFirst';
 import {
   FOOD_CATEGORY_NAME,
   FOOD_SUB_CATEGORY_NAME,
@@ -62,18 +71,8 @@ import { useSupportedCurrencies } from './useSupportedCurrencies';
 
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
 
-/** Photos → Description → Processing → Review → Fulfillment → Publish → Done */
-export const SALE_STEP = {
-  photos: 0,
-  description: 1,
-  processing: 2,
-  review: 3,
-  fulfillment: 4,
-  publish: 5,
-  done: 6,
-} as const;
-
-export const SALE_STEP_COUNT = 7;
+/** Photos → Building (upload + AI) → "Looks right?" card → Done */
+export { SALE_STEP, SALE_STEP_COUNT };
 
 const EMPTY_FORM: AiReviewFormValues = {
   name: '',
@@ -92,11 +91,13 @@ const EMPTY_FORM: AiReviewFormValues = {
   shippingPrice: '',
 };
 
-export function useBusinessAddItemFromImage() {
+export function useBusinessAddItemFromImage(options?: { initialLocationId?: string }) {
+  const initialLocationId = options?.initialLocationId;
   const { t } = useTranslation();
   const navigation = useNavigation<Nav>();
   const { me, loading: profileLoading, refetch: refetchMe } = useProfileMe();
   const businessId = me?.business?.id;
+  const businessName = me?.business?.name;
   const aiTokens = me?.business?.ai_tokens ?? 0;
   const { defaultCurrency } = useSupportedCurrencies();
   const currency = (
@@ -105,7 +106,7 @@ export function useBusinessAddItemFromImage() {
     'XAF'
   ).toUpperCase();
 
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState<number>(SALE_STEP.photos);
   const [assets, setAssets] = useState<ImagePickerAsset[]>([]);
   const [imageIds, setImageIds] = useState<(string | null)[]>([]);
   const [createdItem, setCreatedItem] = useState<CreatedSaleItemSummary | null>(
@@ -115,7 +116,6 @@ export function useBusinessAddItemFromImage() {
   const [savedAsDraft, setSavedAsDraft] = useState(false);
   const [busy, setBusy] = useState(false);
   const [snackbar, setSnackbar] = useState<string | null>(null);
-  const [hint, setHint] = useState('');
   const [isFoodItem, setIsFoodItem] = useState(false);
   const [form, setForm] = useState<AiReviewFormValues>(EMPTY_FORM);
   const [confidence, setConfidence] =
@@ -126,6 +126,12 @@ export function useBusinessAddItemFromImage() {
     DuplicateCandidate[]
   >([]);
   const [categoryAlternates, setCategoryAlternates] = useState<string[]>([]);
+  const [aiFilled, setAiFilled] = useState(false);
+  const [aiFailed, setAiFailed] = useState(false);
+  const [similarPrices, setSimilarPrices] = useState<number[]>([]);
+  const [locations, setLocations] = useState<BusinessLocation[]>([]);
+  const [locationsLoading, setLocationsLoading] = useState(false);
+  const [locationsLoaded, setLocationsLoaded] = useState(false);
   const [flowStartedAt, setFlowStartedAt] = useState(() => Date.now());
   const [cleanupKinds, setCleanupKinds] = useState<CleanupKindsByIndex>({});
   const [processingStages, setProcessingStages] = useState<
@@ -135,8 +141,7 @@ export function useBusinessAddItemFromImage() {
   const [processingFailed, setProcessingFailed] = useState(false);
   const [processingTimedOut, setProcessingTimedOut] = useState(false);
   const [processingError, setProcessingError] = useState<string | null>(null);
-  const [lastProcessedHint, setLastProcessedHint] = useState('');
-  const [lastProcessedIsFoodItem, setLastProcessedIsFoodItem] = useState(false);
+  const [lastProcessedKey, setLastProcessedKey] = useState('');
   const [cleanupQueued, setCleanupQueued] = useState(false);
   const [cleanupJobId, setCleanupJobId] = useState<string | null>(null);
   const [enhancedPreviewUrl, setEnhancedPreviewUrl] = useState<string | null>(
@@ -160,10 +165,12 @@ export function useBusinessAddItemFromImage() {
   const resetOnNextFocusRef = useRef(false);
   const suppressPersistRef = useRef(false);
   const processingRunRef = useRef(0);
+  /** Photos upload the moment they are added; the pipeline reuses these. */
+  const uploadedByUriRef = useRef(new Map<string, string>());
+  const uploadsInFlightRef = useRef(new Map<string, Promise<string>>());
   const pipelineCtxRef = useRef({
     assets,
     imageIds,
-    hint,
     isFoodItem,
     businessId,
     cleanupKinds,
@@ -173,7 +180,6 @@ export function useBusinessAddItemFromImage() {
   pipelineCtxRef.current = {
     assets,
     imageIds,
-    hint,
     isFoodItem,
     businessId,
     cleanupKinds,
@@ -219,6 +225,7 @@ export function useBusinessAddItemFromImage() {
     createdItemIdRef.current = createdItem?.id;
   }, [createdItem?.id]);
 
+  // Late AI results (after a timeout or a retry) fill only what is still empty.
   useEffect(() => {
     if (suggestions) applySuggestions(suggestions, true, isFoodItem);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -233,28 +240,68 @@ export function useBusinessAddItemFromImage() {
     createdItem?.id,
     assets,
     form,
-    hint,
     isFoodItem,
     savedAsDraft,
     cleanupKinds,
   ]);
 
+  const ensureUploaded = useCallback(
+    (asset: ImagePickerAsset, bid: string): Promise<string> => {
+      const done = uploadedByUriRef.current.get(asset.uri);
+      if (done) return Promise.resolve(done);
+      const inFlight = uploadsInFlightRef.current.get(asset.uri);
+      if (inFlight) return inFlight;
+      const promise = uploadSingleBusinessImage(asset, bid)
+        .then((id) => {
+          const stillThere = pipelineCtxRef.current.assets.some((a) => a.uri === asset.uri);
+          if (!stillThere && !createdItemIdRef.current) {
+            // Removed while it was uploading: don't leave a stray photo in the library.
+            void businessApi.images.deleteImage(id).catch(() => undefined);
+            return id;
+          }
+          uploadedByUriRef.current.set(asset.uri, id);
+          trackProductCreateEvent('product_create.photo_upload_completed', {});
+          setImageIds((prev) =>
+            pipelineCtxRef.current.assets.map(
+              (a, j) => prev[j] ?? uploadedByUriRef.current.get(a.uri) ?? null
+            )
+          );
+          return id;
+        })
+        .finally(() => {
+          uploadsInFlightRef.current.delete(asset.uri);
+        });
+      uploadsInFlightRef.current.set(asset.uri, promise);
+      return promise;
+    },
+    []
+  );
+
+  // Start uploading as soon as a photo is added, while the merchant is still on the photos.
+  useEffect(() => {
+    if (!businessId || step !== SALE_STEP.photos) return;
+    assets.forEach((asset, i) => {
+      if (imageIds[i]) return;
+      ensureUploaded(asset, businessId).catch(() => undefined);
+    });
+  }, [assets, imageIds, businessId, step, ensureUploaded]);
+
   const restoreDraft = async () => {
     const draft = await readListingWizardDraft('sale');
     if (!draft || !draftHasRestorableContent(draft)) return;
-    const migratedStep = migrateListingWizardDraftStep(
-      draft.step,
-      draft.stepVersion
-    );
+    const restoredStep = restoreSaleWizardStep({
+      step: draft.step,
+      stepVersion: draft.stepVersion,
+      hasCreatedItem: !!draft.createdItemId,
+    });
     // Completed / draft-saved runs should not reopen as a filled form.
-    if (draft.savedAsDraft || migratedStep >= SALE_STEP.done) {
+    if (draft.savedAsDraft || restoredStep >= SALE_STEP.done) {
       await clearListingWizardDraft('sale');
       return;
     }
     trackProductCreateEvent('product_create.draft_resumed', {
       ageHours: Math.round((Date.now() - draft.savedAt) / 3600000),
     });
-    const restoredStep = mapRestoredStep({ ...draft, step: migratedStep });
     setStep(restoredStep);
     setSavedAsDraft(!!draft.savedAsDraft);
     setImageIds((draft.imageIds ?? []).map((id) => (id ? id : null)));
@@ -264,6 +311,9 @@ export function useBusinessAddItemFromImage() {
     }
     if (draft.assetUris?.length) {
       setAssets(draft.assetUris.map((uri) => ({ uri, width: 0, height: 0 })));
+    }
+    if (restoredStep === SALE_STEP.looks) {
+      setLastProcessedKey(photoSetKey(draft.imageIds ?? []));
     }
     applyDraftForm(draft.form);
     if (draft.cleanupKinds) {
@@ -288,23 +338,6 @@ export function useBusinessAddItemFromImage() {
     }
   };
 
-  const mapRestoredStep = (draft: {
-    step: number;
-    savedAsDraft?: boolean;
-    createdItemId?: string;
-  }) => {
-    if (draft.step >= SALE_STEP.done) return SALE_STEP.photos;
-    // Legacy 3-step drafts used step 1 for AI review (now description).
-    if (draft.step === 1 && draft.createdItemId) {
-      return SALE_STEP.review;
-    }
-    // Never restore onto a live processing screen — resume via description.
-    if (draft.step === SALE_STEP.processing) {
-      return SALE_STEP.description;
-    }
-    return Math.min(draft.step, SALE_STEP.publish);
-  };
-
   const applyDraftForm = (
     snap: {
       name?: string;
@@ -315,7 +348,6 @@ export function useBusinessAddItemFromImage() {
       price?: string;
       quantity?: string;
       locationId?: string;
-      hint?: string;
       isFoodItem?: boolean;
       isUsed?: boolean;
       payAtPickupEnabled?: boolean;
@@ -339,7 +371,6 @@ export function useBusinessAddItemFromImage() {
       shippingEnabled: snap.shippingEnabled === true,
       shippingPrice: snap.shippingPrice ?? '',
     }));
-    setHint(snap.hint ?? '');
     setIsFoodItem(snap.isFoodItem === true);
   };
 
@@ -363,7 +394,6 @@ export function useBusinessAddItemFromImage() {
         subCategoryName: form.subCategoryName,
         brandName: form.brandName,
         price: form.price,
-        hint,
         isFoodItem,
         quantity: form.quantity,
         locationId: form.locationId,
@@ -386,6 +416,9 @@ export function useBusinessAddItemFromImage() {
       setListingQuality(data.listingQuality ?? null);
       setDuplicateCandidates(data.duplicateCandidates ?? []);
       setCategoryAlternates(data.categoryAlternates ?? []);
+      setAiFilled(true);
+      setAiFailed(false);
+      if (data.isFoodItem === true) setIsFoodItem(true);
       setForm((prev) =>
         mergeSuggestionForm(prev, data, preferEmptyOnly, foodItem)
       );
@@ -407,18 +440,6 @@ export function useBusinessAddItemFromImage() {
     []
   );
 
-  const runPacedStage = async (
-    runId: number,
-    key: ProcessingStageKey
-  ): Promise<boolean> => {
-    const ms = PACED_STAGE_MS[key] ?? 800;
-    patchStage(key, { status: 'active' });
-    await delay(ms);
-    if (processingRunRef.current !== runId) return false;
-    patchStage(key, { status: 'done' });
-    return true;
-  };
-
   const appendAssets = useCallback(
     (newAssets: ImagePickerAsset[], source: 'camera' | 'gallery') => {
       if (!newAssets.length) return;
@@ -432,7 +453,7 @@ export function useBusinessAddItemFromImage() {
         );
       }
       if (!supported.length) return;
-      setLastProcessedHint('');
+      setLastProcessedKey('');
       setCleanupQueued(false);
       setCleanupJobId(null);
       cleanupJobIdRef.current = null;
@@ -494,7 +515,14 @@ export function useBusinessAddItemFromImage() {
   }, [appendAssets, t]);
 
   const removeAssetAt = useCallback((index: number) => {
-    setLastProcessedHint('');
+    const removed = pipelineCtxRef.current.assets[index];
+    const removedId = pipelineCtxRef.current.imageIds[index];
+    if (removed) uploadedByUriRef.current.delete(removed.uri);
+    // An early upload that never reached a product is just a stray library photo.
+    if (removedId && !createdItemIdRef.current) {
+      void businessApi.images.deleteImage(removedId).catch(() => undefined);
+    }
+    setLastProcessedKey('');
     setCleanupQueued(false);
     setCleanupJobId(null);
     cleanupJobIdRef.current = null;
@@ -506,7 +534,7 @@ export function useBusinessAddItemFromImage() {
 
   const setMainAt = useCallback((index: number) => {
     if (index <= 0) return;
-    setLastProcessedHint('');
+    setLastProcessedKey('');
     const reorder = <T,>(arr: T[]) => {
       const next = [...arr];
       const [picked] = next.splice(index, 1);
@@ -517,27 +545,13 @@ export function useBusinessAddItemFromImage() {
     setImageIds((prev) => {
       const next = reorder(prev);
       const mainId = next[0];
-      if (mainId) {
+      if (mainId && createdItemIdRef.current) {
         void businessApi.images.setAsMain(mainId).catch(() => undefined);
       }
       return next;
     });
     setCleanupKinds((prev) => reorderCleanupKindsToMain(prev, index));
   }, []);
-
-  const continueFromPhotos = useCallback(() => {
-    if (assets.length < minPhotos) {
-      setSnackbar(
-        t(
-          'business.images.validation.minPhotos',
-          'Add at least {{count}} photos to continue.',
-          { count: minPhotos }
-        )
-      );
-      return;
-    }
-    setStep(SALE_STEP.description);
-  }, [assets, minPhotos, t]);
 
   const setCleanupKindAt = useCallback(
     (index: number, kind: ImageCleanupKindSelection) => {
@@ -559,22 +573,14 @@ export function useBusinessAddItemFromImage() {
     [aiTokens]
   );
 
+  /** One tap from the photos: upload what is left, create the draft, read the photo. */
   const startProcessing = useCallback(async () => {
-    if (!hint.trim()) {
+    if (assets.length < minPhotos) {
       setSnackbar(
         t(
-          'business.onboarding.firstSale.description.required',
-          'Add a short description of what you photographed'
-        )
-      );
-      return;
-    }
-    const priceNum = Number.parseFloat(form.price.replace(',', '.'));
-    if (Number.isNaN(priceNum) || priceNum <= 0) {
-      setSnackbar(
-        t(
-          'business.onboarding.firstSale.create.priceRequired',
-          'Enter a valid price'
+          'business.images.validation.minPhotos',
+          'Add at least {{count}} photos to continue.',
+          { count: minPhotos }
         )
       );
       return;
@@ -588,22 +594,21 @@ export function useBusinessAddItemFromImage() {
       );
       return;
     }
-    // Resume review only when hint/cleanup already processed for these photos.
-    const readyIds = imageIds.filter((id): id is string => !!id);
+    // Back on the photos with nothing changed: go straight back to the card.
     const { cleanupKinds: kinds } = pipelineCtxRef.current;
     const wantCleanup = hasAnyCleanupSelection(kinds);
+    const readyIds = imageIds.filter((id): id is string => !!id);
     const canReuse =
       !!createdItemIdRef.current &&
-      assets.length > 0 &&
       readyIds.length >= assets.length &&
-      lastProcessedHint === hint.trim() &&
-      lastProcessedIsFoodItem === isFoodItem &&
+      lastProcessedKey !== '' &&
+      lastProcessedKey === photoSetKey(imageIds) &&
       (!wantCleanup || cleanupQueued);
     if (canReuse) {
-      setStep(SALE_STEP.review);
+      setStep(SALE_STEP.looks);
       return;
     }
-    setStep(SALE_STEP.processing);
+    setStep(SALE_STEP.building);
     setProcessingComplete(false);
     setProcessingFailed(false);
     setProcessingTimedOut(false);
@@ -616,20 +621,30 @@ export function useBusinessAddItemFromImage() {
     assets.length,
     businessId,
     cleanupQueued,
-    form.price,
-    hint,
     imageIds,
-    isFoodItem,
-    lastProcessedHint,
-    lastProcessedIsFoodItem,
+    lastProcessedKey,
     t,
   ]);
 
+  const openLooksRightIfStillBuilding = (runId: number) => {
+    if (processingRunRef.current !== runId) return;
+    if (stepRef.current !== SALE_STEP.building) return;
+    if (!createdItemIdRef.current) return;
+    setStep(SALE_STEP.looks);
+  };
+
   const runProcessingPipeline = async (runId: number) => {
+    const rerun = !!createdItemIdRef.current;
     const overallTimer = setTimeout(() => {
       if (processingRunRef.current !== runId) return;
       setProcessingTimedOut(true);
       setProcessingComplete(true);
+      if (createdItemIdRef.current) {
+        // The draft exists: open the card; AI fills empty fields if it still answers.
+        openLooksRightIfStillBuilding(runId);
+      } else {
+        setProcessingFailed(true);
+      }
     }, PROCESSING_TIMEOUTS_MS.overall);
 
     try {
@@ -637,48 +652,37 @@ export function useBusinessAddItemFromImage() {
       if (processingRunRef.current !== runId) return;
       if (!uploadedIds?.length) {
         setProcessingFailed(true);
+        setProcessingComplete(true);
         return;
       }
-
-      await runPacedStage(runId, 'thumbnails');
-      if (processingRunRef.current !== runId) return;
 
       const itemId = await stageDraft(runId, uploadedIds[0]);
       if (processingRunRef.current !== runId) return;
       if (!itemId) {
         setProcessingFailed(true);
+        setProcessingComplete(true);
         return;
       }
 
       await stageAssociateExtras(itemId, uploadedIds);
-      await runPacedStage(runId, 'optimize');
-      if (processingRunRef.current !== runId) return;
-
       await stageCleanup(runId, itemId, uploadedIds);
-      const analyzed = await stageAnalyze(runId, uploadedIds);
+      await stageAnalyze(runId, uploadedIds, rerun);
       if (processingRunRef.current !== runId) return;
-      if (analyzed) {
-        await runPacedStage(runId, 'details');
-      } else {
-        patchStage('details', { status: 'skipped' });
-      }
 
-      if (processingRunRef.current === runId) {
-        setLastProcessedHint(pipelineCtxRef.current.hint.trim());
-        setLastProcessedIsFoodItem(pipelineCtxRef.current.isFoodItem);
-        if (hasAnyCleanupSelection(pipelineCtxRef.current.cleanupKinds)) {
-          setCleanupQueued(true);
-          void resolveEnhancedPreviewUrl({
-            itemId,
-            jobId: cleanupJobIdRef.current,
-          }).then((url) => {
-            if (url && processingRunRef.current === runId) {
-              setEnhancedPreviewUrl(url);
-            }
-          });
-        }
-        setProcessingComplete(true);
+      setLastProcessedKey(photoSetKey(pipelineCtxRef.current.imageIds));
+      if (hasAnyCleanupSelection(pipelineCtxRef.current.cleanupKinds)) {
+        setCleanupQueued(true);
+        void resolveEnhancedPreviewUrl({
+          itemId,
+          jobId: cleanupJobIdRef.current,
+        }).then((url) => {
+          if (url && processingRunRef.current === runId) {
+            setEnhancedPreviewUrl(url);
+          }
+        });
       }
+      setProcessingComplete(true);
+      openLooksRightIfStillBuilding(runId);
     } catch (e: unknown) {
       if (processingRunRef.current !== runId) return;
       setProcessingError(e instanceof Error ? e.message : 'Processing failed');
@@ -699,6 +703,7 @@ export function useBusinessAddItemFromImage() {
       );
       if (processingRunRef.current !== runId) return null;
       setImageIds(ids);
+      pipelineCtxRef.current = { ...pipelineCtxRef.current, imageIds: ids };
       patchStage('upload', { status: 'done' });
       return ids.filter((id): id is string => !!id);
     } catch (e: unknown) {
@@ -715,21 +720,12 @@ export function useBusinessAddItemFromImage() {
     const { assets: currentAssets, imageIds: currentIds, businessId: bid } =
       pipelineCtxRef.current;
     if (!bid) throw new Error('Missing business');
-    const results: (string | null)[] = [];
-    for (let i = 0; i < currentAssets.length; i++) {
-      const asset = currentAssets[i];
-      const existing = currentIds[i];
-      if (existing) {
-        results.push(existing);
-        continue;
-      }
-      const id = await uploadSingleBusinessImage(asset, bid);
-      results.push(id);
-      trackProductCreateEvent('product_create.photo_upload_completed', {
-        index: i,
-      });
-    }
-    return results;
+    // Early uploads are usually done by now; this only waits for the rest.
+    return Promise.all(
+      currentAssets.map((asset, i) =>
+        currentIds[i] ? Promise.resolve(currentIds[i]) : ensureUploaded(asset, bid)
+      )
+    );
   };
 
   const stageDraft = async (
@@ -738,7 +734,6 @@ export function useBusinessAddItemFromImage() {
   ): Promise<string | undefined> => {
     patchStage('draft', { status: 'active' });
     try {
-      const { hint: currentHint } = pipelineCtxRef.current;
       if (createdItemIdRef.current) {
         try {
           await businessApi.images.setAsMain(primaryId);
@@ -748,12 +743,9 @@ export function useBusinessAddItemFromImage() {
         patchStage('draft', { status: 'done' });
         return createdItemIdRef.current;
       }
+      // No name needed: the AI names the product from the photo next.
       const res = await withTimeout(
-        businessApi.catalog.createFromImage({
-          imageId: primaryId,
-          name: currentHint.trim() || undefined,
-          hint: currentHint.trim() || undefined,
-        }),
+        businessApi.catalog.createFromImage({ imageId: primaryId }),
         PROCESSING_TIMEOUTS_MS.draft,
         'Draft'
       );
@@ -763,10 +755,7 @@ export function useBusinessAddItemFromImage() {
         throw new Error(res.error || 'Could not create draft');
       }
       createdItemIdRef.current = itemId;
-      setCreatedItem({
-        id: itemId,
-        name: currentHint.trim() || 'Untitled product',
-      });
+      setCreatedItem({ id: itemId, name: '' });
       patchStage('draft', { status: 'done' });
       return itemId;
     } catch (e: unknown) {
@@ -831,52 +820,46 @@ export function useBusinessAddItemFromImage() {
     }
   };
 
+  /** AI failure is not a dead end: the card opens empty and says so. */
   const stageAnalyze = async (
     runId: number,
-    readyIds: string[]
+    readyIds: string[],
+    rerun: boolean
   ): Promise<boolean> => {
-    const {
-      hint: currentHint,
-      isFoodItem: currentIsFoodItem,
-      aiError: currentAiError,
-    } = pipelineCtxRef.current;
+    const { isFoodItem: currentIsFoodItem } = pipelineCtxRef.current;
     patchStage('analyze', { status: 'active' });
     try {
       const data = await withTimeout(
-        fetchSuggestions(readyIds, {
-          hint: currentHint.trim(),
-          ...(currentIsFoodItem ? { isFoodItem: true } : {}),
-        }),
+        fetchSuggestions(
+          readyIds,
+          currentIsFoodItem ? { isFoodItem: true } : undefined
+        ),
         PROCESSING_TIMEOUTS_MS.analyze,
         'Analyze'
       );
       if (processingRunRef.current !== runId) return false;
       if (data) {
-        applySuggestions(data, false, currentIsFoodItem);
-        if (currentHint.trim() && !data.name) {
-          setForm((prev) =>
-            prev.name.trim() ? prev : { ...prev, name: currentHint.trim() }
-          );
-        }
+        // A second run (photos changed) or a late answer keeps what the merchant typed.
+        applySuggestions(
+          data,
+          rerun || stepRef.current !== SALE_STEP.building,
+          currentIsFoodItem
+        );
+        trackProductCreateEvent('product_create.ai_suggestions_returned', {
+          hasName: !!data.name,
+          hasPrice: data.price != null,
+        });
         patchStage('analyze', { status: 'done' });
         return true;
       }
-      setForm((prev) =>
-        prev.name.trim() ? prev : { ...prev, name: currentHint.trim() }
-      );
-      patchStage('analyze', {
-        status: 'error',
-        detail: currentAiError || 'Could not analyze photos',
-      });
+      setAiFailed(true);
+      trackProductCreateEvent('product_create.ai_failed', {});
+      patchStage('analyze', { status: 'error' });
       return false;
-    } catch (e: unknown) {
-      setForm((prev) =>
-        prev.name.trim() ? prev : { ...prev, name: currentHint.trim() }
-      );
-      patchStage('analyze', {
-        status: 'error',
-        detail: e instanceof Error ? e.message : 'Analyze failed',
-      });
+    } catch {
+      if (processingRunRef.current === runId) setAiFailed(true);
+      trackProductCreateEvent('product_create.ai_failed', {});
+      patchStage('analyze', { status: 'error' });
       return false;
     }
   };
@@ -895,25 +878,13 @@ export function useBusinessAddItemFromImage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const continueFromProcessing = useCallback(() => {
+  const backToPhotos = useCallback(() => {
     processingRunRef.current += 1;
-    setStep(SALE_STEP.review);
-  }, []);
-
-  const continueFromReview = useCallback(() => {
-    setStep(SALE_STEP.fulfillment);
-  }, []);
-
-  const continueFromFulfillment = useCallback(() => {
-    setStep(SALE_STEP.publish);
+    setStep(SALE_STEP.photos);
   }, []);
 
   const onFormChange = useCallback((values: AiReviewFormValues) => {
     setForm(values);
-  }, []);
-
-  const onHintChange = useCallback((value: string) => {
-    setHint(value);
   }, []);
 
   const onFoodItemChange = useCallback((value: boolean) => {
@@ -931,24 +902,89 @@ export function useBusinessAddItemFromImage() {
     }));
   }, []);
 
-  const onPriceChange = useCallback((value: string) => {
-    setForm((prev) => ({ ...prev, price: value }));
-  }, []);
+  // Locations load once the card opens (not before), and again when the merchant comes back
+  // from adding one.
+  const loadLocations = useCallback(async () => {
+    setLocationsLoading(true);
+    try {
+      const res = await businessApi.locations.list();
+      const list = res.data?.business_locations ?? [];
+      setLocations(list);
+      setLocationsLoaded(true);
+      setForm((prev) => {
+        if (prev.locationId && list.some((l) => l.id === prev.locationId)) {
+          return prev;
+        }
+        const preferred =
+          (initialLocationId &&
+            list.find((l) => l.id === initialLocationId)?.id) ||
+          list[0]?.id ||
+          '';
+        return preferred ? { ...prev, locationId: preferred } : prev;
+      });
+    } catch {
+      setLocationsLoaded(true);
+    } finally {
+      setLocationsLoading(false);
+    }
+  }, [initialLocationId]);
 
-  const onInitialDepositEnabledChange = useCallback((value: boolean) => {
-    setForm((prev) => ({
-      ...prev,
-      initialDepositEnabled: value,
-      initialDepositPercent: value ? prev.initialDepositPercent : '',
-    }));
-  }, []);
+  useEffect(() => {
+    if (step !== SALE_STEP.looks || locationsLoaded) return;
+    void loadLocations();
+  }, [step, locationsLoaded, loadLocations]);
 
-  const onInitialDepositPercentChange = useCallback((value: string) => {
-    setForm((prev) => ({
-      ...prev,
-      initialDepositPercent: value.replace(/[^0-9]/g, ''),
-    }));
-  }, []);
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('focus', () => {
+      if (stepRef.current === SALE_STEP.looks) void loadLocations();
+    });
+    return unsubscribe;
+  }, [navigation, loadLocations]);
+
+  // Price hint: the store's own similar items the AI already matched (top few only).
+  useEffect(() => {
+    const ids = duplicateCandidates
+      .map((c) => c.itemId)
+      .filter((id) => id && id !== createdItemIdRef.current)
+      .slice(0, SIMILAR_PRICE_LOOKUPS);
+    if (!ids.length) {
+      setSimilarPrices([]);
+      return;
+    }
+    let cancelled = false;
+    void Promise.all(
+      ids.map((id) =>
+        businessApi.catalog
+          .getItem(id)
+          .then((res) => res.data?.item ?? null)
+          .catch(() => null)
+      )
+    ).then((items) => {
+      if (cancelled) return;
+      setSimilarPrices(
+        items
+          .filter(
+            (it) =>
+              it &&
+              (!it.currency || it.currency.toUpperCase() === currency)
+          )
+          .map((it) => Number(it!.price))
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [duplicateCandidates, currency]);
+
+  const priceHint = similarPriceHint(similarPrices);
+
+  const applySuggestedPrice = useCallback(() => {
+    if (!priceHint) return;
+    trackProductCreateEvent('product_create.price_hint_used', {
+      count: priceHint.count,
+    });
+    setForm((prev) => ({ ...prev, price: String(priceHint.suggested) }));
+  }, [priceHint]);
 
   const persistFormToServer = useCallback(
     async (values: AiReviewFormValues) => {
@@ -962,6 +998,54 @@ export function useBusinessAddItemFromImage() {
     [currency, isFoodItem]
   );
 
+  const problemMessage = useCallback(
+    (problem: LooksRightProblem): string => {
+      switch (problem) {
+        case 'name':
+          return t(
+            'business.addItem.looks.nameRequired',
+            'Add a name for your product.'
+          );
+        case 'price':
+          return t(
+            'business.addItem.looks.priceRequired',
+            'Add a price buyers will pay.'
+          );
+        case 'location':
+          return t(
+            'business.addItem.looks.locationRequired',
+            'Choose where this item is sold.'
+          );
+        case 'shippingPrice':
+          return t(
+            'business.items.fulfillment.shippingPriceRequired',
+            'Enter a shipping price. Use 0 for free shipping.'
+          );
+        case 'deposit':
+          return t(
+            'business.addItem.looks.depositInvalid',
+            'Set a deposit between 1 and 25 percent, or turn it off.'
+          );
+      }
+    },
+    [t]
+  );
+
+  const finishRun = () => {
+    suppressPersistRef.current = true;
+    setStep(SALE_STEP.done);
+    setForm(EMPTY_FORM);
+    setIsFoodItem(false);
+    setConfidence(null);
+    setListingQuality(null);
+    setDuplicateCandidates([]);
+    setCategoryAlternates([]);
+    setSimilarPrices([]);
+    setAiFilled(false);
+    setAiFailed(false);
+    resetSuggestions();
+  };
+
   const publish = useCallback(async () => {
     const itemId = createdItemIdRef.current;
     if (!itemId) {
@@ -973,46 +1057,23 @@ export function useBusinessAddItemFromImage() {
       );
       return;
     }
-    if (!form.name.trim()) {
-      setSnackbar(
-        t(
-          'business.onboarding.firstSale.create.nameRequired',
-          'Product name is required'
-        )
-      );
+    const problem = looksRightProblem({
+      name: form.name,
+      price: form.price,
+      locationId: form.locationId,
+      shippingOk: isShippingPriceValid(form.shippingEnabled, form.shippingPrice),
+      depositOk:
+        isFoodItem ||
+        isDepositValid(form.initialDepositEnabled, form.initialDepositPercent),
+    });
+    if (problem) {
+      setSnackbar(problemMessage(problem));
       return;
     }
-    if (!form.locationId) {
-      setSnackbar(
-        t(
-          'business.onboarding.firstSale.location.pickLocation',
-          'Select or add a location'
-        )
-      );
-      return;
-    }
-    if (!isShippingPriceValid(form.shippingEnabled, form.shippingPrice)) {
-      setSnackbar(
-        t(
-          'business.items.fulfillment.shippingPriceRequired',
-          'Enter a shipping price. Use 0 for free shipping.'
-        )
-      );
-      return;
-    }
-    const price = Number.parseFloat(form.price);
-    if (Number.isNaN(price) || price <= 0) {
-      setSnackbar(
-        t(
-          'business.onboarding.firstSale.create.priceRequired',
-          'Enter a valid price'
-        )
-      );
-      return;
-    }
+    const price = Number.parseFloat(form.price.replace(',', '.'));
     setBusy(true);
     try {
-      await persistFormToServer(form);
+      await persistFormToServer({ ...form, price: String(price) });
       const qty = Math.max(0, Number.parseInt(form.quantity, 10) || 0);
       const res = await businessApi.catalog.quickPublish(itemId, {
         locationId: form.locationId,
@@ -1020,7 +1081,7 @@ export function useBusinessAddItemFromImage() {
         sellingPrice: price,
       });
       if (!res.success) throw new Error(res.error || 'Failed to publish');
-      await resolveLocationName(form.locationId);
+      setLocationName(locations.find((l) => l.id === form.locationId)?.name);
       setSavedAsDraft(false);
       setCreatedItem({
         id: itemId,
@@ -1028,22 +1089,14 @@ export function useBusinessAddItemFromImage() {
         price,
         currency,
       });
-      suppressPersistRef.current = true;
-      setStep(SALE_STEP.done);
-      setForm(EMPTY_FORM);
-      setHint('');
-      setIsFoodItem(false);
-      setConfidence(null);
-      setListingQuality(null);
-      setDuplicateCandidates([]);
-      setCategoryAlternates([]);
-      resetSuggestions();
+      const wasAiFilled = aiFilled;
+      finishRun();
       await clearListingWizardDraft('sale');
       trackProductCreateEvent('product_create.published', {
         msFromFirstPhoto: Date.now() - flowStartedAt,
         photoCount: assets.length,
         qualityScore: listingQuality?.score,
-        hintUsed: !!hint.trim(),
+        aiFilled: wasAiFilled,
       });
     } catch (e: unknown) {
       suppressPersistRef.current = false;
@@ -1058,38 +1111,24 @@ export function useBusinessAddItemFromImage() {
     } finally {
       setBusy(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    aiFilled,
     assets.length,
     currency,
     flowStartedAt,
     form,
-    hint,
+    isFoodItem,
     listingQuality?.score,
+    locations,
     persistFormToServer,
-    resetSuggestions,
+    problemMessage,
     t,
   ]);
 
-  const resolveLocationName = async (locationId: string) => {
-    try {
-      const locs = await businessApi.locations.list();
-      const loc = (locs.data?.business_locations ?? []).find(
-        (l) => l.id === locationId
-      );
-      setLocationName(loc?.name);
-    } catch {
-      setLocationName(undefined);
-    }
-  };
-
   const saveForLater = useCallback(async () => {
     if (!isShippingPriceValid(form.shippingEnabled, form.shippingPrice)) {
-      setSnackbar(
-        t(
-          'business.items.fulfillment.shippingPriceRequired',
-          'Enter a shipping price. Use 0 for free shipping.'
-        )
-      );
+      setSnackbar(problemMessage('shippingPrice'));
       return;
     }
     setBusy(true);
@@ -1104,27 +1143,21 @@ export function useBusinessAddItemFromImage() {
         );
       }
       await persistFormToServer(form);
-      const price = Number.parseFloat(form.price);
+      const price = Number.parseFloat(form.price.replace(',', '.'));
+      setLocationName(locations.find((l) => l.id === form.locationId)?.name);
       setCreatedItem({
         id: itemId,
-        name: form.name.trim() || 'Untitled product',
+        name:
+          form.name.trim() ||
+          t('business.addItem.untitled', 'Untitled product'),
         price: !Number.isNaN(price) && price > 0 ? price : undefined,
         currency,
       });
       setSavedAsDraft(true);
-      suppressPersistRef.current = true;
-      setStep(SALE_STEP.done);
-      setForm(EMPTY_FORM);
-      setHint('');
-      setIsFoodItem(false);
-      setConfidence(null);
-      setListingQuality(null);
-      setDuplicateCandidates([]);
-      setCategoryAlternates([]);
-      resetSuggestions();
+      finishRun();
       await clearListingWizardDraft('sale');
       trackProductCreateEvent('product_create.saved_for_later', {
-        step: SALE_STEP.publish,
+        step: SALE_STEP.looks,
       });
     } catch (e: unknown) {
       suppressPersistRef.current = false;
@@ -1132,22 +1165,16 @@ export function useBusinessAddItemFromImage() {
     } finally {
       setBusy(false);
     }
-  }, [currency, form, persistFormToServer, resetSuggestions, t]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currency, form, locations, persistFormToServer, problemMessage, t]);
 
   const goBack = useCallback(() => {
     if (step === SALE_STEP.done) {
       navigation.goBack();
       return;
     }
-    if (step === SALE_STEP.review || step === SALE_STEP.processing) {
-      if (step === SALE_STEP.processing) {
-        processingRunRef.current += 1;
-      }
-      setStep(SALE_STEP.description);
-      return;
-    }
-    if (step > SALE_STEP.photos) {
-      setStep((s) => Math.max(0, s - 1));
+    if (step === SALE_STEP.looks || step === SALE_STEP.building) {
+      backToPhotos();
       return;
     }
     if (assets.length === 0) {
@@ -1170,12 +1197,12 @@ export function useBusinessAddItemFromImage() {
         },
       ]
     );
-  }, [assets.length, navigation, step, t]);
+  }, [assets.length, backToPhotos, navigation, step, t]);
 
   const clearWizardState = useCallback(() => {
     processingRunRef.current += 1;
     suppressPersistRef.current = true;
-    setStep(0);
+    setStep(SALE_STEP.photos);
     setAssets([]);
     setImageIds([]);
     setCreatedItem(null);
@@ -1183,13 +1210,15 @@ export function useBusinessAddItemFromImage() {
     setSavedAsDraft(false);
     setBusy(false);
     setSnackbar(null);
-    setHint('');
     setIsFoodItem(false);
     setForm(EMPTY_FORM);
     setConfidence(null);
     setListingQuality(null);
     setDuplicateCandidates([]);
     setCategoryAlternates([]);
+    setSimilarPrices([]);
+    setAiFilled(false);
+    setAiFailed(false);
     setFlowStartedAt(Date.now());
     setCleanupKinds({});
     setProcessingStages(initialProcessingStages(false));
@@ -1197,13 +1226,13 @@ export function useBusinessAddItemFromImage() {
     setProcessingFailed(false);
     setProcessingTimedOut(false);
     setProcessingError(null);
-    setLastProcessedHint('');
-    setLastProcessedIsFoodItem(false);
+    setLastProcessedKey('');
     setCleanupQueued(false);
     setCleanupJobId(null);
     cleanupJobIdRef.current = null;
     setEnhancedPreviewUrl(null);
     createdItemIdRef.current = undefined;
+    uploadedByUriRef.current.clear();
     resetSuggestions();
     void clearListingWizardDraft('sale');
     // Allow drafts again once the merchant starts a new run.
@@ -1241,16 +1270,18 @@ export function useBusinessAddItemFromImage() {
 
   const retryAi = useCallback(() => {
     const readyIds = imageIds.filter((id): id is string => !!id);
-    void fetchSuggestions(readyIds, {
-      hint: hint.trim(),
-      ...(isFoodItem ? { isFoodItem: true } : {}),
-    }).then((data) => {
-      if (data) applySuggestions(data, false, isFoodItem);
+    setAiFailed(false);
+    void fetchSuggestions(
+      readyIds,
+      isFoodItem ? { isFoodItem: true } : undefined
+    ).then((data) => {
+      if (data) applySuggestions(data, true, isFoodItem);
+      else setAiFailed(true);
     });
-  }, [applySuggestions, fetchSuggestions, hint, imageIds, isFoodItem]);
+  }, [applySuggestions, fetchSuggestions, imageIds, isFoodItem]);
 
   useEffect(() => {
-    if (step !== SALE_STEP.review) return;
+    if (step !== SALE_STEP.looks) return;
     if (!cleanupQueued && !hasAnyCleanupSelection(cleanupKinds)) return;
     if (enhancedPreviewUrl) return;
     const itemId = createdItemIdRef.current;
@@ -1305,15 +1336,28 @@ export function useBusinessAddItemFromImage() {
     [navigation]
   );
 
+  const openReelForItem = useCallback(() => {
+    const itemId = createdItemIdRef.current ?? createdItem?.id;
+    if (!itemId) return;
+    trackProductCreateEvent('product_create.reel_tapped', { itemId });
+    navigation.navigate('BusinessAddReel', {
+      subjectType: 'item',
+      subjectId: itemId,
+    });
+  }, [createdItem?.id, navigation]);
+
   const canContinuePhotos =
     !profileLoading && !!businessId && assets.length >= minPhotos && !busy;
+  const uploadedCount = imageIds.filter(Boolean).length;
 
   return {
     step,
     stepCount: SALE_STEP_COUNT,
     assets,
     imageIds: imageIds.filter((id): id is string => !!id),
+    uploadedCount,
     createdItem,
+    businessName,
     locationName,
     savedAsDraft,
     busy,
@@ -1322,15 +1366,11 @@ export function useBusinessAddItemFromImage() {
     profileLoading,
     canContinuePhotos,
     minPhotos,
-    hint,
-    onHintChange,
     isFoodItem,
     onFoodItemChange,
-    onPriceChange,
-    onInitialDepositEnabledChange,
-    onInitialDepositPercentChange,
     aiLoading,
-    aiError,
+    aiFilled,
+    aiFailed,
     aiTokens,
     cleanupKinds,
     setCleanupKindAt,
@@ -1340,6 +1380,10 @@ export function useBusinessAddItemFromImage() {
     listingQuality,
     duplicateCandidates,
     categoryAlternates,
+    priceHint,
+    applySuggestedPrice,
+    locations,
+    locationsLoading,
     currency,
     previewImageUri,
     previewIsEnhanced,
@@ -1352,12 +1396,9 @@ export function useBusinessAddItemFromImage() {
     takePhoto,
     removeAssetAt,
     setMainAt,
-    continueFromPhotos,
     startProcessing,
     retryProcessing,
-    continueFromProcessing,
-    continueFromReview,
-    continueFromFulfillment,
+    backToPhotos,
     onFormChange,
     publish,
     saveForLater,
@@ -1367,6 +1408,7 @@ export function useBusinessAddItemFromImage() {
     resetWizard,
     retryAi,
     onAddStockToDuplicate,
+    openReelForItem,
     navigation,
   };
 }

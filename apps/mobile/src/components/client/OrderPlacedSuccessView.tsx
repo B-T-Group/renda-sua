@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { RECENT_CLIENT_ORDERS_LIMIT } from '../../services/clientOrdersCache';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { observer } from 'mobx-react-lite';
@@ -106,7 +107,13 @@ export const OrderPlacedSuccessView = observer(function OrderPlacedSuccessView(
   const primaryOrderLabel = orderNumbers.length === 1 ? orderNumbers[0] : orderNumbers.join(', ');
   const { user: meUser, loading: profileLoading, refetch: refetchProfile } = useClientProfileForPlaceOrder();
   const { isStripeRail, loading: stripeRailLoading } = useIsStripeRail();
-  const { orders, loading: ordersLoading, error: ordersError } = useClientOrders(true);
+  // Newest few only (just-placed orders included); a full list means this is not a first order.
+  const {
+    orders,
+    loading: ordersLoading,
+    error: ordersError,
+    hasMore: hasOlderOrders,
+  } = useClientOrders(true, { limit: RECENT_CLIENT_ORDERS_LIMIT, revalidateOnMount: true });
   const placedTrackedRef = useRef(false);
   const fulfillmentPath =
     fulfillment === 'pickup' || fulfillment === 'shipping' ? fulfillment : 'delivery';
@@ -117,10 +124,11 @@ export const OrderPlacedSuccessView = observer(function OrderPlacedSuccessView(
     !ordersLoading &&
     !ordersError &&
     (isFirstOrderGuidanceForced() ||
-      isClientFirstOrderCheckoutEligible(
-        orderCountExcludingCancelled,
-        orderNumbers.length
-      ));
+      (!hasOlderOrders &&
+        isClientFirstOrderCheckoutEligible(
+          orderCountExcludingCancelled,
+          orderNumbers.length
+        )));
   const { nudge } = useStore();
   const [contactSnack, setContactSnack] = useState<string | null>(null);
   const isContentReady = !profileLoading && !stripeRailLoading;

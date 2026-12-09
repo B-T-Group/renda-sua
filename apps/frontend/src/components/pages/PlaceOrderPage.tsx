@@ -132,7 +132,7 @@ import AddressDialog, { AddressFormData } from '../dialogs/AddressDialog';
 import { DeliveryAddressEmptyState } from '../checkout/DeliveryAddressEmptyState';
 import MissingEmailDialog from '../dialogs/MissingEmailDialog';
 import { isFoodCatalogItem, placeOrderMaxQuantity } from '../../constants/food';
-import { formatMoney, isFcfaCurrency } from '../../utils/money';
+import { formatMoney } from '../../utils/money';
 
 const confirmOrderPulse = keyframes`
   0%, 100% {
@@ -1222,7 +1222,6 @@ const PlaceOrderPage: React.FC = () => {
     );
   }, [orderedSelectedItemImages.length]);
 
-  const isPayAtDeliveryEligible = !!selectedItem?.item?.pay_on_delivery_enabled;
   const isPickupEligible = !!selectedItem?.item?.pay_at_pickup_enabled;
   const cookedFoodAsapOnly =
     !!selectedItem && isFoodCatalogItem(selectedItem);
@@ -1237,6 +1236,9 @@ const PlaceOrderPage: React.FC = () => {
         system.name?.toLowerCase() === 'stripe'
     );
   }, [selectedItem, paymentSystems]);
+
+  const isPayAtDeliveryEligible =
+    !!selectedItem?.item?.pay_on_delivery_enabled && !itemCountrySupportsStripe;
 
   useEffect(() => {
     if (pickupAtStore && isPickupEligible) {
@@ -1613,11 +1615,7 @@ const PlaceOrderPage: React.FC = () => {
   }, [addressDialogOpen, itemOriginCity, itemOriginCountryIso, itemOriginState]);
 
   const formatCurrency = (amount: number, currency = 'USD') => {
-    if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency,
-    }).format(amount);
+    return formatMoney(amount, currency);
   };
 
   type ApiErrorResponseData = {

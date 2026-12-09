@@ -3,11 +3,8 @@ import { Alert, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { ActivityIndicator, Snackbar } from 'react-native-paper';
-import { AddItemAiReviewStep } from '../../components/business/add-item/AddItemAiReviewStep';
-import { AddItemDescriptionStep } from '../../components/business/add-item/AddItemDescriptionStep';
-import { AddItemFulfillmentStep } from '../../components/business/add-item/AddItemFulfillmentStep';
-import { AddItemProcessingStep } from '../../components/business/add-item/AddItemProcessingStep';
-import { AddItemPublishStep } from '../../components/business/add-item/AddItemPublishStep';
+import { AddItemBuildingStep } from '../../components/business/add-item/AddItemBuildingStep';
+import { AddItemLooksRightStep } from '../../components/business/add-item/AddItemLooksRightStep';
 import { AddItemSuccessStep } from '../../components/business/add-item/AddItemSuccessStep';
 import { AddItemUploadStep } from '../../components/business/add-item/AddItemUploadStep';
 import { BusinessListingWizardShell } from '../../components/business/BusinessListingWizardShell';
@@ -17,7 +14,6 @@ import {
   useBusinessAddItemFromImage,
 } from '../../hooks/business/useBusinessAddItemFromImage';
 import type { BusinessRootStackParamList } from '../../navigation/types';
-import { trackProductCreateEvent } from '../../utils/productCreateAnalytics';
 
 export default function BusinessAddItemFromImageScreen() {
   const { t } = useTranslation();
@@ -25,7 +21,7 @@ export default function BusinessAddItemFromImageScreen() {
     useRoute<RouteProp<BusinessRootStackParamList, 'BusinessAddItemFromImage'>>();
   const initialLocationId = route.params?.locationId;
   const returnToDashboard = route.params?.returnToDashboard === true;
-  const wizard = useBusinessAddItemFromImage();
+  const wizard = useBusinessAddItemFromImage({ initialLocationId });
 
   const handleRestart = () => {
     Alert.alert(
@@ -68,20 +64,17 @@ export default function BusinessAddItemFromImageScreen() {
   ]);
 
   const labels = [
-    t('business.onboarding.firstSale.steps.upload', 'Photos'),
-    t('business.onboarding.firstSale.steps.description', 'Description'),
-    t('business.onboarding.firstSale.steps.processing', 'Processing'),
-    t('business.onboarding.firstSale.steps.review', 'Review'),
-    t('business.onboarding.firstSale.steps.fulfillment', 'Fulfillment'),
-    t('business.onboarding.firstSale.steps.publish', 'Publish'),
+    t('business.addItem.steps.photos', 'Photos'),
+    t('business.addItem.steps.building', 'Getting ready'),
+    t('business.addItem.steps.looks', 'Check and publish'),
     t('business.onboarding.firstSale.steps.done', 'Done'),
   ];
 
   return (
     <BusinessListingWizardShell
       title={t(
-        'business.onboarding.firstSale.titleAdditional',
-        'Add a product from photos'
+        'business.addItem.title',
+        'Add an item'
       )}
       stepIndex={wizard.step}
       stepCount={SALE_STEP_COUNT}
@@ -112,79 +105,50 @@ export default function BusinessAddItemFromImageScreen() {
           onTakePhoto={() => void wizard.takePhoto()}
           onRemove={wizard.removeAssetAt}
           onSetMain={wizard.setMainAt}
-          onContinue={wizard.continueFromPhotos}
-        />
-      ) : null}
-
-      {wizard.step === SALE_STEP.description ? (
-        <AddItemDescriptionStep
-          hint={wizard.hint}
-          price={wizard.form.price}
-          currency={wizard.currency}
-          isFoodItem={wizard.isFoodItem}
-          busy={wizard.busy}
-          onChange={wizard.onHintChange}
-          onPriceChange={wizard.onPriceChange}
-          onFoodItemChange={wizard.onFoodItemChange}
-          initialDepositEnabled={wizard.form.initialDepositEnabled}
-          initialDepositPercent={wizard.form.initialDepositPercent}
-          onInitialDepositEnabledChange={wizard.onInitialDepositEnabledChange}
-          onInitialDepositPercentChange={wizard.onInitialDepositPercentChange}
           onContinue={() => void wizard.startProcessing()}
+          uploadedFlags={wizard.assets.map((_, i) => !!wizard.imageIds[i])}
+          intro={t(
+            'business.addItem.photos.intro',
+            'One clear photo is enough. We fill in the name, price and category for you.'
+          )}
+          continueLabel={t('business.addItem.photos.continue', 'Fill it in for me')}
         />
       ) : null}
 
-      {wizard.step === SALE_STEP.processing ? (
-        <AddItemProcessingStep
+      {wizard.step === SALE_STEP.building ? (
+        <AddItemBuildingStep
+          photoUri={wizard.assets[0]?.uri}
           stages={wizard.processingStages}
-          complete={wizard.processingComplete}
           failed={wizard.processingFailed}
           timedOut={wizard.processingTimedOut}
           error={wizard.processingError}
-          onContinue={wizard.continueFromProcessing}
           onRetry={wizard.retryProcessing}
+          onBackToPhotos={wizard.backToPhotos}
         />
       ) : null}
 
-      {wizard.step === SALE_STEP.review ? (
-        <AddItemAiReviewStep
-          previewImageUri={wizard.previewImageUri}
-          previewIsEnhanced={wizard.previewIsEnhanced}
+      {wizard.step === SALE_STEP.looks ? (
+        <AddItemLooksRightStep
+          values={wizard.form}
           currency={wizard.currency}
+          previewImageUri={wizard.previewImageUri}
           aiLoading={wizard.aiLoading}
-          aiError={wizard.aiError}
+          aiFilled={wizard.aiFilled}
+          aiFailed={wizard.aiFailed}
           confidence={wizard.confidence}
-          listingQuality={wizard.listingQuality}
           duplicateCandidates={wizard.duplicateCandidates}
           categoryAlternates={wizard.categoryAlternates}
-          initialValues={wizard.form}
+          priceHint={wizard.priceHint}
+          locations={wizard.locations}
+          locationsLoading={wizard.locationsLoading}
+          isFoodItem={wizard.isFoodItem}
           busy={wizard.busy}
           onChange={wizard.onFormChange}
-          onContinue={wizard.continueFromReview}
+          onFoodItemChange={wizard.onFoodItemChange}
+          onUseSuggestedPrice={wizard.applySuggestedPrice}
           onRetryAi={wizard.retryAi}
           onAddStockToDuplicate={wizard.onAddStockToDuplicate}
-          onPreviewOpened={() =>
-            trackProductCreateEvent('product_create.preview_opened')
-          }
-        />
-      ) : null}
-
-      {wizard.step === SALE_STEP.fulfillment ? (
-        <AddItemFulfillmentStep
-          values={wizard.form}
-          currency={wizard.currency}
-          busy={wizard.busy}
-          onChange={wizard.onFormChange}
-          onContinue={wizard.continueFromFulfillment}
-        />
-      ) : null}
-
-      {wizard.step === SALE_STEP.publish ? (
-        <AddItemPublishStep
-          values={wizard.form}
-          busy={wizard.busy}
-          initialLocationId={initialLocationId}
-          onChange={wizard.onFormChange}
+          onNewLocation={() => wizard.navigation.navigate('BusinessLocationForm', {})}
           onPublish={() => void wizard.publish()}
           onSaveForLater={() => void wizard.saveForLater()}
         />
@@ -205,7 +169,9 @@ export default function BusinessAddItemFromImageScreen() {
         <AddItemSuccessStep
           item={wizard.createdItem}
           businessId={wizard.businessId}
+          businessName={wizard.businessName}
           locationName={wizard.locationName}
+          photoUri={wizard.previewImageUri}
           savedAsDraft={wizard.savedAsDraft}
           photoCount={wizard.assets.length}
           onBackToItems={() =>
@@ -231,6 +197,7 @@ export default function BusinessAddItemFromImageScreen() {
             })
           }
           onAddAnother={() => wizard.resetWizard()}
+          onMakeReel={wizard.openReelForItem}
           onPhotoAdded={() =>
             wizard.navigation.replace('BusinessItemDetail', {
               itemId: wizard.createdItem!.id,

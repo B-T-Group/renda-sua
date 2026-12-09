@@ -1,3 +1,4 @@
+import { formatMoney } from '../../utils/money';
 import {
   Button,
   CircularProgress,
@@ -135,10 +136,9 @@ const PickupNoshowDialog: React.FC<Props> = ({ open, order, onClose, onSuccess }
     preview && (preview.depositForfeitAmount ?? 0) > 0
       ? t(
           'orders.pickupNoshow.depositLine',
-          "No fee. The client's {{amount}} {{currency}} reservation deposit is kept by Rendasua as the no-show penalty.",
+          "No fee. The client's {{amount}} reservation deposit is kept by Rendasua as the no-show penalty.",
           {
-            amount: (preview.depositForfeitAmount ?? 0).toLocaleString(),
-            currency: preview.currency,
+            amount: formatMoney(preview.depositForfeitAmount ?? 0, preview.currency),
           }
         )
       : null;
@@ -146,12 +146,11 @@ const PickupNoshowDialog: React.FC<Props> = ({ open, order, onClose, onSuccess }
     (preview && preview.cancellationFee > 0
       ? t(
           'orders.pickupNoshow.feeLine',
-          'Fee {{fee}} {{currency}} ({{percent}}% of the items). You receive {{share}} {{currency}}. The client gets back {{refund}} {{currency}}.',
+          'Fee {{fee}} ({{percent}}% of the items). You receive {{share}}. The client gets back {{refund}}.',
           {
-            fee: preview.cancellationFee.toLocaleString(),
-            share: preview.merchantShare.toLocaleString(),
-            refund: preview.refundAmount.toLocaleString(),
-            currency: preview.currency,
+            fee: formatMoney(preview.cancellationFee, preview.currency),
+            share: formatMoney(preview.merchantShare, preview.currency),
+            refund: formatMoney(preview.refundAmount, preview.currency),
             percent: preview.cancellationFeePercent,
           }
         )

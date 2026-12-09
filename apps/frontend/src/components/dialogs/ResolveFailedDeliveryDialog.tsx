@@ -119,17 +119,17 @@ const ResolveFailedDeliveryDialog: React.FC<
       case 'agent_fault':
         return t(
           'business.failedDeliveries.resolutionDescription.agent_fault',
-          "Client will be refunded. The agent hold will be released and deposited into the agent's account."
+          'The client is refunded in full. If you were already paid, Rendasua covers the refund and you keep your earnings.'
         );
       case 'item_fault':
         return t(
           'business.failedDeliveries.resolutionDescription.item_fault',
-          'Both client and agent will be refunded. Inventory can optionally be restored.'
+          'The client is refunded in full. Once the item is back and you accept the return, the earnings paid to you for this order are taken back. You can restore inventory.'
         );
       case 'client_fault':
         return t(
           'business.failedDeliveries.resolutionDescription.client_fault',
-          'Both client and agent will be refunded. Client will be charged 2x cancellation fee (split 50/50 between agent and business).'
+          'The client is refunded minus a failed-delivery fee, and you receive a share of that fee. If you were already paid, Rendasua covers the refund and you keep your earnings.'
         );
       default:
         return '';
@@ -310,4 +310,3 @@ const ResolveFailedDeliveryDialog: React.FC<
 };
 
 export default ResolveFailedDeliveryDialog;
-

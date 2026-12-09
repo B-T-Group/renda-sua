@@ -1,3 +1,4 @@
+import { formatMoney } from '../../utils/money';
 import { Close as CloseIcon } from '@mui/icons-material';
 import {
   Alert,
@@ -129,8 +130,8 @@ const WithdrawModal: React.FC<WithdrawModalProps> = ({
       setError(
         t(
           'accounts.minWithdrawAmount',
-          'Withdrawal amount must be greater than or equal to {{min}} {{currency}}',
-          { min: MIN_WITHDRAW_AMOUNT, currency }
+          'Withdrawal amount must be greater than or equal to {{min}}',
+          { min: formatMoney(MIN_WITHDRAW_AMOUNT, currency) }
         )
       );
       return;
@@ -182,11 +183,7 @@ const WithdrawModal: React.FC<WithdrawModalProps> = ({
   };
 
   const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency,
-      minimumFractionDigits: 2,
-    }).format(value);
+    return formatMoney(value, currency);
   };
 
   const parsedAmount = parseFloat(amount);
@@ -259,8 +256,8 @@ const WithdrawModal: React.FC<WithdrawModalProps> = ({
               <Alert severity="info" sx={{ mb: 2 }}>
                 {t(
                   'accounts.withdrawBalanceBelowMin',
-                  'You need at least {{min}} {{currency}} available to withdraw.',
-                  { min: MIN_WITHDRAW_AMOUNT, currency }
+                  'You need at least {{min}} available to withdraw.',
+                  { min: formatMoney(MIN_WITHDRAW_AMOUNT, currency) }
                 )}
               </Alert>
             )}
@@ -316,8 +313,8 @@ const WithdrawModal: React.FC<WithdrawModalProps> = ({
                   ? undefined
                   : t(
                       'accounts.withdrawAmountHelper',
-                      'Minimum withdrawal: {{min}} {{currency}}',
-                      { min: MIN_WITHDRAW_AMOUNT, currency }
+                      'Minimum withdrawal: {{min}}',
+                      { min: formatMoney(MIN_WITHDRAW_AMOUNT, currency) }
                     )
               }
               inputProps={{

@@ -23,6 +23,7 @@ import { AdminAuthGuard } from '../admin/admin-auth.guard';
 import { RequirePermissions } from '../rbac/permissions.decorator';
 import { PlatformPermissions } from '../rbac/platform-permissions';
 import { Public } from '../auth/public.decorator';
+import { requireIntId } from '../common/int-id.util';
 import { CategoriesService } from './categories.service';
 
 interface RequestWithUser extends Request {
@@ -88,12 +89,18 @@ export class CategoriesController {
     description: 'Category retrieved successfully',
   })
   @ApiResponse({
+    status: 400,
+    description: 'Bad request - id must be an integer',
+  })
+  @ApiResponse({
     status: 404,
     description: 'Category not found',
   })
   async getCategoryById(@Param('id') id: string) {
     try {
-      const category = await this.categoriesService.getCategoryById(id);
+      const category = await this.categoriesService.getCategoryById(
+        requireIntId(id)
+      );
       if (!category) {
         throw new HttpException(
           {
@@ -187,7 +194,7 @@ export class CategoriesController {
   ) {
     try {
       const category = await this.categoriesService.updateCategory(
-        id,
+        requireIntId(id),
         updateCategoryDto
       );
       if (!category) {
@@ -245,7 +252,9 @@ export class CategoriesController {
     @Req() request: RequestWithUser
   ) {
     try {
-      const result = await this.categoriesService.deleteCategory(id);
+      const result = await this.categoriesService.deleteCategory(
+        requireIntId(id)
+      );
       if (!result) {
         throw new HttpException(
           {

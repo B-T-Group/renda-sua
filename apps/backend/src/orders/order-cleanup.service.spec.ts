@@ -254,7 +254,6 @@ describe('OrderCleanupService', () => {
               client: { user_id: 'c1', user: { timezone: 'UTC' } },
               business: { user_id: 'b1' },
               order_items: [],
-              failed_delivery: [],
             },
           ],
         })
@@ -615,169 +614,224 @@ describe('OrderCleanupService', () => {
     });
   });
 
-  describe('failMissedDeliveryOrders', () => {
-    it('marks mid-fulfillment orders failed and creates failed_deliveries', async () => {
-      hasura.executeQuery
-        .mockResolvedValueOnce({
-          delivery_failure_reasons: [{ id: 'reason-uuid' }],
-        })
-        .mockResolvedValueOnce({
-          orders: [
-            {
-              id: 'o1',
-              order_number: 'D1',
-              current_status: 'out_for_delivery',
-              pickup_by: '2026-08-01T12:00:00.000Z',
-              delivery_address: { country: 'CA' },
-              client: { user: { timezone: 'UTC' } },
-              order_items: [],
-              failed_delivery: [],
-            },
-          ],
+  describe('cancelMissedAgentPickupOrders', () => {
+    const assignedOrder = {
+      id: 'o1',
+      order_number: 'D1',
+      current_status: 'assigned_to_agent',
+      payment_status: 'authorized',
+      payment_source: 'credit_card',
+      pickup_by: '2026-08-01T12:00:00.000Z',
+      delivery_address: { country: 'CA' },
+      client: { user_id: 'c1', user: { timezone: 'UTC' } },
+      business: { user_id: 'b1' },
+      order_items: [{ id: 'i1', business_inventory_id: 'inv1', quantity: 1 }],
+    };
+
+    function mockQueries(
+      inFlight: Array<Record<string, unknown>>,
+      orders = [assignedOrder],
+      paymentStatus = 'authorized'
+    ) {
+      let inFlightCall = 0;
+      hasura.executeQuery.mockImplementation((query: string) => {
+        const q = String(query);
+        if (q.includes('StaleWindowOrders')) return Promise.resolve({ orders });
+        if (q.includes('AgentPickupInFlight')) {
+          const row = inFlight[Math.min(inFlightCall, inFlight.length - 1)];
+          inFlightCall += 1;
+          return Promise.resolve({
+            orders_by_pk: row,
+            stripe_payment_transactions: row.capture_method
+              ? [{ capture_method: row.capture_method }]
+              : [],
+          });
+        }
+        return Promise.resolve({
+          orders_by_pk: { payment_status: paymentStatus, payment_source: 'credit_card' },
         });
+      });
+    }
+
+    const notStarted = {
+      payment_source: 'credit_card',
+      payment_captured_at: null,
+      order_holds: [{ item_settlement_completed_at: null, item_settlement_claimed_at: null }],
+    };
+
+    beforeEach(() => {
       hasura.executeMutation.mockImplementation((mutation: string) => {
-        if (String(mutation).includes('CleanupClaimFail')) {
+        if (String(mutation).includes('CleanupClaimCancel')) {
           return Promise.resolve({ update_orders: { affected_rows: 1 } });
         }
-        return Promise.resolve({});
+        return Promise.resolve({ update_orders: { affected_rows: 1 } });
       });
+    });
 
+    it('cancels assigned_to_agent past window + grace via the missed-pickup claim path', async () => {
+      mockQueries([notStarted]);
       jest.useFakeTimers().setSystemTime(new Date('2026-08-03T13:00:00.000Z'));
-      const n = await service.failMissedDeliveryOrders(24, 100);
+      const n = await service.cancelMissedAgentPickupOrders(24, 100);
       jest.useRealTimers();
 
       expect(n).toBe(1);
-      expect(
-        hasura.executeMutation.mock.calls.some((c) =>
-          String(c[0]).includes('CleanupClaimFail')
-        )
-      ).toBe(true);
-      expect(
-        hasura.executeMutation.mock.calls.find((c) =>
-          String(c[0]).includes('CleanupClaimFail')
-        )?.[1]
-      ).toEqual(
-        expect.objectContaining({
-          orderId: 'o1',
-          expectedStatus: 'out_for_delivery',
-        })
+      const cancel = hasura.executeMutation.mock.calls.find((c) =>
+        String(c[0]).includes('CleanupClaimCancel')
       );
-      expect(
-        hasura.executeMutation.mock.calls.some((c) =>
-          String(c[0]).includes('CleanupInsertFailedDelivery')
-        )
-      ).toBe(true);
-      expect(orderQueue.sendOrderCancelledMessage).not.toHaveBeenCalled();
+      expect(cancel[1].expectedStatus).toBe('assigned_to_agent');
+      expect(cancel[1].reasonId).toBe(CANCEL_REASON_NOT_PICKED_UP_IN_TIME);
+      // Stripe auth released, holds released by the Lambda via order.cancelled.
+      expect(stripeCapture.cancelOrderPaymentIntent).toHaveBeenCalledWith(
+        expect.objectContaining({ orderId: 'o1' })
+      );
+      expect(orderQueue.sendOrderCancelledMessage).toHaveBeenCalledWith(
+        'o1',
+        'system',
+        expect.any(String),
+        'assigned_to_agent'
+      );
       expect(orderQueue.sendOrderStatusUpdatedMessage).toHaveBeenCalledWith(
         'o1',
-        'out_for_delivery',
-        'failed',
+        'assigned_to_agent',
+        'cancelled',
         null
       );
       expect(purchaseCredits.restore).toHaveBeenCalledWith('o1');
-    });
-
-    it('does not report success when failed_delivery insert fails', async () => {
-      hasura.executeQuery
-        .mockResolvedValueOnce({
-          delivery_failure_reasons: [{ id: 'reason-uuid' }],
-        })
-        .mockResolvedValueOnce({
-          orders: [
-            {
-              id: 'o1',
-              order_number: 'D1',
-              current_status: 'out_for_delivery',
-              pickup_by: '2026-08-01T12:00:00.000Z',
-              client: { user: { timezone: 'UTC' } },
-              order_items: [],
-              failed_delivery: [],
-            },
-          ],
-        });
-      hasura.executeMutation.mockImplementation((mutation: string) => {
-        if (String(mutation).includes('CleanupClaimFail')) {
-          return Promise.resolve({ update_orders: { affected_rows: 1 } });
-        }
-        if (String(mutation).includes('CleanupInsertFailedDelivery')) {
-          return Promise.reject(new Error('insert failed'));
-        }
-        return Promise.resolve({});
-      });
-
-      jest.useFakeTimers().setSystemTime(new Date('2026-08-03T13:00:00.000Z'));
-      await expect(service.failMissedDeliveryOrders(24, 100)).rejects.toThrow(
-        'insert failed'
-      );
-      jest.useRealTimers();
-
+      // Never the failed-delivery path.
       expect(
         hasura.executeMutation.mock.calls.some((c) =>
-          String(c[0]).includes('RevertFailedClaim')
-        )
-      ).toBe(true);
-      expect(orderQueue.sendOrderStatusUpdatedMessage).not.toHaveBeenCalled();
-      expect(purchaseCredits.restore).not.toHaveBeenCalled();
-    });
-
-    it('no-ops when CAS claim loses complete/delivered race', async () => {
-      hasura.executeQuery
-        .mockResolvedValueOnce({
-          delivery_failure_reasons: [{ id: 'reason-uuid' }],
-        })
-        .mockResolvedValueOnce({
-          orders: [
-            {
-              id: 'o1',
-              order_number: 'D1',
-              current_status: 'out_for_delivery',
-              pickup_by: '2026-08-01T12:00:00.000Z',
-              client: { user: { timezone: 'UTC' } },
-              order_items: [],
-              failed_delivery: [],
-            },
-          ],
-        });
-      hasura.executeMutation.mockResolvedValueOnce({
-        update_orders: { affected_rows: 0 },
-      });
-
-      jest.useFakeTimers().setSystemTime(new Date('2026-08-03T13:00:00.000Z'));
-      const n = await service.failMissedDeliveryOrders(24, 100);
-      jest.useRealTimers();
-
-      expect(n).toBe(0);
-      expect(
-        hasura.executeMutation.mock.calls.some((c) =>
-          String(c[0]).includes('CleanupInsertFailedDelivery')
+          /CleanupClaimFail|CleanupInsertFailedDelivery/.test(String(c[0]))
         )
       ).toBe(false);
-      expect(orderQueue.sendOrderStatusUpdatedMessage).not.toHaveBeenCalled();
     });
 
-    it('skips when failed_delivery already exists', async () => {
-      hasura.executeQuery
-        .mockResolvedValueOnce({
-          delivery_failure_reasons: [{ id: 'reason-uuid' }],
-        })
-        .mockResolvedValueOnce({
-          orders: [
-            {
-              id: 'o1',
-              order_number: 'D1',
-              current_status: 'picked_up',
-              pickup_by: '2026-08-01T12:00:00.000Z',
-              client: { user: { timezone: 'UTC' } },
-              failed_delivery: [{ id: 'fd1' }],
-            },
-          ],
-        });
-
+    it('skips an order whose manual-capture card was taken during pickup', async () => {
+      mockQueries([
+        {
+          ...notStarted,
+          payment_captured_at: '2026-08-03T12:59:00.000Z',
+          capture_method: 'manual',
+        },
+      ]);
       jest.useFakeTimers().setSystemTime(new Date('2026-08-03T13:00:00.000Z'));
-      const n = await service.failMissedDeliveryOrders(24, 100);
+      const n = await service.cancelMissedAgentPickupOrders(24, 100);
       jest.useRealTimers();
 
       expect(n).toBe(0);
+      expect(
+        hasura.executeMutation.mock.calls.some((c) =>
+          String(c[0]).includes('CleanupClaimCancel')
+        )
+      ).toBe(false);
+      expect(stripeCapture.cancelOrderPaymentIntent).not.toHaveBeenCalled();
+    });
+
+    it('refunds an automatic-capture card charged at checkout when the agent never picks up', async () => {
+      mockQueries(
+        [
+          {
+            ...notStarted,
+            payment_captured_at: '2026-08-01T10:00:00.000Z',
+            capture_method: 'automatic',
+          },
+        ],
+        [{ ...assignedOrder, payment_status: 'paid' }],
+        'paid'
+      );
+      jest.useFakeTimers().setSystemTime(new Date('2026-08-03T13:00:00.000Z'));
+      const n = await service.cancelMissedAgentPickupOrders(24, 100);
+      jest.useRealTimers();
+
+      expect(n).toBe(1);
+      expect(stripeRefund.initiateOrderRefund).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderId: 'o1',
+          orderNumber: 'D1',
+          cancellationFee: 0,
+          cancelledBy: 'system',
+        })
+      );
+      expect(orderQueue.sendOrderCancelledMessage).toHaveBeenCalled();
+    });
+
+    it('skips a captured card when no live Stripe transaction reveals the capture method', async () => {
+      mockQueries([{ ...notStarted, payment_captured_at: '2026-08-03T12:59:00.000Z' }]);
+      jest.useFakeTimers().setSystemTime(new Date('2026-08-03T13:00:00.000Z'));
+      const n = await service.cancelMissedAgentPickupOrders(24, 100);
+      jest.useRealTimers();
+
+      expect(n).toBe(0);
+      expect(stripeRefund.initiateOrderRefund).not.toHaveBeenCalled();
+      expect(stripeCapture.cancelOrderPaymentIntent).not.toHaveBeenCalled();
+    });
+
+    it('reverts the claim when item settlement starts between the pre-check and the claim', async () => {
+      mockQueries([
+        notStarted,
+        {
+          ...notStarted,
+          order_holds: [{ item_settlement_completed_at: null, item_settlement_claimed_at: '2026-08-03T12:59:59.000Z' }],
+        },
+      ]);
+      jest.useFakeTimers().setSystemTime(new Date('2026-08-03T13:00:00.000Z'));
+      const n = await service.cancelMissedAgentPickupOrders(24, 100);
+      jest.useRealTimers();
+
+      expect(n).toBe(0);
+      expect(
+        hasura.executeMutation.mock.calls.some((c) =>
+          String(c[0]).includes('RevertCancelledClaim')
+        )
+      ).toBe(true);
+      expect(stripeCapture.cancelOrderPaymentIntent).not.toHaveBeenCalled();
+      expect(orderQueue.sendOrderCancelledMessage).not.toHaveBeenCalled();
+    });
+
+    it('no-ops when the CAS claim loses to a pickup', async () => {
+      mockQueries([notStarted]);
+      hasura.executeMutation.mockImplementation((mutation: string) =>
+        Promise.resolve(
+          String(mutation).includes('CleanupClaimCancel')
+            ? { update_orders: { affected_rows: 0 } }
+            : {}
+        )
+      );
+      jest.useFakeTimers().setSystemTime(new Date('2026-08-03T13:00:00.000Z'));
+      const n = await service.cancelMissedAgentPickupOrders(24, 100);
+      jest.useRealTimers();
+
+      expect(n).toBe(0);
+      expect(stripeCapture.cancelOrderPaymentIntent).not.toHaveBeenCalled();
+    });
+
+    it('queries assigned_to_agent only, never in-delivery statuses', async () => {
+      mockQueries([notStarted], []);
+      await service.cancelMissedAgentPickupOrders(24, 100);
+      const call = hasura.executeQuery.mock.calls.find((c) =>
+        String(c[0]).includes('StaleWindowOrders')
+      );
+      expect(call[1].statuses).toEqual(['assigned_to_agent']);
+    });
+  });
+
+  describe('in-delivery orders', () => {
+    it('runDailyCleanup never claims picked_up / in_transit / out_for_delivery as failed', async () => {
+      hasura.executeQuery.mockImplementation((query: string) =>
+        Promise.resolve(String(query).includes('delivery_failure_reasons') ? { delivery_failure_reasons: [] } : { orders: [] })
+      );
+      const result = await service.runDailyCleanup();
+      const statuses = hasura.executeQuery.mock.calls
+        .filter((c) => String(c[0]).includes('StaleWindowOrders'))
+        .flatMap((c) => c[1].statuses);
+      expect(statuses).not.toEqual(
+        expect.arrayContaining(['picked_up'])
+      );
+      expect(statuses).not.toContain('in_transit');
+      expect(statuses).not.toContain('out_for_delivery');
+      expect(result).toEqual(expect.objectContaining({ agentPickupCancelled: 0 }));
+      expect(
+        hasura.executeMutation.mock.calls.some((c) => String(c[0]).includes('current_status: failed'))
+      ).toBe(false);
     });
   });
 

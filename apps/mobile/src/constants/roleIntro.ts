@@ -83,8 +83,8 @@ export const ROLE_INTRO_SLIDES: Record<RoleIntroTrack, RoleIntroSlide[]> = {
     // "receive" slide if clients can send parcels). Do not mention parcel
     // sending in copy until then.
     slide('business', 'fulfil', 'truck-fast', 'Deliver your way',
-      'Delivery by our agents or pickup at your store. You choose for each location.',
-      [chip('moped', 'delivery', 'Delivery', true), chip('store-marker', 'pickup', 'Pickup')]),
+      'Delivery by our agents, pickup at your store, or eat-in for restaurants. You choose for each location.',
+      [chip('moped', 'delivery', 'Delivery', true), chip('store-marker', 'pickup', 'Pickup'), chip('silverware-fork-knife', 'eatIn', 'Eat-in')]),
     slide('business', 'pay', 'cellphone-check', 'Get paid in the app',
       'Customers pay by Mobile Money or card, depending on the country. Follow every order from your phone.',
       [chip('cellphone-wireless', 'mobileMoney', 'Mobile Money', true), chip('credit-card-outline', 'card', 'Card')]),
@@ -114,10 +114,10 @@ export const ROLE_INTRO_SLIDES: Record<RoleIntroTrack, RoleIntroSlide[]> = {
 };
 
 export const ROLE_INTRO_CTA: Record<RoleIntroTrack, { key: string; label: string }> = {
-  agent: { key: 'roleIntro.agent.cta', label: 'Start earning' },
-  business: { key: 'roleIntro.business.cta', label: 'Set up my store' },
+  agent: { key: 'roleIntro.agent.cta', label: 'Begin your journey' },
+  business: { key: 'roleIntro.business.cta', label: 'Start now' },
   client: { key: 'roleIntro.client.cta', label: 'Start shopping' },
-  rent: { key: 'roleIntro.rent.cta', label: 'Start renting out' },
+  rent: { key: 'roleIntro.rent.cta', label: 'Start now' },
 };
 
 export const ROLE_INTRO_BADGE: Record<RoleIntroTrack, { key: string; label: string }> = {

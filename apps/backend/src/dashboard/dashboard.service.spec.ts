@@ -722,6 +722,85 @@ describe('DashboardService', () => {
       expect(mapped.pendingRentalCount).toBe(3);
       expect(mapped.rejectedRentalCount).toBe(4);
     });
+
+    it('exposes the declined item id only when exactly one sale item is declined', () => {
+      const one = (service as any).mapCatalogModerationCounts({
+        rejected: { aggregate: { count: 1 } },
+        rejected_first: [{ id: 'item-9' }],
+        rejected_rentals: { aggregate: { count: 3 } },
+      });
+      // Rentals do not hide the id: the id is for the sale item the Fix button opens.
+      expect(one.rejectedItemId).toBe('item-9');
+      const two = (service as any).mapCatalogModerationCounts({
+        rejected: { aggregate: { count: 2 } },
+        rejected_first: [{ id: 'item-9' }],
+      });
+      expect(two.rejectedItemId).toBeNull();
+      const none = (service as any).mapCatalogModerationCounts({
+        rejected: { aggregate: { count: 0 } },
+        rejected_first: [],
+      });
+      expect(none.rejectedItemId).toBeNull();
+    });
+
+    it('asks for the first declined item with the same filter as the count', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({});
+      await (service as any).getCatalogModerationCounts('biz-1');
+      const query = String(hasuraSystemService.executeQuery.mock.calls[0][0]);
+      const block = query.slice(
+        query.indexOf('rejected_first: items('),
+        query.indexOf('approved_rentals:')
+      );
+      expect(block).toContain('status: { _eq: active }');
+      expect(block).toContain('moderation_status: { _eq: rejected }');
+      expect(block).toContain('limit: 1');
+    });
+
+    it('counts only active, still-editable sale items and non-deleted rentals', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        approved: { aggregate: { count: 0 } },
+        pending: { aggregate: { count: 0 } },
+        rejected: { aggregate: { count: 0 } },
+        approved_rentals: { aggregate: { count: 0 } },
+        pending_rentals: { aggregate: { count: 0 } },
+        rejected_rentals: { aggregate: { count: 0 } },
+        latest_item: [],
+        latest_rental: [],
+      });
+
+      await (service as any).getCatalogModerationCounts('biz-1');
+
+      const call = hasuraSystemService.executeQuery.mock.calls.find(
+        ([query]) => String(query).includes('DashboardCatalogReadiness')
+      );
+      expect(call).toBeDefined();
+      const query = String(call?.[0]);
+      expect(query).toContain('query DashboardCatalogReadiness');
+      // Sale pending + rejected must match GET_ITEMS / the Items list (status=active).
+      const pendingBlock = query.slice(
+        query.indexOf('pending: items_aggregate'),
+        query.indexOf('rejected: items_aggregate')
+      );
+      const rejectedBlock = query.slice(
+        query.indexOf('rejected: items_aggregate'),
+        query.indexOf('approved_rentals:')
+      );
+      expect(pendingBlock).toContain('status: { _eq: active }');
+      expect(rejectedBlock).toContain('status: { _eq: active }');
+      expect(rejectedBlock).toContain('moderation_status: { _eq: rejected }');
+      // Soft-deleted rental items must not keep a declined listing on Home.
+      const pendingRentals = query.slice(
+        query.indexOf('pending_rentals:'),
+        query.indexOf('rejected_rentals:')
+      );
+      const rejectedRentals = query.slice(
+        query.indexOf('rejected_rentals:'),
+        query.indexOf('latest_item:')
+      );
+      expect(pendingRentals).toContain('rental_item: { deleted_at: { _is_null: true } }');
+      expect(rejectedRentals).toContain('rental_item: { deleted_at: { _is_null: true } }');
+      expect(call?.[1]).toEqual({ businessId: 'biz-1' });
+    });
   });
 
   describe('getReelCounts', () => {

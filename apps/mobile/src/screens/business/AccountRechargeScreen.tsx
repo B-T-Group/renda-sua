@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+import { formatMoney } from '../../utils/money';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -93,7 +94,7 @@ const AccountRechargeScreen: React.FC = () => {
     }
     const amountNum = parseFloat(amount);
     if (!amount || isNaN(amountNum) || amountNum < 150) {
-      setFormError(t('admin.accountRecharge.errorAmountMin', 'Amount must be at least 150 XAF'));
+      setFormError(t('admin.accountRecharge.errorAmountMin', 'Amount must be at least {{amount}}', { amount: formatMoney(150, 'XAF') }));
       return;
     }
     // Clear stale context immediately so the status card doesn't show
@@ -196,7 +197,7 @@ const AccountRechargeScreen: React.FC = () => {
             style={{ marginBottom: spacing.sm }}
           />
           <Text style={[typography.caption, { color: colors.text.secondary, marginBottom: spacing.md }]}>
-            {t('admin.accountRecharge.amountHelp', 'Minimum 150 XAF')}
+            {t('admin.accountRecharge.amountHelp', 'Minimum {{amount}}', { amount: formatMoney(150, 'XAF') })}
           </Text>
 
           {(formError || error) ? (

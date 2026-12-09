@@ -77,6 +77,7 @@ export const BRAND_INTRO_WHY = {
         { icon: 'delivery', key: 'brandIntro.chips.delivery', label: 'Delivery' },
         { icon: 'shipping', key: 'brandIntro.chips.shipping', label: 'Shipping' },
         { icon: 'eatIn', key: 'brandIntro.chips.eatIn', label: 'Eat-in' },
+        { icon: 'rentals', key: 'brandIntro.chips.rentals', label: 'Rentals' },
         { icon: 'export', key: 'brandIntro.chips.export', label: 'Export', accent: true },
       ],
     },

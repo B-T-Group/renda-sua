@@ -736,6 +736,8 @@ function ProfileScreen() {
       <ProfileMobileMoneySection
         profilePhone={me?.phone_number}
         profileCountry={me?.country}
+        isStripeEnabled={me?.is_stripe_enabled}
+        railUnresolved={meLoading && !me}
       />
 
       <View style={[styles.card, cardStyle, shadows.sm, { marginTop: 16 }]}>

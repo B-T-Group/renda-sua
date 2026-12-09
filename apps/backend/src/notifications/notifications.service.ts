@@ -95,6 +95,10 @@ import {
   buildPickupReassignedCustomerPushMessage,
   buildPickupReminderPushMessage,
 } from './pickup-push.messages';
+import {
+  buildOrderReadyReminderCopy,
+  ORDER_READY_REMINDER_EVENT,
+} from './order-ready-reminder-push.messages';
 import { buildStorePickupReminderNotify } from './store-pickup-reminder-push';
 import {
   buildBusinessOrderCreatedPushMessage,
@@ -119,6 +123,10 @@ import {
   buildWalletCreditPushMessage,
   type WalletCreditCommissionType,
 } from './wallet-credit-push.messages';
+import {
+  appendTableToConfirmBody,
+  buildOrderTablePushMessage,
+} from './order-table-push.messages';
 import {
   buildRatePromptPushMessage,
   buildRatingReceivedPushMessage,
@@ -178,6 +186,16 @@ import {
   buildOrderRiskSuperuserPushMessage,
   orderRiskLabel,
 } from './order-risk-push.messages';
+import { buildFailedDeliveryReturnPush } from './failed-delivery-return-push.messages';
+import type {
+  FailedDeliveryReturnPersona,
+  FailedDeliveryReturnStage,
+} from './failed-delivery-return-push.messages';
+import {
+  buildFailedDeliveryFollowupEmail,
+  buildFailedDeliveryFollowupPush,
+  type FailedDeliveryFollowupReason,
+} from './failed-delivery-followup.messages';
 import type {
   OrderRiskActionContext,
   OrderRiskSeverity,
@@ -190,9 +208,20 @@ import type {
 import type { RatingType } from '../ratings/dto/create-rating.dto';
 import { maskEmailForLog, maskPhoneForLog } from '../common/utils/safe-error-log.util';
 import {
+  buildDeliveryOverduePush,
+  type DeliveryOverduePersona,
+  type DeliveryOverdueStage,
+} from './delivery-overdue-push.messages';
+import {
   buildExportOrderAdminAlert,
   type ExportOrderAdminAlertParams,
 } from './export-order-admin-alert.messages';
+
+/** Merchant "mark ready" notifications; the WhatsApp Yes/No reply path keys off these. */
+export type MerchantMarkReadyNotificationType =
+  | 'order.mark_ready.prompt'
+  | 'order.ready.nudge'
+  | 'order.ready.reminder';
 
 export type {
   AgentOrderPaymentFailedEmailPayload,
@@ -1032,6 +1061,40 @@ export class NotificationsService {
     }
   }
 
+  /** Kitchen assigned or changed the table on an eat-in order after confirm. */
+  async sendOrderTablePush(params: {
+    clientUserId?: string | null;
+    orderId: string;
+    orderNumber: string;
+    table: string;
+    changed: boolean;
+    preferredLanguage?: string | null;
+  }): Promise<void> {
+    const userId = params.clientUserId?.trim();
+    if (!userId) return;
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
+    const { title, body } = buildOrderTablePushMessage(params);
+    try {
+      await this.sendPushNotificationByUserId(
+        userId,
+        title,
+        body,
+        {
+          url: `/orders/${params.orderId}`,
+          orderId: params.orderId,
+          orderNumber: params.orderNumber,
+          event: params.changed ? 'order_table_changed' : 'order_table_assigned',
+          persona: 'client',
+        },
+        { priority: 'high', sound: 'default', channelId: 'order_updates' }
+      );
+    } catch (error: any) {
+      this.logger.warn(
+        `sendOrderTablePush failed: ${error?.message ?? String(error)}`
+      );
+    }
+  }
+
   async sendMerchantMissedOrderReminder(params: {
     businessUserId: string;
     orderId: string;
@@ -1307,6 +1370,124 @@ export class NotificationsService {
     });
   }
 
+  /**
+   * Scheduled-order reminder (T-30 / T-15 before pickup): "Is order N of
+   * <item> ready?" by push to the owner and order-manager delegates. WhatsApp
+   * (the approved mark-ready template, order number only) goes only to the
+   * business owner, and only for the T-30 reminder. T-15 and delegates stay
+   * push-only. The template's Yes/No quick replies resolve through the
+   * `order.ready.reminder` type.
+   */
+  async sendOrderReadyReminderNotifications(params: {
+    orderId: string;
+    orderNumber: string;
+    itemName?: string | null;
+    itemCount?: number | null;
+    pickupAt: string;
+    reminderKind: 15 | 30;
+    businessUserId?: string | null;
+    businessLocationId?: string | null;
+    preferredLanguage?: string | null;
+  }): Promise<void> {
+    const en = buildOrderReadyReminderCopy({ ...params, preferredLanguage: 'en' });
+    const fr = buildOrderReadyReminderCopy({ ...params, preferredLanguage: 'fr' });
+    await this.fanOutMerchantMarkReadyMessage({
+      orderId: params.orderId,
+      orderNumber: params.orderNumber,
+      businessUserId: params.businessUserId,
+      businessLocationId: params.businessLocationId,
+      preferredLanguage: params.preferredLanguage,
+      notificationType: 'order.ready.reminder',
+      templateKey: 'order_mark_ready_business',
+      event: ORDER_READY_REMINDER_EVENT,
+      pushTitleEn: en.title,
+      pushTitleFr: fr.title,
+      pushBodyEn: en.body,
+      pushBodyFr: fr.body,
+      includeCta: true,
+      interruptible: false,
+      dedupeSuffix: String(params.reminderKind),
+      // WhatsApp only to the owner, and only on the T-30 reminder.
+      includeOwnerWhatsApp: params.reminderKind === 30,
+      includeDelegateWhatsApp: false,
+      includeLocationAlertWhatsApp: false,
+      pushData: {
+        itemName: params.itemName?.trim() ?? '',
+        itemCount: String(Math.max(0, Math.floor(Number(params.itemCount) || 0))),
+        pickupAt: params.pickupAt,
+        reminderKind: String(params.reminderKind),
+      },
+    });
+  }
+
+  /**
+   * Overdue delivery notice (push only; free). One request per recipient through the
+   * orchestrator, so preferences and channel analytics apply. Returns the number of
+   * recipients a push actually reached.
+   */
+  async sendDeliveryOverdueNotices(params: {
+    orderId: string;
+    orderNumber: string;
+    stage: DeliveryOverdueStage;
+    step: number;
+    recipients: Array<{
+      userId?: string | null;
+      persona: DeliveryOverduePersona;
+      preferredLanguage?: string | null;
+    }>;
+  }): Promise<number> {
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return 0;
+    const links = this.deepLinkService.order(params.orderId);
+    const requests: NotifyRequest[] = [];
+    const seen = new Set<string>();
+    for (const recipient of params.recipients) {
+      const userId = recipient.userId?.trim();
+      // One person can hold several personas on a test order: notify once per persona.
+      const key = `${userId}:${recipient.persona}`;
+      if (!userId || seen.has(key)) continue;
+      seen.add(key);
+      const copy = buildDeliveryOverduePush({
+        persona: recipient.persona,
+        stage: params.stage,
+        orderNumber: params.orderNumber,
+        preferredLanguage: recipient.preferredLanguage,
+      });
+      requests.push({
+        type: 'order.delivery_overdue',
+        category: 'actionable',
+        recipientUserId: userId,
+        locale: normalizeLanguage(recipient.preferredLanguage),
+        preferenceCategory: 'order_updates',
+        entityType: 'order',
+        entityId: params.orderId,
+        dedupeKey: `order.delivery_overdue:${params.orderId}:${params.step}:${recipient.persona}:${userId}`,
+        channels: {
+          push: {
+            title: copy.title,
+            body: copy.body,
+            interruptible: false,
+            data: {
+              type: 'order_status',
+              url: links.path,
+              orderId: params.orderId,
+              orderNumber: params.orderNumber,
+              event: 'delivery_overdue',
+              stage: params.stage,
+              persona: recipient.persona,
+            },
+          },
+        },
+      });
+    }
+    if (!requests.length) return 0;
+    const results = await this.orchestrator.notifyMany(requests);
+    return results.filter((result) =>
+      result.attempts.some(
+        (attempt) => attempt.status === 'sent' || attempt.status === 'delivered'
+      )
+    ).length;
+  }
+
   /** After merchant taps No on a client ready nudge. */
   async notifyClientOrderNotReady(params: {
     clientUserId: string;
@@ -1342,7 +1523,7 @@ export class NotificationsService {
     businessUserId?: string | null;
     businessLocationId?: string | null;
     preferredLanguage?: string | null;
-    notificationType: 'order.mark_ready.prompt' | 'order.ready.nudge';
+    notificationType: MerchantMarkReadyNotificationType;
     templateKey: 'order_mark_ready_business' | 'order_ready_nudge_business';
     event: string;
     pushTitleEn: string;
@@ -1350,6 +1531,13 @@ export class NotificationsService {
     pushBodyEn: string;
     pushBodyFr: string;
     includeCta: boolean;
+    pushData?: Record<string, string>;
+    interruptible?: boolean;
+    dedupeSuffix?: string;
+    /** Defaults to true so the ASAP mark-ready / ready-nudge fan-out is unchanged. */
+    includeOwnerWhatsApp?: boolean;
+    includeDelegateWhatsApp?: boolean;
+    includeLocationAlertWhatsApp?: boolean;
   }): Promise<void> {
     const locale = normalizeLanguage(params.preferredLanguage);
     const title = locale === 'fr' ? params.pushTitleFr : params.pushTitleEn;
@@ -1365,6 +1553,7 @@ export class NotificationsService {
         body,
         ctaUrl: links.universal,
         urlPath: `/orders/${params.orderId}`,
+        includeWhatsApp: params.includeOwnerWhatsApp !== false,
       });
     }
     const delegates = await this.listOrderManagerDelegates(
@@ -1380,9 +1569,12 @@ export class NotificationsService {
         body,
         ctaUrl: links.universal,
         urlPath: `/delegate/orders/${params.orderId}`,
+        includeWhatsApp: params.includeDelegateWhatsApp !== false,
       });
     }
-    await this.sendLocationAlertMarkReadyWhatsApp(params, locale, links.universal);
+    if (params.includeLocationAlertWhatsApp !== false) {
+      await this.sendLocationAlertMarkReadyWhatsApp(params, locale, links.universal);
+    }
   }
 
   private async notifyMerchantMarkReadyUser(params: {
@@ -1390,7 +1582,7 @@ export class NotificationsService {
     orderId: string;
     orderNumber: string;
     locale: EmailLocale;
-    notificationType: 'order.mark_ready.prompt' | 'order.ready.nudge';
+    notificationType: MerchantMarkReadyNotificationType;
     templateKey: 'order_mark_ready_business' | 'order_ready_nudge_business';
     event: string;
     title: string;
@@ -1398,6 +1590,10 @@ export class NotificationsService {
     ctaUrl: string;
     urlPath: string;
     includeCta: boolean;
+    pushData?: Record<string, string>;
+    interruptible?: boolean;
+    dedupeSuffix?: string;
+    includeWhatsApp?: boolean;
   }): Promise<void> {
     const pushEnabled =
       !!this.configService.get<Configuration['push']>('push')?.enabled;
@@ -1409,29 +1605,34 @@ export class NotificationsService {
       preferenceCategory: 'order_updates',
       entityType: 'order',
       entityId: params.orderId,
-      dedupeKey: `${params.notificationType}:${params.orderId}:${params.userId}`,
+      dedupeKey: `${params.notificationType}:${params.orderId}:${params.userId}${params.dedupeSuffix ? `:${params.dedupeSuffix}` : ''}`,
       channels: {
         ...(pushEnabled
           ? {
               push: {
                 title: params.title,
                 body: params.body,
-                interruptible: true,
+                interruptible: params.interruptible ?? true,
                 data: {
                   url: params.urlPath,
                   orderId: params.orderId,
                   orderNumber: params.orderNumber,
                   event: params.event,
                   persona: 'business',
+                  ...(params.pushData ?? {}),
                 },
               },
             }
           : {}),
-        whatsapp: {
-          templateKey: params.templateKey,
-          ctaUrl: params.includeCta ? params.ctaUrl : undefined,
-          variables: { orderNumber: params.orderNumber },
-        },
+        ...(params.includeWhatsApp !== false
+          ? {
+              whatsapp: {
+                templateKey: params.templateKey,
+                ctaUrl: params.includeCta ? params.ctaUrl : undefined,
+                variables: { orderNumber: params.orderNumber },
+              },
+            }
+          : {}),
       },
     });
   }
@@ -1442,7 +1643,7 @@ export class NotificationsService {
       orderNumber: string;
       businessUserId?: string | null;
       businessLocationId?: string | null;
-      notificationType: 'order.mark_ready.prompt' | 'order.ready.nudge';
+      notificationType: MerchantMarkReadyNotificationType;
       templateKey: 'order_mark_ready_business' | 'order_ready_nudge_business';
       includeCta: boolean;
     },
@@ -5348,11 +5549,19 @@ export class NotificationsService {
         );
         let webSent = 0;
         let expoSent = 0;
+        const recipientBody =
+          status === 'confirmed' && recipient.type === 'client'
+            ? appendTableToConfirmBody(
+                body,
+                data.tableLabel,
+                data.clientPreferredLanguage
+              )
+            : body;
         if (recipient.userId?.trim()) {
           const result = await this.sendPushNotificationByUserId(
             recipient.userId.trim(),
             title,
-            body,
+            recipientBody,
             pushPayload,
             pushOptions
           );
@@ -5365,7 +5574,7 @@ export class NotificationsService {
             await this.sendPushNotificationByEmail(
               recipient.email.trim(),
               title,
-              body,
+              recipientBody,
               pushPayload,
               { skipIfUserId: recipient.userId.trim() }
             );
@@ -5374,7 +5583,7 @@ export class NotificationsService {
           await this.sendPushNotificationByEmail(
             recipient.email.trim(),
             title,
-            body,
+            recipientBody,
             pushPayload
           );
         }
@@ -6948,7 +7157,7 @@ export class NotificationsService {
   }
 
   private async listOrderRiskRecipients(
-    params: OrderRiskAlertParams
+    params: Pick<OrderRiskAlertParams, 'action'>
   ): Promise<OrderRiskRecipient[]> {
     const agentUserId = params.action?.referringAgentUserId?.trim();
     const [staff, agent, countryCode] = await Promise.all([
@@ -7014,6 +7223,137 @@ export class NotificationsService {
           : undefined,
       },
     };
+  }
+
+  /**
+   * Ops alert for a failed delivery that needs a human follow-up with the seller or the
+   * agent (platform-funded refund, short clawback, disputed or unanswered return).
+   * Same recipients as order-risk alerts (superusers / order managers, country-filtered,
+   * one staff member); push + email through the orchestrator.
+   */
+  async notifyOpsFailedDeliveryFollowup(params: {
+    orderId: string;
+    orderNumber: string;
+    reason: FailedDeliveryFollowupReason;
+    fault?: string | null;
+    amountLabel?: string | null;
+    action?: OrderRiskActionContext;
+  }): Promise<number> {
+    try {
+      const recipients = await this.listOrderRiskRecipients({
+        action: params.action,
+      });
+      const links = this.deepLinkService.adminOrder(params.orderId);
+      const requests: NotifyRequest[] = recipients.map((recipient) => {
+        const copy = {
+          orderNumber: params.orderNumber,
+          reason: params.reason,
+          fault: params.fault,
+          amountLabel: params.amountLabel,
+        };
+        const push = buildFailedDeliveryFollowupPush({
+          ...copy,
+          preferredLanguage: recipient.preferredLanguage,
+        });
+        const email = buildFailedDeliveryFollowupEmail({
+          ...copy,
+          adminUrl: links.universal,
+        });
+        return {
+          type: 'admin.failed_delivery_followup',
+          category: 'actionable',
+          recipientUserId: recipient.userId,
+          locale: normalizeLanguage(recipient.preferredLanguage),
+          preferenceCategory: 'order_updates',
+          entityType: 'order',
+          entityId: params.orderId,
+          dedupeKey: `failed_delivery_followup:${params.orderId}:${params.reason}:${recipient.userId}`,
+          channels: {
+            push: {
+              ...push,
+              interruptible: true,
+              data: {
+                type: 'admin_failed_delivery_followup',
+                orderId: params.orderId,
+                orderNumber: params.orderNumber,
+                reason: params.reason,
+                url: links.path,
+              },
+            },
+            email: recipient.email
+              ? { to: recipient.email, subject: email.subject, html: email.html }
+              : undefined,
+          },
+        } as NotifyRequest;
+      });
+      const results = await this.orchestrator.notifyMany(requests);
+      return results.length;
+    } catch (error: any) {
+      this.logger.error(
+        `notifyOpsFailedDeliveryFollowup: ${error?.message ?? String(error)}`
+      );
+      return 0;
+    }
+  }
+
+  /**
+   * Push for the failed-delivery return: the agent is asked to bring the item back, and
+   * the seller is asked to accept or dispute it once handed over. Orchestrator push
+   * only; one per (order, stage, user).
+   */
+  async sendFailedDeliveryReturnPush(params: {
+    orderId: string;
+    orderNumber: string;
+    persona: FailedDeliveryReturnPersona;
+    stage: FailedDeliveryReturnStage;
+    recipient: { userId?: string | null; preferredLanguage?: string | null };
+    earningsAtStake?: boolean;
+  }): Promise<boolean> {
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return false;
+    const userId = params.recipient.userId?.trim();
+    if (!userId) return false;
+    const links = this.deepLinkService.order(params.orderId);
+    const copy = buildFailedDeliveryReturnPush({
+      persona: params.persona,
+      stage: params.stage,
+      orderNumber: params.orderNumber,
+      earningsAtStake: params.earningsAtStake,
+      preferredLanguage: params.recipient.preferredLanguage,
+    });
+    const type =
+      params.stage === 'requested' ? 'order.return.requested' : 'order.return.handed_over';
+    const results = await this.orchestrator.notifyMany([
+      {
+        type,
+        category: 'actionable',
+        recipientUserId: userId,
+        locale: normalizeLanguage(params.recipient.preferredLanguage),
+        preferenceCategory: 'order_updates',
+        entityType: 'order',
+        entityId: params.orderId,
+        dedupeKey: `${type}:${params.orderId}:${userId}`,
+        channels: {
+          push: {
+            title: copy.title,
+            body: copy.body,
+            interruptible: false,
+            data: {
+              type: 'order_status',
+              url: links.path,
+              orderId: params.orderId,
+              orderNumber: params.orderNumber,
+              event: params.stage === 'requested' ? 'return_requested' : 'return_handed_over',
+              persona: params.persona,
+            },
+          },
+        },
+      } as NotifyRequest,
+    ]);
+    return results.some((result) =>
+      result.attempts.some(
+        (attempt) => attempt.status === 'sent' || attempt.status === 'delivered'
+      )
+    );
   }
 
   async notifyWhatsAppInboxInbound(params: {

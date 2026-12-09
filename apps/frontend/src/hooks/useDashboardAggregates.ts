@@ -52,6 +52,8 @@ export interface DashboardAggregates {
   /** Rental share of pendingItemCount / rejectedItemCount (those totals include rentals). */
   pendingRentalCount?: number;
   rejectedRentalCount?: number;
+  /** The declined sale item, set only when exactly one sale item is declined. */
+  rejectedItemId?: string | null;
   /** Today in the owner's timezone; sale orders only (rentals excluded). */
   salesToday?: number;
   ordersToday?: number;
@@ -77,6 +79,8 @@ export function useDashboardAggregates(businessId: string | undefined) {
   const cached = key ? readDashboardCache<DashboardAggregates>(key) : null;
   const [data, setData] = useState<DashboardAggregates | null>(cached?.value ?? null);
   const [loading, setLoading] = useState(false);
+  /** True once the aggregates are known (cache) or the first request has settled. */
+  const [loaded, setLoaded] = useState(!!cached);
   const [error, setError] = useState<string | null>(null);
 
   const fetchAggregates = useCallback(async (silent = false) => {
@@ -114,6 +118,7 @@ export function useDashboardAggregates(businessId: string | undefined) {
       }
     } finally {
       if (!quiet) setLoading(false);
+      setLoaded(true);
     }
   }, [apiClient, key]);
 
@@ -137,6 +142,7 @@ export function useDashboardAggregates(businessId: string | undefined) {
   return {
     aggregates: data,
     loading,
+    loaded,
     error,
     refresh: fetchAggregates,
   };

@@ -64,6 +64,8 @@ export interface NotificationData {
   payAfterMerchantConfirm?: boolean | null;
   /** Shown on the unpaid pay-after confirm push: percent of items kept if they cancel after paying. */
   cancellationFeePercent?: number | null;
+  /** Eat-in cooked food: table the kitchen gave at confirm (client push only). */
+  tableLabel?: string | null;
 }
 
 export interface RentalPeriodEndedEmailPayload {

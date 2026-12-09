@@ -11,7 +11,7 @@ function dispatchInterrupt(
   fromTap: boolean,
   stores: ReturnType<typeof useStore>
 ): void {
-  const { orderOffer, incomingOrder, stockAvailability, persona } = stores;
+  const { orderOffer, incomingOrder, stockAvailability, orderReadyReminder, persona } = stores;
 
   if (match.kind === 'order_offer') {
     if (match.cancelled) {
@@ -39,6 +39,16 @@ function dispatchInterrupt(
     return;
   }
 
+  if (match.kind === 'order_ready_reminder') {
+    const { kind: _kind, ...payload } = match;
+    if (fromTap) {
+      void orderReadyReminder.handleTap(payload);
+    } else {
+      void orderReadyReminder.handlePush(payload);
+    }
+    return;
+  }
+
   if (fromTap) {
     void stockAvailability.handleTap(match.messageId);
   } else {
@@ -48,12 +58,13 @@ function dispatchInterrupt(
 
 /**
  * Single dispatcher for overlay interrupts (delivery offer, incoming order,
- * stock availability). Present-first: the matching store shows immediately;
- * persona switch is the store's responsibility behind the modal.
+ * stock availability, scheduled-order ready reminder). Present-first: the
+ * matching store shows immediately; persona switch is the store's
+ * responsibility behind the modal.
  */
 export function useNotificationInterrupts(navReady: boolean): void {
   const store = useStore();
-  const { orderOffer, incomingOrder, stockAvailability, auth, persona } = store;
+  const { orderOffer, incomingOrder, stockAvailability, orderReadyReminder, auth, persona } = store;
   const handledInitial = useRef(false);
   const [notificationsMod, setNotificationsMod] = useState<Awaited<
     ReturnType<typeof loadExpoNotifications>
@@ -130,10 +141,12 @@ export function useNotificationInterrupts(navReady: boolean): void {
       void incomingOrder.checkPendingIncoming();
     }
     stockAvailability.flushPending();
+    orderReadyReminder.flushPending();
   }, [
     orderOffer,
     incomingOrder,
     stockAvailability,
+    orderReadyReminder,
     auth.isAuthenticated,
     persona.loadState,
     persona.activePersona,
@@ -151,12 +164,14 @@ export function useNotificationInterrupts(navReady: boolean): void {
         void incomingOrder.checkPendingIncoming();
       }
       stockAvailability.flushPending();
+      orderReadyReminder.flushPending();
     });
     return () => sub.remove();
   }, [
     orderOffer,
     incomingOrder,
     stockAvailability,
+    orderReadyReminder,
     persona.activePersona,
     persona.showMainApp,
     persona.isDelegationContext,

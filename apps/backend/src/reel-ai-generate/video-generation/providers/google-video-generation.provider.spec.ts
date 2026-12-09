@@ -102,6 +102,20 @@ describe('GoogleVideoGenerationProvider', () => {
     });
   });
 
+  it('classifies prepaid credit billing errors as quota', async () => {
+    veo.getOperation.mockResolvedValueOnce({
+      done: true,
+      error: {
+        message:
+          'Your prepayment credits are depleted. Please go to AI Studio to manage billing.',
+      },
+    });
+    await expect(provider.getJobStatus('op-1')).resolves.toMatchObject({
+      status: 'FAILED',
+      failureCategory: 'QUOTA_EXCEEDED',
+    });
+  });
+
   it('classifies quota and rate-limit operation errors as retryable', async () => {
     veo.getOperation.mockResolvedValueOnce({
       done: true,
@@ -128,6 +142,14 @@ describe('GoogleVideoGenerationProvider', () => {
       error: { message: 'Deadline exceeded: timed out' },
     });
     await expect(provider.getJobStatus('op-1')).resolves.toMatchObject({
+      failureCategory: 'TIMEOUT',
+    });
+
+    veo.getOperation.mockResolvedValueOnce({
+      done: true,
+      error: { message: 'Service unavailable, try again' },
+    });
+    await expect(provider.getJobStatus('op-1b')).resolves.toMatchObject({
       failureCategory: 'PROVIDER_UNAVAILABLE',
     });
 

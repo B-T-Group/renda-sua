@@ -84,6 +84,8 @@ export interface ConfirmOrderData {
   food_stock_updates?: FoodConfirmationStockUpdate[];
   /** Kitchen has no table. The payment request is unchanged. */
   eat_in_unavailable?: boolean;
+  /** Eat-in only: table given with confirm (optional, max 40 chars). */
+  table_label?: string;
 }
 
 export interface GetOrderRequest {
@@ -290,6 +292,41 @@ export const useBackendOrders = () => {
         throw wrapped;
       }
     }, 'orders.confirming');
+  };
+
+  /** Eat-in only: assign, change or clear (null) the table. */
+  const assignOrderTable = async (
+    orderId: string,
+    tableLabel: string | null
+  ): Promise<OrderStatusChangeResponse> => {
+    if (!apiClient) {
+      throw new Error(
+        'API client not available. Please ensure you are authenticated.'
+      );
+    }
+    return callWithoutGlobalOverlay(async () => {
+      try {
+        const response = await apiClient.post<OrderStatusChangeResponse>(
+          op(`/orders/${orderId}/table`),
+          { table_label: tableLabel }
+        );
+        if (!response.data.success) {
+          throw new Error(response.data.message || 'Failed to save table');
+        }
+        return response.data;
+      } catch (err: any) {
+        const code =
+          typeof err.response?.data?.error === 'string' &&
+          /^[A-Z][A-Z0-9_]+$/.test(err.response.data.error)
+            ? err.response.data.error
+            : undefined;
+        const wrapped = new Error(
+          err.response?.data?.message || err.message || 'Failed to save table'
+        ) as Error & { code?: string };
+        wrapped.code = code;
+        throw wrapped;
+      }
+    });
   };
 
   const completePreparation = async (
@@ -1413,6 +1450,7 @@ export const useBackendOrders = () => {
 
     // Business methods
     confirmOrder,
+    assignOrderTable,
     completePreparation,
     completePreparationBatch,
     markOrderAsShipped,

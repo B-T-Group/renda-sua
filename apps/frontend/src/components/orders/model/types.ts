@@ -179,6 +179,7 @@ export interface OrderLike {
   is_cooked_food_pickup?: boolean | null;
   eat_in?: boolean | null;
   eat_in_unavailable?: boolean | null;
+  table_label?: string | null;
   pay_after_merchant_confirm?: boolean | null;
   uses_legacy_pin?: boolean | null;
   acceptance_deadline_at?: string | null;

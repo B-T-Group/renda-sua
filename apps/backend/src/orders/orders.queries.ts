@@ -19,6 +19,7 @@ export const GET_ORDERS = gql`
       total_amount
       currency
       current_status
+      delivery_overdue_at
       estimated_delivery_time
       actual_delivery_time
       special_instructions

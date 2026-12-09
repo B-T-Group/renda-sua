@@ -1,3 +1,4 @@
+import { formatMoney } from '../../utils/money';
 export type ObjectiveKey =
   | 'itemSales'
   | 'rentals'
@@ -76,8 +77,7 @@ export function objectiveGapLabel(
   const remaining = Math.max(0, (metric.target ?? 0) - metric.actual);
   if (key === 'itemSales' || key === 'rentals') {
     return t(`accounts.schedules.focus.gap.${key}`, moneyGap(key), {
-      amount: remaining.toLocaleString(),
-      currency,
+      amount: formatMoney(remaining, currency),
     });
   }
   const count = Math.max(1, Math.ceil(remaining));
@@ -89,8 +89,8 @@ export function objectiveGapLabel(
 }
 
 function moneyGap(key: ObjectiveKey) {
-  if (key === 'rentals') return 'Next: {{amount}} {{currency}} more in rentals';
-  return 'Next: {{amount}} {{currency}} more in item sales';
+  if (key === 'rentals') return 'Next: {{amount}} more in rentals';
+  return 'Next: {{amount}} more in item sales';
 }
 
 function countGap(key: ObjectiveKey, one: boolean) {

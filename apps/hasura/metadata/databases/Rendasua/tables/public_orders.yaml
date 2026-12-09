@@ -247,6 +247,7 @@ select_permissions:
         - pay_after_merchant_confirm
         - promised_ready_at
         - promised_fulfill_by
+        - delivery_overdue_at
         - dispatch_round
         - dispatch_exhausted_at
         - assigned_at
@@ -368,9 +369,11 @@ select_permissions:
         - is_cooked_food_pickup
         - eat_in
         - eat_in_unavailable
+        - table_label
         - pay_after_merchant_confirm
         - promised_ready_at
         - promised_fulfill_by
+        - delivery_overdue_at
         - dispatch_round
         - dispatch_exhausted_at
         - assigned_at
@@ -489,9 +492,11 @@ select_permissions:
         - is_cooked_food_pickup
         - eat_in
         - eat_in_unavailable
+        - table_label
         - pay_after_merchant_confirm
         - promised_ready_at
         - promised_fulfill_by
+        - delivery_overdue_at
         - dispatch_round
         - dispatch_exhausted_at
         - assigned_at

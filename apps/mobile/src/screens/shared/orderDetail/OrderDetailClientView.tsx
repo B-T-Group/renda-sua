@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { RECENT_CLIENT_ORDERS_LIMIT } from '../../../services/clientOrdersCache';
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -25,6 +26,8 @@ import { AssistantIconButton } from '../../../components/common/AssistantIconBut
 import { useAssistantEntryTap } from '../../../components/assistant/launcher/useAssistantEntryTap';
 import { RateOrderModal, type RateOrderMode } from '../../../components/dialogs/RateOrderModal';
 import { OrderPhaseBanner } from '../../../components/orders/OrderPhaseBanner';
+import { DeliveryOverdueNotice } from '../../../components/failedReturn/DeliveryOverdueNotice';
+import { isDeliveryOverdue } from '../../../utils/failedDeliveryReturn';
 import { OrderFulfillmentCard } from '../../../components/orders/OrderFulfillmentCard';
 import { OrderJourneyTimeline } from '../../../components/client/OrderJourneyTimeline';
 import { ClientRefundRequestButton } from '../../../components/client/ClientRefundRequestButton';
@@ -64,6 +67,7 @@ import {
 import { formatPreferredDate, formatTimeSlotValue } from '../../../utils/deliveryWindowUtils';
 import { payAfterPayByDeadline } from '../../../utils/payAfterConfirm';
 import { formatCurrency } from '../../../utils/formatters';
+import { formatMoney } from '../../../utils/money';
 import { isCarrierShipping } from '../../../utils/fulfillmentMethod';
 import {
   ORDER_PRIMARY_ACTION_LABEL,
@@ -76,6 +80,8 @@ import {
 } from '../../../utils/assistantLauncher';
 import { OrderClientSummaryCard } from './OrderClientSummaryCard';
 import { EatInUnavailableNotice } from '../../../components/orders/EatInUnavailableNotice';
+import { OrderTableCard } from '../../../components/orders/OrderTableCard';
+import { clientTableLabel } from '../../../utils/orderTable';
 import { ClientOrderJourneyCard } from '../../../components/client/ClientOrderJourneyCard';
 import {
   buildClientOrderViewModel,
@@ -217,7 +223,9 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   const { auth, persona } = useStore();
   const trackEntryTap = useAssistantEntryTap();
   const viewer = assistantViewer(auth.isAuthenticated, persona.activePersona);
-  const { order, loading, error, refetch } = useOrderDetail(orderId);
+  const { order, loading, error, refetch } = useOrderDetail(orderId, {
+    withAgentEarnings: false,
+  });
 
   const openAssistant = useCallback(() => {
     trackEntryTap('header_icon', 'header_icon');
@@ -278,10 +286,17 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
     payAfterMerchantConfirm: order?.pay_after_merchant_confirm,
   });
   const [problemOpen, setProblemOpen] = useState(false);
-  const { orders, loading: ordersLoading, error: ordersError } = useClientOrders(true);
+  // Newest few orders, shared with Home: enough to tell a first order from a repeat buyer.
+  const {
+    orders,
+    loading: ordersLoading,
+    error: ordersError,
+    hasMore: hasOlderOrders,
+  } = useClientOrders(true, { limit: RECENT_CLIENT_ORDERS_LIMIT });
   const firstOrderJourney = useFirstOrderClientJourney({
     order,
-    clientOrders: ordersLoading || ordersError ? null : orders,
+    // A full page means older orders exist, so this cannot be the first order.
+    clientOrders: ordersLoading || ordersError ? null : hasOlderOrders ? [] : orders,
   });
 
   const [mapOpen, setMapOpen] = useState(false);
@@ -300,7 +315,7 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   const [payPickupOpen, setPayPickupOpen] = useState(false);
   const [payPickupLoading, setPayPickupLoading] = useState(false);
   const [payDepositLoading, setPayDepositLoading] = useState(false);
-  const [progressOpen, setProgressOpen] = useState(false);
+  const [progressOpen, setProgressOpen] = useState(true);
   const scrollRef = useRef<ScrollView>(null);
   const paymentSectionY = useRef(0);
   // Keyed by order + intent so a new deep link (same mounted screen, different
@@ -446,12 +461,12 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
     if (depositIsPending) {
       // Deposit pending: show "Pay deposit" CTA
       primaryLabelKey = 'deposit.payDepositCta';
-      primaryLabelDefault = 'Pay deposit · {{amount}} {{currency}}';
+      primaryLabelDefault = 'Pay deposit · {{amount}}';
     } else if (order.payment_timing === 'pay_at_pickup') {
       // Pay at pickup: show remainder when deposit already paid
       if ((order.deposit_amount ?? 0) > 0 && order.deposit_status === 'paid') {
         primaryLabelKey = 'orders.payAtPickup.ctaAmount';
-        primaryLabelDefault = 'Pay now · {{amount}} {{currency}}';
+        primaryLabelDefault = 'Pay now · {{amount}}';
       } else {
         primaryLabelKey = 'orders.payAtPickup.cta';
         primaryLabelDefault = 'Pay now';
@@ -756,6 +771,14 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
           journeyTitle={journeyTitle}
         />
 
+        {clientTableLabel(order) ? (
+          <OrderTableCard
+            role="client"
+            table={clientTableLabel(order)}
+            marginBottom={SECTION_GAP}
+          />
+        ) : null}
+
         {firstOrderJourney ? (
           <FirstOrderJourneyCard
             journey={firstOrderJourney}
@@ -804,6 +827,10 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
 
         {!firstOrderJourney && payAfterPayByDeadline(order) ? (
           <OrderPhaseBanner order={order} role="client" omitNextStep />
+        ) : null}
+
+        {isDeliveryOverdue(order) ? (
+          <DeliveryOverdueNotice style={{ marginBottom: spacing.md }} />
         ) : null}
 
         {canConfirmDelivery ? (
@@ -1064,17 +1091,15 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
               }
             >
               {depositIsPending
-                ? t('deposit.payDepositCta', 'Pay deposit · {{amount}} {{currency}}', {
-                    amount: order.deposit_amount ?? 0,
-                    currency: order.currency || 'XAF',
+                ? t('deposit.payDepositCta', 'Pay deposit · {{amount}}', {
+                    amount: formatMoney(order.deposit_amount ?? 0, order.currency || 'XAF'),
                   })
                 : stickyPrimaryId === 'pay' &&
                     order.payment_timing === 'pay_at_pickup' &&
                     (order.deposit_amount ?? 0) > 0 &&
                     order.deposit_status === 'paid'
                   ? t(primaryLabelKey, primaryLabelDefault, {
-                      amount: remainingAfterDeposit(order),
-                      currency: order.currency || 'XAF',
+                      amount: formatMoney(remainingAfterDeposit(order), order.currency || 'XAF'),
                     })
                   : t(primaryLabelKey, primaryLabelDefault)}
             </Button>

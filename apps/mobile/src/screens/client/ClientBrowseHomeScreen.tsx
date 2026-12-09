@@ -1,4 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
+import {
+  ACTIVE_CLIENT_ORDERS_FILTER,
+  RECENT_CLIENT_ORDERS_LIMIT,
+} from '../../services/clientOrdersCache';
 import { Pressable, View } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Badge } from 'react-native-paper';
@@ -40,7 +44,7 @@ import { buildAssistantContextFromRoute } from '../../utils/buildAssistantContex
 import { NotificationBellButton } from '../../components/common/NotificationBellButton';
 import { useActionsNeeded } from '../../hooks/useActionsNeeded';
 import { usePurchaseCredits } from '../../hooks/usePurchaseCredits';
-import { useNotifications } from '../../hooks/useNotifications';
+import { useUnreadNotificationsCount } from '../../hooks/useNotifications';
 import { usePostSignupCreditShopNavigation } from '../../hooks/usePostSignupCreditShopNavigation';
 import { useMarket } from '../../hooks/useMarket';
 import { useReelsMarketPresence } from '../../hooks/useReelsMarketPresence';
@@ -64,9 +68,21 @@ function ClientBrowseHomeScreenBase() {
   const { auth, persona } = useStore();
   const [snack, setSnack] = useState<string | null>(null);
   const clientBrowseOrders = auth.isAuthenticated && persona.activePersona === 'client';
-  const { orders, refresh: refreshOrders } = useClientOrders(clientBrowseOrders);
+  // Newest few orders: enough for Buy again and shared with the other client screens.
+  const { orders, refresh: refreshRecentOrders } = useClientOrders(clientBrowseOrders, {
+    limit: RECENT_CLIENT_ORDERS_LIMIT,
+  });
+  // Active orders only, no limit: an active order older than the newest few must
+  // still show on the Home strip, and GET /orders filters by status server-side.
+  const { orders: activeOrders, refresh: refreshActiveOrders } = useClientOrders(
+    clientBrowseOrders,
+    { queryFilters: ACTIVE_CLIENT_ORDERS_FILTER }
+  );
+  const refreshOrders = useCallback(async () => {
+    await Promise.all([refreshRecentOrders(), refreshActiveOrders()]);
+  }, [refreshRecentOrders, refreshActiveOrders]);
   const { count: nearbyAgentsCount } = useNearbyAgentsCount(clientBrowseOrders);
-  const { unreadCount } = useNotifications();
+  const { unreadCount } = useUnreadNotificationsCount();
 
   const rootNav =
     navigation.getParent<NativeStackNavigationProp<ClientRootStackParamList> | undefined>();
@@ -107,10 +123,10 @@ function ClientBrowseHomeScreenBase() {
   }, [tabNav]);
   const { selected: homeOrders, totalActive: homeOrdersTotalActive } = useMemo(
     () =>
-      selectClientHomeOrders(clientBrowseOrders ? orders : [], {
+      selectClientHomeOrders(clientBrowseOrders ? activeOrders : [], {
         lane,
       }),
-    [clientBrowseOrders, lane, orders]
+    [clientBrowseOrders, lane, activeOrders]
   );
 
   const onOpenHomeOrder = useCallback(

@@ -114,6 +114,8 @@ export function useBusinessVerification(enabled = true) {
     () => (enabled ? readDashboardCache<BusinessVerificationStatus>(key)?.value ?? null : null)
   );
   const [loading, setLoading] = useState(false);
+  /** True once the status is known (cache) or the first request has settled. */
+  const [loaded, setLoaded] = useState(() => (enabled ? !!readDashboardCache(key) : false));
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -135,16 +137,20 @@ export function useBusinessVerification(enabled = true) {
       setError(e?.message || 'Failed to load verification status');
     } finally {
       setLoading(false);
+      setLoaded(true);
     }
   }, [apiClient, enabled, key]);
 
   useEffect(() => {
     if (!enabled) return;
     const hit = readDashboardCache<BusinessVerificationStatus>(key);
-    if (hit) setStatus(hit.value);
+    if (hit) {
+      setStatus(hit.value);
+      setLoaded(true);
+    }
     if (isDashboardCacheFresh(key)) return;
     void load();
   }, [enabled, key, load]);
 
-  return { status, loading, error, refresh: load };
+  return { status, loading, loaded, error, refresh: load };
 }

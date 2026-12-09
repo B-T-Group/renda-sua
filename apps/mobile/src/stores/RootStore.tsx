@@ -3,6 +3,7 @@
  * Thème géré par ThemeContext, pas par un store.
  */
 
+import { clearClientOrdersCache } from '../services/clientOrdersCache';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { makeAutoObservable } from 'mobx';
 import React, { createContext, useContext } from 'react';
@@ -20,6 +21,7 @@ import { OrdersSignalStore } from './OrdersSignalStore';
 import { PersonaStore } from './PersonaStore';
 import { SavedAccountStore } from './SavedAccountStore';
 import { StockAvailabilityStore } from './StockAvailabilityStore';
+import { OrderReadyReminderStore } from './OrderReadyReminderStore';
 import { AdminBroadcastStore } from './AdminBroadcastStore';
 import { ReferralRejectionStore } from './ReferralRejectionStore';
 import { PickupReminderStore } from './PickupReminderStore';
@@ -37,6 +39,7 @@ export class RootStore {
   public orderOffer: OrderOfferStore;
   public incomingOrder: IncomingOrderStore;
   public stockAvailability: StockAvailabilityStore;
+  public orderReadyReminder: OrderReadyReminderStore;
   public adminBroadcast: AdminBroadcastStore;
   public referralRejection: ReferralRejectionStore;
   public pickupReminder: PickupReminderStore;
@@ -58,6 +61,7 @@ export class RootStore {
     this.orderOffer = new OrderOfferStore(this);
     this.incomingOrder = new IncomingOrderStore(this);
     this.stockAvailability = new StockAvailabilityStore(this);
+    this.orderReadyReminder = new OrderReadyReminderStore(this);
     this.adminBroadcast = new AdminBroadcastStore();
     this.referralRejection = new ReferralRejectionStore();
     this.pickupReminder = new PickupReminderStore();
@@ -75,6 +79,7 @@ export class RootStore {
     this.orderOffer.dismiss();
     this.incomingOrder.dismiss();
     this.stockAvailability.reset();
+    this.orderReadyReminder.reset();
     this.adminBroadcast.reset();
     this.referralRejection.reset();
     this.pickupReminder.reset();
@@ -83,6 +88,7 @@ export class RootStore {
     this.persona.reset();
     this.auth.reset();
     this.cart.clear();
+    clearClientOrdersCache();
     // Rotate assistant thread on sign-out (auth state change)
     this.assistant.rotateThread();
   }

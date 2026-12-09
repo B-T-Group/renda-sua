@@ -1,3 +1,4 @@
+import { formatMoney } from '../../utils/money';
 import {
   Alert,
   Box,
@@ -29,6 +30,9 @@ import {
   MOBILE_MONEY_COUNTRY_CODES,
   mobileMoneyCallingCode,
 } from '../../utils/mobileMoneyCountry';
+
+const VERIFY_AMOUNT_XAF = 150;
+const VERIFY_AMOUNT_LABEL = () => formatMoney(VERIFY_AMOUNT_XAF, 'XAF');
 
 export type MobilePaymentPhoneModalMode = 'add' | 'edit' | 'verify';
 
@@ -442,14 +446,16 @@ function PhoneFormStep({
             )
           : t(
               'mobilePaymentPhone.why',
-              'We verify your number with a small 150 XAF mobile-money request so payouts reach the right wallet.'
+              'We verify your number with a small {{amount}} mobile-money request so payouts reach the right wallet.',
+              { amount: VERIFY_AMOUNT_LABEL() }
             )}
       </Typography>
       {!isQuestion ? (
         <Typography variant="body2" color="text.secondary">
           {t(
             'mobilePaymentPhone.procedure',
-            'You will receive a payment request for 150 XAF. Accept it with your PIN. We refund the full amount immediately after confirmation.'
+            'You will receive a payment request for {{amount}}. Accept it with your PIN. We refund the full amount immediately after confirmation.',
+            { amount: VERIFY_AMOUNT_LABEL() }
           )}
         </Typography>
       ) : null}
@@ -528,7 +534,8 @@ function SuccessAlert({ isQuestion }: { isQuestion: boolean }) {
           )
         : t(
             'mobilePaymentPhone.success',
-            'Number verified. Refund of 150 XAF is on the way.'
+            'Number verified. Refund of {{amount}} is on the way.',
+            { amount: VERIFY_AMOUNT_LABEL() }
           )}
     </Alert>
   );

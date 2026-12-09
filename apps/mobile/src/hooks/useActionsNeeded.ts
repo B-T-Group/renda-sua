@@ -47,6 +47,8 @@ interface UseActionsNeededResult {
   /** Rows that can be dismissed (excludes blocking obligations). */
   dismissableCount: number;
   loading: boolean;
+  /** True once the first load has finished (success or failure). */
+  loaded: boolean;
   refresh: () => Promise<void>;
   dismissAll: () => Promise<void>;
 }
@@ -623,6 +625,7 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
   const [totalCount, setTotalCount] = useState(0);
   const [dismissableCount, setDismissableCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [rawActions, setRawActions] = useState<ActionItemDto[]>([]);
 
   const applyActions = useCallback(
@@ -686,6 +689,7 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
       setRawActions([]);
     } finally {
       setLoading(false);
+      setLoaded(true);
     }
   }, [persona, applyActions]);
 
@@ -719,5 +723,5 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
-  return { items, totalCount, dismissableCount, loading, refresh: load, dismissAll };
+  return { items, totalCount, dismissableCount, loading, loaded, refresh: load, dismissAll };
 }

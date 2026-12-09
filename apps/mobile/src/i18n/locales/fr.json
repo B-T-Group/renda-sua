@@ -20,6 +20,7 @@
       "export": "Exporter",
       "delivery": "Livraison",
       "pickup": "Retrait",
+      "eatIn": "Sur place",
       "mobileMoney": "Mobile Money",
       "card": "Carte",
       "buy": "Acheter",
@@ -31,7 +32,7 @@
       "return": "Retour"
     },
     "rent": {
-      "cta": "Commencer à louer",
+      "cta": "Commencer",
       "list": {
         "title": "Louez ce que vous possédez",
         "body": "Publiez un article avec vos photos et votre prix. Les locataires le trouvent dans l’app."
@@ -46,7 +47,7 @@
       }
     },
     "agent": {
-      "cta": "Commencer à gagner",
+      "cta": "Commencer l’aventure",
       "deliver": {
         "title": "Gagnez à chaque livraison",
         "body": "Choisissez les commandes près de vous, livrez-les et gardez l’essentiel des frais de livraison."
@@ -61,14 +62,14 @@
       }
     },
     "business": {
-      "cta": "Créer ma boutique",
+      "cta": "Commencer",
       "channels": {
         "title": "Vendez. Louez. Exportez.",
         "body": "Vos produits, vos locations et vos exportations, dans une seule app. Commissions à partir de 7\u00a0%, selon votre région."
       },
       "fulfil": {
         "title": "Livrez à votre façon",
-        "body": "Livraison par nos agents ou retrait dans votre boutique. Vous choisissez pour chaque point de vente."
+        "body": "Livraison par nos agents, retrait dans votre boutique, ou sur place pour les restaurants. Vous choisissez pour chaque point de vente."
       },
       "pay": {
         "title": "Encaissez dans l’app",
@@ -89,6 +90,54 @@
         "title": "Payez directement dans l’app",
         "body": "Mobile Money ou carte, selon votre pays. Et votre livraison n’est terminée que lorsque vous le dites."
       }
+    },
+    "moment": {
+      "example": "Exemple",
+      "item": "Enceinte portable",
+      "tote": "Sac en wax",
+      "shoes": "Baskets",
+      "perDay": "/ jour",
+      "near": "Près de {{city}}",
+      "received": "{{amount}} reçu",
+      "order": "Commande",
+      "pending": "En attente",
+      "paid": "Payée",
+      "onWay": "En route",
+      "readyPick": "Prêt à retirer",
+      "table": "Table 4",
+      "accept": "Accepter",
+      "accepted": "Acceptée",
+      "decline": "Refuser",
+      "dates": "12 – 14 déc.",
+      "commission": "Commission",
+      "sale": "Vente",
+      "newShop": "Nouveau commerce",
+      "bonus": "Bonus",
+      "firstOrder": "Première commande",
+      "job": "Mission de livraison",
+      "total": "Total",
+      "pay": "Payer",
+      "rentalStarted": "Location démarrée",
+      "pickup": "Retrait",
+      "returned": "Rendu",
+      "yourCode": "Votre code",
+      "distance": "1,2 km"
+    },
+    "final": {
+      "title": "Prêt quand vous l’êtes.",
+      "body": {
+        "business": "Ajoutez votre premier article et les clients près de chez vous pourront le trouver.",
+        "rent": "Publiez votre premier article et les locataires près de chez vous pourront le trouver.",
+        "client": "Parcourez ce qui est près de vous et commandez en quelques touches.",
+        "agent": "Ouvrez votre première mission et c’est parti."
+      },
+      "store": "Chez {{name}}",
+      "storeFallback": "Votre boutique",
+      "open": "Ouvert",
+      "items": "Articles près de {{city}}",
+      "itemsFallback": "Articles près de chez vous",
+      "agent": "{{name}}, votre première livraison vous attend",
+      "agentFallback": "Votre première livraison vous attend"
     }
   },
   "actionLoading": {
@@ -295,6 +344,7 @@
       "paid": "Payé",
       "authorized": "Carte autorisée",
       "capture_pending": "Paiement en cours",
+      "partially_refunded": "Partiellement remboursé",
       "failed": "Échec du paiement",
       "refunded": "Remboursé",
       "cancelled": "Annulé"
@@ -373,7 +423,6 @@
     "momoPhoneHelper": "Doit correspondre à votre numéro MoMo",
     "payWithMoMo": "Payer avec MoMo",
     "payNow": "Payer maintenant",
-    "heldUntilAccept": "Retenu jusqu’à l’acceptation du magasin",
     "groupDeliveryUnavailable": "Ce vendeur ne peut pas livrer pour le moment.",
     "summary": "Récapitulatif",
     "taxCalculatedAtCheckout": "Calculée au paiement",
@@ -427,7 +476,7 @@
     "appliedToTotal": "Appliqué à votre commande — pas de frais supplémentaires",
     "dueNow": "À payer maintenant (acompte)",
     "dueLater": "À payer plus tard",
-    "payDepositCta": "Payer l’acompte · {{amount}} {{currency}}",
+    "payDepositCta": "Payer l’acompte · {{amount}}",
     "summaryPaid": "Acompte payé",
     "summaryDue": "Acompte à payer",
     "amountDue": "Reste à payer",
@@ -452,7 +501,7 @@
       "readyForPickupForfeitAmount": "Acompte perdu",
       "keepOrderCta": "Garder ma commande",
       "pickUpCta": "Je vais la récupérer",
-      "cancelAndForfeitCta": "Annuler et perdre {{amount}} {{currency}}",
+      "cancelAndForfeitCta": "Annuler et perdre {{amount}}",
       "youKeepDepositIfPickup": "Vous ne conserverez l’acompte que si nous annulons ou le magasin annule.",
       "youKeepDepositIfDelivery": "Vous ne conserverez l’acompte que si nous annulons, le magasin annule ou la livraison échoue."
     }
@@ -528,6 +577,32 @@
       "noTableKitchen": "Il n’y a pas de table. Le client a été prévenu. S’il approuve le paiement, préparez la commande à emporter.",
       "noTableClient": "Il n’y a pas de table. Approuvez la demande de paiement pour emporter, ou annulez la commande."
     },
+    "eatInTable": {
+      "title": "Table",
+      "clientTitle": "Votre table",
+      "value": "Table\u00a0: {{table}}",
+      "none": "Pas encore de table",
+      "assign": "Attribuer une table",
+      "change": "Changer de table",
+      "sheetTitle": "Quelle table\u00a0?",
+      "inputLabel": "Table",
+      "optionalLabel": "Table (facultatif)",
+      "placeholder": "ex. 4 ou Terrasse",
+      "notifyHint": "Le client reçoit une notification avec la table.",
+      "confirmHint": "Le client a choisi de manger sur place. Il reçoit la table dans sa notification. Vous pouvez aussi l’ajouter plus tard.",
+      "save": "Enregistrer",
+      "remove": "Retirer",
+      "saved": "Table enregistrée. Le client a été prévenu.",
+      "removed": "Table retirée.",
+      "saveFailed": "Impossible d’enregistrer la table. Réessayez.",
+      "errors": {
+        "tooLong": "40 caractères maximum.",
+        "invalid": "Utilisez du texte simple sur une seule ligne.",
+        "notEatIn": "Le client n’a pas choisi de manger sur place.",
+        "noTable": "Vous avez indiqué qu’il n’y a pas de table pour cette commande.",
+        "closed": "Cette commande est terminée. La table ne peut plus changer."
+      }
+    },
     "item": "article",
     "items": "articles",
     "earnings": "Vos gains",
@@ -561,6 +636,19 @@
       "messageBusiness": "Écrire au commerce",
       "cancelOrder": "Annuler la commande",
       "draftMessage": "Bonjour ! Je confirme que je viens toujours récupérer la commande {{orderNumber}}. À bientôt."
+    },
+    "readyReminder": {
+      "title": "La commande {{orderNumber}} est-elle prête ?",
+      "titleNoNumber": "Cette commande est-elle prête ?",
+      "readyBy": "Prête pour {{time}}",
+      "yes": "Oui, elle est prête",
+      "notYet": "Pas encore",
+      "viewOrder": "Voir la commande",
+      "done": "Commande marquée comme prête.",
+      "alreadyReady": "Cette commande est déjà marquée comme prête.",
+      "closed": "Cette commande a été annulée.",
+      "notReadyToMark": "Cette commande ne peut pas être marquée comme prête pour le moment.",
+      "error": "Impossible de marquer la commande comme prête. Veuillez réessayer."
     },
     "actions": {
       "completePayment": "Finaliser le paiement",
@@ -733,6 +821,10 @@
         "delivered": "Action Requise : Terminer la commande pour libérer le paiement"
       },
       "etaBy": "Estimé pour {{when}}",
+      "when": {
+        "today": "aujourd’hui, {{time}}",
+        "tomorrow": "demain, {{time}}"
+      },
       "nextStep": "Prochaine étape",
       "hero": {
         "onTheWay": "Votre commande est en route",
@@ -932,9 +1024,9 @@
     "payAtPickup": {
       "title": "Payer au retrait",
       "hint": "Nous enverrons une demande de paiement mobile à ce numéro. Approuvez-la sur votre téléphone. Le magasin verra le paiement, puis vous pourrez récupérer votre commande.",
-      "hintRemainder": "Vous avez déjà payé un acompte. Nous demanderons le reste de {{amount}} {{currency}} sur ce numéro.",
+      "hintRemainder": "Vous avez déjà payé un acompte. Nous demanderons le reste de {{amount}} sur ce numéro.",
       "cta": "Payer maintenant",
-      "ctaAmount": "Payer maintenant · {{amount}} {{currency}}",
+      "ctaAmount": "Payer maintenant · {{amount}}",
       "sent": "Approuvez la demande de paiement sur votre téléphone. Le magasin la verra dès qu’elle réussit.",
       "error": "Impossible de démarrer le paiement",
       "phoneLabel": "Téléphone de paiement"
@@ -1239,8 +1331,8 @@
       "remind": "Rappeler le client",
       "remindError": "Impossible d’envoyer le rappel",
       "loadError": "Impossible de charger les options de retrait",
-      "feeLine": "Frais {{fee}} {{currency}} ({{percent}} % des articles). Vous recevez {{share}} {{currency}}. Le client récupère {{refund}} {{currency}}.",
-      "depositLine": "Aucun frais. L’acompte de réservation du client ({{amount}} {{currency}}) est conservé par Rendasua comme pénalité d’absence.",
+      "feeLine": "Frais {{fee}} ({{percent}} % des articles). Vous recevez {{share}}. Le client récupère {{refund}}.",
+      "depositLine": "Aucun frais. L’acompte de réservation du client ({{amount}}) est conservé par Rendasua comme pénalité d’absence.",
       "wait": "Vous pouvez annuler pour absence après {{hours}} heures au statut prêt.",
       "cancel": "Annuler — le client n’est pas venu",
       "cancelError": "Impossible d’annuler ce retrait"
@@ -1294,7 +1386,7 @@
     "unverifiedLabel": "Non vérifié",
     "verifyPhoneAction": "Vérifier le numéro de téléphone",
     "phoneVerifyDialogTitle": "Vérifier votre numéro de téléphone",
-    "phoneVerifyConfirmMessage": "Nous enverrons un code de vérification à :",
+    "phoneVerifyConfirmMessage": "Nous enverrons un code de vérification sur WhatsApp, ou par SMS si WhatsApp n’est pas disponible, au numéro :",
     "phoneVerifyCodeMessage": "Entrez le code à 6 chiffres envoyé à",
     "phoneVerifySendCode": "Envoyer le code de vérification",
     "phoneVerifyCodeLabel": "Code de vérification",
@@ -1304,6 +1396,20 @@
     "phoneVerifySubmit": "Vérifier",
     "phoneVerifySuccess": "Numéro de téléphone vérifié avec succès",
     "phoneVerifyInvalidCode": "Code invalide ou expiré. Veuillez réessayer.",
+    "phoneVerifySentWhatsApp": "Nous avons envoyé un code sur WhatsApp au {{phone}}.",
+    "phoneVerifySentSms": "Nous avons envoyé un code par SMS au {{phone}}.",
+    "phoneVerifySentSmsFallback": "WhatsApp n’est pas disponible pour ce numéro, nous vous avons donc envoyé un SMS.",
+    "phoneVerifyEnterCode": "Entrez le code à 6 chiffres.",
+    "phoneVerifyTryAgainIn": "Réessayez dans {{time}}",
+    "phoneVerifySwitchToSms": "Recevoir un SMS à la place",
+    "phoneVerifyErrorMaxAttempts": "Vous avez demandé trop de codes pour ce numéro. Veuillez patienter avant de réessayer.",
+    "phoneVerifyErrorRateLimited": "Trop de tentatives. Veuillez patienter un instant, puis réessayer.",
+    "phoneVerifyErrorInvalidNumber": "Ce numéro de téléphone semble invalide. Vérifiez-le dans votre profil.",
+    "phoneVerifyErrorNotMobile": "Ce numéro ne peut pas recevoir de SMS. Utilisez un numéro de mobile.",
+    "phoneVerifyErrorBlocked": "Nous n’avons pas pu envoyer de code à ce numéro. Réessayez plus tard ou utilisez un autre numéro.",
+    "phoneVerifyErrorMaxChecks": "Trop de codes incorrects. Demandez un nouveau code dans quelques instants.",
+    "phoneVerifyErrorCodeExpired": "Ce code a expiré. Demandez-en un nouveau.",
+    "phoneVerifyErrorGeneric": "Nous n’avons pas pu envoyer le code. Veuillez réessayer.",
     "languageSection": "Langue",
     "manageDocuments": "Gérer les documents",
     "manageDocumentsDescription": "Téléversez et gérez pièce d’identité, permis et autres fichiers de vérification.",
@@ -1809,10 +1915,92 @@
     }
   },
   "business": {
+    "addItem": {
+      "title": "Ajouter un article",
+      "untitled": "Produit sans nom",
+      "steps": {
+        "photos": "Photos",
+        "building": "Préparation",
+        "looks": "Vérifier et publier"
+      },
+      "photos": {
+        "intro": "Une photo nette suffit. Nous remplissons le nom, le prix et la catégorie pour vous.",
+        "continue": "Remplir pour moi",
+        "uploaded": "Envoyée",
+        "uploading": "Envoi…"
+      },
+      "building": {
+        "title": "Nous préparons votre annonce",
+        "subtitle": "Quelques secondes. L’annonce s’ouvre dès qu’elle est prête.",
+        "upload": "Envoi de votre photo",
+        "draft": "Création de votre annonce",
+        "analyze": "Lecture de la photo par l’IA",
+        "failedTitle": "Ça n’a pas marché",
+        "failedBody": "Vérifiez votre connexion et réessayez. Vos photos sont toujours là.",
+        "retry": "Réessayer",
+        "backToPhotos": "Revenir aux photos",
+        "slow": "C’est plus long que d’habitude. Nous continuons."
+      },
+      "looks": {
+        "title": "C’est bon ?",
+        "subtitle": "Nous avons rempli ceci à partir de votre photo. Corrigez ce qui ne va pas.",
+        "subtitleManual": "Ajoutez le nom et le prix. Le reste est prêt.",
+        "stillReading": "Nous lisons encore votre photo. Les lignes vides se rempliront ensuite.",
+        "aiFailedTitle": "Nous n’avons pas pu lire cette photo",
+        "aiFailedBody": "Votre photo est enregistrée. Saisissez le nom et le prix vous-même, ou relancez la lecture.",
+        "aiRetry": "Réessayer",
+        "filledPill": "Rempli d’après votre photo",
+        "nameEmpty": "Nommez votre produit",
+        "priceEmpty": "Ajoutez un prix",
+        "checkName": "Vérifiez le nom. Nous n’étions pas sûrs.",
+        "checkPrice": "Vérifiez le prix. C’est notre meilleure estimation.",
+        "similarOne": "Similaire dans votre boutique : {{price}}",
+        "similarRange": "Similaire dans votre boutique : {{low}} – {{high}}",
+        "usePrice": "Utiliser {{price}}",
+        "category": "Catégorie",
+      "categoryEmpty": "Choisissez une catégorie",
+        "categoryAlternate": "Essayez : {{name}}",
+        "stock": "Stock",
+        "stockValue": "{{count}} en stock",
+        "stockLess": "Un de moins",
+        "stockMore": "Un de plus",
+        "location": "Vendu à",
+        "locationEmpty": "Choisissez un lieu",
+        "newLocation": "Nouveau lieu",
+        "delivery": "Comment les clients le reçoivent",
+        "deliveryRendasua": "Livraison Rendasua",
+        "deliveryPickup": "Retrait",
+        "deliveryShipping": "Expédition",
+        "more": "Plus de détails",
+        "moreValue": "Marque, description, état",
+        "publish": "Publier",
+        "nameRequired": "Ajoutez un nom pour votre produit.",
+        "priceRequired": "Ajoutez le prix que les clients paieront.",
+        "locationRequired": "Choisissez où cet article est vendu.",
+        "depositInvalid": "Choisissez un acompte entre 1 et 25 %, ou désactivez-le."
+      },
+      "done": {
+        "title": "C’est dans votre boutique",
+        "body": "Les clients le verront dès que notre équipe l’aura approuvé.",
+        "draftBody": "Retrouvez-le dans vos articles quand vous serez prêt à publier.",
+        "makeReel": "Créer un reel avec cette photo",
+        "reelCost": "Une courte vidéo pour votre boutique. Utilise {{count}} jeton reel IA.",
+        "reelCost_other": "Une courte vidéo pour votre boutique. Utilise {{count}} jetons reel IA.",
+        "addAnother": "Ajouter un autre article",
+        "home": "Retour à l’accueil"
+      },
+      "resume": {
+        "title": "Terminez votre article",
+        "photos": "{{count}} photo prête",
+        "photos_other": "{{count}} photos prêtes",
+        "action": "Reprendre"
+      }
+    },
     "itemList": {
       "noPrice": "Pas encore de prix",
       "priceFrom": "À partir de {{price}}",
       "visible": "Visible pour les clients",
+      "rejectedReason": "Motif : {{reason}}",
       "status": {
         "hidden": "Masqué",
         "draft": "Brouillon",
@@ -2170,9 +2358,9 @@
         "footer": "Vous pourrez changer plus tard depuis l’accueil.",
         "saveError": "Impossible d’enregistrer votre choix. Réessayez."
       },
-      "switchLink": "Changer l’activité de mon commerce",
+      "switchLink": "Changer l’activité",
       "switchSheet": {
-        "title": "Que fait votre commerce ?",
+        "title": "Quelle est votre activité ?",
         "subtitle": "Votre accueil s’adapte. Rien n’est perdu : articles, locations et commandes restent tels quels.",
         "save": "Enregistrer"
       },
@@ -2737,7 +2925,7 @@
         "statusFailed": "Échoué",
         "statusLive": "En ligne",
         "statusHidden": "Masqué",
-        "statusProcessing": "Traitement",
+        "statusProcessing": "En cours",
         "statusPendingReview": "En attente de revue",
         "sourceAi": "Pub IA",
         "sourceUpload": "Import",
@@ -2748,7 +2936,12 @@
         "hideConfirm": "Masquer",
         "hidden": "Reel masqué des Reels",
         "shown": "Reel de nouveau visible dans Reels",
-        "activeError": "Impossible de mettre à jour la visibilité"
+        "activeError": "Impossible de mettre à jour la visibilité",
+        "tryAgain": "Réessayer",
+        "tryAgainQueued": "Nouvelle tentative…",
+        "generateFailed": "Nous n’avons pas pu créer cette vidéo. Veuillez réessayer.",
+        "generateFailedPhoto": "Nous n’avons pas pu créer cette vidéo à partir de cette photo. Essayez une autre photo du produit.",
+        "retriesExhausted": "Nous n’avons pas pu créer cette vidéo, et elle ne peut plus être relancée. Vous pouvez en créer une nouvelle."
       },
       "itemDetail": {
         "title": "Reels du produit",
@@ -2802,7 +2995,7 @@
       "referralCodeHelp": "Entrez le code à 6 caractères de l’agent Rendasua qui vous a recommandé.",
       "invalidCodeLength": "Le code de parrainage doit comporter 6 caractères.",
       "sideCashTitle": "Gagnez en plus — parrainez des commerces",
-      "sideCashBody": "Partagez votre code. Lorsqu’un commerce parrainé est identifié et ajoute au moins {{minItems}} articles approuvés, vous gagnez {{amount}} {{currency}}.",
+      "sideCashBody": "Partagez votre code. Lorsqu’un commerce parrainé est identifié et ajoute au moins {{minItems}} articles approuvés, vous gagnez {{amount}}.",
       "yourCode": "Votre code de parrainage",
       "copyCode": "Copier le code",
       "copied": "Copié !",
@@ -3732,16 +3925,16 @@
         "item_fault": "Problème d’article"
       },
       "resolutionDescription": {
-        "agent_fault": "Le client est remboursé. La caution de l’agent lui est libérée.",
-        "client_fault": "Les cautions client et agent sont libérées. Le client est facturé les frais d’échec (partagés avec l’agent).",
-        "item_fault": "Le client et l’agent sont remboursés. Vous pouvez restaurer le stock."
+        "agent_fault": "Le client est remboursé en totalité. Si vous avez déjà reçu votre paiement, Rendasua prend le remboursement en charge et vous conservez vos gains.",
+        "client_fault": "Le client est remboursé, moins des frais de livraison échouée dont une part vous revient. Si vous avez déjà reçu votre paiement, Rendasua prend le remboursement en charge et vous conservez vos gains.",
+        "item_fault": "Le client est remboursé en totalité. Une fois l’article revenu et le retour accepté par vous, les gains versés pour cette commande sont repris. Vous pouvez restaurer le stock."
       }
     },
     "failedPickups": {
       "title": "Retraits échoués",
       "empty": "Aucun retrait échoué",
       "loadError": "Impossible de charger les retraits échoués.",
-      "refundSummary": "Remboursement {{refund}} {{currency}} (frais {{fee}})"
+      "refundSummary": "Remboursement {{refund}} (frais {{fee}})"
     },
     "locations": {
       "orders": {
@@ -4277,7 +4470,7 @@
           "tagsFailed": "Impossible d’appliquer les tags IA. Réessayez."
         },
         "upload": {
-          "hintAdditional": "Prenez ou choisissez des photos — nous les envoyons immédiatement et remplissons la fiche pour vous.",
+          "hintAdditional": "Prenez ou choisissez des photos nettes de votre produit.",
           "heroTitle": "Montrez clairement votre produit",
           "hintWithPhotos": "Ajoutez d’autres angles si possible. La photo principale sert de couverture.",
           "minPhotosOne": "Au moins 1 photo est requise pour continuer.",
@@ -5124,8 +5317,8 @@
       "previewTitle": "Voici la suite",
       "previewBody": "Vous pouvez suivre ce parcours jusqu’à la fin de votre commande.",
       "previewYouAreHere": "Vous êtes ici",
-      "pinExplainerDelivery": "Votre code PIN de livraison est obligatoire. Le livreur n’est payé que lorsque vous le partagez — cela confirme que vous avez reçu la commande.",
-      "pinExplainerPickup": "Votre code PIN de retrait est obligatoire. Le commerçant n’est payé que lorsque vous le partagez — cela confirme que vous avez récupéré votre commande.",
+      "pinExplainerDelivery": "Votre code PIN de livraison est obligatoire. Partagez-le avec le livreur uniquement une fois votre commande en main. Votre livraison n’est terminée que lorsque vous le dites.",
+      "pinExplainerPickup": "Votre code PIN de retrait est obligatoire. Partagez-le au magasin uniquement une fois votre commande en main.",
       "storeAddressLabel": "Adresse du magasin",
       "openInMaps": "Ouvrir dans Plans",
       "openStoreInMaps": "Ouvrir l’adresse du magasin dans Plans",
@@ -5872,7 +6065,7 @@
         "loadError": "Impossible de charger vos commerces. Tirez vers le bas pour réessayer."
       },
       "switchSheet": {
-        "title": "Que voulez-vous faire ?",
+        "title": "Quelle est votre activité ?",
         "subtitle": "Votre accueil s’adapte. Rien n’est perdu.",
         "save": "Enregistrer"
       }
@@ -6297,8 +6490,8 @@
         "markPaidInCash": "Marquer payé en espèces",
         "requestTitle": "Demander le paiement",
         "requestHelp": "Envoyez une demande de paiement mobile au client. Une fois acceptée, la commande se finalisera automatiquement.",
-        "requestHelpRemainder": "Le client a déjà payé un acompte de {{deposit}} {{currency}}. Demandez le reste de {{amount}} {{currency}}.",
-        "amountToCollect": "Montant à encaisser : {{amount}} {{currency}}",
+        "requestHelpRemainder": "Le client a déjà payé un acompte de {{deposit}}. Demandez le reste de {{amount}}.",
+        "amountToCollect": "Montant à encaisser : {{amount}}",
         "depositPaid": "Acompte payé : {{amount}} {{currency}}",
         "notEligible": "Cette commande n’est pas configurée pour le paiement à la livraison.",
         "orderNumber": "Commande n° {{orderNumber}}",
@@ -6309,7 +6502,7 @@
         "submitRequest": "Envoyer la demande",
         "cashTitle": "Exception espèces",
         "cashWarning": "À n’utiliser que si le client ne peut pas payer par mobile à la livraison. Le commerce devra réconcilier manuellement.",
-        "cashWarningRemainder": "Encaissez uniquement le reste de {{amount}} {{currency}} en espèces (acompte déjà payé). Le commerce devra réconcilier manuellement.",
+        "cashWarningRemainder": "Encaissez uniquement le reste de {{amount}} en espèces (acompte déjà payé). Le commerce devra réconcilier manuellement.",
         "cashNotesLabel": "Notes (optionnel)",
         "submitCash": "Marquer payé en espèces",
         "successRequest": "Demande de paiement envoyée au client.",
@@ -6688,13 +6881,13 @@
     "stripeWithdrawTitle": "Retirer vers Stripe",
     "stripeWithdrawHelper": "Les fonds seront virés vers votre compte bancaire Stripe connecté.",
     "withdrawToStripe": "Retirer vers Stripe",
-    "minAmountHint": "Min. {{min}} {{currency}}",
+    "minAmountHint": "Min. {{min}}",
     "stripePayoutSetupRequired": "Configurez et activez les paiements Stripe pour effectuer un retrait.",
     "viewStripeAccount": "Voir le compte Stripe",
     "setUpStripePayouts": "Configurer les paiements Stripe",
     "withdrawPhoneCmGaHint": "Utilisez un numéro mobile Cameroun (+237), Gabon (+241) ou Togo (+228).",
     "withdrawPhoneCmGaOnly": "Seuls les numéros Cameroun (+237), Gabon (+241) ou Togo (+228) sont acceptés.",
-    "minWithdrawBalance": "Le montant minimum de retrait est de {{min}} {{currency}}.",
+    "minWithdrawBalance": "Le montant minimum de retrait est de {{min}}.",
     "mobileMoneyPhone": "Téléphone Mobile Money",
     "updatePhone": "Modifier",
     "phonePlaceholder": "+237…",
@@ -6705,7 +6898,7 @@
     "topUpFailed": "La recharge n’a pas pu être démarrée.",
     "topUpStarted": "Recharge lancée.",
     "topUpBrowserOpened": "Finalisez le paiement dans le navigateur. Votre solde sera mis à jour une fois le paiement réussi.",
-    "minTopUpAmount": "Le montant minimum de recharge est de {{min}} {{currency}}.",
+    "minTopUpAmount": "Le montant minimum de recharge est de {{min}}.",
     "walletUnavailable": "Votre portefeuille Mobile Money n’est pas encore disponible. Contactez le support si besoin.",
     "stripeWalletUnavailable": "Votre portefeuille n’est pas encore disponible. Contactez le support si besoin.",
     "personalSection": "Portefeuille personnel",
@@ -6817,8 +7010,8 @@
         "otherPlan": "Vous avez un autre plan",
         "otherPlans": "Vous avez {{count}} autres plans",
         "gap": {
-          "itemSales": "Ensuite : {{amount}} {{currency}} de ventes d’articles en plus",
-          "rentals": "Ensuite : {{amount}} {{currency}} de locations en plus",
+          "itemSales": "Ensuite : {{amount}} de ventes d’articles en plus",
+          "rentals": "Ensuite : {{amount}} de locations en plus",
           "clientSignups": "Ensuite : {{count}} inscriptions clients de plus",
           "clientSignupsOne": "Ensuite : 1 inscription client de plus",
           "merchantRecruitments": "Ensuite : {{count}} recrutements de commerçants de plus",
@@ -6883,7 +7076,7 @@
       },
       "failedDeliveries": {
         "q": "Comment les livraisons échouées sont-elles gérées ?",
-        "a": "Lorsqu’une livraison échoue, l’agent la marque avec une raison d’échec. L’entreprise peut résoudre la livraison échouée (faute de l’agent, problème d’article, faute du client). Les résolutions sont suivies dans la section Livraisons échouées."
+        "a": "Lorsqu’une livraison échoue, l’agent indique pourquoi dans l’application et le magasin choisit qui est en cause : l’agent, le client ou l’article. Le client est remboursé tout de suite. Si le magasin a déjà été payé pour la commande, le remboursement vient de Rendasua, donc le magasin n’est pas débité. L’agent rapporte l’article au magasin, ou à un point relais Rendasua qui le lui fait parvenir, et le magasin l’accepte dans l’application. Si l’article était en cause, les gains du magasin pour la commande ne sont repris qu’une fois l’article revenu et accepté. Les articles périssables ne sont pas retournés, donc pour eux les gains sont repris tout de suite lorsque l’article était en cause."
       },
       "howToClaim": {
         "q": "Comment réclamer une commande ?",
@@ -7100,8 +7293,8 @@
       "none": "Cette commande n’est pas éligible à un remboursement.",
       "walletCredit": "Votre solde sera crédité sur votre portefeuille.",
       "authorizationRelease": "L’autorisation sur votre carte sera annulée. Vous ne serez pas débité.",
-      "feeDeducted": "Frais d’annulation : {{amount}} {{currency}}",
-      "netRefund": "Remboursement net : {{amount}} {{currency}}",
+      "feeDeducted": "Frais d’annulation : {{amount}}",
+      "netRefund": "Remboursement net : {{amount}}",
       "stripe_timeline": "Les remboursements apparaissent généralement sous 5 à 10 jours ouvrables.",
       "authorizationRelease_timeline": "La retenue sur votre carte est libérée immédiatement.",
       "mobileMoney_timeline": "Le remboursement est versé sur votre portefeuille Rendasua et crédité immédiatement.",
@@ -8080,7 +8273,7 @@
       "phonePlaceholder": "ex. 670000000",
       "phoneHelp": "Sans indicatif du pays",
       "amountLabel": "Montant (XAF)",
-      "amountHelp": "Minimum 150 XAF",
+      "amountHelp": "Minimum {{amount}}",
       "initiateButton": "Initier le paiement",
       "statusCard": "Statut du paiement",
       "txId": "ID TX",
@@ -8101,7 +8294,7 @@
       "refresh": "Actualiser",
       "unauthorized": "Vous n’êtes pas autorisé à effectuer cette action",
       "errorPhoneRequired": "Le numéro de téléphone est requis",
-      "errorAmountMin": "Le montant doit être d’au moins 150 XAF",
+      "errorAmountMin": "Le montant doit être d’au moins {{amount}}",
       "toastInitiated": "Recharge initiée. En attente du paiement…"
     },
     "broadcasts": {
@@ -8990,11 +9183,11 @@
     "questionNoDifferent": "Non, utiliser un autre numéro",
     "questionContinue": "Continuer",
     "questionSuccess": "Numéro confirmé. Vous pouvez l’utiliser pour les paiements Mobile Money.",
-    "why": "Nous vérifions votre numéro avec une petite demande Mobile Money de 150 XAF afin que les paiements arrivent au bon portefeuille.",
-    "procedure": "Vous recevrez une demande de paiement de 150 XAF. Acceptez-la avec votre code PIN. Nous remboursons le montant intégral immédiatement après confirmation.",
+    "why": "Nous vérifions votre numéro avec une petite demande Mobile Money de {{amount}} afin que les paiements arrivent au bon portefeuille.",
+    "procedure": "Vous recevrez une demande de paiement de {{amount}}. Acceptez-la avec votre code PIN. Nous remboursons le montant intégral immédiatement après confirmation.",
     "editWarning": "Modifier ce numéro effacera la vérification. Vous devrez vérifier à nouveau avant que les paiements et la visibilité des produits reprennent.",
     "waiting": "En attente de votre acceptation de la demande sur votre téléphone…",
-    "success": "Numéro vérifié. Le remboursement de 150 XAF est en cours.",
+    "success": "Numéro vérifié. Le remboursement de {{amount}} est en cours.",
     "genericError": "Une erreur s’est produite. Veuillez réessayer.",
     "sendRequest": "Envoyer la demande de vérification",
     "saveAndVerify": "Enregistrer et vérifier",
@@ -9002,7 +9195,7 @@
     "profileHelper": "Les demandes de paiement sont envoyées à ce numéro.",
     "noneYet": "Aucun numéro Mobile Money lié pour le moment.",
     "linkNumber": "Lier un numéro Mobile Money",
-    "useProfilePhone": "Utiliser {{phone}} pour le Mobile Money",
+    "useProfilePhone": "Utiliser le {{phone}}",
     "profileNotMobileMoney": "Le numéro de votre profil n’est pas un numéro Mobile Money"
   },
   "incomingOrder": {
@@ -9100,6 +9293,7 @@
         "delivery": "Livraison",
         "shipping": "Expédition",
         "eatIn": "Sur place",
+        "rentals": "Locations",
         "export": "Export",
         "jobs": "Missions",
         "referrals": "Parrainage",
@@ -9134,11 +9328,11 @@
     "intent": {
       "title": "Que souhaitez-vous faire aujourd’hui\u00a0?",
       "subtitle": "Choisissez pour voir comment Rendasua fonctionne pour vous.",
-      "buy": "Acheter",
-      "buySubtitle": "Achetez des produits locaux près de chez vous",
+      "buy": "Acheter ou louer",
+      "buySubtitle": "Achetez ou louez des articles près de chez vous",
       "sell": "Vendre",
       "sellSubtitle": "Ouvrez votre boutique en quelques minutes",
-      "rent": "Louer",
+      "rent": "Mettre en location",
       "rentSubtitle": "Mettez vos articles en location",
       "agent": "Agent",
       "agentSubtitle": "Livraison et agent d’affaires",
@@ -9221,6 +9415,29 @@
     "dev": {
       "resetFtue": "Réinitialiser FTUE / onboarding",
       "resetFtueDone": "FTUE réinitialisé. Relancez l’app pour voir l’onboarding."
+    },
+    "personalize": {
+      "storeName": {
+        "question": "Comment s’appelle votre boutique\u00a0?",
+        "label": "Nom de la boutique",
+        "placeholder": "Mama Ngono",
+        "hint": "Vous pourrez le modifier à tout moment."
+      },
+      "city": {
+        "question": "Où faites-vous vos achats\u00a0?",
+        "label": "Ville",
+        "hint": "Nous vous montrerons les articles près de chez vous."
+      },
+      "firstName": {
+        "question": "Comment doit-on vous appeler\u00a0?",
+        "label": "Prénom",
+        "placeholder": "Marie",
+        "hint": "Vous pourrez le modifier à tout moment."
+      },
+      "continue": "Continuer",
+      "skip": "Passer pour l’instant",
+      "preview": "Aperçu en direct",
+      "back": "Retour"
     }
   },
   "catalog": {
@@ -9667,8 +9884,8 @@
     "bannerTitle": "Envoi d’une commande au pays",
     "payingFrom": "Paiement depuis {{country}}",
     "deliveringTo": "Livraison au {{country}}",
-    "paymentNoticeDelivery": "Payer par carte maintenant. Fonds retenus jusqu’à réception par le destinataire.",
-    "paymentNoticePickup": "Payer par carte maintenant. Fonds retenus jusqu’au retrait par le destinataire.",
+    "paymentNoticeDelivery": "Payez par carte maintenant. La commande est terminée une fois que le destinataire l’a reçue.",
+    "paymentNoticePickup": "Payez par carte maintenant. La commande est terminée une fois que le destinataire l’a retirée.",
     "estimatedCharge": "Montant estimé (votre banque)",
     "fxDisclaimer": "Estimation seulement. Votre banque fixe le taux de change final.",
     "selectSavedRecipient": "Sélectionner un destinataire enregistré",
@@ -10119,13 +10336,13 @@
     "badge": "Livraison confirmée par vous",
     "oneLiner": "Votre commande n’est terminée que lorsque vous la confirmez, ou automatiquement {{hours}} h après la livraison si vous ne signalez aucun problème.",
     "orderLine": "Bien reçu ? Confirmez, ou dites-nous si quelque chose ne va pas.",
-    "orderLineInfo": "Votre livreur n’est payé qu’une fois votre commande terminée. Si vous signalez un problème, son paiement attend que nous le réglions.",
+    "orderLineInfo": "Si vous signalez un problème, Rendasua l’examine et revient vers vous.",
     "sheet": {
       "title": "Comment ça marche",
       "step1": "Le livreur marque votre commande comme livrée.",
       "step2": "Vous confirmez, signalez un problème ou indiquez qu’elle n’est jamais arrivée.",
       "step3": "Pas de réponse sous {{hours}} h ? Elle se termine automatiquement. Vous pouvez encore signaler un problème pendant {{reportHours}} h.",
-      "step4": "Votre livreur n’est payé qu’une fois votre commande terminée. Si vous signalez un problème, son paiement attend que nous le réglions."
+      "step4": "Si vous signalez un problème, Rendasua l’examine et revient vers vous."
     },
     "success": "Merci ! Votre commande est terminée.",
     "notif": {
@@ -10201,7 +10418,7 @@
       "slot": "Créneau : {{date}} {{window}}",
       "pickup": "Retrait : {{store}}, {{area}} {{km}}",
       "dropoff": "Zone de livraison : {{area}} {{km}}",
-      "earnings": "Gains : {{amount}} {{currency}}",
+      "earnings": "Gains : {{amount}}",
       "accept": "Accepter",
       "decline": "Refuser",
       "declineConfirm": "Refuser",
@@ -10686,5 +10903,63 @@
     "openSeller": "Ouvrir {{name}}",
     "loadError": "Nous n’avons pas pu charger les vendeurs. Réessayez.",
     "backToExports": "Retour aux exports"
+  },
+  "failedReturn": {
+    "agent": {
+      "title": "Rapportez l’article à {{store}}",
+      "titleNoStore": "Rapportez l’article au magasin",
+      "lead": "{{address}}. Remettez-le au magasin, puis confirmez ici.",
+      "leadNoAddress": "Remettez-le au magasin, puis confirmez ici.",
+      "confirm": "Je l’ai rapporté",
+      "addNote": "Ajouter une note",
+      "notePlaceholder": "Note (facultatif)",
+      "hubInstead": "Le déposer dans un point relais",
+      "hubLabel": "Quel point relais ?",
+      "hubPlaceholder": "Par exemple, Point relais Akwa",
+      "hubConfirm": "Je l’ai déposé au point relais",
+      "storeInstead": "Le rapporter au magasin plutôt",
+      "supportHint": "Magasin injoignable ? Utilisez « {{report}} » dans le menu pour joindre Rendasua.",
+      "waiting": "En attente de la confirmation de {{store}}",
+      "waitingNoStore": "En attente de la confirmation du magasin",
+      "atHub": "Déposé à {{hub}}. Rendasua le fera parvenir à {{store}}.",
+      "atHubNoStore": "Déposé à {{hub}}. Rendasua le fera parvenir au magasin.",
+      "checking": "Rendasua vérifie",
+      "error": "Enregistrement impossible. Vérifiez votre connexion et réessayez."
+    },
+    "seller": {
+      "awaitingHandover": "En attente du retour de l’article par l’agent",
+      "atHub": "Article en retour via {{hub}}",
+      "atHubNoRef": "Article en retour",
+      "questionTitle": "L’article est-il revenu à votre magasin ?",
+      "questionLead": "Vérifiez-le, puis acceptez le retour ou dites-nous ce qui ne va pas.",
+      "checkItem": "Vérifier l’article",
+      "bodyAgent": "{{agent}} indique avoir rapporté la commande {{number}}. Vérifiez l’article avant de répondre.",
+      "bodyNoAgent": "L’agent indique avoir rapporté la commande {{number}}. Vérifiez l’article avant de répondre.",
+      "earnings": "Si vous acceptez, les {{amount}} versés pour cette commande seront repris.",
+      "accept": "Accepter le retour",
+      "problem": "Il y a un problème",
+      "quantity": "× {{count}}",
+      "disputeTitle": "Quel est le problème ?",
+      "choiceMissing": "Article manquant",
+      "choiceDamaged": "Article abîmé",
+      "choiceWrong": "Pas l’article envoyé",
+      "detailPlaceholder": "Ajouter un détail (facultatif)",
+      "send": "Envoyer à Rendasua",
+      "back": "Retour",
+      "close": "Fermer",
+      "error": "Envoi impossible. Réessayez.",
+      "disputed": "Envoyé. Rendasua vous contactera.",
+      "accepted": "Retour accepté",
+      "acceptedThanks": "Retour accepté. Merci.",
+      "takenBack": "{{amount}} ont été repris.",
+      "takenBackShort": "{{amount}} ont été repris. Rendasua vous contactera pour le reste.",
+      "takenBackNone": "Rendasua vous contactera au sujet des {{amount}}.",
+      "closed": "Retour clôturé par Rendasua",
+      "done": "Terminé"
+    }
+  },
+  "deliveryOverdue": {
+    "badge": "En retard",
+    "line": "Votre livraison est en retard. Nous relançons l’agent et le magasin."
   }
 }

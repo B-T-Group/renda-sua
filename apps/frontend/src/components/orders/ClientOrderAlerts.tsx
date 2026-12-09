@@ -1,3 +1,4 @@
+import { formatMoney } from '../../utils/money';
 import { Alert, Box } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,10 +13,7 @@ const ClientOrderAlerts: React.FC<ClientOrderAlertsProps> = ({ order }) => {
   const { t } = useTranslation();
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: order.currency || 'USD',
-    }).format(amount);
+    return formatMoney(amount, order.currency || 'USD');
   };
 
   const getOrderTotal = (): number => {
