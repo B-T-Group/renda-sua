@@ -6765,7 +6765,7 @@
         "preparing": "Le commerce prépare votre commande",
         "readyPickup": "Prête pour le retrait",
         "waitingAgent": "En attente d’un livreur",
-        "delivered": "Livrée — veuillez confirmer",
+        "delivered": "Livrée",
         "complete": "Commande terminée"
       },
       "actions": {

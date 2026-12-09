@@ -7,6 +7,8 @@ import { clientShowPendingAutoCompleteNotice } from '../../utils/deliveryConfirm
 
 type Props = {
   state: DeliveryConfirmationState | null;
+  /** Order status: while the courier is still on the way the title asks, it does not announce arrival. */
+  orderStatus?: string | null;
   busy?: boolean;
   onConfirm: () => void;
   onReportProblem: () => void;
@@ -16,6 +18,7 @@ type Props = {
 
 export function ClientConfirmReceiptCard({
   state,
+  orderStatus,
   busy,
   onConfirm,
   onReportProblem,
@@ -42,7 +45,9 @@ export function ClientConfirmReceiptCard({
       ]}
     >
       <Text variant="titleMedium" style={{ color: colors.text.primary }}>
-        {t('orders.clientConfirm.push.title', 'Your order has arrived')}
+        {orderStatus === 'out_for_delivery'
+          ? t('orders.clientConfirm.onTheWayTitle', 'Received your order?')
+          : t('orders.clientConfirm.push.title', 'Your order has arrived')}
       </Text>
       {showNotice ? (
         <Text style={[{ color: colors.text.secondary }, typography.body2]}>

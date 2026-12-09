@@ -7092,7 +7092,7 @@
         "preparing": "The business is preparing your order",
         "readyPickup": "Ready for pickup",
         "waitingAgent": "Waiting for a delivery agent",
-        "delivered": "Delivered — please confirm",
+        "delivered": "Delivered",
         "complete": "Order complete"
       },
       "actions": {

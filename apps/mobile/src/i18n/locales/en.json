@@ -757,6 +757,7 @@
         "problem": "Report a problem"
       },
       "confirmDone": "Thanks! Your order is complete.",
+      "onTheWayTitle": "Received your order?",
       "giftWa": "Hi {{name}}, {{sender}} sent you an order via Rendasua. Did you receive it?",
       "giftQrYes": "Received",
       "giftQrNo": "Problem",
@@ -864,9 +865,6 @@
       "progressTitle": "Order progress"
     },
     "client": {
-      "actionRequired": {
-        "delivered": "Action Required: Complete order to release payment"
-      },
       "etaBy": "Estimated by {{when}}",
       "when": {
         "today": "today, {{time}}",
@@ -879,7 +877,7 @@
         "readyPickup": "Ready for pickup",
         "preparingPickup": "The store is preparing your order for pickup",
         "waitingAgent": "Waiting for a delivery agent",
-        "delivered": "Delivered — please confirm",
+        "delivered": "Delivered",
         "complete": "Order complete"
       },
       "actions": {
@@ -1248,7 +1246,7 @@
       "awaitingClientConfirm": "Confirm receipt or report a problem.",
       "awaitingAgentConfirm": "Waiting for the client to confirm receipt.",
       "awaitingBusinessConfirm": "Waiting for the client to confirm receipt.",
-      "deliveredClient": "Mark this order complete when you are satisfied.",
+      "deliveredClient": "Your order was delivered.",
       "deliveredBusiness": "Complete this order to finish fulfillment.",
       "deliveredAgent": "This delivery is recorded as delivered.",
       "completeClient": "This order is complete. You can leave a rating.",

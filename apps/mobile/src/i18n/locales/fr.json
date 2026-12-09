@@ -710,6 +710,7 @@
         "problem": "Signaler un problème"
       },
       "confirmDone": "Merci ! Votre commande est terminée.",
+      "onTheWayTitle": "Vous avez reçu votre commande ?",
       "giftWa": "Bonjour {{name}}, {{sender}} vous a envoyé une commande via Rendasua. L’avez-vous reçue ?",
       "giftQrYes": "Reçu",
       "giftQrNo": "Problème",
@@ -817,9 +818,6 @@
       "progressTitle": "Suivi de la commande"
     },
     "client": {
-      "actionRequired": {
-        "delivered": "Action Requise : Terminer la commande pour libérer le paiement"
-      },
       "etaBy": "Estimé pour {{when}}",
       "when": {
         "today": "aujourd’hui, {{time}}",
@@ -832,7 +830,7 @@
         "readyPickup": "Prête pour le retrait",
         "preparingPickup": "Le magasin prépare votre commande pour le retrait",
         "waitingAgent": "En attente d’un livreur",
-        "delivered": "Livrée — veuillez confirmer",
+        "delivered": "Livrée",
         "complete": "Commande terminée"
       },
       "actions": {
@@ -1257,7 +1255,7 @@
       "awaitingClientConfirm": "Confirmez la réception ou signalez un problème.",
       "awaitingAgentConfirm": "En attente de la confirmation du client.",
       "awaitingBusinessConfirm": "En attente de la confirmation du client.",
-      "deliveredClient": "Terminez cette commande lorsque vous êtes satisfait.",
+      "deliveredClient": "Votre commande a été livrée.",
       "deliveredBusiness": "Terminez cette commande pour clôturer la livraison.",
       "deliveredAgent": "Cette livraison est enregistrée comme livrée.",
       "completeClient": "Cette commande est terminée. Vous pouvez laisser un avis.",

@@ -836,6 +836,7 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
         {canConfirmDelivery ? (
           <ClientConfirmReceiptCard
             state={confirmState}
+            orderStatus={order.current_status}
             busy={actionLoading}
             onConfirm={() => void runConfirmReceipt()}
             onReportProblem={() => setProblemOpen(true)}
