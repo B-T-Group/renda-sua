@@ -27,15 +27,19 @@ import type { OrderPlacedSuccessParams } from '../../navigation/types';
 
 export type OrderPlacedSuccessAction = {
   label: string;
-  /** `orderId` is set when the order is a single order we already have in the shared cache. */
-  onPress: (ctx: { orderId: string | null }) => void;
+  onPress: () => void;
 };
 
 export type OrderPlacedSuccessViewProps = OrderPlacedSuccessParams & {
   /** Deposit MoMo just succeeded; remainder is due at delivery/pickup. */
   depositConfirmed?: boolean;
   remainingAmountLabel?: string;
-  primaryAction: OrderPlacedSuccessAction;
+  /** Ids index-aligned with `orderNumbers`, when the caller already has them. */
+  orderIds?: string[];
+  /** Open one order's detail. */
+  onViewOrder: (orderId: string) => void;
+  /** Open the My orders list. */
+  onViewAllOrders: () => void;
   secondaryAction: OrderPlacedSuccessAction;
 };
 
@@ -99,7 +103,9 @@ export const OrderPlacedSuccessView = observer(function OrderPlacedSuccessView(
     depositConfirmed,
     cookedFoodPayAfterConfirm,
     payAfterCopyVariant,
-    primaryAction,
+    orderIds,
+    onViewOrder,
+    onViewAllOrders,
     secondaryAction,
   } = props;
   const { t } = useTranslation();
@@ -159,11 +165,15 @@ export const OrderPlacedSuccessView = observer(function OrderPlacedSuccessView(
     payAfterCopyVariant,
   });
 
-  // One placed order we already have in the cache: Track goes straight to its detail.
-  const trackedOrderId =
-    orderNumbers.length === 1
-      ? orders.find((o) => o.order_number === orderNumbers[0])?.id ?? null
-      : null;
+  // Ids for the placed orders: from the caller, else matched in the shared cache.
+  const placedOrders = orderNumbers.map((number, index) => ({
+    number,
+    id:
+      orderIds?.[index] ??
+      orders.find((o) => o.order_number === number || o.id === number)?.id ??
+      null,
+  }));
+  const singleOrderId = placedOrders.length === 1 ? placedOrders[0].id : null;
   const missingEmail = !profileLoading && !(meUser?.email ?? '').trim();
   const missingPhone = !profileLoading && !(meUser?.phone_number ?? '').trim();
   const missingField: 'email' | 'phone' | null = missingEmail ? 'email' : missingPhone ? 'phone' : null;
@@ -211,6 +221,39 @@ export const OrderPlacedSuccessView = observer(function OrderPlacedSuccessView(
             </Chip>
           </View>
         </View>
+
+        {placedOrders.length > 1 ? (
+          <View style={{ marginBottom: spacing.md, gap: spacing.xs }}>
+            <Text variant="titleSmall" style={{ color: colors.text.primary, fontWeight: '700' }}>
+              {t('client.placeOrder.successScreen.yourOrders', 'Your orders')}
+            </Text>
+            {placedOrders.map((placed) => (
+              <View
+                key={placed.number}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingVertical: spacing.xs,
+                }}
+              >
+                <Text variant="bodyLarge" style={{ color: colors.text.primary }}>
+                  {t('client.placeOrder.successScreen.orderNumber', 'Order: {{number}}', {
+                    number: placed.number,
+                  })}
+                </Text>
+                <Button
+                  mode="outlined"
+                  compact
+                  disabled={!placed.id}
+                  onPress={() => placed.id && onViewOrder(placed.id)}
+                >
+                  {t('client.placeOrder.successScreen.viewOrder', 'View order')}
+                </Button>
+              </View>
+            ))}
+          </View>
+        ) : null}
 
         {showFirstOrderPreview ? (
           <FirstOrderNextStepsPreview fulfillmentPath={fulfillmentPath} />
@@ -261,11 +304,16 @@ export const OrderPlacedSuccessView = observer(function OrderPlacedSuccessView(
       >
         <Button
           mode="contained"
-          onPress={() => primaryAction.onPress({ orderId: trackedOrderId })}
-          style={{ borderRadius: borderRadius.md }}>
-          {primaryAction.label}
+          onPress={() =>
+            singleOrderId ? onViewOrder(singleOrderId) : onViewAllOrders()
+          }
+          style={{ borderRadius: borderRadius.md }}
+        >
+          {placedOrders.length > 1
+            ? t('client.placeOrder.successScreen.viewAllOrders', 'View all orders')
+            : t('client.placeOrder.successScreen.viewOrder', 'View order')}
         </Button>
-        <Button mode="text" onPress={() => secondaryAction.onPress({ orderId: trackedOrderId })}>
+        <Button mode="text" onPress={secondaryAction.onPress}>
           {secondaryAction.label}
         </Button>
       </View>

@@ -14,6 +14,7 @@ import {
   CardContent,
   Chip,
   Container,
+  Divider,
   Grid,
   Stack,
   Typography,
@@ -167,6 +168,10 @@ const OrderConfirmationPage: React.FC = () => {
     navigate('/orders');
   };
 
+  const handleViewOrder = (orderId: string) => {
+    navigate(`/orders/${orderId}`);
+  };
+
   const showMissingEmailBanner =
     Boolean(profile) && !profile?.email?.trim();
 
@@ -295,7 +300,7 @@ const OrderConfirmationPage: React.FC = () => {
           ) : (
             <Chip
               icon={<CheckCircle />}
-              label={t('orders.paidFromWalletTitle', 'Order confirmed and paid')}
+              label={t('orders.paymentReceived', 'Payment received')}
               color="success"
               variant="outlined"
             />
@@ -310,10 +315,6 @@ const OrderConfirmationPage: React.FC = () => {
               variant="outlined"
             />
           )}
-          <Chip
-            label={t('orders.trackInMyOrders', 'Track progress in My Orders')}
-            variant="outlined"
-          />
         </Stack>
 
         {recipientName && (
@@ -995,6 +996,42 @@ const OrderConfirmationPage: React.FC = () => {
         </CardContent>
       </Card>
 
+      {isMultipleOrders ? (
+        <Card sx={{ mb: { xs: 3, sm: 4 } }}>
+          <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+            <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1 }}>
+              {t('orders.yourOrders', 'Your orders')}
+            </Typography>
+            <Stack divider={<Divider flexItem />} spacing={1}>
+              {orders.map((order) => (
+                <Box
+                  key={order.id}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 2,
+                    pt: 1,
+                  }}
+                >
+                  <Typography variant="body1">
+                    {t('orders.orderNumber', 'Order Number')}:{' '}
+                    {order.order_number}
+                  </Typography>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    onClick={() => handleViewOrder(order.id)}
+                  >
+                    {t('orders.viewOrder', 'View order')}
+                  </Button>
+                </Box>
+              ))}
+            </Stack>
+          </CardContent>
+        </Card>
+      ) : null}
+
       {/* Action Buttons */}
       <Box
         sx={{
@@ -1005,20 +1042,48 @@ const OrderConfirmationPage: React.FC = () => {
           px: { xs: 1, sm: 0 },
         }}
       >
+        {isMultipleOrders ? (
+          <Button
+            variant="contained"
+            onClick={handleViewOrders}
+            startIcon={<Receipt />}
+            size="large"
+            sx={{
+              maxWidth: { xs: '100%', sm: '240px' },
+              width: { xs: '100%', sm: 'auto' },
+            }}
+          >
+            {t('orders.viewAllOrders', 'View All Orders')}
+          </Button>
+        ) : (
+          <>
+            <Button
+              variant="contained"
+              onClick={() => handleViewOrder(orders[0].id)}
+              startIcon={<Receipt />}
+              size="large"
+              sx={{
+                maxWidth: { xs: '100%', sm: '240px' },
+                width: { xs: '100%', sm: 'auto' },
+              }}
+            >
+              {t('orders.viewOrder', 'View order')}
+            </Button>
+            <Button
+              variant="outlined"
+              onClick={handleViewOrders}
+              size="large"
+              sx={{
+                maxWidth: { xs: '100%', sm: '240px' },
+                width: { xs: '100%', sm: 'auto' },
+              }}
+            >
+              {t('orders.viewAllOrders', 'View All Orders')}
+            </Button>
+          </>
+        )}
         <Button
-          variant="contained"
-          onClick={handleViewOrders}
-          startIcon={<Receipt />}
-          size="large"
-          sx={{
-            maxWidth: { xs: '100%', sm: '200px' },
-            width: { xs: '100%', sm: 'auto' },
-          }}
-        >
-          {t('orders.viewMyOrders', 'View My Orders')}
-        </Button>
-        <Button
-          variant="outlined"
+          variant="text"
           onClick={handleGoToDashboard}
           startIcon={<Home />}
           size="large"

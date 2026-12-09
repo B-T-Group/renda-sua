@@ -7447,6 +7447,9 @@
       "progressLabel": "Avancement"
     },
     "viewMyOrders": "Voir Mes Commandes",
+    "viewOrder": "Voir la commande",
+    "yourOrders": "Vos commandes",
+    "paymentReceived": "Paiement reçu",
     "viewOrderDetails": "Voir les Détails de la Commande",
     "shippingLabel": {
       "printSuccess": "Étiquette prête à imprimer",

@@ -7777,6 +7777,9 @@
       "progressLabel": "Progress"
     },
     "viewMyOrders": "View My Orders",
+    "viewOrder": "View order",
+    "yourOrders": "Your orders",
+    "paymentReceived": "Payment received",
     "viewOrderDetails": "View Order Details",
     "shippingLabel": {
       "printSuccess": "Shipping label ready to print",
