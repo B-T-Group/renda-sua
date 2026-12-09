@@ -373,6 +373,7 @@ select_permissions:
         - eat_in
         - eat_in_unavailable
         - table_label
+        - client_arrived_at
         - table_id
         - pay_after_merchant_confirm
         - promised_ready_at
@@ -497,6 +498,7 @@ select_permissions:
         - eat_in
         - eat_in_unavailable
         - table_label
+        - client_arrived_at
         - pay_after_merchant_confirm
         - promised_ready_at
         - promised_fulfill_by
