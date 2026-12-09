@@ -66,6 +66,8 @@ export interface OrderPhaseInput {
   payAfterStoreWording?: boolean | null;
   /** GET /delivery-confirmation. Doorstep PIN only when true. */
   usesLegacyPin?: boolean | null;
+  /** Eat-in cooked food (customer eats at the restaurant). */
+  eatIn?: boolean | null;
 }
 
 export interface OrderPhaseInfo {
@@ -149,8 +151,11 @@ function isPickupPinReady(input: OrderPhaseInput): boolean {
 
 function readyPickupClientNextStepKey(input: OrderPhaseInput): string {
   if (isPayAtPickupPending(input)) {
-    return 'orders.nextStep.readyPickupPayAtPickupClient';
+    return input.eatIn
+      ? 'orders.nextStep.readyEatInPayClient'
+      : 'orders.nextStep.readyPickupPayAtPickupClient';
   }
+  if (input.eatIn) return 'orders.nextStep.readyEatInCompleteClient';
   if (isCookedFoodPickup(input)) {
     return 'orders.nextStep.readyPickupCompleteClient';
   }
@@ -257,6 +262,9 @@ function nextStepKeyFor(
           ? 'orders.nextStep.prepareShippingBusiness'
           : null;
     }
+    if (input.eatIn && role === 'business') {
+      return 'orders.nextStep.prepareEatInBusiness';
+    }
     return role === 'client'
       ? 'orders.nextStep.prepareClient'
       : role === 'business'
@@ -337,11 +345,9 @@ function hubGroupFor(
 ): OrderHubGroup {
   if (phase === 'done') {
     const s = input.status ?? '';
-    // Client: delivered still needs confirm/complete. Fully complete orders
-    // (rate / order-again) belong in Past — not Action.
-    if (role === 'client' && s === 'delivered') {
-      return 'action_needed';
-    }
+    // Client: confirm-receipt only works from out_for_delivery,
+    // awaiting_client_confirmation and pending_auto_complete, so a plain
+    // `delivered` order has nothing to do and belongs in Past with the rest.
     if (
       role === 'business' &&
       (s === 'delivered' || s === 'refund_requested')
@@ -455,7 +461,6 @@ function standardPrimaryAction(
     ) {
       return 'confirm_receipt';
     }
-    if (s === 'delivered') return 'complete';
     if (s === 'complete') return 'rate';
     return 'none';
   }
@@ -725,5 +730,6 @@ export function orderToPhaseInput(
     payAfterStoreWording:
       order.pay_after_merchant_confirm === true && !isCookedFoodOrderSnapshot(order),
     usesLegacyPin: extras?.usesLegacyPin ?? order.uses_legacy_pin,
+    eatIn: order.eat_in === true && order.eat_in_unavailable !== true,
   };
 }

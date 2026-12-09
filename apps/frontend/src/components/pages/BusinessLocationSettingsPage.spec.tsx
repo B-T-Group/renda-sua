@@ -61,6 +61,7 @@ jest.mock('../business/location-settings/LocationExpectationsCard', () => () => 
 jest.mock('../business/location-settings/GettingPaidSection', () => () => null);
 jest.mock('../business/location-settings/HowCustomersPaySection', () => () => null);
 jest.mock('../business/location-settings/OrderAlertsSection', () => () => null);
+jest.mock('../business/location-settings/TablesSection', () => () => null);
 jest.mock('../business/location-settings/BasicsSection', () => () => null);
 jest.mock('../business/location-settings/MoreOptionsSection', () => () => null);
 jest.mock('../business/location-settings/ForAllLocationsPanel', () => () => null);

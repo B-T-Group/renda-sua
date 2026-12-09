@@ -7,7 +7,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useSnackbar } from 'notistack';
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import type { OrderData } from '../../../hooks/useOrderById';
@@ -19,6 +19,7 @@ import {
   StatusBadge,
 } from '../shared';
 import ClientOrderActions from './ClientOrderActions';
+import { ClientArrivalControl } from '../OrderArrivalSection';
 
 export interface ClientOrderCardProps {
   order: OrderData | Record<string, unknown>;
@@ -71,6 +72,17 @@ export const ClientOrderCard: React.FC<ClientOrderCardProps> = ({
   );
   const heroImage = useMemo(() => heroImageFromOrder(order), [order]);
   const openDetail = () => navigate(`/orders/${vm.orderId}`);
+  // "I'm here" shows at once; the list copy catches up on the next refresh.
+  const [arrivedOverride, setArrivedOverride] = useState<{ at: string | null } | null>(null);
+  const listArrivedAt = (order as OrderData).client_arrived_at ?? null;
+  useEffect(() => setArrivedOverride(null), [listArrivedAt]);
+  const arrivalOrder = useMemo(
+    () => ({
+      ...(order as OrderData),
+      ...(arrivedOverride ? { client_arrived_at: arrivedOverride.at } : {}),
+    }),
+    [order, arrivedOverride]
+  );
 
   return (
     <Card
@@ -153,6 +165,11 @@ export const ClientOrderCard: React.FC<ClientOrderCardProps> = ({
         onMouseDown={(e) => e.stopPropagation()}
       >
         <Stack spacing={1}>
+          <ClientArrivalControl
+            order={arrivalOrder}
+            onPatch={(patch) => setArrivedOverride({ at: patch.client_arrived_at })}
+            onStale={onActionComplete}
+          />
           <OrderRatingCtas orderId={vm.orderId} orderStatus={vm.status} />
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
             <ClientOrderActions

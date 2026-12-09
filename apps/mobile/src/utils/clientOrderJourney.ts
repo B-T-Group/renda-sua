@@ -5,6 +5,7 @@ import {
   type PickupReadyCopyMode,
 } from './cookedFoodOrder';
 import { isCarrierShipping } from './fulfillmentMethod';
+import { isEatInOrder, tableCore } from './orderTable';
 
 export type JourneyTone = 'info' | 'success' | 'warning' | 'error';
 
@@ -88,15 +89,19 @@ function pendingStage(): ClientOrderJourney {
   });
 }
 
-function pendingPickupStage(): ClientOrderJourney {
+function pendingPickupStage(eatIn = false): ClientOrderJourney {
   return stage({
     stageId: 'pending_pickup',
     titleKey: 'client.orderJourney.pendingPickup.title',
     titleDefault: 'Order received',
     nowKey: 'client.orderJourney.pendingPickup.now',
     nowDefault: 'The business has received your order.',
-    nextKey: 'client.orderJourney.pendingPickup.next',
-    nextDefault: 'It will be confirmed shortly and prepared for store pickup.',
+    nextKey: eatIn
+      ? 'client.orderJourney.pendingPickup.nextEatIn'
+      : 'client.orderJourney.pendingPickup.next',
+    nextDefault: eatIn
+      ? 'The restaurant will confirm it shortly and give you a table.'
+      : 'It will be confirmed shortly and prepared for store pickup.',
     tone: 'info',
     illustrationId: 'received',
     agentFirstName: null,
@@ -122,19 +127,23 @@ function confirmedStage(): ClientOrderJourney {
   });
 }
 
-function preparingStage(pickup: boolean): ClientOrderJourney {
+function preparingStage(pickup: boolean, eatIn = false): ClientOrderJourney {
   return stage({
     stageId: 'preparing',
     titleKey: 'client.orderJourney.preparing.title',
     titleDefault: 'Being prepared',
-    nowKey: 'client.orderJourney.preparing.now',
-    nowDefault: 'Your order is being prepared carefully.',
-    nextKey: pickup
-      ? 'client.orderJourney.preparing.nextPickup'
-      : 'client.orderJourney.preparing.nextDelivery',
-    nextDefault: pickup
-      ? 'When ready, you can collect it at the store.'
-      : 'When ready, it will be offered to delivery agents.',
+    nowKey: eatIn ? 'client.orderJourney.preparing.nowEatIn' : 'client.orderJourney.preparing.now',
+    nowDefault: eatIn ? 'The kitchen is cooking your order.' : 'Your order is being prepared carefully.',
+    nextKey: eatIn
+      ? 'client.orderJourney.preparing.nextEatIn'
+      : pickup
+        ? 'client.orderJourney.preparing.nextPickup'
+        : 'client.orderJourney.preparing.nextDelivery',
+    nextDefault: eatIn
+      ? 'We’ll let you know when it’s ready to serve.'
+      : pickup
+        ? 'When ready, you can collect it at the store.'
+        : 'When ready, it will be offered to delivery agents.',
     tone: 'info',
     illustrationId: 'preparing',
     agentFirstName: null,
@@ -174,7 +183,7 @@ function pickupReadyNextCopy(
     return {
       key: 'client.orderJourney.readyPickup.nextCompletePaid',
       defaultValue:
-        'When you arrive, tap Complete order so the merchant gets paid, then collect your order.',
+        'When you arrive, collect your order, then tap Complete order once you have it.',
     };
   }
   return {
@@ -182,6 +191,33 @@ function pickupReadyNextCopy(
     defaultValue:
       'Head to the store and tap Complete order when you collect it.',
   };
+}
+
+function readyEatInStage(mode: PickupReadyCopyMode, table: string | null): ClientOrderJourney {
+  const payAtPickup = mode === 'pay_at_pickup';
+  return stage({
+    stageId: 'ready_pickup',
+    titleKey: 'client.orderJourney.readyEatIn.title',
+    titleDefault: 'Your food is ready',
+    nowKey: table
+      ? 'client.orderJourney.readyEatIn.now'
+      : 'client.orderJourney.readyEatIn.nowNoTable',
+    nowDefault: table
+      ? 'Your food is ready. It will be served at Table {{table}}.'
+      : 'Your food is ready. It will be served at your table.',
+    nextKey: payAtPickup
+      ? 'client.orderJourney.readyEatIn.nextPayAtPickup'
+      : 'client.orderJourney.readyEatIn.next',
+    nextDefault: payAtPickup
+      ? 'Tap Pay now, then approve the Mobile Money request.'
+      : 'Tap Complete order once you’ve been served.',
+    tone: 'success',
+    illustrationId: 'pickupReady',
+    agentFirstName: null,
+    showPinHint: false,
+    emphasizePinCta: false,
+    interpolation: table ? { table } : {},
+  });
 }
 
 function readyPickupStage(mode: PickupReadyCopyMode): ClientOrderJourney {
@@ -597,6 +633,7 @@ function isRefundStatus(status: string): boolean {
 export function getClientOrderJourney(order: Order): ClientOrderJourney {
   const status = order.current_status || '';
   const pickup = isPickup(order);
+  const eatIn = pickup && isEatInOrder(order);
   const name = agentFirstName(order);
   const hasAgent = !!(order.assigned_agent_id || name);
   const pinEligible = isPinEligible(order);
@@ -612,12 +649,16 @@ export function getClientOrderJourney(order: Order): ClientOrderJourney {
     case 'pending_payment':
       return pendingPaymentStage();
     case 'pending':
-      return pickup ? pendingPickupStage() : pendingStage();
+      return pickup ? pendingPickupStage(eatIn) : pendingStage();
     case 'confirmed':
       return confirmedStage();
     case 'preparing':
-      return preparingStage(pickup);
+      return preparingStage(pickup, eatIn);
     case 'ready_for_pickup':
+      if (eatIn) {
+        const label = order.table_label?.trim();
+        return readyEatInStage(resolvePickupReadyCopyMode(order), label ? tableCore(label) : null);
+      }
       if (pickup) {
         return readyPickupStage(resolvePickupReadyCopyMode(order));
       }

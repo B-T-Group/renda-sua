@@ -300,3 +300,37 @@ describe('persona order view models', () => {
     expect(vm.stops[1].contact?.email).toBeNull();
   });
 });
+
+describe('client hero for eat-in', () => {
+  const eatIn = {
+    fulfillment_method: 'pickup',
+    is_cooked_food_pickup: true,
+    eat_in: true,
+  } as Partial<OrderLike>;
+
+  it('says the kitchen is cooking instead of "for pickup"', () => {
+    const vm = buildClientOrderViewModel(baseOrder({ ...eatIn, current_status: 'preparing' }), ctx);
+    expect(vm.heroTitle).toBe('The kitchen is cooking your order');
+  });
+
+  it('asks for payment before cooking on an unpaid pay-after confirm', () => {
+    const vm = buildClientOrderViewModel(
+      baseOrder({
+        ...eatIn,
+        current_status: 'confirmed',
+        payment_status: 'pending',
+        pay_after_merchant_confirm: true,
+      } as Partial<OrderLike>),
+      ctx
+    );
+    expect(vm.heroTitle).toBe('Approve the payment so the kitchen can start');
+  });
+
+  it('says the food is ready', () => {
+    const vm = buildClientOrderViewModel(
+      baseOrder({ ...eatIn, current_status: 'ready_for_pickup' }),
+      ctx
+    );
+    expect(vm.heroTitle).toBe('Your food is ready');
+  });
+});

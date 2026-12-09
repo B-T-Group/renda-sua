@@ -30,6 +30,8 @@ export interface ConfirmOrderPayload {
   eat_in_unavailable?: boolean;
   /** Eat-in only: table given with confirm (optional, max 40 chars). */
   table_label?: string;
+  /** Eat-in only: one of the location tables; wins over table_label. */
+  table_id?: string;
   delivery_time_window_id?: string;
   delivery_window_details?: {
     slot_id: string;

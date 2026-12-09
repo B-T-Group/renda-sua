@@ -26,7 +26,9 @@ export type OrderTableErrorCode =
   | 'TABLE_LABEL_INVALID'
   | 'TABLE_NOT_EAT_IN'
   | 'TABLE_EAT_IN_UNAVAILABLE'
-  | 'TABLE_ORDER_NOT_EDITABLE';
+  | 'TABLE_ORDER_NOT_EDITABLE'
+  | 'TABLE_ID_INVALID'
+  | 'TABLE_NOT_AT_LOCATION';
 
 const MESSAGES: Record<OrderTableErrorCode, string> = {
   TABLE_LABEL_TOO_LONG: `Table must be ${ORDER_TABLE_LABEL_MAX_LENGTH} characters or fewer.`,
@@ -36,6 +38,9 @@ const MESSAGES: Record<OrderTableErrorCode, string> = {
     'You said there is no table for this order, so a table cannot be set.',
   TABLE_ORDER_NOT_EDITABLE:
     'A table can only be set while the order is confirmed, preparing or ready.',
+  TABLE_ID_INVALID: 'table_id must be a table id.',
+  TABLE_NOT_AT_LOCATION:
+    'That table is not an active table of the location this order belongs to.',
 };
 
 export function orderTableError(code: OrderTableErrorCode): HttpException {
@@ -90,3 +95,47 @@ export function tableChangeNeedsNotify(
   if (!next) return false;
   return (previous ?? null) !== next;
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * table_id from a confirm or assign request. Absent, null or "" means "not
+ * picking a location table" (free text or clear). Anything else must be a uuid.
+ */
+export function normalizeTableId(raw: unknown): string | null {
+  if (raw === null || raw === undefined || raw === '') return null;
+  if (typeof raw !== 'string' || !UUID_RE.test(raw.trim())) {
+    throw orderTableError('TABLE_ID_INVALID');
+  }
+  return raw.trim().toLowerCase();
+}
+
+export type LocationTableRef = {
+  id: string;
+  business_location_id: string;
+  name: string;
+  archived_at?: string | null;
+};
+
+/** A picked table must be an active table of the order's own location. */
+export function assertTableAtOrderLocation(
+  table: LocationTableRef | null | undefined,
+  orderLocationId: string | null | undefined
+): LocationTableRef {
+  if (
+    !table ||
+    !orderLocationId ||
+    table.business_location_id !== orderLocationId ||
+    table.archived_at
+  ) {
+    throw orderTableError('TABLE_NOT_AT_LOCATION');
+  }
+  return table;
+}
+
+/** Escapes LIKE wildcards so free text matches a table name literally. */
+export function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+export type OrderTablePick = { label: string | null; tableId: string | null };

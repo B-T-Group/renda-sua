@@ -270,10 +270,19 @@ import { TERMINAL_ORDER_STATUSES } from '../users/account-deletion.constants';
 import { OrderCleanupService } from './order-cleanup.service';
 import {
   assertOrderTakesTable,
+  assertTableAtOrderLocation,
   assertTableEditable,
+  escapeLike,
+  type LocationTableRef,
+  normalizeTableId,
   normalizeTableLabel,
+  type OrderTablePick,
   tableChangeNeedsNotify,
 } from './order-table.util';
+import {
+  ORDER_ARRIVED_ACTIVE_STATUSES,
+  assertCanSignalArrival,
+} from './order-arrived.util';
 import { remainderTimingLabel } from './remainder-timing-label.util';
 import { DepositCalculationService } from './deposit-calculation.service';
 import { ServiceFeeService } from './service-fee.service';
@@ -363,6 +372,12 @@ export interface ConfirmOrderRequest {
    * Empty is ignored. Rejected for orders where the client did not choose eat in.
    */
   table_label?: string | null;
+  /**
+   * Eat-in cooked food only: one of the location's tables
+   * (GET /business-locations/:id/tables). Wins over table_label; the table's
+   * name is copied into table_label. Must belong to the order's location.
+   */
+  table_id?: string | null;
 }
 
 export interface GetOrderRequest {
@@ -1847,33 +1862,83 @@ export class OrdersService {
    * Table given with confirm. Only for a pending eat-in order (a replay of an
    * already-confirmed order never rewrites the table). Empty input is ignored.
    */
-  private resolveConfirmTable(
+  private async resolveConfirmTable(
     request: ConfirmOrderRequest,
     order: {
       current_status?: string | null;
       eat_in?: boolean | null;
       eat_in_unavailable?: boolean | null;
+      business_location_id?: string | null;
     }
-  ): string | null {
-    const table = normalizeTableLabel(request.table_label);
-    if (!table) return null;
+  ): Promise<OrderTablePick | null> {
+    const tableId = normalizeTableId(request.table_id);
+    const label = tableId ? null : normalizeTableLabel(request.table_label);
+    if (!tableId && !label) return null;
     assertOrderTakesTable(order);
     if (order.current_status !== 'pending') return null;
-    return table;
+    return this.resolveTablePick(order.business_location_id, tableId, label);
+  }
+
+  /**
+   * table_id → the location's table (validated) and its name as the label.
+   * Free text → that label, linked to an active table with the same name
+   * (case-insensitive) when the location has one, so busy marks stay right
+   * for clients that only send text.
+   */
+  private async resolveTablePick(
+    locationId: string | null | undefined,
+    tableId: string | null,
+    label: string | null
+  ): Promise<OrderTablePick> {
+    if (tableId) {
+      const res = await this.hasuraSystemService.executeQuery<{
+        business_location_tables_by_pk: LocationTableRef | null;
+      }>(
+        `query OrderPickTable($id: uuid!) {
+          business_location_tables_by_pk(id: $id) {
+            id business_location_id name archived_at
+          }
+        }`,
+        { id: tableId }
+      );
+      const table = assertTableAtOrderLocation(
+        res?.business_location_tables_by_pk,
+        locationId
+      );
+      return { label: table.name, tableId: table.id };
+    }
+    if (!label || !locationId) return { label, tableId: null };
+    const res = await this.hasuraSystemService.executeQuery<{
+      business_location_tables: Array<{ id: string; name: string }>;
+    }>(
+      `query OrderTableByName($locationId: uuid!, $name: String!) {
+        business_location_tables(
+          where: {
+            business_location_id: { _eq: $locationId }
+            archived_at: { _is_null: true }
+            name: { _ilike: $name }
+          }
+          limit: 1
+        ) { id name }
+      }`,
+      { locationId, name: escapeLike(label) }
+    );
+    return { label, tableId: res?.business_location_tables?.[0]?.id ?? null };
   }
 
   private async writeOrderTable(
     orderId: string,
-    table: string | null
+    table: string | null,
+    tableId: string | null = null
   ): Promise<void> {
     await this.hasuraSystemService.executeMutation(
-      `mutation SetOrderTable($id: uuid!, $table: String) {
+      `mutation SetOrderTable($id: uuid!, $table: String, $tableId: uuid) {
         update_orders_by_pk(
           pk_columns: { id: $id }
-          _set: { table_label: $table }
+          _set: { table_label: $table, table_id: $tableId }
         ) { id }
       }`,
-      { id: orderId, table }
+      { id: orderId, table, tableId: table ? tableId : null }
     );
   }
 
@@ -1885,11 +1950,13 @@ export class OrdersService {
   async assignOrderTable(
     orderId: string,
     rawTable: unknown,
-    actor?: AuthorizedBusinessActor
+    actor?: AuthorizedBusinessActor,
+    rawTableId?: unknown
   ): Promise<{
     success: true;
     order: any;
     table_label: string | null;
+    table_id: string | null;
     changed: boolean;
   }> {
     await this.requireBusinessOrderAccess(
@@ -1900,13 +1967,27 @@ export class OrdersService {
     );
     const order = (await this.getOrderDetails(orderId)) as any;
     if (!order) throw new HttpException('Order not found', HttpStatus.NOT_FOUND);
-    const table = normalizeTableLabel(rawTable);
+    const pickedId = normalizeTableId(rawTableId);
+    const typed = pickedId ? null : normalizeTableLabel(rawTable);
     assertTableEditable(order);
+    const pick = await this.resolveTablePick(
+      order.business_location_id,
+      pickedId,
+      typed
+    );
+    const table = pick.label;
     const previous: string | null = order.table_label ?? null;
-    if (previous === table) {
-      return { success: true, order, table_label: table, changed: false };
+    const previousId: string | null = order.table_id ?? null;
+    if (previous === table && previousId === pick.tableId) {
+      return {
+        success: true,
+        order,
+        table_label: table,
+        table_id: pick.tableId,
+        changed: false,
+      };
     }
-    await this.writeOrderTable(orderId, table);
+    await this.writeOrderTable(orderId, table, pick.tableId);
     if (tableChangeNeedsNotify(previous, table)) {
       void this.notificationsService.sendOrderTablePush({
         clientUserId: order.client?.user_id,
@@ -1914,14 +1995,189 @@ export class OrdersService {
         orderNumber: order.order_number,
         table: table as string,
         changed: previous !== null,
+        previousTable: previous,
+        businessName: order.business?.name ?? null,
         preferredLanguage: order.client?.user?.preferred_language,
       });
     }
     return {
       success: true,
-      order: { ...order, table_label: table },
+      order: { ...order, table_label: table, table_id: pick.tableId },
       table_label: table,
+      table_id: pick.tableId,
+      changed: previous !== table,
+    };
+  }
+
+  /** Slim read for "I'm here": primary key only, just what the guards and the notice need. */
+  private async loadOrderForArrival(orderId: string): Promise<{
+    id: string;
+    order_number: string;
+    current_status: string;
+    eat_in: boolean | null;
+    eat_in_unavailable: boolean | null;
+    table_label: string | null;
+    client_arrived_at: string | null;
+    business_location_id: string | null;
+    client_id: string | null;
+    client?: { user_id?: string | null } | null;
+    business?: {
+      user_id?: string | null;
+      user?: { preferred_language?: string | null } | null;
+    } | null;
+  }> {
+    const res = await this.hasuraSystemService.executeQuery<{
+      orders_by_pk: any;
+    }>(
+      `query OrderForArrival($id: uuid!) {
+        orders_by_pk(id: $id) {
+          id
+          order_number
+          current_status
+          eat_in
+          eat_in_unavailable
+          table_label
+          client_arrived_at
+          business_location_id
+          client_id
+          client { user_id }
+          business { user_id user { preferred_language } }
+        }
+      }`,
+      { id: orderId }
+    );
+    if (!res.orders_by_pk) {
+      throw new HttpException('Order not found', HttpStatus.NOT_FOUND);
+    }
+    return res.orders_by_pk;
+  }
+
+  /** The signed-in client, who must own the order (403 for anyone else). */
+  private async requireArrivalOwner(order: {
+    client_id?: string | null;
+    client?: { user_id?: string | null } | null;
+  }): Promise<void> {
+    const user = await this.hasuraUserService.getUser();
+    const owns =
+      this.idsMatch(order.client?.user_id, user?.id) ||
+      this.idsMatch(order.client_id, user?.client?.id);
+    if (!owns) {
+      throw new HttpException(
+        'Unauthorized to update this order',
+        HttpStatus.FORBIDDEN
+      );
+    }
+  }
+
+  /**
+   * Client taps "I'm here" on their own eat-in order (confirmed, preparing or
+   * ready). A signal only: no location check, payment unchanged. Idempotent:
+   * the conditional update only matches while client_arrived_at is null, so a
+   * repeat or a double tap changes nothing and sends no second notice.
+   */
+  async markClientArrived(orderId: string): Promise<{
+    success: true;
+    order_id: string;
+    client_arrived_at: string;
+    changed: boolean;
+  }> {
+    const order = await this.loadOrderForArrival(orderId);
+    await this.requireArrivalOwner(order);
+    assertCanSignalArrival(order);
+    if (order.client_arrived_at) {
+      return {
+        success: true,
+        order_id: order.id,
+        client_arrived_at: order.client_arrived_at,
+        changed: false,
+      };
+    }
+    const arrivedAt = new Date().toISOString();
+    const res = await this.hasuraSystemService.executeMutation<{
+      update_orders: { affected_rows: number };
+    }>(
+      `mutation MarkClientArrived($id: uuid!, $at: timestamptz!, $statuses: [order_status!]!) {
+        update_orders(
+          where: {
+            id: { _eq: $id }
+            client_arrived_at: { _is_null: true }
+            current_status: { _in: $statuses }
+          }
+          _set: { client_arrived_at: $at }
+        ) { affected_rows }
+      }`,
+      {
+        id: order.id,
+        at: arrivedAt,
+        statuses: [...ORDER_ARRIVED_ACTIVE_STATUSES],
+      }
+    );
+    if ((res?.update_orders?.affected_rows ?? 0) === 0) {
+      // Lost a race: another tap won, or the order just left the active states.
+      const fresh = await this.loadOrderForArrival(orderId);
+      assertCanSignalArrival(fresh);
+      return {
+        success: true,
+        order_id: fresh.id,
+        client_arrived_at: fresh.client_arrived_at ?? arrivedAt,
+        changed: false,
+      };
+    }
+    void this.notificationsService.sendClientArrivedNotices({
+      orderId: order.id,
+      orderNumber: order.order_number,
+      arrivedAt,
+      table: order.table_label,
+      businessUserId: order.business?.user_id,
+      businessLocationId: order.business_location_id,
+      preferredLanguage: order.business?.user?.preferred_language,
+    });
+    return {
+      success: true,
+      order_id: order.id,
+      client_arrived_at: arrivedAt,
       changed: true,
+    };
+  }
+
+  /** Client takes "I'm here" back. Idempotent, silent (no push), same guards. */
+  async undoClientArrived(orderId: string): Promise<{
+    success: true;
+    order_id: string;
+    client_arrived_at: null;
+    changed: boolean;
+  }> {
+    const order = await this.loadOrderForArrival(orderId);
+    await this.requireArrivalOwner(order);
+    assertCanSignalArrival(order);
+    if (!order.client_arrived_at) {
+      return {
+        success: true,
+        order_id: order.id,
+        client_arrived_at: null,
+        changed: false,
+      };
+    }
+    const res = await this.hasuraSystemService.executeMutation<{
+      update_orders: { affected_rows: number };
+    }>(
+      `mutation UndoClientArrived($id: uuid!, $statuses: [order_status!]!) {
+        update_orders(
+          where: {
+            id: { _eq: $id }
+            client_arrived_at: { _is_null: false }
+            current_status: { _in: $statuses }
+          }
+          _set: { client_arrived_at: null }
+        ) { affected_rows }
+      }`,
+      { id: order.id, statuses: [...ORDER_ARRIVED_ACTIVE_STATUSES] }
+    );
+    return {
+      success: true,
+      order_id: order.id,
+      client_arrived_at: null,
+      changed: (res?.update_orders?.affected_rows ?? 0) > 0,
     };
   }
 
@@ -1982,7 +2238,7 @@ export class OrdersService {
     this.orderAcceptanceService.assertConfirmableAcceptance(order as any);
     await this.assertMerchantConfirmPhoneReady(order as any);
     await this.applyEatInUnavailable(request, order as any);
-    const confirmTable = this.resolveConfirmTable(request, order as any);
+    const confirmTable = await this.resolveConfirmTable(request, order as any);
 
     const isAsapConfirm =
       (order as any).fulfillment_timing === 'asap' ||
@@ -2114,7 +2370,11 @@ export class OrdersService {
     // Written before the status flip so the confirm notification (loaded
     // async from the status queue) carries the table in the same push.
     if (confirmTable) {
-      await this.writeOrderTable(request.orderId, confirmTable);
+      await this.writeOrderTable(
+        request.orderId,
+        confirmTable.label,
+        confirmTable.tableId
+      );
     }
     let confirmed: { order: any; alreadyConfirmed: boolean };
     try {
@@ -2123,7 +2383,8 @@ export class OrdersService {
       if (confirmTable) {
         await this.writeOrderTable(
           request.orderId,
-          (order as any).table_label ?? null
+          (order as any).table_label ?? null,
+          (order as any).table_id ?? null
         ).catch(() => undefined);
       }
       throw error;
@@ -10739,6 +11000,8 @@ export class OrdersService {
           eat_in
           eat_in_unavailable
           table_label
+          table_id
+          client_arrived_at
           pay_after_merchant_confirm
           verified_agent_delivery
           created_at
@@ -10975,6 +11238,8 @@ export class OrdersService {
           eat_in
           eat_in_unavailable
           table_label
+          table_id
+          client_arrived_at
           pay_after_merchant_confirm
           verified_agent_delivery
           deposit_amount
@@ -11698,6 +11963,8 @@ export class OrdersService {
           eat_in
           eat_in_unavailable
           table_label
+          table_id
+          client_arrived_at
           pay_after_merchant_confirm
           deposit_amount
           deposit_mobile_payment_transaction_id
@@ -11742,6 +12009,7 @@ export class OrdersService {
           }
           business {
             user_id
+            name
           }
           business_location_id
           business_location {
@@ -11908,6 +12176,8 @@ export class OrdersService {
           eat_in
           eat_in_unavailable
           table_label
+          table_id
+          client_arrived_at
           pay_after_merchant_confirm
           deposit_amount
           deposit_mobile_payment_transaction_id

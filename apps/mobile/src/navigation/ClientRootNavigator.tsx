@@ -600,7 +600,7 @@ export function ClientRootNavigator() {
             gestureEnabled: false,
           }}
         />
-        <ClientRootStack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profil' }} />
+        <ClientRootStack.Screen name="Profile" component={ProfileScreen} options={{ title: t('nav.profile', 'Profile') }} />
         <ClientRootStack.Screen
           name="MyRatings"
           component={MyRatingsScreen}

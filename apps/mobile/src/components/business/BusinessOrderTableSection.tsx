@@ -5,9 +5,11 @@ import type { BusinessOrder } from '../../types/business/orders';
 import {
   canAssignOrderTable,
   showBusinessTableCard,
+  tableCore,
   tableErrorCopy,
 } from '../../utils/orderTable';
 import { OrderTableCard } from '../orders/OrderTableCard';
+import { locationTableErrorCopy } from '../../utils/locationTables';
 import { BusinessAssignTableSheet } from './BusinessAssignTableSheet';
 
 /** Business order details: table card + assign/change sheet (eat-in only). */
@@ -28,12 +30,20 @@ export function BusinessOrderTableSection({
 
   if (!showBusinessTableCard(order)) return null;
   const table = order.table_label?.trim() || null;
+  const kitchenHasIt = ['confirmed', 'preparing'].includes(order.current_status ?? '');
+  const hint = !kitchenHasIt
+    ? null
+    : table
+      ? t('orders.eatInTable.serveHint', 'Serve it at Table {{table}}, then mark it ready.', {
+          table: tableCore(table),
+        })
+      : t('orders.eatInTable.addHint', 'Add the table so the customer knows where to sit.');
 
-  const submit = async (next: string | null) => {
+  const submit = async (next: string | null, tableId: string | null = null) => {
     setBusy(true);
     setError(null);
     try {
-      await ordersApi.assignTable(order.id, next);
+      await ordersApi.assignTable(order.id, next, tableId);
       setOpen(false);
       onNotify(
         next
@@ -42,7 +52,8 @@ export function BusinessOrderTableSection({
       );
       onSaved();
     } catch (e: unknown) {
-      const copy = tableErrorCopy((e as { code?: string } | null)?.code);
+      const code = (e as { code?: string } | null)?.code;
+      const copy = tableErrorCopy(code) ?? locationTableErrorCopy(code);
       setError(
         copy
           ? t(copy.key, copy.fallback)
@@ -59,6 +70,7 @@ export function BusinessOrderTableSection({
         role="business"
         table={table}
         canEdit={canAssignOrderTable(order)}
+        hint={hint}
         onEdit={() => {
           setError(null);
           setOpen(true);
@@ -67,6 +79,9 @@ export function BusinessOrderTableSection({
       <BusinessAssignTableSheet
         visible={open}
         initialTable={table}
+        initialTableId={order.table_id ?? null}
+        locationId={order.business_location_id}
+        orderId={order.id}
         busy={busy}
         error={error}
         onDismiss={() => setOpen(false)}

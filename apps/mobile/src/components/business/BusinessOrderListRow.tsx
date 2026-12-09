@@ -1,3 +1,4 @@
+import { isEatInOrder } from '../../utils/orderTable';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -29,6 +30,7 @@ import { formatCurrency } from '../../utils/formatters';
 import { resolveOrderPricing } from '../../utils/orderAmounts';
 import { BusinessOrderRowActions } from './BusinessOrderRowActions';
 import { OrderItemThumbStack } from './OrderItemThumbStack';
+import { OrderArrivedBadge } from './OrderArrivedBadge';
 
 export interface BusinessOrderListRowProps {
   order: BusinessOrder;
@@ -109,6 +111,7 @@ export function BusinessOrderListRow({
               #{order.order_number}
             </Text>
             <FoodServiceStyleLabel order={order} />
+            <OrderArrivedBadge order={order} />
             <StatusPill
               compact
               label={statusLabel}
@@ -185,7 +188,11 @@ export function BusinessOrderListRow({
                 {pickupLoc ? (
                   <MetaRow
                     icon="store-outline"
-                    label={t('business.orders.card.pickupLocation', 'Pickup')}
+                    label={
+                      isEatInOrder(order)
+                        ? t('orders.eatIn.eatIn', 'Eat in')
+                        : t('business.orders.card.pickupLocation', 'Pickup')
+                    }
                     value={pickupLoc}
                     colors={colors}
                   />

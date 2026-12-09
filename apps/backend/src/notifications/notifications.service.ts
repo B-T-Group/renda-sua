@@ -124,8 +124,18 @@ import {
   type WalletCreditCommissionType,
 } from './wallet-credit-push.messages';
 import {
-  appendTableToConfirmBody,
+  clientArrivedBody,
+  clientArrivedTitle,
+  inAppArrivedMessage,
+  ORDER_CLIENT_ARRIVED_EVENT,
+  ORDER_CLIENT_ARRIVED_MESSAGE_TYPE,
+} from './order-arrived-push.messages';
+import {
   buildOrderTablePushMessage,
+  inAppTableMessage,
+  ORDER_TABLE_ASSIGNED_MESSAGE_TYPE,
+  ORDER_TABLE_CHANGED_MESSAGE_TYPE,
+  tableReservedTitle,
 } from './order-table-push.messages';
 import {
   buildRatePromptPushMessage,
@@ -1061,19 +1071,36 @@ export class NotificationsService {
     }
   }
 
-  /** Kitchen assigned or changed the table on an eat-in order after confirm. */
+  /**
+   * Kitchen assigned or changed the table on an eat-in order after confirm.
+   * Writes an in-app notice (always) and sends a push (when push is on).
+   * Never throws.
+   */
   async sendOrderTablePush(params: {
     clientUserId?: string | null;
     orderId: string;
     orderNumber: string;
     table: string;
     changed: boolean;
+    previousTable?: string | null;
+    businessName?: string | null;
     preferredLanguage?: string | null;
   }): Promise<void> {
     const userId = params.clientUserId?.trim();
     if (!userId) return;
-    if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
     const { title, body } = buildOrderTablePushMessage(params);
+    const event = params.changed ? 'order_table_changed' : 'order_table_assigned';
+    await this.writeOrderTableInApp({
+      userId,
+      orderId: params.orderId,
+      messageType: params.changed
+        ? ORDER_TABLE_CHANGED_MESSAGE_TYPE
+        : ORDER_TABLE_ASSIGNED_MESSAGE_TYPE,
+      message: inAppTableMessage(title, body),
+      event,
+      table: params.table,
+    });
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
     try {
       await this.sendPushNotificationByUserId(
         userId,
@@ -1083,8 +1110,9 @@ export class NotificationsService {
           url: `/orders/${params.orderId}`,
           orderId: params.orderId,
           orderNumber: params.orderNumber,
-          event: params.changed ? 'order_table_changed' : 'order_table_assigned',
+          event,
           persona: 'client',
+          table: params.table,
         },
         { priority: 'high', sound: 'default', channelId: 'order_updates' }
       );
@@ -1093,6 +1121,209 @@ export class NotificationsService {
         `sendOrderTablePush failed: ${error?.message ?? String(error)}`
       );
     }
+  }
+
+  /**
+   * In-app notice (user_messages) for the client's table on an eat-in order,
+   * so customers with push off still see it. Idempotency key only for the
+   * confirm notice (one per order); later assigns and changes are already
+   * gated on a real change. Never throws.
+   */
+  private async writeOrderTableInApp(params: {
+    userId: string;
+    orderId: string;
+    messageType: string;
+    message: string;
+    event: string;
+    table: string;
+    idempotencyKey?: string;
+  }): Promise<void> {
+    try {
+      await this.hasuraSystemService.executeMutation(
+        `
+          mutation InsertOrderTableNotice($object: user_messages_insert_input!) {
+            insert_user_messages_one(
+              object: $object
+              on_conflict: { constraint: user_messages_notice_idempotency_key_key, update_columns: [] }
+            ) { id }
+          }
+        `,
+        {
+          object: {
+            user_id: params.userId,
+            entity_type: 'order',
+            entity_id: params.orderId,
+            message_type: params.messageType,
+            message: params.message,
+            message_payload: {
+              path: `/orders/${params.orderId}`,
+              event: params.event,
+              persona: 'client',
+              orderId: params.orderId,
+              table: params.table,
+            },
+            ...(params.idempotencyKey
+              ? { notice_idempotency_key: params.idempotencyKey }
+              : {}),
+          },
+        }
+      );
+    } catch (error: unknown) {
+      this.logger.warn(
+        `order table in-app notice failed for order ${params.orderId}: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+  }
+
+  /**
+   * Eat-in client tapped "I'm here". The business owner and the location's
+   * order-manager delegates each get an in-app entry (always) and a push (when
+   * push is on). Copy follows the owner's language. One entry per person per
+   * arrival (idempotency key carries the arrival time, so arriving again after
+   * an undo notifies again, but a double tap never does). Never throws.
+   */
+  async sendClientArrivedNotices(params: {
+    orderId: string;
+    orderNumber: string;
+    arrivedAt: string;
+    table?: string | null;
+    businessUserId?: string | null;
+    businessLocationId?: string | null;
+    preferredLanguage?: string | null;
+  }): Promise<void> {
+    try {
+      const ownerId = params.businessUserId?.trim() || null;
+      const recipients: Array<{ userId: string; path: string }> = [];
+      if (ownerId) {
+        recipients.push({ userId: ownerId, path: `/orders/${params.orderId}` });
+      }
+      const delegates = await this.listOrderManagerDelegates(
+        params.businessLocationId
+      );
+      for (const delegate of delegates) {
+        if (ownerId && delegate.userId === ownerId) continue;
+        recipients.push({
+          userId: delegate.userId,
+          path: `/delegate/orders/${params.orderId}`,
+        });
+      }
+      const title = clientArrivedTitle(params.table, params.preferredLanguage);
+      const body = clientArrivedBody({
+        orderNumber: params.orderNumber,
+        table: params.table,
+        language: params.preferredLanguage,
+      });
+      const pushEnabled =
+        !!this.configService.get<Configuration['push']>('push')?.enabled;
+      for (const recipient of recipients) {
+        await this.writeClientArrivedInApp({
+          userId: recipient.userId,
+          orderId: params.orderId,
+          path: recipient.path,
+          message: inAppArrivedMessage(title, body),
+          table: params.table ?? null,
+          idempotencyKey: `order-arrived:${params.orderId}:${recipient.userId}:${params.arrivedAt}`,
+        });
+        if (!pushEnabled) continue;
+        try {
+          await this.sendPushNotificationByUserId(
+            recipient.userId,
+            title,
+            body,
+            {
+              url: recipient.path,
+              orderId: params.orderId,
+              orderNumber: params.orderNumber,
+              event: ORDER_CLIENT_ARRIVED_EVENT,
+              persona: recipient.path.startsWith('/delegate') ? 'delegate' : 'business',
+              // The app needs the location to switch a delegate into the right delegation.
+              ...(recipient.path.startsWith('/delegate') && params.businessLocationId
+                ? { locationId: params.businessLocationId }
+                : {}),
+              ...(params.table?.trim() ? { table: params.table.trim() } : {}),
+            },
+            { priority: 'high', sound: 'default', channelId: 'order_updates' }
+          );
+        } catch (error: unknown) {
+          this.logger.warn(
+            `client arrived push failed for order ${params.orderId}: ${error instanceof Error ? error.message : String(error)}`
+          );
+        }
+      }
+    } catch (error: unknown) {
+      this.logger.warn(
+        `sendClientArrivedNotices failed for order ${params.orderId}: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+  }
+
+  private async writeClientArrivedInApp(params: {
+    userId: string;
+    orderId: string;
+    path: string;
+    message: string;
+    table: string | null;
+    idempotencyKey: string;
+  }): Promise<void> {
+    try {
+      await this.hasuraSystemService.executeMutation(
+        `
+          mutation InsertClientArrivedNotice($object: user_messages_insert_input!) {
+            insert_user_messages_one(
+              object: $object
+              on_conflict: { constraint: user_messages_notice_idempotency_key_key, update_columns: [] }
+            ) { id }
+          }
+        `,
+        {
+          object: {
+            user_id: params.userId,
+            entity_type: 'order',
+            entity_id: params.orderId,
+            message_type: ORDER_CLIENT_ARRIVED_MESSAGE_TYPE,
+            message: params.message,
+            message_payload: {
+              path: params.path,
+              event: ORDER_CLIENT_ARRIVED_EVENT,
+              persona: params.path.startsWith('/delegate') ? 'delegate' : 'business',
+              orderId: params.orderId,
+              ...(params.table ? { table: params.table } : {}),
+            },
+            notice_idempotency_key: params.idempotencyKey,
+          },
+        }
+      );
+    } catch (error: unknown) {
+      this.logger.warn(
+        `client arrived in-app notice failed for order ${params.orderId}: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+  }
+
+  /** Confirm with a table: the in-app twin of the client confirm push. */
+  private async writeConfirmTableInApp(data: NotificationData): Promise<void> {
+    const table = data.tableLabel?.trim();
+    const userId = data.clientUserId?.trim();
+    if (data.orderStatus !== 'confirmed' || !table || !userId) return;
+    const title = tableReservedTitle(
+      table,
+      data.businessName,
+      data.clientPreferredLanguage
+    );
+    const { body } = this.getPushMessageForOrderStatus(
+      'confirmed',
+      data.orderNumber,
+      data
+    );
+    await this.writeOrderTableInApp({
+      userId,
+      orderId: data.orderId,
+      messageType: ORDER_TABLE_ASSIGNED_MESSAGE_TYPE,
+      message: inAppTableMessage(title, body),
+      event: 'order_table_assigned',
+      table,
+      idempotencyKey: `order-table:${data.orderId}:confirm`,
+    });
   }
 
   async sendMerchantMissedOrderReminder(params: {
@@ -5447,6 +5678,9 @@ export class NotificationsService {
         data,
         options?.actorUserId
       );
+      if (data.clientUserId !== options?.actorUserId) {
+        await this.writeConfirmTableInApp(data);
+      }
 
       for (const recipient of recipients) {
         if (recipient.userId && waOkByUser.has(recipient.userId)) {
@@ -5549,20 +5783,29 @@ export class NotificationsService {
         );
         let webSent = 0;
         let expoSent = 0;
-        const recipientBody =
-          status === 'confirmed' && recipient.type === 'client'
-            ? appendTableToConfirmBody(
-                body,
+        // Eat-in confirm with a table: the table and business lead the
+        // client's title; the body keeps the usual confirm copy.
+        const recipientTitle =
+          status === 'confirmed' &&
+          recipient.type === 'client' &&
+          data.tableLabel?.trim()
+            ? tableReservedTitle(
                 data.tableLabel,
+                data.businessName,
                 data.clientPreferredLanguage
               )
-            : body;
+            : title;
+        const recipientBody = body;
+        const pushData =
+          recipientTitle !== title
+            ? { ...pushPayload, table: data.tableLabel?.trim() }
+            : pushPayload;
         if (recipient.userId?.trim()) {
           const result = await this.sendPushNotificationByUserId(
             recipient.userId.trim(),
-            title,
+            recipientTitle,
             recipientBody,
-            pushPayload,
+            pushData,
             pushOptions
           );
           webSent = result.webSent;
@@ -5573,18 +5816,18 @@ export class NotificationsService {
           ) {
             await this.sendPushNotificationByEmail(
               recipient.email.trim(),
-              title,
+              recipientTitle,
               recipientBody,
-              pushPayload,
+              pushData,
               { skipIfUserId: recipient.userId.trim() }
             );
           }
         } else if (recipient.email?.trim()) {
           await this.sendPushNotificationByEmail(
             recipient.email.trim(),
-            title,
+            recipientTitle,
             recipientBody,
-            pushPayload
+            pushData
           );
         }
         if (recipient.type === 'client' && webSent + expoSent > 0) {

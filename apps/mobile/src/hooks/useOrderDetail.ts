@@ -54,6 +54,17 @@ export function useOrderDetail(
     }
   }, [orderId, withAgentEarnings]);
 
+  /**
+   * Background refresh for live status: no loading flag, no error state, and a
+   * failure keeps the last good order.
+   */
+  const refreshQuietly = useCallback(async () => {
+    if (!orderId) return;
+    const next = await agentApi.orders.getById(orderId);
+    setOrder(next);
+    upsertClientOrderInCache(next);
+  }, [orderId]);
+
   /** When POST actions return `{ order }`, merge immediately so the detail UI updates even if GET refetch fails. */
   const applyOrderFromActionResponse = useCallback((res: unknown) => {
     if (!res || typeof res !== 'object') return;
@@ -66,10 +77,25 @@ export function useOrderDetail(
     }
   }, []);
 
+  /** Optimistic local change (e.g. "I'm here"), also pushed to the shared orders cache. */
+  const patchOrder = useCallback((patch: Partial<Order>) => {
+    setOrder((prev) => (prev ? { ...prev, ...patch } : prev));
+    if (orderId) upsertClientOrderInCache({ id: orderId, ...patch } as Order);
+  }, [orderId]);
+
   useEffect(() => {
     hadSuccessfulLoad.current = false;
     void fetchOrder();
   }, [fetchOrder]);
 
-  return { order, earnings, loading, error, refetch: fetchOrder, applyOrderFromActionResponse };
+  return {
+    order,
+    earnings,
+    loading,
+    error,
+    refetch: fetchOrder,
+    refreshQuietly,
+    applyOrderFromActionResponse,
+    patchOrder,
+  };
 }

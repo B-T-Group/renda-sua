@@ -5695,7 +5695,10 @@
         "unitPrice": "Prix unitaire"
       },
       "title": "Commandes",
-      "waitingForAgent": "📦 Commande prête pour la collecte ! En attente qu’un agent réclame cette livraison. Gardez la commande préparée et prête."
+      "waitingForAgent": "📦 Commande prête pour la collecte ! En attente qu’un agent réclame cette livraison. Gardez la commande préparée et prête.",
+      "card": {
+        "restaurant": "Restaurant"
+      }
     },
     "integrations": {
       "title": "Intégrations",
@@ -5752,6 +5755,95 @@
       "stockNotTracked": "Le stock n’est pas suivi pour les plats cuisinés. Désactivez le plat à cet emplacement lorsqu’il n’est plus disponible.",
       "locationDescription": "Gérez où ce plat est servi. Le stock n’est pas suivi — désactivez un emplacement lorsque le plat n’est plus disponible.",
       "updateLocation": "Mettre à jour l’emplacement"
+    },
+    "tables": {
+      "title": "Tables",
+      "titleAt": "Tables · {{name}}",
+      "entryCount": "Tables · {{count}}",
+      "entryAdd": "Ajouter des tables",
+      "recommended": "Conseillé",
+      "loading": "Chargement des tables",
+      "setUp": "Configurer vos tables",
+      "allZones": "Toutes",
+      "other": "Autre…",
+      "useExisting": "Vous avez déjà {{name}}. L’utiliser",
+      "notSaved": "Pas enregistrée dans vos tables.",
+      "addToTables": "Ajouter aux tables",
+      "adding": "Ajout…",
+      "busy": "Occupée",
+      "busyA11y": "{{name}}, occupée par la commande n°{{number}}",
+      "saveFailed": "Enregistrement impossible. Réessayez.",
+      "zoneOptional": "Zone (facultatif)",
+      "newZone": "+ Nouvelle zone",
+      "zoneName": "Nom de la zone",
+      "zonePlaceholder": "ex. Terrasse",
+      "fewerSeats": "Moins de places",
+      "moreSeats": "Plus de places",
+      "seatsNotSet": "Non précisé",
+      "addManyTitle": "Ajouter plusieurs tables",
+      "addManyHint": "Nous les numérotons pour vous. Vous pourrez renommer chaque table plus tard.",
+      "addManyCta": "Ajouter des tables",
+      "addMany": "Ajouter plusieurs",
+      "prefixOptional": "Préfixe (facultatif)",
+      "from": "De",
+      "to": "À",
+      "seatsPerTable": "Places par table (facultatif)",
+      "preview": "Aperçu",
+      "editTitle": "Modifier la table",
+      "addOneTitle": "Ajouter une table",
+      "save": "Enregistrer",
+      "addOne": "Ajouter une table",
+      "addOneLong": "Ajouter une table",
+      "delete": "Supprimer la table",
+      "deleteConfirm": "Touchez encore pour supprimer {{name}}",
+      "deleteInUse": "Une commande est à cette table en ce moment. Elle garde la table.",
+      "deleteKeeps": "Les commandes qui ont déjà cette table la gardent.",
+      "name": "Nom",
+      "namePlaceholder": "ex. 5 ou Terrasse 2",
+      "seatsOptional": "Places (facultatif)",
+      "done": "Terminé",
+      "reorder": "Réorganiser",
+      "orderSaved": "Ordre enregistré.",
+      "addedSkipped": "Ajoutées\u00a0: {{count}}. Déjà présentes\u00a0: {{names}}.",
+      "deleted": "{{name}} supprimée.",
+      "loadFailed": "Impossible de charger vos tables.",
+      "reorderHint": "Utilisez les flèches pour déplacer les tables. Touchez Terminé pour enregistrer.",
+      "editA11y": "Modifier {{name}}",
+      "inUse": "Occupée · n°{{number}}",
+      "moveUp": "Monter",
+      "moveDown": "Descendre",
+      "emptyTitle": "Ajoutez vos tables",
+      "emptyBody": "Quand une commande sur place arrive, vous choisissez la table en un geste. Le client sait où s’asseoir.",
+      "numbered": "Ajouter des tables numérotées",
+      "numberedHint": "ex. tables 1 à 12",
+      "optional": "Les tables sont facultatives. Sans elles, vous pouvez toujours saisir une table à la confirmation.",
+      "errors": {
+        "nameRequired": "Donnez un nom à la table.",
+        "nameTooLong": "40 caractères maximum.",
+        "nameInvalid": "Utilisez du texte simple, sur une ligne.",
+        "nameTaken": "Vous avez déjà une table avec ce nom.",
+        "zoneInvalid": "30 caractères maximum pour une zone.",
+        "seatsInvalid": "De 1 à 50 places.",
+        "range": "Vérifiez les numéros\u00a0: «\u00a0De\u00a0» ne peut pas dépasser «\u00a0À\u00a0».",
+        "tooMany": "Ajoutez au plus 100 tables à la fois.",
+        "limit": "Un emplacement peut avoir jusqu’à 200 tables.",
+        "notFound": "Cette table a été supprimée. Actualisez la page.",
+        "reorder": "La liste a changé. Actualisez la page, puis réessayez.",
+        "notAtLocation": "Cette table n’est plus dans la liste de cet emplacement. Choisissez-en une autre."
+      },
+      "seats_one": "{{count}} place",
+      "seats_other": "{{count}} places",
+      "addCount_one": "Ajouter {{count}} table",
+      "addCount_other": "Ajouter {{count}} tables",
+      "added_one": "{{count}} table ajoutée.",
+      "added_other": "{{count}} tables ajoutées.",
+      "listHint_one": "{{count}} table. Elle s’affiche quand vous confirmez une commande sur place.",
+      "listHint_other": "{{count}} tables. Elles s’affichent quand vous confirmez une commande sur place.",
+      "zone": "Zone",
+      "seatsColumn": "Places",
+      "status": "Statut",
+      "free": "Libre",
+      "deleteConfirmShort": "Supprimer\u00a0?"
     }
   },
   "client": {
@@ -5811,7 +5903,7 @@
         "outForDeliveryPaymentPending": "L’agent enverra une demande de paiement à son arrivée. Approuvez-la sur votre téléphone, puis confirmez la réception dans l’application."
       },
       "storeReadyPayAtPickup": "À votre arrivée, appuyez sur Payer et approuvez la demande de paiement mobile sur votre téléphone. Le magasin verra le paiement, puis vous pourrez récupérer votre commande.",
-      "storeReadyCompletePaid": "À votre arrivée, appuyez sur Terminer la commande pour que le commerçant soit payé, puis récupérez votre commande.",
+      "storeReadyCompletePaid": "À votre arrivée, récupérez votre commande, puis appuyez sur Terminer la commande une fois qu’elle est entre vos mains.",
       "storeReadySendPin": "Votre commande est prête au magasin. Rendez-vous pendant le créneau de retrait et envoyez votre code PIN pour que le vendeur confirme.",
       "pickedUpNotice": "🏃‍♂️ Your order is on the move! Our agent has picked it up and is heading your way. Get ready to enjoy your purchase!",
       "refundedNotice": "💰 Votre remboursement de {{orderTotal}} a été traité et devrait apparaître dans votre compte dans les 3 à 5 jours ouvrables. Merci pour votre patience.",
@@ -5841,7 +5933,9 @@
       "messagePreparing": "Votre commande est en préparation.",
       "messageReadyPickup": "Prête pour le retrait.",
       "messageDelivered": "Votre commande a été livrée.",
-      "messagePickedUp": "Votre commande a été récupérée."
+      "messagePickedUp": "Votre commande a été récupérée.",
+      "served": "Servie",
+      "messageReadyEatIn": "Votre repas est prêt."
     },
     "card": {
       "onlyLeft": "Plus que {{count}}",
@@ -6441,9 +6535,13 @@
     "eatIn": {
       "eatIn": "Sur place",
       "takeOut": "À emporter",
-      "noTable": "Pas de table",
+      "noTable": "Aucune table libre",
       "noTableKitchen": "Il n’y a pas de table. Le client a été prévenu. S’il approuve le paiement, préparez la commande à emporter.",
-      "noTableClient": "Il n’y a pas de table. Approuvez la demande de paiement pour emporter, ou annulez la commande."
+      "noTableClient": "Il n’y a pas de table. Approuvez la demande de paiement pour emporter, ou annulez la commande.",
+      "chipWithTable": "Sur place · Table {{table}}",
+      "section": "Sur place chez",
+      "restaurantLabel": "Restaurant",
+      "readyLabel": "Prête vers"
     },
     "eatInTable": {
       "title": "Table",
@@ -6469,7 +6567,23 @@
         "notEatIn": "Le client n’a pas choisi de manger sur place.",
         "noTable": "Vous avez indiqué qu’il n’y a pas de table pour cette commande.",
         "closed": "Cette commande est terminée. La table ne peut plus changer."
-      }
+      },
+      "tableName": "Table {{table}}",
+      "arrivalHint": "À votre arrivée chez {{business}}, installez-vous à la table {{table}}. Montrez cet écran si on vous le demande.",
+      "arrivalHintNoName": "À votre arrivée, installez-vous à la table {{table}}. Montrez cet écran si on vous le demande.",
+      "notAssigned": "Pas encore attribuée",
+      "assignedOnConfirm": "Votre table sera attribuée quand le restaurant confirmera.",
+      "atArrival": "Le restaurant vous indiquera une table à votre arrivée.",
+      "serveHint": "Servez-la à la table {{table}}, puis marquez-la prête.",
+      "addHint": "Ajoutez la table pour que le client sache où s’asseoir.",
+      "confirmTitle": "Confirmer la commande sur place",
+      "confirmWithTable": "Confirmer · Table {{table}} · {{m}} min",
+      "confirmPickTable": "Ajoutez une table pour confirmer",
+      "confirmWithout": "Confirmer sans table",
+      "customerGets": "Le client reçoit\u00a0: «\u00a0La table {{table}} vous est réservée.\u00a0»",
+      "confirmHintTop": "Le client a choisi de manger sur place. Indiquez-lui où s’asseoir. Vous pouvez aussi l’ajouter plus tard.",
+      "readyInTitle": "Prête dans",
+      "readyInHint": "Le client paie après votre confirmation. Commencez à cuisiner quand le paiement arrive."
     },
     "cashReconciliationViewBanner": "Affichage des commandes en attente de rapprochement espèces. Ouvrez une commande pour encaisser le paiement mobile et déclencher les versements.",
     "cashReconciliationClearFilter": "Afficher toutes les commandes",
@@ -6765,8 +6879,11 @@
         "preparing": "Le commerce prépare votre commande",
         "readyPickup": "Prête pour le retrait",
         "waitingAgent": "En attente d’un livreur",
-        "delivered": "Livrée — veuillez confirmer",
-        "complete": "Commande terminée"
+        "delivered": "Livrée",
+        "complete": "Commande terminée",
+        "preparingEatIn": "La cuisine prépare votre commande",
+        "readyEatIn": "Votre repas est prêt",
+        "payToStartEatIn": "Approuvez le paiement pour que la cuisine commence"
       },
       "actions": {
         "track": "Suivre la livraison",
@@ -6783,7 +6900,8 @@
         "picked_up": "Récupérée par le livreur",
         "in_transit": "En route",
         "delivered": "Livrée",
-        "complete": "Terminée"
+        "complete": "Terminée",
+        "ready_for_pickup_eat_in": "Prête à servir"
       }
     },
     "delivery": {
@@ -7447,6 +7565,9 @@
       "progressLabel": "Avancement"
     },
     "viewMyOrders": "Voir Mes Commandes",
+    "viewOrder": "Voir la commande",
+    "yourOrders": "Vos commandes",
+    "paymentReceived": "Paiement reçu",
     "viewOrderDetails": "Voir les Détails de la Commande",
     "shippingLabel": {
       "printSuccess": "Étiquette prête à imprimer",
@@ -7532,7 +7653,11 @@
         "step2": "Lorsque la cuisine confirme, nous enverrons une demande de paiement Mobile Money sur votre téléphone. Approuvez-la pour que la cuisine puisse commencer la préparation.",
         "step3Pickup": "Quand votre commande est prête, récupérez-la et appuyez sur Terminer la commande dans l’application. Suivez l’avancement dans Mes commandes.",
         "step3Delivery": "Nous vous informerons pendant la préparation et la livraison. Suivez l’avancement dans Mes commandes."
-      }
+      },
+      "readyAtAbout": "Prête vers {{time}}",
+      "readyAfterPay": "Prête environ {{m}} min après votre paiement",
+      "aboutTime": "Vers {{time}}",
+      "otherChip": "Autre"
     },
     "phases": {
       "pay": "Paiement requis",
@@ -7555,7 +7680,7 @@
     "queue": {
       "confirm": "Confirmer",
       "prep": "Préparer",
-      "pickup": "Retrait",
+      "pickup": "Prêtes",
       "issues": "Problèmes",
       "all": "Tout",
       "empty": "Aucun élément dans cette file."
@@ -7599,12 +7724,15 @@
       "completeBusiness": "Cette commande est terminée.",
       "completeAgent": "Cette livraison est terminée.",
       "refundRequested": "Une demande de remboursement nécessite votre attention.",
-      "readyPickupCompleteClient": "La commande est prête. Appuyez sur Terminer la commande à la collecte pour payer le commerçant.",
-      "readyPickupCompleteOrderClient": "Votre commande est prête. Appuyez sur Terminer la commande à la collecte pour payer le commerçant.",
+      "readyPickupCompleteClient": "Votre repas est prêt. Appuyez sur Terminer la commande une fois votre repas récupéré.",
+      "readyPickupCompleteOrderClient": "Votre commande est prête. Appuyez sur Terminer la commande une fois que vous l’avez récupérée.",
       "readyPickupAskClientCompleteBusiness": "Demandez au client d’appuyer sur Terminer la commande dans l’app pour que vous soyez payé (et la commission).",
       "payAfterWaitPaymentBusiness": "En attente du paiement du client (les commandes impayées sont annulées automatiquement après 45 minutes). Ne préparez pas la commande avant la réussite du paiement.",
       "payAfterWaitPaymentClient": "Approuvez la demande de paiement sur votre téléphone dans les 45 minutes pour que le magasin puisse préparer votre commande.",
-      "payAfterPaidMarkReadyBusiness": "Payée — marquez la commande prête une fois préparée."
+      "payAfterPaidMarkReadyBusiness": "Payée — marquez la commande prête une fois préparée.",
+      "readyEatInCompleteClient": "Votre repas est prêt. Appuyez sur Terminer la commande une fois votre repas servi.",
+      "prepareEatInBusiness": "Marquez la commande prête quand le repas est prêt à servir.",
+      "readyEatInPayClient": "Votre repas est prêt. Appuyez sur Payer maintenant, puis approuvez la demande Mobile Money."
     },
     "pickupSla": {
       "pausedTitle": "Suivi de collecte en pause",
@@ -7705,6 +7833,28 @@
       "cancel": "Annuler — le client n’est pas venu",
       "cancelled": "Retrait annulé. Le client est remboursé, moins les frais.",
       "cancelError": "Impossible d’annuler ce retrait"
+    },
+    "arrived": {
+      "cta": "Je suis là",
+      "hint": "Touchez quand vous arrivez. Le restaurant est prévenu.",
+      "checkedIn": "Votre arrivée est signalée",
+      "checkedInTable": "Votre arrivée est signalée · Table {{table}}",
+      "knows": "Le restaurant sait que vous êtes là",
+      "since": "Le restaurant sait que vous êtes là. Depuis {{time}}",
+      "undo": "Retirer",
+      "undoA11y": "Retirer\u00a0: dire au restaurant que vous n’êtes pas encore là",
+      "badge": "Arrivée",
+      "badgeAt": "Arrivée · {{time}}",
+      "bannerName": "{{name}} est là",
+      "bannerNoName": "Le client est là",
+      "bannerAt": "Arrivée à {{time}}",
+      "bannerAtTable": "{{arrived}} · Table {{table}}",
+      "errors": {
+        "notEatIn": "L’enregistrement de l’arrivée ne concerne que les commandes sur place.",
+        "noTable": "Le restaurant n’a pas de table pour cette commande, il n’y a donc rien à signaler.",
+        "closed": "Cette commande n’est plus ouverte, l’arrivée ne peut plus être signalée.",
+        "generic": "Impossible de joindre le restaurant. Vérifiez votre connexion et réessayez."
+      }
     }
   },
   "items": {
@@ -8742,6 +8892,14 @@
     }
   },
   "profile": {
+    "businessName": {
+      "label": "Nom de l’entreprise",
+      "hint": "Vos clients voient ce nom sur votre boutique, vos articles et vos commandes.",
+      "name_required": "Saisissez le nom de votre entreprise.",
+      "name_too_short": "Le nom doit contenir au moins 2 caractères.",
+      "name_too_long": "Le nom peut contenir jusqu’à 80 caractères.",
+      "saveFailed": "Impossible d’enregistrer le nom. Veuillez réessayer."
+    },
     "accountOverview": "Aperçu du Compte",
     "email": "E-mail",
     "failedToLoad": "Échec du chargement des données du profil : {{error}}",

@@ -1,3 +1,4 @@
+import { isEatInOrder } from '../../../utils/orderTable';
 import {
   actionFromPrimary,
   formatEta,
@@ -30,6 +31,9 @@ function clientHero(order: OrderLike, ctx: OrderViewModelContext): string {
       'orders.client.hero.preparing',
       'The business is preparing your order'
     );
+  }
+  if (s === 'ready_for_pickup' && isEatInOrder(order)) {
+    return ctx.t('orders.client.hero.readyEatIn', 'Your food is ready');
   }
   if (s === 'ready_for_pickup') {
     return order.fulfillment_method === 'pickup'

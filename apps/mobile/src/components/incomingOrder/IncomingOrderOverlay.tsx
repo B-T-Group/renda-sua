@@ -32,6 +32,7 @@ import {
   isMmPhoneUnconfirmedError,
   orderNeedsMmPhoneBeforeConfirm,
 } from '../../utils/orderMmPhoneGate';
+import { incomingConfirmOpts } from '../../utils/incomingConfirmOpts';
 
 function navigateToBusinessLocations(): void {
   if (!rootNavigationRef.isReady()) return;
@@ -152,9 +153,7 @@ function IncomingOrderOverlayBase() {
       const orderId = incomingOrder.orderId;
       const order = orderForDialog;
       try {
-        const res = await incomingOrder.confirm({
-          ready_in_minutes: payload.ready_in_minutes,
-        });
+        const res = await incomingOrder.confirm(incomingConfirmOpts(payload));
         if (res.success && orderId && order) {
           await finishFirstOrderGuidance(orderId, order);
         }

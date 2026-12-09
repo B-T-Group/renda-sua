@@ -46,6 +46,7 @@ import { ProfileCompletenessCard } from '../../components/profile/ProfileComplet
 import { ProfileMobileMoneySection } from '../../components/profile/ProfileMobileMoneySection';
 import { CustomerActivationChecklist } from '../../components/client/CustomerActivationChecklist';
 import { ProfileRolesSection } from '../../components/enroll/ProfileRolesSection';
+import { BusinessNameCard } from '../../components/profile/BusinessNameCard';
 import { AgentReferralCodeCard } from '../../components/profile/AgentReferralCodeCard';
 import { LateReferralCodeCard } from '../../components/profile/LateReferralCodeCard';
 import { AgentFocusSettings } from '../../components/profile/AgentFocusSettings';
@@ -473,6 +474,15 @@ function ProfileScreen() {
             } else {
               setEditingProfile(true);
             }
+          }}
+        />
+      ) : null}
+
+      {persona.activePersona === 'business' && me?.business?.id ? (
+        <BusinessNameCard
+          name={me.business.name ?? ''}
+          onSaved={async () => {
+            await refetchMe();
           }}
         />
       ) : null}

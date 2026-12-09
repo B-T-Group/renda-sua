@@ -16,6 +16,10 @@ export interface ClientHomeOrderCardProps {
   onPressCard: () => void;
   onPressCta: () => void;
   ctaLoading?: boolean;
+  /** Eat-in "I'm here" (or the checked-in state), shown above the main button. */
+  arrival?: React.ReactNode;
+  /** The order has no real action to take, so the arrival control stands in for the "View order" button. */
+  arrivalReplacesCta?: boolean;
 }
 
 const THUMB = 52;
@@ -36,6 +40,8 @@ export function ClientHomeOrderCard({
   onPressCard,
   onPressCta,
   ctaLoading = false,
+  arrival,
+  arrivalReplacesCta = false,
 }: ClientHomeOrderCardProps) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, shadows } = useTheme();
@@ -151,16 +157,19 @@ export function ClientHomeOrderCard({
         </Text>
       </Pressable>
       <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.md }}>
-        <Button
-          mode="contained"
-          onPress={onPressCta}
-          loading={ctaLoading}
-          disabled={ctaLoading}
-          style={{ marginTop: spacing.sm }}
-          contentStyle={{ height: 40 }}
-        >
-          {cta}
-        </Button>
+        {arrival ? <View style={{ marginTop: spacing.sm }}>{arrival}</View> : null}
+        {arrival && arrivalReplacesCta ? null : (
+          <Button
+            mode="contained"
+            onPress={onPressCta}
+            loading={ctaLoading}
+            disabled={ctaLoading}
+            style={{ marginTop: spacing.sm }}
+            contentStyle={{ height: 40 }}
+          >
+            {cta}
+          </Button>
+        )}
       </View>
     </View>
   );

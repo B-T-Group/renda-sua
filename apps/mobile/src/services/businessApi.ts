@@ -120,6 +120,16 @@ export const businessApi = {
     }> => api.patch('/businesses/me/focus', { main_interest: mainInterest }),
   },
 
+  name: {
+    /** Rename the business (owner only). The server trims and checks 2–80 characters. */
+    update: (
+      name: string
+    ): Promise<{
+      success: boolean;
+      business?: { id: string; name: string };
+    }> => api.patch('/businesses/me/name', { name }),
+  },
+
   orders: {
     list: (filters?: BusinessOrderFilters): Promise<OrdersResponse> =>
       api.get<OrdersResponse>(`/orders${buildFiltersQuery(filters)}`),
@@ -274,10 +284,12 @@ export const businessApi = {
 
     assignTable: async (
       orderId: string,
-      tableLabel: string | null
+      tableLabel: string | null,
+      tableId: string | null = null
     ): Promise<OrderActionResponse> => {
       const res = await api.post<OrderActionResponse>(`/orders/${orderId}/table`, {
         table_label: tableLabel,
+        ...(tableId ? { table_id: tableId } : {}),
       });
       return assertActionSuccess(res, 'Failed to save table');
     },

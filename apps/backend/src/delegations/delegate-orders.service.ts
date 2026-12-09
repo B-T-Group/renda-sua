@@ -76,10 +76,11 @@ export class DelegateOrdersService {
   async assignTable(
     ctx: DelegationAccessContext,
     orderId: string,
-    table: string | null
+    table: string | null,
+    tableId: string | null = null
   ) {
     await this.requireOrderInLocation(ctx, orderId);
-    return this.orders.assignOrderTable(orderId, table, this.actor(ctx));
+    return this.orders.assignOrderTable(orderId, table, this.actor(ctx), tableId);
   }
 
   async completePreparation(

@@ -356,9 +356,14 @@ export default function MobileMoneyAwaitingPaymentScreen() {
         fulfillment={fulfillment}
         depositConfirmed={isDepositOrder}
         remainingAmountLabel={remainingLabel}
-        primaryAction={{
-          label: t('client.placeOrder.successScreen.goToOrder', 'Go to the order'),
-          onPress: leaveToOrder,
+        orderIds={orderIds}
+        onViewOrder={(orderId) => {
+          stop();
+          navigation.replace('OrderDetail', { orderId, backTo: 'home' });
+        }}
+        onViewAllOrders={() => {
+          stop();
+          navigation.navigate('ClientMainTabs', { screen: 'ClientOrders' });
         }}
         secondaryAction={{
           label: t('client.placeOrder.successScreen.goToHome', 'Go to home'),

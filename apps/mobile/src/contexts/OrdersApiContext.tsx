@@ -35,7 +35,11 @@ export type OrdersApi = {
   ) => Promise<OrderActionResponse>;
   complete?: (body: OrderActionPayload) => Promise<OrderActionResponse>;
   /** Eat-in only: assign, change or clear (null) the table. */
-  assignTable: (orderId: string, tableLabel: string | null) => Promise<OrderActionResponse>;
+  assignTable: (
+    orderId: string,
+    tableLabel: string | null,
+    tableId?: string | null
+  ) => Promise<OrderActionResponse>;
   confirmClientPickup: (
     orderId: string,
     pin: string,
@@ -83,7 +87,7 @@ function buildOwnerOrdersApi(): OrdersApi {
     completePreparation: (b) => businessApi.orders.completePreparation(b),
     markShipped: (id, body) => businessApi.orders.markShipped(id, body),
     updateTracking: (id, body) => businessApi.orders.updateTracking(id, body),
-    assignTable: (id, table) => businessApi.orders.assignTable(id, table),
+    assignTable: (id, table, tableId) => businessApi.orders.assignTable(id, table, tableId),
     complete: (b) => businessApi.orders.complete(b),
     confirmClientPickup: (id, pin, opts) =>
       businessApi.orders.confirmClientPickup(id, pin, opts),
@@ -115,7 +119,7 @@ function buildDelegateOrdersApi(): OrdersApi {
     completePreparation: (b) => delegateApi.orders.completePreparation(b),
     markShipped: (id, body) => delegateApi.orders.markShipped(id, body),
     updateTracking: (id, body) => delegateApi.orders.updateTracking(id, body),
-    assignTable: (id, table) => delegateApi.orders.assignTable(id, table),
+    assignTable: (id, table, tableId) => delegateApi.orders.assignTable(id, table, tableId),
     confirmClientPickup: (id, pin, opts) =>
       delegateApi.orders.confirmClientPickup(id, pin, opts),
     initiatePayAtPickupPayment: (id, body) =>

@@ -6052,7 +6052,10 @@
         "unitPrice": "Unit Price"
       },
       "title": "Orders",
-      "waitingForAgent": "📦 Order ready for pickup! Waiting for an agent to claim this delivery. Keep the order prepared and ready."
+      "waitingForAgent": "📦 Order ready for pickup! Waiting for an agent to claim this delivery. Keep the order prepared and ready.",
+      "card": {
+        "restaurant": "Restaurant"
+      }
     },
     "food": {
       "servingHours": "Serving hours",
@@ -6080,6 +6083,95 @@
       "stockNotTracked": "Stock is not tracked for cooked food. Turn the dish off at this location when it is no longer available.",
       "locationDescription": "Manage where this dish is served. Stock is not tracked — turn a location off when the dish is unavailable.",
       "updateLocation": "Update location"
+    },
+    "tables": {
+      "title": "Tables",
+      "titleAt": "Tables · {{name}}",
+      "entryCount": "Tables · {{count}}",
+      "entryAdd": "Add tables",
+      "recommended": "Recommended",
+      "loading": "Loading tables",
+      "setUp": "Set up your tables",
+      "allZones": "All",
+      "other": "Other…",
+      "useExisting": "You already have {{name}}. Use it",
+      "notSaved": "Not saved to your table list.",
+      "addToTables": "Add to tables",
+      "adding": "Adding…",
+      "busy": "In use",
+      "busyA11y": "{{name}}, in use by order {{number}}",
+      "saveFailed": "Could not save. Try again.",
+      "zoneOptional": "Zone (optional)",
+      "newZone": "+ New zone",
+      "zoneName": "Zone name",
+      "zonePlaceholder": "e.g. Terrace",
+      "fewerSeats": "Fewer seats",
+      "moreSeats": "More seats",
+      "seatsNotSet": "Not set",
+      "addManyTitle": "Add many tables",
+      "addManyHint": "We number them for you. You can rename any table later.",
+      "addManyCta": "Add tables",
+      "addMany": "Add many",
+      "prefixOptional": "Prefix (optional)",
+      "from": "From",
+      "to": "To",
+      "seatsPerTable": "Seats per table (optional)",
+      "preview": "Preview",
+      "editTitle": "Edit table",
+      "addOneTitle": "Add a table",
+      "save": "Save",
+      "addOne": "Add table",
+      "addOneLong": "Add one table",
+      "delete": "Delete table",
+      "deleteConfirm": "Tap again to delete {{name}}",
+      "deleteInUse": "An order is at this table now. It keeps the table.",
+      "deleteKeeps": "Orders that already have this table keep it.",
+      "name": "Name",
+      "namePlaceholder": "e.g. 5 or Terrace 2",
+      "seatsOptional": "Seats (optional)",
+      "done": "Done",
+      "reorder": "Reorder",
+      "orderSaved": "Order saved.",
+      "addedSkipped": "Added {{count}}. Already had: {{names}}.",
+      "deleted": "{{name}} deleted.",
+      "loadFailed": "Could not load your tables.",
+      "reorderHint": "Use the arrows to move tables. Tap Done to save.",
+      "editA11y": "Edit {{name}}",
+      "inUse": "In use · #{{number}}",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "emptyTitle": "Add your tables",
+      "emptyBody": "When an eat-in order comes in, you pick the table in one tap. The customer is told where to sit.",
+      "numbered": "Add numbered tables",
+      "numberedHint": "e.g. tables 1 to 12",
+      "optional": "Tables are optional. Without them you can still type a table when you confirm.",
+      "errors": {
+        "nameRequired": "Give the table a name.",
+        "nameTooLong": "Use 40 characters or fewer.",
+        "nameInvalid": "Use plain text on one line.",
+        "nameTaken": "You already have a table with that name.",
+        "zoneInvalid": "Zones are 30 characters or fewer.",
+        "seatsInvalid": "Seats go from 1 to 50.",
+        "range": "Check the numbers: “From” can’t be bigger than “To”.",
+        "tooMany": "Add up to 100 tables at a time.",
+        "limit": "A location can have up to 200 tables.",
+        "notFound": "This table was removed. Refresh the page.",
+        "reorder": "The list changed. Refresh the page and try again.",
+        "notAtLocation": "That table is no longer in this location’s list. Pick another."
+      },
+      "seats_one": "{{count}} seat",
+      "seats_other": "{{count}} seats",
+      "addCount_one": "Add {{count}} table",
+      "addCount_other": "Add {{count}} tables",
+      "added_one": "Added {{count}} table.",
+      "added_other": "Added {{count}} tables.",
+      "listHint_one": "{{count}} table. It shows up when you confirm an eat-in order.",
+      "listHint_other": "{{count}} tables. They show up when you confirm an eat-in order.",
+      "zone": "Zone",
+      "seatsColumn": "Seats",
+      "status": "Status",
+      "free": "Free",
+      "deleteConfirmShort": "Delete?"
     }
   },
   "client": {
@@ -6139,7 +6231,7 @@
         "outForDeliveryPaymentPending": "The agent will send a payment request when they arrive. Approve it on your phone, then confirm receipt in the app."
       },
       "storeReadyPayAtPickup": "When you arrive, tap Pay and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
-      "storeReadyCompletePaid": "When you arrive, tap Complete order so the merchant gets paid, then collect your order.",
+      "storeReadyCompletePaid": "When you arrive, collect your order, then tap Complete order once you have it.",
       "storeReadySendPin": "Your order is ready at the store. Come during your pickup slot and send your PIN so the seller can confirm pickup.",
       "pickedUpNotice": "🏃‍♂️ Your order is on the move! Our agent has picked it up and is heading your way. Get ready to enjoy your purchase!",
       "refundedNotice": "💰 Your {{orderTotal}} refund has been processed and should appear in your account within 3-5 business days. Thank you for your patience.",
@@ -6169,7 +6261,9 @@
       "messagePreparing": "Your order is being prepared.",
       "messageReadyPickup": "Ready for pickup.",
       "messageDelivered": "Your order was delivered.",
-      "messagePickedUp": "Your order was picked up."
+      "messagePickedUp": "Your order was picked up.",
+      "served": "Served",
+      "messageReadyEatIn": "Your food is ready."
     },
     "card": {
       "onlyLeft": "Only {{count}} left",
@@ -6768,9 +6862,13 @@
     "eatIn": {
       "eatIn": "Eat in",
       "takeOut": "Take out",
-      "noTable": "No table",
+      "noTable": "No table free",
       "noTableKitchen": "There is no table. The customer was told. If they approve the payment, prepare this as take out.",
-      "noTableClient": "There is no table. Approve the payment request to take this order out, or cancel it."
+      "noTableClient": "There is no table. Approve the payment request to take this order out, or cancel it.",
+      "chipWithTable": "Eat in · Table {{table}}",
+      "section": "Eat in at",
+      "restaurantLabel": "Restaurant",
+      "readyLabel": "Ready at"
     },
     "eatInTable": {
       "title": "Table",
@@ -6796,7 +6894,23 @@
         "notEatIn": "The customer did not choose to eat in.",
         "noTable": "You said there is no table for this order.",
         "closed": "This order is closed. The table can no longer change."
-      }
+      },
+      "tableName": "Table {{table}}",
+      "arrivalHint": "When you arrive at {{business}}, sit at Table {{table}}. Show this screen if anyone asks.",
+      "arrivalHintNoName": "When you arrive, sit at Table {{table}}. Show this screen if anyone asks.",
+      "notAssigned": "Not assigned yet",
+      "assignedOnConfirm": "Your table will be assigned when the restaurant confirms.",
+      "atArrival": "The restaurant will show you a table when you arrive.",
+      "serveHint": "Serve it at Table {{table}}, then mark it ready.",
+      "addHint": "Add the table so the customer knows where to sit.",
+      "confirmTitle": "Confirm eat-in order",
+      "confirmWithTable": "Confirm · Table {{table}} · {{m}} min",
+      "confirmPickTable": "Add a table to confirm",
+      "confirmWithout": "Confirm without a table",
+      "customerGets": "The customer gets: “Table {{table}} is reserved for you.”",
+      "confirmHintTop": "The customer chose to eat in. Tell them where to sit. You can also add it later.",
+      "readyInTitle": "Ready in",
+      "readyInHint": "The customer pays after you confirm. Start cooking when the payment arrives."
     },
     "cashReconciliationViewBanner": "Showing only orders pending cash reconciliation. Open an order to collect mobile payment and settle payouts.",
     "cashReconciliationClearFilter": "Show all orders",
@@ -7092,8 +7206,11 @@
         "preparing": "The business is preparing your order",
         "readyPickup": "Ready for pickup",
         "waitingAgent": "Waiting for a delivery agent",
-        "delivered": "Delivered — please confirm",
-        "complete": "Order complete"
+        "delivered": "Delivered",
+        "complete": "Order complete",
+        "preparingEatIn": "The kitchen is cooking your order",
+        "readyEatIn": "Your food is ready",
+        "payToStartEatIn": "Approve the payment so the kitchen can start"
       },
       "actions": {
         "track": "Track delivery",
@@ -7110,7 +7227,8 @@
         "picked_up": "Picked up by agent",
         "in_transit": "On the way",
         "delivered": "Delivered",
-        "complete": "Complete"
+        "complete": "Complete",
+        "ready_for_pickup_eat_in": "Ready to serve"
       }
     },
     "delivery": {
@@ -7777,6 +7895,9 @@
       "progressLabel": "Progress"
     },
     "viewMyOrders": "View My Orders",
+    "viewOrder": "View order",
+    "yourOrders": "Your orders",
+    "paymentReceived": "Payment received",
     "viewOrderDetails": "View Order Details",
     "shippingLabel": {
       "printSuccess": "Shipping label ready to print",
@@ -7862,7 +7983,11 @@
         "step2": "When the kitchen confirms, we’ll send a Mobile Money payment request to your phone. Approve it so they can start preparing.",
         "step3Pickup": "When your order is ready, pick it up and tap Complete order in the app. Track progress in My Orders.",
         "step3Delivery": "We’ll notify you as your order is prepared and delivered. Track progress in My Orders."
-      }
+      },
+      "readyAtAbout": "Ready at about {{time}}",
+      "readyAfterPay": "Ready about {{m}} min after you pay",
+      "aboutTime": "About {{time}}",
+      "otherChip": "Other"
     },
     "phases": {
       "pay": "Payment needed",
@@ -7885,7 +8010,7 @@
     "queue": {
       "confirm": "Confirm",
       "prep": "Prep",
-      "pickup": "Pickup",
+      "pickup": "Ready",
       "issues": "Issues",
       "all": "All",
       "empty": "No items in this queue."
@@ -7929,12 +8054,15 @@
       "completeBusiness": "This order is complete.",
       "completeAgent": "This delivery is complete.",
       "refundRequested": "A refund request needs attention.",
-      "readyPickupCompleteClient": "Food is ready. Tap Complete order when you collect it so the merchant gets paid.",
-      "readyPickupCompleteOrderClient": "Your order is ready. Tap Complete order when you collect it so the merchant gets paid.",
+      "readyPickupCompleteClient": "Your food is ready. Tap Complete order once you have your food.",
+      "readyPickupCompleteOrderClient": "Your order is ready. Tap Complete order once you have it.",
       "readyPickupAskClientCompleteBusiness": "Ask the client to tap Complete order in the app so you and commission are paid.",
       "payAfterWaitPaymentBusiness": "Waiting for the client to pay (unpaid orders are cancelled automatically after 45 minutes). Do not prepare the order until payment succeeds.",
       "payAfterWaitPaymentClient": "Approve the payment request on your phone within 45 minutes so the store can prepare your order.",
-      "payAfterPaidMarkReadyBusiness": "Paid — mark ready when prepared."
+      "payAfterPaidMarkReadyBusiness": "Paid — mark ready when prepared.",
+      "readyEatInCompleteClient": "Your food is ready. Tap Complete order once you’ve been served.",
+      "prepareEatInBusiness": "Mark the order ready when the food is ready to serve.",
+      "readyEatInPayClient": "Your food is ready. Tap Pay now, then approve the Mobile Money request."
     },
     "pickupSla": {
       "pausedTitle": "Pickup monitoring paused",
@@ -8035,6 +8163,28 @@
       "cancel": "Cancel — client did not pick up",
       "cancelled": "Pickup cancelled. The client is refunded except for the fee.",
       "cancelError": "Could not cancel this pickup"
+    },
+    "arrived": {
+      "cta": "I’m here",
+      "hint": "Tap when you arrive. The restaurant gets a notice.",
+      "checkedIn": "You’re checked in",
+      "checkedInTable": "You’re checked in · Table {{table}}",
+      "knows": "The restaurant knows you’re here",
+      "since": "The restaurant knows you’re here. Since {{time}}",
+      "undo": "Undo",
+      "undoA11y": "Undo: tell the restaurant you are not here yet",
+      "badge": "Arrived",
+      "badgeAt": "Arrived · {{time}}",
+      "bannerName": "{{name}} is here",
+      "bannerNoName": "Your customer is here",
+      "bannerAt": "Arrived {{time}}",
+      "bannerAtTable": "{{arrived}} · Table {{table}}",
+      "errors": {
+        "notEatIn": "Check-in is only for orders you eat in.",
+        "noTable": "The restaurant has no table for this order, so there is nothing to check in to.",
+        "closed": "This order is no longer open, so check-in is closed.",
+        "generic": "Could not reach the restaurant. Check your connection and try again."
+      }
     }
   },
   "items": {
@@ -9069,6 +9219,14 @@
     }
   },
   "profile": {
+    "businessName": {
+      "label": "Business name",
+      "hint": "Customers see this name on your store, items and orders.",
+      "name_required": "Enter your business name.",
+      "name_too_short": "The name needs at least 2 characters.",
+      "name_too_long": "The name can be up to 80 characters.",
+      "saveFailed": "Could not save the name. Please try again."
+    },
     "accountOverview": "Account Overview",
     "email": "Email",
     "failedToLoad": "Failed to load profile data: {{error}}",

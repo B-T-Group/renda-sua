@@ -72,6 +72,7 @@ import { usePlaceOrderDeliveryFee } from '../../hooks/usePlaceOrderDeliveryFee';
 import { useResolvedCheckout } from '../../hooks/useResolvedCheckout';
 import { usePlaceOrderDiscountCode } from '../../hooks/usePlaceOrderDiscountCode';
 import { useCheckoutLinkedMoMoPhone } from '../../hooks/useCheckoutLinkedMoMoPhone';
+import { useAutoLinkProfileMoMoPhone } from '../../hooks/useAutoLinkProfileMoMoPhone';
 import type { ClientRootStackParamList, PlaceOrderParams } from '../../navigation/types';
 import type { CatalogInventoryItem } from '../../types/inventoryCatalog';
 import type { ClientDeliveryWindowPayload } from '../../types/deliveryWindow';
@@ -658,6 +659,11 @@ export default function PlaceOrderScreen() {
   }, [openPrompt, refetchAddresses, selectedAddress]);
 
   const profilePhone = meUser?.phone_number;
+  useAutoLinkProfileMoMoPhone(linkedMoMo, {
+    enabled: needsLinkedMoMoPhone,
+    profileLoading,
+    profilePhone,
+  });
 
   const openAddAddressModal = useCallback(() => {
     const lockedCountry =
@@ -1530,6 +1536,7 @@ export default function PlaceOrderScreen() {
           name: 'OrderPlacedSuccess',
           params: {
             orderNumbers: [orderNumber],
+            orderIds: outcome.orderIds,
             paymentTiming: payTiming,
             paymentCompleted,
             cardAuthorized,

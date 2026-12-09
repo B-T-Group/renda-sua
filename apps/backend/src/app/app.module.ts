@@ -99,6 +99,7 @@ import { MobilePaymentPhonesModule } from '../mobile-payment-phones/mobile-payme
 import { LaunchPromoModule } from '../launch-promo/launch-promo.module';
 import { BusinessesModule } from '../businesses/businesses.module';
 import { DelegationsModule } from '../delegations/delegations.module';
+import { LocationTablesModule } from '../location-tables/location-tables.module';
 import { CatalogArtworkModule } from '../catalog-artwork/catalog-artwork.module';
 import { CatalogExperienceModule } from '../catalog-experience/catalog-experience.module';
 import { CatalogStopsModule } from '../catalog-stops/catalog-stops.module';
@@ -249,6 +250,7 @@ import { AppService } from './app.service';
     LaunchPromoModule,
     BusinessesModule,
     DelegationsModule,
+    LocationTablesModule,
     CatalogArtworkModule,
     CatalogExperienceModule,
     CatalogStopsModule,

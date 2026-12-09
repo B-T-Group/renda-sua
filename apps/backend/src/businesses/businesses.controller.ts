@@ -20,13 +20,16 @@ import { Throttle } from '@nestjs/throttler';
 import { PUBLIC_REFERRAL_LOOKUP_THROTTLE } from '../common/utils/mask-name.util';
 import { ReqContext } from '../auth/req-context.decorator';
 import type { RequestContext } from '../auth/request-context';
+import { CatalogCacheService } from '../catalog-cache/catalog-cache.service';
 import { BusinessReferralsService } from '../business-referrals/business-referrals.service';
 import { ReferralProjectedPayoutService } from '../business-referral-payouts/referral-projected-payout.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { HasuraUserService } from '../hasura/hasura-user.service';
 import { isActivePersona } from '../users/persona.util';
 import { isBusinessMainInterest } from './business-focus.util';
+import { checkBusinessName } from './business-name.util';
 import { UpdateBusinessFocusDto } from './dto/update-business-focus.dto';
+import { UpdateBusinessNameDto } from './dto/update-business-name.dto';
 
 @ApiTags('businesses')
 @Controller('businesses')
@@ -35,7 +38,8 @@ export class BusinessesController {
     private readonly businessReferralsService: BusinessReferralsService,
     private readonly hasuraUserService: HasuraUserService,
     private readonly hasuraSystemService: HasuraSystemService,
-    private readonly referralProjectedPayoutService: ReferralProjectedPayoutService
+    private readonly referralProjectedPayoutService: ReferralProjectedPayoutService,
+    private readonly catalogCacheService: CatalogCacheService
   ) {}
 
   @Public()
@@ -130,6 +134,58 @@ export class BusinessesController {
       mainInterest
     );
     return { success: true, business };
+  }
+
+  @Patch('me/name')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Rename the current business',
+    description:
+      'Owner only (the user whose business it is, acting as business). Saves businesses.name after trimming it to 2–80 characters. Nothing else changes: the business id, referral code and links stay the same, and contracts already signed keep the name they were signed with. Catalog caches are refreshed so the new name shows on stores and listings.',
+  })
+  @ApiBody({ type: UpdateBusinessNameDto })
+  @ApiResponse({ status: 200, description: 'Business renamed' })
+  @ApiResponse({ status: 400, description: 'Name missing, too short or too long' })
+  @ApiResponse({ status: 403, description: 'User is not acting as a business' })
+  async updateMyName(
+    @ReqContext() ctx: RequestContext,
+    @Body() dto: UpdateBusinessNameDto
+  ) {
+    const user = await this.hasuraUserService.getUser(ctx);
+    const businessId = user?.business?.id;
+    if (!businessId || !isActivePersona(user, 'business')) {
+      throw new HttpException(
+        { success: false, error: 'Business profile required' },
+        HttpStatus.FORBIDDEN
+      );
+    }
+    const check = checkBusinessName(dto?.name);
+    if (!check.ok) {
+      throw new HttpException(
+        { success: false, error: check.error },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    const business = await this.hasuraSystemService.updateBusinessName(
+      businessId,
+      check.name
+    );
+    if (!business) {
+      throw new HttpException(
+        { success: false, error: 'Business not found' },
+        HttpStatus.NOT_FOUND
+      );
+    }
+    await this.refreshCatalogCache();
+    return { success: true, business };
+  }
+
+  private async refreshCatalogCache(): Promise<void> {
+    try {
+      await this.catalogCacheService.incrementGeneration('global');
+    } catch {
+      // Cached listings expire on their own; the rename itself already saved.
+    }
   }
 
   @Get('me/referred-businesses')

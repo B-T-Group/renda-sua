@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Button, Modal, Portal, Text, TextInput } from 'react-native-paper';
+import { ActivityIndicator, Button, IconButton, Modal, Portal, Text, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { CommonActions } from '@react-navigation/native';
@@ -18,8 +18,14 @@ import {
   ORDER_TABLE_MAX_LENGTH,
   normalizeTableInput,
   orderTakesTable,
+  tableCore,
   tableErrorCopy,
 } from '../../utils/orderTable';
+import { locationTableErrorCopy, resolveTablePick } from '../../utils/locationTables';
+import { locationTablesCache, useLocationTables } from '../../hooks/business/useLocationTables';
+import { locationTablesService } from '../../services/locationTablesService';
+import { LocationTablePicker, type TablePick } from './tables/LocationTablePicker';
+import type { LocationTable } from '../../types/locationTables';
 
 const PRESETS = [15, 30, 45, 60] as const;
 const MIN_CUSTOM = 5;
@@ -74,6 +80,15 @@ export function CookedFoodConfirmOrderDialog({
   const [submitting, setSubmitting] = useState(false);
   const [noTable, setNoTable] = useState(false);
   const [table, setTable] = useState('');
+  const [pick, setPick] = useState<TablePick>(null);
+  const [adding, setAdding] = useState(false);
+  const takesTable = !!order && orderTakesTable(order) && !isStorePayAfterConfirmOrder(order);
+  // Loaded only when this sheet opens for an eat-in order; cached per location.
+  const { tables, loading: tablesLoading } = useLocationTables(
+    order?.business_location_id,
+    visible && takesTable
+  );
+  const hasTables = (tables?.length ?? 0) > 0;
 
   useEffect(() => {
     if (!visible) return;
@@ -83,6 +98,7 @@ export function CookedFoodConfirmOrderDialog({
     setError(null);
     setNoTable(false);
     setTable('');
+    setPick(null);
   }, [visible, order?.id]);
 
   const resolveMinutes = useCallback((): number | null => {
@@ -96,7 +112,27 @@ export function CookedFoodConfirmOrderDialog({
   // Flagged-location goods: no ready-in prompt; explain pay-after + auto-cancel.
   const storePayAfter = order ? isStorePayAfterConfirmOrder(order) : false;
 
-  const handleSubmit = async (eatInUnavailable = false) => {
+  // A picked chip sends table_id; typed text that matches a table links it too.
+  const resolvedTable = resolveTablePick(hasTables ? pick : null, table, tables ?? []);
+
+  const addToTables = async (name: string) => {
+    const locationId = order?.business_location_id;
+    if (!locationId) return;
+    setAdding(true);
+    setError(null);
+    try {
+      const created = await locationTablesService.create(locationId, { name: name.trim() });
+      locationTablesCache.update(locationId, (list) => [...list, { ...created, active_orders: [] }]);
+      setPick({ kind: 'table', table: created });
+    } catch (e: unknown) {
+      const copy = locationTableErrorCopy((e as { code?: string } | null)?.code);
+      setError(copy ? t(copy.key, copy.fallback) : t('business.tables.saveFailed', 'Could not save. Try again.'));
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const handleSubmit = async (eatInUnavailable = false, skipTable = false) => {
     if (!order) return;
     const readyInMinutes = storePayAfter ? undefined : resolveMinutes();
     if (!storePayAfter && readyInMinutes == null) {
@@ -109,10 +145,12 @@ export function CookedFoodConfirmOrderDialog({
       );
       return;
     }
-    const tableLabel =
-      !eatInUnavailable && order && orderTakesTable(order)
-        ? normalizeTableInput(table)
+    const chosen =
+      !eatInUnavailable && !skipTable && order && orderTakesTable(order)
+        ? resolvedTable
         : null;
+    const tableLabel = chosen?.label ?? null;
+    const tableId = chosen?.tableId ?? null;
     setSubmitting(true);
     setError(null);
     try {
@@ -121,6 +159,7 @@ export function CookedFoodConfirmOrderDialog({
         ...(readyInMinutes != null ? { ready_in_minutes: readyInMinutes } : {}),
         ...(eatInUnavailable ? { eat_in_unavailable: true } : {}),
         ...(tableLabel ? { table_label: tableLabel } : {}),
+        ...(tableId ? { table_id: tableId } : {}),
       });
       if (eatInUnavailable) setNoTable(true);
       if (result.pay_after_merchant_confirm) {
@@ -129,7 +168,11 @@ export function CookedFoodConfirmOrderDialog({
         onDismiss();
       }
     } catch (e: unknown) {
-      const tableCopy = tableErrorCopy((e as { code?: string } | null)?.code);
+      const code = (e as { code?: string } | null)?.code;
+      if (code === 'TABLE_NOT_AT_LOCATION' && order.business_location_id) {
+        void locationTablesCache.load(order.business_location_id).catch(() => undefined);
+      }
+      const tableCopy = tableErrorCopy(code) ?? locationTableErrorCopy(code);
       setError(
         tableCopy
           ? t(tableCopy.key, tableCopy.fallback)
@@ -155,6 +198,9 @@ export function CookedFoodConfirmOrderDialog({
           ? t('orders.cookedFood.pickup', 'Pickup')
           : t('orders.cookedFood.delivery', 'Delivery');
   const readyMinutes = resolveMinutes();
+  // Eat-in: the table comes first, above the fold (Samuel, 2026-12-09).
+  const tableFirst = step === 1 && !storePayAfter && orderTakesTable(order);
+  const typedTable = resolvedTable?.label ?? null;
 
   return (
     <>
@@ -174,6 +220,16 @@ export function CookedFoodConfirmOrderDialog({
           ]}
         >
           <View style={{ paddingHorizontal: spacing.lg }}>
+            {tableFirst ? (
+              <IconButton
+                icon="arrow-left"
+                size={22}
+                onPress={onDismiss}
+                disabled={submitting}
+                accessibilityLabel={t('common.back', 'Back')}
+                style={{ marginLeft: -spacing.sm, marginTop: -spacing.sm, marginBottom: 0 }}
+              />
+            ) : null}
             <Text variant="labelLarge" style={{ color: colors.text.secondary }}>
               {t('orders.cookedFood.orderLabel', 'Order #{{number}}', {
                 number: order.order_number,
@@ -182,7 +238,9 @@ export function CookedFoodConfirmOrderDialog({
               {serviceLabel}
             </Text>
             <Text variant="titleLarge" style={{ marginTop: spacing.xs }}>
-              {storePayAfter
+              {tableFirst
+                ? t('orders.eatInTable.confirmTitle', 'Confirm eat-in order')
+                : storePayAfter
                 ? step === 1
                   ? t('orders.payAfterConfirm.business.confirmTitle', 'Confirm this order')
                   : t('orders.payAfterConfirm.business.waitPaymentTitle', 'Wait for payment before preparing')
@@ -196,7 +254,29 @@ export function CookedFoodConfirmOrderDialog({
             keyboardShouldPersistTaps="handled"
             automaticallyAdjustKeyboardInsets
           >
-            {serviceStyle && step === 1 ? (
+            {tableFirst ? (
+              <TableFirstCard
+                value={table}
+                onChange={setTable}
+                disabled={submitting}
+                typedTable={typedTable}
+                tables={hasTables ? tables : null}
+                loadingTables={tablesLoading && tables == null}
+                pick={pick}
+                onPick={setPick}
+                onAddToTables={addToTables}
+                adding={adding}
+                onSetupTables={
+                  canOpenTablesScreen() && order.business_location_id
+                    ? () => {
+                        onDismiss();
+                        openTablesScreen(order.business_location_id);
+                      }
+                    : undefined
+                }
+              />
+            ) : null}
+            {serviceStyle && step === 1 && !tableFirst ? (
               <View style={{ alignItems: 'center' }}>
                 {serviceStyle === 'eat_in' ? <EatInIllustration /> : <TakeOutIllustration />}
               </View>
@@ -209,6 +289,7 @@ export function CookedFoodConfirmOrderDialog({
               )
             ) : step === 1 ? (
               <ReadyTimeBody
+                compact={tableFirst}
                 order={order}
                 selected={selected}
                 customMinutes={customMinutes}
@@ -221,33 +302,54 @@ export function CookedFoodConfirmOrderDialog({
             ) : (
               <WaitPaymentBody isPickup={isPickup} noTable={noTable} />
             )}
-            {step === 1 && orderTakesTable(order) ? (
-              <View>
-                <TextInput
-                  testID="confirm-table-input"
-                  mode="outlined"
-                  label={t('orders.eatInTable.optionalLabel', 'Table (optional)')}
-                  placeholder={t('orders.eatInTable.placeholder', 'e.g. 4 or Terrace')}
-                  value={table}
-                  onChangeText={setTable}
-                  maxLength={ORDER_TABLE_MAX_LENGTH}
-                  left={<TextInput.Icon icon="table-chair" />}
-                  disabled={submitting}
-                />
-                <Text
-                  variant="bodySmall"
-                  style={{ color: colors.text.secondary, marginTop: spacing.xs }}
-                >
-                  {t(
-                    'orders.eatInTable.confirmHint',
-                    'The customer chose to eat in. They get the table in their notification. You can also add it later.'
-                  )}
-                </Text>
-              </View>
-            ) : null}
           </ScrollView>
           <View style={[styles.actions, { paddingHorizontal: spacing.lg, gap: spacing.sm }]}>
-            {step === 1 ? (
+            {tableFirst ? (
+              <>
+                <Button
+                  testID="confirm-with-table"
+                  mode="contained"
+                  loading={submitting}
+                  disabled={readyMinutes == null || !typedTable}
+                  onPress={() => void handleSubmit(false)}
+                  contentStyle={{ minHeight: 48 }}
+                >
+                  {readyMinutes == null
+                    ? t('orders.cookedFood.confirmReady', 'Confirm ready time')
+                    : typedTable
+                      ? t('orders.eatInTable.confirmWithTable', 'Confirm · Table {{table}} · {{m}} min', {
+                          table: tableCore(typedTable),
+                          m: readyMinutes,
+                        })
+                      : t('orders.eatInTable.confirmPickTable', 'Add a table to confirm')}
+                </Button>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                  <Button
+                    testID="confirm-without-table"
+                    mode="text"
+                    compact
+                    disabled={submitting || readyMinutes == null}
+                    onPress={() => {
+                      setTable('');
+                      setPick(null);
+                      void handleSubmit(false, true);
+                    }}
+                  >
+                    {t('orders.eatInTable.confirmWithout', 'Confirm without a table')}
+                  </Button>
+                  <Button
+                    testID="confirm-no-table-free"
+                    mode="text"
+                    compact
+                    textColor={colors.text.secondary}
+                    disabled={submitting || readyMinutes == null}
+                    onPress={() => void handleSubmit(true)}
+                  >
+                    {t('orders.eatIn.noTable', 'No table free')}
+                  </Button>
+                </View>
+              </>
+            ) : step === 1 ? (
               <>
                 <Button
                   mode="contained"
@@ -372,6 +474,7 @@ function StoreWaitPaymentBody({ isPickup }: { isPickup: boolean }) {
 }
 
 function ReadyTimeBody({
+  compact = false,
   order,
   selected,
   customMinutes,
@@ -381,6 +484,8 @@ function ReadyTimeBody({
   onSelect,
   onCustomChange,
 }: {
+  /** Eat-in with the table card above: no clock, no long hint, a "Ready in" heading. */
+  compact?: boolean;
   order: BusinessOrder;
   selected: number | 'custom';
   customMinutes: string;
@@ -395,24 +500,38 @@ function ReadyTimeBody({
   const options: Array<number | 'custom'> = [...PRESETS, 'custom'];
   return (
     <View style={{ gap: spacing.md }}>
-      <View style={{ alignItems: 'center' }}>
-        <ReadyClock color={colors.primary.main} />
-      </View>
-      <DishSummary order={order} />
-      <Text variant="bodyMedium" style={{ color: colors.text.secondary, textAlign: 'center' }}>
-        {t(
-          'orders.cookedFood.readyHint',
-          'Tell the client how long you need. They pay after you confirm. Start cooking only after that payment arrives.'
-        )}
-      </Text>
+      {compact ? (
+        <StepHeading
+          step={2}
+          title={t('orders.eatInTable.readyInTitle', 'Ready in')}
+        />
+      ) : (
+        <View style={{ alignItems: 'center' }}>
+          <ReadyClock color={colors.primary.main} />
+        </View>
+      )}
+      {compact ? null : <DishSummary order={order} />}
+      {compact ? null : (
+        <Text variant="bodyMedium" style={{ color: colors.text.secondary, textAlign: 'center' }}>
+          {t(
+            'orders.cookedFood.readyHint',
+            'Tell the client how long you need. They pay after you confirm. Start cooking only after that payment arrives.'
+          )}
+        </Text>
+      )}
       <View style={styles.grid}>
         {options.map((option) => (
           <MinuteTile
+            compact={compact}
             key={String(option)}
             label={
               option === 'custom'
-                ? t('orders.cookedFood.customChip', 'Custom')
-                : t('orders.cookedFood.minutesChip', '{{m}} min', { m: option })
+                ? compact
+                  ? t('orders.cookedFood.otherChip', 'Other')
+                  : t('orders.cookedFood.customChip', 'Custom')
+                : compact
+                  ? String(option)
+                  : t('orders.cookedFood.minutesChip', '{{m}} min', { m: option })
             }
             selected={selected === option}
             disabled={submitting}
@@ -438,7 +557,15 @@ function ReadyTimeBody({
           })}
         </Text>
       ) : null}
-      {readyMinutes != null ? (
+      {compact && order.pay_after_merchant_confirm === true ? (
+        <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+          {t(
+            'orders.eatInTable.readyInHint',
+            'The customer pays after you confirm. Start cooking when the payment arrives.'
+          )}
+        </Text>
+      ) : null}
+      {readyMinutes != null && !compact ? (
         <Text variant="titleMedium" style={{ textAlign: 'center', fontWeight: '700' }}>
           {t('orders.cookedFood.readyIn', 'Ready in {{m}} minutes', { m: readyMinutes })}
         </Text>
@@ -448,6 +575,129 @@ function ReadyTimeBody({
           {error}
         </Text>
       ) : null}
+    </View>
+  );
+}
+
+function StepHeading({ step, title, gold = false }: { step: number; title: string; gold?: boolean }) {
+  const { colors, spacing } = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+      <View
+        style={{
+          width: 24,
+          height: 24,
+          borderRadius: 12,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: gold ? colors.accent.main : colors.primarySubtle,
+        }}
+      >
+        <Text
+          variant="labelMedium"
+          style={{ fontWeight: '800', color: gold ? colors.accent.ink : colors.primary.main }}
+        >
+          {step}
+        </Text>
+      </View>
+      <Text variant="titleMedium" style={{ fontWeight: '700', color: colors.text.primary }}>
+        {title}
+      </Text>
+    </View>
+  );
+}
+
+/** Eat-in confirm, step 1: which table. Required-looking, skippable below. */
+function TableFirstCard({
+  value,
+  onChange,
+  disabled,
+  typedTable,
+  tables,
+  loadingTables,
+  pick,
+  onPick,
+  onAddToTables,
+  adding,
+  onSetupTables,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+  typedTable: string | null;
+  /** The location's tables, or null to show the free-text field (A0). */
+  tables: LocationTable[] | null;
+  loadingTables: boolean;
+  pick: TablePick;
+  onPick: (next: TablePick) => void;
+  onAddToTables: (name: string) => Promise<void>;
+  adding: boolean;
+  onSetupTables?: () => void;
+}) {
+  const { t } = useTranslation();
+  const { colors, spacing, borderRadius } = useTheme();
+  return (
+    <View
+      testID="confirm-table-card"
+      style={{
+        gap: spacing.sm,
+        padding: spacing.md,
+        borderRadius: borderRadius.md,
+        borderWidth: 1.5,
+        borderColor: colors.accent.main,
+        backgroundColor: colors.surface,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <StepHeading step={1} gold title={t('orders.eatInTable.sheetTitle', 'Which table?')} />
+        <Text variant="labelSmall" style={{ color: colors.accent.text, fontWeight: '700' }}>
+          {t('business.tables.recommended', 'Recommended')}
+        </Text>
+      </View>
+      {loadingTables ? (
+        <View style={{ paddingVertical: spacing.md, alignItems: 'center' }}>
+          <ActivityIndicator accessibilityLabel={t('business.tables.loading', 'Loading tables')} />
+        </View>
+      ) : tables ? (
+        <LocationTablePicker
+          tables={tables}
+          value={pick}
+          onChange={onPick}
+          disabled={disabled}
+          onAddToTables={onAddToTables}
+          addingToTables={adding}
+        />
+      ) : (
+      <TextInput
+        testID="confirm-table-input"
+        mode="outlined"
+        label={t('orders.eatInTable.inputLabel', 'Table')}
+        placeholder={t('orders.eatInTable.placeholder', 'e.g. 4 or Terrace')}
+        value={value}
+        onChangeText={onChange}
+        maxLength={ORDER_TABLE_MAX_LENGTH}
+        left={<TextInput.Icon icon="table-chair" />}
+        disabled={disabled}
+        returnKeyType="done"
+      />
+      )}
+      {!tables && !loadingTables && onSetupTables ? (
+        <Pressable accessibilityRole="button" onPress={onSetupTables} hitSlop={8}>
+          <Text variant="bodySmall" style={{ color: colors.primary.main, fontWeight: '700' }}>
+            {t('business.tables.setUp', 'Set up your tables')}
+          </Text>
+        </Pressable>
+      ) : null}
+      <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+        {typedTable
+          ? t('orders.eatInTable.customerGets', 'The customer gets: “Table {{table}} is reserved for you.”', {
+              table: tableCore(typedTable),
+            })
+          : t(
+              'orders.eatInTable.confirmHintTop',
+              'The customer chose to eat in. Tell them where to sit. You can also add it later.'
+            )}
+      </Text>
     </View>
   );
 }
@@ -467,11 +717,13 @@ function DishSummary({ order }: { order: BusinessOrder }) {
 }
 
 function MinuteTile({
+  compact = false,
   label,
   selected,
   disabled,
   onPress,
 }: {
+  compact?: boolean;
   label: string;
   selected: boolean;
   disabled: boolean;
@@ -483,9 +735,9 @@ function MinuteTile({
       disabled={disabled}
       onPress={onPress}
       style={{
-        flexBasis: '48%',
+        flexBasis: compact ? '17%' : '48%',
         flexGrow: 1,
-        paddingVertical: 16,
+        paddingVertical: compact ? 12 : 16,
         borderRadius: borderRadius.md,
         borderWidth: 2,
         borderColor: selected ? colors.primary.main : colors.divider,
@@ -560,3 +812,15 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   actions: { marginTop: 'auto' },
 });
+
+function canOpenTablesScreen(): boolean {
+  if (!rootNavigationRef.isReady()) return false;
+  const names = (rootNavigationRef.getRootState()?.routeNames ?? []) as string[];
+  return names.includes('BusinessLocationTables');
+}
+
+function openTablesScreen(locationId: string) {
+  rootNavigationRef.dispatch(
+    CommonActions.navigate({ name: 'BusinessLocationTables', params: { locationId } })
+  );
+}

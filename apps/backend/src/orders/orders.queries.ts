@@ -38,6 +38,10 @@ export const GET_ORDERS = gql`
       pickup_due_at
       estimated_prep_minutes
       is_cooked_food_pickup
+      eat_in
+      eat_in_unavailable
+      table_label
+      client_arrived_at
       pay_after_merchant_confirm
       shipping_tracking_number
       shipping_carrier
@@ -245,6 +249,10 @@ export const GET_ORDER_BY_ID = gql`
       promised_fulfill_by
       estimated_prep_minutes
       is_cooked_food_pickup
+      eat_in
+      eat_in_unavailable
+      table_label
+      client_arrived_at
       pay_after_merchant_confirm
       shipping_tracking_number
       shipping_carrier
