@@ -5,6 +5,7 @@ import type { BusinessOrder } from '../../types/business/orders';
 import {
   canAssignOrderTable,
   showBusinessTableCard,
+  tableCore,
   tableErrorCopy,
 } from '../../utils/orderTable';
 import { OrderTableCard } from '../orders/OrderTableCard';
@@ -28,6 +29,14 @@ export function BusinessOrderTableSection({
 
   if (!showBusinessTableCard(order)) return null;
   const table = order.table_label?.trim() || null;
+  const kitchenHasIt = ['confirmed', 'preparing'].includes(order.current_status ?? '');
+  const hint = !kitchenHasIt
+    ? null
+    : table
+      ? t('orders.eatInTable.serveHint', 'Serve it at Table {{table}}, then mark it ready.', {
+          table: tableCore(table),
+        })
+      : t('orders.eatInTable.addHint', 'Add the table so the customer knows where to sit.');
 
   const submit = async (next: string | null) => {
     setBusy(true);
@@ -59,6 +68,7 @@ export function BusinessOrderTableSection({
         role="business"
         table={table}
         canEdit={canAssignOrderTable(order)}
+        hint={hint}
         onEdit={() => {
           setError(null);
           setOpen(true);

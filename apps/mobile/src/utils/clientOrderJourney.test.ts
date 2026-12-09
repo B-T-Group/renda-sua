@@ -101,3 +101,38 @@ describe('getClientOrderJourney flagged-location goods (pay-after)', () => {
     expect(journey.illustrationId).toBe('pickupReady');
   });
 });
+
+describe('getClientOrderJourney eat-in copy', () => {
+  const eatIn = {
+    fulfillment_method: 'pickup',
+    is_cooked_food_pickup: true,
+    eat_in: true,
+    payment_status: 'paid',
+  };
+
+  it('talks about the kitchen, not collecting, while preparing', () => {
+    const journey = getClientOrderJourney(order({ ...eatIn, current_status: 'preparing' }));
+    expect(journey.nowKey).toBe('client.orderJourney.preparing.nowEatIn');
+    expect(journey.nextKey).toBe('client.orderJourney.preparing.nextEatIn');
+    expect(`${journey.nowDefault} ${journey.nextDefault}`).not.toMatch(/collect|pick/i);
+  });
+
+  it('says the food is ready and never mentions the merchant being paid', () => {
+    const journey = getClientOrderJourney(
+      order({ ...eatIn, current_status: 'ready_for_pickup' })
+    );
+    expect(journey.titleKey).toBe('client.orderJourney.readyEatIn.title');
+    expect(journey.nextDefault).not.toMatch(/merchant|paid|held|protected/i);
+  });
+
+  it('keeps take-out and no-table-free orders on the pickup copy', () => {
+    expect(
+      getClientOrderJourney(order({ ...eatIn, eat_in: false, current_status: 'preparing' })).nextKey
+    ).toBe('client.orderJourney.preparing.nextPickup');
+    expect(
+      getClientOrderJourney(
+        order({ ...eatIn, eat_in_unavailable: true, current_status: 'ready_for_pickup' })
+      ).titleKey
+    ).toBe('client.orderJourney.readyPickup.title');
+  });
+});

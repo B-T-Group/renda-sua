@@ -66,6 +66,8 @@ export interface OrderPhaseInput {
   payAfterStoreWording?: boolean | null;
   /** GET /delivery-confirmation. Doorstep PIN only when true. */
   usesLegacyPin?: boolean | null;
+  /** Eat-in cooked food (customer eats at the restaurant). */
+  eatIn?: boolean | null;
 }
 
 export interface OrderPhaseInfo {
@@ -256,6 +258,9 @@ function nextStepKeyFor(
         : role === 'business'
           ? 'orders.nextStep.prepareShippingBusiness'
           : null;
+    }
+    if (input.eatIn && role === 'business') {
+      return 'orders.nextStep.prepareEatInBusiness';
     }
     return role === 'client'
       ? 'orders.nextStep.prepareClient'
@@ -725,5 +730,6 @@ export function orderToPhaseInput(
     payAfterStoreWording:
       order.pay_after_merchant_confirm === true && !isCookedFoodOrderSnapshot(order),
     usesLegacyPin: extras?.usesLegacyPin ?? order.uses_legacy_pin,
+    eatIn: order.eat_in === true && order.eat_in_unavailable !== true,
   };
 }

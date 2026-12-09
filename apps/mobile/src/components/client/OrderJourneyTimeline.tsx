@@ -20,10 +20,12 @@ type Props = {
   agentName?: string | null;
   /** Hide the sentence above the stepper when a journey card already explains the status. */
   showMessage?: boolean;
+  /** Eat-in order: the last pickup step reads "Served" instead of "Picked up". */
+  eatIn?: boolean;
 };
 
 /** A short narrative of where the order is, without raw status enums. */
-export function OrderJourneyTimeline({ input, agentName, showMessage = true }: Props) {
+export function OrderJourneyTimeline({ input, agentName, showMessage = true, eatIn = false }: Props) {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
   const pickup = isClientJourneyPickup(input);
@@ -58,7 +60,9 @@ export function OrderJourneyTimeline({ input, agentName, showMessage = true }: P
               ]}
             />
             <AppText role="caption" style={{ textAlign: 'center', marginTop: spacing.xxs }}>
-              {t(`client.journey.${step}`, clientJourneyStepFallback(step))}
+              {eatIn && step === 'picked_up'
+                ? t('client.journey.served', 'Served')
+                : t(`client.journey.${step}`, clientJourneyStepFallback(step))}
             </AppText>
           </View>
         ))}

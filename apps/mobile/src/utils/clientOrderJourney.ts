@@ -5,6 +5,7 @@ import {
   type PickupReadyCopyMode,
 } from './cookedFoodOrder';
 import { isCarrierShipping } from './fulfillmentMethod';
+import { isEatInOrder } from './orderTable';
 
 export type JourneyTone = 'info' | 'success' | 'warning' | 'error';
 
@@ -122,19 +123,23 @@ function confirmedStage(): ClientOrderJourney {
   });
 }
 
-function preparingStage(pickup: boolean): ClientOrderJourney {
+function preparingStage(pickup: boolean, eatIn = false): ClientOrderJourney {
   return stage({
     stageId: 'preparing',
     titleKey: 'client.orderJourney.preparing.title',
     titleDefault: 'Being prepared',
-    nowKey: 'client.orderJourney.preparing.now',
-    nowDefault: 'Your order is being prepared carefully.',
-    nextKey: pickup
-      ? 'client.orderJourney.preparing.nextPickup'
-      : 'client.orderJourney.preparing.nextDelivery',
-    nextDefault: pickup
-      ? 'When ready, you can collect it at the store.'
-      : 'When ready, it will be offered to delivery agents.',
+    nowKey: eatIn ? 'client.orderJourney.preparing.nowEatIn' : 'client.orderJourney.preparing.now',
+    nowDefault: eatIn ? 'The kitchen is cooking your order.' : 'Your order is being prepared carefully.',
+    nextKey: eatIn
+      ? 'client.orderJourney.preparing.nextEatIn'
+      : pickup
+        ? 'client.orderJourney.preparing.nextPickup'
+        : 'client.orderJourney.preparing.nextDelivery',
+    nextDefault: eatIn
+      ? 'We’ll let you know when it’s ready to serve.'
+      : pickup
+        ? 'When ready, you can collect it at the store.'
+        : 'When ready, it will be offered to delivery agents.',
     tone: 'info',
     illustrationId: 'preparing',
     agentFirstName: null,
@@ -182,6 +187,28 @@ function pickupReadyNextCopy(
     defaultValue:
       'Head to the store and tap Complete order when you collect it.',
   };
+}
+
+function readyEatInStage(mode: PickupReadyCopyMode): ClientOrderJourney {
+  const payAtPickup = mode === 'pay_at_pickup';
+  return stage({
+    stageId: 'ready_pickup',
+    titleKey: 'client.orderJourney.readyEatIn.title',
+    titleDefault: 'Your food is ready',
+    nowKey: 'client.orderJourney.readyEatIn.now',
+    nowDefault: 'Your food is ready at the restaurant.',
+    nextKey: payAtPickup
+      ? 'client.orderJourney.readyEatIn.nextPayAtPickup'
+      : 'client.orderJourney.readyEatIn.next',
+    nextDefault: payAtPickup
+      ? 'When you arrive, tap Complete order and approve the Mobile Money request on your phone. The restaurant will see the payment, then serve your food.'
+      : 'Tap Complete order once you have your food.',
+    tone: 'success',
+    illustrationId: 'pickupReady',
+    agentFirstName: null,
+    showPinHint: false,
+    emphasizePinCta: false,
+  });
 }
 
 function readyPickupStage(mode: PickupReadyCopyMode): ClientOrderJourney {
@@ -597,6 +624,7 @@ function isRefundStatus(status: string): boolean {
 export function getClientOrderJourney(order: Order): ClientOrderJourney {
   const status = order.current_status || '';
   const pickup = isPickup(order);
+  const eatIn = pickup && isEatInOrder(order);
   const name = agentFirstName(order);
   const hasAgent = !!(order.assigned_agent_id || name);
   const pinEligible = isPinEligible(order);
@@ -616,8 +644,9 @@ export function getClientOrderJourney(order: Order): ClientOrderJourney {
     case 'confirmed':
       return confirmedStage();
     case 'preparing':
-      return preparingStage(pickup);
+      return preparingStage(pickup, eatIn);
     case 'ready_for_pickup':
+      if (eatIn) return readyEatInStage(resolvePickupReadyCopyMode(order));
       if (pickup) {
         return readyPickupStage(resolvePickupReadyCopyMode(order));
       }

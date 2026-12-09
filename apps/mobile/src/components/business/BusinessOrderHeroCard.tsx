@@ -5,6 +5,8 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { StatusPill } from '../common/StatusPill';
 import type { BusinessOrder } from '../../types/business/orders';
 import { orderListHeroImageUrl, orderStatusStripeColor } from '../../utils/clientOrderListDisplay';
+import { isEatInOrder } from '../../utils/orderTable';
+import { EatInChip } from '../orders/OrderTableCard';
 
 type Props = {
   order: BusinessOrder;
@@ -58,7 +60,8 @@ export function BusinessOrderHeroCard({ order, locale, onRefetch }: Props) {
             accessibilityLabel={t('common.refresh', 'Refresh')}
           />
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: spacing.xxs }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: spacing.xxs }}>
+          {isEatInOrder(order) ? <EatInChip table={order.table_label?.trim() || null} /> : null}
           <StatusPill
             compact
             label={statusLabel}
