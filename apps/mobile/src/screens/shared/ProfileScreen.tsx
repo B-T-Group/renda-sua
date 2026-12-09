@@ -479,7 +479,12 @@ function ProfileScreen() {
       ) : null}
 
       {persona.activePersona === 'business' && me?.business?.id ? (
-        <BusinessNameCard name={me.business.name ?? ''} onSaved={() => refetchMe()} />
+        <BusinessNameCard
+          name={me.business.name ?? ''}
+          onSaved={async () => {
+            await refetchMe();
+          }}
+        />
       ) : null}
 
       <ProfileRolesSection />
