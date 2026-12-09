@@ -4,11 +4,13 @@ import {
   Box,
   Button,
   ButtonBase,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   InputAdornment,
+  Link,
   Stack,
   TextField,
   Typography,
@@ -27,15 +29,27 @@ import { isStorePayAfterConfirmOrder } from '../../../utils/cookedFoodOrder';
 import { PAY_AFTER_GOODS_UNPAID_CANCEL_MINUTES } from '../../../utils/payAfterConfirm';
 import {
   ORDER_TABLE_MAX_LENGTH,
-  normalizeTableInput,
   orderTakesTable,
   tableCore,
   tableErrorCopy,
 } from '../../../utils/orderTable';
+import {
+  locationTableErrorCopy,
+  resolveTablePick,
+  type TablePick,
+} from '../../../utils/locationTables';
+import {
+  locationTablesApi,
+  locationTablesCache,
+  useLocationTables,
+} from '../../../hooks/useLocationTables';
+import type { LocationTable } from '../../../types/locationTables';
+import { LocationTablePicker } from '../tables/LocationTablePicker';
 import { brandTokens } from '../../../theme/brandTokens';
 import { EatInIllustration } from '../../orders/EatInIllustration';
 import { TakeOutIllustration } from '../../orders/TakeOutIllustration';
 import { foodServiceStyle } from '../../../utils/cookedFoodOrder';
+import { useOptionalUserProfileContext } from '../../../contexts/UserProfileContext';
 import FoodOrderStockPrompt, { type FoodOrderLine } from './FoodOrderStockPrompt';
 import { CookedFoodReadyClockIllustration } from './CookedFoodReadyClockIllustration';
 import { CookedFoodWaitPaymentIllustration } from './CookedFoodWaitPaymentIllustration';
@@ -61,6 +75,8 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  // Delegates can't open location settings, so they don't get the setup link.
+  const isDelegate = useOptionalUserProfileContext()?.activeDelegation != null;
   const [step, setStep] = useState<1 | 2>(1);
   const [selectedMinutes, setSelectedMinutes] = useState<number | 'custom'>(30);
   const [customMinutes, setCustomMinutes] = useState('');
@@ -71,6 +87,37 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
   >({});
   const [noTable, setNoTable] = useState(false);
   const [table, setTable] = useState('');
+  const [pick, setPick] = useState<TablePick>(null);
+  const [adding, setAdding] = useState(false);
+  const takesTable =
+    !!order && orderTakesTable(order) && !isStorePayAfterConfirmOrder(order as any);
+  // Loaded only when this modal opens for an eat-in order; cached per location.
+  const { tables, loading: tablesLoading } = useLocationTables(
+    order?.business_location_id,
+    open && takesTable
+  );
+  const hasTables = (tables?.length ?? 0) > 0;
+  const resolvedTable = resolveTablePick(hasTables ? pick : null, table, tables ?? []);
+
+  const addToTables = useCallback(
+    async (name: string) => {
+      const locationId = order?.business_location_id;
+      if (!locationId) return;
+      setAdding(true);
+      setError('');
+      try {
+        const created = await locationTablesApi.create(locationId, { name: name.trim() });
+        locationTablesCache.update(locationId, (list) => [...list, { ...created, active_orders: [] }]);
+        setPick({ kind: 'table', table: created });
+      } catch (e: unknown) {
+        const copy = locationTableErrorCopy((e as { code?: string })?.code);
+        setError(copy ? t(copy.key, copy.fallback) : t('business.tables.saveFailed', 'Could not save. Try again.'));
+      } finally {
+        setAdding(false);
+      }
+    },
+    [order?.business_location_id, t]
+  );
 
   const foodLines: FoodOrderLine[] = useMemo(
     () =>
@@ -99,6 +146,7 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
     setFoodStockUpdates({});
     setNoTable(false);
     setTable('');
+    setPick(null);
   }, [open, order?.id]);
 
   // Flagged-location goods: no ready-in prompt; explain pay-after + 45-min auto-cancel.
@@ -129,10 +177,10 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
       setError(t('orders.confirmModal.noOrder', 'No order selected'));
       return;
     }
-    const tableLabel =
-      !eatInUnavailable && !skipTable && orderTakesTable(order)
-        ? normalizeTableInput(table)
-        : null;
+    const chosen =
+      !eatInUnavailable && !skipTable && orderTakesTable(order) ? resolvedTable : null;
+    const tableLabel = chosen?.label ?? null;
+    const tableId = chosen?.tableId ?? null;
     setSubmitting(true);
     try {
       const payload: ConfirmOrderData = {
@@ -140,6 +188,7 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
         ...(readyInMinutes != null ? { ready_in_minutes: readyInMinutes } : {}),
         ...(eatInUnavailable ? { eat_in_unavailable: true } : {}),
         ...(tableLabel ? { table_label: tableLabel } : {}),
+        ...(tableId ? { table_id: tableId } : {}),
       };
       const stockUpdates = Object.values(foodStockUpdates);
       if (stockUpdates.length > 0) {
@@ -153,7 +202,11 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
         onClose();
       }
     } catch (err: unknown) {
-      const tableCopy = tableErrorCopy((err as { code?: string })?.code);
+      const code = (err as { code?: string })?.code;
+      if (code === 'TABLE_NOT_AT_LOCATION' && order.business_location_id) {
+        void locationTablesCache.load(order.business_location_id).catch(() => undefined);
+      }
+      const tableCopy = tableErrorCopy(code) ?? locationTableErrorCopy(code);
       const message = tableCopy
         ? t(tableCopy.key, tableCopy.fallback)
         : (err as { message?: string })?.message ||
@@ -162,7 +215,7 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
     } finally {
       setSubmitting(false);
     }
-  }, [foodStockUpdates, onClose, onConfirm, order, resolveReadyMinutes, storePayAfter, t, table]);
+  }, [foodStockUpdates, onClose, onConfirm, order, resolveReadyMinutes, resolvedTable, storePayAfter, t]);
 
   if (!order) return null;
 
@@ -172,7 +225,7 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
   const readyMinutes = resolveReadyMinutes();
   // Eat-in: the table comes first, above the fold (Samuel, 2026-12-09).
   const tableFirst = step === 1 && !storePayAfter && orderTakesTable(order);
-  const typedTable = normalizeTableInput(table);
+  const typedTable = resolvedTable?.label ?? null;
   const serviceLabel =
     serviceStyle === 'eat_in'
       ? t('orders.eatIn.eatIn', 'Eat in')
@@ -212,6 +265,20 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
             onChange={setTable}
             disabled={busy}
             typedTable={typedTable}
+            tables={hasTables ? tables : null}
+            loadingTables={tablesLoading && tables == null}
+            pick={pick}
+            onPick={setPick}
+            onAddToTables={addToTables}
+            adding={adding}
+            onSetupTables={
+              order.business_location_id && !isDelegate
+                ? () => {
+                    onClose();
+                    navigate(`/business/locations/${order.business_location_id}#tables`);
+                  }
+                : undefined
+            }
           />
         ) : null}
         {serviceStyle && step === 1 && !tableFirst ? (
@@ -253,7 +320,10 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
             typedTable={typedTable}
             onClose={onClose}
             onConfirm={() => void handleConfirmReady(false)}
-            onConfirmWithout={() => void handleConfirmReady(false, true)}
+            onConfirmWithout={() => {
+              setPick(null);
+              void handleConfirmReady(false, true);
+            }}
             onNoTable={() => void handleConfirmReady(true)}
           />
         ) : step === 1 ? (
@@ -578,19 +648,67 @@ function TableFirstCard({
   onChange,
   disabled,
   typedTable,
+  tables,
+  loadingTables,
+  pick,
+  onPick,
+  onAddToTables,
+  adding,
+  onSetupTables,
 }: {
   value: string;
   onChange: (value: string) => void;
   disabled: boolean;
   typedTable: string | null;
+  /** The location's tables, or null for the free-text field. */
+  tables: LocationTable[] | null;
+  loadingTables: boolean;
+  pick: TablePick;
+  onPick: (next: TablePick) => void;
+  onAddToTables: (name: string) => Promise<void>;
+  adding: boolean;
+  onSetupTables?: () => void;
 }) {
   const { t } = useTranslation();
+  const hint = typedTable
+    ? t('orders.eatInTable.customerGets', 'The customer gets: “Table {{table}} is reserved for you.”', {
+        table: tableCore(typedTable),
+      })
+    : t(
+        'orders.eatInTable.confirmHintTop',
+        'The customer chose to eat in. Tell them where to sit. You can also add it later.'
+      );
   return (
     <Box
       data-testid="confirm-table-card"
       sx={{ p: 2, borderRadius: 2, border: `1.5px solid ${brandTokens.accent.main}`, mt: 0.5 }}
     >
-      <StepHeading step={1} gold title={t('orders.eatInTable.sheetTitle', 'Which table?')} />
+      <Stack direction="row" alignItems="center" justifyContent="space-between">
+        <StepHeading step={1} gold title={t('orders.eatInTable.sheetTitle', 'Which table?')} />
+        <Typography variant="caption" fontWeight={700} sx={{ color: brandTokens.accent.text }}>
+          {t('business.tables.recommended', 'Recommended')}
+        </Typography>
+      </Stack>
+      {loadingTables ? (
+        <Stack alignItems="center" sx={{ py: 2 }}>
+          <CircularProgress size={24} aria-label={t('business.tables.loading', 'Loading tables')} />
+        </Stack>
+      ) : tables ? (
+        <Box sx={{ mt: 1.5 }}>
+          <LocationTablePicker
+            tables={tables}
+            value={pick}
+            onChange={onPick}
+            disabled={disabled}
+            onAddToTables={onAddToTables}
+            addingToTables={adding}
+          />
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+            {hint}
+          </Typography>
+        </Box>
+      ) : (
+      <>
       <TextField
         autoFocus
         fullWidth
@@ -611,19 +729,15 @@ function TableFirstCard({
             </InputAdornment>
           ),
         }}
-        helperText={
-          typedTable
-            ? t(
-                'orders.eatInTable.customerGets',
-                'The customer gets: “Table {{table}} is reserved for you.”',
-                { table: tableCore(typedTable) }
-              )
-            : t(
-                'orders.eatInTable.confirmHintTop',
-                'The customer chose to eat in. Tell them where to sit. You can also add it later.'
-              )
-        }
+        helperText={hint}
       />
+      {onSetupTables ? (
+        <Link component="button" type="button" variant="body2" fontWeight={700} onClick={onSetupTables} sx={{ mt: 0.5 }}>
+          {t('business.tables.setUp', 'Set up your tables')}
+        </Link>
+      ) : null}
+      </>
+      )}
     </Box>
   );
 }

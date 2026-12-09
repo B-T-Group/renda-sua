@@ -5,6 +5,7 @@ import {
   resolveOrderPhase,
   type OrderPhaseRole,
 } from '../../../utils/orderPhase';
+import { isEatInOrder } from '../../../utils/orderTable';
 import type { ContactInfo } from '../shared/ContactCard';
 import type { ProductListItem } from '../shared/ProductList';
 import type { TimelineEntry } from '../shared/Timeline';
@@ -212,6 +213,13 @@ export function friendlyStatus(
   ctx: OrderViewModelContext
 ): string {
   const status = order.current_status;
+  if (
+    (role === 'client' || role === 'business') &&
+    status === 'ready_for_pickup' &&
+    isEatInOrder(order)
+  ) {
+    return ctx.t('orders.client.status.ready_for_pickup_eat_in', 'Ready to serve');
+  }
   const key = `orders.${role === 'agent' ? 'delivery' : role}.status.${status}`;
   const fallback = ctx.t(
     `common.orderStatus.${status}`,

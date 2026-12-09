@@ -1,4 +1,4 @@
-import { moneySummary } from './helpers';
+import { friendlyStatus, moneySummary } from './helpers';
 import type { OrderLike } from './types';
 
 function order(overrides: Partial<OrderLike> = {}): OrderLike {
@@ -40,5 +40,29 @@ describe('moneySummary deposit remainder', () => {
     );
     expect(summary.amountDue).toBeNull();
     expect(summary.depositAmount).toBe(1500);
+  });
+});
+
+describe('friendlyStatus eat-in', () => {
+  const ctx = { t: (_k: string, d?: unknown) => String(d) } as never;
+
+  it('says "Ready to serve" for a ready eat-in order, not "Ready for pickup"', () => {
+    const o = order({
+      current_status: 'ready_for_pickup',
+      fulfillment_method: 'pickup',
+      eat_in: true,
+    });
+    expect(friendlyStatus(o, 'business', ctx)).toBe('Ready to serve');
+    expect(friendlyStatus(o, 'client', ctx)).toBe('Ready to serve');
+  });
+
+  it('keeps the normal label when eat-in was unavailable', () => {
+    const o = order({
+      current_status: 'ready_for_pickup',
+      fulfillment_method: 'pickup',
+      eat_in: true,
+      eat_in_unavailable: true,
+    });
+    expect(friendlyStatus(o, 'business', ctx)).not.toBe('Ready to serve');
   });
 });

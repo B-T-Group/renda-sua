@@ -3,6 +3,7 @@ import {
   Alert,
   Box,
   Button,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -30,12 +31,25 @@ import {
   type OrderTableLike,
 } from '../../utils/orderTable';
 import { readyAtCopy, type ReadyAtSource } from '../../utils/readyAt';
+import {
+  locationTableErrorCopy,
+  resolveTablePick,
+  type TablePick,
+} from '../../utils/locationTables';
+import {
+  locationTablesApi,
+  locationTablesCache,
+  useLocationTables,
+} from '../../hooks/useLocationTables';
+import { LocationTablePicker } from '../business/tables/LocationTablePicker';
 import { brandTokens } from '../../theme/brandTokens';
 import { EatInIllustration } from './EatInIllustration';
 
 type TableOrder = OrderTableLike &
   ReadyAtSource & {
     id: string;
+    business_location_id?: string | null;
+    table_id?: string | null;
     business?: { name?: string | null } | null;
     business_location?: { name?: string | null } | null;
   };
@@ -257,7 +271,7 @@ function BusinessTableCard({
   order,
   onUpdated,
 }: {
-  order: OrderTableLike & { id: string };
+  order: OrderTableLike & { id: string; business_location_id?: string | null; table_id?: string | null };
   onUpdated?: () => void;
 }) {
   const { t } = useTranslation();
@@ -275,8 +289,8 @@ function BusinessTableCard({
         })
       : t('orders.eatInTable.addHint', 'Add the table so the customer knows where to sit.');
 
-  const save = async (next: string | null) => {
-    await assignOrderTable(order.id, next);
+  const save = async (next: string | null, tableId: string | null = null) => {
+    await assignOrderTable(order.id, next, tableId);
     setOpen(false);
     enqueueSnackbar(
       next
@@ -312,6 +326,9 @@ function BusinessTableCard({
       <AssignTableDialog
         open={open}
         initialTable={table}
+        initialTableId={order.table_id ?? null}
+        locationId={order.business_location_id ?? null}
+        orderId={order.id}
         onClose={() => setOpen(false)}
         onSubmit={save}
       />
@@ -322,35 +339,70 @@ function BusinessTableCard({
 export function AssignTableDialog({
   open,
   initialTable,
+  initialTableId = null,
+  locationId = null,
+  orderId = null,
   onClose,
   onSubmit,
 }: {
   open: boolean;
   initialTable: string | null;
+  initialTableId?: string | null;
+  /** The order's location: its tables load when the dialog opens. */
+  locationId?: string | null;
+  /** Busy marks ignore this order. */
+  orderId?: string | null;
   onClose: () => void;
-  onSubmit: (table: string | null) => Promise<void>;
+  onSubmit: (table: string | null, tableId?: string | null) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const [value, setValue] = useState(initialTable ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pick, setPick] = useState<TablePick>(null);
+  const [adding, setAdding] = useState(false);
+  const { tables, loading } = useLocationTables(locationId, open);
+  const hasTables = (tables?.length ?? 0) > 0;
 
   useEffect(() => {
     if (!open) return;
     setValue(initialTable ?? '');
     setError(null);
-  }, [open, initialTable]);
+    const current = (tables ?? []).find((tb) => tb.id === initialTableId);
+    setPick(current ? { kind: 'table', table: current } : initialTable ? { kind: 'other', text: initialTable } : null);
+    // Only when the dialog opens, the order's table changes or tables arrive.
+  }, [open, initialTable, initialTableId, hasTables]);
 
-  const next = normalizeTableInput(value);
-  const unchanged = next === normalizeTableInput(initialTable);
+  const resolved = hasTables ? resolveTablePick(pick, '', tables ?? []) : resolveTablePick(null, value, []);
+  const next = resolved?.label ?? null;
+  const nextId = resolved?.tableId ?? null;
+  const unchanged =
+    next === normalizeTableInput(initialTable) && (!hasTables || nextId === (initialTableId ?? null));
 
-  const submit = async (table: string | null) => {
+  const addToTables = async (name: string) => {
+    if (!locationId) return;
+    setAdding(true);
+    setError(null);
+    try {
+      const created = await locationTablesApi.create(locationId, { name: name.trim() });
+      locationTablesCache.update(locationId, (list) => [...list, { ...created, active_orders: [] }]);
+      setPick({ kind: 'table', table: created });
+    } catch (e: unknown) {
+      const copy = locationTableErrorCopy((e as { code?: string })?.code);
+      setError(copy ? t(copy.key, copy.fallback) : t('business.tables.saveFailed', 'Could not save. Try again.'));
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const submit = async (table: string | null, tableId: string | null = null) => {
     setBusy(true);
     setError(null);
     try {
-      await onSubmit(table);
+      await onSubmit(table, tableId);
     } catch (e: unknown) {
-      const copy = tableErrorCopy((e as { code?: string } | null)?.code);
+      const code = (e as { code?: string } | null)?.code;
+      const copy = tableErrorCopy(code) ?? locationTableErrorCopy(code);
       setError(
         copy
           ? t(copy.key, copy.fallback)
@@ -365,6 +417,26 @@ export function AssignTableDialog({
     <Dialog open={open} onClose={busy ? undefined : onClose} maxWidth="xs" fullWidth>
       <DialogTitle>{t('orders.eatInTable.sheetTitle', 'Which table?')}</DialogTitle>
       <DialogContent>
+        {loading && tables == null ? (
+          <Stack alignItems="center" sx={{ py: 2 }}>
+            <CircularProgress size={24} />
+          </Stack>
+        ) : hasTables ? (
+          <Box sx={{ pt: 1 }}>
+            <LocationTablePicker
+              tables={tables ?? []}
+              value={pick}
+              onChange={setPick}
+              disabled={busy}
+              currentOrderId={orderId}
+              onAddToTables={addToTables}
+              addingToTables={adding}
+            />
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+              {t('orders.eatInTable.notifyHint', 'The customer gets a notification with the table.')}
+            </Typography>
+          </Box>
+        ) : (
         <TextField
           autoFocus
           fullWidth
@@ -376,7 +448,7 @@ export function AssignTableDialog({
           onKeyDown={(e) => {
             if (e.key === 'Enter' && next && !unchanged && !busy) {
               e.preventDefault();
-              void submit(next);
+              void submit(next, nextId);
             }
           }}
           inputProps={{ maxLength: ORDER_TABLE_MAX_LENGTH, 'data-testid': 'assign-table-input' }}
@@ -386,6 +458,7 @@ export function AssignTableDialog({
           )}
           disabled={busy}
         />
+        )}
         {error ? (
           <Alert severity="error" sx={{ mt: 1 }}>
             {error}
@@ -409,7 +482,7 @@ export function AssignTableDialog({
         <Button
           variant="contained"
           data-testid="assign-table-save"
-          onClick={() => next && void submit(next)}
+          onClick={() => next && void submit(next, nextId)}
           disabled={busy || !next || unchanged}
         >
           {t('orders.eatInTable.save', 'Save')}
