@@ -5,6 +5,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Button, Text } from 'react-native-paper';
 import { useTheme } from '../../contexts/ThemeContext';
 import { StatusPill } from '../common/StatusPill';
+import { clientTableLabel, tableCore } from '../../utils/orderTable';
 import type {
   ClientHomeOrderCardModel,
   ClientHomeOrderCardUrgency,
@@ -20,6 +21,12 @@ export interface ClientHomeOrderCardProps {
   arrival?: React.ReactNode;
   /** The order has no real action to take, so the arrival control stands in for the "View order" button. */
   arrivalReplacesCta?: boolean;
+  /** Eat-in order, for the small table chip next to the status pill (only shown when the kitchen gave a table). */
+  tableOrder?: {
+    eat_in?: boolean | null;
+    eat_in_unavailable?: boolean | null;
+    table_label?: string | null;
+  } | null;
 }
 
 const THUMB = 52;
@@ -42,6 +49,7 @@ export function ClientHomeOrderCard({
   ctaLoading = false,
   arrival,
   arrivalReplacesCta = false,
+  tableOrder,
 }: ClientHomeOrderCardProps) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, shadows } = useTheme();
@@ -56,6 +64,10 @@ export function ClientHomeOrderCard({
         })}`
       : model.itemLabel
     : '';
+  const table = clientTableLabel(tableOrder);
+  const tableChip = table
+    ? t('orders.eatInTable.tableName', 'Table {{table}}', { table: tableCore(table) })
+    : null;
   const cardWidth = useMemo(
     () => Math.max(0, width - spacing.md * 2),
     [width, spacing.md]
@@ -145,8 +157,18 @@ export function ClientHomeOrderCard({
             backgroundColor={`${colors.primary.main}18`}
             textColor={colors.primary.main}
             compact
-            style={{ maxWidth: '100%' }}
+            style={{ flexShrink: 1 }}
           />
+          {tableChip ? (
+            <StatusPill
+              label={tableChip}
+              icon="table-chair"
+              backgroundColor={colors.accent.tint}
+              textColor={colors.accent.text}
+              borderColor={colors.accent.main}
+              compact
+            />
+          ) : null}
         </View>
         <Text
           variant="bodySmall"
