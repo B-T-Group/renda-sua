@@ -1458,6 +1458,14 @@
     }
   },
   "profile": {
+    "businessName": {
+      "label": "Business name",
+      "hint": "Customers see this name on your store, items and orders.",
+      "name_required": "Enter your business name.",
+      "name_too_short": "The name needs at least 2 characters.",
+      "name_too_long": "The name can be up to 80 characters.",
+      "saveFailed": "Could not save the name. Please try again."
+    },
     "photo": "Profile photo",
     "addPhoto": "Add photo",
     "changePhoto": "Change photo",

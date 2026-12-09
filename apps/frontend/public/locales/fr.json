@@ -8892,6 +8892,14 @@
     }
   },
   "profile": {
+    "businessName": {
+      "label": "Nom de l’entreprise",
+      "hint": "Vos clients voient ce nom sur votre boutique, vos articles et vos commandes.",
+      "name_required": "Saisissez le nom de votre entreprise.",
+      "name_too_short": "Le nom doit contenir au moins 2 caractères.",
+      "name_too_long": "Le nom peut contenir jusqu’à 80 caractères.",
+      "saveFailed": "Impossible d’enregistrer le nom. Veuillez réessayer."
+    },
     "accountOverview": "Aperçu du Compte",
     "email": "E-mail",
     "failedToLoad": "Échec du chargement des données du profil : {{error}}",
