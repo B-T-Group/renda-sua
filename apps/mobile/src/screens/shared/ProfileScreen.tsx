@@ -478,11 +478,11 @@ function ProfileScreen() {
         />
       ) : null}
 
-      <ProfileRolesSection />
-
       {persona.activePersona === 'business' && me?.business?.id ? (
         <BusinessNameCard name={me.business.name ?? ''} onSaved={() => refetchMe()} />
       ) : null}
+
+      <ProfileRolesSection />
 
       <View style={[styles.card, cardStyle, shadows.sm]}>
         <View style={styles.avatarBlock}>
