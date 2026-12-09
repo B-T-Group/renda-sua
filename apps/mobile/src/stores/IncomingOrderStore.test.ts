@@ -254,6 +254,52 @@ describe('IncomingOrderStore present-first', () => {
     });
   });
 
+  describe('eat-in table at confirm', () => {
+    function eatInStore() {
+      const store = new IncomingOrderStore(makeRoot({ activePersona: 'business' }));
+      store.visible = true;
+      store.orderId = 'ord-1';
+      store.uiState = 'active';
+      store.details = {
+        id: 'ord-1',
+        current_status: 'pending',
+        delivery_time_windows: [],
+      } as IncomingOrderDetails;
+      confirm.mockResolvedValue({ success: true });
+      getPendingAcceptance.mockResolvedValue({ active: false, order: null, queue: [] });
+      return store;
+    }
+
+    it('sends the picked table_id and label with the confirm', async () => {
+      await eatInStore().confirm({ ready_in_minutes: 30, table_id: 't-4', table_label: '4' });
+      expect(confirm).toHaveBeenLastCalledWith(
+        { orderId: 'ord-1', ready_in_minutes: 30, table_id: 't-4', table_label: '4' },
+        BUSINESS_PERSONA_HEADERS
+      );
+    });
+
+    it('sends free-text table and the no-table answer', async () => {
+      await eatInStore().confirm({ table_label: 'Patio 2' });
+      expect(confirm).toHaveBeenLastCalledWith(
+        { orderId: 'ord-1', table_label: 'Patio 2' },
+        BUSINESS_PERSONA_HEADERS
+      );
+      await eatInStore().confirm({ eat_in_unavailable: true });
+      expect(confirm).toHaveBeenLastCalledWith(
+        { orderId: 'ord-1', eat_in_unavailable: true },
+        BUSINESS_PERSONA_HEADERS
+      );
+    });
+
+    it('adds nothing when no table was picked', async () => {
+      await eatInStore().confirm({ ready_in_minutes: 15 });
+      expect(confirm).toHaveBeenLastCalledWith(
+        { orderId: 'ord-1', ready_in_minutes: 15 },
+        BUSINESS_PERSONA_HEADERS
+      );
+    });
+  });
+
   function readyToConfirm() {
     const store = new IncomingOrderStore(
       makeRoot({ activePersona: 'business' })
