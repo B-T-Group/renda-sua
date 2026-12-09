@@ -337,6 +337,20 @@ describe('eat-in next steps', () => {
     );
   });
 
+  it('asks an unpaid pay-at-the-restaurant eat-in client to pay', () => {
+    const input = orderToPhaseInput(
+      src({
+        ...base,
+        payment_timing: 'pay_at_pickup',
+        payment_status: 'pending',
+        current_status: 'ready_for_pickup',
+      })
+    );
+    expect(resolveOrderPhase(input, 'client').nextStepKey).toBe(
+      'orders.nextStep.readyEatInPayClient'
+    );
+  });
+
   it('falls back to take-out wording when the kitchen had no table', () => {
     const input = orderToPhaseInput(
       src({ ...base, eat_in_unavailable: true, current_status: 'ready_for_pickup' })

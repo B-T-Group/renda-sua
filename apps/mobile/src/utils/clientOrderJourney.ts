@@ -5,7 +5,7 @@ import {
   type PickupReadyCopyMode,
 } from './cookedFoodOrder';
 import { isCarrierShipping } from './fulfillmentMethod';
-import { isEatInOrder } from './orderTable';
+import { isEatInOrder, tableCore } from './orderTable';
 
 export type JourneyTone = 'info' | 'success' | 'warning' | 'error';
 
@@ -183,7 +183,7 @@ function pickupReadyNextCopy(
     return {
       key: 'client.orderJourney.readyPickup.nextCompletePaid',
       defaultValue:
-        'When you arrive, tap Complete order so the merchant gets paid, then collect your order.',
+        'When you arrive, collect your order, then tap Complete order once you have it.',
     };
   }
   return {
@@ -193,25 +193,30 @@ function pickupReadyNextCopy(
   };
 }
 
-function readyEatInStage(mode: PickupReadyCopyMode): ClientOrderJourney {
+function readyEatInStage(mode: PickupReadyCopyMode, table: string | null): ClientOrderJourney {
   const payAtPickup = mode === 'pay_at_pickup';
   return stage({
     stageId: 'ready_pickup',
     titleKey: 'client.orderJourney.readyEatIn.title',
     titleDefault: 'Your food is ready',
-    nowKey: 'client.orderJourney.readyEatIn.now',
-    nowDefault: 'Your food is ready at the restaurant.',
+    nowKey: table
+      ? 'client.orderJourney.readyEatIn.now'
+      : 'client.orderJourney.readyEatIn.nowNoTable',
+    nowDefault: table
+      ? 'Your food is ready. It will be served at Table {{table}}.'
+      : 'Your food is ready. It will be served at your table.',
     nextKey: payAtPickup
       ? 'client.orderJourney.readyEatIn.nextPayAtPickup'
       : 'client.orderJourney.readyEatIn.next',
     nextDefault: payAtPickup
-      ? 'When you arrive, tap Complete order and approve the Mobile Money request on your phone. The restaurant will see the payment, then serve your food.'
-      : 'Tap Complete order once you have your food.',
+      ? 'Tap Pay now, then approve the Mobile Money request.'
+      : 'Tap Complete order once you’ve been served.',
     tone: 'success',
     illustrationId: 'pickupReady',
     agentFirstName: null,
     showPinHint: false,
     emphasizePinCta: false,
+    interpolation: table ? { table } : {},
   });
 }
 
@@ -650,7 +655,10 @@ export function getClientOrderJourney(order: Order): ClientOrderJourney {
     case 'preparing':
       return preparingStage(pickup, eatIn);
     case 'ready_for_pickup':
-      if (eatIn) return readyEatInStage(resolvePickupReadyCopyMode(order));
+      if (eatIn) {
+        const label = order.table_label?.trim();
+        return readyEatInStage(resolvePickupReadyCopyMode(order), label ? tableCore(label) : null);
+      }
       if (pickup) {
         return readyPickupStage(resolvePickupReadyCopyMode(order));
       }

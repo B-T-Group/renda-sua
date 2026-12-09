@@ -1295,14 +1295,15 @@
       "prepareShippingBusiness": "Mark as shipped when the package is with the carrier.",
       "shippingClient": "Your order is on the way. Confirm when you receive it.",
       "shippingBusiness": "Waiting for the customer to confirm they received the shipment.",
-      "readyPickupCompleteClient": "Food is ready. Tap Complete order when you collect it so the merchant gets paid.",
-      "readyPickupCompleteOrderClient": "Your order is ready. Tap Complete order when you collect it so the merchant gets paid.",
+      "readyPickupCompleteClient": "Your food is ready. Tap Complete order once you have your food.",
+      "readyPickupCompleteOrderClient": "Your order is ready. Tap Complete order once you have it.",
       "readyPickupAskClientCompleteBusiness": "Ask the client to tap Complete order in the app so you and commission are paid.",
       "payAfterWaitPaymentBusiness": "Waiting for the client to pay (unpaid orders are cancelled automatically after 45 minutes). Do not prepare the order until payment succeeds.",
       "payAfterWaitPaymentClient": "Approve the payment request on your phone within 45 minutes so the store can prepare your order.",
       "payAfterPaidMarkReadyBusiness": "Paid — mark ready when prepared.",
       "prepareEatInBusiness": "Mark the order ready when the food is ready to serve.",
-      "readyEatInCompleteClient": "Your food is ready. Tap Complete order once you have your food."
+      "readyEatInCompleteClient": "Your food is ready. Tap Complete order once you’ve been served.",
+      "readyEatInPayClient": "Your food is ready. Tap Pay now, then approve the Mobile Money request."
     },
     "busy": {
       "banner": "The merchant is experiencing higher demand than usual. Estimated preparation time: {{minutes}} minutes.",
@@ -5294,7 +5295,7 @@
         "next": "Head to the store and tap Complete order when you collect it.",
         "nextPin": "Head to the store and tap Complete order when you collect it.",
         "nextPayAtPickup": "When you arrive, tap Complete order and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
-        "nextCompletePaid": "When you arrive, tap Complete order so the merchant gets paid, then collect your order."
+        "nextCompletePaid": "When you arrive, collect your order, then tap Complete order once you have it."
       },
       "shippingPending": {
         "title": "Order received",
@@ -5383,9 +5384,10 @@
       },
       "readyEatIn": {
         "title": "Your food is ready",
-        "now": "Your food is ready at the restaurant.",
-        "next": "Tap Complete order once you have your food.",
-        "nextPayAtPickup": "When you arrive, tap Complete order and approve the Mobile Money request on your phone. The restaurant will see the payment, then serve your food."
+        "now": "Your food is ready. It will be served at Table {{table}}.",
+        "next": "Tap Complete order once you’ve been served.",
+        "nextPayAtPickup": "Tap Pay now, then approve the Mobile Money request.",
+        "nowNoTable": "Your food is ready. It will be served at your table."
       }
     },
     "firstOrder": {
@@ -5438,7 +5440,7 @@
           "title": "Ready at the store",
           "whatHappens": "Head to the store and share your pickup PIN when you arrive.",
           "whatHappensPayAtPickup": "When you arrive, tap Pay and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
-          "whatHappensCompletePaid": "When you arrive, tap Complete order so the merchant gets paid, then collect your order."
+          "whatHappensCompletePaid": "When you arrive, collect your order, then tap Complete order once you have it."
         },
         "pickedUp": {
           "title": "Picked up",

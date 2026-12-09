@@ -72,7 +72,8 @@ describe('buildClientHomeOrderCardModel', () => {
     expect(model.subtitleKey).toBe(
       'client.orderJourney.readyPickup.nextCompletePaid'
     );
-    expect(model.subtitleDefault).toMatch(/merchant gets paid/i);
+    expect(model.subtitleDefault).toMatch(/Complete order once you have it/);
+    expect(model.subtitleDefault).not.toMatch(/merchant/i);
     expect(model.primaryActionId).toBe('complete');
   });
 

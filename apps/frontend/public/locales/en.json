@@ -6139,7 +6139,7 @@
         "outForDeliveryPaymentPending": "The agent will send a payment request when they arrive. Approve it on your phone, then confirm receipt in the app."
       },
       "storeReadyPayAtPickup": "When you arrive, tap Pay and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
-      "storeReadyCompletePaid": "When you arrive, tap Complete order so the merchant gets paid, then collect your order.",
+      "storeReadyCompletePaid": "When you arrive, collect your order, then tap Complete order once you have it.",
       "storeReadySendPin": "Your order is ready at the store. Come during your pickup slot and send your PIN so the seller can confirm pickup.",
       "pickedUpNotice": "🏃‍♂️ Your order is on the move! Our agent has picked it up and is heading your way. Get ready to enjoy your purchase!",
       "refundedNotice": "💰 Your {{orderTotal}} refund has been processed and should appear in your account within 3-5 business days. Thank you for your patience.",
@@ -7961,14 +7961,15 @@
       "completeBusiness": "This order is complete.",
       "completeAgent": "This delivery is complete.",
       "refundRequested": "A refund request needs attention.",
-      "readyPickupCompleteClient": "Food is ready. Tap Complete order when you collect it so the merchant gets paid.",
-      "readyPickupCompleteOrderClient": "Your order is ready. Tap Complete order when you collect it so the merchant gets paid.",
+      "readyPickupCompleteClient": "Your food is ready. Tap Complete order once you have your food.",
+      "readyPickupCompleteOrderClient": "Your order is ready. Tap Complete order once you have it.",
       "readyPickupAskClientCompleteBusiness": "Ask the client to tap Complete order in the app so you and commission are paid.",
       "payAfterWaitPaymentBusiness": "Waiting for the client to pay (unpaid orders are cancelled automatically after 45 minutes). Do not prepare the order until payment succeeds.",
       "payAfterWaitPaymentClient": "Approve the payment request on your phone within 45 minutes so the store can prepare your order.",
       "payAfterPaidMarkReadyBusiness": "Paid — mark ready when prepared.",
-      "readyEatInCompleteClient": "Your food is ready. Tap Complete order once you have your food.",
-      "prepareEatInBusiness": "Mark the order ready when the food is ready to serve."
+      "readyEatInCompleteClient": "Your food is ready. Tap Complete order once you’ve been served.",
+      "prepareEatInBusiness": "Mark the order ready when the food is ready to serve.",
+      "readyEatInPayClient": "Your food is ready. Tap Pay now, then approve the Mobile Money request."
     },
     "pickupSla": {
       "pausedTitle": "Pickup monitoring paused",

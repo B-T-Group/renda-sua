@@ -131,6 +131,19 @@ describe('getClientOrderJourney eat-in copy', () => {
     expect(journey.nextDefault).not.toMatch(/merchant|paid|held|protected/i);
   });
 
+  it('names the table it will be served at, or says your table', () => {
+    const withTable = getClientOrderJourney(
+      order({ ...eatIn, table_label: 'Table 5', current_status: 'ready_for_pickup' })
+    );
+    expect(withTable.nowKey).toBe('client.orderJourney.readyEatIn.now');
+    expect(withTable.interpolation).toEqual({ table: '5' });
+    expect(withTable.nextKey).toBe('client.orderJourney.readyEatIn.next');
+    const noTable = getClientOrderJourney(
+      order({ ...eatIn, current_status: 'ready_for_pickup' })
+    );
+    expect(noTable.nowKey).toBe('client.orderJourney.readyEatIn.nowNoTable');
+  });
+
   it('keeps take-out and no-table-free orders on the pickup copy', () => {
     expect(
       getClientOrderJourney(order({ ...eatIn, eat_in: false, current_status: 'preparing' })).nextKey

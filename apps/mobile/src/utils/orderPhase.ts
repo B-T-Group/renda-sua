@@ -151,7 +151,9 @@ function isPickupPinReady(input: OrderPhaseInput): boolean {
 
 function readyPickupClientNextStepKey(input: OrderPhaseInput): string {
   if (isPayAtPickupPending(input)) {
-    return 'orders.nextStep.readyPickupPayAtPickupClient';
+    return input.eatIn
+      ? 'orders.nextStep.readyEatInPayClient'
+      : 'orders.nextStep.readyPickupPayAtPickupClient';
   }
   if (input.eatIn) return 'orders.nextStep.readyEatInCompleteClient';
   if (isCookedFoodPickup(input)) {
