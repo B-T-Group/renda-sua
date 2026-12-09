@@ -30,12 +30,18 @@ export default observer(function OrderPlacedSuccessScreen() {
       fulfillment={fulfillment}
       cookedFoodPayAfterConfirm={cookedFoodPayAfterConfirm}
       primaryAction={{
-        label: t('client.placeOrder.successScreen.returnToDashboard', 'Return to dashboard'),
-        onPress: () => navigation.navigate('ClientMainTabs', { screen: 'ClientBrowse' }),
+        label: t('client.placeOrder.successScreen.trackOrder', 'Track my order'),
+        onPress: ({ orderId }) => {
+          if (orderId) {
+            navigation.replace('OrderDetail', { orderId, backTo: 'home' });
+            return;
+          }
+          navigation.navigate('ClientMainTabs', { screen: 'ClientOrders' });
+        },
       }}
       secondaryAction={{
-        label: t('client.placeOrder.successScreen.viewOrders', 'My orders'),
-        onPress: () => navigation.navigate('ClientMainTabs', { screen: 'ClientOrders' }),
+        label: t('client.placeOrder.successScreen.returnToDashboard', 'Return to dashboard'),
+        onPress: () => navigation.navigate('ClientMainTabs', { screen: 'ClientBrowse' }),
       }}
     />
   );

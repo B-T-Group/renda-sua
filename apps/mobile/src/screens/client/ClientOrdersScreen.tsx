@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { Button, IconButton, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ClientOrderListRow } from '../../components/client/ClientOrderListRow';
@@ -19,6 +19,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useClientOrders } from '../../hooks/useClientOrders';
 import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBottomPadding';
 import { useOrdersActivityPartition } from '../../hooks/useOrdersActivityPartition';
+import { pickInitialClientOrdersSegment } from '../../utils/clientOrdersHubSegment';
 import { sortOrdersByModifiedDesc } from '../../utils/orderListSort';
 import {
   type OrderHubFilter,
@@ -44,11 +45,30 @@ export default function ClientOrdersScreen() {
   const locale = i18n.language.startsWith('fr') ? 'fr-FR' : 'en-US';
   const { orders, loading, error, fetchOrders, refresh } = useClientOrders();
   const listBottomPadding = useMainTabContentBottomPadding();
-  const [hubSegment, setHubSegment] = useState<OrderHubFilter>('action_needed');
+  const [hubSegment, setHubSegmentState] = useState<OrderHubFilter>('action_needed');
+  // Each time the tab gains focus, open on the first non-empty segment once the
+  // list has loaded. A tap on a segment cancels that, so it never flips under the user.
+  const pickPending = useRef(true);
+  const [focusTick, setFocusTick] = useState(0);
+  const setHubSegment = useCallback((next: OrderHubFilter) => {
+    pickPending.current = false;
+    setHubSegmentState(next);
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      pickPending.current = true;
+      setFocusTick((n) => n + 1);
+    }, [])
+  );
   const [searchDraft, setSearchDraft] = useState('');
   const navigation = useNavigation();
   const rootNav = navigation.getParent<NativeStackNavigationProp<ClientRootStackParamList>>();
   const needsActionCount = useMemo(() => actionNeededCount(orders), [orders]);
+  useEffect(() => {
+    if (!pickPending.current || loading) return;
+    pickPending.current = false;
+    setHubSegmentState(pickInitialClientOrdersSegment(orders));
+  }, [focusTick, loading, orders]);
 
   const listData = useMemo(() => {
     const filtered = orders.filter((order) =>

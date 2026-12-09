@@ -66,9 +66,9 @@ function foodSteps(input: NextStepsInput): OrderNextStepsContent {
 function paidSteps(input: NextStepsInput): OrderNextStepsContent {
   return {
     titleKey: 'client.placeOrder.successScreen.paidTitle',
-    titleDefault: 'Order confirmed and paid',
+    titleDefault: 'What happens next',
     tone: 'success',
-    steps: [storePrepares(), ...afterPaidFulfillment(fulfillmentPath(input))],
+    steps: [waitingAccept(), storePrepares(), ...afterPaidFulfillment(fulfillmentPath(input))],
   };
 }
 
@@ -189,6 +189,14 @@ function depositPrep(): OrderNextStep {
     'prep',
     `${STEPS}.depositPrep`,
     'Your deposit is confirmed. The store will prepare your order.'
+  );
+}
+
+function waitingAccept(): OrderNextStep {
+  return step(
+    'accept',
+    `${STEPS}.waitingAccept`,
+    'Waiting for the store to accept your order.'
   );
 }
 
