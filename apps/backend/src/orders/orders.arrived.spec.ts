@@ -205,6 +205,14 @@ describe('OrdersService.markClientArrived', () => {
     expect(mutation).toContain('_set: { client_arrived_at: $at }');
     expect(mutation).not.toMatch(/payment|current_status:\s*\$|total_amount/);
   });
+
+  it('types $statuses as [order_status!]! for current_status._in', async () => {
+    const { service, executeMutation } = createService(baseOrder());
+    await service.markClientArrived('o1');
+    const [mutation] = executeMutation.mock.calls[0] as unknown as [string];
+    expect(mutation).toContain('$statuses: [order_status!]!');
+    expect(mutation).not.toContain('$statuses: [String!]!');
+  });
 });
 
 describe('OrdersService.undoClientArrived', () => {
@@ -268,5 +276,15 @@ describe('OrdersService.undoClientArrived', () => {
       'ARRIVED_ORDER_NOT_ACTIVE'
     );
     expect(b.row!.client_arrived_at).toBe('2026-12-09T20:00:00.000Z');
+  });
+
+  it('types $statuses as [order_status!]! for current_status._in', async () => {
+    const { service, executeMutation } = createService(
+      baseOrder({ client_arrived_at: '2026-12-09T20:00:00.000Z' })
+    );
+    await service.undoClientArrived('o1');
+    const [mutation] = executeMutation.mock.calls[0] as unknown as [string];
+    expect(mutation).toContain('$statuses: [order_status!]!');
+    expect(mutation).not.toContain('$statuses: [String!]!');
   });
 });
