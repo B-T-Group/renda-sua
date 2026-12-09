@@ -241,15 +241,23 @@ export class DelegateOrdersController {
   @ApiBody({
     schema: {
       type: 'object',
-      properties: { table_label: { type: 'string', nullable: true, maxLength: 40 } },
+      properties: {
+        table_id: { type: 'string', format: 'uuid', nullable: true },
+        table_label: { type: 'string', nullable: true, maxLength: 40 },
+      },
     },
   })
   async assignTable(
     @Req() req: { delegation: DelegationAccessContext },
     @Param('id') id: string,
-    @Body() body: { table_label?: string | null }
+    @Body() body: { table_label?: string | null; table_id?: string | null }
   ) {
-    return this.service.assignTable(req.delegation, id, body?.table_label ?? null);
+    return this.service.assignTable(
+      req.delegation,
+      id,
+      body?.table_label ?? null,
+      body?.table_id ?? null
+    );
   }
 
   @Post('orders/complete_preparation')
