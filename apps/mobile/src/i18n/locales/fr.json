@@ -1376,6 +1376,28 @@
       "wait": "Vous pouvez annuler pour absence après {{hours}} heures au statut prêt.",
       "cancel": "Annuler — le client n’est pas venu",
       "cancelError": "Impossible d’annuler ce retrait"
+    },
+    "arrived": {
+      "cta": "Je suis là",
+      "hint": "Touchez quand vous arrivez. Le restaurant est prévenu.",
+      "checkedIn": "Votre arrivée est signalée",
+      "checkedInTable": "Votre arrivée est signalée · Table {{table}}",
+      "knows": "Le restaurant sait que vous êtes là",
+      "since": "Le restaurant sait que vous êtes là. Depuis {{time}}",
+      "undo": "Retirer",
+      "undoA11y": "Retirer\u00a0: dire au restaurant que vous n’êtes pas encore là",
+      "badge": "Arrivée",
+      "badgeAt": "Arrivée · {{time}}",
+      "bannerName": "{{name}} est là",
+      "bannerNoName": "Le client est là",
+      "bannerAt": "Arrivée à {{time}}",
+      "bannerAtTable": "{{arrived}} · Table {{table}}",
+      "errors": {
+        "notEatIn": "L’enregistrement de l’arrivée ne concerne que les commandes sur place.",
+        "noTable": "Le restaurant n’a pas de table pour cette commande, il n’y a donc rien à signaler.",
+        "closed": "Cette commande n’est plus ouverte, l’arrivée ne peut plus être signalée.",
+        "generic": "Impossible de joindre le restaurant. Vérifiez votre connexion et réessayez."
+      }
     }
   },
   "orderActions": {

@@ -55,6 +55,7 @@ import ClientOrderActions from '../orders/client/ClientOrderActions';
 import DeliveryOrderActions from '../orders/delivery/DeliveryOrderActions';
 import { OrderPhaseBanner } from '../orders/OrderPhaseBanner';
 import { OrderTableSection } from '../orders/OrderTableSection';
+import { OrderArrivalSection } from '../orders/OrderArrivalSection';
 import { OrderJourneyTimeline } from '../orders/OrderJourneyTimeline';
 import PersonaOrderDetails, {
   type OrderPersona,
@@ -129,7 +130,7 @@ const ManageOrderPageContent: React.FC = () => {
   const { status: connectStatus } = useStripeConnect();
   const isStripeRail = connectStatus?.paymentRail === 'stripe';
 
-  const { order, loading, error, fetchOrder, refetch } = useOrderById();
+  const { order, loading, error, fetchOrder, refetch, patchOrder } = useOrderById();
   const { ratings, refetch: refetchRatings } = useOrderRatings(orderId || '');
   const { eligibility, refetch: refetchEligibility } =
     useOrderRatingEligibility(
@@ -482,6 +483,12 @@ const ManageOrderPageContent: React.FC = () => {
         order={order}
         persona={persona}
         onUpdated={() => void refetch()}
+      />
+      <OrderArrivalSection
+        order={order}
+        persona={persona}
+        onPatch={patchOrder}
+        onStale={() => void refetch()}
       />
       {persona === 'business' && (
         <BusinessOrderAlerts

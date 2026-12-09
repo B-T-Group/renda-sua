@@ -51,6 +51,8 @@ export interface OrderData {
   /** Table the kitchen gave an eat-in order (free text). */
   table_label?: string | null;
   table_id?: string | null;
+  /** Eat-in: when the customer tapped "I'm here" (null until then, or after Undo). */
+  client_arrived_at?: string | null;
   pay_after_merchant_confirm?: boolean | null;
   estimated_delivery_time?: string;
   actual_delivery_time?: string;
@@ -307,6 +309,8 @@ interface UseOrderByIdResult {
   error: string | null;
   fetchOrder: (orderId: string) => Promise<void>;
   refetch: () => Promise<void>;
+  /** Optimistic local change (e.g. "I'm here"). */
+  patchOrder: (patch: Partial<OrderData>) => void;
 }
 
 export const useOrderById = (): UseOrderByIdResult => {
@@ -352,11 +356,16 @@ export const useOrderById = (): UseOrderByIdResult => {
     }
   }, [fetchOrder, lastOrderId]);
 
+  const patchOrder = useCallback((patch: Partial<OrderData>) => {
+    setOrder((prev) => (prev ? { ...prev, ...patch } : prev));
+  }, []);
+
   return {
     order,
     loading,
     error,
     fetchOrder,
     refetch,
+    patchOrder,
   };
 };

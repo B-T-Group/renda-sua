@@ -77,6 +77,12 @@ export function useOrderDetail(
     }
   }, []);
 
+  /** Optimistic local change (e.g. "I'm here"), also pushed to the shared orders cache. */
+  const patchOrder = useCallback((patch: Partial<Order>) => {
+    setOrder((prev) => (prev ? { ...prev, ...patch } : prev));
+    if (orderId) upsertClientOrderInCache({ id: orderId, ...patch } as Order);
+  }, [orderId]);
+
   useEffect(() => {
     hadSuccessfulLoad.current = false;
     void fetchOrder();
@@ -90,5 +96,6 @@ export function useOrderDetail(
     refetch: fetchOrder,
     refreshQuietly,
     applyOrderFromActionResponse,
+    patchOrder,
   };
 }

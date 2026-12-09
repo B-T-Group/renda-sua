@@ -84,6 +84,8 @@ import { OrderClientSummaryCard } from './OrderClientSummaryCard';
 import { EatInUnavailableNotice } from '../../../components/orders/EatInUnavailableNotice';
 import { ClientTableCard, EatInChip } from '../../../components/orders/OrderTableCard';
 import { clientTableLabel, clientTableState, isEatInOrder } from '../../../utils/orderTable';
+import { canSignalArrival, hasArrived } from '../../../utils/orderArrived';
+import { ClientArrivalControl } from '../../../components/orders/ClientArrivalControl';
 import { readyAtCopy } from '../../../utils/readyAt';
 import { ClientOrderJourneyCard } from '../../../components/client/ClientOrderJourneyCard';
 import {
@@ -265,7 +267,7 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   const { auth, persona } = useStore();
   const trackEntryTap = useAssistantEntryTap();
   const viewer = assistantViewer(auth.isAuthenticated, persona.activePersona);
-  const { order, loading, error, refetch, refreshQuietly } = useOrderDetail(orderId, {
+  const { order, loading, error, refetch, refreshQuietly, patchOrder } = useOrderDetail(orderId, {
     withAgentEarnings: false,
   });
   // The buyer sees the store accept, the courier assign and so on without leaving the screen.
@@ -546,7 +548,8 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
     defaultValue: journey.titleDefault,
   });
   const showStickyPin = showPin && stickyPrimaryId !== 'send_pin';
-  const showStickyBar = showStickyPrimary || showCancel || showMap || showStickyPin;
+  const showArrival = canSignalArrival(order) || hasArrived(order);
+  const showStickyBar = showStickyPrimary || showCancel || showMap || showStickyPin || showArrival;
   const scrollPad = {
     paddingHorizontal: spacing.sm,
     paddingTop: spacing.sm,
@@ -1131,6 +1134,14 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
             gap: spacing.sm,
           }}
         >
+          {showArrival ? (
+            <ClientArrivalControl
+              order={order}
+              secondary={showStickyPrimary}
+              onPatch={patchOrder}
+              onStale={() => void refreshQuietly()}
+            />
+          ) : null}
           {stickyPrimaryId === 'send_pin' ? (
             <SendDeliveryPinButton
               orderId={orderId}

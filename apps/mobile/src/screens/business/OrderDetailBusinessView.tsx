@@ -14,6 +14,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { BottomOverlaySnackbar } from '../../components/feedback/BottomOverlaySnackbar';
 import { BusinessOrderHeroCard } from '../../components/business/BusinessOrderHeroCard';
+import { OrderArrivedBanner } from '../../components/business/OrderArrivedBadge';
 import { BusinessOrderTimingCard } from '../../components/business/BusinessOrderTimingCard';
 import { BusinessOrderItemsCard } from '../../components/business/BusinessOrderItemsCard';
 import { BusinessOrderRowActions } from '../../components/business/BusinessOrderRowActions';
@@ -187,6 +188,7 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
           />
         }
       >
+        <OrderArrivedBanner order={order} />
         <BusinessOrderHeroCard order={order} locale={locale} onRefetch={() => void refetch()} />
         <BusinessOrderTimingCard order={order} locale={locale} />
 

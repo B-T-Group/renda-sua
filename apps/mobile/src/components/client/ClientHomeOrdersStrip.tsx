@@ -6,6 +6,8 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { PagedCarousel } from '../common/PagedCarousel';
 import { ClientHomeOrderCard } from './ClientHomeOrderCard';
+import { ClientArrivalControl } from '../orders/ClientArrivalControl';
+import { canSignalArrival, hasArrived } from '../../utils/orderArrived';
 import type { Order } from '../../types/agent';
 import {
   buildClientHomeOrderCardModel,
@@ -62,6 +64,16 @@ export function ClientHomeOrdersStrip({
             : onOpenOrder(item.order)
         }
         ctaLoading={ctaBusyOrderId === item.order.id}
+        arrival={
+          canSignalArrival(item.order) || hasArrived(item.order) ? (
+            <ClientArrivalControl
+              order={item.order}
+              variant="card"
+              secondary={item.model.primaryActionId !== 'none'}
+            />
+          ) : undefined
+        }
+        arrivalReplacesCta={item.model.primaryActionId === 'none'}
       />
     ),
     [ctaBusyOrderId, onOpenOrder, onPressCta]
