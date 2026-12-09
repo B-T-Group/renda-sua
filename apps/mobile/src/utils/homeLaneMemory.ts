@@ -103,13 +103,9 @@ export function resolveHomeLane(
   explicitSegment: HomeLaneSegment | string | undefined,
   remembered: HomeLane | null
 ): HomeLane {
-  if (
-    explicitSegment === 'all' ||
-    explicitSegment === 'food' ||
-    explicitSegment === 'rentals' ||
-    explicitSegment === 'exports'
-  ) {
-    return laneFromSegment(explicitSegment);
+  if (explicitSegment !== undefined) {
+    // Any route param is explicit; unknown values map to Shop like laneFromSegment.
+    return laneFromSegment(explicitSegment as HomeLaneSegment);
   }
   return remembered && isHomeLane(remembered) ? remembered : 'shop';
 }

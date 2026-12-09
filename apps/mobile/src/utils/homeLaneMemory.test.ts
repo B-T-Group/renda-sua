@@ -73,7 +73,11 @@ describe('homeLaneMemory', () => {
 
     it('falls back to Shop when nothing valid is remembered', () => {
       expect(resolveHomeLane(undefined, null)).toBe('shop');
-      expect(resolveHomeLane('bogus', null)).toBe('shop');
+    });
+
+    it('treats any route param as explicit, mapping unknown values to Shop', () => {
+      expect(resolveHomeLane('bogus', 'rentals')).toBe('shop');
+      expect(resolveHomeLane('shop', 'rentals')).toBe('shop');
     });
   });
 });
