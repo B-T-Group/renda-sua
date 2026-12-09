@@ -66,6 +66,8 @@ export interface NotificationData {
   cancellationFeePercent?: number | null;
   /** Eat-in cooked food: table the kitchen gave at confirm (client push only). */
   tableLabel?: string | null;
+  /** orders.eat_in: cooked-food pickup the client eats at the restaurant. */
+  eatIn?: boolean | null;
 }
 
 export interface RentalPeriodEndedEmailPayload {
