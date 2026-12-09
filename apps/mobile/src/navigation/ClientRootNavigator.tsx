@@ -124,9 +124,6 @@ function clientTabScreens(input: {
         key="ClientBrowse"
         name="ClientBrowse"
         component={ClientBrowseHomeScreen}
-        listeners={({ navigation }) => ({
-          tabPress: () => navigation.setParams({ segment: 'all' }),
-        })}
         options={{
           tabBarLabel: home,
           tabBarAccessibilityLabel: home,
