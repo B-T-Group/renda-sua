@@ -616,6 +616,27 @@ export class HasuraSystemService {
    * Save the business focus and mark it confirmed: any explicit pick answers
    * "What does your business do?" so the app stops asking.
    */
+  async updateBusinessName(
+    businessId: string,
+    name: string
+  ): Promise<{ id: string; name: string } | null> {
+    const mutation = `
+      mutation UpdateBusinessName($id: uuid!, $name: String!) {
+        update_businesses_by_pk(
+          pk_columns: { id: $id }
+          _set: { name: $name }
+        ) {
+          id
+          name
+        }
+      }
+    `;
+    const result = await this.executeMutation<{
+      update_businesses_by_pk: { id: string; name: string } | null;
+    }>(mutation, { id: businessId, name });
+    return result.update_businesses_by_pk;
+  }
+
   async updateBusinessMainInterest(
     businessId: string,
     mainInterest: BusinessMainInterest
