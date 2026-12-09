@@ -883,7 +883,8 @@
         "picked_up": "Récupérée par le livreur",
         "in_transit": "En route",
         "delivered": "Livrée",
-        "complete": "Terminée"
+        "complete": "Terminée",
+        "ready_for_pickup_eat_in": "Prête à servir"
       }
     },
     "business": {

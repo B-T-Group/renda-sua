@@ -7,6 +7,7 @@ import {
 } from '../../utils/orderPhase';
 import { toFiniteNumber } from '../../utils/formatKm';
 import { isStorePickupOrder } from '../../utils/businessOrderListDisplay';
+import { isEatInOrder } from '../../utils/orderTable';
 import type { ContactInfo } from '../../components/orders/shared/ContactCard';
 import type { TimelineEntry } from '../../components/orders/shared/Timeline';
 import type {
@@ -283,6 +284,13 @@ export function friendlyStatus(
   ctx: OrderViewModelContext
 ): string {
   const status = order.current_status;
+  if (
+    (role === 'client' || role === 'business') &&
+    status === 'ready_for_pickup' &&
+    isEatInOrder(order as Parameters<typeof isEatInOrder>[0])
+  ) {
+    return ctx.t('orders.client.status.ready_for_pickup_eat_in', 'Ready to serve');
+  }
   if (
     role === 'client' &&
     status === 'ready_for_pickup' &&

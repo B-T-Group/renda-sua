@@ -930,7 +930,8 @@
         "picked_up": "Picked up by agent",
         "in_transit": "On the way",
         "delivered": "Delivered",
-        "complete": "Complete"
+        "complete": "Complete",
+        "ready_for_pickup_eat_in": "Ready to serve"
       }
     },
     "business": {

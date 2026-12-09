@@ -360,3 +360,18 @@ describe('eat-in next steps', () => {
     );
   });
 });
+
+describe('friendlyStatus eat-in', () => {
+  const ctx = { t: (_k: string, d?: unknown) => String(d ?? _k) } as never;
+  it('says Ready to serve for a ready eat-in order', async () => {
+    const { friendlyStatus } = await import('../orders/model/helpers');
+    const o = {
+      current_status: 'ready_for_pickup',
+      fulfillment_method: 'pickup',
+      is_cooked_food_pickup: true,
+      eat_in: true,
+    } as never;
+    expect(friendlyStatus(o, 'client', ctx)).toBe('Ready to serve');
+    expect(friendlyStatus(o, 'business', ctx)).toBe('Ready to serve');
+  });
+});
