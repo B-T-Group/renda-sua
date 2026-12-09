@@ -20,13 +20,14 @@ export function excludeActorFromOrderStatusRecipients(
     (r) =>
       !r.userId ||
       r.userId !== id ||
-      // The client still gets client milestones (ready) when they are also the
-      // business account that marked the order ready (same-account testing).
+      // The client still gets client milestones (confirmed, ready) when they
+      // are also the business account that changed the status (same-account
+      // testing).
       (options?.keepClient === true && r.type === 'client')
   );
 }
 
 /** Statuses where the client must be told even if the client's own user acted. */
 export function keepClientWhenActor(status: string): { keepClient: boolean } {
-  return { keepClient: status === 'ready_for_pickup' };
+  return { keepClient: status === 'ready_for_pickup' || status === 'confirmed' };
 }

@@ -66,10 +66,10 @@ describe('client ready push', () => {
     expect(client[2]).toBe('Your order 11403387 is ready to collect.');
   });
 
-  it('keeps the old actor rule for other statuses (confirmed)', async () => {
+  it('keeps the old actor rule for other statuses (preparing)', async () => {
     const service = makeService();
     await service.sendPushForOrderStatus(
-      { ...base, orderStatus: 'confirmed' },
+      { ...base, orderStatus: 'preparing' },
       'same-user'
     );
     expect(service.sendPushNotificationByUserId).not.toHaveBeenCalled();

@@ -5752,9 +5752,9 @@ export class NotificationsService {
         data,
         options?.actorUserId
       );
-      if (data.clientUserId !== options?.actorUserId) {
-        await this.writeConfirmTableInApp(data);
-      }
+      // Confirmed is a client milestone kept for a same-account client (see
+      // keepClientWhenActor), so the in-app table notice follows the same rule.
+      await this.writeConfirmTableInApp(data);
 
       for (const recipient of recipients) {
         if (recipient.userId && waOkByUser.has(recipient.userId)) {
