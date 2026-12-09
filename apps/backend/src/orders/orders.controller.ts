@@ -465,7 +465,7 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Confirm an order (business only)',
     description:
-      'Optionally accepts food_stock_updates so a kitchen can say how many portions of a dish are left after this order, or flag it as the last one, which takes the dish off the menu for the rest of the day.',
+      'Optionally accepts food_stock_updates so a kitchen can say how many portions of a dish are left after this order, or flag it as the last one, which takes the dish off the menu for the rest of the day. Eat-in orders may send table_id (one of the location tables, wins) or table_label (free text).',
   })
   async confirmOrder(@Body() request: ConfirmOrderRequest) {
     return this.ordersService.confirmOrder(request);
