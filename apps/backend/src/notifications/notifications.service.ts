@@ -1236,6 +1236,10 @@ export class NotificationsService {
               orderNumber: params.orderNumber,
               event: ORDER_CLIENT_ARRIVED_EVENT,
               persona: recipient.path.startsWith('/delegate') ? 'delegate' : 'business',
+              // The app needs the location to switch a delegate into the right delegation.
+              ...(recipient.path.startsWith('/delegate') && params.businessLocationId
+                ? { locationId: params.businessLocationId }
+                : {}),
               ...(params.table?.trim() ? { table: params.table.trim() } : {}),
             },
             { priority: 'high', sound: 'default', channelId: 'order_updates' }

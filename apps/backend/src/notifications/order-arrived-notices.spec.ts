@@ -76,6 +76,14 @@ describe('sendClientArrivedNotices', () => {
     expect(service.hasuraSystemService.executeMutation).toHaveBeenCalledTimes(2);
   });
 
+  it('gives only delegates the location so the app can switch into the right delegation', async () => {
+    const service = makeService(true, ['biz-user', 'del-1']);
+    await service.sendClientArrivedNotices({ ...params, businessLocationId: 'loc-1' });
+    const data = service.sendPushNotificationByUserId.mock.calls.map((c: any[]) => c[3]);
+    expect(data[0]).not.toHaveProperty('locationId');
+    expect(data[1]).toEqual(expect.objectContaining({ locationId: 'loc-1' }));
+  });
+
   it('still writes the in-app entry when push is off', async () => {
     const service = makeService(false);
     await service.sendClientArrivedNotices(params);
