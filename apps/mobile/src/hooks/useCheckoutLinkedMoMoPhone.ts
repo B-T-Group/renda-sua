@@ -45,24 +45,30 @@ export function useCheckoutLinkedMoMoPhone(enabled: boolean) {
     [api, fetchPhones]
   );
 
-  const linkProfilePhone = useCallback(async () => {
+  /** `silent`: the automatic attempt at checkout stays quiet on failure; the manual buttons remain. */
+  const linkProfilePhone = useCallback(async (options?: { silent?: boolean }) => {
+    const silent = options?.silent === true;
     setLinkingBusy(true);
     setActionError(null);
     try {
       const res = await api.linkProfile();
       const phone = res.data?.phone;
       if (!phone) {
-        setActionError(
-          t(
-            'mobilePaymentPhone.profileNotMobileMoney',
-            'Your profile phone is not a Mobile Money number'
-          )
-        );
+        if (!silent) {
+          setActionError(
+            t(
+              'mobilePaymentPhone.profileNotMobileMoney',
+              'Your profile phone is not a Mobile Money number'
+            )
+          );
+        }
         return;
       }
       await selectPhone(phone);
     } catch (e: unknown) {
-      setActionError(e instanceof Error ? e.message : t('common.error', 'Something went wrong'));
+      if (!silent) {
+        setActionError(e instanceof Error ? e.message : t('common.error', 'Something went wrong'));
+      }
     } finally {
       setLinkingBusy(false);
     }
