@@ -1,4 +1,5 @@
 import type { Order } from '../types/agent';
+import { TERMINAL_ORDER_STATUSES } from '../utils/orderListGrouping';
 
 /**
  * One shared, in-memory copy of the buyer's orders so Home, the success screen,
@@ -143,3 +144,12 @@ export function clearClientOrdersCache(): void {
   inflight.clear();
   emit();
 }
+
+/**
+ * GET /orders filters for the buyer's active orders only (Home active strip).
+ * Same status set as the agent Active tab (TERMINAL_ORDER_STATUSES are valid
+ * `order_status` enum values only, so the `_nin` query cannot fail).
+ */
+export const ACTIVE_CLIENT_ORDERS_FILTER = JSON.stringify({
+  current_status: { _nin: TERMINAL_ORDER_STATUSES },
+});

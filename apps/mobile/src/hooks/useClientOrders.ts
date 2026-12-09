@@ -48,6 +48,11 @@ export type UseClientOrdersOptions = {
   limit?: number;
   /** Refetch on mount even when a fresh copy is cached (e.g. right after checkout). */
   revalidateOnMount?: boolean;
+  /**
+   * Fixed GET /orders filters (JSON bool_exp) for this screen, e.g.
+   * ACTIVE_CLIENT_ORDERS_FILTER. Cached separately from the unfiltered list.
+   */
+  queryFilters?: string;
 };
 
 /**
@@ -58,10 +63,10 @@ export function useClientOrders(
   enabled = true,
   options: UseClientOrdersOptions = {}
 ) {
-  const { limit, revalidateOnMount = false } = options;
+  const { limit, revalidateOnMount = false, queryFilters } = options;
   const { auth } = useStore();
   const scope = String(auth.user?.id ?? 'anon');
-  const [filters, setFilters] = useState<string | undefined>(undefined);
+  const [filters, setFilters] = useState<string | undefined>(queryFilters);
   const key = useMemo(
     () => clientOrdersKey(scope, { filters, limit }),
     [scope, filters, limit]

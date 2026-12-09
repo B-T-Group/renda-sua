@@ -8,7 +8,12 @@ import {
   loadClientOrders,
   readClientOrders,
   upsertClientOrderInCache,
+  ACTIVE_CLIENT_ORDERS_FILTER,
 } from './clientOrdersCache';
+import {
+  partitionOrdersByActivity,
+  RESOLVED_REFUND_ORDER_STATUSES,
+} from '../utils/orderListGrouping';
 
 const order = (id: string, status = 'pending') =>
   ({ id, current_status: status } as Order);
@@ -84,5 +89,49 @@ describe('clientOrdersCache', () => {
     ).toBeUndefined();
     clearClientOrdersCache();
     expect(readClientOrders(key)).toBeUndefined();
+  });
+});
+
+describe('ACTIVE_CLIENT_ORDERS_FILTER', () => {
+  it('excludes exactly the statuses the Home strip treats as not active', () => {
+    const filter = JSON.parse(ACTIVE_CLIENT_ORDERS_FILTER) as {
+      current_status: { _nin: string[] };
+    };
+    const excluded = new Set(filter.current_status._nin);
+    const every = [
+      'pending_payment',
+      'pending',
+      'confirmed',
+      'preparing',
+      'ready_for_pickup',
+      'assigned_to_agent',
+      'picked_up',
+      'in_transit',
+      'out_for_delivery',
+      'awaiting_client_confirmation',
+      'pending_auto_complete',
+      'awaiting_shipment',
+      'shipped',
+      'in_delivery',
+      'disputed',
+      'refund_requested',
+      'delivered',
+      'complete',
+      'cancelled',
+      'failed',
+      'refunded',
+      ...RESOLVED_REFUND_ORDER_STATUSES,
+    ];
+    const serverActive = every.filter((s) => !excluded.has(s));
+    const clientActive = partitionOrdersByActivity(
+      every.map((s) => ({ current_status: s }))
+    ).active.map((o) => o.current_status);
+    expect(serverActive.sort()).toEqual([...clientActive].sort());
+  });
+
+  it('is cached separately from the newest-5 list', () => {
+    expect(
+      clientOrdersKey('u1', { filters: ACTIVE_CLIENT_ORDERS_FILTER })
+    ).not.toBe(key);
   });
 });

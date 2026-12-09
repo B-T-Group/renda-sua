@@ -1,5 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
-import { RECENT_CLIENT_ORDERS_LIMIT } from '../../services/clientOrdersCache';
+import {
+  ACTIVE_CLIENT_ORDERS_FILTER,
+  RECENT_CLIENT_ORDERS_LIMIT,
+} from '../../services/clientOrdersCache';
 import { Pressable, View } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Badge } from 'react-native-paper';
@@ -65,9 +68,19 @@ function ClientBrowseHomeScreenBase() {
   const { auth, persona } = useStore();
   const [snack, setSnack] = useState<string | null>(null);
   const clientBrowseOrders = auth.isAuthenticated && persona.activePersona === 'client';
-  const { orders, refresh: refreshOrders } = useClientOrders(clientBrowseOrders, {
+  // Newest few orders: enough for Buy again and shared with the other client screens.
+  const { orders, refresh: refreshRecentOrders } = useClientOrders(clientBrowseOrders, {
     limit: RECENT_CLIENT_ORDERS_LIMIT,
   });
+  // Active orders only, no limit: an active order older than the newest few must
+  // still show on the Home strip, and GET /orders filters by status server-side.
+  const { orders: activeOrders, refresh: refreshActiveOrders } = useClientOrders(
+    clientBrowseOrders,
+    { queryFilters: ACTIVE_CLIENT_ORDERS_FILTER }
+  );
+  const refreshOrders = useCallback(async () => {
+    await Promise.all([refreshRecentOrders(), refreshActiveOrders()]);
+  }, [refreshRecentOrders, refreshActiveOrders]);
   const { count: nearbyAgentsCount } = useNearbyAgentsCount(clientBrowseOrders);
   const { unreadCount } = useUnreadNotificationsCount();
 
@@ -110,10 +123,10 @@ function ClientBrowseHomeScreenBase() {
   }, [tabNav]);
   const { selected: homeOrders, totalActive: homeOrdersTotalActive } = useMemo(
     () =>
-      selectClientHomeOrders(clientBrowseOrders ? orders : [], {
+      selectClientHomeOrders(clientBrowseOrders ? activeOrders : [], {
         lane,
       }),
-    [clientBrowseOrders, lane, orders]
+    [clientBrowseOrders, lane, activeOrders]
   );
 
   const onOpenHomeOrder = useCallback(
