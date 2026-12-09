@@ -2096,7 +2096,7 @@ export class OrdersService {
     const res = await this.hasuraSystemService.executeMutation<{
       update_orders: { affected_rows: number };
     }>(
-      `mutation MarkClientArrived($id: uuid!, $at: timestamptz!, $statuses: [String!]!) {
+      `mutation MarkClientArrived($id: uuid!, $at: timestamptz!, $statuses: [order_status!]!) {
         update_orders(
           where: {
             id: { _eq: $id }
@@ -2161,7 +2161,7 @@ export class OrdersService {
     const res = await this.hasuraSystemService.executeMutation<{
       update_orders: { affected_rows: number };
     }>(
-      `mutation UndoClientArrived($id: uuid!, $statuses: [String!]!) {
+      `mutation UndoClientArrived($id: uuid!, $statuses: [order_status!]!) {
         update_orders(
           where: {
             id: { _eq: $id }
