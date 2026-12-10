@@ -161,3 +161,210 @@ describe('LocationTablesService.reorder / archive / update', () => {
     expect(executeQuery).not.toHaveBeenCalled();
   });
 });
+
+function fill(count: number, nameAt: (i: number) => string): Active[] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: `t${i}`,
+    name: nameAt(i),
+    sort_order: i,
+  }));
+}
+
+describe('LocationTablesService capacity', () => {
+  it('allows the 200th table and refuses the 201st', async () => {
+    const almost = fill(MAX_TABLES_PER_LOCATION - 1, (i) => `Old ${i}`);
+    const ok = setup(almost);
+    const created = await ok.service.create(actor as any, { name: 'Last' });
+    expect(created.table).toMatchObject({
+      name: 'Last',
+      sort_order: MAX_TABLES_PER_LOCATION - 1,
+    });
+    expect(ok.executeMutation).toHaveBeenCalledTimes(1);
+
+    const full = setup([
+      ...almost,
+      { id: 'last', name: 'Last', sort_order: MAX_TABLES_PER_LOCATION - 1 },
+    ]);
+    const err = await full.service.create(actor as any, { name: 'One more' }).catch((e: any) => e);
+    expect(status(err)).toEqual({ code: 'TABLE_LIMIT_REACHED', http: 400 });
+    expect(full.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('does not count skipped names toward the cap', async () => {
+    const active = fill(MAX_TABLES_PER_LOCATION - 1, (i) => (i === 0 ? 'T1' : `Old ${i}`));
+    const { service, executeMutation } = setup(active);
+    const res = await service.bulkCreate(actor as any, { prefix: 'T', from: 1, to: 2 });
+    expect(res.skipped).toEqual(['T1']);
+    expect(res.tables.map((t: { name: string }) => t.name)).toEqual(['T2']);
+    expect(executeMutation).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses when the new names alone would pass the cap', async () => {
+    const { service, executeMutation } = setup(
+      fill(MAX_TABLES_PER_LOCATION - 1, (i) => `Old ${i}`)
+    );
+    const err = await service
+      .bulkCreate(actor as any, { prefix: 'T', from: 1, to: 2 })
+      .catch((e: any) => e);
+    expect(status(err)).toEqual({ code: 'TABLE_LIMIT_REACHED', http: 400 });
+    expect(executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('re-running a range on a full location skips every name and does not fail', async () => {
+    const { service, executeMutation } = setup(
+      fill(MAX_TABLES_PER_LOCATION, (i) => `T${i + 1}`)
+    );
+    const res = await service.bulkCreate(actor as any, { prefix: 'T', from: 1, to: 1 });
+    expect(res).toEqual({ tables: [], skipped: ['T1'] });
+    expect(executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('does not turn a database outage into a name conflict', async () => {
+    const { service, executeMutation } = setup();
+    executeMutation.mockRejectedValueOnce(new Error('timeout'));
+    await expect(service.create(actor as any, { name: 'T9' })).rejects.toThrow('timeout');
+  });
+
+  it('maps a unique-constraint error that is not the Hasura phrase', async () => {
+    const { service, executeMutation } = setup();
+    executeMutation.mockRejectedValueOnce(
+      new Error('unique constraint business_location_tables_active_name_key')
+    );
+    const err = await service.create(actor as any, { name: 'T9' }).catch((e: any) => e);
+    expect(status(err)).toEqual({ code: 'TABLE_NAME_TAKEN', http: 409 });
+  });
+});
+
+const TABLE_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+
+function tableRow(over: Record<string, unknown> = {}) {
+  return {
+    id: TABLE_ID,
+    business_location_id: 'L1',
+    name: 'T1',
+    zone: 'Inside',
+    seats: 4,
+    sort_order: 0,
+    archived_at: null,
+    created_at: 'c',
+    updated_at: 'u',
+    ...over,
+  };
+}
+
+function setupTable(table: Record<string, unknown> | null, active: Active[] = []) {
+  const executeQuery = jest.fn(async (q: string) => {
+    if (q.includes('ActiveTableNames')) return { business_location_tables: active };
+    if (q.includes('LocationTableById')) return { business_location_tables_by_pk: table };
+    return { business_location_tables: [], orders: [] };
+  });
+  const executeMutation = jest.fn(async (_q: string, vars: any) => ({
+    update_business_location_tables_by_pk: table ? { ...table, ...vars.set } : null,
+  }));
+  const service = new LocationTablesService({ executeQuery, executeMutation } as any);
+  return { service, executeQuery, executeMutation };
+}
+
+describe('LocationTablesService.update / archive', () => {
+  it('rejects a rename onto another table, in any case, and does not write', async () => {
+    const { service, executeMutation } = setupTable(tableRow(), [
+      { id: TABLE_ID, name: 'T1', sort_order: 0 },
+      { id: 'other', name: 'Patio', sort_order: 1 },
+    ]);
+    const err = await service
+      .update(actor as any, TABLE_ID, { name: '  patio ' })
+      .catch((e: any) => e);
+    expect(status(err)).toEqual({ code: 'TABLE_NAME_TAKEN', http: 409 });
+    expect(executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('lets a table change only its own letter case', async () => {
+    const { service, executeMutation } = setupTable(tableRow(), [
+      { id: TABLE_ID, name: 'T1', sort_order: 0 },
+    ]);
+    const res = await service.update(actor as any, TABLE_ID, { name: 't1' });
+    expect(res.table.name).toBe('t1');
+    expect(executeMutation.mock.calls[0][1].set).toEqual({ name: 't1' });
+  });
+
+  it('returns the row and writes nothing when the patch is empty', async () => {
+    const { service, executeMutation } = setupTable(tableRow());
+    const res = await service.update(actor as any, TABLE_ID, {});
+    expect(res.table).toMatchObject({ id: TABLE_ID, name: 'T1' });
+    expect(executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('clears zone and seats without touching the name', async () => {
+    const { service, executeMutation } = setupTable(tableRow());
+    await service.update(actor as any, TABLE_ID, { zone: '  ', seats: null });
+    expect(executeMutation.mock.calls[0][1].set).toEqual({ zone: null, seats: null });
+  });
+
+  it('404s an already archived table and does not write', async () => {
+    const { service, executeMutation } = setupTable(
+      tableRow({ archived_at: '2026-12-01T00:00:00.000Z' })
+    );
+    const err = await service.archive(actor as any, TABLE_ID).catch((e: any) => e);
+    expect(status(err)).toEqual({ code: 'TABLE_NOT_FOUND', http: 404 });
+    expect(executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('archives by setting only archived_at', async () => {
+    const { service, executeMutation } = setupTable(tableRow());
+    const res = await service.archive(actor as any, TABLE_ID);
+    const set = executeMutation.mock.calls[0][1].set;
+    expect(Object.keys(set)).toEqual(['archived_at']);
+    expect(Number.isNaN(Date.parse(set.archived_at))).toBe(false);
+    expect(res.table.name).toBe('T1');
+  });
+
+  it('maps a duplicate-key race on update to 409', async () => {
+    const { service, executeMutation } = setupTable(tableRow(), [
+      { id: 'other', name: 'Patio', sort_order: 1 },
+    ]);
+    executeMutation.mockRejectedValueOnce(new Error('duplicate key'));
+    const err = await service
+      .update(actor as any, TABLE_ID, { name: 'Window' })
+      .catch((e: any) => e);
+    expect(status(err)).toEqual({ code: 'TABLE_NAME_TAKEN', http: 409 });
+  });
+
+  it('404s when the update matches no row', async () => {
+    const { service, executeMutation } = setupTable(tableRow());
+    executeMutation.mockResolvedValueOnce({ update_business_location_tables_by_pk: null });
+    const err = await service
+      .update(actor as any, TABLE_ID, { name: 'Window' })
+      .catch((e: any) => e);
+    expect(status(err)).toEqual({ code: 'TABLE_NOT_FOUND', http: 404 });
+  });
+});
+
+describe('LocationTablesService.list payload edges', () => {
+  it('drops orders whose table is not in the active list', async () => {
+    const { service, executeQuery } = setup();
+    executeQuery.mockResolvedValueOnce({
+      business_location_tables: [
+        tableRow({ id: 't1', name: 'T1' }),
+        tableRow({ id: 't2', name: 'T2', sort_order: 1 }),
+      ],
+      orders: [
+        { id: 'o1', order_number: 'ORD-1', current_status: 'confirmed', table_id: 't2' },
+        { id: 'gone', order_number: 'ORD-X', current_status: 'ready_for_pickup', table_id: 'missing' },
+      ],
+    });
+    const res = await service.list('L1');
+    expect(res.tables[0].active_orders).toEqual([]);
+    expect(res.tables[1].active_orders).toEqual([
+      { id: 'o1', order_number: 'ORD-1', current_status: 'confirmed' },
+    ]);
+    const query = String(executeQuery.mock.calls[0][0]);
+    expect(query).toContain('$statuses: [order_status!]!');
+    expect(query).not.toContain('[String!]!');
+  });
+
+  it('treats a null tables or orders payload as empty', async () => {
+    const { service, executeQuery } = setup();
+    executeQuery.mockResolvedValueOnce({ business_location_tables: null, orders: null });
+    await expect(service.list('L1')).resolves.toEqual({ tables: [] });
+  });
+});
