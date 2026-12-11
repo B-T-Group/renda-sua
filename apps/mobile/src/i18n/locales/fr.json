@@ -2076,6 +2076,11 @@
     }
   },
   "business": {
+    "titleLimit": {
+      "counter": "{{count}}/{{max}}",
+      "tooLong": "Titre trop long : {{count}}/{{max}}. Raccourcissez-le à {{max}} caractères ou moins.",
+      "legacyLong": "Ce titre compte {{count}} caractères. Les titres sont désormais limités à {{max}}, raccourcissez-le lors de votre prochaine modification."
+    },
     "addItem": {
       "title": "Ajouter un article",
       "untitled": "Produit sans nom",
