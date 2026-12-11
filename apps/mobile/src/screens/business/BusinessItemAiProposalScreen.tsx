@@ -27,6 +27,8 @@ import {
   resolvePriceChoice,
 } from '../../utils/aiProposalPrice';
 import { formatSearchMoney } from '../../utils/rentals/rentalRequestDisplay';
+import { ProductTitleInput } from '@/components/common/ProductTitleInput';
+import { isProductTitleBlocked } from '@/utils/productTitle';
 
 type Route = RouteProp<BusinessRootStackParamList, 'BusinessItemAiProposal'>;
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
@@ -358,7 +360,7 @@ export default function BusinessItemAiProposalScreen() {
                 disabled={busy}
               />
             </View>
-            <TextInput
+            <ProductTitleInput
               mode="outlined"
               label={t('business.items.aiProposal.suggestedTitle', 'Suggested title')}
               value={title}
@@ -447,7 +449,11 @@ export default function BusinessItemAiProposalScreen() {
 
       <Button
         mode="contained"
-        disabled={busy || priceChoice.kind === 'invalid'}
+        disabled={
+          busy ||
+          priceChoice.kind === 'invalid' ||
+          (applyTitle && isProductTitleBlocked(title))
+        }
         loading={busy}
         style={{ marginTop: spacing.lg }}
         onPress={() => void onAccept(changeCount === 0)}

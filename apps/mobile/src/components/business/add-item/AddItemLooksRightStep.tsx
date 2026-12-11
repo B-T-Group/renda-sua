@@ -34,6 +34,8 @@ import {
   type FormOption,
 } from '../item-form/ItemFormOptionDialog';
 import type { AiReviewFormValues } from './addItemFormValues';
+import { ProductTitleInput } from '@/components/common/ProductTitleInput';
+import { isProductTitleBlocked } from '@/utils/productTitle';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -450,7 +452,7 @@ export function AddItemLooksRightStep({
           </View>
 
           <View style={{ padding: spacing.md, paddingBottom: spacing.sm }}>
-            <TextInput
+            <ProductTitleInput
               testID="looks-right-name"
               mode="outlined"
               dense
@@ -932,7 +934,7 @@ export function AddItemLooksRightStep({
           mode="contained"
           icon="check"
           loading={busy}
-          disabled={busy}
+          disabled={busy || isProductTitleBlocked(values.name)}
           onPress={onPublish}
           style={swiftRadius.button}
           contentStyle={styles.btn}
@@ -941,7 +943,7 @@ export function AddItemLooksRightStep({
         </Button>
         <Button
           mode="text"
-          disabled={busy}
+          disabled={busy || isProductTitleBlocked(values.name)}
           onPress={onSaveForLater}
           style={{ marginTop: 2 }}
         >
