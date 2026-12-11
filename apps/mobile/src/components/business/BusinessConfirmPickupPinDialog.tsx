@@ -19,7 +19,7 @@ type Props = {
   noSharedPin?: boolean;
 };
 
-/** Business enters or confirms the client pickup PIN shared in chat. */
+/** Business enters or confirms the client pickup code shared in chat. */
 export function BusinessConfirmPickupPinDialog({
   visible,
   onDismiss,
@@ -121,12 +121,12 @@ export function BusinessConfirmPickupPinDialog({
       <Portal>
         <Dialog visible={visible && !submitting} onDismiss={onDismiss}>
           <Dialog.Title>
-            {t('business.orders.confirmPickupPinTitle', 'Confirm pickup with PIN')}
+            {t('business.orders.confirmPickupPinTitle', 'Confirm pickup')}
           </Dialog.Title>
           <Dialog.Content>
             {resolvingSharedPin ? (
               <Text variant="bodyMedium" style={{ color: colors.text.secondary }}>
-                {t('business.orders.resolvingPickupPin', 'Looking for shared pickup PIN…')}
+                {t('business.orders.resolvingPickupPin', 'Looking for the shared pickup code…')}
               </Text>
             ) : null}
 
@@ -137,7 +137,7 @@ export function BusinessConfirmPickupPinDialog({
               >
                 {t(
                   'business.orders.noSharedPickupPin',
-                  'The client has not sent a pickup PIN in the order chat yet. Ask them to tap Send PIN, or enter it manually below.'
+                  'The client has not sent a pickup code in the order chat yet. Ask them to send their code, or enter it manually below.'
                 )}
               </Text>
             ) : null}
@@ -150,7 +150,7 @@ export function BusinessConfirmPickupPinDialog({
                 >
                   {t(
                     'business.orders.usingSharedPickupPin',
-                    'Using the pickup PIN shared by the client in order chat.'
+                    'Using the pickup code shared by the client in order chat.'
                   )}
                 </Text>
                 <Text
@@ -165,7 +165,7 @@ export function BusinessConfirmPickupPinDialog({
                   {autoSharedPin}
                 </Text>
                 <Button mode="text" compact onPress={() => setShowManual(true)}>
-                  {t('business.orders.enterPickupPinManually', 'Enter PIN manually instead')}
+                  {t('business.orders.enterPickupPinManually', 'Enter the code manually instead')}
                 </Button>
               </View>
             ) : null}
@@ -178,7 +178,7 @@ export function BusinessConfirmPickupPinDialog({
                 >
                   {t(
                     'business.orders.confirmPickupPinBody',
-                    'Ask the customer for their 4-digit pickup PIN, then enter it to confirm and capture payment.'
+                    'Ask the customer for their 4-digit pickup code, then enter it to confirm and capture payment.'
                   )}
                 </Text>
                 <View style={styles.row}>
@@ -201,7 +201,7 @@ export function BusinessConfirmPickupPinDialog({
                           fontFamily: typography.title.fontFamily,
                         },
                       ]}
-                      accessibilityLabel={t('business.orders.pinDigitA11y', 'PIN digit {{n}}', {
+                      accessibilityLabel={t('business.orders.pinDigitA11y', 'Digit {{n}}', {
                         n: i + 1,
                       })}
                     />

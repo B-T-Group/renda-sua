@@ -732,7 +732,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {t(
               'orders.overwriteCode.shareWithAgent',
-              'Share this code with the delivery agent so they can complete the order without the client PIN.'
+              'Share this code with the delivery agent so they can complete the order without the client’s code.'
             )}
           </Typography>
           {overwriteCode && (
