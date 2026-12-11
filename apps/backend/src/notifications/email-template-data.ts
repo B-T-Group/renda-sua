@@ -105,11 +105,11 @@ export function buildReadyNextStepHtml(
   }
   return locale === 'fr'
     ? asap
-      ? `<p>Votre commande est prête au magasin. Venez dès qu'elle est prête. À votre arrivée, appuyez sur Terminer la commande dans l'application (sans code PIN).</p>`
-      : `<p>Votre commande est prête au magasin. Rendez-vous pendant le créneau de retrait. À votre arrivée, appuyez sur Terminer la commande dans l'application (sans code PIN).</p>`
+      ? `<p>Votre commande est prête au magasin. Venez dès qu'elle est prête. À votre arrivée, appuyez sur Terminer la commande dans l'application.</p>`
+      : `<p>Votre commande est prête au magasin. Rendez-vous pendant le créneau de retrait. À votre arrivée, appuyez sur Terminer la commande dans l'application.</p>`
     : asap
-      ? `<p>Your order is ready at the store. Come as soon as it is ready. When you arrive, tap Complete order in the app (no pickup PIN).</p>`
-      : `<p>Your order is ready at the store. Come during your pickup slot. When you arrive, tap Complete order in the app (no pickup PIN).</p>`;
+      ? `<p>Your order is ready at the store. Come as soon as it is ready. When you arrive, tap Complete order in the app.</p>`
+      : `<p>Your order is ready at the store. Come during your pickup slot. When you arrive, tap Complete order in the app.</p>`;
 }
 
 export function buildOrderItemsHtml(
