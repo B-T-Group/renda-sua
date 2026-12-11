@@ -1,26 +1,26 @@
 {
   "confirmPhone": {
-    "title": "Confirmez votre num\u00e9ro de t\u00e9l\u00e9phone",
-    "enterBody": "Nous vous enverrons un code par SMS pour confirmer ce num\u00e9ro. Une fois confirm\u00e9, vous pourrez l\u2019utiliser pour vous connecter.",
+    "title": "Confirmez votre numéro de téléphone",
+    "enterBody": "Nous vous enverrons un code par SMS pour confirmer ce numéro. Une fois confirmé, vous pourrez l’utiliser pour vous connecter.",
     "sendCode": "Envoyer le code",
     "saveWithoutConfirming": "Enregistrer sans confirmer",
-    "skipHint": "Vous pouvez aussi l\u2019enregistrer sans le confirmer. Il fonctionnera toujours pour les commandes et les paiements, mais pas pour vous connecter.",
-    "skipHintReplace": "Si vous l\u2019enregistrez sans le confirmer, ce num\u00e9ro ne servira pas \u00e0 vous connecter, et votre num\u00e9ro actuel ne permettra plus de vous connecter.",
-    "codeHint": "Ce num\u00e9ro n\u2019est enregistr\u00e9 qu\u2019apr\u00e8s la saisie du code.",
+    "skipHint": "Vous pouvez aussi l’enregistrer sans le confirmer. Il fonctionnera toujours pour les commandes et les paiements, mais pas pour vous connecter.",
+    "skipHintReplace": "Si vous l’enregistrez sans le confirmer, ce numéro ne servira pas à vous connecter, et votre numéro actuel ne permettra plus de vous connecter.",
+    "codeHint": "Ce numéro n’est enregistré qu’après la saisie du code.",
     "sendNewCode": "Envoyer un nouveau code",
-    "successTitle": "Num\u00e9ro de t\u00e9l\u00e9phone confirm\u00e9",
+    "successTitle": "Numéro de téléphone confirmé",
     "successBody": "Vous pouvez maintenant vous connecter avec le {{phone}}.",
-    "savedUnverifiedSnack": "Num\u00e9ro enregistr\u00e9. Il ne servira pas \u00e0 vous connecter tant que vous ne l\u2019aurez pas confirm\u00e9.",
-    "confirmAction": "Confirmer le num\u00e9ro de t\u00e9l\u00e9phone",
-    "notConfirmedHint": "Pas encore confirm\u00e9\u00a0: il ne sert donc pas \u00e0 vous connecter. Confirmez-le avec un code.",
-    "editHelper": "Nous vous enverrons un code par SMS pour confirmer un nouveau num\u00e9ro. Tant qu\u2019il n\u2019est pas confirm\u00e9, il ne servira pas \u00e0 vous connecter.",
-    "errorTaken": "Ce num\u00e9ro est d\u00e9j\u00e0 utilis\u00e9 par un autre compte. Utilisez un autre num\u00e9ro.",
-    "errorPhoneLocked": "Votre num\u00e9ro de t\u00e9l\u00e9phone actuel est confirm\u00e9 et ne peut pas \u00eatre modifi\u00e9 ici.",
-    "errorExpired": "Ce code a expir\u00e9. Envoyez un nouveau code.",
+    "savedUnverifiedSnack": "Numéro enregistré. Il ne servira pas à vous connecter tant que vous ne l’aurez pas confirmé.",
+    "confirmAction": "Confirmer le numéro de téléphone",
+    "notConfirmedHint": "Pas encore confirmé : il ne sert donc pas à vous connecter. Confirmez-le avec un code.",
+    "editHelper": "Nous vous enverrons un code par SMS pour confirmer un nouveau numéro. Tant qu’il n’est pas confirmé, il ne servira pas à vous connecter.",
+    "errorTaken": "Ce numéro est déjà utilisé par un autre compte. Utilisez un autre numéro.",
+    "errorPhoneLocked": "Votre numéro de téléphone actuel est confirmé et ne peut pas être modifié ici.",
+    "errorExpired": "Ce code a expiré. Envoyez un nouveau code.",
     "errorCooldown": "Veuillez patienter un instant avant de demander un autre code.",
-    "errorRateLimited": "Trop de codes demand\u00e9s. R\u00e9essayez plus tard.",
-    "errorSend": "Nous n\u2019avons pas pu envoyer le code. R\u00e9essayez.",
-    "errorGeneric": "Une erreur s\u2019est produite. R\u00e9essayez."
+    "errorRateLimited": "Trop de codes demandés. Réessayez plus tard.",
+    "errorSend": "Nous n’avons pas pu envoyer le code. Réessayez.",
+    "errorGeneric": "Une erreur s’est produite. Réessayez."
   },
   "roleIntro": {
     "skip": "Passer",
@@ -88,7 +88,7 @@
       "cta": "Commencer",
       "channels": {
         "title": "Vendez. Louez. Exportez.",
-        "body": "Vos produits, vos locations et vos exportations, dans une seule app. Commissions à partir de 7\u00a0%, selon votre région."
+        "body": "Vos produits, vos locations et vos exportations, dans une seule app. Commissions à partir de 7 %, selon votre région."
       },
       "fulfil": {
         "title": "Livrez à votre façon",
@@ -660,11 +660,11 @@
     "eatInTable": {
       "title": "Table",
       "clientTitle": "Votre table",
-      "value": "Table\u00a0: {{table}}",
+      "value": "Table : {{table}}",
       "none": "Pas encore de table",
       "assign": "Attribuer une table",
       "change": "Changer de table",
-      "sheetTitle": "Quelle table\u00a0?",
+      "sheetTitle": "Quelle table ?",
       "inputLabel": "Table",
       "optionalLabel": "Table (facultatif)",
       "placeholder": "ex. 4 ou Terrasse",
@@ -694,7 +694,7 @@
       "confirmWithTable": "Confirmer · Table {{table}} · {{m}} min",
       "confirmPickTable": "Ajoutez une table pour confirmer",
       "confirmWithout": "Confirmer sans table",
-      "customerGets": "Le client reçoit\u00a0: «\u00a0La table {{table}} vous est réservée.\u00a0»",
+      "customerGets": "Le client reçoit : « La table {{table}} vous est réservée. »",
       "confirmHintTop": "Le client a choisi de manger sur place. Indiquez-lui où s’asseoir. Vous pouvez aussi l’ajouter plus tard.",
       "readyInTitle": "Prête dans",
       "readyInHint": "Le client paie après votre confirmation. Commencez à cuisiner quand le paiement arrive."
@@ -1457,7 +1457,7 @@
       "knows": "Le restaurant sait que vous êtes là",
       "since": "Le restaurant sait que vous êtes là. Depuis {{time}}",
       "undo": "Retirer",
-      "undoA11y": "Retirer\u00a0: dire au restaurant que vous n’êtes pas encore là",
+      "undoA11y": "Retirer : dire au restaurant que vous n’êtes pas encore là",
       "badge": "Arrivée",
       "badgeAt": "Arrivée · {{time}}",
       "bannerName": "{{name}} est là",
@@ -1895,7 +1895,7 @@
       "date": "Utilisé le {{date}}"
     },
     "enableBiometric": {
-      "title": "Activer {{method}} pour une connexion plus rapide\u00a0?",
+      "title": "Activer {{method}} pour une connexion plus rapide ?",
       "body": "Le déverrouillage biométrique protège uniquement l’accès sur cet appareil. La sécurité de votre compte exige toujours un code de connexion si nécessaire.",
       "enable": "Activer",
       "notNow": "Plus tard"
@@ -1946,8 +1946,8 @@
       "remove": "Retirer de cet appareil",
       "removeHint": "Il vous faudra un code pour vous reconnecter.",
       "removeHintActive": "Cela vous déconnecte. Il vous faudra un code pour vous reconnecter.",
-      "confirmTitle": "Retirer {{name}}\u00a0?",
-      "confirmBody": "Le compte reste actif\u00a0; il est seulement retiré de cet appareil. Il vous faudra un code pour vous reconnecter.",
+      "confirmTitle": "Retirer {{name}} ?",
+      "confirmBody": "Le compte reste actif ; il est seulement retiré de cet appareil. Il vous faudra un code pour vous reconnecter.",
       "confirmBodyActive": "Cela vous déconnecte et retire le compte de cet appareil. Il vous faudra un code pour vous reconnecter.",
       "confirmRemove": "Retirer",
       "confirmRemoveActive": "Se déconnecter et retirer"
@@ -2221,7 +2221,7 @@
         "deposit": "Demander un acompte",
         "depositHint": "Les clients qui paient à la livraison ou au retrait paient d’abord une partie du prix.",
         "depositPercent": "Acompte",
-        "depositRange": "De 1 à 25\u00a0%.",
+        "depositRange": "De 1 à 25 %.",
         "limitsTitle": "Quantité par commande",
         "minQty": "Minimum",
         "maxQty": "Maximum",
@@ -2250,7 +2250,7 @@
         "defaultHint": "Pour l’option Par défaut et pour les options sans prix propre. Le modifier met à jour tous les lieux.",
         "optionsTitle": "Options",
         "optionsHint": "Tailles, couleurs ou lots. Laissez un prix vide pour utiliser le prix par défaut.",
-        "optionsEmpty": "Vous le vendez en plusieurs tailles, couleurs ou lots\u00a0? Ajoutez une option. Chacune a son prix et son stock.",
+        "optionsEmpty": "Vous le vendez en plusieurs tailles, couleurs ou lots ? Ajoutez une option. Chacune a son prix et son stock.",
         "addOption": "Ajouter une option",
         "optionPrice": "Prix",
         "sameAsDefault": "Comme le prix par défaut · {{price}}",
@@ -2260,7 +2260,7 @@
         "editOption": "Modifier le nom et les photos",
         "showFirst": "Afficher en premier aux clients",
         "deleteOption": "Supprimer l’option",
-        "deleteOptionTitle": "Supprimer cette option\u00a0?",
+        "deleteOptionTitle": "Supprimer cette option ?",
         "deleteOptionBody": "{{name}}, ses photos et son stock seront supprimés.",
         "optionDeleted": "Option supprimée",
         "byLocationTitle": "Prix par lieu",
@@ -2293,11 +2293,11 @@
         "belowReserved": "Ne peut pas être inférieur aux {{count}} en commandes en cours",
         "addLocation": "Ajouter un lieu",
         "removeLocation": "Retirer de ce lieu",
-        "removeTitle": "Retirer de {{location}}\u00a0?",
-        "removeBody": "Son stock dans ce lieu sera supprimé. Pour seulement suspendre les ventes, désactivez «\u00a0En vente ici\u00a0».",
+        "removeTitle": "Retirer de {{location}} ?",
+        "removeBody": "Son stock dans ce lieu sera supprimé. Pour seulement suspendre les ventes, désactivez « En vente ici ».",
         "removeConfirm": "Retirer",
         "removed": "Retiré de {{location}}",
-        "removeFailed": "Impossible de le retirer. Pour arrêter de le vendre ici, désactivez «\u00a0En vente ici\u00a0».",
+        "removeFailed": "Impossible de le retirer. Pour arrêter de le vendre ici, désactivez « En vente ici ».",
         "noLocations": "Pas encore en vente dans un lieu.",
         "saved": "Stock enregistré",
         "saveFailed": "Impossible d’enregistrer toutes les modifications. Vérifiez les quantités et réessayez."
@@ -2387,8 +2387,8 @@
       },
       "resubmitNote": "Enregistrer une modification renvoie cet article en vérification.",
       "delete": {
-        "title": "Supprimer cet article\u00a0?",
-        "body": "Les clients ne le verront plus et son stock sera retiré. Pour seulement le masquer, désactivez «\u00a0Visible pour les clients\u00a0»."
+        "title": "Supprimer cet article ?",
+        "body": "Les clients ne le verront plus et son stock sera retiré. Pour seulement le masquer, désactivez « Visible pour les clients »."
       },
       "undo": "Annuler"
     },
@@ -3008,7 +3008,7 @@
         "stepProduct": "Produit",
         "stepSettings": "Générer",
         "stepUpload": "Importer",
-        "modeTitle": "Comment voulez-vous créer ce reel\u00a0?",
+        "modeTitle": "Comment voulez-vous créer ce reel ?",
         "modeSubtitle": "Générez une pub produit IA de 8 s, ou importez une vidéo depuis votre bibliothèque (15 s min ; au-delà de 30 s, découpage).",
         "modeAiTitle": "Généré par IA",
         "modeAiBody": "Créez une pub verticale de 8 secondes à partir d’une photo produit. Utilise des jetons reel (Standard 1 · Premium 4).",
@@ -3112,7 +3112,7 @@
         "sourceUpload": "Import",
         "showOnFeed": "Visible dans Reels",
         "hiddenFromFeed": "Masqué de Reels",
-        "hideTitle": "Masquer des Reels\u00a0?",
+        "hideTitle": "Masquer des Reels ?",
         "hideBody": "Les acheteurs ne verront plus ce reel dans le fil. Vous pourrez le réafficher à tout moment.",
         "hideConfirm": "Masquer",
         "hidden": "Reel masqué des Reels",
@@ -4920,7 +4920,7 @@
           "confirmNoChanges": "Soumettre à nouveau cet article sans autres modifications ?",
           "confirmTitle": "Soumettre à nouveau"
         },
-        "tokensUsed": "Jetons utilisés pour cet article\u00a0: {{n}}",
+        "tokensUsed": "Jetons utilisés pour cet article : {{n}}",
         "translate": "Traduire",
         "showOriginal": "Afficher l’original",
         "cat": {
@@ -5303,7 +5303,7 @@
       "done": "Terminé",
       "reorder": "Réorganiser",
       "orderSaved": "Ordre enregistré.",
-      "addedSkipped": "Ajoutées\u00a0: {{count}}. Déjà présentes\u00a0: {{names}}.",
+      "addedSkipped": "Ajoutées : {{count}}. Déjà présentes : {{names}}.",
       "deleted": "{{name}} supprimée.",
       "loadFailed": "Impossible de charger vos tables.",
       "reorderHint": "Utilisez les flèches pour déplacer les tables. Touchez Terminé pour enregistrer.",
@@ -5323,7 +5323,7 @@
         "nameTaken": "Vous avez déjà une table avec ce nom.",
         "zoneInvalid": "30 caractères maximum pour une zone.",
         "seatsInvalid": "De 1 à 50 places.",
-        "range": "Vérifiez les numéros\u00a0: «\u00a0De\u00a0» ne peut pas dépasser «\u00a0À\u00a0».",
+        "range": "Vérifiez les numéros : « De » ne peut pas dépasser « À ».",
         "tooMany": "Ajoutez au plus 100 tables à la fois.",
         "limit": "Un emplacement peut avoir jusqu’à 200 tables.",
         "notFound": "Cette table a été supprimée. Tirez pour actualiser.",
@@ -5338,6 +5338,55 @@
       "added_plural": "{{count}} tables ajoutées.",
       "listHint": "{{count}} table. Elle s’affiche quand vous confirmez une commande sur place.",
       "listHint_plural": "{{count}} tables. Elles s’affichent quand vous confirmez une commande sur place."
+    },
+    "reviewQueue": {
+      "title": "Prêt à vérifier",
+      "pagerTitle": "Vérification",
+      "subtitle": "{{count}} articles vous attendent.",
+      "empty": "Vous êtes à jour. Les nouvelles photos et suggestions apparaîtront ici.",
+      "loadFailed": "Impossible de charger vos vérifications. Tirez pour réessayer.",
+      "actionFailed": "Un problème est survenu. Réessayez.",
+      "bulkTitle": "{{count}} photos semblent correctes",
+      "bulkBody": "Même produit, fond plus propre. Vous pourrez annuler chacune plus tard.",
+      "bulkCta": "Utiliser les {{count}} correctes",
+      "bulkDone": "{{count}} photos mises à jour",
+      "bulkPartial": "{{done}} photos mises à jour. {{left}} ont encore besoin de vous.",
+      "sectionReady": "Prêts pour vous",
+      "sectionNeedsYou": "À traiter",
+      "sectionInProgress": "En cours",
+      "failed": "Impossible de nettoyer {{count}} photo(s). Aucun jeton n’a été utilisé.",
+      "retryFree": "Réessayer est gratuit.",
+      "retryCost": "Réessayer utilise {{count}} jeton IA.",
+      "retry": "Réessayer",
+      "retryStarted": "Nouvel essai en cours. Nous vous préviendrons quand ce sera prêt.",
+      "cleaning": "Nettoyage de {{count}} photo(s). Nous vous préviendrons quand ce sera prêt.",
+      "chipPhotos": "{{count}} photo(s)",
+      "chipToCheck": "{{count}} à vérifier",
+      "chipTitle": "Idée de titre",
+      "chipDescription": "Idée de description",
+      "chipPrice": "Idée de prix",
+      "waitingChip": "En attente de votre vérification des photos",
+      "pagerProgress": "{{current}} sur {{total}}",
+      "itemGone": "Cet article a déjà été vérifié.",
+      "someFailed": "{{count}} photo(s) n’ont pas pu être mises à jour. Réessayez.",
+      "onlySuggestions": "Aucune photo à vérifier ici, seulement des suggestions.",
+      "seeSuggestions": "Voir les suggestions",
+      "decideLater": "Décider plus tard",
+      "titleCounter": "{{count}}/{{max}}",
+      "publishWithChanges": "Publier avec {{count}} modifications",
+      "askNewSuggestion": "Demander une nouvelle suggestion",
+      "photo": {
+        "compareA11y": "Comparer avant et après",
+        "before": "Avant",
+        "after": "Après",
+        "useN": "Utiliser {{count}} photo(s) nettoyée(s)",
+        "keepOriginals": "Garder mes photos d’origine",
+        "dragHint": "Faites glisser la ligne pour comparer. Même produit, fond plus propre.",
+        "worthALook": "À regarder : vérifiez que c’est bien votre produit.",
+        "stripLabel": "Touchez une photo pour garder l’originale",
+        "cleaned": "Nettoyée",
+        "original": "Originale"
+      }
     }
   },
   "client": {
@@ -9609,7 +9658,7 @@
       }
     },
     "intent": {
-      "title": "Que souhaitez-vous faire aujourd’hui\u00a0?",
+      "title": "Que souhaitez-vous faire aujourd’hui ?",
       "subtitle": "Choisissez pour voir comment Rendasua fonctionne pour vous.",
       "buy": "Acheter ou louer",
       "buySubtitle": "Achetez ou louez des articles près de chez vous",
@@ -9701,18 +9750,18 @@
     },
     "personalize": {
       "storeName": {
-        "question": "Comment s’appelle votre boutique\u00a0?",
+        "question": "Comment s’appelle votre boutique ?",
         "label": "Nom de la boutique",
         "placeholder": "Mama Ngono",
         "hint": "Vous pourrez le modifier à tout moment."
       },
       "city": {
-        "question": "Où faites-vous vos achats\u00a0?",
+        "question": "Où faites-vous vos achats ?",
         "label": "Ville",
         "hint": "Nous vous montrerons les articles près de chez vous."
       },
       "firstName": {
-        "question": "Comment doit-on vous appeler\u00a0?",
+        "question": "Comment doit-on vous appeler ?",
         "label": "Prénom",
         "placeholder": "Marie",
         "hint": "Vous pourrez le modifier à tout moment."
@@ -10065,12 +10114,12 @@
       "itemDeliveryNamed": "Comment {{name}} est-il livré ?",
       "similarItems": "Montrer des articles similaires",
       "similarItemsNamed": "Montrer des articles similaires à {{name}}",
-      "rentalAvailability": "Cette location est-elle disponible\u00a0?",
-      "rentalAvailabilityNamed": "{{name}} est-il disponible à la location\u00a0?",
-      "rentalPrice": "Quel est le prix de location\u00a0?",
-      "rentalPriceNamed": "Quel est le prix de location de {{name}}\u00a0?",
-      "rentalHowToRequest": "Comment demander cette location\u00a0?",
-      "rentalHowToRequestNamed": "Comment demander {{name}}\u00a0?",
+      "rentalAvailability": "Cette location est-elle disponible ?",
+      "rentalAvailabilityNamed": "{{name}} est-il disponible à la location ?",
+      "rentalPrice": "Quel est le prix de location ?",
+      "rentalPriceNamed": "Quel est le prix de location de {{name}} ?",
+      "rentalHowToRequest": "Comment demander cette location ?",
+      "rentalHowToRequestNamed": "Comment demander {{name}} ?",
       "similarRentals": "Montrer des locations similaires",
       "similarRentalsNamed": "Montrer des locations similaires à {{name}}",
       "reorder": "Repasser une ancienne commande",
@@ -10142,7 +10191,7 @@
       "foods": "Restauration",
       "appStore": "App Store",
       "playStore": "Google Play",
-      "openUrl": "Ouvrir {{label}} \u2014 {{url}}"
+      "openUrl": "Ouvrir {{label}} — {{url}}"
     }
   },
   "diaspora": {
@@ -10223,7 +10272,7 @@
     },
     "report": {
       "title": "Signaler",
-      "subtitle": "Pourquoi signalez-vous ce contenu\u00a0?",
+      "subtitle": "Pourquoi signalez-vous ce contenu ?",
       "details": "Détails supplémentaires (optionnel)",
       "submit": "Envoyer le signalement",
       "blockMerchant": "Bloquer cette boutique"
@@ -10277,7 +10326,7 @@
     "loadError": "Impossible de charger le contrat.",
     "checkTitle": "Vérification de la signature du document",
     "checkBody": "Nous attendons que BoldSign confirme votre signature. Cela peut prendre jusqu’à une minute.",
-    "checkResult": "Votre document n’est pas encore signé. Statut actuel\u00a0: {{status}}.",
+    "checkResult": "Votre document n’est pas encore signé. Statut actuel : {{status}}.",
     "checkAgain": "Vérifier à nouveau",
     "resume": "Reprendre la signature",
     "resumeHint": "Ouvrez le courriel BoldSign pour terminer la signature, ou nous pouvons vous renvoyer le lien.",
