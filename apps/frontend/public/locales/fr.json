@@ -5909,7 +5909,7 @@
       "agentAssigned": "🚚 Excellent! An agent has claimed your order and will pick it up shortly. Your delivery is now in progress!",
       "assignedToAgentNotice": "An agent has been assigned to your order and will pick it up soon.",
       "cancelledNotice": "❌ Votre commande a été annulée. Tout paiement de {{orderTotal}} est remboursé immédiatement sur votre compte Rendasua. Appuyez sur votre solde dans l’en-tête, puis Retrait, pour y accéder. Contactez le support si vous avez des questions.",
-      "completeNotice": "✅ Order complete! We hope you enjoyed your purchase. Please consider leaving a review to help other customers!",
+      "completeNotice": "✅ Commande terminée\u00a0! Nous espérons que votre achat vous a plu. Pensez à laisser un avis pour aider les autres clients\u00a0!",
       "confirmation": {
         "continueShopping": "Continuer les Achats",
         "step1": {
@@ -6463,7 +6463,7 @@
     "orderCompleteError": "Failed to complete order",
     "orderCompletePreparationError": "Failed to complete preparation",
     "orderCompletePreparationSuccess": "Order preparation completed successfully",
-    "orderCompleteSuccess": "Order completed successfully",
+    "orderCompleteSuccess": "Commande terminée avec succès",
     "orderConfirmReceiptError": "Impossible de confirmer la réception",
     "orderConfirmReceiptSuccess": "Réception confirmée",
     "orderConfirmError": "Failed to confirm order",
@@ -7065,6 +7065,12 @@
       "enterPinOrOverwrite": "Saisissez le PIN à 4 chiffres du client ou le code de contournement de l’entreprise.",
       "enterOneOnly": "Saisissez le PIN ou le code de contournement, pas les deux.",
       "submit": "Finaliser la livraison"
+    },
+    "completeOrder": {
+      "confirmTitle": "Terminer cette commande\u00a0?",
+      "confirmBody": "Ne la terminez qu’une fois votre commande entre vos mains.",
+      "confirmYes": "Oui, terminer la commande",
+      "confirmNo": "Pas encore"
     },
     "clientConfirm": {
       "push": {
