@@ -156,7 +156,7 @@ function readyPickupClientNextStepKey(input: OrderPhaseInput): string {
   return 'orders.nextStep.readyPickupCompleteOrderClient';
 }
 
-function isPayAtPickupPending(input: OrderPhaseInput): boolean {
+export function isPayAtPickupPending(input: OrderPhaseInput): boolean {
   if (input.paymentTiming !== 'pay_at_pickup') return false;
   const payment = input.paymentStatus;
   return payment !== 'paid' && payment !== 'authorized';

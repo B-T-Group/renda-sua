@@ -14,6 +14,8 @@ import { AgentLocationMapModal } from '../../../components/client/AgentLocationM
 import { CancellationConfirmSheet } from '../../../components/client/CancellationConfirmSheet';
 import { ForfeitDepositCancelDialog } from '../../../components/dialogs/ForfeitDepositCancelDialog';
 import { ClientPickupPaymentSheet } from '../../../components/client/ClientPickupPaymentSheet';
+import { CompleteOrderBanner } from '../../../components/client/CompleteOrderBanner';
+import { SlideToComplete } from '../../../components/client/SlideToComplete';
 import { NoAgentOptionsSheet } from '../../../components/client/NoAgentOptionsSheet';
 import { SendDeliveryPinButton } from '../../../components/client/SendDeliveryPinButton';
 import { navigateToDeliveryConfirm } from '../../../navigation/rootNavigationRef';
@@ -44,6 +46,7 @@ import { useOrderDetail } from '../../../hooks/useOrderDetail';
 import { useClientOrders } from '../../../hooks/useClientOrders';
 import { useFirstOrderClientJourney } from '../../../hooks/client/useFirstOrderClientJourney';
 import { useOrderRatingEligibility } from '../../../hooks/useOrderRatingEligibility';
+import { useScreenReaderEnabled } from '../../../hooks/useScreenReaderEnabled';
 import { useCancellationPreview } from '../../../hooks/useCancellationPreview';
 import { agentApi } from '../../../services/agentApi';
 import type { Order, OrderItem } from '../../../types/agent';
@@ -55,6 +58,7 @@ import {
   resolveUsesLegacyPin,
 } from '../../../utils/deliveryConfirmationUi';
 import { getClientOrderJourney } from '../../../utils/clientOrderJourney';
+import { resolveCompleteBarMode } from '../../../utils/completeOrderBar';
 import { isOrderRefundRequestAllowed } from '../../../utils/orderRefundWindow';
 import { trackCancellationEvent } from '../../../utils/cancellationAnalytics';
 import {
@@ -106,6 +110,8 @@ import { ReorderCartConflictSheet } from '../../../components/orders/ReorderCart
 type Props = OrderDetailScreenProps;
 
 const SECTION_GAP = 12;
+/** How long the green "Order completed" bar stays after a successful slide. */
+const COMPLETE_DONE_VISIBLE_MS = 2400;
 
 type WindowLike = {
   preferred_date?: string | null;
@@ -358,6 +364,14 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   const [snack, setSnack] = useState<string | null>(null);
   const [rateMode, setRateMode] = useState<RateOrderMode | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
+  // Keeps the green "Order completed" bar on screen for a moment after a successful slide.
+  const [completeDone, setCompleteDone] = useState(false);
+  const screenReaderOn = useScreenReaderEnabled();
+  useEffect(() => {
+    if (!completeDone) return undefined;
+    const timer = setTimeout(() => setCompleteDone(false), COMPLETE_DONE_VISIBLE_MS);
+    return () => clearTimeout(timer);
+  }, [completeDone]);
   const [payPickupOpen, setPayPickupOpen] = useState(false);
   const [payPickupLoading, setPayPickupLoading] = useState(false);
   const [payDepositLoading, setPayDepositLoading] = useState(false);
@@ -490,6 +504,11 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
       : primaryActionId === 'rate' && !canShowRatePrimary
         ? 'none'
         : primaryActionId;
+  // Store pickup: a greyed bar before ready, a slide when ready, a plain "Pay now" tap when
+  // the remainder is still due at pickup.
+  const completeBarMode = resolveCompleteBarMode(order, stickyPrimaryId);
+  const completeBarVisible =
+    completeBarMode === 'slide' || completeBarMode === 'locked' || completeDone;
   const showStickyPrimary = [
     'pay',
     'send_pin',
@@ -498,6 +517,14 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
     ...(canConfirmDelivery ? [] : ['confirm_receipt']),
     'reorder',
   ].includes(stickyPrimaryId);
+  const showPrimaryButton = showStickyPrimary && !completeBarVisible;
+  const completeBarState = completeDone
+    ? 'done'
+    : completeBarMode === 'locked'
+      ? 'locked'
+      : actionLoading
+        ? 'completing'
+        : 'ready';
   
   // Determine the label for the sticky primary button
   let primaryLabelKey: string;
@@ -506,6 +533,15 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   if (stickyPrimaryId === 'reorder') {
     primaryLabelKey = 'orders.reorder.cta';
     primaryLabelDefault = 'Reorder';
+  } else if (completeBarMode === 'pay') {
+    // Ready, but the remainder is still due at pickup: a normal "Pay now" tap.
+    if ((order.deposit_amount ?? 0) > 0 && order.deposit_status === 'paid') {
+      primaryLabelKey = 'orders.payAtPickup.ctaAmount';
+      primaryLabelDefault = 'Pay now · {{amount}}';
+    } else {
+      primaryLabelKey = 'orders.payAtPickup.cta';
+      primaryLabelDefault = 'Pay now';
+    }
   } else if (stickyPrimaryId === 'pay') {
     if (depositIsPending) {
       // Deposit pending: show "Pay deposit" CTA
@@ -549,7 +585,8 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   });
   const showStickyPin = showPin && stickyPrimaryId !== 'send_pin';
   const showArrival = canSignalArrival(order) || hasArrived(order);
-  const showStickyBar = showStickyPrimary || showCancel || showMap || showStickyPin || showArrival;
+  const showStickyBar =
+    showPrimaryButton || completeBarVisible || showCancel || showMap || showStickyPin || showArrival;
   const scrollPad = {
     paddingHorizontal: spacing.sm,
     paddingTop: spacing.sm,
@@ -562,7 +599,7 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
     new Date(eligibility.itemRatingUnlocksAt) > new Date() &&
     eligibility.items.some((i) => !i.rated);
 
-  const runCompleteOrder = async () => {
+  const runCompleteOrder = async (options?: { quiet?: boolean }): Promise<boolean> => {
     setActionLoading(true);
     try {
       if (
@@ -574,17 +611,27 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
       } else {
         await agentApi.orders.complete({ orderId });
       }
-      setSnack(t('messages.orderCompleteSuccess', 'Order completed successfully'));
+      // The slide shows its own green "Order completed" bar, so it skips the snackbar.
+      if (!options?.quiet) {
+        setSnack(t('messages.orderCompleteSuccess', 'Order completed successfully'));
+      }
       void refetch();
+      return true;
     } catch (e: unknown) {
       setSnack(
         e instanceof Error
           ? e.message
           : t('messages.orderCompleteError', 'Failed to complete order')
       );
+      return false;
     } finally {
       setActionLoading(false);
     }
+  };
+
+  const onSlideComplete = async () => {
+    if (actionLoading) return;
+    if (await runCompleteOrder({ quiet: true })) setCompleteDone(true);
   };
 
   const runConfirmReceipt = async () => {
@@ -790,7 +837,11 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
       void runConfirmReceipt();
       return;
     }
-    if (stickyPrimaryId === 'complete') void runCompleteOrder();
+    if (stickyPrimaryId === 'complete') {
+      // Only the "Pay now" tap reaches here; the slide has its own handler.
+      if (completeBarMode === 'pay') setPayPickupOpen(true);
+      else void runCompleteOrder();
+    }
   };
 
   return (
@@ -820,6 +871,21 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
           vm={clientVm}
           journeyTitle={journeyTitle}
         />
+
+        {completeBarMode === 'slide' ? (
+          <CompleteOrderBanner
+            message={
+              eatIn
+                ? screenReaderOn
+                  ? t('orders.completeOrder.bannerEatInTap', 'Your food is ready. Tap Complete order once you’ve been served.')
+                  : t('orders.completeOrder.bannerEatIn', 'Your food is ready. Slide to complete once you’ve been served.')
+                : screenReaderOn
+                  ? t('orders.completeOrder.bannerTap', 'Tap Complete order once you have it in hand')
+                  : t('orders.completeOrder.banner', 'Slide to complete order once you have it in hand')
+            }
+            marginBottom={SECTION_GAP}
+          />
+        ) : null}
 
         {tableState ? (
           <ClientTableCard
@@ -1137,7 +1203,7 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
           {showArrival ? (
             <ClientArrivalControl
               order={order}
-              secondary={showStickyPrimary}
+              secondary={showPrimaryButton || completeBarVisible}
               onPatch={patchOrder}
               onStale={() => void refreshQuietly()}
             />
@@ -1148,11 +1214,17 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
               onSent={onPinSent}
               onError={onPinError}
             />
-          ) : showStickyPrimary ? (
+          ) : completeBarVisible ? (
+            <SlideToComplete
+              testID="client-complete-order-bar"
+              state={completeBarState}
+              onComplete={() => void onSlideComplete()}
+            />
+          ) : showPrimaryButton ? (
             <Button
               mode="contained"
-              buttonColor={stickyPrimaryId === 'pay' ? colors.cta.main : undefined}
-              textColor={stickyPrimaryId === 'pay' ? colors.cta.contrast : undefined}
+              buttonColor={stickyPrimaryId === 'pay' || completeBarMode === 'pay' ? colors.cta.main : undefined}
+              textColor={stickyPrimaryId === 'pay' || completeBarMode === 'pay' ? colors.cta.contrast : undefined}
               loading={
                 stickyPrimaryId === 'reorder'
                   ? reorderFlow.loading
@@ -1169,7 +1241,7 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
                 ? t('deposit.payDepositCta', 'Pay deposit · {{amount}}', {
                     amount: formatMoney(order.deposit_amount ?? 0, order.currency || 'XAF'),
                   })
-                : stickyPrimaryId === 'pay' &&
+                : (stickyPrimaryId === 'pay' || completeBarMode === 'pay') &&
                     order.payment_timing === 'pay_at_pickup' &&
                     (order.deposit_amount ?? 0) > 0 &&
                     order.deposit_status === 'paid'
@@ -1191,26 +1263,29 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
               onError={onPinError}
             />
           ) : null}
-          {showCancel ? (
-          <Button
-            mode="outlined"
-            textColor={colors.error.main}
-            icon="close-circle-outline"
-            onPress={() => {
-              if (showForfeitDialog) {
-                setForfeitCancelOpen(true);
-              } else {
-                setCancelOpen(true);
-              }
-              trackCancellationEvent('cancellation_dialog_opened', {
-                orderId: order.id,
-                orderStatus: status,
-                paymentSource: (order as any).payment_source ?? '',
-              });
-            }}
-          >
-            {t('orderActions.cancelOrder', 'Cancel order')}
-          </Button>
+          {showCancel && !completeDone ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('orderActions.cancelOrder', 'Cancel order')}
+              hitSlop={{ top: 8, bottom: 8, left: 24, right: 24 }}
+              style={{ alignSelf: 'center', paddingVertical: spacing.xs }}
+              onPress={() => {
+                if (showForfeitDialog) {
+                  setForfeitCancelOpen(true);
+                } else {
+                  setCancelOpen(true);
+                }
+                trackCancellationEvent('cancellation_dialog_opened', {
+                  orderId: order.id,
+                  orderStatus: status,
+                  paymentSource: (order as any).payment_source ?? '',
+                });
+              }}
+            >
+              <Text variant="labelLarge" style={{ color: colors.error.main, fontWeight: '600' }}>
+                {t('orderActions.cancelOrder', 'Cancel order')}
+              </Text>
+            </Pressable>
           ) : null}
         </View>
       ) : null}

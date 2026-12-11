@@ -41,7 +41,7 @@ describe('buildClientHomeOrderCardModel', () => {
     expect(model.ctaDefault).toMatch(/Complete/i);
   });
 
-  it('explains Complete for pay-at-pickup when ready', () => {
+  it('explains Pay now for pay-at-pickup when ready', () => {
     const model = buildClientHomeOrderCardModel(
       order({
         fulfillment_method: 'pickup',
@@ -53,9 +53,9 @@ describe('buildClientHomeOrderCardModel', () => {
     expect(model.subtitleKey).toBe(
       'client.orderJourney.readyPickup.nextPayAtPickup'
     );
-    expect(model.subtitleDefault).toMatch(/Complete order/i);
+    expect(model.subtitleDefault).toMatch(/Pay now/i);
+    expect(model.ctaDefault).toBe('Pay now');
     expect(model.primaryActionId).toBe('complete');
-    expect(model.ctaDefault).toBe('Complete order');
   });
 
   it('explains Complete for already-paid cooked food when ready', () => {
