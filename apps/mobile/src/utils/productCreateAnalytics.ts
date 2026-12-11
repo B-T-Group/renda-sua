@@ -27,6 +27,7 @@ export type ProductCreateEventName =
   | 'product_create.cleanup_opted_in'
   | 'product_create.cleanup_skipped'
   | 'product_create.price_hint_used'
+  | 'product_create.name_suggestion_used'
   | 'product_create.reel_tapped';
 
 export function trackProductCreateEvent(

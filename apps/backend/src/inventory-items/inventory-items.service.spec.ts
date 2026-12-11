@@ -1981,3 +1981,280 @@ describe('InventoryItemsService store distance region', () => {
   });
 });
 
+describe('InventoryItemsService.storeHeaderDetails', () => {
+  const locationId = '11111111-1111-4111-8111-111111111111';
+  const userId = '22222222-2222-4222-8222-222222222222';
+  const momoKey = 'momo_pay_now_delivery_enabled';
+
+  function headerPayload(overrides?: {
+    loc?: Record<string, unknown>;
+    any?: unknown[];
+    pod?: unknown[];
+    cooked?: unknown[];
+    pickup?: unknown[];
+    cookedPickup?: unknown[];
+    follows?: unknown[];
+    flags?: unknown[];
+    omitLocation?: boolean;
+  }) {
+    return {
+      business_locations_by_pk: overrides?.omitLocation
+        ? null
+        : {
+            phone: '+237670000000',
+            email: 'shop@example.com',
+            operating_hours: null,
+            pay_at_confirm: false,
+            address: {
+              address_line_1: 'Rue',
+              city: 'Douala',
+              state: 'Littoral',
+              country: 'CM',
+              latitude: 4,
+              longitude: 9,
+            },
+            ...overrides?.loc,
+          },
+      any_item: overrides?.any ?? [{ id: 'a' }],
+      pod_item: overrides?.pod ?? [],
+      cooked_item: overrides?.cooked ?? [],
+      pickup_item: overrides?.pickup ?? [],
+      cooked_pickup_item: overrides?.cookedPickup ?? [],
+      business_follows: overrides?.follows ?? [],
+      application_configurations: overrides?.flags ?? [],
+    };
+  }
+
+  function loadHeader(options?: {
+    country?: string | null;
+    where?: Record<string, unknown> | null;
+    userId?: string | 'throw';
+    rail?: 'stripe' | 'mobile_money';
+    railThrows?: boolean;
+    timezoneThrows?: boolean;
+    payload?: ReturnType<typeof headerPayload>;
+  }) {
+    const hasura = { executeQuery: jest.fn().mockResolvedValue(options?.payload ?? headerPayload()) };
+    const paymentRouting = {
+      resolveOrderRail: jest.fn(async () => {
+        if (options?.railThrows) throw new Error('rail down');
+        return { rail: options?.rail ?? 'mobile_money' };
+      }),
+    };
+    const deliveryConfig = {
+      getTimezone: jest.fn(async () => {
+        if (options?.timezoneThrows) throw new Error('zone down');
+        return 'Africa/Libreville';
+      }),
+    };
+    const service = new InventoryItemsService(
+      hasura as any,
+      {
+        getUserId: jest.fn(() => {
+          if (options?.userId === 'throw') throw new Error('no user');
+          return options?.userId === undefined ? userId : options.userId;
+        }),
+      } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      undefined,
+      undefined,
+      paymentRouting as any,
+      deliveryConfig as any
+    );
+    const where = options && 'where' in options ? options.where : { lane: true };
+    const resultPromise = (service as any).storeHeaderDetails({
+      locationId,
+      businessId: '33333333-3333-4333-8333-333333333333',
+      country: options && 'country' in options ? options.country : ' cm ',
+      where,
+    });
+    return { resultPromise, hasura, paymentRouting, deliveryConfig };
+  }
+
+  function flag(key: string, value: unknown, country: string | null) {
+    return { config_key: key, country_code: country, boolean_value: value };
+  }
+
+  it('asks for visible cooked, pickup, and pay-on-delivery items in the store country', async () => {
+    const { resultPromise, hasura, paymentRouting, deliveryConfig } = loadHeader();
+    const header = await resultPromise;
+    const variables = hasura.executeQuery.mock.calls[0][1];
+    const visible = { lane: true };
+    const cooked = {
+      _or: [
+        { item: { is_cooked_food: { _eq: true } } },
+        {
+          item: {
+            item_sub_category: {
+              item_category: { name: { _eq: FOOD_CATEGORY_NAME } },
+            },
+          },
+        },
+      ],
+    };
+    const pickup = { item: { pay_at_pickup_enabled: { _eq: true } } };
+    expect(variables.country).toBe('CM');
+    expect(variables.withUser).toBe(true);
+    expect(variables.userId).toBe(userId);
+    expect(variables.flagKeys).toEqual([momoKey, PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY]);
+    expect(variables.wAny).toEqual(visible);
+    expect(variables.wPod).toEqual({
+      _and: [visible, { item: { pay_on_delivery_enabled: { _eq: true } } }],
+    });
+    expect(variables.wCooked).toEqual({ _and: [visible, cooked] });
+    expect(variables.wPickup).toEqual({ _and: [visible, pickup] });
+    expect(variables.wCookedPickup).toEqual({ _and: [visible, pickup, cooked] });
+    expect(paymentRouting.resolveOrderRail).toHaveBeenCalledWith({
+      sellerCountry: 'CM',
+      payerCountry: null,
+    });
+    expect(deliveryConfig.getTimezone).toHaveBeenCalledWith('CM');
+    expect(header.phone).toBe('+237670000000');
+    expect(header.is_open_now).toBeNull();
+  });
+
+  it('lets a country flag beat the global flag and ignores a string true', async () => {
+    const hidden = await loadHeader({
+      payload: headerPayload({
+        flags: [
+          flag(momoKey, false, 'CM'),
+          flag(momoKey, true, null),
+          flag(momoKey, true, 'GA'),
+        ],
+      }),
+    }).resultPromise;
+    expect(hidden.fulfillment).toEqual({ delivery: false, pickup: false, eat_in: false });
+
+    const stringTrue = await loadHeader({
+      payload: headerPayload({ flags: [flag(momoKey, 'true', 'CM')] }),
+    }).resultPromise;
+    expect(stringTrue.fulfillment.delivery).toBe(false);
+
+    const enabled = await loadHeader({
+      payload: headerPayload({ flags: [flag(momoKey, true, 'CM')] }),
+    }).resultPromise;
+    expect(enabled.fulfillment.delivery).toBe(true);
+  });
+
+  it('offers MoMo delivery via pay-after only when the location and the country flag agree', async () => {
+    const on = await loadHeader({
+      payload: headerPayload({
+        loc: { pay_at_confirm: true },
+        flags: [flag(PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY, true, 'CM')],
+      }),
+    }).resultPromise;
+    expect(on.fulfillment.delivery).toBe(true);
+
+    const flagOff = await loadHeader({
+      payload: headerPayload({
+        loc: { pay_at_confirm: true },
+        flags: [
+          flag(PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY, false, 'CM'),
+          flag(PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY, true, null),
+        ],
+      }),
+    }).resultPromise;
+    expect(flagOff.fulfillment.delivery).toBe(false);
+
+    const confirmOff = await loadHeader({
+      payload: headerPayload({
+        loc: { pay_at_confirm: 'true' },
+        flags: [flag(PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY, true, 'CM')],
+      }),
+    }).resultPromise;
+    expect(confirmOff.fulfillment.delivery).toBe(false);
+  });
+
+  it('offers Stripe delivery only when a visible item exists, and fails closed if the rail lookup throws', async () => {
+    const card = await loadHeader({ rail: 'stripe' }).resultPromise;
+    expect(card.fulfillment.delivery).toBe(true);
+
+    const empty = await loadHeader({
+      rail: 'stripe',
+      payload: headerPayload({ any: [] }),
+    }).resultPromise;
+    expect(empty.fulfillment).toEqual({ delivery: false, pickup: false, eat_in: false });
+
+    const failed = await loadHeader({ railThrows: true }).resultPromise;
+    expect(failed.fulfillment.delivery).toBe(false);
+    expect(failed.phone).toBe('+237670000000');
+  });
+
+  it('offers eat in only from the cooked-pickup intersection', async () => {
+    const split = await loadHeader({
+      payload: headerPayload({
+        cooked: [{ id: 'meal' }],
+        pickup: [{ id: 'retail' }],
+        cookedPickup: [],
+      }),
+    }).resultPromise;
+    expect(split.fulfillment).toEqual({ delivery: true, pickup: true, eat_in: false });
+  });
+
+  it('drops bad coordinates, blank contact fields, and a missing location row', async () => {
+    const messy = await loadHeader({
+      payload: headerPayload({
+        loc: {
+          phone: '   ',
+          email: '  a@b.co  ',
+          address: {
+            address_line_1: '  Rue  ',
+            city: '   ',
+            state: null,
+            country: 'CM',
+            latitude: 'nope',
+            longitude: 0,
+          },
+        },
+      }),
+    }).resultPromise;
+    expect(messy.phone).toBeNull();
+    expect(messy.email).toBe('a@b.co');
+    expect(messy.address).toEqual({
+      line: 'Rue',
+      city: null,
+      state: null,
+      country: 'CM',
+      latitude: null,
+      longitude: 0,
+    });
+
+    const missing = await loadHeader({
+      payload: headerPayload({ omitLocation: true }),
+    }).resultPromise;
+    expect(missing).toEqual({ following: false });
+  });
+
+  it('uses an empty catalog filter for a null where and does not follow a guest', async () => {
+    const unsupported = loadHeader({ where: null, userId: 'anonymous' });
+    const header = await unsupported.resultPromise;
+    expect(unsupported.hasura.executeQuery.mock.calls[0][1].wAny).toEqual({
+      id: { _is_null: true },
+    });
+    expect(unsupported.hasura.executeQuery.mock.calls[0][1].withUser).toBe(false);
+    expect(header.following).toBe(false);
+
+    const thrown = await loadHeader({
+      userId: 'throw',
+      payload: headerPayload({ follows: [{ id: 'f' }] }),
+    }).resultPromise;
+    expect(thrown.following).toBe(false);
+
+    const blankCountry = loadHeader({ country: '  ' });
+    const zoned = await blankCountry.resultPromise;
+    expect(blankCountry.deliveryConfig.getTimezone).not.toHaveBeenCalled();
+    expect(blankCountry.paymentRouting.resolveOrderRail).toHaveBeenCalledWith({
+      sellerCountry: null,
+      payerCountry: null,
+    });
+    expect(zoned.timezone).toBe('Africa/Douala');
+
+    const zoneDown = await loadHeader({ timezoneThrows: true }).resultPromise;
+    expect(zoneDown.timezone).toBe('Africa/Douala');
+    expect(zoneDown.phone).toBe('+237670000000');
+  });
+});
+

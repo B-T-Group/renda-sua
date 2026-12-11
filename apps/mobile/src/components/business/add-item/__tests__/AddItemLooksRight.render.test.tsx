@@ -7,6 +7,7 @@ import {
   type AddItemLooksRightStepProps,
 } from '../AddItemLooksRightStep';
 import { AddItemBuildingStep } from '../AddItemBuildingStep';
+import { AddItemPrestepStep } from '../AddItemPrestepStep';
 import type { AiReviewFormValues } from '../addItemFormValues';
 
 jest.mock('../../../../hooks/useKeyboardVerticalOffset', () => ({
@@ -158,5 +159,82 @@ describe('AddItemBuildingStep', () => {
     await fireEvent.press(screen.getByText('Back to photos'));
     expect(onRetry).toHaveBeenCalled();
     expect(onBack).toHaveBeenCalled();
+  });
+});
+
+describe('AddItemLooksRightStep with a seller name', () => {
+  it('keeps the seller name, offers the AI name as a chip, and says the price is kept', async () => {
+    const onUse = jest.fn();
+    await wrap(
+      <AddItemLooksRightStep
+        {...props({
+          values: { ...FORM, name: 'Samsung A15 128 Go', price: '85000' },
+          nameSuggestion: 'Samsung Galaxy A15 128 Go',
+          onUseNameSuggestion: onUse,
+          sellerKept: 'nameAndPrice',
+          sellerPriceKept: true,
+        })}
+      />
+    );
+    expect(screen.getByText('Your name and price kept')).toBeTruthy();
+    expect(screen.queryByText('Filled from your photo')).toBeNull();
+    expect(screen.getByText('Your price is kept.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Suggestion: Samsung Galaxy A15 128 Go'));
+    expect(onUse).toHaveBeenCalled();
+  });
+
+  it('shows no chip without a suggestion', async () => {
+    await wrap(<AddItemLooksRightStep {...props({ sellerKept: 'name' })} />);
+    expect(screen.getByText('Your name kept')).toBeTruthy();
+    expect(screen.queryByTestId('looks-right-name-suggestion')).toBeNull();
+  });
+});
+
+describe('AddItemPrestepStep', () => {
+  function prestepProps(over: Partial<React.ComponentProps<typeof AddItemPrestepStep>> = {}) {
+    return {
+      name: '',
+      price: '',
+      currency: 'XAF',
+      isFoodItem: false,
+      cookedPreset: false,
+      hasValues: false,
+      onNameChange: jest.fn(),
+      onPriceChange: jest.fn(),
+      onFoodItemChange: jest.fn(),
+      onContinue: jest.fn(),
+      ...over,
+    };
+  }
+
+  it('offers to skip when empty', async () => {
+    const p = prestepProps();
+    await wrap(<AddItemPrestepStep {...p} />);
+    expect(screen.getByText('What are you selling?')).toBeTruthy();
+    expect(screen.getByText('For example: Ndolé au poisson, Samsung A15 128 Go')).toBeTruthy();
+    expect(screen.getByText('Leave empty and we’ll suggest a price.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Skip, take a photo'));
+    expect(p.onContinue).toHaveBeenCalled();
+  });
+
+  it('continues to photos once filled, and shows the cooked preset pill', async () => {
+    await wrap(
+      <AddItemPrestepStep
+        {...prestepProps({
+          name: 'Ndolé au poisson',
+          isFoodItem: true,
+          cookedPreset: true,
+          hasValues: true,
+        })}
+      />
+    );
+    expect(screen.getByText('Continue to photos')).toBeTruthy();
+    expect(screen.getByText('On because you sold cooked food before')).toBeTruthy();
+    expect(screen.getByText('We’ll keep your name. You can change it later.')).toBeTruthy();
+  });
+
+  it('flags an invalid price', async () => {
+    await wrap(<AddItemPrestepStep {...prestepProps({ price: '0', hasValues: true })} />);
+    expect(screen.getByText('Must be a positive number')).toBeTruthy();
   });
 });

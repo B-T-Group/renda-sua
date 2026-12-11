@@ -5,6 +5,7 @@ import { useRoute, type RouteProp } from '@react-navigation/native';
 import { ActivityIndicator, Snackbar } from 'react-native-paper';
 import { AddItemBuildingStep } from '../../components/business/add-item/AddItemBuildingStep';
 import { AddItemLooksRightStep } from '../../components/business/add-item/AddItemLooksRightStep';
+import { AddItemPrestepStep } from '../../components/business/add-item/AddItemPrestepStep';
 import { AddItemSuccessStep } from '../../components/business/add-item/AddItemSuccessStep';
 import { AddItemUploadStep } from '../../components/business/add-item/AddItemUploadStep';
 import { BusinessListingWizardShell } from '../../components/business/BusinessListingWizardShell';
@@ -64,6 +65,7 @@ export default function BusinessAddItemFromImageScreen() {
   ]);
 
   const labels = [
+    t('business.addItem.steps.item', 'Your item'),
     t('business.addItem.steps.photos', 'Photos'),
     t('business.addItem.steps.building', 'Getting ready'),
     t('business.addItem.steps.looks', 'Check and publish'),
@@ -90,6 +92,21 @@ export default function BusinessAddItemFromImageScreen() {
       onBack={wizard.goBack}
       onRestart={wizard.step < SALE_STEP.done ? handleRestart : undefined}
     >
+      {wizard.step === SALE_STEP.item ? (
+        <AddItemPrestepStep
+          name={wizard.form.name}
+          price={wizard.form.price}
+          currency={wizard.currency}
+          isFoodItem={wizard.isFoodItem}
+          cookedPreset={wizard.cookedPreset}
+          hasValues={wizard.prestepHasValues}
+          onNameChange={(name) => wizard.onFormChange({ ...wizard.form, name })}
+          onPriceChange={(price) => wizard.onFormChange({ ...wizard.form, price })}
+          onFoodItemChange={wizard.onPrestepFoodItemChange}
+          onContinue={wizard.continueFromItem}
+        />
+      ) : null}
+
       {wizard.step === SALE_STEP.photos ? (
         <AddItemUploadStep
           assets={wizard.assets}
@@ -151,6 +168,10 @@ export default function BusinessAddItemFromImageScreen() {
           onNewLocation={() => wizard.navigation.navigate('BusinessLocationForm', {})}
           onPublish={() => void wizard.publish()}
           onSaveForLater={() => void wizard.saveForLater()}
+          nameSuggestion={wizard.nameSuggestion}
+          onUseNameSuggestion={wizard.applyNameSuggestion}
+          sellerKept={wizard.sellerKept}
+          sellerPriceKept={wizard.sellerPriceKept}
         />
       ) : null}
 

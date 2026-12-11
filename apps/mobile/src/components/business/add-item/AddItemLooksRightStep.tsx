@@ -17,6 +17,7 @@ import { useTheme } from '../../../contexts/ThemeContext';
 import { fontFamily } from '../../../theme/fonts';
 import { formatMoney, moneyParts } from '../../../utils/money';
 import type { SimilarPriceHint } from '../../../utils/addItemPhotoFirst';
+import type { KeptPill } from '../../../utils/addItemPrestep';
 import type {
   DuplicateCandidate,
   ImageItemSuggestionConfidence,
@@ -59,6 +60,13 @@ export interface AddItemLooksRightStepProps {
   onNewLocation: () => void;
   onPublish: () => void;
   onSaveForLater: () => void;
+  /** AI name to offer when the seller typed their own (null: no chip). */
+  nameSuggestion?: string | null;
+  onUseNameSuggestion?: () => void;
+  /** The seller's own name (and price) are still on the card. */
+  sellerKept?: KeptPill;
+  /** The price is the one the seller typed before the photo. */
+  sellerPriceKept?: boolean;
   /** Captures only: open these sections. */
   initialOpen?: { delivery?: boolean; more?: boolean };
 }
@@ -92,6 +100,10 @@ export function AddItemLooksRightStep({
   onNewLocation,
   onPublish,
   onSaveForLater,
+  nameSuggestion = null,
+  onUseNameSuggestion,
+  sellerKept = null,
+  sellerPriceKept = false,
   initialOpen,
 }: AddItemLooksRightStepProps) {
   const { t } = useTranslation();
@@ -399,8 +411,9 @@ export function AddItemLooksRightStep({
                   ? formatMoney(priceNum, currency)
                   : t('business.addItem.looks.priceEmpty', 'Add a price')}
               </Text>
-              {aiFilled ? (
+              {aiFilled || sellerKept ? (
                 <View
+                  testID="looks-right-pill"
                   style={[
                     styles.goldPill,
                     { backgroundColor: colors.accent.tint },
@@ -419,10 +432,17 @@ export function AddItemLooksRightStep({
                       fontFamily: fontFamily.semibold,
                     }}
                   >
-                    {t(
-                      'business.addItem.looks.filledPill',
-                      'Filled from your photo'
-                    )}
+                    {sellerKept === 'nameAndPrice'
+                      ? t(
+                          'business.addItem.looks.keptNameAndPrice',
+                          'Your name and price kept'
+                        )
+                      : sellerKept === 'name'
+                        ? t('business.addItem.looks.keptName', 'Your name kept')
+                        : t(
+                            'business.addItem.looks.filledPill',
+                            'Filled from your photo'
+                          )}
                   </Text>
                 </View>
               ) : null}
@@ -442,7 +462,42 @@ export function AddItemLooksRightStep({
               onChangeText={(name) => patch({ name })}
               style={{ backgroundColor: colors.surface }}
             />
-            {confidence?.name === 'low' && values.name.trim() ? (
+            {nameSuggestion ? (
+              <View style={{ marginTop: spacing.sm }}>
+                <Chip
+                  testID="looks-right-name-suggestion"
+                  compact
+                  icon="creation"
+                  mode="outlined"
+                  onPress={onUseNameSuggestion}
+                  disabled={busy}
+                  style={[
+                    styles.suggestionChip,
+                    { borderColor: colors.primary.main, backgroundColor: colors.surface },
+                  ]}
+                  textStyle={{ color: colors.primary.main, fontFamily: fontFamily.semibold }}
+                  accessibilityLabel={t(
+                    'business.addItem.looks.nameSuggestion',
+                    'Suggestion: {{name}}',
+                    { name: nameSuggestion }
+                  )}
+                >
+                  {t('business.addItem.looks.nameSuggestion', 'Suggestion: {{name}}', {
+                    name: nameSuggestion,
+                  })}
+                </Chip>
+                <Text
+                  variant="bodySmall"
+                  style={{ color: colors.text.secondary, marginTop: 4 }}
+                >
+                  {t(
+                    'business.addItem.looks.nameSuggestionKept',
+                    'Your name is kept unless you tap the suggestion.'
+                  )}
+                </Text>
+              </View>
+            ) : null}
+            {!sellerKept && confidence?.name === 'low' && values.name.trim() ? (
               <Text
                 variant="bodySmall"
                 style={{ color: colors.text.secondary, marginTop: 4 }}
@@ -464,7 +519,18 @@ export function AddItemLooksRightStep({
               right={<TextInput.Affix text={unit} />}
               style={{ backgroundColor: colors.surface, marginTop: spacing.sm }}
             />
-            {confidence?.price === 'low' && hasPrice ? (
+            {sellerPriceKept ? (
+              <View style={[styles.inline, { marginTop: 4 }]}>
+                <MaterialCommunityIcons name="check" size={14} color={colors.cta.main} />
+                <Text
+                  variant="bodySmall"
+                  style={{ color: colors.text.secondary, marginLeft: 4 }}
+                >
+                  {t('business.addItem.looks.priceKept', 'Your price is kept.')}
+                </Text>
+              </View>
+            ) : null}
+            {!sellerPriceKept && confidence?.price === 'low' && hasPrice ? (
               <Text
                 variant="bodySmall"
                 style={{ color: colors.text.secondary, marginTop: 4 }}
@@ -906,6 +972,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   hintRow: { alignItems: 'flex-start' },
+  suggestionChip: { alignSelf: 'flex-start', borderWidth: 1.5, borderRadius: 999 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

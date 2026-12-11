@@ -6,9 +6,10 @@ export type ListingWizardKind = 'sale' | 'rental';
 
 /**
  * Bump when wizard step indices change so restored drafts can be migrated.
- * 3: photo-first sale flow (Photos, Building, Looks right, Done). See `restoreSaleWizardStep`.
+ * 3: photo-first sale flow (Photos, Building, Looks right, Done).
+ * 4: optional "Your item" step before Photos. See `restoreSaleWizardStep`.
  */
-export const LISTING_WIZARD_STEP_VERSION = 3;
+export const LISTING_WIZARD_STEP_VERSION = 4;
 
 export interface ListingWizardFormSnapshot {
   name?: string;
@@ -17,7 +18,12 @@ export interface ListingWizardFormSnapshot {
   subCategoryName?: string;
   brandName?: string;
   price?: string;
+  /** @deprecated Version 1–2 description step; ignored on restore. */
   hint?: string;
+  /** Name the seller typed before the photo (version 4+). Kept over the AI name. */
+  sellerName?: string;
+  /** Price the seller typed before the photo (version 4+). Kept over the AI price. */
+  sellerPrice?: string;
   isFoodItem?: boolean;
   quantity?: string;
   locationId?: string;
