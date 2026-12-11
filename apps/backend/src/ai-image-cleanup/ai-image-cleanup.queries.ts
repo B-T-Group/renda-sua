@@ -124,20 +124,180 @@ export const GET_JOB_WITH_RESULTS = `
   }
 `;
 
+/**
+ * Lean result fields for review lists: no confidence_signals JSON, no S3 keys.
+ * `business_image.thumbnail` is the small WebP of the photo the item shows now
+ * (the original while a result is still waiting for review).
+ */
+export const RESULT_LIST_FIELDS = `
+  id
+  job_id
+  business_image_id
+  item_variant_image_id
+  rental_item_image_id
+  kind
+  original_image_url
+  cleaned_image_url
+  status
+  error_message
+  retry_of_result_id
+  confidence_tier
+  changes
+  applied_at
+  reverted_at
+  created_at
+  completed_at
+  business_image { thumbnail thumbnail_status }
+`;
+
+/** Open statuses a business still has to act on (or wait for). */
+export const PENDING_JOB_STATUSES = '[ready_for_review, failed, queued, processing]';
+
 export const GET_PENDING_JOBS = `
-  query GetPendingAiImageCleanupJobs($businessId: uuid!) {
+  query GetPendingAiImageCleanupJobs($businessId: uuid!, $limit: Int!, $offset: Int!) {
     ai_image_cleanup_jobs(
       where: {
         business_id: { _eq: $businessId }
-        status: { _in: [ready_for_review, failed, queued, processing] }
+        status: { _in: ${PENDING_JOB_STATUSES} }
       }
       order_by: { created_at: desc }
+      limit: $limit
+      offset: $offset
     ) {
-      ${JOB_FIELDS}
+      id
+      business_id
+      item_id
+      item_variant_id
+      status
+      mode
+      source
+      created_at
+      updated_at
       item { id name }
       item_variant { id name }
       results(where: { status: { _in: [ready, failed] } }, order_by: { created_at: asc }) {
-        ${RESULT_FIELDS}
+        ${RESULT_LIST_FIELDS}
+      }
+    }
+    jobs_total: ai_image_cleanup_jobs_aggregate(
+      where: {
+        business_id: { _eq: $businessId }
+        status: { _in: ${PENDING_JOB_STATUSES} }
+        results: { status: { _in: [ready, failed] } }
+      }
+    ) {
+      aggregate { count }
+    }
+  }
+`;
+
+/**
+ * Count-only summary for /dashboard/actions: total ready + failed results and
+ * the newest job, without loading every job and result.
+ */
+export const GET_PENDING_SUMMARY = `
+  query GetPendingAiImageCleanupSummary($businessId: uuid!) {
+    ai_image_cleanup_results_aggregate(
+      where: {
+        status: { _in: [ready, failed] }
+        job: {
+          business_id: { _eq: $businessId }
+          status: { _in: ${PENDING_JOB_STATUSES} }
+        }
+      }
+    ) {
+      aggregate { count }
+    }
+    ai_image_cleanup_jobs(
+      where: {
+        business_id: { _eq: $businessId }
+        status: { _in: ${PENDING_JOB_STATUSES} }
+        results: { status: { _in: [ready, failed] } }
+      }
+      order_by: { created_at: desc }
+      limit: 1
+    ) {
+      id
+      item { id name }
+      item_variant { id name }
+    }
+  }
+`;
+
+/** Results by id with their job owner, for accept-many. */
+export const GET_RESULTS_BY_IDS = `
+  query GetAiImageCleanupResultsByIds($ids: [uuid!]!) {
+    ai_image_cleanup_results(where: { id: { _in: $ids } }) {
+      ${RESULT_FIELDS}
+      job { ${JOB_FIELDS} }
+    }
+  }
+`;
+
+/**
+ * Review queue: open cleanup jobs on sale items (not variants, library or
+ * rentals) and items with an AI proposal. Both lists are capped; the jobs list
+ * uses idx_ai_image_cleanup_jobs_business_status and the proposal list uses
+ * idx_items_business_proposal_pending_updated.
+ */
+export const GET_REVIEW_QUEUE_SOURCES = `
+  query GetReviewQueueSources($businessId: uuid!, $cap: Int!) {
+    ai_image_cleanup_jobs(
+      where: {
+        business_id: { _eq: $businessId }
+        status: { _in: ${PENDING_JOB_STATUSES} }
+        item_id: { _is_null: false }
+        item_variant_id: { _is_null: true }
+      }
+      order_by: { updated_at: desc }
+      limit: $cap
+    ) {
+      id
+      item_id
+      status
+      updated_at
+      results(
+        where: { status: { _in: [queued, processing, ready, failed] } }
+        order_by: { created_at: asc }
+      ) {
+        ${RESULT_LIST_FIELDS}
+      }
+    }
+    proposal_items: items(
+      where: {
+        business_id: { _eq: $businessId }
+        moderation_status: { _eq: proposal_pending }
+      }
+      order_by: { updated_at: desc }
+      limit: $cap
+    ) {
+      id
+    }
+  }
+`;
+
+/** Names, status, cover thumbnail and latest proposal for the queued items. */
+export const GET_REVIEW_QUEUE_ITEMS = `
+  query GetReviewQueueItems($ids: [uuid!]!) {
+    items(where: { id: { _in: $ids } }) {
+      id
+      name
+      business_id
+      moderation_status
+      updated_at
+      item_images(order_by: { display_order: asc }, limit: 1) {
+        image_url
+        thumbnail
+        thumbnail_status
+      }
+      item_ai_reviews(
+        where: { status: { _eq: proposal } }
+        order_by: { created_at: desc }
+        limit: 1
+      ) {
+        proposed_title
+        proposed_description
+        rubric
       }
     }
   }
@@ -172,6 +332,7 @@ export const GET_OPEN_JOB_FOR_ITEM = `
       limit: 1
     ) {
       id status
+      item { moderation_status }
     }
   }
 `;

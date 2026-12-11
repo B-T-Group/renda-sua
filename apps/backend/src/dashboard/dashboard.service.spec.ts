@@ -40,7 +40,7 @@ describe('DashboardService', () => {
           .fn()
           .mockResolvedValue({ incoming: [], outgoing: [] }),
       } as any,
-      { listPending: jest.fn().mockResolvedValue({ jobs: [], pendingResultCount: 0 }) } as any,
+      { pendingSummary: jest.fn().mockResolvedValue({ count: 0, firstJob: null }) } as any,
       paymentRouting as any,
       stripeConnectService as any,
       ordersService as any
@@ -446,9 +446,7 @@ describe('DashboardService', () => {
             .mockResolvedValue({ incoming: [], outgoing: [] }),
         } as any,
         {
-          listPending: jest
-            .fn()
-            .mockResolvedValue({ jobs: [], pendingResultCount: 0 }),
+          pendingSummary: jest.fn().mockResolvedValue({ count: 0, firstJob: null }),
         } as any,
         paymentRouting as any,
         stripeConnectService as any,
