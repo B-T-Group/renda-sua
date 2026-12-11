@@ -137,12 +137,6 @@ function isPinEligible(input: OrderPhaseInput): boolean {
   return true;
 }
 
-function isPickupPinReady(input: OrderPhaseInput): boolean {
-  if (!isPickup(input) || !isPinEligible(input)) return false;
-  const payment = input.paymentStatus;
-  return payment === 'authorized' || payment === 'paid';
-}
-
 function readyPickupClientNextStepKey(input: OrderPhaseInput): string {
   if (isPayAtPickupPending(input)) {
     return input.eatIn

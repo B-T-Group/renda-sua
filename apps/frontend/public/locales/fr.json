@@ -6510,7 +6510,6 @@
     "readyForPickup": "Prêt",
     "requestPayment": "Demander le paiement",
     "requestPickupPayment": "Demander le paiement au retrait",
-    "confirmClientPickup": "Confirmer le retrait",
     "markPaidInCash": "Marquer payé en espèces",
     "payAtDeliveryPaymentInitiated": "Demande de paiement envoyée au client",
     "payAtDeliveryPaymentFailed": "Impossible de lancer le paiement",

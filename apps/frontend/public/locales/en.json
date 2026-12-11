@@ -6837,7 +6837,6 @@
     "readyForPickup": "Ready",
     "requestPayment": "Request payment",
     "requestPickupPayment": "Request pickup payment",
-    "confirmClientPickup": "Confirm pickup",
     "switchToPickupFailed": "Could not switch to store pickup.",
     "markPaidInCash": "Mark paid in cash",
     "payAtDeliveryPaymentInitiated": "Payment request sent to the client",
