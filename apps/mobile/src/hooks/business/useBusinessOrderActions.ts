@@ -100,10 +100,6 @@ export function useBusinessOrderActions(onSuccess?: () => void) {
           finish();
           return true;
         }
-        if (actionId === 'confirmClientPickup') {
-          finish();
-          return true;
-        }
         if (actionId === 'manageRefunds') {
           finish();
           return { type: 'manageRefunds' as const };
@@ -129,25 +125,6 @@ export function useBusinessOrderActions(onSuccess?: () => void) {
       }
     },
     [fail, finish, ordersApi, syncTerminalPin, t]
-  );
-
-  const confirmClientPickup = useCallback(
-    async (
-      order: BusinessOrder,
-      pin: string,
-      options?: { useLatestSharedPin?: boolean; pinMessageId?: string }
-    ) => {
-      setActingId(order.id);
-      try {
-        await ordersApi.confirmClientPickup(order.id, pin, options);
-        await syncTerminalPin(order, 'complete');
-        finish();
-      } catch (e: unknown) {
-        setActingId(null);
-        throw e;
-      }
-    },
-    [finish, ordersApi, syncTerminalPin]
   );
 
   const requestPickupPayment = useCallback(
@@ -224,7 +201,6 @@ export function useBusinessOrderActions(onSuccess?: () => void) {
     confirmOrder,
     cancelOrder,
     runImmediateAction,
-    confirmClientPickup,
     requestPickupPayment,
     markShipped,
     updateTracking,

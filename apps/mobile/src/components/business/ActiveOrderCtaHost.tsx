@@ -23,8 +23,6 @@ import { CookedFoodConfirmOrderDialog } from './CookedFoodConfirmOrderDialog';
 import { shouldUseGuidedConfirmModal } from '../../utils/cookedFoodOrder';
 import { businessReadyConfirmMessage } from '../../utils/businessReadyConfirmCopy';
 import { BusinessMarkShippedSheet } from './BusinessMarkShippedSheet';
-import { useActivePickupPin } from '../../hooks/business/useActivePickupPin';
-import { BusinessConfirmPickupPinDialog } from './BusinessConfirmPickupPinDialog';
 import { BusinessPickupPaymentDialog } from './BusinessPickupPaymentDialog';
 import { FailPickupSheet } from './FailPickupSheet';
 import { PickupNoshowSheet } from './PickupNoshowSheet';
@@ -63,7 +61,7 @@ type Props = {
 
 /**
  * Runs the merchant primary fulfillment action for an Active Orders card CTA
- * (confirm, mark ready, pickup PIN, etc.) without leaving the dashboard.
+ * (confirm, mark ready, etc.) without leaving the dashboard.
  */
 export function ActiveOrderCtaHost({
   order,
@@ -82,7 +80,6 @@ export function ActiveOrderCtaHost({
     setSnack,
     confirmOrder,
     runImmediateAction,
-    confirmClientPickup,
     requestPickupPayment,
     markShipped,
     updateTracking,
@@ -97,15 +94,6 @@ export function ActiveOrderCtaHost({
   const [pickupOpen, setPickupOpen] = useState(false);
   const [failPickupOpen, setFailPickupOpen] = useState(false);
   const [noshowOpen, setNoshowOpen] = useState(false);
-  const [pickupPinOpen, setPickupPinOpen] = useState(false);
-  const [pickupPinError, setPickupPinError] = useState<string | null>(null);
-  const {
-    autoSharedPin,
-    autoPinMessageId,
-    resolvingSharedPin,
-    noSharedPin,
-    resetSharedPinState,
-  } = useActivePickupPin(order?.id ?? '', pickupPinOpen);
   const [reconcileOpen, setReconcileOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [shipOpen, setShipOpen] = useState(false);
@@ -236,11 +224,6 @@ export function ActiveOrderCtaHost({
         });
         return;
       }
-      if (actionId === 'confirmClientPickup') {
-        setPickupPinError(null);
-        setPickupPinOpen(true);
-        return;
-      }
       void runAction(actionOrder, actionId);
     },
     [isStripeRail, navigation, openMmPhoneGate, runAction, t]
@@ -259,51 +242,6 @@ export function ActiveOrderCtaHost({
     }
     handlePrimary(order, actionId);
   }, [order, requestId, requestedActionId, handlePrimary, onNavigateDetail]);
-
-  const handlePickupPinSubmit = useCallback(
-    async (pin: string) => {
-      if (!order || acting) return;
-      setPickupPinError(null);
-      try {
-        await confirmClientPickup(order, pin);
-        setPickupPinOpen(false);
-        resetSharedPinState();
-      } catch (e: unknown) {
-        setPickupPinError(
-          e instanceof Error
-            ? e.message
-            : t('business.orders.confirmPickupFailed', 'Failed to confirm pickup')
-        );
-      }
-    },
-    [acting, confirmClientPickup, order, resetSharedPinState, t]
-  );
-
-  const handleSharedPickupPinSubmit = useCallback(async () => {
-    if (!order || acting || !autoPinMessageId) return;
-    setPickupPinError(null);
-    try {
-      await confirmClientPickup(order, '', {
-        useLatestSharedPin: true,
-        pinMessageId: autoPinMessageId,
-      });
-      setPickupPinOpen(false);
-      resetSharedPinState();
-    } catch (e: unknown) {
-      setPickupPinError(
-        e instanceof Error
-          ? e.message
-          : t('business.orders.confirmPickupFailed', 'Failed to confirm pickup')
-      );
-    }
-  }, [
-    acting,
-    autoPinMessageId,
-    confirmClientPickup,
-    order,
-    resetSharedPinState,
-    t,
-  ]);
 
   const handleConfirmPending = useCallback(async () => {
     if (!order || !pendingConfirm || acting) return;
@@ -446,23 +384,6 @@ export function ActiveOrderCtaHost({
           }}
         />
       ) : null}
-      <BusinessConfirmPickupPinDialog
-        visible={pickupPinOpen}
-        onDismiss={() => {
-          if (!acting) {
-            setPickupPinOpen(false);
-            setPickupPinError(null);
-            resetSharedPinState();
-          }
-        }}
-        onSubmit={(pin) => void handlePickupPinSubmit(pin)}
-        onSubmitSharedPin={() => void handleSharedPickupPinSubmit()}
-        submitting={acting}
-        errorText={pickupPinError}
-        autoSharedPin={autoSharedPin}
-        resolvingSharedPin={resolvingSharedPin}
-        noSharedPin={noSharedPin}
-      />
       <ReconcileCashDialog
         visible={reconcileOpen}
         itemCountry={order.business_location?.address?.country}

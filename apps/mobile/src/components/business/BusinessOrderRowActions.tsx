@@ -24,8 +24,6 @@ import { CookedFoodConfirmOrderDialog } from './CookedFoodConfirmOrderDialog';
 import { shouldUseGuidedConfirmModal } from '../../utils/cookedFoodOrder';
 import { businessReadyConfirmMessage } from '../../utils/businessReadyConfirmCopy';
 import { BusinessMarkShippedSheet } from './BusinessMarkShippedSheet';
-import { useActivePickupPin } from '../../hooks/business/useActivePickupPin';
-import { BusinessConfirmPickupPinDialog } from './BusinessConfirmPickupPinDialog';
 import { BusinessPickupPaymentDialog } from './BusinessPickupPaymentDialog';
 import { FailPickupSheet } from './FailPickupSheet';
 import { PickupNoshowSheet } from './PickupNoshowSheet';
@@ -77,7 +75,6 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
     confirmOrder,
     cancelOrder,
     runImmediateAction,
-    confirmClientPickup,
     requestPickupPayment,
     markShipped,
     updateTracking,
@@ -95,15 +92,6 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
   const [pickupOpen, setPickupOpen] = useState(false);
   const [failPickupOpen, setFailPickupOpen] = useState(false);
   const [noshowOpen, setNoshowOpen] = useState(false);
-  const [pickupPinOpen, setPickupPinOpen] = useState(false);
-  const [pickupPinError, setPickupPinError] = useState<string | null>(null);
-  const {
-    autoSharedPin,
-    autoPinMessageId,
-    resolvingSharedPin,
-    noSharedPin,
-    resetSharedPinState,
-  } = useActivePickupPin(order.id, pickupPinOpen);
   const [reconcileOpen, setReconcileOpen] = useState(false);
   const [shipOpen, setShipOpen] = useState(false);
   const [shipMode, setShipMode] = useState<'ship' | 'update'>('ship');
@@ -231,53 +219,10 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
         });
         return;
       }
-      if (actionId === 'confirmClientPickup') {
-        setPickupPinError(null);
-        setPickupPinOpen(true);
-        return;
-      }
       void runAction(actionId);
     },
     [isStripeRail, navigation, openMmPhoneGate, order, runAction, t]
   );
-
-  const handlePickupPinSubmit = useCallback(
-    async (pin: string) => {
-      if (acting) return;
-      setPickupPinError(null);
-      try {
-        await confirmClientPickup(order, pin);
-        setPickupPinOpen(false);
-        resetSharedPinState();
-      } catch (e: unknown) {
-        setPickupPinError(
-          e instanceof Error
-            ? e.message
-            : t('business.orders.confirmPickupFailed', 'Failed to confirm pickup')
-        );
-      }
-    },
-    [acting, confirmClientPickup, order.id, resetSharedPinState, t]
-  );
-
-  const handleSharedPickupPinSubmit = useCallback(async () => {
-    if (acting || !autoPinMessageId) return;
-    setPickupPinError(null);
-    try {
-      await confirmClientPickup(order, '', {
-        useLatestSharedPin: true,
-        pinMessageId: autoPinMessageId,
-      });
-      setPickupPinOpen(false);
-      resetSharedPinState();
-    } catch (e: unknown) {
-      setPickupPinError(
-        e instanceof Error
-          ? e.message
-          : t('business.orders.confirmPickupFailed', 'Failed to confirm pickup')
-      );
-    }
-  }, [acting, autoPinMessageId, confirmClientPickup, order.id, resetSharedPinState, t]);
 
   const handleConfirmPending = useCallback(async () => {
     if (!pendingConfirm || acting) return;
@@ -442,23 +387,6 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
           setNoshowOpen(false);
           onSuccess?.();
         }}
-      />
-      <BusinessConfirmPickupPinDialog
-        visible={pickupPinOpen}
-        onDismiss={() => {
-          if (!acting) {
-            setPickupPinOpen(false);
-            setPickupPinError(null);
-            resetSharedPinState();
-          }
-        }}
-        onSubmit={(pin) => void handlePickupPinSubmit(pin)}
-        onSubmitSharedPin={() => void handleSharedPickupPinSubmit()}
-        submitting={acting}
-        errorText={pickupPinError}
-        autoSharedPin={autoSharedPin}
-        resolvingSharedPin={resolvingSharedPin}
-        noSharedPin={noSharedPin}
       />
       <ReconcileCashDialog
         visible={reconcileOpen}
