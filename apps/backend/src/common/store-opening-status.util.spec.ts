@@ -51,5 +51,34 @@ describe('storeOpeningStatus', () => {
       next_change: null,
       timezone: 'Africa/Douala',
     });
+    expect(storeOpeningStatus({}, 'Africa/Douala').is_open_now).toBeNull();
+  });
+
+  it('is open at the opening minute and closed at the closing minute', () => {
+    const opens = storeOpeningStatus(HOURS, 'Africa/Douala', new Date('2026-12-10T07:00:00Z'));
+    expect(opens.is_open_now).toBe(true);
+    expect(opens.next_change).toEqual(
+      expect.objectContaining({ type: 'closes', local_time: '21:00', at: '2026-12-10T20:00:00.000Z' })
+    );
+
+    const closes = storeOpeningStatus(HOURS, 'Africa/Douala', new Date('2026-12-10T20:00:00Z'));
+    expect(closes.is_open_now).toBe(false);
+    expect(closes.next_change).toEqual(
+      expect.objectContaining({
+        type: 'opens',
+        local_time: '08:00',
+        day: 'friday',
+        at: '2026-12-11T07:00:00.000Z',
+        is_today: false,
+      })
+    );
+  });
+
+  it('returns unknown for a time zone Luxon cannot use', () => {
+    expect(storeOpeningStatus(HOURS, 'Not/AZone', new Date('2026-12-10T12:30:00Z'))).toEqual({
+      is_open_now: null,
+      next_change: null,
+      timezone: 'Not/AZone',
+    });
   });
 });

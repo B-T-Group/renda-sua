@@ -24,6 +24,13 @@ describe('fulfillment eligibility', () => {
     ).toBe(false);
   });
 
+  it('does not treat a missing line or a string flag as pay at pickup', () => {
+    expect(linesPickupEligible([null, { pay_at_pickup_enabled: true }])).toBe(false);
+    expect(
+      linesPickupEligible([{ pay_at_pickup_enabled: 'true' as unknown as boolean }])
+    ).toBe(false);
+  });
+
   it('eat in needs pickup and cooked food on every line', () => {
     expect(linesEatInEligible([{ pay_at_pickup_enabled: true, is_cooked_food: true }])).toBe(true);
     expect(linesEatInEligible([{ pay_at_pickup_enabled: true, is_cooked_food: false }])).toBe(false);
@@ -72,5 +79,16 @@ describe('fulfillment eligibility', () => {
         anyCookedFoodPickupItem: true,
       })
     ).toEqual({ delivery: true, pickup: true, eat_in: true });
+  });
+
+  it('does not offer eat in when cooked food and pickup are different items', () => {
+    expect(
+      storeFulfillmentSummary({
+        ...base,
+        anyCookedFoodItem: true,
+        anyPickupItem: true,
+        anyCookedFoodPickupItem: false,
+      })
+    ).toEqual({ delivery: true, pickup: true, eat_in: false });
   });
 });
