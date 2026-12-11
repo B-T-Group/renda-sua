@@ -1,4 +1,5 @@
-import React, { useCallback, useRef } from 'react';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import { useTheme } from '../contexts/ThemeContext';
 
@@ -7,17 +8,49 @@ export type OtpInputProps = {
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
+  /** Red outline on every box (e.g. wrong code). */
+  hasError?: boolean;
+  /** Focus the first empty box on mount (opens the keyboard). */
+  autoFocus?: boolean;
+};
+
+export type OtpInputHandle = {
+  /** Focus the first empty box (or the first box when all are empty). */
+  focus: () => void;
 };
 
 /**
  * Saisie OTP en cases (chiffres), focus auto, retour arrière vers la case précédente.
  * Coller un code complet dans une case remplit tout le champ.
  */
-export function OtpInput({ length, value, onChange, disabled }: OtpInputProps) {
+export const OtpInput = forwardRef<OtpInputHandle, OtpInputProps>(function OtpInput(
+  { length, value, onChange, disabled, hasError, autoFocus },
+  ref
+) {
+  const { t } = useTranslation();
   const { colors, typography, borderRadius } = useTheme();
   const refs = useRef<(TextInput | null)[]>([]);
+  const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
 
   const digitsOnly = value.replace(/\D/g, '').slice(0, length);
+  const digitsRef = useRef(digitsOnly);
+  digitsRef.current = digitsOnly;
+
+  const focusFirstEmpty = useCallback(() => {
+    const at = Math.min(digitsRef.current.length, length - 1);
+    refs.current[at]?.focus();
+  }, [length]);
+
+  useImperativeHandle(ref, () => ({ focus: focusFirstEmpty }), [focusFirstEmpty]);
+
+  useEffect(() => {
+    if (!autoFocus || disabled) return;
+    // Wait a frame so the screen transition has mounted the inputs.
+    const id = setTimeout(focusFirstEmpty, 50);
+    return () => clearTimeout(id);
+    // Only on mount / when it becomes enabled again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoFocus, disabled]);
 
   const applyFullCode = useCallback(
     (raw: string) => {
@@ -77,15 +110,21 @@ export function OtpInput({ length, value, onChange, disabled }: OtpInputProps) {
           style={[
             styles.cell,
             {
-              borderColor: colors.border,
+              borderColor: hasError
+                ? colors.error.main
+                : focusedIndex === i
+                  ? colors.primary.main
+                  : colors.border,
+              backgroundColor: disabled ? colors.surfaceInput : colors.surface,
               borderRadius: borderRadius.md,
-              backgroundColor: colors.surface,
               color: colors.text.primary,
             },
             typography.h5,
           ]}
           value={digitsOnly[i] ?? ''}
-          onChangeText={(t) => handleChangeAt(i, t)}
+          onChangeText={(text) => handleChangeAt(i, text)}
+          onFocus={() => setFocusedIndex(i)}
+          onBlur={() => setFocusedIndex((cur) => (cur === i ? null : cur))}
           onKeyPress={({ nativeEvent }) => handleKeyPress(i, nativeEvent.key)}
           keyboardType="number-pad"
           maxLength={length}
@@ -93,12 +132,16 @@ export function OtpInput({ length, value, onChange, disabled }: OtpInputProps) {
           selectTextOnFocus
           textContentType="oneTimeCode"
           autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'}
-          accessibilityLabel={`OTP digit ${i + 1}`}
+          accessibilityLabel={t('auth.otp.digitA11y', 'Digit {{index}} of {{count}}', {
+            index: i + 1,
+            count: length,
+          })}
+          accessibilityState={{ disabled: !!disabled }}
         />
       ))}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: {

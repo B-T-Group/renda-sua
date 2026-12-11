@@ -1,4 +1,27 @@
 {
+  "confirmPhone": {
+    "title": "Confirmez votre num\u00e9ro de t\u00e9l\u00e9phone",
+    "enterBody": "Nous vous enverrons un code par SMS pour confirmer ce num\u00e9ro. Une fois confirm\u00e9, vous pourrez l\u2019utiliser pour vous connecter.",
+    "sendCode": "Envoyer le code",
+    "saveWithoutConfirming": "Enregistrer sans confirmer",
+    "skipHint": "Vous pouvez aussi l\u2019enregistrer sans le confirmer. Il fonctionnera toujours pour les commandes et les paiements, mais pas pour vous connecter.",
+    "skipHintReplace": "Si vous l\u2019enregistrez sans le confirmer, ce num\u00e9ro ne servira pas \u00e0 vous connecter, et votre num\u00e9ro actuel ne permettra plus de vous connecter.",
+    "codeHint": "Ce num\u00e9ro n\u2019est enregistr\u00e9 qu\u2019apr\u00e8s la saisie du code.",
+    "sendNewCode": "Envoyer un nouveau code",
+    "successTitle": "Num\u00e9ro de t\u00e9l\u00e9phone confirm\u00e9",
+    "successBody": "Vous pouvez maintenant vous connecter avec le {{phone}}.",
+    "savedUnverifiedSnack": "Num\u00e9ro enregistr\u00e9. Il ne servira pas \u00e0 vous connecter tant que vous ne l\u2019aurez pas confirm\u00e9.",
+    "confirmAction": "Confirmer le num\u00e9ro de t\u00e9l\u00e9phone",
+    "notConfirmedHint": "Pas encore confirm\u00e9\u00a0: il ne sert donc pas \u00e0 vous connecter. Confirmez-le avec un code.",
+    "editHelper": "Nous vous enverrons un code par SMS pour confirmer un nouveau num\u00e9ro. Tant qu\u2019il n\u2019est pas confirm\u00e9, il ne servira pas \u00e0 vous connecter.",
+    "errorTaken": "Ce num\u00e9ro est d\u00e9j\u00e0 utilis\u00e9 par un autre compte. Utilisez un autre num\u00e9ro.",
+    "errorPhoneLocked": "Votre num\u00e9ro de t\u00e9l\u00e9phone actuel est confirm\u00e9 et ne peut pas \u00eatre modifi\u00e9 ici.",
+    "errorExpired": "Ce code a expir\u00e9. Envoyez un nouveau code.",
+    "errorCooldown": "Veuillez patienter un instant avant de demander un autre code.",
+    "errorRateLimited": "Trop de codes demand\u00e9s. R\u00e9essayez plus tard.",
+    "errorSend": "Nous n\u2019avons pas pu envoyer le code. R\u00e9essayez.",
+    "errorGeneric": "Une erreur s\u2019est produite. R\u00e9essayez."
+  },
   "roleIntro": {
     "skip": "Passer",
     "next": "Suivant",
@@ -1289,6 +1312,10 @@
       "aboutTime": "Vers {{time}}",
       "otherChip": "Autre"
     },
+    "goodsReadyIn": {
+      "hint": "Choisissez le délai dont vous avez besoin. Nous marquons la commande comme prête à l’issue de ce délai. Vous pouvez aussi la marquer prête plus tôt.",
+      "markMyself": "Je la marquerai prête moi-même"
+    },
     "phases": {
       "pay": "Paiement requis",
       "confirm": "En attente de confirmation",
@@ -1876,7 +1903,7 @@
       "date": "Utilisé le {{date}}"
     },
     "enableBiometric": {
-      "title": "Activer {{method}} pour une connexion plus rapide ?",
+      "title": "Activer {{method}} pour une connexion plus rapide\u00a0?",
       "body": "Le déverrouillage biométrique protège uniquement l’accès sur cet appareil. La sécurité de votre compte exige toujours un code de connexion si nécessaire.",
       "enable": "Activer",
       "notNow": "Plus tard"
@@ -1890,7 +1917,7 @@
     },
     "management": {
       "title": "Comptes enregistrés",
-      "subtitle": "Comptes enregistrés sur cet appareil pour une connexion rapide. Les jetons de rafraîchissement restent chiffrés dans le stockage sécurisé.",
+      "subtitle": "Les comptes utilisés sur ce téléphone. Touchez-en un pour y passer.",
       "active": "Compte actif",
       "biometrics": "Biométrie",
       "enableBioPrompt": "Confirmez pour activer la biométrie",
@@ -1900,7 +1927,9 @@
       "remove": "Supprimer",
       "removeTitle": "Supprimer le compte",
       "removeBody": "Supprimer {{name}} de cet appareil ? Vous devrez vous reconnecter avec un code.",
-      "removeConfirm": "Supprimer"
+      "removeConfirm": "Supprimer",
+      "renameA11y": "Renommer {{name}}",
+      "removeA11y": "Retirer {{name}} de cet appareil"
     },
     "errors": {
       "signInRequired": "Ce compte nécessite une nouvelle connexion. Connectez-vous à nouveau avec votre code pour continuer.",
@@ -1912,7 +1941,25 @@
     "signInAgain": "Se reconnecter",
     "signInAs": "Se connecter en tant que {{name}}",
     "cancelSwitch": "Annuler",
-    "backToSavedAccounts": "Retour aux comptes enregistrés"
+    "backToSavedAccounts": "Retour aux comptes enregistrés",
+    "moreA11y": "Plus d’options pour {{name}}",
+    "role": {
+      "client": "Client",
+      "business": "Commerce",
+      "agent": "Agent"
+    },
+    "menu": {
+      "rename": "Renommer",
+      "renameTitle": "Renommer le compte",
+      "remove": "Retirer de cet appareil",
+      "removeHint": "Il vous faudra un code pour vous reconnecter.",
+      "removeHintActive": "Cela vous déconnecte. Il vous faudra un code pour vous reconnecter.",
+      "confirmTitle": "Retirer {{name}}\u00a0?",
+      "confirmBody": "Le compte reste actif\u00a0; il est seulement retiré de cet appareil. Il vous faudra un code pour vous reconnecter.",
+      "confirmBodyActive": "Cela vous déconnecte et retire le compte de cet appareil. Il vous faudra un code pour vous reconnecter.",
+      "confirmRemove": "Retirer",
+      "confirmRemoveActive": "Se déconnecter et retirer"
+    }
   },
   "persona": {
     "selectLoading": "Chargement du compte",
@@ -5933,7 +5980,10 @@
   },
   "auth": {
     "login": "Connexion",
-    "loginSubtitle": "Connectez-vous avec votre compte agent Rendasua",
+    "loginSubtitle": "Saisissez votre numéro et nous vous enverrons un code.",
+    "loginSubtitlePhone": "Saisissez votre numéro et nous vous enverrons un code.",
+    "loginSubtitleEmail": "Saisissez votre e-mail et nous vous enverrons un code.",
+    "loginSubtitlePassword": "Saisissez votre e-mail et votre mot de passe.",
     "signup": "Inscription",
     "signupSubtitle": "Créez votre compte en quelques étapes",
     "logout": "Se déconnecter",
@@ -6136,7 +6186,10 @@
       "chooseChannelSubtitle": "Choisissez où recevoir votre code de connexion.",
       "backToIdentifier": "Utiliser un autre e-mail ou téléphone",
       "sendToEmailInstead": "Envoyer le code par e-mail à la place",
-      "sendToPhoneInstead": "Envoyer le code par SMS à la place"
+      "sendToPhoneInstead": "Envoyer le code par SMS à la place",
+      "digitA11y": "Chiffre {{index}} sur {{count}}",
+      "wrongCode": "Ce code n’est pas le bon. Réessayez.",
+      "lockedCountdown": "Trop de tentatives. Réessayez dans {{time}}."
     },
     "emailVerification": {
       "pageTitle": "Vérifiez Votre Adresse E-mail",

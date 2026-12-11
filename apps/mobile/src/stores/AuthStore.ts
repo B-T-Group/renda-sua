@@ -74,6 +74,8 @@ export class AuthStore {
   /** URI de la photo de profil choisie localement (galerie / appareil). Prioritaire sur user.picture. */
   localProfilePhotoUri: string | null = null;
   error: string | null = null;
+  /** ISO time from the last start-otp response when the next resend is allowed. */
+  otpResendAvailableAt: string | null = null;
   /** After guest checkout / login, open this catalog item on the client stack once. */
   postAuthResumeInventoryItemId: string | null = null;
   /** Quantity chosen before guest checkout, restored on Place Order. */
@@ -530,6 +532,7 @@ export class AuthStore {
       if (result.ok) {
         runInAction(() => {
           this.isLoading = false;
+          this.otpResendAvailableAt = result.result?.resendAvailableAt ?? null;
         });
         return true;
       }
@@ -561,6 +564,7 @@ export class AuthStore {
       if (result.ok) {
         runInAction(() => {
           this.isLoading = false;
+          this.otpResendAvailableAt = result.result?.resendAvailableAt ?? null;
         });
         return true;
       }

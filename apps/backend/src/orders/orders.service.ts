@@ -361,8 +361,10 @@ export interface ConfirmOrderRequest {
    */
   food_stock_updates?: FoodConfirmationStockUpdate[];
   /**
-   * Cooked-food ASAP pickup: minutes until ready (15/30/45/60 or custom 5–180).
-   * WhatsApp one-tap defaults to 30.
+   * ASAP pickup/delivery: minutes until ready (15/30/45/60 or custom 5–180).
+   * Cooked food always uses it (WhatsApp one-tap defaults to 30). Non-food
+   * ASAP orders use it only when sent: the order is then marked ready
+   * automatically when the time is up (it stays `confirmed` until then).
    */
   ready_in_minutes?: number;
   /** Kitchen has no table for an eat-in request. Payment request is unchanged. */
@@ -2346,6 +2348,24 @@ export class OrdersService {
     // ready-in cohort or on what the confirming UI sent (old apps, WhatsApp, batch).
     const payAfterConfirm =
       this.cookedFoodPickupFlow.isPayAfterMerchantConfirm(order as any);
+    // Non-food ASAP pickup/delivery: same ready-in, optional on the API so old
+    // apps, WhatsApp and batch confirm keep the manual mark-ready flow.
+    const isNonFoodAsapReadyIn =
+      !isCookedFoodAsapReadyIn &&
+      isAsapConfirm &&
+      request.ready_in_minutes != null &&
+      this.cookedFoodPickupFlow.canTakeNonFoodReadyIn(order as any) &&
+      !isCookedFoodOrderSnapshot(order as any);
+    let nonFoodReadyInMinutes: number | undefined;
+    if (isNonFoodAsapReadyIn) {
+      nonFoodReadyInMinutes = this.cookedFoodPickupFlow.normalizeReadyInMinutes(
+        request.ready_in_minutes
+      );
+      await this.cookedFoodPickupFlow.writeEstimatedPrepMinutes(
+        request.orderId,
+        nonFoodReadyInMinutes
+      );
+    }
     let cookedReadyInMinutes: number | undefined;
     if (isCookedFoodAsapReadyIn) {
       cookedReadyInMinutes = this.cookedFoodPickupFlow.normalizeReadyInMinutes(
@@ -2464,6 +2484,22 @@ export class OrdersService {
         message: payAfterResult.message,
         pay_after_merchant_confirm: payAfterResult.payAfterConfirm,
       };
+    }
+
+    if (nonFoodReadyInMinutes != null) {
+      const armed = await this.cookedFoodPickupFlow.scheduleAutoMarkReady(
+        request.orderId,
+        nonFoodReadyInMinutes * 60
+      );
+      if (armed) {
+        return {
+          success: true,
+          order: updatedOrder,
+          message: `Order confirmed. Ready in ${nonFoodReadyInMinutes} minutes.`,
+          ready_in_minutes: nonFoodReadyInMinutes,
+        };
+      }
+      // Timer could not be armed: fall back to the manual mark-ready reminder.
     }
 
     void this.orderMarkReadyService.scheduleAfterConfirm({

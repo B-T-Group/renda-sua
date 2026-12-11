@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Box, TextField } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 
@@ -9,13 +9,23 @@ export interface PinCodeFieldsProps {
   disabled?: boolean;
   autoFocus?: boolean;
   autoCompleteOneTimeCode?: boolean;
+  /** Red outline on every box (wrong code). */
+  error?: boolean;
+  /** Change this number to move focus back to the first box. */
+  focusFirstToken?: number;
+  /** Box height in px (default 56). */
+  boxHeight?: number;
 }
 
 function clampDigits(value: string, length: number): string {
-  const digits = value.replace(/\D/g, '');
-  return digits.slice(0, length);
+  return value.replace(/\D/g, '').slice(0, length);
 }
 
+/**
+ * Code entry boxes used by the sign-in gate, the `/auth/otp` page and add-phone.
+ * Accepts typing, paste anywhere, and OS one-time-code autofill (several digits
+ * arriving in one box at once).
+ */
 export const PinCodeFields: React.FC<PinCodeFieldsProps> = ({
   value,
   onChange,
@@ -23,6 +33,9 @@ export const PinCodeFields: React.FC<PinCodeFieldsProps> = ({
   disabled = false,
   autoFocus = false,
   autoCompleteOneTimeCode = false,
+  error = false,
+  focusFirstToken,
+  boxHeight = 56,
 }) => {
   const { t } = useTranslation();
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -32,18 +45,33 @@ export const PinCodeFields: React.FC<PinCodeFieldsProps> = ({
     return Array.from({ length }, (_, i) => v[i] ?? '');
   }, [length, value]);
 
+  const focusAt = useCallback((index: number) => {
+    setTimeout(() => inputRefs.current[index]?.focus(), 0);
+  }, []);
+
+  useEffect(() => {
+    if (focusFirstToken === undefined || focusFirstToken === 0) return;
+    focusAt(0);
+  }, [focusAt, focusFirstToken]);
+
   const setDigit = useCallback(
     (index: number, nextRaw: string) => {
-      const nextDigit = nextRaw.replace(/\D/g, '').slice(-1);
+      const typed = nextRaw.replace(/\D/g, '');
+      // Autofill / paste into one box: several digits arrive at once.
+      if (typed.length > 1 && (typed.length > 2 || !digits[index])) {
+        const before = digits.slice(0, index).join('');
+        const next = clampDigits(before + typed, length);
+        onChange(next);
+        focusAt(Math.min(next.length, length - 1));
+        return;
+      }
+      const nextDigit = typed.slice(-1);
       const nextDigits = [...digits];
       nextDigits[index] = nextDigit;
-      const nextValue = clampDigits(nextDigits.join(''), length);
-      onChange(nextValue);
-      if (nextDigit && index < length - 1) {
-        setTimeout(() => inputRefs.current[index + 1]?.focus(), 0);
-      }
+      onChange(clampDigits(nextDigits.join(''), length));
+      if (nextDigit && index < length - 1) focusAt(index + 1);
     },
-    [digits, length, onChange]
+    [digits, focusAt, length, onChange]
   );
 
   const handleKeyDown = useCallback(
@@ -66,25 +94,18 @@ export const PinCodeFields: React.FC<PinCodeFieldsProps> = ({
 
   const handlePaste = useCallback(
     (e: React.ClipboardEvent) => {
-      const pasted = e.clipboardData.getData('text');
-      const next = clampDigits(pasted, length);
+      const next = clampDigits(e.clipboardData.getData('text'), length);
       if (!next) return;
       e.preventDefault();
       onChange(next);
-      const focusIndex = Math.min(next.length, length - 1);
-      setTimeout(() => inputRefs.current[focusIndex]?.focus(), 0);
+      focusAt(Math.min(next.length, length - 1));
     },
-    [length, onChange]
+    [focusAt, length, onChange]
   );
 
   return (
     <Box
-      sx={{
-        display: 'flex',
-        gap: 1,
-        justifyContent: 'center',
-        mb: 2,
-      }}
+      sx={{ display: 'flex', gap: 1, justifyContent: 'center', mb: 2 }}
       onPaste={handlePaste}
     >
       {Array.from({ length }, (_, i) => (
@@ -98,20 +119,27 @@ export const PinCodeFields: React.FC<PinCodeFieldsProps> = ({
           onKeyDown={(e) => handleKeyDown(i, e)}
           disabled={disabled}
           autoFocus={autoFocus && i === 0}
+          error={error}
           inputProps={{
-            maxLength: 1,
+            // Not 1: the OS one-time-code autofill drops the whole code into box 1.
+            maxLength: i === 0 ? length : 2,
             inputMode: 'numeric',
             pattern: '[0-9]*',
             autoComplete: autoCompleteOneTimeCode && i === 0 ? 'one-time-code' : 'off',
             'aria-label': `${t('auth.otp.digitLabel', 'Digit {{n}}', { n: i + 1 })}`,
+            'aria-invalid': error || undefined,
           }}
           sx={{
             width: 56,
-            '& .MuiInputBase-input': { textAlign: 'center', fontSize: '1.25rem' },
+            '& .MuiOutlinedInput-root': { height: boxHeight, borderRadius: 2 },
+            '& .MuiInputBase-input': {
+              textAlign: 'center',
+              fontSize: '1.25rem',
+              fontWeight: 700,
+            },
           }}
         />
       ))}
     </Box>
   );
 };
-

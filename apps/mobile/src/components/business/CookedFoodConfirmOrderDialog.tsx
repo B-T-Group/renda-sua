@@ -9,8 +9,13 @@ import { ActionLoadingDialog } from '../feedback/ActionLoadingDialog';
 import { useTheme } from '../../contexts/ThemeContext';
 import type { BusinessOrder } from '../../types/business/orders';
 import type { ConfirmOrderPayload } from '../../types/business/orders';
+import { readyInMinutesToSend, readyInRequired } from '../../utils/goodsReadyIn';
 import { rootNavigationRef } from '@/navigation/rootNavigationRef';
-import { isStorePayAfterConfirmOrder, foodServiceStyle } from '../../utils/cookedFoodOrder';
+import {
+  foodServiceStyle,
+  isNonFoodAsapReadyInOrder,
+  isStorePayAfterConfirmOrder,
+} from '../../utils/cookedFoodOrder';
 import { EatInIllustration } from '../illustrations/EatInIllustration';
 import { TakeOutIllustration } from '../illustrations/TakeOutIllustration';
 import { PAY_AFTER_GOODS_UNPAID_CANCEL_MINUTES } from '../../utils/payAfterConfirm';
@@ -74,6 +79,8 @@ export function CookedFoodConfirmOrderDialog({
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [step, setStep] = useState<1 | 2>(1);
+  // Goods only: the business chose to mark the order ready itself (no ready time sent).
+  const [markMyself, setMarkMyself] = useState(false);
   const [selected, setSelected] = useState<number | 'custom'>(30);
   const [customMinutes, setCustomMinutes] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -94,6 +101,7 @@ export function CookedFoodConfirmOrderDialog({
     if (!visible) return;
     setStep(1);
     setSelected(30);
+    setMarkMyself(false);
     setCustomMinutes('');
     setError(null);
     setNoTable(false);
@@ -134,8 +142,16 @@ export function CookedFoodConfirmOrderDialog({
 
   const handleSubmit = async (eatInUnavailable = false, skipTable = false) => {
     if (!order) return;
-    const readyInMinutes = storePayAfter ? undefined : resolveMinutes();
-    if (!storePayAfter && readyInMinutes == null) {
+    const readyInInput = {
+      storePayAfter,
+      markMyself,
+      goods: isNonFoodAsapReadyInOrder(order),
+    };
+    const readyInMinutes = readyInMinutesToSend({
+      ...readyInInput,
+      minutes: resolveMinutes(),
+    });
+    if (readyInRequired(readyInInput) && readyInMinutes == null) {
       setError(
         t(
           'orders.cookedFood.invalidReadyMinutes',
@@ -197,7 +213,9 @@ export function CookedFoodConfirmOrderDialog({
         : isPickup
           ? t('orders.cookedFood.pickup', 'Pickup')
           : t('orders.cookedFood.delivery', 'Delivery');
-  const readyMinutes = resolveMinutes();
+  const goodsReadyIn = isNonFoodAsapReadyInOrder(order);
+  const manualReady = goodsReadyIn && markMyself;
+  const readyMinutes = manualReady ? null : resolveMinutes();
   // Eat-in: the table comes first, above the fold (Samuel, 2026-12-09).
   const tableFirst = step === 1 && !storePayAfter && orderTakesTable(order);
   const typedTable = resolvedTable?.label ?? null;
@@ -290,6 +308,9 @@ export function CookedFoodConfirmOrderDialog({
             ) : step === 1 ? (
               <ReadyTimeBody
                 compact={tableFirst}
+                goods={isNonFoodAsapReadyInOrder(order)}
+                markMyself={markMyself}
+                onMarkMyself={setMarkMyself}
                 order={order}
                 selected={selected}
                 customMinutes={customMinutes}
@@ -354,10 +375,10 @@ export function CookedFoodConfirmOrderDialog({
                 <Button
                   mode="contained"
                   loading={submitting}
-                  disabled={!storePayAfter && readyMinutes == null}
+                  disabled={!storePayAfter && !manualReady && readyMinutes == null}
                   onPress={() => void handleSubmit(false)}
                 >
-                  {storePayAfter
+                  {storePayAfter || manualReady
                     ? t('orders.payAfterConfirm.business.confirmCta', 'Confirm order')
                     : readyMinutes == null
                     ? t('orders.cookedFood.confirmReady', 'Confirm ready time')
@@ -475,6 +496,9 @@ function StoreWaitPaymentBody({ isPickup }: { isPickup: boolean }) {
 
 function ReadyTimeBody({
   compact = false,
+  goods = false,
+  markMyself = false,
+  onMarkMyself,
   order,
   selected,
   customMinutes,
@@ -486,6 +510,11 @@ function ReadyTimeBody({
 }: {
   /** Eat-in with the table card above: no clock, no long hint, a "Ready in" heading. */
   compact?: boolean;
+  /** Non-food order: no cooking or pay-after wording; the order marks itself ready. */
+  goods?: boolean;
+  /** Goods only: "I'll mark it ready myself" is chosen. */
+  markMyself?: boolean;
+  onMarkMyself?: (value: boolean) => void;
   order: BusinessOrder;
   selected: number | 'custom';
   customMinutes: string;
@@ -513,10 +542,15 @@ function ReadyTimeBody({
       {compact ? null : <DishSummary order={order} />}
       {compact ? null : (
         <Text variant="bodyMedium" style={{ color: colors.text.secondary, textAlign: 'center' }}>
-          {t(
-            'orders.cookedFood.readyHint',
-            'Tell the client how long you need. They pay after you confirm. Start cooking only after that payment arrives.'
-          )}
+          {goods
+            ? t(
+                'orders.goodsReadyIn.hint',
+                'Choose how long you need. We mark the order ready for you when the time is up. You can also mark it ready sooner.'
+              )
+            : t(
+                'orders.cookedFood.readyHint',
+                'Tell the client how long you need. They pay after you confirm. Start cooking only after that payment arrives.'
+              )}
         </Text>
       )}
       <View style={styles.grid}>
@@ -533,13 +567,23 @@ function ReadyTimeBody({
                   ? String(option)
                   : t('orders.cookedFood.minutesChip', '{{m}} min', { m: option })
             }
-            selected={selected === option}
+            selected={!markMyself && selected === option}
             disabled={submitting}
-            onPress={() => onSelect(option)}
+            onPress={() => {
+              onMarkMyself?.(false);
+              onSelect(option);
+            }}
           />
         ))}
       </View>
-      {selected === 'custom' ? (
+      {goods ? (
+        <ManualReadyOption
+          selected={markMyself}
+          disabled={submitting}
+          onPress={() => onMarkMyself?.(!markMyself)}
+        />
+      ) : null}
+      {selected === 'custom' && !markMyself ? (
         <TextInput
           mode="outlined"
           label={t('orders.cookedFood.customMinutes', 'Minutes until ready')}
@@ -549,7 +593,7 @@ function ReadyTimeBody({
           disabled={submitting}
         />
       ) : null}
-      {selected === 'custom' ? (
+      {selected === 'custom' && !markMyself ? (
         <Text variant="bodySmall" style={{ color: colors.text.secondary, textAlign: 'center' }}>
           {t('orders.cookedFood.customHelp', 'Whole number from {{min}} to {{max}}.', {
             min: MIN_CUSTOM,
@@ -565,7 +609,7 @@ function ReadyTimeBody({
           )}
         </Text>
       ) : null}
-      {readyMinutes != null && !compact ? (
+      {readyMinutes != null && !compact && !markMyself ? (
         <Text variant="titleMedium" style={{ textAlign: 'center', fontWeight: '700' }}>
           {t('orders.cookedFood.readyIn', 'Ready in {{m}} minutes', { m: readyMinutes })}
         </Text>
@@ -576,6 +620,49 @@ function ReadyTimeBody({
         </Text>
       ) : null}
     </View>
+  );
+}
+
+/** Goods only: confirm without a ready time; the business marks the order ready itself. */
+function ManualReadyOption({
+  selected,
+  disabled,
+  onPress,
+}: {
+  selected: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const { t } = useTranslation();
+  const { colors, borderRadius, spacing } = useTheme();
+  return (
+    <Pressable
+      testID="ready-in-mark-myself"
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: selected, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: spacing.sm,
+        paddingVertical: 14,
+        paddingHorizontal: spacing.md,
+        borderRadius: borderRadius.md,
+        borderWidth: 2,
+        borderColor: selected ? colors.primary.main : colors.divider,
+        backgroundColor: selected ? colors.primarySubtle : colors.surface,
+      }}
+    >
+      <Text
+        variant="titleMedium"
+        style={{ color: selected ? colors.primary.main : colors.text.primary, fontWeight: '700' }}
+      >
+        {selected ? '✓ ' : ''}
+        {t('orders.goodsReadyIn.markMyself', 'I’ll mark it ready myself')}
+      </Text>
+    </Pressable>
   );
 }
 

@@ -210,7 +210,7 @@ export class TwilioVerifyService {
       );
 
       if (response.data.valid && userId) {
-        await this.markPhoneNumberVerified(userId);
+        await this.markPhoneNumberVerified(userId, phoneNumber);
       }
 
       return response.data;
@@ -220,20 +220,30 @@ export class TwilioVerifyService {
     }
   }
 
-  private async markPhoneNumberVerified(userId: string): Promise<void> {
+  /**
+   * Marks the account phone verified only when the code was checked against that same
+   * number. A code for a different number never makes the stored phone sign-in capable.
+   */
+  private async markPhoneNumberVerified(userId: string, phoneNumber: string): Promise<void> {
+    const checked = String(phoneNumber || '').trim();
+    if (!checked) return;
+    const digits = checked.replace(/^\+/, '');
     await this.hasuraSystemService.executeMutation(
       `
-      mutation MarkPhoneVerified($id: uuid!) {
-        update_users_by_pk(
-          pk_columns: { id: $id }
+      mutation MarkPhoneVerified($id: uuid!, $a: String!, $b: String!) {
+        update_users(
+          where: {
+            id: { _eq: $id }
+            _or: [{ phone_number: { _eq: $a } }, { phone_number: { _eq: $b } }]
+          }
           _set: { phone_number_verified: true }
         ) {
-          id
-          phone_number_verified
+          affected_rows
         }
       }
     `,
-      { id: userId }
+      { id: userId, a: digits, b: `+${digits}` }
     );
   }
+
 }

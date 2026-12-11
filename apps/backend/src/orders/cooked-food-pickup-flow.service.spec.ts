@@ -345,7 +345,7 @@ describe('CookedFoodPickupFlowService', () => {
     );
     await expect(
       defaultHours.service.scheduleAutoMarkReady('o2', 0)
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
     expect(defaultHours.wait.scheduleAcceptanceTimeout).toHaveBeenCalledWith(
       'order.auto_mark_ready',
       { order_id: 'o2' },
@@ -382,5 +382,69 @@ describe('CookedFoodPickupFlowService', () => {
     const { service } = makeService();
     (service as any).configService.get.mockReturnValue(undefined);
     expect(service.unpaidCancelSeconds({ stockTrackedGoods: true })).toBe(45 * 60);
+  });
+
+  describe('non-food ASAP ready-in', () => {
+    const goods = (over: Record<string, unknown> = {}) => ({
+      id: 'o1',
+      is_cooked_food_pickup: false,
+      fulfillment_method: 'pickup',
+      pay_after_merchant_confirm: false,
+      current_status: 'confirmed',
+      payment_status: 'unpaid',
+      ...over,
+    });
+
+    it('allows pickup and delivery, not pay-after or carrier shipping', () => {
+      const { service } = makeService();
+      expect(service.canTakeNonFoodReadyIn({ fulfillment_method: 'pickup' })).toBe(true);
+      expect(service.canTakeNonFoodReadyIn({ fulfillment_method: 'delivery' })).toBe(true);
+      expect(service.canTakeNonFoodReadyIn({ fulfillment_method: 'shipping' })).toBe(false);
+      expect(
+        service.canTakeNonFoodReadyIn({
+          fulfillment_method: 'delivery',
+          pay_after_merchant_confirm: true,
+        })
+      ).toBe(false);
+    });
+
+    it('auto-marks a confirmed goods order even when unpaid (pay at handoff)', async () => {
+      const { service } = makeService({ order: goods() });
+      await expect(service.shouldAutoMarkReady('o1')).resolves.toEqual({
+        success: true,
+        shouldMarkReady: true,
+      });
+    });
+
+    it('skips goods orders that already moved on or were cancelled', async () => {
+      for (const status of ['ready_for_pickup', 'cancelled', 'pending', 'complete']) {
+        const { service } = makeService({ order: goods({ current_status: status }) });
+        await expect(service.shouldAutoMarkReady('o1')).resolves.toMatchObject({
+          shouldMarkReady: false,
+          reason: 'not_confirmed',
+        });
+      }
+    });
+
+    it('never auto-marks carrier shipping, pay-after goods or odd cooked rows', async () => {
+      for (const over of [
+        { fulfillment_method: 'shipping' },
+        { is_cooked_food_pickup: true, fulfillment_method: 'delivery' },
+      ]) {
+        const { service } = makeService({ order: goods(over) });
+        await expect(service.shouldAutoMarkReady('o1')).resolves.toMatchObject({
+          shouldMarkReady: false,
+          reason: 'not_cohort',
+        });
+      }
+    });
+
+    it('reports whether the timer was armed', async () => {
+      const ok = makeService();
+      await expect(ok.service.scheduleAutoMarkReady('o1', 60)).resolves.toBe(true);
+      const bad = makeService();
+      bad.wait.scheduleAcceptanceTimeout.mockRejectedValueOnce(new Error('down'));
+      await expect(bad.service.scheduleAutoMarkReady('o1', 60)).resolves.toBe(false);
+    });
   });
 });

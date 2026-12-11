@@ -41,7 +41,15 @@ import type {
   DeliveryReportInput,
   DeliveryProofPhotoInput,
 } from '../types/deliveryConfirmation';
-import type { MeResponse, MeUser, SetMyPhoneResponse, UpdateMeResponse, UpdateMyEmailResponse } from '../types/me';
+import type {
+  MeResponse,
+  MeUser,
+  PhoneSignInVerificationConfirmResponse,
+  PhoneSignInVerificationStartResponse,
+  SetMyPhoneResponse,
+  UpdateMeResponse,
+  UpdateMyEmailResponse,
+} from '../types/me';
 import type { PersonaSlug } from '../types/persona';
 import type {
   PushTokenStatusResponse,
@@ -863,6 +871,22 @@ const users = {
   /** Profil : enregistrer le numéro (Mobile Money, notifications). */
   setMyPhone: (body: { phoneNumber: string }): Promise<SetMyPhoneResponse> =>
     api.post<SetMyPhoneResponse>('/users/me/phone', body),
+
+  /**
+   * Confirm-by-code for a phone used to sign in (backend #1131). Texts a code; saves nothing.
+   * `alreadyVerified` is true when this is already the account's verified number (no code sent).
+   */
+  startPhoneSignInVerification: (body: {
+    phoneNumber: string;
+  }): Promise<PhoneSignInVerificationStartResponse> =>
+    api.post<PhoneSignInVerificationStartResponse>('/users/me/phone/verification/start', body),
+
+  /** Checks the code and saves the number as verified (backend #1131). */
+  confirmPhoneSignInVerification: (body: {
+    phoneNumber: string;
+    code: string;
+  }): Promise<PhoneSignInVerificationConfirmResponse> =>
+    api.post<PhoneSignInVerificationConfirmResponse>('/users/me/phone/verification/confirm', body),
 
   updateMyEmail: (body: { email: string }): Promise<UpdateMyEmailResponse> =>
     api.post<UpdateMyEmailResponse>('/users/me/update-email', body),
