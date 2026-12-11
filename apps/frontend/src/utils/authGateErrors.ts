@@ -33,17 +33,41 @@ export function mapAuthGateApiError(
       { minutes }
     );
   }
-  const msg = data?.error ?? data?.message;
-  if (typeof msg === 'string' && /user not found/i.test(msg)) {
+  return mapKnownAuthMessage(data, t);
+}
+
+/**
+ * Server and Auth0 messages are English and sometimes technical; never show them.
+ * Map the ones we know to translated copy, everything else to a generic message.
+ */
+export function mapKnownAuthMessage(
+  data: any,
+  t: (key: string, def: string, opts?: Record<string, unknown>) => string
+): string {
+  const raw = data?.error ?? data?.message;
+  const msg = typeof raw === 'string' ? raw : '';
+  if (/user not found/i.test(msg)) {
     return t(
       'auth.gate.requestFailed',
       'We could not complete that request. Please try again.'
     );
   }
-  return (
-    (typeof msg === 'string' ? msg : null) ||
-    t('auth.gate.genericError', 'Something went wrong. Please try again.')
-  );
+  if (/expired/i.test(msg) && !/invalid/i.test(msg)) {
+    return t('auth.gate.codeExpiredHint', 'This code has expired.');
+  }
+  if (/(invalid|wrong|incorrect).*(code|otp)|(code|otp).*(invalid|wrong|incorrect)/i.test(msg)) {
+    return t('auth.gate.invalidCode', 'That code did not work. Please try again.');
+  }
+  if (/phone/i.test(msg)) {
+    return t(
+      'auth.addPhoneBanner.phoneInvalid',
+      'Please enter a valid phone number for the selected country.'
+    );
+  }
+  if (/email/i.test(msg)) {
+    return t('auth.emailInvalid', 'Please enter a valid email address');
+  }
+  return t('auth.gate.genericError', 'Something went wrong. Please try again.');
 }
 
 export function mapPasswordLoginError(
