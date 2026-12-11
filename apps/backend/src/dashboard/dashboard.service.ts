@@ -1,6 +1,5 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { AiImageCleanupService } from '../ai-image-cleanup/ai-image-cleanup.service';
-import type { AiImageCleanupJobRow } from '../ai-image-cleanup/ai-image-cleanup.types';
 import { PermissionService } from '../auth/permission.service';
 import { BusinessLocationTransferService } from '../business-items/business-location-transfer.service';
 import { isDefaultOperatingHours } from '../common/operating-hours.util';
@@ -423,11 +422,11 @@ export class DashboardService {
         id: 'ai_image_cleanup_ready',
         kind: 'ai_image_cleanup_ready',
         priority: 'normal',
-        count: cleanupPending.pendingResultCount,
-        primaryId: cleanupPending.jobs[0]?.id,
+        count: cleanupPending.count,
+        primaryId: cleanupPending.firstJob?.id,
         primaryLabel:
-          cleanupPending.jobs[0]?.item_variant?.name ??
-          cleanupPending.jobs[0]?.item?.name,
+          cleanupPending.firstJob?.item_variant?.name ??
+          cleanupPending.firstJob?.item?.name,
       },
     ];
     return this.buildDto(raw);
@@ -444,14 +443,14 @@ export class DashboardService {
     }
   }
 
-  private async loadCleanupPendingSafe(): Promise<{
-    jobs: AiImageCleanupJobRow[];
-    pendingResultCount: number;
-  }> {
+  /** Count + newest job only; the full list is loaded by the screen that shows it. */
+  private async loadCleanupPendingSafe(): Promise<
+    Awaited<ReturnType<AiImageCleanupService['pendingSummary']>>
+  > {
     try {
-      return await this.aiImageCleanupService.listPending();
+      return await this.aiImageCleanupService.pendingSummary();
     } catch {
-      return { jobs: [], pendingResultCount: 0 };
+      return { count: 0, firstJob: null };
     }
   }
 
