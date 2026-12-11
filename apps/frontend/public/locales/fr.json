@@ -6510,7 +6510,6 @@
     "readyForPickup": "Prêt",
     "requestPayment": "Demander le paiement",
     "requestPickupPayment": "Demander le paiement au retrait",
-    "confirmClientPickup": "Confirmer le retrait",
     "markPaidInCash": "Marquer payé en espèces",
     "payAtDeliveryPaymentInitiated": "Demande de paiement envoyée au client",
     "payAtDeliveryPaymentFailed": "Impossible de lancer le paiement",
@@ -7137,7 +7136,7 @@
     "overwriteCode": {
       "button": "Générer un code de contournement",
       "title": "Code de contournement de livraison",
-      "shareWithAgent": "Communiquez ce code à l’agent de livraison pour qu’il puisse finaliser la commande sans le PIN du client.",
+      "shareWithAgent": "Communiquez ce code à l’agent de livraison pour qu’il puisse finaliser la commande sans le code du client.",
       "generated": "Code de contournement généré. Communiquez-le à l’agent.",
       "error": "Échec de la génération du code de contournement"
     },
@@ -7712,7 +7711,7 @@
       "ofdClient": "Votre commande arrive. Restez disponible pour le livreur.",
       "ofdAgent": "Saisissez le code PIN du client pour terminer la livraison.",
       "ofdAgentMark": "Marquez comme livrée, puis attendez la confirmation du client.",
-      "ofdBusiness": "Générez un code de remplacement si le client ne peut pas partager son PIN.",
+      "ofdBusiness": "Générez un code de remplacement si le client ne peut pas partager son code.",
       "ofdBusinessConfirm": "Le livreur marque la livraison ; le client confirme la réception.",
       "awaitingClientConfirm": "Confirmez la réception ou signalez un problème.",
       "awaitingAgentConfirm": "En attente de la confirmation du client.",

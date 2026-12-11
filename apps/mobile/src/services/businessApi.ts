@@ -338,43 +338,6 @@ export const businessApi = {
       return assertActionSuccess(res, 'Failed to generate overwrite code');
     },
 
-    confirmClientPickup: async (
-      orderId: string,
-      pin: string,
-      options?: { useLatestSharedPin?: boolean; pinMessageId?: string }
-    ): Promise<{ success: boolean; message?: string }> => {
-      const res = await api.post<{ success: boolean; message?: string }>(
-        `/orders/${orderId}/confirm-pickup`,
-        {
-          pin: pin || undefined,
-          useLatestSharedPin: options?.useLatestSharedPin,
-          pinMessageId: options?.pinMessageId,
-        }
-      );
-      return assertActionSuccess(res, 'Failed to confirm pickup');
-    },
-
-    getActiveDeliveryPin: async (
-      orderId: string
-    ): Promise<{
-      messageId: string;
-      pin: string;
-      pinVersion: number;
-      sharedAt: string;
-    } | null> => {
-      // apiClient returns the JSON body directly (not axios `{ data }`).
-      const res = await api.get<{
-        success: boolean;
-        activePin: {
-          messageId: string;
-          pin: string;
-          pinVersion: number;
-          sharedAt: string;
-        } | null;
-      }>(`/orders/${orderId}/messages/active-delivery-pin`);
-      return res?.activePin ?? null;
-    },
-
     initiatePayAtPickupPayment: async (
       orderId: string,
       body?: { phone_number?: string }

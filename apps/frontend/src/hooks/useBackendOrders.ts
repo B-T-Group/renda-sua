@@ -1150,39 +1150,6 @@ export const useBackendOrders = () => {
     });
   };
 
-  const confirmClientPickup = async (
-    orderId: string,
-    pin: string,
-    options?: { useLatestSharedPin?: boolean; pinMessageId?: string }
-  ): Promise<any> => {
-    if (!apiClient) {
-      throw new Error(
-        'API client not available. Please ensure you are authenticated.'
-      );
-    }
-
-    return callWithoutGlobalOverlay(async () => {
-      try {
-        const response = await apiClient.post(
-          op(`/orders/${orderId}/confirm-pickup`),
-          {
-            pin: pin || undefined,
-            useLatestSharedPin: options?.useLatestSharedPin,
-            pinMessageId: options?.pinMessageId,
-          }
-        );
-        return response.data;
-      } catch (err: any) {
-        const errorMessage = getHttpExceptionMessage(
-          err,
-          'Failed to confirm pickup'
-        );
-        setError(errorMessage);
-        throw new Error(errorMessage);
-      }
-    });
-  };
-
   const retryOrderPayment = async (orderId: string): Promise<any> => {
     if (!apiClient) {
       throw new Error(
@@ -1487,7 +1454,6 @@ export const useBackendOrders = () => {
     clientCouldNotConfirm,
     initiatePayAtDeliveryPayment,
     initiatePayAtPickupPayment,
-    confirmClientPickup,
     retryOrderPayment,
     markPaidInCashException,
     reconcileCashException,
