@@ -1713,8 +1713,11 @@ No markdown, no explanation outside JSON.`;
       const product = resp.data?.product;
       if (!product) return null;
 
-      const name: string | undefined =
-        product.product_name || product.generic_name || undefined;
+      // Open Food Facts names can be very long; clamp at the source so no caller
+      // can overwrite a short AI title with a long one.
+      const name: string | undefined = this.sanitizeSuggestedProductName(
+        product.product_name || product.generic_name || undefined
+      );
       const brandName: string | undefined =
         typeof product.brands === 'string' && product.brands.trim()
           ? product.brands.split(',')[0].trim()

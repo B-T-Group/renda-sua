@@ -1,3 +1,5 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import {
   PRODUCT_TITLE_MAX_LENGTH,
   assertProductTitleLength,
@@ -84,5 +86,22 @@ describe('shortenProductTitle', () => {
 
   it('collapses inner whitespace before measuring', () => {
     expect(shortenProductTitle('a   b\n c')).toBe('a b c');
+  });
+});
+
+describe('items.name database trigger', () => {
+  it('uses the same limit as PRODUCT_TITLE_MAX_LENGTH', () => {
+    const sql = readFileSync(
+      join(
+        __dirname,
+        '../../../hasura/migrations/Rendasua/20261211161500_items_name_length_trigger/up.sql'
+      ),
+      'utf8'
+    );
+    expect(sql).toContain(`> ${PRODUCT_TITLE_MAX_LENGTH} THEN`);
+    expect(sql).toContain(`(maximum ${PRODUCT_TITLE_MAX_LENGTH})`);
+    // Never a CHECK constraint: it would block unrelated updates of legacy long titles.
+    expect(sql).not.toMatch(/ADD CONSTRAINT/i);
+    expect(sql).toMatch(/BEFORE UPDATE OF name/);
   });
 });

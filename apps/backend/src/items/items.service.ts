@@ -263,7 +263,10 @@ export class ItemsService {
   ): Promise<Record<string, unknown> | null> {
     // Only a CHANGED title is checked, so an existing over-long title keeps
     // saving other edits (price, stock, description) untouched.
-    if (typeof updates.name === 'string' && updates.name.trim() !== item.name) {
+    if (
+      typeof updates.name === 'string' &&
+      updates.name.trim() !== (item.name ?? '').trim()
+    ) {
       assertProductTitleLength(updates.name);
     }
     const marketCodes = this.extractExportMarketCodes(updates);
