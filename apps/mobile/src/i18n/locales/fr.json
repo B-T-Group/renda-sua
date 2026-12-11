@@ -5383,7 +5383,7 @@
         "keepOriginals": "Garder mes photos d’origine",
         "dragHint": "Faites glisser la ligne pour comparer. Même produit, fond plus propre.",
         "worthALook": "À regarder : vérifiez que c’est bien votre produit.",
-        "stripLabel": "Touchez une photo pour garder l’originale",
+        "stripLabel": "Touchez une photo pour la comparer. Touchez-la encore pour garder l’originale.",
         "cleaned": "Nettoyée",
         "original": "Originale"
       }

@@ -121,7 +121,7 @@ export default function BusinessReviewItemScreen() {
               </View>
             ) : null}
             <Text style={styles.sec}>
-              {t('business.reviewQueue.photo.stripLabel', 'Tap a photo to keep the original instead')}
+              {t('business.reviewQueue.photo.stripLabel', 'Tap a photo to compare it. Tap it again to keep the original.')}
             </Text>
             <View style={styles.strip}>
               {photos.map((p, i) => {
