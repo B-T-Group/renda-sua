@@ -190,6 +190,46 @@ describe('LoginService start, lockout, and session gates', () => {
       });
     });
 
+    it('does not offer an unverified phone as an SMS code channel', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        users: [{ ...userWithBoth, phone_number_verified: false }],
+      });
+      const result = await service.getLoginOtpOptions({ email: 'shop@example.com' });
+      expect(result.availableChannels).toEqual(['email']);
+      expect(result.maskedPhone).toBeUndefined();
+    });
+
+    it('matches verified phones and grandfathered legacy phones when looking a user up by phone', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({ users: [] });
+      await expect(
+        service.getLoginOtpOptions({ phone_number: '+237670000000' })
+      ).rejects.toMatchObject({ status: HttpStatus.NOT_FOUND });
+      const query = String(hasuraSystemService.executeQuery.mock.calls[0][0]);
+      expect(query).toContain('phone_number_verified: { _eq: true }');
+      expect(query).toContain('phone_signin_legacy: { _eq: true }');
+    });
+
+    it('still offers a grandfathered legacy phone as an SMS code channel', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        users: [
+          { ...userWithBoth, phone_number_verified: false, phone_signin_legacy: true },
+        ],
+      });
+      const result = await service.getLoginOtpOptions({ email: 'shop@example.com' });
+      expect(result.availableChannels).toEqual(['email', 'sms']);
+    });
+
+    it('signs in by phone with a grandfathered legacy phone', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        users: [
+          { ...userWithBoth, phone_number_verified: false, phone_signin_legacy: true },
+        ],
+      });
+      await expect(
+        service.getLoginOtpOptions({ phone_number: '+237670000000' })
+      ).resolves.toMatchObject({ defaultChannel: 'sms' });
+    });
+
     it('returns 404 when the user is missing', async () => {
       hasuraSystemService.executeQuery.mockResolvedValue({ users: [] });
       await expect(

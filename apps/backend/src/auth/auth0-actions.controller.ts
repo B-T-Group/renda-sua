@@ -195,7 +195,17 @@ export class Auth0ActionsController {
     }>(
       `
       query ResolveUserIdByPhone($phone: String!) {
-        users(where: { phone_number: { _eq: $phone } }, limit: 1) {
+        users(
+          where: {
+            phone_number: { _eq: $phone }
+            _or: [
+              { phone_number_verified: { _eq: true } }
+              { phone_signin_legacy: { _eq: true } }
+            ]
+          }
+          order_by: { phone_number_verified: desc_nulls_last }
+          limit: 1
+        ) {
           id
         }
       }

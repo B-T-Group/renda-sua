@@ -10,6 +10,7 @@ export const GET_USER_BY_ID_WITH_RELATIONS = gql`
       last_name
       phone_number
       phone_number_verified
+      phone_signin_legacy
       email_verified
       user_type_id
       account_status

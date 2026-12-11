@@ -2377,8 +2377,8 @@
       "resendIn": "Renvoyer dans {{seconds}} s",
       "resendFailed": "Impossible de renvoyer le code. Veuillez réessayer.",
       "changeContact": "Utiliser un autre e-mail ou téléphone",
-      "loginCodeSms": "Nous avons envoyé un code à 4 chiffres au {{phone}}.",
-      "loginCodeEmail": "Nous avons envoyé un code à 4 chiffres à {{email}}.",
+      "loginCodeSms": "Nous avons envoyé un code à {{count}} chiffres au {{phone}}.",
+      "loginCodeEmail": "Nous avons envoyé un code à {{count}} chiffres à {{email}}.",
       "verificationTitle": "Entrez le code de vérification",
       "digitLabel": "Chiffre {{n}}"
     },
@@ -2426,7 +2426,7 @@
       "resendIn": "Renvoyer dans {{time}}",
       "requestFailed": "Impossible de traiter cette demande. Veuillez réessayer.",
       "genericError": "Une erreur s’est produite. Veuillez réessayer.",
-      "invalidCode": "Ce code n’a pas fonctionné. Veuillez réessayer.",
+      "invalidCode": "Ce code n’est pas correct. Veuillez réessayer.",
       "tooManyAttempts": "Trop de tentatives. Veuillez patienter un instant.",
       "tooManyAttemptsCooldown": "Trop de codes demandés. Réessayez dans {{minutes}} min.",
       "finishAccountPending": "Vérifiez votre code, puis terminez la création du compte pour continuer.",
@@ -2438,7 +2438,9 @@
       "passwordTip": "Astuce : la prochaine fois, connectez-vous avec un code, sans mot de passe.",
       "lockoutMessage": "Trop de tentatives. Par sécurité, veuillez patienter {{minutes}} min avant de réessayer.",
       "lockoutCountdown": "{{minutes}} min restantes",
-      "useDifferentIdentifier": "Utiliser un autre e-mail ou numéro"
+      "useDifferentIdentifier": "Utiliser un autre e-mail ou numéro",
+      "sendNewCode": "Envoyer un nouveau code",
+      "codeExpiredHint": "Ce code a expiré."
     },
     "otpLogin": {
       "continue": "Continuer avec OTP",
@@ -2448,11 +2450,13 @@
       "subtitle": "Connectez-vous en toute sécurité avec un code envoyé à votre e-mail.",
       "title": "Bon retour",
       "titleShort": "Connexion par code",
-      "userNotFound": "Aucun compte trouvé pour cet e-mail."
+      "userNotFound": "Aucun compte trouvé pour cet e-mail.",
+      "sessionMissing": "Votre session de connexion a expiré. Veuillez recommencer."
     },
     "otpSignup": {
       "title": "Vérifiez votre contact",
-      "subtitle": "Saisissez le code envoyé. Votre compte n’est créé qu’après cette étape."
+      "subtitle": "Saisissez le code envoyé. Votre compte n’est créé qu’après cette étape.",
+      "successTitle": "Compte vérifié"
     },
     "profile": "Profil",
     "signIn": "Se connecter",
@@ -2468,8 +2472,8 @@
     "phoneLoginTitle": "Continuer avec le téléphone",
     "emailOtpLoginTitle": "Continuer avec un code e-mail",
     "passwordLoginTitle": "Continuer avec le mot de passe",
-    "loginMethodHintPhoneShort": "Nous ouvrirons une page sécurisée pour vous envoyer un court code par SMS.",
-    "loginMethodHintEmailOtpShort": "Nous ouvrirons une page sécurisée pour vous envoyer un code à usage unique par e-mail.",
+    "loginMethodHintPhoneShort": "Nous vous enverrons un code par SMS pour vous connecter.",
+    "loginMethodHintEmailOtpShort": "Nous vous enverrons un code par e-mail pour vous connecter.",
     "loginMethodHintPasswordShort": "Nous ouvrirons une page sécurisée pour vous connecter avec votre e-mail et mot de passe.",
     "chooseLoginMethod": "Choisir le mode de connexion",
     "loginMethodSubtitle": "Choisissez comment vous connecter. Les codes à usage unique sont rapides et ne nécessitent pas de mot de passe.",
@@ -2502,7 +2506,14 @@
     "loginWithOtp": "Se connecter avec un mot de passe à usage unique",
     "loginWithOtpEmail": "Se connecter avec un mot de passe à usage unique (email)",
     "loginWithOtpPhone": "Se connecter avec un mot de passe à usage unique (téléphone)",
-    "loginWithEmailPassword": "Se connecter avec l’e-mail et le mot de passe"
+    "loginWithEmailPassword": "Se connecter avec l’e-mail et le mot de passe",
+    "emailInvalid": "Veuillez saisir une adresse e-mail valide.",
+    "emailRequired": "Veuillez saisir votre adresse e-mail.",
+    "loginError": "Nous n’avons pas pu envoyer votre code. Veuillez réessayer.",
+    "loginNoAccount": "Aucun compte ne correspond à cet e-mail ou à ce numéro. Vérifiez-le ou inscrivez-vous.",
+    "signupFlow": {
+      "attemptMissing": "Votre session de vérification a expiré. Veuillez recommencer l’inscription."
+    }
   },
   "signupPage": {
     "title": "Créer votre compte",
@@ -2752,15 +2763,33 @@
   "actionsNeeded": {
     "title": "À faire",
     "business": {
-      "itemRejected": { "title": "Articles rejetés" },
-      "rentalRejected": { "title": "Annonces de location rejetées" },
-      "itemProposal": { "title": "Suggestions IA prêtes" },
-      "rentalProposal": { "title": "Suggestions IA pour locations" },
-      "ordersPending": { "title": "Commandes en attente" },
-      "failedDeliveries": { "title": "Livraisons échouées" },
-      "cashReconciliation": { "title": "Espèces à encaisser" },
-      "locationTransferPending": { "title": "Transfert d’emplacement à examiner" },
-      "aiImageCleanupReady": { "title": "Photos IA prêtes" }
+      "itemRejected": {
+        "title": "Articles rejetés"
+      },
+      "rentalRejected": {
+        "title": "Annonces de location rejetées"
+      },
+      "itemProposal": {
+        "title": "Suggestions IA prêtes"
+      },
+      "rentalProposal": {
+        "title": "Suggestions IA pour locations"
+      },
+      "ordersPending": {
+        "title": "Commandes en attente"
+      },
+      "failedDeliveries": {
+        "title": "Livraisons échouées"
+      },
+      "cashReconciliation": {
+        "title": "Espèces à encaisser"
+      },
+      "locationTransferPending": {
+        "title": "Transfert d’emplacement à examiner"
+      },
+      "aiImageCleanupReady": {
+        "title": "Photos IA prêtes"
+      }
     }
   },
   "business": {
@@ -6215,7 +6244,8 @@
     },
     "source": "Source",
     "city": "Ville",
-    "required": "Requis"
+    "required": "Requis",
+    "verify": "Vérifier"
   },
   "dashboard": {
     "client": {
@@ -7657,6 +7687,10 @@
       "readyAfterPay": "Prête environ {{m}} min après votre paiement",
       "aboutTime": "Vers {{time}}",
       "otherChip": "Autre"
+    },
+    "goodsReadyIn": {
+      "hint": "Choisissez le délai dont vous avez besoin. Nous marquons la commande comme prête à l’issue de ce délai. Vous pouvez aussi la marquer prête plus tôt.",
+      "markMyself": "Je la marquerai prête moi-même"
     },
     "phases": {
       "pay": "Paiement requis",
@@ -11011,7 +11045,6 @@
       "playStore": "Google Play",
       "openUrl": "Ouvrir {{label}} \u2014 {{url}}"
     }
-
   },
   "deposit": {
     "reservationTitle": "Acompte de réservation",
