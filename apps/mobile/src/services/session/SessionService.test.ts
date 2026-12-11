@@ -5,6 +5,10 @@ vi.mock('../auth0DirectService', () => ({
     setActiveRefreshTokenKey: vi.fn(),
     logout: vi.fn(),
     clearSessionTokens: vi.fn(),
+    refreshAccessTokenDetailed: vi.fn(),
+    getUserInfo: vi.fn(),
+    getUser: vi.fn(),
+    syncSessionUserAndAccessToken: vi.fn(),
   },
 }));
 vi.mock('../biometric/BiometricService', () => ({
@@ -18,6 +22,11 @@ vi.mock('../savedAccount/SavedAccountService', () => ({
   default: {
     findById: vi.fn(),
     setBiometricEnabled: vi.fn(),
+    getActiveRefreshTokenKey: vi.fn(),
+    setActiveRefreshTokenKey: vi.fn(),
+    setActiveSavedAccountId: vi.fn(),
+    migrateAccountSecureStoreKey: vi.fn(async (a: unknown) => a),
+    touchLastUsed: vi.fn(),
   },
 }));
 vi.mock('../storage/SecureStorageService', () => ({
@@ -25,6 +34,7 @@ vi.mock('../storage/SecureStorageService', () => ({
     isAvailable: () => true,
     getRefreshToken: vi.fn(),
     setRefreshToken: vi.fn(),
+    deleteRefreshToken: vi.fn(),
   },
 }));
 vi.mock('../../config/envSwitch', () => ({
@@ -38,6 +48,7 @@ vi.mock('../../utils/activePersonaStorage', () => ({
   clearActivePersonaStorage: vi.fn(),
 }));
 
+import Auth0DirectService from '../auth0DirectService';
 import BiometricService from '../biometric/BiometricService';
 import SavedAccountService from '../savedAccount/SavedAccountService';
 import SecureStorageService from '../storage/SecureStorageService';
@@ -163,5 +174,140 @@ describe('SessionService.enableBiometricsForActiveAccount', () => {
     expect(ok).toBe(true);
     expect(BiometricService.authenticate).not.toHaveBeenCalled();
     expect(store.auth.biometricPromptPending).toBe(false);
+  });
+});
+
+describe('SessionService.switchAccount', () => {
+  const current: SavedAccount = { ...account, id: 'acc-1', userId: 'user-1', secureStoreKey: 'key-current' };
+  const target: SavedAccount = {
+    ...account,
+    id: 'acc-2',
+    userId: 'user-2',
+    displayName: 'Ben',
+    secureStoreKey: 'key-target',
+    persona: 'business',
+  };
+  let service: SessionService;
+
+  function switchStore() {
+    const auth = {
+      activeSavedAccountId: 'acc-1',
+      isAuthenticated: true,
+      isLoading: false,
+      error: null as string | null,
+      tokens: { accessToken: 'at-current', expiresAt: 9_999_999_999_999 },
+      clearSessionOnly: vi.fn(async () => undefined),
+      establishSession: vi.fn(async () => undefined),
+      setActiveSavedAccountId: vi.fn(),
+      mapAuth0UserToUser: vi.fn((u: { sub: string }) => ({ id: u.sub })),
+    };
+    return {
+      auth,
+      persona: { ensureSession: vi.fn(async () => undefined) },
+      savedAccounts: { hydrate: vi.fn(async () => undefined) },
+    } as unknown as RootStore & { auth: typeof auth };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(SavedAccountService.findById).mockImplementation(async (id: string) =>
+      id === 'acc-1' ? current : id === 'acc-2' ? target : null
+    );
+    vi.mocked(SecureStorageService.getRefreshToken).mockResolvedValue('rt');
+    vi.mocked(Auth0DirectService.getUser).mockResolvedValue({ sub: 'user-1' } as never);
+    service = new SessionService();
+  });
+
+  it('keeps the current session when the target refresh fails (network)', async () => {
+    vi.mocked(Auth0DirectService.refreshAccessTokenDetailed).mockResolvedValue({
+      ok: false,
+      reason: 'network',
+    } as never);
+    const store = switchStore();
+    service.bind(store);
+
+    const ok = await service.switchAccount('acc-2');
+
+    expect(ok).toBe(false);
+    expect(store.auth.clearSessionOnly).not.toHaveBeenCalled();
+    expect(Auth0DirectService.clearSessionTokens).not.toHaveBeenCalled();
+    expect(store.auth.establishSession).not.toHaveBeenCalled();
+    // The refresh key points back at the current account.
+    expect(vi.mocked(Auth0DirectService.setActiveRefreshTokenKey).mock.calls.at(-1)).toEqual([
+      'key-current',
+    ]);
+    expect(store.auth.error).toBe('savedAccounts.errors.network');
+    expect(store.auth.isLoading).toBe(false);
+  });
+
+  it('keeps the current session and asks for a fresh sign-in when the target token is dead', async () => {
+    vi.mocked(Auth0DirectService.refreshAccessTokenDetailed).mockResolvedValue({
+      ok: false,
+      reason: 'invalid_grant',
+    } as never);
+    const store = switchStore();
+    service.bind(store);
+
+    const ok = await service.switchAccount('acc-2');
+
+    expect(ok).toBe(false);
+    expect(store.auth.clearSessionOnly).not.toHaveBeenCalled();
+    expect(SecureStorageService.deleteRefreshToken).toHaveBeenCalledWith('key-target');
+    expect(SecureStorageService.deleteRefreshToken).not.toHaveBeenCalledWith('key-current');
+    expect(store.auth.error).toBe('savedAccounts.errors.signInRequired');
+  });
+
+  it('restores the current access token when user info fails after the refresh', async () => {
+    vi.mocked(Auth0DirectService.refreshAccessTokenDetailed).mockResolvedValue({
+      ok: true,
+      tokens: { access_token: 'at-target', expires_in: 3600 },
+    } as never);
+    vi.mocked(Auth0DirectService.getUserInfo).mockRejectedValue(new Error('offline'));
+    const store = switchStore();
+    service.bind(store);
+
+    const ok = await service.switchAccount('acc-2');
+
+    expect(ok).toBe(false);
+    expect(store.auth.clearSessionOnly).not.toHaveBeenCalled();
+    expect(Auth0DirectService.syncSessionUserAndAccessToken).toHaveBeenCalledWith(
+      expect.objectContaining({ accessToken: 'at-current', user: { sub: 'user-1' } })
+    );
+  });
+
+  it('swaps sessions only after the target refresh and user info succeed', async () => {
+    vi.mocked(Auth0DirectService.refreshAccessTokenDetailed).mockResolvedValue({
+      ok: true,
+      tokens: { access_token: 'at-target', expires_in: 3600 },
+    } as never);
+    vi.mocked(Auth0DirectService.getUserInfo).mockResolvedValue({ sub: 'user-2' } as never);
+    const store = switchStore();
+    service.bind(store);
+
+    const ok = await service.switchAccount('acc-2');
+
+    expect(ok).toBe(true);
+    expect(Auth0DirectService.refreshAccessTokenDetailed).toHaveBeenCalledWith({
+      active_persona: 'business',
+    });
+    const refreshOrder = vi.mocked(Auth0DirectService.refreshAccessTokenDetailed).mock
+      .invocationCallOrder[0];
+    const clearOrder = vi.mocked(store.auth.clearSessionOnly).mock.invocationCallOrder[0];
+    expect(clearOrder).toBeGreaterThan(refreshOrder);
+    expect(store.auth.establishSession).toHaveBeenCalled();
+    expect(SavedAccountService.setActiveSavedAccountId).toHaveBeenCalledWith('acc-2');
+  });
+
+  it('refuses a refresh that answered for a different user', async () => {
+    vi.mocked(Auth0DirectService.refreshAccessTokenDetailed).mockResolvedValue({
+      ok: true,
+      tokens: { access_token: 'at-x', expires_in: 3600 },
+    } as never);
+    vi.mocked(Auth0DirectService.getUserInfo).mockResolvedValue({ sub: 'user-1' } as never);
+    const store = switchStore();
+    service.bind(store);
+
+    expect(await service.switchAccount('acc-2')).toBe(false);
+    expect(store.auth.clearSessionOnly).not.toHaveBeenCalled();
   });
 });

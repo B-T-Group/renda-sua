@@ -469,6 +469,7 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
         availableChannels: res.availableChannels,
         maskedEmail: res.maskedEmail,
         maskedPhone: res.maskedPhone,
+        resendAvailableAt: res.resendAvailableAt,
       });
     } catch (e: unknown) {
       setSubmitting(false);

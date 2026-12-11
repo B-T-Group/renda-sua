@@ -36,6 +36,8 @@ export type OtpVerificationParams = {
   availableChannels?: Array<'email' | 'sms'>;
   maskedEmail?: string;
   maskedPhone?: string;
+  /** ISO time from start-otp when the next resend is allowed. */
+  resendAvailableAt?: string;
 };
 
 export type LoginParams = {

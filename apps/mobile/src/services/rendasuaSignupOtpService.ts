@@ -33,6 +33,7 @@ export async function resendSignupOtp(
       availableChannels?: Array<'email' | 'sms'>;
       maskedEmail?: string;
       maskedPhone?: string;
+      resendAvailableAt?: string;
     }
   | { ok: false; error: string }
 > {
@@ -44,6 +45,7 @@ export async function resendSignupOtp(
       availableChannels: data.availableChannels,
       maskedEmail: data.maskedEmail,
       maskedPhone: data.maskedPhone,
+      resendAvailableAt: data.resendAvailableAt,
     };
   } catch (e) {
     return {

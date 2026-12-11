@@ -18,6 +18,9 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useStore } from '../../stores/RootStore';
 import { AuthSettingsMenu } from '../../components/auth/AuthSettingsMenu';
 import { SavedAccountCard } from '../../components/auth/SavedAccountCard';
+import { SavedAccountActionsSheet } from '../../components/auth/SavedAccountActionsSheet';
+import type { SavedAccount } from '../../types/savedAccount';
+import { removeSavedAccountFromDevice, renameSavedAccount } from '../../utils/removeSavedAccount';
 import { NoticeBanner } from '../../components/common/NoticeBanner';
 import Logo from '../../components/Logo';
 import SessionService from '../../services/session/SessionService';
@@ -32,13 +35,15 @@ function SavedAccountsScreenBase() {
   const tabBarHeight = React.useContext(BottomTabBarHeightContext);
   const scrollBottomPad =
     (tabBarHeight ?? insets.bottom) + spacing.lg;
-  const { auth, savedAccounts } = useStore();
+  const store = useStore();
+  const { auth, savedAccounts } = store;
   const navigation = useNavigation<SavedAccountsScreenProps['navigation']>();
   const route = useRoute<SavedAccountsScreenProps['route']>();
   const mode = route.params?.mode ?? 'continue';
   const [signingInId, setSigningInId] = useState<string | null>(null);
   const [freshSignInAccountId, setFreshSignInAccountId] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [menuAccount, setMenuAccount] = useState<SavedAccount | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -153,6 +158,7 @@ function SavedAccountsScreenBase() {
           <Pressable
             onPress={() => navigation.goBack()}
             accessibilityRole="button"
+            accessibilityLabel={t('common.back', 'Back')}
             style={[styles.backBtn, { marginBottom: spacing.sm }]}
           >
             <MaterialCommunityIcons name="arrow-left" size={24} color={colors.text.primary} />
@@ -166,7 +172,7 @@ function SavedAccountsScreenBase() {
         </View>
 
         {displayError ? (
-          <NoticeBanner variant="error" message={displayError} style={{ marginBottom: spacing.md }} />
+          <NoticeBanner tone="error" message={displayError} style={{ marginBottom: spacing.md }} />
         ) : null}
 
         {needsFreshSignIn && mode === 'continue' ? (
@@ -193,7 +199,9 @@ function SavedAccountsScreenBase() {
               key={account.id}
               account={account}
               disabled={!!signingInId}
+              busy={signingInId === account.id}
               onPress={() => void handleSelect(account.id)}
+              onMorePress={() => setMenuAccount(account)}
             />
           ))
         )}
@@ -228,6 +236,19 @@ function SavedAccountsScreenBase() {
             : t('savedAccounts.signInWithCode', 'Sign in with a code')}
         </Button>
       </ScrollView>
+      <SavedAccountActionsSheet
+        account={menuAccount}
+        isActive={
+          !!menuAccount && auth.isAuthenticated && auth.activeSavedAccountId === menuAccount.id
+        }
+        onRename={(account, label) => renameSavedAccount(store, account.id, label)}
+        onRemove={async (account) => {
+          if (freshSignInAccountId === account.id) setFreshSignInAccountId(null);
+          setLocalError(null);
+          await removeSavedAccountFromDevice(store, account.id);
+        }}
+        onDismiss={() => setMenuAccount(null)}
+      />
     </View>
   );
 }
@@ -239,7 +260,13 @@ const styles = StyleSheet.create({
   content: { paddingTop: 24 },
   header: { alignItems: 'center', marginBottom: 24 },
   title: { marginTop: 16, fontWeight: '700', textAlign: 'center' },
-  backBtn: { alignSelf: 'flex-start', padding: 4 },
+  backBtn: {
+    alignSelf: 'flex-start',
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   signingRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,5 +1,5 @@
 import { runInAction } from 'mobx';
-import Auth0DirectService from '../auth0DirectService';
+import Auth0DirectService, { type Auth0User } from '../auth0DirectService';
 import BiometricService from '../biometric/BiometricService';
 import SavedAccountService from '../savedAccount/SavedAccountService';
 import SecureStorageService from '../storage/SecureStorageService';
@@ -11,6 +11,13 @@ import { syncExpoPushTokenWithBackend } from '../notificationRegistrationService
 import { clearActivePersonaStorage } from '../../utils/activePersonaStorage';
 
 export type LogoutMode = 'keep' | 'remove';
+
+interface ActiveSessionSnapshot {
+  refreshKey: string | null;
+  accessToken: string | null;
+  expiresAt: number | null;
+  user: Auth0User | null;
+}
 
 let envListenerRegistered = false;
 
@@ -284,6 +291,120 @@ export class SessionService {
       return false;
     }
 
+    return this.establishSavedAccountSession(account, tokens, userInfo, persona);
+  }
+
+  /**
+   * Switch to another saved account without losing the current session on failure.
+   * The target's refresh token is exchanged (and its user info fetched) first; the
+   * current session is cleared and replaced only once that succeeded.
+   */
+  async switchAccount(accountId: string): Promise<boolean> {
+    const { auth, persona } = this.store;
+    const target = await SavedAccountService.findById(accountId);
+    if (!target) return false;
+    const previous = await this.snapshotActiveSession();
+
+    const gate = await this.authenticateForAccount(target);
+    if (!gate.ok) {
+      await this.restoreActiveSession(previous, false);
+      if (gate.reason === 'no_refresh_token') {
+        await this.clearDeadRefreshTokenForAccount(target);
+        this.markSignInRequired();
+      }
+      return false;
+    }
+
+    runInAction(() => {
+      auth.isLoading = true;
+      auth.error = null;
+    });
+    const result = await Auth0DirectService.refreshAccessTokenDetailed(
+      gate.account.persona ? { active_persona: gate.account.persona } : undefined
+    );
+    if (!result.ok) {
+      await this.restoreActiveSession(previous, false);
+      if (result.reason === 'invalid_grant' || result.reason === 'no_refresh_token') {
+        await this.clearDeadRefreshTokenForAccount(gate.account);
+        this.markSignInRequired();
+      } else {
+        this.markSwitchFailed('savedAccounts.errors.network');
+      }
+      return false;
+    }
+
+    let userInfo: Auth0User;
+    try {
+      userInfo = await Auth0DirectService.getUserInfo(result.tokens.access_token);
+    } catch {
+      await this.restoreActiveSession(previous, true);
+      this.markSwitchFailed('savedAccounts.errors.network');
+      return false;
+    }
+    if (userInfo?.sub && userInfo.sub !== gate.account.userId) {
+      // A coalesced refresh for the current user answered instead of the target.
+      await this.restoreActiveSession(previous, true);
+      this.markSwitchFailed('savedAccounts.errors.generic');
+      return false;
+    }
+
+    await this.clearActiveSessionOnly();
+    return this.establishSavedAccountSession(
+      gate.account,
+      result.tokens,
+      userInfo,
+      persona
+    );
+  }
+
+  private async snapshotActiveSession(): Promise<ActiveSessionSnapshot> {
+    const { auth } = this.store;
+    const activeId = auth.activeSavedAccountId;
+    const active = activeId ? await SavedAccountService.findById(activeId) : null;
+    const refreshKey =
+      active?.secureStoreKey ?? (await SavedAccountService.getActiveRefreshTokenKey());
+    const storedUser = auth.tokens ? await Auth0DirectService.getUser() : null;
+    return {
+      refreshKey: refreshKey ?? null,
+      accessToken: auth.tokens?.accessToken ?? null,
+      expiresAt: auth.tokens?.expiresAt ?? null,
+      user: storedUser,
+    };
+  }
+
+  /** Put the current account's refresh key (and, if overwritten, its access token) back. */
+  private async restoreActiveSession(
+    previous: ActiveSessionSnapshot,
+    accessTokenOverwritten: boolean
+  ): Promise<void> {
+    await Auth0DirectService.setActiveRefreshTokenKey(previous.refreshKey);
+    await SavedAccountService.setActiveRefreshTokenKey(previous.refreshKey);
+    if (accessTokenOverwritten && previous.accessToken && previous.expiresAt && previous.user) {
+      await Auth0DirectService.syncSessionUserAndAccessToken({
+        accessToken: previous.accessToken,
+        expiresAt: previous.expiresAt,
+        user: previous.user,
+      });
+    }
+    runInAction(() => {
+      this.store.auth.isLoading = false;
+    });
+  }
+
+  private markSwitchFailed(errorKey: string): void {
+    runInAction(() => {
+      this.store.auth.isLoading = false;
+      this.store.auth.error = errorKey;
+    });
+  }
+
+  private async establishSavedAccountSession(
+    account: SavedAccount,
+    tokens: { access_token: string; expires_in: number },
+    userInfo: Auth0User,
+    persona: RootStore['persona']
+  ): Promise<boolean> {
+    const { auth } = this.store;
     const user = auth.mapAuth0UserToUser(userInfo);
     await auth.establishSession(user, {
       accessToken: tokens.access_token,
@@ -300,11 +421,6 @@ export class SessionService {
     });
     syncExpoPushTokenWithBackend();
     return true;
-  }
-
-  async switchAccount(accountId: string): Promise<boolean> {
-    await this.clearActiveSessionOnly();
-    return this.signInWithSavedAccount(accountId);
   }
 
   async logout(mode: LogoutMode, accountId?: string): Promise<void> {
