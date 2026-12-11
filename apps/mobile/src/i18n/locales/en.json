@@ -176,6 +176,59 @@
     "landing": "Collection"
   },
   "stores": {
+    "header": {
+      "openNow": "Open now",
+      "closesAt": "Closes {{time}}",
+      "closedNow": "Closed",
+      "opensAt": "Opens {{time}}",
+      "opensDayAt": "Opens {{day}} {{time}}",
+      "favorite": "Favorite",
+      "saved": "Saved",
+      "share": "Share",
+      "info": "Info",
+      "favoriteA11y": "Add this store to your favorites",
+      "savedA11y": "Remove this store from your favorites",
+      "addedToast": "Added to your favorites",
+      "removedToast": "Removed from your favorites",
+      "viewFavorites": "View"
+    },
+    "fulfillment": {
+      "delivery": "Delivery",
+      "pickup": "Pickup",
+      "eatIn": "Eat in"
+    },
+    "infoSheet": {
+      "title": "Store info",
+      "address": "Address",
+      "directions": "Directions",
+      "contact": "Contact",
+      "call": "Call",
+      "whatsapp": "WhatsApp",
+      "hours": "Opening hours",
+      "today": "Today",
+      "closed": "Closed",
+      "waysTitle": "Ways to get your order",
+      "waysDelivery": "Delivery to your address",
+      "waysPickup": "Pick it up at the store",
+      "waysEatIn": "Eat in: choose a table at checkout"
+    },
+    "days": {
+      "monday": "Monday",
+      "tuesday": "Tuesday",
+      "wednesday": "Wednesday",
+      "thursday": "Thursday",
+      "friday": "Friday",
+      "saturday": "Saturday",
+      "sunday": "Sunday"
+    },
+    "categoryNames": {
+      "cookedFood": "Cooked food",
+      "foodBeverages": "Food & drinks",
+      "retail": "Retail & shopping",
+      "healthBeauty": "Health & beauty",
+      "services": "Services",
+      "industrial": "Industrial & business"
+    },
     "rowTitle": "Browse by store locations",
     "seeAll": "See all",
     "listTitle": "Store locations",

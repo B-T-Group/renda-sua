@@ -176,6 +176,59 @@
     "landing": "Collection"
   },
   "stores": {
+    "header": {
+      "openNow": "Ouvert",
+      "closesAt": "Ferme à {{time}}",
+      "closedNow": "Fermé",
+      "opensAt": "Ouvre à {{time}}",
+      "opensDayAt": "Ouvre {{day}} à {{time}}",
+      "favorite": "Favori",
+      "saved": "Enregistré",
+      "share": "Partager",
+      "info": "Infos",
+      "favoriteA11y": "Ajouter ce magasin à vos favoris",
+      "savedA11y": "Retirer ce magasin de vos favoris",
+      "addedToast": "Ajouté à vos favoris",
+      "removedToast": "Retiré de vos favoris",
+      "viewFavorites": "Voir"
+    },
+    "fulfillment": {
+      "delivery": "Livraison",
+      "pickup": "À emporter",
+      "eatIn": "Sur place"
+    },
+    "infoSheet": {
+      "title": "Infos du magasin",
+      "address": "Adresse",
+      "directions": "Itinéraire",
+      "contact": "Contact",
+      "call": "Appeler",
+      "whatsapp": "WhatsApp",
+      "hours": "Horaires d’ouverture",
+      "today": "Aujourd’hui",
+      "closed": "Fermé",
+      "waysTitle": "Comment recevoir votre commande",
+      "waysDelivery": "Livraison à votre adresse",
+      "waysPickup": "À récupérer au magasin",
+      "waysEatIn": "Sur place : choisissez une table à la commande"
+    },
+    "days": {
+      "monday": "lundi",
+      "tuesday": "mardi",
+      "wednesday": "mercredi",
+      "thursday": "jeudi",
+      "friday": "vendredi",
+      "saturday": "samedi",
+      "sunday": "dimanche"
+    },
+    "categoryNames": {
+      "cookedFood": "Plats cuisinés",
+      "foodBeverages": "Alimentation et boissons",
+      "retail": "Commerce et shopping",
+      "healthBeauty": "Santé et beauté",
+      "services": "Services",
+      "industrial": "Industrie et entreprises"
+    },
     "rowTitle": "Parcourir par emplacements",
     "seeAll": "Tout voir",
     "listTitle": "Emplacements",
