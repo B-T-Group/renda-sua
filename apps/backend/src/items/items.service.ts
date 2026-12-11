@@ -11,6 +11,7 @@ import {
   rethrowNumericOverflow,
 } from './item-numeric-fields';
 import { resolveInitialDepositSave } from './initial-deposit.util';
+import { assertProductTitleLength } from '../common/product-title';
 
 /** Payload for `items` insert; `business_id` is set by the service. */
 export type ItemsInsertInput = Record<string, unknown>;
@@ -169,6 +170,7 @@ export class ItemsService {
   ): Promise<Record<string, unknown>> {
     const marketCodes = this.extractExportMarketCodes(input);
     const mutable = this.pickMutableFields(input);
+    assertProductTitleLength(mutable.name);
     const categoryName = await this.resolveCategoryNameForSubCategory(
       mutable.item_sub_category_id
     );
@@ -259,6 +261,14 @@ export class ItemsService {
     },
     updates: UpdateItemDto | Record<string, unknown>
   ): Promise<Record<string, unknown> | null> {
+    // Only a CHANGED title is checked, so an existing over-long title keeps
+    // saving other edits (price, stock, description) untouched.
+    if (
+      typeof updates.name === 'string' &&
+      updates.name.trim() !== (item.name ?? '').trim()
+    ) {
+      assertProductTitleLength(updates.name);
+    }
     const marketCodes = this.extractExportMarketCodes(updates);
     const itemData = await this.normalizeUpdatePayloadWithFoodMin(item, updates);
     this.assertShippingFields(itemData, item);

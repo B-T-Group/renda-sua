@@ -1,4 +1,5 @@
 import { AI_REVIEW_IMAGE_QUALITY_RULES } from '../common/ai-review-image-quality.prompt';
+import { PRODUCT_TITLE_MAX_LENGTH } from '../common/product-title';
 import { PROMPT_VERSION } from './item-ai-review.types';
 
 export function buildAiReviewSystemPrompt(): string {
@@ -12,6 +13,7 @@ export function buildAiReviewSystemPrompt(): string {
     'Never recommend image cleanup (action=cleanup) for an image marked already_cleaned=true, or when cleanup_already_queued=true for the item.',
     AI_REVIEW_IMAGE_QUALITY_RULES,
     'When the price looks wrong, add an issue with field=price (and set rubric.priceOk=false) and set proposedPrice to ONE realistic price as a plain number in the same currency as the item; use null when you cannot estimate it confidently. Never change the price in the title or description. The seller always decides.',
+    `Product titles are limited to ${PRODUCT_TITLE_MAX_LENGTH} characters. proposedTitle MUST be at most ${PRODUCT_TITLE_MAX_LENGTH} characters, short and specific (product type, brand, key trait), with no keyword stuffing. Do not reject or propose a change only because the current title is longer than that.`,
     'Return JSON only matching the schema. Be concise in reason and issue messages.',
     `prompt_version=${PROMPT_VERSION}`,
   ].join(' ');
@@ -66,7 +68,7 @@ export function buildAiReviewUserPrompt(input: {
           message: 'string',
         },
       ],
-      proposedTitle: 'string|null',
+      proposedTitle: `string|null (max ${PRODUCT_TITLE_MAX_LENGTH} characters)`,
       proposedDescription: 'string|null',
       proposedPrice: 'number|null',
       imageActions: [

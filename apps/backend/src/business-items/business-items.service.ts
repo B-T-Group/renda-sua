@@ -37,6 +37,7 @@ import {
   resolveInitialInventoryQuantity,
 } from '../food/food-inventory-quantity.util';
 import { FOOD_DEFAULT_INVENTORY_QUANTITY } from '../food/food.constants';
+import { shortenProductTitle } from '../common/product-title';
 import { CatalogCacheService } from '../catalog-cache/catalog-cache.service';
 import {
   UPDATABLE_BUSINESS_LOCATION_FIELDS,
@@ -3457,7 +3458,9 @@ export class BusinessItemsService {
       preferredLanguage
     );
 
-    const name = (dto.name?.trim() || 'Untitled product').trim();
+    // Drafts are filled from AI output or a free-text hint, so a long title is
+    // shortened (never rejected) and the seller can still edit it.
+    const name = shortenProductTitle(dto.name?.trim() || 'Untitled product');
     const baseSku = this.buildSkuBase(name);
     const sku = await this.generateUniqueSku(businessId, baseSku);
 
