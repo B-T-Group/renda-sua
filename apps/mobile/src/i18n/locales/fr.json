@@ -1289,6 +1289,9 @@
       "aboutTime": "Vers {{time}}",
       "otherChip": "Autre"
     },
+    "goodsReadyIn": {
+      "hint": "Choisissez le délai dont vous avez besoin. Nous marquons la commande comme prête à l’issue de ce délai. Vous pouvez aussi la marquer prête plus tôt."
+    },
     "phases": {
       "pay": "Paiement requis",
       "confirm": "En attente de confirmation",

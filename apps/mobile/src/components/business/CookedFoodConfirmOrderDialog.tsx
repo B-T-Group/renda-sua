@@ -10,7 +10,11 @@ import { useTheme } from '../../contexts/ThemeContext';
 import type { BusinessOrder } from '../../types/business/orders';
 import type { ConfirmOrderPayload } from '../../types/business/orders';
 import { rootNavigationRef } from '@/navigation/rootNavigationRef';
-import { isStorePayAfterConfirmOrder, foodServiceStyle } from '../../utils/cookedFoodOrder';
+import {
+  foodServiceStyle,
+  isNonFoodAsapReadyInOrder,
+  isStorePayAfterConfirmOrder,
+} from '../../utils/cookedFoodOrder';
 import { EatInIllustration } from '../illustrations/EatInIllustration';
 import { TakeOutIllustration } from '../illustrations/TakeOutIllustration';
 import { PAY_AFTER_GOODS_UNPAID_CANCEL_MINUTES } from '../../utils/payAfterConfirm';
@@ -290,6 +294,7 @@ export function CookedFoodConfirmOrderDialog({
             ) : step === 1 ? (
               <ReadyTimeBody
                 compact={tableFirst}
+                goods={isNonFoodAsapReadyInOrder(order)}
                 order={order}
                 selected={selected}
                 customMinutes={customMinutes}
@@ -475,6 +480,7 @@ function StoreWaitPaymentBody({ isPickup }: { isPickup: boolean }) {
 
 function ReadyTimeBody({
   compact = false,
+  goods = false,
   order,
   selected,
   customMinutes,
@@ -486,6 +492,8 @@ function ReadyTimeBody({
 }: {
   /** Eat-in with the table card above: no clock, no long hint, a "Ready in" heading. */
   compact?: boolean;
+  /** Non-food order: no cooking or pay-after wording; the order marks itself ready. */
+  goods?: boolean;
   order: BusinessOrder;
   selected: number | 'custom';
   customMinutes: string;
@@ -513,10 +521,15 @@ function ReadyTimeBody({
       {compact ? null : <DishSummary order={order} />}
       {compact ? null : (
         <Text variant="bodyMedium" style={{ color: colors.text.secondary, textAlign: 'center' }}>
-          {t(
-            'orders.cookedFood.readyHint',
-            'Tell the client how long you need. They pay after you confirm. Start cooking only after that payment arrives.'
-          )}
+          {goods
+            ? t(
+                'orders.goodsReadyIn.hint',
+                'Choose how long you need. We mark the order ready for you when the time is up. You can also mark it ready sooner.'
+              )
+            : t(
+                'orders.cookedFood.readyHint',
+                'Tell the client how long you need. They pay after you confirm. Start cooking only after that payment arrives.'
+              )}
         </Text>
       )}
       <View style={styles.grid}>

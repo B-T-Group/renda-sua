@@ -111,9 +111,24 @@ export function isStorePayAfterConfirmOrder(order: CookedFoodOrderLike): boolean
   return isAsapPickupOrder(order) || isAsapDeliveryOrder(order);
 }
 
-/** True when the guided (pay-after aware) confirm dialog should open. */
+/**
+ * Non-food ASAP pickup/delivery paid at checkout or at handoff (not pay-after):
+ * confirm also asks "When will it be ready?" and the order marks itself ready
+ * when that time is up, like food. Scheduled orders and shipping are unchanged.
+ */
+export function isNonFoodAsapReadyInOrder(order: CookedFoodOrderLike): boolean {
+  if (order.pay_after_merchant_confirm === true) return false;
+  if (isCookedFoodOrderSnapshot(order)) return false;
+  return isAsapPickupOrder(order) || isAsapDeliveryOrder(order);
+}
+
+/** True when the guided (ready-time / pay-after aware) confirm dialog should open. */
 export function shouldUseGuidedConfirmModal(order: CookedFoodOrderLike): boolean {
-  return shouldUseCookedFoodConfirmModal(order) || isStorePayAfterConfirmOrder(order);
+  return (
+    shouldUseCookedFoodConfirmModal(order) ||
+    isStorePayAfterConfirmOrder(order) ||
+    isNonFoodAsapReadyInOrder(order)
+  );
 }
 
 export function isCookedFoodPickupFlow(order: CookedFoodOrderLike): boolean {
