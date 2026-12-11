@@ -257,6 +257,45 @@ describe('AiService suggestion fallbacks', () => {
       expect(JSON.stringify(request.messages)).toContain('at most 80 characters');
     });
 
+    describe('Open Food Facts barcode lookup', () => {
+      const offName =
+        'Organic whole grain rolled oats with dried cranberries, sunflower seeds and almond flakes - family size resealable bag';
+      const offReply = () =>
+        mockedAxios.get.mockImplementation((url: string) =>
+          url.includes('openfoodfacts')
+            ? Promise.resolve({ data: { product: { product_name: offName } } })
+            : Promise.reject(new Error('skip fetch'))
+        );
+
+      it('cannot overwrite the AI name with a long one (photo suggestions)', async () => {
+        offReply();
+        const { service, bedrockLunaService } = makeService();
+        bedrockLunaService.chatCompletions.mockResolvedValue(
+          reply({ name: 'Oat muesli', barcodeValues: ['6001234567890'] })
+        );
+        const result = await service.generateImageItemSuggestions({
+          imageUrls: ['https://uploads.example/item.jpg'],
+          defaultCurrency: 'XAF',
+        });
+        expect(result.name!.length).toBeLessThanOrEqual(80);
+        expect(offName.startsWith(result.name!)).toBe(true);
+      });
+
+      it('cannot overwrite the AI name with a long one (refinement)', async () => {
+        offReply();
+        const { service, bedrockLunaService } = makeService();
+        bedrockLunaService.chatCompletions.mockResolvedValue(
+          reply({ name: 'Oat muesli', barcodeValues: ['6001234567890'] })
+        );
+        const result = await service.generateItemRefinementSuggestions({
+          itemSnapshot: { name: 'Oats' },
+          imageUrls: [],
+        });
+        expect(result.name!.length).toBeLessThanOrEqual(80);
+        expect(offName.startsWith(result.name!)).toBe(true);
+      });
+    });
+
     it('keeps variant option names unlimited (they are not product titles)', async () => {
       const { service, bedrockLunaService } = makeService();
       bedrockLunaService.chatCompletions.mockResolvedValue(
