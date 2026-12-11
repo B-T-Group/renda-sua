@@ -212,8 +212,6 @@ export interface BrowseCatalogScreenProps {
   nearbyAgentsCount?: number;
   /** When true, catalog list + facets use authenticated GET /inventory-items (Bearer + persona). */
   inventoryRequestsWithAuth?: boolean;
-  /** Optional control rendered beside the sticky search bar (e.g. My orders and cart). */
-  headerTrailing?: React.ReactNode;
   /**
    * When false, skip top safe-area inset (parent already applied it — e.g. client home
    * with Actions needed above the catalog). Defaults to true.
@@ -261,7 +259,6 @@ function BrowseCatalogScreenInner({
   onSeeAllHomeOrders,
   nearbyAgentsCount = 0,
   inventoryRequestsWithAuth = false,
-  headerTrailing,
   applyTopSafeArea = true,
   foodOnly: legacyFoodOnly = false,
   exportOnly: forcedExportOnly = false,
@@ -1458,7 +1455,6 @@ function BrowseCatalogScreenInner({
               }
             />
           </View>
-          {headerTrailing}
         </View>
       </Reanimated.View>
       <FlashList

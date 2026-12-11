@@ -172,10 +172,9 @@ jest.mock('../../shared/BrowseCatalogScreen', () => {
   const React = require('react');
   const { Text, View } = require('react-native');
   return {
-    BrowseCatalogScreen: ({ headerTrailing }: { headerTrailing?: React.ReactNode }) => (
+    BrowseCatalogScreen: () => (
       <View testID="catalog-search-row">
         <Text>Search</Text>
-        {headerTrailing}
       </View>
     ),
   };
@@ -255,19 +254,24 @@ function expectBellBesideMarket() {
 
 describe('ClientBrowseHomeScreen header bell', () => {
   it.each([
-    ['shop', 'catalog-my-orders'],
-    ['food', 'catalog-my-orders'],
-    ['exports', 'catalog-my-exports'],
+    ['shop', 'catalog-my-orders', 'Shop'],
+    ['food', 'catalog-my-orders', 'Food'],
+    ['exports', 'catalog-my-exports', 'Exports'],
   ] as const)(
-    'puts the bell beside the market pill on %s, not in the search row',
-    async (segment, shortcutTestId) => {
+    'puts the bell beside the market pill on %s and the title row above the search',
+    async (segment, shortcutTestId, title) => {
       resetClient({ segment });
       await renderScreen(<ClientBrowseHomeScreen />);
       expectBellBesideMarket();
       const search = screen.getByTestId('catalog-search-row');
       expect(within(search).queryByLabelText('Activity')).toBeNull();
-      expect(within(search).getByTestId(shortcutTestId)).toBeTruthy();
-      expect(within(search).getByLabelText('Open cart')).toBeTruthy();
+      expect(within(search).queryByTestId(shortcutTestId)).toBeNull();
+      expect(within(search).queryByLabelText('Open cart')).toBeNull();
+      const titleRow = screen.getByTestId('lane-title-row');
+      expect(screen.getByTestId('lane-title-row-title').props.children).toBe(title);
+      expect(within(screen.getByTestId('lane-title-row-shortcut-slot')).getByTestId(shortcutTestId)).toBeTruthy();
+      expect(within(screen.getByTestId('lane-title-row-left')).getByLabelText('Open cart')).toBeTruthy();
+      expect(titleRow).toBeTruthy();
     }
   );
 
@@ -279,7 +283,7 @@ describe('ClientBrowseHomeScreen header bell', () => {
     expect(screen.getByText('My rentals')).toBeTruthy();
     expect(screen.getByText('Search cameras, tools, sound...')).toBeTruthy();
     expect(screen.queryByTestId('catalog-search-row')).toBeNull();
-    expect(screen.queryByTestId('catalog-search-trailing')).toBeNull();
+    expect(screen.queryByTestId('catalog-lane-title')).toBeNull();
   });
 
   it('keeps the unread accessibility hint on the header bell', async () => {
