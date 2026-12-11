@@ -2043,7 +2043,8 @@
       "steps": {
         "photos": "Photos",
         "building": "Préparation",
-        "looks": "Vérifier et publier"
+        "looks": "Vérifier et publier",
+        "item": "Votre article"
       },
       "photos": {
         "intro": "Une photo nette suffit. Nous remplissons le nom, le prix et la catégorie pour vous.",
@@ -2099,7 +2100,12 @@
         "nameRequired": "Ajoutez un nom pour votre produit.",
         "priceRequired": "Ajoutez le prix que les clients paieront.",
         "locationRequired": "Choisissez où cet article est vendu.",
-        "depositInvalid": "Choisissez un acompte entre 1 et 25 %, ou désactivez-le."
+        "depositInvalid": "Choisissez un acompte entre 1 et 25 %, ou désactivez-le.",
+        "nameSuggestion": "Suggestion : {{name}}",
+        "nameSuggestionKept": "Votre nom est conservé, sauf si vous touchez la suggestion.",
+        "keptNameAndPrice": "Votre nom et votre prix conservés",
+        "keptName": "Votre nom conservé",
+        "priceKept": "Votre prix est conservé."
       },
       "done": {
         "title": "C’est dans votre boutique",
@@ -2116,6 +2122,21 @@
         "photos": "{{count}} photo prête",
         "photos_other": "{{count}} photos prêtes",
         "action": "Reprendre"
+      },
+      "prestep": {
+        "title": "Que vendez-vous ?",
+        "subtitle": "Facultatif. Un nom nous aide à comprendre votre photo.",
+        "name": "Nom",
+        "nameExample": "Par exemple : Ndolé au poisson, Samsung A15 128 Go",
+        "nameKept": "Nous gardons votre nom. Vous pourrez le modifier plus tard.",
+        "price": "Prix",
+        "priceEmpty": "Laissez vide et nous vous proposerons un prix.",
+        "priceFilled": "C’est le prix que verront les clients. Vous pourrez le modifier plus tard.",
+        "cookedHelp": "Les plats préparés ont des heures de service et peuvent être marqués épuisés pour la journée.",
+        "cookedPreset": "Activé, car vous avez déjà vendu des plats préparés",
+        "note": "Nous utilisons ce que vous saisissez pour remplir la catégorie, la description et le prix à partir de votre photo.",
+        "skip": "Passer, prendre une photo",
+        "continue": "Continuer vers les photos"
       }
     },
     "itemList": {

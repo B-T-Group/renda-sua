@@ -2077,7 +2077,8 @@
       "steps": {
         "photos": "Photos",
         "building": "Getting ready",
-        "looks": "Check and publish"
+        "looks": "Check and publish",
+        "item": "Your item"
       },
       "photos": {
         "intro": "One clear photo is enough. We fill in the name, price and category for you.",
@@ -2133,7 +2134,12 @@
         "nameRequired": "Add a name for your product.",
         "priceRequired": "Add a price buyers will pay.",
         "locationRequired": "Choose where this item is sold.",
-        "depositInvalid": "Set a deposit between 1 and 25 percent, or turn it off."
+        "depositInvalid": "Set a deposit between 1 and 25 percent, or turn it off.",
+        "nameSuggestion": "Suggestion: {{name}}",
+        "nameSuggestionKept": "Your name is kept unless you tap the suggestion.",
+        "keptNameAndPrice": "Your name and price kept",
+        "keptName": "Your name kept",
+        "priceKept": "Your price is kept."
       },
       "done": {
         "title": "It’s in your store",
@@ -2150,6 +2156,21 @@
         "photos": "{{count}} photo ready",
         "photos_other": "{{count}} photos ready",
         "action": "Resume"
+      },
+      "prestep": {
+        "title": "What are you selling?",
+        "subtitle": "Optional. A name helps us understand your photo.",
+        "name": "Name",
+        "nameExample": "For example: Ndolé au poisson, Samsung A15 128 Go",
+        "nameKept": "We’ll keep your name. You can change it later.",
+        "price": "Price",
+        "priceEmpty": "Leave empty and we’ll suggest a price.",
+        "priceFilled": "This is the price buyers will see. You can change it later.",
+        "cookedHelp": "Cooked dishes get serving hours and can be marked sold out for the day.",
+        "cookedPreset": "On because you sold cooked food before",
+        "note": "We’ll use what you enter to fill in the category, description and price from your photo.",
+        "skip": "Skip, take a photo",
+        "continue": "Continue to photos"
       }
     },
     "itemList": {

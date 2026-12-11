@@ -1,23 +1,27 @@
 /**
  * Pure helpers for the photo-first "Add an item" flow:
- * Photos → Building (upload + AI) → "Looks right?" card → Done.
+ * Your item (optional) → Photos → Building (upload + AI) → "Looks right?" card → Done.
  */
 
 export const SALE_STEP = {
-  photos: 0,
-  building: 1,
-  looks: 2,
-  done: 3,
+  item: 0,
+  photos: 1,
+  building: 2,
+  looks: 3,
+  done: 4,
 } as const;
 
-export const SALE_STEP_COUNT = 4;
+export const SALE_STEP_COUNT = 5;
 
 /** Draft step indices before the photo-first flow (version 2). */
 const V2 = { review: 3, fulfillment: 4, publish: 5, done: 6 } as const;
+/** Photo-first draft step indices before the "Your item" step (version 3). */
+const V3 = { photos: 0, building: 1, looks: 2, done: 3 } as const;
 
 /**
- * Map a saved sale-wizard step onto the photo-first steps.
+ * Map a saved sale-wizard step onto the current steps.
  * Versions 1–2 used Photos, Description, Processing, Review, (Fulfillment), Publish, Done.
+ * Version 3 used Photos, Building, Looks right, Done (no "Your item" step).
  * A live building screen is never restored: without a server draft the merchant restarts
  * from the photos (they are kept), with one they land on the card.
  */
@@ -37,8 +41,14 @@ export function restoreSaleWizardStep(input: {
     }
     return SALE_STEP.photos;
   }
+  if (version < 4) {
+    if (step >= V3.done) return SALE_STEP.done;
+    if (step === V3.looks && input.hasCreatedItem) return SALE_STEP.looks;
+    return SALE_STEP.photos;
+  }
   if (step >= SALE_STEP.done) return SALE_STEP.done;
   if (step === SALE_STEP.looks && input.hasCreatedItem) return SALE_STEP.looks;
+  if (step === SALE_STEP.item && !input.hasCreatedItem) return SALE_STEP.item;
   return SALE_STEP.photos;
 }
 
