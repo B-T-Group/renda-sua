@@ -240,7 +240,13 @@ export class LoginService {
     }>(
       `
       query UserByPhone($phone: String!) {
-        users(where: { phone_number: { _eq: $phone } }, limit: 1) {
+        users(
+          where: {
+            phone_number: { _eq: $phone }
+            phone_number_verified: { _eq: true }
+          }
+          limit: 1
+        ) {
           id
           email
           phone_number
@@ -272,6 +278,14 @@ export class LoginService {
     return user;
   }
 
+  /**
+   * Only a verified phone is a sign-in identifier / SMS code channel. A phone typed into a
+   * profile (unverified) never receives sign-in codes for this account.
+   */
+  private loginPhoneOf(user: LoginUserRow): string | null {
+    return user.phone_number_verified === true ? user.phone_number : null;
+  }
+
   private throwAuthRequestFailed(): never {
     throw new HttpException(
       {
@@ -287,15 +301,16 @@ export class LoginService {
     user: LoginUserRow,
     defaultChannel: OtpChannel
   ): LoginOtpOptionsResult {
+    const loginPhone = this.loginPhoneOf(user);
     const availableChannels = buildAvailableOtpChannels({
       email: user.email,
-      phoneNumber: user.phone_number,
+      phoneNumber: loginPhone,
     });
     return {
       defaultChannel,
       availableChannels,
       maskedEmail: maskEmailForOtp(user.email),
-      maskedPhone: maskPhoneForOtp(user.phone_number),
+      maskedPhone: maskPhoneForOtp(loginPhone),
     };
   }
 
@@ -321,7 +336,7 @@ export class LoginService {
   ): OtpChannel {
     const available = buildAvailableOtpChannels({
       email: user.email,
-      phoneNumber: user.phone_number,
+      phoneNumber: this.loginPhoneOf(user),
     });
     const channel = preferred || defaultChannel;
     if (!available.includes(channel)) {

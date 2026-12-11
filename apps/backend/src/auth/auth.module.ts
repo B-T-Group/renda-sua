@@ -17,6 +17,8 @@ import { SiteEventsModule } from '../site-events/site-events.module';
 import { AuthGuard } from './auth.guard';
 import { Auth0Service } from './auth0.service';
 import { Auth0ActionsController } from './auth0-actions.controller';
+import { PhoneVerificationController } from './phone-verification.controller';
+import { PhoneVerificationService } from './phone-verification.service';
 import { LoginController } from './login.controller';
 import { LoginService } from './login.service';
 import { PermissionService } from './permission.service';
@@ -49,7 +51,12 @@ import { UserProvisioningService } from './provisioning/user-provisioning.servic
     forwardRef(() => PaymentProgramsModule),
     SiteEventsModule,
   ],
-  controllers: [SignupController, LoginController, Auth0ActionsController],
+  controllers: [
+    SignupController,
+    LoginController,
+    Auth0ActionsController,
+    PhoneVerificationController,
+  ],
   providers: [
     AuthGuard,
     Auth0Service,
@@ -59,6 +66,7 @@ import { UserProvisioningService } from './provisioning/user-provisioning.servic
     OtpSendLimiterService,
     AuthAvailabilityLimiterService,
     AuthFlowV2StoreService,
+    PhoneVerificationService,
     PermissionService,
     SignupService,
     SignupAttemptCleanupService,

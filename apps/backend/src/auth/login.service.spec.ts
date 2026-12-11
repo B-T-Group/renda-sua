@@ -190,6 +190,24 @@ describe('LoginService start, lockout, and session gates', () => {
       });
     });
 
+    it('does not offer an unverified phone as an SMS code channel', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        users: [{ ...userWithBoth, phone_number_verified: false }],
+      });
+      const result = await service.getLoginOtpOptions({ email: 'shop@example.com' });
+      expect(result.availableChannels).toEqual(['email']);
+      expect(result.maskedPhone).toBeUndefined();
+    });
+
+    it('only matches verified phones when looking a user up by phone', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({ users: [] });
+      await expect(
+        service.getLoginOtpOptions({ phone_number: '+237670000000' })
+      ).rejects.toMatchObject({ status: HttpStatus.NOT_FOUND });
+      const query = String(hasuraSystemService.executeQuery.mock.calls[0][0]);
+      expect(query).toContain('phone_number_verified: { _eq: true }');
+    });
+
     it('returns 404 when the user is missing', async () => {
       hasuraSystemService.executeQuery.mockResolvedValue({ users: [] });
       await expect(
