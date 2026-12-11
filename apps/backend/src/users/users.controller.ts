@@ -71,6 +71,7 @@ import { DelegationAccessService } from '../delegations/delegation-access.servic
 import { LocationDelegationsFlagService } from '../delegations/location-delegations-flag.service';
 import { SetActiveContextDto } from '../delegations/dto/set-active-context.dto';
 import type { DelegationGrant } from '../delegations/delegation.types';
+import { isPhoneSigninCapable } from './phone-signin-capable.util';
 
 const PROFILE_PICTURE_MAX_SIZE = 5 * 1024 * 1024; // 5MB
 const PROFILE_PICTURE_ACCEPTED_TYPES = [
@@ -411,6 +412,7 @@ export class UsersController {
             verifiedFlags.phone_number_verified === true
               ? true
               : user.phone_number_verified,
+          phone_signin_capable: isPhoneSigninCapable(user, verifiedFlags),
           personas: derivePersonas(user),
           country,
           currency,
@@ -552,6 +554,7 @@ export class UsersController {
           verifiedFlags.phone_number_verified === true
             ? true
             : user.phone_number_verified,
+        phone_signin_capable: isPhoneSigninCapable(user, verifiedFlags),
         personas: derivePersonas(user),
         country,
         currency,

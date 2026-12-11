@@ -119,6 +119,7 @@ interface LoginUserRow {
   phone_number: string | null;
   email_verified: boolean | null;
   phone_number_verified: boolean | null;
+  phone_signin_legacy?: boolean | null;
 }
 
 export interface LoginOtpOptionsResult {
@@ -224,6 +225,7 @@ export class LoginService {
           phone_number
           email_verified
           phone_number_verified
+          phone_signin_legacy
         }
       }
     `,
@@ -240,12 +242,23 @@ export class LoginService {
     }>(
       `
       query UserByPhone($phone: String!) {
-        users(where: { phone_number: { _eq: $phone } }, limit: 1) {
+        users(
+          where: {
+            phone_number: { _eq: $phone }
+            _or: [
+              { phone_number_verified: { _eq: true } }
+              { phone_signin_legacy: { _eq: true } }
+            ]
+          }
+          order_by: { phone_number_verified: desc_nulls_last }
+          limit: 1
+        ) {
           id
           email
           phone_number
           email_verified
           phone_number_verified
+          phone_signin_legacy
         }
       }
     `,
@@ -272,6 +285,18 @@ export class LoginService {
     return user;
   }
 
+  /**
+   * A phone signs in when it is verified by code, or when it is a legacy phone that was on the
+   * account before add-phone verification shipped (phone_signin_legacy, cleared by a DB trigger
+   * whenever phone_number changes). A phone added or changed afterwards never receives sign-in
+   * codes for this account until it is confirmed.
+   */
+  private loginPhoneOf(user: LoginUserRow): string | null {
+    return user.phone_number_verified === true || user.phone_signin_legacy === true
+      ? user.phone_number
+      : null;
+  }
+
   private throwAuthRequestFailed(): never {
     throw new HttpException(
       {
@@ -287,15 +312,16 @@ export class LoginService {
     user: LoginUserRow,
     defaultChannel: OtpChannel
   ): LoginOtpOptionsResult {
+    const loginPhone = this.loginPhoneOf(user);
     const availableChannels = buildAvailableOtpChannels({
       email: user.email,
-      phoneNumber: user.phone_number,
+      phoneNumber: loginPhone,
     });
     return {
       defaultChannel,
       availableChannels,
       maskedEmail: maskEmailForOtp(user.email),
-      maskedPhone: maskPhoneForOtp(user.phone_number),
+      maskedPhone: maskPhoneForOtp(loginPhone),
     };
   }
 
@@ -321,7 +347,7 @@ export class LoginService {
   ): OtpChannel {
     const available = buildAvailableOtpChannels({
       email: user.email,
-      phoneNumber: user.phone_number,
+      phoneNumber: this.loginPhoneOf(user),
     });
     const channel = preferred || defaultChannel;
     if (!available.includes(channel)) {
@@ -1234,6 +1260,7 @@ export class LoginService {
           phone_number
           email_verified
           phone_number_verified
+          phone_signin_legacy
         }
       }
     `,
