@@ -145,12 +145,14 @@ const AuthGate: React.FC<AuthGateProps> = ({
       const result = await verifyRef.current(code);
       if (result.ok && result.session) {
         onAuthSuccess(result.session);
-        return;
+        return true;
       }
       if (result.finishAccount && result.flowId) {
         setFinishFlowId(result.flowId);
         onStepChange('finish');
+        return true;
       }
+      return false;
     },
     [onAuthSuccess, onStepChange]
   );

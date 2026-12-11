@@ -2649,8 +2649,8 @@
       "resendIn": "Resend in {{seconds}}s",
       "resendFailed": "Could not resend code. Please try again.",
       "changeContact": "Use a different email or phone",
-      "loginCodeSms": "We sent a 4-digit code to {{phone}}.",
-      "loginCodeEmail": "We sent a 4-digit code to {{email}}.",
+      "loginCodeSms": "We sent a {{count}}-digit code to {{phone}}.",
+      "loginCodeEmail": "We sent a {{count}}-digit code to {{email}}.",
       "verificationTitle": "Enter verification code",
       "digitLabel": "Digit {{n}}"
     },
@@ -2698,7 +2698,7 @@
       "resendIn": "Resend in {{time}}",
       "requestFailed": "We could not complete that request. Please try again.",
       "genericError": "Something went wrong. Please try again.",
-      "invalidCode": "That code did not work. Please try again.",
+      "invalidCode": "That code isn’t right. Please try again.",
       "tooManyAttempts": "Too many attempts. Please wait a moment and try again.",
       "tooManyAttemptsCooldown": "You've asked for too many codes. Try again in {{minutes}} min.",
       "finishAccountPending": "Verify your code first, then complete account setup to continue.",
@@ -2710,7 +2710,9 @@
       "passwordTip": "Tip: next time, skip the password and get a code instead.",
       "lockoutMessage": "Too many attempts. For your security, please wait {{minutes}} min before trying again.",
       "lockoutCountdown": "{{minutes}} min remaining",
-      "useDifferentIdentifier": "Use a different email or phone"
+      "useDifferentIdentifier": "Use a different email or phone",
+      "sendNewCode": "Send a new code",
+      "codeExpiredHint": "This code has expired."
     },
     "otpLogin": {
       "continue": "Continue with OTP",
@@ -2720,11 +2722,13 @@
       "subtitle": "Log in securely with a one-time passcode sent to your email.",
       "title": "Welcome back",
       "titleShort": "Log in with OTP",
-      "userNotFound": "No account found for this email."
+      "userNotFound": "No account found for this email.",
+      "sessionMissing": "Your sign-in session has expired. Please start again."
     },
     "otpSignup": {
       "title": "Verify your contact",
-      "subtitle": "Enter the code we sent. Your account is created only after this step."
+      "subtitle": "Enter the code we sent. Your account is created only after this step.",
+      "successTitle": "Account verified"
     },
     "profile": "Profile",
     "signIn": "Sign In",
@@ -2740,8 +2744,8 @@
     "phoneLoginTitle": "Continue with phone",
     "emailOtpLoginTitle": "Continue with email code",
     "passwordLoginTitle": "Continue with password",
-    "loginMethodHintPhoneShort": "We’ll open a secure page to text you a short code.",
-    "loginMethodHintEmailOtpShort": "We’ll open a secure page to email you a one-time code.",
+    "loginMethodHintPhoneShort": "We’ll text you a code to sign in.",
+    "loginMethodHintEmailOtpShort": "We’ll email you a code to sign in.",
     "loginMethodHintPasswordShort": "We’ll open a secure page to sign in with your email and password.",
     "chooseLoginMethod": "Choose login method",
     "loginMethodSubtitle": "Select how you want to sign in. One-time codes are quick and do not require a password.",
@@ -2780,7 +2784,14 @@
     "loginWithOtp": "Login with one-time password",
     "loginWithOtpEmail": "Login with one-time password (email)",
     "loginWithOtpPhone": "Login with one-time password (phone)",
-    "loginWithEmailPassword": "Login with email/password"
+    "loginWithEmailPassword": "Login with email/password",
+    "emailInvalid": "Please enter a valid email address.",
+    "emailRequired": "Please enter your email address.",
+    "loginError": "We couldn’t send your code. Please try again.",
+    "loginNoAccount": "We couldn’t find an account with that email or phone. Check it or sign up.",
+    "signupFlow": {
+      "attemptMissing": "Your verification session has expired. Please start signing up again."
+    }
   },
   "signupPage": {
     "title": "Create your account",
@@ -6566,7 +6577,8 @@
     },
     "source": "Source",
     "city": "City",
-    "required": "Required"
+    "required": "Required",
+    "verify": "Verify"
   },
   "dashboard": {
     "client": {
@@ -8011,6 +8023,10 @@
       "readyAfterPay": "Ready about {{m}} min after you pay",
       "aboutTime": "About {{time}}",
       "otherChip": "Other"
+    },
+    "goodsReadyIn": {
+      "hint": "Choose how long you need. We mark the order ready for you when the time is up. You can also mark it ready sooner.",
+      "markMyself": "I’ll mark it ready myself"
     },
     "phases": {
       "pay": "Payment needed",
