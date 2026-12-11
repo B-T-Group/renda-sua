@@ -8029,7 +8029,7 @@
       "cookedFoodWaitPaymentClient": "Approve the payment request on your phone so the restaurant can start cooking.",
       "readyPickupPayAtPickupClient": "When you arrive, tap Pay and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
       "readyPickupWaitClientPayBusiness": "The client will pay in the app when they arrive. You can still request a payment if they need help.",
-      "readyPickupBusiness": "Ask for the client’s pickup PIN when they arrive. Payment is captured when you confirm pickup.",
+      "readyPickupBusiness": "Payment is captured when you confirm pickup.",
       "readyDeliveryClient": "Waiting for a delivery agent to claim your order.",
       "readyDeliveryBusiness": "Waiting for an agent to claim this delivery.",
       "readyAgent": "Claim this order to start the delivery.",
