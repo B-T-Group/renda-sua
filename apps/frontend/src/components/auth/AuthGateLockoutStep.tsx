@@ -1,4 +1,4 @@
-import { Alert, Button, Stack, Typography } from '@mui/material';
+import { Alert, Button, Stack } from '@mui/material';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { lockoutMinutesFromMs } from '../../utils/authGateLockoutStorage';
@@ -32,13 +32,6 @@ const AuthGateLockoutStep: React.FC<AuthGateLockoutStepProps> = ({
           { minutes }
         )}
       </Alert>
-      <Typography variant="body2" color="text.secondary">
-        {t(
-          'auth.gate.lockoutCountdown',
-          '{{minutes}} min remaining',
-          { minutes }
-        )}
-      </Typography>
       <Button variant="text" onClick={onUseDifferentIdentifier}>
         {t(
           'auth.gate.useDifferentIdentifier',

@@ -6,10 +6,13 @@ import {
   Container,
   Paper,
   Stack,
-  TextField,
   Typography,
 } from '@mui/material';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { PinCodeFields } from '../common/PinCodeFields';
+import { getAuthOtpCodeLength } from '../../config/authConfig';
+import { mapKnownAuthMessage, parseLockoutFromError } from '../../utils/authGateErrors';
+import { lockoutMinutesFromMs } from '../../utils/authGateLockoutStorage';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthGate } from '../../contexts/AuthGateContext';
@@ -28,7 +31,33 @@ import { queueRoleIntro } from '../../utils/roleIntroStorage';
 import Logo from '../common/Logo';
 import type { OtpChannelChoice } from '../auth/OtpChannelPicker';
 
-const OTP_LENGTH = 4;
+const OTP_LENGTH = getAuthOtpCodeLength();
+
+function otpErrorMessage(
+  err: any,
+  t: (key: string, def: string, opts?: Record<string, unknown>) => string
+): string {
+  if (err?.response?.status === 429) {
+    const lockout = parseLockoutFromError(err);
+    return t(
+      'auth.gate.lockoutMessage',
+      'Too many attempts. For your security, please wait {{minutes}} min before trying again.',
+      { minutes: lockoutMinutesFromMs(lockout?.remainingMs ?? 60_000) }
+    );
+  }
+  if (!err?.response) {
+    return t('auth.gate.genericError', 'Something went wrong. Please try again.');
+  }
+  return mapKnownAuthMessage(err.response.data, t);
+}
+
+function readResendAtMs(isSignup: boolean): number {
+  const raw = sessionStorage.getItem(
+    isSignup ? 'pendingSignupResendAvailableAtMs' : 'pendingLoginResendAvailableAtMs'
+  );
+  const ms = raw ? Number(raw) : NaN;
+  return Number.isFinite(ms) ? Math.max(0, ms - Date.now()) : 0;
+}
 
 function readChannels(key: string): OtpChannelChoice[] {
   try {
@@ -54,6 +83,7 @@ function clearLoginSession(): void {
   sessionStorage.removeItem('pendingLoginAvailableChannels');
   sessionStorage.removeItem('pendingLoginMaskedEmail');
   sessionStorage.removeItem('pendingLoginMaskedPhone');
+  sessionStorage.removeItem('pendingLoginResendAvailableAtMs');
 }
 
 function clearSignupSessionKeys(): void {
@@ -66,6 +96,7 @@ function clearSignupSessionKeys(): void {
   sessionStorage.removeItem('pendingSignupAvailableChannels');
   sessionStorage.removeItem('pendingSignupMaskedEmail');
   sessionStorage.removeItem('pendingSignupMaskedPhone');
+  sessionStorage.removeItem('pendingSignupResendAvailableAtMs');
 }
 
 const OtpAuthPage: React.FC = () => {
@@ -137,10 +168,13 @@ const OtpAuthPage: React.FC = () => {
       validateReturnTo(sessionStorage.getItem('pendingLoginReturnTo') || '/app'),
     []
   );
-  const [resendCooldownMs, setResendCooldownMs] = useState(0);
-  const [digits, setDigits] = useState<string[]>(
-    Array.from({ length: OTP_LENGTH }, () => '')
+  const [resendCooldownMs, setResendCooldownMs] = useState(() =>
+    readResendAtMs(isSignup)
   );
+  const [otp, setOtp] = useState('');
+  const [wrongCode, setWrongCode] = useState(false);
+  const [focusToken, setFocusToken] = useState(0);
+  const verifyingRef = useRef(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resendBusy, setResendBusy] = useState(false);
@@ -155,7 +189,6 @@ const OtpAuthPage: React.FC = () => {
     return Math.max(0, expiresAt - Date.now());
   });
 
-  const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const genericGateOpenedRef = useRef(false);
 
   useEffect(() => {
@@ -183,62 +216,24 @@ const OtpAuthPage: React.FC = () => {
     return () => window.clearInterval(interval);
   }, []);
 
-  const otp = useMemo(() => digits.join(''), [digits]);
   const isExpired = remainingMs <= 0;
   const minutes = Math.floor(remainingMs / 1000 / 60);
   const seconds = Math.floor((remainingMs / 1000) % 60);
   const timerLabel = `${minutes}:${String(seconds).padStart(2, '0')}`;
-  const isOtpComplete = useMemo(
-    () => otp.length === OTP_LENGTH && /^\d{4}$/.test(otp),
-    [otp]
-  );
 
-  useEffect(() => {
-    if (isOtpComplete && !loading && !isExpired) {
-      void handleVerify();
-    }
-  }, [isOtpComplete]);
-
-  const handleDigitChange = (idx: number, next: string) => {
-    const value = next.replace(/\D/g, '').slice(-1);
-    setDigits((prev) => {
-      const copy = [...prev];
-      copy[idx] = value;
-      return copy;
-    });
-    if (value && inputRefs.current[idx + 1]) {
-      inputRefs.current[idx + 1]?.focus();
-    }
+  const clearCode = (wrong: boolean) => {
+    setOtp('');
+    setWrongCode(wrong);
+    setFocusToken((n) => n + 1);
   };
 
-  const handleDigitKeyDown = (idx: number, e: React.KeyboardEvent) => {
-    if (e.key !== 'Backspace') return;
-    if (digits[idx]) {
-      setDigits((prev) => {
-        const copy = [...prev];
-        copy[idx] = '';
-        return copy;
-      });
-      return;
+  // Verify exactly once, when the last digit arrives.
+  const handleOtpChange = (next: string) => {
+    setOtp(next);
+    if (next) setWrongCode(false);
+    if (next.length === OTP_LENGTH && /^\d+$/.test(next) && !loading && !isExpired) {
+      void handleVerify(next);
     }
-    if (inputRefs.current[idx - 1]) {
-      inputRefs.current[idx - 1]?.focus();
-      setDigits((prev) => {
-        const copy = [...prev];
-        copy[idx - 1] = '';
-        return copy;
-      });
-    }
-  };
-
-  const handlePaste = (e: React.ClipboardEvent) => {
-    const text = e.clipboardData.getData('text');
-    const onlyDigits = text.replace(/\D/g, '').slice(0, OTP_LENGTH);
-    if (!onlyDigits) return;
-    e.preventDefault();
-    setDigits(Array.from({ length: OTP_LENGTH }, (_, i) => onlyDigits[i] || ''));
-    const nextIndex = Math.min(onlyDigits.length, OTP_LENGTH - 1);
-    inputRefs.current[nextIndex]?.focus();
   };
 
   const applyDeliveryMeta = (data: {
@@ -247,6 +242,8 @@ const OtpAuthPage: React.FC = () => {
     maskedEmail?: string;
     maskedPhone?: string;
     expiresAt?: string;
+    codeExpiresAt?: string;
+    resendAvailableAt?: string;
   }) => {
     if (data.channel) {
       setChannel(data.channel);
@@ -278,8 +275,19 @@ const OtpAuthPage: React.FC = () => {
         data.maskedPhone
       );
     }
-    if (data.expiresAt) {
-      const ms = Date.parse(data.expiresAt) || Date.now() + 15 * 60 * 1000;
+    const expiresAt = data.codeExpiresAt || data.expiresAt;
+    if (data.resendAvailableAt) {
+      const resendMs = Date.parse(data.resendAvailableAt);
+      if (Number.isFinite(resendMs)) {
+        sessionStorage.setItem(
+          isSignup ? 'pendingSignupResendAvailableAtMs' : 'pendingLoginResendAvailableAtMs',
+          String(resendMs)
+        );
+        setResendCooldownMs(Math.max(0, resendMs - Date.now()));
+      }
+    }
+    if (expiresAt) {
+      const ms = Date.parse(expiresAt) || Date.now() + 10 * 60 * 1000;
       sessionStorage.setItem(
         isSignup ? 'pendingSignupOtpExpiresAtMs' : 'pendingLoginOtpExpiresAtMs',
         String(ms)
@@ -338,7 +346,9 @@ const OtpAuthPage: React.FC = () => {
     navigate(validateReturnTo(returnTo), { replace: true });
   };
 
-  const handleVerify = async () => {
+  const handleVerify = async (code: string = otp) => {
+    if (verifyingRef.current) return;
+    verifyingRef.current = true;
     setLoading(true);
     setError(null);
     try {
@@ -354,7 +364,7 @@ const OtpAuthPage: React.FC = () => {
         }
         const res = await apiClient.post('/auth/signup/verify-otp', {
           attemptId,
-          otp,
+          otp: code,
         });
         completeSignupVerify(res.data);
         return;
@@ -370,17 +380,15 @@ const OtpAuthPage: React.FC = () => {
         return;
       }
       const payload = loginEmail
-        ? { email: loginEmail, otp, channel, ...activePersonaAuthField() }
-        : { phone_number: loginPhone, otp, channel, ...activePersonaAuthField() };
+        ? { email: loginEmail, otp: code, channel, ...activePersonaAuthField() }
+        : { phone_number: loginPhone, otp: code, channel, ...activePersonaAuthField() };
       const res = await apiClient.post('/auth/login/verify-otp', payload);
       completeLoginVerify(res.data);
     } catch (err: any) {
-      setError(
-        err?.response?.data?.error ||
-          err?.message ||
-          t('auth.otpLogin.invalidOtp', 'Invalid OTP. Please try again.')
-      );
+      setError(otpErrorMessage(err, t));
+      clearCode(true);
     } finally {
+      verifyingRef.current = false;
       setLoading(false);
     }
   };
@@ -396,8 +404,8 @@ const OtpAuthPage: React.FC = () => {
 
   const handleResend = async (nextChannel?: OtpChannelChoice) => {
     const switching = !!nextChannel && nextChannel !== channel;
-    if (resendBusy || isExpired) return;
-    if (!switching && resendCooldownMs > 0) return;
+    if (resendBusy) return;
+    if (!switching && !isExpired && resendCooldownMs > 0) return;
     setResendBusy(true);
     setError(null);
     try {
@@ -415,9 +423,9 @@ const OtpAuthPage: React.FC = () => {
           attemptId,
           ...(nextChannel ? { channel: nextChannel } : {}),
         });
+        if (!res.data?.resendAvailableAt) setResendCooldownMs(120 * 1000);
         applyDeliveryMeta(res.data || {});
-        setDigits(Array.from({ length: OTP_LENGTH }, () => ''));
-        setResendCooldownMs(120 * 1000);
+        clearCode(false);
         return;
       }
       const identifier = loginIdentifierPayload();
@@ -439,14 +447,16 @@ const OtpAuthPage: React.FC = () => {
         availableChannels: res.data?.availableChannels,
         maskedEmail: res.data?.maskedEmail,
         maskedPhone: res.data?.maskedPhone,
+        codeExpiresAt: res.data?.codeExpiresAt || res.data?.expiresAt,
+        resendAvailableAt: res.data?.resendAvailableAt,
       });
-      setDigits(Array.from({ length: OTP_LENGTH }, () => ''));
-      setResendCooldownMs(120 * 1000);
+      if (!res.data?.resendAvailableAt) setResendCooldownMs(120 * 1000);
+      clearCode(false);
     } catch (err: any) {
       setError(
-        err?.response?.data?.error ||
-          err?.message ||
-          t('auth.otp.resendFailed', 'Could not resend code. Please try again.')
+        err?.response
+          ? otpErrorMessage(err, t)
+          : t('auth.otp.resendFailed', 'Could not resend code. Please try again.')
       );
     } finally {
       setResendBusy(false);
@@ -490,13 +500,14 @@ const OtpAuthPage: React.FC = () => {
           </Typography>
           <Typography color="text.secondary">
             {channel === 'sms'
-              ? t('auth.otp.loginCodeSms', 'We sent a 4-digit code to {{phone}}.', {
+              ? t('auth.otp.loginCodeSms', 'We sent a {{count}}-digit code to {{phone}}.', {
                   phone: displayDestination,
+                  count: OTP_LENGTH,
                 })
               : t(
                   'auth.otp.loginCodeEmail',
-                  'We sent a 4-digit code to {{email}}.',
-                  { email: displayDestination }
+                  'We sent a {{count}}-digit code to {{email}}.',
+                  { email: displayDestination, count: OTP_LENGTH }
                 )}
           </Typography>
           {channel === 'sms' && (
@@ -532,71 +543,62 @@ const OtpAuthPage: React.FC = () => {
                 : `${t('auth.otp.expiresIn', 'Expires in')} ${timerLabel}`}
             </Typography>
           </Box>
-          {error && <Alert severity="error">{error}</Alert>}
-          <Box
-            onPaste={handlePaste}
-            sx={{
-              display: 'flex',
-              justifyContent: 'center',
-              gap: 1.5,
-              py: 0.5,
-            }}
-          >
-            {digits.map((d, idx) => (
-              <TextField
-                key={idx}
-                value={d}
-                autoFocus={idx === 0}
-                disabled={loading || isExpired}
-                inputRef={(el) => {
-                  inputRefs.current[idx] = el;
-                }}
-                onChange={(e) => handleDigitChange(idx, e.target.value)}
-                onKeyDown={(e) => handleDigitKeyDown(idx, e)}
-                autoComplete={idx === 0 ? 'one-time-code' : 'off'}
-                inputProps={{
-                  inputMode: 'numeric',
-                  maxLength: 1,
-                  'aria-label': t('auth.otp.digitLabel', 'Digit {{n}}', {
-                    n: idx + 1,
-                  }),
-                  style: { textAlign: 'center', fontSize: 22, fontWeight: 700 },
-                }}
-                sx={{
-                  width: 56,
-                  '& .MuiOutlinedInput-root': {
-                    height: 64,
-                    borderRadius: 2,
-                  },
-                }}
-              />
-            ))}
-          </Box>
-          <Button
-            variant="contained"
-            size="large"
-            disabled={loading || otp.length < OTP_LENGTH || isExpired}
-            onClick={() => void handleVerify()}
-          >
-            {loading ? (
-              <CircularProgress size={22} color="inherit" />
-            ) : (
-              t('common.verify', 'Verify')
-            )}
-          </Button>
-          <Button
-            color="inherit"
-            disabled={resendBusy || isExpired || resendCooldownMs > 0}
-            onClick={() => void handleResend()}
-          >
-            {resendBusy
-              ? t('common.loading', 'Loading…')
-              : resendCooldownMs > 0
-                ? t('auth.otp.resendIn', 'Resend in {{seconds}}s', {
-                    seconds: resendCooldownSec,
-                  })
-                : t('auth.otp.resend', 'Resend code')}
-          </Button>
+          <PinCodeFields
+            value={otp}
+            onChange={handleOtpChange}
+            length={OTP_LENGTH}
+            disabled={loading || isExpired}
+            error={wrongCode && !isExpired}
+            focusFirstToken={focusToken}
+            boxHeight={64}
+            autoFocus
+            autoCompleteOneTimeCode
+          />
+          {error && !isExpired && (
+            <Alert severity="error" role="alert">
+              {error}
+            </Alert>
+          )}
+          {isExpired ? (
+            <Button
+              variant="contained"
+              size="large"
+              disabled={resendBusy}
+              onClick={() => void handleResend()}
+            >
+              {resendBusy
+                ? t('common.loading', 'Loading…')
+                : t('auth.gate.sendNewCode', 'Send a new code')}
+            </Button>
+          ) : (
+            <>
+              <Button
+                variant="contained"
+                size="large"
+                disabled={loading || otp.length < OTP_LENGTH}
+                onClick={() => void handleVerify()}
+              >
+                {loading ? (
+                  <CircularProgress size={22} color="inherit" />
+                ) : (
+                  t('common.verify', 'Verify')
+                )}
+              </Button>
+              <Button
+                color="inherit"
+                disabled={resendBusy || resendCooldownMs > 0}
+                onClick={() => void handleResend()}
+              >
+                {resendBusy
+                  ? t('common.loading', 'Loading…')
+                  : resendCooldownMs > 0
+                    ? t('auth.otp.resendIn', 'Resend in {{seconds}}s', {
+                        seconds: resendCooldownSec,
+                      })
+                    : t('auth.otp.resend', 'Resend code')}
+              </Button>
+            </>
+          )}
           {alternateChannel ? (
             <Button
               color="primary"
