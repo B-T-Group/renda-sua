@@ -874,22 +874,15 @@
     "deliveryPin": {
       "viewPin": "View delivery PIN",
       "title": "Delivery PIN",
-      "pickupTitle": "Pickup PIN",
       "shareWithAgent": "Share this PIN with your delivery agent. They will enter it to complete the delivery.",
-      "shareWithSeller": "Show this PIN to the seller so they can confirm your pickup.",
-      "showPickupPin": "Show pickup PIN",
-      "showPickupA11y": "Show pickup PIN for the seller",
       "unavailable": "Delivery PIN is not available. Try again in a moment."
     },
     "messaging": {
       "deliveryPin": {
         "sendPin": "Send delivery PIN",
         "sendA11y": "Send delivery PIN to assigned agent",
-        "sendPickupA11y": "Send pickup PIN to the store",
         "sendSuccess": "Delivery PIN sent to your agent in the order chat.",
-        "sendSuccessPickup": "Pickup PIN sent to the store in the order chat.",
         "sentConfirmation": "PIN shared in order chat. Your agent will be notified.",
-        "sentConfirmationPickup": "PIN shared in order chat. The store will be notified.",
         "resend": "Send again",
         "resendCooldown": "You can send again in {{seconds}}s",
         "title": "Delivery PIN",
@@ -1342,7 +1335,6 @@
       "prepareClient": "The business is preparing your order.",
       "prepareBusiness": "Mark the order ready when it is packed.",
       "readyPickupClient": "Your order is ready for pickup at the store.",
-      "readyPickupCookedFoodClient": "Your food is ready. Tap Complete order when you arrive — no pickup PIN needed.",
       "cookedFoodWaitPaymentBusiness": "Waiting for the client to pay. Do not start cooking until payment succeeds.",
       "cookedFoodWaitPaymentClient": "Approve the payment request on your phone so the restaurant can start cooking.",
       "readyPickupPayAtPickupClient": "When you arrive, tap Complete order and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
@@ -5486,7 +5478,6 @@
     },
     "orderJourney": {
       "pinHint": "Have your delivery PIN ready in the app.",
-      "pickupPinHint": "Send your pickup PIN from this app when you arrive.",
       "pendingPayment": {
         "title": "Payment needed",
         "now": "Finish payment so the store can confirm your order.",
@@ -5633,7 +5624,6 @@
       "previewBody": "You can follow this path on your order until it is complete.",
       "previewYouAreHere": "You are here",
       "pinExplainerDelivery": "Your delivery PIN is required. Share it with the courier only once you have your order. Your delivery isn’t done until you say so.",
-      "pinExplainerPickup": "Your pickup PIN is required. Share it at the store only once you have your order in hand.",
       "storeAddressLabel": "Store address",
       "openInMaps": "Open in Maps",
       "openStoreInMaps": "Open store address in Maps",
@@ -5670,7 +5660,7 @@
         },
         "readyForPickup": {
           "title": "Ready at the store",
-          "whatHappens": "Head to the store and share your pickup PIN when you arrive.",
+          "whatHappens": "Head to the store and tap Complete order when you collect it.",
           "whatHappensPayAtPickup": "When you arrive, tap Pay and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
           "whatHappensCompletePaid": "When you arrive, collect your order, then tap Complete order once you have it."
         },

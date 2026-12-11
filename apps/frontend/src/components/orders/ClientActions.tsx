@@ -379,9 +379,6 @@ const ClientActions: React.FC<ClientActionsProps> = ({
           {showPin && (
             <ClientDeliveryPinButton
               orderId={order.id}
-              pinAudience={
-                order.fulfillment_method === 'pickup' ? 'business' : 'agent'
-              }
               onShowNotification={onShowNotification}
               fullWidth={deliveryPinFullWidth}
               size="medium"

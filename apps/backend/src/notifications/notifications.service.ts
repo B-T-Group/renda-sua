@@ -6006,12 +6006,12 @@ export class NotificationsService {
     if (isFr) {
       return {
         title: 'Prêt au retrait',
-        body: `Commande ${orderNumber} prête. À votre arrivée, appuyez sur Terminer la commande dans l'application (sans code PIN).`,
+        body: `Commande ${orderNumber} prête. À votre arrivée, appuyez sur Terminer la commande dans l'application.`,
       };
     }
     return {
       title: 'Ready for pickup',
-      body: `Order ${orderNumber} is ready. When you arrive, tap Complete order in the app (no pickup PIN).`,
+      body: `Order ${orderNumber} is ready. When you arrive, tap Complete order in the app.`,
     };
   }
 

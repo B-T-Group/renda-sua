@@ -1145,7 +1145,6 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
           {stickyPrimaryId === 'send_pin' ? (
             <SendDeliveryPinButton
               orderId={orderId}
-              pinAudience={isStorePickupOrder(order) ? 'business' : 'agent'}
               onSent={onPinSent}
               onError={onPinError}
             />
@@ -1188,7 +1187,6 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
           {showStickyPin ? (
             <SendDeliveryPinButton
               orderId={orderId}
-              pinAudience={isStorePickupOrder(order) ? 'business' : 'agent'}
               onSent={onPinSent}
               onError={onPinError}
             />
