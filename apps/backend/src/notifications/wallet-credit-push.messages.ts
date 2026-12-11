@@ -478,8 +478,8 @@ export function buildDeliveryPinSharedPushMessage(params: {
   if (locale === 'fr') {
     return isPickup
       ? {
-          title: 'Code PIN de retrait partagé',
-          body: `${sender} a partagé le code PIN de retrait pour la commande ${params.orderNumber}`,
+          title: 'Code de retrait partagé',
+          body: `${sender} a partagé le code de retrait pour la commande ${params.orderNumber}`,
         }
       : {
           title: 'Code PIN de livraison partagé',
@@ -488,8 +488,8 @@ export function buildDeliveryPinSharedPushMessage(params: {
   }
   return isPickup
     ? {
-        title: 'Pickup PIN shared',
-        body: `${sender} shared the pickup PIN for order ${params.orderNumber}`,
+        title: 'Pickup code shared',
+        body: `${sender} shared the pickup code for order ${params.orderNumber}`,
       }
     : {
         title: 'Delivery PIN shared',
