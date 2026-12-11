@@ -77,6 +77,8 @@ export interface UserProfile {
   last_name: string;
   phone_number?: string;
   phone_number_verified?: boolean | null;
+  /** From GET /users/me: the phone is verified or a grandfathered legacy phone, so it can sign in. */
+  phone_signin_capable?: boolean | null;
   profile_picture_url?: string;
   preferred_language?: string;
   /** IANA timezone (e.g. Africa/Douala) */
