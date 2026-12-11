@@ -47,7 +47,7 @@ describe('restoreSaleWizardStep', () => {
     expect(
       restoreSaleWizardStep({
         step: SALE_STEP.building,
-        stepVersion: 3,
+        stepVersion: 4,
         hasCreatedItem: true,
       })
     ).toBe(SALE_STEP.photos);
@@ -57,17 +57,60 @@ describe('restoreSaleWizardStep', () => {
     expect(
       restoreSaleWizardStep({
         step: SALE_STEP.looks,
-        stepVersion: 3,
+        stepVersion: 4,
         hasCreatedItem: true,
       })
     ).toBe(SALE_STEP.looks);
     expect(
       restoreSaleWizardStep({
         step: SALE_STEP.looks,
-        stepVersion: 3,
+        stepVersion: 4,
         hasCreatedItem: false,
       })
     ).toBe(SALE_STEP.photos);
+  });
+
+  it('maps version 3 drafts (no "Your item" step) onto the new indices', () => {
+    // v3: photos 0, building 1, looks 2, done 3
+    expect(
+      restoreSaleWizardStep({ step: 0, stepVersion: 3, hasCreatedItem: false })
+    ).toBe(SALE_STEP.photos);
+    expect(
+      restoreSaleWizardStep({ step: 1, stepVersion: 3, hasCreatedItem: true })
+    ).toBe(SALE_STEP.photos);
+    expect(
+      restoreSaleWizardStep({ step: 2, stepVersion: 3, hasCreatedItem: true })
+    ).toBe(SALE_STEP.looks);
+    expect(
+      restoreSaleWizardStep({ step: 2, stepVersion: 3, hasCreatedItem: false })
+    ).toBe(SALE_STEP.photos);
+    expect(
+      restoreSaleWizardStep({ step: 3, stepVersion: 3, hasCreatedItem: true })
+    ).toBe(SALE_STEP.done);
+  });
+
+  it('reopens the "Your item" step from a version 4 draft', () => {
+    expect(
+      restoreSaleWizardStep({
+        step: SALE_STEP.item,
+        stepVersion: 4,
+        hasCreatedItem: false,
+      })
+    ).toBe(SALE_STEP.item);
+    expect(
+      restoreSaleWizardStep({
+        step: SALE_STEP.photos,
+        stepVersion: 4,
+        hasCreatedItem: false,
+      })
+    ).toBe(SALE_STEP.photos);
+    expect(
+      restoreSaleWizardStep({
+        step: SALE_STEP.done,
+        stepVersion: 4,
+        hasCreatedItem: true,
+      })
+    ).toBe(SALE_STEP.done);
   });
 });
 
@@ -176,7 +219,7 @@ describe('photoSetKey', () => {
 });
 
 describe('resumableSaleDraft', () => {
-  const base = { step: 0, stepVersion: 3, imageIds: [] as string[] };
+  const base = { step: 0, stepVersion: 4, imageIds: [] as string[] };
   it('is null with nothing saved', () => {
     expect(resumableSaleDraft(null)).toBeNull();
     expect(resumableSaleDraft(base)).toBeNull();
@@ -201,6 +244,22 @@ describe('resumableSaleDraft', () => {
         createdItemId: 'i',
         imageIds: ['x'],
         form: { name: ' Speaker ' },
+      })
+    ).toEqual({ name: 'Speaker', photoCount: 1 });
+  });
+  it('offers a name typed on the "Your item" step before any photo', () => {
+    expect(
+      resumableSaleDraft({ ...base, step: SALE_STEP.item, form: { name: 'Ndolé' } })
+    ).toEqual({ name: 'Ndolé', photoCount: 0 });
+  });
+  it('still reads version 3 drafts on the card', () => {
+    expect(
+      resumableSaleDraft({
+        step: 2,
+        stepVersion: 3,
+        createdItemId: 'i',
+        imageIds: ['x'],
+        form: { name: 'Speaker' },
       })
     ).toEqual({ name: 'Speaker', photoCount: 1 });
   });
