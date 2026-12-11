@@ -31,6 +31,10 @@ import {
 } from './openai-cleanup-error.util';
 import { DEFAULT_OPENAI_IMAGE_CLEANUP_MODEL } from '../ai-image-cleanup/cleanup-model-routing.util';
 import { buildProductImageCleanupPrompt } from './product-image-cleanup-prompt';
+import {
+  PRODUCT_TITLE_MAX_LENGTH,
+  shortenProductTitle,
+} from '../common/product-title';
 
 export interface GenerateDescriptionResponse {
   success: boolean;
@@ -678,7 +682,9 @@ export class AiService {
     const textContext = textContextParts.join('\n');
     const emptyResult = (): ImageItemSuggestionResult => {
       const base: ImageItemSuggestionResult = {
-        name: input.hint?.trim() || input.caption || input.altText || undefined,
+        name: this.shortenOptionalTitle(
+          input.hint?.trim() || input.caption || input.altText
+        ),
         categoryName: undefined,
         subCategoryName: undefined,
         brandName: undefined,
@@ -1075,8 +1081,10 @@ Do not include any text outside the JSON.`;
       return null;
     };
     return {
+      // Variant names are "{parent} — {trait}" option labels, not product titles.
       name: this.sanitizeSuggestedProductName(
-        typeof parsed.name === 'string' ? parsed.name : undefined
+        typeof parsed.name === 'string' ? parsed.name : undefined,
+        null
       ),
       color: typeof parsed.color === 'string' ? parsed.color : undefined,
       sku: typeof parsed.sku === 'string' ? parsed.sku : undefined,
@@ -1110,6 +1118,7 @@ Rules:
 - Tags MUST be provided in BOTH languages: English and French and should be short and concise and one word related to the product, at most 5 tags per language.
 - Prefer small, justified improvements; keep names truthful to what is visible.
 - For "name": use only a real product name visible on the image or in the current fields. Never invent placeholders such as "Test product", "Test product API", "Sample product", "Dummy product", or "Product name". If no real name can be determined, set "name" to null (leave blank).
+- The "name" MUST be at most ${PRODUCT_TITLE_MAX_LENGTH} characters: short and specific (product type, brand, key trait). Shorten a longer current name instead of repeating it; never exceed the limit.
 - If a field should stay as-is, repeat the current value or omit if unchanged.
 - Only specify dimensions/weight/weightUnit if they are visible on the image.
 - weightUnit MUST be one of: "g", "kg", "lb", "oz" (lowercase). Never use "Kg", "KG", "ml", or "l".
@@ -1117,7 +1126,7 @@ Rules:
 
 Return ONLY a single JSON object with this exact shape (null allowed for unknowns):
 {
-  "name": string | null,
+  "name": string | null (at most ${PRODUCT_TITLE_MAX_LENGTH} characters),
   "categoryName": string | null,
   "subCategoryName": string | null,
   "brandName": string | null,
@@ -1203,7 +1212,7 @@ Do not include any text outside the JSON.`;
       ? `
 Merchant hint rules:
 - The merchant hint is authoritative for product *identity* (what the item is called).
-- Prefer the hint for the product name when the image is ambiguous.
+- Prefer the hint for the product name when the image is ambiguous (still at most ${PRODUCT_TITLE_MAX_LENGTH} characters: shorten a long hint, keep its meaning).
 - Still read visual attributes (size, color, brand marks, price tags) from the images.
 - Reconcile conflicts: identity → hint; visual facts → image.
 `
@@ -1234,6 +1243,7 @@ Then extract from the images:
 
 Name rules:
 - Use the real commercial product name from the image text when readable.
+- The name MUST be at most ${PRODUCT_TITLE_MAX_LENGTH} characters. Keep it short and specific: product type, brand, and the key trait (model, size, flavour or colour). No marketing phrases, no keyword lists, no repeated words. If the full name is longer, shorten it; never exceed the limit.
 - Do NOT use placeholders such as "Test product", "Test product API", "Sample product", "Dummy product", "Product name", or similar demo/API test strings.
 - If you cannot determine a real name, set "name" to null (leave blank). Prefer null over guessing.
 ${hintRules}
@@ -1242,7 +1252,7 @@ ${textContext || 'N/A'}
 
 Return ONLY a single JSON object with this exact shape:
 {
-  "name": string | null,
+  "name": string | null (at most ${PRODUCT_TITLE_MAX_LENGTH} characters),
   "categoryName": string | null,
   "subCategoryName": string | null,
   "brandName": string | null,
@@ -1453,14 +1463,28 @@ The "description" field MUST be written in ${languageLabel}.`;
     };
   }
 
-  /** Drop empty or demo/placeholder product names (e.g. Open Food Facts "Test product API"). */
+  /**
+   * Drop empty or demo/placeholder product names (e.g. Open Food Facts "Test product API")
+   * and shorten the rest to the product title limit (pass `null` to skip the limit).
+   */
   private sanitizeSuggestedProductName(
-    name: string | null | undefined
+    name: string | null | undefined,
+    maxLength: number | null = PRODUCT_TITLE_MAX_LENGTH
   ): string | undefined {
     if (typeof name !== 'string') return undefined;
     const trimmed = name.trim();
     if (!trimmed || this.isPlaceholderProductName(trimmed)) return undefined;
-    return trimmed;
+    // Safety net: the prompts ask for a short title, but the model's length is
+    // never trusted. Over-long titles are cut at a word boundary.
+    if (maxLength == null) return trimmed;
+    return shortenProductTitle(trimmed, maxLength) || undefined;
+  }
+
+  /** Fallback names come from merchant text, not the model: only apply the length limit. */
+  private shortenOptionalTitle(
+    name: string | null | undefined
+  ): string | undefined {
+    return name ? shortenProductTitle(name) || undefined : undefined;
   }
 
   private isPlaceholderProductName(name: string): boolean {
@@ -1615,7 +1639,8 @@ No markdown, no explanation outside JSON.`;
     const tags = parsed.suggestedTags;
     return {
       name: this.sanitizeSuggestedProductName(
-        typeof parsed.name === 'string' ? parsed.name : undefined
+        typeof parsed.name === 'string' ? parsed.name : undefined,
+        null
       ),
       description:
         typeof parsed.description === 'string' ? parsed.description : undefined,

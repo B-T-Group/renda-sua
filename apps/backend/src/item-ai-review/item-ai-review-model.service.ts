@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { shortenProductTitle } from '../common/product-title';
 import { ConfigService } from '@nestjs/config';
 import { BedrockLunaService } from '../ai/bedrock-luna.service';
 import {
@@ -109,8 +110,7 @@ export class ItemAiReviewModelService {
       issues: Array.isArray(raw.issues)
         ? (raw.issues as AiReviewModelResult['issues'])
         : [],
-      proposedTitle:
-        raw.proposedTitle == null ? null : String(raw.proposedTitle),
+      proposedTitle: parseProposedTitle(raw.proposedTitle),
       proposedDescription:
         raw.proposedDescription == null
           ? null
@@ -127,6 +127,13 @@ export class ItemAiReviewModelService {
           : undefined,
     };
   }
+}
+
+/** Safety net: the prompt asks for a short title, but never trust the model's length. */
+function parseProposedTitle(value: unknown): string | null {
+  if (value == null) return null;
+  const title = shortenProductTitle(String(value));
+  return title || null;
 }
 
 function parseProposedPrice(value: unknown): number | null {

@@ -199,4 +199,74 @@ describe('AiService suggestion fallbacks', () => {
       currency: 'XAF',
     });
   });
+
+  describe('product title limit', () => {
+    const longName =
+      'Heavy-duty hydraulic telescopic cylinder kit for small tipping trailers and tippers, complete with fittings';
+    const reply = (body: Record<string, unknown>) => ({
+      choices: [{ message: { content: JSON.stringify(body) } }],
+    });
+
+    it('tells the vision model the 80 character limit', async () => {
+      const { service, bedrockLunaService } = makeService();
+      bedrockLunaService.chatCompletions.mockResolvedValue(reply({}));
+      await service.generateImageItemSuggestions({
+        imageUrls: ['https://uploads.example/item.jpg'],
+        defaultCurrency: 'XAF',
+      });
+      const request = bedrockLunaService.chatCompletions.mock.calls[0][0];
+      const text = JSON.stringify(request.messages);
+      expect(text).toContain('at most 80 characters');
+    });
+
+    it('shortens an over-long AI name at a word boundary', async () => {
+      const { service, bedrockLunaService } = makeService();
+      bedrockLunaService.chatCompletions.mockResolvedValue(
+        reply({ name: longName, price: 1000, currency: 'XAF' })
+      );
+      const result = await service.generateImageItemSuggestions({
+        imageUrls: ['https://uploads.example/item.jpg'],
+        defaultCurrency: 'XAF',
+      });
+      expect(result.name!.length).toBeLessThanOrEqual(80);
+      expect(longName.startsWith(result.name!)).toBe(true);
+      expect(result.name!.endsWith(' ')).toBe(false);
+    });
+
+    it('shortens a long merchant hint used as the fallback name', async () => {
+      const { service } = makeService();
+      const result = await service.generateImageItemSuggestions({
+        imageUrls: [],
+        hint: longName,
+        defaultCurrency: 'XAF',
+      });
+      expect(result.name!.length).toBeLessThanOrEqual(80);
+    });
+
+    it('limits refinement names and tells the model the limit', async () => {
+      const { service, bedrockLunaService } = makeService();
+      bedrockLunaService.chatCompletions.mockResolvedValue(
+        reply({ name: longName })
+      );
+      const result = await service.generateItemRefinementSuggestions({
+        itemSnapshot: { name: 'Cylinder' },
+        imageUrls: [],
+      });
+      expect(result.name!.length).toBeLessThanOrEqual(80);
+      const request = bedrockLunaService.chatCompletions.mock.calls[0][0];
+      expect(JSON.stringify(request.messages)).toContain('at most 80 characters');
+    });
+
+    it('keeps variant option names unlimited (they are not product titles)', async () => {
+      const { service, bedrockLunaService } = makeService();
+      bedrockLunaService.chatCompletions.mockResolvedValue(
+        reply({ name: `${longName} — Midnight blue` })
+      );
+      const result = await service.generateVariantSuggestions({
+        parentSnapshot: { name: longName },
+        imageUrls: [],
+      } as any);
+      expect(result.name).toBe(`${longName} — Midnight blue`);
+    });
+  });
 });

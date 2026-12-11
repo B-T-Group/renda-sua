@@ -233,3 +233,64 @@ describe('ItemAiProposalService accept price', () => {
     expect(closed.copyUpdate()).toBeUndefined();
   });
 });
+
+describe('ItemAiProposalService accept title limit', () => {
+  function build(proposedTitle: string | null) {
+    const executeMutation = jest.fn().mockResolvedValue({});
+    const hasuraSystem = {
+      executeMutation,
+      executeQuery: jest.fn().mockResolvedValue({
+        items_by_pk: {
+          id: 'item-1',
+          business_id: 'b1',
+          moderation_status: 'proposal_pending',
+          price: 1,
+        },
+        item_ai_reviews: [{ ...review({}), proposed_title: proposedTitle }],
+      }),
+    };
+    const service = new ItemAiProposalService(
+      hasuraSystem as never,
+      {
+        getUser: jest.fn().mockResolvedValue({
+          active_persona: 'business',
+          business: { id: 'b1' },
+        }),
+      } as never,
+      {} as never,
+      { assertItemCanActivateAsSystem: jest.fn() } as never,
+      { recompute: jest.fn() } as never
+    );
+    const copyUpdate = () =>
+      executeMutation.mock.calls.find((c) => c[0].includes('UpdateItemCopy'));
+    return { service, copyUpdate };
+  }
+  const base = { applyTitle: true, applyDescription: false };
+
+  it('rejects a seller-typed title over 80 characters before writing', async () => {
+    const { service, copyUpdate } = build('Short AI title');
+    await expect(
+      service.acceptProposal('item-1', { ...base, title: 'y'.repeat(81) })
+    ).rejects.toMatchObject({
+      status: 400,
+      response: { error: 'ITEM_TITLE_TOO_LONG' },
+    });
+    expect(copyUpdate()).toBeUndefined();
+  });
+
+  it('shortens an older stored AI title that is over the limit', async () => {
+    const { service, copyUpdate } = build(
+      'Premium stainless steel kitchen knife set with wooden block and sharpener for home chefs'
+    );
+    await service.acceptProposal('item-1', base);
+    const name = copyUpdate()[1]._set.name as string;
+    expect(name.length).toBeLessThanOrEqual(80);
+    expect(name.startsWith('Premium stainless steel kitchen knife set')).toBe(true);
+  });
+
+  it('applies a title within the limit unchanged', async () => {
+    const { service, copyUpdate } = build('Chef knife');
+    await service.acceptProposal('item-1', { ...base, title: 'My knife' });
+    expect(copyUpdate()[1]._set).toEqual({ name: 'My knife' });
+  });
+});
