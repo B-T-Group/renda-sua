@@ -19,13 +19,7 @@ describe('order PIN attempt claim', () => {
     svc.hasuraSystemService.executeMutation.mockResolvedValue({
       update_orders: { affected_rows: 0, returning: [] },
     });
-    await expect(
-      svc.verifyOrderDeliveryPinForBusiness(
-        { id: 'order-1', delivery_pin_hash: 'hash', delivery_pin_attempts: 0 },
-        '1234'
-      )
-    ).rejects.toMatchObject({ status: HttpStatus.FORBIDDEN });
-    expect(svc.deliveryPinService.verifyPin).not.toHaveBeenCalled();
+    await expect(svc.claimOrderDeliveryPinAttempt('order-1')).resolves.toBeNull();
   });
 
   it('accepts a correct delivery PIN after claiming the attempt', async () => {
@@ -35,15 +29,7 @@ describe('order PIN attempt claim', () => {
         returning: [{ delivery_pin_attempts: 1 }],
       },
     });
-    await svc.verifyOrderDeliveryPinForBusiness(
-      { id: 'order-1', delivery_pin_hash: 'hash', delivery_pin_attempts: 0 },
-      '1234'
-    );
-    expect(svc.deliveryPinService.verifyPin).toHaveBeenCalledWith(
-      'order-1',
-      '1234',
-      'hash'
-    );
+    await expect(svc.claimOrderDeliveryPinAttempt('order-1')).resolves.toBe(1);
     const mutation = svc.hasuraSystemService.executeMutation.mock.calls[0][0] as string;
     expect(mutation).toContain('delivery_pin_attempts: { _lt: $max }');
     expect(mutation).toContain('_inc:');

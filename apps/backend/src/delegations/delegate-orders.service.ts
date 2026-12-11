@@ -1,7 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { MessagingService } from '../messaging/messaging.service';
-import { DeliveryPinShareService } from '../messaging/structured/delivery-pin-share.service';
 import { QuickMessageService } from '../messaging/structured/quick-message.service';
 import type { AuthorizedBusinessActor } from '../orders/authorized-business-actor';
 import { FailedDeliveriesService } from '../orders/failed-deliveries.service';
@@ -26,7 +25,6 @@ export class DelegateOrdersService {
     private readonly failedDeliveries: FailedDeliveriesService,
     private readonly messaging: MessagingService,
     private readonly quickMessage: QuickMessageService,
-    private readonly deliveryPinShare: DeliveryPinShareService,
     private readonly acceptance: OrderAcceptanceService
   ) {}
 
@@ -147,19 +145,6 @@ export class DelegateOrdersService {
     );
   }
 
-  async confirmPickup(
-    ctx: DelegationAccessContext,
-    orderId: string,
-    body: { pin?: string; useLatestSharedPin?: boolean; pinMessageId?: string }
-  ) {
-    await this.requireOrderInLocation(ctx, orderId);
-    return this.orders.confirmClientPickup(orderId, body?.pin ?? '', {
-      useLatestSharedPin: body?.useLatestSharedPin,
-      pinMessageId: body?.pinMessageId,
-      actor: this.actor(ctx),
-    });
-  }
-
   async markShipped(
     ctx: DelegationAccessContext,
     orderId: string,
@@ -266,14 +251,6 @@ export class DelegateOrdersService {
       orderId,
       templateKey,
       this.actor(ctx)
-    );
-  }
-
-  async activeDeliveryPin(ctx: DelegationAccessContext, orderId: string) {
-    await this.requireOrderInLocation(ctx, orderId);
-    return this.deliveryPinShare.getActiveDeliveryPinForLocation(
-      orderId,
-      ctx.businessId
     );
   }
 

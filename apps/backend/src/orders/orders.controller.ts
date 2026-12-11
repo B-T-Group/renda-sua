@@ -855,47 +855,6 @@ export class OrdersController {
     );
   }
 
-  @Post(':id/confirm-pickup')
-  @ApiOperation({
-    summary: 'Confirm client picked up a store-pickup order (business only)',
-    description:
-      'Legacy PIN confirmation for store pickup. Prefer client Complete order. Delivery still uses PIN.',
-  })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        pin: { type: 'string', description: '4-digit client pickup PIN' },
-        useLatestSharedPin: {
-          type: 'boolean',
-          description: 'Use the latest PIN shared by the client in order chat',
-        },
-        pinMessageId: {
-          type: 'string',
-          description: 'Specific shared PIN message id to consume',
-        },
-      },
-    },
-  })
-  @ApiResponse({ status: 200, description: 'Pickup confirmed; order completed' })
-  @ApiResponse({ status: 400, description: 'Invalid order state or missing PIN' })
-  @ApiResponse({ status: 402, description: 'Order payment is not authorized or paid' })
-  @ApiResponse({ status: 403, description: 'Not authorized or invalid PIN' })
-  async confirmClientPickup(
-    @Param('id') orderId: string,
-    @Body()
-    body: {
-      pin?: string;
-      useLatestSharedPin?: boolean;
-      pinMessageId?: string;
-    }
-  ) {
-    return this.ordersService.confirmClientPickup(orderId, body?.pin ?? '', {
-      useLatestSharedPin: body?.useLatestSharedPin,
-      pinMessageId: body?.pinMessageId,
-    });
-  }
-
   @Post(':id/complete-pickup')
   @ApiOperation({
     summary: 'Client completes a store-pickup order (no PIN)',
@@ -2724,9 +2683,9 @@ export class OrdersController {
 
   @Post(':orderId/messages/delivery-pin')
   @ApiOperation({
-    summary: 'Share delivery/pickup PIN via order chat',
+    summary: 'Share delivery PIN via order chat',
     description:
-      'Client-only. Creates a structured DELIVERY_PIN message. Delivery orders mention the assigned agent; store pickup orders mention the business. Sends a targeted push notification.',
+      'Client-only. Creates a structured DELIVERY_PIN message that mentions the assigned agent and sends a targeted push notification. Store pickup orders are rejected.',
   })
   @ApiParam({ name: 'orderId', description: 'Order UUID', type: String })
   @ApiResponse({ status: 201, description: 'PIN shared successfully' })
@@ -2752,13 +2711,13 @@ export class OrdersController {
   @Get(':orderId/messages/active-delivery-pin')
   @ApiOperation({
     summary:
-      'Get the latest active PIN shared in order chat (agent or business)',
+      'Get the latest active delivery PIN shared in order chat (assigned agent)',
     description:
-      'Agents receive the PIN for out-for-delivery orders. Businesses receive the PIN for ready store-pickup orders.',
+      'The assigned agent receives the PIN for out-for-delivery orders. Other personas are rejected.',
   })
   @ApiParam({ name: 'orderId', description: 'Order UUID', type: String })
   @ApiResponse({ status: 200, description: 'Active PIN or null' })
-  @ApiResponse({ status: 403, description: 'Agent or business only' })
+  @ApiResponse({ status: 403, description: 'Assigned agent only' })
   async getActiveDeliveryPin(@Param('orderId') orderId: string) {
     try {
       const active =

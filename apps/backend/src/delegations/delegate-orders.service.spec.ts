@@ -40,7 +40,6 @@ describe('DelegateOrdersService location scope', () => {
       {} as any,
       {} as any,
       {} as any,
-      {} as any,
       acceptance as any
     );
   });
@@ -176,7 +175,6 @@ describe('DelegateOrdersService status PATCH side effects', () => {
       hasura as any,
       orders as any,
       orderStatus as any,
-      {} as any,
       {} as any,
       {} as any,
       {} as any
