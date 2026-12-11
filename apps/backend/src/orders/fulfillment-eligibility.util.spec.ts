@@ -1,0 +1,76 @@
+import {
+  deliveryHasPayableMethod,
+  linesEatInEligible,
+  linesPickupEligible,
+  storeFulfillmentSummary,
+} from './fulfillment-eligibility.util';
+
+const base = {
+  rail: 'mobile_money' as const,
+  momoPayNowDeliveryEnabled: false,
+  locationPayAfter: false,
+  hasItems: true,
+  anyPayOnDeliveryItem: false,
+  anyCookedFoodItem: false,
+  anyPickupItem: false,
+  anyCookedFoodPickupItem: false,
+};
+
+describe('fulfillment eligibility', () => {
+  it('pickup needs every line to allow pay at pickup', () => {
+    expect(linesPickupEligible([{ pay_at_pickup_enabled: true }])).toBe(true);
+    expect(
+      linesPickupEligible([{ pay_at_pickup_enabled: true }, { pay_at_pickup_enabled: false }])
+    ).toBe(false);
+  });
+
+  it('eat in needs pickup and cooked food on every line', () => {
+    expect(linesEatInEligible([{ pay_at_pickup_enabled: true, is_cooked_food: true }])).toBe(true);
+    expect(linesEatInEligible([{ pay_at_pickup_enabled: true, is_cooked_food: false }])).toBe(false);
+    expect(linesEatInEligible([{ pay_at_pickup_enabled: false, is_cooked_food: true }])).toBe(false);
+    expect(linesEatInEligible([])).toBe(false);
+  });
+
+  it('delivery is payable with card, MoMo flag, pay-after location, pay on delivery or cooked food', () => {
+    const none = {
+      rail: 'mobile_money' as const,
+      momoPayNowDeliveryEnabled: false,
+      locationPayAfter: false,
+      allPayOnDelivery: false,
+      cookedFoodOrPayAfter: false,
+    };
+    expect(deliveryHasPayableMethod(none)).toBe(false);
+    expect(deliveryHasPayableMethod({ ...none, rail: 'stripe' })).toBe(true);
+    expect(deliveryHasPayableMethod({ ...none, momoPayNowDeliveryEnabled: true })).toBe(true);
+    expect(deliveryHasPayableMethod({ ...none, locationPayAfter: true })).toBe(true);
+    expect(deliveryHasPayableMethod({ ...none, allPayOnDelivery: true })).toBe(true);
+    expect(deliveryHasPayableMethod({ ...none, cookedFoodOrPayAfter: true })).toBe(true);
+  });
+
+  it('store summary offers nothing without visible items', () => {
+    expect(storeFulfillmentSummary({ ...base, rail: 'stripe', hasItems: false })).toEqual({
+      delivery: false,
+      pickup: false,
+      eat_in: false,
+    });
+  });
+
+  it('store summary hides delivery on MoMo when no item has a payable method', () => {
+    expect(storeFulfillmentSummary({ ...base, anyPickupItem: true })).toEqual({
+      delivery: false,
+      pickup: true,
+      eat_in: false,
+    });
+  });
+
+  it('store summary offers eat in only with a cooked pickup item', () => {
+    expect(
+      storeFulfillmentSummary({
+        ...base,
+        anyCookedFoodItem: true,
+        anyPickupItem: true,
+        anyCookedFoodPickupItem: true,
+      })
+    ).toEqual({ delivery: true, pickup: true, eat_in: true });
+  });
+});
