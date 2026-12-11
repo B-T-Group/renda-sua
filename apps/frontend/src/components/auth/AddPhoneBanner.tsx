@@ -56,8 +56,6 @@ export function AddPhoneBanner() {
   const countryTouched = useRef(false);
   const [phoneNationalNumber, setPhoneNationalNumber] = useState('');
   const [code, setCode] = useState('');
-  const [wrongCode, setWrongCode] = useState(false);
-  const [focusToken, setFocusToken] = useState(0);
   const [maskedPhone, setMaskedPhone] = useState('');
   const [resendAtMs, setResendAtMs] = useState(0);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -155,9 +153,7 @@ export function AddPhoneBanner() {
       setResendAtMs(Number.isFinite(resendAt) ? resendAt : Date.now() + 90_000);
       setNowMs(Date.now());
       setCode('');
-      setWrongCode(false);
       setStep('code');
-      setFocusToken((n) => n + 1);
     } catch (err: any) {
       setError(mapError(err));
     } finally {
@@ -181,8 +177,6 @@ export function AddPhoneBanner() {
       } catch (err: any) {
         setError(mapError(err));
         setCode('');
-        setWrongCode(true);
-        setFocusToken((n) => n + 1);
       } finally {
         setBusy(false);
       }
@@ -193,7 +187,6 @@ export function AddPhoneBanner() {
   const handleCodeChange = useCallback(
     (next: string) => {
       setCode(next);
-      if (next) setWrongCode(false);
       if (next.length === otpLength && !busy) void confirmCode(next);
     },
     [busy, confirmCode, otpLength]
