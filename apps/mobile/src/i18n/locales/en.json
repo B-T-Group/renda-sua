@@ -3966,8 +3966,8 @@
       "confirmAsapDelivery": "Customer wants delivery as soon as possible. Confirm to start preparing now.",
       "readyConfirmTitle": "Mark ready for pickup?",
       "readyConfirmBody": "Rendasua will start looking for a delivery agent to pick up this order from your location.",
-      "readyConfirmBodyStore": "The customer will be notified their order is ready to collect at your store. When they arrive, ask for their pickup PIN to confirm the handoff and capture payment.",
-      "readyConfirmBodyStorePayAfter": "The customer will be notified their order is ready to collect at your store. When they arrive, ask them to tap Complete order in the app. There is no pickup PIN.",
+      "readyConfirmBodyStore": "The customer will be notified their order is ready to collect at your store.",
+      "readyConfirmBodyStorePayAfter": "The customer will be notified their order is ready to collect at your store. When they arrive, ask them to tap Complete order in the app.",
       "confirmConsequenceDelivery": "The customer will be notified. Prepare the order, then mark it ready — Rendasua finds a courier only after that.",
       "confirmConsequencePickup": "The customer will be notified. Prepare the order, then mark it ready when they can collect it.",
       "confirmConsequenceShipping": "The customer will be notified. Prepare the order, then mark it shipped with tracking.",
@@ -4043,12 +4043,12 @@
         },
         "readyCollect": {
           "title": "Ready for customer pickup",
-          "youDo": "Keep the order at your store. When the customer arrives, ask for their pickup PIN to confirm the handoff and capture payment.",
-          "rendasua": "The customer is notified and can share their pickup PIN from the app."
+          "youDo": "Keep the order at your store.",
+          "rendasua": "The customer is notified."
         },
         "collectPickup": {
           "title": "Confirm customer pickup",
-          "youDo": "When the customer arrives, enter their pickup PIN. Payment is captured when pickup is confirmed.",
+          "youDo": "Payment is captured when pickup is confirmed.",
           "rendasua": "Payment is captured and the order is marked complete."
         },
         "markShipped": {
