@@ -2754,13 +2754,19 @@
     "phoneAlreadyTaken": "This phone number is already in use",
     "addPhoneFailed": "Failed to add phone number",
     "addPhoneBanner": {
-      "message": "Add a phone number to secure your account and enable SMS notifications",
-      "cta": "Add Phone",
-      "dialogTitle": "Add Phone Number",
-      "dialogDesc": "Adding a phone number helps secure your account and allows you to sign in via SMS.",
+      "message": "Add a phone to sign in with a code, no password needed.",
+      "cta": "Add phone",
+      "dialogTitle": "Add your phone",
+      "dialogDesc": "We’ll text a code to this number to confirm it’s yours.",
       "invalid": "Enter a valid phone number, e.g. 6 12 34 56 78 or +237 6 12 34 56 78.",
       "phoneTaken": "This phone number is already in use",
-      "phoneInvalid": "Please enter a valid phone number for the selected country."
+      "phoneInvalid": "Please enter a valid phone number for the selected country.",
+      "confirmTitle": "Confirm your phone",
+      "codeSent": "Enter the code we sent to {{phone}}.",
+      "savedOnlyWhenConfirmed": "We only save your number once it’s confirmed.",
+      "sendCode": "Send code",
+      "changeNumber": "Change number",
+      "codeExpired": "This code has expired. Send a new code."
     },
     "adminSignIn": {
       "title": "Sign in required",
@@ -3079,15 +3085,33 @@
   "actionsNeeded": {
     "title": "Needs you",
     "business": {
-      "itemRejected": { "title": "Items rejected" },
-      "rentalRejected": { "title": "Rental listings rejected" },
-      "itemProposal": { "title": "AI suggestions ready" },
-      "rentalProposal": { "title": "AI suggestions ready for rentals" },
-      "ordersPending": { "title": "Pending orders" },
-      "failedDeliveries": { "title": "Failed deliveries" },
-      "cashReconciliation": { "title": "Cash to collect" },
-      "locationTransferPending": { "title": "Location transfer to review" },
-      "aiImageCleanupReady": { "title": "AI photos are ready" }
+      "itemRejected": {
+        "title": "Items rejected"
+      },
+      "rentalRejected": {
+        "title": "Rental listings rejected"
+      },
+      "itemProposal": {
+        "title": "AI suggestions ready"
+      },
+      "rentalProposal": {
+        "title": "AI suggestions ready for rentals"
+      },
+      "ordersPending": {
+        "title": "Pending orders"
+      },
+      "failedDeliveries": {
+        "title": "Failed deliveries"
+      },
+      "cashReconciliation": {
+        "title": "Cash to collect"
+      },
+      "locationTransferPending": {
+        "title": "Location transfer to review"
+      },
+      "aiImageCleanupReady": {
+        "title": "AI photos are ready"
+      }
     }
   },
   "business": {
@@ -11027,7 +11051,6 @@
       "playStore": "Google Play",
       "openUrl": "Open {{label}} \u2014 {{url}}"
     }
-
   },
   "deposit": {
     "reservationTitle": "Reservation deposit",
