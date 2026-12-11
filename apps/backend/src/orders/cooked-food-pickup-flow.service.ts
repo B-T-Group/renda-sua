@@ -79,6 +79,23 @@ export class CookedFoodPickupFlowService {
     );
   }
 
+  /**
+   * Non-food ASAP orders (store pickup or agent delivery, paid at checkout or at
+   * handoff) can take a ready-in at confirm too. The merchant's pick drives the
+   * same auto-mark-ready timer as cooked food. Pay-after orders and carrier
+   * shipping keep their own flows, so they are excluded here.
+   */
+  canTakeNonFoodReadyIn(order: {
+    fulfillment_method?: string | null;
+    pay_after_merchant_confirm?: boolean | null;
+  }): boolean {
+    if (order.pay_after_merchant_confirm === true) return false;
+    return (
+      order.fulfillment_method === 'pickup' ||
+      order.fulfillment_method === 'delivery'
+    );
+  }
+
   isPayAfterMerchantConfirm(order: {
     pay_after_merchant_confirm?: boolean | null;
   }): boolean {
@@ -190,20 +207,23 @@ export class CookedFoodPickupFlowService {
     await this.scheduleAutoMarkReady(orderId, readyInMinutes * 60);
   }
 
+  /** Returns false (and logs) when the timer could not be armed. */
   async scheduleAutoMarkReady(
     orderId: string,
     waitSeconds: number
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       await this.waitAndExecute.scheduleAcceptanceTimeout(
         'order.auto_mark_ready',
         { order_id: orderId },
         Math.max(1, waitSeconds)
       );
+      return true;
     } catch (error: any) {
       this.logger.warn(
         `Failed to schedule auto-mark-ready for ${orderId}: ${error?.message}`
       );
+      return false;
     }
   }
 
@@ -250,7 +270,7 @@ export class CookedFoodPickupFlowService {
       return { success: false, shouldMarkReady: false, reason: 'order_not_found' };
     }
     if (!this.isCookedFoodAsapReadyInCohort(order)) {
-      return { success: true, shouldMarkReady: false, reason: 'not_cohort' };
+      return this.shouldAutoMarkNonFoodReady(order);
     }
     if (order.current_status !== 'preparing') {
       return { success: true, shouldMarkReady: false, reason: 'not_preparing' };
@@ -260,6 +280,28 @@ export class CookedFoodPickupFlowService {
       order.payment_status === 'authorized';
     if (!paid) {
       return { success: true, shouldMarkReady: false, reason: 'unpaid' };
+    }
+    return { success: true, shouldMarkReady: true };
+  }
+
+  /**
+   * Non-food ASAP orders: the timer is only armed after the merchant picked a
+   * ready-in at confirm, so reaching it is the intent. They stay `confirmed`
+   * (no kitchen `preparing` step) and may be unpaid (pay at pickup / delivery).
+   */
+  private shouldAutoMarkNonFoodReady(order: CookedFoodPickupOrderRow): {
+    success: boolean;
+    shouldMarkReady: boolean;
+    reason?: string;
+  } {
+    if (order.is_cooked_food_pickup === true || !this.canTakeNonFoodReadyIn(order)) {
+      return { success: true, shouldMarkReady: false, reason: 'not_cohort' };
+    }
+    if (
+      order.current_status !== 'confirmed' &&
+      order.current_status !== 'preparing'
+    ) {
+      return { success: true, shouldMarkReady: false, reason: 'not_confirmed' };
     }
     return { success: true, shouldMarkReady: true };
   }
