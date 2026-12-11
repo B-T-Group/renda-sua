@@ -8018,6 +8018,10 @@
       "aboutTime": "About {{time}}",
       "otherChip": "Other"
     },
+    "goodsReadyIn": {
+      "hint": "Choose how long you need. We mark the order ready for you when the time is up. You can also mark it ready sooner.",
+      "markMyself": "I’ll mark it ready myself"
+    },
     "phases": {
       "pay": "Payment needed",
       "confirm": "Awaiting confirmation",
