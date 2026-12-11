@@ -12,11 +12,10 @@ import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { ActivityIndicator, Text } from 'react-native-paper';
-import { OtpInput } from '../../components/OtpInput';
+import { OtpInput, type OtpInputHandle } from '../../components/OtpInput';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useStore } from '../../stores/RootStore';
 import { GhostButton } from '../../components/common/AppButton';
-import { NoticeBanner } from '../../components/common/NoticeBanner';
 import { getEnv } from '../../config/auth0';
 import {
   startLoginOtpEmail,
@@ -26,6 +25,12 @@ import {
 import { resendSignupOtp } from '../../services/rendasuaSignupOtpService';
 import { maskEmail, maskPhoneE164 } from '../../utils/agentProfileDisplay';
 import { getAuthFlowErrorKey } from '../../utils/authErrorI18nKey';
+import {
+  formatCountdownMmSs,
+  lockUntilFromError,
+  resendSecondsFromServer,
+  secondsLeft,
+} from '../../utils/otpLock';
 import type { OtpVerificationScreenProps } from '../../navigation/types';
 import {
   keyboardAwareScrollProps,
@@ -38,12 +43,6 @@ import { clearFtueSignupPrefill } from '../../utils/ftueSignupPrefill';
 import { trackSignupCompleted } from '../../utils/ftueAnalytics';
 
 const RESEND_COOLDOWN_SEC = 120;
-
-function formatCountdownMmSs(totalSec: number): string {
-  const m = Math.floor(totalSec / 60);
-  const s = totalSec % 60;
-  return `${m}:${String(s).padStart(2, '0')}`;
-}
 
 function OtpVerificationScreen() {
   const { t } = useTranslation();
@@ -79,7 +78,12 @@ function OtpVerificationScreen() {
   );
 
   const [otp, setOtp] = useState('');
-  const [resendSeconds, setResendSeconds] = useState(RESEND_COOLDOWN_SEC);
+  const [resendSeconds, setResendSeconds] = useState(() =>
+    resendSecondsFromServer(params.resendAvailableAt, RESEND_COOLDOWN_SEC)
+  );
+  const [lockUntil, setLockUntil] = useState<number | null>(null);
+  const [lockSeconds, setLockSeconds] = useState(0);
+  const otpInputRef = useRef<OtpInputHandle>(null);
   const [resendBusy, setResendBusy] = useState(false);
   const [resendError, setResendError] = useState<string | null>(null);
   const verifyingRef = useRef(false);
@@ -89,6 +93,46 @@ function OtpVerificationScreen() {
     const id = setInterval(() => setResendSeconds((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(id);
   }, [resendSeconds]);
+
+  // Timed lock from the server ("… Try again in N minute(s)."): count it down and
+  // keep the boxes and Resend off until it ends.
+  const rawError = auth.error ?? resendError;
+  useEffect(() => {
+    const until = lockUntilFromError(rawError);
+    if (until != null) {
+      setLockUntil(until);
+      setOtp('');
+    }
+  }, [rawError]);
+
+  useEffect(() => {
+    if (lockUntil == null) return;
+    const tick = () => {
+      const left = secondsLeft(lockUntil);
+      setLockSeconds(left);
+      if (left <= 0) {
+        setLockUntil(null);
+        auth.clearError();
+        setResendError(null);
+      }
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [auth, lockUntil]);
+
+  const isLocked = lockUntil != null && lockSeconds > 0;
+
+  const handleOtpChange = useCallback(
+    (next: string) => {
+      if (next.length > 0 && (auth.error || resendError)) {
+        auth.clearError();
+        setResendError(null);
+      }
+      setOtp(next);
+    },
+    [auth, resendError]
+  );
 
   const runVerify = useCallback(
     async (code: string) => {
@@ -150,7 +194,7 @@ function OtpVerificationScreen() {
 
   const handleResend = async (nextChannel?: LoginOtpChannel) => {
     const switching = !!nextChannel && nextChannel !== deliveryChannel;
-    if ((!switching && resendSeconds > 0) || resendBusy) return;
+    if ((!switching && resendSeconds > 0) || resendBusy || isLocked) return;
     setResendBusy(true);
     setResendError(null);
     auth.clearError();
@@ -169,7 +213,7 @@ function OtpVerificationScreen() {
         if (r.availableChannels?.length) setAvailableChannels(r.availableChannels);
         if (r.maskedEmail) setMaskedEmail(r.maskedEmail);
         if (r.maskedPhone) setMaskedPhone(r.maskedPhone);
-        setResendSeconds(RESEND_COOLDOWN_SEC);
+        setResendSeconds(resendSecondsFromServer(r.resendAvailableAt, RESEND_COOLDOWN_SEC));
         setOtp('');
       } else {
         setResendError(r.error);
@@ -192,7 +236,9 @@ function OtpVerificationScreen() {
       }
       if (r.result?.maskedEmail) setMaskedEmail(r.result.maskedEmail);
       if (r.result?.maskedPhone) setMaskedPhone(r.result.maskedPhone);
-      setResendSeconds(RESEND_COOLDOWN_SEC);
+      setResendSeconds(
+        resendSecondsFromServer(r.result?.resendAvailableAt, RESEND_COOLDOWN_SEC)
+      );
       setOtp('');
     } else {
       setResendError(r.error);
@@ -216,6 +262,15 @@ function OtpVerificationScreen() {
   const subtitleParams = isPhone ? { phone: masked } : { email: masked };
   const alternateChannel = availableChannels.find((c) => c !== deliveryChannel);
   const isVerifying = auth.isLoading && otp.length === otpLength;
+  const wrongCode =
+    !isLocked && !!auth.error && getAuthFlowErrorKey(auth.error) === 'auth.errors.invalidOtp';
+
+  // After a wrong code the boxes are cleared; put the cursor back in the first one.
+  useEffect(() => {
+    if (!wrongCode || auth.isLoading) return;
+    const id = setTimeout(() => otpInputRef.current?.focus(), 50);
+    return () => clearTimeout(id);
+  }, [auth.isLoading, wrongCode]);
 
   return (
     <KeyboardAvoidingView
@@ -239,7 +294,45 @@ function OtpVerificationScreen() {
         </Text>
 
         <View style={styles.otpWrap}>
-          <OtpInput length={otpLength} value={otp} onChange={setOtp} disabled={auth.isLoading} />
+          {isLocked ? (
+            <View
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+              style={[
+                styles.lockBox,
+                {
+                  backgroundColor: colors.accent.tint,
+                  borderLeftColor: colors.accent.main,
+                  borderRadius: 10,
+                },
+              ]}
+            >
+              <Text variant="bodyMedium" style={{ color: colors.accent.text, fontWeight: '600' }}>
+                {t('auth.otp.lockedCountdown', 'Too many attempts. Try again in {{time}}.', {
+                  time: formatCountdownMmSs(lockSeconds),
+                })}
+              </Text>
+            </View>
+          ) : null}
+          <OtpInput
+            ref={otpInputRef}
+            length={otpLength}
+            value={otp}
+            onChange={handleOtpChange}
+            disabled={auth.isLoading || isLocked}
+            hasError={wrongCode}
+            autoFocus
+          />
+          {displayError && !isVerifying && !isLocked ? (
+            <Text
+              variant="bodyMedium"
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+              style={[styles.inlineError, { color: colors.error.main }]}
+            >
+              {wrongCode ? t('auth.otp.wrongCode', 'That code isn’t right. Try again.') : displayError}
+            </Text>
+          ) : null}
         </View>
 
         {isVerifying ? (
@@ -251,22 +344,16 @@ function OtpVerificationScreen() {
           </View>
         ) : null}
 
-        {displayError && !isVerifying ? (
-          <NoticeBanner
-            tone="error"
-            message={displayError}
-            style={styles.errorBanner}
-          />
-        ) : null}
-
         {!isVerifying ? (
           <>
-            {isPhone ? (
+            {isPhone && !isLocked ? (
               <Text variant="bodySmall" style={[styles.deliveryHint, { color: colors.text.secondary }]}>
                 {t('auth.otp.deliveryHint', 'SMS can take up to a minute to arrive.')}
               </Text>
             ) : null}
 
+            {!isLocked ? (
+              <>
             <GhostButton
               label={
                 resendSeconds > 0
@@ -276,7 +363,7 @@ function OtpVerificationScreen() {
                   : t('auth.otp.resend')
               }
               onPress={() => void handleResend()}
-              disabled={resendSeconds > 0 || resendBusy || auth.isLoading}
+              disabled={resendSeconds > 0 || resendBusy || auth.isLoading || isLocked}
               fullWidth
               style={styles.resendButton}
             />
@@ -289,10 +376,13 @@ function OtpVerificationScreen() {
                     : t('auth.otp.sendToPhoneInstead', 'Send code to phone instead')
                 }
                 onPress={() => void handleResend(alternateChannel)}
-                disabled={resendBusy || auth.isLoading}
+                disabled={resendBusy || auth.isLoading || isLocked}
                 fullWidth
                 style={styles.resendButton}
               />
+            ) : null}
+
+              </>
             ) : null}
 
             <GhostButton
@@ -329,7 +419,8 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   verifyingText: {},
-  errorBanner: { marginBottom: 16 },
+  inlineError: { textAlign: 'center', marginTop: 12 },
+  lockBox: { borderLeftWidth: 4, paddingVertical: 12, paddingHorizontal: 14, marginBottom: 16 },
   deliveryHint: { textAlign: 'center', marginBottom: 8 },
   resendButton: { marginBottom: 4 },
 });

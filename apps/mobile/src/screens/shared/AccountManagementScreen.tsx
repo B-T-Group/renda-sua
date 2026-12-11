@@ -1,16 +1,18 @@
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { observer } from 'mobx-react-lite';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Appbar, Switch, Text, TextInput } from 'react-native-paper';
+import { Appbar, Button, Switch, Text } from 'react-native-paper';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useStore } from '../../stores/RootStore';
 import { SavedAccountCard } from '../../components/auth/SavedAccountCard';
 import SessionService from '../../services/session/SessionService';
-import SavedAccountService from '../../services/savedAccount/SavedAccountService';
-import SecureStorageService from '../../services/storage/SecureStorageService';
+import { SavedAccountActionsSheet } from '../../components/auth/SavedAccountActionsSheet';
+import { NoticeBanner } from '../../components/common/NoticeBanner';
+import type { SavedAccount } from '../../types/savedAccount';
+import { removeSavedAccountFromDevice, renameSavedAccount } from '../../utils/removeSavedAccount';
 import BiometricService from '../../services/biometric/BiometricService';
 import type { AccountManagementScreenProps } from '../../navigation/types';
 
@@ -19,9 +21,13 @@ function AccountManagementScreenBase() {
   const { colors, spacing } = useTheme();
   const { auth, savedAccounts } = useStore();
   const navigation = useNavigation<AccountManagementScreenProps['navigation']>();
-  const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [renameDraft, setRenameDraft] = useState('');
+  const store = useStore();
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [switchingId, setSwitchingId] = useState<string | null>(null);
+  const [switchError, setSwitchError] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<{ account: SavedAccount; step: 'rename' | 'confirmRemove' } | null>(
+    null
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -29,41 +35,23 @@ function AccountManagementScreenBase() {
     }, [savedAccounts])
   );
 
-  const confirmRemove = useCallback(
-    (accountId: string, name: string) => {
-      Alert.alert(
-        t('savedAccounts.management.removeTitle', 'Remove account'),
-        t(
-          'savedAccounts.management.removeBody',
-          'Remove {{name}} from this device? You will need to sign in again with a code.',
-          { name }
-        ),
-        [
-          { text: t('common.cancel', 'Cancel'), style: 'cancel' },
-          {
-            text: t('savedAccounts.management.removeConfirm', 'Remove'),
-            style: 'destructive',
-            onPress: () => {
-              void (async () => {
-                setBusyId(accountId);
-                if (auth.activeSavedAccountId === accountId && auth.isAuthenticated) {
-                  await auth.logout('remove');
-                } else {
-                  const account = await SavedAccountService.findById(accountId);
-                  if (account) {
-                    await SecureStorageService.deleteRefreshToken(account.secureStoreKey);
-                    await SavedAccountService.remove(accountId);
-                    await savedAccounts.hydrate();
-                  }
-                }
-                setBusyId(null);
-              })();
-            },
-          },
-        ]
-      );
+  const handleSwitch = useCallback(
+    async (accountId: string) => {
+      if (switchingId) return;
+      setSwitchError(null);
+      setSwitchingId(accountId);
+      const ok = await SessionService.switchAccount(accountId);
+      setSwitchingId(null);
+      if (!ok) {
+        const key = auth.error;
+        setSwitchError(
+          key?.startsWith('savedAccounts.')
+            ? t(key, 'Unable to sign in. Try again or use another account.')
+            : t('savedAccounts.errors.generic', 'Unable to sign in. Try again or use another account.')
+        );
+      }
     },
-    [auth, savedAccounts, t]
+    [auth, switchingId, t]
   );
 
   const toggleBiometrics = useCallback(
@@ -92,14 +80,6 @@ function AccountManagementScreenBase() {
     [auth.activeSavedAccountId, t]
   );
 
-  const saveRename = useCallback(async () => {
-    if (!renamingId) return;
-    await SavedAccountService.setLabel(renamingId, renameDraft);
-    await savedAccounts.hydrate();
-    setRenamingId(null);
-    setRenameDraft('');
-  }, [renameDraft, renamingId, savedAccounts]);
-
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.pageBackground }]} edges={['top']}>
       <Appbar.Header style={{ backgroundColor: colors.surface }} statusBarHeight={0}>
@@ -110,9 +90,13 @@ function AccountManagementScreenBase() {
         <Text variant="bodyMedium" style={{ color: colors.text.secondary, marginBottom: spacing.md }}>
           {t(
             'savedAccounts.management.subtitle',
-            'Accounts saved on this device for quick sign-in. Refresh tokens stay encrypted in secure storage.'
+            'Accounts you’ve used on this phone. Tap one to switch to it.'
           )}
         </Text>
+
+        {switchError ? (
+          <NoticeBanner tone="error" message={switchError} style={{ marginBottom: spacing.md }} />
+        ) : null}
 
         {savedAccounts.sortedAccounts.map((account) => {
           const isActive = auth.activeSavedAccountId === account.id;
@@ -121,10 +105,11 @@ function AccountManagementScreenBase() {
             <View key={account.id} style={{ marginBottom: spacing.lg }}>
               <SavedAccountCard
                 account={account}
-                disabled={busyId === account.id}
+                disabled={busyId === account.id || (!!switchingId && switchingId !== account.id)}
+                busy={switchingId === account.id}
                 onPress={() => {
                   if (isActive) return;
-                  void SessionService.switchAccount(account.id);
+                  void handleSwitch(account.id);
                 }}
               />
 
@@ -156,48 +141,47 @@ function AccountManagementScreenBase() {
                 </Text>
               ) : null}
 
-              <View style={{ flexDirection: 'row', gap: spacing.md, marginTop: spacing.sm }}>
-                <Text
-                  variant="labelLarge"
-                  style={{ color: colors.primary.main }}
-                  onPress={() => {
-                    setRenamingId(account.id);
-                    setRenameDraft(account.label ?? '');
-                  }}
+              <View style={[styles.actionsRow, { gap: spacing.sm, marginTop: spacing.sm }]}>
+                <Button
+                  mode="outlined"
+                  icon="pencil-outline"
+                  compact
+                  onPress={() => setSheet({ account, step: 'rename' })}
+                  disabled={!!switchingId}
+                  contentStyle={styles.actionBtn}
+                  style={styles.actionBtnWrap}
+                  accessibilityLabel={t('savedAccounts.management.renameA11y', 'Rename {{name}}', { name })}
                 >
                   {t('savedAccounts.management.rename', 'Rename')}
-                </Text>
-                <Text
-                  variant="labelLarge"
-                  style={{ color: colors.error.main }}
-                  onPress={() => confirmRemove(account.id, name)}
+                </Button>
+                <Button
+                  mode="outlined"
+                  icon="trash-can-outline"
+                  compact
+                  textColor={colors.error.main}
+                  onPress={() => setSheet({ account, step: 'confirmRemove' })}
+                  disabled={!!switchingId}
+                  contentStyle={styles.actionBtn}
+                  style={[styles.actionBtnWrap, { borderColor: colors.error.main }]}
+                  accessibilityLabel={t('savedAccounts.management.removeA11y', 'Remove {{name}} from this device', { name })}
                 >
                   {t('savedAccounts.management.remove', 'Remove')}
-                </Text>
+                </Button>
               </View>
             </View>
           );
         })}
-
-        {renamingId ? (
-          <View style={{ marginTop: spacing.md }}>
-            <TextInput
-              label={t('savedAccounts.management.renameLabel', 'Account label')}
-              value={renameDraft}
-              onChangeText={setRenameDraft}
-              mode="outlined"
-            />
-            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.md, marginTop: spacing.sm }}>
-              <Text variant="labelLarge" onPress={() => setRenamingId(null)}>
-                {t('common.cancel', 'Cancel')}
-              </Text>
-              <Text variant="labelLarge" style={{ color: colors.primary.main }} onPress={() => void saveRename()}>
-                {t('common.save', 'Save')}
-              </Text>
-            </View>
-          </View>
-        ) : null}
       </ScrollView>
+      <SavedAccountActionsSheet
+        account={sheet?.account ?? null}
+        initialStep={sheet?.step}
+        isActive={
+          !!sheet && auth.isAuthenticated && auth.activeSavedAccountId === sheet.account.id
+        }
+        onRename={(account, label) => renameSavedAccount(store, account.id, label)}
+        onRemove={(account) => removeSavedAccountFromDevice(store, account.id)}
+        onDismiss={() => setSheet(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -210,4 +194,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
+  actionsRow: { flexDirection: 'row', flexWrap: 'wrap' },
+  actionBtn: { minHeight: 44, paddingHorizontal: 6 },
+  actionBtnWrap: { minWidth: 110 },
 });

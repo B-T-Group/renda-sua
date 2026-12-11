@@ -1924,7 +1924,7 @@
     },
     "management": {
       "title": "Saved accounts",
-      "subtitle": "Accounts saved on this device for quick sign-in. Refresh tokens stay encrypted in secure storage.",
+      "subtitle": "Accounts you’ve used on this phone. Tap one to switch to it.",
       "active": "Active account",
       "biometrics": "Biometrics",
       "enableBioPrompt": "Confirm to enable biometrics",
@@ -1934,7 +1934,9 @@
       "remove": "Remove",
       "removeTitle": "Remove account",
       "removeBody": "Remove {{name}} from this device? You will need to sign in again with a code.",
-      "removeConfirm": "Remove"
+      "removeConfirm": "Remove",
+      "renameA11y": "Rename {{name}}",
+      "removeA11y": "Remove {{name}} from this device"
     },
     "errors": {
       "signInRequired": "This account needs a fresh sign-in. Sign in again with your code to continue.",
@@ -1946,7 +1948,25 @@
     "signInAgain": "Sign in again",
     "signInAs": "Sign in as {{name}}",
     "cancelSwitch": "Cancel",
-    "backToSavedAccounts": "Back to saved accounts"
+    "backToSavedAccounts": "Back to saved accounts",
+    "moreA11y": "More options for {{name}}",
+    "role": {
+      "client": "Client",
+      "business": "Business",
+      "agent": "Agent"
+    },
+    "menu": {
+      "rename": "Rename",
+      "renameTitle": "Rename account",
+      "remove": "Remove from this device",
+      "removeHint": "You’ll need a code to sign in again.",
+      "removeHintActive": "This signs you out. You’ll need a code to sign in again.",
+      "confirmTitle": "Remove {{name}}?",
+      "confirmBody": "The account stays open; it’s only removed from this device. You’ll need a code to sign in again.",
+      "confirmBodyActive": "This signs you out and removes the account from this device. You’ll need a code to sign in again.",
+      "confirmRemove": "Remove",
+      "confirmRemoveActive": "Sign out and remove"
+    }
   },
   "persona": {
     "selectLoading": "Loading your account",
@@ -5967,7 +5987,10 @@
   },
   "auth": {
     "login": "Login",
-    "loginSubtitle": "Sign in with your Rendasua agent account",
+    "loginSubtitle": "Enter your phone number and we’ll send you a code.",
+    "loginSubtitlePhone": "Enter your phone number and we’ll send you a code.",
+    "loginSubtitleEmail": "Enter your email and we’ll send you a code.",
+    "loginSubtitlePassword": "Enter your email and password.",
     "signup": "Sign up",
     "signupSubtitle": "Create your account in a few steps",
     "logout": "Log out",
@@ -6170,7 +6193,10 @@
       "chooseChannelSubtitle": "Choose where we should send your login code.",
       "backToIdentifier": "Use a different email or phone",
       "sendToEmailInstead": "Send code to email instead",
-      "sendToPhoneInstead": "Send code to phone instead"
+      "sendToPhoneInstead": "Send code to phone instead",
+      "digitA11y": "Digit {{index}} of {{count}}",
+      "wrongCode": "That code isn’t right. Try again.",
+      "lockedCountdown": "Too many attempts. Try again in {{time}}."
     },
     "emailVerification": {
       "pageTitle": "Verify Your Email Address",

@@ -1876,7 +1876,7 @@
       "date": "Utilisé le {{date}}"
     },
     "enableBiometric": {
-      "title": "Activer {{method}} pour une connexion plus rapide ?",
+      "title": "Activer {{method}} pour une connexion plus rapide\u00a0?",
       "body": "Le déverrouillage biométrique protège uniquement l’accès sur cet appareil. La sécurité de votre compte exige toujours un code de connexion si nécessaire.",
       "enable": "Activer",
       "notNow": "Plus tard"
@@ -1890,7 +1890,7 @@
     },
     "management": {
       "title": "Comptes enregistrés",
-      "subtitle": "Comptes enregistrés sur cet appareil pour une connexion rapide. Les jetons de rafraîchissement restent chiffrés dans le stockage sécurisé.",
+      "subtitle": "Les comptes utilisés sur ce téléphone. Touchez-en un pour y passer.",
       "active": "Compte actif",
       "biometrics": "Biométrie",
       "enableBioPrompt": "Confirmez pour activer la biométrie",
@@ -1900,7 +1900,9 @@
       "remove": "Supprimer",
       "removeTitle": "Supprimer le compte",
       "removeBody": "Supprimer {{name}} de cet appareil ? Vous devrez vous reconnecter avec un code.",
-      "removeConfirm": "Supprimer"
+      "removeConfirm": "Supprimer",
+      "renameA11y": "Renommer {{name}}",
+      "removeA11y": "Retirer {{name}} de cet appareil"
     },
     "errors": {
       "signInRequired": "Ce compte nécessite une nouvelle connexion. Connectez-vous à nouveau avec votre code pour continuer.",
@@ -1912,7 +1914,25 @@
     "signInAgain": "Se reconnecter",
     "signInAs": "Se connecter en tant que {{name}}",
     "cancelSwitch": "Annuler",
-    "backToSavedAccounts": "Retour aux comptes enregistrés"
+    "backToSavedAccounts": "Retour aux comptes enregistrés",
+    "moreA11y": "Plus d’options pour {{name}}",
+    "role": {
+      "client": "Client",
+      "business": "Commerce",
+      "agent": "Agent"
+    },
+    "menu": {
+      "rename": "Renommer",
+      "renameTitle": "Renommer le compte",
+      "remove": "Retirer de cet appareil",
+      "removeHint": "Il vous faudra un code pour vous reconnecter.",
+      "removeHintActive": "Cela vous déconnecte. Il vous faudra un code pour vous reconnecter.",
+      "confirmTitle": "Retirer {{name}}\u00a0?",
+      "confirmBody": "Le compte reste actif\u00a0; il est seulement retiré de cet appareil. Il vous faudra un code pour vous reconnecter.",
+      "confirmBodyActive": "Cela vous déconnecte et retire le compte de cet appareil. Il vous faudra un code pour vous reconnecter.",
+      "confirmRemove": "Retirer",
+      "confirmRemoveActive": "Se déconnecter et retirer"
+    }
   },
   "persona": {
     "selectLoading": "Chargement du compte",
@@ -5933,7 +5953,10 @@
   },
   "auth": {
     "login": "Connexion",
-    "loginSubtitle": "Connectez-vous avec votre compte agent Rendasua",
+    "loginSubtitle": "Saisissez votre numéro et nous vous enverrons un code.",
+    "loginSubtitlePhone": "Saisissez votre numéro et nous vous enverrons un code.",
+    "loginSubtitleEmail": "Saisissez votre e-mail et nous vous enverrons un code.",
+    "loginSubtitlePassword": "Saisissez votre e-mail et votre mot de passe.",
     "signup": "Inscription",
     "signupSubtitle": "Créez votre compte en quelques étapes",
     "logout": "Se déconnecter",
@@ -6136,7 +6159,10 @@
       "chooseChannelSubtitle": "Choisissez où recevoir votre code de connexion.",
       "backToIdentifier": "Utiliser un autre e-mail ou téléphone",
       "sendToEmailInstead": "Envoyer le code par e-mail à la place",
-      "sendToPhoneInstead": "Envoyer le code par SMS à la place"
+      "sendToPhoneInstead": "Envoyer le code par SMS à la place",
+      "digitA11y": "Chiffre {{index}} sur {{count}}",
+      "wrongCode": "Ce code n’est pas le bon. Réessayez.",
+      "lockedCountdown": "Trop de tentatives. Réessayez dans {{time}}."
     },
     "emailVerification": {
       "pageTitle": "Vérifiez Votre Adresse E-mail",
