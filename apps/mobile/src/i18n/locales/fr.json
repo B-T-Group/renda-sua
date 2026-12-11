@@ -827,22 +827,15 @@
     "deliveryPin": {
       "viewPin": "Voir le PIN de livraison",
       "title": "PIN de livraison",
-      "pickupTitle": "PIN de retrait",
       "shareWithAgent": "Communiquez ce PIN à votre agent de livraison. Il le saisira pour finaliser la livraison.",
-      "shareWithSeller": "Montrez ce PIN au vendeur pour qu’il puisse confirmer votre retrait.",
-      "showPickupPin": "Afficher le PIN de retrait",
-      "showPickupA11y": "Afficher le PIN de retrait pour le vendeur",
       "unavailable": "Le PIN de livraison n’est pas disponible. Réessayez dans un instant."
     },
     "messaging": {
       "deliveryPin": {
         "sendPin": "Envoyer le PIN de livraison",
         "sendA11y": "Envoyer le PIN de livraison à l’agent assigné",
-        "sendPickupA11y": "Envoyer le PIN de retrait au magasin",
         "sendSuccess": "PIN de livraison envoyé à votre agent dans le chat de commande.",
-        "sendSuccessPickup": "PIN de retrait envoyé au magasin dans le chat de commande.",
         "sentConfirmation": "PIN partagé dans le chat. Votre agent sera notifié.",
-        "sentConfirmationPickup": "PIN partagé dans le chat. Le magasin sera notifié.",
         "resend": "Renvoyer",
         "resendCooldown": "Vous pourrez renvoyer dans {{seconds}} s",
         "title": "PIN de livraison",
@@ -1351,7 +1344,6 @@
       "prepareClient": "Le commerçant prépare votre commande.",
       "prepareBusiness": "Marquez la commande prête lorsqu’elle est emballée.",
       "readyPickupClient": "Votre commande est prête à être retirée en magasin.",
-      "readyPickupCookedFoodClient": "Votre plat est prêt. Appuyez sur Terminer la commande à votre arrivée — pas de code PIN de retrait.",
       "cookedFoodWaitPaymentBusiness": "En attente du paiement client. Ne commencez pas à cuisiner tant que le paiement n’a pas réussi.",
       "cookedFoodWaitPaymentClient": "Approuvez la demande de paiement sur votre téléphone pour que le restaurant puisse commencer à cuisiner.",
       "readyPickupPayAtPickupClient": "À votre arrivée, appuyez sur Terminer la commande et approuvez la demande de paiement mobile sur votre téléphone. Le magasin verra le paiement, puis vous pourrez récupérer votre commande.",
@@ -5452,7 +5444,6 @@
     },
     "orderJourney": {
       "pinHint": "Ayez votre code PIN de livraison prêt dans l’application.",
-      "pickupPinHint": "Envoyez votre code PIN de retrait depuis l’application à votre arrivée.",
       "pendingPayment": {
         "title": "Paiement requis",
         "now": "Terminez le paiement pour que le commerce puisse confirmer votre commande.",
@@ -5599,7 +5590,6 @@
       "previewBody": "Vous pouvez suivre ce parcours jusqu’à la fin de votre commande.",
       "previewYouAreHere": "Vous êtes ici",
       "pinExplainerDelivery": "Votre code PIN de livraison est obligatoire. Partagez-le avec le livreur uniquement une fois votre commande en main. Votre livraison n’est terminée que lorsque vous le dites.",
-      "pinExplainerPickup": "Votre code PIN de retrait est obligatoire. Partagez-le au magasin uniquement une fois votre commande en main.",
       "storeAddressLabel": "Adresse du magasin",
       "openInMaps": "Ouvrir dans Plans",
       "openStoreInMaps": "Ouvrir l’adresse du magasin dans Plans",
@@ -5636,7 +5626,7 @@
         },
         "readyForPickup": {
           "title": "Prête en magasin",
-          "whatHappens": "Rendez-vous au magasin et partagez votre code PIN de retrait à l’arrivée.",
+          "whatHappens": "Rendez-vous au commerce et appuyez sur Terminer la commande lorsque vous la récupérez.",
           "whatHappensPayAtPickup": "À votre arrivée, appuyez sur Payer et approuvez la demande de paiement mobile sur votre téléphone. Le magasin verra le paiement, puis vous pourrez récupérer votre commande.",
           "whatHappensCompletePaid": "À votre arrivée, récupérez votre commande, puis appuyez sur Terminer la commande une fois qu’elle est entre vos mains."
         },

@@ -10,8 +10,6 @@ const RESEND_COOLDOWN_MS = 60_000;
 
 type Props = {
   orderId: string;
-  /** Who receives the PIN in order chat. */
-  pinAudience?: 'agent' | 'business';
   onSent?: () => void;
   onError?: (message: string) => void;
   compact?: boolean;
@@ -19,7 +17,6 @@ type Props = {
 
 export function SendDeliveryPinButton({
   orderId,
-  pinAudience = 'agent',
   onSent,
   onError,
   compact,
@@ -30,7 +27,6 @@ export function SendDeliveryPinButton({
   const [sentAt, setSentAt] = useState<number | null>(null);
   const [cooldownMs, setCooldownMs] = useState(0);
   const inFlightRef = useRef(false);
-  const isPickup = pinAudience === 'business';
 
   useEffect(() => {
     if (!sentAt || cooldownMs <= 0) return;
@@ -84,34 +80,20 @@ export function SendDeliveryPinButton({
         disabled={busy || cooldownMs > 0}
         compact={compact}
         style={styles.button}
-        accessibilityLabel={
-          isPickup
-            ? t(
-                'orders.messaging.deliveryPin.sendPickupA11y',
-                'Send pickup PIN to the store'
-              )
-            : t(
-                'orders.messaging.deliveryPin.sendA11y',
-                'Send delivery PIN to assigned agent'
-              )
-        }
+        accessibilityLabel={t(
+          'orders.messaging.deliveryPin.sendA11y',
+          'Send delivery PIN to assigned agent'
+        )}
         accessibilityState={{ busy: loading }}
       >
-        {isPickup
-          ? t('orders.actions.sendPin', 'Send PIN')
-          : t('orders.messaging.deliveryPin.sendPin', 'Send delivery PIN')}
+        {t('orders.messaging.deliveryPin.sendPin', 'Send delivery PIN')}
       </Button>
       {sentAt && !loading ? (
         <Text style={[typography.caption, { color: colors.text.secondary, marginTop: 4 }]}>
-          {isPickup
-            ? t(
-                'orders.messaging.deliveryPin.sentConfirmationPickup',
-                'PIN shared in order chat. The store will be notified.'
-              )
-            : t(
-                'orders.messaging.deliveryPin.sentConfirmation',
-                'PIN shared in order chat. Your agent will be notified.'
-              )}
+          {t(
+            'orders.messaging.deliveryPin.sentConfirmation',
+            'PIN shared in order chat. Your agent will be notified.'
+          )}
         </Text>
       ) : null}
       {sentAt && cooldownMs > 0 ? (
