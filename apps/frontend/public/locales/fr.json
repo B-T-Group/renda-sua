@@ -2486,13 +2486,19 @@
     "phoneAlreadyTaken": "Ce numéro de téléphone est déjà utilisé",
     "addPhoneFailed": "Échec de l’ajout du numéro de téléphone",
     "addPhoneBanner": {
-      "message": "Ajoutez un numéro de téléphone pour sécuriser votre compte et activer les notifications SMS",
+      "message": "Ajoutez un téléphone pour vous connecter avec un code, sans mot de passe.",
       "cta": "Ajouter un téléphone",
-      "dialogTitle": "Ajouter un numéro de téléphone",
-      "dialogDesc": "L’ajout d’un numéro de téléphone aide à sécuriser votre compte et vous permet de vous connecter par SMS.",
+      "dialogTitle": "Ajoutez votre téléphone",
+      "dialogDesc": "Nous enverrons un code par SMS à ce numéro pour confirmer qu’il est bien à vous.",
       "invalid": "Saisissez un numéro valide, par ex. 6 12 34 56 78 ou +237 6 12 34 56 78.",
       "phoneTaken": "Ce numéro de téléphone est déjà utilisé",
-      "phoneInvalid": "Veuillez saisir un numéro de téléphone valide pour le pays sélectionné."
+      "phoneInvalid": "Veuillez saisir un numéro de téléphone valide pour le pays sélectionné.",
+      "confirmTitle": "Confirmez votre téléphone",
+      "codeSent": "Saisissez le code envoyé au {{phone}}.",
+      "savedOnlyWhenConfirmed": "Nous n’enregistrons votre numéro qu’une fois confirmé.",
+      "sendCode": "Envoyer le code",
+      "changeNumber": "Changer de numéro",
+      "codeExpired": "Ce code a expiré. Envoyez un nouveau code."
     },
     "adminSignIn": {
       "title": "Connexion requise",
