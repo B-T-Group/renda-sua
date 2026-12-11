@@ -5,6 +5,7 @@ import { AddPhoneBanner } from './AddPhoneBanner';
 const mockPost = jest.fn();
 const mockRefetch = jest.fn();
 let mockMarketCountry: string | undefined = 'CM';
+let mockProfile: Record<string, unknown> = { id: 'u1', email: null, phone_number: null };
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -18,7 +19,7 @@ jest.mock('../../hooks/useApiClient', () => ({
 }));
 jest.mock('../../contexts/UserProfileContext', () => ({
   useOptionalUserProfileContext: () => ({
-    profile: { id: 'u1', email: null, phone_number: null },
+    profile: mockProfile,
     refetch: mockRefetch,
   }),
 }));
@@ -52,6 +53,7 @@ describe('AddPhoneBanner', () => {
     mockPost.mockReset();
     mockRefetch.mockReset();
     mockMarketCountry = 'CM';
+    mockProfile = { id: 'u1', email: null, phone_number: null };
   });
 
   it('renders as an info Alert that says why', () => {
@@ -126,5 +128,23 @@ describe('AddPhoneBanner', () => {
     typeNational('691234567');
     fireEvent.click(sendButton());
     expect(await screen.findByText('This phone number is already in use')).toBeTruthy();
+  });
+
+  it('hides for a grandfathered legacy phone that can still sign in', () => {
+    mockProfile = { id: 'u1', email: null, phone_number: '+237677001122', phone_number_verified: false, phone_signin_capable: true };
+    const { container } = render(<AddPhoneBanner />);
+    expect(container.textContent).toBe('');
+  });
+
+  it('shows for a phone added after deploy that is not confirmed yet', () => {
+    mockProfile = { id: 'u1', email: null, phone_number: '+237677001122', phone_number_verified: false, phone_signin_capable: false };
+    render(<AddPhoneBanner />);
+    expect(screen.getByText('Add a phone to sign in with a code, no password needed.')).toBeTruthy();
+  });
+
+  it('hides when the account has an email', () => {
+    mockProfile = { id: 'u1', email: 'a@example.com', phone_number: null, phone_signin_capable: false };
+    const { container } = render(<AddPhoneBanner />);
+    expect(container.textContent).toBe('');
   });
 });

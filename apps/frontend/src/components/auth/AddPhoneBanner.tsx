@@ -26,6 +26,19 @@ import { formatTimerMmSs } from '../../utils/authGateTiming';
 
 type Step = 'phone' | 'code';
 
+/**
+ * The phone can sign in when the backend says so (`phone_signin_capable`: verified or legacy).
+ * Older backends without the field fall back to "has a verified phone".
+ */
+function hasSigninPhone(user: {
+  phone_number?: string | null;
+  phone_number_verified?: boolean | null;
+  phone_signin_capable?: boolean | null;
+}): boolean {
+  if (typeof user.phone_signin_capable === 'boolean') return user.phone_signin_capable;
+  return !!user.phone_number && user.phone_number_verified === true;
+}
+
 /** Market country, then browser region, then Cameroon (never a market we don't serve). */
 function defaultCountry(marketCountry?: string | null): string {
   for (const raw of [marketCountry, getBrowserDefaultCountryCode()]) {
@@ -81,7 +94,7 @@ export function AddPhoneBanner() {
   const shouldShow =
     !!user &&
     !user.email &&
-    (!user.phone_number || user.phone_number_verified === false) &&
+    !hasSigninPhone(user) &&
     !dismissed;
 
   useEffect(() => {
