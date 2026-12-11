@@ -48,7 +48,6 @@ export function ClientOrderRowActions({ order, onOrderMutated, onRatePress }: Pr
     order.fulfillment_method
   );
   const showPin = clientShowDeliveryPin(order, resolveUsesLegacyPin(confirmState));
-  const isPickup = order.fulfillment_method === 'pickup';
   const showCancel = clientCanCancelOrder(order);
   const showReceipt =
     clientCanConfirmReceipt(order) ||
@@ -139,7 +138,6 @@ export function ClientOrderRowActions({ order, onOrderMutated, onRatePress }: Pr
         {showPin ? (
           <SendDeliveryPinButton
             orderId={order.id}
-            pinAudience={isPickup ? 'business' : 'agent'}
             onSent={onOrderMutated}
             onError={(msg) => setSnack(msg)}
             compact
