@@ -94,8 +94,8 @@ const ClientOrderAlerts: React.FC<ClientOrderAlertsProps> = ({ order }) => {
             alerts.push({
               severity: 'success' as const,
               message: t(
-                'client.orders.storeReadySendPin',
-                'Your order is ready at the store. Come during your pickup slot and send your PIN so the seller can confirm pickup.'
+                'client.orders.storeReadyCompletePaid',
+                'When you arrive, collect your order, then tap Complete order once you have it.'
               ),
             });
           }
