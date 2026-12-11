@@ -3,9 +3,7 @@ import {
   ACTIVE_CLIENT_ORDERS_FILTER,
   RECENT_CLIENT_ORDERS_LIMIT,
 } from '../../services/clientOrdersCache';
-import { Pressable, View } from 'react-native';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Badge } from 'react-native-paper';
+import { View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -31,6 +29,9 @@ import { BuyAgainCard, buyAgainLines } from '../../components/client/BuyAgainCar
 import { selectBuyAgainOrder } from '../../utils/selectBuyAgainOrder';
 import { DiscoveryRails } from '../../components/client/DiscoveryRails';
 import { HomeLaneHeader } from '../../components/client/HomeLaneHeader';
+import { HomeCartButton } from '../../components/client/HomeCartButton';
+import { LaneTitleRow } from '../../components/client/LaneTitleRow';
+import { laneTitle } from '../../components/client/laneTitle';
 import type { HomeLane } from '../../components/client/HomeLaneSwitcher';
 import { HomeWatchReelsEntry } from '../../components/client/HomeWatchReelsEntry';
 import { ActionsNeededSection } from '../../components/common/ActionsNeededSection';
@@ -332,6 +333,21 @@ function ClientBrowseHomeScreenBase() {
       }}
     >
       {laneHeader}
+      <View
+        style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}
+        testID="catalog-lane-title"
+      >
+        <LaneTitleRow
+          title={laneTitle(t, lane)}
+          bottomGap={0}
+          left={<HomeCartButton />}
+          shortcut={
+            isClientAuthenticated ? (
+              <CatalogLaneShortcut lane={lane} onPress={onOpenLaneOrders} />
+            ) : null
+          }
+        />
+      </View>
       {showActions ? (
         <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>
           <ActionsNeededSection
@@ -381,14 +397,6 @@ function ClientBrowseHomeScreenBase() {
         onSeeAllStores={onSeeAllStores}
         onOpenExportSellers={onOpenExportSellers}
         onOpenExportSeller={onOpenExportSeller}
-        headerTrailing={
-          <View style={{ flexDirection: 'row', alignItems: 'center' }} testID="catalog-search-trailing">
-            {isClientAuthenticated ? (
-              <CatalogLaneShortcut lane={lane} onPress={onOpenLaneOrders} />
-            ) : null}
-            <HomeCartButton />
-          </View>
-        }
         discoveryExtra={({ foodOnly: foodSurface, exportOnly: exportSurface }) => (
           <>
             {!foodSurface && !exportSurface ? (
@@ -433,28 +441,5 @@ function ClientBrowseHomeScreenBase() {
     </View>
   );
 }
-
-const HomeCartButton = observer(function HomeCartButton() {
-  const { t } = useTranslation();
-  const { colors } = useTheme();
-  const navigation = useNavigation();
-  const { cart } = useStore();
-  const count = cart.lineCount;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t('cart.fabA11y', 'Open cart')}
-      onPress={() => (navigation as { navigate: (name: string) => void }).navigate('Cart')}
-      style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
-    >
-      <MaterialCommunityIcons name="cart-outline" size={24} color={colors.text.primary} />
-      {count > 0 ? (
-        <Badge style={{ position: 'absolute', top: 4, right: 0, backgroundColor: colors.cta.main }} size={16}>
-          {count > 99 ? '99+' : String(count)}
-        </Badge>
-      ) : null}
-    </Pressable>
-  );
-});
 
 export default observer(ClientBrowseHomeScreenBase);
