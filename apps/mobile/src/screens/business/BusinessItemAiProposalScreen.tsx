@@ -90,7 +90,10 @@ export default function BusinessItemAiProposalScreen() {
       const draft = parseDraft(draftRaw);
       setData(res);
       setTitle(
-        draft?.title ?? res.proposal?.proposed_title ?? res.item?.name ?? ''
+        (draft?.title ?? res.proposal?.proposed_title ?? res.item?.name ?? '').slice(
+          0,
+          REVIEW_TITLE_MAX_LENGTH
+        )
       );
       setDescription(
         draft?.description ??

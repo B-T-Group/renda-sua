@@ -53,26 +53,55 @@ export function BeforeAfterSlider({
       }}
       accessible
       accessibilityRole="adjustable"
-      accessibilityLabel={t('business.reviewQueue.photo.compareA11y', 'Compare before and after')}
+      accessibilityLabel={t(
+        'business.reviewQueue.photo.compareA11y',
+        'Compare before and after'
+      )}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={(e) =>
-        setPos((p) => Math.min(1, Math.max(0, p + (e.nativeEvent.actionName === 'increment' ? 0.25 : -0.25))))
+        setPos((p) =>
+          Math.min(
+            1,
+            Math.max(
+              0,
+              p + (e.nativeEvent.actionName === 'increment' ? 0.25 : -0.25)
+            )
+          )
+        )
       }
       {...pan.panHandlers}
     >
-      <Image source={{ uri: afterUri }} style={[StyleSheet.absoluteFill, styles.img]} resizeMode="cover" />
+      <Image
+        source={{ uri: afterUri }}
+        style={[StyleSheet.absoluteFill, styles.img]}
+        resizeMode="cover"
+      />
       <View style={[styles.beforeClip, { width: split }]}>
-        <Image source={{ uri: beforeUri }} style={[styles.img, { width, height }]} resizeMode="cover" />
+        <Image
+          source={{ uri: beforeUri }}
+          style={[styles.img, { width, height }]}
+          resizeMode="cover"
+        />
       </View>
       <View style={[styles.divider, { left: split - 1.5 }]}>
         <View style={styles.handle}>
-          <MaterialCommunityIcons name="arrow-left-right" size={18} color={colors.primary.main} />
+          <MaterialCommunityIcons
+            name="arrow-left-right"
+            size={18}
+            color={colors.primary.main}
+          />
         </View>
       </View>
       <Text style={[styles.label, styles.labelLeft]}>
         {t('business.reviewQueue.photo.before', 'Before')}
       </Text>
-      <Text style={[styles.label, styles.labelRight, { backgroundColor: colors.primary.main }]}>
+      <Text
+        style={[
+          styles.label,
+          styles.labelRight,
+          { backgroundColor: colors.primary.main },
+        ]}
+      >
         {t('business.reviewQueue.photo.after', 'After')}
       </Text>
     </View>
@@ -90,8 +119,20 @@ const styles = StyleSheet.create({
     backgroundColor: '#EEEAE3',
   },
   img: { backgroundColor: '#EEEAE3' },
-  beforeClip: { position: 'absolute', top: 0, bottom: 0, left: 0, overflow: 'hidden' },
-  divider: { position: 'absolute', top: 0, bottom: 0, width: 3, backgroundColor: '#fff' },
+  beforeClip: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    overflow: 'hidden',
+  },
+  divider: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: 3,
+    backgroundColor: '#fff',
+  },
   handle: {
     position: 'absolute',
     top: '50%',

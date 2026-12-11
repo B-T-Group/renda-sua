@@ -29,13 +29,22 @@ export type ReviewQueueEntry = {
     in_progress_count: number;
     total_count: number;
   } | null;
-  proposal: { has_title: boolean; has_description: boolean; has_price: boolean } | null;
+  proposal: {
+    has_title: boolean;
+    has_description: boolean;
+    has_price: boolean;
+  } | null;
   updated_at: string;
 };
 
 export type ReviewQueueResponse = {
   items: ReviewQueueEntry[];
-  counts: { total: number; ready: number; in_progress: number; needs_attention: number };
+  counts: {
+    total: number;
+    ready: number;
+    in_progress: number;
+    needs_attention: number;
+  };
   looks_right_result_ids: string[];
   ready_photo_count: number;
   has_more: boolean;

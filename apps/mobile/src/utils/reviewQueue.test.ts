@@ -22,7 +22,10 @@ const photo = (id: string, over: Partial<ReviewPhoto> = {}): ReviewPhoto => ({
   ...over,
 });
 
-const entry = (id: string, over: Partial<ReviewQueueEntry> = {}): ReviewQueueEntry => ({
+const entry = (
+  id: string,
+  over: Partial<ReviewQueueEntry> = {}
+): ReviewQueueEntry => ({
   item_id: id,
   name: id,
   moderation_status: 'pending',
@@ -38,9 +41,30 @@ const entry = (id: string, over: Partial<ReviewQueueEntry> = {}): ReviewQueueEnt
 describe('reviewQueue helpers', () => {
   it('pages only items with something to decide', () => {
     const ids = reviewablePagerIds([
-      entry('a', { photos: { job_id: 'j', job_status: 'ready_for_review', ready: [photo('p')], failed: [], in_progress_count: 0, total_count: 1 } }),
-      entry('b', { section: 'in_progress', photos: { job_id: 'j', job_status: 'processing', ready: [], failed: [], in_progress_count: 2, total_count: 2 } }),
-      entry('c', { proposal: { has_title: true, has_description: false, has_price: false } }),
+      entry('a', {
+        photos: {
+          job_id: 'j',
+          job_status: 'ready_for_review',
+          ready: [photo('p')],
+          failed: [],
+          in_progress_count: 0,
+          total_count: 1,
+        },
+      }),
+      entry('b', {
+        section: 'in_progress',
+        photos: {
+          job_id: 'j',
+          job_status: 'processing',
+          ready: [],
+          failed: [],
+          in_progress_count: 2,
+          total_count: 2,
+        },
+      }),
+      entry('c', {
+        proposal: { has_title: true, has_description: false, has_price: false },
+      }),
     ]);
     expect(ids).toEqual(['a', 'c']);
   });
@@ -59,19 +83,36 @@ describe('reviewQueue helpers', () => {
   });
 
   it('shows low-confidence photos first', () => {
-    const ordered = orderPhotosForReview([photo('a'), photo('b', { looks_right: false })]);
+    const ordered = orderPhotosForReview([
+      photo('a'),
+      photo('b', { looks_right: false }),
+    ]);
     expect(ordered.map((p) => p.id)).toEqual(['b', 'a']);
   });
 
   it('shows the title counter from 60, warns from 70, flags over 80', () => {
-    expect(titleCounter(59)).toEqual({ visible: false, warn: false, over: false });
-    expect(titleCounter(72)).toEqual({ visible: true, warn: true, over: false });
+    expect(titleCounter(59)).toEqual({
+      visible: false,
+      warn: false,
+      over: false,
+    });
+    expect(titleCounter(72)).toEqual({
+      visible: true,
+      warn: true,
+      over: false,
+    });
     expect(titleCounter(81).over).toBe(true);
   });
 
   it('counts the changes to publish', () => {
     expect(
-      proposalChangeCount({ applyTitle: true, hasTitle: true, applyDescription: false, hasDescription: true, priceChanged: true })
+      proposalChangeCount({
+        applyTitle: true,
+        hasTitle: true,
+        applyDescription: false,
+        hasDescription: true,
+        priceChanged: true,
+      })
     ).toBe(2);
   });
 

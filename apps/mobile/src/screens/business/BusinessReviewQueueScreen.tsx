@@ -1,5 +1,12 @@
 import React, { useCallback, useState } from 'react';
-import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Image,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -8,8 +15,16 @@ import { ActivityIndicator, Button, Snackbar, Text } from 'react-native-paper';
 import { useTheme } from '../../contexts/ThemeContext';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import { businessApi } from '../../services/businessApi';
-import type { ReviewQueueEntry, ReviewQueueResponse } from '../../types/reviewQueue';
-import { retryCostKey, reviewablePagerIds, setReviewQueueCache } from '../../utils/reviewQueue';
+import type {
+  ReviewQueueEntry,
+  ReviewQueueResponse,
+} from '../../types/reviewQueue';
+import {
+  retryCostKey,
+  reviewablePagerIds,
+  setReviewQueueCache,
+  tCount,
+} from '../../utils/reviewQueue';
 
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
 
@@ -34,7 +49,12 @@ export default function BusinessReviewQueueScreen() {
         setReviewQueueCache(res.data.items);
       }
     } catch {
-      setSnack(t('business.reviewQueue.loadFailed', 'Could not load your reviews. Pull to try again.'));
+      setSnack(
+        t(
+          'business.reviewQueue.loadFailed',
+          'Could not load your reviews. Pull to try again.'
+        )
+      );
     } finally {
       setLoading(false);
     }
@@ -57,15 +77,26 @@ export default function BusinessReviewQueueScreen() {
       const res = await businessApi.aiImageCleanup.acceptMany(lookRight);
       setSnack(
         res.failed?.length
-          ? t('business.reviewQueue.bulkPartial', '{{done}} photos updated. {{left}} still need you.', {
-              done: res.accepted?.length ?? 0,
-              left: res.failed.length,
+          ? t(
+              'business.reviewQueue.bulkPartial',
+              '{{done}} photos updated. {{left}} still need you.',
+              {
+                done: res.accepted?.length ?? 0,
+                left: res.failed.length,
+              }
+            )
+          : tCount(t, 'business.reviewQueue.bulkDone', {
+              count: res.accepted?.length ?? 0,
             })
-          : t('business.reviewQueue.bulkDone', '{{count}} photos updated', { count: res.accepted?.length ?? 0 })
       );
       await load();
     } catch {
-      setSnack(t('business.reviewQueue.actionFailed', 'Something went wrong. Try again.'));
+      setSnack(
+        t(
+          'business.reviewQueue.actionFailed',
+          'Something went wrong. Try again.'
+        )
+      );
     } finally {
       setBusy(null);
     }
@@ -75,10 +106,22 @@ export default function BusinessReviewQueueScreen() {
     setBusy(resultId);
     try {
       await businessApi.aiImageCleanup.retry(resultId);
-      setSnack(t('business.reviewQueue.retryStarted', 'Trying again. We’ll tell you when it’s ready.'));
+      setSnack(
+        t(
+          'business.reviewQueue.retryStarted',
+          'Trying again. We’ll tell you when it’s ready.'
+        )
+      );
       await load();
     } catch (e: unknown) {
-      setSnack(e instanceof Error ? e.message : t('business.reviewQueue.actionFailed', 'Something went wrong. Try again.'));
+      setSnack(
+        e instanceof Error
+          ? e.message
+          : t(
+              'business.reviewQueue.actionFailed',
+              'Something went wrong. Try again.'
+            )
+      );
     } finally {
       setBusy(null);
     }
@@ -106,24 +149,37 @@ export default function BusinessReviewQueueScreen() {
     <View style={{ flex: 1, backgroundColor: colors.pageBackground }}>
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} />}
+        refreshControl={
+          <RefreshControl refreshing={false} onRefresh={() => void load()} />
+        }
       >
         <Text style={[styles.h1, { color: colors.text.primary }]}>
           {t('business.reviewQueue.title', 'Ready to review')}
         </Text>
         <Text style={[styles.sub, { color: colors.text.secondary }]}>
           {total > 0
-            ? t('business.reviewQueue.subtitle', '{{count}} items are waiting for you.', { count: total })
-            : t('business.reviewQueue.empty', 'You’re all caught up. New photos and suggestions show up here.')}
+            ? tCount(t, 'business.reviewQueue.subtitle', { count: total })
+            : t(
+                'business.reviewQueue.empty',
+                'You’re all caught up. New photos and suggestions show up here.'
+              )}
         </Text>
 
         {lookRight.length > 0 ? (
-          <View style={[styles.hero, { borderColor: '#D6E4F7' }]} testID="review-bulk-card">
+          <View
+            style={[styles.hero, { borderColor: '#D6E4F7' }]}
+            testID="review-bulk-card"
+          >
             <Text style={styles.heroTitle}>
-              {t('business.reviewQueue.bulkTitle', '{{count}} photos look right', { count: lookRight.length })}
+              {tCount(t, 'business.reviewQueue.bulkTitle', {
+                count: lookRight.length,
+              })}
             </Text>
             <Text style={styles.heroBody}>
-              {t('business.reviewQueue.bulkBody', 'Same product, cleaner background. You can undo any of them later.')}
+              {t(
+                'business.reviewQueue.bulkBody',
+                'Same product, cleaner background. You can undo any of them later.'
+              )}
             </Text>
             <Button
               mode="contained"
@@ -134,15 +190,29 @@ export default function BusinessReviewQueueScreen() {
               style={styles.heroBtn}
               contentStyle={{ height: 46 }}
             >
-              {t('business.reviewQueue.bulkCta', 'Use the {{count}} that look right', { count: lookRight.length })}
+              {tCount(t, 'business.reviewQueue.bulkCta', {
+                count: lookRight.length,
+              })}
             </Button>
           </View>
         ) : null}
 
-        <Section title={t('business.reviewQueue.sectionReady', 'Ready for you')} items={ready}>
-          {(item) => <QueueRow key={item.item_id} item={item} onPress={() => open(item.item_id)} />}
+        <Section
+          title={t('business.reviewQueue.sectionReady', 'Ready for you')}
+          items={ready}
+        >
+          {(item) => (
+            <QueueRow
+              key={item.item_id}
+              item={item}
+              onPress={() => open(item.item_id)}
+            />
+          )}
         </Section>
-        <Section title={t('business.reviewQueue.sectionNeedsYou', 'Needs you')} items={attention}>
+        <Section
+          title={t('business.reviewQueue.sectionNeedsYou', 'Needs you')}
+          items={attention}
+        >
           {(item) => {
             const failed = item.photos?.failed[0];
             const cost = failed?.retry_token_cost ?? 0;
@@ -150,19 +220,30 @@ export default function BusinessReviewQueueScreen() {
             return (
               <View key={item.item_id} style={[styles.row, styles.failRow]}>
                 <View style={[styles.thumb, styles.failIcon]}>
-                  <MaterialCommunityIcons name="alert-outline" size={26} color={GOLD_TEXT} />
+                  <MaterialCommunityIcons
+                    name="alert-outline"
+                    size={26}
+                    color={GOLD_TEXT}
+                  />
                 </View>
                 <View style={styles.mid}>
-                  <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
+                  <Text style={styles.name} numberOfLines={1}>
+                    {item.name}
+                  </Text>
                   <Text style={styles.small}>
-                    {t('business.reviewQueue.failed', 'Couldn’t clean {{count}} photo(s). No token was used.', {
+                    {tCount(t, 'business.reviewQueue.failed', {
                       count: item.photos?.failed.length ?? 1,
                     })}
                   </Text>
                   <Text style={[styles.small, { color: GOLD_TEXT }]}>
                     {costKey === 'free'
-                      ? t('business.reviewQueue.retryFree', 'Trying again is free.')
-                      : t('business.reviewQueue.retryCost', 'Trying again uses {{count}} AI token.', { count: cost })}
+                      ? t(
+                          'business.reviewQueue.retryFree',
+                          'Trying again is free.'
+                        )
+                      : tCount(t, 'business.reviewQueue.retryCost', {
+                          count: cost,
+                        })}
                   </Text>
                 </View>
                 {failed ? (
@@ -181,18 +262,26 @@ export default function BusinessReviewQueueScreen() {
             );
           }}
         </Section>
-        <Section title={t('business.reviewQueue.sectionInProgress', 'In progress')} items={progress}>
+        <Section
+          title={t('business.reviewQueue.sectionInProgress', 'In progress')}
+          items={progress}
+        >
           {(item) => (
             <View key={item.item_id} style={styles.row}>
               {item.thumbnail_url ? (
-                <Image source={{ uri: item.thumbnail_url }} style={[styles.thumb, { opacity: 0.6 }]} />
+                <Image
+                  source={{ uri: item.thumbnail_url }}
+                  style={[styles.thumb, { opacity: 0.6 }]}
+                />
               ) : (
                 <View style={styles.thumb} />
               )}
               <View style={styles.mid}>
-                <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
+                <Text style={styles.name} numberOfLines={1}>
+                  {item.name}
+                </Text>
                 <Text style={styles.small}>
-                  {t('business.reviewQueue.cleaning', 'Cleaning {{count}} photo(s). We’ll tell you when it’s ready.', {
+                  {tCount(t, 'business.reviewQueue.cleaning', {
                     count: item.photos?.in_progress_count ?? 1,
                   })}
                 </Text>
@@ -204,7 +293,11 @@ export default function BusinessReviewQueueScreen() {
           )}
         </Section>
       </ScrollView>
-      <Snackbar visible={!!snack} onDismiss={() => setSnack(null)} duration={3500}>
+      <Snackbar
+        visible={!!snack}
+        onDismiss={() => setSnack(null)}
+        duration={3500}
+      >
         {snack}
       </Snackbar>
     </View>
@@ -229,25 +322,72 @@ function Section({
   );
 }
 
-function QueueRow({ item, onPress }: { item: ReviewQueueEntry; onPress: () => void }) {
+function QueueRow({
+  item,
+  onPress,
+}: {
+  item: ReviewQueueEntry;
+  onPress: () => void;
+}) {
   const { t } = useTranslation();
   const photos = item.photos?.ready ?? [];
   const toCheck = photos.filter((p) => !p.looks_right).length;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={styles.row} testID={`review-row-${item.item_id}`}>
-      {item.thumbnail_url ? <Image source={{ uri: item.thumbnail_url }} style={styles.thumb} /> : <View style={styles.thumb} />}
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={styles.row}
+      testID={`review-row-${item.item_id}`}
+    >
+      {item.thumbnail_url ? (
+        <Image source={{ uri: item.thumbnail_url }} style={styles.thumb} />
+      ) : (
+        <View style={styles.thumb} />
+      )}
       <View style={styles.mid}>
-        <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
+        <Text style={styles.name} numberOfLines={1}>
+          {item.name}
+        </Text>
         <View style={styles.chips}>
           {photos.length ? (
-            <Chip label={t('business.reviewQueue.chipPhotos', '{{count}} photo(s)', { count: photos.length })} />
+            <Chip
+              label={tCount(t, 'business.reviewQueue.chipPhotos', {
+                count: photos.length,
+              })}
+            />
           ) : null}
-          {toCheck ? <Chip gold label={t('business.reviewQueue.chipToCheck', '{{count}} to check', { count: toCheck })} /> : null}
-          {item.proposal?.has_title ? <Chip label={t('business.reviewQueue.chipTitle', 'Title idea')} /> : null}
-          {item.proposal?.has_description ? <Chip label={t('business.reviewQueue.chipDescription', 'Description idea')} /> : null}
-          {item.proposal?.has_price ? <Chip label={t('business.reviewQueue.chipPrice', 'Price idea')} /> : null}
+          {toCheck ? (
+            <Chip
+              gold
+              label={t(
+                'business.reviewQueue.chipToCheck',
+                '{{count}} to check',
+                { count: toCheck }
+              )}
+            />
+          ) : null}
+          {item.proposal?.has_title ? (
+            <Chip label={t('business.reviewQueue.chipTitle', 'Title idea')} />
+          ) : null}
+          {item.proposal?.has_description ? (
+            <Chip
+              label={t(
+                'business.reviewQueue.chipDescription',
+                'Description idea'
+              )}
+            />
+          ) : null}
+          {item.proposal?.has_price ? (
+            <Chip label={t('business.reviewQueue.chipPrice', 'Price idea')} />
+          ) : null}
           {item.waiting_on_photo_review ? (
-            <Chip gold label={t('business.reviewQueue.waitingChip', 'Waiting for your photo review')} />
+            <Chip
+              gold
+              label={t(
+                'business.reviewQueue.waitingChip',
+                'Waiting for your photo review'
+              )}
+            />
           ) : null}
         </View>
       </View>
@@ -259,7 +399,9 @@ function QueueRow({ item, onPress }: { item: ReviewQueueEntry; onPress: () => vo
 function Chip({ label, gold }: { label: string; gold?: boolean }) {
   return (
     <View style={[styles.chip, gold ? { backgroundColor: GOLD_BG } : null]}>
-      <Text style={[styles.chipText, gold ? { color: GOLD_TEXT } : null]}>{label}</Text>
+      <Text style={[styles.chipText, gold ? { color: GOLD_TEXT } : null]}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -269,20 +411,61 @@ const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 40 },
   h1: { fontSize: 23, lineHeight: 29, fontWeight: '600' },
   sub: { fontSize: 13.5, lineHeight: 19, marginTop: 4 },
-  hero: { marginTop: 12, backgroundColor: '#EAF1FB', borderRadius: 22, borderTopRightRadius: 8, borderBottomLeftRadius: 8, padding: 14, borderWidth: 1 },
+  hero: {
+    marginTop: 12,
+    backgroundColor: '#EAF1FB',
+    borderRadius: 22,
+    borderTopRightRadius: 8,
+    borderBottomLeftRadius: 8,
+    padding: 14,
+    borderWidth: 1,
+  },
   heroTitle: { fontSize: 16, fontWeight: '600', color: '#0B2E6F' },
   heroBody: { fontSize: 12.5, lineHeight: 17, color: '#475569', marginTop: 3 },
   heroBtn: { marginTop: 10, borderRadius: 14 },
-  sec: { marginTop: 14, marginBottom: 6, fontSize: 11.5, letterSpacing: 0.6, color: '#64748B', fontWeight: '700' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderWidth: 1, borderColor: '#E6E1D8', borderRadius: 18, borderTopRightRadius: 8, borderBottomLeftRadius: 8, padding: 10, marginBottom: 8 },
+  sec: {
+    marginTop: 14,
+    marginBottom: 6,
+    fontSize: 11.5,
+    letterSpacing: 0.6,
+    color: '#64748B',
+    fontWeight: '700',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#E6E1D8',
+    borderRadius: 18,
+    borderTopRightRadius: 8,
+    borderBottomLeftRadius: 8,
+    padding: 10,
+    marginBottom: 8,
+  },
   failRow: { borderColor: '#F1D9A0', backgroundColor: '#FFFBF0' },
-  thumb: { width: 52, height: 52, borderRadius: 12, backgroundColor: '#EEEAE3' },
-  failIcon: { backgroundColor: GOLD_BG, alignItems: 'center', justifyContent: 'center' },
+  thumb: {
+    width: 52,
+    height: 52,
+    borderRadius: 12,
+    backgroundColor: '#EEEAE3',
+  },
+  failIcon: {
+    backgroundColor: GOLD_BG,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   mid: { flex: 1, minWidth: 0 },
   name: { fontSize: 14.5, fontWeight: '600', color: '#0F172A' },
   small: { fontSize: 12, lineHeight: 16, color: '#64748B', marginTop: 3 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 5 },
-  chip: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, backgroundColor: '#EAF1FB' },
+  chip: {
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    backgroundColor: '#EAF1FB',
+  },
   chipText: { fontSize: 11.5, fontWeight: '600', color: '#0A4FB5' },
   bar: { marginTop: 6, alignItems: 'flex-start' },
 });

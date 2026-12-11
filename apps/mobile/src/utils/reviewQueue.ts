@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import type { ReviewPhoto, ReviewQueueEntry } from '../types/reviewQueue';
 
 /**
@@ -87,6 +88,17 @@ let lastQueue: ReviewQueueEntry[] = [];
 export function setReviewQueueCache(items: ReviewQueueEntry[]): void {
   lastQueue = items;
 }
-export function getReviewQueueEntry(itemId: string): ReviewQueueEntry | undefined {
+export function getReviewQueueEntry(
+  itemId: string
+): ReviewQueueEntry | undefined {
   return lastQueue.find((i) => i.item_id === itemId);
+}
+
+/** Singular/plural copy without relying on i18n plural rules: keys end in One / Many. */
+export function tCount(
+  t: TFunction,
+  key: string,
+  vars: { count: number } & Record<string, unknown>
+): string {
+  return t(`${key}${vars.count === 1 ? 'One' : 'Many'}`, vars) as string;
 }
