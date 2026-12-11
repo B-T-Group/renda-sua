@@ -39,6 +39,11 @@ export interface MeUser {
   phone_number?: string | null;
   email_verified?: boolean | null;
   phone_number_verified?: boolean | null;
+  /**
+   * From `GET /users/me` (backend #1131): true when the current phone can sign in, i.e. it is
+   * verified by code or a legacy phone that was on the account before add-phone confirmation.
+   */
+  phone_signin_capable?: boolean | null;
   profile_picture_url?: string | null;
   timezone?: string | null;
   preferred_language?: string | null;
@@ -101,4 +106,22 @@ export interface UpdateMyEmailResponse {
   message?: string;
   error?: string;
   user?: MeUser;
+}
+
+/** `POST /users/me/phone/verification/start` (backend #1131) */
+export interface PhoneSignInVerificationStartResponse {
+  success: boolean;
+  alreadyVerified: boolean;
+  maskedPhone: string;
+  codeExpiresAt?: string;
+  resendAvailableAt?: string;
+}
+
+/** `POST /users/me/phone/verification/confirm` (backend #1131) */
+export interface PhoneSignInVerificationConfirmResponse {
+  success: boolean;
+  user?: Pick<MeUser, 'id'> & {
+    phone_number?: string | null;
+    phone_number_verified?: boolean | null;
+  };
 }

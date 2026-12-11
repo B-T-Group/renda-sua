@@ -1,4 +1,27 @@
 {
+  "confirmPhone": {
+    "title": "Confirm your phone number",
+    "enterBody": "We\u2019ll text you a code to confirm this number. Once confirmed, you can use it to sign in.",
+    "sendCode": "Send code",
+    "saveWithoutConfirming": "Save without confirming",
+    "skipHint": "You can also save it without confirming. It will still work for orders and payments, but not to sign in.",
+    "skipHintReplace": "If you save without confirming, this number won\u2019t be used to sign in, and your current number will stop working for sign-in.",
+    "codeHint": "This number is saved only after you enter the code.",
+    "sendNewCode": "Send a new code",
+    "successTitle": "Phone number confirmed",
+    "successBody": "You can now use {{phone}} to sign in.",
+    "savedUnverifiedSnack": "Number saved. It won\u2019t be used to sign in until you confirm it.",
+    "confirmAction": "Confirm phone number",
+    "notConfirmedHint": "Not confirmed yet, so it isn\u2019t used to sign in. Confirm it with a code.",
+    "editHelper": "We\u2019ll text you a code to confirm a new number. Until it\u2019s confirmed, it won\u2019t be used to sign in.",
+    "errorTaken": "This number is already used by another account. Use a different number.",
+    "errorPhoneLocked": "Your current phone number is confirmed and can\u2019t be changed here.",
+    "errorExpired": "This code has expired. Send a new code.",
+    "errorCooldown": "Please wait a moment before asking for another code.",
+    "errorRateLimited": "Too many codes requested. Try again later.",
+    "errorSend": "We couldn\u2019t send the code. Try again.",
+    "errorGeneric": "Something went wrong. Try again."
+  },
   "roleIntro": {
     "skip": "Skip",
     "next": "Next",
