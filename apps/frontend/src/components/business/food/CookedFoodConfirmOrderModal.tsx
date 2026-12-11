@@ -25,7 +25,10 @@ import {
 } from '../../../hooks/useBackendOrders';
 import type { OrderData } from '../../../hooks/useOrderById';
 import type { FoodConfirmationStockUpdate } from '../../../types/food';
-import { isStorePayAfterConfirmOrder } from '../../../utils/cookedFoodOrder';
+import {
+  isNonFoodAsapReadyInOrder,
+  isStorePayAfterConfirmOrder,
+} from '../../../utils/cookedFoodOrder';
 import { PAY_AFTER_GOODS_UNPAID_CANCEL_MINUTES } from '../../../utils/payAfterConfirm';
 import {
   ORDER_TABLE_MAX_LENGTH,
@@ -135,6 +138,20 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
           quantity: line.quantity,
         })),
     [order?.order_items]
+  );
+
+  // Non-food ASAP order: same ready-time step, no cooking or pay-after wording.
+  const goodsReadyIn = order ? isNonFoodAsapReadyInOrder(order as any) : false;
+  const goodsLines: FoodOrderLine[] = useMemo(
+    () =>
+      goodsReadyIn
+        ? (order?.order_items ?? []).map((line) => ({
+            order_item_id: line.id,
+            name: line.item_name || line.item?.name || '',
+            quantity: line.quantity,
+          }))
+        : [],
+    [goodsReadyIn, order?.order_items]
   );
 
   useEffect(() => {
@@ -296,7 +313,8 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
           <ReadyTimeStep
             compact={tableFirst}
             payAfter={order.pay_after_merchant_confirm === true}
-            lines={foodLines}
+            goods={goodsReadyIn}
+            lines={goodsReadyIn ? goodsLines : foodLines}
             selectedMinutes={selectedMinutes}
             customMinutes={customMinutes}
             readyMinutes={readyMinutes}
@@ -351,6 +369,7 @@ const CookedFoodConfirmOrderModal: React.FC<CookedFoodConfirmOrderModalProps> = 
 function ReadyTimeStep({
   compact = false,
   payAfter = false,
+  goods = false,
   lines,
   selectedMinutes,
   customMinutes,
@@ -365,6 +384,8 @@ function ReadyTimeStep({
   /** Eat-in with the table card above: no clock or long hint, a "Ready in" heading. */
   compact?: boolean;
   payAfter?: boolean;
+  /** Non-food order: hint says the order marks itself ready; no stock prompt. */
+  goods?: boolean;
   lines: FoodOrderLine[];
   selectedMinutes: number | 'custom';
   customMinutes: string;
@@ -386,10 +407,15 @@ function ReadyTimeStep({
           <CookedFoodReadyClockIllustration />
           <DishSummary lines={lines} />
           <Typography variant="body2" color="text.secondary" textAlign="center">
-            {t(
-              'orders.cookedFood.readyHint',
-              'Tell the client how long you need. They pay after you confirm. Start cooking only after that payment arrives.'
-            )}
+            {goods
+              ? t(
+                  'orders.goodsReadyIn.hint',
+                  'Choose how long you need. We mark the order ready for you when the time is up. You can also mark it ready sooner.'
+                )
+              : t(
+                  'orders.cookedFood.readyHint',
+                  'Tell the client how long you need. They pay after you confirm. Start cooking only after that payment arrives.'
+                )}
           </Typography>
         </>
       )}
@@ -428,7 +454,7 @@ function ReadyTimeStep({
         </Typography>
       ) : null}
       <FoodOrderStockPrompt
-        lines={lines}
+        lines={goods ? [] : lines}
         updates={foodStockUpdates}
         onChange={onStockChange}
         disabled={busy}
@@ -511,7 +537,7 @@ function MinuteTile({
         color: selected ? 'primary.contrastText' : 'text.primary',
       }}
     >
-      <Typography variant="subtitle1" fontWeight={700}>
+      <Typography variant="subtitle1" fontWeight={700} color="inherit">
         {label}
       </Typography>
     </ButtonBase>
