@@ -130,11 +130,13 @@ export class ItemAiProposalService {
       // A title the seller typed is validated (400 when over the limit); the
       // stored AI proposal may pre-date the limit, so it is shortened instead.
       assertProductTitleLength(dto.title);
-      const name = dto.title?.trim()
-        ? dto.title.trim()
-        : review.proposed_title?.trim()
-        ? shortenProductTitle(review.proposed_title)
-        : undefined;
+      const stored = review.proposed_title?.trim();
+      const name =
+        dto.title !== undefined && dto.title !== null
+          ? dto.title.trim()
+          : stored
+          ? shortenProductTitle(stored)
+          : undefined;
       if (name) _set.name = name;
     }
     if (dto.applyDescription !== false) {
