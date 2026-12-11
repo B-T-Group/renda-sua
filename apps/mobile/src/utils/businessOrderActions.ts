@@ -21,7 +21,6 @@ export type BusinessOrderActionId =
   | 'reconcileCash'
   | 'generateOverwriteCode'
   | 'requestPickupPayment'
-  | 'confirmClientPickup'
   | 'failPickup'
   | 'pickupFollowUp'
   | 'printLabel'

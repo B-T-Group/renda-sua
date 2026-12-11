@@ -707,6 +707,9 @@ export class NotificationsService {
   }): Promise<void> {
     const recipientUserId = params.recipientUserId?.trim();
     if (!recipientUserId) return;
+    // Pickup: the business no longer enters a pickup PIN, so no push is sent.
+    // The chat message itself is unchanged.
+    if (params.fulfillmentMethod === 'pickup') return;
     if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
 
     const recipient = await this.getUserRowForEmail(recipientUserId);
@@ -714,7 +717,6 @@ export class NotificationsService {
       orderNumber: params.orderNumber,
       senderName: params.senderName,
       preferredLanguage: recipient?.preferred_language,
-      fulfillmentMethod: params.fulfillmentMethod,
     });
 
     const highlight = params.messageId ?? '';
@@ -5752,9 +5754,9 @@ export class NotificationsService {
         data,
         options?.actorUserId
       );
-      if (data.clientUserId !== options?.actorUserId) {
-        await this.writeConfirmTableInApp(data);
-      }
+      // Confirmed is a client milestone kept for a same-account client (see
+      // keepClientWhenActor), so the in-app table notice follows the same rule.
+      await this.writeConfirmTableInApp(data);
 
       for (const recipient of recipients) {
         if (recipient.userId && waOkByUser.has(recipient.userId)) {

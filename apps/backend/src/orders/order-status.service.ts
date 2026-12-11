@@ -662,7 +662,7 @@ export class OrderStatusService {
         ? ['ready_for_pickup', 'preparing']
         : [],
       preparing: canReadyForPickup ? ['ready_for_pickup'] : [],
-      // Pickup completion must go through POST /orders/:id/confirm-pickup so
+      // Pickup completion must go through the pickup completion endpoints so
       // capture/settlement run; the generic status endpoint cannot complete it.
       // Client cancel until agent assignment uses POST /orders/cancel.
       ready_for_pickup: isAssignedAgent ? ['assigned_to_agent'] : [],

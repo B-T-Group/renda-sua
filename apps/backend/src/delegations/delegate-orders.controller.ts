@@ -175,18 +175,6 @@ export class DelegateOrdersController {
     };
   }
 
-  @Get('orders/:orderId/messages/active-delivery-pin')
-  @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_MANAGE)
-  async activePin(
-    @Req() req: { delegation: DelegationAccessContext },
-    @Param('orderId') orderId: string
-  ) {
-    return {
-      success: true,
-      pin: await this.service.activeDeliveryPin(req.delegation, orderId),
-    };
-  }
-
   @Get('orders/:id')
   @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_READ)
   @ApiOperation({ summary: 'Order detail at this location' })
@@ -296,17 +284,6 @@ export class DelegateOrdersController {
     @Body() body: { status: string }
   ) {
     return this.service.updateStatus(req.delegation, id, body.status);
-  }
-
-  @Post('orders/:id/confirm-pickup')
-  @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_MANAGE)
-  async confirmPickup(
-    @Req() req: { delegation: DelegationAccessContext },
-    @Param('id') id: string,
-    @Body()
-    body: { pin?: string; useLatestSharedPin?: boolean; pinMessageId?: string }
-  ) {
-    return this.service.confirmPickup(req.delegation, id, body);
   }
 
   @Post('orders/:id/mark-shipped')

@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
-  Image,
   RefreshControl,
   ScrollView,
   Share,
@@ -15,6 +14,7 @@ import {
   Chip,
   Menu,
   Searchbar,
+  Snackbar,
   Text,
 } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
@@ -33,14 +33,15 @@ import { formatDistanceKm } from '../../utils/formatDistanceKm';
 import { useGuestCatalogCountry } from '../../hooks/useGuestCatalogCountry';
 import { useTrackItemView } from '../../hooks/useTrackItemView';
 import { BrowseCartFab } from '../../components/browse/BrowseCartFab';
-import { BusinessFollowButton } from '../../components/browse/BusinessFollowButton';
+import { SaveFavoritesSheet } from '../../components/dialogs/SaveFavoritesSheet';
+import { FulfillmentChips, StoreHeaderCard } from '../../components/store/StoreHeaderCard';
+import { StoreInfoSheet } from '../../components/store/StoreInfoSheet';
+import { useBusinessFollow } from '../../hooks/useBusinessFollow';
+import { storeAddressText, storeCategoryKey, storeHoursRows, storeTelUrl } from '../../utils/storeHeader';
 import { CatalogFeedStop } from '../../components/browse/CatalogFeedStop';
 import { InventoryCatalogGridTile } from '../../components/browse/InventoryCatalogGridTile';
 import { StatusPill } from '../../components/common/StatusPill';
-import { StoreDefaultAvatar } from '../../components/illustrations/StoreDefaultAvatar';
 import { businessApi } from '../../services/businessApi';
-import { shadows } from '../../theme';
-import { storeAvatarPalette } from '../../utils/storeAvatarPalette';
 import type { BusinessLocation } from '../../types/business/locations';
 import type { InventorySortMode } from '../../types/inventoryCatalog';
 import type {
@@ -53,6 +54,8 @@ import { getEnv } from '../../config/auth0';
 import { storeWebUrl } from '../../utils/storeWebUrl';
 
 const SEARCH_DEBOUNCE_MS = 300;
+
+type StoreListRow = { type: 'filters' } | CatalogFeedRow;
 
 type Props =
   | NativeStackScreenProps<GuestRootStackParamList, 'StoreDetail'>
@@ -75,6 +78,8 @@ function StoreDetailScreen({ route, navigation }: Props) {
   const [collectionFilter, setCollectionFilter] = useState('');
   const [sortFilter, setSortFilter] = useState<InventorySortMode>('relevance');
   const { trackView } = useTrackItemView();
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [favoriteToast, setFavoriteToast] = useState<'added' | 'removed' | null>(null);
   const canAddToCart = !previewMode;
 
   useEffect(() => {
@@ -118,6 +123,21 @@ function StoreDetailScreen({ route, navigation }: Props) {
   });
 
   const store = storeQuery.store;
+  const follow = useBusinessFollow(store?.business_id, store?.following === true);
+  const onToggleFavorite = useCallback(async () => {
+    const before = follow.following;
+    const next = await follow.toggleFollow();
+    if (auth.isAuthenticated && next !== before) setFavoriteToast(next ? 'added' : 'removed');
+  }, [auth.isAuthenticated, follow]);
+  const hasStoreInfo = Boolean(
+    store &&
+      (storeAddressText(store.address) ||
+        storeTelUrl(store.phone) ||
+        storeHoursRows(store.operating_hours, null).length > 0 ||
+        store.fulfillment?.delivery ||
+        store.fulfillment?.pickup ||
+        store.fulfillment?.eat_in)
+  );
   const storeMatchesRoute =
     Boolean(store) &&
     (store?.business_location_id === locationOrBusinessId ||
@@ -261,7 +281,6 @@ function StoreDetailScreen({ route, navigation }: Props) {
   const distanceKm = formatDistanceKm(store?.distance_meters);
   const openingSoon = !!store?.is_storefront_visible && !store?.can_accept_orders;
   const isEmpty = !catalog.loading && catalog.items.length === 0;
-  const palette = storeAvatarPalette(name);
   const selectedPreviewLocation = previewLocations.find(
     (loc) => loc.id === store?.business_location_id
   );
@@ -317,143 +336,43 @@ function StoreDetailScreen({ route, navigation }: Props) {
         </View>
       ) : null}
 
-      <View
-        style={[
-          styles.headerCard,
-          shadows.sm,
-          {
-            borderRadius: borderRadius.lg,
-            borderColor: palette.bg + '33',
-            backgroundColor: colors.surface,
-            overflow: 'hidden',
-          },
-        ]}
-      >
-        <View
-          style={[
-            styles.heroBand,
-            {
-              backgroundColor: palette.bgSoft,
-              borderBottomColor: palette.accent + '44',
-            },
-          ]}
-        >
-          <View style={styles.heroDecor}>
-            <MaterialCommunityIcons
-              name="storefront-outline"
-              size={72}
-              color={palette.bg + '33'}
+      <StoreHeaderCard
+        store={store}
+        name={name}
+        subtitle={
+          foodOnly
+            ? t('foods.restaurants.dishCount', '{{count}} dishes', { count: catalog.total })
+            : t('stores.itemCount', '{{count}} items', { count: store?.item_count ?? catalog.total })
+        }
+        distanceLabel={distanceKm ? t('foods.distanceFromYou', '{{km}} km from you', { km: distanceKm }) : null}
+        openingSoon={openingSoon}
+        extraBadges={
+          previewMode && store && !store.is_storefront_visible ? (
+            <StatusPill
+              compact
+              label={t('stores.notVisibleYet', 'Not visible to customers yet')}
+              backgroundColor={colors.warning.main + '22'}
+              textColor={colors.warning.main}
             />
-          </View>
-          <View style={styles.heroDots}>
-            <View style={[styles.dot, { backgroundColor: palette.accent }]} />
-            <View style={[styles.dot, { backgroundColor: palette.bg }]} />
-            <View
-              style={[styles.dot, { backgroundColor: palette.accentSoft }]}
-            />
-          </View>
-        </View>
-
-        <View style={{ padding: spacing.md }}>
-          <View style={styles.headerRow}>
-            {store?.logo_url ? (
-              <Image
-                source={{ uri: store.logo_url }}
-                style={[
-                  styles.logo,
-                  { borderColor: palette.bg + '44', backgroundColor: '#fff' },
-                ]}
-                resizeMode="contain"
-              />
-            ) : (
-              <StoreDefaultAvatar name={name} size={72} />
-            )}
-            <View style={styles.headerBody}>
-              <Text
-                variant="headlineSmall"
-                style={{ fontWeight: '800', color: colors.text.primary }}
-                numberOfLines={2}
-              >
-                {name}
-              </Text>
-              <Text
-                variant="bodyMedium"
-                style={{ color: colors.text.secondary, marginTop: 4 }}
-              >
-                {foodOnly
-                  ? t('foods.restaurants.dishCount', '{{count}} dishes', {
-                      count: catalog.total,
-                    })
-                  : t('stores.itemCount', '{{count}} items', {
-                      count: store?.item_count ?? catalog.total,
-                    })}
-              </Text>
-              {distanceKm ? (
-                <Text
-                  variant="bodyMedium"
-                  style={{ color: colors.primary.main, fontWeight: '700', marginTop: 4 }}
-                >
-                  {t('foods.distanceFromYou', '{{km}} km from you', { km: distanceKm })}
-                </Text>
-              ) : null}
-              <View style={styles.badges}>
-                {store?.is_verified ? (
-                  <StatusPill
-                    compact
-                    icon="check-decagram"
-                    label={t('stores.verified', 'Verified')}
-                    backgroundColor={colors.success.main + '22'}
-                    textColor={colors.success.main}
-                  />
-                ) : null}
-                {openingSoon ? (
-                  <StatusPill
-                    compact
-                    label={t('business.lifecycle.openingSoonBadge', 'Opening Soon')}
-                    backgroundColor={colors.warning.main + '22'}
-                    textColor={colors.warning.main}
-                  />
-                ) : null}
-                {previewMode && store && !store.is_storefront_visible ? (
-                  <StatusPill
-                    compact
-                    label={t('stores.notVisibleYet', 'Not visible to customers yet')}
-                    backgroundColor={colors.warning.main + '22'}
-                    textColor={colors.warning.main}
-                  />
-                ) : null}
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.headerActions}>
-            {!previewMode && store?.business_id ? (
-              <BusinessFollowButton businessId={store.business_id} />
-            ) : null}
-            {store?.is_storefront_visible || previewMode ? (
-              <Button
-                mode="contained-tonal"
-                icon="share-variant"
-                compact
-                onPress={() => void onShare()}
-                buttonColor={palette.bgSoft}
-                textColor={palette.bg}
-              >
-                {t('stores.share', 'Share store')}
-              </Button>
-            ) : null}
-            {previewMode && !isEmpty ? (
-              <Button
-                mode="contained"
-                icon="package-variant"
-                compact
-                onPress={goManageItems}
-              >
-                {t('stores.manageItems', 'Manage items')}
-              </Button>
-            ) : null}
-          </View>
-        </View>
+          ) : null
+        }
+        favorite={
+          !previewMode && store?.business_id
+            ? { saved: follow.following, onPress: () => void onToggleFavorite() }
+            : null
+        }
+        onShare={store?.is_storefront_visible || previewMode ? () => void onShare() : null}
+        onInfo={hasStoreInfo ? () => setInfoOpen(true) : null}
+        trailingAction={
+          previewMode && !isEmpty ? (
+            <Button mode="contained" icon="package-variant" compact onPress={goManageItems}>
+              {t('stores.manageItems', 'Manage items')}
+            </Button>
+          ) : null
+        }
+      />
+      <View style={{ marginTop: spacing.sm }}>
+        <FulfillmentChips store={store} />
       </View>
 
           {previewMode && isEmpty ? (
@@ -521,51 +440,61 @@ function StoreDetailScreen({ route, navigation }: Props) {
         </View>
       ) : null}
 
+    </View>
+  );
+
+  const stickyFilters = (
+    <View
+      testID="store-sticky-filters"
+      style={{ backgroundColor: colors.pageBackground, paddingHorizontal: spacing.md, paddingTop: spacing.xs }}
+    >
       <Text
-        variant="titleMedium"
-        style={{ fontWeight: '800', marginTop: spacing.lg, marginBottom: spacing.sm }}
-      >
-        {t('stores.catalogTitle', 'Products')}
-      </Text>
-
-      <Searchbar
-        placeholder={t('stores.catalogSearchPlaceholder', 'Search this store…')}
-        value={searchDraft}
-        onChangeText={setSearchDraft}
-        style={{ marginBottom: spacing.sm }}
-        inputStyle={{ minHeight: 0 }}
-      />
-
-      {(browse.context?.categories.length ?? 0) > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8, paddingBottom: spacing.sm }}
+          variant="titleMedium"
+          style={{ fontWeight: '800', marginTop: spacing.xs, marginBottom: spacing.sm }}
         >
-          <Chip
-            selected={!categoryFilter}
-            onPress={() => setCategoryFilter('')}
-            compact
+          {t('stores.catalogTitle', 'Products')}
+        </Text>
+
+        <Searchbar
+          placeholder={t('stores.catalogSearchPlaceholder', 'Search this store…')}
+          value={searchDraft}
+          onChangeText={setSearchDraft}
+          style={{ marginBottom: spacing.sm }}
+          inputStyle={{ minHeight: 0 }}
+        />
+
+        {(browse.context?.categories.length ?? 0) > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8, paddingBottom: spacing.sm }}
           >
-            {t('stores.allCategories', 'All')}
-          </Chip>
-          {browse.context?.categories.map((category) => {
-            const selected = categoryFilter === category.name;
-            return (
-              <Chip
-                key={category.id}
-                selected={selected}
-                onPress={() =>
-                  setCategoryFilter(selected ? '' : category.name)
-                }
-                compact
-              >
-                {category.name}
-              </Chip>
-            );
-          })}
-        </ScrollView>
-      ) : null}
+            <Chip
+              selected={!categoryFilter}
+              onPress={() => setCategoryFilter('')}
+              compact
+            >
+              {t('stores.allCategories', 'All')}
+            </Chip>
+            {browse.context?.categories.map((category) => {
+              const selected = categoryFilter === category.name;
+              return (
+                <Chip
+                  key={category.id}
+                  selected={selected}
+                  onPress={() =>
+                    setCategoryFilter(selected ? '' : category.name)
+                  }
+                  compact
+                >
+                  {storeCategoryKey(category.name)
+                    ? t(storeCategoryKey(category.name) as string, category.name)
+                    : category.name}
+                </Chip>
+              );
+            })}
+          </ScrollView>
+        ) : null}
     </View>
   );
 
@@ -620,7 +549,19 @@ function StoreDetailScreen({ route, navigation }: Props) {
     [openItem, spacing.md, spacing.xs]
   );
 
-  const keyExtractorRow = useCallback((row: CatalogFeedRow) => {
+  const listRows = useMemo<StoreListRow[]>(
+    () => [{ type: 'filters' }, ...feedRows],
+    [feedRows]
+  );
+  const renderListRow = useCallback(
+    (info: { item: StoreListRow; index: number }) =>
+      info.item.type === 'filters'
+        ? stickyFilters
+        : renderFeedRow({ item: info.item as CatalogFeedRow }),
+    [renderFeedRow, stickyFilters]
+  );
+  const keyExtractorListRow = useCallback((row: StoreListRow) => {
+    if (row.type === 'filters') return 'store-filters';
     if (row.type === 'stop') return row.stop.id;
     return row.id;
   }, []);
@@ -665,7 +606,12 @@ function StoreDetailScreen({ route, navigation }: Props) {
         <FlatList
           data={[]}
           renderItem={() => null}
-          ListHeaderComponent={listHeader}
+          ListHeaderComponent={
+            <>
+              {listHeader}
+              {stickyFilters}
+            </>
+          }
           ListEmptyComponent={<ActivityIndicator style={{ marginTop: 24 }} />}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
@@ -673,10 +619,11 @@ function StoreDetailScreen({ route, navigation }: Props) {
         />
       ) : (
         <FlatList
-          data={feedRows}
-          keyExtractor={keyExtractorRow}
-          renderItem={renderFeedRow}
+          data={listRows}
+          keyExtractor={keyExtractorListRow}
+          renderItem={renderListRow}
           ListHeaderComponent={listHeader}
+          stickyHeaderIndices={[1]}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }
@@ -704,6 +651,30 @@ function StoreDetailScreen({ route, navigation }: Props) {
         />
       )}
       {canAddToCart ? <BrowseCartFab /> : null}
+      <StoreInfoSheet visible={infoOpen} onClose={() => setInfoOpen(false)} store={store} />
+      <SaveFavoritesSheet
+        visible={follow.saveSheetOpen}
+        onDismiss={follow.closeSaveSheet}
+        onBeginAuth={follow.beginAuthForFollow}
+      />
+      <Snackbar
+        visible={favoriteToast != null}
+        onDismiss={() => setFavoriteToast(null)}
+        duration={3000}
+        action={
+          favoriteToast === 'added'
+            ? {
+                label: t('stores.header.viewFavorites', 'View'),
+                onPress: () =>
+                  (navigation as { navigate: (name: string) => void }).navigate('FollowingStores'),
+              }
+            : undefined
+        }
+      >
+        {favoriteToast === 'removed'
+          ? t('stores.header.removedToast', 'Removed from your favorites')
+          : t('stores.header.addedToast', 'Added to your favorites')}
+      </Snackbar>
     </SafeAreaView>
   );
 }

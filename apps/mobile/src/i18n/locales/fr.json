@@ -176,6 +176,59 @@
     "landing": "Collection"
   },
   "stores": {
+    "header": {
+      "openNow": "Ouvert",
+      "closesAt": "Ferme à {{time}}",
+      "closedNow": "Fermé",
+      "opensAt": "Ouvre à {{time}}",
+      "opensDayAt": "Ouvre {{day}} à {{time}}",
+      "favorite": "Favori",
+      "saved": "Enregistré",
+      "share": "Partager",
+      "info": "Infos",
+      "favoriteA11y": "Ajouter ce magasin à vos favoris",
+      "savedA11y": "Retirer ce magasin de vos favoris",
+      "addedToast": "Ajouté à vos favoris",
+      "removedToast": "Retiré de vos favoris",
+      "viewFavorites": "Voir"
+    },
+    "fulfillment": {
+      "delivery": "Livraison",
+      "pickup": "À emporter",
+      "eatIn": "Sur place"
+    },
+    "infoSheet": {
+      "title": "Infos du magasin",
+      "address": "Adresse",
+      "directions": "Itinéraire",
+      "contact": "Contact",
+      "call": "Appeler",
+      "whatsapp": "WhatsApp",
+      "hours": "Horaires d’ouverture",
+      "today": "Aujourd’hui",
+      "closed": "Fermé",
+      "waysTitle": "Comment recevoir votre commande",
+      "waysDelivery": "Livraison à votre adresse",
+      "waysPickup": "À récupérer au magasin",
+      "waysEatIn": "Sur place : choisissez une table à la commande"
+    },
+    "days": {
+      "monday": "lundi",
+      "tuesday": "mardi",
+      "wednesday": "mercredi",
+      "thursday": "jeudi",
+      "friday": "vendredi",
+      "saturday": "samedi",
+      "sunday": "dimanche"
+    },
+    "categoryNames": {
+      "cookedFood": "Plats cuisinés",
+      "foodBeverages": "Alimentation et boissons",
+      "retail": "Commerce et shopping",
+      "healthBeauty": "Santé et beauté",
+      "services": "Services",
+      "industrial": "Industrie et entreprises"
+    },
     "rowTitle": "Parcourir par emplacements",
     "seeAll": "Tout voir",
     "listTitle": "Emplacements",
@@ -1289,7 +1342,7 @@
       "ofdClient": "Votre commande arrive. Restez disponible pour le livreur.",
       "ofdAgent": "Saisissez le code PIN du client pour terminer la livraison.",
       "ofdAgentMark": "Marquez comme livrée, puis attendez la confirmation du client.",
-      "ofdBusiness": "Générez un code de remplacement si le client ne peut pas partager son PIN.",
+      "ofdBusiness": "Générez un code de remplacement si le client ne peut pas partager son code.",
       "ofdBusinessConfirm": "Le livreur marque la livraison ; le client confirme la réception.",
       "awaitingClientConfirm": "Confirmez la réception ou signalez un problème.",
       "awaitingAgentConfirm": "En attente de la confirmation du client.",
@@ -1412,7 +1465,6 @@
     "confirmCancel": "Confirmer l’annulation",
     "confirmOrder": "Confirmer la commande",
     "completeDelivery": "Terminer la livraison",
-    "confirmClientPickup": "Confirmer le retrait",
     "readyForPickup": "Prêt",
     "askIfReady": "Demander si ma commande est prête",
     "askIfReadySuccess": "Nous avons demandé au magasin si votre commande est prête",
@@ -3828,10 +3880,6 @@
       "scheduledEarly": "Confirmez cette commande pour qu’elle reste dans les temps.",
       "actionFailed": "Échec de l’action",
       "reconcileFailed": "Échec du rapprochement",
-      "confirmPickupFailed": "Échec de la confirmation du retrait",
-      "confirmPickupPinTitle": "Confirmer le retrait avec le PIN",
-      "confirmPickupPinBody": "Demandez au client son code PIN à 4 chiffres, puis saisissez-le pour confirmer et capturer le paiement.",
-      "pinDigitA11y": "Chiffre PIN {{n}}",
       "confirmPickupSlot": "Créneau de retrait",
       "confirmShipWindow": "Quand expédierez-vous ?",
       "confirmNoShipWindow": "Veuillez indiquer quand vous expédierez",
@@ -3879,8 +3927,8 @@
       "confirmAsapDelivery": "Le client souhaite être livré dès que possible. Confirmez pour commencer la préparation.",
       "readyConfirmTitle": "Marquer prêt pour enlèvement ?",
       "readyConfirmBody": "Rendasua cherchera un livreur pour récupérer cette commande chez vous.",
-      "readyConfirmBodyStore": "Le client sera informé que sa commande est prête à retirer en magasin. À son arrivée, demandez son PIN de retrait pour confirmer la remise et capturer le paiement.",
-      "readyConfirmBodyStorePayAfter": "Le client sera informé que sa commande est prête à retirer en magasin. À son arrivée, demandez-lui d’appuyer sur Terminer la commande dans l’application. Aucun PIN de retrait n’est nécessaire.",
+      "readyConfirmBodyStore": "Le client sera informé que sa commande est prête à retirer en magasin.",
+      "readyConfirmBodyStorePayAfter": "Le client sera informé que sa commande est prête à retirer en magasin. À son arrivée, demandez-lui d’appuyer sur Terminer la commande dans l’application.",
       "confirmConsequenceDelivery": "Le client sera informé. Préparez la commande, puis marquez-la prête — un livreur n’est envoyé qu’après.",
       "confirmConsequencePickup": "Le client sera informé. Préparez la commande, puis marquez-la prête quand il peut la retirer.",
       "confirmConsequenceShipping": "Le client sera informé. Préparez la commande, puis marquez-la expédiée avec le suivi.",
@@ -3934,12 +3982,12 @@
         },
         "readyCollect": {
           "title": "Prête pour retrait en magasin",
-          "youDo": "Gardez la commande en magasin. À l’arrivée du client, demandez son PIN de retrait pour confirmer la remise et capturer le paiement.",
-          "rendasua": "Le client est informé et peut partager son PIN de retrait depuis l’application."
+          "youDo": "Gardez la commande en magasin.",
+          "rendasua": "Le client est informé."
         },
         "collectPickup": {
           "title": "Confirmer le retrait client",
-          "youDo": "À l’arrivée du client, saisissez son PIN de retrait. Le paiement est capturé lorsque le retrait est confirmé.",
+          "youDo": "Le paiement est capturé lorsque le retrait est confirmé.",
           "rendasua": "Le paiement est capturé et la commande est terminée."
         },
         "markShipped": {
@@ -11043,7 +11091,7 @@
   },
   "catalogShortcut": {
     "myOrders": "Mes commandes",
-    "myExports": "Mes exportations"
+    "myExports": "Mes exports"
   },
   "exportSellers": {
     "title": "Vendeurs",

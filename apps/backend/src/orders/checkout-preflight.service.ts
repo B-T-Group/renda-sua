@@ -15,6 +15,10 @@ import {
 } from '../food/pay-after-confirm.util';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { FulfillmentPromiseService } from './fulfillment-promise.service';
+import {
+  deliveryHasPayableMethod,
+  linesPickupEligible,
+} from './fulfillment-eligibility.util';
 import { ConfigService } from '@nestjs/config';
 import { createHash } from 'node:crypto';
 import { buildDeliveryAvailabilityContext } from '../delivery-availability/build-delivery-availability-context';
@@ -598,8 +602,8 @@ export class CheckoutPreflightService {
       const allPayOnDelivery = group.inventoryRows.every(
         (inv: any) => inv.item?.pay_on_delivery_enabled === true
       );
-      const allPayAtPickup = group.inventoryRows.every(
-        (inv: any) => inv.item?.pay_at_pickup_enabled === true
+      const allPayAtPickup = linesPickupEligible(
+        group.inventoryRows.map((inv: any) => inv.item)
       );
       const allShippingEnabled = group.inventoryRows.every(
         (inv: any) =>
@@ -659,11 +663,6 @@ export class CheckoutPreflightService {
             PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY,
             null
           )));
-      const deliveryPayable =
-        rail === 'stripe' ||
-        momoPayNowDeliveryEnabled ||
-        deliveryLocationPayAfter ||
-        allPayOnDelivery;
 
       // Safety: If no payment timings available (shouldn't happen in valid config), block checkout
       if (allowedPaymentTimings.length === 0) {
@@ -957,11 +956,16 @@ export class CheckoutPreflightService {
             verifiedAgentDelivery: dto.verified_agent_delivery === true,
             // Cooked-food groups keep their own pay-after path (createOrder lets
             // them pay_now for delivery without the market flag): never suppress.
-            deliveryPayable:
-              deliveryPayable ||
-              groupHasCookedFood ||
-              groupIsCookedFood ||
-              groupIsCookedFoodPayAfter,
+            deliveryPayable: deliveryHasPayableMethod({
+              rail,
+              momoPayNowDeliveryEnabled,
+              locationPayAfter: deliveryLocationPayAfter,
+              allPayOnDelivery,
+              cookedFoodOrPayAfter:
+                groupHasCookedFood ||
+                groupIsCookedFood ||
+                groupIsCookedFoodPayAfter,
+            }),
           }
         ),
         pickup_eligible: allPayAtPickup,

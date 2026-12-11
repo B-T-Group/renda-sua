@@ -1290,6 +1290,113 @@ describe('InventoryItemsService.getInventoryStoreById', () => {
     );
   });
 
+  it('adds store header details from one StoreHeaderDetails query', async () => {
+    const hasuraSystemService = { executeQuery: jest.fn() };
+    const hasuraUserService = { getUserId: jest.fn().mockReturnValue('22222222-2222-4222-8222-222222222222') };
+    const paymentRouting = { resolveOrderRail: jest.fn().mockResolvedValue({ rail: 'mobile_money' }) };
+    const deliveryConfig = { getTimezone: jest.fn().mockResolvedValue('Africa/Douala') };
+    const service = new InventoryItemsService(
+      hasuraSystemService as any,
+      hasuraUserService as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      undefined,
+      undefined,
+      paymentRouting as any,
+      deliveryConfig as any
+    );
+    hasuraSystemService.executeQuery.mockImplementation(async (query: string) => {
+      if (query.includes('StoreLocationDetails')) {
+        const loc = storeLocation('biz-kitchen');
+        return { business_locations: [{ ...loc, address: { city: 'Douala', country: 'CM' } }] };
+      }
+      if (query.includes('ActivePartnerBusinessIds')) return { partner_businesses: [] };
+      if (query.includes('DistinctCatalogItemCount')) {
+        return { business_inventory_aggregate: { aggregate: { count: 3 } } };
+      }
+      if (query.includes('StoreHeaderDetails')) {
+        return {
+          business_locations_by_pk: {
+            phone: ' +237670000000 ',
+            email: null,
+            operating_hours: { monday: { open: '08:00', close: '21:00' } },
+            pay_at_confirm: false,
+            address: {
+              address_line_1: 'Rue de la Joie',
+              city: 'Douala',
+              state: 'Littoral',
+              country: 'CM',
+              latitude: '4.05',
+              longitude: 9.7,
+            },
+          },
+          any_item: [{ id: 'a' }],
+          pod_item: [],
+          cooked_item: [{ id: 'c' }],
+          pickup_item: [{ id: 'p' }],
+          cooked_pickup_item: [{ id: 'cp' }],
+          business_follows: [{ id: 'f' }],
+          application_configurations: [],
+        };
+      }
+      return {};
+    });
+    jest
+      .spyOn(service as any, 'buildInventoryCatalogWhere')
+      .mockResolvedValue({ where: { lane: true } });
+
+    const store = await service.getInventoryStoreById(locationId, { food_only: true });
+
+    expect(store).toEqual(
+      expect.objectContaining({
+        phone: '+237670000000',
+        email: null,
+        address: expect.objectContaining({ line: 'Rue de la Joie', city: 'Douala', latitude: 4.05, longitude: 9.7 }),
+        fulfillment: { delivery: true, pickup: true, eat_in: true },
+        following: true,
+        timezone: 'Africa/Douala',
+      })
+    );
+    expect(typeof store?.is_open_now).toBe('boolean');
+    expect(paymentRouting.resolveOrderRail).toHaveBeenCalledWith({ sellerCountry: 'CM', payerCountry: null });
+    const headerCalls = hasuraSystemService.executeQuery.mock.calls.filter(([q]: [string]) =>
+      q.includes('StoreHeaderDetails')
+    );
+    expect(headerCalls).toHaveLength(1);
+    expect(headerCalls[0][1]).toEqual(
+      expect.objectContaining({ withUser: true, country: 'CM', wAny: { lane: true } })
+    );
+  });
+
+  it('returns following false for guests and survives a header detail failure', async () => {
+    const hasuraSystemService = { executeQuery: jest.fn() };
+    const hasuraUserService = { getUserId: jest.fn().mockReturnValue('anonymous') };
+    const service = new InventoryItemsService(
+      hasuraSystemService as any,
+      hasuraUserService as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any
+    );
+    hasuraSystemService.executeQuery.mockImplementation(async (query: string) => {
+      if (query.includes('StoreLocationDetails')) return { business_locations: [storeLocation('biz')] };
+      if (query.includes('ActivePartnerBusinessIds')) return { partner_businesses: [] };
+      if (query.includes('DistinctCatalogItemCount')) {
+        return { business_inventory_aggregate: { aggregate: { count: 1 } } };
+      }
+      if (query.includes('StoreHeaderDetails')) throw new Error('boom');
+      return {};
+    });
+    jest.spyOn(service as any, 'buildInventoryCatalogWhere').mockResolvedValue({ where: {} });
+
+    const store = await service.getInventoryStoreById(locationId);
+    expect(store).toEqual(expect.objectContaining({ business_location_id: locationId, following: false }));
+    expect(store?.phone).toBeUndefined();
+  });
+
   it('returns null for food kitchens when counted with the shop lane', async () => {
     const { service, hasuraSystemService } = createService();
     mockStoreDetail(hasuraSystemService, 'biz-kitchen', []);

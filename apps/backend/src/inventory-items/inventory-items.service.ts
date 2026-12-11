@@ -39,6 +39,21 @@ import {
 } from '../food/food-item-availability.mapper';
 import { FOOD_CATEGORY_NAME } from '../food/food.constants';
 import { PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY } from '../food/pay-after-confirm.util';
+import { marketTimeZone } from '../common/market-timezones';
+import {
+  storeOpeningStatus,
+  type StoreNextChange,
+} from '../common/store-opening-status.util';
+import { DEFAULT_USER_TIMEZONE } from '../users/user-timezone.util';
+import { DeliveryConfigService } from '../delivery-configs/delivery-configs.service';
+import { PaymentRoutingService } from '../stripe-payments/payment-routing.service';
+import {
+  storeFulfillmentSummary,
+  type StoreFulfillmentSummary,
+} from '../orders/fulfillment-eligibility.util';
+
+/** Market flag read by checkout preflight for MoMo pay-now on delivery. */
+const MOMO_PAY_NOW_DELIVERY_FLAG_KEY = 'momo_pay_now_delivery_enabled';
 import {
   firstListedByItem,
   marketMeanRating,
@@ -357,6 +372,26 @@ export interface TopInventoryStoreRow {
   is_partner?: boolean;
   /** Straight-line distance in meters when origin coordinates are available. */
   distance_meters?: number | null;
+  /** Store header details (GET /inventory-items/stores/:id only). */
+  address?: StoreHeaderAddress | null;
+  phone?: string | null;
+  email?: string | null;
+  operating_hours?: unknown;
+  is_open_now?: boolean | null;
+  next_change?: StoreNextChange | null;
+  timezone?: string | null;
+  fulfillment?: StoreFulfillmentSummary | null;
+  /** True when the signed-in caller follows this business; false for guests. */
+  following?: boolean;
+}
+
+export interface StoreHeaderAddress {
+  line: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export interface PaginatedInventoryItems {
@@ -675,7 +710,11 @@ export class InventoryItemsService {
     @Optional()
     private readonly variantInventory?: VariantInventoryService,
     @Optional()
-    private readonly discoverySignals?: DiscoverySignalsService
+    private readonly discoverySignals?: DiscoverySignalsService,
+    @Optional()
+    private readonly paymentRoutingService?: PaymentRoutingService,
+    @Optional()
+    private readonly deliveryConfigService?: DeliveryConfigService
   ) {}
 
   private async resolveInventoryListGeo(
@@ -2006,7 +2045,185 @@ export class InventoryItemsService {
       is_storefront_visible: loc.is_storefront_visible,
       is_partner: (await this.activePartnerBusinessIds()).has(loc.business_id),
       distance_meters: origin ? distance_meters : null,
+      ...(await this.storeHeaderDetails({
+        locationId,
+        businessId: loc.business_id,
+        country: loc.country ?? null,
+        where: 'unsupported' in built ? null : built.where,
+      })),
     };
+  }
+
+  /**
+   * Additive store-page header details: contact, address, hours, open-now (store
+   * time zone), fulfilment summary (checkout rules) and the caller's follow state.
+   * One Hasura round trip for location + item existence checks + follow + flags;
+   * best-effort: a failure returns no details, never a 404.
+   */
+  private async storeHeaderDetails(params: {
+    locationId: string;
+    businessId: string;
+    country: string | null;
+    where: Record<string, unknown> | null;
+  }): Promise<Partial<TopInventoryStoreRow>> {
+    let userId: string | null = null;
+    try {
+      const id = this.hasuraUserService?.getUserId?.();
+      userId = id && id !== 'anonymous' ? id : null;
+    } catch {
+      userId = null;
+    }
+    const country = params.country?.trim().toUpperCase() || null;
+    const visible = params.where ?? { id: { _is_null: true } };
+    const cooked = {
+      _or: [
+        { item: { is_cooked_food: { _eq: true } } },
+        {
+          item: {
+            item_sub_category: {
+              item_category: { name: { _eq: FOOD_CATEGORY_NAME } },
+            },
+          },
+        },
+      ],
+    };
+    const pickup = { item: { pay_at_pickup_enabled: { _eq: true } } };
+    const query = `
+      query StoreHeaderDetails(
+        $locationId: uuid!
+        $businessId: uuid!
+        $userId: uuid!
+        $withUser: Boolean!
+        $flagKeys: [String!]!
+        $country: String!
+        $wAny: business_inventory_bool_exp!
+        $wPod: business_inventory_bool_exp!
+        $wCooked: business_inventory_bool_exp!
+        $wPickup: business_inventory_bool_exp!
+        $wCookedPickup: business_inventory_bool_exp!
+      ) {
+        business_locations_by_pk(id: $locationId) {
+          phone
+          email
+          operating_hours
+          pay_at_confirm
+          address {
+            address_line_1
+            city
+            state
+            country
+            latitude
+            longitude
+          }
+        }
+        any_item: business_inventory(where: $wAny, limit: 1) { id }
+        pod_item: business_inventory(where: $wPod, limit: 1) { id }
+        cooked_item: business_inventory(where: $wCooked, limit: 1) { id }
+        pickup_item: business_inventory(where: $wPickup, limit: 1) { id }
+        cooked_pickup_item: business_inventory(where: $wCookedPickup, limit: 1) { id }
+        business_follows(
+          where: { user_id: { _eq: $userId }, business_id: { _eq: $businessId } }
+          limit: 1
+        ) @include(if: $withUser) {
+          id
+        }
+        application_configurations(
+          where: {
+            config_key: { _in: $flagKeys }
+            _or: [{ country_code: { _eq: $country } }, { country_code: { _is_null: true } }]
+          }
+        ) {
+          config_key
+          country_code
+          boolean_value
+        }
+      }
+    `;
+    try {
+      const res = await this.hasuraSystemService.executeQuery(query, {
+        locationId: params.locationId,
+        businessId: params.businessId,
+        userId: userId ?? '00000000-0000-0000-0000-000000000000',
+        withUser: Boolean(userId),
+        flagKeys: [MOMO_PAY_NOW_DELIVERY_FLAG_KEY, PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY],
+        country: country ?? '',
+        wAny: visible,
+        wPod: { _and: [visible, { item: { pay_on_delivery_enabled: { _eq: true } } }] },
+        wCooked: { _and: [visible, cooked] },
+        wPickup: { _and: [visible, pickup] },
+        wCookedPickup: { _and: [visible, pickup, cooked] },
+      });
+      const loc = res?.business_locations_by_pk;
+      if (!loc) return { following: false };
+      const flags = (res.application_configurations ?? []) as Array<{
+        config_key: string;
+        country_code: string | null;
+        boolean_value: boolean | null;
+      }>;
+      const flag = (key: string): boolean => {
+        const rows = flags.filter((f) => f.config_key === key);
+        const scoped = rows.find((f) => !!f.country_code && f.country_code === country);
+        const global = rows.find((f) => !f.country_code);
+        return (scoped ?? global)?.boolean_value === true;
+      };
+      const fallbackZone = marketTimeZone(country) ?? DEFAULT_USER_TIMEZONE;
+      const [rail, timezone] = await Promise.all([
+        this.paymentRoutingService
+          ? this.paymentRoutingService
+              .resolveOrderRail({ sellerCountry: country, payerCountry: null })
+              .then((r) => r.rail)
+              .catch(() => 'mobile_money' as const)
+          : Promise.resolve('mobile_money' as const),
+        this.deliveryConfigService && country
+          ? this.deliveryConfigService.getTimezone(country).catch(() => fallbackZone)
+          : Promise.resolve(fallbackZone),
+      ]);
+      const has = (key: string) => (res?.[key]?.length ?? 0) > 0;
+      const fulfillment = storeFulfillmentSummary({
+        rail,
+        momoPayNowDeliveryEnabled: flag(MOMO_PAY_NOW_DELIVERY_FLAG_KEY),
+        locationPayAfter:
+          rail === 'mobile_money' &&
+          loc.pay_at_confirm === true &&
+          flag(PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY),
+        hasItems: has('any_item'),
+        anyPayOnDeliveryItem: has('pod_item'),
+        anyCookedFoodItem: has('cooked_item'),
+        anyPickupItem: has('pickup_item'),
+        anyCookedFoodPickupItem: has('cooked_pickup_item'),
+      });
+      const opening = storeOpeningStatus(loc.operating_hours, timezone);
+      const num = (v: unknown): number | null =>
+        v === null || v === undefined || v === '' || !Number.isFinite(Number(v))
+          ? null
+          : Number(v);
+      const addr = loc.address;
+      return {
+        address: addr
+          ? {
+              line: addr.address_line_1?.trim() || null,
+              city: addr.city?.trim() || null,
+              state: addr.state?.trim() || null,
+              country: addr.country?.trim() || null,
+              latitude: num(addr.latitude),
+              longitude: num(addr.longitude),
+            }
+          : null,
+        phone: loc.phone?.trim() || null,
+        email: loc.email?.trim() || null,
+        operating_hours: loc.operating_hours ?? null,
+        is_open_now: opening.is_open_now,
+        next_change: opening.next_change,
+        timezone: opening.timezone,
+        fulfillment,
+        following: userId ? has('business_follows') : false,
+      };
+    } catch (error) {
+      this.logger.warn(
+        `Store header details failed for ${params.locationId}: ${(error as Error)?.message}`
+      );
+      return { following: false };
+    }
   }
 
   /**

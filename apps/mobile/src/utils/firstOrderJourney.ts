@@ -153,10 +153,10 @@ const PICKUP_TEMPLATES: StepTemplate[] = [
     titleDefault: 'Ready for customer pickup',
     youDoKey: 'business.firstOrder.steps.readyCollect.youDo',
     youDoDefault:
-      'Keep the order at your store. When the customer arrives, ask for their pickup PIN to confirm the handoff and capture payment.',
+      'Keep the order at your store.',
     rendasuaKey: 'business.firstOrder.steps.readyCollect.rendasua',
     rendasuaDefault:
-      'The customer is notified and can share their pickup PIN from the app.',
+      'The customer is notified.',
     illustrationId: 'pickupReady',
   },
   {
@@ -165,7 +165,7 @@ const PICKUP_TEMPLATES: StepTemplate[] = [
     titleDefault: 'Confirm customer pickup',
     youDoKey: 'business.firstOrder.steps.collectPickup.youDo',
     youDoDefault:
-      'When the customer arrives, enter their pickup PIN. Payment is captured when pickup is confirmed.',
+      'Payment is captured when pickup is confirmed.',
     rendasuaKey: 'business.firstOrder.steps.collectPickup.rendasua',
     rendasuaDefault: 'Payment is captured and the order is marked complete.',
     illustrationId: 'delivered',

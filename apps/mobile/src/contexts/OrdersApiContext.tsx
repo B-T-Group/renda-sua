@@ -40,21 +40,10 @@ export type OrdersApi = {
     tableLabel: string | null,
     tableId?: string | null
   ) => Promise<OrderActionResponse>;
-  confirmClientPickup: (
-    orderId: string,
-    pin: string,
-    options?: { useLatestSharedPin?: boolean; pinMessageId?: string }
-  ) => Promise<{ success: boolean; message?: string }>;
   initiatePayAtPickupPayment: (
     orderId: string,
     body?: { phone_number?: string }
   ) => Promise<{ success: boolean; message?: string }>;
-  getActiveDeliveryPin: (orderId: string) => Promise<{
-    messageId: string;
-    pin: string;
-    pinVersion: number;
-    sharedAt: string;
-  } | null>;
   generateDeliveryOverwriteCode?: (
     orderId: string
   ) => Promise<{ success: boolean; overwriteCode?: string; message?: string }>;
@@ -89,11 +78,8 @@ function buildOwnerOrdersApi(): OrdersApi {
     updateTracking: (id, body) => businessApi.orders.updateTracking(id, body),
     assignTable: (id, table, tableId) => businessApi.orders.assignTable(id, table, tableId),
     complete: (b) => businessApi.orders.complete(b),
-    confirmClientPickup: (id, pin, opts) =>
-      businessApi.orders.confirmClientPickup(id, pin, opts),
     initiatePayAtPickupPayment: (id, body) =>
       businessApi.orders.initiatePayAtPickupPayment(id, body),
-    getActiveDeliveryPin: (id) => businessApi.orders.getActiveDeliveryPin(id),
     generateDeliveryOverwriteCode: (id) =>
       businessApi.orders.generateDeliveryOverwriteCode(id),
     reconcileCashException: (id, body) =>
@@ -120,11 +106,8 @@ function buildDelegateOrdersApi(): OrdersApi {
     markShipped: (id, body) => delegateApi.orders.markShipped(id, body),
     updateTracking: (id, body) => delegateApi.orders.updateTracking(id, body),
     assignTable: (id, table, tableId) => delegateApi.orders.assignTable(id, table, tableId),
-    confirmClientPickup: (id, pin, opts) =>
-      delegateApi.orders.confirmClientPickup(id, pin, opts),
     initiatePayAtPickupPayment: (id, body) =>
       delegateApi.orders.initiatePayAtPickupPayment(id, body),
-    getActiveDeliveryPin: (id) => delegateApi.orders.getActiveDeliveryPin(id),
     getMessages: (id) => delegateApi.orders.getMessages(id),
     sendMessage: (id, message, mentionedUserId) =>
       delegateApi.orders.sendMessage(id, message, mentionedUserId),

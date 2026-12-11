@@ -176,6 +176,59 @@
     "landing": "Collection"
   },
   "stores": {
+    "header": {
+      "openNow": "Open now",
+      "closesAt": "Closes {{time}}",
+      "closedNow": "Closed",
+      "opensAt": "Opens {{time}}",
+      "opensDayAt": "Opens {{day}} {{time}}",
+      "favorite": "Favorite",
+      "saved": "Saved",
+      "share": "Share",
+      "info": "Info",
+      "favoriteA11y": "Add this store to your favorites",
+      "savedA11y": "Remove this store from your favorites",
+      "addedToast": "Added to your favorites",
+      "removedToast": "Removed from your favorites",
+      "viewFavorites": "View"
+    },
+    "fulfillment": {
+      "delivery": "Delivery",
+      "pickup": "Pickup",
+      "eatIn": "Eat in"
+    },
+    "infoSheet": {
+      "title": "Store info",
+      "address": "Address",
+      "directions": "Directions",
+      "contact": "Contact",
+      "call": "Call",
+      "whatsapp": "WhatsApp",
+      "hours": "Opening hours",
+      "today": "Today",
+      "closed": "Closed",
+      "waysTitle": "Ways to get your order",
+      "waysDelivery": "Delivery to your address",
+      "waysPickup": "Pick it up at the store",
+      "waysEatIn": "Eat in: choose a table at checkout"
+    },
+    "days": {
+      "monday": "Monday",
+      "tuesday": "Tuesday",
+      "wednesday": "Wednesday",
+      "thursday": "Thursday",
+      "friday": "Friday",
+      "saturday": "Saturday",
+      "sunday": "Sunday"
+    },
+    "categoryNames": {
+      "cookedFood": "Cooked food",
+      "foodBeverages": "Food & drinks",
+      "retail": "Retail & shopping",
+      "healthBeauty": "Health & beauty",
+      "services": "Services",
+      "industrial": "Industrial & business"
+    },
     "rowTitle": "Browse by store locations",
     "seeAll": "See all",
     "listTitle": "Store locations",
@@ -1280,7 +1333,7 @@
       "ofdClient": "Your order is arriving. Stay available for the agent.",
       "ofdAgent": "Enter the client PIN to complete delivery.",
       "ofdAgentMark": "Mark as delivered, then wait for the client to confirm.",
-      "ofdBusiness": "Generate an overwrite code if the client cannot share their PIN.",
+      "ofdBusiness": "Generate an overwrite code if the client can’t share their code.",
       "ofdBusinessConfirm": "The courier marks delivered; the client confirms receipt.",
       "awaitingClientConfirm": "Confirm receipt or report a problem.",
       "awaitingAgentConfirm": "Waiting for the client to confirm receipt.",
@@ -1403,7 +1456,6 @@
     "confirmCancel": "Confirm cancel",
     "confirmOrder": "Confirm order",
     "completeDelivery": "Complete delivery",
-    "confirmClientPickup": "Confirm pickup",
     "readyForPickup": "Ready",
     "askIfReady": "Ask if my order is ready",
     "askIfReadySuccess": "We asked the store if your order is ready",
@@ -3862,10 +3914,6 @@
       "scheduledEarly": "Confirm this order to keep it on track.",
       "actionFailed": "Action failed",
       "reconcileFailed": "Reconciliation failed",
-      "confirmPickupFailed": "Failed to confirm pickup",
-      "confirmPickupPinTitle": "Confirm pickup with PIN",
-      "confirmPickupPinBody": "Ask the customer for their 4-digit pickup PIN, then enter it to confirm and capture payment.",
-      "pinDigitA11y": "PIN digit {{n}}",
       "confirmPickupSlot": "Pickup time slot",
       "confirmShipWindow": "When will you ship?",
       "confirmNoShipWindow": "Please select when you will ship",
@@ -3913,8 +3961,8 @@
       "confirmAsapDelivery": "Customer wants delivery as soon as possible. Confirm to start preparing now.",
       "readyConfirmTitle": "Mark ready for pickup?",
       "readyConfirmBody": "Rendasua will start looking for a delivery agent to pick up this order from your location.",
-      "readyConfirmBodyStore": "The customer will be notified their order is ready to collect at your store. When they arrive, ask for their pickup PIN to confirm the handoff and capture payment.",
-      "readyConfirmBodyStorePayAfter": "The customer will be notified their order is ready to collect at your store. When they arrive, ask them to tap Complete order in the app. There is no pickup PIN.",
+      "readyConfirmBodyStore": "The customer will be notified their order is ready to collect at your store.",
+      "readyConfirmBodyStorePayAfter": "The customer will be notified their order is ready to collect at your store. When they arrive, ask them to tap Complete order in the app.",
       "confirmConsequenceDelivery": "The customer will be notified. Prepare the order, then mark it ready — Rendasua finds a courier only after that.",
       "confirmConsequencePickup": "The customer will be notified. Prepare the order, then mark it ready when they can collect it.",
       "confirmConsequenceShipping": "The customer will be notified. Prepare the order, then mark it shipped with tracking.",
@@ -3990,12 +4038,12 @@
         },
         "readyCollect": {
           "title": "Ready for customer pickup",
-          "youDo": "Keep the order at your store. When the customer arrives, ask for their pickup PIN to confirm the handoff and capture payment.",
-          "rendasua": "The customer is notified and can share their pickup PIN from the app."
+          "youDo": "Keep the order at your store.",
+          "rendasua": "The customer is notified."
         },
         "collectPickup": {
           "title": "Confirm customer pickup",
-          "youDo": "When the customer arrives, enter their pickup PIN. Payment is captured when pickup is confirmed.",
+          "youDo": "Payment is captured when pickup is confirmed.",
           "rendasua": "Payment is captured and the order is marked complete."
         },
         "markShipped": {
