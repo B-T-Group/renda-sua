@@ -71,7 +71,7 @@ export default function BusinessReviewQueueScreen() {
   const lookRight = data?.looks_right_result_ids ?? [];
   const pagerIds = reviewablePagerIds(items);
 
-  const useAllThatLookRight = async () => {
+  const acceptLookRight = async () => {
     setBusy('bulk');
     try {
       const res = await businessApi.aiImageCleanup.acceptMany(lookRight);
@@ -186,7 +186,7 @@ export default function BusinessReviewQueueScreen() {
               icon="check"
               loading={busy === 'bulk'}
               disabled={!!busy}
-              onPress={() => void useAllThatLookRight()}
+              onPress={() => void acceptLookRight()}
               style={styles.heroBtn}
               contentStyle={{ height: 46 }}
             >
