@@ -109,7 +109,7 @@ const ROW_BY_KIND: Record<
     icon: 'proposal',
     subtitleKey: 'business.todo.rows.proposal',
     subtitle: 'Review the improvements AI proposed.',
-    path: () => '/business/items',
+    path: () => '/business/review',
   },
   rental_proposal_pending: {
     icon: 'proposal',
@@ -128,7 +128,7 @@ const ROW_BY_KIND: Record<
     icon: 'photos',
     subtitleKey: 'business.todo.rows.photos',
     subtitle: 'Review and keep the cleaned-up photos.',
-    path: () => '/business/items',
+    path: () => '/business/review',
   },
 };
 
