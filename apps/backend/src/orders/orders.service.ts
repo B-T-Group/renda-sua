@@ -161,6 +161,7 @@ import type { OrderTaxSplit } from '../stripe-tax/stripe-tax-calculation.service
 import { itemTaxCodeFor } from '../stripe-tax/stripe-tax-checkout-builder.service';
 import {
   buildNetPricing,
+  clientUnitPrice,
   businessNetTotal,
   clientChargedTotal,
   PRICING_VERSION_NET,
@@ -16243,18 +16244,30 @@ export class OrdersService {
       lines: lineContexts.map((ctx, idx) => ({
         merchantUnitPrice: this.computeUnitPriceFromVariantOrInventory(
           ctx.inventory,
-          ctx.variant,
-          dealsMap[ctx.inventory.id]
+          ctx.variant
         ),
         quantity: orderData.items[idx].quantity,
-        // A deal changes the price, so the legacy buyer price no longer applies.
-        anchor: dealsMap[ctx.inventory.id]
-          ? null
-          : resolveLegacyClientAnchor({
-              inventory: ctx.inventory,
-              variant: ctx.variant,
-              overrides: ctx.inventory.variant_price_overrides ?? [],
-            }),
+        anchor: resolveLegacyClientAnchor({
+          inventory: ctx.inventory,
+          variant: ctx.variant,
+          overrides: ctx.inventory.variant_price_overrides ?? [],
+        }),
+        // Deals apply to the buyer price exactly as before; net is derived from it.
+        buyerUnitPrice: dealsMap[ctx.inventory.id]
+          ? this.computeUnitPriceFromBase(
+              clientUnitPrice(
+                this.computeUnitPriceFromVariantOrInventory(ctx.inventory, ctx.variant),
+                checkoutCommission.promoApplied ? 0 : checkoutCommission.commissionRateBps,
+                currency,
+                resolveLegacyClientAnchor({
+                  inventory: ctx.inventory,
+                  variant: ctx.variant,
+                  overrides: ctx.inventory.variant_price_overrides ?? [],
+                })
+              ),
+              dealsMap[ctx.inventory.id]
+            )
+          : null,
       })),
       commissionRateBps: checkoutCommission.commissionRateBps,
       promoApplied: checkoutCommission.promoApplied,

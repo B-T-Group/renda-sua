@@ -129,6 +129,12 @@ export interface NetPricingLineInput {
   quantity: number;
   /** Legacy buyer price of the price row this line uses (no deal applied). */
   anchor?: LegacyClientAnchor | null;
+  /**
+   * Deal lines (decision 2026-12-12): the deal is applied to the BUYER price exactly as
+   * before net pricing (percentage or fixed, unrounded), and merchant net + commission are
+   * derived from that discounted buyer price, so the buyer's discount and total never drift.
+   */
+  buyerUnitPrice?: number | null;
 }
 
 export interface NetPricingLine {
@@ -161,10 +167,32 @@ export function buildNetPricing(params: {
   currency: string | null | undefined;
 }): NetPricing {
   const bps = params.promoApplied ? 0 : Math.max(0, params.commissionRateBps || 0);
+  const factor = toMinor(1, params.currency);
   let merchantMinor = 0;
   let commissionMinor = 0;
+  let roundedLinesMinor = 0;
+  let exactLinesMinor = 0;
   const lines = params.lines.map((line) => {
     const qty = Math.max(0, Math.floor(Number(line.quantity) || 0));
+    if (line.buyerUnitPrice != null && Number.isFinite(Number(line.buyerUnitPrice))) {
+      const buyerUnit = Math.max(0, Number(line.buyerUnitPrice));
+      const exact = buyerUnit * factor * qty;
+      const lineMinor = Math.round(exact);
+      const merchantLine = merchantMinorFromBuyerMinor(lineMinor, bps);
+      const commissionLine = lineMinor - merchantLine;
+      merchantMinor += merchantLine;
+      commissionMinor += commissionLine;
+      roundedLinesMinor += lineMinor;
+      exactLinesMinor += exact;
+      return {
+        merchantUnitPrice: fromMinor(qty > 0 ? Math.round(merchantLine / qty) : 0, params.currency),
+        clientUnitPrice: buyerUnit,
+        quantity: qty,
+        merchantLineTotal: fromMinor(merchantLine, params.currency),
+        clientLineTotal: buyerUnit * qty,
+        commissionAmount: fromMinor(commissionLine, params.currency),
+      };
+    }
     const unitMinor = Math.max(0, toMinor(line.merchantUnitPrice, params.currency));
     const unitCommission = anchoredUnitCommissionMinor(
       line.merchantUnitPrice,
@@ -174,6 +202,8 @@ export function buildNetPricing(params: {
     );
     merchantMinor += unitMinor * qty;
     commissionMinor += unitCommission * qty;
+    roundedLinesMinor += (unitMinor + unitCommission) * qty;
+    exactLinesMinor += (unitMinor + unitCommission) * qty;
     return {
       merchantUnitPrice: fromMinor(unitMinor, params.currency),
       clientUnitPrice: fromMinor(unitMinor + unitCommission, params.currency),
@@ -183,6 +213,9 @@ export function buildNetPricing(params: {
       commissionAmount: fromMinor(unitCommission * qty, params.currency),
     };
   });
+  // Today the buyer subtotal is the unrounded sum of deal lines, rounded once at payment.
+  // Any cent that per-line rounding moves is Rendasua's (commission), never the buyer's.
+  commissionMinor += Math.round(exactLinesMinor) - roundedLinesMinor;
   return {
     commissionRateBps: params.promoApplied ? 0 : bps,
     promoApplied: params.promoApplied,
@@ -191,6 +224,18 @@ export function buildNetPricing(params: {
     commissionAmount: fromMinor(commissionMinor, params.currency),
     clientItemsSubtotal: fromMinor(merchantMinor + commissionMinor, params.currency),
   };
+}
+
+/**
+ * Merchant share (minor units) of a buyer amount: the inverse of the commission formula.
+ * gross_up: buyer x (1 - r) (same as the price migration); flat: buyer / (1 + r).
+ */
+export function merchantMinorFromBuyerMinor(buyerMinor: number, bps: number): number {
+  const b = Math.min(Math.max(bps || 0, 0), 9999);
+  if (b === 0) return buyerMinor;
+  return COMMISSION_FORMULA === 'gross_up'
+    ? Math.round((buyerMinor * (10000 - b)) / 10000)
+    : Math.round((buyerMinor * 10000) / (10000 + b));
 }
 
 /** business_net_total = merchant items + item tax (the business owes the item tax). */

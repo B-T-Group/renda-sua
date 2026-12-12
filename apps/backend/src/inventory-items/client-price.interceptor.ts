@@ -62,7 +62,18 @@ export function attachClientPrices(
         );
       }
       if (hasPrice(row.discounted_price)) {
-        row.client_discounted_price = clientUnitPrice(row.discounted_price, bps, currency);
+        // Deals apply to the buyer price exactly as at checkout (orders.service).
+        const base = row.client_original_price ?? row.client_price;
+        const value = Number(row.deal_discount_value);
+        if (row.deal_discount_type === 'percentage' && Number.isFinite(value)) {
+          row.client_discounted_price = Math.max(0, base - (base * value) / 100);
+        } else if (row.deal_discount_type === 'fixed' && Number.isFinite(value)) {
+          row.client_discounted_price = Math.max(0, base - value);
+        } else if (Number(row.discounted_price) === Number(row.original_price ?? row.selling_price)) {
+          row.client_discounted_price = base;
+        } else {
+          row.client_discounted_price = clientUnitPrice(row.discounted_price, bps, currency);
+        }
       }
       for (const override of Array.isArray(row.variant_price_overrides)
         ? row.variant_price_overrides
