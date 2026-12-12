@@ -66,6 +66,7 @@ import {
   BusinessOrdersBlock,
   BusinessTodayBlock,
 } from '../business/home/BusinessHomeBlocks';
+import { StripePayoutBanner } from '../business/StripePayoutBanner';
 import SEOHead from '../seo/SEOHead';
 import { BrandHero, onDarkContainedSx, onDarkOutlinedSx } from '../common/BrandHero';
 
@@ -597,6 +598,10 @@ const BusinessDashboard: React.FC = () => {
         <Alert severity="error" sx={{ mb: 2 }}>
           {aggregatesError}
         </Alert>
+      ) : null}
+
+      {!firstLoad && businessId ? (
+        <StripePayoutBanner status={verificationStatus} />
       ) : null}
 
       {!firstLoad ? (

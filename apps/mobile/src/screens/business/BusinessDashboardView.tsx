@@ -26,6 +26,7 @@ import { SkeletonBone } from '../../components/common/SkeletonBone';
 import { DashboardRentalRequests } from '../../components/business/DashboardRentalRequests';
 import { ActiveOrderCtaHost } from '../../components/business/ActiveOrderCtaHost';
 import { BusinessGoLiveCard } from '../../components/business/home/BusinessGoLiveCard';
+import { BusinessStripePayoutBanner } from '../../components/payments/BusinessStripePayoutBanner';
 import { MobilePaymentPhoneChooserSheet } from '../../components/dialogs/MobilePaymentPhoneChooserSheet';
 import { MobilePaymentPhoneVerifyModal } from '../../components/dialogs/MobilePaymentPhoneVerifyModal';
 import { BusinessFocusChoice } from '../../components/business/home/BusinessFocusChoice';
@@ -675,6 +676,13 @@ export function BusinessDashboardView(props: Props) {
               {t('common.retry', 'Retry')}
             </Button>
           </View>
+        ) : null}
+
+        {!firstLoad ? (
+          <BusinessStripePayoutBanner
+            status={verificationStatus}
+            onRefreshStatus={props.onRefreshVerification}
+          />
         ) : null}
 
         {!firstLoad ? (

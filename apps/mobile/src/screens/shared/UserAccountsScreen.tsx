@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -29,9 +29,11 @@ import {
   PersonalWalletSectionHeader,
 } from '../../components/wallet/WalletSectionHeader';
 import { WalletStripeFooter } from '../../components/wallet/WalletStripeFooter';
+import { StripePayoutBanner } from '../../components/payments/StripePayoutBanner';
 import { WalletEmptyIllustration } from '../../components/illustrations/WalletEmptyIllustration';
 import type { AccountInfoRow } from '../../types/accountWallet';
 import { isLegacyWallet } from '../../utils/walletAccounts';
+import { getStripePayoutBlock, isConnectPayoutReady } from '../../utils/stripePayoutBlock';
 import { resolveWithdrawDefaultPhone } from '../../utils/resolveWithdrawDefaultPhone';
 
 function accountLabel(account: AccountInfoRow, personalLabel: string): string {
@@ -64,8 +66,10 @@ function UserAccountsScreenBase({
     stripeWithdrawFromAccount,
     topUpAccount,
     isStripeRail,
+    connectStatus,
     stripeConnected,
     stripeReady,
+    stripeActionLoading,
     openStripeDashboard,
     startStripeOnboarding,
   } = useAgentXafWallet(!!auth.isAuthenticated, meCurrency);
@@ -96,6 +100,18 @@ function UserAccountsScreenBase({
     useCallback(() => {
       void refetchMe({ silent: true });
     }, [refetchMe])
+  );
+
+  // Earnings waiting in a location wallet while Stripe still needs details. Uses the
+  // wallets and Connect status this screen already loaded (no extra requests).
+  const payoutBlock = useMemo(
+    () =>
+      getStripePayoutBlock({
+        paymentRail: connectStatus?.paymentRail,
+        payoutReady: connectStatus ? isConnectPayoutReady(connectStatus) : null,
+        accounts: allAccounts,
+      }),
+    [connectStatus, allAccounts]
   );
 
   const handleStripeAccess = useCallback(() => {
@@ -202,6 +218,11 @@ function UserAccountsScreenBase({
           />
         }
       >
+        <StripePayoutBanner
+          block={payoutBlock}
+          onAction={() => void startStripeOnboarding()}
+          loading={stripeActionLoading}
+        />
         <Button
           mode="outlined"
           icon="ticket-percent-outline"

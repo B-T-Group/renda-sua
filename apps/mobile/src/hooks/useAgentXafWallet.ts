@@ -219,6 +219,7 @@ export function useAgentXafWallet(
     stripeWithdrawFromAccount,
     topUpAccount,
     isStripeRail: !!isStripeRail,
+    connectStatus,
     stripeConnected,
     stripeReady,
     stripeSettled,

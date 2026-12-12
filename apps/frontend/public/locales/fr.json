@@ -9855,6 +9855,11 @@
       "payoutsPending": "Versements en attente",
       "setup": "Configurer les versements",
       "continueSetup": "Continuer la configuration",
+      "payoutBanner": {
+        "title": "Terminez votre vérification Stripe pour recevoir {{amount}}",
+        "helper": "Stripe a besoin de quelques informations supplémentaires avant que nous puissions vous envoyer vos gains.",
+        "action": "Terminer la vérification"
+      },
       "dashboard": "Ouvrir le tableau de bord Stripe",
       "return": {
         "appTitle": "Retour vers l’application",
