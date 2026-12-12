@@ -169,35 +169,6 @@ export function BusinessHomeStatusRow(props: Pick<DashboardProps, 'aggregates' |
   );
 }
 
-/** Persistent, in the same quiet style as Preview store. */
-export function BusinessHomeShareStore({ onShare }: { onShare: () => void }) {
-  const { t } = useTranslation();
-  const { colors, spacing } = useTheme();
-  return (
-    <Pressable
-      testID="home-share-store"
-      onPress={onShare}
-      accessibilityRole="button"
-      accessibilityLabel={t('business.home.shareStore', 'Share store')}
-      hitSlop={8}
-      style={({ pressed }) => [
-        styles.link,
-        { marginBottom: spacing.md, opacity: pressed ? 0.7 : 1 },
-      ]}
-    >
-      <MaterialCommunityIcons
-        name="share-variant-outline"
-        size={18}
-        color={colors.primary.main}
-        style={{ marginRight: 6 }}
-      />
-      <Text variant="bodyMedium" style={{ color: colors.primary.main, fontWeight: '600' }}>
-        {t('business.home.shareStore', 'Share store')}
-      </Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   statusWrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginBottom: 12 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28, flexShrink: 1 },
@@ -209,5 +180,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  link: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: 40 },
 });
