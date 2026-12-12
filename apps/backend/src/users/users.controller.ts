@@ -797,6 +797,16 @@ export class UsersController {
           HttpStatus.BAD_REQUEST
         );
       }
+      if (
+        phoneChanged &&
+        incomingPhone &&
+        (await this.isPhoneTakenByAnotherUser(incomingPhone, currentUser.id))
+      ) {
+        throw new HttpException(
+          { success: false, error: 'Phone number is already in use' },
+          HttpStatus.CONFLICT
+        );
+      }
 
       const existingTz = currentUser.timezone ?? DEFAULT_USER_TIMEZONE;
       let timezoneToSave = existingTz;

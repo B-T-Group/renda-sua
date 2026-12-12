@@ -355,6 +355,7 @@ describe('UsersController', () => {
         phone_number: '+237692345678',
         phone_number_verified: false,
       };
+      hasuraSystemService.executeQuery.mockResolvedValue({ users: [] });
       hasuraSystemService.executeMutation.mockResolvedValue({
         update_users_by_pk: updatedUser,
       });
@@ -379,6 +380,27 @@ describe('UsersController', () => {
         })
       );
       expect(variables).not.toHaveProperty('phone_number_verified');
+    });
+
+    it('rejects a profile phone change to a number another account uses', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        users: [{ id: 'other-user' }],
+      });
+
+      await expect(
+        controller.updateCurrentUser(ctx, {
+          firstName: 'Current',
+          lastName: 'User',
+          phoneNumber: '+237699999999',
+        })
+      ).rejects.toThrow(
+        new HttpException(
+          { success: false, error: 'Phone number is already in use' },
+          HttpStatus.CONFLICT
+        )
+      );
+      expect(hasuraSystemService.executeMutation).not.toHaveBeenCalled();
+      expect(hasuraUserService.executeMutation).not.toHaveBeenCalled();
     });
 
     it('saves a name without writing the phone or its verified flag', async () => {
