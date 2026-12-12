@@ -516,6 +516,7 @@ Legend: **W** = web (`apps/frontend`), **M** = mobile (`apps/mobile`), **B** = b
 | Referrals | Refer businesses/agents; weekly referral payout cron; referral review (admin); late self-serve referral code on Profile within 30 days (`referral_applied_at`) | `/profile` (`LateReferralCodeCard`) | `ProfileScreen`, `BusinessReferredBusinesses` | `business-referral-payouts/*`, `referrals/late-referral.*` |
 | Integrations | Commerce integrations (Facebook catalog feed, sync runs/webhooks) | `/business/integrations` | – | `commerce-integrations/*`, lambda `commerce-sync` |
 | Launch promo | First N businesses per country get 0 % item commission for M settled orders | – | – | `launch-promo/launch-promo.service.ts` (CM/GA seeds: 150 businesses, 15 orders, 30-day identification window) |
+- **Store QR code (mobile).** Business Home's share card is now a store QR card. It draws the QR for the store link (per location; a location chip only when there is more than one active location) with a vendored MIT QR encoder and `react-native-svg`, so no new dependency or native module (OTA-safe). Actions: copy link, WhatsApp, system share sheet, and **Print poster**, which opens the web poster page `/store-poster/<locationId>` in the in-app browser. One `locations.list` call when the card mounts. No new flag, no backend change.
 
 ### 2.3 Agent (delivery agent)
 
