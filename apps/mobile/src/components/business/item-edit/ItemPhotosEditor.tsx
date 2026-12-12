@@ -6,6 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { ActivityIndicator, Button, Text } from 'react-native-paper';
 import { ImageActiveVersionPicker } from '@/components/business/images/ImageActiveVersionPicker';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useBackgroundRemovalEnabled } from '@/hooks/useBackgroundRemovalEnabled';
 import { useImageEnhancements } from '@/hooks/useImageEnhancements';
 import { businessApi } from '@/services/businessApi';
 import { uploadBusinessImages } from '@/services/businessImageUpload';
@@ -56,6 +57,7 @@ export function ItemPhotosEditor({
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
   const enhancements = useImageEnhancements();
+  const backgroundRemovalEnabled = useBackgroundRemovalEnabled();
   const images = useMemo(() => orderedItemImages(item.item_images).filter((img) => img.id), [item.item_images]);
   const currentCoverId = images.find((img) => isPrimaryItemImageType(img.image_type))?.id ?? null;
   const [selectedId, setSelectedId] = useState<string | null>(images[0]?.id ?? null);
@@ -112,6 +114,7 @@ export function ItemPhotosEditor({
   const cleanup = useCallback(
     async (img: BusinessItemImage, kind: ImageCleanupKind) => {
       if (!img.id) return;
+      if (kind === 'rembg' && !backgroundRemovalEnabled) return;
       if (kind === 'ai' && aiTokens <= 0) {
         onMessage(t('business.images.cleanupKinds.needTokens', 'Buy AI tokens to enhance with AI'));
         return;
@@ -133,7 +136,7 @@ export function ItemPhotosEditor({
         setCleaning(null);
       }
     },
-    [aiTokens, enhancements, onMessage, t]
+    [aiTokens, backgroundRemovalEnabled, enhancements, onMessage, t]
   );
 
   const setVersion = async (img: BusinessItemImage, version: ImageActiveVersion) => {
@@ -276,15 +279,17 @@ export function ItemPhotosEditor({
                   : t('business.itemEdit.photos.makeCover', 'Make cover')}
               </Button>
               <View style={{ gap: spacing.sm }}>
-                <Button
-                  mode="outlined"
-                  icon="image-off-outline"
-                  disabled={busySelected || hasRembg || openKinds.includes('rembg')}
-                  onPress={() => void cleanup(selected, 'rembg')}
-                  testID="item-photo-rembg"
-                >
-                  {t('business.itemEdit.photos.removeBg', 'Remove background · Free')}
-                </Button>
+                {backgroundRemovalEnabled ? (
+                  <Button
+                    mode="outlined"
+                    icon="image-off-outline"
+                    disabled={busySelected || hasRembg || openKinds.includes('rembg')}
+                    onPress={() => void cleanup(selected, 'rembg')}
+                    testID="item-photo-rembg"
+                  >
+                    {t('business.itemEdit.photos.removeBg', 'Remove background · Free')}
+                  </Button>
+                ) : null}
                 <Button
                   mode="outlined"
                   icon="auto-fix"

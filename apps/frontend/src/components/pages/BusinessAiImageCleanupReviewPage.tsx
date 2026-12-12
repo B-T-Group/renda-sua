@@ -17,10 +17,13 @@ import {
   useAiImageCleanup,
   type AiImageCleanupResult,
 } from '../../hooks/useAiImageCleanup';
+import { useClientFlags } from '../../hooks/useClientFlags';
 import SEOHead from '../seo/SEOHead';
 
 const BusinessAiImageCleanupReviewPage: React.FC = () => {
   const { t } = useTranslation();
+  const { flags } = useClientFlags();
+  const backgroundRemovalEnabled = flags.ai_background_removal_enabled === true;
   const { enqueueSnackbar } = useSnackbar();
   const navigate = useNavigate();
   const { jobId } = useParams<{ jobId: string }>();
@@ -378,19 +381,21 @@ const BusinessAiImageCleanupReviewPage: React.FC = () => {
               ) : null}
               {result.status === 'failed' || result.status === 'rejected' ? (
                 <>
-                  <Button
-                    variant="outlined"
-                    size="small"
-                    disabled={!!busyId || cancelling}
-                    startIcon={
-                      busyId === result.id ? (
-                        <CircularProgress size={14} color="inherit" />
-                      ) : undefined
-                    }
-                    onClick={() => void runAction(result.id, 'retry')}
-                  >
-                    {t('business.images.asyncCleanup.retry', 'Retry')}
-                  </Button>
+                  {result.kind !== 'rembg' || backgroundRemovalEnabled ? (
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      disabled={!!busyId || cancelling}
+                      startIcon={
+                        busyId === result.id ? (
+                          <CircularProgress size={14} color="inherit" />
+                        ) : undefined
+                      }
+                      onClick={() => void runAction(result.id, 'retry')}
+                    >
+                      {t('business.images.asyncCleanup.retry', 'Retry')}
+                    </Button>
+                  ) : null}
                   {result.status === 'failed' ? (
                     <Button
                       color="error"

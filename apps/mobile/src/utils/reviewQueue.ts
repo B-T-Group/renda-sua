@@ -74,6 +74,17 @@ export function proposalChangeCount(input: {
   );
 }
 
+/**
+ * The failed photo a "Try again" tap can act on. A failed background-removal
+ * photo can't be retried while that option is off; an AI one always can.
+ */
+export function pickRetryableFailure<T extends { kind?: 'ai' | 'rembg' | null }>(
+  failed: readonly T[],
+  backgroundRemovalEnabled: boolean
+): T | undefined {
+  return failed.find((photo) => backgroundRemovalEnabled || photo.kind !== 'rembg');
+}
+
 /** Retry cost line: say the token before the tap. */
 export function retryCostKey(cost: number): 'free' | 'oneToken' | 'tokens' {
   if (cost <= 0) return 'free';

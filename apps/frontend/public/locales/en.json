@@ -3152,6 +3152,7 @@
       "sectionNeedsYou": "Needs you",
       "sectionInProgress": "In progress",
       "retryFree": "Trying again is free.",
+      "retryUnavailable": "Background removal isn’t available right now.",
       "retry": "Try again",
       "retryStarted": "Trying again. We’ll tell you when it’s ready.",
       "chipToCheck": "{{count}} to check",

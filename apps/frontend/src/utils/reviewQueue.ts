@@ -62,6 +62,17 @@ export const REVIEW_TITLE_MAX_LENGTH = 80;
 export const REVIEW_TITLE_COUNTER_FROM = 60;
 export const REVIEW_TITLE_WARN_AT = 70;
 
+/**
+ * The failed photo a "Try again" click can act on. A failed background-removal
+ * photo can't be retried while that option is off; an AI one always can.
+ */
+export function pickRetryableFailure<T extends { kind?: 'ai' | 'rembg' | null }>(
+  failed: readonly T[],
+  backgroundRemovalEnabled: boolean
+): T | undefined {
+  return failed.find((photo) => backgroundRemovalEnabled || photo.kind !== 'rembg');
+}
+
 /** Items the photo review walks through: everything with something to decide. */
 export function reviewablePagerIds(items: ReviewQueueEntry[]): string[] {
   return items

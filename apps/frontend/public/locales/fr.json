@@ -2825,6 +2825,7 @@
       "sectionNeedsYou": "À traiter",
       "sectionInProgress": "En cours",
       "retryFree": "Réessayer est gratuit.",
+      "retryUnavailable": "Le retrait de l’arrière-plan n’est pas disponible pour le moment.",
       "retry": "Réessayer",
       "retryStarted": "Nouvel essai en cours. Nous vous préviendrons quand ce sera prêt.",
       "chipToCheck": "{{count}} à vérifier",
