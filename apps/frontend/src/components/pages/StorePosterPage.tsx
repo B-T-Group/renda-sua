@@ -60,6 +60,8 @@ const StorePosterPage: React.FC = () => {
           #store-poster { position: fixed; left: 0; top: 0; width: 210mm; height: 297mm; box-shadow: none !important; margin: 0 !important; }
           .store-poster-toolbar { display: none !important; }
           html, body { background: #fff !important; }
+          #store-poster { height: 297mm !important; min-height: 0 !important; }
+          #store-poster .store-poster-footer { position: absolute !important; margin-top: 0 !important; }
         }
       `}</style>
       <Stack
@@ -82,7 +84,11 @@ const StorePosterPage: React.FC = () => {
         data-testid="store-poster"
         sx={{
           width: '210mm',
-          height: '297mm',
+          // A4 on desktop and in print. On narrow screens the fixed mm/pt sizes
+          // no longer fit, so let the poster grow instead of hiding the steps
+          // under the footer.
+          height: { xs: 'auto', sm: '297mm' },
+          minHeight: '297mm',
           maxWidth: '100%',
           mx: 'auto',
           bgcolor: '#fff',
@@ -126,7 +132,12 @@ const StorePosterPage: React.FC = () => {
         <Typography sx={{ mt: '7mm', fontSize: '14pt', color: '#334155', fontWeight: 500, px: '14mm' }}>
           {t('storePoster.how', 'Open your phone’s camera and point it at the code.')}
         </Typography>
-        <Stack direction="row" spacing={3} sx={{ mt: '6mm', px: '16mm', width: '100%' }}>
+        <Stack
+          direction="row"
+          spacing={3}
+          data-testid="store-poster-steps"
+          sx={{ mt: '6mm', mb: { xs: 3, sm: '6mm' }, px: '16mm', width: '100%' }}
+        >
           {steps.map((s, i) => (
             <Box key={s} sx={{ flex: 1 }}>
               <Box
@@ -141,14 +152,29 @@ const StorePosterPage: React.FC = () => {
             </Box>
           ))}
         </Stack>
-        <Box sx={{ position: 'absolute', left: 0, right: 0, bottom: 0, bgcolor: PRIMARY, color: '#fff', py: '7mm', px: '10mm' }}>
+        <Box
+          className="store-poster-footer"
+          data-testid="store-poster-footer"
+          sx={{
+            position: { xs: 'static', sm: 'absolute' },
+            mt: { xs: 'auto', sm: 0 },
+            alignSelf: 'stretch',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            bgcolor: PRIMARY,
+            color: '#fff',
+            py: '7mm',
+            px: '10mm',
+          }}
+        >
           <Typography variant="h6" component="p" sx={{ fontWeight: 700, color: '#fff' }}>
             {t('storePoster.getApp', 'Get the Rendasua app')}
           </Typography>
-          <Typography sx={{ fontSize: '11pt', mt: '1.5mm', opacity: 0.9 }}>
+          <Typography sx={{ fontSize: '11pt', mt: '1.5mm', color: '#fff' }}>
             {t('storePoster.noApp', 'No app yet? The code takes you to our store page.')}
           </Typography>
-          <Typography sx={{ fontSize: '10pt', mt: '1mm', opacity: 0.75, wordBreak: 'break-all' }}>
+          <Typography sx={{ fontSize: '10pt', mt: '1mm', color: 'rgba(255,255,255,0.85)', wordBreak: 'break-all' }}>
             {link.replace(/^https?:\/\//, '')}
           </Typography>
         </Box>
