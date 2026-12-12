@@ -1,4 +1,4 @@
-import { Close, LocalOfferOutlined, ScheduleOutlined, ShareOutlined } from '@mui/icons-material';
+import { Close, LocalOfferOutlined, ScheduleOutlined } from '@mui/icons-material';
 import { Box, Button, ButtonBase, Card, Chip, IconButton, Stack, Typography } from '@mui/material';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -216,20 +216,5 @@ export const BusinessHomeStatusRow: React.FC<{
       <BusinessHomePromoChip status={status} />
       <BusinessHomePendingStatus aggregates={aggregates} mainInterest={mainInterest} />
     </Box>
-  );
-};
-
-/** Persistent, in the same quiet style as Preview store. */
-export const BusinessHomeShareStore: React.FC<{ onShare: () => void }> = ({ onShare }) => {
-  const { t } = useTranslation();
-  return (
-    <Button
-      data-testid="home-share-store"
-      startIcon={<ShareOutlined />}
-      onClick={onShare}
-      sx={{ fontWeight: 700, mb: 1 }}
-    >
-      {t('business.home.shareStore', 'Share store')}
-    </Button>
   );
 };

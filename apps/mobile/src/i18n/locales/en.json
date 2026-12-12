@@ -2126,6 +2126,19 @@
     }
   },
   "business": {
+    "storeQr": {
+      "title": "Your store QR code",
+      "subtitle": "Customers scan it to open your store in Rendasua.",
+      "chooseLocation": "Choose a location",
+      "qrAlt": "QR code for {{name}}",
+      "opens": "Opens in the Rendasua app, or on the web if the app isn’t installed.",
+      "copyLink": "Copy link",
+      "copied": "Link copied",
+      "whatsapp": "Share on WhatsApp",
+      "share": "Share",
+      "poster": "Print poster",
+      "tip": "Put it on your counter, your door or your WhatsApp Status."
+    },
     "reviewQueue": {
       "title": "Ready to review",
       "pagerTitle": "Review",

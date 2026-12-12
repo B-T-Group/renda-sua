@@ -369,6 +369,8 @@ function App() {
             />
             <Route path="/stores" element={<LazyPages.StoresIndexPage />} />
             <Route path="/store/:businessId" element={<LazyPages.StorePage />} />
+            {/* Printable store QR poster; outside /store/* so app links never catch it. */}
+            <Route path="/store-poster/:locationId" element={<LazyPages.StorePosterPage />} />
             <Route path="/categories" element={<LazyPages.CategoriesBrowsePage />} />
             <Route path="/collections" element={<LazyPages.CollectionsIndexPage />} />
             <Route path="/collections/:slug" element={<LazyPages.CollectionLandingPage />} />
