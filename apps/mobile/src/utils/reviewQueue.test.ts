@@ -6,6 +6,7 @@ import {
   pickRetryableFailure,
   proposalChangeCount,
   retryCostKey,
+  reviewPagerTargetForJob,
   reviewablePagerIds,
   splitPhotoDecisions,
   titleCounter,
@@ -141,5 +142,42 @@ describe('pickRetryableFailure', () => {
   it('has nothing to retry when only background removal failed and it is off', () => {
     expect(pickRetryableFailure([rembg], false)).toBeUndefined();
     expect(pickRetryableFailure([], false)).toBeUndefined();
+  });
+});
+
+describe('reviewPagerTargetForJob', () => {
+  const job = (jobId: string, ready: number) => ({
+    job_id: jobId,
+    job_status: 'ready_for_review',
+    ready: Array.from({ length: ready }, (_, i) => photo(jobId + '-r' + i)),
+    failed: [],
+    in_progress_count: 0,
+    total_count: ready,
+  });
+  const items = [
+    entry('a', { photos: job('job-a', 1) }),
+    entry('b', {
+      proposal: { has_title: true, has_description: false, has_price: false },
+    }),
+    entry('c', { photos: job('job-c', 2) }),
+    entry('d', {
+      section: 'in_progress',
+      photos: { ...job('job-d', 0), job_status: 'processing', in_progress_count: 1 },
+    }),
+  ];
+
+  it("opens the pager on the job's item", () => {
+    expect(reviewPagerTargetForJob(items, 'job-c')).toEqual({
+      itemIds: ['a', 'b', 'c'],
+      index: 2,
+    });
+  });
+
+  it('stays on the inbox for a job that is not waiting (applied or auto-applied)', () => {
+    expect(reviewPagerTargetForJob(items, 'job-applied')).toBeNull();
+  });
+
+  it('stays on the inbox when the item has nothing to decide yet', () => {
+    expect(reviewPagerTargetForJob(items, 'job-d')).toBeNull();
   });
 });

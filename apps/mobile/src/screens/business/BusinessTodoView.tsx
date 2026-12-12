@@ -95,7 +95,7 @@ function BusinessTodoViewBase(props: Props) {
   const openAiReadyCard = useCallback(
     (card: AiReadyCard) => {
       if (card.type === 'cleanup') {
-        navigation.navigate('BusinessAiImageCleanupReview', { jobId: card.jobId });
+        navigation.navigate('BusinessReviewQueue', { focusJobId: card.jobId });
         return;
       }
       aiReady.markReelSeen(card.id);

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AiGenerationModule } from '../ai/ai-generation.module';
+import { AppConfigModule } from '../app-config/app-config.module';
 import { AuthModule } from '../auth/auth.module';
 import { AwsModule } from '../aws/aws.module';
 import { BusinessTokensModule } from '../business-tokens/business-tokens.module';
@@ -19,6 +20,7 @@ import { RembgCleanupService } from './rembg-cleanup.service';
 @Module({
   imports: [
     AuthModule,
+    AppConfigModule,
     HasuraModule,
     NotificationsModule,
     AiGenerationModule,
