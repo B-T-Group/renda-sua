@@ -160,7 +160,7 @@ describe('firstOrderClientJourney', () => {
     expect(view.currentStepId).toBe('ready_for_pickup');
     expect(view.pinExplainerKey).toBeNull();
     const prepaidReady = view.steps.find((step) => step.id === 'ready_for_pickup');
-    expect(prepaidReady?.whatHappensDefault).toMatch(/tap Complete order/i);
+    expect(prepaidReady?.whatHappensDefault).toMatch(/slide to complete/i);
     expect(prepaidReady?.whatHappensDefault).not.toMatch(/PIN/i);
     expect(view.steps.some((step) => step.id === 'courier_assigned')).toBe(false);
   });
@@ -208,7 +208,7 @@ describe('firstOrderClientJourney', () => {
     expect(readyStep?.whatHappensKey).toBe(
       'client.firstOrder.steps.readyForPickup.whatHappensCompletePaid'
     );
-    expect(readyStep?.whatHappensDefault).toMatch(/Complete order/i);
+    expect(readyStep?.whatHappensDefault).toMatch(/slide to complete/i);
     expect(readyStep?.whatHappensDefault).not.toMatch(/tap Pay/i);
   });
 

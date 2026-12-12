@@ -881,7 +881,6 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
           />
         ) : null}
 
-
         {tableState ? (
           <ClientTableCard
             state={tableState}
