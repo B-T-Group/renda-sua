@@ -22,6 +22,8 @@ export const GET_ORDERS = gql`
       commission_tax_amount
       service_fee_tax_amount
       client_charged_total
+      stripe_receipt_url
+      items_tax_exempt
       business_net_total
       total_amount
       currency
@@ -236,6 +238,8 @@ export const GET_ORDER_BY_ID = gql`
       commission_tax_amount
       service_fee_tax_amount
       client_charged_total
+      stripe_receipt_url
+      items_tax_exempt
       business_net_total
       total_amount
       per_km_delivery_fee
@@ -509,6 +513,8 @@ export const GET_ORDER_BY_NUMBER = gql`
       commission_tax_amount
       service_fee_tax_amount
       client_charged_total
+      stripe_receipt_url
+      items_tax_exempt
       business_net_total
       total_amount
       currency
@@ -677,6 +683,8 @@ export const GET_ORDER_WITH_ITEMS = gql`
       commission_tax_amount
       service_fee_tax_amount
       client_charged_total
+      stripe_receipt_url
+      items_tax_exempt
       business_net_total
       total_amount
       currency
@@ -861,6 +869,8 @@ export const GET_OPEN_ORDERS = gql`
       commission_tax_amount
       service_fee_tax_amount
       client_charged_total
+      stripe_receipt_url
+      items_tax_exempt
       business_net_total
       total_amount
       currency
@@ -893,8 +903,9 @@ export const GET_ORDER_FOR_RECEIPT = gql`
       commission_tax_amount
       service_fee_tax_amount
       client_charged_total
-      business_net_total
+      stripe_receipt_url
       items_tax_exempt
+      business_net_total
       payment_source
       discount_amount
       tax_jurisdiction

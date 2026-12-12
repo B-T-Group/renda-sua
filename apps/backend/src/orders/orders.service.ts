@@ -11116,6 +11116,8 @@ export class OrdersService {
           commission_tax_amount
           service_fee_tax_amount
           client_charged_total
+          stripe_receipt_url
+          items_tax_exempt
           business_net_total
           total_amount
           currency
@@ -11860,6 +11862,8 @@ export class OrdersService {
           commission_tax_amount
           service_fee_tax_amount
           client_charged_total
+          stripe_receipt_url
+          items_tax_exempt
           business_net_total
           total_amount
           currency
@@ -12083,6 +12087,8 @@ export class OrdersService {
           commission_tax_amount
           service_fee_tax_amount
           client_charged_total
+          stripe_receipt_url
+          items_tax_exempt
           business_net_total
           total_amount
           currency
@@ -16932,6 +16938,8 @@ export class OrdersService {
           commission_tax_amount
           service_fee_tax_amount
           client_charged_total
+          stripe_receipt_url
+          items_tax_exempt
           business_net_total
           tax_status
           pre_tax_total
