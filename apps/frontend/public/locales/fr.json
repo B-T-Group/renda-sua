@@ -2799,6 +2799,20 @@
     }
   },
   "business": {
+    "storeQr": {
+      "title": "Le code QR de votre boutique",
+      "subtitle": "Vos clients le scannent pour ouvrir votre boutique dans Rendasua.",
+      "location": "Emplacement",
+      "qrAlt": "Code QR de {{name}}",
+      "linkLabel": "Lien de la boutique",
+      "copy": "Copier",
+      "copied": "Copié",
+      "opens": "S’ouvre dans l’application Rendasua, ou sur le web si elle n’est pas installée.",
+      "whatsapp": "Partager sur WhatsApp",
+      "download": "Télécharger le code QR (PNG)",
+      "poster": "Imprimer l’affiche",
+      "tip": "Affichez-le à votre comptoir, sur votre porte ou dans votre statut WhatsApp."
+    },
     "reviewQueue": {
       "title": "Prêt à vérifier",
       "pagerTitle": "Vérification",
@@ -12062,5 +12076,18 @@
   "deliveryOverdue": {
     "badge": "En retard",
     "line": "Votre livraison est en retard. Nous relançons l’agent et le magasin."
+  },
+  "storePoster": {
+    "pageTitle": "Affiche de la boutique",
+    "printHint": "S’imprime sur une page A4 ou Letter. Vous pouvez aussi l’enregistrer en PDF.",
+    "print": "Imprimer ou enregistrer en PDF",
+    "notFound": "Nous n’avons pas trouvé cette boutique.",
+    "scanTo": "Scannez pour commander chez",
+    "how": "Ouvrez l’appareil photo de votre téléphone et pointez-le vers le code.",
+    "step1": "Scannez le code",
+    "step2": "Choisissez vos articles",
+    "step3": "Faites-vous livrer ou venez les récupérer",
+    "getApp": "Téléchargez l’application Rendasua",
+    "noApp": "Pas encore l’application ? Le code vous mène à notre page boutique."
   }
 }
