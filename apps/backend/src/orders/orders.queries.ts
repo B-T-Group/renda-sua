@@ -894,6 +894,9 @@ export const GET_ORDER_FOR_RECEIPT = gql`
       service_fee_tax_amount
       client_charged_total
       business_net_total
+      items_tax_exempt
+      payment_source
+      discount_amount
       tax_jurisdiction
       tax_breakdown
       tax_snapshot {
@@ -910,11 +913,17 @@ export const GET_ORDER_FOR_RECEIPT = gql`
           first_name
           last_name
           email
+          preferred_language
         }
       }
       business {
         user_id
         name
+        gst_number
+        qst_number
+        user {
+          preferred_language
+        }
       }
       business_location {
         id
@@ -951,9 +960,11 @@ export const GET_ORDER_FOR_RECEIPT = gql`
       order_items {
         id
         item_name
+        variant_name
         quantity
         unit_price
         total_price
+        merchant_unit_price
       }
     }
   }

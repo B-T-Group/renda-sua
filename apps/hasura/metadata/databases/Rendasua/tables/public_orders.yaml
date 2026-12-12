@@ -289,6 +289,7 @@ select_permissions:
     permission:
       columns:
         - items_tax_exempt
+        - stripe_receipt_url
         - id
         - order_number
         - client_id
@@ -423,6 +424,7 @@ select_permissions:
     permission:
       columns:
         - items_tax_exempt
+        - stripe_receipt_url
         - id
         - order_number
         - client_id

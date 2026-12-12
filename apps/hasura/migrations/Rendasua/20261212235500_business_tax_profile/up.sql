@@ -10,7 +10,9 @@ ALTER TABLE public.businesses
   ADD COLUMN IF NOT EXISTS qst_number text;
 
 ALTER TABLE public.orders
-  ADD COLUMN IF NOT EXISTS items_tax_exempt boolean NOT NULL DEFAULT false;
+  ADD COLUMN IF NOT EXISTS items_tax_exempt boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS stripe_receipt_url text;
+COMMENT ON COLUMN public.orders.stripe_receipt_url IS 'Stripe hosted receipt (charge.succeeded). Card orders only.';
 
 COMMENT ON COLUMN public.businesses.is_tax_exempt IS 'Business selected Tax exempt: no tax on its item lines. Commission and service fee tax still apply.';
 COMMENT ON COLUMN public.orders.items_tax_exempt IS 'businesses.is_tax_exempt frozen at checkout.';
