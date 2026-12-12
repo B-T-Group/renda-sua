@@ -130,10 +130,10 @@ const GQL_PHONE_TAKEN_BY_OTHER = `
 `;
 
 const GQL_UPDATE_USER_PHONE = `
-  mutation UpdateUserPhone($id: uuid!, $phone_number: String!, $phone_number_verified: Boolean!) {
+  mutation UpdateUserPhone($id: uuid!, $phone_number: String!) {
     update_users_by_pk(
       pk_columns: { id: $id }
-      _set: { phone_number: $phone_number, phone_number_verified: $phone_number_verified }
+      _set: { phone_number: $phone_number }
     ) {
       id
       email
@@ -814,40 +814,24 @@ export class UsersController {
         }
         timezoneToSave = trimmed;
       }
-      const mutation = `
-        mutation UpdateUser($id: uuid!, $first_name: String!, $last_name: String!, $phone_number: String, $phone_number_verified: Boolean, $preferred_language: String, $timezone: String!) {
-          update_users_by_pk(
-            pk_columns: { id: $id }
-            _set: { first_name: $first_name, last_name: $last_name, phone_number: $phone_number, phone_number_verified: $phone_number_verified, preferred_language: $preferred_language, timezone: $timezone }
-          ) {
-            id
-            email
-            first_name
-            last_name
-            phone_number
-            phone_number_verified
-            email_verified
-            user_type_id
-            profile_picture_url
-            preferred_language
-            timezone
-            created_at
-            updated_at
-          }
-        }
-      `;
-      const result = await this.hasuraUserService.executeMutation(mutation, {
+      const variables: Record<string, unknown> = {
         id: currentUser.id,
         first_name: body.firstName,
         last_name: body.lastName,
-        phone_number: incomingPhone || null,
-        phone_number_verified: phoneChanged ? false : currentUser.phone_number_verified,
         preferred_language:
           body.preferredLanguage !== undefined
             ? body.preferredLanguage
             : (currentUser as any).preferred_language ?? 'fr',
         timezone: timezoneToSave,
-      });
+      };
+      if (phoneChanged) variables.phone_number = incomingPhone || null;
+      const hasura = phoneChanged
+        ? this.hasuraSystemService
+        : this.hasuraUserService;
+      const result = await hasura.executeMutation(
+        this.profileUpdateMutation(phoneChanged),
+        variables
+      );
       return {
         success: true,
         user: result.update_users_by_pk,
@@ -977,7 +961,7 @@ export class UsersController {
           HttpStatus.CONFLICT
         );
       }
-      return await this.persistUserPhone(currentUser.id, phone, false);
+      return await this.persistUserPhone(currentUser.id, phone);
     } catch (error: any) {
       if (error instanceof HttpException) throw error;
       throw new HttpException(
@@ -2059,17 +2043,43 @@ export class UsersController {
     return (result.users?.length || 0) > 0;
   }
 
-  private async persistUserPhone(
-    userId: string,
-    phone: string,
-    phoneVerified: boolean
-  ) {
-    const result = await this.hasuraUserService.executeMutation<{
+  /**
+   * Name and language saves must not touch the phone. The user role cannot write
+   * phone_number_verified, and any phone_number write clears sign-in via trigger.
+   */
+  private profileUpdateMutation(includePhone: boolean): string {
+    const phoneVar = includePhone ? '$phone_number: String,' : '';
+    const phoneSet = includePhone ? 'phone_number: $phone_number,' : '';
+    return `
+      mutation UpdateUser($id: uuid!, $first_name: String!, $last_name: String!, ${phoneVar} $preferred_language: String, $timezone: String!) {
+        update_users_by_pk(
+          pk_columns: { id: $id }
+          _set: { first_name: $first_name, last_name: $last_name, ${phoneSet} preferred_language: $preferred_language, timezone: $timezone }
+        ) {
+          id
+          email
+          first_name
+          last_name
+          phone_number
+          phone_number_verified
+          email_verified
+          user_type_id
+          profile_picture_url
+          preferred_language
+          timezone
+          created_at
+          updated_at
+        }
+      }
+    `;
+  }
+
+  private async persistUserPhone(userId: string, phone: string) {
+    const result = await this.hasuraSystemService.executeMutation<{
       update_users_by_pk: Record<string, unknown>;
     }>(GQL_UPDATE_USER_PHONE, {
       id: userId,
       phone_number: phone,
-      phone_number_verified: phoneVerified,
     });
     return { success: true, user: result.update_users_by_pk };
   }
