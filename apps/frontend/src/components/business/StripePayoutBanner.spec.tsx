@@ -62,7 +62,7 @@ describe('StripePayoutBanner', () => {
     mockUseStripePayoutBlock.mockReturnValue({ block: [{ currency: 'CAD', amount: 64.42 }] });
     setup();
     expect(
-      screen.getByText('Finish your Stripe verification to receive $64.42')
+      screen.getByText('Finish your Stripe verification to receive 64.42 CAD')
     ).toBeTruthy();
     expect(
       screen.getByText('Stripe needs a few more details before we can send your earnings.')
