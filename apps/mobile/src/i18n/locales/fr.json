@@ -805,7 +805,6 @@
       "completing": "Finalisation…",
       "done": "Commande terminée",
       "lockedHint": "Disponible quand votre commande sera prête",
-      "readyHint": "Seulement une fois votre commande entre vos mains",
       "confirmTitle": "Terminer cette commande\u00a0?",
       "confirmBody": "Ne la terminez qu’une fois votre commande entre vos mains.",
       "confirmYes": "Oui, terminer la commande",

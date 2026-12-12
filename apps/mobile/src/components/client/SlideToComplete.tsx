@@ -136,7 +136,6 @@ export function SlideToComplete({ state, onComplete, testID }: SlideToCompletePr
   const completingLabel = t('orders.completeOrder.completing', 'Completing…');
   const doneLabel = t('orders.completeOrder.done', 'Order completed');
   const lockedHint = t('orders.completeOrder.lockedHint', 'Available when your order is ready');
-  const readyHint = t('orders.completeOrder.readyHint', 'Only once you have your order in hand');
 
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
 
@@ -195,17 +194,17 @@ export function SlideToComplete({ state, onComplete, testID }: SlideToCompletePr
           accessibilityRole="button"
           accessibilityLabel={completeLabel}
           accessibilityState={{ disabled: busy, busy }}
-          style={[styles.track, styles.centered, { backgroundColor: colors.accent.main }]}
+          style={[styles.track, styles.centered, { backgroundColor: colors.primary.main }]}
         >
           {busy ? (
             <View style={styles.row}>
-              <ActivityIndicator size="small" color={colors.accent.ink} />
-              <Text style={[styles.label, { color: colors.accent.ink, fontFamily: fontFamily.displayBold }]}>
+              <ActivityIndicator size="small" color={colors.primary.contrast} />
+              <Text style={[styles.label, { color: colors.primary.contrast, fontFamily: fontFamily.displayBold }]}>
                 {completingLabel}
               </Text>
             </View>
           ) : (
-            <Text style={[styles.label, { color: colors.accent.ink, fontFamily: fontFamily.displayBold }]}>
+            <Text style={[styles.label, { color: colors.primary.contrast, fontFamily: fontFamily.displayBold }]}>
               {completeLabel}
             </Text>
           )}
@@ -228,7 +227,7 @@ export function SlideToComplete({ state, onComplete, testID }: SlideToCompletePr
       <Animated.View pointerEvents="none" style={[styles.ring, { borderColor: colors.accent.main }, ring2Style]} />
       <View
         onLayout={onLayout}
-        style={[styles.track, { backgroundColor: colors.accent.main }]}
+        style={[styles.track, { backgroundColor: colors.primary.main }]}
       >
         <Animated.View style={[styles.fill, fillStyle]} />
         <Animated.View
@@ -239,24 +238,23 @@ export function SlideToComplete({ state, onComplete, testID }: SlideToCompletePr
             state === 'completing' ? styles.completingLabel : labelStyle,
           ]}
         >
-          <Text style={[styles.label, { color: colors.accent.ink, fontFamily: fontFamily.displayBold }]}>
+          <Text style={[styles.label, { color: colors.primary.contrast, fontFamily: fontFamily.displayBold }]}>
             {state === 'completing' ? completingLabel : slideLabel}
           </Text>
         </Animated.View>
         <GestureDetector gesture={pan}>
           <Animated.View
             testID={testID ? `${testID}-thumb` : undefined}
-            style={[styles.thumb, { left: INSET, backgroundColor: colors.primary.main }, thumbStyle]}
+            style={[styles.thumb, { left: INSET, backgroundColor: colors.accent.main }, thumbStyle]}
           >
             {state === 'completing' ? (
-              <ActivityIndicator size="small" color={colors.primary.contrast} />
+              <ActivityIndicator size="small" color={colors.accent.ink} />
             ) : (
-              <MaterialCommunityIcons name="chevron-double-right" size={26} color={colors.primary.contrast} />
+              <MaterialCommunityIcons name="chevron-double-right" size={26} color={colors.primary.main} />
             )}
           </Animated.View>
         </GestureDetector>
       </View>
-      <Text style={[styles.hint, { color: colors.text.secondary }]}>{readyHint}</Text>
     </View>
   );
 }

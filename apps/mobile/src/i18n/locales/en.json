@@ -852,7 +852,6 @@
       "completing": "Completing…",
       "done": "Order completed",
       "lockedHint": "Available when your order is ready",
-      "readyHint": "Only once you have your order in hand",
       "confirmTitle": "Complete this order?",
       "confirmBody": "Only complete it once you have your order in hand.",
       "confirmYes": "Yes, complete order",
