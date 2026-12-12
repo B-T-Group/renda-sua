@@ -107,6 +107,7 @@ jest.mock('../../hooks/useShareBusinessStore', () => ({
 jest.mock('../business/MerchantStatusChip', () => ({ MerchantStatusChip: () => <span data-testid="home-status-chip" /> }));
 jest.mock('../business/home/BusinessGoLiveCard', () => ({ BusinessGoLiveCard: () => null }));
 jest.mock('../seo/SEOHead', () => () => null);
+jest.mock('../business/BusinessStoreQrCard', () => ({ BusinessStoreQrCard: () => <div data-testid="home-store-qr" /> }));
 
 if (!i18n.isInitialized) {
   void i18n.use(initReactI18next).init({
@@ -196,7 +197,7 @@ describe('business Home', () => {
     expect(screen.getByTestId('home-add-item')).toBeInTheDocument();
     expect(screen.getByTestId('home-today-block').textContent).toContain('25,000\u00a0FCFA');
     expect(screen.queryByTestId('home-promo-chip')).not.toBeInTheDocument();
-    expect(screen.getByTestId('home-share-store')).toBeInTheDocument();
+    expect(screen.getByTestId('home-store-qr')).toBeInTheDocument();
     expect(screen.queryByTestId('home-admin-button')).not.toBeInTheDocument();
     expect(screen.queryByTestId('home-both-segment')).not.toBeInTheDocument();
   });
@@ -330,10 +331,10 @@ describe('business Home', () => {
     expect(screen.getByTestId('home-promo-chip').textContent).toContain('3 free orders left');
   });
 
-  it('shares the store from the persistent button', () => {
+  it('shows the store QR card in place of the plain share link', () => {
     renderHome();
-    fireEvent.click(screen.getByTestId('home-share-store'));
-    expect(mockShare).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('home-store-qr')).toBeInTheDocument();
+    expect(screen.queryByTestId('home-share-store')).not.toBeInTheDocument();
   });
 
   it('shows a celebration once, then never again', () => {

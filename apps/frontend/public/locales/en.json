@@ -3126,6 +3126,20 @@
     }
   },
   "business": {
+    "storeQr": {
+      "title": "Your store QR code",
+      "subtitle": "Customers scan it to open your store in Rendasua.",
+      "location": "Location",
+      "qrAlt": "QR code for {{name}}",
+      "linkLabel": "Store link",
+      "copy": "Copy",
+      "copied": "Copied",
+      "opens": "Opens in the Rendasua app, or on the web if the app isn’t installed.",
+      "whatsapp": "Share on WhatsApp",
+      "download": "Download QR code (PNG)",
+      "poster": "Print poster",
+      "tip": "Put it on your counter, your door or your WhatsApp Status."
+    },
     "reviewQueue": {
       "title": "Ready to review",
       "pagerTitle": "Review",
@@ -12087,5 +12101,18 @@
   "deliveryOverdue": {
     "badge": "Running late",
     "line": "Your delivery is late. We’re following up with the agent and the store."
+  },
+  "storePoster": {
+    "pageTitle": "Store poster",
+    "printHint": "Prints on one A4 or Letter page. You can also save it as a PDF.",
+    "print": "Print or save as PDF",
+    "notFound": "We couldn’t find this store.",
+    "scanTo": "Scan to order from",
+    "how": "Open your phone’s camera and point it at the code.",
+    "step1": "Scan the code",
+    "step2": "Pick what you want",
+    "step3": "Get it delivered or collect it",
+    "getApp": "Get the Rendasua app",
+    "noApp": "No app yet? The code takes you to our store page."
   }
 }

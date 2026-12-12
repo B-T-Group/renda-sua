@@ -44,11 +44,11 @@ import { BusinessDashboardRentalRequests } from '../business/BusinessDashboardRe
 import { BusinessGoLiveCard } from '../business/home/BusinessGoLiveCard';
 import BusinessDashboardModuleCard from '../business/BusinessDashboardModuleCard';
 import BusinessPreviewStoreCta from '../business/BusinessPreviewStoreCta';
+import { BusinessStoreQrCard } from '../business/BusinessStoreQrCard';
 import BusinessReelsPerformanceCta from '../business/BusinessReelsPerformanceCta';
 import { useShareBusinessStore } from '../../hooks/useShareBusinessStore';
 import {
   BusinessHomeCelebration,
-  BusinessHomeShareStore,
   BusinessHomeStatusRow,
   BusinessHomeTodoCard,
 } from '../business/home/BusinessHomeExtras';
@@ -482,7 +482,7 @@ const BusinessDashboard: React.FC = () => {
     />
   ) : null;
   const statusNode = <BusinessHomeStatusRow aggregates={aggregates} mainInterest={mainInterest} status={verificationStatus} />;
-  const shareNode = showPreviewStoreCta && businessId ? <BusinessHomeShareStore onShare={() => void shareStore()} /> : null;
+  const shareNode = showPreviewStoreCta && businessId ? <BusinessStoreQrCard businessId={businessId} /> : null;
   const reelsNode = showReelsPerformanceCta ? (
     <BusinessReelsPerformanceCta views={aggregates?.reelViewCount ?? 0} likes={aggregates?.reelLikeCount ?? 0} />
   ) : null;
