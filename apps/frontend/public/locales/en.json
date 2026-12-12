@@ -6971,6 +6971,14 @@
     "title": "Order History"
   },
   "orders": {
+    "taxesLabel": "Taxes",
+    "totalPaid": "Total paid",
+    "taxLine": { "gst": "GST", "qst": "QST", "hst": "HST", "pst": "PST" },
+    "receipt": {
+      "download": "Download receipt",
+      "viewStripe": "View Stripe receipt",
+      "error": "Could not open the receipt. Please try again."
+    },
     "progressStepOf": "Step {{current}} of {{total}}: {{status}}",
     "locationFilter": "Showing {{name}}",
     "thisLocation": "this location",

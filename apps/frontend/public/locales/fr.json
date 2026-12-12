@@ -6644,6 +6644,14 @@
     "title": "Historique des Commandes"
   },
   "orders": {
+    "taxesLabel": "Taxes",
+    "totalPaid": "Total payé",
+    "taxLine": { "gst": "TPS", "qst": "TVQ", "hst": "TVH", "pst": "TVP" },
+    "receipt": {
+      "download": "Télécharger le reçu",
+      "viewStripe": "Voir le reçu Stripe",
+      "error": "Impossible d’ouvrir le reçu. Veuillez réessayer."
+    },
     "progressStepOf": "Étape {{current}} sur {{total}} : {{status}}",
     "locationFilter": "Affichage de {{name}}",
     "thisLocation": "ce point de vente",

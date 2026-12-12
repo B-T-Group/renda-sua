@@ -35,6 +35,15 @@ export interface OrderData {
   per_km_delivery_fee?: number; // Optional for agents
   tax_amount: number;
   service_fee?: number;
+  pricing_version?: number | null;
+  item_tax_amount?: number | null;
+  commission_tax_amount?: number | null;
+  service_fee_tax_amount?: number | null;
+  client_charged_total?: number | null;
+  business_net_total?: number | null;
+  items_tax_exempt?: boolean | null;
+  stripe_receipt_url?: string | null;
+  tax_jurisdiction?: string | null;
   total_amount?: number; // Optional for agents
   currency: string;
   client_ready_nudge_sent_at?: string | null;
