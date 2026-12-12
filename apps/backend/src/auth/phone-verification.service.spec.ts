@@ -144,6 +144,8 @@ describe('PhoneVerificationService', () => {
       id: USER,
       phone: PHONE,
     });
+    const gql = t.hasura.executeMutation.mock.calls[0][0] as string;
+    expect(gql).toContain('phone_number: $phone, phone_number_verified: true');
     expect(res.success).toBe(true);
     expect(t.pendingStore.has(`add-phone:${USER}`)).toBe(false);
   });

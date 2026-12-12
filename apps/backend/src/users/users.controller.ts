@@ -130,10 +130,10 @@ const GQL_PHONE_TAKEN_BY_OTHER = `
 `;
 
 const GQL_UPDATE_USER_PHONE = `
-  mutation UpdateUserPhone($id: uuid!, $phone_number: String!, $phone_number_verified: Boolean!) {
+  mutation UpdateUserPhone($id: uuid!, $phone_number: String!) {
     update_users_by_pk(
       pk_columns: { id: $id }
-      _set: { phone_number: $phone_number, phone_number_verified: $phone_number_verified }
+      _set: { phone_number: $phone_number }
     ) {
       id
       email
@@ -797,6 +797,18 @@ export class UsersController {
           HttpStatus.BAD_REQUEST
         );
       }
+      if (phoneChanged && incomingPhone) {
+        const taken = await this.isPhoneTakenByAnotherUser(
+          incomingPhone,
+          currentUser.id
+        );
+        if (taken) {
+          throw new HttpException(
+            { success: false, error: 'Phone number is already in use' },
+            HttpStatus.CONFLICT
+          );
+        }
+      }
 
       const existingTz = currentUser.timezone ?? DEFAULT_USER_TIMEZONE;
       let timezoneToSave = existingTz;
@@ -815,10 +827,10 @@ export class UsersController {
         timezoneToSave = trimmed;
       }
       const mutation = `
-        mutation UpdateUser($id: uuid!, $first_name: String!, $last_name: String!, $phone_number: String, $phone_number_verified: Boolean, $preferred_language: String, $timezone: String!) {
+        mutation UpdateUser($id: uuid!, $first_name: String!, $last_name: String!, $phone_number: String, $preferred_language: String, $timezone: String!) {
           update_users_by_pk(
             pk_columns: { id: $id }
-            _set: { first_name: $first_name, last_name: $last_name, phone_number: $phone_number, phone_number_verified: $phone_number_verified, preferred_language: $preferred_language, timezone: $timezone }
+            _set: { first_name: $first_name, last_name: $last_name, phone_number: $phone_number, preferred_language: $preferred_language, timezone: $timezone }
           ) {
             id
             email
@@ -841,7 +853,6 @@ export class UsersController {
         first_name: body.firstName,
         last_name: body.lastName,
         phone_number: incomingPhone || null,
-        phone_number_verified: phoneChanged ? false : currentUser.phone_number_verified,
         preferred_language:
           body.preferredLanguage !== undefined
             ? body.preferredLanguage
@@ -926,7 +937,7 @@ export class UsersController {
   @ApiOperation({
     summary: 'Set or update the current user phone number (profile)',
     description:
-      'Stores the phone on the user record for payments and notifications. If the number changes, phone_number_verified is reset to false. Verified numbers cannot be changed via this endpoint.',
+      'Stores the phone for payments and notifications (unverified). A DB trigger drops phone_number_verified when the number changes. Verified numbers cannot be changed via this endpoint.',
   })
   @ApiBody({
     schema: {
@@ -977,7 +988,7 @@ export class UsersController {
           HttpStatus.CONFLICT
         );
       }
-      return await this.persistUserPhone(currentUser.id, phone, false);
+      return await this.persistUserPhone(currentUser.id, phone);
     } catch (error: any) {
       if (error instanceof HttpException) throw error;
       throw new HttpException(
@@ -2059,17 +2070,12 @@ export class UsersController {
     return (result.users?.length || 0) > 0;
   }
 
-  private async persistUserPhone(
-    userId: string,
-    phone: string,
-    phoneVerified: boolean
-  ) {
+  private async persistUserPhone(userId: string, phone: string) {
     const result = await this.hasuraUserService.executeMutation<{
       update_users_by_pk: Record<string, unknown>;
     }>(GQL_UPDATE_USER_PHONE, {
       id: userId,
       phone_number: phone,
-      phone_number_verified: phoneVerified,
     });
     return { success: true, user: result.update_users_by_pk };
   }
