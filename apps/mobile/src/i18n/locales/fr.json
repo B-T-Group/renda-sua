@@ -1126,7 +1126,15 @@
       "messageHint": "Échangez avec le magasin ou le livreur",
       "messagePlaceholder": "Écrire un message…",
       "send": "Envoyer",
-      "ratingsPlaceholder": "Les avis seront disponibles dans une prochaine version."
+      "ratingsPlaceholder": "Les avis seront disponibles dans une prochaine version.",
+      "taxesLabel": "Taxes",
+      "totalPaid": "Total payé",
+      "taxLine": {
+        "gst": "TPS",
+        "qst": "TVQ",
+        "hst": "TVH",
+        "pst": "TVP"
+      }
     },
     "retryPayment": {
       "cta": "Réessayer le paiement",
@@ -1486,6 +1494,15 @@
         "closed": "Cette commande n’est plus ouverte, l’arrivée ne peut plus être signalée.",
         "generic": "Impossible de joindre le restaurant. Vérifiez votre connexion et réessayez."
       }
+    },
+    "receipt": {
+      "download": "Télécharger le reçu",
+      "viewStripe": "Voir le reçu Stripe",
+      "error": "Impossible d’ouvrir le reçu. Veuillez réessayer."
+    },
+    "statement": {
+      "download": "Télécharger le relevé",
+      "error": "Impossible d’ouvrir le relevé. Veuillez réessayer."
     }
   },
   "orderActions": {

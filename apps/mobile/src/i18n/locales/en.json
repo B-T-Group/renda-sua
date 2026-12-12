@@ -1173,7 +1173,15 @@
       "messageHint": "Chat with the store or agent",
       "messagePlaceholder": "Write a message…",
       "send": "Send",
-      "ratingsPlaceholder": "Ratings will be available in a future update."
+      "ratingsPlaceholder": "Ratings will be available in a future update.",
+      "taxesLabel": "Taxes",
+      "totalPaid": "Total paid",
+      "taxLine": {
+        "gst": "GST",
+        "qst": "QST",
+        "hst": "HST",
+        "pst": "PST"
+      }
     },
     "retryPayment": {
       "cta": "Retry payment",
@@ -1477,6 +1485,15 @@
         "closed": "This order is no longer open, so check-in is closed.",
         "generic": "Could not reach the restaurant. Check your connection and try again."
       }
+    },
+    "receipt": {
+      "download": "Download receipt",
+      "viewStripe": "View Stripe receipt",
+      "error": "Could not open the receipt. Please try again."
+    },
+    "statement": {
+      "download": "Download statement",
+      "error": "Could not open the statement. Please try again."
     }
   },
   "orderActions": {
