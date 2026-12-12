@@ -1,9 +1,19 @@
-import React, { useRef, useState } from 'react';
-import { Image, PanResponder, StyleSheet, View } from 'react-native';
+import React, { useMemo } from 'react';
+import { Image, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+} from 'react-native-reanimated';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../../contexts/ThemeContext';
+import {
+  COMPARE_A11Y_STEP,
+  clampFraction,
+  fractionAtX,
+} from '../../../utils/aiReady/beforeAfterSliderMath';
 
 export interface BeforeAfterSliderProps {
   beforeUri: string;
@@ -13,7 +23,15 @@ export interface BeforeAfterSliderProps {
   initialPosition?: number;
 }
 
-/** Drag the divider to compare the original and the cleaned photo in place. */
+const DIVIDER_WIDTH = 3;
+
+/**
+ * Drag the divider to compare the original and the cleaned photo in place.
+ * The divider follows the finger under it (touch or drag anywhere on the image),
+ * and tapping anywhere moves it there. Position, clip width and divider offset
+ * are driven by shared values on the UI thread, so nothing re-renders or
+ * re-lays out through JS while dragging.
+ */
 export function BeforeAfterSlider({
   beforeUri,
   afterUri,
@@ -22,89 +40,97 @@ export function BeforeAfterSlider({
 }: BeforeAfterSliderProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const [width, setWidth] = useState(0);
-  const [pos, setPos] = useState(initialPosition);
-  const widthRef = useRef(0);
-  const startRef = useRef(initialPosition);
-  const posRef = useRef(initialPosition);
-  posRef.current = pos;
+  const pos = useSharedValue(clampFraction(initialPosition));
+  const width = useSharedValue(0);
 
-  const pan = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: () => {
-        startRef.current = posRef.current;
-      },
-      onPanResponderMove: (_e, g) => {
-        const w = widthRef.current || 1;
-        setPos(Math.min(1, Math.max(0, startRef.current + g.dx / w)));
-      },
-    })
-  ).current;
+  const gesture = useMemo(() => {
+    // Horizontal drags own the gesture; a mostly vertical drag fails so the
+    // parent ScrollView keeps scrolling.
+    const pan = Gesture.Pan()
+      .activeOffsetX([-4, 4])
+      .failOffsetY([-12, 12])
+      .onStart((e) => {
+        pos.value = fractionAtX(e.x, width.value);
+      })
+      .onUpdate((e) => {
+        pos.value = fractionAtX(e.x, width.value);
+      });
+    const tap = Gesture.Tap().onEnd((e, success) => {
+      if (success) pos.value = fractionAtX(e.x, width.value);
+    });
+    return Gesture.Exclusive(pan, tap);
+  }, [pos, width]);
 
-  const split = width * pos;
+  const clipStyle = useAnimatedStyle(() => ({
+    width: width.value * pos.value,
+  }));
+  const dividerStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: width.value * pos.value - DIVIDER_WIDTH / 2 },
+    ],
+  }));
+  // The before image keeps the full image width so it never squashes as the clip moves.
+  const beforeImageStyle = useAnimatedStyle(() => ({ width: width.value }));
+
+  const onLayout = (e: LayoutChangeEvent) => {
+    width.value = e.nativeEvent.layout.width;
+  };
+
   return (
-    <View
-      style={[styles.root, { height, borderColor: colors.divider }]}
-      onLayout={(e) => {
-        widthRef.current = e.nativeEvent.layout.width;
-        setWidth(e.nativeEvent.layout.width);
-      }}
-      accessible
-      accessibilityRole="adjustable"
-      accessibilityLabel={t(
-        'business.reviewQueue.photo.compareA11y',
-        'Compare before and after'
-      )}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={(e) =>
-        setPos((p) =>
-          Math.min(
-            1,
-            Math.max(
-              0,
-              p + (e.nativeEvent.actionName === 'increment' ? 0.25 : -0.25)
-            )
-          )
-        )
-      }
-      {...pan.panHandlers}
-    >
-      <Image
-        source={{ uri: afterUri }}
-        style={[StyleSheet.absoluteFill, styles.img]}
-        resizeMode="cover"
-      />
-      <View style={[styles.beforeClip, { width: split }]}>
+    <GestureDetector gesture={gesture}>
+      <View
+        style={[styles.root, { height, borderColor: colors.divider }]}
+        onLayout={onLayout}
+        accessible
+        accessibilityRole="adjustable"
+        accessibilityLabel={t(
+          'business.reviewQueue.photo.compareA11y',
+          'Compare before and after'
+        )}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={(e) => {
+          const delta =
+            e.nativeEvent.actionName === 'increment'
+              ? COMPARE_A11Y_STEP
+              : -COMPARE_A11Y_STEP;
+          pos.value = clampFraction(pos.value + delta);
+        }}
+      >
         <Image
-          source={{ uri: beforeUri }}
-          style={[styles.img, { width, height }]}
+          source={{ uri: afterUri }}
+          style={[StyleSheet.absoluteFill, styles.img]}
           resizeMode="cover"
         />
-      </View>
-      <View style={[styles.divider, { left: split - 1.5 }]}>
-        <View style={styles.handle}>
-          <MaterialCommunityIcons
-            name="arrow-left-right"
-            size={18}
-            color={colors.primary.main}
+        <Animated.View style={[styles.beforeClip, clipStyle]}>
+          <Animated.Image
+            source={{ uri: beforeUri }}
+            style={[styles.img, { height }, beforeImageStyle]}
+            resizeMode="cover"
           />
-        </View>
+        </Animated.View>
+        <Animated.View style={[styles.divider, dividerStyle]}>
+          <View style={styles.handle}>
+            <MaterialCommunityIcons
+              name="arrow-left-right"
+              size={18}
+              color={colors.primary.main}
+            />
+          </View>
+        </Animated.View>
+        <Text style={[styles.label, styles.labelLeft]}>
+          {t('business.reviewQueue.photo.before', 'Before')}
+        </Text>
+        <Text
+          style={[
+            styles.label,
+            styles.labelRight,
+            { backgroundColor: colors.primary.main },
+          ]}
+        >
+          {t('business.reviewQueue.photo.after', 'After')}
+        </Text>
       </View>
-      <Text style={[styles.label, styles.labelLeft]}>
-        {t('business.reviewQueue.photo.before', 'Before')}
-      </Text>
-      <Text
-        style={[
-          styles.label,
-          styles.labelRight,
-          { backgroundColor: colors.primary.main },
-        ]}
-      >
-        {t('business.reviewQueue.photo.after', 'After')}
-      </Text>
-    </View>
+    </GestureDetector>
   );
 }
 
@@ -130,13 +156,14 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     bottom: 0,
-    width: 3,
+    left: 0,
+    width: DIVIDER_WIDTH,
     backgroundColor: '#fff',
   },
   handle: {
     position: 'absolute',
     top: '50%',
-    left: -16,
+    left: -(34 - DIVIDER_WIDTH) / 2,
     marginTop: -17,
     width: 34,
     height: 34,
