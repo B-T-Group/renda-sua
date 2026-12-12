@@ -4,6 +4,10 @@ import { StripeConfig } from '../config/configuration';
 import { StripeService } from '../stripe-payments/stripe.service';
 import { StripeTaxCheckoutBuilderService } from './stripe-tax-checkout-builder.service';
 import { OrderTaxLifecycleService } from './order-tax-lifecycle.service';
+import {
+  COMMISSION_TAX_LINE_REFERENCE,
+  SERVICE_FEE_TAX_LINE_REFERENCE,
+} from './stripe-tax-checkout-builder.service';
 import type { OrderTaxLineInput } from './stripe-tax-checkout-builder.service';
 
 export interface CalculateOrderTaxParams {
@@ -15,6 +19,8 @@ export interface CalculateOrderTaxParams {
   deliveryFee: number;
   discountAmount: number;
   serviceFee?: number;
+  /** Net pricing (pricing_version 2) commission; undefined/null = legacy pricing. */
+  commissionAmount?: number | null;
   deliveryAddress: {
     address_line_1: string;
     address_line_2?: string | null;
@@ -26,12 +32,55 @@ export interface CalculateOrderTaxParams {
   transactionId: string;
 }
 
+/** Tax split by level. Item tax is owed by the business; fee taxes are Rendasua's. */
+export interface OrderTaxSplit {
+  itemTax: number;
+  commissionTax: number;
+  serviceFeeTax: number;
+  /** Item-line tax keyed by line reference (business_inventory_id). */
+  itemLineTaxes: Record<string, number>;
+}
+
 export interface CalculateOrderTaxResult {
   calculationId: string;
+  /** What the PaymentIntent is raised to (calculation total minus any discount outside tax). */
   amountTotal: number;
+  split?: OrderTaxSplit;
   amountTax: number;
   amountSubtotal: number;
   clientSecret?: string | null;
+}
+
+/** Sum Stripe Tax line taxes by level, using the line references the builder sets. */
+export function splitCalculationTax(
+  calculation: { line_items?: { data?: Array<{ reference?: string | null; amount_tax?: number | null }> } | null },
+  currency: string,
+  fromMinor: (minor: number, currency: string) => number
+): OrderTaxSplit {
+  let item = 0;
+  let commission = 0;
+  let serviceFee = 0;
+  const itemLineMinor: Record<string, number> = {};
+  for (const line of calculation.line_items?.data ?? []) {
+    const tax = Math.max(0, Number(line.amount_tax) || 0);
+    const ref = line.reference ?? '';
+    if (ref === COMMISSION_TAX_LINE_REFERENCE) commission += tax;
+    else if (ref === SERVICE_FEE_TAX_LINE_REFERENCE) serviceFee += tax;
+    else {
+      item += tax;
+      itemLineMinor[ref] = (itemLineMinor[ref] ?? 0) + tax;
+    }
+  }
+  const itemLineTaxes: Record<string, number> = {};
+  for (const [ref, minor] of Object.entries(itemLineMinor)) {
+    itemLineTaxes[ref] = fromMinor(minor, currency);
+  }
+  return {
+    itemTax: fromMinor(item, currency),
+    commissionTax: fromMinor(commission, currency),
+    serviceFeeTax: fromMinor(serviceFee, currency),
+    itemLineTaxes,
+  };
 }
 
 @Injectable()
@@ -65,7 +114,16 @@ export class StripeTaxCalculationService {
       deliveryFee: 0,
       discountAmount: params.discountAmount,
       serviceFee: params.serviceFee,
+      commissionAmount: params.commissionAmount,
       customerAddress,
+    });
+    const discountOutsideTax = this.taxBuilder.discountOutsideTax({
+      currency: params.currency,
+      orderItems: params.orderItems,
+      deliveryFee: 0,
+      discountAmount: params.discountAmount,
+      serviceFee: params.serviceFee,
+      commissionAmount: params.commissionAmount,
     });
     if (lineItems.length === 0 && params.deliveryFee <= 0) return null;
 
@@ -81,9 +139,10 @@ export class StripeTaxCalculationService {
       shippingCost,
     });
 
-    const amountTotal = this.taxBuilder.fromMinorUnits(
-      calculation.amount_total,
-      params.currency
+    const amountTotal = Math.max(
+      0,
+      this.taxBuilder.fromMinorUnits(calculation.amount_total, params.currency) -
+        discountOutsideTax
     );
     const amountTax = this.taxBuilder.fromMinorUnits(
       calculation.tax_amount_exclusive,
@@ -106,6 +165,9 @@ export class StripeTaxCalculationService {
     return {
       calculationId,
       amountTotal,
+      split: splitCalculationTax(calculation, params.currency, (m, c) =>
+        this.taxBuilder.fromMinorUnits(m, c)
+      ),
       amountTax,
       amountSubtotal,
     };

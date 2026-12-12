@@ -178,6 +178,39 @@ export class PdfController {
     }
   }
 
+  @Post('statements/:orderId')
+  @ApiOperation({ summary: 'Generate the per-order business statement PDF (business owner only)' })
+  async generateStatement(
+    @ReqContext() ctx: RequestContext,
+    @Param('orderId') orderId: string,
+    @Query('lang') lang?: string
+  ) {
+    const user = await this.hasuraUserService.getUser(ctx);
+    if (!user) {
+      throw new HttpException('User not found', HttpStatus.UNAUTHORIZED);
+    }
+    const result = await this.hasuraUserService.executeQuery(
+      `query StatementPermission($orderId: uuid!) {
+        orders_by_pk(id: $orderId) { id business { user_id } }
+      }`,
+      { orderId }
+    );
+    if (result?.orders_by_pk?.business?.user_id !== user.id) {
+      throw new HttpException(
+        'Only the business that sold this order can download its statement',
+        HttpStatus.FORBIDDEN
+      );
+    }
+    try {
+      const uploadRecord = await this.pdfService.generateBusinessStatement(orderId, user.id, lang);
+      return { success: true, message: 'Statement generated successfully', uploadRecord };
+    } catch (error: any) {
+      this.logger.error(`Failed to generate statement for order ${orderId}: ${error.message}`);
+      if (error instanceof HttpException) throw error;
+      throw new HttpException('Failed to generate statement', HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+  }
+
   /**
    * Validate if user has permission to generate receipt for the order
    * @param orderId Order ID

@@ -299,6 +299,13 @@ export class FailedDeliveriesService {
             delivery_fee_waived
             tax_amount
             service_fee
+            pricing_version
+            merchant_items_subtotal
+            item_tax_amount
+            commission_tax_amount
+            service_fee_tax_amount
+            client_charged_total
+            business_net_total
             currency
             business_id
             business_location_id

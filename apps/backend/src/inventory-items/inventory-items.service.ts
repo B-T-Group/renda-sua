@@ -117,6 +117,12 @@ export interface InventoryItem {
   item_id: string;
   computed_available_quantity: number;
   selling_price: number;
+  /** Rendasua commission rate of the listing's business, basis points (Hasura computed field). */
+  commission_bps?: number | null;
+  /** Buyer price = selling_price (merchant price) + commission. Added by ClientPriceInterceptor. */
+  client_price?: number;
+  client_original_price?: number;
+  client_discounted_price?: number;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -435,6 +441,9 @@ const CATALOG_INVENTORY_ROW_FIELDS = `
       item_id
       computed_available_quantity
       selling_price
+      commission_bps
+      legacy_client_price
+      legacy_commission_bps
       is_active
       created_at
       updated_at
@@ -443,6 +452,8 @@ const CATALOG_INVENTORY_ROW_FIELDS = `
         id
         item_variant_id
         selling_price
+        legacy_client_price
+        legacy_commission_bps
       }
       food_settings {
         marked_unavailable_at
@@ -3192,6 +3203,9 @@ export class InventoryItemsService {
         business_inventory(where: $where, limit: $limit, order_by: { created_at: desc }) {
           id
           selling_price
+          commission_bps
+          legacy_client_price
+          legacy_commission_bps
           computed_available_quantity
           item {
             name
@@ -3540,6 +3554,9 @@ export class InventoryItemsService {
           item_id
           computed_available_quantity
           selling_price
+          commission_bps
+          legacy_client_price
+          legacy_commission_bps
           is_active
           created_at
           updated_at
@@ -3548,6 +3565,8 @@ export class InventoryItemsService {
             id
             item_variant_id
             selling_price
+            legacy_client_price
+            legacy_commission_bps
           }
           food_settings {
             marked_unavailable_at
@@ -3926,6 +3945,9 @@ export class InventoryItemsService {
             item_id
             computed_available_quantity
             selling_price
+            commission_bps
+            legacy_client_price
+            legacy_commission_bps
             is_active
             created_at
             updated_at

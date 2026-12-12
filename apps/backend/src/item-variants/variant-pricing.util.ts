@@ -199,6 +199,24 @@ export function resolveEffectiveUnitPrice(params: {
   return Number.isNaN(inv) ? 0 : inv;
 }
 
+/**
+ * Legacy buyer-price anchor (net price migration) of the price row resolveEffectiveUnitPrice
+ * picks: location override, then variant, then inventory. Null when that row has none.
+ */
+export function resolveLegacyClientAnchor(params: {
+  inventory: { legacy_client_price?: number | string | null; legacy_commission_bps?: number | string | null } | null | undefined;
+  variant?: (CatalogVariantLike & { legacy_client_price?: number | string | null; legacy_commission_bps?: number | string | null }) | null;
+  overrides?: Array<VariantPriceOverrideRow & { legacy_client_price?: number | string | null; legacy_commission_bps?: number | string | null }> | null;
+}): { legacy_client_price?: number | string | null; legacy_commission_bps?: number | string | null } | null {
+  const { inventory, variant, overrides } = params;
+  if (variant?.id && overrides?.length) {
+    const row = overrides.find((o) => o.item_variant_id === variant.id);
+    if (row != null && row.selling_price != null && row.selling_price !== '') return row;
+  }
+  if (variant != null && variant.price != null && variant.price !== '') return variant;
+  return inventory ?? null;
+}
+
 /** Active variants only for shopper selection. */
 export function activeCatalogVariants<T extends CatalogVariantLike>(
   variants: T[] | null | undefined
