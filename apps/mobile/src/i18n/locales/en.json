@@ -852,6 +852,8 @@
       "completing": "Completing…",
       "done": "Order completed",
       "lockedHint": "Available when your order is ready",
+      "readyNote": "Your order is ready to collect",
+      "readyNoteEatIn": "Your food is ready to be served",
       "confirmTitle": "Complete this order?",
       "confirmBody": "Only complete it once you have your order in hand.",
       "confirmYes": "Yes, complete order",
@@ -5593,10 +5595,10 @@
       "readyPickup": {
         "title": "Ready for pickup",
         "now": "Your order is ready at the store.",
-        "next": "Head to the store and tap Complete order when you collect it.",
-        "nextPin": "Head to the store and tap Complete order when you collect it.",
+        "next": "Head to the store and slide to complete once you have your order.",
+        "nextPin": "Head to the store and slide to complete once you have your order.",
         "nextPayAtPickup": "When you arrive, tap Pay now and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
-        "nextCompletePaid": "When you arrive, collect your order, then tap Complete order once you have it."
+        "nextCompletePaid": "When you arrive, collect your order, then slide to complete once you have it."
       },
       "shippingPending": {
         "title": "Order received",
@@ -5686,7 +5688,7 @@
       "readyEatIn": {
         "title": "Your food is ready",
         "now": "Your food is ready. It will be served at Table {{table}}.",
-        "next": "Tap Complete order once you’ve been served.",
+        "next": "Slide to complete once you’ve been served.",
         "nextPayAtPickup": "Tap Pay now, then approve the Mobile Money request.",
         "nowNoTable": "Your food is ready. It will be served at your table."
       }
@@ -5738,9 +5740,9 @@
         },
         "readyForPickup": {
           "title": "Ready at the store",
-          "whatHappens": "Head to the store and tap Complete order when you collect it.",
+          "whatHappens": "Head to the store and slide to complete once you have your order.",
           "whatHappensPayAtPickup": "When you arrive, tap Pay and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
-          "whatHappensCompletePaid": "When you arrive, collect your order, then tap Complete order once you have it."
+          "whatHappensCompletePaid": "When you arrive, collect your order, then slide to complete once you have it."
         },
         "pickedUp": {
           "title": "Picked up",

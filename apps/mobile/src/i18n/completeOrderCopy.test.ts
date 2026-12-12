@@ -10,9 +10,14 @@ describe('Complete order copy', () => {
     expect(Object.keys(frCopy).sort()).toEqual(Object.keys(enCopy).sort());
   });
 
-  it('uses the approved banner wording', () => {
-    expect(enCopy.banner).toBe('Slide to complete order once you have it in hand');
-    expect(frCopy.banner).toBe('Glissez pour terminer la commande une fois qu’elle est entre vos mains');
+  it('uses the calm ready-note wording, which does not repeat the slide instruction', () => {
+    expect(enCopy.readyNote).toBe('Your order is ready to collect');
+    expect(frCopy.readyNote).toBe('Votre commande est prête à récupérer');
+    expect(enCopy.readyNoteEatIn).toBe('Your food is ready to be served');
+    expect(frCopy.readyNoteEatIn).toBe('Votre repas est prêt à être servi');
+    for (const value of [enCopy.readyNote, enCopy.readyNoteEatIn, frCopy.readyNote, frCopy.readyNoteEatIn]) {
+      expect(value).not.toMatch(/slide|glissez|tap|appuyez/i);
+    }
   });
 
   it('never promises protection or says funds are held, and never mentions agent pay', () => {
@@ -28,6 +33,5 @@ describe('Complete order copy', () => {
       expect(value).not.toMatch(/[^\u00a0 ][?!]/);
     }
     expect(frCopy.confirmTitle).toBe('Terminer cette commande\u00a0?');
-    expect(frCopy.banner).toContain('vos mains');
   });
 });

@@ -183,13 +183,13 @@ function pickupReadyNextCopy(
     return {
       key: 'client.orderJourney.readyPickup.nextCompletePaid',
       defaultValue:
-        'When you arrive, collect your order, then tap Complete order once you have it.',
+        'When you arrive, collect your order, then slide to complete once you have it.',
     };
   }
   return {
     key: 'client.orderJourney.readyPickup.next',
     defaultValue:
-      'Head to the store and tap Complete order when you collect it.',
+      'Head to the store and slide to complete once you have your order.',
   };
 }
 
@@ -210,7 +210,7 @@ function readyEatInStage(mode: PickupReadyCopyMode, table: string | null): Clien
       : 'client.orderJourney.readyEatIn.next',
     nextDefault: payAtPickup
       ? 'Tap Pay now, then approve the Mobile Money request.'
-      : 'Tap Complete order once you’ve been served.',
+      : 'Slide to complete once you’ve been served.',
     tone: 'success',
     illustrationId: 'pickupReady',
     agentFirstName: null,
