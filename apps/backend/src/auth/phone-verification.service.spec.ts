@@ -21,9 +21,11 @@ function setup(opts: {
         ? { users: opts.taken ? [{ id: 'other' }] : [] }
         : { users_by_pk: opts.missingUser ? null : user }
     ),
-    executeMutation: jest.fn(async () => ({
-      update_users_by_pk: { id: USER, phone_number: PHONE, phone_number_verified: true },
-    })),
+    executeMutation: jest.fn(async (q: string) =>
+      String(q).includes('PhoneVerifyMark')
+        ? { update_users: { affected_rows: 1 } }
+        : { update_users_by_pk: { id: USER, phone_number: PHONE } }
+    ),
   };
   const auth0 = {
     startSmsOtp: jest.fn(async () => undefined),
@@ -139,11 +141,19 @@ describe('PhoneVerificationService', () => {
     expect(t.auth0.startSmsOtp).not.toHaveBeenCalled();
   });
 
-  it('confirm with the right code saves the number as verified and clears the pending code', async () => {
+  it('confirm with the right code saves the number, then marks it verified', async () => {
     const t = setup();
     const res = await t.service.confirm(USER, PHONE, '1234');
     expect(t.auth0.verifySmsOtp).toHaveBeenCalledWith(PHONE, '1234');
-    expect(t.hasura.executeMutation).toHaveBeenCalledWith(expect.any(String), {
+    const writes = t.hasura.executeMutation.mock.calls.map((c) => String(c[0]));
+    expect(writes[0]).toContain('phone_number: $phone');
+    expect(writes[0]).not.toContain('phone_number_verified');
+    expect(writes[1]).toContain('phone_number_verified: true');
+    expect(t.hasura.executeMutation).toHaveBeenNthCalledWith(1, expect.any(String), {
+      id: USER,
+      phone: PHONE,
+    });
+    expect(t.hasura.executeMutation).toHaveBeenNthCalledWith(2, expect.any(String), {
       id: USER,
       phone: PHONE,
     });
@@ -155,7 +165,7 @@ describe('PhoneVerificationService', () => {
     const t = setup();
     await t.service.confirm(USER, PHONE, '1234');
     expect(await statusOf(t.service.confirm(USER, PHONE, '1234'))).toBe(400);
-    expect(t.hasura.executeMutation).toHaveBeenCalledTimes(1);
+    expect(t.hasura.executeMutation).toHaveBeenCalledTimes(2);
   });
 
   it('confirm without a pending code for that number is refused', async () => {
