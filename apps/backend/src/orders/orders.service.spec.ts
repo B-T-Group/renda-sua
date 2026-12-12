@@ -296,6 +296,10 @@ describe('OrdersService', () => {
         { provide: CommissionsService, useValue: {
           getCommissionConfigs: jest.fn().mockResolvedValue({}),
           calculateAgentEarningsSync: jest.fn().mockReturnValue({ delivery_commission: 500 }),
+          // Rate 0 keeps these legacy price expectations; net pricing math is in order-pricing.util.spec.
+          resolveCheckoutCommission: jest
+            .fn()
+            .mockResolvedValue({ commissionRateBps: 0, promoApplied: false }),
         } },
         { provide: PdfService, useValue: {} },
         {

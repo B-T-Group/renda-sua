@@ -775,6 +775,13 @@ export class OrderStatusService {
             per_km_delivery_fee
             tax_amount
             service_fee
+            pricing_version
+            merchant_items_subtotal
+            item_tax_amount
+            commission_tax_amount
+            service_fee_tax_amount
+            client_charged_total
+            business_net_total
             total_amount
             currency
             estimated_delivery_time

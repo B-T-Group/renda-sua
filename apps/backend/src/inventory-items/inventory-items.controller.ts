@@ -8,7 +8,9 @@ import {
   ParseUUIDPipe,
   Query,
   Res,
+  UseInterceptors,
 } from '@nestjs/common';
+import { ClientPriceInterceptor } from './client-price.interceptor';
 import {
   ApiOperation,
   ApiParam,
@@ -89,6 +91,7 @@ interface GetInventorySearchSuggestionsQueryParams
 
 @ApiTags('Inventory Items')
 @Controller('inventory-items')
+@UseInterceptors(ClientPriceInterceptor)
 export class InventoryItemsController {
   constructor(
     private readonly inventoryItemsService: InventoryItemsService,
