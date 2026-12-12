@@ -13,6 +13,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { ActivityIndicator, Button, Snackbar, Text } from 'react-native-paper';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useBackgroundRemovalEnabled } from '../../hooks/useBackgroundRemovalEnabled';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import { businessApi } from '../../services/businessApi';
 import type {
@@ -20,6 +21,7 @@ import type {
   ReviewQueueResponse,
 } from '../../types/reviewQueue';
 import {
+  pickRetryableFailure,
   retryCostKey,
   reviewablePagerIds,
   setReviewQueueCache,
@@ -34,6 +36,7 @@ const GOLD_TEXT = '#7A5200';
 /** One "Ready to review" inbox for cleaned photos and AI suggestions. */
 export default function BusinessReviewQueueScreen() {
   const { t } = useTranslation();
+  const backgroundRemovalEnabled = useBackgroundRemovalEnabled();
   const { colors } = useTheme();
   const navigation = useNavigation<Nav>();
   const [data, setData] = useState<ReviewQueueResponse | null>(null);
@@ -214,7 +217,8 @@ export default function BusinessReviewQueueScreen() {
           items={attention}
         >
           {(item) => {
-            const failed = item.photos?.failed[0];
+            const allFailed = item.photos?.failed ?? [];
+            const failed = pickRetryableFailure(allFailed, backgroundRemovalEnabled);
             const cost = failed?.retry_token_cost ?? 0;
             const costKey = retryCostKey(cost);
             return (
@@ -236,14 +240,19 @@ export default function BusinessReviewQueueScreen() {
                     })}
                   </Text>
                   <Text style={[styles.small, { color: GOLD_TEXT }]}>
-                    {costKey === 'free'
+                    {allFailed.length > 0 && !failed
                       ? t(
-                          'business.reviewQueue.retryFree',
-                          'Trying again is free.'
+                          'business.reviewQueue.retryUnavailable',
+                          'Background removal isn’t available right now.'
                         )
-                      : tCount(t, 'business.reviewQueue.retryCost', {
-                          count: cost,
-                        })}
+                      : costKey === 'free'
+                        ? t(
+                            'business.reviewQueue.retryFree',
+                            'Trying again is free.'
+                          )
+                        : tCount(t, 'business.reviewQueue.retryCost', {
+                            count: cost,
+                          })}
                   </Text>
                 </View>
                 {failed ? (

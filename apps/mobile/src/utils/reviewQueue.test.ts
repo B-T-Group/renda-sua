@@ -3,6 +3,7 @@ import type { ReviewPhoto, ReviewQueueEntry } from '../types/reviewQueue';
 import {
   nextPagerIndex,
   orderPhotosForReview,
+  pickRetryableFailure,
   proposalChangeCount,
   retryCostKey,
   reviewablePagerIds,
@@ -120,5 +121,25 @@ describe('reviewQueue helpers', () => {
     expect(retryCostKey(0)).toBe('free');
     expect(retryCostKey(1)).toBe('oneToken');
     expect(retryCostKey(2)).toBe('tokens');
+  });
+});
+
+describe('pickRetryableFailure', () => {
+  const rembg = photo('r', { kind: 'rembg', retry_token_cost: 0 });
+  const ai = photo('a', { kind: 'ai', retry_token_cost: 1 });
+  const unknown = photo('u', { retry_token_cost: 1 });
+
+  it('retries the first failed photo when background removal is on', () => {
+    expect(pickRetryableFailure([rembg, ai], true)?.id).toBe('r');
+  });
+
+  it('skips a failed background-removal photo while the option is off', () => {
+    expect(pickRetryableFailure([rembg, ai], false)?.id).toBe('a');
+    expect(pickRetryableFailure([rembg, unknown], false)?.id).toBe('u');
+  });
+
+  it('has nothing to retry when only background removal failed and it is off', () => {
+    expect(pickRetryableFailure([rembg], false)).toBeUndefined();
+    expect(pickRetryableFailure([], false)).toBeUndefined();
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
@@ -76,7 +76,16 @@ export function useBusinessAddRentalFromImage() {
   const [savedAsDraft, setSavedAsDraft] = useState(false);
   const [busy, setBusy] = useState(false);
   const [snackbar, setSnackbar] = useState<string | null>(null);
-  const [cleanupKinds, setCleanupKinds] = useState<CleanupKindsByIndex>({});
+  const backgroundRemovalEnabled = useBackgroundRemovalEnabled();
+  const [storedCleanupKinds, setCleanupKinds] = useState<CleanupKindsByIndex>({});
+  // A saved draft can hold a background-removal pick; it is ignored while the option is off.
+  const cleanupKinds = useMemo(
+    () =>
+      backgroundRemovalEnabled
+        ? storedCleanupKinds
+        : stripBackgroundRemoval(storedCleanupKinds),
+    [backgroundRemovalEnabled, storedCleanupKinds]
+  );
 
   const { validateAssets, metadataFromResults, validating, lastResults } =
     useImageValidation();

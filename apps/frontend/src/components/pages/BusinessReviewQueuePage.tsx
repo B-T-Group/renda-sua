@@ -19,7 +19,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAiImageCleanup } from '../../hooks/useAiImageCleanup';
+import { useClientFlags } from '../../hooks/useClientFlags';
 import {
+  pickRetryableFailure,
   setReviewQueueCache,
   tCount,
   type ReviewQueueEntry,
@@ -36,6 +38,8 @@ const BusinessReviewQueuePage: React.FC = () => {
   const { enqueueSnackbar } = useSnackbar();
   const navigate = useNavigate();
   const { getReviewQueue, acceptMany, retryResult } = useAiImageCleanup();
+  const { flags } = useClientFlags();
+  const backgroundRemovalEnabled = flags.ai_background_removal_enabled === true;
   const [data, setData] = useState<ReviewQueueResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -168,7 +172,8 @@ const BusinessReviewQueuePage: React.FC = () => {
 
       <Section title={t('business.reviewQueue.sectionNeedsYou', 'Needs you')} items={attention}>
         {(item) => {
-          const failed = item.photos?.failed[0];
+          const allFailed = item.photos?.failed ?? [];
+          const failed = pickRetryableFailure(allFailed, backgroundRemovalEnabled);
           const cost = failed?.retry_token_cost ?? 0;
           return (
             <Paper
@@ -187,9 +192,11 @@ const BusinessReviewQueuePage: React.FC = () => {
                   {tCount(t, 'business.reviewQueue.failed', { count: item.photos?.failed.length ?? 1 })}
                 </Typography>
                 <Typography variant="body2" sx={{ color: GOLD_TEXT }}>
-                  {cost <= 0
-                    ? t('business.reviewQueue.retryFree', 'Trying again is free.')
-                    : tCount(t, 'business.reviewQueue.retryCost', { count: cost })}
+                  {allFailed.length > 0 && !failed
+                    ? t('business.reviewQueue.retryUnavailable', 'Background removal isn’t available right now.')
+                    : cost <= 0
+                      ? t('business.reviewQueue.retryFree', 'Trying again is free.')
+                      : tCount(t, 'business.reviewQueue.retryCost', { count: cost })}
                 </Typography>
               </Box>
               {failed ? (

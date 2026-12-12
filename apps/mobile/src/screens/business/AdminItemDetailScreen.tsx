@@ -19,6 +19,8 @@ import {
 } from 'react-native-paper';
 import { StatusPill } from '../../components/common/StatusPill';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useBackgroundRemovalEnabled } from '../../hooks/useBackgroundRemovalEnabled';
+import { useBackgroundRemovalEnabled } from '../../hooks/useBackgroundRemovalEnabled';
 import { usePermission } from '../../hooks/usePermissions';
 import { useProfileMe } from '../../hooks/useProfileMe';
 import { PlatformPermissions } from '../../constants/platformPermissions';
@@ -34,6 +36,7 @@ type DetailRoute = RouteProp<BusinessRootStackParamList, 'AdminItemDetail'>;
 
 export default function AdminItemDetailScreen() {
   const { t } = useTranslation();
+  const backgroundRemovalEnabled = useBackgroundRemovalEnabled();
   const route = useRoute<DetailRoute>();
   const { itemId } = route.params;
   const { colors, typography, spacing, borderRadius, shadows } = useTheme();
@@ -303,15 +306,17 @@ export default function AdminItemDetailScreen() {
               })}
             </Text>
             <View style={styles.imageActions}>
-              <Button
-                mode="outlined"
-                compact
-                disabled={!!cleanupBusyId}
-                loading={cleanupBusyId === `${image.id}:rembg`}
-                onPress={() => void onCleanup(image.id, 'rembg')}
-              >
-                {t('admin.itemsBrowser.removeBg', 'Remove BG')}
-              </Button>
+              {backgroundRemovalEnabled ? (
+                <Button
+                  mode="outlined"
+                  compact
+                  disabled={!!cleanupBusyId}
+                  loading={cleanupBusyId === `${image.id}:rembg`}
+                  onPress={() => void onCleanup(image.id, 'rembg')}
+                >
+                  {t('admin.itemsBrowser.removeBg', 'Remove BG')}
+                </Button>
+              ) : null}
               <Button
                 mode="contained-tonal"
                 compact
