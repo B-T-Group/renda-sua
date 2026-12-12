@@ -276,7 +276,8 @@ export const GET_REVIEW_QUEUE_SOURCES = `
   }
 `;
 
-/** Names, status, cover thumbnail and latest proposal for the queued items. */
+/** Names, status, cover thumbnail and latest proposal for the queued items.
+ * Nested reviews use `ai_reviews` (items array relationship), not the table name. */
 export const GET_REVIEW_QUEUE_ITEMS = `
   query GetReviewQueueItems($ids: [uuid!]!) {
     items(where: { id: { _in: $ids } }) {
@@ -290,7 +291,7 @@ export const GET_REVIEW_QUEUE_ITEMS = `
         thumbnail
         thumbnail_status
       }
-      item_ai_reviews(
+      ai_reviews(
         where: { status: { _eq: proposal } }
         order_by: { created_at: desc }
         limit: 1

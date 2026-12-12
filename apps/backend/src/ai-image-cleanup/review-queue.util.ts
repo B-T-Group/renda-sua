@@ -66,7 +66,8 @@ export type ReviewQueueItemRow = {
     thumbnail?: string | null;
     thumbnail_status?: string | null;
   }>;
-  item_ai_reviews?: Array<{
+  /** Hasura items array relationship is `ai_reviews`, not the table name. */
+  ai_reviews?: Array<{
     proposed_title?: string | null;
     proposed_description?: string | null;
     rubric?: Record<string, unknown> | null;
@@ -137,7 +138,7 @@ function proposalSummary(
   row: ReviewQueueItemRow
 ): ReviewQueueEntry['proposal'] {
   if (row.moderation_status !== 'proposal_pending') return null;
-  const review = row.item_ai_reviews?.[0];
+  const review = row.ai_reviews?.[0];
   return {
     has_title: !!review?.proposed_title?.trim(),
     has_description: !!review?.proposed_description?.trim(),

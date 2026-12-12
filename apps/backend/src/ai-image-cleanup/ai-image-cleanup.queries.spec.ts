@@ -1,4 +1,5 @@
 import {
+  GET_REVIEW_QUEUE_ITEMS,
   GET_VARIANT_IMAGE_BY_ID,
   GET_VARIANT_IMAGE_BY_ID_WITH_OWNER,
   GET_VARIANT_IMAGES,
@@ -62,5 +63,12 @@ describe('AI image cleanup variant GraphQL fields', () => {
       expect(operation).not.toContain('quality_score');
     }
     expect(UPDATE_VARIANT_IMAGE).toContain('item_variant_images_set_input');
+  });
+});
+
+describe('GET_REVIEW_QUEUE_ITEMS', () => {
+  it('nests the items.ai_reviews relationship, not the item_ai_reviews table', () => {
+    expect(GET_REVIEW_QUEUE_ITEMS).toMatch(/items\s*\([^)]*\)\s*\{[\s\S]*\bai_reviews\s*\(/);
+    expect(GET_REVIEW_QUEUE_ITEMS).not.toMatch(/\bitem_ai_reviews\b/);
   });
 });
