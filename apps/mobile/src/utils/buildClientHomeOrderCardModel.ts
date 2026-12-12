@@ -1,6 +1,7 @@
 import type { Order } from '../types/agent';
 import { getClientOrderJourney } from './clientOrderJourney';
 import { clientShowAgentLocation } from './clientOrderActions';
+import { resolveCompleteBarMode } from './completeOrderBar';
 import {
   orderBusinessLabel,
   orderListHeroImageUrl,
@@ -64,7 +65,11 @@ function ctaFor(
   order: Order,
   action: OrderPrimaryActionId
 ): { key: string; defaultValue: string } {
-  if (action === 'pay' && order.payment_timing === 'pay_at_pickup') {
+  if (
+    (action === 'pay' && order.payment_timing === 'pay_at_pickup') ||
+    // Ready, but the remainder is still due at pickup: the order screen asks for Pay now.
+    resolveCompleteBarMode(order, action) === 'pay'
+  ) {
     return { key: 'orders.payAtPickup.cta', defaultValue: 'Pay now' };
   }
   if (action !== 'none' && ORDER_PRIMARY_ACTION_LABEL[action]) {

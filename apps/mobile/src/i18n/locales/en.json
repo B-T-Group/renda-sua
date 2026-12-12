@@ -843,6 +843,20 @@
       "receiptFailed": "Failed to confirm receipt"
     },
     "viewOnMap": "View agent location on map",
+    "completeOrder": {
+      "banner": "Slide to complete order once you have it in hand",
+      "bannerTap": "Tap Complete order once you have it in hand",
+      "bannerEatIn": "Your food is ready. Slide to complete once you’ve been served.",
+      "bannerEatInTap": "Your food is ready. Tap Complete order once you’ve been served.",
+      "slide": "Slide to complete order",
+      "completing": "Completing…",
+      "done": "Order completed",
+      "lockedHint": "Available when your order is ready",
+      "confirmTitle": "Complete this order?",
+      "confirmBody": "Only complete it once you have your order in hand.",
+      "confirmYes": "Yes, complete order",
+      "confirmNo": "Not yet"
+    },
     "clientConfirm": {
       "push": {
         "title": "Your order has arrived",
@@ -1337,7 +1351,7 @@
       "readyPickupClient": "Your order is ready for pickup at the store.",
       "cookedFoodWaitPaymentBusiness": "Waiting for the client to pay. Do not start cooking until payment succeeds.",
       "cookedFoodWaitPaymentClient": "Approve the payment request on your phone so the restaurant can start cooking.",
-      "readyPickupPayAtPickupClient": "When you arrive, tap Complete order and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
+      "readyPickupPayAtPickupClient": "When you arrive, tap Pay now and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
       "readyPickupWaitClientPayBusiness": "The client will tap Complete order in the app when they arrive to pay and finish pickup.",
       "readyPickupBusiness": "Ask the client to tap Complete order in the app when they arrive.",
       "readyDeliveryClient": "Waiting for a delivery agent to claim your order.",
@@ -5581,7 +5595,7 @@
         "now": "Your order is ready at the store.",
         "next": "Head to the store and tap Complete order when you collect it.",
         "nextPin": "Head to the store and tap Complete order when you collect it.",
-        "nextPayAtPickup": "When you arrive, tap Complete order and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
+        "nextPayAtPickup": "When you arrive, tap Pay now and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.",
         "nextCompletePaid": "When you arrive, collect your order, then tap Complete order once you have it."
       },
       "shippingPending": {

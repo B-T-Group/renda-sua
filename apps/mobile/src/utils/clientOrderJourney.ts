@@ -176,7 +176,7 @@ function pickupReadyNextCopy(
     return {
       key: 'client.orderJourney.readyPickup.nextPayAtPickup',
       defaultValue:
-        'When you arrive, tap Complete order and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.',
+        'When you arrive, tap Pay now and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.',
     };
   }
   if (mode === 'complete_paid') {
