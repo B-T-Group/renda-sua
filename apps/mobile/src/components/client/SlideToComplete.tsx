@@ -172,9 +172,12 @@ export function SlideToComplete({ state, onComplete, testID }: SlideToCompletePr
           <View style={[styles.thumb, { left: INSET, backgroundColor: colors.disabledText }]}>
             <MaterialCommunityIcons name="lock" size={20} color="#FFFFFF" />
           </View>
-          <Text style={[styles.label, styles.absoluteLabel, { color: colors.disabledText, fontFamily: fontFamily.displayBold }]}>
-            {completeLabel}
-          </Text>
+          {/* The label is a View so it is centred in the track (a Text ignores align/justify). */}
+          <View pointerEvents="none" style={[styles.absoluteLabel, styles.centered]}>
+            <Text style={[styles.label, { color: colors.disabledText, fontFamily: fontFamily.displayBold }]}>
+              {completeLabel}
+            </Text>
+          </View>
         </View>
         <Text style={[styles.hint, { color: colors.text.secondary }]}>{lockedHint}</Text>
       </View>
@@ -191,17 +194,17 @@ export function SlideToComplete({ state, onComplete, testID }: SlideToCompletePr
           accessibilityRole="button"
           accessibilityLabel={completeLabel}
           accessibilityState={{ disabled: busy, busy }}
-          style={[styles.track, styles.centered, { backgroundColor: colors.accent.main }]}
+          style={[styles.track, styles.centered, { backgroundColor: colors.accent.tint }]}
         >
           {busy ? (
             <View style={styles.row}>
-              <ActivityIndicator size="small" color={colors.accent.ink} />
-              <Text style={[styles.label, { color: colors.accent.ink, fontFamily: fontFamily.displayBold }]}>
+              <ActivityIndicator size="small" color={colors.accent.text} />
+              <Text style={[styles.label, { color: colors.accent.text, fontFamily: fontFamily.displayBold }]}>
                 {completingLabel}
               </Text>
             </View>
           ) : (
-            <Text style={[styles.label, { color: colors.accent.ink, fontFamily: fontFamily.displayBold }]}>
+            <Text style={[styles.label, { color: colors.accent.text, fontFamily: fontFamily.displayBold }]}>
               {completeLabel}
             </Text>
           )}
@@ -224,7 +227,7 @@ export function SlideToComplete({ state, onComplete, testID }: SlideToCompletePr
       <Animated.View pointerEvents="none" style={[styles.ring, { borderColor: colors.accent.main }, ring2Style]} />
       <View
         onLayout={onLayout}
-        style={[styles.track, { backgroundColor: colors.accent.main }]}
+        style={[styles.track, styles.softTrack, { backgroundColor: colors.accent.tint }]}
       >
         <Animated.View style={[styles.fill, fillStyle]} />
         <Animated.View
@@ -235,19 +238,19 @@ export function SlideToComplete({ state, onComplete, testID }: SlideToCompletePr
             state === 'completing' ? styles.completingLabel : labelStyle,
           ]}
         >
-          <Text style={[styles.label, { color: colors.accent.ink, fontFamily: fontFamily.displayBold }]}>
+          <Text style={[styles.label, { color: colors.accent.text, fontFamily: fontFamily.displayBold }]}>
             {state === 'completing' ? completingLabel : slideLabel}
           </Text>
         </Animated.View>
         <GestureDetector gesture={pan}>
           <Animated.View
             testID={testID ? `${testID}-thumb` : undefined}
-            style={[styles.thumb, { left: INSET, backgroundColor: colors.primary.main }, thumbStyle]}
+            style={[styles.thumb, { left: INSET, backgroundColor: colors.accent.main }, thumbStyle]}
           >
             {state === 'completing' ? (
-              <ActivityIndicator size="small" color={colors.primary.contrast} />
+              <ActivityIndicator size="small" color={colors.accent.ink} />
             ) : (
-              <MaterialCommunityIcons name="chevron-double-right" size={26} color={colors.primary.contrast} />
+              <MaterialCommunityIcons name="chevron-double-right" size={26} color={colors.primary.main} />
             )}
           </Animated.View>
         </GestureDetector>
@@ -285,6 +288,7 @@ const styles = StyleSheet.create({
   absoluteLabel: { position: 'absolute', left: THUMB + INSET, right: INSET, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', textAlign: 'center' },
   completingLabel: { left: INSET * 3, right: THUMB + INSET * 3 },
   label: { fontSize: 16, lineHeight: 22 },
+  softTrack: { borderWidth: 1, borderColor: 'rgba(122, 82, 0, 0.18)' },
   hint: { textAlign: 'center', fontSize: 12, lineHeight: 16, marginTop: 6 },
   ring: {
     position: 'absolute',

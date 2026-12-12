@@ -149,7 +149,7 @@ const READY_PICKUP: StepTemplate = {
   titleKey: 'client.firstOrder.steps.readyForPickup.title',
   titleDefault: 'Ready at the store',
   whatHappensKey: 'client.firstOrder.steps.readyForPickup.whatHappens',
-  whatHappensDefault: 'Head to the store and tap Complete order when you collect it.',
+  whatHappensDefault: 'Head to the store and slide to complete once you have your order.',
   illustrationId: 'pickupReady',
 };
 
@@ -164,7 +164,7 @@ const READY_PICKUP_COMPLETE_PAID: StepTemplate = {
   ...READY_PICKUP,
   whatHappensKey: 'client.firstOrder.steps.readyForPickup.whatHappensCompletePaid',
   whatHappensDefault:
-    'When you arrive, collect your order, then tap Complete order once you have it.',
+    'When you arrive, collect your order, then slide to complete once you have it.',
 };
 
 const PICKED_UP: StepTemplate = {

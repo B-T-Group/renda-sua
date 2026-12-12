@@ -14,7 +14,7 @@ import { AgentLocationMapModal } from '../../../components/client/AgentLocationM
 import { CancellationConfirmSheet } from '../../../components/client/CancellationConfirmSheet';
 import { ForfeitDepositCancelDialog } from '../../../components/dialogs/ForfeitDepositCancelDialog';
 import { ClientPickupPaymentSheet } from '../../../components/client/ClientPickupPaymentSheet';
-import { CompleteOrderBanner } from '../../../components/client/CompleteOrderBanner';
+import { CompleteOrderReadyNote } from '../../../components/client/CompleteOrderReadyNote';
 import { SlideToComplete } from '../../../components/client/SlideToComplete';
 import { NoAgentOptionsSheet } from '../../../components/client/NoAgentOptionsSheet';
 import { SendDeliveryPinButton } from '../../../components/client/SendDeliveryPinButton';
@@ -46,7 +46,6 @@ import { useOrderDetail } from '../../../hooks/useOrderDetail';
 import { useClientOrders } from '../../../hooks/useClientOrders';
 import { useFirstOrderClientJourney } from '../../../hooks/client/useFirstOrderClientJourney';
 import { useOrderRatingEligibility } from '../../../hooks/useOrderRatingEligibility';
-import { useScreenReaderEnabled } from '../../../hooks/useScreenReaderEnabled';
 import { useCancellationPreview } from '../../../hooks/useCancellationPreview';
 import { agentApi } from '../../../services/agentApi';
 import type { Order, OrderItem } from '../../../types/agent';
@@ -366,7 +365,6 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   const [actionLoading, setActionLoading] = useState(false);
   // Keeps the green "Order completed" bar on screen for a moment after a successful slide.
   const [completeDone, setCompleteDone] = useState(false);
-  const screenReaderOn = useScreenReaderEnabled();
   useEffect(() => {
     if (!completeDone) return undefined;
     const timer = setTimeout(() => setCompleteDone(false), COMPLETE_DONE_VISIBLE_MS);
@@ -873,15 +871,11 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
         />
 
         {completeBarMode === 'slide' ? (
-          <CompleteOrderBanner
+          <CompleteOrderReadyNote
             message={
               eatIn
-                ? screenReaderOn
-                  ? t('orders.completeOrder.bannerEatInTap', 'Your food is ready. Tap Complete order once you’ve been served.')
-                  : t('orders.completeOrder.bannerEatIn', 'Your food is ready. Slide to complete once you’ve been served.')
-                : screenReaderOn
-                  ? t('orders.completeOrder.bannerTap', 'Tap Complete order once you have it in hand')
-                  : t('orders.completeOrder.banner', 'Slide to complete order once you have it in hand')
+                ? t('orders.completeOrder.readyNoteEatIn', 'Your food is ready to be served')
+                : t('orders.completeOrder.readyNote', 'Your order is ready to collect')
             }
             marginBottom={SECTION_GAP}
           />

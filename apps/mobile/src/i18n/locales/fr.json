@@ -805,6 +805,8 @@
       "completing": "Finalisation…",
       "done": "Commande terminée",
       "lockedHint": "Disponible quand votre commande sera prête",
+      "readyNote": "Votre commande est prête à récupérer",
+      "readyNoteEatIn": "Votre repas est prêt à être servi",
       "confirmTitle": "Terminer cette commande\u00a0?",
       "confirmBody": "Ne la terminez qu’une fois votre commande entre vos mains.",
       "confirmYes": "Oui, terminer la commande",
@@ -5559,10 +5561,10 @@
       "readyPickup": {
         "title": "Prête pour le retrait",
         "now": "Votre commande est prête en magasin.",
-        "next": "Rendez-vous au commerce et appuyez sur Terminer la commande lorsque vous la récupérez.",
-        "nextPin": "Rendez-vous au commerce et appuyez sur Terminer la commande lorsque vous la récupérez.",
+        "next": "Rendez-vous au commerce et glissez pour terminer une fois votre commande entre vos mains.",
+        "nextPin": "Rendez-vous au commerce et glissez pour terminer une fois votre commande entre vos mains.",
         "nextPayAtPickup": "À votre arrivée, appuyez sur Payer maintenant et approuvez la demande de paiement mobile sur votre téléphone. Le magasin verra le paiement, puis vous pourrez récupérer votre commande.",
-        "nextCompletePaid": "À votre arrivée, récupérez votre commande, puis appuyez sur Terminer la commande une fois qu’elle est entre vos mains."
+        "nextCompletePaid": "À votre arrivée, récupérez votre commande, puis glissez pour terminer une fois qu’elle est entre vos mains."
       },
       "shippingPending": {
         "title": "Commande reçue",
@@ -5652,7 +5654,7 @@
       "readyEatIn": {
         "title": "Votre repas est prêt",
         "now": "Votre repas est prêt. Il vous sera servi à la table {{table}}.",
-        "next": "Appuyez sur Terminer la commande une fois votre repas servi.",
+        "next": "Glissez pour terminer une fois votre repas servi.",
         "nextPayAtPickup": "Appuyez sur Payer maintenant, puis approuvez la demande Mobile Money.",
         "nowNoTable": "Votre repas est prêt. Il vous sera servi à votre table."
       }
@@ -5704,9 +5706,9 @@
         },
         "readyForPickup": {
           "title": "Prête en magasin",
-          "whatHappens": "Rendez-vous au commerce et appuyez sur Terminer la commande lorsque vous la récupérez.",
+          "whatHappens": "Rendez-vous au commerce et glissez pour terminer une fois votre commande entre vos mains.",
           "whatHappensPayAtPickup": "À votre arrivée, appuyez sur Payer et approuvez la demande de paiement mobile sur votre téléphone. Le magasin verra le paiement, puis vous pourrez récupérer votre commande.",
-          "whatHappensCompletePaid": "À votre arrivée, récupérez votre commande, puis appuyez sur Terminer la commande une fois qu’elle est entre vos mains."
+          "whatHappensCompletePaid": "À votre arrivée, récupérez votre commande, puis glissez pour terminer une fois qu’elle est entre vos mains."
         },
         "pickedUp": {
           "title": "Récupérée",
