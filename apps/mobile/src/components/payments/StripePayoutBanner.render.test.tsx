@@ -19,7 +19,7 @@ describe('StripePayoutBanner', () => {
   it('shows the amount, helper and one action in English', async () => {
     const onAction = jest.fn();
     const { getByText, getAllByRole } = await renderWithProviders(<ThemeProvider><StripePayoutBanner block={[{ currency: 'CAD', amount: 64.42 }]} onAction={onAction} /></ThemeProvider>);
-    expect(getByText('Finish your Stripe verification to receive $64.42')).toBeTruthy();
+    expect(getByText('Finish your Stripe verification to receive 64.42 CAD')).toBeTruthy();
     expect(getByText('Stripe needs a few more details before we can send your earnings.')).toBeTruthy();
     fireEvent.press(getByText('Finish verification'));
     expect(onAction).toHaveBeenCalledTimes(1);
