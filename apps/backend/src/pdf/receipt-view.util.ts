@@ -15,7 +15,10 @@ export type ReceiptLang = 'en' | 'fr';
 
 const ZERO_DECIMAL = new Set(['XAF', 'XOF']);
 
-/** EN "100.00 CAD", "2,500 FCFA"; FR "100,00 $ CA", "2 500 FCFA". */
+/**
+ * Same style as the apps (money.ts): EN "100.00 CAD", "2,500 FCFA"; FR "100,00 $CA", "2 500 FCFA".
+ * Every space is non-breaking so an amount never wraps.
+ */
 export function formatReceiptMoney(
   amount: number | string | null | undefined,
   currency: string | null | undefined,
@@ -23,18 +26,16 @@ export function formatReceiptMoney(
 ): string {
   const cur = String(currency || 'XAF').trim().toUpperCase();
   const n = Number(amount) || 0;
-  const digits = ZERO_DECIMAL.has(cur) ? 0 : 2;
-  const fixed = Math.abs(n).toFixed(digits);
+  const fcfa = ZERO_DECIMAL.has(cur);
+  const fixed = Math.abs(n).toFixed(fcfa ? 0 : 2);
   const [int, dec] = fixed.split('.');
-  const sep = lang === 'fr' ? '\u202f' : ',';
-  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, sep);
-  const num = (n < 0 ? '-' : '') + grouped + (dec ? (lang === 'fr' ? ',' : '.') + dec : '');
-  if (ZERO_DECIMAL.has(cur)) return num + ' FCFA';
-  if (lang === 'fr') {
-    const fr: Record<string, string> = { CAD: '$\u00a0CA', USD: '$\u00a0US', EUR: '€' };
-    return num + '\u00a0' + (fr[cur] ?? cur);
-  }
-  return num + ' ' + cur;
+  const fr = lang === 'fr';
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, fr ? '\u00a0' : ',');
+  const num = (n < 0 ? '-' : '') + grouped + (dec ? (fr ? ',' : '.') + dec : '');
+  if (fcfa) return num + '\u00a0FCFA';
+  if (fr && cur === 'CAD') return num + '\u00a0$CA';
+  if (fr && cur === 'USD') return num + '\u00a0$';
+  return num + '\u00a0' + cur;
 }
 
 export interface TaxLine {

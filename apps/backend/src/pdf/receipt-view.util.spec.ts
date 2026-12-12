@@ -34,11 +34,11 @@ const quebecOrder = (over: Partial<ReceiptOrderInput> = {}): ReceiptOrderInput =
 });
 
 describe('receipt money format', () => {
-  it('EN puts the currency after the amount; FR keeps $ CA; XAF is FCFA', () => {
-    expect(formatReceiptMoney(1234.5, 'CAD', 'en')).toBe('1,234.50 CAD');
-    expect(formatReceiptMoney(100, 'CAD', 'fr')).toBe('100,00\u00a0$\u00a0CA');
-    expect(formatReceiptMoney(2500, 'XAF', 'en')).toBe('2,500 FCFA');
-    expect(formatReceiptMoney(2500, 'XAF', 'fr')).toBe('2\u202f500 FCFA');
+  it('EN puts the currency after the amount; FR is $CA like the app; XAF is FCFA', () => {
+    expect(formatReceiptMoney(1234.5, 'CAD', 'en')).toBe('1,234.50\u00a0CAD');
+    expect(formatReceiptMoney(100, 'CAD', 'fr')).toBe('100,00\u00a0$CA');
+    expect(formatReceiptMoney(2500, 'XAF', 'en')).toBe('2,500\u00a0FCFA');
+    expect(formatReceiptMoney(2500, 'XAF', 'fr')).toBe('2\u00a0500\u00a0FCFA');
   });
 });
 
@@ -58,22 +58,22 @@ describe('buyer receipt (mockup 04)', () => {
   it('items, delivery, service fee, two tax groups and the total actually paid', () => {
     const v = buildClientReceiptView(quebecOrder(), { gst: null, qst: null }, 'en');
     expect(v.summary.map((r) => [r.label, r.value])).toEqual([
-      ['Items', '100.00 CAD'],
-      ['Delivery fee', '5.99 CAD'],
-      ['Service fee', '0.99 CAD'],
+      ['Items', '100.00\u00a0CAD'],
+      ['Delivery fee', '5.99\u00a0CAD'],
+      ['Service fee', '0.99\u00a0CAD'],
     ]);
     expect(v.taxGroups.map((g) => g.title)).toEqual([
       'Taxes on items (collected for the business)',
       'Taxes on Rendasua fees',
     ]);
     expect(v.taxGroups[0].lines).toEqual([
-      { label: 'GST (5%)', value: '4.40 CAD' },
-      { label: 'QST (9.975%)', value: '8.78 CAD' },
+      { label: 'GST (5%)', value: '4.40\u00a0CAD' },
+      { label: 'QST (9.975%)', value: '8.78\u00a0CAD' },
     ]);
     // Business numbers: only the one that is set; Rendasua's are empty, so no line.
     expect(v.taxGroups[0].registration).toBe('GST: 123456789RT0001');
     expect(v.taxGroups[1].registration).toBeNull();
-    expect(v.total).toBe('122.11 CAD');
+    expect(v.total).toBe('122.11\u00a0CAD');
     expect(v.payment).toBe('card (Stripe)');
   });
 
@@ -90,7 +90,7 @@ describe('buyer receipt (mockup 04)', () => {
       'en'
     );
     expect(v.taxGroups.map((g) => g.title)).toEqual(['Taxes on Rendasua fees']);
-    expect(v.total).toBe('108.93 CAD');
+    expect(v.total).toBe('108.93\u00a0CAD');
   });
 
   it('Mobile Money (XAF): no tax groups', () => {
@@ -101,7 +101,7 @@ describe('buyer receipt (mockup 04)', () => {
     );
     expect(v.taxGroups).toEqual([]);
     expect(v.payment).toBe('Mobile Money');
-    expect(v.total).toBe('2,650 FCFA');
+    expect(v.total).toBe('2,650\u00a0FCFA');
   });
 
   it('legacy orders keep one tax line', () => {
@@ -111,24 +111,24 @@ describe('buyer receipt (mockup 04)', () => {
       'en'
     );
     expect(v.taxGroups).toEqual([]);
-    expect(v.summary.find((r) => r.label === 'Tax')?.value).toBe('15.13 CAD');
+    expect(v.summary.find((r) => r.label === 'Tax')?.value).toBe('15.13\u00a0CAD');
   });
 });
 
 describe('business statement (mockup 05)', () => {
   it('item cost at the business price, item tax split, payout = cost + tax', () => {
     const v = buildBusinessStatementView(quebecOrder(), 'en');
-    expect(v.items[0]).toEqual({ name: 'Wool sweater', quantity: 1, unitPrice: '88.00 CAD', total: '88.00 CAD' });
-    expect(v.itemCost).toBe('88.00 CAD');
-    expect(v.itemTax).toBe('13.18 CAD');
-    expect(v.itemTaxLines.map((l) => l.value)).toEqual(['4.40 CAD', '8.78 CAD']);
-    expect(v.payout).toBe('101.18 CAD');
+    expect(v.items[0]).toEqual({ name: 'Wool sweater', quantity: 1, unitPrice: '88.00\u00a0CAD', total: '88.00\u00a0CAD' });
+    expect(v.itemCost).toBe('88.00\u00a0CAD');
+    expect(v.itemTax).toBe('13.18\u00a0CAD');
+    expect(v.itemTaxLines.map((l) => l.value)).toEqual(['4.40\u00a0CAD', '8.78\u00a0CAD']);
+    expect(v.payout).toBe('101.18\u00a0CAD');
   });
 
   it('exempt: no item tax, payout is the item cost', () => {
     const v = buildBusinessStatementView(quebecOrder({ items_tax_exempt: true, item_tax_amount: 0, business_net_total: 88 }), 'fr');
     expect(v.itemTax).toBeNull();
     expect(v.exemptNote).toContain('Exonéré');
-    expect(v.payout).toBe('88,00\u00a0$\u00a0CA');
+    expect(v.payout).toBe('88,00\u00a0$CA');
   });
 });
