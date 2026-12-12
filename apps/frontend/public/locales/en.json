@@ -3283,7 +3283,9 @@
         "defaultPrice": "Default price",
         "defaultOption": "Default",
         "priceHere": "Price here",
-        "priceHint": "Customers pay this at every location. Changing it updates them all.",
+        "priceHint": "Enter your price, without Rendasua's commission. We add our commission at checkout.",
+        "buyersWillSee": "Buyers will see",
+        "buyersWillSeeSub": "Your price + Rendasua commission",
         "defaultHint": "For the Default option, and for options without their own price. Changing it updates every location.",
         "optionsTitle": "Options",
         "optionsHint": "Sizes, colours or packs. Leave a price empty to use the Default price.",
@@ -4462,7 +4464,7 @@
           "body": "Add a short name and the selling price. We’ll fill the rest — you only review next.",
           "required": "Add a short description of what you photographed",
           "productLabel": "Product",
-          "priceHint": "This is the price customers will see. You can still edit it later."
+          "priceHint": "Enter your price, without Rendasua's commission. We add our commission at checkout."
         },
         "processing": {
           "title": "Preparing your listing",

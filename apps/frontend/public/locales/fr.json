@@ -2956,7 +2956,9 @@
         "defaultPrice": "Prix par défaut",
         "defaultOption": "Par défaut",
         "priceHere": "Prix ici",
-        "priceHint": "Les clients paient ce prix dans tous vos lieux. Le modifier les met tous à jour.",
+        "priceHint": "Saisissez votre prix, sans la commission de Rendasua. Nous ajoutons notre commission au paiement.",
+        "buyersWillSee": "Les acheteurs verront",
+        "buyersWillSeeSub": "Votre prix + commission Rendasua",
         "defaultHint": "Pour l’option Par défaut et pour les options sans prix propre. Le modifier met à jour tous les lieux.",
         "optionsTitle": "Options",
         "optionsHint": "Tailles, couleurs ou lots. Laissez un prix vide pour utiliser le prix par défaut.",
@@ -4106,7 +4108,7 @@
           "body": "Ajoutez un court nom et le prix de vente. Nous remplissons le reste — il ne reste qu’à vérifier.",
           "required": "Ajoutez une courte description de ce que vous avez photographié",
           "productLabel": "Produit",
-          "priceHint": "C’est le prix que verront les clients. Vous pourrez encore le modifier ensuite."
+          "priceHint": "Saisissez votre prix, sans la commission de Rendasua. Nous ajoutons notre commission au paiement."
         },
         "processing": {
           "title": "Préparation de votre fiche",
