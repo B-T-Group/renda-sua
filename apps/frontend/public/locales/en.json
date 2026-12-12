@@ -10182,6 +10182,11 @@
       "payoutsPending": "Payouts pending",
       "setup": "Set up payouts",
       "continueSetup": "Continue setup",
+      "payoutBanner": {
+        "title": "Finish your Stripe verification to receive {{amount}}",
+        "helper": "Stripe needs a few more details before we can send your earnings.",
+        "action": "Finish verification"
+      },
       "dashboard": "Open Stripe dashboard",
       "return": {
         "appTitle": "Returning to the app",

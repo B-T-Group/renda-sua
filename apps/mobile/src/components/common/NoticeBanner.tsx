@@ -21,6 +21,11 @@ export interface NoticeBannerProps {
   style?: StyleProp<ViewStyle>;
   /** Overrides the tone accent (stripe, icon, primary action), e.g. export brand blue. */
   accentColor?: string;
+  /** Icon colour when it must differ from the tone's dark accent (e.g. gold banner). */
+  iconColor?: string;
+  /** Primary action button colour when it must differ from the accent. */
+  actionColor?: string;
+  testID?: string;
   /** Optional extra content rendered below the message (e.g. step lists) */
   children?: React.ReactNode;
 }
@@ -51,6 +56,9 @@ export function NoticeBanner({
   secondaryActionLoading,
   style,
   accentColor,
+  iconColor,
+  actionColor,
+  testID,
   children,
 }: NoticeBannerProps) {
   const { colors, borderRadius, spacing, shadows } = useTheme();
@@ -60,6 +68,7 @@ export function NoticeBanner({
 
   return (
     <View
+      testID={testID}
       style={[
         styles.container,
         shadows.sm,
@@ -75,7 +84,7 @@ export function NoticeBanner({
     >
       <View style={styles.row}>
         <View style={[styles.iconWrap, { backgroundColor: accent + '1F' }]}>
-          <MaterialCommunityIcons name={icon ?? DEFAULT_ICON[tone]} size={20} color={accentDark} />
+          <MaterialCommunityIcons name={icon ?? DEFAULT_ICON[tone]} size={20} color={iconColor ?? accentDark} />
         </View>
         <View style={styles.textCol}>
           {title ? (
@@ -99,7 +108,7 @@ export function NoticeBanner({
               onPress={onAction}
               loading={actionLoading}
               disabled={actionLoading}
-              buttonColor={accentDark}
+              buttonColor={actionColor ?? accentDark}
               textColor={colors.onDark}
               style={styles.action}
             >
