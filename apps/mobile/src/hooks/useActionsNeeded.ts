@@ -266,8 +266,10 @@ function buildBusinessItems(
           priority: action.priority,
           onPress: () => {
             if (action.primaryId) {
-              navigation.navigate('BusinessAiImageCleanupReview', {
-                jobId: action.primaryId,
+              // One inbox for every suggestion and cleaned photo; it opens
+              // this job's item when it is still waiting for review.
+              navigation.navigate('BusinessReviewQueue', {
+                focusJobId: action.primaryId,
               });
               return;
             }

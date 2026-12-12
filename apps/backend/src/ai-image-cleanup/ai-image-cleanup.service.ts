@@ -12,6 +12,7 @@ import axios from 'axios';
 import sharp from 'sharp';
 import { fetchFittedCleanupImage } from '../ai/cleanup-image-fetch';
 import { AiService } from '../ai/ai.service';
+import { AppConfigService } from '../app-config/app-config.service';
 import { AwsService } from '../aws/aws.service';
 import { CLEANUP_TOKEN_COST } from '../business-tokens/business-tokens.packs';
 import { BusinessTokensService } from '../business-tokens/business-tokens.service';
@@ -24,6 +25,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { RentalListingAiReviewService } from '../rental-listing-ai-review/rental-listing-ai-review.service';
 import { isActivePersona } from '../users/persona.util';
 import { AiImageCleanupQueueService } from './ai-image-cleanup-queue.service';
+import { assertBackgroundRemovalAllowed } from './background-removal-flag';
 import {
   freeTokensToRestore,
   holdAfterConsume,
@@ -105,7 +107,8 @@ export class AiImageCleanupService implements OnModuleInit {
     private readonly confidence: EnhancementConfidenceService,
     private readonly itemAiReview: ItemAiReviewService,
     private readonly rentalListingAiReview: RentalListingAiReviewService,
-    private readonly rembgCleanup: RembgCleanupService
+    private readonly rembgCleanup: RembgCleanupService,
+    private readonly appConfig: AppConfigService
   ) {}
 
   onModuleInit(): void {
@@ -121,10 +124,15 @@ export class AiImageCleanupService implements OnModuleInit {
     selections?: CleanupImageSelection[]
   ): Promise<{ job: AiImageCleanupJobRow; ai_tokens_remaining: number }> {
     const { businessId, userId } = await this.requireBusinessContext();
+    const normalized = normalizeCleanupSelections({ imageIds, selections });
+    await assertBackgroundRemovalAllowed(
+      this.appConfig,
+      (normalized ?? []).map((s) => s.kind)
+    );
     const images = await this.loadEligibleItemImages(
       itemId,
       businessId,
-      normalizeCleanupSelections({ imageIds, selections })
+      normalized
     );
     return this.enqueueCleanupJob({
       businessId,
@@ -152,6 +160,10 @@ export class AiImageCleanupService implements OnModuleInit {
     ai_tokens_remaining: number;
     appliedExistingReview: boolean;
   }> {
+    await assertBackgroundRemovalAllowed(
+      this.appConfig,
+      (opts?.selections ?? []).map((s) => s.kind)
+    );
     const item = await this.loadItemBusiness(itemId);
     const open = await this.findOpenJobForItem(itemId);
     if (open?.status === 'queued' || open?.status === 'processing') {
@@ -237,10 +249,15 @@ export class AiImageCleanupService implements OnModuleInit {
     selections?: CleanupImageSelection[]
   ): Promise<{ job: AiImageCleanupJobRow; ai_tokens_remaining: number }> {
     const { businessId, userId } = await this.requireBusinessContext();
+    const normalized = normalizeCleanupSelections({ imageIds, selections });
+    await assertBackgroundRemovalAllowed(
+      this.appConfig,
+      (normalized ?? []).map((s) => s.kind)
+    );
     const { itemId, images } = await this.loadEligibleVariantImages(
       variantId,
       businessId,
-      normalizeCleanupSelections({ imageIds, selections })
+      normalized
     );
     return this.enqueueCleanupJob({
       businessId,
@@ -259,6 +276,7 @@ export class AiImageCleanupService implements OnModuleInit {
     kind: AiImageCleanupKind = 'ai'
   ): Promise<{ job: AiImageCleanupJobRow; ai_tokens_remaining: number }> {
     const { businessId, userId } = await this.requireBusinessContext();
+    await assertBackgroundRemovalAllowed(this.appConfig, [kind]);
     const image = await this.loadItemImageRow(imageId);
     if (!image || image.business_id !== businessId) {
       throw new HttpException('Image not found', HttpStatus.NOT_FOUND);
@@ -301,6 +319,7 @@ export class AiImageCleanupService implements OnModuleInit {
     kind: AiImageCleanupKind = 'ai'
   ): Promise<{ job: AiImageCleanupJobRow; ai_tokens_remaining: number }> {
     const { businessId, userId } = await this.requireBusinessContext();
+    await assertBackgroundRemovalAllowed(this.appConfig, [kind]);
     const image = await this.loadRentalImageRow(imageId);
     if (!image || image.business_id !== businessId) {
       throw new HttpException('Image not found', HttpStatus.NOT_FOUND);
@@ -357,6 +376,10 @@ export class AiImageCleanupService implements OnModuleInit {
       source,
       chargeTokens = true,
     } = args;
+    await assertBackgroundRemovalAllowed(
+      this.appConfig,
+      images.map((img) => img.kind)
+    );
     await this.assertNoOpenKindLocks(images);
     const classified = await this.classifyByContentHash(businessId, images);
     if (!classified.toProcess.length && classified.reusable.length) {
@@ -1273,6 +1296,7 @@ export class AiImageCleanupService implements OnModuleInit {
       );
     }
     const kind = result.kind ?? 'ai';
+    await assertBackgroundRemovalAllowed(this.appConfig, [kind]);
     const tokenCost = kind === 'ai' ? CLEANUP_TOKEN_COST : 0;
     let balanceAfter = await this.tokens.getBalance(businessId);
     let spentNongiftable = 0;
