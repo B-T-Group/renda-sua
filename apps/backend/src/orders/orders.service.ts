@@ -11109,6 +11109,7 @@ export class OrdersService {
           delivery_fee_waived
           first_order_delivery_fee_promo
           tax_amount
+          tax_jurisdiction
           service_fee
           pricing_version
           merchant_items_subtotal
@@ -11244,6 +11245,8 @@ export class OrdersService {
             unit_price
             quantity
             total_price
+            merchant_unit_price
+            variant_name
             special_instructions
             is_cooked_food
             item {
