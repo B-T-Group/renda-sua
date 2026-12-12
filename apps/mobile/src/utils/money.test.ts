@@ -22,8 +22,8 @@ describe('formatMoney', () => {
     expect(formatMoney(-2500, 'XAF', 'en')).toBe(`-2,500${NB}FCFA`);
   });
 
-  it('keeps the Stripe style for CAD', () => {
-    expect(formatMoney(1250, 'CAD', 'en')).toBe('$1,250.00');
+  it('puts the code after the amount for CAD in English', () => {
+    expect(formatMoney(1250, 'CAD', 'en')).toBe('1,250.00\u00A0CAD');
     expect(formatMoney(1250, 'CAD', 'fr')).toBe(`1${NB}250,00${NB}$CA`);
     expect(formatMoney(1250, 'USD', 'fr')).toBe(`1${NB}250,00${NB}$`);
   });
@@ -31,7 +31,7 @@ describe('formatMoney', () => {
   it('exposes parts for the styled component', () => {
     expect(moneyParts(12000, 'XAF', 'en')).toMatchObject({ amount: '12,000', unit: 'FCFA', unitFirst: false });
     expect(moneyParts(12000, 'XAF', 'fr')).toMatchObject({ amount: `12${NB}000`, unit: 'FCFA', unitFirst: false });
-    expect(moneyParts(5, 'CAD', 'en')).toMatchObject({ amount: '5.00', unit: '$', unitFirst: true });
+    expect(moneyParts(5, 'CAD', 'en')).toMatchObject({ amount: '5.00', unit: 'CAD', unitFirst: false });
   });
 
   it('splits a translated sentence around the amount', () => {

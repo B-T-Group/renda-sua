@@ -185,7 +185,7 @@ describe('earnMoney', () => {
     const { earnMoney } = await import('./agentHomeMode');
     expect(earnMoney(7500, 'XAF', 'en')).toBe('7,500\u00A0FCFA');
     expect(earnMoney(7500, 'XAF', 'fr')).toBe('7\u00A0500\u00A0FCFA');
-    expect(earnMoney(25, 'CAD', 'en')).toBe('$25.00');
+    expect(earnMoney(25, 'CAD', 'en')).toBe('25.00\u00A0CAD');
     expect(earnMoney(25, 'CAD', 'fr')).toBe('25,00\u00A0$CA');
   });
 });
