@@ -29,10 +29,12 @@ import {
   buildCleanupSelections,
   removeCleanupKindAt,
   reorderCleanupKindsToMain,
+  stripBackgroundRemoval,
   toggleCleanupKindAt,
   type CleanupKindsByIndex,
 } from '../../utils/imageCleanupKinds';
 import type { ImageCleanupKindSelection } from '../../types/imageCleanup';
+import { useBackgroundRemovalEnabled } from '../useBackgroundRemovalEnabled';
 import { useProfileMe } from '../useProfileMe';
 import { useImageValidation } from './useImageValidation';
 

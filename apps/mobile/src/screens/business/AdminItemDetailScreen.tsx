@@ -20,7 +20,6 @@ import {
 import { StatusPill } from '../../components/common/StatusPill';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useBackgroundRemovalEnabled } from '../../hooks/useBackgroundRemovalEnabled';
-import { useBackgroundRemovalEnabled } from '../../hooks/useBackgroundRemovalEnabled';
 import { usePermission } from '../../hooks/usePermissions';
 import { useProfileMe } from '../../hooks/useProfileMe';
 import { PlatformPermissions } from '../../constants/platformPermissions';
