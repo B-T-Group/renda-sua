@@ -70,7 +70,7 @@ ALTER TABLE public.item_variants
 CREATE OR REPLACE FUNCTION public.rendasua_clear_legacy_client_price()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $
+AS $$
 BEGIN
   IF TG_TABLE_NAME = 'item_variants' THEN
     IF NEW.price IS DISTINCT FROM OLD.price THEN
@@ -83,14 +83,14 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 -- The conversion below sets price and anchor together, so the triggers go on afterwards.
 DROP TRIGGER IF EXISTS trg_business_inventory_clear_legacy_client_price ON public.business_inventory;
 DROP TRIGGER IF EXISTS trg_variant_overrides_clear_legacy_client_price ON public.business_inventory_variant_price_overrides;
 DROP TRIGGER IF EXISTS trg_item_variants_clear_legacy_client_price ON public.item_variants;
 
-DO $
+DO $$
 DECLARE
   v_snap_inv integer;
   v_snap_ovr integer;

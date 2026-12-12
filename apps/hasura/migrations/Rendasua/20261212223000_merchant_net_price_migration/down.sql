@@ -7,13 +7,13 @@ CREATE OR REPLACE FUNCTION public.business_inventory_client_price(
 RETURNS numeric
 LANGUAGE sql
 STABLE
-AS $
+AS $$
   SELECT public.rendasua_client_price(
     business_inventory_row.selling_price,
     public.business_inventory_commission_bps(business_inventory_row),
     (SELECT i.currency FROM public.items i WHERE i.id = business_inventory_row.item_id)
   );
-$;
+$$;
 DROP FUNCTION IF EXISTS public.rendasua_anchored_client_price(numeric, integer, text, numeric, integer);
 DROP TRIGGER IF EXISTS trg_business_inventory_clear_legacy_client_price ON public.business_inventory;
 DROP TRIGGER IF EXISTS trg_variant_overrides_clear_legacy_client_price ON public.business_inventory_variant_price_overrides;
