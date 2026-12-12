@@ -2799,6 +2799,15 @@
     }
   },
   "business": {
+    "orderEarnings": {
+      "title": "Vos revenus",
+      "itemCost": "Coût des articles (votre prix)",
+      "itemTax": "Taxes sur les articles",
+      "exempt": "Taxes sur les articles (votre entreprise est exemptée)",
+      "taxOn": "{{tax}} ({{rate}}) sur {{base}}",
+      "youEarn": "Vous gagnez",
+      "youEarnSub": "Coût des articles + taxes sur les articles"
+    },
     "storeQr": {
       "title": "Le code QR de votre boutique",
       "subtitle": "Vos clients le scannent pour ouvrir votre boutique dans Rendasua.",
@@ -6644,6 +6653,10 @@
     "title": "Historique des Commandes"
   },
   "orders": {
+    "statement": {
+      "download": "Télécharger le relevé",
+      "error": "Impossible d’ouvrir le relevé. Veuillez réessayer."
+    },
     "taxesLabel": "Taxes",
     "totalPaid": "Total payé",
     "taxLine": { "gst": "TPS", "qst": "TVQ", "hst": "TVH", "pst": "TVP" },

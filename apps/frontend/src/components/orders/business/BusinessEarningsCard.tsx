@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { OrderData } from '../../../hooks/useOrderById';
 import { useApiClient } from '../../../hooks/useApiClient';
 import { formatTaxRate, itemTaxLines } from '../../../utils/orderTaxLines';
+import { formatMoney } from '../../../utils/money';
 import { MoneyDisplay } from '../shared';
 
 export const hasBusinessEarnings = (order: OrderData): boolean =>
@@ -96,7 +97,7 @@ export const BusinessEarningsCard: React.FC<Props> = ({ order, onError }) => {
                       label={t('business.orderEarnings.taxOn', '{{tax}} ({{rate}}) on {{base}}', {
                         tax: t(`orders.taxLine.${line.key}`, line.key.toUpperCase()),
                         rate: formatTaxRate(line.rate, i18n.language),
-                        base: itemCost.toLocaleString(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + currency,
+                        base: formatMoney(itemCost, currency, i18n.language),
                       })}
                     />
                   ))

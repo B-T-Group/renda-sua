@@ -178,6 +178,18 @@ export const ClientOrderDetails: React.FC<ClientOrderDetailsProps> = ({
               />
             </Stack>
           ) : null}
+          {(vm.summary.deliveryFee ?? 0) > 0 ? (
+            <Stack direction="row" spacing={1} alignItems="baseline">
+              <Typography variant="body2" color="text.secondary">
+                {t('orders.deliveryFee', 'Delivery fee')}:
+              </Typography>
+              <MoneyDisplay
+                amount={vm.summary.deliveryFee}
+                currency={vm.summary.currency}
+                variant="body2"
+              />
+            </Stack>
+          ) : null}
           {(vm.summary.serviceFee ?? 0) > 0 ? (
             <Stack direction="row" spacing={1} alignItems="baseline">
               <Typography variant="body2" color="text.secondary">
