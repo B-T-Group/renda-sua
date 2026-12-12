@@ -22,6 +22,18 @@ export interface OrderTaxLineInput {
   reference?: string;
 }
 
+/**
+ * Tax code for an item line. A business that selected "Tax exempt" on its profile (frozen
+ * on the order as items_tax_exempt) has its item lines sent as non-taxable, so the order's
+ * item tax is 0; the commission and service fee lines are unaffected.
+ */
+export function itemTaxCodeFor(
+  taxCode: string | null | undefined,
+  itemsTaxExempt: boolean | null | undefined
+): string | null | undefined {
+  return itemsTaxExempt === true ? STRIPE_TAX_CODE_NONTAXABLE : taxCode;
+}
+
 export interface BuildCheckoutTaxParams {
   currency: string;
   orderItems: OrderTaxLineInput[];

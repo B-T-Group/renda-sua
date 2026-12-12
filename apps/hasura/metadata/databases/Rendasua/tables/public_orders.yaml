@@ -288,6 +288,7 @@ select_permissions:
   - role: business
     permission:
       columns:
+        - items_tax_exempt
         - id
         - order_number
         - client_id
@@ -421,6 +422,7 @@ select_permissions:
   - role: client
     permission:
       columns:
+        - items_tax_exempt
         - id
         - order_number
         - client_id

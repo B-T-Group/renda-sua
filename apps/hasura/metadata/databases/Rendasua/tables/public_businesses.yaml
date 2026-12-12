@@ -250,6 +250,9 @@ select_permissions:
   - role: business
     permission:
       columns:
+        - is_tax_exempt
+        - gst_number
+        - qst_number
         - id
         - user_id
         - name
@@ -319,6 +322,9 @@ update_permissions:
   - role: business
     permission:
       columns:
+        - is_tax_exempt
+        - gst_number
+        - qst_number
         - name
         - updated_at
         - acceptance_timeout_seconds

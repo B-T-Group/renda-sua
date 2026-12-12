@@ -158,6 +158,7 @@ import { StripeCheckoutService } from '../stripe-payments/stripe-checkout.servic
 import { StripeRefundService } from '../stripe-payments/stripe-refund.service';
 import { stripeTaxCodeForOrderLine } from '../stripe-tax/cooked-food-tax-code.util';
 import type { OrderTaxSplit } from '../stripe-tax/stripe-tax-calculation.service';
+import { itemTaxCodeFor } from '../stripe-tax/stripe-tax-checkout-builder.service';
 import {
   buildNetPricing,
   businessNetTotal,
@@ -15819,6 +15820,7 @@ export class OrdersService {
               name
               is_verified
               can_accept_orders
+              is_tax_exempt
               user {
                 id
                 email
@@ -16235,6 +16237,8 @@ export class OrdersService {
       businessLocationId: businessInventories[0]?.business_location_id ?? null,
       businessId: businessInventories[0]?.business_location?.business_id ?? null,
     });
+    const itemsTaxExempt =
+      businessInventories[0]?.business_location?.business?.is_tax_exempt === true;
     const netPricing = buildNetPricing({
       lines: lineContexts.map((ctx, idx) => ({
         merchantUnitPrice: this.computeUnitPriceFromVariantOrInventory(
@@ -16825,6 +16829,7 @@ export class OrdersService {
         $commissionRateBps: Int!,
         $commissionAmount: numeric!,
         $commissionPromoApplied: Boolean!,
+        $itemsTaxExempt: Boolean!,
         $clientChargedTotal: numeric!,
         $businessNetTotal: numeric!
       ) {
@@ -16851,6 +16856,7 @@ export class OrdersService {
           commission_rate_bps: $commissionRateBps,
           commission_amount: $commissionAmount,
           commission_promo_applied: $commissionPromoApplied,
+          items_tax_exempt: $itemsTaxExempt,
           client_charged_total: $clientChargedTotal,
           business_net_total: $businessNetTotal,
           tax_status: $taxStatus,
@@ -17032,6 +17038,8 @@ export class OrdersService {
         commissionRateBps: netPricing.commissionRateBps,
         commissionAmount: netPricing.commissionAmount,
         commissionPromoApplied: netPricing.promoApplied,
+        // Business profile 'Tax exempt', frozen on the order at checkout like the commission.
+        itemsTaxExempt,
         // Tax (Canada) is added when the PaymentIntent's Stripe Tax calculation runs.
         clientChargedTotal: total_amount,
         businessNetTotal: businessNetTotal(netPricing.merchantItemsSubtotal, 0, currency),
@@ -17487,6 +17495,7 @@ export class OrdersService {
         const taxCheckoutParams = this.buildStripeTaxCheckoutParams({
           currency,
           commissionAmount: netPricing.commissionAmount,
+          itemsTaxExempt,
           orderItemsData,
           deliveryFee: deliveryFeeInfo.deliveryFee,
           discountAmount: discountAmount ?? 0,
@@ -18078,6 +18087,11 @@ export class OrdersService {
     currency: string;
     /** Net pricing commission (pricing_version 2); null/undefined = legacy order. */
     commissionAmount?: number | null;
+    /**
+     * The business is tax exempt (profile setting, frozen on the order): item lines are sent
+     * as non-taxable, so item tax is 0. Commission and service fee are still taxed.
+     */
+    itemsTaxExempt?: boolean | null;
     orderItemsData: Array<{
       item_name: string;
       unit_price: number;
@@ -18128,7 +18142,7 @@ export class OrdersService {
           ? Number(item.merchant_unit_price)
           : Number(item.unit_price),
       quantity: item.quantity,
-      taxCode: item.stripe_tax_code_id,
+      taxCode: itemTaxCodeFor(item.stripe_tax_code_id, input.itemsTaxExempt),
       reference: item.business_inventory_id,
     }));
     const taxLineItems = taxEnabled
@@ -18195,6 +18209,7 @@ export class OrdersService {
           }
           pricing_version
           commission_amount
+          items_tax_exempt
           order_items {
             item_name
             unit_price
@@ -18226,6 +18241,7 @@ export class OrdersService {
         service_fee?: number | null;
         pricing_version?: number | null;
         commission_amount?: number | null;
+        items_tax_exempt?: boolean | null;
         fulfillment_method?: string | null;
         delivery_address?: Record<string, string> | null;
         business_location?: { address?: Record<string, string> | null } | null;
@@ -18289,6 +18305,7 @@ export class OrdersService {
         Number(row.pricing_version) >= PRICING_VERSION_NET
           ? Number(row.commission_amount ?? 0)
           : null,
+      itemsTaxExempt: row.items_tax_exempt === true,
       orderItemsData,
       deliveryFee,
       discountAmount,
