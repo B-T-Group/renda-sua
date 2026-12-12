@@ -10,17 +10,22 @@ function setup(opts: {
   locked?: boolean;
   verifyFails?: boolean;
   pending?: { userId: string; phone: string } | null;
+  missingUser?: boolean;
+  testUsersEnabled?: boolean;
+  testPhone?: boolean;
 } = {}) {
   const user = { id: USER, phone_number: null, phone_number_verified: false, ...opts.user };
   const hasura = {
     executeQuery: jest.fn(async (q: string) =>
       q.includes('PhoneVerifyTaken')
         ? { users: opts.taken ? [{ id: 'other' }] : [] }
-        : { users_by_pk: user }
+        : { users_by_pk: opts.missingUser ? null : user }
     ),
-    executeMutation: jest.fn(async () => ({
-      update_users_by_pk: { id: USER, phone_number: PHONE, phone_number_verified: true },
-    })),
+    executeMutation: jest.fn(async (q: string) =>
+      String(q).includes('PhoneVerifyMark')
+        ? { update_users: { affected_rows: 1 } }
+        : { update_users_by_pk: { id: USER, phone_number: PHONE } }
+    ),
   };
   const auth0 = {
     startSmsOtp: jest.fn(async () => undefined),
@@ -29,8 +34,8 @@ function setup(opts: {
       return {};
     }),
     verifyTestUserPhone: jest.fn(),
-    isTestUsersEnabled: jest.fn(() => false),
-    isTestPhone: jest.fn(() => false),
+    isTestUsersEnabled: jest.fn(() => !!opts.testUsersEnabled),
+    isTestPhone: jest.fn(() => !!opts.testPhone),
   };
   let failures = 0;
   const lockout = {
@@ -136,11 +141,19 @@ describe('PhoneVerificationService', () => {
     expect(t.auth0.startSmsOtp).not.toHaveBeenCalled();
   });
 
-  it('confirm with the right code saves the number as verified and clears the pending code', async () => {
+  it('confirm with the right code saves the number, then marks it verified', async () => {
     const t = setup();
     const res = await t.service.confirm(USER, PHONE, '1234');
     expect(t.auth0.verifySmsOtp).toHaveBeenCalledWith(PHONE, '1234');
-    expect(t.hasura.executeMutation).toHaveBeenCalledWith(expect.any(String), {
+    const writes = t.hasura.executeMutation.mock.calls.map((c) => String(c[0]));
+    expect(writes[0]).toContain('phone_number: $phone');
+    expect(writes[0]).not.toContain('phone_number_verified');
+    expect(writes[1]).toContain('phone_number_verified: true');
+    expect(t.hasura.executeMutation).toHaveBeenNthCalledWith(1, expect.any(String), {
+      id: USER,
+      phone: PHONE,
+    });
+    expect(t.hasura.executeMutation).toHaveBeenNthCalledWith(2, expect.any(String), {
       id: USER,
       phone: PHONE,
     });
@@ -152,7 +165,7 @@ describe('PhoneVerificationService', () => {
     const t = setup();
     await t.service.confirm(USER, PHONE, '1234');
     expect(await statusOf(t.service.confirm(USER, PHONE, '1234'))).toBe(400);
-    expect(t.hasura.executeMutation).toHaveBeenCalledTimes(1);
+    expect(t.hasura.executeMutation).toHaveBeenCalledTimes(2);
   });
 
   it('confirm without a pending code for that number is refused', async () => {
@@ -182,5 +195,93 @@ describe('PhoneVerificationService', () => {
     const t = setup({ taken: true });
     expect(await statusOf(t.service.confirm(USER, PHONE, '1234'))).toBe(409);
     expect(t.hasura.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('a code that is not 4 to 8 digits does not call Auth0 or burn a lockout try', async () => {
+    const t = setup();
+    for (const code of ['12', '123', '123456789', '12ab', '', '   ', undefined]) {
+      expect(await statusOf(t.service.confirm(USER, PHONE, code))).toBe(400);
+    }
+    expect(t.auth0.verifySmsOtp).not.toHaveBeenCalled();
+    expect(t.auth0.verifyTestUserPhone).not.toHaveBeenCalled();
+    expect(t.lockout.recordFailure).not.toHaveBeenCalled();
+    expect(t.pendingStore.has(`add-phone:${USER}`)).toBe(true);
+    expect(t.hasura.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('confirm with no pending code, or a code bound to someone else, does not verify', async () => {
+    const missing = setup({ pending: null });
+    expect(await statusOf(missing.service.confirm(USER, PHONE, '1234'))).toBe(400);
+    expect(missing.auth0.verifySmsOtp).not.toHaveBeenCalled();
+
+    const swapped = setup({ pending: { userId: 'other-user', phone: PHONE } });
+    expect(await statusOf(swapped.service.confirm(USER, PHONE, '1234'))).toBe(400);
+    expect(swapped.auth0.verifySmsOtp).not.toHaveBeenCalled();
+    expect(swapped.hasura.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('trims a padded code and still verifies that code', async () => {
+    const t = setup();
+    await t.service.confirm(USER, ` ${PHONE} `, ' 1234 ');
+    expect(t.auth0.verifySmsOtp).toHaveBeenCalledWith(PHONE, '1234');
+  });
+
+  it('accepts an 8-digit code and saves the number', async () => {
+    const t = setup();
+    await t.service.confirm(USER, PHONE, '12345678');
+    expect(t.auth0.verifySmsOtp).toHaveBeenCalledWith(PHONE, '12345678');
+    expect(t.hasura.executeMutation).toHaveBeenCalled();
+  });
+
+  it('does not save when the account verified a different number before confirm', async () => {
+    const t = setup({
+      user: { phone_number: '+237699887766', phone_number_verified: true },
+    });
+    const err = await t.service.confirm(USER, PHONE, '1234').catch((e) => e);
+    expect(err).toBeInstanceOf(HttpException);
+    expect(err.getStatus()).toBe(400);
+    expect(err.getResponse()).toMatchObject({ code: 'PHONE_LOCKED' });
+    expect(t.auth0.verifySmsOtp).toHaveBeenCalled();
+    expect(t.hasura.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('start returns 401 for an unknown user and does not text', async () => {
+    const t = setup({ missingUser: true, pending: null });
+    const err = await t.service.start(USER, PHONE).catch((e) => e);
+    expect(err).toBeInstanceOf(HttpException);
+    expect(err.getStatus()).toBe(401);
+    expect(err.getResponse()).toMatchObject({ code: 'USER_NOT_FOUND' });
+    expect(t.auth0.startSmsOtp).not.toHaveBeenCalled();
+    expect(t.pending.save).not.toHaveBeenCalled();
+  });
+
+  it('a blank phone is invalid and is not texted', async () => {
+    const t = setup({ pending: null });
+    expect(await statusOf(t.service.start(USER, '   '))).toBe(400);
+    expect(t.auth0.startSmsOtp).not.toHaveBeenCalled();
+  });
+
+  it('a padded copy of the already verified number does not send another code', async () => {
+    const t = setup({
+      user: { phone_number: ` ${PHONE} `, phone_number_verified: true },
+    });
+    const res = await t.service.start(USER, PHONE);
+    expect(res.alreadyVerified).toBe(true);
+    expect(t.auth0.startSmsOtp).not.toHaveBeenCalled();
+  });
+
+  it('uses the test-phone bypass only when test users are enabled', async () => {
+    const test = setup({ pending: null, testUsersEnabled: true, testPhone: true });
+    await test.service.start(USER, PHONE);
+    expect(test.auth0.startSmsOtp).not.toHaveBeenCalled();
+    expect(test.pendingStore.get(`add-phone:${USER}`)).toMatchObject({ phone: PHONE });
+    await test.service.confirm(USER, PHONE, '0000');
+    expect(test.auth0.verifyTestUserPhone).toHaveBeenCalledWith(PHONE, '0000');
+    expect(test.auth0.verifySmsOtp).not.toHaveBeenCalled();
+    expect(test.hasura.executeMutation).toHaveBeenCalled();
+
+    const live = setup({ pending: null, testUsersEnabled: false, testPhone: true });
+    await live.service.start(USER, PHONE);
+    expect(live.auth0.startSmsOtp).toHaveBeenCalledWith(PHONE);
   });
 });
