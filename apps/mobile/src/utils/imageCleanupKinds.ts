@@ -77,6 +77,22 @@ export function hasAnyCleanupSelection(kinds: CleanupKindsByIndex): boolean {
   return Object.values(kinds).some((k) => k === 'rembg' || k === 'ai');
 }
 
+/**
+ * Drops background-removal picks (for example from a saved draft) while the
+ * option is hidden, so the server never receives one. Returns the same object
+ * when there is nothing to drop.
+ */
+export function stripBackgroundRemoval(
+  kinds: CleanupKindsByIndex
+): CleanupKindsByIndex {
+  if (!Object.values(kinds).includes('rembg')) return kinds;
+  const next: CleanupKindsByIndex = {};
+  for (const [key, value] of Object.entries(kinds)) {
+    next[Number(key)] = value === 'rembg' ? null : value;
+  }
+  return next;
+}
+
 export function buildCleanupSelections(
   imageIds: Array<string | null | undefined>,
   kinds: CleanupKindsByIndex
