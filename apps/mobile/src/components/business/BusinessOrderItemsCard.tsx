@@ -34,9 +34,12 @@ export function BusinessOrderItemsCard({ order, locale, cardStyle }: Props) {
   return (
     <View style={cardStyle}>
       <Text variant="titleSmall" style={{ fontWeight: '700' }}>
-        {t('business.orders.itemsHeader', 'Order items ({{lines}} · {{units}} units)', {
+        {t('business.orders.itemsHeader', 'Order items ({{lines}} · {{units}})', {
           lines: lineCount,
-          units,
+          units:
+            units === 1
+              ? t('business.orders.unitsOne', '1 unit')
+              : t('business.orders.unitsMany', '{{count}} units', { count: units }),
         })}
       </Text>
       <Divider style={{ marginVertical: spacing.sm }} />

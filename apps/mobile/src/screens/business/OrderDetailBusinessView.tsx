@@ -235,12 +235,15 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
           onNotify={(msg) => setSnack(msg)}
         />
 
-        <OrderClientSummaryCard
-          order={order}
-          locale={locale}
-          onRefetch={() => void refetch()}
-          onNotify={(msg) => setSnack(msg)}
-        />
+        {/* Net-pricing orders: businesses see their earnings card instead of the buyer's payment summary. */}
+        {Number(order.pricing_version) >= 2 ? null : (
+          <OrderClientSummaryCard
+            order={order}
+            locale={locale}
+            onRefetch={() => void refetch()}
+            onNotify={(msg) => setSnack(msg)}
+          />
+        )}
 
         {recipient ? (
           <View style={{ marginBottom: spacing.xs }}>
