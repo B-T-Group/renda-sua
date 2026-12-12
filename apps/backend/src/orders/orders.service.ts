@@ -156,7 +156,7 @@ import { PaymentRoutingService } from '../stripe-payments/payment-routing.servic
 import { StripeCaptureService } from '../stripe-payments/stripe-capture.service';
 import { StripeCheckoutService } from '../stripe-payments/stripe-checkout.service';
 import { StripeRefundService } from '../stripe-payments/stripe-refund.service';
-import { STRIPE_TAX_CODE_GENERAL_TANGIBLE } from '../stripe-tax/stripe-tax.constants';
+import { stripeTaxCodeForOrderLine } from '../stripe-tax/cooked-food-tax-code.util';
 import { StripeTaxCalculationService } from '../stripe-tax/stripe-tax-calculation.service';
 import { StripeTaxCheckoutBuilderService } from '../stripe-tax/stripe-tax-checkout-builder.service';
 import type { PersonaId } from '../users/persona.types';
@@ -16929,9 +16929,13 @@ export class OrdersService {
           item_sub_category: businessInventory.item?.item_sub_category,
         }),
         ...this.orderItemDepositSnapshot(collectInitialDeposit, depositQuote.lines[idx]),
-        stripe_tax_code_id:
-          businessInventory.item.stripe_tax_code_id ||
-          STRIPE_TAX_CODE_GENERAL_TANGIBLE,
+        stripe_tax_code_id: stripeTaxCodeForOrderLine(
+          businessInventory.item.stripe_tax_code_id,
+          lineIsCookedFood({
+            is_cooked_food: businessInventory.item?.is_cooked_food,
+            item_sub_category: businessInventory.item?.item_sub_category,
+          })
+        ),
       };
     });
 
@@ -18036,7 +18040,13 @@ export class OrdersService {
             quantity
             business_inventory_id
             business_inventory {
-              item { stripe_tax_code_id }
+              item {
+                stripe_tax_code_id
+                is_cooked_food
+                item_sub_category {
+                  item_category { name }
+                }
+              }
             }
           }
         }
@@ -18060,7 +18070,15 @@ export class OrdersService {
           unit_price: number;
           quantity: number;
           business_inventory_id: string;
-          business_inventory?: { item?: { stripe_tax_code_id?: string | null } };
+          business_inventory?: {
+            item?: {
+              stripe_tax_code_id?: string | null;
+              is_cooked_food?: boolean | null;
+              item_sub_category?: {
+                item_category?: { name?: string | null } | null;
+              } | null;
+            };
+          };
         }>;
       } | null;
     }>(query, { id: orderId });
@@ -18080,9 +18098,10 @@ export class OrdersService {
       unit_price: Number(item.unit_price),
       quantity: item.quantity,
       business_inventory_id: item.business_inventory_id,
-      stripe_tax_code_id:
-        item.business_inventory?.item?.stripe_tax_code_id ??
-        STRIPE_TAX_CODE_GENERAL_TANGIBLE,
+      stripe_tax_code_id: stripeTaxCodeForOrderLine(
+        item.business_inventory?.item?.stripe_tax_code_id,
+        lineIsCookedFood(item.business_inventory?.item)
+      ),
     }));
     type TaxAddress = {
       address_line_1: string;
