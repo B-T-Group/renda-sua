@@ -136,6 +136,7 @@ export function SlideToComplete({ state, onComplete, testID }: SlideToCompletePr
   const completingLabel = t('orders.completeOrder.completing', 'Completing…');
   const doneLabel = t('orders.completeOrder.done', 'Order completed');
   const lockedHint = t('orders.completeOrder.lockedHint', 'Available when your order is ready');
+  const readyHint = t('orders.completeOrder.readyHint', 'Only once you have your order in hand');
 
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
 
@@ -172,9 +173,12 @@ export function SlideToComplete({ state, onComplete, testID }: SlideToCompletePr
           <View style={[styles.thumb, { left: INSET, backgroundColor: colors.disabledText }]}>
             <MaterialCommunityIcons name="lock" size={20} color="#FFFFFF" />
           </View>
-          <Text style={[styles.label, styles.absoluteLabel, { color: colors.disabledText, fontFamily: fontFamily.displayBold }]}>
-            {completeLabel}
-          </Text>
+          {/* The label is a View so it is centred in the track (a Text ignores align/justify). */}
+          <View pointerEvents="none" style={[styles.absoluteLabel, styles.centered]}>
+            <Text style={[styles.label, { color: colors.disabledText, fontFamily: fontFamily.displayBold }]}>
+              {completeLabel}
+            </Text>
+          </View>
         </View>
         <Text style={[styles.hint, { color: colors.text.secondary }]}>{lockedHint}</Text>
       </View>
@@ -252,6 +256,7 @@ export function SlideToComplete({ state, onComplete, testID }: SlideToCompletePr
           </Animated.View>
         </GestureDetector>
       </View>
+      <Text style={[styles.hint, { color: colors.text.secondary }]}>{readyHint}</Text>
     </View>
   );
 }
