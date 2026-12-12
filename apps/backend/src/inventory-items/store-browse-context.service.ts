@@ -40,6 +40,9 @@ export interface StoreBrowseContextQuery {
 const INVENTORY_ITEM_SELECTION = `
   id
   selling_price
+  commission_bps
+  legacy_client_price
+  legacy_commission_bps
   computed_available_quantity
   is_active
   business_location_id
@@ -49,6 +52,8 @@ const INVENTORY_ITEM_SELECTION = `
     id
     item_variant_id
     selling_price
+    legacy_client_price
+    legacy_commission_bps
   }
   item {
     id

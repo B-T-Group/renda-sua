@@ -6,6 +6,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { listingBuyerPrice } from '../order-pricing/order-pricing.util';
 import { GoogleDistanceService } from '../google/google-distance.service';
 import {
   ItemEmbeddingService,
@@ -3065,7 +3066,7 @@ export class InventoryItemsService {
         row.item?.item_images?.[0]?.display_url ??
         row.item?.item_images?.[0]?.image_url ??
         null,
-      price: Number(row.selling_price ?? 0),
+      price: Number(listingBuyerPrice(row) ?? 0),
       currency,
       available,
     });
