@@ -1,0 +1,3 @@
+DROP INDEX IF EXISTS public.idx_accounts_user_positive_available;
+DROP INDEX IF EXISTS public.idx_stripe_payment_transactions_entity_status_created;
+DROP INDEX IF EXISTS public.idx_stripe_connect_accounts_payout_ready;

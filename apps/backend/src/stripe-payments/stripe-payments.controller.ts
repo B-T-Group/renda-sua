@@ -432,7 +432,9 @@ export class StripePaymentsController {
     }
     const accountId = this.extractConnectAccountId(event);
     if (accountId) {
-      await this.connectService.syncFromStripe(accountId);
+      await this.connectService.syncFromStripe(accountId, {
+        notifyPayoutReady: true,
+      });
     } else {
       this.logger.debug(`Unhandled Stripe connect event: ${event.type}`);
     }
