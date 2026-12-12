@@ -34,6 +34,7 @@ const GQL_PHONE_TAKEN = `
   }
 `;
 
+/** Must set verified in the same UPDATE as phone_number or the trigger clears it. */
 const GQL_SAVE_VERIFIED = `
   mutation PhoneVerifySave($id: uuid!, $phone: String!) {
     update_users_by_pk(
