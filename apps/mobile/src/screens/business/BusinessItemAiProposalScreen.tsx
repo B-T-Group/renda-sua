@@ -21,11 +21,8 @@ import {
 } from '../../services/adminItemsApi';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { businessApi } from '../../services/businessApi';
-import {
-  REVIEW_TITLE_MAX_LENGTH,
-  proposalChangeCount,
-  titleCounter,
-} from '../../utils/reviewQueue';
+import { proposalChangeCount } from '../../utils/reviewQueue';
+import { PRODUCT_TITLE_MAX_LENGTH } from '@/utils/productTitle';
 import type { BusinessItemAiProposalPayload } from '../../types/adminItems';
 import {
   priceCurrencyLabel,
@@ -33,6 +30,8 @@ import {
   resolvePriceChoice,
 } from '../../utils/aiProposalPrice';
 import { formatSearchMoney } from '../../utils/rentals/rentalRequestDisplay';
+import { ProductTitleInput } from '@/components/common/ProductTitleInput';
+import { isProductTitleBlocked } from '@/utils/productTitle';
 
 type Route = RouteProp<BusinessRootStackParamList, 'BusinessItemAiProposal'>;
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
@@ -77,7 +76,6 @@ export default function BusinessItemAiProposalScreen() {
     hasDescription: !!proposal?.proposed_description,
     priceChanged: priceChoice.kind === 'change',
   });
-  const counter = titleCounter(title.length);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -92,7 +90,7 @@ export default function BusinessItemAiProposalScreen() {
       setTitle(
         (draft?.title ?? res.proposal?.proposed_title ?? res.item?.name ?? '').slice(
           0,
-          REVIEW_TITLE_MAX_LENGTH
+          PRODUCT_TITLE_MAX_LENGTH
         )
       );
       setDescription(
@@ -405,32 +403,14 @@ export default function BusinessItemAiProposalScreen() {
                 disabled={busy}
               />
             </View>
-            <TextInput
+            <ProductTitleInput
               mode="outlined"
               label={t('business.items.aiProposal.suggestedTitle', 'Suggested title')}
               value={title}
               onChangeText={setTitle}
-              maxLength={REVIEW_TITLE_MAX_LENGTH}
               disabled={busy || !applyTitle}
               style={{ marginTop: spacing.sm }}
             />
-            {counter.visible ? (
-              <Text
-                testID="proposal-title-counter"
-                style={{
-                  alignSelf: 'flex-end',
-                  marginTop: 4,
-                  fontSize: 12,
-                  fontWeight: counter.warn ? '600' : '400',
-                  color: counter.warn ? '#7A5200' : colors.text.secondary,
-                }}
-              >
-                {t('business.reviewQueue.titleCounter', '{{count}}/{{max}}', {
-                  count: title.length,
-                  max: REVIEW_TITLE_MAX_LENGTH,
-                })}
-              </Text>
-            ) : null}
           </>
         ) : null}
         <Text style={{ color: colors.text.secondary, marginTop: spacing.md }}>
@@ -512,7 +492,11 @@ export default function BusinessItemAiProposalScreen() {
 
       <Button
         mode="contained"
-        disabled={busy || priceChoice.kind === 'invalid'}
+        disabled={
+          busy ||
+          priceChoice.kind === 'invalid' ||
+          (applyTitle && isProductTitleBlocked(title))
+        }
         loading={busy}
         style={{ marginTop: spacing.lg }}
         onPress={() => void onAccept(changeCount === 0)}

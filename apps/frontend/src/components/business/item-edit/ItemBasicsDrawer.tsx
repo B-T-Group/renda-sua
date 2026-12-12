@@ -17,6 +17,8 @@ import {
   isCreateNamedOption,
   type CreateNamedOption,
 } from '../../../utils/namedCreateOption';
+import { ProductTitleField } from '../../common/ProductTitleField';
+import { isProductTitleBlocked } from '../../../utils/items/productTitle';
 import { ItemEditDrawer } from './ItemEditDrawer';
 
 type Props = {
@@ -132,15 +134,17 @@ export function ItemBasicsDrawer({ open, item, brands, note, onClose, onSaved, u
       onClose={onClose}
       onSave={() => void save()}
       saving={saving}
+      saveDisabled={isProductTitleBlocked(values.name, item.name)}
       note={note}
       error={error}
       testId="item-basics-drawer"
     >
       <Stack spacing={2}>
-        <TextField
+        <ProductTitleField
           label={t('business.itemEdit.basics.fields.name', 'Name')}
           value={values.name}
-          onChange={(e) => patch({ name: e.target.value })}
+          savedValue={item.name}
+          onChange={(name) => patch({ name })}
           inputProps={{ 'data-testid': 'item-basics-name' }}
           fullWidth
         />

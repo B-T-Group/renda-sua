@@ -52,6 +52,14 @@ export interface AiImageCleanupPendingJob {
 export interface AiImageCleanupPendingData {
   jobs: AiImageCleanupPendingJob[];
   pendingResultCount: number;
+  /** Paging info from the backend (pending is paged, 20 jobs by default). */
+  totalJobs?: number;
+  hasMore?: boolean;
+}
+
+export interface AiImageCleanupPendingParams {
+  limit?: number;
+  offset?: number;
 }
 
 export interface AiImageCleanupActivityData {
@@ -111,18 +119,26 @@ export function useAiImageCleanup() {
     [apiClient]
   );
 
-  const getPending = useCallback(async (): Promise<AiImageCleanupPendingData> => {
+  const getPending = useCallback(
+    async (
+      params?: AiImageCleanupPendingParams
+    ): Promise<AiImageCleanupPendingData> => {
+    const query = params
+      ? `?limit=${params.limit ?? 20}&offset=${params.offset ?? 0}`
+      : '';
     const res = await apiClient.get<{
       success: boolean;
       data?: AiImageCleanupPendingData;
-    }>('/business-items/ai-image-cleanup/pending');
+    }>(`/business-items/ai-image-cleanup/pending${query}`);
     return (
       res.data?.data ?? {
         jobs: [],
         pendingResultCount: 0,
       }
     );
-  }, [apiClient]);
+    },
+    [apiClient]
+  );
 
   const getActivity = useCallback(async (): Promise<AiImageCleanupActivityData> => {
     const res = await apiClient.get<{

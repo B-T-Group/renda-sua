@@ -33,6 +33,8 @@ import {
 import { pickerMoney } from '../../utils/rentalDayHoursCopy';
 import LoadingPage from '../common/LoadingPage';
 import SEOHead from '../seo/SEOHead';
+import { ProductTitleField } from '../common/ProductTitleField';
+import { isProductTitleBlocked } from '../../utils/items/productTitle';
 
 const BusinessItemAiProposalPage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -365,7 +367,7 @@ const BusinessItemAiProposalPage: React.FC = () => {
                       'Use AI suggested title'
                     )}
                   />
-                  <TextField
+                  <ProductTitleField
                     fullWidth
                     sx={{ mt: 1 }}
                     label={t(
@@ -373,7 +375,7 @@ const BusinessItemAiProposalPage: React.FC = () => {
                       'Suggested title'
                     )}
                     value={title}
-                    onChange={(e) => setTitle(e.target.value)}
+                    onChange={setTitle}
                     disabled={busy || !applyTitle}
                   />
                 </>
@@ -434,7 +436,11 @@ const BusinessItemAiProposalPage: React.FC = () => {
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
               <Button
                 variant="contained"
-                disabled={busy || priceChoice.kind === 'invalid'}
+                disabled={
+                  busy ||
+                  priceChoice.kind === 'invalid' ||
+                  (applyTitle && isProductTitleBlocked(title))
+                }
                 onClick={() => void onAccept(changeCount === 0)}
                 startIcon={busy ? <CircularProgress size={16} /> : undefined}
               >
