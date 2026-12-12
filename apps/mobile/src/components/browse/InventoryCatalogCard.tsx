@@ -29,7 +29,7 @@ import {
   selectedAvailableUnits,
   selectionHasPurchasableStock,
 } from '../../types/business/itemVariant';
-import { isFoodOrderBlocked, isFoodCatalogItem } from '../../utils/foodAvailability';
+import { isFoodOrderBlocked, isFoodCatalogItem, isFoodStockLabelItem } from '../../utils/foodAvailability';
 import { useExportViewer } from '../../hooks/useExportViewer';
 import { useExportOrderForInventory } from '../../hooks/useExportOrderForInventory';
 import { ExportOnlyBadge } from '../exports/ExportOnlyBadge';
@@ -232,7 +232,7 @@ function InventoryCatalogCardInner({
     () =>
       resolveProductCardHint({
         quantity: isFoodCatalogItem(item) ? null : selectedAvailable,
-        isFood: Boolean(item.food_availability) || isFoodCatalogItem(item),
+        isFood: isFoodStockLabelItem(item),
         foodOpen: item.food_availability?.is_available_now,
         hasDeal: Boolean(hasDeal),
         hasStrikethroughDeal: Boolean(hasDeal),

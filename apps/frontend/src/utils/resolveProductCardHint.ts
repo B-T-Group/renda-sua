@@ -27,6 +27,19 @@ export type ProductCardHint =
 
 const LOW_STOCK_MAX = 5;
 
+/**
+ * Whether the "Only N left" low-stock label may show. Food items never show it;
+ * their availability is driven by kitchen hours / sold-out state instead.
+ */
+export function shouldShowLowStock(input: {
+  quantity?: number | null;
+  isFood?: boolean;
+}): boolean {
+  if (input.isFood) return false;
+  const quantity = input.quantity;
+  return typeof quantity === 'number' && quantity > 0 && quantity <= LOW_STOCK_MAX;
+}
+
 /** One contextual line for a product card. Earlier reasons win. */
 export function resolveProductCardHint(
   input: ProductCardHintInput
@@ -37,8 +50,8 @@ export function resolveProductCardHint(
   }
   if (input.openingSoon) return { id: 'opening_soon' };
   const quantity = input.quantity;
-  if (typeof quantity === 'number' && quantity > 0 && quantity <= LOW_STOCK_MAX) {
-    return { id: 'low_stock', count: quantity };
+  if (shouldShowLowStock({ quantity, isFood: input.isFood })) {
+    return { id: 'low_stock', count: quantity as number };
   }
   if (quantity === 0) return { id: 'check_availability' };
   if (input.used) return { id: 'used' };

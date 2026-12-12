@@ -1,0 +1,50 @@
+yarn run v1.22.22
+$ nx build frontend
+
+ NX   Running target build for project frontend and 1 task it depends on:
+
+
+
+> nx run frontend:generate-pwa-icons
+
+> node apps/frontend/tools/generate-pwa-icons.mjs
+
+
+> nx run frontend:build:local
+
+Browserslist: browsers data (caniuse-lite) is 19 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+assets by path *.js 26.3 MiB 202 assets
+assets by path assets/ 1.69 MiB 21 assets
+assets by path *.woff2 261 KiB 9 assets
+assets by path *.png 38.8 KiB 5 assets
+assets by info 277 KiB [immutable] 4 assets
+assets by path .well-known/ 1.33 KiB
+  asset .well-known/apple-app-site-association 465 bytes [emitted] [from: apps/frontend/public/.well-known/apple-app-site-association] [copied]
+  + 2 assets
+assets by path locales/*.json 1.18 MiB
+  asset locales/fr.json 639 KiB [emitted] [from: apps/frontend/public/locales/fr.json] [copied] [big] 2 related assets
+  asset locales/en.json 565 KiB [emitted] [from: apps/frontend/public/locales/en.json] [copied] [big] 2 related assets
+assets by path *.css 9.54 KiB
+  asset main.css 9.07 KiB [emitted] (name: main) 3 related assets
+  asset styles.css 477 bytes [emitted] (name: styles) 1 related asset
++ 8 assets
+Entrypoint main [big] 7.66 MiB (11.6 MiB) = runtime.js 15.2 KiB main.css 9.07 KiB main.js 7.64 MiB 4 auxiliary assets
+Entrypoint styles 16.2 KiB (15.2 KiB) = runtime.js 15.2 KiB styles.css 477 bytes styles.js 474 bytes 3 auxiliary assets
+orphan modules 24.2 MiB (javascript) 4.58 KiB (runtime) [orphan] 13946 modules
+runtime modules 9.84 KiB 16 modules
+cacheable modules 23.6 MiB (javascript) 227 KiB (asset) 9.46 KiB (css/mini-extract)
+  modules by path ./apps/frontend/ 8.96 MiB (javascript) 227 KiB (asset) 1.82 KiB (css/mini-extract) 622 modules
+  modules by path ./node_modules/ 14.7 MiB (javascript) 7.65 KiB (css/mini-extract) 556 modules
+LOG from InjectManifest
+<i> The service worker at service-worker.js will precache
+<i>         255 URLs, totaling 31 MB.
+webpack 5.99.9 compiled successfully in 60762 ms
+
+
+
+ NX   Successfully ran target build for project frontend and 1 task it depends on
+
+
+Done in 64.68s.

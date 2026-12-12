@@ -1,0 +1,9 @@
+yarn run v1.22.22
+$ jest
+
+Test Suites: 65 passed, 65 total
+Tests:       345 passed, 345 total
+Snapshots:   0 total
+Time:        16.268 s
+Ran all test suites.
+Done in 17.01s.

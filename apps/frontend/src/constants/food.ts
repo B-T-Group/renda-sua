@@ -49,6 +49,17 @@ export function isFoodCatalogItem(item: FoodCatalogRow): boolean {
   return false;
 }
 
+/**
+ * True when a catalog row is a food (cooked food / restaurant) item.
+ * Uses the cooked-food flag or food category, plus the food availability
+ * block the API attaches to cooked-food rows.
+ */
+export function isFoodStockLabelItem(
+  item: FoodCatalogRow & { food_availability?: unknown }
+): boolean {
+  return Boolean(item.food_availability) || isFoodCatalogItem(item);
+}
+
 /** Soft upper bound when cooked food has no merchant max_order_quantity. */
 export const FOOD_ORDER_SOFT_MAX = 99;
 

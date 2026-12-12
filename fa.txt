@@ -1,0 +1,338 @@
+apps/frontend/src/components/accounts/ObjectiveProgressList.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/accounts/ObjectiveProgressRing.tsx(3,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/admin/AdminBusinessVerificationDialog.tsx(169,10): error TS6133: 'verifyLoading' is declared but its value is never read.
+apps/frontend/src/components/admin/AdminBusinessVerificationDialog.tsx(303,9): error TS6133: 'canConfirmMobileMoney' is declared but its value is never read.
+apps/frontend/src/components/admin/AdminBusinessVerificationDialog.tsx(436,9): error TS6133: 'handleConfirmMobileMoney' is declared but its value is never read.
+apps/frontend/src/components/admin/AdminBusinessVerificationDialog.tsx(6,19): error TS6133: 'VerifiedUserIcon' is declared but its value is never read.
+apps/frontend/src/components/admin/ConfigurationEditDialog.tsx(188,13): error TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'UpdateConfigurationRequest'.
+apps/frontend/src/components/admin/ConfigurationEditDialog.tsx(189,18): error TS7053: Element implicitly has an 'any' type because expression of type 'string' can't be used to index type 'UpdateConfigurationRequest'.
+apps/frontend/src/components/admin/map/AdminMapCanvas.tsx(120,8): error TS2503: Cannot find namespace 'google'.
+apps/frontend/src/components/admin/map/AdminMapCanvas.tsx(142,22): error TS2304: Cannot find name 'google'.
+apps/frontend/src/components/admin/map/AdminMapCanvas.tsx(89,25): error TS2503: Cannot find namespace 'google'.
+apps/frontend/src/components/admin/map/AdminMapCanvas.tsx(95,22): error TS2304: Cannot find name 'google'.
+apps/frontend/src/components/admin/performance/PlatformOrdersOverview.tsx(57,20): error TS2345: Argument of type '["admin.performance.platform.failed", "Failed {{count}}", { count: string | number; }]' is not assignable to parameter of type '[key: string | TemplateStringsArray | (string | TemplateStringsArray)[], options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...] | [key: ...]'.
+apps/frontend/src/components/admin/performance/PlatformOrdersOverview.tsx(64,20): error TS2345: Argument of type '["admin.performance.platform.refunds", "Refunds {{count}}", { count: string | number; }]' is not assignable to parameter of type '[key: string | TemplateStringsArray | (string | TemplateStringsArray)[], options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...] | [key: ...]'.
+apps/frontend/src/components/admin/performance/PlatformOrdersOverview.tsx(71,20): error TS2345: Argument of type '["admin.performance.platform.inProgress", "In progress {{count}}", { count: string | number; }]' is not assignable to parameter of type '[key: string | TemplateStringsArray | (string | TemplateStringsArray)[], options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...] | [key: ...]'.
+apps/frontend/src/components/admin/performance/PlatformOrdersOverview.tsx(78,20): error TS2345: Argument of type '["admin.performance.platform.pendingPayment", "Awaiting payment {{count}}", { count: string | number; }]' is not assignable to parameter of type '[key: string | TemplateStringsArray | (string | TemplateStringsArray)[], options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...] | [key: ...]'.
+apps/frontend/src/components/admin/performance/TopAgentsReferralsTable.tsx(247,9): error TS6133: 't' is declared but its value is never read.
+apps/frontend/src/components/agent/AgentAgreementIllustration.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/agent/AgentContractBanner.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/analytics/AnalyticsInit.tsx(40,23): error TS2345: Argument of type 'Date' is not assignable to parameter of type 'string'.
+apps/frontend/src/components/assistant/AssistantLauncher.tsx(4,36): error TS6133: 'useParams' is declared but its value is never read.
+apps/frontend/src/components/business/AdminBusinessSelector.tsx(157,13): error TS2322: Type 'AdminBusinessOption | null' is not assignable to type 'AdminBusinessOption | undefined'.
+apps/frontend/src/components/business/BusinessAccountTypeLink.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/business/BusinessCatalogHealthCard.tsx(7,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/business/BusinessQuietHomeNextActionCard.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/business/BusinessStoreReachCard.tsx(14,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/business/BusinessTopViewedProducts.tsx(13,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/business/CityWordCloud.tsx(2,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/business/ImageUploadDialog.tsx(34,10): error TS2459: Module '"../../hooks/useItemImages"' declares 'ItemImage' locally, but it is not exported.
+apps/frontend/src/components/business/InventoryDataGrid.tsx(205,15): error TS6133: 'item' is declared but its value is never read.
+apps/frontend/src/components/business/InventoryDataGrid.tsx(206,15): error TS7034: Variable 'properties' implicitly has type 'any[]' in some locations where its type cannot be determined.
+apps/frontend/src/components/business/InventoryDataGrid.tsx(211,15): error TS7005: Variable 'properties' implicitly has an 'any[]' type.
+apps/frontend/src/components/business/InventoryTable.tsx(108,11): error TS7034: Variable 'properties' implicitly has type 'any[]' in some locations where its type cannot be determined.
+apps/frontend/src/components/business/InventoryTable.tsx(110,12): error TS7005: Variable 'properties' implicitly has an 'any[]' type.
+apps/frontend/src/components/business/PhotoReviewLinkChip.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/business/ProductTaxCategorySelect.tsx(6,3): error TS6133: 'StripeTaxCodeOption' is declared but its value is never read.
+apps/frontend/src/components/business/RentalCategoryAutocomplete.tsx(121,23): error TS2339: Property 'isCreateOption' does not exist on type 'RentalCategoryRow'.
+apps/frontend/src/components/business/RentalCategoryAutocomplete.tsx(121,50): error TS2339: Property 'createValue' does not exist on type 'RentalCategoryRow'.
+apps/frontend/src/components/business/RentalCategoryAutocomplete.tsx(122,43): error TS2339: Property 'createValue' does not exist on type 'RentalCategoryRow'.
+apps/frontend/src/components/business/food/CookedFoodConfirmOrderModal.tsx(537,41): error TS2339: Property 'selected' does not exist on type '{ readonly primary: { readonly main: "#0A4FB5"; readonly light: "#2F6FD6"; readonly dark: "#083A86"; readonly contrastText: "#FFFFFF"; }; readonly secondary: { readonly main: "#0B2E6F"; readonly light: "#2458B0"; readonly dark: "#071F4D"; readonly contrastText: "#FFFFFF"; }; ... 8 more ...; readonly tint: { ...; }; }'.
+apps/frontend/src/components/business/food/CookedFoodReadyClockIllustration.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/business/food/CookedFoodStartCookingStrip.tsx(16,74): error TS2345: Argument of type 'Order' is not assignable to parameter of type 'CookedFoodOrderLike'.
+apps/frontend/src/components/business/food/CookedFoodStartCookingStrip.tsx(3,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/business/food/CookedFoodWaitPaymentIllustration.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/business/item-view/ItemCategoryEditor.tsx(122,9): error TS2322: Type 'boolean' is not assignable to type 'false'.
+apps/frontend/src/components/business/item-view/ItemCategoryEditor.tsx(156,9): error TS2322: Type 'boolean' is not assignable to type 'false'.
+apps/frontend/src/components/business/onboarding/first-rental-item/FirstRentalItemLocationStep.tsx(350,9): error TS2322: Type '(data: AddBusinessLocationData) => Promise<void>' is not assignable to type '(data: AddBusinessLocationData | UpdateBusinessLocationData) => Promise<void>'.
+apps/frontend/src/components/business/onboarding/first-rental-item/FirstRentalItemUploadStep.tsx(3,3): error TS6133: 'Alert' is declared but its value is never read.
+apps/frontend/src/components/business/onboarding/first-sale-item/FirstSaleItemLocationStep.tsx(256,9): error TS2322: Type '(data: AddBusinessLocationData) => Promise<void>' is not assignable to type '(data: AddBusinessLocationData | UpdateBusinessLocationData) => Promise<void>'.
+apps/frontend/src/components/business/variants/VariantWizardDialog.tsx(254,13): error TS7034: Variable 'payloads' implicitly has type 'any[]' in some locations where its type cannot be determined.
+apps/frontend/src/components/business/variants/VariantWizardDialog.tsx(280,22): error TS7005: Variable 'payloads' implicitly has an 'any[]' type.
+apps/frontend/src/components/business/variants/VariantsManagerSection.tsx(240,26): error TS2345: Argument of type '["business.variants.unitsBadge", "{{count}} units", { count: number | null | undefined; }]' is not assignable to parameter of type '[key: string | TemplateStringsArray | (string | TemplateStringsArray)[], options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...] | [key: ...]'.
+apps/frontend/src/components/catalog-experience/CatalogExperience.tsx(3,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/catalog-experience/CategoryCarouselRenderer.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/catalog-experience/CategoryPoster.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/catalog-experience/CollectionCarouselRenderer.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/catalog-experience/ProductCarouselRenderer.tsx(1,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/catalog-experience/RecentlyViewedRail.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/checkout/DiasporaGiftIllustration.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/checkout/RecipientDetailsSection.tsx(185,9): error TS2322: Type '(data: CreateRecipientDto) => Promise<void>' is not assignable to type '(data: CreateRecipientDto | UpdateRecipientDto) => void'.
+apps/frontend/src/components/common/AccountManager.tsx(108,11): error TS6133: 'handleViewAccount' is declared but its value is never read.
+apps/frontend/src/components/common/AccountManager.tsx(250,11): error TS6133: 'currencies' is declared but its value is never read.
+apps/frontend/src/components/common/AccountManager.tsx(91,7): error TS6133: 'getTotalBalance' is declared but its value is never read.
+apps/frontend/src/components/common/AccountManager.tsx(92,7): error TS6133: 'getAvailableBalance' is declared but its value is never read.
+apps/frontend/src/components/common/AddressManager.tsx(164,7): error TS2345: Argument of type 'import("/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAddressManager").Address[]' is not assignable to parameter of type 'import("/workspace/rs-food-lowstock/apps/frontend/src/utils/addressDeletionPolicy").Address[]'.
+apps/frontend/src/components/common/AddressManager.tsx(168,68): error TS2345: Argument of type 'TFunction<"translation", undefined>' is not assignable to parameter of type '(key: string, defaultValue?: string | undefined) => string'.
+apps/frontend/src/components/common/AddressManager.tsx(168,7): error TS2304: Cannot find name 'setError'.
+apps/frontend/src/components/common/AddressManager.tsx(431,35): error TS2345: Argument of type 'import("/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAddressManager").Address[]' is not assignable to parameter of type 'import("/workspace/rs-food-lowstock/apps/frontend/src/utils/addressDeletionPolicy").Address[]'.
+apps/frontend/src/components/common/AddressManager.tsx(436,41): error TS2345: Argument of type 'import("/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAddressManager").Address[]' is not assignable to parameter of type 'import("/workspace/rs-food-lowstock/apps/frontend/src/utils/addressDeletionPolicy").Address[]'.
+apps/frontend/src/components/common/AddressManager.tsx(438,39): error TS2345: Argument of type 'TFunction<"translation", undefined>' is not assignable to parameter of type '(key: string, defaultValue?: string | undefined) => string'.
+apps/frontend/src/components/common/AddressManager.tsx(451,39): error TS2345: Argument of type 'import("/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAddressManager").Address[]' is not assignable to parameter of type 'import("/workspace/rs-food-lowstock/apps/frontend/src/utils/addressDeletionPolicy").Address[]'.
+apps/frontend/src/components/common/AgentObjectiveFocusCard.tsx(2,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/common/AgentPaymentPlanActions.tsx(2,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/common/AssistantHomeEntry.tsx(3,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/common/CartSummary.tsx(27,7): error TS6133: 'CartSummarySkeleton' is declared but its value is never read.
+apps/frontend/src/components/common/CatalogProductCarousel.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/common/ClientHomeOrdersStrip.tsx(122,61): error TS2345: Argument of type 'Order' is not assignable to parameter of type 'OrderPhaseSource'.
+apps/frontend/src/components/common/ClientHomeOrdersStrip.tsx(83,30): error TS2339: Property 'name' does not exist on type '{ sku: string; currency: string; model: string; color: string; weight?: number | undefined; weight_unit?: string | undefined; dimensions?: string | undefined; brand: { id: string; name: string; }; item_sub_category: { ...; }; item_images: { ...; }[]; }'.
+apps/frontend/src/components/common/ClientMobileMoneyPhoneSection.tsx(11,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/common/CollectionPreviewMosaic.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/common/CollectionProductCarouselSection.tsx(1,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/common/CollectionProductCarouselSection.tsx(36,9): error TS6133: 't' is declared but its value is never read.
+apps/frontend/src/components/common/ComingSoon.tsx(147,7): error TS2769: No overload matches this call.
+apps/frontend/src/components/common/ComingSoon.tsx(25,9): error TS6133: 't' is declared but its value is never read.
+apps/frontend/src/components/common/DeferredFloatingWhatsApp.tsx(40,7): error TS2322: Type 'number' is not assignable to type 'Timeout'.
+apps/frontend/src/components/common/DocumentList.tsx(91,14): error TS6133: 'deleteLoading' is declared but its value is never read.
+apps/frontend/src/components/common/DocumentList.tsx(92,12): error TS6133: 'deleteError' is declared but its value is never read.
+apps/frontend/src/components/common/DocumentList.tsx(98,12): error TS6133: 'approveError' is declared but its value is never read.
+apps/frontend/src/components/common/DocumentUpload.tsx(141,54): error TS2339: Property 'message' does not exist on type '{}'.
+apps/frontend/src/components/common/DocumentUpload.tsx(68,10): error TS6133: 'uploadResult' is declared but its value is never read.
+apps/frontend/src/components/common/ErrorBoundary.tsx(24,3): error TS4114: This member must have an 'override' modifier because it overrides a member in the base class 'Component<Props, State, any>'.
+apps/frontend/src/components/common/ErrorBoundary.tsx(32,3): error TS4114: This member must have an 'override' modifier because it overrides a member in the base class 'Component<Props, State, any>'.
+apps/frontend/src/components/common/FeaturedCollectionsRow.tsx(10,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/common/ItemDetailAvailabilityCheck.tsx(4,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/common/ItemDetailHowItWorks.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/common/ItemDetailRatingSummary.tsx(3,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/common/ItemDetailScarcityBadge.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/common/ItemDetailSocialProof.tsx(3,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/common/ItemDetailTrustStrip.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/common/Logo.tsx(86,9): error TS6133: 'getTextColor' is declared but its value is never read.
+apps/frontend/src/components/common/OrderActionCard.tsx(3,3): error TS6133: 'CheckCircle' is declared but its value is never read.
+apps/frontend/src/components/common/PaymentPlanOfferIllustration.tsx(3,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/common/StripeRefundsTable.tsx(38,11): error TS2339: Property 'apiClient' does not exist on type 'AxiosInstance'.
+apps/frontend/src/components/common/WalletProgramsIllustration.tsx(1,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/dialogs/AddressDialog.tsx(92,13): error TS7030: Not all code paths return a value.
+apps/frontend/src/components/dialogs/ClientCouldNotConfirmDialog.tsx(72,39): error TS18048: 'presigned.data' is possibly 'undefined'.
+apps/frontend/src/components/dialogs/CompleteDeliveryDialog.tsx(6,3): error TS6133: 'Collapse' is declared but its value is never read.
+apps/frontend/src/components/dialogs/ManageItemCollectionsDialog.tsx(14,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/dialogs/MarkDeliveryAsFailedDialog.tsx(12,3): error TS6133: 'InputLabel' is declared but its value is never read.
+apps/frontend/src/components/dialogs/MarkDeliveryAsFailedDialog.tsx(13,3): error TS6133: 'MenuItem' is declared but its value is never read.
+apps/frontend/src/components/dialogs/MarkDeliveryAsFailedDialog.tsx(16,3): error TS6133: 'Select' is declared but its value is never read.
+apps/frontend/src/components/dialogs/MobilePaymentPhoneVerifyModal.tsx(17,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/dialogs/MobilePaymentPhoneVerifyModal.tsx(474,11): error TS2322: Type '(iso2: string) => void' is not assignable to type '(country?: string | undefined) => void'.
+apps/frontend/src/components/dialogs/PhoneVerificationDialog.tsx(1,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/dialogs/PhoneVerificationDialog.tsx(73,13): error TS7030: Not all code paths return a value.
+apps/frontend/src/components/dialogs/RecipientPickerDialog.tsx(16,15): error TS6133: 'Person' is declared but its value is never read.
+apps/frontend/src/components/dialogs/RecipientPickerDialog.tsx(17,17): error TS6133: 'useState' is declared but its value is never read.
+apps/frontend/src/components/dialogs/RequestPayAtDeliveryPaymentDialog.tsx(16,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/dialogs/RequestPayAtPickupPaymentDialog.tsx(16,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/dialogs/ShippingLabelPrintModal.tsx(9,3): error TS6133: 'Typography' is declared but its value is never read.
+apps/frontend/src/components/dialogs/TrackOrderModal.tsx(16,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/illustrations/AccountTypeTiersIllustration.tsx(1,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/illustrations/LaunchPromoCongratsIllustration.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/illustrations/MobileMoneyConfirmIllustration.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/illustrations/QuietHomeIllustrations.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/incoming-order/IncomingOrderOverlay.tsx(19,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/layout/Header.tsx(108,5): error TS6133: 'isLoading' is declared but its value is never read.
+apps/frontend/src/components/messaging/DeliveryPinMessageCard.tsx(3,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/messaging/MessageRenderer.tsx(1,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/messaging/QuickMessageCard.tsx(3,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/orders/AgentActions.tsx(484,9): error TS6133: 'handleInitiatePayAtDeliveryPayment' is declared but its value is never read.
+apps/frontend/src/components/orders/BusinessActions.tsx(309,33): error TS2345: Argument of type '{ orderId: string; }' is not assignable to parameter of type 'OrderStatusChangeRequest'.
+apps/frontend/src/components/orders/BusinessActions.tsx(335,27): error TS2345: Argument of type '{ orderId: string; }' is not assignable to parameter of type 'OrderStatusChangeRequest'.
+apps/frontend/src/components/orders/BusinessActions.tsx(705,9): error TS2322: Type '(data: ConfirmOrderData) => Promise<OrderStatusChangeResponse | undefined>' is not assignable to type '(data: ConfirmOrderData) => Promise<OrderStatusChangeResponse>'.
+apps/frontend/src/components/orders/ClientOrderAlerts.tsx(280,13): error TS2322: Type 'false | { bgcolor: "accent.tint"; borderColor: "accent.main"; borderWidth: number; color: "accent.text"; fontWeight: number; '& .MuiAlert-icon': { color: "accent.text"; }; } | undefined' is not assignable to type 'SystemStyleObject<Theme> | CssVariableType | ((theme: Theme) => string | number | SystemStyleObject<Theme>)'.
+apps/frontend/src/components/orders/DeliveryIllustration.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/orders/EatInIllustration.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/orders/EatInUnavailableNotice.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/orders/FoodServiceStyleLabel.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/orders/OrdersGroupedList.tsx(32,9): error TS2322: Type 'Order' is not assignable to type 'Record<string, unknown> | OrderData'.
+apps/frontend/src/components/orders/StorePickupReminderOverlay.tsx(12,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/orders/TakeOutIllustration.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/orders/client/PickupStoreLocator.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/orders/model/helpers.ts(162,23): error TS2345: Argument of type 'OrderLike' is not assignable to parameter of type 'OrderPhaseSource'.
+apps/frontend/src/components/orders/model/helpers.ts(75,36): error TS2339: Property 'preparation_minutes' does not exist on type '{ weight?: number | null | undefined; weight_unit?: string | null | undefined; dimensions?: string | null | undefined; item_images?: { image_url?: string | null | undefined; }[] | null | undefined; }'.
+apps/frontend/src/components/orders/shared/Countdown.tsx(24,71): error TS2554: Expected 2 arguments, but got 3.
+apps/frontend/src/components/orders/shared/Countdown.tsx(30,72): error TS2554: Expected 2 arguments, but got 3.
+apps/frontend/src/components/orders/shared/Countdown.tsx(35,53): error TS2554: Expected 2 arguments, but got 3.
+apps/frontend/src/components/pages/AdminAccountRechargePage.tsx(145,31): error TS2741: Property 'open' is missing in type '{}' but required in type 'LoadingScreenProps'.
+apps/frontend/src/components/pages/AdminBroadcastsPage.tsx(273,31): error TS2741: Property 'open' is missing in type '{}' but required in type 'LoadingScreenProps'.
+apps/frontend/src/components/pages/AdminCommissionAccounts.tsx(18,3): error TS6133: 'IconButton' is declared but its value is never read.
+apps/frontend/src/components/pages/AdminCommissionAccounts.tsx(2,21): error TS6133: 'AccountBalanceIcon' is declared but its value is never read.
+apps/frontend/src/components/pages/AdminCommissionAccounts.tsx(3,14): error TS6133: 'HistoryIcon' is declared but its value is never read.
+apps/frontend/src/components/pages/AdminConfigurationPage.tsx(17,13): error TS2741: Property 'open' is missing in type '{}' but required in type 'LoadingScreenProps'.
+apps/frontend/src/components/pages/AdminLocationTransfersPage.tsx(217,23): error TS2322: Type 'unknown' is not assignable to type 'ReactNode'.
+apps/frontend/src/components/pages/AdminManageClients.tsx(50,9): error TS6133: 'current' is declared but its value is never read.
+apps/frontend/src/components/pages/AdminPaymentProgramsPage.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/pages/AdminPendingMobilePaymentsPage.tsx(141,13): error TS2741: Property 'open' is missing in type '{}' but required in type 'LoadingScreenProps'.
+apps/frontend/src/components/pages/AdminPickupOpsPage.tsx(134,14): error TS2769: No overload matches this call.
+apps/frontend/src/components/pages/AdminRefundsPage.tsx(3,3): error TS6133: 'Box' is declared but its value is never read.
+apps/frontend/src/components/pages/AdminRentalAiReviewsPage.tsx(52,9): error TS6133: 'profile' is declared but its value is never read.
+apps/frontend/src/components/pages/AdminRentalListingsModerationPage.tsx(39,9): error TS6133: 'profile' is declared but its value is never read.
+apps/frontend/src/components/pages/AdminSiteEventsPage.tsx(216,13): error TS2741: Property 'open' is missing in type '{}' but required in type 'LoadingScreenProps'.
+apps/frontend/src/components/pages/AdminUserDocumentsPage.tsx(25,9): error TS6133: 'currentUser' is declared but its value is never read.
+apps/frontend/src/components/pages/AdminUserMessagesPage.tsx(25,9): error TS6133: 'currentUser' is declared but its value is never read.
+apps/frontend/src/components/pages/AgentExportOrdersPage.tsx(1,15): error TS6133: 'Chip' is declared but its value is never read.
+apps/frontend/src/components/pages/ApplicationSetupPage.tsx(32,5): error TS6133: 'profile' is declared but its value is never read.
+apps/frontend/src/components/pages/BatchOrdersPage.tsx(322,17): error TS2322: Type '(event: React.ChangeEvent<{ value: unknown; }>) => void' is not assignable to type '(event: ChangeEvent<Omit<HTMLInputElement, "value"> & { value: "pick_up"; }> | (Event & { target: { value: "pick_up"; name: string; }; }) | ... 7 more ... | (Event & { ...; }), child: ReactNode) => void'.
+apps/frontend/src/components/pages/BusinessAiImageCleanupReviewPage.tsx(384,27): error TS2339: Property 'kind' does not exist on type 'AiImageCleanupResult'.
+apps/frontend/src/components/pages/BusinessImagesPage.tsx(419,30): error TS2345: Argument of type '(pending: Set<string>) => ReadonlySet<string>' is not assignable to parameter of type 'SetStateAction<Set<string>>'.
+apps/frontend/src/components/pages/BusinessImagesPage.tsx(435,26): error TS2345: Argument of type '(pending: Set<string>) => ReadonlySet<string>' is not assignable to parameter of type 'SetStateAction<Set<string>>'.
+apps/frontend/src/components/pages/BusinessItemsPage.tsx(321,12): error TS7006: Parameter 'inv' implicitly has an 'any' type.
+apps/frontend/src/components/pages/BusinessRentalsCatalogPage.tsx(34,1): error TS6133: 'RentalListingModerationStatusChip' is declared but its value is never read.
+apps/frontend/src/components/pages/BusinessRentalsScheduleCalendar.tsx(5,29): error TS2614: Module '"@fullcalendar/interaction"' has no exported member 'EventClickArg'. Did you mean to use 'import EventClickArg from "@fullcalendar/interaction"' instead?
+apps/frontend/src/components/pages/BusinessRentalsSchedulePage.tsx(10,29): error TS2614: Module '"@fullcalendar/interaction"' has no exported member 'EventClickArg'. Did you mean to use 'import EventClickArg from "@fullcalendar/interaction"' instead?
+apps/frontend/src/components/pages/CategoryBrowseEmpty.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/pages/CompleteProfile.tsx(1092,23): error TS2367: This comparison appears to be unintentional because the types 'number' and 'string' have no overlap.
+apps/frontend/src/components/pages/CountryOnboardingPage.tsx(43,11): error TS6133: 'profile' is declared but its value is never read.
+apps/frontend/src/components/pages/DelegateOrdersPage.tsx(57,13): error TS2345: Argument of type 'OrderPhaseInput' is not assignable to parameter of type 'OrderPhaseInfo'.
+apps/frontend/src/components/pages/FAQ.tsx(251,25): error TS18046: 'theme' is of type 'unknown'.
+apps/frontend/src/components/pages/FAQ.tsx(271,26): error TS18046: 'theme' is of type 'unknown'.
+apps/frontend/src/components/pages/FAQ.tsx(299,42): error TS18046: 'theme' is of type 'unknown'.
+apps/frontend/src/components/pages/FailedPickupsPage.tsx(61,37): error TS2339: Property 'failed_pickups' does not exist on type 'AxiosResponse<{ success: boolean; failed_pickups: FailedPickupRow[]; }, any, {}>'.
+apps/frontend/src/components/pages/ItemDetailPage.tsx(1007,15): error TS2339: Property 'can_accept_orders' does not exist on type '{ id: string; name: string; is_verified: boolean; }'.
+apps/frontend/src/components/pages/ItemDetailPage.tsx(1008,42): error TS2339: Property 'payments_enabled' does not exist on type 'InventoryItem'.
+apps/frontend/src/components/pages/ItemDetailPage.tsx(1637,25): error TS2339: Property 'preparation_minutes' does not exist on type '{ id: string; name: string; export_available?: boolean | undefined; export_markets?: { country_code: string; }[] | null | undefined; description: string; pay_on_delivery_enabled?: boolean | undefined; ... 25 more ...; item_variants?: ItemVariant[] | undefined; }'.
+apps/frontend/src/components/pages/ItemDetailPage.tsx(1640,37): error TS2339: Property 'preparation_minutes' does not exist on type '{ id: string; name: string; export_available?: boolean | undefined; export_markets?: { country_code: string; }[] | null | undefined; description: string; pay_on_delivery_enabled?: boolean | undefined; ... 25 more ...; item_variants?: ItemVariant[] | undefined; }'.
+apps/frontend/src/components/pages/ItemDetailPage.tsx(675,44): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+apps/frontend/src/components/pages/ItemDetailPage.tsx(747,7): error TS2322: Type '{ originalPrice: number | undefined; discountedPrice: number | undefined; hasActiveDeal: boolean; dealEndAt: string | undefined; availableQuantity?: number | null | undefined; ... 11 more ...; currency: string; }' is not assignable to type '{ name: string; price: number; currency: string; imageUrl?: string | undefined; variantImageUrl?: string | undefined; weight?: number | undefined; maxOrderQuantity?: number | undefined; ... 9 more ...; merchantCanAcceptOrders?: boolean | undefined; }'.
+apps/frontend/src/components/pages/ItemDetailPage.tsx(758,43): error TS2339: Property 'can_accept_orders' does not exist on type '{ id: string; name: string; is_verified: boolean; }'.
+apps/frontend/src/components/pages/ItemDetailPage.tsx(763,23): error TS2339: Property 'is_cooked_food' does not exist on type '{ id: string; name: string; export_available?: boolean | undefined; export_markets?: { country_code: string; }[] | null | undefined; description: string; pay_on_delivery_enabled?: boolean | undefined; ... 25 more ...; item_variants?: ItemVariant[] | undefined; }'.
+apps/frontend/src/components/pages/ItemDetailPage.tsx(874,43): error TS2339: Property 'food_availability' does not exist on type 'InventoryItem'.
+apps/frontend/src/components/pages/ItemViewPage.tsx(132,30): error TS2345: Argument of type '(pending: Set<string>) => ReadonlySet<string>' is not assignable to parameter of type 'SetStateAction<Set<string>>'.
+apps/frontend/src/components/pages/ItemViewPage.tsx(142,26): error TS2345: Argument of type '(pending: Set<string>) => ReadonlySet<string>' is not assignable to parameter of type 'SetStateAction<Set<string>>'.
+apps/frontend/src/components/pages/ItemViewPage.tsx(53,5): error TS2345: Argument of type 'Item | null | undefined' is not assignable to parameter of type 'Item | (() => Item | null) | null'.
+apps/frontend/src/components/pages/ItemsPage.tsx(568,13): error TS7030: Not all code paths return a value.
+apps/frontend/src/components/pages/ItemsPage.tsx(577,30): error TS2345: Argument of type 'Timeout' is not assignable to parameter of type 'number'.
+apps/frontend/src/components/pages/KitchenModePage.tsx(18,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/pages/LikesPage.tsx(348,16): error TS2769: No overload matches this call.
+apps/frontend/src/components/pages/ManageOrderPage.tsx(128,14): error TS6133: 'actionLoading' is declared but its value is never read.
+apps/frontend/src/components/pages/ManageOrderPage.tsx(14,3): error TS6133: 'TextField' is declared but its value is never read.
+apps/frontend/src/components/pages/ManageOrderPage.tsx(767,9): error TS2322: Type 'OrderPersona' is not assignable to type '"client" | "business"'.
+apps/frontend/src/components/pages/MessagesCenterPage.tsx(11,3): error TS6133: 'Divider' is declared but its value is never read.
+apps/frontend/src/components/pages/MessagesCenterPage.tsx(23,3): error TS6133: 'Send' is declared but its value is never read.
+apps/frontend/src/components/pages/MessagesCenterPage.tsx(27,1): error TS6133: 'RichTextEditor' is declared but its value is never read.
+apps/frontend/src/components/pages/OpenOrdersPage.tsx(419,58): error TS2322: Type 'Order' is not assignable to type 'Record<string, unknown> | OrderData'.
+apps/frontend/src/components/pages/OrdersPage.tsx(1174,17): error TS2322: Type 'Order' is not assignable to type 'Record<string, unknown> | OrderData'.
+apps/frontend/src/components/pages/OrdersPage.tsx(347,45): error TS2345: Argument of type 'Order' is not assignable to parameter of type 'OrderPhaseSource'.
+apps/frontend/src/components/pages/OrdersPage.tsx(365,47): error TS2345: Argument of type 'Order' is not assignable to parameter of type 'OrderPhaseSource'.
+apps/frontend/src/components/pages/OrdersPage.tsx(373,47): error TS2345: Argument of type 'Order' is not assignable to parameter of type 'OrderPhaseSource'.
+apps/frontend/src/components/pages/PaymentProgramPages.tsx(13,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/pages/PaymentScheduleDetailPage.tsx(14,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/pages/PlaceOrderPage.tsx(112,1): error TS6133: 'PhoneInput' is declared but its value is never read.
+apps/frontend/src/components/pages/PlaceOrderPage.tsx(113,1): error TS6133: 'pickMobileMoneyDefaultCountry' is declared but its value is never read.
+apps/frontend/src/components/pages/PlaceOrderPage.tsx(1284,25): error TS1355: A 'const' assertions can only be applied to references to enum members, or string, number, boolean, array, or object literals.
+apps/frontend/src/components/pages/PlaceOrderPage.tsx(1672,31): error TS1355: A 'const' assertions can only be applied to references to enum members, or string, number, boolean, array, or object literals.
+apps/frontend/src/components/pages/PlaceOrderPage.tsx(50,3): error TS6133: 'Switch' is declared but its value is never read.
+apps/frontend/src/components/pages/Profile.tsx(742,64): error TS2345: Argument of type '"phone"' is not assignable to parameter of type 'SetStateAction<"email" | null>'.
+apps/frontend/src/components/pages/RentalBookingDetailPage.tsx(1088,24): error TS18047: 'inspection.pickup' is possibly 'null'.
+apps/frontend/src/components/pages/RentalBookingDetailPage.tsx(284,22): error TS6133: 'setSharingPin' is declared but its value is never read.
+apps/frontend/src/components/pages/RentalItemImagesPage.tsx(283,30): error TS2345: Argument of type '(pending: Set<string>) => ReadonlySet<string>' is not assignable to parameter of type 'SetStateAction<Set<string>>'.
+apps/frontend/src/components/pages/RentalItemImagesPage.tsx(299,26): error TS2345: Argument of type '(pending: Set<string>) => ReadonlySet<string>' is not assignable to parameter of type 'SetStateAction<Set<string>>'.
+apps/frontend/src/components/pages/RentalListingDetailPage.tsx(636,14): error TS2769: No overload matches this call.
+apps/frontend/src/components/pages/RentalListingDetailPage.tsx(645,14): error TS2769: No overload matches this call.
+apps/frontend/src/components/pages/RentalListingDetailPage.tsx(810,14): error TS2769: No overload matches this call.
+apps/frontend/src/components/pages/RentalListingDetailPage.tsx(814,14): error TS2769: No overload matches this call.
+apps/frontend/src/components/pages/RentalListingDetailPage.tsx(856,14): error TS2769: No overload matches this call.
+apps/frontend/src/components/pages/RentalListingDetailPage.tsx(861,18): error TS2769: No overload matches this call.
+apps/frontend/src/components/pages/RentalListingDetailPage.tsx(893,18): error TS2769: No overload matches this call.
+apps/frontend/src/components/pages/RentalListingDetailPage.tsx(900,18): error TS2769: No overload matches this call.
+apps/frontend/src/components/pages/RentalListingDetailPage.tsx(910,14): error TS2769: No overload matches this call.
+apps/frontend/src/components/pages/RentalListingDetailPage.tsx(914,14): error TS2769: No overload matches this call.
+apps/frontend/src/components/pages/RentalListingDetailPage.tsx(926,14): error TS2769: No overload matches this call.
+apps/frontend/src/components/pages/RentalsPage.tsx(322,18): error TS2769: No overload matches this call.
+apps/frontend/src/components/pages/RentalsPage.tsx(344,18): error TS2769: No overload matches this call.
+apps/frontend/src/components/pages/RentalsPage.tsx(369,18): error TS2769: No overload matches this call.
+apps/frontend/src/components/pages/RentalsPage.tsx(416,18): error TS2769: No overload matches this call.
+apps/frontend/src/components/pages/RentalsPage.tsx(453,20): error TS2769: No overload matches this call.
+apps/frontend/src/components/pages/StorePage.tsx(355,9): error TS2322: Type 'string | undefined' is not assignable to type 'string'.
+apps/frontend/src/components/pages/SupportPage.tsx(49,9): error TS6133: 'theme' is declared but its value is never read.
+apps/frontend/src/components/pages/SupportPage.tsx(54,21): error TS6133: 'refetch' is declared but its value is never read.
+apps/frontend/src/components/pages/SupportPage.tsx(55,9): error TS6198: All destructured elements are unused.
+apps/frontend/src/components/pages/WalletHubPage.tsx(13,28): error TS2339: Property 'active_persona' does not exist on type 'UserProfile'.
+apps/frontend/src/components/pages/WalletHubPage.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/pages/WalletHubPage.tsx(49,21): error TS2339: Property 'active_persona' does not exist on type 'UserProfile'.
+apps/frontend/src/components/pages/WalletHubPage.tsx(49,59): error TS2339: Property 'active_persona' does not exist on type 'UserProfile'.
+apps/frontend/src/components/pages/WalletHubPage.tsx(50,25): error TS2339: Property 'active_persona' does not exist on type 'UserProfile'.
+apps/frontend/src/components/pages/admin-payment-programs/AdvanceTables.tsx(13,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/pages/admin-payment-programs/AssignDialog.tsx(2,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/pages/admin-payment-programs/AssignmentProgressSection.tsx(19,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/pages/admin-payment-programs/CampaignPanel.tsx(10,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/pages/admin-payment-programs/CreditTables.tsx(13,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/pages/admin-payment-programs/ObjectiveFields.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/pages/admin-payment-programs/PartnerTables.tsx(13,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/pages/admin-payment-programs/ProgramForms.tsx(2,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/pages/admin-payment-programs/ProgramNav.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/pages/admin-payment-programs/ScheduleTables.tsx(24,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/pages/admin/AdminOrderDetailPage.tsx(158,10): error TS2769: No overload matches this call.
+apps/frontend/src/components/pages/admin/AdminOrderDetailPage.tsx(175,10): error TS2769: No overload matches this call.
+apps/frontend/src/components/rentals/CommissionSplitIllustration.tsx(3,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/rentals/DeclinePickupScreens.tsx(273,11): error TS6133: 't' is declared but its value is never read.
+apps/frontend/src/components/rentals/DeclinePickupScreens.tsx(295,19): error TS2345: Argument of type '[`pickupDecline.slots.${string}`, string | undefined]' is not assignable to parameter of type '[key: string | string[], options: TOptionsBase & $Dictionary & { defaultValue: string; }] | [key: string | string[], defaultValue: string, options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...]'.
+apps/frontend/src/components/rentals/DidntReceiveReportButton.tsx(10,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/rentals/MerchantEarningsCard.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/rentals/RentalItemActivityStatsStrip.tsx(2,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/rentals/RentalJourneyList.tsx(3,1): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/rentals/ReserveStickyFooter.tsx(3,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/components/signup/wizard/useSignupWizard.ts(100,7): error TS2352: Conversion of type 'Resolver<{ contact: { firstName: string; lastName: string; email: string; phone: string; }; personas: ("agent" | "client" | "business")[]; business: { name: string; mainInterest: "both" | "sell_items" | "rent_items"; referralAgentCode: string; }; country: string; storeLocation: { ...; }; agentFocus?: "" | ... 3 more...' to type 'Resolver<FieldValues, unknown, FieldValues>' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+apps/frontend/src/components/signup/wizard/useSignupWizard.ts(110,5): error TS2322: Type 'Resolver<FieldValues, unknown, FieldValues>' is not assignable to type 'Resolver<SignupFormValues, any, SignupFormValues>'.
+apps/frontend/src/components/signup/wizard/useSignupWizard.ts(146,18): error TS2345: Argument of type 'UseFormReturn<SignupFormValues, any, TFieldValues>' is not assignable to parameter of type 'UseFormReturn<SignupFormValues>'.
+apps/frontend/src/components/signup/wizard/useSignupWizard.ts(220,5): error TS2322: Type 'UseFormReturn<SignupFormValues, any, TFieldValues>' is not assignable to type 'UseFormReturn<SignupFormValues>'.
+apps/frontend/src/contexts/AssistantChatContext.tsx(27,1): error TS6133: 'useTranslation' is declared but its value is never read.
+apps/frontend/src/contexts/OrdersApiPrefixContext.tsx(1,8): error TS6133: 'React' is declared but its value is never read.
+apps/frontend/src/examples/AddressDialogExample.tsx(4,48): error TS2307: Cannot find module './AddressDialog' or its corresponding type declarations.
+apps/frontend/src/hooks/useAccountManager.ts(73,11): error TS6133: 'entityType' is declared but its value is never read.
+apps/frontend/src/hooks/useAccountManager.ts(88,5): error TS2353: Object literal may only specify known properties, and 'userId' does not exist in type 'UseAccountSubscriptionProps'.
+apps/frontend/src/hooks/useAccountManager.ts(91,19): error TS2345: Argument of type 'Account' is not assignable to parameter of type 'SetStateAction<Account[]>'.
+apps/frontend/src/hooks/useAddressManager.ts(94,5): error TS6133: 'entityType' is declared but its value is never read.
+apps/frontend/src/hooks/useAgentOrders.ts(258,10): error TS6133: 'ordersWithDistance' is declared but its value is never read.
+apps/frontend/src/hooks/useAgentOrders.ts(375,51): error TS2345: Argument of type '{ orderId: string; }' is not assignable to parameter of type 'OrderStatusChangeRequest'.
+apps/frontend/src/hooks/useAgentOrders.ts(410,43): error TS2345: Argument of type '{ orderId: string; notes: string | undefined; }' is not assignable to parameter of type 'OrderStatusChangeRequest'.
+apps/frontend/src/hooks/useAgentOrders.ts(413,45): error TS2345: Argument of type '{ orderId: string; notes: string | undefined; }' is not assignable to parameter of type 'OrderStatusChangeRequest'.
+apps/frontend/src/hooks/useAgentOrders.ts(416,43): error TS2345: Argument of type '{ orderId: string; notes: string | undefined; }' is not assignable to parameter of type 'OrderStatusChangeRequest'.
+apps/frontend/src/hooks/useAgentOrders.ts(419,43): error TS2345: Argument of type '{ orderId: string; notes: string | undefined; failure_reason_id: string | undefined; }' is not assignable to parameter of type 'OrderStatusChangeRequest'.
+apps/frontend/src/hooks/useBusinessImages.ts(82,5): error TS7030: Not all code paths return a value.
+apps/frontend/src/hooks/useBusinessOrders.ts(114,7): error TS6133: 'GET_BUSINESS_ORDERS' is declared but its value is never read.
+apps/frontend/src/hooks/useBusinessOrders.ts(327,50): error TS2345: Argument of type '{ orderId: string; notes: string | undefined; }' is not assignable to parameter of type 'OrderStatusChangeRequest'.
+apps/frontend/src/hooks/useClientOrders.ts(127,7): error TS6133: 'GET_CLIENT_ORDERS' is declared but its value is never read.
+apps/frontend/src/hooks/useDeliveryFee.ts(88,21): error TS2774: This condition will always return true since this function is always defined. Did you mean to call it instead?
+apps/frontend/src/hooks/useDocumentManagement.ts(118,23): error TS2339: Property 'user_id' does not exist on type '{ document_type_id?: { _eq: number; } | undefined; is_approved?: { _eq: boolean; } | undefined; _or?: { file_name?: { _ilike: string; } | undefined; note?: { _ilike: string; } | undefined; }[] | undefined; }'.
+apps/frontend/src/hooks/useDocumentManagement.ts(153,22): error TS18046: 'response' is of type 'unknown'.
+apps/frontend/src/hooks/useDocumentManagement.ts(156,55): error TS2304: Cannot find name 'whereClause'.
+apps/frontend/src/hooks/useDocumentManagement.ts(68,24): error TS18046: 'response' is of type 'unknown'.
+apps/frontend/src/hooks/useGooglePlacesAutocomplete.ts(106,9): error TS2304: Cannot find name 'google'.
+apps/frontend/src/hooks/useGooglePlacesAutocomplete.ts(42,28): error TS2503: Cannot find namespace 'google'.
+apps/frontend/src/hooks/useGooglePlacesAutocomplete.ts(69,23): error TS2503: Cannot find namespace 'google'.
+apps/frontend/src/hooks/useGooglePlacesAutocomplete.ts(7,14): error TS2339: Property 'google' does not exist on type 'Window & typeof globalThis'.
+apps/frontend/src/hooks/useGooglePlacesAutocomplete.ts(76,24): error TS2304: Cannot find name 'google'.
+apps/frontend/src/hooks/useIncomingOrderInterrupt.tsx(386,40): error TS2345: Argument of type 'OrderData | null' is not assignable to parameter of type '{ business_location?: { mobile_payment_phone?: { is_verified?: boolean | undefined; } | null | undefined; } | null | undefined; }'.
+apps/frontend/src/hooks/useIncomingOrderInterrupt.tsx(390,37): error TS2345: Argument of type 'OrderData | null' is not assignable to parameter of type 'CookedFoodOrderLike'.
+apps/frontend/src/hooks/useIncomingOrderInterrupt.tsx(397,16): error TS18047: 'order' is possibly 'null'.
+apps/frontend/src/hooks/useIncomingOrderInterrupt.tsx(398,11): error TS18047: 'order' is possibly 'null'.
+apps/frontend/src/hooks/useIncomingOrderInterrupt.tsx(399,38): error TS18047: 'order' is possibly 'null'.
+apps/frontend/src/hooks/useIncomingOrderInterrupt.tsx(430,50): error TS18047: 'order' is possibly 'null'.
+apps/frontend/src/hooks/useIncomingOrderInterrupt.tsx(438,50): error TS18047: 'order' is possibly 'null'.
+apps/frontend/src/hooks/useIncomingOrderInterrupt.tsx(441,31): error TS18047: 'order' is possibly 'null'.
+apps/frontend/src/hooks/useItemImages.ts(123,9): error TS2322: Type 'GeneratePresignedUrlResponse' is not assignable to type 'PresignedUrlResponse'.
+apps/frontend/src/hooks/useMetaPixelAdvancedMatching.ts(42,53): error TS2345: Argument of type 'UserProfile | null' is not assignable to parameter of type 'MetaPixelAdvancedMatchingInput'.
+apps/frontend/src/hooks/useMtnMomoTopUp.ts(12,11): error TS6196: 'TopUpResponse' is declared but never used.
+apps/frontend/src/hooks/useRentalItemImages.ts(84,5): error TS7030: Not all code paths return a value.
+apps/frontend/src/hooks/useUserMessages.ts(126,13): error TS18046: 'result' is of type 'unknown'.
+apps/frontend/src/hooks/useUserMessages.ts(128,34): error TS18046: 'result' is of type 'unknown'.
+apps/frontend/src/hooks/useUserMessages.ts(166,13): error TS18046: 'result' is of type 'unknown'.
+apps/frontend/src/hooks/useUserMessages.ts(173,30): error TS18046: 'result' is of type 'unknown'.
+apps/frontend/src/hooks/useUserMessages.ts(174,33): error TS18046: 'result' is of type 'unknown'.
+apps/frontend/src/hooks/useUserMessages.ts(208,13): error TS18046: 'result' is of type 'unknown'.
+apps/frontend/src/hooks/useUserProfile.ts(120,9): error TS2774: This condition will always return true since this function is always defined. Did you mean to call it instead?
+apps/frontend/src/test-setup.ts(100,24): error TS2304: Cannot find name 'jest'.
+apps/frontend/src/test-setup.ts(101,13): error TS2304: Cannot find name 'jest'.
+apps/frontend/src/test-setup.ts(105,1): error TS2304: Cannot find name 'jest'.
+apps/frontend/src/test-setup.ts(109,18): error TS2304: Cannot find name 'jest'.
+apps/frontend/src/test-setup.ts(110,22): error TS2304: Cannot find name 'jest'.
+apps/frontend/src/test-setup.ts(114,1): error TS2304: Cannot find name 'jest'.
+apps/frontend/src/test-setup.ts(121,21): error TS2304: Cannot find name 'jest'.
+apps/frontend/src/test-setup.ts(122,13): error TS2304: Cannot find name 'jest'.
+apps/frontend/src/test-setup.ts(123,29): error TS2304: Cannot find name 'jest'.
+apps/frontend/src/test-setup.ts(124,31): error TS2304: Cannot find name 'jest'.
+apps/frontend/src/test-setup.ts(131,1): error TS2304: Cannot find name 'afterEach'.
+apps/frontend/src/test-setup.ts(5,1): error TS2304: Cannot find name 'expect'.
+apps/frontend/src/test-setup.ts(93,1): error TS2304: Cannot find name 'jest'.
+apps/frontend/src/test-setup.ts(99,29): error TS2304: Cannot find name 'jest'.
+apps/frontend/src/utils/catalogVariantCart.ts(122,5): error TS2322: Type '{ originalPrice: number | undefined; discountedPrice: number | undefined; hasActiveDeal: boolean; dealEndAt: string | undefined; merchantCanAcceptOrders: boolean; availableQuantity?: number | ... 1 more ... | undefined; ... 8 more ...; imageUrl: string; }' is not assignable to type '{ name: string; price: number; currency: string; imageUrl?: string | undefined; variantImageUrl?: string | undefined; weight?: number | undefined; maxOrderQuantity?: number | undefined; ... 9 more ...; merchantCanAcceptOrders?: boolean | undefined; }'.
+apps/frontend/src/utils/parseGooglePlaceAddress.ts(13,27): error TS7006: Parameter 'x' implicitly has an 'any' type.
+apps/frontend/src/utils/parseGooglePlaceAddress.ts(2,48): error TS2503: Cannot find namespace 'google'.
+apps/frontend/src/utils/rentalDayHoursCopy.ts(162,10): error TS6133: 'groupedDigits' is declared but its value is never read.
+apps/frontend/src/utils/rentalRequestDisplay.ts(99,10): error TS6133: 'groupedDigits' is declared but its value is never read.
+apps/frontend/src/utils/selectClientHomeOrders.ts(47,52): error TS2345: Argument of type 'Order' is not assignable to parameter of type 'OrderPhaseSource'.
+apps/frontend/src/utils/selectClientHomeOrders.ts(68,42): error TS2345: Argument of type 'Order' is not assignable to parameter of type 'CookedFoodOrderLike'.

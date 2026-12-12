@@ -1,0 +1,1329 @@
+yarn run v1.22.22
+$ nx lint frontend
+
+> nx run frontend:lint
+
+Linting "frontend"...
+/workspace/rs-food-lowstock/apps/frontend/src/app/app.spec.tsx
+  13:1  error  Import in body of module; reorder to top  import/first
+/workspace/rs-food-lowstock/apps/frontend/src/app/nx-welcome.tsx
+  723:17  warning  The href attribute requires a valid value to be accessible. Provide a valid, navigable address as the href value. If you cannot provide a valid href, but still need the element to resemble a link, use a button and change it with appropriate styles. Learn more: https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/blob/HEAD/docs/rules/anchor-is-valid.md  jsx-a11y/anchor-is-valid
+/workspace/rs-food-lowstock/apps/frontend/src/components/addresses/AddressForm.tsx
+  104:7  warning  Unused eslint-disable directive (no problems were reported from '@typescript-eslint/no-shadow')
+/workspace/rs-food-lowstock/apps/frontend/src/components/admin/AdminApplyReferralDialog.tsx
+  44:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/admin/AdminBusinessVerificationDialog.tsx
+     6:19  warning  'VerifiedUserIcon' is defined but never used                   @typescript-eslint/no-unused-vars
+   169:10  warning  'verifyLoading' is assigned a value but never used             @typescript-eslint/no-unused-vars
+   221:23  warning  Unexpected any. Specify a different type                       @typescript-eslint/no-explicit-any
+   303:9   warning  'canConfirmMobileMoney' is assigned a value but never used     @typescript-eslint/no-unused-vars
+   332:21  warning  Unexpected any. Specify a different type                       @typescript-eslint/no-explicit-any
+   358:21  warning  Unexpected any. Specify a different type                       @typescript-eslint/no-explicit-any
+   436:9   warning  'handleConfirmMobileMoney' is assigned a value but never used  @typescript-eslint/no-unused-vars
+   625:31  warning  Forbidden non-null assertion                                   @typescript-eslint/no-non-null-assertion
+   625:31  warning  Forbidden non-null assertion                                   @typescript-eslint/no-non-null-assertion
+   661:38  warning  Forbidden non-null assertion                                   @typescript-eslint/no-non-null-assertion
+   661:38  warning  Forbidden non-null assertion                                   @typescript-eslint/no-non-null-assertion
+   919:22  warning  Forbidden non-null assertion                                   @typescript-eslint/no-non-null-assertion
+  1040:37  warning  Unexpected any. Specify a different type                       @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/admin/AdminOperatingHoursSummary.tsx
+  55:22  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+  55:42  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+/workspace/rs-food-lowstock/apps/frontend/src/components/admin/AdminOverviewSection.tsx
+  29:10  warning  Fragments should contain more than one child - otherwise, there’s no need for a Fragment at all  react/jsx-no-useless-fragment
+/workspace/rs-food-lowstock/apps/frontend/src/components/admin/ConfigurationEditDialog.tsx
+  67:52  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/admin/ConfigurationManagement.tsx
+  75:63  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/admin/CountryAdminGrantDialog.tsx
+  169:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/admin/DeliveryPricingCard.tsx
+  86:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/admin/dedicated-agents/AdminDedicatedAssignDialog.tsx
+  118:21  warning  Unexpected any. Specify a different type                                                                                    @typescript-eslint/no-explicit-any
+  155:6   warning  React Hook useEffect has a missing dependency: 'loadAgents'. Either include it or remove the dependency array               react-hooks/exhaustive-deps
+  172:19  warning  Unexpected any. Specify a different type                                                                                    @typescript-eslint/no-explicit-any
+  210:35  warning  Unexpected any. Specify a different type                                                                                    @typescript-eslint/no-explicit-any
+  309:19  warning  Unexpected any. Specify a different type                                                                                    @typescript-eslint/no-explicit-any
+  511:29  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+/workspace/rs-food-lowstock/apps/frontend/src/components/admin/dedicated-agents/AdminDedicatedAssignmentsSection.spec.tsx
+  159:21  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+/workspace/rs-food-lowstock/apps/frontend/src/components/admin/dedicated-agents/AdminDedicatedAssignmentsSection.tsx
+  100:22  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  109:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  135:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  174:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/admin/map/matchMapRegion.ts
+  8:7  error  'key' is never reassigned. Use 'const' instead  prefer-const
+/workspace/rs-food-lowstock/apps/frontend/src/components/admin/orders/OrderInterventionPanel.tsx
+  94:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/admin/performance/TopAgentsReferralsTable.tsx
+  247:11  warning  't' is assigned a value but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/agent/AgentContractLock.tsx
+  31:10  warning  Fragments should contain more than one child - otherwise, there’s no need for a Fragment at all  react/jsx-no-useless-fragment
+/workspace/rs-food-lowstock/apps/frontend/src/components/assistant/AssistantLauncher.tsx
+  4:36  warning  'useParams' is defined but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/assistant/AssistantRentalThread.tsx
+  192:18  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+  223:18  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+  325:22  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+/workspace/rs-food-lowstock/apps/frontend/src/components/assistant/rendaIdleEyeLife.spec.ts
+   78:9   error    's' is never reassigned. Use 'const' instead  prefer-const
+   87:9   error    's' is never reassigned. Use 'const' instead  prefer-const
+  114:27  warning  Forbidden non-null assertion                  @typescript-eslint/no-non-null-assertion
+/workspace/rs-food-lowstock/apps/frontend/src/components/assistant/rendaIdleEyeLife.ts
+  137:47  error  Type number trivially inferred from a number literal, remove type annotation  @typescript-eslint/no-inferrable-types
+  506:44  error  Type number trivially inferred from a number literal, remove type annotation  @typescript-eslint/no-inferrable-types
+/workspace/rs-food-lowstock/apps/frontend/src/components/auth/AddPhoneBanner.spec.tsx
+  114:7  warning  Expected an error object to be thrown  no-throw-literal
+/workspace/rs-food-lowstock/apps/frontend/src/components/auth/AddPhoneBanner.tsx
+  112:11  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  170:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  190:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/auth/LoginMethodDialog.tsx
+   63:8   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  213:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  242:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/brandIntro/brandIntroSlides.spec.ts
+  5:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/BusinessOrderTimingCard.tsx
+  64:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/BusinessSetupHome.tsx
+  188:26  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/CSVUploadDialog.tsx
+  150:20  warning  Unexpected any. Specify a different type                                                                                    @typescript-eslint/no-explicit-any
+  201:14  warning  'error' is defined but never used                                                                                           @typescript-eslint/no-unused-vars
+  497:17  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+  505:17  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/GiftAiTokensDialog.tsx
+   74:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  129:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/ImageUploadDialog.tsx
+  106:6  warning  React Hook useEffect has a missing dependency: 'loadImages'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/InventoryCards.tsx
+  502:21  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/InventoryDataGrid.tsx
+  205:15  warning  'item' is assigned a value but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/ItemCategoryNamePickers.tsx
+  63:9  warning  The 'subCategories' conditional could make the dependencies of useMemo Hook (at line 73) change on every render. To fix this, wrap the initialization of 'subCategories' in its own useMemo() Hook   react-hooks/exhaustive-deps
+  63:9  warning  The 'subCategories' conditional could make the dependencies of useMemo Hook (at line 138) change on every render. To fix this, wrap the initialization of 'subCategories' in its own useMemo() Hook  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/ItemsCards.tsx
+  456:21  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/ItemsTable.tsx
+  253:19  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/ProductTaxCategorySelect.tsx
+  6:3  warning  'StripeTaxCodeOption' is defined but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/PromoteItemDialog.tsx
+  117:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/TopUpModal.test.tsx
+   7:55  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  24:35  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/TopUpModal.tsx
+  187:14  warning  'err' is defined but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/UpdateInventoryDialog.tsx
+   33:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   88:14  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  101:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  180:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  184:48  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  212:52  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  480:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/dedicated-agents/ApplicantsScreen.tsx
+  119:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  171:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  216:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  241:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  266:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/dedicated-agents/DedicatedAgentsSection.tsx
+  100:19  warning  Unexpected any. Specify a different type                                                                                    @typescript-eslint/no-explicit-any
+  155:19  warning  Unexpected any. Specify a different type                                                                                    @typescript-eslint/no-explicit-any
+  191:19  warning  Unexpected any. Specify a different type                                                                                    @typescript-eslint/no-explicit-any
+  231:19  warning  Unexpected any. Specify a different type                                                                                    @typescript-eslint/no-explicit-any
+  284:19  warning  Unexpected any. Specify a different type                                                                                    @typescript-eslint/no-explicit-any
+  322:19  warning  Unexpected any. Specify a different type                                                                                    @typescript-eslint/no-explicit-any
+  484:23  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+  522:15  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/dedicated-agents/DedicatedPostingRow.tsx
+  25:7  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/dedicated-agents/DedicatedSlotRow.tsx
+  85:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/dedicated-agents/PostRequestDialog.tsx
+  122:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/dedicated-agents/__tests__/ApplicantsScreen.test.tsx
+  29:55  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/dedicated-agents/__tests__/DedicatedSlotRow.test.tsx
+  8:54  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/dedicated-agents/__tests__/errorMap.test.ts
+  38:18  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  55:18  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  73:18  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  82:18  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/food/CookedFoodConfirmOrderModal.tsx
+  102:80  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  150:67  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  177:70  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  192:57  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/item-view/ItemCategoryEditor.tsx
+   75:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  135:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  169:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/item-view/ItemInventoryTab.tsx
+  254:9   warning  The 'inventories' logical expression could make the dependencies of useMemo Hook (at line 267) change on every render. To fix this, wrap the initialization of 'inventories' in its own useMemo() Hook  react-hooks/exhaustive-deps
+  271:38  warning  Unexpected any. Specify a different type                                                                                                                                                                @typescript-eslint/no-explicit-any
+  296:21  warning  Unexpected any. Specify a different type                                                                                                                                                                @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/location-settings/TablesSection.tsx
+  89:6  warning  React Hook useEffect has a missing dependency: 'execute'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/onboarding/first-rental-item/FirstRentalItemLocationStep.tsx
+  214:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/onboarding/first-rental-item/FirstRentalItemUploadStep.tsx
+    3:3   warning  'Alert' is defined but never used         @typescript-eslint/no-unused-vars
+  163:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/onboarding/first-sale-item/FirstSaleItemCreateStep.tsx
+  184:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  307:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  352:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/onboarding/first-sale-item/FirstSaleItemLocationStep.tsx
+  142:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/onboarding/first-sale-item/FirstSaleItemProcessingStep.tsx
+  304:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  326:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  353:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/onboarding/first-sale-item/FirstSaleItemPublishStep.tsx
+  153:41  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  193:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/onboarding/first-sale-item/FirstSaleItemUploadStep.tsx
+  202:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/tables/LocationTablePicker.tsx
+  145:24  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/business/variants/VariantWizardDialog.tsx
+  287:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  429:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  471:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/AccountManager.tsx
+   91:7   warning  'getTotalBalance' is assigned a value but never used      @typescript-eslint/no-unused-vars
+   92:7   warning  'getAvailableBalance' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  108:11  warning  'handleViewAccount' is assigned a value but never used    @typescript-eslint/no-unused-vars
+  250:11  warning  'currencies' is assigned a value but never used           @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/AddressAlert.tsx
+  32:8  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/AdminUserMessageList.tsx
+  137:71  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/AdminUserUploadList.tsx
+  180:66  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/AvailableOrderCard.tsx
+  220:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  282:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  354:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  373:35  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  436:62  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/CartSummary.tsx
+  27:7  warning  'CartSummarySkeleton' is assigned a value but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/CatalogProductCarousel.tsx
+  94:64  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/ClientMobileMoneyPhoneSection.tsx
+  104:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  127:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/CollectionProductCarouselSection.tsx
+  36:11  warning  't' is assigned a value but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/ComingSoon.tsx
+  13:8   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  25:11  warning  't' is assigned a value but never used    @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/DashboardItemCard.tsx
+  467:34  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/DocumentList.tsx
+   91:14  warning  'deleteLoading' is assigned a value but never used  @typescript-eslint/no-unused-vars
+   92:12  warning  'deleteError' is assigned a value but never used    @typescript-eslint/no-unused-vars
+   98:12  warning  'approveError' is assigned a value but never used   @typescript-eslint/no-unused-vars
+  583:51  warning  Forbidden non-null assertion                        @typescript-eslint/no-non-null-assertion
+  605:53  warning  Forbidden non-null assertion                        @typescript-eslint/no-non-null-assertion
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/DocumentUpload.tsx
+  26:32  warning  Unexpected any. Specify a different type           @typescript-eslint/no-explicit-any
+  68:10  warning  'uploadResult' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  68:52  warning  Unexpected any. Specify a different type           @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/FeaturedCollectionsRow.tsx
+  39:46  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/ItemsPageFilter.tsx
+  131:6  warning  React Hook React.useCallback has a missing dependency: 'trackSiteEvent'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/LateReferralCodeCard.tsx
+   50:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  107:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/Logo.tsx
+  86:9  warning  'getTextColor' is assigned a value but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/MobileBalanceChip.tsx
+  325:28  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/OrderActionCard.tsx
+    3:3   warning  'CheckCircle' is defined but never used   @typescript-eslint/no-unused-vars
+  223:62  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/OrderRatingsDisplay.tsx
+  103:68  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/PhoneInput.tsx
+  233:56  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  234:33  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  236:35  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  237:49  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  241:46  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/RestockAlertBellButton.tsx
+  51:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/RestockAlertPdpSection.tsx
+  74:18  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/RichTextEditor.tsx
+  71:11  error  Unexpected lexical declaration in case block  no-case-declarations
+  72:11  error  Unexpected lexical declaration in case block  no-case-declarations
+  78:11  error  Unexpected lexical declaration in case block  no-case-declarations
+  79:11  error  Unexpected lexical declaration in case block  no-case-declarations
+  85:11  error  Unexpected lexical declaration in case block  no-case-declarations
+  86:11  error  Unexpected lexical declaration in case block  no-case-declarations
+  94:11  error  Unexpected lexical declaration in case block  no-case-declarations
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/SimpleDocumentUpload.tsx
+  22:32  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/StripeRefundsTable.tsx
+  53:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/common/UserAccount.tsx
+  353:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  382:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/delivery/DeliveryTrackingMap.tsx
+  98:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/dialogs/AnonymousBuyNowDialog.tsx
+  231:5  warning  React Hook useCallback has an unnecessary dependency: 'phoneE164'. Either exclude it or remove the dependency array                         react-hooks/exhaustive-deps
+  375:6  warning  React Hook useCallback has missing dependencies: 'navigate' and 'returnToPathWithAnon'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/components/dialogs/CancellationReasonModal.tsx
+  77:40  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/dialogs/ClientCouldNotConfirmDialog.tsx
+  74:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/dialogs/ClientRefundRequestDialog.tsx
+  112:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/dialogs/CompleteDeliveryDialog.tsx
+    6:3   warning  'Collapse' is defined but never used      @typescript-eslint/no-unused-vars
+  113:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/dialogs/CreateItemFromImageDialog.tsx
+  31:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  50:50  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/dialogs/CreateRentalFromImageDialog.tsx
+  69:6  warning  React Hook useEffect has a missing dependency: 'image'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/components/dialogs/FailPickupDialog.tsx
+  146:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/dialogs/MarkDeliveryAsFailedDialog.tsx
+  12:3   warning  'InputLabel' is defined but never used                                                                                 @typescript-eslint/no-unused-vars
+  13:3   warning  'MenuItem' is defined but never used                                                                                   @typescript-eslint/no-unused-vars
+  16:3   warning  'Select' is defined but never used                                                                                     @typescript-eslint/no-unused-vars
+  58:6   warning  React Hook useEffect has a missing dependency: 'loadFailureReasons'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  64:19  warning  Unexpected any. Specify a different type                                                                               @typescript-eslint/no-explicit-any
+  92:14  warning  'err' is defined but never used                                                                                        @typescript-eslint/no-unused-vars
+  92:19  warning  Unexpected any. Specify a different type                                                                               @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/dialogs/MobilePaymentPhoneVerifyModal.tsx
+  192:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  217:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  233:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  247:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/dialogs/PickupNoshowDialog.tsx
+   86:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  123:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/dialogs/RecipientPickerDialog.tsx
+  16:15  warning  'Person' is defined but never used    @typescript-eslint/no-unused-vars
+  17:17  warning  'useState' is defined but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/dialogs/RefineItemWithAiDialog.tsx
+  179:6   warning  React Hook useEffect has missing dependencies: 'item.brand_id', 'item.color', 'item.currency', 'item.description', 'item.dimensions', 'item.is_fragile', 'item.is_perishable', 'item.is_used', 'item.item_sub_category_id', 'item.max_order_quantity', 'item.min_order_quantity', 'item.model', 'item.name', 'item.price', 'item.requires_special_handling', 'item.sku', 'item.weight', and 'item.weight_unit'. Either include them or remove the dependency array. If 'setName' needs the current value of 'item.name', you can also switch to useReducer instead of useState and read 'item.name' in the reducer  react-hooks/exhaustive-deps
+  243:17  warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            @typescript-eslint/no-explicit-any
+  244:19  warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            @typescript-eslint/no-explicit-any
+  253:6   warning  React Hook useEffect has missing dependencies: 'brands' and 'itemSubCategories'. Either include them or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 react-hooks/exhaustive-deps
+  351:17  warning  Unexpected any. Specify a different type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/dialogs/ResolveFailedDeliveryDialog.tsx
+   66:6   warning  React Hook useEffect has a missing dependency: 'loadFailedDelivery'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+   72:19  warning  Unexpected any. Specify a different type                                                                               @typescript-eslint/no-explicit-any
+  108:14  warning  'err' is defined but never used                                                                                        @typescript-eslint/no-unused-vars
+  108:19  warning  Unexpected any. Specify a different type                                                                               @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/dialogs/ShippingLabelPrintModal.tsx
+  9:3  warning  'Typography' is defined but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/dialogs/TrackOrderModal.tsx
+  63:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/export-orders/ExportOrderNextStepCard.tsx
+  23:21  warning  Fragments should contain more than one child - otherwise, there’s no need for a Fragment at all  react/jsx-no-useless-fragment
+/workspace/rs-food-lowstock/apps/frontend/src/components/exports/ExportViewerNote.spec.tsx
+  24:44  warning  Elements with ARIA roles must use a valid, non-abstract ARIA role  jsx-a11y/aria-role
+  31:44  warning  Elements with ARIA roles must use a valid, non-abstract ARIA role  jsx-a11y/aria-role
+  39:40  warning  Elements with ARIA roles must use a valid, non-abstract ARIA role  jsx-a11y/aria-role
+/workspace/rs-food-lowstock/apps/frontend/src/components/foods/RestaurantCard.tsx
+  37:48  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+/workspace/rs-food-lowstock/apps/frontend/src/components/home/BecomeAgentSection.tsx
+  65:21  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+/workspace/rs-food-lowstock/apps/frontend/src/components/home/BusinessGrowthSection.tsx
+  53:19  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+/workspace/rs-food-lowstock/apps/frontend/src/components/home/DownloadAppSection.tsx
+  116:19  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+  135:19  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+/workspace/rs-food-lowstock/apps/frontend/src/components/home/HeroSection.tsx
+  39:9  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+  53:9  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+  66:9  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+/workspace/rs-food-lowstock/apps/frontend/src/components/home/PersonaSection.tsx
+  18:11  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+  54:11  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+/workspace/rs-food-lowstock/apps/frontend/src/components/home/PlatformFeaturesSection.tsx
+  87:9  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+/workspace/rs-food-lowstock/apps/frontend/src/components/layout/Header.tsx
+  108:5  warning  'isLoading' is assigned a value but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/messaging/MessageRenderer.tsx
+  75:48  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/orders/AgentActions.tsx
+   49:19  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  168:23  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  223:23  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  283:23  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  343:23  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  383:23  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  422:23  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  484:9   warning  'handleInitiatePayAtDeliveryPayment' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  498:21  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  529:21  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  562:23  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  606:23  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  642:21  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  670:21  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  839:44  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  888:29  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+  889:52  warning  Unexpected any. Specify a different type                                 @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/orders/AgentOrderAlerts.tsx
+  292:40  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  293:39  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/orders/BusinessActions.tsx
+  341:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  564:52  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/orders/BusinessOrderAlerts.tsx
+   44:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   45:41  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  305:34  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  306:34  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  307:37  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/orders/ClaimOrderDialog.tsx
+  416:39  error  React Hook "useLinkedPhone" cannot be called inside a callback. React Hooks must be called in a React function component or a custom React Hook function  react-hooks/rules-of-hooks
+/workspace/rs-food-lowstock/apps/frontend/src/components/orders/ClientActions.tsx
+  122:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  143:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  164:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  186:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  209:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/orders/OrderTableSection.tsx
+  374:6  warning  React Hook useEffect has a missing dependency: 'tables'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/components/orders/PickupSlaBanner.tsx
+   34:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  110:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/orders/delivery/DeliveryOrderCard.tsx
+  82:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/orders/delivery/DeliveryOrderDetails.tsx
+  117:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/AdminCommissionAccounts.tsx
+    2:21  warning  'AccountBalanceIcon' is defined but never used                                  @typescript-eslint/no-unused-vars
+    3:14  warning  'HistoryIcon' is defined but never used                                         @typescript-eslint/no-unused-vars
+   18:3   warning  'IconButton' is defined but never used                                          @typescript-eslint/no-unused-vars
+   97:51  warning  Unexpected any. Specify a different type                                        @typescript-eslint/no-explicit-any
+   97:62  warning  Unexpected any. Specify a different type                                        @typescript-eslint/no-explicit-any
+  127:21  warning  Unexpected any. Specify a different type                                        @typescript-eslint/no-explicit-any
+  231:11  warning  Unexpected any. Specify a different type                                        @typescript-eslint/no-explicit-any
+  232:5   error    Type boolean trivially inferred from a boolean literal, remove type annotation  @typescript-eslint/no-inferrable-types
+  281:42  warning  Unexpected any. Specify a different type                                        @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/AdminConditionDeclinesPage.tsx
+  26:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/AdminCreditsPage.tsx
+   80:50  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  113:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  157:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  183:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  331:9   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/AdminDeliveryDisputesPage.spec.tsx
+  9:26  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  9:35  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/AdminDeliveryDisputesPage.tsx
+   90:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  113:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/AdminManageAgents.tsx
+   94:36  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  123:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  406:40  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  407:36  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  505:29  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  512:29  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  519:29  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  529:31  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  546:31  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  555:31  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  572:33  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  781:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/AdminManageBusinesses.tsx
+   94:36  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  165:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  171:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  195:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  515:31  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  597:35  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  660:33  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  667:33  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  674:33  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  682:37  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/AdminManageClients.tsx
+   48:36  warning  Unexpected any. Specify a different type      @typescript-eslint/no-explicit-any
+   50:9   warning  'current' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  261:29  warning  Unexpected any. Specify a different type      @typescript-eslint/no-explicit-any
+  268:29  warning  Unexpected any. Specify a different type      @typescript-eslint/no-explicit-any
+  275:29  warning  Unexpected any. Specify a different type      @typescript-eslint/no-explicit-any
+  283:33  warning  Unexpected any. Specify a different type      @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/AdminRefundsPage.tsx
+  3:3  warning  'Box' is defined but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/AdminRentalAiReviewsPage.tsx
+  52:11  warning  'profile' is assigned a value but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/AdminRentalListingsModerationPage.tsx
+  39:11  warning  'profile' is assigned a value but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/AdminUserDocumentsPage.tsx
+  25:20  warning  'currentUser' is assigned a value but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/AdminUserMessagesPage.tsx
+  25:20  warning  'currentUser' is assigned a value but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/AgentExportOrdersPage.tsx
+   1:15  warning  'Chip' is defined but never used          @typescript-eslint/no-unused-vars
+  11:38  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/AgentLandingPage.tsx
+  428:11  warning  Emojis should be wrapped in <span>, have role="img", and have an accessible description with aria-label or aria-labelledby  jsx-a11y/accessible-emoji
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/AnonAddressPage.tsx
+  143:23  warning  Unexpected any. Specify a different type                                                                                 @typescript-eslint/no-explicit-any
+  153:6   warning  React Hook useCallback has a missing dependency: 'canManageAddresses'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/ApplicationSetupPage.tsx
+  32:5  warning  'profile' is assigned a value but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/AssistantPage.tsx
+  971:6  warning  React Hook useEffect has missing dependencies: 'location.search' and 'setDraft'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/BatchOrdersPage.tsx
+  112:5   warning  React Hook useMemo has a missing dependency: 'isSelected'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  171:19  warning  Unexpected any. Specify a different type                                                                     @typescript-eslint/no-explicit-any
+  304:27  warning  Unexpected any. Specify a different type                                                                     @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/BrandsManagementPage.tsx
+   84:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  114:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  135:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/BusinessAccountTypePage.tsx
+  61:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/BusinessAiImageCleanupReviewPage.tsx
+   62:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  113:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  141:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  169:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/BusinessAiTokensPage.tsx
+  79:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/BusinessAnalyticsPage.tsx
+  53:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/BusinessClientCitiesPage.tsx
+  51:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/BusinessDashboard.tsx
+  273:5  warning  Fragments should contain more than one child - otherwise, there’s no need for a Fragment at all  react/jsx-no-useless-fragment
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/BusinessExportOrdersPage.tsx
+  18:38  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/BusinessImagesPage.tsx
+  581:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  644:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  667:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  683:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  722:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  797:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/BusinessItemAiProposalPage.tsx
+  119:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  218:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  247:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/BusinessItemsPage.tsx
+  103:50  warning  Unexpected any. Specify a different type                                                                                                                                                                    @typescript-eslint/no-explicit-any
+  218:14  warning  'error' is defined but never used                                                                                                                                                                           @typescript-eslint/no-unused-vars
+  218:21  warning  Unexpected any. Specify a different type                                                                                                                                                                    @typescript-eslint/no-explicit-any
+  233:36  warning  Unexpected any. Specify a different type                                                                                                                                                                    @typescript-eslint/no-explicit-any
+  271:16  warning  'err' is defined but never used                                                                                                                                                                             @typescript-eslint/no-unused-vars
+  271:21  warning  Unexpected any. Specify a different type                                                                                                                                                                    @typescript-eslint/no-explicit-any
+  299:37  warning  Unexpected any. Specify a different type                                                                                                                                                                    @typescript-eslint/no-explicit-any
+  316:9   warning  The 'filteredItems' logical expression could make the dependencies of useMemo Hook (at line 383) change on every render. To fix this, wrap the initialization of 'filteredItems' in its own useMemo() Hook  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/BusinessMerchantAgreementPage.tsx
+  130:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  155:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  188:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  209:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  227:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  249:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/BusinessRefundRequestsPage.tsx
+  139:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  192:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/BusinessRentalAiProposalPage.tsx
+   66:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  119:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  144:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/BusinessRentalItemEditPage.tsx
+  271:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  312:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  338:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/BusinessRentalItemViewPage.tsx
+  77:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/BusinessRentalsCatalogPage.tsx
+  34:8  warning  'RentalListingModerationStatusChip' is defined but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/BusinessTeamPage.tsx
+  106:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  291:38  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  418:26  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/CartPage.tsx
+  264:33  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+  359:37  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/CategoriesManagementPage.tsx
+  156:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  191:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  214:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  254:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  298:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  323:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/CheckoutPage.tsx
+   852:9   warning  The 'preflightGroups' logical expression could make the dependencies of useMemo Hook (at line 911) change on every render. To fix this, wrap the initialization of 'preflightGroups' in its own useMemo() Hook  react-hooks/exhaustive-deps
+   852:9   warning  The 'preflightGroups' logical expression could make the dependencies of useMemo Hook (at line 934) change on every render. To fix this, wrap the initialization of 'preflightGroups' in its own useMemo() Hook  react-hooks/exhaustive-deps
+  1064:25  warning  Unexpected any. Specify a different type                                                                                                                                                                        @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/ClientExportOrderDetailPage.tsx
+   22:38  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  104:41  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  116:44  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/ClientExportOrdersPage.tsx
+  18:38  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/CountryOnboardingPage.tsx
+  43:11  warning  'profile' is assigned a value but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/DealsPage.tsx
+  56:15  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+  56:35  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+  56:58  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+  59:15  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+  59:35  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+  59:58  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/DeliveryConfirmPage.spec.tsx
+  10:26  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  10:35  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  25:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/DocumentManagementPage.tsx
+  151:16  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/FailedDeliveriesPage.tsx
+   64:19  warning  Unexpected any. Specify a different type                                                                                  @typescript-eslint/no-explicit-any
+   80:6   warning  React Hook useEffect has a missing dependency: 'fetchFailedDeliveries'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  101:19  warning  Unexpected any. Specify a different type                                                                                  @typescript-eslint/no-explicit-any
+  453:40  warning  Unexpected any. Specify a different type                                                                                  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/FailedPickupsPage.tsx
+  63:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/HomePage.tsx
+  44:1  error  Import in body of module; reorder to top  import/first
+  45:1  error  Import in body of module; reorder to top  import/first
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/InviteAcceptPage.tsx
+  58:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/ItemDetailPage.tsx
+   164:20  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+  1411:62  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+  1450:58  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/ItemViewPage.tsx
+  223:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  262:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  340:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/ItemsPage.tsx
+  278:6   warning  React Hook useEffect has a missing dependency: 'filters.collection'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  287:6   warning  React Hook useEffect has a missing dependency: 'filters.category'. Either include it or remove the dependency array    react-hooks/exhaustive-deps
+  750:34  error    Unexpected empty arrow function                                                                                        @typescript-eslint/no-empty-function
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/LikesPage.tsx
+   98:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  170:42  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  197:12  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  202:16  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  203:12  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  209:16  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  248:36  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/ManageOrderPage.tsx
+   14:3   warning  'TextField' is defined but never used                                                                     @typescript-eslint/no-unused-vars
+  128:14  warning  'actionLoading' is assigned a value but never used                                                        @typescript-eslint/no-unused-vars
+  240:6   warning  React Hook useEffect has a missing dependency: 'order'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  294:17  warning  Unexpected any. Specify a different type                                                                  @typescript-eslint/no-explicit-any
+  396:17  warning  Unexpected any. Specify a different type                                                                  @typescript-eslint/no-explicit-any
+  776:26  error    Unexpected empty arrow function                                                                           @typescript-eslint/no-empty-function
+  777:25  error    Unexpected empty arrow function                                                                           @typescript-eslint/no-empty-function
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/MessagesCenterPage.tsx
+  11:3   warning  'Divider' is defined but never used         @typescript-eslint/no-unused-vars
+  23:3   warning  'Send' is defined but never used            @typescript-eslint/no-unused-vars
+  27:10  warning  'RichTextEditor' is defined but never used  @typescript-eslint/no-unused-vars
+  96:19  warning  Unexpected any. Specify a different type    @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/MobileMoneyAwaitingPaymentPage.tsx
+  99:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/OpenOrdersPage.tsx
+  204:58  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/OtpAuthPage.tsx
+   37:8   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  387:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  455:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/PaymentScheduleDetailPage.tsx
+  47:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/PlaceOrderPage.tsx
+    50:3   warning  'Switch' is defined but never used                                                                                                                                         @typescript-eslint/no-unused-vars
+   112:8   warning  'PhoneInput' is defined but never used                                                                                                                                     @typescript-eslint/no-unused-vars
+   113:10  warning  'pickMobileMoneyDefaultCountry' is defined but never used                                                                                                                  @typescript-eslint/no-unused-vars
+  1813:6   warning  React Hook useCallback has missing dependencies: 'checkoutPreflight?.checkout_method', 'eatIn', and 'payAfterVariant'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+  2004:6   warning  React Hook useCallback has a missing dependency: 'countryStateCity?.Country'. Either include it or remove the dependency array                                             react-hooks/exhaustive-deps
+  2025:6   warning  React Hook useMemo has a missing dependency: 'countryStateCity?.Country'. Either include it or remove the dependency array                                                 react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/RentalBookingDetailPage.tsx
+  284:22  warning  'setSharingPin' is assigned a value but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/RentalItemImagesPage.tsx
+  365:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/RentalsDefaultCatalog.tsx
+  120:26  warning  Unexpected mix of '&&' and '||'. Use parentheses to clarify the intended order of operations  no-mixed-operators
+  120:55  warning  Unexpected mix of '&&' and '||'. Use parentheses to clarify the intended order of operations  no-mixed-operators
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/SupportPage.tsx
+  49:9   warning  'theme' is assigned a value but never used               @typescript-eslint/no-unused-vars
+  54:21  warning  'refetch' is assigned a value but never used             @typescript-eslint/no-unused-vars
+  55:11  warning  'completeOnboarding' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  55:40  warning  'onboardingLoading' is assigned a value but never used   @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/admin-payment-programs/CampaignPanel.tsx
+  75:33  warning  Unexpected any. Specify a different type                                                                                                                                                                                                        @typescript-eslint/no-explicit-any
+  76:6   warning  React Hook useEffect has missing dependencies: 'onNotice' and 'reload'. Either include them or remove the dependency array. If 'onNotice' changes too often, find the parent component that defines it and wrap that definition in useCallback  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/admin-payment-programs/ProgramSections.tsx
+   14:31  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   25:31  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   43:33  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   44:35  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   54:36  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   55:35  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   70:31  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  122:33  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/admin/AdminExportOrderDetailPage.tsx
+   20:38  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  117:52  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/admin/AdminExportOrdersPage.tsx
+  19:38  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  20:42  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/pages/admin/AdminOrderDetailPage.tsx
+  55:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  81:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/profile/AgentFocusSettings.tsx
+  72:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/rentals/BusinessRentalRespondDialog.tsx
+  181:6  warning  React Hook useEffect has a missing dependency: 'request?.listing_timezone'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  267:6  warning  React Hook useCallback has a missing dependency: 'i18n.language'. Either include it or remove the dependency array            react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/components/rentals/CardWindowCalendar.tsx
+  103:39  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+/workspace/rs-food-lowstock/apps/frontend/src/components/rentals/DeclinePickupScreens.tsx
+  273:11   warning  't' is assigned a value but never used    @typescript-eslint/no-unused-vars
+  497:101  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  502:59   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  568:61   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  575:60   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  583:59   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  589:42   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  597:75   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  617:6    warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/rentals/RentalBufferSettingsCard.tsx
+  87:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/rentals/RentalInspectionPanel.tsx
+  163:6   warning  React Hook useEffect has a missing dependency: 'model'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  609:38  warning  Forbidden non-null assertion                                                                              @typescript-eslint/no-non-null-assertion
+  660:83  warning  Forbidden non-null assertion                                                                              @typescript-eslint/no-non-null-assertion
+/workspace/rs-food-lowstock/apps/frontend/src/components/rentals/RentalListingRequestSection.tsx
+  251:6  warning  React Hook useCallback has an unnecessary dependency: 'hoursTotal'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/components/rentals/dayHours/RentalDayHoursDialog.tsx
+  151:63  warning  React Hook useMemo has unnecessary dependencies: 'listing' and 'now'. Either exclude them or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/components/seo/StructuredData.tsx
+   55:9  error  Unexpected lexical declaration in case block  no-case-declarations
+   77:9  error  Unexpected lexical declaration in case block  no-case-declarations
+  109:9  error  Unexpected lexical declaration in case block  no-case-declarations
+/workspace/rs-food-lowstock/apps/frontend/src/components/signup/intent/SignupEntry.spec.tsx
+  18:49  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/signup/intent/signupIntentChoices.spec.ts
+   6:30  warning  Forbidden non-null assertion              @typescript-eslint/no-non-null-assertion
+  35:24  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/signup/steps/StoreLocationStep.tsx
+  118:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/components/signup/wizard/SignupWizard.tsx
+  248:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/contexts/AssistantChatContext.tsx
+  27:10  warning  'useTranslation' is defined but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/contexts/AuthGateContext.spec.tsx
+  3:1  error  Import in body of module; reorder to top  import/first
+  4:1  error  Import in body of module; reorder to top  import/first
+  5:1  error  Import in body of module; reorder to top  import/first
+/workspace/rs-food-lowstock/apps/frontend/src/contexts/CartContext.tsx
+  326:5   warning  React Hook useCallback has an unnecessary dependency: 'removeFromCart'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+  390:11  warning  Forbidden non-null assertion                                                                                              @typescript-eslint/no-non-null-assertion
+/workspace/rs-food-lowstock/apps/frontend/src/contexts/MarketContext.spec.tsx
+  36:1  error  Import in body of module; reorder to top  import/first
+/workspace/rs-food-lowstock/apps/frontend/src/contexts/OrdersApiPrefixContext.tsx
+  1:8  warning  'React' is defined but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/contexts/SessionAuthContext.spec.tsx
+  28:1  error  Import in body of module; reorder to top  import/first
+/workspace/rs-food-lowstock/apps/frontend/src/contexts/SessionAuthContext.tsx
+   18:34  warning  Unexpected any. Specify a different type                                                                    @typescript-eslint/no-explicit-any
+  340:5   warning  React Hook useCallback has a missing dependency: 'auth0'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  370:12  warning  Unexpected any. Specify a different type                                                                    @typescript-eslint/no-explicit-any
+  372:6   warning  React Hook useCallback has a missing dependency: 'auth0'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/contexts/TokenRefreshContext.tsx
+  44:6  warning  React Hook useEffect has a missing dependency: 'auth0'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/contexts/UserProfileContext.tsx
+  450:40  warning  Forbidden non-null assertion              @typescript-eslint/no-non-null-assertion
+  644:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAccountInfo.ts
+   70:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  119:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAccountManager.ts
+  73:11  warning  'entityType' is assigned a value but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAccountRecharge.ts
+  49:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAddressManager.ts
+   80:32  warning  Unexpected any. Specify a different type         @typescript-eslint/no-explicit-any
+   94:5   warning  'entityType' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  209:21  warning  Unexpected any. Specify a different type         @typescript-eslint/no-explicit-any
+  311:21  warning  Unexpected any. Specify a different type         @typescript-eslint/no-explicit-any
+  357:21  warning  Unexpected any. Specify a different type         @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAdminAccountTransactions.ts
+  56:31  error    Type number trivially inferred from a number literal, remove type annotation  @typescript-eslint/no-inferrable-types
+  56:49  error    Type number trivially inferred from a number literal, remove type annotation  @typescript-eslint/no-inferrable-types
+  72:21  warning  Unexpected any. Specify a different type                                      @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAdminAgents.ts
+   43:14  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  101:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAdminBusinessReliability.ts
+  58:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAdminBusinesses.ts
+   62:14  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  135:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAdminClients.ts
+  99:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAdminCommissionAccounts.ts
+  58:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAdminCredits.ts
+  108:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  128:43  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAdminMap.ts
+  51:21  warning  Unexpected any. Specify a different type                                                                    @typescript-eslint/no-explicit-any
+  58:5   warning  React Hook useCallback has a missing dependency: 'query'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAdminMessage.ts
+  40:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAdminOrders.ts
+  201:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  234:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  262:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAdminRbac.ts
+  28:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAdminUserMessages.ts
+  75:21  warning  Unexpected any. Specify a different type                                                                   @typescript-eslint/no-explicit-any
+  94:6   warning  React Hook useEffect has a missing dependency: 'userId'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAdminUserUploads.ts
+   84:21  warning  Unexpected any. Specify a different type                                                                   @typescript-eslint/no-explicit-any
+  103:6   warning  React Hook useEffect has a missing dependency: 'userId'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAgentContract.ts
+  41:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  63:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAgentEarnings.ts
+  58:6  warning  React Hook useCallback has a missing dependency: 'apiClient'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAgentEarningsSummary.ts
+  36:3  error  Type boolean trivially inferred from a boolean literal, remove type annotation  @typescript-eslint/no-inferrable-types
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAgentHasIdDocument.ts
+  39:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAgentLocationTracker.ts
+  221:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAgentOrders.ts
+  258:10  warning  'ordersWithDistance' is assigned a value but never used                                                                                            @typescript-eslint/no-unused-vars
+  330:45  warning  Unexpected any. Specify a different type                                                                                                           @typescript-eslint/no-explicit-any
+  343:19  warning  Unexpected any. Specify a different type                                                                                                           @typescript-eslint/no-explicit-any
+  386:23  warning  Unexpected any. Specify a different type                                                                                                           @typescript-eslint/no-explicit-any
+  567:38  warning  Unexpected any. Specify a different type                                                                                                           @typescript-eslint/no-explicit-any
+  619:6   warning  React Hook useEffect has missing dependencies: 'fetchDistanceMatrix' and 'getCurrentLocation'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAgentReferralLookup.ts
+  132:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAi.ts
+  41:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAirtelMoney.ts
+   67:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  108:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  156:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  188:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useApplicationConfigurations.ts
+  109:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  153:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  181:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useApplicationSetup.ts
+  106:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAuthGateOtp.ts
+   78:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  120:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  162:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useAws.ts
+   52:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   89:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  124:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  166:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useBackendOrders.ts
+    27:16  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+    52:10  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+    99:10  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   108:10  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   159:12  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   160:14  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   161:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   162:22  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   163:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   164:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   168:39  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   213:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   225:14  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   246:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   279:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   320:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   358:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   392:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   424:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   454:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   487:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   518:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   548:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   580:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   612:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   644:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   678:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   713:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   745:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   777:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   811:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   844:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   876:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   914:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   948:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   983:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1012:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1044:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1082:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1096:14  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1112:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1126:14  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1142:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1153:62  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1164:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1178:14  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1192:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1208:14  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1222:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1374:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  1405:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useBatchOrderActions.spec.ts
+  16:110  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  20:56   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useBrands.ts
+  49:21  warning  Unexpected any. Specify a different type                                                                        @typescript-eslint/no-explicit-any
+  63:19  warning  Unexpected any. Specify a different type                                                                        @typescript-eslint/no-explicit-any
+  74:6   warning  React Hook useEffect has a missing dependency: 'fetchBrands'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useBusinessAccountType.ts
+  93:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useBusinessDelegations.ts
+  122:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useBusinessImages.ts
+  113:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  143:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  173:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  196:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  228:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  251:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  275:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  298:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  321:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  362:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useBusinessInventory.ts
+  176:56  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  177:62  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  271:24  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  292:37  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useBusinessItemSearch.ts
+  37:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useBusinessItemsPageData.ts
+    7:10  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+    8:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+    9:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   18:38  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   19:62  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   20:56  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   61:25  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   62:55  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   69:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   80:52  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  114:67  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  138:25  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useBusinessLocations.ts
+  232:35  warning  Forbidden non-null assertion                                                                                     @typescript-eslint/no-non-null-assertion
+  233:35  warning  Forbidden non-null assertion                                                                                     @typescript-eslint/no-non-null-assertion
+  234:25  warning  Forbidden non-null assertion                                                                                     @typescript-eslint/no-non-null-assertion
+  235:26  warning  Forbidden non-null assertion                                                                                     @typescript-eslint/no-non-null-assertion
+  236:32  warning  Forbidden non-null assertion                                                                                     @typescript-eslint/no-non-null-assertion
+  237:33  warning  Forbidden non-null assertion                                                                                     @typescript-eslint/no-non-null-assertion
+  271:54  warning  Unexpected any. Specify a different type                                                                         @typescript-eslint/no-explicit-any
+  336:36  warning  Unexpected any. Specify a different type                                                                         @typescript-eslint/no-explicit-any
+  373:24  warning  Unexpected any. Specify a different type                                                                         @typescript-eslint/no-explicit-any
+  390:21  warning  Unexpected any. Specify a different type                                                                         @typescript-eslint/no-explicit-any
+  406:5   warning  React Hook useCallback has a missing dependency: 'businessId'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  423:21  warning  Unexpected any. Specify a different type                                                                         @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useBusinessOrderTiming.ts
+  40:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  68:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useBusinessOrders.ts
+  114:7   warning  'GET_BUSINESS_ORDERS' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  222:25  warning  Unexpected any. Specify a different type                  @typescript-eslint/no-explicit-any
+  240:30  warning  Unexpected any. Specify a different type                  @typescript-eslint/no-explicit-any
+  308:21  warning  Unexpected any. Specify a different type                  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useBusinessReachability.ts
+  53:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useBusinessReferrals.ts
+  46:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useBusinessTokens.ts
+  50:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useBusinessVerification.ts
+  136:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useCancellationFee.ts
+  57:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useCatalogGeoParams.ts
+  23:6  warning  React Hook useMemo has a missing dependency: 'selectedMarket'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useCatalogStores.ts
+  85:6  warning  React Hook useCallback has a missing dependency: 'catalogGeo'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useCategories.ts
+   91:21  warning  Unexpected any. Specify a different type                                                                               @typescript-eslint/no-explicit-any
+  105:19  warning  Unexpected any. Specify a different type                                                                               @typescript-eslint/no-explicit-any
+  118:6   warning  React Hook useEffect has a missing dependency: 'fetchCategories'. Either include it or remove the dependency array     react-hooks/exhaustive-deps
+  181:21  warning  Unexpected any. Specify a different type                                                                               @typescript-eslint/no-explicit-any
+  199:19  warning  Unexpected any. Specify a different type                                                                               @typescript-eslint/no-explicit-any
+  212:6   warning  React Hook useEffect has a missing dependency: 'fetchSubcategories'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useCategory.ts
+   75:57  warning  Unexpected any. Specify a different type                                      @typescript-eslint/no-explicit-any
+   96:26  error    Type string trivially inferred from a string literal, remove type annotation  @typescript-eslint/no-inferrable-types
+  115:23  warning  Unexpected any. Specify a different type                                      @typescript-eslint/no-explicit-any
+  130:7   error    Type string trivially inferred from a string literal, remove type annotation  @typescript-eslint/no-inferrable-types
+  162:23  warning  Unexpected any. Specify a different type                                      @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useCheckout.ts
+  119:8   warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  383:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  469:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useClientOrders.ts
+  127:7   warning  'GET_CLIENT_ORDERS' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  224:25  warning  Unexpected any. Specify a different type                @typescript-eslint/no-explicit-any
+  242:30  warning  Unexpected any. Specify a different type                @typescript-eslint/no-explicit-any
+  292:21  warning  Unexpected any. Specify a different type                @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useClientReorderFlow.ts
+  156:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useCollections.ts
+  93:6  warning  React Hook useCallback has a missing dependency: 'catalogGeo'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useCommerceIntegrations.ts
+  60:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  78:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useCountryAdmins.ts
+  49:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useCountryOnboardingConfig.ts
+   95:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  130:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useCreateItemFromImage.ts
+  31:26  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  31:34  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  41:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useCreateRentalFromImage.ts
+  36:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useCurrentLocation.ts
+   82:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  162:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useDashboardAggregates.ts
+  114:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useDedicatedAgents.ts
+  122:42  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  123:71  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  152:42  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  153:71  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  177:46  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  177:60  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  178:75  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  178:89  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  262:82  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  263:75  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useDelegateOrders.ts
+  62:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useDeliveryConfirmation.ts
+  30:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useDeliveryEstimate.ts
+  86:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useDeliveryFee.ts
+  68:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useDeliveryFees.ts
+  6:30  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useDiscountCode.ts
+  51:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useDocumentApprove.ts
+  50:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useDocumentDelete.ts
+  50:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useDocumentManagement.ts
+  162:5  warning  React Hook useCallback has an unnecessary dependency: 'user.user_type_id'. Either exclude it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useDocumentPreview.ts
+  63:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useEntityRatingAggregate.ts
+  48:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useEntityRatings.ts
+  44:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useFailedDeliveries.ts
+  103:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  146:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  174:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  204:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useFlushPendingLike.ts
+  35:22  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useFoodSettings.ts
+  14:28  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  35:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  60:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  86:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useGraphQLRequest.ts
+  11:43  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  11:61  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useImageEnhancements.tsx
+  186:32  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  322:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  343:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useImageItemSuggestions.ts
+   93:21  warning  Unexpected any. Specify a different type                                                                     @typescript-eslint/no-explicit-any
+  137:21  warning  Unexpected any. Specify a different type                                                                     @typescript-eslint/no-explicit-any
+  154:6   warning  React Hook useEffect has a missing dependency: 'imageIds'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useIncomingOrderInterrupt.tsx
+  194:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  347:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  447:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useInventoryItems.ts
+  455:6  warning  React Hook useCallback has missing dependencies: 'apiClient', 'catalogGeo', 'query.anonymousOrigin', 'query.export_only', 'query.food_only', and 'query.origin_country'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useInventorySearchSuggestions.ts
+  105:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useItemAiReviews.ts
+  143:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useItemAppealsAdmin.ts
+  30:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  59:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useItemDeals.ts
+   45:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   83:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  120:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  144:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useItemLikes.ts
+  33:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useItemModeration.ts
+  108:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useItemRatings.ts
+  34:19  warning  Unexpected any. Specify a different type                                                                         @typescript-eslint/no-explicit-any
+  49:6   warning  React Hook useEffect has a missing dependency: 'fetchRatings'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useItemRefinementSuggestions.ts
+  56:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useItemRejectionRecovery.ts
+  34:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useItemVariants.ts
+   85:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  111:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useItems.ts
+  235:62  warning  Unexpected any. Specify a different type                                                                       @typescript-eslint/no-explicit-any
+  275:26  warning  Unexpected any. Specify a different type                                                                       @typescript-eslint/no-explicit-any
+  281:27  warning  Unexpected any. Specify a different type                                                                       @typescript-eslint/no-explicit-any
+  282:57  warning  Unexpected any. Specify a different type                                                                       @typescript-eslint/no-explicit-any
+  289:29  warning  Unexpected any. Specify a different type                                                                       @typescript-eslint/no-explicit-any
+  300:54  warning  Unexpected any. Specify a different type                                                                       @typescript-eslint/no-explicit-any
+  338:25  warning  Unexpected any. Specify a different type                                                                       @typescript-eslint/no-explicit-any
+  568:6   warning  React Hook useEffect has a missing dependency: 'fetchItems'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useLateReferral.ts
+  26:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useMarketplacePublicStats.ts
+  113:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useMobileMoneyPaymentPoll.ts
+  71:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useMobilePaymentPhones.ts
+  84:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useMobilePaymentProviders.ts
+  48:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useMobilePayments.ts
+   69:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   89:63  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  100:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useMtnMomoTopUp.ts
+  12:11  warning  'TopUpResponse' is defined but never used  @typescript-eslint/no-unused-vars
+  70:19  warning  Unexpected any. Specify a different type   @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useNotificationPreferences.ts
+  52:17  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  74:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useOpenOrders.spec.tsx
+  7:18  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useOpenOrders.ts
+  62:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useOrderArrival.ts
+  41:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useOrderById.ts
+  339:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useOrderMessages.ts
+  129:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  177:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useOrderParticipants.ts
+  41:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useOrderPickupOps.ts
+  27:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  43:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  63:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useOrderRatingEligibility.ts
+  97:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useOrderRatings.ts
+  46:19  warning  Unexpected any. Specify a different type                                                                         @typescript-eslint/no-explicit-any
+  58:6   warning  React Hook useEffect has a missing dependency: 'fetchRatings'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useOrderRefunds.ts
+  106:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  130:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  153:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  181:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  209:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  237:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  265:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useOrders.ts
+  156:18  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  205:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  224:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/usePageShare.ts
+  77:23  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/usePaymentPrograms.ts
+  57:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/usePaymentScheduleDetail.ts
+  71:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/usePickupOpsAdmin.ts
+  52:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useProductInterestSubmit.ts
+  76:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/usePublicAgentEarnings.ts
+  112:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/usePublicBusinessPricing.ts
+  114:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/usePublicInvite.ts
+  38:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useRatingSubmission.ts
+  164:30  warning  Forbidden non-null assertion              @typescript-eslint/no-non-null-assertion
+  168:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useRecipients.ts
+  74:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useReferredBusinesses.ts
+  31:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useRentalBookingMessages.ts
+  57:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  99:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useRentalBookingParticipants.ts
+  33:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useRentalBufferSettings.ts
+  37:25  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  56:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useRentalFromImageSuggestions.ts
+  65:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useRentalItemImages.ts
+  115:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  145:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  175:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  198:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  229:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  252:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  292:21  warning  Unexpect
+ed any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useRentalItemSearch.ts
+  31:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useRestockAlerts.ts
+  22:10  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useStripeConnect.ts
+  59:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  76:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  94:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useStripePayments.ts
+   62:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+   83:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  103:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  123:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useStripeWithdraw.ts
+  41:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useSupportedCountries.ts
+  62:20  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useTheme.ts
+  21:29  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useTopInventoryLocations.ts
+  65:6  warning  React Hook useCallback has a missing dependency: 'catalogGeo'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useTrackItemView.ts
+  62:9  warning  Unused eslint-disable directive (no problems were reported from 'no-console')
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useTrackSiteEvent.ts
+  305:9  warning  Unused eslint-disable directive (no problems were reported from 'no-console')
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useTwilioVerify.ts
+  70:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  93:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useUserDetails.ts
+  42:19  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useUserProfile.ts
+  103:19  warning  Unexpected any. Specify a different type                                                                         @typescript-eslint/no-explicit-any
+  123:6   warning  React Hook useEffect has a missing dependency: 'checkProfile'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+/workspace/rs-food-lowstock/apps/frontend/src/hooks/useUserTypes.ts
+  31:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/main.tsx
+  71:37  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/providers/ApolloProvider.tsx
+  48:12  warning  Fragments should contain more than one child - otherwise, there’s no need for a Fragment at all  react/jsx-no-useless-fragment
+/workspace/rs-food-lowstock/apps/frontend/src/pwa/service-worker.js
+    2:1   warning  Unused eslint-disable directive (no problems were reported from 'no-undef')
+    5:1   warning  Unused eslint-disable directive (no problems were reported from 'no-underscore-dangle')
+    8:1   error    Import in body of module; reorder to top                                                 import/first
+    9:1   error    Import in body of module; reorder to top                                                 import/first
+   10:1   error    Import in body of module; reorder to top                                                 import/first
+   11:1   error    Import in body of module; reorder to top                                                 import/first
+   12:1   error    Import in body of module; reorder to top                                                 import/first
+   13:1   error    Import in body of module; reorder to top                                                 import/first
+  146:14  warning  'e' is defined but never used                                                            @typescript-eslint/no-unused-vars
+  193:16  warning  'e' is defined but never used                                                            @typescript-eslint/no-unused-vars
+  302:16  warning  'e' is defined but never used                                                            @typescript-eslint/no-unused-vars
+  316:12  warning  'error' is defined but never used                                                        @typescript-eslint/no-unused-vars
+  340:12  warning  'error' is defined but never used                                                        @typescript-eslint/no-unused-vars
+  361:12  warning  'error' is defined but never used                                                        @typescript-eslint/no-unused-vars
+  403:12  warning  'error' is defined but never used                                                        @typescript-eslint/no-unused-vars
+  420:14  warning  'error' is defined but never used                                                        @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/services/tokenService.ts
+  154:24  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/test-setup.ts
+  128:1  error  Import in body of module; reorder to top  import/first
+/workspace/rs-food-lowstock/apps/frontend/src/types/i18n.d.ts
+  2:16  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  7:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/utils/appDeepLink.spec.ts
+  101:29  warning  Script URL is a form of eval  no-script-url
+/workspace/rs-food-lowstock/apps/frontend/src/utils/authGateErrors.ts
+   4:8  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  44:9  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  74:8  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  96:8  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/utils/backgroundLocationSync.ts
+  23:55  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  40:42  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/utils/businessLocationStats.spec.ts
+  75:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  76:27  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/utils/dedicatedAgentsErrors.ts
+  74:52  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  94:55  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/utils/orderUtils.spec.ts
+  96:14  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/utils/orderUtils.ts
+  55:41  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+/workspace/rs-food-lowstock/apps/frontend/src/utils/rentalDayHoursCopy.ts
+  162:10  warning  'groupedDigits' is defined but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/utils/rentalRequestDisplay.ts
+  99:10  warning  'groupedDigits' is defined but never used  @typescript-eslint/no-unused-vars
+/workspace/rs-food-lowstock/apps/frontend/src/utils/rentalSearchWindow.spec.ts
+  43:18  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+  65:19  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+  68:19  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+  73:18  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+  74:19  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+  75:18  warning  Forbidden non-null assertion  @typescript-eslint/no-non-null-assertion
+/workspace/rs-food-lowstock/apps/frontend/src/utils/returnToValidator.spec.ts
+  29:29  warning  Script URL is a form of eval  no-script-url
+✖ 926 problems (40 errors, 886 warnings)
+  24 errors and 5 warnings potentially fixable with the `--fix` option.
+✖ 926 problems (40 errors, 886 warnings)
+  24 errors and 5 warnings are potentially fixable with the `--fix` option.
+
+
+
+ NX   Running target lint for project frontend failed
+
+Failed tasks:
+
+- frontend:lint
+
+Hint: run the command with --verbose for more details.
+
+error Command failed with exit code 1.
+info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.

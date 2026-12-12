@@ -1,0 +1,297 @@
+yarn run v1.22.22
+$ tsc --noEmit
+src/components/browse/InventoryCatalogCard.tsx(139,19): error TS2339: Property 'label' does not exist on type '{ id: "food_open"; } | { id: "fulfillment"; label: string; }'.
+  Property 'label' does not exist on type '{ id: "food_open"; }'.
+src/components/browse/InventoryCatalogGridTile.tsx(295,22): error TS2339: Property 'label' does not exist on type '{ id: "opening_soon"; } | { id: "used"; } | { id: "fulfillment"; label: string; }'.
+  Property 'label' does not exist on type '{ id: "opening_soon"; }'.
+src/components/business/ActiveOrderCtaHost.tsx(314,9): error TS2322: Type '(payload: ConfirmOrderPayload) => Promise<OrderActionResponse>' is not assignable to type '(payload: ConfirmOrderPayload) => Promise<void>'.
+  Type 'Promise<OrderActionResponse>' is not assignable to type 'Promise<void>'.
+    Type 'OrderActionResponse' is not assignable to type 'void'.
+src/components/business/AiReadyCard.tsx(206,50): error TS2345: Argument of type 'ImageLoadEvent' is not assignable to parameter of type '{ nativeEvent?: { source?: { width?: number | undefined; height?: number | undefined; } | undefined; target?: { naturalWidth?: number | undefined; naturalHeight?: number | undefined; } | undefined; } | undefined; target?: { ...; } | undefined; }'.
+  Types of property 'target' are incompatible.
+    Type 'ReactNativeElement' has no properties in common with type '{ naturalWidth?: number | undefined; naturalHeight?: number | undefined; }'.
+src/components/business/BusinessOrderRowActions.tsx(322,9): error TS2322: Type '(payload: ConfirmOrderPayload) => Promise<OrderActionResponse>' is not assignable to type '(payload: ConfirmOrderPayload) => Promise<void>'.
+  Type 'Promise<OrderActionResponse>' is not assignable to type 'Promise<void>'.
+    Type 'OrderActionResponse' is not assignable to type 'void'.
+src/components/business/home/StoreQrCode.tsx(24,65): error TS2322: Type '{ children: Element[]; width: number; height: number; viewBox: string; shapeRendering: string; }' is not assignable to type 'IntrinsicAttributes & IntrinsicClassAttributes<Svg> & Pick<Readonly<SvgProps>, "filter" | "fill" | ... 152 more ... | "fontVariationSettings"> & InexactPartial<...> & InexactPartial<...>'.
+  Property 'shapeRendering' does not exist on type 'IntrinsicAttributes & IntrinsicClassAttributes<Svg> & Pick<Readonly<SvgProps>, "filter" | "fill" | ... 152 more ... | "fontVariationSettings"> & InexactPartial<...> & InexactPartial<...>'.
+src/components/business/variants/ItemVariantsSection.tsx(103,29): error TS2345: Argument of type '["business.variants.unitsBadge", "{{count}} units", { count: number | null | undefined; }]' is not assignable to parameter of type '[key: string | TemplateStringsArray | (string | TemplateStringsArray)[], options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...] | [key: ...]'.
+  Type '["business.variants.unitsBadge", "{{count}} units", { count: number | null | undefined; }]' is not assignable to type '[key: string | string[], defaultValue: "{{count}} units", options?: (TOptionsBase & $Dictionary) | undefined]'.
+    Type at position 2 in source is not compatible with type at position 2 in target.
+      Type '{ count: number | null | undefined; }' is not assignable to type 'TOptionsBase & $Dictionary'.
+        Type '{ count: number | null | undefined; }' is not assignable to type 'TOptionsBase'.
+          Types of property 'count' are incompatible.
+            Type 'number | null | undefined' is not assignable to type 'number | undefined'.
+              Type 'null' is not assignable to type 'number | undefined'.
+src/components/client/CancellationConfirmSheet.tsx(184,19): error TS2322: Type 'TFunction<"translation", undefined>' is not assignable to type '(key: string, fallback: string, opts?: object | undefined) => string'.
+  Types of parameters 'args' and 'key' are incompatible.
+    Type '[key: string, fallback: string, opts?: object | undefined]' is not assignable to type '[key: string | string[], options: TOptionsBase & $Dictionary & { defaultValue: string; }] | [key: string | string[], defaultValue: string, options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...]'.
+      Type '[key: string, fallback: string, opts?: object | undefined]' is not assignable to type '[key: string | string[], defaultValue: string, options?: (TOptionsBase & $Dictionary) | undefined]'.
+        Type at position 2 in source is not compatible with type at position 2 in target.
+          Type 'object | undefined' is not assignable to type '(TOptionsBase & $Dictionary) | undefined'.
+            Type 'object' is not assignable to type 'TOptionsBase & $Dictionary'.
+              Type 'object' is not assignable to type '$Dictionary'.
+                Index signature for type 'string' is missing in type '{}'.
+src/components/client/ClientPickupPaymentSheet.tsx(124,56): error TS2339: Property 'titleMedium' does not exist on type '{ fontFamily: string; display: { fontFamily: string; fontWeight: "700"; fontSize: number; lineHeight: number; letterSpacing: number; }; h1: { fontFamily: string; fontWeight: "700"; fontSize: number; lineHeight: number; letterSpacing: number; }; ... 21 more ...; overline: { ...; }; }'.
+src/components/client/StorePickupReminderOverlay.tsx(143,17): error TS2322: Type '{ main: string; light: string; dark: string; }' is not assignable to type 'string'.
+src/components/dialogs/CompleteDeliveryPinDialog.tsx(139,30): error TS2339: Property 'headlineSmall' does not exist on type '{ fontFamily: string; display: { fontFamily: string; fontWeight: "700"; fontSize: number; lineHeight: number; letterSpacing: number; }; h1: { fontFamily: string; fontWeight: "700"; fontSize: number; lineHeight: number; letterSpacing: number; }; ... 21 more ...; overline: { ...; }; }'.
+src/components/dialogs/RateOrderModal.tsx(179,35): error TS2345: Argument of type 'string | null | undefined' is not assignable to parameter of type 'string | undefined'.
+  Type 'null' is not assignable to type 'string | undefined'.
+src/components/messaging/DeliveryPinMessageCard.tsx(63,24): error TS2339: Property 'headlineSmall' does not exist on type '{ fontFamily: string; display: { fontFamily: string; fontWeight: "700"; fontSize: number; lineHeight: number; letterSpacing: number; }; h1: { fontFamily: string; fontWeight: "700"; fontSize: number; lineHeight: number; letterSpacing: number; }; ... 21 more ...; overline: { ...; }; }'.
+src/components/moderation/ModerationImagePreview.tsx(14,36): error TS2307: Cannot find module 'react-native-vector-icons/MaterialCommunityIcons' or its corresponding type declarations.
+src/components/orders/OrderPhaseBanner.tsx(70,5): error TS2300: Duplicate identifier 'pay_after_merchant_confirm'.
+src/components/orders/OrderPhaseBanner.tsx(76,5): error TS2300: Duplicate identifier 'pay_after_merchant_confirm'.
+src/components/orders/OrderPhaseBanner.tsx(87,52): error TS2345: Argument of type '{ current_status?: string | null | undefined; fulfillment_method?: string | null | undefined; payment_timing?: string | null | undefined; payment_status?: string | null | undefined; ... 9 more ...; id?: string | undefined; }' is not assignable to parameter of type 'OrderPhaseSource'.
+  Type '{ current_status?: string | null | undefined; fulfillment_method?: string | null | undefined; payment_timing?: string | null | undefined; payment_status?: string | null | undefined; ... 9 more ...; id?: string | undefined; }' is not assignable to type 'CookedFoodOrderLike'.
+    Types of property 'current_status' are incompatible.
+      Type 'string | null | undefined' is not assignable to type 'string'.
+        Type 'undefined' is not assignable to type 'string'.
+src/components/orders/shared/MoneyDisplay.tsx(8,13): error TS2314: Generic type 'Props' requires 1 type argument(s).
+src/components/orders/shared/MoneyDisplay.tsx(9,11): error TS2314: Generic type 'Props' requires 1 type argument(s).
+src/components/payments/StripeAppProvider.tsx(50,7): error TS2322: Type 'ReactNode' is not assignable to type 'ReactElement<unknown, string | JSXElementConstructor<any>> | ReactElement<unknown, string | JSXElementConstructor<any>>[]'.
+  Type 'undefined' is not assignable to type 'ReactElement<unknown, string | JSXElementConstructor<any>> | ReactElement<unknown, string | JSXElementConstructor<any>>[]'.
+src/components/rentals/DeclinePickupScreens.tsx(328,9): error TS2345: Argument of type '[`pickupDecline.slots.${string}`, string | undefined]' is not assignable to parameter of type '[key: string | string[], options: TOptionsBase & $Dictionary & { defaultValue: string; }] | [key: string | string[], defaultValue: string, options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...]'.
+  Type '[`pickupDecline.slots.${string}`, string | undefined]' is not assignable to type '[key: `pickupDecline.slots.${string}` | `pickupDecline.slots.${string}`[], options?: (TOptionsBase & $Dictionary) | undefined]'.
+    Type at position 1 in source is not compatible with type at position 1 in target.
+      Type 'string | undefined' is not assignable to type '(TOptionsBase & $Dictionary) | undefined'.
+        Type 'string' is not assignable to type 'TOptionsBase & $Dictionary'.
+          Type 'string' is not assignable to type '$Dictionary'.
+src/components/rentals/DidntReceiveReportButton.tsx(65,18): error TS2339: Property 'loaded' does not exist on type 'ClientFlagsContextValue'.
+src/components/rentals/inspection/BusinessPhotoRequest.tsx(168,21): error TS2339: Property 'unitId' does not exist on type 'InspectionPhoto'.
+src/hooks/business/useBusinessDashboardScreen.ts(977,66): error TS2345: Argument of type 'TFunction<"translation", undefined>' is not assignable to parameter of type 'TFn'.
+  Types of parameters 'args' and 'key' are incompatible.
+    Type '[key: string, defaultValue?: string | undefined, options?: Record<string, unknown> | undefined]' is not assignable to type '[key: string | string[], options: TOptionsBase & $Dictionary & { defaultValue: string; }] | [key: string | string[], defaultValue: string, options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...]'.
+      Type '[key: string, defaultValue?: string | undefined, options?: Record<string, unknown> | undefined]' is not assignable to type '[key: string | string[], defaultValue: string, options?: (TOptionsBase & $Dictionary) | undefined]'.
+        Source provides no match for required element at position 1 in target.
+src/hooks/index.ts(1,10): error TS2305: Module '"./useNotifications"' has no exported member 'default'.
+src/hooks/useAppealWithdrawConfirm.tsx(8,22): error TS2554: Expected 1 arguments, but got 0.
+src/hooks/useCatalogStores.lane.render.test.tsx(70,26): error TS2353: Object literal may only specify known properties, and 'id' does not exist in type 'CatalogStore'.
+src/hooks/useInventoryCatalog.render.test.tsx(61,13): error TS2322: Type '(value: InventoryItemsApiEnvelope | PromiseLike<InventoryItemsApiEnvelope>) => void' is not assignable to type '(value: unknown) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'unknown' is not assignable to type 'InventoryItemsApiEnvelope | PromiseLike<InventoryItemsApiEnvelope>'.
+src/hooks/useInventoryCatalog.render.test.tsx(106,13): error TS2322: Type '(value: InventoryItemsApiEnvelope | PromiseLike<InventoryItemsApiEnvelope>) => void' is not assignable to type '(value: unknown) => void'.
+  Types of parameters 'value' and 'value' are incompatible.
+    Type 'unknown' is not assignable to type 'InventoryItemsApiEnvelope | PromiseLike<InventoryItemsApiEnvelope>'.
+src/hooks/useOpenOrderClaim.tsx(193,9): error TS2739: Type '{ phoneNumber?: string | undefined; paymentTransaction?: { id?: string | undefined; } | undefined; }' is missing the following properties from type 'ClaimOrderTopupResponse': success, message
+src/hooks/useStripeCheckout.ts(30,11): error TS2322: Type '"failed" | "cancelled" | "success" | "expired" | "authorized" | "capture_pending"' is not assignable to type 'StripeCheckoutResult'.
+  Type '"expired"' is not assignable to type 'StripeCheckoutResult'.
+src/i18n/exportsPluralCopy.test.ts(59,26): error TS2352: Conversion of type '{ confirmPhone: { title: string; enterBody: string; sendCode: string; saveWithoutConfirming: string; skipHint: string; skipHintReplace: string; codeHint: string; sendNewCode: string; successTitle: string; ... 11 more ...; errorGeneric: string; }; ... 79 more ...; deliveryOverdue: { ...; }; }[]' to type 'Record<string, Record<string, string>>[]' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type '{ confirmPhone: { title: string; enterBody: string; sendCode: string; saveWithoutConfirming: string; skipHint: string; skipHintReplace: string; codeHint: string; sendNewCode: string; successTitle: string; ... 11 more ...; errorGeneric: string; }; ... 79 more ...; deliveryOverdue: { ...; }; }' is not comparable to type 'Record<string, Record<string, string>>'.
+    Property '"roleIntro"' is incompatible with index signature.
+      Type '{ skip: string; next: string; badge: { rent: string; agent: string; business: string; client: string; }; chips: { nearYou: string; earnings: string; yourCode: string; everySale: string; products: string; ... 15 more ...; return: string; }; ... 5 more ...; final: { ...; }; }' is not comparable to type 'Record<string, string>'.
+        Property '"badge"' is incompatible with index signature.
+          Type '{ rent: string; agent: string; business: string; client: string; }' is not comparable to type 'string'.
+src/navigation/GuestRootNavigator.tsx(187,35): error TS2345: Argument of type 'BottomTabNavigationProp<GuestTabParamList, "GuestAuth", string | undefined>' is not assignable to parameter of type '{ getState: () => { routes: { name: string; state?: { key?: string | undefined; index?: number | undefined; routes: { name: string; }[]; } | undefined; }[]; }; dispatch: (action: object) => void; }'.
+  Types of property 'dispatch' are incompatible.
+    Type '(action: Readonly<{ type: string; payload?: object | undefined; source?: string | undefined; target?: string | undefined; }> | ((state: Readonly<TabNavigationState<GuestTabParamList>>) => Readonly<...>)) => void' is not assignable to type '(action: object) => void'.
+      Types of parameters 'action' and 'action' are incompatible.
+        Type 'object' is not assignable to type 'Readonly<{ type: string; payload?: object | undefined; source?: string | undefined; target?: string | undefined; }> | ((state: Readonly<TabNavigationState<GuestTabParamList>>) => Readonly<...>)'.
+src/navigation/floatingTabBarVisibility.tsx(156,44): error TS2345: Argument of type 'false | "" | WithAnimatedObject<ViewStyle> | Value | AnimatedInterpolation<string | number> | WithAnimatedArray<ViewStyle | Falsy | RecursiveArray<...> | readonly (ViewStyle | Falsy)[]> | null | undefined' is not assignable to parameter of type 'StyleProp<ViewStyle>'.
+  Type 'WithAnimatedObject<ViewStyle>' is not assignable to type 'StyleProp<ViewStyle>'.
+    Type 'WithAnimatedObject<ViewStyle>' is not assignable to type 'ViewStyle'.
+      Types of property 'backfaceVisibility' are incompatible.
+        Type '"hidden" | "visible" | Value | AnimatedInterpolation<string | number> | undefined' is not assignable to type '"hidden" | "visible" | undefined'.
+          Type 'Value' is not assignable to type '"hidden" | "visible" | undefined'.
+src/orders/model/buildClientOrderViewModel.ts(84,7): error TS2322: Type '"ask_if_ready"' is not assignable to type 'OrderActionId'.
+src/orders/model/helpers.ts(202,23): error TS2345: Argument of type 'OrderLike' is not assignable to parameter of type 'OrderPhaseSource'.
+  Type 'OrderLike' is not assignable to type 'CookedFoodOrderLike'.
+    Types of property 'delivery_time_windows' are incompatible.
+      Type '{ id?: string | null | undefined; window_date?: string | null | undefined; preferred_date?: string | null | undefined; start_time?: string | null | undefined; end_time?: string | null | undefined; time_slot_start?: string | ... 1 more ... | undefined; time_slot_end?: string | ... 1 more ... | undefined; is_selected?...' is not assignable to type '{ id: string; preferred_date?: string | undefined; time_slot_start?: string | undefined; time_slot_end?: string | undefined; special_instructions?: string | undefined; is_confirmed?: boolean | ... 1 more ... | undefined; slot?: { ...; } | undefined; }[] | undefined'.
+        Type 'null' is not assignable to type '{ id: string; preferred_date?: string | undefined; time_slot_start?: string | undefined; time_slot_end?: string | undefined; special_instructions?: string | undefined; is_confirmed?: boolean | ... 1 more ... | undefined; slot?: { ...; } | undefined; }[] | undefined'.
+src/screens/agent/AgentOrderDetailScreen.tsx(58,25): error TS2345: Argument of type '[never, never]' is not assignable to parameter of type 'never'.
+src/screens/business/AccountRechargeScreen.tsx(45,9): error TS2741: Property 'processing' is missing in type '{ pending: string; success: string; failed: string; cancelled: string; }' but required in type 'Record<"pending" | "failed" | "cancelled" | "success" | "processing", string>'.
+src/screens/business/AdminPerformanceScreen.tsx(455,24): error TS2739: Type '{ compact: true; label: string; }' is missing the following properties from type 'StatusPillProps': backgroundColor, textColor
+src/screens/business/BusinessItemsListScreen.tsx(359,9): error TS2322: Type '({ position: "absolute"; right: number; } | { bottom: number; })[]' is not assignable to type 'ViewStyle'.
+  Types of property 'filter' are incompatible.
+    Type '{ <S extends { position: "absolute"; right: number; } | { bottom: number; }>(predicate: (value: { position: "absolute"; right: number; } | { bottom: number; }, index: number, array: ({ position: "absolute"; right: number; } | { ...; })[]) => value is S, thisArg?: any): S[]; (predicate: (value: { ...; } | { ...; }, i...' is not assignable to type 'string | readonly FilterFunction[] | undefined'.
+src/screens/business/BusinessMyReelsScreen.tsx(656,17): error TS2554: Expected 2 arguments, but got 3.
+src/screens/business/BusinessReferralReviewScreen.tsx(273,14): error TS2739: Type '{ compact: true; label: string; }' is missing the following properties from type 'StatusPillProps': backgroundColor, textColor
+src/screens/business/BusinessRefundsListScreen.tsx(33,20): error TS2339: Property 'refundRequests' does not exist on type '{}'.
+src/screens/client/MobileMoneyAwaitingPaymentScreen.tsx(412,19): error TS2367: This comparison appears to be unintentional because the types '"waiting" | "timeout"' and '"failed"' have no overlap.
+src/screens/client/PlaceOrderScreen.tsx(448,7): error TS2322: Type 'number | null | undefined' is not assignable to type 'number'.
+  Type 'undefined' is not assignable to type 'number'.
+src/screens/shared/AssistantChatScreen.tsx(368,23): error TS2339: Property 'i18n' does not exist on type 'TFunction<"translation", undefined>'.
+src/screens/shared/AssistantChatScreen.tsx(481,9): error TS2322: Type '{ persona: AssistantViewer; screen: "assistant-chat"; market: string; language: string; threadId: string; }' is not assignable to type 'LauncherEventContext'.
+  Types of property 'persona' are incompatible.
+    Type 'AssistantViewer' is not assignable to type 'LauncherPersona'.
+      Type '"business"' is not assignable to type 'LauncherPersona'.
+src/screens/shared/AssistantChatScreen.tsx(723,13): error TS2322: Type '(url: string) => Promise<boolean>' is not assignable to type '(url: string) => boolean'.
+  Type 'Promise<boolean>' is not assignable to type 'boolean'.
+src/screens/shared/AssistantChatScreen.tsx(796,9): error TS2769: No overload matches this call.
+  Overload 1 of 2, '(props: KeyboardAvoidingViewProps): KeyboardAvoidingView', gave the following error.
+    Type 'RefObject<View | null>' is not assignable to type 'Ref<KeyboardAvoidingView> | undefined'.
+      Type 'RefObject<View | null>' is not assignable to type 'RefObject<KeyboardAvoidingView | null>'.
+        Type 'View | null' is not assignable to type 'KeyboardAvoidingView | null'.
+          Type 'View' is not assignable to type 'KeyboardAvoidingView | null'.
+            Type 'ReactNativeElement & ViewComponent' is not assignable to type 'KeyboardAvoidingView'.
+              Type 'ReactNativeElement & ViewComponent' is missing the following properties from type 'TimerMixin': setTimeout, clearTimeout, setInterval, clearInterval, and 4 more.
+  Overload 2 of 2, '(props: KeyboardAvoidingViewProps, context: any): KeyboardAvoidingView', gave the following error.
+    Type 'RefObject<View | null>' is not assignable to type 'Ref<KeyboardAvoidingView> | undefined'.
+      Type 'RefObject<View | null>' is not assignable to type 'RefObject<KeyboardAvoidingView | null>'.
+        Type 'View | null' is not assignable to type 'KeyboardAvoidingView | null'.
+          Type 'View' is not assignable to type 'KeyboardAvoidingView | null'.
+            Type 'ReactNativeElement & ViewComponent' is not assignable to type 'KeyboardAvoidingView'.
+              Type 'ReactNativeElement & ViewComponent' is missing the following properties from type 'TimerMixin': setTimeout, clearTimeout, setInterval, clearInterval, and 4 more.
+src/screens/shared/DocumentsScreen.tsx(156,9): error TS2345: Argument of type '[never, never]' is not assignable to parameter of type 'never'.
+src/screens/shared/DocumentsScreen.tsx(207,22): error TS2339: Property 'replace' does not exist on type 'Omit<NavigationProp<RootParamList>, "getState"> & { getState(): Readonly<{ key: string; index: number; routeNames: string[]; history?: unknown[] | undefined; routes: NavigationRoute<...>[]; type: string; stale: false; }> | undefined; }'.
+src/screens/shared/FAQScreen.tsx(41,58): error TS2339: Property 'surface' does not exist on type '{ background: { paper: string; }; text: { primary: string; secondary: string; }; divider: string; }'.
+src/screens/shared/InventoryItemDetailScreen.tsx(287,25): error TS2345: Argument of type '[never, never]' is not assignable to parameter of type 'never'.
+src/screens/shared/InventoryItemDetailScreen.tsx(1201,41): error TS2345: Argument of type '[never, never]' is not assignable to parameter of type 'never'.
+src/screens/shared/MessagesScreen.tsx(105,34): error TS2345: Argument of type 'import("/workspace/rs-food-lowstock/apps/mobile/src/services/agentApi").UserMessage' is not assignable to parameter of type 'import("/workspace/rs-food-lowstock/apps/mobile/src/types/messages").UserMessage'.
+  Property 'read_at' is missing in type 'import("/workspace/rs-food-lowstock/apps/mobile/src/services/agentApi").UserMessage' but required in type 'import("/workspace/rs-food-lowstock/apps/mobile/src/types/messages").UserMessage'.
+src/screens/shared/NotificationPermissionScreen.tsx(104,19): error TS2322: Type '"caption"' is not assignable to type 'VariantProp<never> | undefined'.
+src/screens/shared/ProfileScreen.tsx(339,9): error TS2345: Argument of type 'import("/workspace/rs-food-lowstock/apps/mobile/src/types/agent").UserAddress[]' is not assignable to parameter of type 'import("/workspace/rs-food-lowstock/apps/mobile/src/utils/addressDeletionPolicy").UserAddress[]'.
+  Type 'import("/workspace/rs-food-lowstock/apps/mobile/src/types/agent").UserAddress' is not assignable to type 'import("/workspace/rs-food-lowstock/apps/mobile/src/utils/addressDeletionPolicy").UserAddress'.
+    Index signature for type 'string' is missing in type 'UserAddress'.
+src/screens/shared/ProfileScreen.tsx(345,63): error TS2345: Argument of type 'TFunction<"translation", undefined>' is not assignable to parameter of type '(key: string, defaultValue?: string | undefined) => string'.
+  Types of parameters 'args' and 'key' are incompatible.
+    Type '[key: string, defaultValue?: string | undefined]' is not assignable to type '[key: string | string[], options: TOptionsBase & $Dictionary & { defaultValue: string; }] | [key: string | string[], defaultValue: string, options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...]'.
+      Type '[key: string, defaultValue?: string | undefined]' is not assignable to type '[key: string | string[], options?: (TOptionsBase & $Dictionary) | undefined]'.
+        Type at position 1 in source is not compatible with type at position 1 in target.
+          Type 'string | undefined' is not assignable to type '(TOptionsBase & $Dictionary) | undefined'.
+            Type 'string' is not assignable to type 'TOptionsBase & $Dictionary'.
+              Type 'string' is not assignable to type '$Dictionary'.
+src/screens/shared/ProfileScreen.tsx(358,59): error TS2345: Argument of type 'TFunction<"translation", undefined>' is not assignable to parameter of type '(key: string, defaultValue?: string | undefined) => string'.
+  Types of parameters 'args' and 'key' are incompatible.
+    Type '[key: string, defaultValue?: string | undefined]' is not assignable to type '[key: string | string[], options: TOptionsBase & $Dictionary & { defaultValue: string; }] | [key: string | string[], defaultValue: string, options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...]'.
+      Type '[key: string, defaultValue?: string | undefined]' is not assignable to type '[key: string | string[], options?: (TOptionsBase & $Dictionary) | undefined]'.
+        Type at position 1 in source is not compatible with type at position 1 in target.
+          Type 'string | undefined' is not assignable to type '(TOptionsBase & $Dictionary) | undefined'.
+            Type 'string' is not assignable to type 'TOptionsBase & $Dictionary'.
+              Type 'string' is not assignable to type '$Dictionary'.
+src/screens/shared/ProfileScreen.tsx(385,7): error TS2353: Object literal may only specify known properties, and 'latitude' does not exist in type 'SetStateAction<{ address_line_1: string; address_line_2: string; city: string; state: string; postal_code: string; country: string; }>'.
+src/screens/shared/ProfileScreen.tsx(385,22): error TS2339: Property 'latitude' does not exist on type 'UserAddress'.
+src/screens/shared/ProfileScreen.tsx(385,45): error TS2339: Property 'latitude' does not exist on type 'UserAddress'.
+src/screens/shared/ProfileScreen.tsx(386,23): error TS2339: Property 'longitude' does not exist on type 'UserAddress'.
+src/screens/shared/ProfileScreen.tsx(386,47): error TS2339: Property 'longitude' does not exist on type 'UserAddress'.
+src/screens/shared/ProfileScreen.tsx(405,28): error TS2339: Property 'latitude' does not exist on type '{ address_line_1: string; address_line_2: string; city: string; state: string; postal_code: string; country: string; }'.
+src/screens/shared/ProfileScreen.tsx(406,29): error TS2339: Property 'longitude' does not exist on type '{ address_line_1: string; address_line_2: string; city: string; state: string; postal_code: string; country: string; }'.
+src/screens/shared/RentalListingDetailScreen.tsx(149,6): error TS2352: Conversion of type 'Omit<NavigationProp<RootParamList>, "getState"> & { getState(): Readonly<{ key: string; index: number; routeNames: string[]; history?: unknown[] | undefined; routes: NavigationRoute<...>[]; type: string; stale: false; }> | undefined; }' to type 'NativeStackNavigationProp<ClientRootStackParamList>' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type 'Omit<NavigationProp<RootParamList>, "getState"> & { getState(): Readonly<{ key: string; index: number; routeNames: string[]; history?: unknown[] | undefined; routes: NavigationRoute<...>[]; type: string; stale: false; }> | undefined; }' is not comparable to type 'Omit<NavigationHelpersCommon<ClientRootStackParamList, StackNavigationState<ClientRootStackParamList>>, "getParent">'.
+    The types returned by 'getState()' are incompatible between these types.
+      Type 'Readonly<{ key: string; index: number; routeNames: string[]; history?: unknown[] | undefined; routes: NavigationRoute<ParamListBase, string>[]; type: string; stale: false; }> | undefined' is not comparable to type 'StackNavigationState<ClientRootStackParamList>'.
+        Type 'Readonly<{ key: string; index: number; routeNames: string[]; history?: unknown[] | undefined; routes: NavigationRoute<ParamListBase, string>[]; type: string; stale: false; }>' is not comparable to type 'StackNavigationState<ClientRootStackParamList>'.
+          Property 'preloadedRoutes' is missing in type 'Readonly<{ key: string; index: number; routeNames: string[]; history?: unknown[] | undefined; routes: NavigationRoute<ParamListBase, string>[]; type: string; stale: false; }>' but required in type '{ type: "stack"; preloadedRoutes: NavigationRoute<ClientRootStackParamList, keyof ClientRootStackParamList>[]; }'.
+src/screens/shared/RentalListingDetailScreen.tsx(207,6): error TS2352: Conversion of type 'Omit<NavigationProp<RootParamList>, "getState"> & { getState(): Readonly<{ key: string; index: number; routeNames: string[]; history?: unknown[] | undefined; routes: NavigationRoute<...>[]; type: string; stale: false; }> | undefined; }' to type 'NativeStackNavigationProp<ClientRootStackParamList>' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type 'Omit<NavigationProp<RootParamList>, "getState"> & { getState(): Readonly<{ key: string; index: number; routeNames: string[]; history?: unknown[] | undefined; routes: NavigationRoute<...>[]; type: string; stale: false; }> | undefined; }' is not comparable to type 'Omit<NavigationHelpersCommon<ClientRootStackParamList, StackNavigationState<ClientRootStackParamList>>, "getParent">'.
+    The types returned by 'getState()' are incompatible between these types.
+      Type 'Readonly<{ key: string; index: number; routeNames: string[]; history?: unknown[] | undefined; routes: NavigationRoute<ParamListBase, string>[]; type: string; stale: false; }> | undefined' is not comparable to type 'StackNavigationState<ClientRootStackParamList>'.
+        Type 'Readonly<{ key: string; index: number; routeNames: string[]; history?: unknown[] | undefined; routes: NavigationRoute<ParamListBase, string>[]; type: string; stale: false; }>' is not comparable to type 'StackNavigationState<ClientRootStackParamList>'.
+          Property 'preloadedRoutes' is missing in type 'Readonly<{ key: string; index: number; routeNames: string[]; history?: unknown[] | undefined; routes: NavigationRoute<ParamListBase, string>[]; type: string; stale: false; }>' but required in type '{ type: "stack"; preloadedRoutes: NavigationRoute<ClientRootStackParamList, keyof ClientRootStackParamList>[]; }'.
+src/screens/shared/RentalRequestScreen.tsx(73,8): error TS2352: Conversion of type 'Omit<NavigationProp<RootParamList>, "getState"> & { getState(): Readonly<{ key: string; index: number; routeNames: string[]; history?: unknown[] | undefined; routes: NavigationRoute<...>[]; type: string; stale: false; }> | undefined; }' to type 'NativeStackNavigationProp<ClientRootStackParamList>' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type 'Omit<NavigationProp<RootParamList>, "getState"> & { getState(): Readonly<{ key: string; index: number; routeNames: string[]; history?: unknown[] | undefined; routes: NavigationRoute<...>[]; type: string; stale: false; }> | undefined; }' is not comparable to type 'Omit<NavigationHelpersCommon<ClientRootStackParamList, StackNavigationState<ClientRootStackParamList>>, "getParent">'.
+    The types returned by 'getState()' are incompatible between these types.
+      Type 'Readonly<{ key: string; index: number; routeNames: string[]; history?: unknown[] | undefined; routes: NavigationRoute<ParamListBase, string>[]; type: string; stale: false; }> | undefined' is not comparable to type 'StackNavigationState<ClientRootStackParamList>'.
+        Type 'Readonly<{ key: string; index: number; routeNames: string[]; history?: unknown[] | undefined; routes: NavigationRoute<ParamListBase, string>[]; type: string; stale: false; }>' is not comparable to type 'StackNavigationState<ClientRootStackParamList>'.
+          Property 'preloadedRoutes' is missing in type 'Readonly<{ key: string; index: number; routeNames: string[]; history?: unknown[] | undefined; routes: NavigationRoute<ParamListBase, string>[]; type: string; stale: false; }>' but required in type '{ type: "stack"; preloadedRoutes: NavigationRoute<ClientRootStackParamList, keyof ClientRootStackParamList>[]; }'.
+src/screens/shared/RentalRequestScreen.tsx(168,20): error TS18046: 'navigation' is of type 'unknown'.
+src/screens/shared/SupportTicketsScreen.tsx(242,49): error TS2345: Argument of type 'TFunction<"translation", undefined>' is not assignable to parameter of type '(k: string, d?: string | undefined) => string'.
+  Types of parameters 'args' and 'k' are incompatible.
+    Type '[k: string, d?: string | undefined]' is not assignable to type '[key: string | string[], options: TOptionsBase & $Dictionary & { defaultValue: string; }] | [key: string | string[], defaultValue: string, options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...]'.
+      Type '[k: string, d?: string | undefined]' is not assignable to type '[key: string | string[], options?: (TOptionsBase & $Dictionary) | undefined]'.
+        Type at position 1 in source is not compatible with type at position 1 in target.
+          Type 'string | undefined' is not assignable to type '(TOptionsBase & $Dictionary) | undefined'.
+            Type 'string' is not assignable to type 'TOptionsBase & $Dictionary'.
+              Type 'string' is not assignable to type '$Dictionary'.
+src/screens/shared/SupportTicketsScreen.tsx(276,55): error TS2345: Argument of type 'TFunction<"translation", undefined>' is not assignable to parameter of type '(k: string, d?: string | undefined) => string'.
+  Types of parameters 'args' and 'k' are incompatible.
+    Type '[k: string, d?: string | undefined]' is not assignable to type '[key: string | string[], options: TOptionsBase & $Dictionary & { defaultValue: string; }] | [key: string | string[], defaultValue: string, options?: (TOptionsBase & $Dictionary) | undefined] | [key: ...]'.
+      Type '[k: string, d?: string | undefined]' is not assignable to type '[key: string | string[], options?: (TOptionsBase & $Dictionary) | undefined]'.
+        Type at position 1 in source is not compatible with type at position 1 in target.
+          Type 'string | undefined' is not assignable to type '(TOptionsBase & $Dictionary) | undefined'.
+            Type 'string' is not assignable to type 'TOptionsBase & $Dictionary'.
+              Type 'string' is not assignable to type '$Dictionary'.
+src/screens/shared/orderDetail/OrderDetailClientView.tsx(284,7): error TS2345: Argument of type '[never, never]' is not assignable to parameter of type 'never'.
+src/screens/shared/orderDetail/OrderDetailClientView.tsx(1322,34): error TS2345: Argument of type '"forfeit_cancel_abandoned"' is not assignable to parameter of type 'CancellationEventName'.
+src/screens/shared/orderDetail/OrderDetailClientView.tsx(1329,34): error TS2345: Argument of type '"forfeit_cancel_confirmed"' is not assignable to parameter of type 'CancellationEventName'.
+src/services/biometric/BiometricService.ts(65,39): error TS2367: This comparison appears to be unintentional because the types '"timeout" | "unknown" | "not_enrolled" | "not_available" | "no_space" | "unable_to_process" | "user_fallback" | "invalid_context" | "passcode_not_set" | "authentication_failed"' and '"lockout_permanent"' have no overlap.
+src/services/catalogStopsApi.ts(172,5): error TS2554: Expected 2-3 arguments, but got 4.
+src/services/inventoryItemsApi.ts(449,57): error TS2345: Argument of type 'ExportSellersQuery' is not assignable to parameter of type 'ExportSellersContext'.
+  Types of property 'marketCode' are incompatible.
+    Type 'string | null | undefined' is not assignable to type 'string | null'.
+      Type 'undefined' is not assignable to type 'string | null'.
+src/stores/IncomingOrderStore.test.ts(229,21): error TS2352: Conversion of type '{ id: string; current_status: string; delivery_time_windows: never[]; }' to type 'IncomingOrderDetails' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type '{ id: string; current_status: string; delivery_time_windows: never[]; }' is missing the following properties from type 'IncomingOrderDetails': order_number, acceptance_state, acceptance_deadline_at, grace_deadline_at, and 6 more.
+src/stores/IncomingOrderStore.test.ts(263,23): error TS2352: Conversion of type '{ id: string; current_status: string; delivery_time_windows: never[]; }' to type 'IncomingOrderDetails' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type '{ id: string; current_status: string; delivery_time_windows: never[]; }' is missing the following properties from type 'IncomingOrderDetails': order_number, acceptance_state, acceptance_deadline_at, grace_deadline_at, and 6 more.
+src/stores/IncomingOrderStore.test.ts(311,21): error TS2352: Conversion of type '{ id: string; current_status: string; delivery_time_windows: never[]; }' to type 'IncomingOrderDetails' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type '{ id: string; current_status: string; delivery_time_windows: never[]; }' is missing the following properties from type 'IncomingOrderDetails': order_number, acceptance_state, acceptance_deadline_at, grace_deadline_at, and 6 more.
+src/stores/IncomingOrderStore.test.ts(369,21): error TS2352: Conversion of type '{ id: string; current_status: string; delivery_time_windows: never[]; }' to type 'IncomingOrderDetails' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type '{ id: string; current_status: string; delivery_time_windows: never[]; }' is missing the following properties from type 'IncomingOrderDetails': order_number, acceptance_state, acceptance_deadline_at, grace_deadline_at, and 6 more.
+src/stores/PersonaStore.ts(37,32): error TS2353: Object literal may only specify known properties, and '_sessionInFlight' does not exist in type 'AnnotationsMap<this, never>'.
+src/stores/PersonaStore.ts(46,70): error TS2339: Property 'delegationId' does not exist on type 'ActiveContext'.
+  Property 'delegationId' does not exist on type '{ kind: "persona"; persona: PersonaSlug; }'.
+src/utils/addressCompleteness.ts(61,24): error TS2339: Property 'latitude' does not exist on type 'UserAddress'.
+src/utils/addressCompleteness.ts(61,50): error TS2339: Property 'latitude' does not exist on type 'UserAddress'.
+src/utils/addressCompleteness.ts(62,25): error TS2339: Property 'longitude' does not exist on type 'UserAddress'.
+src/utils/addressCompleteness.ts(62,52): error TS2339: Property 'longitude' does not exist on type 'UserAddress'.
+src/utils/agentLocationConsentPlatform.ts(29,45): error TS2345: Argument of type '{ location_tracking_consent_ios?: string | undefined; location_tracking_consent_android?: string | undefined; } | null | undefined' is not assignable to parameter of type '{ id?: string | undefined; agent_code?: string | undefined; focus?: "both" | "delivery" | "commercial" | undefined; focus_confirmed_at?: string | null | undefined; is_verified?: boolean | undefined; status?: string | undefined; is_available?: boolean | undefined; location_tracking_consent_ios?: AgentLocationTracking...'.
+  Type '{ location_tracking_consent_ios?: string | undefined; location_tracking_consent_android?: string | undefined; }' is not assignable to type '{ id?: string | undefined; agent_code?: string | undefined; focus?: "both" | "delivery" | "commercial" | undefined; focus_confirmed_at?: string | null | undefined; is_verified?: boolean | undefined; status?: string | undefined; is_available?: boolean | undefined; location_tracking_consent_ios?: AgentLocationTracking...'.
+    Types of property 'location_tracking_consent_ios' are incompatible.
+      Type 'string | undefined' is not assignable to type 'AgentLocationTrackingConsent | undefined'.
+        Type 'string' is not assignable to type 'AgentLocationTrackingConsent | undefined'.
+src/utils/agentOpenOrderCard.test.ts(57,12): error TS18047: 'fact' is possibly 'null'.
+src/utils/agentOpenOrderCard.test.ts(58,9): error TS18047: 'fact' is possibly 'null'.
+src/utils/agentOpenOrderCard.test.ts(59,12): error TS18047: 'fact' is possibly 'null'.
+src/utils/agentOpenOrderCard.test.ts(59,17): error TS2339: Property 'when' does not exist on type 'AgentDropoffFact'.
+  Property 'when' does not exist on type '{ kind: "asap"; }'.
+src/utils/agentOpenOrderCard.test.ts(60,12): error TS18047: 'fact' is possibly 'null'.
+src/utils/agentOpenOrderCard.test.ts(60,17): error TS2339: Property 'when' does not exist on type 'AgentDropoffFact'.
+  Property 'when' does not exist on type '{ kind: "asap"; }'.
+src/utils/agentOpenOrderCard.test.ts(75,11): error TS2741: Property 'id' is missing in type '{ preferred_date: string; time_slot_start: string; time_slot_end: string; slot: { slot_name: string; }; }' but required in type '{ id: string; preferred_date?: string | undefined; time_slot_start?: string | undefined; time_slot_end?: string | undefined; special_instructions?: string | undefined; is_confirmed?: boolean | ... 1 more ... | undefined; slot?: { ...; } | undefined; }'.
+src/utils/agentOpenOrderCard.test.ts(89,9): error TS2741: Property 'id' is missing in type '{ preferred_date: string; time_slot_start: string; time_slot_end: string; slot: { slot_name: string; }; }' but required in type '{ id: string; preferred_date?: string | undefined; time_slot_start?: string | undefined; time_slot_end?: string | undefined; special_instructions?: string | undefined; is_confirmed?: boolean | ... 1 more ... | undefined; slot?: { ...; } | undefined; }'.
+src/utils/agentOpenOrderCard.test.ts(111,11): error TS2741: Property 'id' is missing in type '{ preferred_date: string; time_slot_start: string; time_slot_end: string; slot: { slot_name: string; }; }' but required in type '{ id: string; preferred_date?: string | undefined; time_slot_start?: string | undefined; time_slot_end?: string | undefined; special_instructions?: string | undefined; is_confirmed?: boolean | ... 1 more ... | undefined; slot?: { ...; } | undefined; }'.
+src/utils/agentOpenOrderCard.test.ts(131,9): error TS2741: Property 'id' is missing in type '{ preferred_date: string; time_slot_start: string; time_slot_end: string; is_confirmed: true; slot: { slot_name: string; }; }' but required in type '{ id: string; preferred_date?: string | undefined; time_slot_start?: string | undefined; time_slot_end?: string | undefined; special_instructions?: string | undefined; is_confirmed?: boolean | ... 1 more ... | undefined; slot?: { ...; } | undefined; }'.
+src/utils/agentOpenOrderCard.test.ts(153,11): error TS2741: Property 'id' is missing in type '{ preferred_date: string; time_slot_start: string; time_slot_end: string; slot: { slot_name: string; }; }' but required in type '{ id: string; preferred_date?: string | undefined; time_slot_start?: string | undefined; time_slot_end?: string | undefined; special_instructions?: string | undefined; is_confirmed?: boolean | ... 1 more ... | undefined; slot?: { ...; } | undefined; }'.
+src/utils/agentOpenOrderCard.test.ts(181,11): error TS2741: Property 'id' is missing in type '{ preferred_date: string; time_slot_start: string; time_slot_end: string; slot: { slot_name: string; }; }' but required in type '{ id: string; preferred_date?: string | undefined; time_slot_start?: string | undefined; time_slot_end?: string | undefined; special_instructions?: string | undefined; is_confirmed?: boolean | ... 1 more ... | undefined; slot?: { ...; } | undefined; }'.
+src/utils/agentOpenOrderCard.test.ts(200,41): error TS2741: Property 'id' is missing in type '{ slot: { slot_name: string; }; }' but required in type '{ id: string; preferred_date?: string | undefined; time_slot_start?: string | undefined; time_slot_end?: string | undefined; special_instructions?: string | undefined; is_confirmed?: boolean | ... 1 more ... | undefined; slot?: { ...; } | undefined; }'.
+src/utils/agentOpenOrderCard.test.ts(205,54): error TS2741: Property 'id' is missing in type '{ preferred_date: string; }' but required in type '{ id: string; preferred_date?: string | undefined; time_slot_start?: string | undefined; time_slot_end?: string | undefined; special_instructions?: string | undefined; is_confirmed?: boolean | ... 1 more ... | undefined; slot?: { ...; } | undefined; }'.
+src/utils/buildCartLineFromCatalog.ts(132,5): error TS2322: Type 'number | null | undefined' is not assignable to type 'number'.
+  Type 'undefined' is not assignable to type 'number'.
+src/utils/buildCartLineFromCatalog.ts(161,5): error TS2322: Type '{ payOnDeliveryEnabled: boolean; isCookedFood: boolean; merchantCanAcceptOrders: boolean; availableQuantity?: number | null | undefined; name: string; price: number; currency: string; imageUrl: string; maxOrderQuantity: number; minOrderQuantity: number; packQuantity: number; }' is not assignable to type '{ name: string; price: number; currency: string; imageUrl?: string | undefined; maxOrderQuantity?: number | undefined; minOrderQuantity?: number | undefined; packQuantity?: number | undefined; availableQuantity?: number | undefined; payOnDeliveryEnabled?: boolean | undefined; isCookedFood?: boolean | undefined; merc...'.
+  Types of property 'availableQuantity' are incompatible.
+    Type 'number | null | undefined' is not assignable to type 'number | undefined'.
+      Type 'null' is not assignable to type 'number | undefined'.
+src/utils/businessOrderActions.test.ts(220,9): error TS2322: Type '"applied"' is not assignable to type '"none" | "pending" | "refunded" | "failed" | "paid" | "forfeited" | null | undefined'.
+src/utils/businessStoreReadiness.test.ts(44,9): error TS2322: Type '"none"' is not assignable to type 'VerificationNextAction'.
+src/utils/completeOrderBar.test.ts(8,55): error TS2345: Argument of type 'CompleteBarOrder' is not assignable to parameter of type 'OrderPhaseSource'.
+  Property 'order_items' is missing in type 'CompleteBarOrder' but required in type 'CookedFoodOrderLike'.
+src/utils/cookedFoodOrder.test.ts(52,23): error TS2739: Type '{ is_cooked_food: false; }' is missing the following properties from type 'OrderItem': id, quantity
+src/utils/cookedFoodOrder.test.ts(58,23): error TS2739: Type '{ is_cooked_food: true; }' is missing the following properties from type 'OrderItem': id, quantity
+src/utils/cookedFoodOrder.test.ts(72,39): error TS2345: Argument of type '{ fulfillment_method: string; fulfillment_timing: "asap"; is_cooked_food_pickup: true; }' is not assignable to parameter of type 'CookedFoodOrderLike'.
+  Type '{ fulfillment_method: string; fulfillment_timing: "asap"; is_cooked_food_pickup: true; }' is missing the following properties from type 'CookedFoodOrderLike': current_status, order_items
+src/utils/cookedFoodOrder.test.ts(81,23): error TS2739: Type '{ is_cooked_food: true; }' is missing the following properties from type 'OrderItem': id, quantity
+src/utils/cookedFoodOrder.test.ts(81,49): error TS2739: Type '{ is_cooked_food: false; }' is missing the following properties from type 'OrderItem': id, quantity
+src/utils/cookedFoodOrder.test.ts(97,41): error TS2345: Argument of type '{ payment_status: string; is_cooked_food_pickup: boolean; pay_after_merchant_confirm: boolean; current_status: string; fulfillment_method: "pickup"; fulfillment_timing: "asap"; }' is not assignable to parameter of type 'CookedFoodOrderLike'.
+  Property 'order_items' is missing in type '{ payment_status: string; is_cooked_food_pickup: boolean; pay_after_merchant_confirm: boolean; current_status: string; fulfillment_method: "pickup"; fulfillment_timing: "asap"; }' but required in type 'CookedFoodOrderLike'.
+src/utils/cookedFoodOrder.test.ts(103,41): error TS2345: Argument of type '{ payment_status: string; is_cooked_food_pickup: boolean; pay_after_merchant_confirm: boolean; current_status: string; fulfillment_method: "pickup"; fulfillment_timing: "asap"; }' is not assignable to parameter of type 'CookedFoodOrderLike'.
+  Property 'order_items' is missing in type '{ payment_status: string; is_cooked_food_pickup: boolean; pay_after_merchant_confirm: boolean; current_status: string; fulfillment_method: "pickup"; fulfillment_timing: "asap"; }' but required in type 'CookedFoodOrderLike'.
+src/utils/cookedFoodOrder.test.ts(109,40): error TS2345: Argument of type '{ payment_status: string; is_cooked_food_pickup: boolean; pay_after_merchant_confirm: boolean; current_status: string; fulfillment_method: "pickup"; fulfillment_timing: "asap"; }' is not assignable to parameter of type 'CookedFoodOrderLike'.
+  Property 'order_items' is missing in type '{ payment_status: string; is_cooked_food_pickup: boolean; pay_after_merchant_confirm: boolean; current_status: string; fulfillment_method: "pickup"; fulfillment_timing: "asap"; }' but required in type 'CookedFoodOrderLike'.
+src/utils/cookedFoodOrder.test.ts(115,40): error TS2345: Argument of type '{ payment_status: string; is_cooked_food_pickup: boolean; pay_after_merchant_confirm: boolean; current_status: string; fulfillment_method: "pickup"; fulfillment_timing: "asap"; }' is not assignable to parameter of type 'CookedFoodOrderLike'.
+  Property 'order_items' is missing in type '{ payment_status: string; is_cooked_food_pickup: boolean; pay_after_merchant_confirm: boolean; current_status: string; fulfillment_method: "pickup"; fulfillment_timing: "asap"; }' but required in type 'CookedFoodOrderLike'.
+src/utils/cookedFoodOrder.test.ts(121,40): error TS2345: Argument of type '{ is_cooked_food_pickup: true; current_status: string; payment_status: string; fulfillment_method: "pickup"; fulfillment_timing: "asap"; }' is not assignable to parameter of type 'CookedFoodOrderLike'.
+  Property 'order_items' is missing in type '{ is_cooked_food_pickup: true; current_status: string; payment_status: string; fulfillment_method: "pickup"; fulfillment_timing: "asap"; }' but required in type 'CookedFoodOrderLike'.
+src/utils/cookedFoodOrder.test.ts(129,40): error TS2345: Argument of type '{ is_cooked_food_pickup: true; current_status: string; payment_status: string; fulfillment_method: "pickup"; fulfillment_timing: "asap"; }' is not assignable to parameter of type 'CookedFoodOrderLike'.
+  Property 'order_items' is missing in type '{ is_cooked_food_pickup: true; current_status: string; payment_status: string; fulfillment_method: "pickup"; fulfillment_timing: "asap"; }' but required in type 'CookedFoodOrderLike'.
+src/utils/cookedFoodOrder.test.ts(148,42): error TS2345: Argument of type '{ current_status: "ready_for_pickup"; payment_status: "paid"; is_cooked_food_pickup: boolean; fulfillment_method: "pickup"; fulfillment_timing: "asap"; }' is not assignable to parameter of type 'CookedFoodOrderLike & { assigned_agent_id?: string | null | undefined; }'.
+  Property 'order_items' is missing in type '{ current_status: "ready_for_pickup"; payment_status: "paid"; is_cooked_food_pickup: boolean; fulfillment_method: "pickup"; fulfillment_timing: "asap"; }' but required in type 'CookedFoodOrderLike'.
+src/utils/cookedFoodOrder.test.ts(150,37): error TS2345: Argument of type '{ fulfillment_method: string; assigned_agent_id: null; payment_status: string; current_status: "ready_for_pickup"; is_cooked_food_pickup: boolean; fulfillment_timing: "asap"; }' is not assignable to parameter of type 'CookedFoodOrderLike & { assigned_agent_id?: string | null | undefined; }'.
+  Property 'order_items' is missing in type '{ fulfillment_method: string; assigned_agent_id: null; payment_status: string; current_status: "ready_for_pickup"; is_cooked_food_pickup: boolean; fulfillment_timing: "asap"; }' but required in type 'CookedFoodOrderLike'.
+src/utils/cookedFoodOrder.test.ts(161,37): error TS2345: Argument of type '{ payment_status: string; current_status: "ready_for_pickup"; is_cooked_food_pickup: boolean; fulfillment_method: "pickup"; fulfillment_timing: "asap"; }' is not assignable to parameter of type 'CookedFoodOrderLike & { assigned_agent_id?: string | null | undefined; }'.
+  Property 'order_items' is missing in type '{ payment_status: string; current_status: "ready_for_pickup"; is_cooked_food_pickup: boolean; fulfillment_method: "pickup"; fulfillment_timing: "asap"; }' but required in type 'CookedFoodOrderLike'.
+src/utils/cookedFoodOrder.test.ts(164,37): error TS2345: Argument of type '{ fulfillment_method: string; assigned_agent_id: string; current_status: "ready_for_pickup"; payment_status: "paid"; is_cooked_food_pickup: boolean; fulfillment_timing: "asap"; }' is not assignable to parameter of type 'CookedFoodOrderLike & { assigned_agent_id?: string | null | undefined; }'.
+  Property 'order_items' is missing in type '{ fulfillment_method: string; assigned_agent_id: string; current_status: "ready_for_pickup"; payment_status: "paid"; is_cooked_food_pickup: boolean; fulfillment_timing: "asap"; }' but required in type 'CookedFoodOrderLike'.
+src/utils/cookedFoodOrder.test.ts(175,23): error TS2739: Type '{ is_cooked_food: false; }' is missing the following properties from type 'OrderItem': id, quantity
+src/utils/defaultClaimTopupPhone.test.ts(58,24): error TS2740: Type '{ phone_e164: string; is_default: true; }' is missing the following properties from type 'MobilePaymentPhone': user_id, verified_at, last_verification_transaction_id, created_at, and 3 more.
+src/utils/imageAssetToBase64.ts(21,26): error TS2339: Property 'EncodingType' does not exist on type 'typeof import("/workspace/rs-food-lowstock/node_modules/expo-file-system/build/index")'.
+src/utils/rentals/rentalPhase.test.ts(19,30): error TS2345: Argument of type '(status: string, options?: { returnReportedAt?: string | null | undefined; } | undefined) => string' is not assignable to parameter of type '(value: string, index: number, array: string[]) => string'.
+  Types of parameters 'options' and 'index' are incompatible.
+    Type 'number' has no properties in common with type '{ returnReportedAt?: string | null | undefined; }'.
+src/utils/reorderNavigator.test.ts(13,22): error TS2322: Type 'FakeNav | undefined' is not assignable to type 'T | undefined'.
+  Type 'FakeNav' is not assignable to type 'T'.
+    'T' could be instantiated with an arbitrary type which could be unrelated to 'FakeNav'.
+src/utils/verifiedBadgeTip.test.ts(37,47): error TS2741: Property 'complete' is missing in type '{ status: "missing"; }' but required in type '{ complete: boolean; status: "pending" | "missing" | "approved" | "rejected"; uploadId?: string | null | undefined; rejectionReason?: string | null | undefined; }'.
+src/utils/verifiedBadgeTip.test.ts(62,13): error TS2741: Property 'complete' is missing in type '{ status: "rejected"; }' but required in type '{ complete: boolean; status: "pending" | "missing" | "approved" | "rejected"; uploadId?: string | null | undefined; rejectionReason?: string | null | undefined; }'.
+error Command failed with exit code 2.
+info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.
