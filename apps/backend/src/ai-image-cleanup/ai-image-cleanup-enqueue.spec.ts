@@ -46,7 +46,10 @@ describe('AiImageCleanupService.enqueueCleanupJob skip-all', () => {
       {} as any,
       {} as any,
       {} as any,
-      {} as any
+      {} as any,
+      {} as any,
+      {} as any,
+      { getClientFlags: jest.fn().mockResolvedValue({ ai_background_removal_enabled: true }) } as any
     );
     return { service, tokens, queue };
   }
