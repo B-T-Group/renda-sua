@@ -164,7 +164,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
   const [processingError, setProcessingError] = useState<string | null>(null);
   const [lastProcessedKey, setLastProcessedKey] = useState('');
   const [cleanupQueued, setCleanupQueued] = useState(false);
-  const [cleanupJobId, setCleanupJobId] = useState<string | null>(null);
+  const [, setCleanupJobId] = useState<string | null>(null);
   const [enhancedPreviewUrl, setEnhancedPreviewUrl] = useState<string | null>(
     null
   );
@@ -1413,48 +1413,8 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     });
   }, [applySuggestions, fetchSuggestions, imageIds, isFoodItem, prestep.name]);
 
-  useEffect(() => {
-    if (step !== SALE_STEP.looks) return;
-    if (!cleanupQueued && !hasAnyCleanupSelection(cleanupKinds)) return;
-    if (enhancedPreviewUrl) return;
-    const itemId = createdItemIdRef.current;
-    if (!itemId) return;
-
-    let cancelled = false;
-    let attempts = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    const tick = async () => {
-      if (cancelled) return;
-      const url = await resolveEnhancedPreviewUrl({
-        itemId,
-        jobId: cleanupJobIdRef.current,
-      });
-      if (cancelled) return;
-      if (url) {
-        setEnhancedPreviewUrl(url);
-        return;
-      }
-      attempts += 1;
-      if (attempts < 15) {
-        timer = setTimeout(() => {
-          void tick();
-        }, 2500);
-      }
-    };
-
-    void tick();
-    return () => {
-      cancelled = true;
-      if (timer) clearTimeout(timer);
-    };
-  }, [
-    step,
-    cleanupQueued,
-    cleanupKinds,
-    enhancedPreviewUrl,
-    cleanupJobId,
-  ]);
+  // Cleaned photos only replace the hero after the business reviews them, so
+  // the looks step shows the original; no polling for an enhanced preview.
 
   const previewImageUri = enhancedPreviewUrl || assets[0]?.uri || null;
   const previewIsEnhanced = !!enhancedPreviewUrl;
