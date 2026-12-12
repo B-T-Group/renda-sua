@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
@@ -38,6 +38,7 @@ import {
   hasAnyCleanupSelection,
   removeCleanupKindAt,
   reorderCleanupKindsToMain,
+  stripBackgroundRemoval,
   toggleCleanupKindAt,
   type CleanupKindsByIndex,
 } from '../../utils/imageCleanupKinds';
@@ -77,6 +78,7 @@ import {
   prestepHint,
   type PrestepEntry,
 } from '../../utils/addItemPrestep';
+import { useBackgroundRemovalEnabled } from '../useBackgroundRemovalEnabled';
 import { useProfileMe } from '../useProfileMe';
 import { useBusinessSellsCookedFood } from './useBusinessSellsCookedFood';
 import { useImageItemSuggestions } from './useImageItemSuggestions';
@@ -154,7 +156,16 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
   const [locationsLoading, setLocationsLoading] = useState(false);
   const [locationsLoaded, setLocationsLoaded] = useState(false);
   const [flowStartedAt, setFlowStartedAt] = useState(() => Date.now());
-  const [cleanupKinds, setCleanupKinds] = useState<CleanupKindsByIndex>({});
+  const backgroundRemovalEnabled = useBackgroundRemovalEnabled();
+  const [storedCleanupKinds, setCleanupKinds] = useState<CleanupKindsByIndex>({});
+  // A saved draft can hold a background-removal pick; it is ignored while the option is off.
+  const cleanupKinds = useMemo(
+    () =>
+      backgroundRemovalEnabled
+        ? storedCleanupKinds
+        : stripBackgroundRemoval(storedCleanupKinds),
+    [backgroundRemovalEnabled, storedCleanupKinds]
+  );
   const [processingStages, setProcessingStages] = useState<
     ProcessingStageState[]
   >(() => initialProcessingStages(false));

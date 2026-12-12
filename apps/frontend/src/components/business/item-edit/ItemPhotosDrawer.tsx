@@ -8,6 +8,7 @@ import { Box, Button, CircularProgress, Stack, Typography } from '@mui/material'
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBusinessImages } from '../../../hooks/useBusinessImages';
+import { useClientFlags } from '../../../hooks/useClientFlags';
 import type { ItemImage } from '../../../types/image';
 import { isAiCleanupRunning } from '../../../utils/aiCleanupInProgress';
 import { planPhotoSave, type PhotoDraft } from '../../../utils/items/itemEditModel';
@@ -44,6 +45,8 @@ export function ItemPhotosDrawer({
 }: Props) {
   const { t } = useTranslation();
   const { setImageAsMain, deleteImage } = useBusinessImages();
+  const { flags } = useClientFlags();
+  const backgroundRemovalEnabled = flags.ai_background_removal_enabled === true;
   const currentCover = useMemo(() => images.find((i) => i.image_type === 'main')?.id ?? images[0]?.id ?? null, [images]);
   const [draft, setDraft] = useState<PhotoDraft>(EMPTY);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -221,15 +224,17 @@ export function ItemPhotosDrawer({
                   ? t('business.itemEdit.photos.isCover', 'This is the cover')
                   : t('business.itemEdit.photos.makeCover', 'Make cover')}
               </Button>
-              <Button
-                variant="outlined"
-                startIcon={<HideImageOutlinedIcon />}
-                disabled={running || openKinds.includes('rembg')}
-                onClick={() => onCleanup(selected, 'rembg')}
-                data-testid="item-photo-rembg"
-              >
-                {t('business.itemEdit.photos.removeBg', 'Remove background · Free')}
-              </Button>
+              {backgroundRemovalEnabled ? (
+                <Button
+                  variant="outlined"
+                  startIcon={<HideImageOutlinedIcon />}
+                  disabled={running || openKinds.includes('rembg')}
+                  onClick={() => onCleanup(selected, 'rembg')}
+                  data-testid="item-photo-rembg"
+                >
+                  {t('business.itemEdit.photos.removeBg', 'Remove background · Free')}
+                </Button>
+              ) : null}
               <Button
                 variant="outlined"
                 startIcon={<AutoFixHighIcon />}

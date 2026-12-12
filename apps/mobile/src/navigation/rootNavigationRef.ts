@@ -139,17 +139,18 @@ export function navigateToLocationTransferFromPush(requestId: string): boolean {
 }
 
 /**
- * Opens AI image cleanup review from a push. Returns false until the business
- * navigator has mounted (persona switch / cold start).
+ * Opens the Ready to review inbox from a cleanup push (the inbox then opens
+ * the job's item when it is still waiting for review). Returns false until the
+ * business navigator has mounted (persona switch / cold start).
  */
 export function navigateToAiImageCleanupFromPush(jobId: string): boolean {
   if (!rootNavigationRef.isReady()) return false;
   const routeNames = rootNavigationRef.getRootState()?.routeNames ?? [];
-  if (!routeNames.includes('BusinessAiImageCleanupReview')) return false;
+  if (!routeNames.includes('BusinessReviewQueue')) return false;
   rootNavigationRef.dispatch(
     CommonActions.navigate({
-      name: 'BusinessAiImageCleanupReview',
-      params: { jobId },
+      name: 'BusinessReviewQueue',
+      params: { focusJobId: jobId },
     })
   );
   return true;

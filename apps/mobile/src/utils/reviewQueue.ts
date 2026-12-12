@@ -74,6 +74,17 @@ export function proposalChangeCount(input: {
   );
 }
 
+/**
+ * The failed photo a "Try again" tap can act on. A failed background-removal
+ * photo can't be retried while that option is off; an AI one always can.
+ */
+export function pickRetryableFailure<T extends { kind?: 'ai' | 'rembg' | null }>(
+  failed: readonly T[],
+  backgroundRemovalEnabled: boolean
+): T | undefined {
+  return failed.find((photo) => backgroundRemovalEnabled || photo.kind !== 'rembg');
+}
+
 /** Retry cost line: say the token before the tap. */
 export function retryCostKey(cost: number): 'free' | 'oneToken' | 'tokens' {
   if (cost <= 0) return 'free';
@@ -92,6 +103,27 @@ export function getReviewQueueEntry(
   itemId: string
 ): ReviewQueueEntry | undefined {
   return lastQueue.find((i) => i.item_id === itemId);
+}
+
+/**
+ * Pager target for the item a cleanup job belongs to, from the inbox's
+ * response. Null when the job is not waiting for review (already applied,
+ * auto-applied, or not loaded), so the caller stays on the inbox.
+ */
+export function reviewPagerTargetForJob(
+  items: ReviewQueueEntry[],
+  jobId: string
+): { itemIds: string[]; index: number } | null {
+  const entry = items.find(
+    (i) =>
+      i.photos?.job_id === jobId ||
+      !!i.photos?.ready.some((p) => p.job_id === jobId) ||
+      !!i.photos?.failed.some((p) => p.job_id === jobId)
+  );
+  if (!entry) return null;
+  const itemIds = reviewablePagerIds(items);
+  const index = itemIds.indexOf(entry.item_id);
+  return index < 0 ? null : { itemIds, index };
 }
 
 /** Singular/plural copy without relying on i18n plural rules: keys end in One / Many. */

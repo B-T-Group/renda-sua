@@ -93,6 +93,7 @@ describe('ItemsService privileged field filtering', () => {
       min_order_quantity: 1,
       initial_deposit_enabled: false,
       initial_deposit_percent: null,
+      stripe_tax_code_id: 'txcd_40060003',
     });
   });
 
@@ -172,6 +173,7 @@ describe('ItemsService privileged field filtering', () => {
       item_sub_category_id: 42,
       is_cooked_food: true,
       min_order_quantity: 1,
+      stripe_tax_code_id: 'txcd_40060003',
       initial_deposit_enabled: false,
       initial_deposit_percent: null,
     });
@@ -206,6 +208,7 @@ describe('ItemsService privileged field filtering', () => {
       item_sub_category_id: 99,
       is_cooked_food: true,
       min_order_quantity: 1,
+      stripe_tax_code_id: 'txcd_40060003',
       initial_deposit_enabled: false,
       initial_deposit_percent: null,
     });
@@ -232,6 +235,7 @@ describe('ItemsService privileged field filtering', () => {
       is_cooked_food: true,
       min_order_quantity: 1,
       initial_deposit_enabled: false,
+      stripe_tax_code_id: 'txcd_40060003',
       initial_deposit_percent: null,
     });
   });

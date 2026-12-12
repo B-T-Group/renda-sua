@@ -17,6 +17,7 @@ import { ImageCleanupKindChips } from '../images/ImageCleanupKindChips';
 import { ConfirmActionDialog } from '../../dialogs/ConfirmActionDialog';
 import { StatusPill } from '../../common/StatusPill';
 import { useTheme } from '../../../contexts/ThemeContext';
+import { useBackgroundRemovalEnabled } from '../../../hooks/useBackgroundRemovalEnabled';
 import { useImageEnhancements } from '../../../hooks/useImageEnhancements';
 import { useProfileMe } from '../../../hooks/useProfileMe';
 import { businessApi } from '../../../services/businessApi';
@@ -73,6 +74,7 @@ export function ItemImageManagementSection({
     }
   }, [enhancements.inFlightJobIds.length, onChanged]);
 
+  const backgroundRemovalEnabled = useBackgroundRemovalEnabled();
   const images = orderedItemImages(item.item_images);
   const isHero = variant === 'hero';
   const addPhotosLabel = t('business.items.addPhotos', 'Add photos');
@@ -133,6 +135,7 @@ export function ItemImageManagementSection({
   const handleEnqueueCleanup = useCallback(
     async (img: BusinessItemImage, kind: ImageCleanupKind) => {
       if (!img.id) return;
+      if (kind === 'rembg' && !backgroundRemovalEnabled) return;
       if (kind === 'ai' && img.open_cleanup_kinds?.includes('ai')) {
         onMessage(
           t(
@@ -216,7 +219,7 @@ export function ItemImageManagementSection({
         setBusyId(null);
       }
     },
-    [aiTokensRemaining, enhancements, onMessage, refetchMe, t]
+    [aiTokensRemaining, backgroundRemovalEnabled, enhancements, onMessage, refetchMe, t]
   );
 
   const handleSetActiveVersion = useCallback(
@@ -591,12 +594,14 @@ function ImageCard({
   t: (key: string, def: string) => string;
 }) {
   const { colors, spacing } = useTheme();
+  const backgroundRemovalEnabled = useBackgroundRemovalEnabled();
   const isMain = isPrimaryItemImageType(image.image_type);
   const statusLabel = isMain
     ? t('business.items.primary', 'Primary')
     : t('business.items.secondary', 'Secondary');
 
-  const canRembg = !hasRembg && !openCleanupKinds.includes('rembg');
+  const canRembg =
+    backgroundRemovalEnabled && !hasRembg && !openCleanupKinds.includes('rembg');
   const canAi = !hasEnhanced && !openCleanupKinds.includes('ai');
   const cleanupRunning = openCleanupKinds.length > 0;
   const showKindChips = showEnqueue && (canRembg || canAi);
