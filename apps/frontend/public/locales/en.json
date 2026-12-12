@@ -3211,6 +3211,11 @@
         "empty": "Nothing here right now."
       }
     },
+    "titleLimit": {
+      "counter": "{{count}}/{{max}}",
+      "tooLong": "Too long: {{count}}/{{max}}. Shorten the title to {{max}} characters or fewer.",
+      "legacyLong": "This title has {{count}} characters. Titles are now limited to {{max}}, so shorten it next time you edit it."
+    },
     "itemEdit": {
       "favorite": "Add to favorites",
       "unfavorite": "Remove from favorites",

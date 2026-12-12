@@ -8,6 +8,8 @@ import { ITEM_FORM_WEIGHT_UNITS } from '@/constants/businessItemForm';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useBusinessItemForm } from '@/hooks/business/useBusinessItemForm';
 import { ItemEditorFrame } from './ItemEditorFrame';
+import { ProductTitleInput } from '@/components/common/ProductTitleInput';
+import { isProductTitleBlocked } from '@/utils/productTitle';
 
 type Props = {
   itemId: string;
@@ -143,7 +145,7 @@ export function ItemBasicsEditor({ itemId, presentation = 'screen', note, onClos
       onClose={onClose}
       onSave={() => void save()}
       saving={form.saving}
-      saveDisabled={form.loading}
+      saveDisabled={form.loading || isProductTitleBlocked(values.name, form.savedName)}
       note={note}
       error={form.error}
       presentation={presentation}
@@ -153,9 +155,10 @@ export function ItemBasicsEditor({ itemId, presentation = 'screen', note, onClos
         <ActivityIndicator style={{ marginTop: spacing.lg }} />
       ) : (
         <>
-          <TextInput
+          <ProductTitleInput
             label={t('business.itemEdit.basics.fields.name', 'Name')}
             value={values.name}
+            savedValue={form.savedName}
             onChangeText={(v) => patch('name', v)}
             mode="outlined"
             style={styles.input}

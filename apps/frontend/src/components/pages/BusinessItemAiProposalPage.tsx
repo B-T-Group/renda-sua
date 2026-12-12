@@ -26,11 +26,9 @@ import {
 } from '../../hooks/useItems';
 import { useAiImageCleanup } from '../../hooks/useAiImageCleanup';
 import {
-  REVIEW_TITLE_MAX_LENGTH,
   parseProposalDraft,
   proposalChangeCount,
   proposalDraftKey,
-  titleCounter,
 } from '../../utils/reviewQueue';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import {
@@ -41,6 +39,11 @@ import {
 import { pickerMoney } from '../../utils/rentalDayHoursCopy';
 import LoadingPage from '../common/LoadingPage';
 import SEOHead from '../seo/SEOHead';
+import { ProductTitleField } from '../common/ProductTitleField';
+import {
+  PRODUCT_TITLE_MAX_LENGTH,
+  isProductTitleBlocked,
+} from '../../utils/items/productTitle';
 
 const BusinessItemAiProposalPage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -100,7 +103,7 @@ const BusinessItemAiProposalPage: React.FC = () => {
             res.proposal?.proposed_title ??
             res.item?.name ??
             ''
-          ).slice(0, REVIEW_TITLE_MAX_LENGTH)
+          ).slice(0, PRODUCT_TITLE_MAX_LENGTH)
         );
         setDescription(
           draft?.description ??
@@ -163,7 +166,6 @@ const BusinessItemAiProposalPage: React.FC = () => {
     hasDescription: !!proposal?.proposed_description,
     priceChanged: priceChoice.kind === 'change',
   });
-  const counter = titleCounter(title.length);
 
   // Keep what was typed if the seller leaves and comes back later.
   useEffect(() => {
@@ -427,7 +429,7 @@ const BusinessItemAiProposalPage: React.FC = () => {
                       'Use AI suggested title'
                     )}
                   />
-                  <TextField
+                  <ProductTitleField
                     fullWidth
                     sx={{ mt: 1 }}
                     label={t(
@@ -435,28 +437,8 @@ const BusinessItemAiProposalPage: React.FC = () => {
                       'Suggested title'
                     )}
                     value={title}
-                    onChange={(e) => setTitle(e.target.value)}
+                    onChange={setTitle}
                     disabled={busy || !applyTitle}
-                    inputProps={{ maxLength: REVIEW_TITLE_MAX_LENGTH }}
-                    helperText={
-                      counter.visible ? (
-                        <Box
-                          component="span"
-                          data-testid="proposal-title-counter"
-                          sx={{
-                            display: 'block',
-                            textAlign: 'right',
-                            fontWeight: counter.warn ? 600 : 400,
-                            color: counter.warn ? '#7A5200' : 'text.secondary',
-                          }}
-                        >
-                          {t('business.reviewQueue.titleCounter', '{{count}}/{{max}}', {
-                            count: title.length,
-                            max: REVIEW_TITLE_MAX_LENGTH,
-                          })}
-                        </Box>
-                      ) : undefined
-                    }
                   />
                 </>
               ) : null}
@@ -516,7 +498,11 @@ const BusinessItemAiProposalPage: React.FC = () => {
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
               <Button
                 variant="contained"
-                disabled={busy || priceChoice.kind === 'invalid'}
+                disabled={
+                  busy ||
+                  priceChoice.kind === 'invalid' ||
+                  (applyTitle && isProductTitleBlocked(title))
+                }
                 onClick={() => void onAccept(changeCount === 0)}
                 startIcon={busy ? <CircularProgress size={16} /> : undefined}
               >

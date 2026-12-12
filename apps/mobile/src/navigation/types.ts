@@ -408,6 +408,8 @@ export type BusinessRootStackParamList = {
   };
   BusinessItemAiProposal: { itemId: string };
   BusinessAiImageCleanupReview: { jobId: string };
+  BusinessReviewQueue: undefined;
+  BusinessReviewItem: { itemIds: string[]; index: number };
   BusinessStockAvailabilityConfirm: { messageId: string };
   BusinessRentalsStudio:
     | {

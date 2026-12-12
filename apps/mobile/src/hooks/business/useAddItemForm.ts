@@ -12,6 +12,7 @@ import { useImageItemSuggestions } from './useImageItemSuggestions';
 import { useSupportedCurrencies } from './useSupportedCurrencies';
 import { useIsStripeRail } from '../useIsStripeRail';
 import { STRIPE_TAX_CODE_GENERAL_TANGIBLE } from './useStripeTaxCodes';
+import { isProductTitleBlocked } from '@/utils/productTitle';
 
 export interface AddItemFormValues {
   name: string;
@@ -192,7 +193,7 @@ export function useAddItemForm(imageIds: string[]): UseAddItemFormResult {
   );
 
   // Per-page validation.
-  const nameComplete = name.trim() !== '';
+  const nameComplete = name.trim() !== '' && !isProductTitleBlocked(name);
   const classificationComplete =
     categoryName.trim() !== '' && subCategoryName.trim() !== '';
   const priceNumber = Number.parseFloat(price);
