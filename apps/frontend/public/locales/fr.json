@@ -9018,6 +9018,16 @@
     }
   },
   "profile": {
+    "taxProfile": {
+      "title": "Taxes de vente",
+      "exempt": "Exempté de taxes",
+      "exemptHint": "Activez cette option si vous ne facturez pas de taxes de vente sur vos articles. Les acheteurs ne paieront pas de taxes sur les articles et vous recevez uniquement votre prix. Les frais de Rendasua restent taxés.",
+      "gst": "Numéro de TPS (facultatif)",
+      "qst": "Numéro de TVQ (facultatif)",
+      "numbersHint": "Les numéros figurent sur les reçus des acheteurs et sur vos relevés de commande. Les changements s’appliquent aux nouvelles commandes.",
+      "saved": "Enregistré. Les nouvelles commandes utiliseront ces réglages.",
+      "saveFailed": "Impossible d’enregistrer. Veuillez réessayer."
+    },
     "businessName": {
       "label": "Nom de l’entreprise",
       "hint": "Vos clients voient ce nom sur votre boutique, vos articles et vos commandes.",

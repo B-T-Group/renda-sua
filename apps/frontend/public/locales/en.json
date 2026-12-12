@@ -9345,6 +9345,16 @@
     }
   },
   "profile": {
+    "taxProfile": {
+      "title": "Sales tax",
+      "exempt": "Tax exempt",
+      "exemptHint": "Turn on if you don't charge sales tax on your items. Buyers won't pay item tax and you earn only your price. Rendasua's own fees are still taxed.",
+      "gst": "GST number (optional)",
+      "qst": "QST number (optional)",
+      "numbersHint": "Numbers are printed on your buyer receipts and order statements. Changes apply to new orders.",
+      "saved": "Saved. New orders will use these settings.",
+      "saveFailed": "Could not save. Please try again."
+    },
     "businessName": {
       "label": "Business name",
       "hint": "Customers see this name on your store, items and orders.",

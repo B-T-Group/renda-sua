@@ -42,6 +42,7 @@ export interface OrderData {
   client_charged_total?: number | null;
   business_net_total?: number | null;
   items_tax_exempt?: boolean | null;
+  merchant_items_subtotal?: number | null;
   stripe_receipt_url?: string | null;
   tax_jurisdiction?: string | null;
   total_amount?: number; // Optional for agents
@@ -179,6 +180,7 @@ export interface OrderData {
     item_description?: string;
     item_variant_id?: string | null;
     variant_name?: string | null;
+    merchant_unit_price?: number | null;
     variant_snapshot?: {
       price?: number | null;
       weight?: number | null;

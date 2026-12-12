@@ -13,6 +13,7 @@ import {
   ProductList,
 } from '../shared';
 import BusinessOrderActions from './BusinessOrderActions';
+import { BusinessEarningsCard, hasBusinessEarnings } from './BusinessEarningsCard';
 
 export interface BusinessOrderDetailsProps {
   order: OrderData;
@@ -47,6 +48,20 @@ export const BusinessOrderDetails: React.FC<BusinessOrderDetailsProps> = ({
   const vm = useMemo(
     () => buildBusinessOrderViewModel(order, ctx),
     [order, ctx]
+  );
+  // Net pricing: the business sees its own price per unit, not what the buyer paid.
+  const items = useMemo(
+    () =>
+      Number(order.pricing_version) >= 2
+        ? vm.items.map((it) => {
+            const src = (order.order_items ?? []).find((o) => o.id === it.id);
+            const own = src?.merchant_unit_price;
+            return own == null
+              ? it
+              : { ...it, unitPrice: Number(own), totalPrice: Number(own) * (it.quantity || 1) };
+          })
+        : vm.items,
+    [order, vm.items]
   );
 
   return (
@@ -125,12 +140,13 @@ export const BusinessOrderDetails: React.FC<BusinessOrderDetailsProps> = ({
       ) : null}
 
       <Stack spacing={2}>
-        <ProductList items={vm.items} />
+        <ProductList items={items} />
         {vm.paymentStatusLabel ? (
           <Typography variant="body2">
             {t('orders.paymentStatus', 'Payment')}: {vm.paymentStatusLabel}
           </Typography>
         ) : null}
+        {hasBusinessEarnings(order) ? null : (
         <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 0.5 }}>
           {vm.summary.depositAmount != null &&
           (vm.summary.depositStatus === 'paid' ||
@@ -179,6 +195,13 @@ export const BusinessOrderDetails: React.FC<BusinessOrderDetailsProps> = ({
             </Box>
           )}
         </Box>
+        )}
+        {hasBusinessEarnings(order) ? (
+          <BusinessEarningsCard
+            order={order}
+            onError={onShowNotification ? (m) => onShowNotification(m, 'error') : undefined}
+          />
+        ) : null}
         {messages}
         {extras}
       </Stack>

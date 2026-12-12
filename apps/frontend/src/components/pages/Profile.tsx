@@ -59,6 +59,7 @@ import { useVehicleTypes } from '../../hooks/useVehicleTypes';
 
 import AccountManager, { AccountManagerRef } from '../common/AccountManager';
 import { BusinessNameCard } from '../profile/BusinessNameCard';
+import { BusinessTaxProfileCard } from '../profile/BusinessTaxProfileCard';
 import { BusinessAccountCard } from '../business/BusinessAccountCard';
 import AddressManager from '../common/AddressManager';
 import AgentReferralCodeCard from '../common/AgentReferralCodeCard';
@@ -900,6 +901,9 @@ const Profile: React.FC = () => {
                 name={profile.business.name ?? ''}
                 onRename={handleRenameBusiness}
               />
+            ) : null}
+            {activePersona === 'business' && profile?.business?.id ? (
+              <BusinessTaxProfileCard />
             ) : null}
             {profile && (
               <Card variant="outlined" sx={{ p: 2 }}>

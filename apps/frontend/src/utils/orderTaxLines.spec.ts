@@ -1,4 +1,4 @@
-import { formatTaxRate, orderTaxLines, orderTaxTotal } from './orderTaxLines';
+import { formatTaxRate, itemTaxLines, orderTaxLines, orderTaxTotal } from './orderTaxLines';
 
 describe('orderTaxLines', () => {
   const qc = {
@@ -34,5 +34,11 @@ describe('orderTaxLines', () => {
   it('formats rates per language', () => {
     expect(formatTaxRate(9.975, 'fr')).toBe('9,975\u00A0%');
     expect(formatTaxRate(5, 'en')).toBe('5%');
+  });
+
+  it('splits only the item tax for the business view', () => {
+    const lines = itemTaxLines({ ...qc, item_tax_amount: 13.18 });
+    expect(lines.map((l) => [l.key, l.amount])).toEqual([['gst', 4.4], ['qst', 8.78]]);
+    expect(itemTaxLines({ ...qc, item_tax_amount: 0 })).toEqual([]);
   });
 });
