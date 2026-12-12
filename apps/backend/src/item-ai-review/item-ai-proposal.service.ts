@@ -1,4 +1,8 @@
 import { HttpException, HttpStatus, Injectable, Optional } from '@nestjs/common';
+import {
+  assertProductTitleLength,
+  shortenProductTitle,
+} from '../common/product-title';
 import { RepresentativeCompensationService } from '../representative-compensation/representative-compensation.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { HasuraUserService } from '../hasura/hasura-user.service';
@@ -123,7 +127,16 @@ export class ItemAiProposalService {
   ): Promise<void> {
     const _set: Record<string, string | number> = {};
     if (dto.applyTitle !== false) {
-      const name = (dto.title ?? review.proposed_title)?.trim();
+      // A title the seller typed is validated (400 when over the limit); the
+      // stored AI proposal may pre-date the limit, so it is shortened instead.
+      assertProductTitleLength(dto.title);
+      const stored = review.proposed_title?.trim();
+      const name =
+        dto.title !== undefined && dto.title !== null
+          ? dto.title.trim()
+          : stored
+          ? shortenProductTitle(stored)
+          : undefined;
       if (name) _set.name = name;
     }
     if (dto.applyDescription !== false) {

@@ -186,6 +186,12 @@ export const BusinessAiTokensPage = lazy(() =>
 export const BusinessAiImageCleanupReviewPage = lazy(() =>
   import('../components/pages/BusinessAiImageCleanupReviewPage')
 );
+export const BusinessReviewQueuePage = lazy(() =>
+  import('../components/pages/BusinessReviewQueuePage')
+);
+export const BusinessReviewItemPage = lazy(() =>
+  import('../components/pages/BusinessReviewItemPage')
+);
 export const BusinessItemsPage = lazy(() =>
   import('../components/pages/BusinessItemsPage')
 );

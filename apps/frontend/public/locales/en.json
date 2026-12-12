@@ -3126,6 +3126,65 @@
     }
   },
   "business": {
+    "reviewQueue": {
+      "title": "Ready to review",
+      "pagerTitle": "Review",
+      "empty": "You’re all caught up. New photos and suggestions show up here.",
+      "loadFailed": "Could not load your reviews. Refresh the page to try again.",
+      "actionFailed": "Something went wrong. Try again.",
+      "bulkBody": "Same product, cleaner background. You can undo any of them later.",
+      "bulkPartial": "{{done}} photos updated. {{left}} still need you.",
+      "sectionReady": "Ready for you",
+      "sectionNeedsYou": "Needs you",
+      "sectionInProgress": "In progress",
+      "retryFree": "Trying again is free.",
+      "retry": "Try again",
+      "retryStarted": "Trying again. We’ll tell you when it’s ready.",
+      "chipToCheck": "{{count}} to check",
+      "chipTitle": "Title idea",
+      "chipDescription": "Description idea",
+      "chipPrice": "Price idea",
+      "waitingChip": "Waiting for your photo review",
+      "pagerProgress": "{{current}} of {{total}}",
+      "itemGone": "This item has already been reviewed.",
+      "onlySuggestions": "No photos to check here, only suggestions.",
+      "seeSuggestions": "See the suggestions",
+      "decideLater": "Decide later",
+      "titleCounter": "{{count}}/{{max}}",
+      "publishWithChanges": "Publish with {{count}} changes",
+      "askNewSuggestion": "Ask for a new suggestion",
+      "photo": {
+        "compareA11y": "Compare before and after",
+        "before": "Before",
+        "after": "After",
+        "keepOriginals": "Keep my original photos",
+        "dragHint": "Drag the line to compare. Same product, cleaner background.",
+        "worthALook": "Worth a look: make sure it’s still your product.",
+        "stripLabel": "Click a photo to compare it. Click it again to keep the original.",
+        "cleaned": "Cleaned",
+        "original": "Original",
+        "useNOne": "Use the cleaned photo",
+        "useNMany": "Use {{count}} cleaned photos"
+      },
+      "subtitleOne": "1 item is waiting for you.",
+      "subtitleMany": "{{count}} items are waiting for you.",
+      "bulkTitleOne": "1 photo looks right",
+      "bulkTitleMany": "{{count}} photos look right",
+      "bulkCtaOne": "Use the one that looks right",
+      "bulkCtaMany": "Use the {{count}} that look right",
+      "bulkDoneOne": "1 photo updated",
+      "bulkDoneMany": "{{count}} photos updated",
+      "failedOne": "Couldn’t clean 1 photo. No token was used.",
+      "failedMany": "Couldn’t clean {{count}} photos. No token was used.",
+      "retryCostOne": "Trying again uses 1 AI token.",
+      "retryCostMany": "Trying again uses {{count}} AI tokens.",
+      "cleaningOne": "Cleaning 1 photo. We’ll tell you when it’s ready.",
+      "cleaningMany": "Cleaning {{count}} photos. We’ll tell you when it’s ready.",
+      "chipPhotosOne": "1 photo",
+      "chipPhotosMany": "{{count}} photos",
+      "someFailedOne": "1 photo could not be updated. Try again.",
+      "someFailedMany": "{{count}} photos could not be updated. Try again."
+    },
     "itemList": {
       "noPrice": "No price yet",
       "priceFrom": "From {{price}}",
@@ -3151,6 +3210,11 @@
         "hidden": "Hidden {{count}}",
         "empty": "Nothing here right now."
       }
+    },
+    "titleLimit": {
+      "counter": "{{count}}/{{max}}",
+      "tooLong": "Too long: {{count}}/{{max}}. Shorten the title to {{max}} characters or fewer.",
+      "legacyLong": "This title has {{count}} characters. Titles are now limited to {{max}}, so shorten it next time you edit it."
     },
     "itemEdit": {
       "favorite": "Add to favorites",
@@ -6261,6 +6325,7 @@
       "outForDeliveryNotice": "🚪 Almost there! Your order is out for delivery. Please be available at your delivery address - our agent will arrive soon!",
       "paymentPendingNotice": "Payment is still pending for this order. Please ensure payment is completed.",
       "pendingNotice": "You'll be notified once the store confirms your {{orderTotal}} order (they have up to 45 minutes).",
+      "preparingNotice": "👨‍🍳 Your order is being carefully prepared. Quality takes time - we'll notify you when it's ready for pickup!",
       "payAtDelivery": {
         "pendingInfo": "You chose pay at delivery. When the agent arrives, they will send a mobile payment request. Approve it on your phone, then confirm receipt in the app.",
         "outForDeliveryPaymentPending": "The agent will send a payment request when they arrive. Approve it on your phone, then confirm receipt in the app."
@@ -7394,6 +7459,12 @@
       "resolvingPin": "Looking for shared delivery PIN…",
       "usingSharedPin": "Using the delivery PIN shared by the client in order chat.",
       "enterManually": "Enter PIN manually instead"
+    },
+    "completeOrder": {
+      "confirmTitle": "Complete this order?",
+      "confirmBody": "Only complete it once you have your order in hand.",
+      "confirmYes": "Yes, complete order",
+      "confirmNo": "Not yet"
     },
     "clientConfirm": {
       "push": {

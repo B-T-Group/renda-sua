@@ -705,4 +705,80 @@ describe('ItemsService privileged field filtering', () => {
     ).rejects.toMatchObject({ status: 400 });
     expect(hasuraSystem.executeMutation).not.toHaveBeenCalled();
   });
+
+  describe('product title limit', () => {
+    const longTitle = 'x'.repeat(81);
+
+    it('rejects a new title over 80 characters and writes nothing', async () => {
+      const { service, hasuraSystem } = createService();
+      await expect(
+        service.createItem('business-1', {
+          name: longTitle,
+          item_sub_category_id: 42,
+        })
+      ).rejects.toMatchObject({
+        status: 400,
+        response: { error: 'ITEM_TITLE_TOO_LONG', max_length: 80 },
+      });
+      expect(hasuraSystem.executeMutation).not.toHaveBeenCalled();
+    });
+
+    it('accepts a new title of exactly 80 characters', async () => {
+      const { service, hasuraSystem } = createService();
+      hasuraSystem.executeMutation.mockResolvedValue({
+        insert_items_one: { id: 'item-1', name: 'x', description: '', sku: null },
+      });
+      await service.createItem('business-1', {
+        name: 'x'.repeat(80),
+        item_sub_category_id: 42,
+      });
+      expect(hasuraSystem.executeMutation).toHaveBeenCalled();
+    });
+
+    it('rejects changing a title to over 80 characters', async () => {
+      const { service, hasuraSystem } = createService();
+      await expect(
+        service.updateItem('business-1', 'item-1', { name: longTitle })
+      ).rejects.toMatchObject({
+        status: 400,
+        response: { error: 'ITEM_TITLE_TOO_LONG' },
+      });
+      expect(hasuraSystem.executeMutation).not.toHaveBeenCalled();
+    });
+
+    it('rejects an admin edit to an over-long title too', async () => {
+      const { service, hasuraSystem } = createService();
+      hasuraSystem.executeQuery.mockResolvedValue({ items_by_pk: ownedItem });
+      await expect(
+        service.adminUpdateItem('item-1', { name: longTitle })
+      ).rejects.toMatchObject({ status: 400 });
+    });
+
+    it('lets an existing over-long title keep saving other edits', async () => {
+      const legacy = { ...ownedItem, name: 'L'.repeat(91) };
+      const { service, hasuraSystem } = createService(legacy);
+      hasuraSystem.executeMutation.mockResolvedValue({
+        update_items_by_pk: { id: 'item-1', name: legacy.name },
+      });
+      await service.updateItem('business-1', 'item-1', {
+        name: legacy.name,
+        description: 'New description',
+      });
+      expect(hasuraSystem.executeMutation).toHaveBeenCalled();
+      await service.updateItem('business-1', 'item-1', {
+        description: 'Another description',
+      });
+      expect(hasuraSystem.executeMutation).toHaveBeenCalledTimes(2);
+    });
+
+    it('lets an over-long title be shortened by an edit', async () => {
+      const legacy = { ...ownedItem, name: 'L'.repeat(91) };
+      const { service, hasuraSystem } = createService(legacy);
+      hasuraSystem.executeMutation.mockResolvedValue({
+        update_items_by_pk: { id: 'item-1', name: 'Short' },
+      });
+      await service.updateItem('business-1', 'item-1', { name: 'Short' });
+      expect(hasuraSystem.executeMutation).toHaveBeenCalled();
+    });
+  });
 });

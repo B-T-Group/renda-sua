@@ -1062,6 +1062,22 @@ function App() {
               }
             />
             <Route
+              path="/business/review"
+              element={
+                <ProtectedRoute>
+                  <LazyPages.BusinessReviewQueuePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/business/review/:itemId"
+              element={
+                <ProtectedRoute>
+                  <LazyPages.BusinessReviewItemPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/business/items/ai-image-cleanup/:jobId"
               element={
                 <ProtectedRoute>

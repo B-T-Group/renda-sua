@@ -2799,6 +2799,65 @@
     }
   },
   "business": {
+    "reviewQueue": {
+      "title": "Prêt à vérifier",
+      "pagerTitle": "Vérification",
+      "empty": "Vous êtes à jour. Les nouvelles photos et suggestions apparaîtront ici.",
+      "loadFailed": "Impossible de charger vos vérifications. Actualisez la page pour réessayer.",
+      "actionFailed": "Un problème est survenu. Réessayez.",
+      "bulkBody": "Même produit, fond plus propre. Vous pourrez annuler chacune plus tard.",
+      "bulkPartial": "{{done}} photos mises à jour. {{left}} ont encore besoin de vous.",
+      "sectionReady": "Prêts pour vous",
+      "sectionNeedsYou": "À traiter",
+      "sectionInProgress": "En cours",
+      "retryFree": "Réessayer est gratuit.",
+      "retry": "Réessayer",
+      "retryStarted": "Nouvel essai en cours. Nous vous préviendrons quand ce sera prêt.",
+      "chipToCheck": "{{count}} à vérifier",
+      "chipTitle": "Idée de titre",
+      "chipDescription": "Idée de description",
+      "chipPrice": "Idée de prix",
+      "waitingChip": "En attente de votre vérification des photos",
+      "pagerProgress": "{{current}} sur {{total}}",
+      "itemGone": "Cet article a déjà été vérifié.",
+      "onlySuggestions": "Aucune photo à vérifier ici, seulement des suggestions.",
+      "seeSuggestions": "Voir les suggestions",
+      "decideLater": "Décider plus tard",
+      "titleCounter": "{{count}}/{{max}}",
+      "publishWithChanges": "Publier avec {{count}} modifications",
+      "askNewSuggestion": "Demander une nouvelle suggestion",
+      "photo": {
+        "compareA11y": "Comparer avant et après",
+        "before": "Avant",
+        "after": "Après",
+        "keepOriginals": "Garder mes photos d’origine",
+        "dragHint": "Faites glisser la ligne pour comparer. Même produit, fond plus propre.",
+        "worthALook": "À regarder\u00a0: vérifiez que c’est bien votre produit.",
+        "stripLabel": "Cliquez sur une photo pour la comparer. Cliquez-y encore pour garder l’originale.",
+        "cleaned": "Nettoyée",
+        "original": "Originale",
+        "useNOne": "Utiliser la photo nettoyée",
+        "useNMany": "Utiliser {{count}} photos nettoyées"
+      },
+      "subtitleOne": "1 article vous attend.",
+      "subtitleMany": "{{count}} articles vous attendent.",
+      "bulkTitleOne": "1 photo semble correcte",
+      "bulkTitleMany": "{{count}} photos semblent correctes",
+      "bulkCtaOne": "Utiliser celle qui est correcte",
+      "bulkCtaMany": "Utiliser les {{count}} correctes",
+      "bulkDoneOne": "1 photo mise à jour",
+      "bulkDoneMany": "{{count}} photos mises à jour",
+      "failedOne": "Impossible de nettoyer 1 photo. Aucun jeton n’a été utilisé.",
+      "failedMany": "Impossible de nettoyer {{count}} photos. Aucun jeton n’a été utilisé.",
+      "retryCostOne": "Réessayer utilise 1 jeton IA.",
+      "retryCostMany": "Réessayer utilise {{count}} jetons IA.",
+      "cleaningOne": "Nettoyage de 1 photo. Nous vous préviendrons quand ce sera prêt.",
+      "cleaningMany": "Nettoyage de {{count}} photos. Nous vous préviendrons quand ce sera prêt.",
+      "chipPhotosOne": "1 photo",
+      "chipPhotosMany": "{{count}} photos",
+      "someFailedOne": "1 photo n’a pas pu être mise à jour. Réessayez.",
+      "someFailedMany": "{{count}} photos n’ont pas pu être mises à jour. Réessayez."
+    },
     "itemList": {
       "noPrice": "Pas encore de prix",
       "priceFrom": "À partir de {{price}}",
@@ -2824,6 +2883,11 @@
         "hidden": "Masqués {{count}}",
         "empty": "Rien ici pour le moment."
       }
+    },
+    "titleLimit": {
+      "counter": "{{count}}/{{max}}",
+      "tooLong": "Titre trop long : {{count}}/{{max}}. Raccourcissez-le à {{max}} caractères ou moins.",
+      "legacyLong": "Ce titre compte {{count}} caractères. Les titres sont désormais limités à {{max}}, raccourcissez-le lors de votre prochaine modification."
     },
     "itemEdit": {
       "favorite": "Ajouter aux favoris",
@@ -5909,7 +5973,7 @@
       "agentAssigned": "🚚 Excellent! An agent has claimed your order and will pick it up shortly. Your delivery is now in progress!",
       "assignedToAgentNotice": "An agent has been assigned to your order and will pick it up soon.",
       "cancelledNotice": "❌ Votre commande a été annulée. Tout paiement de {{orderTotal}} est remboursé immédiatement sur votre compte Rendasua. Appuyez sur votre solde dans l’en-tête, puis Retrait, pour y accéder. Contactez le support si vous avez des questions.",
-      "completeNotice": "✅ Order complete! We hope you enjoyed your purchase. Please consider leaving a review to help other customers!",
+      "completeNotice": "✅ Commande terminée\u00a0! Nous espérons que votre achat vous a plu. Pensez à laisser un avis pour aider les autres clients\u00a0!",
       "confirmation": {
         "continueShopping": "Continuer les Achats",
         "step1": {
@@ -5933,6 +5997,7 @@
       "outForDeliveryNotice": "🚪 Almost there! Your order is out for delivery. Please be available at your delivery address - our agent will arrive soon!",
       "paymentPendingNotice": "Payment is still pending for this order. Please ensure payment is completed.",
       "pendingNotice": "Vous serez notifié une fois que le magasin confirmera votre commande de {{orderTotal}} (ils disposent de jusqu’à 45 minutes).",
+      "preparingNotice": "👨‍🍳 Votre commande est préparée avec soin. La qualité prend du temps : nous vous préviendrons dès qu’elle sera prête pour le retrait !",
       "payAtDelivery": {
         "pendingInfo": "Vous avez choisi de payer à la livraison. Lorsque l’agent arrive, il enverra une demande de paiement mobile. Approuvez-la sur votre téléphone, puis confirmez la réception dans l’application.",
         "outForDeliveryPaymentPending": "L’agent enverra une demande de paiement à son arrivée. Approuvez-la sur votre téléphone, puis confirmez la réception dans l’application."
@@ -6463,7 +6528,7 @@
     "orderCompleteError": "Failed to complete order",
     "orderCompletePreparationError": "Failed to complete preparation",
     "orderCompletePreparationSuccess": "Order preparation completed successfully",
-    "orderCompleteSuccess": "Order completed successfully",
+    "orderCompleteSuccess": "Commande terminée avec succès",
     "orderConfirmReceiptError": "Impossible de confirmer la réception",
     "orderConfirmReceiptSuccess": "Réception confirmée",
     "orderConfirmError": "Failed to confirm order",
@@ -7065,6 +7130,12 @@
       "enterPinOrOverwrite": "Saisissez le PIN à 4 chiffres du client ou le code de contournement de l’entreprise.",
       "enterOneOnly": "Saisissez le PIN ou le code de contournement, pas les deux.",
       "submit": "Finaliser la livraison"
+    },
+    "completeOrder": {
+      "confirmTitle": "Terminer cette commande\u00a0?",
+      "confirmBody": "Ne la terminez qu’une fois votre commande entre vos mains.",
+      "confirmYes": "Oui, terminer la commande",
+      "confirmNo": "Pas encore"
     },
     "clientConfirm": {
       "push": {

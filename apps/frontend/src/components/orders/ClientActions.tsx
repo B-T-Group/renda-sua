@@ -7,6 +7,7 @@ import { useClientReorderFlow } from '../../hooks/useClientReorderFlow';
 import type { OrderData } from '../../hooks/useOrderById';
 import { isWithinRefundWindow } from '../../hooks/useOrderRefunds';
 import CancellationReasonModal from '../dialogs/CancellationReasonModal';
+import CompleteOrderConfirmDialog from '../dialogs/CompleteOrderConfirmDialog';
 import ClientRefundRequestDialog from '../dialogs/ClientRefundRequestDialog';
 import RequestPayAtPickupPaymentDialog from '../dialogs/RequestPayAtPickupPaymentDialog';
 import { ClientDeliveryPinButton } from './ClientDeliveryPinButton';
@@ -86,6 +87,7 @@ const ClientActions: React.FC<ClientActionsProps> = ({
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [refundOpen, setRefundOpen] = useState(false);
   const [payPickupOpen, setPayPickupOpen] = useState(false);
+  const [completeConfirmOpen, setCompleteConfirmOpen] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [switchingToPickup, setSwitchingToPickup] = useState(false);
   const [remindingReady, setRemindingReady] = useState(false);
@@ -108,6 +110,7 @@ const ClientActions: React.FC<ClientActionsProps> = ({
   };
 
   const handleCompletePickup = async () => {
+    setCompleteConfirmOpen(false);
     setCompleting(true);
     try {
       await completeClientPickup(order.id);
@@ -218,7 +221,7 @@ const ClientActions: React.FC<ClientActionsProps> = ({
     const actions: Array<{
       label: string;
       action: () => void;
-      color: 'error' | 'warning' | 'success' | 'cta' | 'primary';
+      color: 'error' | 'warning' | 'success' | 'cta' | 'primary' | 'accent';
       icon: React.ReactNode;
       variant?: 'outlined' | 'contained';
       loading?: boolean;
@@ -266,8 +269,9 @@ const ClientActions: React.FC<ClientActionsProps> = ({
     ) {
       actions.push({
         label: t('orders.actions.complete', 'Complete order'),
-        action: () => void handleCompletePickup(),
-        color: 'success',
+        // Completing is final: ask once, then call complete-pickup.
+        action: () => setCompleteConfirmOpen(true),
+        color: 'accent',
         icon: <CheckCircle />,
         variant: 'contained',
         loading: completing,
@@ -456,6 +460,12 @@ const ClientActions: React.FC<ClientActionsProps> = ({
           );
           onActionComplete?.();
         }}
+      />
+      <CompleteOrderConfirmDialog
+        open={completeConfirmOpen}
+        loading={completing}
+        onClose={() => setCompleteConfirmOpen(false)}
+        onConfirm={() => void handleCompletePickup()}
       />
       <ReorderCartConflictDialog
         open={reorderFlow.sheetOpen}

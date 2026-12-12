@@ -149,6 +149,42 @@ describe('BusinessItemsService createItemFromImage / quickPublish', () => {
       ).toHaveBeenCalledWith(businessId, imageId, itemId);
     });
 
+    it('shortens an over-long drafted title at a word boundary instead of failing', async () => {
+      const {
+        service,
+        businessImagesService,
+        hasuraSystemService,
+        itemsService,
+      } = createService();
+      businessImagesService.getImageForBusiness.mockResolvedValue({
+        id: imageId,
+        image_url: 'https://cdn.example/img.jpg',
+        caption: null,
+        alt_text: null,
+        item_id: null,
+      });
+      hasuraSystemService.executeQuery.mockImplementation((query: string) =>
+        Promise.resolve(query.includes('CheckItemSkus') ? { items: [] } : {})
+      );
+      itemsService.createItem.mockResolvedValue({
+        id: itemId,
+        name: 'x',
+        sku: 'X',
+      });
+      const longName =
+        'Heavy-duty hydraulic telescopic cylinder kit for small tipping trailers and tippers, complete with fittings';
+
+      await service.createItemFromImage(businessId, {
+        imageId,
+        name: longName,
+        description: 'Ready for review',
+      });
+
+      const sent = itemsService.createItem.mock.calls[0][1].name as string;
+      expect(sent.length).toBeLessThanOrEqual(80);
+      expect(longName.startsWith(sent)).toBe(true);
+    });
+
     it('persists shopper-facing dimensions on insert', async () => {
       const {
         service,
