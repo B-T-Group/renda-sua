@@ -1,4 +1,5 @@
 import { formatMoney } from '../../utils/money';
+import { NotificationsActive } from '@mui/icons-material';
 import { Alert, Box } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,7 +27,12 @@ const ClientOrderAlerts: React.FC<ClientOrderAlertsProps> = ({ order }) => {
   };
 
   const getAlertsForStatus = () => {
-    const alerts = [];
+    const alerts: Array<{
+      severity: 'success' | 'info' | 'warning' | 'error';
+      message: string;
+      /** Gold "you're up" banner: the Complete order button is live. */
+      gold?: boolean;
+    }> = [];
     const orderTotal = getOrderTotal();
     const isPayAtDelivery = order.payment_timing === 'pay_at_delivery';
 
@@ -85,6 +91,7 @@ const ClientOrderAlerts: React.FC<ClientOrderAlertsProps> = ({ order }) => {
           } else if (readyMode === 'complete_paid') {
             alerts.push({
               severity: 'success' as const,
+              gold: true,
               message: t(
                 'client.orders.storeReadyCompletePaid',
                 'When you arrive, collect your order, then tap Complete order once you have it.'
@@ -93,6 +100,7 @@ const ClientOrderAlerts: React.FC<ClientOrderAlertsProps> = ({ order }) => {
           } else {
             alerts.push({
               severity: 'success' as const,
+              gold: true,
               message: t(
                 'client.orders.storeReadyCompletePaid',
                 'When you arrive, collect your order, then tap Complete order once you have it.'
@@ -265,7 +273,19 @@ const ClientOrderAlerts: React.FC<ClientOrderAlertsProps> = ({ order }) => {
           key={index}
           severity={alert.severity}
           variant="outlined"
-          sx={{ mb: index < alerts.length - 1 ? 1 : 0 }}
+          data-testid={alert.gold ? 'complete-order-banner' : undefined}
+          icon={alert.gold ? <NotificationsActive fontSize="inherit" /> : undefined}
+          sx={[
+            { mb: index < alerts.length - 1 ? 1 : 0 },
+            alert.gold && {
+              bgcolor: 'accent.tint',
+              borderColor: 'accent.main',
+              borderWidth: 1.5,
+              color: 'accent.text',
+              fontWeight: 700,
+              '& .MuiAlert-icon': { color: 'accent.text' },
+            },
+          ]}
         >
           {alert.message}
         </Alert>

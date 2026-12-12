@@ -6325,6 +6325,7 @@
       "outForDeliveryNotice": "🚪 Almost there! Your order is out for delivery. Please be available at your delivery address - our agent will arrive soon!",
       "paymentPendingNotice": "Payment is still pending for this order. Please ensure payment is completed.",
       "pendingNotice": "You'll be notified once the store confirms your {{orderTotal}} order (they have up to 45 minutes).",
+      "preparingNotice": "👨‍🍳 Your order is being carefully prepared. Quality takes time - we'll notify you when it's ready for pickup!",
       "payAtDelivery": {
         "pendingInfo": "You chose pay at delivery. When the agent arrives, they will send a mobile payment request. Approve it on your phone, then confirm receipt in the app.",
         "outForDeliveryPaymentPending": "The agent will send a payment request when they arrive. Approve it on your phone, then confirm receipt in the app."
@@ -7458,6 +7459,12 @@
       "resolvingPin": "Looking for shared delivery PIN…",
       "usingSharedPin": "Using the delivery PIN shared by the client in order chat.",
       "enterManually": "Enter PIN manually instead"
+    },
+    "completeOrder": {
+      "confirmTitle": "Complete this order?",
+      "confirmBody": "Only complete it once you have your order in hand.",
+      "confirmYes": "Yes, complete order",
+      "confirmNo": "Not yet"
     },
     "clientConfirm": {
       "push": {
