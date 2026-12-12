@@ -14,6 +14,7 @@ import { AgentLocationMapModal } from '../../../components/client/AgentLocationM
 import { CancellationConfirmSheet } from '../../../components/client/CancellationConfirmSheet';
 import { ForfeitDepositCancelDialog } from '../../../components/dialogs/ForfeitDepositCancelDialog';
 import { ClientPickupPaymentSheet } from '../../../components/client/ClientPickupPaymentSheet';
+import { CompleteOrderReadyNote } from '../../../components/client/CompleteOrderReadyNote';
 import { SlideToComplete } from '../../../components/client/SlideToComplete';
 import { NoAgentOptionsSheet } from '../../../components/client/NoAgentOptionsSheet';
 import { SendDeliveryPinButton } from '../../../components/client/SendDeliveryPinButton';
@@ -868,6 +869,17 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
           vm={clientVm}
           journeyTitle={journeyTitle}
         />
+
+        {completeBarMode === 'slide' ? (
+          <CompleteOrderReadyNote
+            message={
+              eatIn
+                ? t('orders.completeOrder.readyNoteEatIn', 'Your food is ready to be served')
+                : t('orders.completeOrder.readyNote', 'Your order is ready to collect')
+            }
+            marginBottom={SECTION_GAP}
+          />
+        ) : null}
 
 
         {tableState ? (

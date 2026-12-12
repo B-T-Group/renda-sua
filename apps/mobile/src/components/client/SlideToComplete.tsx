@@ -194,17 +194,17 @@ export function SlideToComplete({ state, onComplete, testID }: SlideToCompletePr
           accessibilityRole="button"
           accessibilityLabel={completeLabel}
           accessibilityState={{ disabled: busy, busy }}
-          style={[styles.track, styles.centered, { backgroundColor: colors.primary.main }]}
+          style={[styles.track, styles.centered, { backgroundColor: colors.accent.tint }]}
         >
           {busy ? (
             <View style={styles.row}>
-              <ActivityIndicator size="small" color={colors.primary.contrast} />
-              <Text style={[styles.label, { color: colors.primary.contrast, fontFamily: fontFamily.displayBold }]}>
+              <ActivityIndicator size="small" color={colors.accent.text} />
+              <Text style={[styles.label, { color: colors.accent.text, fontFamily: fontFamily.displayBold }]}>
                 {completingLabel}
               </Text>
             </View>
           ) : (
-            <Text style={[styles.label, { color: colors.primary.contrast, fontFamily: fontFamily.displayBold }]}>
+            <Text style={[styles.label, { color: colors.accent.text, fontFamily: fontFamily.displayBold }]}>
               {completeLabel}
             </Text>
           )}
@@ -227,7 +227,7 @@ export function SlideToComplete({ state, onComplete, testID }: SlideToCompletePr
       <Animated.View pointerEvents="none" style={[styles.ring, { borderColor: colors.accent.main }, ring2Style]} />
       <View
         onLayout={onLayout}
-        style={[styles.track, { backgroundColor: colors.primary.main }]}
+        style={[styles.track, styles.softTrack, { backgroundColor: colors.accent.tint }]}
       >
         <Animated.View style={[styles.fill, fillStyle]} />
         <Animated.View
@@ -238,7 +238,7 @@ export function SlideToComplete({ state, onComplete, testID }: SlideToCompletePr
             state === 'completing' ? styles.completingLabel : labelStyle,
           ]}
         >
-          <Text style={[styles.label, { color: colors.primary.contrast, fontFamily: fontFamily.displayBold }]}>
+          <Text style={[styles.label, { color: colors.accent.text, fontFamily: fontFamily.displayBold }]}>
             {state === 'completing' ? completingLabel : slideLabel}
           </Text>
         </Animated.View>
@@ -288,6 +288,7 @@ const styles = StyleSheet.create({
   absoluteLabel: { position: 'absolute', left: THUMB + INSET, right: INSET, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', textAlign: 'center' },
   completingLabel: { left: INSET * 3, right: THUMB + INSET * 3 },
   label: { fontSize: 16, lineHeight: 22 },
+  softTrack: { borderWidth: 1, borderColor: 'rgba(122, 82, 0, 0.18)' },
   hint: { textAlign: 'center', fontSize: 12, lineHeight: 16, marginTop: 6 },
   ring: {
     position: 'absolute',

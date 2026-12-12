@@ -805,6 +805,8 @@
       "completing": "Finalisation…",
       "done": "Commande terminée",
       "lockedHint": "Disponible quand votre commande sera prête",
+      "readyNote": "Votre commande est prête à récupérer",
+      "readyNoteEatIn": "Votre repas est prêt à être servi",
       "confirmTitle": "Terminer cette commande\u00a0?",
       "confirmBody": "Ne la terminez qu’une fois votre commande entre vos mains.",
       "confirmYes": "Oui, terminer la commande",

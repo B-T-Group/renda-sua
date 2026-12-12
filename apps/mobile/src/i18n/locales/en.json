@@ -852,6 +852,8 @@
       "completing": "Completing…",
       "done": "Order completed",
       "lockedHint": "Available when your order is ready",
+      "readyNote": "Your order is ready to collect",
+      "readyNoteEatIn": "Your food is ready to be served",
       "confirmTitle": "Complete this order?",
       "confirmBody": "Only complete it once you have your order in hand.",
       "confirmYes": "Yes, complete order",
