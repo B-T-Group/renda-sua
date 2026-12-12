@@ -408,7 +408,8 @@ export type BusinessRootStackParamList = {
   };
   BusinessItemAiProposal: { itemId: string };
   BusinessAiImageCleanupReview: { jobId: string };
-  BusinessReviewQueue: undefined;
+  /** focusJobId: open that job's item in the pager once the inbox has loaded. */
+  BusinessReviewQueue: { focusJobId?: string } | undefined;
   BusinessReviewItem: { itemIds: string[]; index: number };
   BusinessStockAvailabilityConfirm: { messageId: string };
   BusinessRentalsStudio:

@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -8,8 +8,15 @@ import {
   View,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import {
+  useFocusEffect,
+  useNavigation,
+  useRoute,
+} from '@react-navigation/native';
+import type {
+  NativeStackNavigationProp,
+  NativeStackScreenProps,
+} from '@react-navigation/native-stack';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { ActivityIndicator, Button, Snackbar, Text } from 'react-native-paper';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -21,12 +28,17 @@ import type {
 } from '../../types/reviewQueue';
 import {
   retryCostKey,
+  reviewPagerTargetForJob,
   reviewablePagerIds,
   setReviewQueueCache,
   tCount,
 } from '../../utils/reviewQueue';
 
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
+type Route = NativeStackScreenProps<
+  BusinessRootStackParamList,
+  'BusinessReviewQueue'
+>['route'];
 
 const GOLD_BG = '#FBEFD0';
 const GOLD_TEXT = '#7A5200';
@@ -36,10 +48,23 @@ export default function BusinessReviewQueueScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const navigation = useNavigation<Nav>();
+  // Set when a cleanup push, To-do card or "Photos updated" row opened the
+  // inbox for one job. Used once, after the inbox's own load.
+  const focusJobId = useRoute<Route>().params?.focusJobId;
+  const pendingFocusJobId = useRef<string | null>(focusJobId ?? null);
+  const handledFocusJobId = useRef<string | null>(null);
   const [data, setData] = useState<ReviewQueueResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [snack, setSnack] = useState<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (focusJobId && handledFocusJobId.current !== focusJobId) {
+        pendingFocusJobId.current = focusJobId;
+      }
+    }, [focusJobId])
+  );
 
   const load = useCallback(async () => {
     try {
@@ -47,6 +72,14 @@ export default function BusinessReviewQueueScreen() {
       if (res.data) {
         setData(res.data);
         setReviewQueueCache(res.data.items);
+        const jobId = pendingFocusJobId.current;
+        if (jobId) {
+          pendingFocusJobId.current = null;
+          handledFocusJobId.current = jobId;
+          navigation.setParams({ focusJobId: undefined });
+          const target = reviewPagerTargetForJob(res.data.items, jobId);
+          if (target) navigation.navigate('BusinessReviewItem', target);
+        }
       }
     } catch {
       setSnack(
@@ -58,7 +91,7 @@ export default function BusinessReviewQueueScreen() {
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, navigation]);
 
   // Refresh when the business comes back from reviewing an item.
   useFocusEffect(
