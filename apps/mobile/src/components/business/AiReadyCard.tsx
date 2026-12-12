@@ -15,6 +15,9 @@ import {
 } from '../../utils/aiReady/aiReadyImageLayout';
 
 
+/** Uniform highlight border on every side of the card. */
+const CARD_BORDER_WIDTH = 1;
+
 function aspectFromLoadEvent(event: {
   nativeEvent?: { source?: { width?: number; height?: number }; target?: { naturalWidth?: number; naturalHeight?: number } };
   target?: { naturalWidth?: number; naturalHeight?: number };
@@ -95,6 +98,10 @@ export function AiReadyCard({
   const cardWidth = Number.isFinite(width)
     ? Math.max(0, width - spacing.md * 2)
     : 0;
+  // The photo is laid out inside the card's border, so size the image area from
+  // the inner width; otherwise a hairline of the image-area background shows
+  // between the photo and the text below.
+  const innerWidth = Math.max(0, cardWidth - CARD_BORDER_WIDTH * 2);
   const name = card.type === 'cleanup' ? card.itemName : card.title;
   const imageUri = card.type === 'cleanup' ? card.cleanedUrl : card.thumbnailUrl;
   const fallbackAspect = isReel ? AI_READY_REEL_ASPECT : AI_READY_PHOTO_ASPECT;
@@ -127,13 +134,13 @@ export function AiReadyCard({
   const areaHeight =
     imageAreaHeight ??
     aiReadyImageAreaHeight({
-      cardWidth,
+      cardWidth: innerWidth,
       aspect: aspect ?? fallbackAspect,
       viewportHeight,
     });
   const beforeSize = aiReadyBeforeInsetSize(areaHeight);
   const photoRect = containedImageRect({
-    wrapWidth: cardWidth,
+    wrapWidth: innerWidth,
     wrapHeight: areaHeight,
     aspect: aspect ?? fallbackAspect,
   });
@@ -329,8 +336,7 @@ export function AiReadyCard({
 
 const styles = StyleSheet.create({
   card: {
-    borderWidth: 1,
-    borderLeftWidth: 4,
+    borderWidth: CARD_BORDER_WIDTH,
     overflow: 'hidden',
   },
   imageWrap: {
