@@ -10,6 +10,7 @@ import {
   foodWeekdayName,
   groupFoodSlotsByDay,
   filterFoodCatalogItems,
+  isFoodStockLabelItem,
   isFoodCatalogItem,
   isFoodCategoryName,
   isFoodOrderBlocked,
@@ -306,5 +307,26 @@ describe('formatNextOpening', () => {
 
   it('returns null for an unparseable timestamp', () => {
     expect(formatNextOpening('nope', 'Africa/Douala', 'en-GB')).toBeNull();
+  });
+});
+
+describe('isFoodStockLabelItem', () => {
+  it('detects food by availability block, cooked-food flag, or food category', () => {
+    expect(isFoodStockLabelItem({ food_availability: { is_available_now: true } })).toBe(true);
+    expect(isFoodStockLabelItem({ item: { is_cooked_food: true } })).toBe(true);
+    expect(
+      isFoodStockLabelItem({
+        item: { item_sub_category: { item_category: { name: 'Restaurant & Cooked Food' } } },
+      })
+    ).toBe(true);
+  });
+
+  it('is false for retail rows', () => {
+    expect(
+      isFoodStockLabelItem({
+        food_availability: null,
+        item: { item_sub_category: { item_category: { name: 'Electronics' } } },
+      })
+    ).toBe(false);
   });
 });

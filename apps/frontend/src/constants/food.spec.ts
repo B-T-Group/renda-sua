@@ -4,6 +4,7 @@ import {
   FOOD_CATEGORY_NAME,
   FOOD_ORDER_SOFT_MAX,
   isFoodCatalogItem,
+  isFoodStockLabelItem,
   isFoodCategoryName,
   placeOrderMaxQuantity,
 } from './food';
@@ -182,5 +183,21 @@ describe('placeOrderMaxQuantity', () => {
         10
       )
     ).toBe(1);
+  });
+});
+
+describe('isFoodStockLabelItem', () => {
+  it('detects food by availability block or cooked-food category', () => {
+    expect(isFoodStockLabelItem({ food_availability: {} })).toBe(true);
+    expect(isFoodStockLabelItem(cookedFood())).toBe(true);
+  });
+
+  it('is false for retail rows', () => {
+    expect(
+      isFoodStockLabelItem({
+        food_availability: null,
+        item_sub_category: { item_category: { name: 'Electronics' } },
+      })
+    ).toBe(false);
   });
 });

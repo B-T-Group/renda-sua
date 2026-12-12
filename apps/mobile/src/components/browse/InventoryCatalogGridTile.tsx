@@ -20,6 +20,7 @@ import { ItemLikeButton } from './ItemLikeButton';
 import { formatDistanceKm } from '../../utils/formatDistanceKm';
 import { trackDiscoveryEvent } from '../../utils/discoveryAnalytics';
 import { resolveProductCardHint } from '../../utils/resolveProductCardHint';
+import { isFoodStockLabelItem } from '../../utils/foodAvailability';
 import { exportDestinationCodes } from '../../utils/exportItemRules';
 import { ExportOnlyBadge } from '../exports/ExportOnlyBadge';
 import { ExportDestinationsLine } from '../exports/ExportViewerNote';
@@ -276,7 +277,7 @@ function ProductHint({ item, hasDeal }: { item: CatalogInventoryItem; hasDeal: b
   const { colors, typography } = useTheme();
   const hint = resolveProductCardHint({
     quantity: item.computed_available_quantity,
-    isFood: Boolean(item.food_availability),
+    isFood: isFoodStockLabelItem(item),
     foodOpen: item.food_availability?.is_available_now,
     hasDeal,
   });
