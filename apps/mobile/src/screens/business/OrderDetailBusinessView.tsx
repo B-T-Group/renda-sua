@@ -43,6 +43,7 @@ import { isCarrierShipping } from '../../utils/fulfillmentMethod';
 import { recipientContact } from '../../orders/model/helpers';
 import { orderToPhaseInput, resolveOrderPhase } from '../../utils/orderPhase';
 import { OrderClientSummaryCard } from '../shared/orderDetail/OrderClientSummaryCard';
+import { BusinessEarningsCard } from '../../components/business/BusinessEarningsCard';
 
 function ContactLinkRow({
   icon,
@@ -274,7 +275,15 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
         />
 
         {tab === 'details' ? (
-          <BusinessOrderItemsCard order={order} locale={locale} cardStyle={itemsCardStyle} />
+          <>
+            <BusinessOrderItemsCard order={order} locale={locale} cardStyle={itemsCardStyle} />
+            <BusinessEarningsCard
+              order={order}
+              locale={locale}
+              cardStyle={itemsCardStyle}
+              onNotify={(msg) => setSnack(msg)}
+            />
+          </>
         ) : null}
 
         {tab === 'delivery' ? (

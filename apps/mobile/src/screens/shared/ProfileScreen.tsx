@@ -47,6 +47,7 @@ import { ProfileMobileMoneySection } from '../../components/profile/ProfileMobil
 import { CustomerActivationChecklist } from '../../components/client/CustomerActivationChecklist';
 import { ProfileRolesSection } from '../../components/enroll/ProfileRolesSection';
 import { BusinessNameCard } from '../../components/profile/BusinessNameCard';
+import { BusinessTaxProfileCard } from '../../components/profile/BusinessTaxProfileCard';
 import { AgentReferralCodeCard } from '../../components/profile/AgentReferralCodeCard';
 import { LateReferralCodeCard } from '../../components/profile/LateReferralCodeCard';
 import { AgentFocusSettings } from '../../components/profile/AgentFocusSettings';
@@ -504,6 +505,8 @@ function ProfileScreen() {
           }}
         />
       ) : null}
+
+      {persona.activePersona === 'business' && me?.business?.id ? <BusinessTaxProfileCard /> : null}
 
       <ProfileRolesSection />
 

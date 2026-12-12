@@ -56,7 +56,15 @@ export function orderTaxTotal(order: TaxableOrder): number {
 
 /** Tax split by component; empty when the order is not in CAD or has no tax. */
 export function orderTaxLines(order: TaxableOrder): OrderTaxLine[] {
-  const total = orderTaxTotal(order);
+  return splitTax(order, orderTaxTotal(order));
+}
+
+/** The business's own view: item tax only (what it collects and keeps). */
+export function itemTaxLines(order: TaxableOrder): OrderTaxLine[] {
+  return splitTax(order, num(order.item_tax_amount));
+}
+
+function splitTax(order: TaxableOrder, total: number): OrderTaxLine[] {
   if (total <= 0 || String(order.currency || '').toUpperCase() !== 'CAD') return [];
   const comps = RATES[provinceOf(order.tax_jurisdiction) ?? ''] ?? [{ key: 'gst' as const, rate: 5 }];
   if (comps.length === 1) return [{ ...comps[0], amount: total }];

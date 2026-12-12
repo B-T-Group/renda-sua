@@ -42,8 +42,12 @@ export function BusinessOrderItemsCard({ order, locale, cardStyle }: Props) {
       <Divider style={{ marginVertical: spacing.sm }} />
       {items.map((oi, idx) => {
         const uri = orderItemImageUrl(oi);
-        const lineTotal =
-          oi.total_price ?? (oi.unit_price != null ? oi.unit_price * (oi.quantity || 1) : undefined);
+        // Net-pricing orders: the business sees its own price, not what the buyer paid.
+        const ownPrice = Number(order.pricing_version) >= 2 && oi.merchant_unit_price != null;
+        const unitShown = ownPrice ? Number(oi.merchant_unit_price) : oi.unit_price;
+        const lineTotal = ownPrice
+          ? Number(oi.merchant_unit_price) * (oi.quantity || 1)
+          : oi.total_price ?? (oi.unit_price != null ? oi.unit_price * (oi.quantity || 1) : undefined);
         return (
           <View
             key={oi.id}
@@ -78,7 +82,7 @@ export function BusinessOrderItemsCard({ order, locale, cardStyle }: Props) {
               ) : null}
               <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: 2 }}>
                 {t('orders.quantity', 'Qty')}: {oi.quantity}
-                {oi.unit_price != null ? ` · ${formatCurrency(oi.unit_price, cur, locale)}` : ''}
+                {unitShown != null ? ` · ${formatCurrency(unitShown, cur, locale)}` : ''}
               </Text>
               {oi.special_instructions ? (
                 <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: 4, fontStyle: 'italic' }}>

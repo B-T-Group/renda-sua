@@ -85,6 +85,12 @@ function buildFiltersQuery(filters?: BusinessOrderFilters): string {
 /** Parts of `/business-items/page-data` the mobile Items list uses. */
 export const PAGE_DATA_INCLUDE = 'items,locations';
 
+export type BusinessTaxProfile = {
+  is_tax_exempt: boolean;
+  gst_number: string | null;
+  qst_number: string | null;
+};
+
 export const businessApi = {
   dashboard: {
     getAggregates: (): Promise<DashboardAggregatesResponse> =>
@@ -128,6 +134,16 @@ export const businessApi = {
       success: boolean;
       business?: { id: string; name: string };
     }> => api.patch('/businesses/me/name', { name }),
+  },
+
+  taxProfile: {
+    get: (): Promise<{ success: boolean; taxProfile?: BusinessTaxProfile }> =>
+      api.get('/businesses/me/tax-profile'),
+    /** Owner only. Blank GST/QST numbers are cleared; changes apply to new orders. */
+    update: (
+      patch: Partial<BusinessTaxProfile>
+    ): Promise<{ success: boolean; taxProfile?: BusinessTaxProfile }> =>
+      api.patch('/businesses/me/tax-profile', patch),
   },
 
   orders: {

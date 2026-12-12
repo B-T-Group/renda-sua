@@ -11,6 +11,8 @@ export interface OrderItem {
   variant_name?: string | null;
   variant_snapshot?: { image_url?: string | null } | null;
   unit_price?: number;
+  /** Net pricing: the business's own price per unit. */
+  merchant_unit_price?: number | null;
   total_price?: number;
   item?: {
     is_cooked_food?: boolean | null;

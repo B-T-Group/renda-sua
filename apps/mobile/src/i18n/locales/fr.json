@@ -1528,6 +1528,16 @@
     "switchToPickupFailed": "Impossible de passer au retrait en magasin."
   },
   "profile": {
+    "taxProfile": {
+      "title": "Taxes de vente",
+      "exempt": "Exempté de taxes",
+      "exemptHint": "Activez cette option si vous ne facturez pas de taxes de vente sur vos articles. Les acheteurs ne paieront pas de taxes sur les articles et vous recevez uniquement votre prix. Les frais de Rendasua restent taxés.",
+      "gst": "Numéro de TPS (facultatif)",
+      "qst": "Numéro de TVQ (facultatif)",
+      "numbersHint": "Les numéros figurent sur les reçus des acheteurs et sur vos relevés de commande. Les changements s’appliquent aux nouvelles commandes.",
+      "saved": "Enregistré. Les nouvelles commandes utiliseront ces réglages.",
+      "saveFailed": "Impossible d’enregistrer. Veuillez réessayer."
+    },
     "businessName": {
       "label": "Nom du commerce",
       "hint": "Vos clients voient ce nom sur votre boutique, vos articles et vos commandes.",
@@ -2109,6 +2119,15 @@
     }
   },
   "business": {
+    "orderEarnings": {
+      "title": "Vos revenus",
+      "itemCost": "Coût des articles (votre prix)",
+      "itemTax": "Taxes sur les articles",
+      "exempt": "Taxes sur les articles (votre entreprise est exemptée)",
+      "taxOn": "{{tax}} ({{rate}}) sur {{base}}",
+      "youEarn": "Vous gagnez",
+      "youEarnSub": "Coût des articles + taxes sur les articles"
+    },
     "storeQr": {
       "title": "Le code QR de votre boutique",
       "subtitle": "Vos clients le scannent pour ouvrir votre boutique dans Rendasua.",
