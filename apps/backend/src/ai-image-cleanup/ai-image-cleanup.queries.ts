@@ -290,7 +290,7 @@ export const GET_REVIEW_QUEUE_ITEMS = `
         thumbnail
         thumbnail_status
       }
-      item_ai_reviews(
+      ai_reviews(
         where: { status: { _eq: proposal } }
         order_by: { created_at: desc }
         limit: 1
