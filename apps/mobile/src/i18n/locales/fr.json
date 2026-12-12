@@ -2092,6 +2092,19 @@
     }
   },
   "business": {
+    "storeQr": {
+      "title": "Le code QR de votre boutique",
+      "subtitle": "Vos clients le scannent pour ouvrir votre boutique dans Rendasua.",
+      "chooseLocation": "Choisir un emplacement",
+      "qrAlt": "Code QR de {{name}}",
+      "opens": "S’ouvre dans l’application Rendasua, ou sur le web si elle n’est pas installée.",
+      "copyLink": "Copier le lien",
+      "copied": "Lien copié",
+      "whatsapp": "Partager sur WhatsApp",
+      "share": "Partager",
+      "poster": "Imprimer l’affiche",
+      "tip": "Affichez-le à votre comptoir, sur votre porte ou dans votre statut WhatsApp."
+    },
     "reviewQueue": {
       "title": "Prêt à vérifier",
       "pagerTitle": "Vérification",

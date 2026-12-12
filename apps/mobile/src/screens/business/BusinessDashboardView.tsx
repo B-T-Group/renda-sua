@@ -48,10 +48,10 @@ import { BusinessPreviewStoreCta } from '../../components/business/BusinessPrevi
 import { BusinessFirstReelCta } from '../../components/business/BusinessFirstReelCta';
 import {
   BusinessHomeCelebration,
-  BusinessHomeShareStore,
   BusinessHomeStatusRow,
   BusinessHomeTodoCard,
 } from '../../components/business/home/BusinessHomeExtras';
+import { BusinessStoreQrCard } from '../../components/business/home/BusinessStoreQrCard';
 import { useHomeLayout } from '../../hooks/useHomeLayout';
 import { splitTwoColumns } from '../../utils/tabletLayout';
 import { splitHomeOrders } from '../../utils/businessHomeOrders';
@@ -466,7 +466,7 @@ export function BusinessDashboardView(props: Props) {
   const firstReelNode = showFirstReelCta ? (
     <BusinessFirstReelCta visible onPress={onCreateFirstReel} onDismiss={onDismissFirstReelCta} />
   ) : null;
-  const shareNode = showPreviewStoreCta ? <BusinessHomeShareStore onShare={() => void onShareStorefront()} /> : null;
+  const shareNode = showPreviewStoreCta ? <BusinessStoreQrCard /> : null;
   const reelsNode = showReelsPerformanceCta ? (
     <View testID="home-reels-performance">
       <BusinessReelsPerformanceCta
