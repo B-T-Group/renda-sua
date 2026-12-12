@@ -16,6 +16,7 @@ import {
   type StripePaymentEntity,
 } from '../stripe-payments/stripe-payments-database.service';
 import { StripeService } from '../stripe-payments/stripe.service';
+import { isStripeIdempotencyInProgressError } from '../stripe-payments/stripe-idempotency';
 
 export type AutoPayoutTrigger = 'commission' | 'retry' | 'connect_ready';
 
@@ -53,6 +54,20 @@ export function debitKey(txId: string): string {
 }
 export function revertKey(txId: string): string {
   return `stripe_auto_payout_revert:${txId}`;
+}
+
+/**
+ * True when we cannot know whether Stripe created the transfer (network error,
+ * Stripe 5xx, idempotent request still in flight). Then the wallet is NOT
+ * re-credited: the row stays pending and the retry job replays it with the same
+ * idempotency key, which returns the original transfer if it exists.
+ */
+export function isAmbiguousTransferError(error: unknown): boolean {
+  const err = error as { type?: string; statusCode?: number; message?: string; raw?: { message?: string } };
+  if (isStripeIdempotencyInProgressError(error)) return true;
+  if (err?.type === 'StripeConnectionError' || err?.type === 'StripeAPIError') return true;
+  if (typeof err?.statusCode === 'number') return err.statusCode >= 500;
+  return !err?.type;
 }
 
 function stripeCode(error: unknown): { code: string; message: string } {
@@ -164,6 +179,10 @@ export class StripeAutoPayoutService {
       return { status: 'paid', amount, transactionId: txId, transferId: transfer.id };
     } catch (error: unknown) {
       const details = stripeCode(error);
+      if (isAmbiguousTransferError(error)) {
+        this.logger.error(`stripe_auto_payout_unknown_outcome tx=${txId} account=${target.accountId} amount=${amount} ${target.currency}: ${details.message} (left pending for replay)`);
+        return { status: 'failed', reason: 'TRANSFER_OUTCOME_UNKNOWN', amount, transactionId: txId };
+      }
       const code = `TRANSFER_FAILED:${details.code}`.slice(0, 50);
       const reverted = await this.accountsService.registerTransaction({
         accountId: target.accountId,

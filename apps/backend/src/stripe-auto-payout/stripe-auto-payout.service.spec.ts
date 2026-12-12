@@ -132,7 +132,7 @@ describe('StripeAutoPayoutService.sweepAccount', () => {
   });
 
   it('a failed transfer re-credits the wallet once and alerts admins', async () => {
-    const err = Object.assign(new Error('Insufficient platform funds'), { code: 'balance_insufficient' });
+    const err = Object.assign(new Error('Insufficient platform funds'), { code: 'balance_insufficient', type: 'StripeInvalidRequestError', statusCode: 400 });
     const t = setup({ transfer: err });
     const res = await t.svc.sweepAccount(target, 'commission');
     expect(res).toMatchObject({ status: 'failed', reason: 'TRANSFER_FAILED:balance_insufficient' });
@@ -144,8 +144,17 @@ describe('StripeAutoPayoutService.sweepAccount', () => {
     );
   });
 
+  it('an ambiguous transfer error (network / 5xx) leaves the debit in place for replay, no re-credit', async () => {
+    const err = Object.assign(new Error('socket hang up'), { type: 'StripeConnectionError' });
+    const t = setup({ transfer: err });
+    const res = await t.svc.sweepAccount(target, 'commission');
+    expect(res.reason).toBe('TRANSFER_OUTCOME_UNKNOWN');
+    expect(t.accounts.registerTransaction).toHaveBeenCalledTimes(1);
+    expect(t.db.updateTransaction).not.toHaveBeenCalled();
+  });
+
   it('dedupes alerts: no second alert for the same wallet and reason within a day', async () => {
-    const err = Object.assign(new Error('x'), { code: 'balance_insufficient' });
+    const err = Object.assign(new Error('x'), { code: 'balance_insufficient', type: 'StripeInvalidRequestError', statusCode: 400 });
     const t = setup({ transfer: err, priorFailures: 1 });
     await t.svc.sweepAccount(target, 'retry');
     expect(t.notifications.notifyAdminsStripeAutoPayoutFailed).not.toHaveBeenCalled();
