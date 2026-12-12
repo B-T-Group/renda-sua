@@ -6,6 +6,7 @@ import {
   Alert,
   Box,
   Button,
+  Chip,
   CircularProgress,
   FormControlLabel,
   InputAdornment,
@@ -24,6 +25,11 @@ import {
   type BusinessItemAiProposalPayload,
 } from '../../hooks/useItems';
 import { useAiImageCleanup } from '../../hooks/useAiImageCleanup';
+import {
+  parseProposalDraft,
+  proposalChangeCount,
+  proposalDraftKey,
+} from '../../utils/reviewQueue';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import {
   priceCurrencyLabel,
@@ -34,7 +40,10 @@ import { pickerMoney } from '../../utils/rentalDayHoursCopy';
 import LoadingPage from '../common/LoadingPage';
 import SEOHead from '../seo/SEOHead';
 import { ProductTitleField } from '../common/ProductTitleField';
-import { isProductTitleBlocked } from '../../utils/items/productTitle';
+import {
+  PRODUCT_TITLE_MAX_LENGTH,
+  isProductTitleBlocked,
+} from '../../utils/items/productTitle';
 
 const BusinessItemAiProposalPage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -59,6 +68,7 @@ const BusinessItemAiProposalPage: React.FC = () => {
   const [applyDescription, setApplyDescription] = useState(false);
   const [priceText, setPriceText] = useState('');
   const [cleanupJobOpen, setCleanupJobOpen] = useState(false);
+  const [waitingOnPhotos, setWaitingOnPhotos] = useState(false);
 
   useEffect(() => {
     if (!itemId) return;
@@ -69,6 +79,7 @@ const BusinessItemAiProposalPage: React.FC = () => {
     setDescription('');
     setPriceText('');
     setCleanupJobOpen(false);
+    setWaitingOnPhotos(false);
 
     void (async () => {
       try {
@@ -78,18 +89,33 @@ const BusinessItemAiProposalPage: React.FC = () => {
             open: false,
             jobId: null,
             status: null,
+            waiting_on_photo_review: false,
           })),
         ]);
         if (cancelled) return;
         setData(res);
-        setTitle(res.proposal?.proposed_title ?? res.item?.name ?? '');
+        const draft = parseProposalDraft(
+          window.localStorage.getItem(proposalDraftKey(itemId))
+        );
+        setTitle(
+          (
+            draft?.title ??
+            res.proposal?.proposed_title ??
+            res.item?.name ??
+            ''
+          ).slice(0, PRODUCT_TITLE_MAX_LENGTH)
+        );
         setDescription(
-          res.proposal?.proposed_description ?? res.item?.description ?? ''
+          draft?.description ??
+            res.proposal?.proposed_description ??
+            res.item?.description ??
+            ''
         );
         setApplyTitle(!!res.proposal?.proposed_title);
         setApplyDescription(!!res.proposal?.proposed_description);
-        setPriceText(priceToInput(res.item?.price));
+        setPriceText(draft?.price ?? priceToInput(res.item?.price));
         setCleanupJobOpen(!!open.open);
+        setWaitingOnPhotos(!!open.waiting_on_photo_review);
       } catch (e: any) {
         if (cancelled) return;
         enqueueSnackbar(
@@ -133,10 +159,33 @@ const BusinessItemAiProposalPage: React.FC = () => {
   const priceChoice = showPrice
     ? resolvePriceChoice(priceText, currentPrice)
     : ({ kind: 'keep' } as const);
-  const changeCount =
-    (applyTitle && proposal?.proposed_title ? 1 : 0) +
-    (applyDescription && proposal?.proposed_description ? 1 : 0) +
-    (priceChoice.kind === 'change' ? 1 : 0);
+  const changeCount = proposalChangeCount({
+    applyTitle,
+    hasTitle: !!proposal?.proposed_title,
+    applyDescription,
+    hasDescription: !!proposal?.proposed_description,
+    priceChanged: priceChoice.kind === 'change',
+  });
+
+  // Keep what was typed if the seller leaves and comes back later.
+  useEffect(() => {
+    if (!itemId || loading || !data) return;
+    const handle = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          proposalDraftKey(itemId),
+          JSON.stringify({ title, description, price: priceText })
+        );
+      } catch {
+        // Storage can be full or blocked; the draft is a convenience only.
+      }
+    }, 400);
+    return () => window.clearTimeout(handle);
+  }, [itemId, loading, data, title, description, priceText]);
+
+  const clearDraft = () => {
+    if (itemId) window.localStorage.removeItem(proposalDraftKey(itemId));
+  };
 
   const onAccept = async (asIs: boolean) => {
     if (!itemId || data?.item?.id !== itemId) return;
@@ -155,6 +204,7 @@ const BusinessItemAiProposalPage: React.FC = () => {
           };
       const ok = await acceptItemAiProposal(itemId, edits);
       if (!ok) throw new Error('Accept failed');
+      clearDraft();
       enqueueSnackbar(
         asIs
           ? t(
@@ -185,6 +235,7 @@ const BusinessItemAiProposalPage: React.FC = () => {
     try {
       const ok = await declineItemAiProposal(itemId);
       if (!ok) throw new Error('Decline failed');
+      clearDraft();
       enqueueSnackbar(
         t(
           'business.items.aiProposal.declineSuccess',
@@ -235,6 +286,17 @@ const BusinessItemAiProposalPage: React.FC = () => {
         <Typography variant="h5" sx={{ fontWeight: 700, mb: 1 }}>
           {t('business.items.aiProposal.title', 'Review AI suggestions')}
         </Typography>
+        {waitingOnPhotos ? (
+          <Chip
+            data-testid="proposal-waiting-chip"
+            size="small"
+            label={t(
+              'business.reviewQueue.waitingChip',
+              'Waiting for your photo review'
+            )}
+            sx={{ mb: 2, bgcolor: '#FBEFD0', color: '#7A5200', fontWeight: 600 }}
+          />
+        ) : null}
         {proposal?.decision_reason ? (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {proposal.decision_reason}
@@ -446,8 +508,9 @@ const BusinessItemAiProposalPage: React.FC = () => {
               >
                 {changeCount > 0
                   ? t(
-                      'business.items.aiProposal.applyChanges',
-                      'Apply changes & publish'
+                      'business.reviewQueue.publishWithChanges',
+                      'Publish with {{count}} changes',
+                      { count: changeCount }
                     )
                   : t(
                       'business.items.aiProposal.publishAsIs',
@@ -461,8 +524,8 @@ const BusinessItemAiProposalPage: React.FC = () => {
                 onClick={() => void onDecline()}
               >
                 {t(
-                  'business.items.aiProposal.decline',
-                  'Decline & resubmit for AI review'
+                  'business.reviewQueue.askNewSuggestion',
+                  'Ask for a new suggestion'
                 )}
               </Button>
             </Stack>
