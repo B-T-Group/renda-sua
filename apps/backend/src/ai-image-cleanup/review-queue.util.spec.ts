@@ -86,7 +86,7 @@ describe('buildReviewQueue', () => {
     item('i3'),
     item('i4', {
       moderation_status: 'proposal_pending',
-      item_ai_reviews: [{ proposed_title: 'Better', proposed_description: null, rubric: { priceOk: false } }],
+      ai_reviews: [{ proposed_title: 'Better', proposed_description: null, rubric: { priceOk: false } }],
     }),
   ];
 
@@ -158,7 +158,7 @@ describe('buildReviewQueue', () => {
     const blank = item('i5', {
       moderation_status: 'proposal_pending',
       updated_at: '2026-12-09T10:00:00.000Z',
-      item_ai_reviews: [{
+      ai_reviews: [{
         proposed_title: '   ',
         proposed_description: '  A real description  ',
         rubric: { priceOk: true },
