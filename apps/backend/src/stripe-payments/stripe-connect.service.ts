@@ -1,4 +1,5 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ConfigService } from '@nestjs/config';
 import type Stripe from 'stripe';
 import { StripeConfig } from '../config/configuration';
@@ -8,6 +9,14 @@ import { DbPaymentCapabilityStatus } from '../merchant-lifecycle/merchant-lifecy
 import { PaymentRoutingService } from './payment-routing.service';
 import { isStripeIdempotencyInProgressError } from './stripe-idempotency';
 import { StripeService } from './stripe.service';
+
+/** Emitted by the Connect webhook when an account can receive transfers. */
+export const STRIPE_CONNECT_PAYOUT_READY_EVENT = 'stripe.connect.payout_ready';
+export interface StripeConnectPayoutReadyEvent {
+  userId: string;
+  stripeAccountId: string;
+  defaultCurrency: string | null;
+}
 
 export interface StripeConnectAccount {
   id: string;
@@ -43,6 +52,7 @@ const ACCOUNT_FIELDS = `
 
 @Injectable()
 export class StripeConnectService {
+  private readonly logger = new Logger(StripeConnectService.name);
   private readonly ensureAccountInFlight = new Map<
     string,
     Promise<StripeConnectAccount>
@@ -53,7 +63,8 @@ export class StripeConnectService {
     private readonly hasuraService: HasuraSystemService,
     private readonly paymentRouting: PaymentRoutingService,
     private readonly configService: ConfigService,
-    private readonly merchantLifecycleService: MerchantLifecycleService
+    private readonly merchantLifecycleService: MerchantLifecycleService,
+    @Optional() private readonly eventEmitter?: EventEmitter2
   ) {}
 
   private get config(): StripeConfig {
@@ -299,11 +310,38 @@ export class StripeConnectService {
     return { url: link.url };
   }
 
-  /** Refresh local state from Stripe (used by status endpoint and webhook). */
-  async syncFromStripe(stripeAccountId: string): Promise<void> {
+  /**
+   * Refresh local state from Stripe (used by status endpoint and webhook).
+   * With notifyPayoutReady (webhook only), a payout-ready account emits
+   * STRIPE_CONNECT_PAYOUT_READY_EVENT so wallets stuck on CONNECT_NOT_READY are
+   * swept right away. "disabled"/"rejected" is only our label for any Stripe
+   * disabled_reason (e.g. requirements.past_due), so it is never treated as final.
+   */
+  async syncFromStripe(
+    stripeAccountId: string,
+    options?: { notifyPayoutReady?: boolean }
+  ): Promise<void> {
     const account = await this.stripeService.retrieveAccount(stripeAccountId);
     await this.updateAccountRow(account);
     await this.syncUserActivation(account);
+    if (options?.notifyPayoutReady && account.charges_enabled && account.payouts_enabled) {
+      await this.emitPayoutReady(account);
+    }
+  }
+
+  private async emitPayoutReady(account: Stripe.Account): Promise<void> {
+    try {
+      const row = await this.getByStripeAccountId(account.id);
+      if (!row || !this.eventEmitter) return;
+      const event: StripeConnectPayoutReadyEvent = {
+        userId: row.user_id,
+        stripeAccountId: account.id,
+        defaultCurrency: account.default_currency?.toUpperCase() ?? null,
+      };
+      this.eventEmitter.emit(STRIPE_CONNECT_PAYOUT_READY_EVENT, event);
+    } catch (error: any) {
+      this.logger.warn(`payout-ready emit failed for ${account.id}: ${error?.message}`);
+    }
   }
 
   /**
