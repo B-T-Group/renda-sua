@@ -133,6 +133,56 @@ describe('buildReviewQueue', () => {
     const q = buildReviewQueue({ jobs: [], items: [item('x')], limit: 20, offset: 0 });
     expect(q.items).toEqual([]);
   });
+
+  it('keeps the first job for an item when an older one is listed after it', () => {
+    const older = {
+      id: 'old',
+      item_id: 'i1',
+      status: 'failed',
+      updated_at: '2026-12-12T12:00:00.000Z',
+      results: [res('old-fail', { status: 'failed', cleaned_image_url: null })],
+    };
+    const q = buildReviewQueue({
+      jobs: [jobs[0], older, ...jobs.slice(1)],
+      items,
+      limit: 20,
+      offset: 0,
+    });
+    const i1 = q.items.find((e) => e.item_id === 'i1')!;
+    expect(i1.section).toBe('ready');
+    expect(i1.photos?.job_id).toBe('j1');
+    expect(i1.photos?.failed.map((r) => r.id)).toEqual(['r3']);
+  });
+
+  it('still lists a proposal that has no usable title, and does not flag a price that is ok', () => {
+    const blank = item('i5', {
+      moderation_status: 'proposal_pending',
+      updated_at: '2026-12-09T10:00:00.000Z',
+      item_ai_reviews: [{
+        proposed_title: '   ',
+        proposed_description: '  A real description  ',
+        rubric: { priceOk: true },
+      }],
+    });
+    const empty = item('i6', {
+      moderation_status: 'proposal_pending',
+      updated_at: '2026-12-08T10:00:00.000Z',
+    });
+    const q = buildReviewQueue({ jobs: [], items: [blank, empty], limit: 20, offset: 0 });
+    expect(q.items.map((e) => e.item_id)).toEqual(['i5', 'i6']);
+    expect(q.items[0].section).toBe('ready');
+    expect(q.items[0].proposal).toEqual({
+      has_title: false,
+      has_description: true,
+      has_price: false,
+    });
+    expect(q.items[1].proposal).toEqual({
+      has_title: false,
+      has_description: false,
+      has_price: false,
+    });
+    expect(q.counts.ready).toBe(2);
+  });
 });
 
 describe('parsePaging', () => {

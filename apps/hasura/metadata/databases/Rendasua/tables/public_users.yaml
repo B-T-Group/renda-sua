@@ -355,7 +355,6 @@ update_permissions:
       columns:
         - first_name
         - last_name
-        - phone_number
         - email_verified
         - profile_picture_url
         - preferred_language
@@ -373,7 +372,6 @@ update_permissions:
       columns:
         - first_name
         - last_name
-        - phone_number
         - email_verified
         - profile_picture_url
         - preferred_language
@@ -391,7 +389,6 @@ update_permissions:
       columns:
         - first_name
         - last_name
-        - phone_number
         - email_verified
         - profile_picture_url
         - preferred_language
@@ -409,7 +406,6 @@ update_permissions:
       columns:
         - first_name
         - last_name
-        - phone_number
         - email_verified
         - profile_picture_url
         - preferred_language
@@ -427,7 +423,6 @@ update_permissions:
       columns:
         - first_name
         - last_name
-        - phone_number
         - email_verified
         - profile_picture_url
         - preferred_language

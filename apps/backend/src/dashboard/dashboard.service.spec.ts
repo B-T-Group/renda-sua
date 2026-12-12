@@ -413,6 +413,85 @@ describe('DashboardService', () => {
       expect(result.actions.map((a) => a.kind)).not.toContain('id_verification');
       expect(result.actions.map((a) => a.kind)).not.toContain('setup_payouts');
     });
+
+    function businessWithTwoOrders() {
+      hasuraUserService.getUser.mockResolvedValue({
+        id: 'u1',
+        user_type_id: 'business',
+        active_persona: 'business',
+        business: { id: 'biz-1' },
+      });
+      hasuraSystemService.executeQuery.mockImplementation(async (query: string) => {
+        if (query.includes('OrdersByStatus')) {
+          return { orders_aggregate: { aggregate: { count: 2 } } };
+        }
+        return {
+          items_aggregate: { aggregate: { count: 0 } },
+          rental_location_listings_aggregate: { aggregate: { count: 0 } },
+          orders_aggregate: { aggregate: { count: 0 } },
+          failed_deliveries_aggregate: { aggregate: { count: 0 } },
+        };
+      });
+    }
+
+    it('shows photo review with the variant name and hides a zero count', async () => {
+      businessWithTwoOrders();
+      const summary = (service as any).aiImageCleanupService.pendingSummary as jest.Mock;
+      summary.mockResolvedValue({
+        count: 3,
+        firstJob: {
+          id: 'job-9',
+          item: { name: 'Shirt' },
+          item_variant: { name: 'Shirt / Blue' },
+        },
+      });
+      const shown = await service.getActionsNeeded();
+      expect(shown.actions).toEqual([
+        expect.objectContaining({ id: 'orders_pending', count: 2 }),
+        expect.objectContaining({
+          id: 'ai_image_cleanup_ready',
+          kind: 'ai_image_cleanup_ready',
+          count: 3,
+          primaryId: 'job-9',
+          primaryLabel: 'Shirt / Blue',
+        }),
+      ]);
+      expect(shown.totalCount).toBe(5);
+
+      summary.mockResolvedValue({
+        count: 0,
+        firstJob: { id: 'job-9', item: { name: 'Shirt' }, item_variant: null },
+      });
+      const hidden = await service.getActionsNeeded();
+      expect(hidden.actions.map((a) => a.kind)).not.toContain('ai_image_cleanup_ready');
+      expect(hidden.totalCount).toBe(2);
+
+      summary.mockResolvedValue({
+        count: 1,
+        firstJob: { id: 'job-2', item: { name: 'Shirt' }, item_variant: null },
+      });
+      const itemName = await service.getActionsNeeded();
+      expect(itemName.actions).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: 'ai_image_cleanup_ready',
+            primaryId: 'job-2',
+            primaryLabel: 'Shirt',
+          }),
+        ])
+      );
+    });
+
+    it('keeps the other actions when the photo-review count fails', async () => {
+      businessWithTwoOrders();
+      const summary = (service as any).aiImageCleanupService.pendingSummary as jest.Mock;
+      summary.mockRejectedValue(new Error('hasura down'));
+      const result = await service.getActionsNeeded();
+      expect(result.actions).toEqual([
+        expect.objectContaining({ id: 'orders_pending', count: 2 }),
+      ]);
+      expect(result.totalCount).toBe(2);
+    });
   });
 
   describe('getAggregates', () => {

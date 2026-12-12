@@ -116,6 +116,43 @@ describe('confirmOrder: ready-in for non-food ASAP orders', () => {
     expect(service.confirmPendingOrderStatus).not.toHaveBeenCalled();
   });
 
+  it('does not use the goods timer for a cooked-food delivery', async () => {
+    const { service, executeMutation, scheduleAcceptanceTimeout } = confirmService(
+      goodsOrder({
+        fulfillment_method: 'delivery',
+        order_items: [{ id: 'l1', is_cooked_food: true }],
+      })
+    );
+    const res = await service.confirmOrder({ orderId: 'o1', ready_in_minutes: 30 });
+    expect(executeMutation).not.toHaveBeenCalled();
+    expect(scheduleAcceptanceTimeout).not.toHaveBeenCalled();
+    expect(service.orderMarkReadyService.scheduleAfterConfirm).toHaveBeenCalled();
+    expect(res.ready_in_minutes).toBeUndefined();
+  });
+
+  it('does not arm auto-ready when confirm fails', async () => {
+    const { service, scheduleAcceptanceTimeout } = confirmService(goodsOrder());
+    service.confirmPendingOrderStatus.mockRejectedValue(new Error('status conflict'));
+    await expect(
+      service.confirmOrder({ orderId: 'o1', ready_in_minutes: 30 })
+    ).rejects.toThrow('status conflict');
+    expect(scheduleAcceptanceTimeout).not.toHaveBeenCalled();
+    expect(service.orderMarkReadyService.scheduleAfterConfirm).not.toHaveBeenCalled();
+  });
+
+  it('does not arm auto-ready again when the order was already confirmed', async () => {
+    const { service, scheduleAcceptanceTimeout } = confirmService(goodsOrder());
+    service.confirmPendingOrderStatus.mockResolvedValue({
+      order: { id: 'o1', current_status: 'confirmed' },
+      alreadyConfirmed: true,
+    });
+    const res = await service.confirmOrder({ orderId: 'o1', ready_in_minutes: 45 });
+    expect(res).toMatchObject({ success: true, message: 'Order already confirmed' });
+    expect(res.ready_in_minutes).toBeUndefined();
+    expect(scheduleAcceptanceTimeout).not.toHaveBeenCalled();
+    expect(service.orderMarkReadyService.scheduleAfterConfirm).not.toHaveBeenCalled();
+  });
+
   it('falls back to the manual reminder when the timer cannot be armed', async () => {
     const { service } = confirmService(goodsOrder(), true);
     const res = await service.confirmOrder({ orderId: 'o1', ready_in_minutes: 30 });

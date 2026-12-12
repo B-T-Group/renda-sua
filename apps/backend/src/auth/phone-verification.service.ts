@@ -34,12 +34,21 @@ const GQL_PHONE_TAKEN = `
   }
 `;
 
-const GQL_SAVE_VERIFIED = `
-  mutation PhoneVerifySave($id: uuid!, $phone: String!) {
+const GQL_SAVE_PHONE = `
+  mutation PhoneVerifySavePhone($id: uuid!, $phone: String!) {
     update_users_by_pk(
       pk_columns: { id: $id }
-      _set: { phone_number: $phone, phone_number_verified: true }
-    ) { id phone_number phone_number_verified }
+      _set: { phone_number: $phone }
+    ) { id phone_number }
+  }
+`;
+
+const GQL_MARK_VERIFIED = `
+  mutation PhoneVerifyMark($id: uuid!, $phone: String!) {
+    update_users(
+      where: { id: { _eq: $id }, phone_number: { _eq: $phone } }
+      _set: { phone_number_verified: true }
+    ) { affected_rows }
   }
 `;
 
@@ -130,10 +139,23 @@ export class PhoneVerificationService {
     const user = await this.loadUser(userId);
     this.assertNotLockedNumber(user, phone);
     await this.assertNotTaken(phone, userId);
-    const result = await this.hasura.executeMutation<{
-      update_users_by_pk: Record<string, unknown> | null;
-    }>(GQL_SAVE_VERIFIED, { id: userId, phone });
-    return { success: true, user: result.update_users_by_pk };
+    return { success: true, user: await this.saveVerifiedPhone(userId, phone) };
+  }
+
+  /**
+   * Phone change and the verified flag are two updates. The DB trigger clears
+   * phone_number_verified whenever phone_number changes, so a single update
+   * that sets both would save the number and immediately un-verify it.
+   */
+  private async saveVerifiedPhone(userId: string, phone: string) {
+    await this.hasura.executeMutation(GQL_SAVE_PHONE, { id: userId, phone });
+    const marked = await this.hasura.executeMutation<{
+      update_users: { affected_rows: number };
+    }>(GQL_MARK_VERIFIED, { id: userId, phone });
+    if (!marked.update_users?.affected_rows) {
+      this.fail(HttpStatus.CONFLICT, 'PHONE_NOT_SAVED', 'Phone number could not be saved');
+    }
+    return this.loadUser(userId);
   }
 
   private parsePhone(raw: string | undefined): string {
