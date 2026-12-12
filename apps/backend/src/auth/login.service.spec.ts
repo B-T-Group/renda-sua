@@ -859,6 +859,46 @@ describe('LoginService start, lockout, and session gates', () => {
         { id: 'user-1' }
       );
     });
+
+    it('does not mark the phone verified when the code was for email', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        users: [
+          {
+            ...userWithBoth,
+            email_verified: false,
+            phone_number_verified: false,
+            phone_signin_legacy: false,
+          },
+        ],
+      });
+
+      await service.verifyLoginOtp(
+        { email: 'shop@example.com', otp: '1234' },
+        'mobile'
+      );
+
+      const mutations = hasuraSystemService.executeMutation.mock.calls.map((call) =>
+        String(call[0])
+      );
+      expect(mutations.some((query) => query.includes('VerifyLoginEmail'))).toBe(true);
+      expect(mutations.some((query) => query.includes('VerifyLoginPhone'))).toBe(false);
+    });
+
+    it('does not rewrite phone_number_verified when the phone is already verified', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        users: [{ ...userWithBoth, phone_number_verified: true }],
+      });
+
+      await service.verifyLoginOtp(
+        { phone_number: '+237670000000', otp: '1234' },
+        'mobile'
+      );
+
+      const mutations = hasuraSystemService.executeMutation.mock.calls.map((call) =>
+        String(call[0])
+      );
+      expect(mutations.some((query) => query.includes('VerifyLoginPhone'))).toBe(false);
+    });
   });
 
   describe('refreshSession', () => {

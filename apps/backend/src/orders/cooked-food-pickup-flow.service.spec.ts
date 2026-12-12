@@ -429,6 +429,8 @@ describe('CookedFoodPickupFlowService', () => {
     it('never auto-marks carrier shipping, pay-after goods or odd cooked rows', async () => {
       for (const over of [
         { fulfillment_method: 'shipping' },
+        { fulfillment_method: null },
+        { fulfillment_method: 'pickup', pay_after_merchant_confirm: true },
         { is_cooked_food_pickup: true, fulfillment_method: 'delivery' },
       ]) {
         const { service } = makeService({ order: goods(over) });
@@ -437,6 +439,16 @@ describe('CookedFoodPickupFlowService', () => {
           reason: 'not_cohort',
         });
       }
+    });
+
+    it('still auto-marks a goods order that moved to preparing', async () => {
+      const { service } = makeService({
+        order: goods({ current_status: 'preparing' }),
+      });
+      await expect(service.shouldAutoMarkReady('o1')).resolves.toEqual({
+        success: true,
+        shouldMarkReady: true,
+      });
     });
 
     it('reports whether the timer was armed', async () => {
