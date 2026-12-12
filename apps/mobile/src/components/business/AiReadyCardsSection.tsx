@@ -46,7 +46,8 @@ export function AiReadyCardsSection({
   // do not make the dashboard jump as the seller swipes.
   const carouselImageHeight = useMemo(() => {
     if (cards.length <= 1 || pageWidth <= 0) return undefined;
-    const cardWidth = Math.max(0, pageWidth - spacing.md * 2);
+    // Inner width, inside the card's 1px border on each side (see AiReadyCard).
+    const cardWidth = Math.max(0, pageWidth - spacing.md * 2 - 2);
     return Math.max(
       ...cards.map((card) =>
         aiReadyImageAreaHeight({
