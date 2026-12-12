@@ -30,6 +30,7 @@ const BusinessAiImageCleanupReviewPage: React.FC = () => {
     rejectResult,
     revertResult,
     retryResult,
+    acceptMany,
     cancelJob,
   } = useAiImageCleanup();
 
@@ -119,8 +120,29 @@ const BusinessAiImageCleanupReviewPage: React.FC = () => {
 
   const acceptAllReady = async () => {
     const ready = results.filter((r) => r.status === 'ready');
-    for (const r of ready) {
-      await runAction(r.id, 'accept');
+    if (!ready.length) return;
+    setBusyId(ready[0].id);
+    try {
+      // One request instead of one per photo.
+      const res = await acceptMany(ready.map((r) => r.id).slice(0, 50));
+      await load();
+      enqueueSnackbar(
+        res.failed?.length
+          ? t('business.reviewQueue.bulkPartial', '{{done}} photos updated. {{left}} still need you.', {
+              done: res.accepted?.length ?? 0,
+              left: res.failed.length,
+            })
+          : snackForAction('accept'),
+        { variant: res.failed?.length ? 'warning' : 'success' }
+      );
+    } catch (e: any) {
+      enqueueSnackbar(
+        e?.message ||
+          t('business.images.asyncCleanup.actionFailed', 'Action failed'),
+        { variant: 'error' }
+      );
+    } finally {
+      setBusyId(null);
     }
   };
 

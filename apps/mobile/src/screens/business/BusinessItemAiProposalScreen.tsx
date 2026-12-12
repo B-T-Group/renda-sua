@@ -19,7 +19,10 @@ import {
   declineBusinessItemAiProposal,
   fetchBusinessItemAiProposal,
 } from '../../services/adminItemsApi';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { businessApi } from '../../services/businessApi';
+import { proposalChangeCount } from '../../utils/reviewQueue';
+import { PRODUCT_TITLE_MAX_LENGTH } from '@/utils/productTitle';
 import type { BusinessItemAiProposalPayload } from '../../types/adminItems';
 import {
   priceCurrencyLabel,
@@ -27,6 +30,8 @@ import {
   resolvePriceChoice,
 } from '../../utils/aiProposalPrice';
 import { formatSearchMoney } from '../../utils/rentals/rentalRequestDisplay';
+import { ProductTitleInput } from '@/components/common/ProductTitleInput';
+import { isProductTitleBlocked } from '@/utils/productTitle';
 
 type Route = RouteProp<BusinessRootStackParamList, 'BusinessItemAiProposal'>;
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
@@ -50,6 +55,8 @@ export default function BusinessItemAiProposalScreen() {
   const [cleanupBusy, setCleanupBusy] = useState(false);
   const [cleanupRequested, setCleanupRequested] = useState(false);
   const [cleanupJobOpen, setCleanupJobOpen] = useState(false);
+  const [waitingOnPhotos, setWaitingOnPhotos] = useState(false);
+  const draftKey = `rendasua:proposal-draft:${itemId}`;
 
   const original = data?.item;
   const proposal = data?.proposal;
@@ -62,27 +69,41 @@ export default function BusinessItemAiProposalScreen() {
   const priceChoice = showPrice
     ? resolvePriceChoice(priceText, currentPrice)
     : ({ kind: 'keep' } as const);
-  const changeCount =
-    (applyTitle && proposal?.proposed_title ? 1 : 0) +
-    (applyDescription && proposal?.proposed_description ? 1 : 0) +
-    (priceChoice.kind === 'change' ? 1 : 0);
+  const changeCount = proposalChangeCount({
+    applyTitle,
+    hasTitle: !!proposal?.proposed_title,
+    applyDescription,
+    hasDescription: !!proposal?.proposed_description,
+    priceChanged: priceChoice.kind === 'change',
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [res, openRes] = await Promise.all([
+      const [res, openRes, draftRaw] = await Promise.all([
         fetchBusinessItemAiProposal(itemId),
         businessApi.aiImageCleanup.getOpenForItem(itemId).catch(() => null),
+        AsyncStorage.getItem(draftKey).catch(() => null),
       ]);
+      const draft = parseDraft(draftRaw);
       setData(res);
-      setTitle(res.proposal?.proposed_title ?? res.item?.name ?? '');
+      setTitle(
+        (draft?.title ?? res.proposal?.proposed_title ?? res.item?.name ?? '').slice(
+          0,
+          PRODUCT_TITLE_MAX_LENGTH
+        )
+      );
       setDescription(
-        res.proposal?.proposed_description ?? res.item?.description ?? ''
+        draft?.description ??
+          res.proposal?.proposed_description ??
+          res.item?.description ??
+          ''
       );
       setApplyTitle(!!res.proposal?.proposed_title);
       setApplyDescription(!!res.proposal?.proposed_description);
-      setPriceText(priceToInput(res.item?.price));
+      setPriceText(draft?.price ?? priceToInput(res.item?.price));
       setCleanupJobOpen(!!openRes?.data?.open);
+      setWaitingOnPhotos(!!openRes?.data?.waiting_on_photo_review);
       if (openRes?.data?.open) {
         setCleanupRequested(true);
       }
@@ -91,11 +112,25 @@ export default function BusinessItemAiProposalScreen() {
     } finally {
       setLoading(false);
     }
-  }, [itemId]);
+  }, [itemId, draftKey]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Keep what the business typed if they leave and come back later.
+  useEffect(() => {
+    if (loading || !data) return;
+    const handle = setTimeout(() => {
+      void AsyncStorage.setItem(
+        draftKey,
+        JSON.stringify({ title, description, price: priceText })
+      ).catch(() => undefined);
+    }, 400);
+    return () => clearTimeout(handle);
+  }, [title, description, priceText, loading, data, draftKey]);
+
+  const clearDraft = () => AsyncStorage.removeItem(draftKey).catch(() => undefined);
 
   const onAccept = async (asIs: boolean) => {
     setBusy(true);
@@ -113,6 +148,7 @@ export default function BusinessItemAiProposalScreen() {
           };
       const ok = await acceptBusinessItemAiProposal(itemId, edits);
       if (!ok) throw new Error('Accept failed');
+      await clearDraft();
       setSnack(
         asIs
           ? t(
@@ -134,6 +170,7 @@ export default function BusinessItemAiProposalScreen() {
     try {
       const ok = await declineBusinessItemAiProposal(itemId);
       if (!ok) throw new Error('Decline failed');
+      await clearDraft();
       setSnack(
         t(
           'business.items.aiProposal.declineSuccess',
@@ -232,6 +269,14 @@ export default function BusinessItemAiProposalScreen() {
       <Text style={[typography.h6, { color: colors.text.primary }]}>
         {t('business.items.aiProposal.title', 'Review AI suggestions')}
       </Text>
+      {waitingOnPhotos ? (
+        <View style={styles.waitingChip} testID="proposal-waiting-chip">
+          <Icon source="image-search-outline" size={16} color="#7A5200" />
+          <Text style={styles.waitingText}>
+            {t('business.reviewQueue.waitingChip', 'Waiting for your photo review')}
+          </Text>
+        </View>
+      ) : null}
       {proposal?.decision_reason ? (
         <Text style={{ color: colors.text.secondary, marginTop: spacing.sm }}>
           {proposal.decision_reason}
@@ -358,7 +403,7 @@ export default function BusinessItemAiProposalScreen() {
                 disabled={busy}
               />
             </View>
-            <TextInput
+            <ProductTitleInput
               mode="outlined"
               label={t('business.items.aiProposal.suggestedTitle', 'Suggested title')}
               value={title}
@@ -447,13 +492,19 @@ export default function BusinessItemAiProposalScreen() {
 
       <Button
         mode="contained"
-        disabled={busy || priceChoice.kind === 'invalid'}
+        disabled={
+          busy ||
+          priceChoice.kind === 'invalid' ||
+          (applyTitle && isProductTitleBlocked(title))
+        }
         loading={busy}
         style={{ marginTop: spacing.lg }}
         onPress={() => void onAccept(changeCount === 0)}
       >
         {changeCount > 0
-          ? t('business.items.aiProposal.applyChanges', 'Apply changes & publish')
+          ? t('business.reviewQueue.publishWithChanges', 'Publish with {{count}} changes', {
+              count: changeCount,
+            })
           : t('business.items.aiProposal.publishAsIs', 'Publish without changes')}
       </Button>
       <Button
@@ -463,7 +514,7 @@ export default function BusinessItemAiProposalScreen() {
         style={{ marginTop: spacing.sm }}
         onPress={() => void onDecline()}
       >
-        {t('business.items.aiProposal.decline', 'Decline & resubmit for AI review')}
+        {t('business.reviewQueue.askNewSuggestion', 'Ask for a new suggestion')}
       </Button>
       <Text
         style={[
@@ -484,7 +535,31 @@ export default function BusinessItemAiProposalScreen() {
   );
 }
 
+function parseDraft(
+  raw: string | null
+): { title?: string; description?: string; price?: string } | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw);
+    return v && typeof v === 'object' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 const styles = StyleSheet.create({
+  waitingChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    marginTop: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: '#FBEFD0',
+  },
+  waitingText: { color: '#7A5200', fontSize: 12.5, fontWeight: '600' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   card: { borderWidth: 1 },
   toggleRow: { flexDirection: 'row', alignItems: 'center' },

@@ -886,7 +886,12 @@ export const businessApi = {
       itemId: string
     ): Promise<{
       success: boolean;
-      data?: { open: boolean; jobId: string | null; status: string | null };
+      data?: {
+        open: boolean;
+        jobId: string | null;
+        status: string | null;
+        waiting_on_photo_review?: boolean;
+      };
     }> =>
       api.get(
         `/business-items/items/${encodeURIComponent(itemId)}/ai-image-cleanup/open`
@@ -934,6 +939,26 @@ export const businessApi = {
         pendingResultCount: number;
       };
     }> => api.get('/business-items/ai-image-cleanup/pending'),
+
+    /** Ready-to-review inbox: items with cleaned photos and/or AI suggestions. */
+    reviewQueue: (params?: { limit?: number; offset?: number }): Promise<{
+      success: boolean;
+      data?: import('../types/reviewQueue').ReviewQueueResponse;
+    }> =>
+      api.get(
+        `/business-items/review-queue?limit=${params?.limit ?? 20}&offset=${params?.offset ?? 0}`
+      ),
+
+    acceptMany: (
+      resultIds: string[]
+    ): Promise<{
+      success: boolean;
+      accepted: string[];
+      failed: Array<{ id: string; error: string }>;
+    }> =>
+      api.post('/business-items/ai-image-cleanup/results/accept-many', {
+        resultIds,
+      }),
 
     activity: (): Promise<{
       success: boolean;

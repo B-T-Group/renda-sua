@@ -35,6 +35,8 @@ import { useBusinessLockedCurrency } from '../../../../hooks/useBusinessLockedCu
 import ProductTaxCategorySelect from '../../../business/ProductTaxCategorySelect';
 import { STRIPE_TAX_CODE_GENERAL_TANGIBLE } from '../../../../hooks/useStripeTaxCodes';
 import { useIsStripeRail } from '../../../../hooks/useIsStripeRail';
+import { ProductTitleField } from '../../../common/ProductTitleField';
+import { isProductTitleBlocked } from '../../../../utils/items/productTitle';
 
 export interface CreatedSaleItemSummary {
   id: string;
@@ -368,6 +370,7 @@ const FirstSaleItemCreateStep: React.FC<FirstSaleItemCreateStepProps> = ({
   const priceValid = price.trim() !== '' && !Number.isNaN(priceNumber) && priceNumber > 0;
   const requiredComplete =
     name.trim() !== '' &&
+    !isProductTitleBlocked(name, itemForEdit?.name) &&
     categoryName.trim() !== '' &&
     subCategoryName.trim() !== '' &&
     description.trim() !== '' &&
@@ -499,10 +502,11 @@ const FirstSaleItemCreateStep: React.FC<FirstSaleItemCreateStepProps> = ({
         </DialogActions>
       </Dialog>
 
-      <TextField
+      <ProductTitleField
         label={t('business.onboarding.firstSale.create.name', 'Name')}
         value={name}
-        onChange={(e) => setName(e.target.value)}
+        onChange={setName}
+        savedValue={itemForEdit?.name}
         fullWidth
         required
         disabled={formDisabled}
