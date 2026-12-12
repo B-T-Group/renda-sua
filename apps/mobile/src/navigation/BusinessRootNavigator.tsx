@@ -72,6 +72,8 @@ import AdminCreditsScreen from '../screens/business/AdminCreditsScreen';
 import AccountRechargeScreen from '../screens/business/AccountRechargeScreen';
 import BusinessItemAiProposalScreen from '../screens/business/BusinessItemAiProposalScreen';
 import BusinessAiImageCleanupReviewScreen from '../screens/business/BusinessAiImageCleanupReviewScreen';
+import BusinessReviewQueueScreen from '../screens/business/BusinessReviewQueueScreen';
+import BusinessReviewItemScreen from '../screens/business/BusinessReviewItemScreen';
 import BusinessStockAvailabilityConfirmScreen from '../screens/business/BusinessStockAvailabilityConfirmScreen';
 import BusinessClientCitiesScreen from '../screens/business/BusinessClientCitiesScreen';
 import BusinessInsightsScreen from '../screens/business/BusinessInsightsScreen';
@@ -542,6 +544,22 @@ export function BusinessRootNavigator() {
           options={{
             title: t('business.images.asyncCleanup.reviewTitle', 'Review cleaned photos'),
             headerBackTitle: t('business.tabs.dashboard', 'Dashboard'),
+          }}
+        />
+        <RootStack.Screen
+          name="BusinessReviewQueue"
+          component={BusinessReviewQueueScreen}
+          options={{
+            title: t('business.reviewQueue.title', 'Ready to review'),
+            headerBackTitle: t('business.tabs.dashboard', 'Dashboard'),
+          }}
+        />
+        <RootStack.Screen
+          name="BusinessReviewItem"
+          component={BusinessReviewItemScreen}
+          options={{
+            title: t('business.reviewQueue.pagerTitle', 'Review'),
+            headerBackTitle: t('business.reviewQueue.title', 'Ready to review'),
           }}
         />
         <RootStack.Screen

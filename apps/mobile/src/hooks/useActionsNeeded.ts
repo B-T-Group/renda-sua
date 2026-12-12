@@ -122,12 +122,8 @@ function buildBusinessItems(
           icon: 'creation',
           count: action.count,
           priority: action.priority,
-          onPress: () =>
-            action.primaryId
-              ? navigation.navigate('BusinessItemAiProposal', { itemId: action.primaryId })
-              : navigateBusinessSaleItems(navigation, mainInterest, {
-                  moderationStatus: 'proposal_pending',
-                }),
+          // One inbox for every suggestion and cleaned photo.
+          onPress: () => navigation.navigate('BusinessReviewQueue'),
         };
       case 'rental_proposal_pending':
         return {
@@ -244,15 +240,8 @@ function buildBusinessItems(
           icon: 'auto-fix',
           count: action.count,
           priority: action.priority,
-          onPress: () => {
-            if (action.primaryId) {
-              navigation.navigate('BusinessAiImageCleanupReview', {
-                jobId: action.primaryId,
-              });
-              return;
-            }
-            navigateBusinessSaleItems(navigation, mainInterest);
-          },
+          // One inbox for every suggestion and cleaned photo.
+          onPress: () => navigation.navigate('BusinessReviewQueue'),
         };
       case 'ai_image_cleanup_applied':
         return {

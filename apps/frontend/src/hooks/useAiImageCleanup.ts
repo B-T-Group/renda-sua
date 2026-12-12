@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import type { ReviewQueueResponse } from '../utils/reviewQueue';
 import { useApiClient } from './useApiClient';
 
 export type AiImageCleanupConfidenceTier = 'high' | 'medium' | 'low';
@@ -91,10 +92,20 @@ export function useAiImageCleanup() {
   const getOpenForItem = useCallback(
     async (
       itemId: string
-    ): Promise<{ open: boolean; jobId: string | null; status: string | null }> => {
+    ): Promise<{
+      open: boolean;
+      jobId: string | null;
+      status: string | null;
+      waiting_on_photo_review?: boolean;
+    }> => {
       const res = await apiClient.get<{
         success: boolean;
-        data?: { open: boolean; jobId: string | null; status: string | null };
+        data?: {
+          open: boolean;
+          jobId: string | null;
+          status: string | null;
+          waiting_on_photo_review?: boolean;
+        };
       }>(
         `/business-items/items/${encodeURIComponent(itemId)}/ai-image-cleanup/open`
       );
@@ -136,6 +147,37 @@ export function useAiImageCleanup() {
         pendingResultCount: 0,
       }
     );
+    },
+    [apiClient]
+  );
+
+  const getReviewQueue = useCallback(
+    async (params?: AiImageCleanupPendingParams): Promise<ReviewQueueResponse | null> => {
+      const res = await apiClient.get<{
+        success: boolean;
+        data?: ReviewQueueResponse;
+      }>(
+        `/business-items/review-queue?limit=${params?.limit ?? 20}&offset=${params?.offset ?? 0}`
+      );
+      return res.data?.data ?? null;
+    },
+    [apiClient]
+  );
+
+  const acceptMany = useCallback(
+    async (
+      resultIds: string[]
+    ): Promise<{
+      success: boolean;
+      accepted: string[];
+      failed: Array<{ id: string; error: string }>;
+    }> => {
+      const res = await apiClient.post<{
+        success: boolean;
+        accepted: string[];
+        failed: Array<{ id: string; error: string }>;
+      }>('/business-items/ai-image-cleanup/results/accept-many', { resultIds });
+      return res.data;
     },
     [apiClient]
   );
@@ -259,6 +301,8 @@ export function useAiImageCleanup() {
     requestVariantCleanup,
     getOpenForItem,
     getPending,
+    getReviewQueue,
+    acceptMany,
     getActivity,
     getPreference,
     setPreference,

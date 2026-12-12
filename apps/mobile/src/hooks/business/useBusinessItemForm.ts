@@ -152,6 +152,8 @@ export function useBusinessItemForm(itemId: string) {
   const [aiLoading, setAiLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [values, setValues] = useState<BusinessItemFormValues>(EMPTY_FORM);
+  /** The title as saved on the server; a long saved title stays valid until it is edited. */
+  const [savedName, setSavedName] = useState('');
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [categories, setCategories] = useState<ItemFormCategory[]>([]);
   const [brands, setBrands] = useState<ItemFormBrand[]>([]);
@@ -168,6 +170,7 @@ export function useBusinessItemForm(itemId: string) {
         fetchItemFormTags(),
       ]);
       setValues(itemToFormValues(item, defaultCurrency));
+      setSavedName(item.name ?? '');
       setSelectedTagIds((item.item_tags ?? []).map((it) => it.tag.id));
       setCategories(cats);
       setBrands(brandList);
@@ -326,6 +329,7 @@ export function useBusinessItemForm(itemId: string) {
     error,
     setError,
     values,
+    savedName,
     patch,
     categories,
     brands,
