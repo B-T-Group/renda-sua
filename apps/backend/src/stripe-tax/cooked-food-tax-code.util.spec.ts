@@ -136,4 +136,18 @@ describe('stripeTaxCodeForOrderLine', () => {
     expect(stripeTaxCodeForOrderLine(null, false)).toBe(GENERAL);
     expect(stripeTaxCodeForOrderLine(SELLER, false)).toBe(SELLER);
   });
+
+  it('treats a padded or blank general code as the default', () => {
+    expect(stripeTaxCodeForOrderLine(`  ${GENERAL}  `, true)).toBe(PREPARED);
+    expect(stripeTaxCodeForOrderLine('   ', true)).toBe(PREPARED);
+    expect(stripeTaxCodeForOrderLine(`  ${SELLER}  `, true)).toBe(SELLER);
+    expect(
+      resolveItemStripeTaxCode({
+        isCookedFood: true,
+        wasCookedFood: false,
+        requestedTaxCode: ` ${GENERAL} `,
+        taxCodeProvided: true,
+      })
+    ).toBe(PREPARED);
+  });
 });

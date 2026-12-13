@@ -42,7 +42,10 @@ import type {
   TopInventoryLocationRow,
   TopInventoryStoreRow,
 } from './inventory-items.service';
-import { InventoryItemsService } from './inventory-items.service';
+import {
+  InventoryItemsService,
+  parseCatalogPriceBound,
+} from './inventory-items.service';
 import type { ExportOriginSummary } from './export-origins.util';
 import {
   clampExportStoresWindow,
@@ -861,8 +864,8 @@ export class InventoryItemsController {
         location_name: query.location_name,
         business_name: query.business_name,
         brand: query.brand,
-        min_price: query.min_price ? Number(query.min_price) : undefined,
-        max_price: query.max_price ? Number(query.max_price) : undefined,
+        min_price: parseCatalogPriceBound(query.min_price),
+        max_price: parseCatalogPriceBound(query.max_price),
         currency: query.currency,
         is_active:
           query.is_active !== undefined

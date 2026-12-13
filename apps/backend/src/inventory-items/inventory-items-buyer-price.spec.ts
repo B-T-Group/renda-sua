@@ -11,7 +11,7 @@ jest.mock('../merchant-lifecycle/merchant-lifecycle.service', () => ({
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { buyerSortPrice } from './client-price.interceptor';
-import { InventoryItemsService } from './inventory-items.service';
+import { InventoryItemsService, parseCatalogPriceBound } from './inventory-items.service';
 import { listingBuyerPrice } from '../order-pricing/order-pricing.util';
 
 describe('browse price filter and sort use the buyer price', () => {
@@ -55,6 +55,24 @@ describe('browse price filter and sort use the buyer price', () => {
 
   it('adds no price condition without bounds', async () => {
     expect(await where({ country_code: 'CM' })).not.toContain('buyer_price');
+  });
+
+  it('keeps a zero bound so free items can be filtered', async () => {
+    const json = await where({ country_code: 'CM', min_price: 0, max_price: 0 });
+    expect(json).toContain('"buyer_price":{"_gte":0}');
+    expect(json).toContain('"buyer_price":{"_lte":0}');
+  });
+
+  it('parses the query string, including zero, and drops junk', () => {
+    expect(parseCatalogPriceBound('0')).toBe(0);
+    expect(parseCatalogPriceBound('1136')).toBe(1136);
+    expect(parseCatalogPriceBound(' 500 ')).toBe(500);
+    expect(parseCatalogPriceBound('')).toBeUndefined();
+    expect(parseCatalogPriceBound('abc')).toBeUndefined();
+    expect(parseCatalogPriceBound(undefined)).toBeUndefined();
+    const src = readFileSync(join(__dirname, 'inventory-items.controller.ts'), 'utf8');
+    expect(src).toContain('parseCatalogPriceBound(query.min_price)');
+    expect(src).toContain('parseCatalogPriceBound(query.max_price)');
   });
 
   it('a 1000 XAF business price at 12% passes a max of 1136 and fails 1135 (stored buyer_price = 1136)', () => {

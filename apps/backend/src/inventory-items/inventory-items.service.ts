@@ -335,6 +335,15 @@ export interface GetInventoryItemsQuery {
   similar_item_ids?: string[];
 }
 
+/** HTTP price bound. "0" is a real filter; blank and non-numeric are omitted. */
+export function parseCatalogPriceBound(
+  value: string | undefined
+): number | undefined {
+  if (value == null || value.trim() === '') return undefined;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : undefined;
+}
+
 export type InventorySearchSuggestion =
   | { kind: 'term'; value: string }
   | {
