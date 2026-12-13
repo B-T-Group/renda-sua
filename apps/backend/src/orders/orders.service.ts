@@ -12191,6 +12191,7 @@ export class OrdersService {
             quantity
             unit_price
             total_price
+            merchant_unit_price
             business_inventory_id
             business_inventory {
               id
@@ -12566,6 +12567,7 @@ export class OrdersService {
                   quantity: item.quantity || 0,
                   unitPrice: item.unit_price || 0,
                   totalPrice: item.total_price || 0,
+                  merchantUnitPrice: item.merchant_unit_price != null ? Number(item.merchant_unit_price) : null,
                 })) || [],
               subtotal: orderWithDetails.subtotal || 0,
               deliveryFee:
@@ -12574,6 +12576,9 @@ export class OrdersService {
               fastDeliveryFee: orderWithDetails.per_km_delivery_fee || 0,
               taxAmount: orderWithDetails.tax_amount || 0,
               serviceFee: Number(orderWithDetails.service_fee) || 0,
+              pricingVersion: Number((orderWithDetails as any).pricing_version) || 1,
+              merchantItemsSubtotal: (orderWithDetails as any).merchant_items_subtotal != null ? Number((orderWithDetails as any).merchant_items_subtotal) : null,
+              itemTaxAmount: (orderWithDetails as any).item_tax_amount != null ? Number((orderWithDetails as any).item_tax_amount) : null,
               totalAmount: orderWithDetails.total_amount || 0,
               currency: orderWithDetails.currency || 'USD',
               deliveryAddress: this.formatAddress(notifyAddress as Addresses),
@@ -13707,6 +13712,7 @@ export class OrdersService {
             quantity: item.quantity || 0,
             unitPrice: item.unit_price || 0,
             totalPrice: item.total_price || 0,
+            merchantUnitPrice: item.merchant_unit_price != null ? Number(item.merchant_unit_price) : null,
           })) || [],
         subtotal: order.subtotal || 0,
         deliveryFee:
@@ -13714,6 +13720,9 @@ export class OrdersService {
         fastDeliveryFee: order.per_km_delivery_fee || 0,
         taxAmount: order.tax_amount || 0,
         serviceFee: Number(order.service_fee) || 0,
+        pricingVersion: Number((order as any).pricing_version) || 1,
+        merchantItemsSubtotal: (order as any).merchant_items_subtotal != null ? Number((order as any).merchant_items_subtotal) : null,
+        itemTaxAmount: (order as any).item_tax_amount != null ? Number((order as any).item_tax_amount) : null,
         totalAmount: order.total_amount || 0,
         currency: order.currency || 'USD',
         deliveryAddress: this.formatAddress(notifyAddress),
@@ -17458,6 +17467,7 @@ export class OrdersService {
                   quantity: item.quantity || 0,
                   unitPrice: item.unit_price || 0,
                   totalPrice: item.total_price || 0,
+                  merchantUnitPrice: item.merchant_unit_price != null ? Number(item.merchant_unit_price) : null,
                 })) || [],
               subtotal: orderWithDetails.subtotal || 0,
               deliveryFee:
@@ -17466,6 +17476,9 @@ export class OrdersService {
               fastDeliveryFee: orderWithDetails.per_km_delivery_fee || 0,
               taxAmount: orderWithDetails.tax_amount || 0,
               serviceFee: Number(orderWithDetails.service_fee) || 0,
+              pricingVersion: Number((orderWithDetails as any).pricing_version) || 1,
+              merchantItemsSubtotal: (orderWithDetails as any).merchant_items_subtotal != null ? Number((orderWithDetails as any).merchant_items_subtotal) : null,
+              itemTaxAmount: (orderWithDetails as any).item_tax_amount != null ? Number((orderWithDetails as any).item_tax_amount) : null,
               totalAmount: orderWithDetails.total_amount || 0,
               currency: orderWithDetails.currency || 'USD',
               deliveryAddress: this.formatAddress(notifyAddress as Addresses),

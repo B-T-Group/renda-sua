@@ -29,8 +29,14 @@ export interface NotificationData {
     quantity: number;
     unitPrice: number;
     totalPrice: number;
+    /** Net pricing: the business's own unit price (order_items.merchant_unit_price). */
+    merchantUnitPrice?: number | null;
   }>;
   subtotal: number;
+  /** Net pricing columns, used only to compute what the business sees. */
+  pricingVersion?: number | null;
+  merchantItemsSubtotal?: number | null;
+  itemTaxAmount?: number | null;
   deliveryFee: number;
   fastDeliveryFee?: number;
   taxAmount: number;
