@@ -59,6 +59,9 @@ import RequestPayAtPickupPaymentDialog from '../dialogs/RequestPayAtPickupPaymen
 import { MobilePaymentPhoneVerifyModal } from '../dialogs/MobilePaymentPhoneVerifyModal';
 import type { MobilePaymentPhone } from '../../hooks/useMobilePaymentPhones';
 
+/** Print label is hidden for now (no feature flag; flip this constant to bring it back). */
+const SHOW_PRINT_LABEL = false;
+
 /** ISO 3166-1 alpha-2 from order addresses; falls back when missing or not a 2-letter code. */
 function resolveOrderPhoneCountryIso2(order: OrderData): string {
   const raw =
@@ -628,7 +631,8 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
       });
     }
 
-    if (!isDelegate && canPrintLabel) {
+    // TODO(print-label): hidden for now at Samuel's request (2026-12-12). Set SHOW_PRINT_LABEL to true to restore it.
+    if (SHOW_PRINT_LABEL && !isDelegate && canPrintLabel) {
       actions.push({
         label: t('orderActions.printLabel', 'Print label'),
         action: handlePrintLabel,

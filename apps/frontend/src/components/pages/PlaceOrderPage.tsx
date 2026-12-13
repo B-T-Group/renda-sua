@@ -133,6 +133,7 @@ import { DeliveryAddressEmptyState } from '../checkout/DeliveryAddressEmptyState
 import MissingEmailDialog from '../dialogs/MissingEmailDialog';
 import { isFoodCatalogItem, placeOrderMaxQuantity } from '../../constants/food';
 import { formatMoney } from '../../utils/money';
+import { shouldShowDeliveryFeeRow } from '../../utils/deliveryFeeRow';
 
 const confirmOrderPulse = keyframes`
   0%, 100% {
@@ -622,7 +623,14 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
             </Paper>
           )}
 
-          {!pickupSelected && allowDelivery ? (
+          {!pickupSelected &&
+          allowDelivery &&
+          shouldShowDeliveryFeeRow(computedDeliveryFee, {
+            loading: deliveryFeeLoading,
+            error: deliveryAddressMissing || !!deliveryFeeError,
+            fullBefore: deliveryFeeFullBeforeDiscount,
+          }) ? (
+          // Delivery is 0 (eat-in, free delivery): leave the row out.
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
             <Typography variant="body2" color="text.secondary">
               {t('orders.deliveryFee', 'Delivery Fee')}
@@ -2939,7 +2947,17 @@ const PlaceOrderPage: React.FC = () => {
                       </Typography>
                     </Box>
 
-                    {!isPickupOrder ? (
+                    {!isPickupOrder &&
+                    shouldShowDeliveryFeeRow(mobileReviewDelivery, {
+                      loading: deliveryFeeLoading,
+                      error: deliveryAddressMissing || !!deliveryFeeError,
+                      fullBefore:
+                        deliveryFee != null
+                          ? (Number(deliveryFee.baseDeliveryFeeBeforeDiscount) || 0) +
+                            (Number(deliveryFee.perKmDeliveryFee) || 0)
+                          : 0,
+                    }) ? (
+                    // Delivery is 0 (eat-in, free delivery): leave the row out.
                     <Box
                       sx={{
                         display: 'flex',
