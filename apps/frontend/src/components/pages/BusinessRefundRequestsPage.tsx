@@ -1,3 +1,4 @@
+import { businessOrderItemsAmount } from '../../utils/businessOrderAmount';
 import {
   Box,
   Button,
@@ -62,6 +63,8 @@ interface PendingRow {
     order_number: string;
     subtotal: number;
     total_amount?: number | null;
+    pricing_version?: number | null;
+    merchant_items_subtotal?: number | null;
     currency: string;
     current_status?: string;
     base_delivery_fee?: number | null;
@@ -224,7 +227,6 @@ const BusinessRefundRequestsPage: React.FC = () => {
             .join(' ')
             .trim();
           const deliveryBlock = formatDeliveryAddress(row.order.delivery_address);
-          const fees = deliveryFeesSum(row.order);
           const items = row.order.order_items ?? [];
 
           return (
@@ -288,22 +290,14 @@ const BusinessRefundRequestsPage: React.FC = () => {
                       <Typography variant="body2">
                         {t('orders.refunds.itemSubtotalLabel', 'Item subtotal')}:{' '}
                         <strong>
-                          {formatMoney(row.order.subtotal, row.order.currency)}
+                          {formatMoney(businessOrderItemsAmount(row.order), row.order.currency)}
                         </strong>
                       </Typography>
-                      {fees > 0 && (
-                        <Typography variant="body2">
-                          {t('orders.refunds.deliveryFeesLabel', 'Delivery fees')}:{' '}
-                          <strong>
-                            {formatMoney(fees, row.order.currency)}
-                          </strong>
-                        </Typography>
-                      )}
                       <Typography variant="body2">
                         {t('orders.refunds.totalLabel', 'Order total')}:{' '}
                         <strong>
                           {formatMoney(
-                            row.order.total_amount ?? row.order.subtotal + fees,
+                            businessOrderItemsAmount(row.order),
                             row.order.currency
                           )}
                         </strong>
@@ -456,7 +450,10 @@ const BusinessRefundRequestsPage: React.FC = () => {
               <Typography variant="body2">
                 {t('orders.refunds.itemSubtotalLabel', 'Item subtotal')}:{' '}
                 <strong>
-                  {active.order.subtotal} {active.order.currency}
+                  {formatMoney(
+                    businessOrderItemsAmount(active.order),
+                    active.order.currency
+                  )}
                 </strong>
               </Typography>
               <FormControlLabel

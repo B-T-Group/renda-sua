@@ -140,6 +140,7 @@ import {
   NotificationsService,
 } from '../notifications/notifications.service';
 import { OrderRecipientNotificationsService } from '../notifications/order-recipient-notifications.service';
+import { normalizeLanguage } from '../notifications/email-template-data';
 import { FxEstimateService } from '../diaspora/fx-estimate.service';
 import { RecipientsService } from '../recipients/recipients.service';
 import {
@@ -6880,6 +6881,7 @@ export class OrdersService {
 
     const checkout = await this.createStripeOrderCheckout({
       orderNumber: order.order_number,
+      orderId: order.id,
       amount: checkoutAmount,
       currency: order.currency,
       accountId: account.id,
@@ -6888,6 +6890,7 @@ export class OrdersService {
       taxCheckoutParams,
       shippingName: customerDisplayName,
       fulfillmentMethod,
+      preferredLanguage: (order.client?.user as { preferred_language?: string | null } | undefined)?.preferred_language,
     });
     if (!checkout?.paymentUrl) {
       throw new HttpException(
@@ -12246,6 +12249,7 @@ export class OrdersService {
             quantity
             unit_price
             total_price
+            merchant_unit_price
             business_inventory_id
             business_inventory {
               id
@@ -12621,6 +12625,7 @@ export class OrdersService {
                   quantity: item.quantity || 0,
                   unitPrice: item.unit_price || 0,
                   totalPrice: item.total_price || 0,
+                  merchantUnitPrice: item.merchant_unit_price != null ? Number(item.merchant_unit_price) : null,
                 })) || [],
               subtotal: orderWithDetails.subtotal || 0,
               deliveryFee:
@@ -12629,6 +12634,9 @@ export class OrdersService {
               fastDeliveryFee: orderWithDetails.per_km_delivery_fee || 0,
               taxAmount: orderWithDetails.tax_amount || 0,
               serviceFee: Number(orderWithDetails.service_fee) || 0,
+              pricingVersion: Number((orderWithDetails as any).pricing_version) || 1,
+              merchantItemsSubtotal: (orderWithDetails as any).merchant_items_subtotal != null ? Number((orderWithDetails as any).merchant_items_subtotal) : null,
+              itemTaxAmount: (orderWithDetails as any).item_tax_amount != null ? Number((orderWithDetails as any).item_tax_amount) : null,
               totalAmount: orderWithDetails.total_amount || 0,
               currency: orderWithDetails.currency || 'USD',
               deliveryAddress: this.formatAddress(notifyAddress as Addresses),
@@ -13763,6 +13771,7 @@ export class OrdersService {
             quantity: item.quantity || 0,
             unitPrice: item.unit_price || 0,
             totalPrice: item.total_price || 0,
+            merchantUnitPrice: item.merchant_unit_price != null ? Number(item.merchant_unit_price) : null,
           })) || [],
         subtotal: order.subtotal || 0,
         deliveryFee:
@@ -13770,6 +13779,9 @@ export class OrdersService {
         fastDeliveryFee: order.per_km_delivery_fee || 0,
         taxAmount: order.tax_amount || 0,
         serviceFee: Number(order.service_fee) || 0,
+        pricingVersion: Number((order as any).pricing_version) || 1,
+        merchantItemsSubtotal: (order as any).merchant_items_subtotal != null ? Number((order as any).merchant_items_subtotal) : null,
+        itemTaxAmount: (order as any).item_tax_amount != null ? Number((order as any).item_tax_amount) : null,
         totalAmount: order.total_amount || 0,
         currency: order.currency || 'USD',
         clientTotals: clientOrderTotals(order as any),
@@ -17515,6 +17527,7 @@ export class OrdersService {
                   quantity: item.quantity || 0,
                   unitPrice: item.unit_price || 0,
                   totalPrice: item.total_price || 0,
+                  merchantUnitPrice: item.merchant_unit_price != null ? Number(item.merchant_unit_price) : null,
                 })) || [],
               subtotal: orderWithDetails.subtotal || 0,
               deliveryFee:
@@ -17523,6 +17536,9 @@ export class OrdersService {
               fastDeliveryFee: orderWithDetails.per_km_delivery_fee || 0,
               taxAmount: orderWithDetails.tax_amount || 0,
               serviceFee: Number(orderWithDetails.service_fee) || 0,
+              pricingVersion: Number((orderWithDetails as any).pricing_version) || 1,
+              merchantItemsSubtotal: (orderWithDetails as any).merchant_items_subtotal != null ? Number((orderWithDetails as any).merchant_items_subtotal) : null,
+              itemTaxAmount: (orderWithDetails as any).item_tax_amount != null ? Number((orderWithDetails as any).item_tax_amount) : null,
               totalAmount: orderWithDetails.total_amount || 0,
               currency: orderWithDetails.currency || 'USD',
               deliveryAddress: this.formatAddress(notifyAddress as Addresses),
@@ -17630,6 +17646,7 @@ export class OrdersService {
 
         const checkout = await this.createStripeOrderCheckout({
           orderNumber,
+          orderId: order.id,
           amount: total_amount,
           currency,
           accountId: account.id,
@@ -17638,6 +17655,7 @@ export class OrdersService {
           taxCheckoutParams,
           shippingName: customerDisplayName,
           fulfillmentMethod,
+          preferredLanguage: user.preferred_language,
         });
         await this.schedulePendingPaymentTimeout(order.id);
         return {
@@ -18249,6 +18267,12 @@ export class OrdersService {
       taxLineItems,
       deliveryAddress: addressRecord,
       orderItems,
+      /** Hosted Checkout display lines: what the buyer pays per item (buyer price). */
+      displayItems: input.orderItemsData.map((item) => ({
+        name: item.item_name,
+        unitPrice: Number(item.unit_price),
+        quantity: item.quantity,
+      })),
       deliveryFee: input.deliveryFee,
       discountAmount: input.discountAmount,
       serviceFee: input.serviceFee ?? 0,
@@ -18411,27 +18435,15 @@ export class OrdersService {
     return { taxCheckoutParams, checkoutAmount };
   }
 
-  /** Discount Checkout must still take off after the commission line is reduced to zero. */
-  private outsideTaxDiscount(
-    currency: string,
-    tax: NonNullable<ReturnType<OrdersService['buildStripeTaxCheckoutParams']>>
-  ): number {
-    return this.taxCheckoutBuilder.discountOutsideTax({
-      currency,
-      orderItems: tax.orderItems,
-      deliveryFee: tax.deliveryFee,
-      discountAmount: tax.discountAmount,
-      serviceFee: tax.serviceFee,
-      commissionAmount: tax.commissionAmount,
-    });
-  }
-
   /**
    * Create a Stripe Checkout session for a Stripe-rail order.
+   * Tax markets: we compute the tax with a Stripe Tax Calculation (as PaymentSheet does),
+   * save the split on the order, and show buyer-price lines plus one Taxes line.
    * Failures propagate so createOrder can compensate the pending_payment row.
    */
   private async createStripeOrderCheckout(params: {
     orderNumber: string;
+    orderId?: string;
     amount: number;
     currency: string;
     accountId: string;
@@ -18440,12 +18452,38 @@ export class OrdersService {
     taxCheckoutParams?: ReturnType<OrdersService['buildStripeTaxCheckoutParams']>;
     shippingName?: string;
     fulfillmentMethod?: 'delivery' | 'pickup' | 'shipping';
+    /** Client's users.preferred_language: Checkout labels and page locale (EN/FR). */
+    preferredLanguage?: string | null;
   }): Promise<{
     transactionId: string;
     reference: string;
     paymentUrl?: string;
   }> {
     const tax = params.taxCheckoutParams;
+    const computed =
+      tax?.taxEnabled && tax.deliveryAddress && tax.orderItems.length > 0
+        ? await this.taxCalculationService.calculateForHostedCheckout({
+            orderNumber: params.orderNumber,
+            orderId: params.orderId,
+            currency: params.currency,
+            orderItems: tax.orderItems,
+            displayItems: tax.displayItems,
+            deliveryFee: tax.deliveryFee,
+            discountAmount: tax.discountAmount,
+            serviceFee: tax.serviceFee,
+            commissionAmount: tax.commissionAmount,
+            deliveryAddress: tax.deliveryAddress,
+            preferredLanguage: params.preferredLanguage,
+          })
+        : null;
+    if (computed && params.orderId && tax?.commissionAmount != null) {
+      await this.persistOrderTaxSplit({
+        orderId: params.orderId,
+        currency: params.currency,
+        preTaxTotal: params.amount,
+        split: computed.split,
+      });
+    }
     const result = await this.stripeCheckoutService.createCheckout({
       amount: params.amount,
       currency: params.currency,
@@ -18456,16 +18494,8 @@ export class OrdersService {
       customerEmail: params.customerEmail,
       captureMethod: params.captureMethod,
       fulfillmentMethod: params.fulfillmentMethod,
-      ...(tax?.taxEnabled && tax.taxLineItems?.length
-        ? {
-            automaticTax: true,
-            taxLineItems: tax.taxLineItems,
-            deliveryFee: tax.deliveryFee,
-            outsideTaxDiscount: this.outsideTaxDiscount(params.currency, tax),
-            customerAddress: tax.customerAddress ?? undefined,
-            shippingName: params.shippingName,
-          }
-        : {}),
+      ...(computed ? { computedTax: computed.checkout } : {}),
+      locale: normalizeLanguage(params.preferredLanguage),
     });
     return {
       transactionId: result.transactionId,

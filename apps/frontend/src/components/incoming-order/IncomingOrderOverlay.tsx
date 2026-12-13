@@ -25,6 +25,7 @@ import CancellationReasonModal from '../dialogs/CancellationReasonModal';
 import CookedFoodConfirmOrderModal from '../business/food/CookedFoodConfirmOrderModal';
 import { MobilePaymentPhoneVerifyModal } from '../dialogs/MobilePaymentPhoneVerifyModal';
 import { formatMoney, isFcfaCurrency } from '../../utils/money';
+import { businessOrderItemsAmount, hasBusinessOrderItemsAmount } from '../../utils/businessOrderAmount';
 
 function formatCurrency(amount = 0, currency = 'XAF'): string {
   if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
@@ -151,10 +152,10 @@ export function IncomingOrderOverlay() {
                 label={formatCountdown(interrupt.secondsLeft, t)}
                 sx={{ height: 44, '& .MuiChip-label': { px: 1, fontSize: 16, fontWeight: 700 } }}
               />
-              {order ? (
+              {order && hasBusinessOrderItemsAmount(order) ? (
                 <Chip
                   icon={<AccessTimeIcon />}
-                  label={formatCurrency(order.total_amount, order.currency)}
+                  label={formatCurrency(businessOrderItemsAmount(order), order.currency)}
                   sx={{ height: 44, '& .MuiChip-label': { px: 1, fontSize: 16, fontWeight: 700 } }}
                 />
               ) : null}

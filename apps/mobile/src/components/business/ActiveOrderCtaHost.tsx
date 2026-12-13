@@ -1,3 +1,4 @@
+import { businessOrderItemsAmount, hasBusinessOrderItemsAmount } from '../../utils/businessOrderAmount';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatMoney } from '../../utils/money';
 import { InteractionManager } from 'react-native';
@@ -356,8 +357,8 @@ export function ActiveOrderCtaHost({
             orderId: order.id,
             phoneE164: phone,
             orderNumber: order.order_number ?? undefined,
-            amount: order.total_amount
-              ? formatMoney(order.total_amount, order.currency)
+            amount: hasBusinessOrderItemsAmount(order)
+              ? ` · ${formatMoney(businessOrderItemsAmount(order), order.currency)}`
               : undefined,
           });
         }}

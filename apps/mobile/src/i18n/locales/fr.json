@@ -1506,6 +1506,8 @@
     }
   },
   "orderActions": {
+    "cancelShort": "Annuler",
+    "completeShort": "Terminer",
     "completePreparation": "Terminer la préparation",
     "requestPickupPayment": "Demander le paiement",
     "claimOrder": "Réclamer la commande",
@@ -4020,6 +4022,8 @@
     },
     "orders": {
       "title": "Commandes",
+      "summaryTitle": "Récapitulatif de la commande",
+      "itemsAmount": "Montant des articles",
       "detailTitle": "Commande",
       "detailPlaced": "Passée le",
       "detailActions": "Actions",
@@ -4092,6 +4096,12 @@
       "cancelTitle": "Annuler la commande",
       "cancelNotes": "Motif (facultatif)",
       "card": {
+        "clientLabel": "Client :",
+        "itemsYourPrice": "Articles (votre prix)",
+        "itemTax": "Taxes sur les articles",
+        "itemTaxKinds": "Taxes sur les articles ({{kinds}})",
+        "itemTaxExempt": "Taxes sur les articles (exemptées)",
+        "youEarn": "Vous gagnez",
         "pickupLocation": "Retrait",
         "pickupSlot": "Créneau de retrait",
         "deliverySlot": "Créneau de livraison",
@@ -5380,7 +5390,7 @@
       "momoFailedTitle": "Paiement non reçu",
       "momoNavTitle": "En attente du paiement",
       "momoOrderNumber": "Commande {{orderNumber}}",
-      "momoPaidBody": "Le client a payé {{amount}}. Vous pouvez remettre la commande quand il est prêt.",
+      "momoPaidBody": "Paiement reçu{{amount}}. Vous pouvez remettre la commande quand le client est prêt.",
       "momoPaidTitle": "Paiement confirmé",
       "momoRetryError": "Impossible d’envoyer une nouvelle demande de paiement.",
       "momoSendAgain": "Renvoyer",

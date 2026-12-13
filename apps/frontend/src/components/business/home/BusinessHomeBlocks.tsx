@@ -31,6 +31,7 @@ import {
   type HomeOrder,
 } from '../../../utils/businessHomeOrders';
 import { earnMoney } from '../../../utils/agentHomeMode';
+import { businessOrderItemsAmount } from '../../../utils/businessOrderAmount';
 import type { BusinessAttentionItem, BusinessHomeTrack } from '../../../utils/businessHomeMode';
 import { orderToPhaseInput, resolveOrderPhase, type OrderPhaseSource } from '../../../utils/orderPhase';
 import { Money } from '../../common/Money';
@@ -96,7 +97,7 @@ function HomeOrderRow({
 }) {
   const { t, i18n } = useTranslation();
   const status = homeOrderStatusCopy(order, waitingSinceLabel(order.created_at, i18n.language));
-  const amount = earnMoney(order.total_amount ?? 0, order.currency || 'XAF', i18n.language);
+  const amount = earnMoney(businessOrderItemsAmount(order), order.currency || 'XAF', i18n.language);
   return (
     <Stack
       direction="row"
@@ -201,7 +202,7 @@ function NeedsYouOrderCard({
             </Typography>
             <Money
               data-testid={`home-needs-total-${order.id}`}
-              amount={order.total_amount ?? 0}
+              amount={businessOrderItemsAmount(order)}
               currency={order.currency || 'XAF'}
               size="lg"
               sx={{ display: 'block', mt: 0.25 }}
