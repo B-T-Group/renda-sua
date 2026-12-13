@@ -1,3 +1,4 @@
+import { BuyerPriceLine } from '../BuyerPriceHint';
 import {
   Alert,
   FormControlLabel,
@@ -121,6 +122,7 @@ const VariantDetailsStep: React.FC<VariantDetailsStepProps> = ({
           'Leave empty to use the listing price from inventory.'
         )}
       />
+      <BuyerPriceLine price={form.price} currency={currency} testId="variant-buyer-price" />
       <TextField
         type="number"
         label={t('business.variants.quantity', 'Units in this option')}

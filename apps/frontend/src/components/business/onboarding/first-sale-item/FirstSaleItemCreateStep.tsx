@@ -1,3 +1,4 @@
+import { BuyerPriceHint } from '../../BuyerPriceHint';
 import { AutoAwesome as AutoAwesomeIcon, Cancel as CancelIcon } from '@mui/icons-material';
 import {
   Alert,
@@ -607,6 +608,7 @@ const FirstSaleItemCreateStep: React.FC<FirstSaleItemCreateStepProps> = ({
           sx={{ width: { sm: 120 }, height: { sm: 56 } }}
         />
       </Stack>
+      <BuyerPriceHint price={priceValid ? price : ''} currency={lockedCurrency} testId="create-buyer-price" />
       <Button
         variant="contained"
         onClick={() => void submit()}
