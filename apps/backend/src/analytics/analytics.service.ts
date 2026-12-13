@@ -1,5 +1,9 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
+import {
+  businessOrderItemsAmount,
+  type BusinessAmountOrderLike,
+} from '../orders/business-order-amount.util';
 
 export interface BusinessAnalytics {
   orderCountByStatus: Array<{ status: string; count: number }>;
@@ -59,10 +63,12 @@ export class AnalyticsService {
             }
           ) {
             aggregate {
-              sum {
-                total_amount
-              }
               count
+            }
+            nodes {
+              subtotal
+              pricing_version
+              merchant_items_subtotal
             }
           }
         }
@@ -72,7 +78,14 @@ export class AnalyticsService {
         { businessId }
       );
       const revenueAgg = revenueResult?.orders_aggregate?.aggregate;
-      const totalRevenue = Number(revenueAgg?.sum?.total_amount ?? 0);
+      // Business revenue = item amounts only: never the client service fee or delivery fee.
+      const totalRevenue =
+        Math.round(
+          ((revenueAgg?.nodes as BusinessAmountOrderLike[] | undefined) ?? []).reduce(
+            (sum, o) => sum + businessOrderItemsAmount(o),
+            0
+          ) * 100
+        ) / 100;
       const deliveredCount = Number(revenueAgg?.count ?? 0);
 
       const totalOrdersQuery = `
@@ -161,7 +174,9 @@ export class AnalyticsService {
             order_by: { created_at: asc }
           ) {
             created_at
-            total_amount
+            subtotal
+            pricing_version
+            merchant_items_subtotal
           }
         }
       `;
@@ -169,16 +184,15 @@ export class AnalyticsService {
         revenueByPeriodQuery,
         { businessId }
       );
-      const periodOrders = (periodResult?.orders as Array<{
-        created_at: string;
-        total_amount?: number;
-      }>) ?? [];
+      const periodOrders = (periodResult?.orders as Array<
+        BusinessAmountOrderLike & { created_at: string }
+      >) ?? [];
       const byMonth: Record<string, { revenue: number; count: number }> = {};
       periodOrders.forEach((o) => {
         const d = new Date(o.created_at);
         const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
         if (!byMonth[key]) byMonth[key] = { revenue: 0, count: 0 };
-        byMonth[key].revenue += Number(o.total_amount ?? 0);
+        byMonth[key].revenue += businessOrderItemsAmount(o);
         byMonth[key].count += 1;
       });
       const revenueByPeriod = Object.entries(byMonth)
@@ -186,7 +200,7 @@ export class AnalyticsService {
         .slice(-12)
         .map(([period, v]) => ({
           period,
-          revenue: v.revenue,
+          revenue: Math.round(v.revenue * 100) / 100,
           count: v.count,
         }));
 
