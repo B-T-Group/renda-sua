@@ -28,6 +28,10 @@ export interface FailedDelivery {
     order_number: string;
     current_status: string;
     total_amount: number;
+    /** Added by the backend so businesses see item amounts, never the client service fee. */
+    subtotal?: number | null;
+    pricing_version?: number | null;
+    merchant_items_subtotal?: number | null;
     currency: string;
     business_id: string;
     created_at: string;

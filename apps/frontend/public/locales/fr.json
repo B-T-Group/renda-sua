@@ -7363,6 +7363,7 @@
       "items": "Articles",
       "itemCount": "article(s)",
       "totalAmount": "Montant Total",
+      "itemsAmount": "Montant des articles",
       "clientPreferences": "Fenêtres de livraison préférées du client :",
       "deliveryWindow": "Fenêtre de Temps de Livraison",
       "createDifferentWindow": "Créer une Fenêtre de Temps Différente",

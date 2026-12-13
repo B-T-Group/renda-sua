@@ -1,3 +1,4 @@
+import { businessOrderItemsAmount, hasBusinessOrderItemsAmount } from '../../utils/businessOrderAmount';
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -186,9 +187,9 @@ function IncomingOrderHeader({
           </Text>
         ) : null}
       </View>
-      {details?.total_amount != null ? (
+      {details && hasBusinessOrderItemsAmount(details) ? (
         <AmountBadge
-          amount={details.total_amount}
+          amount={businessOrderItemsAmount(details)}
           currency={details.currency ?? 'XAF'}
         />
       ) : null}
