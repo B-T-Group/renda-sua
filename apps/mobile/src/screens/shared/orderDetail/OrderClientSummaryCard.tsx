@@ -26,6 +26,7 @@ import {
   orderTaxTotal,
 } from '../../../utils/orderTaxLines';
 import { openOrderReceipt } from '../../../services/orderDocumentsApi';
+import { shouldShowDeliveryFeeRow } from '../../../utils/deliveryFeeRow';
 
 function formatWhen(locale: string, iso: string): string {
   return new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
@@ -434,11 +435,14 @@ export function OrderClientSummaryCard({
         value={formatCurrency(pricing.subtotal, cur, locale)}
         colors={colors}
       />
-      <SummaryRow
-        label={t('client.placeOrder.summary.deliveryFee', 'Delivery fee')}
-        value={formatCurrency(pricing.deliveryFee, cur, locale)}
-        colors={colors}
-      />
+      {/* No delivery fee (pickup, eat-in, free delivery): leave the row out. */}
+      {shouldShowDeliveryFeeRow(pricing.deliveryFee) ? (
+        <SummaryRow
+          label={t('client.placeOrder.summary.deliveryFee', 'Delivery fee')}
+          value={formatCurrency(pricing.deliveryFee, cur, locale)}
+          colors={colors}
+        />
+      ) : null}
       {pricing.serviceFee > 0.005 ? (
         <SummaryRow
           label={t('checkout.serviceFee', 'Service fee')}
