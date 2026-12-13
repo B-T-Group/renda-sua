@@ -25,6 +25,8 @@ export const GET_ORDERS = gql`
       stripe_receipt_url
       items_tax_exempt
       business_net_total
+      tax_breakdown
+      tax_jurisdiction
       total_amount
       currency
       current_status
