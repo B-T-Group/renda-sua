@@ -77,5 +77,55 @@ describe('StripeTaxOrderPersistenceService', () => {
       amount_subtotal: 100,
       amount_tax: 15,
     });
+    expect(stripeService.retrieveCheckoutSessionExpanded).not.toHaveBeenCalled();
+  });
+
+  it('credits Canada item tax to the business on a net-priced Checkout order', async () => {
+    hasura.executeQuery.mockResolvedValue({
+      orders: [{
+        id: 'order-2',
+        currency: 'CAD',
+        tax_status: 'estimated',
+        pricing_version: 2,
+        merchant_items_subtotal: 88,
+      }],
+    });
+    stripeService.retrieveCheckoutSessionExpanded.mockResolvedValue({
+      id: 'cs_2',
+      amount_total: 11300,
+      amount_subtotal: 10000,
+      total_details: { amount_tax: 1300, breakdown: null },
+      line_items: {
+        data: [
+          { amount_tax: 1144, price: { product: { metadata: { reference: 'inv-1' } } } },
+          { amount_tax: 156, price: { product: { metadata: { reference: 'rendasua_commission' } } } },
+        ],
+      },
+      customer_details: { address: { state: 'ON', country: 'CA' } },
+    });
+
+    await service.finalizeFromCheckoutSession(
+      'ORD-2',
+      { id: 'cs_2', total_details: { amount_tax: 1300 } } as any,
+      'tx-2'
+    );
+
+    expect(hasura.executeMutation).toHaveBeenCalledWith(
+      expect.stringContaining('SaveCheckoutNetTax'),
+      expect.objectContaining({
+        id: 'order-2',
+        set: expect.objectContaining({
+          item_tax_amount: 11.44,
+          commission_tax_amount: 1.56,
+          service_fee_tax_amount: 0,
+          business_net_total: 99.44,
+          client_charged_total: 113,
+        }),
+      })
+    );
+    expect(hasura.executeMutation).toHaveBeenCalledWith(
+      expect.stringContaining('SaveCheckoutItemTax'),
+      expect.objectContaining({ orderId: 'order-2', inv: 'inv-1', tax: 11.44 })
+    );
   });
 });
