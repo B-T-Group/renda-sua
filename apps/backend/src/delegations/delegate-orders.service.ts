@@ -58,7 +58,8 @@ export class DelegateOrdersService {
       GET_ORDERS,
       { filters: { business_location_id: { _eq: ctx.locationId } } }
     );
-    return this.applyFilters(result.orders ?? [], filters);
+    const shown = this.applyFilters(result.orders ?? [], filters);
+    return this.orders.withBusinessItemsAmounts(shown);
   }
 
   async getById(ctx: DelegationAccessContext, orderId: string) {

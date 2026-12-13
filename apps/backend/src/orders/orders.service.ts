@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { withBusinessItemsAmount } from './business-items-amount.util';
 import { HttpException, HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
@@ -10239,6 +10240,13 @@ export class OrdersService {
           )
         : ordersWithPendingClaimMetadata;
 
+    // Business cards show what the business is paid for the items on orders placed before
+    // net pricing (the payout, not the buyer subtotal). Never includes the service fee.
+    const listedOrders =
+      persona === 'business'
+        ? await this.withBusinessItemsAmounts(visibleOrders)
+        : visibleOrders;
+
     // Transform orders for agents to show commission amounts
     const agentInfo = await this.getAgentInfo();
     if (agentInfo?.isAgent) {
@@ -10254,7 +10262,33 @@ export class OrdersService {
       );
     }
 
-    return visibleOrders;
+    return listedOrders;
+  }
+
+  /**
+   * Adds business_items_amount to orders placed before net pricing (see
+   * business-items-amount.util). One indexed payout query per list
+   * (commission_payouts: order_id, recipient_type, commission_type).
+   */
+  async withBusinessItemsAmounts(orders: any[]): Promise<any[]> {
+    return withBusinessItemsAmount(orders, {
+      fetchBusinessPayouts: async (orderIds) => {
+        const res = await this.hasuraSystemService.executeQuery(
+          `query BusinessItemPayouts($ids: [uuid!]!, $recipient: String!, $type: String!) {
+            commission_payouts(where: {
+              order_id: { _in: $ids }
+              recipient_type: { _eq: $recipient }
+              commission_type: { _eq: $type }
+            }) { order_id amount }
+          }`,
+          { ids: orderIds, recipient: 'business', type: 'order_subtotal' }
+        );
+        return res?.commission_payouts ?? [];
+      },
+      itemCommissionPercent: async (locationId) =>
+        (await this.commissionsService.getCommissionConfigs(locationId))
+          .rendasuaItemCommissionPercentage,
+    });
   }
 
   async getOpenOrders() {
