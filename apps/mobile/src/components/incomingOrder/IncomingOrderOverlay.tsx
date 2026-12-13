@@ -29,7 +29,7 @@ import {
 } from '../../utils/firstOrderAnalytics';
 import { ensureFirstOrderPinForOrder } from '../../utils/firstOrderPinSync';
 import {
-  isMmPhoneUnconfirmedError,
+  shouldOpenMmPhoneGateOnConfirmError,
   orderNeedsMmPhoneBeforeConfirm,
 } from '../../utils/orderMmPhoneGate';
 import { incomingConfirmOpts } from '../../utils/incomingConfirmOpts';
@@ -45,8 +45,12 @@ function navigateToBusinessLocations(): void {
 
 function IncomingOrderOverlayBase() {
   const { t } = useTranslation();
-  const { isStripeRail } = useIsStripeRail();
-  const { incomingOrder, ftue } = useStore();
+  const { auth, incomingOrder, ftue } = useStore();
+  // Only ask once signed in: a request made before sign-in fails and would
+  // leave the rail unknown for the whole session.
+  const { isStripeRail, isKnownMobileMoneyRail } = useIsStripeRail(
+    auth.isAuthenticated
+  );
   const { colors } = useTheme();
   const { data: aggregates } = useDashboardAggregates(incomingOrder.visible);
 
@@ -120,7 +124,11 @@ function IncomingOrderOverlayBase() {
     }
     if (
       order &&
-      orderNeedsMmPhoneBeforeConfirm(order, isStripeRail)
+      orderNeedsMmPhoneBeforeConfirm(
+        order,
+        isStripeRail,
+        isKnownMobileMoneyRail
+      )
     ) {
       incomingOrder.openMmPhoneGate();
       return;
@@ -163,7 +171,7 @@ function IncomingOrderOverlayBase() {
           pay_after_merchant_confirm: res.pay_after_merchant_confirm,
         };
       } catch (e: unknown) {
-        if (isMmPhoneUnconfirmedError(e)) {
+        if (shouldOpenMmPhoneGateOnConfirmError(e, isStripeRail)) {
           incomingOrder.openMmPhoneGate();
         }
         throw e;
@@ -227,7 +235,7 @@ function IncomingOrderOverlayBase() {
       ) : null}
 
       <ConfirmActionDialog
-        visible={incomingOrder.showMmPhoneGate}
+        visible={incomingOrder.showMmPhoneGate && !isStripeRail}
         title={t(
           'mobilePaymentPhone.confirmCta',
           'Confirm mobile money number'

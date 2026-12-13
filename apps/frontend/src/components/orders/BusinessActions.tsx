@@ -40,7 +40,7 @@ import {
   businessMayCancelOrder,
 } from '../../utils/orderUtils';
 import {
-  isMmPhoneUnconfirmedError,
+  shouldOpenMmPhoneGateOnConfirmError,
   orderNeedsMmPhoneBeforeConfirm,
 } from '../../utils/orderMmPhoneGate';
 import { useShippingLabels } from '../../hooks/useShippingLabels';
@@ -149,7 +149,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
   const { isDelegationContext } = useUserProfileContext();
   const isDelegate =
     isDelegationContext || ordersPrefix === '/delegate';
-  const { isStripeRail } = useIsStripeRail();
+  const { isStripeRail, isKnownMobileMoneyRail } = useIsStripeRail();
   const apiClient = useApiClient();
   const {
     confirmOrder,
@@ -227,7 +227,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
   };
 
   const handleConfirmOrder = () => {
-    if (orderNeedsMmPhoneBeforeConfirm(order, isStripeRail)) {
+    if (orderNeedsMmPhoneBeforeConfirm(order, isStripeRail, isKnownMobileMoneyRail)) {
       openMmPhoneConfirm();
       return;
     }
@@ -274,7 +274,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
       setCookedFoodConfirmOpen(false);
       return result;
     } catch (error: unknown) {
-      if (isMmPhoneUnconfirmedError(error)) {
+      if (shouldOpenMmPhoneGateOnConfirmError(error, isStripeRail)) {
         setConfirmModalOpen(false);
         setCookedFoodConfirmOpen(false);
         openMmPhoneConfirm();

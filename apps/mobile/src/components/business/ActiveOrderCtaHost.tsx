@@ -29,7 +29,7 @@ import { PickupNoshowSheet } from './PickupNoshowSheet';
 import { ReconcileCashDialog } from './ReconcileCashDialog';
 import type { BusinessRootStackParamList } from '@/navigation/types';
 import {
-  isMmPhoneUnconfirmedError,
+  shouldOpenMmPhoneGateOnConfirmError,
   orderNeedsMmPhoneBeforeConfirm,
 } from '../../utils/orderMmPhoneGate';
 
@@ -73,7 +73,7 @@ export function ActiveOrderCtaHost({
   const { t } = useTranslation();
   const navigation =
     useNavigation<NativeStackNavigationProp<BusinessRootStackParamList>>();
-  const { isStripeRail } = useIsStripeRail();
+  const { isStripeRail, isKnownMobileMoneyRail } = useIsStripeRail();
   const {
     actingId,
     snack,
@@ -142,7 +142,7 @@ export function ActiveOrderCtaHost({
       try {
         return await confirmOrder(payload);
       } catch (e: unknown) {
-        if (isMmPhoneUnconfirmedError(e)) {
+        if (shouldOpenMmPhoneGateOnConfirmError(e, isStripeRail)) {
           openMmPhoneGate();
         }
         throw e;
@@ -154,7 +154,11 @@ export function ActiveOrderCtaHost({
   const handlePrimary = useCallback(
     (actionOrder: BusinessOrder, actionId: BusinessOrderActionId) => {
       if (actionId === 'confirm') {
-        if (orderNeedsMmPhoneBeforeConfirm(actionOrder, isStripeRail)) {
+        if (orderNeedsMmPhoneBeforeConfirm(
+          actionOrder,
+          isStripeRail,
+          isKnownMobileMoneyRail
+        )) {
           openMmPhoneGate();
           return;
         }
