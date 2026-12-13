@@ -55,7 +55,7 @@ import { useExportViewer } from '../../hooks/useExportViewer';
 import ExportOnlyBadge from '../exports/ExportOnlyBadge';
 import ExportedToBox from '../exports/ExportedToBox';
 import ExportViewerNote from '../exports/ExportViewerNote';
-import { catalogStorePath } from '../../constants/food';
+import { catalogStorePath, isFoodStockLabelItem } from '../../constants/food';
 import { useIsStripeRail } from '../../hooks/useIsStripeRail';
 import { useExportOrderForInventory } from '../../hooks/useExportOrderForInventory';
 import { ProductInterestDialog } from '../product-interest/ProductInterestDialog';
@@ -1486,7 +1486,9 @@ export default function ItemDetailPage() {
               formatCurrency={formatCurrency}
             />
 
-            {!foodAvailability && !exportAvailable ? (
+            {!foodAvailability &&
+            !isFoodStockLabelItem(inventoryItem) &&
+            !exportAvailable ? (
               <ItemDetailAvailabilityCheck
                 inventoryId={inventoryItem.id}
                 itemName={item.name}

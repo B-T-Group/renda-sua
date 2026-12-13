@@ -499,6 +499,33 @@ export class StripePaymentCallbackProcessor {
     await this.runHandlerFailure(tx, 'Checkout session expired');
   }
 
+  /**
+   * Save Stripe's hosted receipt link on the order (shown as "View Stripe receipt" to the
+   * buyer; card orders only, Mobile Money orders never have one). First link wins.
+   * Needs the charge.succeeded event enabled on the webhook endpoint.
+   */
+  async onChargeSucceeded(charge: Stripe.Charge): Promise<void> {
+    const receiptUrl = charge.receipt_url;
+    const paymentIntentId =
+      typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
+    if (!receiptUrl || !paymentIntentId) return;
+    const tx = await this.databaseService.getTransactionByPaymentIntentId(paymentIntentId);
+    if (!tx || tx.payment_entity !== 'order' || !tx.entity_id) return;
+    try {
+      await this.hasuraSystemService.executeMutation(
+        `mutation SaveStripeReceiptUrl($orderNumber: String!, $url: String!) {
+          update_orders(
+            where: { order_number: { _eq: $orderNumber }, stripe_receipt_url: { _is_null: true } }
+            _set: { stripe_receipt_url: $url }
+          ) { affected_rows }
+        }`,
+        { orderNumber: tx.entity_id.trim(), url: receiptUrl }
+      );
+    } catch (error: any) {
+      this.logger.warn(`stripe_receipt_url_save_failed order=${tx.entity_id} err=${error?.message}`);
+    }
+  }
+
   async onChargeRefunded(charge: Stripe.Charge): Promise<void> {
     const paymentIntentId =
       typeof charge.payment_intent === 'string'

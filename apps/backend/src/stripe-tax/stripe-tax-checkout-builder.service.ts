@@ -11,12 +11,27 @@ import {
   STRIPE_TAX_CODE_NONTAXABLE,
 } from './stripe-tax.constants';
 
+export const COMMISSION_TAX_LINE_REFERENCE = 'rendasua_commission';
+export const SERVICE_FEE_TAX_LINE_REFERENCE = 'service_fee';
+
 export interface OrderTaxLineInput {
   name: string;
   unitPrice: number;
   quantity: number;
   taxCode?: string | null;
   reference?: string;
+}
+
+/**
+ * Tax code for an item line. A business that selected "Tax exempt" on its profile (frozen
+ * on the order as items_tax_exempt) has its item lines sent as non-taxable, so the order's
+ * item tax is 0; the commission and service fee lines are unaffected.
+ */
+export function itemTaxCodeFor(
+  taxCode: string | null | undefined,
+  itemsTaxExempt: boolean | null | undefined
+): string | null | undefined {
+  return itemsTaxExempt === true ? STRIPE_TAX_CODE_NONTAXABLE : taxCode;
 }
 
 export interface BuildCheckoutTaxParams {
@@ -26,6 +41,14 @@ export interface BuildCheckoutTaxParams {
   discountAmount: number;
   /** Flat service fee, added after item discounts so a code cannot reduce it. */
   serviceFee?: number;
+  /**
+   * Net pricing (pricing_version 2): Rendasua's item commission. Item lines then carry the
+   * MERCHANT price (item tax, owed by the business) and the commission is its own
+   * general-services line (Rendasua's tax). Rendasua funds discounts, so the discount
+   * reduces the commission line only; any excess is outside the tax calculation.
+   * Undefined = legacy pricing (discount spread over item lines).
+   */
+  commissionAmount?: number | null;
   customerAddress?: StripeTaxCustomerAddress | null;
   sellerCountry?: string | null;
 }
@@ -53,12 +76,47 @@ export class StripeTaxCheckoutBuilderService {
       reference: item.reference,
     }));
 
+    if (params.commissionAmount != null) {
+      const itemLines = items.filter((line) => line.unitAmount > 0 && line.quantity > 0);
+      const commissionMinor = Math.max(
+        0,
+        this.toMinorUnits(params.commissionAmount, params.currency) -
+          this.toMinorUnits(params.discountAmount || 0, params.currency)
+      );
+      const withCommission =
+        commissionMinor > 0
+          ? [
+              ...itemLines,
+              {
+                name: 'Rendasua commission',
+                unitAmount: commissionMinor,
+                quantity: 1,
+                taxCode: STRIPE_TAX_CODE_GENERAL_SERVICES,
+                reference: COMMISSION_TAX_LINE_REFERENCE,
+              },
+            ]
+          : itemLines;
+      return this.appendServiceFee(withCommission, params.serviceFee, params.currency);
+    }
     const discounted = this.applyProportionalDiscount(
       items,
       params.discountAmount,
       params.currency
     ).filter((line) => line.unitAmount > 0 && line.quantity > 0);
     return this.appendServiceFee(discounted, params.serviceFee, params.currency);
+  }
+
+  /**
+   * Net pricing: the part of the discount larger than the commission. It is not in the
+   * tax calculation (item tax stays on the full merchant price), so the PaymentIntent is
+   * the calculation total minus this amount. 0 for legacy pricing.
+   */
+  discountOutsideTax(params: BuildCheckoutTaxParams): number {
+    if (params.commissionAmount == null) return 0;
+    const excess =
+      this.toMinorUnits(params.discountAmount || 0, params.currency) -
+      this.toMinorUnits(params.commissionAmount, params.currency);
+    return excess > 0 ? this.fromMinorUnits(excess, params.currency) : 0;
   }
 
   private appendServiceFee(
@@ -75,7 +133,7 @@ export class StripeTaxCheckoutBuilderService {
         unitAmount: amount,
         quantity: 1,
         taxCode: STRIPE_TAX_CODE_GENERAL_SERVICES,
-        reference: 'service_fee',
+        reference: SERVICE_FEE_TAX_LINE_REFERENCE,
       },
     ];
   }

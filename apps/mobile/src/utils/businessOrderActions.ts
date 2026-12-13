@@ -35,6 +35,9 @@ export interface BusinessOrderAction {
   primary?: boolean;
 }
 
+/** Print label is hidden for now (no feature flag; flip this constant to bring it back). */
+export const SHOW_PRINT_LABEL = false;
+
 const DELEGATE_HIDDEN_ACTIONS = new Set<BusinessOrderActionId>([
   'reconcileCash',
   'manageRefunds',
@@ -251,7 +254,7 @@ function standardOrderActions(
       if (mode === 'owner') {
         actions.push({
           id: 'completeOrder',
-          labelKey: 'orders.actions.completeOrder',
+          labelKey: 'orders.actions.complete',
           defaultLabel: 'Complete order',
           primary: true,
         });
@@ -263,7 +266,7 @@ function standardOrderActions(
       if (mode === 'owner') {
         actions.push({
           id: 'manageRefunds',
-          labelKey: 'orders.refunds.manageInDashboard',
+          labelKey: 'orders.actions.openRefunds',
           defaultLabel: 'Manage refund request',
           primary: true,
         });
@@ -286,7 +289,8 @@ function standardOrderActions(
     });
   }
 
-  if (mode === 'owner' && businessCanPrintLabel(order)) {
+  // TODO(print-label): hidden for now at Samuel's request (2026-12-12). Set to true to restore the Print label action.
+  if (SHOW_PRINT_LABEL && mode === 'owner' && businessCanPrintLabel(order)) {
     actions.push({
       id: 'printLabel',
       labelKey: 'orderActions.printLabel',

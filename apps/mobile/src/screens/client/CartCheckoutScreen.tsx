@@ -102,6 +102,7 @@ import {
   usableDeliveryAddressId,
 } from '../../utils/diasporaCheckout';
 import { formatMoney } from '../../utils/money';
+import { shouldShowDeliveryFeeRow } from '../../utils/deliveryFeeRow';
 
 type PayTiming = 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
 type Fulfillment = OrderFulfillment;
@@ -696,7 +697,7 @@ export default observer(function CartCheckoutScreen() {
     } else if (fulfillment === 'pickup') {
       // Pickup has no delivery fee; don't show a "Waived" line.
     } else if (fulfillment === 'shipping') {
-      lines.push({
+      if (shouldShowDeliveryFeeRow(deliveryAmount)) lines.push({
         label: t('client.placeOrder.summary.shippingFee', 'Shipping fee'),
         value: formatCatalogMoney(deliveryAmount, currency),
       });
@@ -722,7 +723,8 @@ export default observer(function CartCheckoutScreen() {
             : undefined,
         tone: 'success',
       });
-    } else {
+    } else if (shouldShowDeliveryFeeRow(deliveryAmount)) {
+      // Delivery is 0 (eat-in, free delivery): leave the row out.
       lines.push({
         label: t('checkout.deliveryFee', 'Delivery'),
         value: formatCatalogMoney(deliveryAmount, currency),

@@ -1,3 +1,4 @@
+import { BuyerPriceHint } from '../../BuyerPriceHint';
 import {
   Button,
   Checkbox,
@@ -128,15 +129,13 @@ const FirstSaleItemDescriptionStep: React.FC<
                 'business.onboarding.firstSale.create.priceInvalid',
                 'Must be a positive number'
               )
-            : t(
-                'business.onboarding.firstSale.description.priceHint',
-                'This is the price customers will see. You can still edit it later.'
-              )
+            : undefined
         }
         onKeyDown={(e) => {
           if (e.key === 'Enter' && canContinue) onContinue();
         }}
       />
+      <BuyerPriceHint price={priceOk ? price : ''} currency={currency} testId="description-buyer-price" />
       <FormControlLabel
         control={
           <Checkbox

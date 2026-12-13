@@ -270,6 +270,18 @@ describe('OrderReorderService', () => {
     expect(result.fulfillment.business_accepting_orders).toBe(true);
   });
 
+  it('prices reorder lines at the buyer price (1000 XAF net at 12% is 1136)', async () => {
+    mockOrderAndInventory(baseOrder, [
+      {
+        ...baseInventory,
+        commission_bps: 1200,
+        item: { ...(baseInventory as any).item, currency: 'XAF' },
+      },
+    ]);
+    const result = await service.reorder('order-1');
+    expect(result.lines[0].item_data.price).toBe(1136);
+  });
+
   it('partially skips unavailable lines and hints cart', async () => {
     const order = {
       ...baseOrder,

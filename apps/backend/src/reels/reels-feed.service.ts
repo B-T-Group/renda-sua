@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { listingBuyerPrice } from '../order-pricing/order-pricing.util';
 import { CatalogCacheService } from '../catalog-cache/catalog-cache.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { ItemViewsService } from '../item-views/item-views.service';
@@ -45,7 +46,7 @@ const INVENTORY_FOR_ITEMS_QUERY = `query($itemIds:[uuid!]!, $country:String!){
     }
     order_by:[{quantity:desc},{updated_at:desc}]
   ){
-    id item_id selling_price
+    id item_id selling_price commission_bps legacy_client_price legacy_commission_bps
     business_location{business_id}
     item{name currency export_available}
   }
@@ -125,6 +126,9 @@ type InventoryRow = {
   id: string;
   item_id: string;
   selling_price?: number | string | null;
+  commission_bps?: number | string | null;
+  legacy_client_price?: number | string | null;
+  legacy_commission_bps?: number | string | null;
   business_location: { business_id: string };
   item?: {
     name?: string | null;
@@ -696,7 +700,7 @@ export class ReelsFeedService {
         id: row.id,
         exportOnly: row.item?.export_available === true,
         productName: row.item?.name?.trim() || null,
-        price: this.toNumberOrNull(row.selling_price),
+        price: this.toNumberOrNull(listingBuyerPrice(row)),
         currency: row.item?.currency?.trim()?.toUpperCase() || null,
       });
     }

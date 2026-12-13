@@ -7,6 +7,7 @@ import { Button, Switch, Text, TextInput } from 'react-native-paper';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { fontFamily } from '../../../theme/fonts';
 import { moneyParts } from '../../../utils/money';
+import { BuyerPriceHint } from '../BuyerPriceHint';
 import { isPrestepPriceValid } from '../../../utils/addItemPrestep';
 import { KeyboardAwareScrollView } from '../../layout/KeyboardAwareScrollView';
 
@@ -103,22 +104,30 @@ export function AddItemPrestepStep({
           error={!priceOk}
           style={{ backgroundColor: colors.surface, marginTop: spacing.md }}
         />
-        <Text
-          variant="bodySmall"
-          style={[styles.help, { color: priceOk ? colors.text.secondary : colors.error.main }]}
-        >
-          {!priceOk
-            ? t('business.onboarding.firstSale.create.priceInvalid', 'Must be a positive number')
-            : hasPrice
-              ? t(
-                  'business.addItem.prestep.priceFilled',
-                  'This is the price buyers will see. You can change it later.'
-                )
-              : t(
-                  'business.addItem.prestep.priceEmpty',
-                  'Leave empty and we’ll suggest a price.'
-                )}
-        </Text>
+        {!priceOk ? (
+          <Text
+            variant="bodySmall"
+            style={[styles.help, { color: colors.error.main }]}
+          >
+            {t('business.onboarding.firstSale.create.priceInvalid', 'Must be a positive number')}
+          </Text>
+        ) : !hasPrice ? (
+          <Text
+            variant="bodySmall"
+            style={[styles.help, { color: colors.text.secondary }]}
+          >
+            {t(
+              'business.addItem.prestep.priceEmpty',
+              'Leave empty and we’ll suggest a price.'
+            )}
+          </Text>
+        ) : null}
+        <BuyerPriceHint
+          price={priceOk ? price : ''}
+          currency={currency}
+          style={{ marginTop: spacing.xs }}
+          testID="prestep-buyer-price"
+        />
 
         <View
           style={[

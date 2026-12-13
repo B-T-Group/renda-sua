@@ -7,11 +7,14 @@ import { ConfirmActionDialog } from '@/components/dialogs/ConfirmActionDialog';
 import { VariantWizard } from '@/components/business/variants/VariantWizard';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAppealWithdrawConfirm } from '@/hooks/useAppealWithdrawConfirm';
+import { useSellerCommissionRate } from '@/hooks/business/useSellerCommissionRate';
+import { BuyerPriceLine } from '@/components/business/BuyerPriceHint';
 import { businessApi } from '@/services/businessApi';
 import { updateBusinessItemWithAppealConfirm } from '@/services/businessItemFormService';
 import type { BusinessCatalogItem } from '@/types/business/items';
 import type { ItemVariant } from '@/types/business/itemVariant';
 import { earnMoney } from '@/utils/agentHomeMode';
+import { buyerPriceFromMerchant } from '@/utils/buyerPrice';
 import { priceCurrencyLabel } from '@/utils/aiProposalPrice';
 import {
   effectivePrice,
@@ -57,6 +60,8 @@ function AmountField({
   currency,
   problem,
   emptyHint,
+  buyerLine,
+  buyerCurrency,
   onChange,
   testID,
 }: {
@@ -64,6 +69,10 @@ function AmountField({
   value: string;
   /** Shown under an empty optional field: what customers pay instead. */
   emptyHint?: string;
+  /** Price whose buyer price is shown under the field (option and location prices). */
+  buyerLine?: string | number | null;
+  /** ISO currency of the item (rounding and formatting of the buyer line). */
+  buyerCurrency?: string | null;
   currency: string;
   problem: PriceIssue['problem'] | null;
   onChange: (value: string) => void;
@@ -94,6 +103,9 @@ function AmountField({
           {emptyHint}
         </Text>
       ) : null}
+      {buyerLine !== undefined && !problem ? (
+        <BuyerPriceLine price={buyerLine} currency={buyerCurrency} />
+      ) : null}
     </View>
   );
 }
@@ -105,6 +117,7 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
   const currency = priceCurrencyLabel(item.currency);
   const money = (n: number | null) => (n == null || Number.isNaN(n) ? '—' : earnMoney(n, item.currency, i18n.language));
   const variants = useMemo(() => planVariants(item) as ItemVariant[], [item]);
+  const commissionPercent = useSellerCommissionRate();
   const [draft, setDraft] = useState<PriceDraft>(() => priceDraftFrom(item));
   const dirtyRef = useRef(false);
   const [open, setOpen] = useState<Set<string>>(
@@ -146,6 +159,7 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
   const visibleIssues = showErrors ? issues : issues.filter((i) => i.problem === 'invalid');
   const ops = planPriceSave(item, draft);
   const hasOptions = variants.length > 0;
+  const buyerPrice = buyerPriceFromMerchant(parseAmount(draft.base), commissionPercent, item.currency);
   const defaultLabel = t('business.itemEdit.price.defaultOption', 'Default');
 
   const save = async () => {
@@ -244,6 +258,8 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
               problem={priceIssueFor(visibleIssues, { kind: 'location', locationId: loc.locationId })}
               onChange={(v) => edit(setLocationBase(draft, loc.locationId, v))}
               testID={`price-location-base-${loc.locationId}`}
+              buyerLine={loc.base}
+              buyerCurrency={item.currency}
             />
             {variants.map((v) => {
               const inherited = inheritedPrice(draft, loc, v.id);
@@ -256,6 +272,8 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
                   currency={currency}
                   problem={priceIssueFor(visibleIssues, { kind: 'override', locationId: loc.locationId, variantId: v.id })}
                   onChange={(value) => edit(setLocationOverride(draft, loc.locationId, v.id, value))}
+                  buyerLine={loc.overrides[v.id] ?? ''}
+                  buyerCurrency={item.currency}
                 />
               );
             })}
@@ -301,10 +319,31 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
           testID="price-base"
         />
         <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+          {t('business.itemEdit.price.priceHint', "Enter your price, without Rendasua's commission. We add our commission at checkout.")}
           {hasOptions
-            ? t('business.itemEdit.price.defaultHint', 'For the Default option, and for options without their own price. Changing it updates every location.')
-            : t('business.itemEdit.price.priceHint', 'Customers pay this at every location. Changing it updates them all.')}
+            ? ` ${t('business.itemEdit.price.defaultHint', 'For the Default option, and for options without their own price. Changing it updates every location.')}`
+            : ''}
         </Text>
+        {buyerPrice != null ? (
+          <View
+            style={[styles.buyerBox, { backgroundColor: colors.primarySubtle, borderRadius: borderRadius.md, padding: spacing.md }]}
+            testID="price-buyers-will-see"
+            accessible
+            accessibilityLabel={`${t('business.itemEdit.price.buyersWillSee', 'Buyers will see')}: ${money(buyerPrice)}`}
+          >
+            <View style={styles.flex}>
+              <Text variant="titleSmall" style={[styles.buyerTitle, { color: colors.primary.main }]}>
+                {t('business.itemEdit.price.buyersWillSee', 'Buyers will see')}
+              </Text>
+              <Text variant="bodySmall" style={{ color: colors.primary.main }}>
+                {t('business.itemEdit.price.buyersWillSeeSub', 'Your price + Rendasua commission')}
+              </Text>
+            </View>
+            <Text variant="titleMedium" style={[styles.buyerAmount, { color: colors.primary.main }]}>
+              {money(buyerPrice)}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       <View style={[styles.card, card]}>
@@ -347,6 +386,8 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
                 problem={priceIssueFor(visibleIssues, { kind: 'option', variantId: v.id })}
                 onChange={(value) => edit(setOptionPrice(draft, v.id, value))}
                 testID={`price-option-${v.id}`}
+                buyerLine={draft.options[v.id] ?? ''}
+                buyerCurrency={item.currency}
               />
             </View>
             <Menu
@@ -445,4 +486,7 @@ const styles = StyleSheet.create({
   locRow: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
   locHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   start: { alignSelf: 'flex-start' },
+  buyerBox: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
+  buyerTitle: { fontWeight: '700' },
+  buyerAmount: { fontWeight: '800' },
 });

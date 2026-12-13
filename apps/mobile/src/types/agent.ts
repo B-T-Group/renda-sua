@@ -11,6 +11,8 @@ export interface OrderItem {
   variant_name?: string | null;
   variant_snapshot?: { image_url?: string | null } | null;
   unit_price?: number;
+  /** Net pricing: the business's own price per unit. */
+  merchant_unit_price?: number | null;
   total_price?: number;
   item?: {
     is_cooked_food?: boolean | null;
@@ -80,6 +82,17 @@ export interface Order {
   per_km_delivery_fee?: number;
   tax_amount: number;
   service_fee?: number;
+  /** Net pricing (pricing_version 2) amounts and receipt data. */
+  pricing_version?: number | null;
+  item_tax_amount?: number | null;
+  commission_tax_amount?: number | null;
+  service_fee_tax_amount?: number | null;
+  client_charged_total?: number | null;
+  business_net_total?: number | null;
+  merchant_items_subtotal?: number | null;
+  items_tax_exempt?: boolean | null;
+  stripe_receipt_url?: string | null;
+  tax_jurisdiction?: string | null;
   total_amount?: number;
   currency: string;
   current_status: string;

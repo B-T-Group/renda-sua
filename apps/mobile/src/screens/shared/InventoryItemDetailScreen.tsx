@@ -36,7 +36,7 @@ import { StatusPill } from '../../components/common/StatusPill';
 import { FoodAvailabilityChip } from '../../components/food/FoodAvailabilityChip';
 import { FoodScheduleList } from '../../components/food/FoodScheduleList';
 import type { CatalogInventoryItem } from '../../types/inventoryCatalog';
-import { isFoodOrderBlocked, isFoodCatalogItem } from '../../utils/foodAvailability';
+import { isFoodOrderBlocked, isFoodCatalogItem, isFoodStockLabelItem } from '../../utils/foodAvailability';
 import { storeDetailParams } from '../../utils/storeDetailParams';
 import { TrustBadge } from '../../components/common/TrustBadge';
 import { EntityRatingsSection } from '../../components/rating/EntityRatingsSection';
@@ -626,6 +626,8 @@ function InventoryItemDetailScreen() {
   };
 
   const isFood = isFoodCatalogItem(item);
+  // Food never shows "Only N left"; sold-out / kitchen states are unchanged.
+  const hideStockLabelsForFood = isFoodStockLabelItem(item);
   const isBase = !variantId || isShopperBaseVariantId(variantId);
   const stockVariant = item.item.item_variants?.find(
     (variant) => variant.id === variantId
@@ -657,8 +659,8 @@ function InventoryItemDetailScreen() {
     !exportAvailable && !orderBlocked && paymentsEnabled && acceptsOrders && variantSelectionReady;
   const showRestockBar = restockSoldOut && outOfStock && !isExportInterestOnly;
   const showStickyBar = isExportInterestOnly || !orderBlocked || showRestockBar;
-  const showLowStock = !isFood && qty > 0 && qty <= LOW_STOCK_THRESHOLD;
-  const showInStock = !isFood && qty > LOW_STOCK_THRESHOLD;
+  const showLowStock = !hideStockLabelsForFood && qty > 0 && qty <= LOW_STOCK_THRESHOLD;
+  const showInStock = !hideStockLabelsForFood && qty > LOW_STOCK_THRESHOLD;
 
   return (
     <View style={[styles.flex, { backgroundColor: colors.pageBackground }]}>

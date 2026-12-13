@@ -10,6 +10,16 @@ import { AddItemBuildingStep } from '../AddItemBuildingStep';
 import { AddItemPrestepStep } from '../AddItemPrestepStep';
 import type { AiReviewFormValues } from '../addItemFormValues';
 
+// The buyer price hint reads the business commission rate and promo status (API calls);
+// stub them so this render test never loads the API client / native modules.
+jest.mock('../../../../hooks/business/useSellerCommissionRate', () => ({
+  useSellerCommissionRate: () => 12,
+  parsePriceInput: (v: unknown) => {
+    const n = Number(String(v ?? '').replace(',', '.'));
+    return String(v ?? '').trim() !== '' && Number.isFinite(n) ? n : null;
+  },
+}));
+
 jest.mock('../../../../hooks/useKeyboardVerticalOffset', () => ({
   ...jest.requireActual('../../../../hooks/useKeyboardVerticalOffset'),
   useKeyboardVerticalOffset: () => 0,

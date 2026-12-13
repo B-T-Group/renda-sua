@@ -225,6 +225,11 @@ import {
   type DeliveryOverdueStage,
 } from './delivery-overdue-push.messages';
 import {
+  buildStripeAutoPayoutAdminAlert,
+  buildStripeVerificationNeededMessage,
+  type StripeAutoPayoutAdminAlertParams,
+} from './stripe-auto-payout.messages';
+import {
   buildExportOrderAdminAlert,
   type ExportOrderAdminAlertParams,
 } from './export-order-admin-alert.messages';
@@ -7920,6 +7925,65 @@ export class NotificationsService {
       this.logger.error(
         `sendBusinessIdDocumentRejectedEmail: ${error?.message ?? String(error)}`
       );
+    }
+  }
+
+  /** Ops alert for a failed Stripe auto-payout (deduped by the caller). Never throws. */
+  async notifyAdminsStripeAutoPayoutFailed(
+    params: StripeAutoPayoutAdminAlertParams
+  ): Promise<void> {
+    try {
+      const recipients = await this.listSuperuserRecipients();
+      const copy = buildStripeAutoPayoutAdminAlert(params);
+      const adminTo = process.env.ADMIN_NOTIFICATION_EMAIL || 'support@rendasua.com';
+      const emails = new Set<string>([adminTo]);
+      for (const recipient of recipients) {
+        if (recipient.email) emails.add(recipient.email);
+      }
+      for (const to of emails) {
+        await this.sendSimpleLifecycleEmail({ to, subject: copy.subject, html: copy.html });
+      }
+      for (const recipient of recipients) {
+        try {
+          await this.sendPushNotificationByUserId(recipient.userId, copy.pushTitle, copy.pushBody, {
+            type: 'admin_stripe_auto_payout_failed',
+            accountId: params.accountId,
+            reason: params.reason,
+          });
+        } catch (error: any) {
+          this.logger.warn(`notifyAdminsStripeAutoPayoutFailed push ${recipient.userId}: ${error?.message ?? String(error)}`);
+        }
+      }
+    } catch (error: any) {
+      this.logger.error(`notifyAdminsStripeAutoPayoutFailed: ${error?.message ?? String(error)}`);
+    }
+  }
+
+  /** Ask a merchant/agent to finish Stripe verification so their wallet can be paid out. Never throws. */
+  async notifyStripeVerificationNeededForPayout(params: {
+    userId: string;
+    amount: number;
+    currency: string;
+  }): Promise<void> {
+    try {
+      const user = await this.getUserRowForEmail(params.userId);
+      const copy = buildStripeVerificationNeededMessage({
+        amount: params.amount,
+        currency: params.currency,
+        preferredLanguage: user?.preferred_language,
+      });
+      const links = this.deepLinkService.wallet();
+      await this.sendPushNotificationByUserId(params.userId, copy.title, copy.body, {
+        url: links.path,
+        event: 'stripe_verification_needed',
+      }).catch((error: any) =>
+        this.logger.warn(`notifyStripeVerificationNeededForPayout push ${params.userId}: ${error?.message ?? String(error)}`)
+      );
+      if (user?.email) {
+        await this.sendSimpleLifecycleEmail({ to: user.email, subject: copy.subject, html: copy.html });
+      }
+    } catch (error: any) {
+      this.logger.error(`notifyStripeVerificationNeededForPayout: ${error?.message ?? String(error)}`);
     }
   }
 

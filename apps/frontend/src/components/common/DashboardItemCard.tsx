@@ -32,7 +32,11 @@ import { useSessionAuth } from '../../contexts/SessionAuthContext';
 import { useAuthGate } from '../../contexts/AuthGateContext';
 import { useAuthFunnelTracking } from '../../hooks/useAuthFunnelTracking';
 import { InventoryItem } from '../../hooks/useInventoryItems';
-import { catalogStorePath, isFoodCatalogItem } from '../../constants/food';
+import {
+  catalogStorePath,
+  isFoodCatalogItem,
+  isFoodStockLabelItem,
+} from '../../constants/food';
 import { useExportOrderForInventory } from '../../hooks/useExportOrderForInventory';
 import { ProductInterestDialog } from '../product-interest/ProductInterestDialog';
 import type { ProductInterestSource } from '../../hooks/useProductInterest';
@@ -568,10 +572,7 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
               quantity={
                 isFoodCatalogItem(inventory) ? null : selectedAvailable
               }
-              isFood={
-                Boolean(inventory.food_availability) ||
-                isFoodCatalogItem(inventory)
-              }
+              isFood={isFoodStockLabelItem(inventory)}
               foodOpen={inventory.food_availability?.is_available_now}
               hasDeal={Boolean(hasDealPrices)}
               hasStrikethroughDeal={Boolean(hasDealPrices)}

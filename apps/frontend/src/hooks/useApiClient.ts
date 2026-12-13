@@ -1,3 +1,4 @@
+import { applyBuyerPrices } from '../utils/buyerPrices';
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
 import { useCallback, useMemo } from 'react';
 import { environment } from '../config/environment';
@@ -163,6 +164,8 @@ export const useApiClient = (): AxiosInstance => {
         if (hideLoading) {
           hideLoading();
         }
+        // Clients see the buyer price (see utils/buyerPrices.ts).
+        applyBuyerPrices(response.data);
         return response;
       },
       async (error: AxiosError) => {

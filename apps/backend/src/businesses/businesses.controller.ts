@@ -30,6 +30,8 @@ import { isBusinessMainInterest } from './business-focus.util';
 import { checkBusinessName } from './business-name.util';
 import { UpdateBusinessFocusDto } from './dto/update-business-focus.dto';
 import { UpdateBusinessNameDto } from './dto/update-business-name.dto';
+import { UpdateBusinessTaxProfileDto } from './dto/update-business-tax-profile.dto';
+import { checkTaxProfilePatch } from './business-tax-profile.util';
 
 @ApiTags('businesses')
 @Controller('businesses')
@@ -178,6 +180,63 @@ export class BusinessesController {
     }
     await this.refreshCatalogCache();
     return { success: true, business };
+  }
+
+  private async requireOwnBusinessId(ctx: RequestContext): Promise<string> {
+    const user = await this.hasuraUserService.getUser(ctx);
+    const businessId = user?.business?.id;
+    if (!businessId || !isActivePersona(user, 'business')) {
+      throw new HttpException(
+        { success: false, error: 'Business profile required' },
+        HttpStatus.FORBIDDEN
+      );
+    }
+    return businessId;
+  }
+
+  @Get('me/tax-profile')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Get the current business tax profile',
+    description:
+      'Owner only. Returns is_tax_exempt and the optional GST/QST registration numbers printed on business statements.',
+  })
+  @ApiResponse({ status: 200, description: 'Tax profile' })
+  @ApiResponse({ status: 403, description: 'User is not acting as a business' })
+  async getMyTaxProfile(@ReqContext() ctx: RequestContext) {
+    const businessId = await this.requireOwnBusinessId(ctx);
+    const taxProfile = await this.hasuraSystemService.getBusinessTaxProfile(businessId);
+    if (!taxProfile) {
+      throw new HttpException({ success: false, error: 'Business not found' }, HttpStatus.NOT_FOUND);
+    }
+    return { success: true, taxProfile };
+  }
+
+  @Patch('me/tax-profile')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Update the current business tax profile',
+    description:
+      'Owner only. Tax exempt businesses are not charged item tax at checkout and earn only their price; commission and service-fee tax still apply. Status is frozen on each order at checkout, so changes affect new orders only. Blank GST/QST numbers are cleared.',
+  })
+  @ApiBody({ type: UpdateBusinessTaxProfileDto })
+  @ApiResponse({ status: 200, description: 'Tax profile saved' })
+  @ApiResponse({ status: 400, description: 'Invalid values' })
+  @ApiResponse({ status: 403, description: 'User is not acting as a business' })
+  async updateMyTaxProfile(
+    @ReqContext() ctx: RequestContext,
+    @Body() dto: UpdateBusinessTaxProfileDto
+  ) {
+    const businessId = await this.requireOwnBusinessId(ctx);
+    const check = checkTaxProfilePatch(dto);
+    if (!check.ok) {
+      throw new HttpException({ success: false, error: check.error }, HttpStatus.BAD_REQUEST);
+    }
+    const taxProfile = await this.hasuraSystemService.updateBusinessTaxProfile(businessId, check.patch);
+    if (!taxProfile) {
+      throw new HttpException({ success: false, error: 'Business not found' }, HttpStatus.NOT_FOUND);
+    }
+    return { success: true, taxProfile };
   }
 
   private async refreshCatalogCache(): Promise<void> {

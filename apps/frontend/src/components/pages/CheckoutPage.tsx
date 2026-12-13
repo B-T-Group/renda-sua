@@ -86,6 +86,7 @@ import {
   type RecipientDraft,
 } from '../../utils/diasporaCheckout';
 import { formatMoney } from '../../utils/money';
+import { shouldShowDeliveryFeeRow } from '../../utils/deliveryFeeRow';
 
 // Loading Skeleton Component
 const CheckoutPageSkeleton: React.FC = () => (
@@ -306,7 +307,16 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
               </Typography>
             </Box>
 
-            {fulfillment !== 'pickup' ? (
+            {fulfillment !== 'pickup' &&
+            (business.deliveryFee == null && !business.deliveryFeeWaived
+              ? true
+              : shouldShowDeliveryFeeRow(business.deliveryFee, {
+                  loading: business.deliveryFeeLoading,
+                  error: !!business.deliveryFeeError,
+                  waived: business.deliveryFeeWaived,
+                  fullBefore: business.fullDeliveryFeeWithoutPromo,
+                })) ? (
+            // Delivery is 0 (eat-in, free delivery): leave the row out.
             <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
               <Typography variant="body2" color="text.secondary">
                 {t('checkout.deliveryFee', 'Delivery Fee')}

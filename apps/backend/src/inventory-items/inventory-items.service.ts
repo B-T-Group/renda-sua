@@ -6,6 +6,8 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { listingBuyerPrice } from '../order-pricing/order-pricing.util';
+import { buyerSortPrice } from './client-price.interceptor';
 import { GoogleDistanceService } from '../google/google-distance.service';
 import {
   ItemEmbeddingService,
@@ -117,6 +119,12 @@ export interface InventoryItem {
   item_id: string;
   computed_available_quantity: number;
   selling_price: number;
+  /** Rendasua commission rate of the listing's business, basis points (Hasura computed field). */
+  commission_bps?: number | null;
+  /** Buyer price = selling_price (merchant price) + commission. Added by ClientPriceInterceptor. */
+  client_price?: number;
+  client_original_price?: number;
+  client_discounted_price?: number;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -435,6 +443,9 @@ const CATALOG_INVENTORY_ROW_FIELDS = `
       item_id
       computed_available_quantity
       selling_price
+      commission_bps
+      legacy_client_price
+      legacy_commission_bps
       is_active
       created_at
       updated_at
@@ -443,6 +454,8 @@ const CATALOG_INVENTORY_ROW_FIELDS = `
         id
         item_variant_id
         selling_price
+        legacy_client_price
+        legacy_commission_bps
       }
       food_settings {
         marked_unavailable_at
@@ -1088,11 +1101,13 @@ export class InventoryItemsService {
         item: { brand: { name: { _ilike: `%${brand}%` } } },
       });
     }
+    // Price bounds are what a client sees (merchant price + commission), so they filter the stored
+    // buyer_price column (indexed, kept in sync by triggers), never the merchant selling_price.
     if (min_price !== undefined) {
-      whereConditions.push({ selling_price: { _gte: min_price } });
+      whereConditions.push({ buyer_price: { _gte: min_price } });
     }
     if (max_price !== undefined) {
-      whereConditions.push({ selling_price: { _lte: max_price } });
+      whereConditions.push({ buyer_price: { _lte: max_price } });
     }
     if (currency) {
       whereConditions.push({ item: { currency: { _eq: currency } } });
@@ -3054,7 +3069,7 @@ export class InventoryItemsService {
         row.item?.item_images?.[0]?.display_url ??
         row.item?.item_images?.[0]?.image_url ??
         null,
-      price: Number(row.selling_price ?? 0),
+      price: Number(listingBuyerPrice(row) ?? 0),
       currency,
       available,
     });
@@ -3192,6 +3207,9 @@ export class InventoryItemsService {
         business_inventory(where: $where, limit: $limit, order_by: { created_at: desc }) {
           id
           selling_price
+          commission_bps
+          legacy_client_price
+          legacy_commission_bps
           computed_available_quantity
           item {
             name
@@ -3540,6 +3558,9 @@ export class InventoryItemsService {
           item_id
           computed_available_quantity
           selling_price
+          commission_bps
+          legacy_client_price
+          legacy_commission_bps
           is_active
           created_at
           updated_at
@@ -3548,6 +3569,8 @@ export class InventoryItemsService {
             id
             item_variant_id
             selling_price
+            legacy_client_price
+            legacy_commission_bps
           }
           food_settings {
             marked_unavailable_at
@@ -3926,6 +3949,9 @@ export class InventoryItemsService {
             item_id
             computed_available_quantity
             selling_price
+            commission_bps
+            legacy_client_price
+            legacy_commission_bps
             is_active
             created_at
             updated_at
@@ -4608,8 +4634,8 @@ export class InventoryItemsService {
       case 'cheapest': {
         const sorted = [...items];
         sorted.sort((a, b) => {
-          const aPrice = a.discounted_price ?? a.selling_price;
-          const bPrice = b.discounted_price ?? b.selling_price;
+          const aPrice = buyerSortPrice(a);
+          const bPrice = buyerSortPrice(b);
           if (aPrice !== bPrice) return aPrice - bPrice;
           const aDist = a.distance_value ?? Infinity;
           const bDist = b.distance_value ?? Infinity;

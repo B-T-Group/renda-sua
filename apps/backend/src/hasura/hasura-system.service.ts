@@ -616,6 +616,27 @@ export class HasuraSystemService {
    * Save the business focus and mark it confirmed: any explicit pick answers
    * "What does your business do?" so the app stops asking.
    */
+  async getBusinessTaxProfile(
+    businessId: string
+  ): Promise<{ is_tax_exempt: boolean; gst_number: string | null; qst_number: string | null } | null> {
+    const query = 'query BusinessTaxProfile($id: uuid!) { businesses_by_pk(id: $id) { is_tax_exempt gst_number qst_number } }';
+    const result = await this.executeQuery<{
+      businesses_by_pk: { is_tax_exempt: boolean; gst_number: string | null; qst_number: string | null } | null;
+    }>(query, { id: businessId });
+    return result.businesses_by_pk;
+  }
+
+  async updateBusinessTaxProfile(
+    businessId: string,
+    patch: { is_tax_exempt?: boolean; gst_number?: string | null; qst_number?: string | null }
+  ): Promise<{ is_tax_exempt: boolean; gst_number: string | null; qst_number: string | null } | null> {
+    const mutation = 'mutation UpdateBusinessTaxProfile($id: uuid!, $set: businesses_set_input!) { update_businesses_by_pk(pk_columns: { id: $id }, _set: $set) { is_tax_exempt gst_number qst_number } }';
+    const result = await this.executeMutation<{
+      update_businesses_by_pk: { is_tax_exempt: boolean; gst_number: string | null; qst_number: string | null } | null;
+    }>(mutation, { id: businessId, set: patch });
+    return result.update_businesses_by_pk;
+  }
+
   async updateBusinessName(
     businessId: string,
     name: string

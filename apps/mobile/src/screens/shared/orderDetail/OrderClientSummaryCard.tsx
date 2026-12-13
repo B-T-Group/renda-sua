@@ -19,6 +19,14 @@ import {
   remainingAfterDeposit,
 } from '../../../utils/depositResume';
 import { formatMoney } from '../../../utils/money';
+import {
+  formatTaxRate,
+  isNetPricingOrder,
+  orderTaxLines,
+  orderTaxTotal,
+} from '../../../utils/orderTaxLines';
+import { openOrderReceipt } from '../../../services/orderDocumentsApi';
+import { shouldShowDeliveryFeeRow } from '../../../utils/deliveryFeeRow';
 
 function formatWhen(locale: string, iso: string): string {
   return new Date(iso).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
@@ -121,8 +129,28 @@ export function OrderClientSummaryCard({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [payingDeposit, setPayingDeposit] = useState(false);
+  const [openingReceipt, setOpeningReceipt] = useState(false);
 
   const pricing = useMemo(() => resolveOrderPricing(order), [order]);
+  const taxTotal = useMemo(() => orderTaxTotal(order), [order]);
+  const taxLines = useMemo(() => orderTaxLines(order), [order]);
+  const totalShown = isNetPricingOrder(order) ? Number(order.client_charged_total) : pricing.total;
+  const isPaid = order.payment_status === 'paid';
+  // Stripe hosts a receipt for card payments only; Mobile Money has none.
+  const stripeReceiptUrl =
+    order.payment_source === 'credit_card' && order.stripe_receipt_url ? order.stripe_receipt_url : null;
+
+  const handleOpenReceipt = useCallback(async () => {
+    setOpeningReceipt(true);
+    try {
+      const ok = await openOrderReceipt(order.id);
+      if (!ok) onNotify?.(t('orders.receipt.error', 'Could not open the receipt. Please try again.'));
+    } catch {
+      onNotify?.(t('orders.receipt.error', 'Could not open the receipt. Please try again.'));
+    } finally {
+      setOpeningReceipt(false);
+    }
+  }, [onNotify, order.id, t]);
   const cur = order.currency || 'XAF';
   const history = order.order_status_history ?? [];
   const payLabel = paymentPillLabel(order.payment_status, t);
@@ -407,11 +435,14 @@ export function OrderClientSummaryCard({
         value={formatCurrency(pricing.subtotal, cur, locale)}
         colors={colors}
       />
-      <SummaryRow
-        label={t('client.placeOrder.summary.deliveryFee', 'Delivery fee')}
-        value={formatCurrency(pricing.deliveryFee, cur, locale)}
-        colors={colors}
-      />
+      {/* No delivery fee (pickup, eat-in, free delivery): leave the row out. */}
+      {shouldShowDeliveryFeeRow(pricing.deliveryFee) ? (
+        <SummaryRow
+          label={t('client.placeOrder.summary.deliveryFee', 'Delivery fee')}
+          value={formatCurrency(pricing.deliveryFee, cur, locale)}
+          colors={colors}
+        />
+      ) : null}
       {pricing.serviceFee > 0.005 ? (
         <SummaryRow
           label={t('checkout.serviceFee', 'Service fee')}
@@ -419,24 +450,71 @@ export function OrderClientSummaryCard({
           colors={colors}
         />
       ) : null}
-      {pricing.tax > 0.005 ? (
-        <SummaryRow
-          label={t('orders.clientManage.taxLabel', 'Tax')}
-          value={formatCurrency(pricing.tax, cur, locale)}
-          colors={colors}
-        />
+      {taxTotal > 0.005 ? (
+        <>
+          <SummaryRow
+            label={t('orders.clientManage.taxesLabel', 'Taxes')}
+            value={formatCurrency(taxTotal, cur, locale)}
+            colors={colors}
+          />
+          {taxLines.length > 1
+            ? taxLines.map((line) => (
+                <View
+                  key={line.key}
+                  style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4, paddingLeft: spacing.md }}
+                >
+                  <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+                    {t(`orders.clientManage.taxLine.${line.key}`, line.key.toUpperCase())} ({formatTaxRate(line.rate, locale)})
+                  </Text>
+                  <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+                    {formatCurrency(line.amount, cur, locale)}
+                  </Text>
+                </View>
+              ))
+            : null}
+        </>
       ) : null}
 
       <Divider style={{ marginVertical: spacing.sm }} />
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.sm }}>
         <Text variant="titleSmall" style={{ color: colors.text.primary, fontWeight: '700' }}>
-          {t('client.placeOrder.summary.total', 'Total')}
+          {isPaid
+            ? t('orders.clientManage.totalPaid', 'Total paid')
+            : t('client.placeOrder.summary.total', 'Total')}
         </Text>
         <Text variant="headlineSmall" style={{ color: colors.primary.main, fontWeight: '800' }}>
-          {formatCurrency(pricing.total, cur, locale)}
+          {formatCurrency(totalShown, cur, locale)}
         </Text>
       </View>
+
+      {isPaid ? (
+        <View style={{ marginBottom: spacing.sm, gap: spacing.xs }}>
+          <Button
+            mode="outlined"
+            icon="file-download-outline"
+            textColor={colors.primary.main}
+            style={{ borderColor: colors.primary.main }}
+            onPress={() => void handleOpenReceipt()}
+            loading={openingReceipt}
+            disabled={openingReceipt}
+            testID="order-download-receipt"
+          >
+            {t('orders.receipt.download', 'Download receipt')}
+          </Button>
+          {stripeReceiptUrl ? (
+            <Button
+              mode="text"
+              icon="open-in-new"
+              textColor={colors.primary.main}
+              onPress={() => void Linking.openURL(stripeReceiptUrl)}
+              testID="order-stripe-receipt"
+            >
+              {t('orders.receipt.viewStripe', 'View Stripe receipt')}
+            </Button>
+          ) : null}
+        </View>
+      ) : null}
 
       {(order.deposit_amount ?? 0) > 0 &&
       (order.deposit_status === 'pending' || order.deposit_status === 'paid') ? (

@@ -157,6 +157,15 @@ import { StripeCaptureService } from '../stripe-payments/stripe-capture.service'
 import { StripeCheckoutService } from '../stripe-payments/stripe-checkout.service';
 import { StripeRefundService } from '../stripe-payments/stripe-refund.service';
 import { stripeTaxCodeForOrderLine } from '../stripe-tax/cooked-food-tax-code.util';
+import type { OrderTaxSplit } from '../stripe-tax/stripe-tax-calculation.service';
+import { itemTaxCodeFor } from '../stripe-tax/stripe-tax-checkout-builder.service';
+import {
+  buildNetPricing,
+  clientUnitPrice,
+  businessNetTotal,
+  clientChargedTotal,
+  PRICING_VERSION_NET,
+} from '../order-pricing/order-pricing.util';
 import { StripeTaxCalculationService } from '../stripe-tax/stripe-tax-calculation.service';
 import { StripeTaxCheckoutBuilderService } from '../stripe-tax/stripe-tax-checkout-builder.service';
 import type { PersonaId } from '../users/persona.types';
@@ -190,6 +199,7 @@ import { buildOrderMetaCapiContext } from '../meta-conversions/order-meta-capi.u
 import {
   packQuantityOf,
   resolveEffectiveUnitPrice,
+  resolveLegacyClientAnchor,
   sumBaseUnitsForItem,
   sumStockUnitsByInventory,
 } from '../item-variants/variant-pricing.util';
@@ -11099,7 +11109,17 @@ export class OrdersService {
           delivery_fee_waived
           first_order_delivery_fee_promo
           tax_amount
+          tax_jurisdiction
           service_fee
+          pricing_version
+          merchant_items_subtotal
+          item_tax_amount
+          commission_tax_amount
+          service_fee_tax_amount
+          client_charged_total
+          stripe_receipt_url
+          items_tax_exempt
+          business_net_total
           total_amount
           currency
           current_status
@@ -11225,6 +11245,8 @@ export class OrdersService {
             unit_price
             quantity
             total_price
+            merchant_unit_price
+            variant_name
             special_instructions
             is_cooked_food
             item {
@@ -11837,6 +11859,15 @@ export class OrdersService {
           first_order_base_delivery_discount_amount
           tax_amount
           service_fee
+          pricing_version
+          merchant_items_subtotal
+          item_tax_amount
+          commission_tax_amount
+          service_fee_tax_amount
+          client_charged_total
+          stripe_receipt_url
+          items_tax_exempt
+          business_net_total
           total_amount
           currency
           payment_method
@@ -12053,6 +12084,15 @@ export class OrdersService {
           first_order_delivery_fee_promo
           tax_amount
           service_fee
+          pricing_version
+          merchant_items_subtotal
+          item_tax_amount
+          commission_tax_amount
+          service_fee_tax_amount
+          client_charged_total
+          stripe_receipt_url
+          items_tax_exempt
+          business_net_total
           total_amount
           currency
           payment_method
@@ -15727,6 +15767,8 @@ export class OrdersService {
           id
           computed_available_quantity
           selling_price
+          legacy_client_price
+          legacy_commission_bps
           is_active
           business_location_id
           item_variant_id
@@ -15734,12 +15776,16 @@ export class OrdersService {
             id
             item_variant_id
             selling_price
+            legacy_client_price
+            legacy_commission_bps
           }
           item_variant {
             id
             name
             sku
             price
+            legacy_client_price
+            legacy_commission_bps
             quantity
             weight
             weight_unit
@@ -15784,6 +15830,7 @@ export class OrdersService {
               name
               is_verified
               can_accept_orders
+              is_tax_exempt
               user {
                 id
                 email
@@ -16194,16 +16241,49 @@ export class OrdersService {
       dedicatedGatePending = gate?.deferred === true;
     }
 
-    // Calculate order amounts for all items
-    const totalAmount = lineContexts.reduce((sum, ctx, idx) => {
-      const deal = dealsMap[ctx.inventory.id];
-      const unitPrice = this.computeUnitPriceFromVariantOrInventory(
-        ctx.inventory,
-        ctx.variant,
-        deal
-      );
-      return sum + unitPrice * orderData.items[idx].quantity;
-    }, 0);
+    // Net pricing (pricing_version 2): stored prices are MERCHANT prices. The buyer item
+    // price is merchant price + Rendasua commission; rate and launch promo are fixed here.
+    const checkoutCommission = await this.commissionsService.resolveCheckoutCommission({
+      businessLocationId: businessInventories[0]?.business_location_id ?? null,
+      businessId: businessInventories[0]?.business_location?.business_id ?? null,
+    });
+    const itemsTaxExempt =
+      businessInventories[0]?.business_location?.business?.is_tax_exempt === true;
+    const netPricing = buildNetPricing({
+      lines: lineContexts.map((ctx, idx) => ({
+        merchantUnitPrice: this.computeUnitPriceFromVariantOrInventory(
+          ctx.inventory,
+          ctx.variant
+        ),
+        quantity: orderData.items[idx].quantity,
+        anchor: resolveLegacyClientAnchor({
+          inventory: ctx.inventory,
+          variant: ctx.variant,
+          overrides: ctx.inventory.variant_price_overrides ?? [],
+        }),
+        // Deals apply to the buyer price exactly as before; net is derived from it.
+        buyerUnitPrice: dealsMap[ctx.inventory.id]
+          ? this.computeUnitPriceFromBase(
+              clientUnitPrice(
+                this.computeUnitPriceFromVariantOrInventory(ctx.inventory, ctx.variant),
+                checkoutCommission.promoApplied ? 0 : checkoutCommission.commissionRateBps,
+                currency,
+                resolveLegacyClientAnchor({
+                  inventory: ctx.inventory,
+                  variant: ctx.variant,
+                  overrides: ctx.inventory.variant_price_overrides ?? [],
+                })
+              ),
+              dealsMap[ctx.inventory.id]
+            )
+          : null,
+      })),
+      commissionRateBps: checkoutCommission.commissionRateBps,
+      promoApplied: checkoutCommission.promoApplied,
+      currency,
+    });
+    // Buyer item subtotal (orders.subtotal): merchant items + commission.
+    const totalAmount = netPricing.clientItemsSubtotal;
     const sellerCountry = resolveItemCountry(
       businessInventories[0]?.business_location?.address?.country,
       businessInventories[0]?.business_location?.business?.user?.country
@@ -16765,7 +16845,15 @@ export class OrdersService {
         $payAfterMerchantConfirm: Boolean!,
         $eatIn: Boolean!,
         $serviceFee: numeric!,
-        $coverageSlotKey: String
+        $coverageSlotKey: String,
+        $pricingVersion: smallint!,
+        $merchantItemsSubtotal: numeric!,
+        $commissionRateBps: Int!,
+        $commissionAmount: numeric!,
+        $commissionPromoApplied: Boolean!,
+        $itemsTaxExempt: Boolean!,
+        $clientChargedTotal: numeric!,
+        $businessNetTotal: numeric!
       ) {
         insert_orders_one(object: {
           client_id: $clientId,
@@ -16785,6 +16873,14 @@ export class OrdersService {
           subtotal: $subTotal,
           tax_amount: $taxAmount,
           service_fee: $serviceFee,
+          pricing_version: $pricingVersion,
+          merchant_items_subtotal: $merchantItemsSubtotal,
+          commission_rate_bps: $commissionRateBps,
+          commission_amount: $commissionAmount,
+          commission_promo_applied: $commissionPromoApplied,
+          items_tax_exempt: $itemsTaxExempt,
+          client_charged_total: $clientChargedTotal,
+          business_net_total: $businessNetTotal,
           tax_status: $taxStatus,
           pre_tax_total: $preTaxTotal,
           total_amount: $totalAmount,
@@ -16839,6 +16935,15 @@ export class OrdersService {
           subtotal
           tax_amount
           service_fee
+          pricing_version
+          merchant_items_subtotal
+          item_tax_amount
+          commission_tax_amount
+          service_fee_tax_amount
+          client_charged_total
+          stripe_receipt_url
+          items_tax_exempt
+          business_net_total
           tax_status
           pre_tax_total
           total_amount
@@ -16900,12 +17005,8 @@ export class OrdersService {
       const ctx = lineContexts[idx];
       const businessInventory = ctx.inventory;
       const variant = ctx.variant;
-      const deal = dealsMap[businessInventory.id];
-      const unitPrice = this.computeUnitPriceFromVariantOrInventory(
-        businessInventory,
-        variant,
-        deal
-      );
+      const pricedLine = netPricing.lines[idx];
+      const unitPrice = pricedLine.clientUnitPrice;
       const snapshot = this.buildVariantSnapshot(variant, unitPrice);
       const activeVariants = businessInventory.item?.item_variants ?? [];
       const choseBaseWithOptions =
@@ -16917,7 +17018,9 @@ export class OrdersService {
         item_description: businessInventory.item.description,
         quantity: item.quantity,
         unit_price: unitPrice,
-        total_price: unitPrice * item.quantity,
+        total_price: pricedLine.clientLineTotal,
+        merchant_unit_price: pricedLine.merchantUnitPrice,
+        commission_amount: pricedLine.commissionAmount,
         ...(variant && {
           item_variant_id: variant.id,
           variant_name: variant.name,
@@ -16954,6 +17057,16 @@ export class OrdersService {
         subTotal: subtotal,
         taxAmount: tax_amount,
         serviceFee: serviceFee,
+        pricingVersion: PRICING_VERSION_NET,
+        merchantItemsSubtotal: netPricing.merchantItemsSubtotal,
+        commissionRateBps: netPricing.commissionRateBps,
+        commissionAmount: netPricing.commissionAmount,
+        commissionPromoApplied: netPricing.promoApplied,
+        // Business profile 'Tax exempt', frozen on the order at checkout like the commission.
+        itemsTaxExempt,
+        // Tax (Canada) is added when the PaymentIntent's Stripe Tax calculation runs.
+        clientChargedTotal: total_amount,
+        businessNetTotal: businessNetTotal(netPricing.merchantItemsSubtotal, 0, currency),
         taxStatus: tax_status,
         preTaxTotal: pre_tax_total,
         baseDeliveryFee: deliveryFeeInfo.baseDeliveryFee,
@@ -17405,6 +17518,8 @@ export class OrdersService {
 
         const taxCheckoutParams = this.buildStripeTaxCheckoutParams({
           currency,
+          commissionAmount: netPricing.commissionAmount,
+          itemsTaxExempt,
           orderItemsData,
           deliveryFee: deliveryFeeInfo.deliveryFee,
           discountAmount: discountAmount ?? 0,
@@ -17910,6 +18025,73 @@ export class OrdersService {
     return { transaction, paymentTransaction };
   }
 
+  /**
+   * Net pricing: store the Stripe Tax split. Item tax (per line and total) is the
+   * business's and is added to business_net_total; commission and service-fee tax are
+   * Rendasua's. client_charged_total = pre-tax ledger total + every tax.
+   * Best effort: a failed write must not block checkout (the snapshot keeps the totals).
+   */
+  private async persistOrderTaxSplit(params: {
+    orderId: string;
+    currency: string;
+    preTaxTotal: number;
+    split: OrderTaxSplit;
+  }): Promise<void> {
+    try {
+      const res = await this.hasuraSystemService.executeQuery<{
+        orders_by_pk: { merchant_items_subtotal: number | null } | null;
+      }>(
+        `query OrderMerchantSubtotal($id: uuid!) {
+          orders_by_pk(id: $id) { merchant_items_subtotal }
+        }`,
+        { id: params.orderId }
+      );
+      const merchantItems = Number(res.orders_by_pk?.merchant_items_subtotal ?? 0);
+      await this.hasuraSystemService.executeMutation(
+        `mutation SaveOrderTaxSplit($id: uuid!, $set: orders_set_input!) {
+          update_orders_by_pk(pk_columns: { id: $id }, _set: $set) { id }
+        }`,
+        {
+          id: params.orderId,
+          set: {
+            item_tax_amount: params.split.itemTax,
+            commission_tax_amount: params.split.commissionTax,
+            service_fee_tax_amount: params.split.serviceFeeTax,
+            business_net_total: businessNetTotal(
+              merchantItems,
+              params.split.itemTax,
+              params.currency
+            ),
+            client_charged_total: clientChargedTotal(
+              params.preTaxTotal,
+              {
+                item: params.split.itemTax,
+                commission: params.split.commissionTax,
+                serviceFee: params.split.serviceFeeTax,
+              },
+              params.currency
+            ),
+          },
+        }
+      );
+      for (const [inventoryId, tax] of Object.entries(params.split.itemLineTaxes)) {
+        await this.hasuraSystemService.executeMutation(
+          `mutation SaveOrderItemTax($orderId: uuid!, $inv: uuid!, $tax: numeric!) {
+            update_order_items(
+              where: { order_id: { _eq: $orderId }, business_inventory_id: { _eq: $inv } }
+              _set: { tax_amount: $tax }
+            ) { affected_rows }
+          }`,
+          { orderId: params.orderId, inv: inventoryId, tax }
+        );
+      }
+    } catch (error: any) {
+      this.logger.error(
+        `Failed to save tax split for order ${params.orderId}: ${error?.message}`
+      );
+    }
+  }
+
   private resolveOrderFulfillmentMethod(
     fulfillment?: string | null
   ): 'delivery' | 'pickup' | 'shipping' {
@@ -17927,9 +18109,18 @@ export class OrdersService {
 
   private buildStripeTaxCheckoutParams(input: {
     currency: string;
+    /** Net pricing commission (pricing_version 2); null/undefined = legacy order. */
+    commissionAmount?: number | null;
+    /**
+     * The business is tax exempt (profile setting, frozen on the order): item lines are sent
+     * as non-taxable, so item tax is 0. Commission and service fee are still taxed.
+     */
+    itemsTaxExempt?: boolean | null;
     orderItemsData: Array<{
       item_name: string;
       unit_price: number;
+      /** Net pricing: item tax lines use the merchant price. */
+      merchant_unit_price?: number | null;
       quantity: number;
       stripe_tax_code_id?: string | null;
       business_inventory_id?: string;
@@ -17967,11 +18158,15 @@ export class OrdersService {
     const taxEnabled =
       !!customerAddress &&
       this.taxCheckoutBuilder.isTaxEnabledForCountry(customerAddress.country);
+    const netPriced = input.commissionAmount != null;
     const orderItems = input.orderItemsData.map((item) => ({
       name: item.item_name,
-      unitPrice: Number(item.unit_price),
+      unitPrice:
+        netPriced && item.merchant_unit_price != null
+          ? Number(item.merchant_unit_price)
+          : Number(item.unit_price),
       quantity: item.quantity,
-      taxCode: item.stripe_tax_code_id,
+      taxCode: itemTaxCodeFor(item.stripe_tax_code_id, input.itemsTaxExempt),
       reference: item.business_inventory_id,
     }));
     const taxLineItems = taxEnabled
@@ -17981,6 +18176,7 @@ export class OrdersService {
           deliveryFee: 0,
           discountAmount: input.discountAmount,
           serviceFee: input.serviceFee,
+          commissionAmount: netPriced ? input.commissionAmount : undefined,
           customerAddress,
         })
       : undefined;
@@ -17993,6 +18189,7 @@ export class OrdersService {
       deliveryFee: input.deliveryFee,
       discountAmount: input.discountAmount,
       serviceFee: input.serviceFee ?? 0,
+      commissionAmount: netPriced ? Number(input.commissionAmount) : undefined,
     };
   }
 
@@ -18034,9 +18231,13 @@ export class OrdersService {
               address_line_1 address_line_2 city state postal_code country
             }
           }
+          pricing_version
+          commission_amount
+          items_tax_exempt
           order_items {
             item_name
             unit_price
+            merchant_unit_price
             quantity
             business_inventory_id
             business_inventory {
@@ -18062,12 +18263,16 @@ export class OrdersService {
         delivery_fee_waived?: boolean | null;
         discount_amount?: number | null;
         service_fee?: number | null;
+        pricing_version?: number | null;
+        commission_amount?: number | null;
+        items_tax_exempt?: boolean | null;
         fulfillment_method?: string | null;
         delivery_address?: Record<string, string> | null;
         business_location?: { address?: Record<string, string> | null } | null;
         order_items: Array<{
           item_name: string;
           unit_price: number;
+          merchant_unit_price?: number | null;
           quantity: number;
           business_inventory_id: string;
           business_inventory?: {
@@ -18096,6 +18301,8 @@ export class OrdersService {
     const orderItemsData = row.order_items.map((item) => ({
       item_name: item.item_name,
       unit_price: Number(item.unit_price),
+      merchant_unit_price:
+        item.merchant_unit_price != null ? Number(item.merchant_unit_price) : null,
       quantity: item.quantity,
       business_inventory_id: item.business_inventory_id,
       stripe_tax_code_id: stripeTaxCodeForOrderLine(
@@ -18118,6 +18325,11 @@ export class OrdersService {
       | undefined;
     const taxCheckoutParams = this.buildStripeTaxCheckoutParams({
       currency: row.currency,
+      commissionAmount:
+        Number(row.pricing_version) >= PRICING_VERSION_NET
+          ? Number(row.commission_amount ?? 0)
+          : null,
+      itemsTaxExempt: row.items_tax_exempt === true,
       orderItemsData,
       deliveryFee,
       discountAmount,
@@ -18222,9 +18434,18 @@ export class OrdersService {
         deliveryFee: tax.deliveryFee,
         discountAmount: tax.discountAmount,
         serviceFee: tax.serviceFee,
+        commissionAmount: tax.commissionAmount,
         deliveryAddress: tax.deliveryAddress,
         transactionId: result.transactionId,
       });
+      if (taxResult?.split && params.orderId && tax.commissionAmount != null) {
+        await this.persistOrderTaxSplit({
+          orderId: params.orderId,
+          currency: params.currency,
+          preTaxTotal: params.amount,
+          split: taxResult.split,
+        });
+      }
       if (taxResult && result.paymentIntentId) {
         await this.stripeCheckoutService.updatePaymentIntentTax(
           result.paymentIntentId,

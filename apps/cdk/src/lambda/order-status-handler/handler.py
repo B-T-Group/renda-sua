@@ -591,6 +591,8 @@ def compute_cancellation_fee(
         getattr(order, "delivery_fee_waived", False),
         getattr(order, "tax_amount", 0),
         getattr(order, "service_fee", 0),
+        getattr(order, "pricing_version", None),
+        getattr(order, "merchant_items_subtotal", None),
     )
     fee = percent_fee(base, percent, order.currency)
     log_info(

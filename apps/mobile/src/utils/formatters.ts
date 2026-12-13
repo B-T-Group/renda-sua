@@ -51,8 +51,9 @@ export const formatCurrency = (
 
   const normalizedCurrency = normalizeCurrency(currency);
   // FCFA: one style everywhere, amount first (`12 000 FCFA`). See utils/money.ts.
-  if (isFcfaCurrency(normalizedCurrency)) return formatMoney(safeAmount, normalizedCurrency, locale);
   const config = (FORMATS.CURRENCY as any)[normalizedCurrency];
+  // CAD, USD and any currency without its own format use the shared style (2 decimals, 100.00 CAD / 100,00 $CA).
+  if (isFcfaCurrency(normalizedCurrency) || normalizedCurrency === 'USD' || !config) return formatMoney(safeAmount, normalizedCurrency, locale);
   const decimals = config?.decimals ?? 0; // FCFA = 0 décimale
 
   try {

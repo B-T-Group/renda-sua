@@ -266,6 +266,8 @@ export class StripeService {
             },
           }
         : {}),
+      // Per-line tax (item lines vs Rendasua commission / service fee lines).
+      expand: ['line_items'],
     });
   }
 

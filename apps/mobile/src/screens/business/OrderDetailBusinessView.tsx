@@ -43,6 +43,7 @@ import { isCarrierShipping } from '../../utils/fulfillmentMethod';
 import { recipientContact } from '../../orders/model/helpers';
 import { orderToPhaseInput, resolveOrderPhase } from '../../utils/orderPhase';
 import { OrderClientSummaryCard } from '../shared/orderDetail/OrderClientSummaryCard';
+import { BusinessEarningsCard } from '../../components/business/BusinessEarningsCard';
 
 function ContactLinkRow({
   icon,
@@ -175,7 +176,7 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
       <ScrollView
         contentContainerStyle={{
           padding: spacing.sm,
-          paddingBottom: showStickyActions ? 120 : spacing.xl,
+          paddingBottom: showStickyActions ? 160 : spacing.xl,
         }}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -234,12 +235,15 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
           onNotify={(msg) => setSnack(msg)}
         />
 
-        <OrderClientSummaryCard
-          order={order}
-          locale={locale}
-          onRefetch={() => void refetch()}
-          onNotify={(msg) => setSnack(msg)}
-        />
+        {/* Net-pricing orders: businesses see their earnings card instead of the buyer's payment summary. */}
+        {Number(order.pricing_version) >= 2 ? null : (
+          <OrderClientSummaryCard
+            order={order}
+            locale={locale}
+            onRefetch={() => void refetch()}
+            onNotify={(msg) => setSnack(msg)}
+          />
+        )}
 
         {recipient ? (
           <View style={{ marginBottom: spacing.xs }}>
@@ -274,7 +278,15 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
         />
 
         {tab === 'details' ? (
-          <BusinessOrderItemsCard order={order} locale={locale} cardStyle={itemsCardStyle} />
+          <>
+            <BusinessOrderItemsCard order={order} locale={locale} cardStyle={itemsCardStyle} />
+            <BusinessEarningsCard
+              order={order}
+              locale={locale}
+              cardStyle={itemsCardStyle}
+              onNotify={(msg) => setSnack(msg)}
+            />
+          </>
         ) : null}
 
         {tab === 'delivery' ? (

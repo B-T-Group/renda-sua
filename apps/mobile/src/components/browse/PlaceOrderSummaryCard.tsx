@@ -6,6 +6,7 @@ import { ActivityIndicator, Button, Card, Divider, Text } from 'react-native-pap
 import { useTheme } from '../../contexts/ThemeContext';
 import { formatCatalogMoney } from '../../utils/catalogInventoryDisplay';
 import { BottomSheet, BottomSheetTextInput } from '../common/BottomSheet';
+import { shouldShowDeliveryFeeRow } from '../../utils/deliveryFeeRow';
 
 type Fulfillment = 'delivery' | 'pickup' | 'shipping';
 
@@ -146,7 +147,13 @@ export function PlaceOrderSummaryCard({
               </Text>
             </Row>
 
-            {fulfillmentPending || fulfillment !== 'pickup' ? (
+            {(fulfillmentPending || fulfillment !== 'pickup') &&
+            shouldShowDeliveryFeeRow(deliveryAmount, {
+              pending: fulfillmentPending,
+              loading: deliveryFeeLoading,
+              error: deliveryAddressMissing || !!deliveryFeeError,
+              fullBefore: deliveryFullBefore,
+            }) ? (
             <Row
               label={
                 fulfillment === 'shipping'

@@ -65,6 +65,7 @@ import {
 } from '../diaspora/diaspora-order.util';
 import {
   resolveEffectiveUnitPrice,
+  resolveLegacyClientAnchor,
   sumBaseUnitsForItem,
   sumStockUnitsByInventory,
 } from '../item-variants/variant-pricing.util';
@@ -93,12 +94,18 @@ import type { DepositLineInput } from './deposit-calculation.service';
 import { resolveItemCountry } from '../mobile-payments/item-country.util';
 import { validatePhoneNumber } from '../mobile-payments/phone-validation.util';
 import { VariantInventoryService } from '../item-variants/variant-inventory.service';
+import { clientUnitPrice } from '../order-pricing/order-pricing.util';
 
 const BUSINESS_INVENTORY_PREFLIGHT_QUERY = `
   query GetInventoryForPreflight($ids: [uuid!]!) {
     business_inventory(where: { id: { _in: $ids }, is_active: { _eq: true } }) {
       id
       selling_price
+      legacy_client_price
+      legacy_commission_bps
+      commission_bps
+      legacy_client_price
+      legacy_commission_bps
       computed_available_quantity
       is_active
       item_variant_id
@@ -106,6 +113,8 @@ const BUSINESS_INVENTORY_PREFLIGHT_QUERY = `
         id
         item_variant_id
         selling_price
+        legacy_client_price
+        legacy_commission_bps
       }
       business_location {
         id
@@ -157,6 +166,8 @@ const BUSINESS_INVENTORY_PREFLIGHT_QUERY = `
           id
           name
           price
+          legacy_client_price
+          legacy_commission_bps
           quantity
           weight
           is_default
@@ -166,6 +177,8 @@ const BUSINESS_INVENTORY_PREFLIGHT_QUERY = `
         id
         name
         price
+        legacy_client_price
+        legacy_commission_bps
         quantity
       }
     }
@@ -775,11 +788,23 @@ export class CheckoutPreflightService {
             line.item_variant_id,
             inv
           );
-          const unitPrice = resolveEffectiveUnitPrice({
-            inventorySellingPrice: inv.selling_price,
-            variant,
-            overrides: inv.variant_price_overrides ?? [],
-          });
+          // Net pricing: stored prices are merchant prices; the buyer sees merchant
+          // price + commission (same rounding as order create). A launch-promo order is
+          // charged without commission at create, so it can only come out lower.
+          const unitPrice = clientUnitPrice(
+            resolveEffectiveUnitPrice({
+              inventorySellingPrice: inv.selling_price,
+              variant,
+              overrides: inv.variant_price_overrides ?? [],
+            }),
+            Number(inv.commission_bps) || 0,
+            currency,
+            resolveLegacyClientAnchor({
+              inventory: inv,
+              variant,
+              overrides: inv.variant_price_overrides ?? [],
+            })
+          );
           itemLines.push({
             business_inventory_id: line.business_inventory_id,
             quantity: line.quantity,

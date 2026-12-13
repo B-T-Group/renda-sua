@@ -63,6 +63,20 @@ class ItemSubtotal(unittest.TestCase):
         self.assertEqual(item_subtotal_after_discounts(1000, 0, 0, False, 0, "x"), 1000)
 
 
+class NetPricingBase(unittest.TestCase):
+    """pricing_version 2: the fee base is the merchant price (fee-percent.util.ts parity)."""
+
+    def test_merchant_subtotal_is_the_base(self):
+        self.assertEqual(
+            item_subtotal_after_discounts(120, 10, 0, False, 0, 1, 2, 88.004), 88.0
+        )
+
+    def test_legacy_orders_keep_the_old_base(self):
+        self.assertEqual(
+            item_subtotal_after_discounts(120, 10, 0, False, 0, 1, 1, 88), 109.0
+        )
+
+
 class CountryAndConfig(unittest.TestCase):
     def test_normalize_country(self):
         for raw, expected in [

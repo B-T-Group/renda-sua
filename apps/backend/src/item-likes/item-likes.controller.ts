@@ -10,6 +10,7 @@ import {
   Query,
   UnauthorizedException,
   UseGuards,
+  UseInterceptors,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
@@ -26,6 +27,7 @@ import { AuthGuard } from '../auth/auth.guard';
 import { ReqContext } from '../auth/req-context.decorator';
 import type { RequestContext } from '../auth/request-context';
 import { HasuraUserService } from '../hasura/hasura-user.service';
+import { ClientPriceInterceptor } from '../inventory-items/client-price.interceptor';
 import { SetItemLikeDto } from './dto/set-item-like.dto';
 import { ItemLikesService } from './item-likes.service';
 
@@ -79,6 +81,8 @@ export class ItemLikesController {
     }
   }
 
+  // Liked listings are shown to the client: add buyer prices next to the merchant prices.
+  @UseInterceptors(ClientPriceInterceptor)
   @Get()
   @ApiOperation({ summary: 'List current user liked catalog items' })
   @ApiQuery({ name: 'page', required: false, type: Number })
