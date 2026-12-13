@@ -24,6 +24,20 @@ type OrderForTax = {
   merchant_items_subtotal?: number | string | null;
 };
 
+/** Every minor unit of session tax sits on a line with a reference (item, commission, service fee). */
+export function allTaxAttributed(
+  rows: Array<{ reference: string | null; amount_tax: number | null }>,
+  sessionTaxMinor: number
+): boolean {
+  let lineTax = 0;
+  for (const row of rows) {
+    const tax = Math.max(0, Number(row.amount_tax) || 0);
+    if (tax > 0 && !row.reference) return false;
+    lineTax += tax;
+  }
+  return lineTax === Math.max(0, Number(sessionTaxMinor) || 0);
+}
+
 @Injectable()
 export class StripeTaxOrderPersistenceService {
   private readonly logger = new Logger(StripeTaxOrderPersistenceService.name);
@@ -57,7 +71,11 @@ export class StripeTaxOrderPersistenceService {
       expanded.amount_subtotal ?? 0,
       order.currency
     );
-    const split = await this.splitSessionTax(expanded.id, order.currency);
+    const split = await this.splitSessionTax(
+      expanded.id,
+      order.currency,
+      expanded.total_details?.amount_tax ?? 0
+    );
     await this.writeFinalizedTax(order, expanded, split, totalMajor, taxAmountMajor);
     await this.paymentsDb.updateTransaction(transactionId, {
       amount: totalMajor,
@@ -73,14 +91,27 @@ export class StripeTaxOrderPersistenceService {
     return this.stripeService.retrieveCheckoutSessionExpanded(session.id);
   }
 
+  /**
+   * Item / commission / service-fee tax split from every Checkout line (paginated).
+   * Null when any session tax cannot be attributed to a line: a taxed line with no
+   * reference, or line taxes that do not add up to the session tax. We never guess,
+   * so item tax is not credited as zero and not over-credited either.
+   */
   private async splitSessionTax(
     sessionId: string,
-    currency: string
+    currency: string,
+    sessionTaxMinor: number
   ): Promise<OrderTaxSplit | null> {
     try {
       const lines = await this.stripeService.listCheckoutSessionLineItems(sessionId);
       const rows = checkoutLineTaxRows(lines);
       if (!rows.some((row) => row.reference)) return null;
+      if (!allTaxAttributed(rows, sessionTaxMinor)) {
+        this.logger.warn(
+          `checkout_tax_split_skipped session=${sessionId}: line tax could not be attributed`
+        );
+        return null;
+      }
       return splitCalculationTax({ line_items: { data: rows } }, currency, (m, c) =>
         this.taxBuilder.fromMinorUnits(m, c)
       );

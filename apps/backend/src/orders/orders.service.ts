@@ -18353,6 +18353,21 @@ export class OrdersService {
     return { taxCheckoutParams, checkoutAmount };
   }
 
+  /** Discount Checkout must still take off after the commission line is reduced to zero. */
+  private outsideTaxDiscount(
+    currency: string,
+    tax: NonNullable<ReturnType<OrdersService['buildStripeTaxCheckoutParams']>>
+  ): number {
+    return this.taxCheckoutBuilder.discountOutsideTax({
+      currency,
+      orderItems: tax.orderItems,
+      deliveryFee: tax.deliveryFee,
+      discountAmount: tax.discountAmount,
+      serviceFee: tax.serviceFee,
+      commissionAmount: tax.commissionAmount,
+    });
+  }
+
   /**
    * Create a Stripe Checkout session for a Stripe-rail order.
    * Failures propagate so createOrder can compensate the pending_payment row.
@@ -18388,6 +18403,7 @@ export class OrdersService {
             automaticTax: true,
             taxLineItems: tax.taxLineItems,
             deliveryFee: tax.deliveryFee,
+            outsideTaxDiscount: this.outsideTaxDiscount(params.currency, tax),
             customerAddress: tax.customerAddress ?? undefined,
             shippingName: params.shippingName,
           }
