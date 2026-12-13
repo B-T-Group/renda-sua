@@ -172,14 +172,6 @@ export const businessApi = {
       return assertActionSuccess(res, 'Failed to confirm order');
     },
 
-    getPendingAcceptance: (
-      headerOverrides?: Record<string, string>
-    ): Promise<{
-      active: boolean;
-      order: import('../types/incomingOrder').IncomingOrderDetails | null;
-      queue?: Array<{ id: string }>;
-    }> => api.get('/orders/acceptance/pending', headerOverrides),
-
     markBusy: async (
       orderId: string,
       headerOverrides?: Record<string, string>

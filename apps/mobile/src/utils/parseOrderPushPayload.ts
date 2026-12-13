@@ -19,8 +19,8 @@ function parseLocationId(data: Record<string, unknown>): string | undefined {
 
 /**
  * Parses order deep-link payloads from push notification data.
- * Incoming-order acceptance events and agent pickup reminders return null
- * so their overlays own presentation — unless `locationId` is present (delegate fan-out).
+ * Business new-order acceptance events open the business order detail on tap.
+ * Agent pickup reminders return null so their overlay owns presentation.
  */
 export function parseOrderPushPayload(
   data: Record<string, unknown> | undefined
@@ -41,16 +41,6 @@ export function parseOrderPushPayload(
 
   const locationId = parseLocationId(data);
 
-  if (
-    data.event === 'order_created' ||
-    data.event === 'order_acceptance_activate' ||
-    data.event === 'order_acceptance_reminder' ||
-    data.event === 'order_acceptance_escalation' ||
-    data.event === 'order_acceptance_missed'
-  ) {
-    // Delegate fan-out includes locationId; owner overlay owns the rest.
-    if (!locationId) return null;
-  }
   // Agent pickup-reminder overlay owns agent persona taps; business deep-links.
   if (data.event === 'pickup_reminder') {
     const persona = parsePersonaFromPushData(data);
