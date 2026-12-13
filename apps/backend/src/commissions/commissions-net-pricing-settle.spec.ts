@@ -109,4 +109,74 @@ describe('CommissionsService net pricing settlement (pricing_version 2)', () => 
     await service.distributeItemCommissions(order);
     expect(legacy).toHaveBeenCalled();
   });
+
+  it('splits a string commission across two partners and keeps the rest for Rendasua', async () => {
+    const { service, pay, legacy } = createService({
+      pricing_version: '2',
+      merchant_items_subtotal: '88.00',
+      commission_amount: '12.00',
+      commission_rate_bps: '1200',
+      commission_promo_applied: false,
+      item_tax_amount: '0',
+      business_net_total: '88.00',
+    });
+    jest.spyOn(service, 'getActivePartners').mockResolvedValue([
+      { user_id: 'partner-1', item_commission: 10 } as any,
+      { user_id: 'partner-2', item_commission: 5 } as any,
+    ]);
+    await service.distributeItemCommissions(order);
+    expect(legacy).not.toHaveBeenCalled();
+    expect(paid(pay)).toEqual([
+      ['partner', 'item_sale', 1.2],
+      ['partner', 'item_sale', 0.6],
+      ['rendasua', 'item_sale', 10.2],
+      ['business', 'order_subtotal', 88],
+      ['rendasua', 'service_fee', 0.99],
+    ]);
+    const commissionPaid = paid(pay)
+      .filter((row) => row[1] === 'item_sale')
+      .reduce((sum, row) => sum + Number(row[2]), 0);
+    expect(commissionPaid).toBe(12);
+  });
+
+  it('rounds an XAF commission half-up before the partner cut', async () => {
+    const { service, pay } = createService({
+      pricing_version: 2,
+      commission_amount: '12.5',
+      commission_promo_applied: false,
+      business_net_total: 1500,
+    });
+    await service.distributeItemCommissions({ ...order, currency: 'XAF', service_fee: 0 });
+    expect(paid(pay)).toEqual([
+      ['partner', 'item_sale', 1],
+      ['rendasua', 'item_sale', 12],
+      ['business', 'order_subtotal', 1500],
+    ]);
+  });
+
+  it('does not pay commission or the business when those amounts are not positive', async () => {
+    const { service, pay } = createService({
+      pricing_version: 2,
+      commission_amount: '-1',
+      commission_promo_applied: false,
+      business_net_total: '0',
+    });
+    await service.distributeItemCommissions(order);
+    expect(service.getActivePartners).not.toHaveBeenCalled();
+    expect(paid(pay)).toEqual([['rendasua', 'service_fee', 0.99]]);
+  });
+
+  it('pays nobody when Rendasua HQ is missing', async () => {
+    const { service, pay } = createService({
+      pricing_version: 2,
+      commission_amount: 12,
+      commission_promo_applied: false,
+      business_net_total: 88,
+    });
+    jest.spyOn(service, 'getRendasuaHQUser').mockResolvedValue(null as any);
+    await expect(service.distributeItemCommissions(order)).rejects.toThrow(
+      'RendaSua HQ user not found'
+    );
+    expect(pay).not.toHaveBeenCalled();
+  });
 });

@@ -51,6 +51,40 @@ export interface CalculateOrderTaxResult {
   clientSecret?: string | null;
 }
 
+type CheckoutTaxLine = {
+  amount_tax?: number | null;
+  description?: string | null;
+  price?: unknown;
+};
+
+function productFromPrice(price: unknown): { name?: string | null; metadata?: Record<string, string> | null } | null {
+  if (!price || typeof price !== 'object' || !('product' in price)) return null;
+  const product = (price as { product?: unknown }).product;
+  if (!product || typeof product !== 'object') return null;
+  return product as { name?: string | null; metadata?: Record<string, string> | null };
+}
+
+/** Checkout line reference: product metadata, else the builder's English names. */
+export function checkoutLineTaxReference(line: CheckoutTaxLine): string {
+  const product = productFromPrice(line.price);
+  const meta = product?.metadata?.reference?.trim();
+  if (meta) return meta;
+  const name = product?.name || line.description || '';
+  if (name === 'Rendasua commission') return COMMISSION_TAX_LINE_REFERENCE;
+  if (name === 'Service fee') return SERVICE_FEE_TAX_LINE_REFERENCE;
+  return name;
+}
+
+/** Map Checkout Session line items into the shape splitCalculationTax reads. */
+export function checkoutLineTaxRows(
+  lines: CheckoutTaxLine[]
+): Array<{ reference: string | null; amount_tax: number | null }> {
+  return lines.map((line) => ({
+    reference: checkoutLineTaxReference(line) || null,
+    amount_tax: line.amount_tax ?? 0,
+  }));
+}
+
 /** Sum Stripe Tax line taxes by level, using the line references the builder sets. */
 export function splitCalculationTax(
   calculation: { line_items?: { data?: Array<{ reference?: string | null; amount_tax?: number | null }> } | null },

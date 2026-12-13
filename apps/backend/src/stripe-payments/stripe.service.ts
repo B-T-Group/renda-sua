@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Stripe from 'stripe';
 import { StripeConfig } from '../config/configuration';
+import { splitOutsideTaxDiscount } from '../stripe-tax/checkout-outside-tax.util';
 import { STRIPE_TAX_CODE_NONTAXABLE } from '../stripe-tax/stripe-tax.constants';
 import {
   httpExceptionFromStripeError,
@@ -27,6 +28,12 @@ export interface CreateCheckoutSessionParams {
   allowedShippingCountries?: string[];
   /** Recipient name for prefilled Checkout shipping (tax jurisdiction). */
   shippingName?: string;
+  /**
+   * Net pricing: discount larger than the commission. Taken off nontaxable
+   * delivery first; any remainder is a one-time pre-tax coupon. Ignored unless
+   * automatic tax line items are used (the single-amount line is already net).
+   */
+  outsideTaxDiscount?: number;
 }
 
 export interface StripeCheckoutTaxLineItem {
@@ -100,6 +107,12 @@ export class StripeService {
     return Math.round(amount * 100);
   }
 
+  private fromMinorUnits(amount: number, currency: string): number {
+    const zeroDecimal = new Set(['XAF', 'XOF', 'JPY', 'KRW', 'VND', 'CLP']);
+    if (zeroDecimal.has(currency.toUpperCase())) return amount;
+    return amount / 100;
+  }
+
   private buildCheckoutShippingOption(
     deliveryFee: number | undefined,
     currency: string
@@ -122,7 +135,8 @@ export class StripeService {
     params: CreateCheckoutSessionParams
   ): Promise<Stripe.Checkout.Session> {
     const captureMethod = params.captureMethod ?? 'automatic';
-    const useTax = params.automaticTax && (params.taxLineItems?.length ?? 0) > 0;
+    const useTax = Boolean(params.automaticTax && (params.taxLineItems?.length ?? 0) > 0);
+    const deliveryFee = this.deliveryFeeAfterOutsideTaxDiscount(params, useTax);
     const lineItems = useTax
       ? params.taxLineItems!.map((line) => ({
           quantity: line.quantity,
@@ -167,7 +181,7 @@ export class StripeService {
     if (useTax) {
       sessionParams.automatic_tax = { enabled: true };
       const shippingCost = this.buildCheckoutShippingOption(
-        params.deliveryFee,
+        deliveryFee,
         params.currency
       );
       if (shippingCost) {
@@ -199,8 +213,56 @@ export class StripeService {
     }
 
     sessionParams.payment_intent_data = paymentIntentData;
+    if (useTax) {
+      await this.attachOutsideTaxCoupon(sessionParams, params);
+    }
 
     return this.createCheckoutSessionOnStripe(sessionParams, params.reference);
+  }
+
+  /** Delivery fee shown on Checkout after the nontaxable part of an outside-tax discount. */
+  private deliveryFeeAfterOutsideTaxDiscount(
+    params: CreateCheckoutSessionParams,
+    useTax: boolean
+  ): number | undefined {
+    const outside = params.outsideTaxDiscount ?? 0;
+    if (!useTax || !(outside > 0)) return params.deliveryFee;
+    const split = splitOutsideTaxDiscount(
+      this.toMinorUnits(params.deliveryFee ?? 0, params.currency),
+      this.toMinorUnits(outside, params.currency)
+    );
+    return this.fromMinorUnits(split.shippingMinor, params.currency);
+  }
+
+  /** Pre-tax coupon for the outside-tax discount delivery could not absorb. */
+  private async attachOutsideTaxCoupon(
+    sessionParams: Stripe.Checkout.SessionCreateParams,
+    params: CreateCheckoutSessionParams
+  ): Promise<void> {
+    const outside = params.outsideTaxDiscount ?? 0;
+    if (!(outside > 0)) return;
+    const couponMinor = splitOutsideTaxDiscount(
+      this.toMinorUnits(params.deliveryFee ?? 0, params.currency),
+      this.toMinorUnits(outside, params.currency)
+    ).couponMinor;
+    if (couponMinor <= 0) return;
+    try {
+      const coupon = await this.getClient().coupons.create(
+        {
+          amount_off: couponMinor,
+          currency: params.currency.toLowerCase(),
+          duration: 'once',
+          name: 'Discount',
+          metadata: { reference: params.reference },
+        },
+        {
+          idempotencyKey: `coupon_${params.reference}_${params.currency.toLowerCase()}_${couponMinor}`,
+        }
+      );
+      sessionParams.discounts = [{ coupon: coupon.id }];
+    } catch (error: any) {
+      throw httpExceptionFromStripeError(error);
+    }
   }
 
   private async createCheckoutSessionOnStripe(
@@ -236,8 +298,25 @@ export class StripeService {
     sessionId: string
   ): Promise<Stripe.Checkout.Session> {
     return this.getClient().checkout.sessions.retrieve(sessionId, {
-      expand: ['line_items', 'total_details.breakdown'],
+      expand: ['line_items', 'line_items.data.price.product', 'total_details.breakdown'],
     });
+  }
+
+  /** Every Checkout line item with product metadata (item vs commission vs service fee). */
+  async listCheckoutSessionLineItems(sessionId: string): Promise<Stripe.LineItem[]> {
+    const all: Stripe.LineItem[] = [];
+    let startingAfter: string | undefined;
+    for (;;) {
+      const page = await this.getClient().checkout.sessions.listLineItems(sessionId, {
+        limit: 100,
+        expand: ['data.price.product'],
+        ...(startingAfter ? { starting_after: startingAfter } : {}),
+      });
+      all.push(...page.data);
+      if (!page.has_more || page.data.length === 0) break;
+      startingAfter = page.data[page.data.length - 1].id;
+    }
+    return all;
   }
 
   async createTaxCalculation(params: {

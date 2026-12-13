@@ -51,6 +51,7 @@ import { OrderReassignmentService } from './order-reassignment.service';
 import { LocationsService } from '../locations/locations.service';
 import { DeliveryAvailabilityService } from '../delivery-availability/delivery-availability.service';
 import { DepositCalculationService } from './deposit-calculation.service';
+import { clientUnitPrice } from '../order-pricing/order-pricing.util';
 
 describe('OrdersService', () => {
   let service: OrdersService;
@@ -964,6 +965,10 @@ describe('OrdersService', () => {
         percent: 10,
         lines: [{ initialDepositPercent: 10, initialDepositAmount: 500 }],
       });
+      (service as any).commissionsService.resolveCheckoutCommission.mockResolvedValue({
+        commissionRateBps: 1200,
+        promoApplied: false,
+      });
 
       (service as any).mobilePaymentsService = {
         initiatePayment: jest.fn().mockResolvedValue({
@@ -1036,7 +1041,15 @@ describe('OrdersService', () => {
         'mobile_money'
       );
       expect(depositCalcService.calculateItemDeposit).toHaveBeenCalledWith(
-        expect.objectContaining({ currency: 'XAF', orderTotal: 5500 })
+        expect.objectContaining({
+          currency: 'XAF',
+          lines: [
+            expect.objectContaining({
+              unitPrice: clientUnitPrice(5000, 1200, 'XAF'),
+              quantity: 1,
+            }),
+          ],
+        })
       );
       expect(hasuraSystemService.executeMutation).toHaveBeenCalledWith(
         expect.stringContaining('mutation CreateOrderWithItems'),

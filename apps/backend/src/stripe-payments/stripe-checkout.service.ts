@@ -28,6 +28,8 @@ export interface CreateCheckoutParams {
   shippingName?: string;
   /** Order fulfillment for success-page copy (pickup vs delivery charge timing). */
   fulfillmentMethod?: 'delivery' | 'pickup' | 'shipping';
+  /** Net pricing discount that exceeds the commission. Applied only with tax line items. */
+  outsideTaxDiscount?: number;
 }
 
 export interface CreateCheckoutResult {
@@ -139,6 +141,7 @@ export class StripeCheckoutService {
       captureMethod: params.captureMethod,
       taxLineItems: params.taxLineItems,
       deliveryFee: params.deliveryFee,
+      outsideTaxDiscount: params.outsideTaxDiscount,
       customerAddress: params.customerAddress,
       automaticTax: params.automaticTax,
       allowedShippingCountries: params.customerAddress
