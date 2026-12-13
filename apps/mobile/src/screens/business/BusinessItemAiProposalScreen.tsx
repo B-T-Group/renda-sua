@@ -1,3 +1,4 @@
+import { BuyerPriceHint } from '../../components/business/BuyerPriceHint';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -371,6 +372,12 @@ export default function BusinessItemAiProposalScreen() {
                     'Leave it as is to keep your current price.'
                   )}
           </Text>
+          <BuyerPriceHint
+            price={priceText.trim() ? priceText : priceToInput(currentPrice)}
+            currency={currencyCode}
+            style={{ marginTop: spacing.sm }}
+            testID="ai-proposal-buyer-price"
+          />
         </View>
       ) : null}
 
