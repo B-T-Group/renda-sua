@@ -750,6 +750,28 @@ describe('DashboardService', () => {
       });
     });
 
+    it('adds net-priced orders at the business price (merchant_items_subtotal), not the buyer subtotal', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        orders_today: { aggregate: { count: 1, sum: { subtotal: '39.20' } } },
+        orders_today_net: {
+          aggregate: { count: 2, sum: { merchant_items_subtotal: '35.50' } },
+        },
+        handovers_today: { aggregate: { count: 0 } },
+        returns_today: { aggregate: { count: 0 } },
+      });
+      const result = await (service as any).getTodayStats(
+        'biz-1',
+        'Africa/Douala',
+        new Date('2026-12-04T10:00:00.000Z')
+      );
+      expect(result.salesToday).toBe(74.7);
+      expect(result.ordersToday).toBe(3);
+      const query = String(hasuraSystemService.executeQuery.mock.calls[0][0]);
+      expect(query).toContain('pricing_version: { _lt: 2 }');
+      expect(query).toContain('pricing_version: { _gte: 2 }');
+      expect(query).not.toContain('total_amount');
+    });
+
     it('falls back to Douala for a missing or invalid zone and zero for empty aggregates', async () => {
       hasuraSystemService.executeQuery.mockResolvedValue({});
       const now = new Date('2026-12-04T10:00:00.000Z');

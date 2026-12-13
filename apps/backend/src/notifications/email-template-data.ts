@@ -1,3 +1,4 @@
+import { businessOrderItemsAmount } from '../orders/business-order-amount.util';
 import type { NotificationData } from './notification-types';
 
 export type EmailLocale = 'en' | 'fr';
@@ -115,7 +116,9 @@ export function buildReadyNextStepHtml(
 export function buildOrderItemsHtml(
   items: NotificationData['orderItems'],
   currency: string,
-  variant: 'default' | 'agentAssigned'
+  variant: 'default' | 'agentAssigned',
+  /** Business emails: net-priced lines show the business's own price. */
+  businessView = false
 ): string {
   if (!items?.length) return '';
   const cur = esc(currency);
@@ -123,7 +126,11 @@ export function buildOrderItemsHtml(
     .map((item) => {
       const name = esc(item.name || '');
       const qty = item.quantity;
-      const price = item.totalPrice;
+      const own = item.merchantUnitPrice;
+      const price =
+        businessView && own != null && Number.isFinite(Number(own))
+          ? Math.round(Number(own) * (Number(qty) || 1) * 100) / 100
+          : item.totalPrice;
       if (variant === 'agentAssigned') {
         return `<div style="padding: 5px 0; border-bottom: 1px solid #eee"><strong>${name}</strong> - Qty: ${qty} - ${cur} ${price}</div>`;
       }
@@ -153,6 +160,12 @@ export function buildProximityVariables(
   };
 }
 
+function buildDeliveryFeeRow(data: NotificationData, locale: EmailLocale): string {
+  const label = locale === 'fr' ? 'Frais de Livraison' : 'Delivery Fee';
+  const cur = esc(data.currency || 'USD');
+  return `<div class="item-row"><span>${label}</span><span>${cur} ${data.deliveryFee || 0}</span></div>`;
+}
+
 function buildServiceFeeRow(data: NotificationData, locale: EmailLocale): string {
   const fee = Number(data.serviceFee) || 0;
   if (fee <= 0) return '';
@@ -165,12 +178,21 @@ export function buildResendTemplateVariables(
   data: NotificationData,
   userType: string,
   locale: EmailLocale,
-  options?: { orderItemsVariant?: 'default' | 'agentAssigned' }
+  options?: {
+    orderItemsVariant?: 'default' | 'agentAssigned';
+    /** Client order-created email: tax and total are what the client paid (combined tax, total incl. tax). */
+    clientPaidTotals?: boolean;
+  }
 ): Record<string, string | number> {
   const variant = options?.orderItemsVariant ?? 'default';
   const cur = data.currency || 'USD';
   const htmlBlocks: Record<string, string> = {
-    ORDER_ITEMS_HTML: buildOrderItemsHtml(data.orderItems || [], cur, variant),
+    ORDER_ITEMS_HTML: buildOrderItemsHtml(
+      data.orderItems || [],
+      cur,
+      variant,
+      userType === 'business'
+    ),
     ESTIMATED_DELIVERY_SECTION_HTML: buildEstimatedDeliverySection(
       data.estimatedDeliveryTime,
       locale,
@@ -187,7 +209,13 @@ export function buildResendTemplateVariables(
         ? buildBusinessLocationSection(data.businessLocationName, locale)
         : '',
     READY_NEXT_STEP_HTML: buildReadyNextStepHtml(data, locale),
-    SERVICE_FEE_ROW_HTML: buildServiceFeeRow(data, locale),
+    // Business emails never show the client's service fee (Samuel, 2026-12-13).
+    SERVICE_FEE_ROW_HTML:
+      userType === 'business' ? '' : buildServiceFeeRow(data, locale),
+    // Needs the business_order_created Resend template to be re-synced; until then
+    // the hosted template still renders its fixed delivery-fee row.
+    DELIVERY_FEE_ROW_HTML:
+      userType === 'business' ? '' : buildDeliveryFeeRow(data, locale),
   };
   const estRaw = data.estimatedDeliveryTime;
   const est =
@@ -230,14 +258,31 @@ export function buildResendTemplateVariables(
         recipientName: esc(data.clientName || ''),
         businessName: esc(data.businessName || ''),
         agentName: esc(data.agentName || 'Delivery Agent'),
+        ...(options?.clientPaidTotals && data.clientTotals
+          ? {
+              taxAmount: data.clientTotals.taxTotal,
+              totalAmount: data.clientTotals.totalPaid,
+            }
+          : {}),
       };
-    case 'business':
+    case 'business': {
+      const items = businessEmailItemsAmount(data);
+      const net = Number(data.pricingVersion) >= 2;
       return {
         ...base,
+        subtotal: items,
+        // The business does not receive the delivery fee.
+        deliveryFee: 0,
+        // Legacy: item tax stayed with Rendasua. Net pricing: item tax is paid to the business.
+        taxAmount: net ? Number(data.itemTaxAmount) || 0 : 0,
+        totalAmount: net
+          ? Math.round((items + (Number(data.itemTaxAmount) || 0)) * 100) / 100
+          : items,
         recipientName: esc(data.businessName || ''),
         clientName: esc(data.clientName || ''),
         agentName: esc(data.agentName || 'Delivery Agent'),
       };
+    }
     case 'agent':
       return {
         ...base,
@@ -248,4 +293,18 @@ export function buildResendTemplateVariables(
     default:
       return base;
   }
+}
+
+function businessEmailItemsAmount(data: NotificationData): number {
+  return businessOrderItemsAmount({
+    pricing_version: data.pricingVersion,
+    merchant_items_subtotal: data.merchantItemsSubtotal,
+    subtotal: data.subtotal,
+    order_items: (data.orderItems || []).map((i) => ({
+      total_price: i.totalPrice,
+      unit_price: i.unitPrice,
+      merchant_unit_price: i.merchantUnitPrice,
+      quantity: i.quantity,
+    })),
+  });
 }

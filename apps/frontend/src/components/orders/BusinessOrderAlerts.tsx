@@ -1,4 +1,5 @@
 import { formatMoney } from '../../utils/money';
+import { businessOrderItemsAmount } from '../../utils/businessOrderAmount';
 import { Alert, Box, Button } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,7 +29,8 @@ const BusinessOrderAlerts: React.FC<BusinessOrderAlertsProps> = ({
   };
 
   const getExpectedRevenue = () => {
-    return order.subtotal || 0;
+    // Business view: item amount only, never the client's service fee or commission.
+    return businessOrderItemsAmount(order);
   };
 
   const getAlertsForStatus = () => {

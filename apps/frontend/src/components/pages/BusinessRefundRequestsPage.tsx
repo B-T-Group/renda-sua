@@ -63,6 +63,8 @@ interface PendingRow {
     order_number: string;
     subtotal: number;
     total_amount?: number | null;
+    pricing_version?: number | null;
+    merchant_items_subtotal?: number | null;
     currency: string;
     current_status?: string;
     base_delivery_fee?: number | null;
@@ -288,7 +290,7 @@ const BusinessRefundRequestsPage: React.FC = () => {
                       <Typography variant="body2">
                         {t('orders.refunds.itemSubtotalLabel', 'Item subtotal')}:{' '}
                         <strong>
-                          {formatMoney(row.order.subtotal, row.order.currency)}
+                          {formatMoney(businessOrderItemsAmount(row.order), row.order.currency)}
                         </strong>
                       </Typography>
                       <Typography variant="body2">
@@ -448,7 +450,10 @@ const BusinessRefundRequestsPage: React.FC = () => {
               <Typography variant="body2">
                 {t('orders.refunds.itemSubtotalLabel', 'Item subtotal')}:{' '}
                 <strong>
-                  {active.order.subtotal} {active.order.currency}
+                  {formatMoney(
+                    businessOrderItemsAmount(active.order),
+                    active.order.currency
+                  )}
                 </strong>
               </Typography>
               <FormControlLabel

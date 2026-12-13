@@ -5,6 +5,7 @@ import {
   Logger,
   Optional,
 } from '@nestjs/common';
+import { clientOrderTotals } from './client-order-totals.util';
 import { RepresentativeCompensationService } from '../representative-compensation/representative-compensation.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { HasuraUserService } from '../hasura/hasura-user.service';
@@ -781,6 +782,7 @@ export class OrderStatusService {
             commission_tax_amount
             service_fee_tax_amount
             client_charged_total
+            tax_snapshot { status total_including_tax captured_total_including_tax }
             business_net_total
             total_amount
             currency
@@ -841,6 +843,7 @@ export class OrderStatusService {
               quantity
               unit_price
               total_price
+              merchant_unit_price
             }
             delivery_time_windows(where: { is_confirmed: { _eq: true } }, limit: 1, order_by: { created_at: desc }) {
               id
@@ -949,14 +952,19 @@ export class OrderStatusService {
           quantity: item.quantity || 0,
           unitPrice: item.unit_price || 0,
           totalPrice: item.total_price || 0,
+          merchantUnitPrice: item.merchant_unit_price != null ? Number(item.merchant_unit_price) : null,
         })),
         subtotal: order.subtotal || 0,
         deliveryFee:
           (order.base_delivery_fee || 0) + (order.per_km_delivery_fee || 0),
         taxAmount: order.tax_amount || 0,
         serviceFee: Number(order.service_fee) || 0,
+        pricingVersion: Number(order.pricing_version) || 1,
+        merchantItemsSubtotal: order.merchant_items_subtotal != null ? Number(order.merchant_items_subtotal) : null,
+        itemTaxAmount: order.item_tax_amount != null ? Number(order.item_tax_amount) : null,
         totalAmount: order.total_amount || 0,
         currency: order.currency || 'USD',
+        clientTotals: clientOrderTotals(order as any),
         deliveryAddress: this.formatAddress(
           resolveOrderNotificationAddress(order)
         ),

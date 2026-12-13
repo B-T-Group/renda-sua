@@ -138,6 +138,35 @@ export class StripeTaxCheckoutBuilderService {
     ];
   }
 
+  /**
+   * Hosted Checkout pre-tax coupon (the discount above the commission that delivery could
+   * not absorb), spread over the taxable lines in proportion to their totals, largest
+   * remainder first, so line totals still add up exactly. Sets `amount` (line total).
+   */
+  applyPreTaxCoupon(
+    lines: StripeCheckoutTaxLineItem[],
+    couponMinor: number
+  ): StripeCheckoutTaxLineItem[] {
+    const totals = lines.map((line) => line.amount ?? line.unitAmount * line.quantity);
+    const base = totals.reduce((sum, t) => sum + t, 0);
+    const coupon = Math.min(Math.max(0, Math.trunc(couponMinor) || 0), base);
+    if (coupon <= 0 || base <= 0) return lines;
+    const exact = totals.map((t) => (t * coupon) / base);
+    const shares = exact.map((x) => Math.floor(x));
+    let left = coupon - shares.reduce((sum, x) => sum + x, 0);
+    const order = exact
+      .map((x, idx) => ({ idx, frac: x - Math.floor(x) }))
+      .sort((p, q) => q.frac - p.frac || p.idx - q.idx);
+    for (const { idx } of order) {
+      if (left <= 0) break;
+      shares[idx] += 1;
+      left -= 1;
+    }
+    return lines
+      .map((line, idx) => ({ ...line, amount: totals[idx] - shares[idx] }))
+      .filter((line) => (line.amount ?? 0) > 0);
+  }
+
   /** Stripe Tax API: delivery is a shipping cost with a nontaxable code, so the fee is charged and not taxed. */
   buildShippingCostForTax(
     deliveryFee: number,
