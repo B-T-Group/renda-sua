@@ -4,7 +4,7 @@ import { InteractionManager } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { EntityActionRow } from '../common/EntityActionRow';
+import { BusinessOrderActionBar } from './BusinessOrderActionBar';
 import { BottomOverlaySnackbar } from '../feedback/BottomOverlaySnackbar';
 import { ActionLoadingDialog } from '../feedback/ActionLoadingDialog';
 import type { ActionLoadingKind } from '../feedback/actionLoadingKinds';
@@ -255,15 +255,13 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
 
   return (
     <>
-      <EntityActionRow
+      <BusinessOrderActionBar
         actions={actions.map((a) => ({
           id: a.id,
           label: t(a.labelKey, a.defaultLabel),
           icon: readyActionIcon(a.id, a.labelKey),
-          mode: a.destructive ? 'outlined' : a.primary ? 'contained' : 'contained-tonal',
           destructive: a.destructive,
           primary: a.primary,
-          compact: true,
           loading: acting,
           disabled: acting,
         }))}
