@@ -7687,6 +7687,7 @@
       "items": "Items",
       "itemCount": "item(s)",
       "totalAmount": "Total Amount",
+      "itemsAmount": "Items amount",
       "clientPreferences": "Client's preferred delivery windows:",
       "deliveryWindow": "Delivery Time Window",
       "createDifferentWindow": "Create Different Time Window",

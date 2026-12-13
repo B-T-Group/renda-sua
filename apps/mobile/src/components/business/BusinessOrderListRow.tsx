@@ -1,3 +1,4 @@
+import { businessOrderItemsAmount } from '../../utils/businessOrderAmount';
 import { isEatInOrder } from '../../utils/orderTable';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -246,7 +247,7 @@ export function BusinessOrderListRow({
           >
             <PricePill
               label={t('business.orders.card.itemSubtotal', 'Items')}
-              amount={pricing.subtotal}
+              amount={businessOrderItemsAmount(order)}
               currency={cur}
               locale={locale}
               colors={colors}
@@ -265,7 +266,7 @@ export function BusinessOrderListRow({
                 {t('business.orders.card.total', 'Total')}
               </Text>
               <Text variant="titleMedium" style={{ fontWeight: '700', color: colors.primary.main }}>
-                {formatCurrency(pricing.total, cur, locale)}
+                {formatCurrency(businessOrderItemsAmount(order), cur, locale)}
               </Text>
             </View>
           </View>

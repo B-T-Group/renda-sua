@@ -4054,6 +4054,8 @@
     },
     "orders": {
       "title": "Orders",
+      "summaryTitle": "Order summary",
+      "itemsAmount": "Items amount",
       "detailTitle": "Order",
       "detailPlaced": "Placed",
       "detailActions": "Actions",
@@ -4182,7 +4184,7 @@
       "momoWaitingHint": "Listening for payment…",
       "momoOrderNumber": "Order {{orderNumber}}",
       "momoPaidTitle": "Payment confirmed",
-      "momoPaidBody": "The client paid {{amount}}. You can hand over the order when they are ready.",
+      "momoPaidBody": "Payment received{{amount}}. You can hand over the order when the client is ready.",
       "momoFailedTitle": "Payment not received",
       "momoFailedBody": "The mobile money request did not succeed. You can try again or go back.",
       "momoTimeoutTitle": "Still waiting",

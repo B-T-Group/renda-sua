@@ -13,6 +13,7 @@ import {
   ProductList,
 } from '../shared';
 import BusinessOrderActions from './BusinessOrderActions';
+import { businessOrderItemsAmount } from '../../../utils/businessOrderAmount';
 import { BusinessEarningsCard, hasBusinessEarnings } from './BusinessEarningsCard';
 
 export interface BusinessOrderDetailsProps {
@@ -49,6 +50,8 @@ export const BusinessOrderDetails: React.FC<BusinessOrderDetailsProps> = ({
     () => buildBusinessOrderViewModel(order, ctx),
     [order, ctx]
   );
+  // Businesses never see the client's service fee or the delivery fee in their total.
+  const businessTotal = businessOrderItemsAmount(order);
   // Net pricing: the business sees its own price per unit, not what the buyer paid.
   const items = useMemo(
     () =>
@@ -188,7 +191,7 @@ export const BusinessOrderDetails: React.FC<BusinessOrderDetailsProps> = ({
                 {t('orders.total', 'Total')}:
               </Typography>
               <MoneyDisplay
-                amount={vm.summary.total}
+                amount={businessTotal}
                 currency={vm.summary.currency}
                 variant="h6"
               />
