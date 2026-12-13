@@ -183,6 +183,32 @@ describe('StripePaymentCallbackProcessor', () => {
     );
   });
 
+  it('finalizes computed-tax Checkout (no automatic tax) through the calculation, like PaymentSheet', async () => {
+    databaseService.getTransactionByReference.mockResolvedValue(
+      makeTransaction({ capture_method: 'automatic' })
+    );
+    databaseService.getTransactionById.mockResolvedValue(makeTransaction({ status: 'success' }));
+    accountsService.registerDepositIfNotExists.mockResolvedValue({ success: true });
+
+    await processor.onCheckoutSessionCompleted(
+      {
+        id: 'cs_123',
+        client_reference_id: 'stripe-ref-123',
+        payment_intent: 'pi_123',
+        payment_status: 'paid',
+        automatic_tax: { enabled: false },
+        metadata: { reference: 'stripe-ref-123', stripe_tax_calculation_id: 'taxcalc_1' },
+      } as never,
+      req
+    );
+
+    expect(orderTaxLifecycle.finalizeAfterCapture).toHaveBeenCalledWith({
+      orderNumber: 'ORDER-1001',
+      paymentIntent: { id: 'pi_123' },
+    });
+    expect(taxOrderPersistence.finalizeFromCheckoutSession).not.toHaveBeenCalled();
+  });
+
   it('loads the Checkout session to split tax when capture has no session', async () => {
     databaseService.getTransactionByReference.mockResolvedValue(
       makeTransaction({ status: 'authorized' })
