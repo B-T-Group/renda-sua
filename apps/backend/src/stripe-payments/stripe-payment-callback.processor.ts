@@ -106,7 +106,7 @@ export class StripePaymentCallbackProcessor {
         ? await this.stripeService.retrievePaymentIntent(paymentIntentId)
         : null;
       if (pi?.status === 'requires_capture') {
-        await this.applyAuthorized(tx, paymentIntentId);
+        await this.applyAuthorized(tx, paymentIntentId, session);
       } else if (pi?.status === 'succeeded') {
         await this.applyCaptured(tx, paymentIntentId, session);
       }
@@ -253,7 +253,8 @@ export class StripePaymentCallbackProcessor {
 
   private async applyAuthorized(
     tx: StripePaymentTransaction,
-    paymentIntentId: string | undefined
+    paymentIntentId: string | undefined,
+    checkoutSession?: Stripe.Checkout.Session
   ): Promise<void> {
     if (tx.payment_entity === 'order_cash_reconciliation') {
       return;
@@ -267,6 +268,9 @@ export class StripePaymentCallbackProcessor {
     this.logger.log(
       `stripe_payment_authorized entity=${tx.payment_entity} ref=${tx.reference} tx=${tx.id}`
     );
+    if (tx.payment_entity === 'order') {
+      await this.finalizeOrderTaxIfNeeded(tx, checkoutSession);
+    }
     await this.runHandlerAuthorized(tx);
   }
 
@@ -349,16 +353,17 @@ export class StripePaymentCallbackProcessor {
     const orderNumber = (tx.entity_id || '').trim();
     if (!orderNumber) return;
 
+    const session = await this.checkoutSessionForTax(tx, checkoutSession);
     const taxExpected =
-      checkoutSession?.automatic_tax?.enabled === true ||
+      session?.automatic_tax?.enabled === true ||
       Boolean(paymentIntent?.metadata?.stripe_tax_calculation_id?.trim());
 
     if (!taxExpected) return;
 
-    if (checkoutSession?.automatic_tax?.enabled) {
+    if (session?.automatic_tax?.enabled) {
       await this.taxOrderPersistence.finalizeFromCheckoutSession(
         orderNumber,
-        checkoutSession,
+        session,
         tx.id
       );
       return;
@@ -373,6 +378,25 @@ export class StripePaymentCallbackProcessor {
       paymentIntent,
     });
     this.logger.log(`order_tax_finalize_webhook order=${orderNumber} outcome=${outcome}`);
+  }
+
+  private async checkoutSessionForTax(
+    tx: StripePaymentTransaction,
+    checkoutSession?: Stripe.Checkout.Session
+  ): Promise<Stripe.Checkout.Session | undefined> {
+    if (checkoutSession?.automatic_tax?.enabled) return checkoutSession;
+    if (!tx.stripe_session_id) return checkoutSession;
+    try {
+      const expanded = await this.stripeService.retrieveCheckoutSessionExpanded(
+        tx.stripe_session_id
+      );
+      return expanded ?? checkoutSession;
+    } catch (error: any) {
+      this.logger.error(
+        `Could not load checkout session ${tx.stripe_session_id}: ${error?.message}`
+      );
+      return checkoutSession;
+    }
   }
 
   private async creditWalletIfNeeded(

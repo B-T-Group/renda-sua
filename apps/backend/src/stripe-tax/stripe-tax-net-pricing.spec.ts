@@ -1,6 +1,9 @@
 import { ConfigService } from '@nestjs/config';
 import { StripeTaxCheckoutBuilderService } from './stripe-tax-checkout-builder.service';
-import { splitCalculationTax } from './stripe-tax-calculation.service';
+import {
+  checkoutLineTaxRows,
+  splitCalculationTax,
+} from './stripe-tax-calculation.service';
 
 describe('Stripe Tax lines for net pricing (item tax vs Rendasua fee tax)', () => {
   const builder = new StripeTaxCheckoutBuilderService({ get: () => ({}) } as unknown as ConfigService);
@@ -54,5 +57,18 @@ describe('Stripe Tax lines for net pricing (item tax vs Rendasua fee tax)', () =
       serviceFeeTax: 0.15,
       itemLineTaxes: { 'inv-1': 2.63 },
     });
+  });
+
+  it('maps Checkout line items from product metadata and English names', () => {
+    const rows = checkoutLineTaxRows([
+      { amount_tax: 1318, price: { product: { metadata: { reference: 'inv-1' } } } },
+      { amount_tax: 180, description: 'Rendasua commission', price: { product: 'prod_x' } },
+      { amount_tax: 15, description: 'Service fee' },
+    ]);
+    expect(rows).toEqual([
+      { reference: 'inv-1', amount_tax: 1318 },
+      { reference: 'rendasua_commission', amount_tax: 180 },
+      { reference: 'service_fee', amount_tax: 15 },
+    ]);
   });
 });

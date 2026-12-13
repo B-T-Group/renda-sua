@@ -236,8 +236,25 @@ export class StripeService {
     sessionId: string
   ): Promise<Stripe.Checkout.Session> {
     return this.getClient().checkout.sessions.retrieve(sessionId, {
-      expand: ['line_items', 'total_details.breakdown'],
+      expand: ['line_items', 'line_items.data.price.product', 'total_details.breakdown'],
     });
+  }
+
+  /** Every Checkout line item with product metadata (item vs commission vs service fee). */
+  async listCheckoutSessionLineItems(sessionId: string): Promise<Stripe.LineItem[]> {
+    const all: Stripe.LineItem[] = [];
+    let startingAfter: string | undefined;
+    for (;;) {
+      const page = await this.getClient().checkout.sessions.listLineItems(sessionId, {
+        limit: 100,
+        expand: ['data.price.product'],
+        ...(startingAfter ? { starting_after: startingAfter } : {}),
+      });
+      all.push(...page.data);
+      if (!page.has_more || page.data.length === 0) break;
+      startingAfter = page.data[page.data.length - 1].id;
+    }
+    return all;
   }
 
   async createTaxCalculation(params: {

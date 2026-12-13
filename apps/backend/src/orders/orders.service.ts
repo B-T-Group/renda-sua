@@ -1084,10 +1084,11 @@ export class OrdersService {
     items: Array<{ quantity: number }>,
     dealsMap: Record<string, { discount_type: string; discount_value: number }>,
     currency: string,
-    orderTotal: number
+    orderTotal: number,
+    netLines?: Array<{ clientUnitPrice: number }>
   ) {
     const lines = lineContexts.map((ctx, idx) =>
-      this.depositLineInput(ctx, items[idx]?.quantity ?? 0, dealsMap)
+      this.depositLineInput(ctx, items[idx]?.quantity ?? 0, dealsMap, netLines?.[idx])
     );
     return this.depositCalculationService.calculateItemDeposit({
       lines,
@@ -1099,15 +1100,18 @@ export class OrdersService {
   private depositLineInput(
     ctx: { inventory: any; variant: any },
     quantity: number,
-    dealsMap: Record<string, { discount_type: string; discount_value: number }>
+    dealsMap: Record<string, { discount_type: string; discount_value: number }>,
+    netLine?: { clientUnitPrice: number }
   ) {
     const item = ctx.inventory.item;
     return {
-      unitPrice: this.computeUnitPriceFromVariantOrInventory(
-        ctx.inventory,
-        ctx.variant,
-        dealsMap[ctx.inventory.id]
-      ),
+      unitPrice:
+        netLine?.clientUnitPrice ??
+        this.computeUnitPriceFromVariantOrInventory(
+          ctx.inventory,
+          ctx.variant,
+          dealsMap[ctx.inventory.id]
+        ),
       quantity,
       initialDepositEnabled: item?.initial_deposit_enabled === true,
       initialDepositPercent: item?.initial_deposit_percent ?? null,
@@ -16728,7 +16732,8 @@ export class OrdersService {
       orderData.items,
       dealsMap,
       currency,
-      total_amount
+      total_amount,
+      netPricing.lines
     );
     // When a deposit is required, start in pending_payment (not pending)
     // so acceptance SLA does not start before the deposit is paid.
