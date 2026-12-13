@@ -81,7 +81,7 @@ function shippingOrderActions(order: BusinessOrder): BusinessOrderAction[] {
 function pendingShippingActions(): BusinessOrderAction[] {
   return [
     { id: 'confirm', labelKey: 'orderActions.confirmOrder', defaultLabel: 'Confirm order', primary: true },
-    { id: 'cancel', labelKey: 'orderActions.cancelOrder', defaultLabel: 'Cancel order', destructive: true },
+    { id: 'cancel', labelKey: 'orderActions.cancelShort', defaultLabel: 'Cancel', destructive: true },
   ];
 }
 
@@ -97,8 +97,8 @@ function readyToShipActions(order: BusinessOrder): BusinessOrderAction[] {
   if (businessMayCancelOrder(order)) {
     actions.push({
       id: 'cancel',
-      labelKey: 'orderActions.cancelOrder',
-      defaultLabel: 'Cancel order',
+      labelKey: 'orderActions.cancelShort',
+      defaultLabel: 'Cancel',
       destructive: true,
     });
   }
@@ -133,8 +133,8 @@ function pushCancelIfAllowed(
   if (!businessMayCancelOrder(order)) return;
   actions.push({
     id: 'cancel',
-    labelKey: 'orderActions.cancelOrder',
-    defaultLabel: 'Cancel order',
+    labelKey: 'orderActions.cancelShort',
+    defaultLabel: 'Cancel',
     destructive: true,
   });
 }
@@ -169,8 +169,8 @@ function standardOrderActions(
         },
         {
           id: 'cancel',
-          labelKey: 'orderActions.cancelOrder',
-          defaultLabel: 'Cancel order',
+          labelKey: 'orderActions.cancelShort',
+          defaultLabel: 'Cancel',
           destructive: true,
         }
       );
@@ -254,8 +254,8 @@ function standardOrderActions(
       if (mode === 'owner') {
         actions.push({
           id: 'completeOrder',
-          labelKey: 'orders.actions.complete',
-          defaultLabel: 'Complete order',
+          labelKey: 'orderActions.completeShort',
+          defaultLabel: 'Complete',
           primary: true,
         });
       }
@@ -283,8 +283,8 @@ function standardOrderActions(
   if (businessMayCancelDeferredUncollectedOrder(order) && !hasCancel) {
     actions.push({
       id: 'cancel',
-      labelKey: 'orderActions.cancelOrder',
-      defaultLabel: 'Cancel order',
+      labelKey: 'orderActions.cancelShort',
+      defaultLabel: 'Cancel',
       destructive: true,
     });
   }

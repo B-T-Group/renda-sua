@@ -212,6 +212,9 @@ export class FailedDeliveriesService {
             order_number
             current_status
             total_amount
+            subtotal
+            pricing_version
+            merchant_items_subtotal
             base_delivery_fee
             per_km_delivery_fee
             delivery_fee_waived

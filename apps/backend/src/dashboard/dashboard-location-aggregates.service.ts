@@ -31,7 +31,10 @@ export interface LocationAggregateDto {
   locationId: string;
   /** Distinct active items stocked at this location. */
   itemCount: number;
-  /** Sum of order subtotals over the last 30 days (rentals excluded). */
+  /**
+   * Sales over the last 30 days (rentals excluded): each order's business items
+   * amount, never the client service fee (legacy: subtotal; net-priced: merchant_items_subtotal).
+   */
   sales30dAmount: number;
   /** Orders behind sales30dAmount. */
   sales30dCount: number;
@@ -65,7 +68,10 @@ type Agg =
   | {
       aggregate?: {
         count?: number | null;
-        sum?: { subtotal?: number | string | null } | null;
+        sum?: {
+          subtotal?: number | string | null;
+          merchant_items_subtotal?: number | string | null;
+        } | null;
       } | null;
     }
   | null
@@ -75,8 +81,16 @@ function count(agg: Agg): number {
   return finiteAggregate(agg?.aggregate?.count);
 }
 
-function subtotal(agg: Agg): number {
-  return finiteAggregate(agg?.aggregate?.sum?.subtotal);
+/** Legacy sales (sum of subtotal) + net-priced sales (sum of merchant_items_subtotal). */
+function businessSales(legacy: Agg, net: Agg): number {
+  const sum =
+    finiteAggregate(legacy?.aggregate?.sum?.subtotal) +
+    finiteAggregate(net?.aggregate?.sum?.merchant_items_subtotal);
+  return Math.round(sum * 100) / 100;
+}
+
+function salesCount(legacy: Agg, net: Agg): number {
+  return count(legacy) + count(net);
 }
 
 /** Per-location stats for the business Locations tab. Scoped to the caller's business. */
@@ -134,10 +148,10 @@ export class DashboardLocationAggregatesService {
       locations: ids.map((locationId, i) => ({
         locationId,
         itemCount: count(stats[`items_${i}`]),
-        sales30dAmount: subtotal(stats[`s30_${i}`]),
-        sales30dCount: count(stats[`s30_${i}`]),
-        salesTodayAmount: subtotal(stats[`std_${i}`]),
-        salesTodayCount: count(stats[`std_${i}`]),
+        sales30dAmount: businessSales(stats[`s30_${i}`], stats[`s30n_${i}`]),
+        sales30dCount: salesCount(stats[`s30_${i}`], stats[`s30n_${i}`]),
+        salesTodayAmount: businessSales(stats[`std_${i}`], stats[`stdn_${i}`]),
+        salesTodayCount: salesCount(stats[`std_${i}`], stats[`stdn_${i}`]),
         openOrderCount: count(stats[`open_${i}`]),
         lowStockCount: lowStock.get(locationId) ?? 0,
         views7d: count(stats[`views_${i}`]),
@@ -194,11 +208,17 @@ export class DashboardLocationAggregatesService {
           where: { business_location_id: { _eq: $l${i} }, is_active: { _eq: true } }
         ) { aggregate { count(columns: [item_id], distinct: true) } }
         s30_${i}: orders_aggregate(
-          where: { ${orders}, created_at: { _gte: $start30, _lt: $end }, current_status: { _nin: $nonSale } }
+          where: { ${orders}, created_at: { _gte: $start30, _lt: $end }, current_status: { _nin: $nonSale }, pricing_version: { _lt: 2 } }
         ) { aggregate { count sum { subtotal } } }
+        s30n_${i}: orders_aggregate(
+          where: { ${orders}, created_at: { _gte: $start30, _lt: $end }, current_status: { _nin: $nonSale }, pricing_version: { _gte: 2 } }
+        ) { aggregate { count sum { merchant_items_subtotal } } }
         std_${i}: orders_aggregate(
-          where: { ${orders}, created_at: { _gte: $startToday, _lt: $end }, current_status: { _nin: $nonSale } }
+          where: { ${orders}, created_at: { _gte: $startToday, _lt: $end }, current_status: { _nin: $nonSale }, pricing_version: { _lt: 2 } }
         ) { aggregate { count sum { subtotal } } }
+        stdn_${i}: orders_aggregate(
+          where: { ${orders}, created_at: { _gte: $startToday, _lt: $end }, current_status: { _nin: $nonSale }, pricing_version: { _gte: 2 } }
+        ) { aggregate { count sum { merchant_items_subtotal } } }
         open_${i}: orders_aggregate(
           where: {
             ${orders}

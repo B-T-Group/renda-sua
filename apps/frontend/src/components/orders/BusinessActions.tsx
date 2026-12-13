@@ -464,7 +464,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
           icon: <CheckCircle />,
         });
         actions.push({
-          label: t('orderActions.cancelOrder', 'Cancel Order'),
+          label: t('orderActions.cancelShort', 'Cancel'),
           action: handleCancelClick,
           color: 'error' as const,
           icon: <Cancel />,
@@ -479,7 +479,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
           ['confirmed', 'preparing'].includes(order.current_status || '')
         ) {
           actions.push({
-            label: t('orderActions.cancelOrder', 'Cancel Order'),
+            label: t('orderActions.cancelShort', 'Cancel'),
             action: handleCancelClick,
             color: 'error' as const,
             icon: <Cancel />,
@@ -506,7 +506,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
         }
         if (businessMayCancelOrder(order)) {
           actions.push({
-            label: t('orderActions.cancelOrder', 'Cancel Order'),
+            label: t('orderActions.cancelShort', 'Cancel'),
             action: handleCancelClick,
             color: 'error' as const,
             icon: <Cancel />,
@@ -578,7 +578,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
       case 'delivered':
         if (!isDelegate) {
           actions.push({
-            label: t('orders.actions.completeOrder', 'Complete Order'),
+            label: t('orderActions.completeShort', 'Complete'),
             action: handleCompleteOrder,
             color: 'success' as const,
             icon: <CheckCircle />,
@@ -624,7 +624,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
       !hasCancelAction
     ) {
       actions.push({
-        label: t('orderActions.cancelOrder', 'Cancel Order'),
+        label: t('orderActions.cancelShort', 'Cancel'),
         action: handleCancelClick,
         color: 'error' as const,
         icon: <Cancel />,
@@ -675,7 +675,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
               startIcon={
                 isLoadingAction ? <CircularProgress size={16} /> : action.icon
               }
-              sx={{ minWidth: 120 }}
+              sx={{ minWidth: 120, whiteSpace: 'nowrap', flexShrink: 0 }}
             >
               {action.label}
             </Button>

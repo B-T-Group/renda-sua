@@ -1,3 +1,4 @@
+import { businessOrderItemsAmount } from '../../../utils/businessOrderAmount';
 import React, { useMemo, useState } from 'react';
 import { FlatList, Image, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
@@ -24,8 +25,6 @@ import {
   splitHomeOrders,
   waitingDuration,
 } from '../../../utils/businessHomeOrders';
-import { resolveOrderPricing } from '../../../utils/orderAmounts';
-import type { Order } from '../../../types/agent';
 import { useOrderViewModelContext } from '../../../orders/model/useOrderViewModelContext';
 import type { BusinessAttentionItem, BusinessHomeTrack } from '../../../utils/businessHomeMode';
 
@@ -125,7 +124,7 @@ function HomeOrderRow({
   const locale = i18n.language.startsWith('fr') ? 'fr-FR' : 'en-US';
   const model = useMemo(() => buildActiveOrderCardModel(order, vmCtx.t, locale), [order, vmCtx.t, locale]);
   const status = homeOrderStatusCopy(order, waitingSinceLabel(order.created_at, i18n.language));
-  const amount = earnMoney(resolveOrderPricing(order as Order).total, order.currency || 'XAF', i18n.language);
+  const amount = earnMoney(businessOrderItemsAmount(order), order.currency || 'XAF', i18n.language);
   const statusLine = [t(status.key, status.defaultValue, status.options), amount].join(' · ');
   const title = t('business.home.orders.rowTitle', 'Order #{{number}} · {{type}}', {
     number: model.orderNumber,
@@ -294,7 +293,7 @@ export function NeedsYouOrderCard({
             </Text>
             <Money
               testID={`home-needs-total-${order.id}`}
-              amount={resolveOrderPricing(order as Order).total}
+              amount={businessOrderItemsAmount(order)}
               currency={order.currency || 'XAF'}
               size="lg"
               numberOfLines={1}

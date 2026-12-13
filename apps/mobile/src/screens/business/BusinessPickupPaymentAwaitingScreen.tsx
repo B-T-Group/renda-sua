@@ -182,7 +182,7 @@ export default function BusinessPickupPaymentAwaitingScreen() {
           {phase === 'paid'
             ? t(
                 'business.pickup.momoPaidBody',
-                'The client paid {{amount}}. You can hand over the order when they are ready.',
+                'Payment received{{amount}}. You can hand over the order when the client is ready.',
                 { amount: amount || '' }
               )
             : phase === 'timeout'

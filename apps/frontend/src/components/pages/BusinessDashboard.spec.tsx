@@ -389,7 +389,8 @@ describe('business Home', () => {
     expect(card.textContent).toContain('Qty 2 · +1 more item');
     expect(card.textContent).toContain('Delivery · Bonanjo, Douala');
     expect(card.textContent).toContain('“Call before you arrive”');
-    expect(card.textContent).toContain('8,500\u00a0FCFA');
+    // No subtotal in this fixture: the items amount is the sum of the lines (8,500 + 1).
+    expect(card.textContent).toContain('8,501\u00a0FCFA');
     expect(screen.getByTestId('home-needs-image-n2').getAttribute('src')).toBe('https://cdn.example/pagne.jpg');
     const progress = screen.getByTestId('home-orders-in-progress');
     expect(progress.textContent).toContain('Order #1042 · Delivery');

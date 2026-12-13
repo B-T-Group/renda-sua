@@ -74,7 +74,8 @@ export interface DashboardAggregatesDto {
    */
   rejectedItemId: string | null;
   /**
-   * Sum of order subtotals created today in the owner's time zone. Orders
+   * Business items amount of orders created today in the owner's time zone
+   * (legacy: subtotal; net-priced: merchant_items_subtotal; never the client service fee). Orders
    * only: rentals are not included. Excludes unpaid, cancelled, failed and
    * fully refunded orders.
    */
@@ -247,8 +248,17 @@ export class DashboardService {
             business_id: { _eq: $businessId }
             created_at: { _gte: $start, _lt: $end }
             current_status: { _nin: $nonSale }
+            pricing_version: { _lt: 2 }
           }
         ) { aggregate { count sum { subtotal } } }
+        orders_today_net: orders_aggregate(
+          where: {
+            business_id: { _eq: $businessId }
+            created_at: { _gte: $start, _lt: $end }
+            current_status: { _nin: $nonSale }
+            pricing_version: { _gte: 2 }
+          }
+        ) { aggregate { count sum { merchant_items_subtotal } } }
         handovers_today: rental_bookings_aggregate(
           where: {
             business_id: { _eq: $businessId }
@@ -274,8 +284,17 @@ export class DashboardService {
       returns: [...RETURN_BOOKING_STATUSES],
     });
     return {
-      salesToday: finiteAggregate(res?.orders_today?.aggregate?.sum?.subtotal),
-      ordersToday: finiteAggregate(res?.orders_today?.aggregate?.count),
+      salesToday:
+        Math.round(
+          (finiteAggregate(res?.orders_today?.aggregate?.sum?.subtotal) +
+            finiteAggregate(
+              res?.orders_today_net?.aggregate?.sum?.merchant_items_subtotal
+            )) *
+            100
+        ) / 100,
+      ordersToday:
+        finiteAggregate(res?.orders_today?.aggregate?.count) +
+        finiteAggregate(res?.orders_today_net?.aggregate?.count),
       rentalHandoversToday: finiteAggregate(
         res?.handovers_today?.aggregate?.count
       ),

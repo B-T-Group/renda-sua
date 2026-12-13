@@ -42,7 +42,7 @@ import {
 import { isCarrierShipping } from '../../utils/fulfillmentMethod';
 import { recipientContact } from '../../orders/model/helpers';
 import { orderToPhaseInput, resolveOrderPhase } from '../../utils/orderPhase';
-import { OrderClientSummaryCard } from '../shared/orderDetail/OrderClientSummaryCard';
+import { BusinessLegacyOrderSummaryCard } from '../../components/business/BusinessLegacyOrderSummaryCard';
 import { BusinessEarningsCard } from '../../components/business/BusinessEarningsCard';
 
 function ContactLinkRow({
@@ -237,11 +237,10 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
 
         {/* Net-pricing orders: businesses see their earnings card instead of the buyer's payment summary. */}
         {Number(order.pricing_version) >= 2 ? null : (
-          <OrderClientSummaryCard
+          <BusinessLegacyOrderSummaryCard
             order={order}
             locale={locale}
-            onRefetch={() => void refetch()}
-            onNotify={(msg) => setSnack(msg)}
+            cardStyle={itemsCardStyle}
           />
         )}
 
