@@ -97,6 +97,18 @@ export function attachClientPrices(
   return stats;
 }
 
+/**
+ * The price a client sorts by: the buyer sale price (deal applied), else the buyer list price,
+ * else the merchant price when a row has no rate. Adds the client_* fields as a side effect,
+ * exactly as the response interceptor would.
+ */
+export function buyerSortPrice(row: Record<string, any>): number {
+  attachClientPrices(row);
+  const price = row.client_discounted_price ?? row.client_price ?? row.discounted_price ?? row.selling_price;
+  const n = Number(price);
+  return Number.isFinite(n) ? n : Number.POSITIVE_INFINITY;
+}
+
 @Injectable()
 export class ClientPriceInterceptor implements NestInterceptor {
   private readonly logger = new Logger('InventoryClientPrice');
