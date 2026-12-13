@@ -10271,6 +10271,16 @@ export class OrdersService {
    * (commission_payouts: order_id, recipient_type, commission_type).
    */
   async withBusinessItemsAmounts(orders: any[]): Promise<any[]> {
+    try {
+      return await this.attachBusinessItemsAmounts(orders);
+    } catch (error: any) {
+      // The list is load-bearing: a failed payout lookup must not break it.
+      this.logger.error(`business_items_amount skipped: ${error?.message}`);
+      return orders;
+    }
+  }
+
+  private async attachBusinessItemsAmounts(orders: any[]): Promise<any[]> {
     return withBusinessItemsAmount(orders, {
       fetchBusinessPayouts: async (orderIds) => {
         const res = await this.hasuraSystemService.executeQuery(

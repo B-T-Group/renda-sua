@@ -7,7 +7,14 @@ import { OrdersService } from './orders.service';
 // OrdersService.withBusinessItemsAmounts wires the util to Hasura and the commission config.
 describe('OrdersService.withBusinessItemsAmounts', () => {
   const run = (self: unknown, orders: unknown[]) =>
-    (OrdersService.prototype as any).withBusinessItemsAmounts.call(self, orders);
+    (OrdersService.prototype as any).withBusinessItemsAmounts.call(
+      {
+        logger: { error: jest.fn() },
+        attachBusinessItemsAmounts: (OrdersService.prototype as any).attachBusinessItemsAmounts,
+        ...(self as object),
+      },
+      orders
+    );
 
   it('reads the business order_subtotal payouts in one query and uses them', async () => {
     const executeQuery = jest.fn().mockResolvedValue({
@@ -15,6 +22,8 @@ describe('OrdersService.withBusinessItemsAmounts', () => {
     });
     const getCommissionConfigs = jest.fn();
     const self = {
+      logger: { error: jest.fn() },
+      attachBusinessItemsAmounts: (OrdersService.prototype as any).attachBusinessItemsAmounts,
       hasuraSystemService: { executeQuery },
       commissionsService: { getCommissionConfigs },
     };
@@ -34,8 +43,21 @@ describe('OrdersService.withBusinessItemsAmounts', () => {
     expect(getCommissionConfigs).not.toHaveBeenCalled();
   });
 
+  it('returns the list unchanged when the payout lookup fails', async () => {
+    const self: any = {
+      logger: { error: jest.fn() },
+      hasuraSystemService: { executeQuery: jest.fn().mockRejectedValue(new Error('hasura down')) },
+      commissionsService: { getCommissionConfigs: jest.fn() },
+    };
+    self.attachBusinessItemsAmounts = (OrdersService.prototype as any).attachBusinessItemsAmounts;
+    const orders = [{ id: 'o1', pricing_version: 1, subtotal: 10, currency: 'CAD' }];
+    await expect(run(self, orders)).resolves.toBe(orders);
+    expect(self.logger.error).toHaveBeenCalled();
+  });
+
   it('falls back to the location commission rate before payout', async () => {
     const self = {
+      logger: { error: jest.fn() },
       hasuraSystemService: { executeQuery: jest.fn().mockResolvedValue({ commission_payouts: [] }) },
       commissionsService: {
         getCommissionConfigs: jest.fn().mockResolvedValue({ rendasuaItemCommissionPercentage: 12 }),
