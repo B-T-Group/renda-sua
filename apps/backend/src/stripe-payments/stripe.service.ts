@@ -188,21 +188,11 @@ export class StripeService {
         sessionParams.shipping_options = [shippingCost];
       }
       if (params.customerAddress) {
-        paymentIntentData.shipping = {
-          name:
-            params.shippingName?.trim() ||
-            params.customerEmail?.split('@')[0] ||
-            'Customer',
-          address: {
-            line1: params.customerAddress.line1,
-            line2: params.customerAddress.line2 || undefined,
-            city: params.customerAddress.city,
-            state: params.customerAddress.state,
-            postal_code: params.customerAddress.postal_code,
-            country:
-              params.customerAddress.country as Stripe.AddressParam['country'],
-          },
-        };
+        // Stripe rejects automatic_tax together with payment_intent_data.shipping.
+        // The supported way to give Checkout a tax address is a Customer with a
+        // saved shipping address, which Checkout uses for tax.
+        sessionParams.customer = await this.customerWithTaxAddress(params);
+        delete sessionParams.customer_email;
         sessionParams.billing_address_collection = 'auto';
       } else if (params.allowedShippingCountries?.length) {
         sessionParams.shipping_address_collection = {
@@ -218,6 +208,61 @@ export class StripeService {
     }
 
     return this.createCheckoutSessionOnStripe(sessionParams, params.reference);
+  }
+
+  /**
+   * Stripe Customer whose saved shipping address is the tax address for a hosted
+   * Checkout. Reuses the buyer's Customer (matched by email and our account id)
+   * and refreshes its shipping address for this order, so there is one Customer
+   * per buyer, not one per order. Creation is keyed by the order reference.
+   */
+  private async customerWithTaxAddress(
+    params: CreateCheckoutSessionParams
+  ): Promise<string> {
+    const address = params.customerAddress!;
+    const shipping: Stripe.CustomerUpdateParams.Shipping = {
+      name:
+        params.shippingName?.trim() ||
+        params.customerEmail?.split('@')[0] ||
+        'Customer',
+      address: {
+        line1: address.line1,
+        line2: address.line2 || undefined,
+        city: address.city,
+        state: address.state,
+        postal_code: address.postal_code,
+        country: address.country as Stripe.AddressParam['country'],
+      },
+    };
+    const accountId = params.metadata?.accountId;
+    const email = usableCustomerEmail(params.customerEmail);
+    try {
+      const client = this.getClient();
+      if (email && accountId) {
+        const existing = await client.customers.list({ email, limit: 20 });
+        const match = existing.data.find(
+          (c) => !('deleted' in c && c.deleted) && c.metadata?.rendasua_account_id === accountId
+        );
+        if (match) {
+          await client.customers.update(match.id, { shipping });
+          return match.id;
+        }
+      }
+      const created = await client.customers.create(
+        {
+          name: shipping.name,
+          shipping,
+          ...(email ? { email } : {}),
+          metadata: {
+            ...(accountId ? { rendasua_account_id: accountId } : {}),
+          },
+        },
+        { idempotencyKey: `customer_${params.reference}` }
+      );
+      return created.id;
+    } catch (error: any) {
+      throw httpExceptionFromStripeError(error);
+    }
   }
 
   /** Delivery fee shown on Checkout after the nontaxable part of an outside-tax discount. */
