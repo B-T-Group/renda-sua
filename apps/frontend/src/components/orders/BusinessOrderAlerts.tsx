@@ -240,7 +240,7 @@ const BusinessOrderAlerts: React.FC<BusinessOrderAlertsProps> = ({
               onClick={() => onCancelOrder(order.id)}
               sx={{ ml: 2 }}
             >
-              {t('orders.actions.cancel', 'Cancel Order')}
+              {t('orderActions.cancelShort', 'Cancel')}
             </Button>
           ) : undefined,
         });

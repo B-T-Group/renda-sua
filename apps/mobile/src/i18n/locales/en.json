@@ -1497,6 +1497,8 @@
     }
   },
   "orderActions": {
+    "cancelShort": "Cancel",
+    "completeShort": "Complete",
     "completePreparation": "Complete preparation",
     "requestPickupPayment": "Request pickup payment",
     "claimOrder": "Claim Order",
@@ -4128,6 +4130,12 @@
       "cancelTitle": "Cancel order",
       "cancelNotes": "Reason (optional)",
       "card": {
+        "clientLabel": "Client:",
+        "itemsYourPrice": "Items (your price)",
+        "itemTax": "Item tax",
+        "itemTaxKinds": "Item tax ({{kinds}})",
+        "itemTaxExempt": "Item tax (tax exempt)",
+        "youEarn": "You earn",
         "pickupLocation": "Pickup",
         "pickupSlot": "Pickup slot",
         "deliverySlot": "Delivery slot",
