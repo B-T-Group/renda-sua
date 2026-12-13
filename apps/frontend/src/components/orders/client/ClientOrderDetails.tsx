@@ -18,9 +18,9 @@ import { PickupStoreLocator } from './PickupStoreLocator';
 import { OrderReceiptActions } from './OrderReceiptActions';
 import {
   formatTaxRate,
-  isNetPricingOrder,
   orderTaxLines,
   orderTaxTotal,
+  orderTotalPaid,
 } from '../../../utils/orderTaxLines';
 
 export interface ClientOrderDetailsProps {
@@ -63,9 +63,7 @@ export const ClientOrderDetails: React.FC<ClientOrderDetailsProps> = ({
   );
   const taxTotal = useMemo(() => orderTaxTotal(order), [order]);
   const taxLines = useMemo(() => orderTaxLines(order), [order]);
-  const totalShown = isNetPricingOrder(order)
-    ? Number(order.client_charged_total)
-    : vm.summary.total;
+  const totalShown = orderTotalPaid(order, Number(vm.summary.total) || 0);
 
   return (
     <Box>

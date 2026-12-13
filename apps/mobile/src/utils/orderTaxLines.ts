@@ -14,6 +14,9 @@ type TaxableOrder = {
   commission_tax_amount?: number | string | null;
   service_fee_tax_amount?: number | string | null;
   client_charged_total?: number | string | null;
+  /** From GET /orders/:id for the client: combined tax and total incl. tax, as on the receipt. */
+  client_tax_total?: number | string | null;
+  client_total_paid?: number | string | null;
 };
 
 const RATES: Record<string, { key: OrderTaxLine['key']; rate: number }[]> = {
@@ -46,12 +49,22 @@ export function isNetPricingOrder(order: TaxableOrder): boolean {
 
 /** Total tax the buyer paid (items + commission + service fee on net-pricing orders). */
 export function orderTaxTotal(order: TaxableOrder): number {
+  if (order.client_tax_total != null && Number.isFinite(Number(order.client_tax_total))) {
+    return num(order.client_tax_total);
+  }
   if (isNetPricingOrder(order)) {
     const sum =
       num(order.item_tax_amount) + num(order.commission_tax_amount) + num(order.service_fee_tax_amount);
     return Math.round(sum * 100) / 100;
   }
   return num(order.tax_amount);
+}
+
+/** What the client paid, tax included (legacy orders: the receipt's snapshot total). */
+export function orderTotalPaid(order: TaxableOrder, fallback: number): number {
+  const paid = num(order.client_total_paid);
+  if (paid > 0) return paid;
+  return isNetPricingOrder(order) ? num(order.client_charged_total) : fallback;
 }
 
 /** Tax split by component; empty when the order is not in CAD or has no tax. */

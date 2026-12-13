@@ -21,9 +21,9 @@ import {
 import { formatMoney } from '../../../utils/money';
 import {
   formatTaxRate,
-  isNetPricingOrder,
   orderTaxLines,
   orderTaxTotal,
+  orderTotalPaid,
 } from '../../../utils/orderTaxLines';
 import { openOrderReceipt } from '../../../services/orderDocumentsApi';
 import { shouldShowDeliveryFeeRow } from '../../../utils/deliveryFeeRow';
@@ -134,7 +134,7 @@ export function OrderClientSummaryCard({
   const pricing = useMemo(() => resolveOrderPricing(order), [order]);
   const taxTotal = useMemo(() => orderTaxTotal(order), [order]);
   const taxLines = useMemo(() => orderTaxLines(order), [order]);
-  const totalShown = isNetPricingOrder(order) ? Number(order.client_charged_total) : pricing.total;
+  const totalShown = orderTotalPaid(order, pricing.total);
   const isPaid = order.payment_status === 'paid';
   // Stripe hosts a receipt for card payments only; Mobile Money has none.
   const stripeReceiptUrl =
