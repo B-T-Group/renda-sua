@@ -1,4 +1,5 @@
 import { cookedFoodIgnoresStock } from '../food/food-inventory-quantity.util';
+import { listingBuyerPrice } from '../order-pricing/order-pricing.util';
 
 const FACEBOOK_CATALOG_HEADERS = [
   'id',
@@ -79,6 +80,9 @@ type ItemSubCategoryLike = {
 export type FeedInventoryRow = {
   id: string;
   selling_price?: number | null;
+  commission_bps?: number | string | null;
+  legacy_client_price?: number | string | null;
+  legacy_commission_bps?: number | string | null;
   computed_available_quantity?: number | null;
   is_active?: boolean | null;
   item_variant_id?: string | null;
@@ -320,7 +324,8 @@ function buildRow(
     inv.business_location?.business?.name?.trim() ||
     'Rendasua';
   const img = pickFeedImageUrl(origin, inv);
-  const amount = inv.selling_price ?? item?.price ?? 0;
+  // Public ads show what a client pays (net + commission), not the merchant price.
+  const amount = listingBuyerPrice(inv) ?? item?.price ?? 0;
   const currency = currencyCodeForInventory(inv, opts.defaultCurrencyCode);
   const price = `${formatPriceAmount(Number(amount))} ${currency}`.trim();
   const link = `${origin.replace(/\/$/, '')}/items/${inv.id}`;

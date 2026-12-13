@@ -101,7 +101,9 @@ describe('CommissionsService launch promo settle/restore', () => {
 
   it('skips consume when business id cannot be resolved', async () => {
     const { service, launchPromo, hasura } = createService();
-    hasura.executeQuery.mockRejectedValue(new Error('hasura down'));
+    hasura.executeQuery
+      .mockResolvedValueOnce({ orders_by_pk: { pricing_version: 1 } })
+      .mockRejectedValue(new Error('hasura down'));
 
     jest.spyOn(service, 'calculateCommissions').mockResolvedValue({
       baseDeliveryFee: { agent: 0, partner: 0, rendasua: 0 },

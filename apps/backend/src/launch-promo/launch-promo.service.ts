@@ -102,6 +102,46 @@ export class LaunchPromoService {
     }
   }
 
+  /**
+   * Read-only: would a new order for this business get the 0% launch promo right now?
+   * Same slot condition as consume_business_launch_promo_order. Used at checkout to fix
+   * the commission on the order (net pricing); the slot is consumed at settlement.
+   */
+  async promoAvailableForBusiness(businessId: string): Promise<boolean> {
+    if (!businessId) return false;
+    try {
+      const rows = await this.databaseService.query<{ id: string }>(
+        `SELECT s.id FROM public.business_launch_promo_slots s
+          WHERE s.business_id = $1::uuid
+            AND s.orders_remaining > 0
+            AND (
+              s.status = 'confirmed'
+              OR (
+                s.status = 'claimed'
+                AND s.claimed_at >= now() - make_interval(
+                  days => COALESCE(
+                    (SELECT c.number_value::int FROM public.application_configurations c
+                      WHERE c.config_key = 'launch_promo_identification_window_days'
+                        AND c.country_code = s.country_code
+                        AND c.status = 'active'
+                      LIMIT 1),
+                    30
+                  )
+                )
+              )
+            )
+          LIMIT 1`,
+        [businessId]
+      );
+      return rows.length > 0;
+    } catch (error: any) {
+      this.logger.warn(
+        `Launch promo availability check failed for ${businessId}: ${error?.message}`
+      );
+      return false;
+    }
+  }
+
   /** True when this order already consumed a 0% launch-promo slot. */
   async orderConsumedPromo(orderId: string): Promise<boolean> {
     if (!orderId) return false;

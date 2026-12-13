@@ -128,6 +128,15 @@ describe('ReelsFeedService', () => {
       );
     });
 
+    it('prices the Buy button at what a client pays (net + commission)', async () => {
+      mockAnonymousCountryFeed(
+        [itemReel()],
+        [{ ...inventoryRow('inv-1', 'item-1', 'biz-1', { selling_price: 1000 }), commission_bps: 1200 }]
+      );
+      const page = await service.getFeed({ country: 'cm' });
+      expect(page.items[0].price).toBe(1136);
+    });
+
     it('never marks an export-only item purchasable, even in its origin market', async () => {
       mockAnonymousCountryFeed(
         [itemReel({ market_country: 'CA' })],

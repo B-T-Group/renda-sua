@@ -387,6 +387,9 @@ export class StripePaymentsController {
           req
         );
         break;
+      case 'charge.succeeded':
+        await this.callbackProcessor.onChargeSucceeded(event.data.object as Stripe.Charge);
+        break;
       case 'charge.refunded':
         await this.callbackProcessor.onChargeRefunded(
           event.data.object as Stripe.Charge

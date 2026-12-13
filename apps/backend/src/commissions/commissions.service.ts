@@ -16,6 +16,7 @@ import { CommissionBreakdown, CommissionConfig } from './types';
 import { getCommissionForBusinessAccountType } from './business-account-type';
 import { RepresentativeCommissionService } from '../representative-commission/representative-commission.service';
 import { fromMinor, percentOfMinor, roundToMinor, toMinor } from './money-rounding';
+import { commissionPercentToBps, PRICING_VERSION_NET } from '../order-pricing/order-pricing.util';
 
 @Injectable()
 export class CommissionsService {
@@ -247,6 +248,11 @@ export class CommissionsService {
    * Distribute item-side commissions and business subtotal (on agent pickup).
    */
   async distributeItemCommissions(order: any): Promise<void> {
+    const netPricing = await this.loadNetPricing(order?.id);
+    if (netPricing && Number(netPricing.pricing_version) >= PRICING_VERSION_NET) {
+      await this.settleNetPricedItems({ ...order, ...netPricing });
+      return;
+    }
     const businessId = await this.resolveOrderBusinessId(order);
     const orderId = order?.id as string | undefined;
     const promoApplied =
@@ -266,6 +272,109 @@ export class CommissionsService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Checkout commission for net pricing (pricing_version 2): the rate of the business's
+   * plan and country, and whether the 0% launch promo applies, both fixed on the order.
+   */
+  async resolveCheckoutCommission(params: {
+    businessLocationId: string | null;
+    businessId: string | null;
+  }): Promise<{ commissionRateBps: number; promoApplied: boolean }> {
+    const config = await this.getCommissionConfigs(params.businessLocationId);
+    const commissionRateBps = commissionPercentToBps(
+      config.rendasuaItemCommissionPercentage
+    );
+    const promoApplied = params.businessId
+      ? await this.launchPromoService.promoAvailableForBusiness(params.businessId)
+      : false;
+    return { commissionRateBps, promoApplied };
+  }
+
+  /** Saved checkout pricing for an order; null when the columns are unreadable. */
+  private async loadNetPricing(orderId?: string | null): Promise<{
+    pricing_version: number;
+    merchant_items_subtotal: number | null;
+    commission_amount: number | null;
+    commission_rate_bps: number | null;
+    commission_promo_applied: boolean;
+    item_tax_amount: number | null;
+    business_net_total: number | null;
+  } | null> {
+    if (!orderId) return null;
+    const res = await this.hasuraSystemService.executeQuery(
+      `query OrderNetPricing($id: uuid!) {
+        orders_by_pk(id: $id) {
+          pricing_version
+          merchant_items_subtotal
+          commission_amount
+          commission_rate_bps
+          commission_promo_applied
+          item_tax_amount
+          business_net_total
+        }
+      }`,
+      { id: orderId }
+    );
+    return res?.orders_by_pk ?? null;
+  }
+
+  /**
+   * Net pricing settlement: the business location wallet gets exactly the saved
+   * business_net_total (merchant items + item tax). Rendasua (and partners, from
+   * Rendasua's share) get the saved commission_amount. Discounts and credits are
+   * Rendasua-funded, so they never reduce the business credit. Commission and service-fee
+   * tax stay on the platform as Rendasua's liability (not credited to any wallet).
+   */
+  private async settleNetPricedItems(order: any): Promise<void> {
+    const currency = order.currency || 'XAF';
+    const businessId = await this.resolveOrderBusinessId(order);
+    if (order.commission_promo_applied && businessId && order.id) {
+      // Counts the promo order; the commission is already 0 on the order either way.
+      await this.launchPromoService.consumePromoOrder(businessId, order.id);
+    }
+    const rendasuaHQUser = await this.getRendasuaHQUser();
+    if (!rendasuaHQUser) {
+      throw new Error('RendaSua HQ user not found');
+    }
+    const commissionMinor = Math.max(0, toMinor(Number(order.commission_amount) || 0, currency));
+    if (commissionMinor > 0) {
+      const partners = await this.getActivePartners();
+      let partnerMinor = 0;
+      for (const partner of partners) {
+        const minor = percentOfMinor(commissionMinor, partner.item_commission);
+        if (minor <= 0) continue;
+        partnerMinor += minor;
+        await this.payCommission(
+          order,
+          partner.user_id,
+          'partner',
+          'item_sale',
+          fromMinor(minor, currency),
+          currency,
+          partner.item_commission
+        );
+      }
+      const hqMinor = commissionMinor - partnerMinor;
+      if (hqMinor > 0) {
+        await this.payCommission(
+          order,
+          rendasuaHQUser.id,
+          'rendasua',
+          'item_sale',
+          fromMinor(hqMinor, currency),
+          currency,
+          order.commission_rate_bps != null ? Number(order.commission_rate_bps) / 100 : undefined
+        );
+      }
+    }
+    const businessNet = Number(order.business_net_total);
+    if (businessNet > 0) {
+      await this.processOrderSubtotalPayment(order, { business: businessNet, rendasua: 0 });
+    }
+    await this.creditServiceFee(order, rendasuaHQUser);
+    await this.recordPortfolioAccrual(order, !!order.commission_promo_applied);
   }
 
   private async settleItemCommissions(
