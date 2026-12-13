@@ -5,6 +5,10 @@ export type BusinessOrder = Order & {
   payment_status?: string;
   is_cooked_food_pickup?: boolean | null;
   pay_after_merchant_confirm?: boolean | null;
+  /** Orders placed before net pricing: what the business was paid for the items (the payout). */
+  business_items_amount?: number | null;
+  /** Stripe Tax breakdown stored on the order ({ taxes: [{ tax_type, percentage, amount_minor }] }). */
+  tax_breakdown?: unknown;
 };
 
 /** Hasura-style status filter (string equality or operator object). */
