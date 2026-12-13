@@ -6,6 +6,7 @@ import {
   COMMISSION_FORMULA,
   commissionMinorFor,
   commissionPercentToBps,
+  listingBuyerPrice,
   prorate,
 } from './order-pricing.util';
 
@@ -78,5 +79,53 @@ describe('order-pricing.util', () => {
     expect(prorate(28.72, 13.99, 27.98, 'CAD')).toBe(14.36);
     expect(prorate(6000, 1000, 3000, 'XAF')).toBe(2000);
     expect(prorate(10, 5, 0, 'CAD')).toBe(0);
+    expect(prorate(10, -5, 10, 'CAD')).toBe(0);
+    expect(prorate(-10, 5, 10, 'CAD')).toBe(0);
+  });
+
+  it('ignores a legacy anchor that would move the buyer price by more than 1 minor unit', () => {
+    const honest = { legacy_client_price: '100.00', legacy_commission_bps: '1200' };
+    expect(clientUnitPrice(88, 1200, 'CAD', honest)).toBe(100);
+    expect(clientUnitPrice(88, 1200, 'CAD', { legacy_client_price: 500, legacy_commission_bps: 1200 })).toBe(100);
+    expect(clientUnitPrice(88, 1200, 'CAD', { legacy_client_price: '', legacy_commission_bps: 1200 })).toBe(100);
+    expect(
+      listingBuyerPrice({
+        selling_price: 1000,
+        commission_bps: 1200,
+        legacy_client_price: 9000,
+        legacy_commission_bps: 1200,
+        item: { currency: 'XAF' },
+      })
+    ).toBe(1136);
+    expect(listingBuyerPrice({ selling_price: '', commission_bps: 1200 })).toBeNull();
+  });
+
+  it('a 100% rate stays finite, and a negative rate does not discount', () => {
+    expect(clientUnitPrice(10, 10000, 'CAD')).toBe(100000);
+    expect(Number.isFinite(clientUnitPrice(10, 10000, 'CAD'))).toBe(true);
+    expect(clientUnitPrice(10, -1200, 'CAD')).toBe(10);
+    expect(clientUnitPrice(-4, 1200, 'CAD')).toBe(0);
+  });
+
+  it('floors quantity and treats a zero buyer price as free', () => {
+    const p = buildNetPricing({
+      lines: [
+        { merchantUnitPrice: 10, quantity: 2.9 },
+        { merchantUnitPrice: 10, quantity: -3 },
+        { merchantUnitPrice: 10, quantity: 1, buyerUnitPrice: 0 },
+      ],
+      commissionRateBps: 1200,
+      promoApplied: false,
+      currency: 'CAD',
+    });
+    expect(p.lines.map((l) => l.quantity)).toEqual([2, 0, 1]);
+    expect(p.merchantItemsSubtotal).toBe(20);
+    expect(p.commissionAmount).toBe(2.72);
+    expect(p.clientItemsSubtotal).toBe(22.72);
+  });
+
+  it('a negative item tax does not reduce what the business is paid', () => {
+    expect(businessNetTotal(24.98, -5, 'CAD')).toBe(24.98);
+    expect(businessNetTotal(24.98, '-1.50', 'CAD')).toBe(24.98);
   });
 });

@@ -153,6 +153,32 @@ describe('StripeAutoPayoutService.sweepAccount', () => {
     expect(t.db.updateTransaction).not.toHaveBeenCalled();
   });
 
+  it('a typed 500 leaves the debit in place, because the transfer may have succeeded', async () => {
+    const err = Object.assign(new Error('internal'), { type: 'StripeCardError', statusCode: 500 });
+    const t = setup({ transfer: err });
+    const res = await t.svc.sweepAccount(target, 'commission');
+    expect(res.reason).toBe('TRANSFER_OUTCOME_UNKNOWN');
+    expect(t.accounts.registerTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('a network error with no Stripe type is not re-credited', async () => {
+    const t = setup({ transfer: new Error('socket hang up') });
+    const res = await t.svc.sweepAccount(target, 'commission');
+    expect(res.reason).toBe('TRANSFER_OUTCOME_UNKNOWN');
+    expect(t.accounts.registerTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('an in-progress idempotency conflict is not re-credited', async () => {
+    const err = Object.assign(
+      new Error('There is currently another in-progress request using this Idempotent Key'),
+      { type: 'StripeIdempotencyError', statusCode: 409 }
+    );
+    const t = setup({ transfer: err });
+    const res = await t.svc.sweepAccount(target, 'commission');
+    expect(res.reason).toBe('TRANSFER_OUTCOME_UNKNOWN');
+    expect(t.accounts.registerTransaction).toHaveBeenCalledTimes(1);
+  });
+
   it('dedupes alerts: no second alert for the same wallet and reason within a day', async () => {
     const err = Object.assign(new Error('x'), { code: 'balance_insufficient', type: 'StripeInvalidRequestError', statusCode: 400 });
     const t = setup({ transfer: err, priorFailures: 1 });
