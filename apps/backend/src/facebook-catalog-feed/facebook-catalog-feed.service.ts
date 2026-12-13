@@ -26,6 +26,9 @@ const FEED_INVENTORY_GQL = `
     ) {
       id
       selling_price
+      commission_bps
+      legacy_client_price
+      legacy_commission_bps
       computed_available_quantity
       sibling_inventory(
         where: { item_variant_id: { _is_null: false }, is_active: { _eq: true } }

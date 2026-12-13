@@ -44,6 +44,8 @@ class Order(BaseModel):
     subtotal: float
     tax_amount: float
     service_fee: float = 0.0
+    pricing_version: int = 1
+    merchant_items_subtotal: Optional[float] = None
     total_amount: float
     updated_at: Optional[datetime.datetime] | None = None
     verified_agent_delivery: Optional[bool] | None = None

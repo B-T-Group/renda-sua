@@ -4,6 +4,7 @@ import { FOOD_CATEGORY_NAME } from '../food/food.constants';
 import { checkFoodOrderable } from '../food/food-order-guard.util';
 import { cookedFoodIgnoresStock } from '../food/food-inventory-quantity.util';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
+import { clientUnitPrice } from '../order-pricing/order-pricing.util';
 import { HasuraUserService } from '../hasura/hasura-user.service';
 import {
   fetchStripeEnabledCountries,
@@ -76,6 +77,9 @@ const INVENTORY_FOR_REORDER_QUERY = `
     business_inventory(where: { id: { _in: $ids } }) {
       id
       selling_price
+      commission_bps
+      legacy_client_price
+      legacy_commission_bps
       computed_available_quantity
       is_active
       item_variant_id
@@ -83,6 +87,8 @@ const INVENTORY_FOR_REORDER_QUERY = `
         id
         item_variant_id
         selling_price
+        legacy_client_price
+        legacy_commission_bps
       }
       business_location {
         id
@@ -506,10 +512,20 @@ export class OrderReorderService {
           ? ordered
           : stock;
     const quantity = Math.max(1, Math.min(ordered, stock, maxPacks));
+    // Reorder lines feed the client's cart, so they carry the buyer price (net + commission).
+    const bps = inv.commission_bps == null ? NaN : Number(inv.commission_bps);
+    const currency = inv.item?.currency ?? null;
+    const buyer = (net: any, anchor?: any) =>
+      net == null || !Number.isFinite(bps)
+        ? net
+        : clientUnitPrice(net, bps, currency, anchor ?? null);
     const unitPrice = resolveEffectiveUnitPrice({
-      inventorySellingPrice: inv.selling_price,
-      variant,
-      overrides: inv.variant_price_overrides ?? [],
+      inventorySellingPrice: buyer(inv.selling_price, inv),
+      variant: variant ? { ...variant, price: buyer(variant.price) } : variant,
+      overrides: (inv.variant_price_overrides ?? []).map((o: any) => ({
+        ...o,
+        selling_price: buyer(o.selling_price, o),
+      })),
     });
     const imageUrl = inv.item?.item_images?.[0]?.image_url ?? null;
     const sellerCountry =

@@ -17,7 +17,12 @@ import {
 } from '../orders/orders.queries';
 import { UploadService } from '../services/upload.service';
 import { generateBarcodeDataUrl } from './barcode.util';
-import { resolveReceiptTax } from './receipt-tax.util';
+import {
+  buildBusinessStatementView,
+  buildClientReceiptView,
+  ReceiptLang,
+  ReceiptOrderInput,
+} from './receipt-view.util';
 import {
   httpExceptionFromPdfEndpointError,
   httpExceptionFromPdfStoreError,
@@ -26,7 +31,6 @@ import {
   OrderReceiptData,
   PdfEndpointRequest,
   PdfEndpointResponse,
-  ReceiptTemplateData,
 } from './types/receipt.types';
 import type {
   OrderShippingLabelData,
@@ -122,60 +126,74 @@ export class PdfService {
       );
       const template = fs.readFileSync(templatePath, 'utf8');
 
-      const receiptTax = resolveReceiptTax(orderData);
-
-      // Prepare template data
-      const templateData: ReceiptTemplateData = {
-        orderNumber: orderData.order_number,
-        orderDate: new Date(orderData.created_at).toLocaleDateString('en-US', {
-          year: 'numeric',
-          month: 'long',
-          day: 'numeric',
-        }),
-        completionDate: new Date(orderData.updated_at).toLocaleDateString(
-          'en-US',
-          {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-          }
-        ),
-        clientName: `${orderData.client.user.first_name} ${orderData.client.user.last_name}`,
-        deliveryAddress: this.formatAddress(orderData.delivery_address),
-        businessName: orderData.business.name,
-        businessLocation: this.formatAddress(
-          orderData.business_location.address
-        ),
-        agentName: orderData.assigned_agent
-          ? `${orderData.assigned_agent.user.first_name} ${orderData.assigned_agent.user.last_name}`
-          : undefined,
-        orderItems: orderData.order_items.map((item) => ({
-          itemName: item.item_name,
-          quantity: item.quantity,
-          unitPrice: item.unit_price,
-          totalPrice: item.total_price,
-        })),
-        subtotal: orderData.subtotal,
-        baseDeliveryFee: orderData.base_delivery_fee,
-        perKmDeliveryFee: orderData.per_km_delivery_fee,
-        taxAmount: receiptTax.taxAmount,
-        serviceFee: Number(orderData.service_fee) || 0,
-        taxJurisdiction: receiptTax.showJurisdiction
-          ? this.formatTaxJurisdiction(orderData.tax_jurisdiction)
-          : undefined,
-        totalAmount: receiptTax.totalAmount,
-        currency: orderData.currency,
-        paymentStatus: orderData.payment_status,
-        currentYear: new Date().getFullYear(),
-      };
-
-      // Render template
-      const html = Mustache.render(template, templateData);
-      return html;
+      // Brand-blue itemized receipt (net pricing): taxes on items vs taxes on Rendasua fees.
+      const view = buildClientReceiptView(
+        orderData as unknown as ReceiptOrderInput,
+        this.rendasuaTaxNumbers(),
+        this.langOf(orderData.client?.user?.preferred_language)
+      );
+      return Mustache.render(template, { ...view, logo: this.logoDataUri() });
     } catch (error: any) {
       this.logger.error(`Failed to generate HTML: ${error.message}`);
       throw error;
     }
+  }
+
+  /** Rendasua's GST/QST numbers (config; empty until set, then the line is omitted). */
+  private rendasuaTaxNumbers(): { gst: string | null; qst: string | null } {
+    const stripe = this.configService.get('stripe' as never) as
+      | { gstNumber?: string; qstNumber?: string }
+      | undefined;
+    return { gst: stripe?.gstNumber?.trim() || null, qst: stripe?.qstNumber?.trim() || null };
+  }
+
+  private langOf(value: string | null | undefined): ReceiptLang {
+    return String(value || '').toLowerCase().startsWith('fr') ? 'fr' : 'en';
+  }
+
+  private logoCache: string | null = null;
+  private logoDataUri(): string {
+    if (this.logoCache == null) {
+      try {
+        const file = fs.readFileSync(path.join(__dirname, 'templates', 'rendasua-logo-blue.png'));
+        this.logoCache = 'data:image/png;base64,' + file.toString('base64');
+      } catch {
+        this.logoCache = '';
+      }
+    }
+    return this.logoCache;
+  }
+
+  /**
+   * Per-order business statement PDF: item cost (the business's price), item tax, payout.
+   * Saved to the business owner's documents.
+   */
+  async generateBusinessStatement(
+    orderId: string,
+    userId: string,
+    lang?: string | null
+  ): Promise<{ id: string; file_name?: string }> {
+    const orderData = await this.getOrderDetailsForReceipt(orderId);
+    if (!orderData) {
+      throw new HttpException('Order not found', HttpStatus.NOT_FOUND);
+    }
+    const template = fs.readFileSync(
+      path.join(__dirname, 'templates', 'business-statement.html'),
+      'utf8'
+    );
+    const view = buildBusinessStatementView(
+      orderData as unknown as ReceiptOrderInput,
+      this.langOf(lang ?? (orderData as any).business?.user?.preferred_language)
+    );
+    const html = Mustache.render(template, { ...view, logo: this.logoDataUri() });
+    return this.generateHtmlPdf({
+      html,
+      fileName: `statement-${orderData.order_number}.pdf`,
+      documentTypeName: 'order_receipt',
+      userId,
+      note: `Statement for order ${orderData.order_number}`,
+      persona: 'business',
+    });
   }
 
   /**
@@ -489,14 +507,6 @@ export class PdfService {
     ].filter(Boolean);
 
     return parts.join(', ');
-  }
-
-  private formatTaxJurisdiction(
-    jurisdiction?: { state?: string; country?: string } | null
-  ): string | undefined {
-    if (!jurisdiction) return undefined;
-    const parts = [jurisdiction.state, jurisdiction.country].filter(Boolean);
-    return parts.length > 0 ? parts.join(', ') : undefined;
   }
 
   /**

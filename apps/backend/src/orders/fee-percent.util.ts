@@ -65,6 +65,9 @@ export interface FeeBaseOrder {
   delivery_fee_waived?: boolean | null;
   tax_amount?: number | string | null;
   service_fee?: number | string | null;
+  /** Net pricing (pricing_version 2): the fee base is the merchant price. */
+  pricing_version?: number | string | null;
+  merchant_items_subtotal?: number | string | null;
 }
 
 export function currencyDecimals(currency: string | null | undefined): number {
@@ -92,6 +95,13 @@ export function normalizeFeeCountryCode(
  * actually paid (0 when waived).
  */
 export function itemSubtotalAfterDiscounts(order: FeeBaseOrder): number {
+  // Net pricing: base = merchant item price (Rendasua funds discounts and credits, and
+  // the commission is not part of the base). Decision D4, 2026-12-12.
+  if (Number(order.pricing_version) >= 2 && order.merchant_items_subtotal != null) {
+    const merchant = Number(order.merchant_items_subtotal);
+    if (!Number.isFinite(merchant) || merchant <= 0) return 0;
+    return Math.round(merchant * 100) / 100;
+  }
   const total = Number(order.total_amount ?? 0);
   const tax = Number(order.tax_amount ?? 0);
   const serviceFee = Number(order.service_fee ?? 0);

@@ -295,4 +295,29 @@ describe('resolveFeePercent', () => {
       )
     ).rejects.toThrow('hasura down');
   });
+
+  describe('net pricing fee base (pricing_version 2)', () => {
+    it('uses the merchant item subtotal, not the buyer total', () => {
+      expect(
+        itemSubtotalAfterDiscounts({
+          total_amount: 120,
+          base_delivery_fee: 10,
+          service_fee: 1,
+          pricing_version: 2,
+          merchant_items_subtotal: 88.004,
+        })
+      ).toBe(88);
+    });
+    it('keeps the legacy base for legacy orders', () => {
+      expect(
+        itemSubtotalAfterDiscounts({
+          total_amount: 120,
+          base_delivery_fee: 10,
+          service_fee: 1,
+          pricing_version: 1,
+          merchant_items_subtotal: 88,
+        })
+      ).toBe(109);
+    });
+  });
 });
