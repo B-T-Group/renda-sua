@@ -1497,6 +1497,8 @@
     }
   },
   "orderActions": {
+    "completePreparation": "Complete preparation",
+    "requestPickupPayment": "Request pickup payment",
     "claimOrder": "Claim Order",
     "claiming": "Claiming…",
     "cancelOrder": "Cancel order",

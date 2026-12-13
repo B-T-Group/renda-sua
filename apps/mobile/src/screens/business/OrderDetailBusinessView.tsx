@@ -176,7 +176,7 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
       <ScrollView
         contentContainerStyle={{
           padding: spacing.sm,
-          paddingBottom: showStickyActions ? 120 : spacing.xl,
+          paddingBottom: showStickyActions ? 160 : spacing.xl,
         }}
         showsVerticalScrollIndicator={false}
         refreshControl={

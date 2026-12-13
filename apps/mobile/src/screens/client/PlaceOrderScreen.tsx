@@ -104,6 +104,7 @@ import {
   packQuantityOf,
   unitPriceWithListingDeal,
 } from '../../types/business/itemVariant';
+import { shouldShowDeliveryFeeRow } from '../../utils/deliveryFeeRow';
 import {
   SHOPPER_BASE_VARIANT_ID,
   isShopperBaseVariantId,
@@ -919,7 +920,7 @@ export default function PlaceOrderScreen() {
     if (fulfillment === 'pickup') {
       // Pickup has no delivery fee; don't show a "Waived" line.
     } else if (fulfillment === 'shipping') {
-      lines.push({
+      if (shouldShowDeliveryFeeRow(deliveryAmount, { loading: preflightLoading })) lines.push({
         label: t('client.placeOrder.summary.shippingFee', 'Shipping fee'),
         value:
           preflightLoading
@@ -952,7 +953,8 @@ export default function PlaceOrderScreen() {
         strike: before > 0 ? formatCatalogMoney(before, currency) : undefined,
         tone: 'success',
       });
-    } else {
+    } else if (shouldShowDeliveryFeeRow(deliveryAmount)) {
+      // Delivery is 0 (eat-in, free delivery): leave the row out.
       lines.push({
         label: t('client.placeOrder.summary.deliveryFee', 'Delivery fee'),
         value: formatCatalogMoney(deliveryAmount, currency),

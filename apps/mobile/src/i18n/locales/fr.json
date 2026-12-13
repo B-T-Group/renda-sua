@@ -1506,6 +1506,8 @@
     }
   },
   "orderActions": {
+    "completePreparation": "Terminer la préparation",
+    "requestPickupPayment": "Demander le paiement",
     "claimOrder": "Réclamer la commande",
     "claiming": "Réclamation…",
     "cancelOrder": "Annuler la commande",
