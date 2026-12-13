@@ -5,6 +5,7 @@ import {
   Logger,
   Optional,
 } from '@nestjs/common';
+import { clientOrderTotals } from './client-order-totals.util';
 import { RepresentativeCompensationService } from '../representative-compensation/representative-compensation.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { HasuraUserService } from '../hasura/hasura-user.service';
@@ -781,6 +782,7 @@ export class OrderStatusService {
             commission_tax_amount
             service_fee_tax_amount
             client_charged_total
+            tax_snapshot { status total_including_tax captured_total_including_tax }
             business_net_total
             total_amount
             currency
@@ -957,6 +959,7 @@ export class OrderStatusService {
         serviceFee: Number(order.service_fee) || 0,
         totalAmount: order.total_amount || 0,
         currency: order.currency || 'USD',
+        clientTotals: clientOrderTotals(order as any),
         deliveryAddress: this.formatAddress(
           resolveOrderNotificationAddress(order)
         ),
