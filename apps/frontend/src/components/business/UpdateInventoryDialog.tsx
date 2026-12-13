@@ -1,5 +1,7 @@
+import { BuyerPriceHint, BuyerPriceLine } from './BuyerPriceHint';
 import {
   Alert,
+  Box,
   Button,
   Collapse,
   Dialog,
@@ -586,6 +588,7 @@ export default function UpdateInventoryDialog({
               inputProps={{ min: 0, step: 0.01 }}
             />
           </Stack>
+          <BuyerPriceHint price={formData.selling_price} currency={item?.currency} testId="inventory-buyer-price" />
 
           {variants.length > 0 && (
             <Stack spacing={1}>
@@ -613,8 +616,8 @@ export default function UpdateInventoryDialog({
                     )}
                   </Typography>
                   {variants.map((v) => (
+                    <Box key={v.id}>
                     <TextField
-                      key={v.id}
                       fullWidth
                       type="number"
                       label={`${v.name} (${item.currency || ''})`}
@@ -631,6 +634,8 @@ export default function UpdateInventoryDialog({
                         'Blank = inherited'
                       )}
                     />
+                    <BuyerPriceLine price={overrideDrafts[v.id] ?? ''} currency={item.currency} />
+                    </Box>
                   ))}
                 </Stack>
               </Collapse>

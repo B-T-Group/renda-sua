@@ -1,3 +1,4 @@
+import { BuyerPriceHint } from '../../BuyerPriceHint';
 import {
   AutoAwesome as AutoAwesomeIcon,
   ContentCopy as DuplicateIcon,
@@ -243,6 +244,7 @@ const FirstSaleItemReviewStep: React.FC<FirstSaleItemReviewStepProps> = ({
           startAdornment: <Typography sx={{ mr: 1 }}>{currency}</Typography>,
         }}
       />
+      <BuyerPriceHint price={price} currency={currency} testId="review-buyer-price" />
       {isFoodItem && (
         <TextField
           label={t(
