@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { listingBuyerPrice } from '../order-pricing/order-pricing.util';
+import { buyerSortPrice } from './client-price.interceptor';
 import { GoogleDistanceService } from '../google/google-distance.service';
 import {
   ItemEmbeddingService,
@@ -1100,11 +1101,13 @@ export class InventoryItemsService {
         item: { brand: { name: { _ilike: `%${brand}%` } } },
       });
     }
+    // Price bounds are what a client sees (merchant price + commission), so they filter the stored
+    // buyer_price column (indexed, kept in sync by triggers), never the merchant selling_price.
     if (min_price !== undefined) {
-      whereConditions.push({ selling_price: { _gte: min_price } });
+      whereConditions.push({ buyer_price: { _gte: min_price } });
     }
     if (max_price !== undefined) {
-      whereConditions.push({ selling_price: { _lte: max_price } });
+      whereConditions.push({ buyer_price: { _lte: max_price } });
     }
     if (currency) {
       whereConditions.push({ item: { currency: { _eq: currency } } });
@@ -4631,8 +4634,8 @@ export class InventoryItemsService {
       case 'cheapest': {
         const sorted = [...items];
         sorted.sort((a, b) => {
-          const aPrice = a.discounted_price ?? a.selling_price;
-          const bPrice = b.discounted_price ?? b.selling_price;
+          const aPrice = buyerSortPrice(a);
+          const bPrice = buyerSortPrice(b);
           if (aPrice !== bPrice) return aPrice - bPrice;
           const aDist = a.distance_value ?? Infinity;
           const bDist = b.distance_value ?? Infinity;

@@ -9,7 +9,8 @@
  * - Price overrides stay price-only. A pack purchase decrements that variant row.
  * - Public browse may surface one listing per item_id; overrides on non-winning
  *   location rows are invisible until that location is the surfaced listing.
- * - Browse min_price/max_price still filter on inventory selling_price only.
+ * - Browse min_price/max_price filter the stored buyer_price (merchant price + commission) of the
+ *   listing, not option or override prices.
  */
 
 export type VariantPriceOverrideRow = {
