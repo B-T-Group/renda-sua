@@ -1,4 +1,4 @@
-import { businessOrderItemsAmount } from '../../utils/businessOrderAmount';
+import { businessOrderCardAmounts } from '../../utils/businessOrderCardAmounts';
 import { isEatInOrder } from '../../utils/orderTable';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -28,7 +28,6 @@ import {
   orderListThumbUrls,
 } from '../../utils/businessOrderListDisplay';
 import { formatCurrency } from '../../utils/formatters';
-import { resolveOrderPricing } from '../../utils/orderAmounts';
 import { BusinessOrderRowActions } from './BusinessOrderRowActions';
 import { OrderItemThumbStack } from './OrderItemThumbStack';
 import { OrderArrivedBadge } from './OrderArrivedBadge';
@@ -47,7 +46,7 @@ export function BusinessOrderListRow({
   const { t } = useTranslation();
   const { currentLanguage } = useLanguage();
   const locale = currentLanguage === 'fr' ? 'fr-FR' : 'en-US';
-  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
+  const { colors, spacing, swiftRadius } = useTheme();
   const vmCtx = useOrderViewModelContext();
   const vm = useMemo(
     () => buildBusinessOrderViewModel(order, vmCtx),
@@ -58,7 +57,6 @@ export function BusinessOrderListRow({
   const statusLabel = vm.statusMessage;
   const cur = order.currency || 'XAF';
   const stripeColor = useMemo(() => orderStatusStripeColor(status, colors), [status, colors]);
-  const pricing = useMemo(() => resolveOrderPricing(order), [order]);
   const itemTitle = useMemo(() => businessOrderItemTitle(order), [order]);
   const pickupLoc = useMemo(() => businessOrderPickupLocation(order), [order]);
   const deliveryLine = useMemo(() => deliveryAddressOneLine(order), [order]);
@@ -180,9 +178,13 @@ export function BusinessOrderListRow({
                 </Text>
               ) : null}
               {clientName ? (
-                <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: 4 }} numberOfLines={1}>
-                  {clientName}
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+                  <MaterialCommunityIcons name="account-outline" size={16} color={colors.text.secondary} />
+                  <Text variant="bodyMedium" style={{ flex: 1, color: colors.text.secondary }} numberOfLines={1}>
+                    {t('business.orders.card.clientLabel', 'Client:')}{' '}
+                    <Text style={{ fontWeight: '700', color: colors.text.primary }}>{clientName}</Text>
+                  </Text>
+                </View>
               ) : null}
 
               <View style={{ marginTop: spacing.sm, gap: 6 }}>
@@ -234,42 +236,7 @@ export function BusinessOrderListRow({
             </View>
           </View>
 
-          <View
-            style={{
-              flexDirection: 'row',
-              flexWrap: 'wrap',
-              gap: spacing.md,
-              marginTop: spacing.md,
-              paddingTop: spacing.sm,
-              borderTopWidth: StyleSheet.hairlineWidth,
-              borderTopColor: colors.divider,
-            }}
-          >
-            <PricePill
-              label={t('business.orders.card.itemSubtotal', 'Items')}
-              amount={businessOrderItemsAmount(order)}
-              currency={cur}
-              locale={locale}
-              colors={colors}
-            />
-            {!isPickup ? (
-              <PricePill
-                label={t('business.orders.card.deliveryFee', 'Delivery')}
-                amount={pricing.deliveryFee}
-                currency={cur}
-                locale={locale}
-                colors={colors}
-              />
-            ) : null}
-            <View style={{ marginLeft: 'auto', alignItems: 'flex-end' }}>
-              <Text variant="labelSmall" style={{ color: colors.text.secondary }}>
-                {t('business.orders.card.total', 'Total')}
-              </Text>
-              <Text variant="titleMedium" style={{ fontWeight: '700', color: colors.primary.main }}>
-                {formatCurrency(businessOrderItemsAmount(order), cur, locale)}
-              </Text>
-            </View>
-          </View>
+          <BusinessOrderMoney order={order} currency={cur} locale={locale} />
 
           <BusinessOrderRowActions order={order} onSuccess={onOrderMutated} />
 
@@ -324,27 +291,85 @@ function MetaRow({
   );
 }
 
-function PricePill({
-  label,
-  amount,
+/**
+ * Money on a business order card: the items at the business's own price, the tax on them
+ * (Canada) and what the business earns. Never the client's service fee or a total that
+ * includes it. Untaxed currencies (XAF) show the Items row only.
+ */
+function BusinessOrderMoney({
+  order,
   currency,
   locale,
-  colors,
 }: {
-  label: string;
-  amount: number;
+  order: BusinessOrder;
   currency: string;
   locale: string;
-  colors: ReturnType<typeof useTheme>['colors'];
 }) {
-  return (
-    <View>
-      <Text variant="labelSmall" style={{ color: colors.text.secondary }}>
+  const { t } = useTranslation();
+  const { colors, spacing, borderRadius } = useTheme();
+  const amounts = useMemo(() => businessOrderCardAmounts(order), [order]);
+  const kinds = amounts.taxKinds
+    .map((k) => t('orders.clientManage.taxLine.' + k, k.toUpperCase()))
+    .join('/');
+  const taxLabel = amounts.taxExempt
+    ? t('business.orders.card.itemTaxExempt', 'Item tax (tax exempt)')
+    : kinds
+      ? t('business.orders.card.itemTaxKinds', 'Item tax ({{kinds}})', { kinds })
+      : t('business.orders.card.itemTax', 'Item tax');
+  const row = (label: string, value: string, testID: string) => (
+    <View
+      testID={testID}
+      style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, paddingVertical: 2 }}
+    >
+      <Text variant="bodyMedium" style={{ color: colors.text.secondary, flexShrink: 1 }}>
         {label}
       </Text>
       <Text variant="bodyMedium" style={{ fontWeight: '600', color: colors.text.primary }}>
-        {formatCurrency(amount, currency, locale)}
+        {value}
       </Text>
+    </View>
+  );
+  return (
+    <View
+      testID="business-order-card-money"
+      style={{
+        marginTop: spacing.md,
+        paddingTop: spacing.sm,
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: colors.divider,
+      }}
+    >
+      {row(
+        t('business.orders.card.itemsYourPrice', 'Items (your price)'),
+        formatCurrency(amounts.itemsAmount, currency, locale),
+        'business-order-card-items'
+      )}
+      {amounts.showTax
+        ? row(taxLabel, formatCurrency(amounts.itemTax, currency, locale), 'business-order-card-tax')
+        : null}
+      {amounts.showTax && amounts.youEarn != null ? (
+        <View
+          testID="business-order-card-earn"
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+            marginTop: spacing.xs,
+            paddingVertical: 8,
+            paddingHorizontal: 12,
+            borderRadius: borderRadius.md,
+            backgroundColor: colors.primaryTint,
+          }}
+        >
+          <Text variant="titleSmall" style={{ fontWeight: '700', color: colors.primary.main }}>
+            {t('business.orders.card.youEarn', 'You earn')}
+          </Text>
+          <Text variant="titleMedium" style={{ fontWeight: '800', color: colors.primary.main }}>
+            {formatCurrency(amounts.youEarn, currency, locale)}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
