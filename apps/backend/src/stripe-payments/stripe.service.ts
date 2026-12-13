@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Stripe from 'stripe';
 import { StripeConfig } from '../config/configuration';
-import { splitOutsideTaxDiscount } from '../stripe-tax/checkout-outside-tax.util';
 import { STRIPE_TAX_CODE_NONTAXABLE } from '../stripe-tax/stripe-tax.constants';
 import {
   httpExceptionFromStripeError,
@@ -20,20 +19,11 @@ export interface CreateCheckoutSessionParams {
   cancelUrl: string;
   metadata?: Record<string, string>;
   captureMethod?: 'automatic' | 'manual';
-  /** When set with automatic tax, delivery fee is passed as a shipping option (not a line item). */
-  deliveryFee?: number;
-  taxLineItems?: StripeCheckoutTaxLineItem[];
-  customerAddress?: StripeTaxCustomerAddress;
-  automaticTax?: boolean;
-  allowedShippingCountries?: string[];
-  /** Recipient name for prefilled Checkout shipping (tax jurisdiction). */
-  shippingName?: string;
   /**
-   * Net pricing: discount larger than the commission. Taken off nontaxable
-   * delivery first; any remainder is a one-time pre-tax coupon. Ignored unless
-   * automatic tax line items are used (the single-amount line is already net).
+   * Tax-market orders: line items and tax we computed with a Stripe Tax Calculation.
+   * Absent = one line for the amount (no tax).
    */
-  outsideTaxDiscount?: number;
+  computedTax?: HostedCheckoutComputedTax;
 }
 
 export interface StripeCheckoutTaxLineItem {
@@ -42,6 +32,22 @@ export interface StripeCheckoutTaxLineItem {
   quantity: number;
   taxCode: string;
   reference?: string;
+  /** Line total in minor units when it is not unitAmount x quantity (pre-tax coupon share). */
+  amount?: number;
+}
+
+/** What the buyer sees on hosted Checkout when we computed the tax ourselves. Minor units. */
+export interface HostedCheckoutComputedTax {
+  calculationId: string;
+  /** Buyer-price item lines and the service fee. */
+  lines: Array<{ name: string; unitAmount: number; quantity: number }>;
+  /** The one Taxes line (Stripe Tax Calculation tax_amount_exclusive). */
+  taxMinor: number;
+  taxLabel?: string;
+  /** Delivery fee after it absorbed the discount above the commission. Never taxed. */
+  shippingMinor: number;
+  /** One amount-off coupon: lines minus the taxed base (commission discount + pre-tax coupon). */
+  discountMinor: number;
 }
 
 export interface StripeTaxCustomerAddress {
@@ -135,33 +141,26 @@ export class StripeService {
     params: CreateCheckoutSessionParams
   ): Promise<Stripe.Checkout.Session> {
     const captureMethod = params.captureMethod ?? 'automatic';
-    const useTax = Boolean(params.automaticTax && (params.taxLineItems?.length ?? 0) > 0);
-    const deliveryFee = this.deliveryFeeAfterOutsideTaxDiscount(params, useTax);
-    const lineItems = useTax
-      ? params.taxLineItems!.map((line) => ({
-          quantity: line.quantity,
-          price_data: {
-            currency: params.currency.toLowerCase(),
-            unit_amount: line.unitAmount,
-            tax_behavior: 'exclusive' as const,
-            product_data: {
-              name: line.name,
-              tax_code: line.taxCode,
-              ...(line.reference ? { metadata: { reference: line.reference } } : {}),
-            },
-          },
-        }))
+    const tax = params.computedTax;
+    const currency = params.currency.toLowerCase();
+    const lineItems = tax
+      ? this.computedTaxLineItems(tax, currency)
       : [
           {
             quantity: 1,
             price_data: {
-              currency: params.currency.toLowerCase(),
+              currency,
               unit_amount: this.toMinorUnits(params.amount, params.currency),
               product_data: { name: params.description },
             },
           },
         ];
 
+    const metadata = {
+      reference: params.reference,
+      ...params.metadata,
+      ...(tax ? { stripe_tax_calculation_id: tax.calculationId } : {}),
+    };
     const sessionParams: Stripe.Checkout.SessionCreateParams = {
       mode: 'payment',
       success_url: params.successUrl,
@@ -169,142 +168,91 @@ export class StripeService {
       client_reference_id: params.reference,
       customer_email: usableCustomerEmail(params.customerEmail),
       line_items: lineItems,
-      metadata: { reference: params.reference, ...params.metadata },
+      metadata,
     };
 
-    const paymentIntentData: Stripe.Checkout.SessionCreateParams.PaymentIntentData =
-      {
-        capture_method: captureMethod,
-        metadata: params.metadata,
-      };
+    sessionParams.payment_intent_data = {
+      capture_method: captureMethod,
+      // The calculation id rides on the PaymentIntent exactly like PaymentSheet, so the
+      // capture / webhook finalizer creates the Stripe Tax transaction from it.
+      metadata: tax
+        ? { ...(params.metadata ?? {}), stripe_tax_calculation_id: tax.calculationId }
+        : params.metadata,
+    };
 
-    if (useTax) {
-      sessionParams.automatic_tax = { enabled: true };
+    if (tax) {
       const shippingCost = this.buildCheckoutShippingOption(
-        deliveryFee,
+        this.fromMinorUnits(tax.shippingMinor, params.currency),
         params.currency
       );
-      if (shippingCost) {
-        sessionParams.shipping_options = [shippingCost];
+      if (shippingCost) sessionParams.shipping_options = [shippingCost];
+      if (tax.discountMinor > 0) {
+        const couponId = await this.createOnceCoupon(
+          params.reference,
+          params.currency,
+          tax.discountMinor
+        );
+        sessionParams.discounts = [{ coupon: couponId }];
       }
-      if (params.customerAddress) {
-        // Stripe rejects automatic_tax together with payment_intent_data.shipping.
-        // The supported way to give Checkout a tax address is a Customer with a
-        // saved shipping address, which Checkout uses for tax.
-        sessionParams.customer = await this.customerWithTaxAddress(params);
-        delete sessionParams.customer_email;
-        sessionParams.billing_address_collection = 'auto';
-      } else if (params.allowedShippingCountries?.length) {
-        sessionParams.shipping_address_collection = {
-          allowed_countries:
-            params.allowedShippingCountries as Stripe.Checkout.SessionCreateParams.ShippingAddressCollection.AllowedCountry[],
-        };
-      }
-    }
-
-    sessionParams.payment_intent_data = paymentIntentData;
-    if (useTax) {
-      await this.attachOutsideTaxCoupon(sessionParams, params);
     }
 
     return this.createCheckoutSessionOnStripe(sessionParams, params.reference);
   }
 
   /**
-   * Stripe Customer whose saved shipping address is the tax address for a hosted
-   * Checkout. Reuses the buyer's Customer (matched by email and our account id)
-   * and refreshes its shipping address for this order, so there is one Customer
-   * per buyer, not one per order. Creation is keyed by the order reference.
+   * Hosted Checkout with tax we computed (Stripe Tax Calculation, as PaymentSheet does):
+   * buyer-price item lines, the service fee, and one Taxes line. automatic_tax stays off.
    */
-  private async customerWithTaxAddress(
-    params: CreateCheckoutSessionParams
-  ): Promise<string> {
-    const address = params.customerAddress!;
-    const shipping: Stripe.CustomerUpdateParams.Shipping = {
-      name:
-        params.shippingName?.trim() ||
-        params.customerEmail?.split('@')[0] ||
-        'Customer',
-      address: {
-        line1: address.line1,
-        line2: address.line2 || undefined,
-        city: address.city,
-        state: address.state,
-        postal_code: address.postal_code,
-        country: address.country as Stripe.AddressParam['country'],
-      },
-    };
-    const accountId = params.metadata?.accountId;
-    const email = usableCustomerEmail(params.customerEmail);
-    try {
-      const client = this.getClient();
-      if (email && accountId) {
-        const existing = await client.customers.list({ email, limit: 20 });
-        const match = existing.data.find(
-          (c) => !('deleted' in c && c.deleted) && c.metadata?.rendasua_account_id === accountId
-        );
-        if (match) {
-          await client.customers.update(match.id, { shipping });
-          return match.id;
-        }
-      }
-      const created = await client.customers.create(
-        {
-          name: shipping.name,
-          shipping,
-          ...(email ? { email } : {}),
-          metadata: {
-            ...(accountId ? { rendasua_account_id: accountId } : {}),
-          },
+  private computedTaxLineItems(
+    tax: HostedCheckoutComputedTax,
+    currency: string
+  ): Stripe.Checkout.SessionCreateParams.LineItem[] {
+    const lines = tax.lines
+      .filter((line) => line.unitAmount > 0 && line.quantity > 0)
+      .map((line) => ({
+        quantity: line.quantity,
+        price_data: {
+          currency,
+          unit_amount: line.unitAmount,
+          product_data: { name: line.name },
         },
-        { idempotencyKey: `customer_${params.reference}` }
-      );
-      return created.id;
-    } catch (error: any) {
-      throw httpExceptionFromStripeError(error);
+      }));
+    if (tax.taxMinor > 0) {
+      lines.push({
+        quantity: 1,
+        price_data: {
+          currency,
+          unit_amount: tax.taxMinor,
+          product_data: { name: tax.taxLabel || 'Taxes' },
+        },
+      });
     }
+    return lines;
   }
 
-  /** Delivery fee shown on Checkout after the nontaxable part of an outside-tax discount. */
-  private deliveryFeeAfterOutsideTaxDiscount(
-    params: CreateCheckoutSessionParams,
-    useTax: boolean
-  ): number | undefined {
-    const outside = params.outsideTaxDiscount ?? 0;
-    if (!useTax || !(outside > 0)) return params.deliveryFee;
-    const split = splitOutsideTaxDiscount(
-      this.toMinorUnits(params.deliveryFee ?? 0, params.currency),
-      this.toMinorUnits(outside, params.currency)
-    );
-    return this.fromMinorUnits(split.shippingMinor, params.currency);
-  }
-
-  /** Pre-tax coupon for the outside-tax discount delivery could not absorb. */
-  private async attachOutsideTaxCoupon(
-    sessionParams: Stripe.Checkout.SessionCreateParams,
-    params: CreateCheckoutSessionParams
-  ): Promise<void> {
-    const outside = params.outsideTaxDiscount ?? 0;
-    if (!(outside > 0)) return;
-    const couponMinor = splitOutsideTaxDiscount(
-      this.toMinorUnits(params.deliveryFee ?? 0, params.currency),
-      this.toMinorUnits(outside, params.currency)
-    ).couponMinor;
-    if (couponMinor <= 0) return;
+  /**
+   * One-time amount-off coupon for the discount shown on Checkout. The key includes the
+   * amount, so a rebuilt session with another discount gets its own coupon.
+   */
+  private async createOnceCoupon(
+    reference: string,
+    currency: string,
+    amountMinor: number
+  ): Promise<string> {
     try {
       const coupon = await this.getClient().coupons.create(
         {
-          amount_off: couponMinor,
-          currency: params.currency.toLowerCase(),
+          amount_off: amountMinor,
+          currency: currency.toLowerCase(),
           duration: 'once',
           name: 'Discount',
-          metadata: { reference: params.reference },
+          metadata: { reference },
         },
         {
-          idempotencyKey: `coupon_${params.reference}_${params.currency.toLowerCase()}_${couponMinor}`,
+          idempotencyKey: `coupon_${reference}_${currency.toLowerCase()}_${amountMinor}`,
         }
       );
-      sessionParams.discounts = [{ coupon: coupon.id }];
+      return coupon.id;
     } catch (error: any) {
       throw httpExceptionFromStripeError(error);
     }
@@ -377,7 +325,7 @@ export class StripeService {
         address_source: 'shipping',
       },
       line_items: params.lineItems.map((line) => ({
-        amount: line.unitAmount * line.quantity,
+        amount: line.amount ?? line.unitAmount * line.quantity,
         reference: line.reference ?? line.name,
         tax_code: line.taxCode,
         tax_behavior: 'exclusive',

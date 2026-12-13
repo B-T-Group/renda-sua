@@ -20,16 +20,10 @@ export interface CreateCheckoutParams {
   successUrl?: string;
   cancelUrl?: string;
   captureMethod?: 'automatic' | 'manual';
-  taxLineItems?: import('../stripe-payments/stripe.service').StripeCheckoutTaxLineItem[];
-  deliveryFee?: number;
-  customerAddress?: import('../stripe-payments/stripe.service').StripeTaxCustomerAddress;
-  automaticTax?: boolean;
-  allowedShippingCountries?: string[];
-  shippingName?: string;
+  /** Tax-market orders: buyer lines + one Taxes line from our Stripe Tax Calculation. */
+  computedTax?: import('../stripe-payments/stripe.service').HostedCheckoutComputedTax;
   /** Order fulfillment for success-page copy (pickup vs delivery charge timing). */
   fulfillmentMethod?: 'delivery' | 'pickup' | 'shipping';
-  /** Net pricing discount that exceeds the commission. Applied only with tax line items. */
-  outsideTaxDiscount?: number;
 }
 
 export interface CreateCheckoutResult {
@@ -139,15 +133,7 @@ export class StripeCheckoutService {
       cancelUrl,
       metadata: this.buildMetadata(params, reference),
       captureMethod: params.captureMethod,
-      taxLineItems: params.taxLineItems,
-      deliveryFee: params.deliveryFee,
-      outsideTaxDiscount: params.outsideTaxDiscount,
-      customerAddress: params.customerAddress,
-      automaticTax: params.automaticTax,
-      allowedShippingCountries: params.customerAddress
-        ? undefined
-        : params.allowedShippingCountries,
-      shippingName: params.shippingName,
+      computedTax: params.computedTax,
     });
 
     await this.databaseService.updateTransaction(transaction.id, {

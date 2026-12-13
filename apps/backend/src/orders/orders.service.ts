@@ -6880,6 +6880,7 @@ export class OrdersService {
 
     const checkout = await this.createStripeOrderCheckout({
       orderNumber: order.order_number,
+      orderId: order.id,
       amount: checkoutAmount,
       currency: order.currency,
       accountId: account.id,
@@ -17630,6 +17631,7 @@ export class OrdersService {
 
         const checkout = await this.createStripeOrderCheckout({
           orderNumber,
+          orderId: order.id,
           amount: total_amount,
           currency,
           accountId: account.id,
@@ -18249,6 +18251,12 @@ export class OrdersService {
       taxLineItems,
       deliveryAddress: addressRecord,
       orderItems,
+      /** Hosted Checkout display lines: what the buyer pays per item (buyer price). */
+      displayItems: input.orderItemsData.map((item) => ({
+        name: item.item_name,
+        unitPrice: Number(item.unit_price),
+        quantity: item.quantity,
+      })),
       deliveryFee: input.deliveryFee,
       discountAmount: input.discountAmount,
       serviceFee: input.serviceFee ?? 0,
@@ -18411,27 +18419,15 @@ export class OrdersService {
     return { taxCheckoutParams, checkoutAmount };
   }
 
-  /** Discount Checkout must still take off after the commission line is reduced to zero. */
-  private outsideTaxDiscount(
-    currency: string,
-    tax: NonNullable<ReturnType<OrdersService['buildStripeTaxCheckoutParams']>>
-  ): number {
-    return this.taxCheckoutBuilder.discountOutsideTax({
-      currency,
-      orderItems: tax.orderItems,
-      deliveryFee: tax.deliveryFee,
-      discountAmount: tax.discountAmount,
-      serviceFee: tax.serviceFee,
-      commissionAmount: tax.commissionAmount,
-    });
-  }
-
   /**
    * Create a Stripe Checkout session for a Stripe-rail order.
+   * Tax markets: we compute the tax with a Stripe Tax Calculation (as PaymentSheet does),
+   * save the split on the order, and show buyer-price lines plus one Taxes line.
    * Failures propagate so createOrder can compensate the pending_payment row.
    */
   private async createStripeOrderCheckout(params: {
     orderNumber: string;
+    orderId?: string;
     amount: number;
     currency: string;
     accountId: string;
@@ -18446,6 +18442,29 @@ export class OrdersService {
     paymentUrl?: string;
   }> {
     const tax = params.taxCheckoutParams;
+    const computed =
+      tax?.taxEnabled && tax.deliveryAddress && tax.orderItems.length > 0
+        ? await this.taxCalculationService.calculateForHostedCheckout({
+            orderNumber: params.orderNumber,
+            orderId: params.orderId,
+            currency: params.currency,
+            orderItems: tax.orderItems,
+            displayItems: tax.displayItems,
+            deliveryFee: tax.deliveryFee,
+            discountAmount: tax.discountAmount,
+            serviceFee: tax.serviceFee,
+            commissionAmount: tax.commissionAmount,
+            deliveryAddress: tax.deliveryAddress,
+          })
+        : null;
+    if (computed && params.orderId && tax?.commissionAmount != null) {
+      await this.persistOrderTaxSplit({
+        orderId: params.orderId,
+        currency: params.currency,
+        preTaxTotal: params.amount,
+        split: computed.split,
+      });
+    }
     const result = await this.stripeCheckoutService.createCheckout({
       amount: params.amount,
       currency: params.currency,
@@ -18456,16 +18475,7 @@ export class OrdersService {
       customerEmail: params.customerEmail,
       captureMethod: params.captureMethod,
       fulfillmentMethod: params.fulfillmentMethod,
-      ...(tax?.taxEnabled && tax.taxLineItems?.length
-        ? {
-            automaticTax: true,
-            taxLineItems: tax.taxLineItems,
-            deliveryFee: tax.deliveryFee,
-            outsideTaxDiscount: this.outsideTaxDiscount(params.currency, tax),
-            customerAddress: tax.customerAddress ?? undefined,
-            shippingName: params.shippingName,
-          }
-        : {}),
+      ...(computed ? { computedTax: computed.checkout } : {}),
     });
     return {
       transactionId: result.transactionId,
