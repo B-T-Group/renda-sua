@@ -107,6 +107,34 @@ describe('InventoryItemsService.getInventorySearchSuggestions', () => {
     );
   });
 
+  it('shows the buyer price on product suggestions (1000 XAF net at 12% is 1136)', async () => {
+    const { service, executeQuery } = createService();
+    executeQuery.mockImplementation(async (query: string) => {
+      if (query.includes('ValidateLocationSupport')) {
+        return { supported_country_states: [{ id: '1' }] };
+      }
+      if (query.includes('InventorySearchSuggestions')) {
+        return {
+          business_inventory: [
+            {
+              id: 'inv-1',
+              selling_price: 1000,
+              commission_bps: 1200,
+              computed_available_quantity: 3,
+              item: { name: 'Phone case', currency: 'XAF', item_images: [], item_sub_category: { item_category: { name: 'Electronics' } }, item_tags: [] },
+              business_location: { id: 'loc-1', name: 'Shop', logo_url: null, business: { id: 'biz-1', name: 'Shop' } },
+            },
+          ],
+        };
+      }
+      return {};
+    });
+    const suggestions = await service.getInventorySearchSuggestions({ q: 'phone', country_code: 'CM' });
+    expect(suggestions).toEqual(
+      expect.arrayContaining([expect.objectContaining({ kind: 'product', price: 1136 })])
+    );
+  });
+
   it('adds a seller suggestion when only the store name matches', async () => {
     const { service, executeQuery } = createService();
     executeQuery.mockImplementation(async (query: string) => {

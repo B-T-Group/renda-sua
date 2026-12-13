@@ -124,6 +124,30 @@ export function clientUnitPrice(
   );
 }
 
+/**
+ * The price a client sees for one listing row (net + commission, anchored to the legacy buyer
+ * price for migrated rows). Rows without a usable rate fall back to the merchant price.
+ */
+export function listingBuyerPrice(
+  row:
+    | {
+        selling_price?: number | string | null;
+        commission_bps?: number | string | null;
+        legacy_client_price?: number | string | null;
+        legacy_commission_bps?: number | string | null;
+        currency?: string | null;
+        item?: { currency?: string | null } | null;
+      }
+    | null
+    | undefined
+): number | null {
+  if (!row || row.selling_price == null || row.selling_price === '') return null;
+  const bps =
+    row.commission_bps == null || row.commission_bps === '' ? NaN : Number(row.commission_bps);
+  if (!Number.isFinite(bps)) return Number(row.selling_price);
+  return clientUnitPrice(row.selling_price, bps, row.item?.currency ?? row.currency ?? null, row);
+}
+
 export interface NetPricingLineInput {
   merchantUnitPrice: number;
   quantity: number;
