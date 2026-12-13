@@ -30,6 +30,10 @@ export interface PendingAcceptanceOrder {
   created_at: string;
   updated_at?: string | null;
   total_amount: number;
+  /** Business-visible amounts: the incoming-order alert shows item amounts, never the client service fee. */
+  subtotal?: number | null;
+  pricing_version?: number | null;
+  merchant_items_subtotal?: number | null;
   currency: string;
   fulfillment_method?: string | null;
   fulfillment_timing?: 'asap' | 'scheduled' | null;
