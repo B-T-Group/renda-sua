@@ -354,8 +354,12 @@ export class StripePaymentCallbackProcessor {
     if (!orderNumber) return;
 
     const session = await this.checkoutSessionForTax(tx, checkoutSession);
+    // Hosted Checkout with tax we computed (no automatic_tax): the calculation id is on the
+    // session and on its PaymentIntent, and it finalizes exactly like PaymentSheet.
+    const sessionCalcId = session?.metadata?.stripe_tax_calculation_id?.trim();
     const taxExpected =
       session?.automatic_tax?.enabled === true ||
+      Boolean(sessionCalcId) ||
       Boolean(paymentIntent?.metadata?.stripe_tax_calculation_id?.trim());
 
     if (!taxExpected) return;
@@ -369,15 +373,25 @@ export class StripePaymentCallbackProcessor {
       return;
     }
 
-    if (!paymentIntent) return;
+    const pi = paymentIntent ?? (sessionCalcId ? this.sessionPaymentIntentRef(session) : undefined);
+    if (!pi) return;
     // One finalizer for calculation-based orders (shared with our own capture and the
     // refund/reconcile heal paths). Never rewrites total_amount / tax_amount / tx.amount:
     // the wallet is credited the pre-tax ledger amount and tax stays in the Stripe pool.
     const outcome = await this.orderTaxLifecycle.finalizeAfterCapture({
       orderNumber,
-      paymentIntent,
+      paymentIntent: pi,
     });
     this.logger.log(`order_tax_finalize_webhook order=${orderNumber} outcome=${outcome}`);
+  }
+
+  /** The session's PaymentIntent as an id reference (the finalizer loads it). */
+  private sessionPaymentIntentRef(
+    session?: Stripe.Checkout.Session
+  ): { id: string } | undefined {
+    const ref = session?.payment_intent;
+    const id = typeof ref === 'string' ? ref : ref?.id;
+    return id ? { id } : undefined;
   }
 
   private async checkoutSessionForTax(

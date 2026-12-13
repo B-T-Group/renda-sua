@@ -106,154 +106,103 @@ describe('StripeService', () => {
     );
   });
 
-  it('sends a Canada delivery fee as an untaxed shipping option, in cents', async () => {
-    const create = jest.fn().mockResolvedValue({ id: 'cs_ca' });
-    (service as any).client = { checkout: { sessions: { create } } };
-
-    await service.createCheckoutSession({
-      amount: 20,
-      currency: 'CAD',
-      description: 'Order',
-      reference: 'ord-ca-1',
-      successUrl: 'https://example.com/ok',
-      cancelUrl: 'https://example.com/cancel',
-      automaticTax: true,
-      deliveryFee: 0.7,
-      taxLineItems: [
-        { name: 'Widget', unitAmount: 2000, quantity: 1, taxCode: 'txcd_99999999' },
+  describe('hosted Checkout with computed tax', () => {
+    const tax = {
+      calculationId: 'taxcalc_1',
+      lines: [
+        { name: 'Shirt', unitAmount: 2000, quantity: 1 },
+        { name: 'Service fee', unitAmount: 99, quantity: 1 },
       ],
-    });
-
-    const params = create.mock.calls[0][0];
-    expect(params.automatic_tax).toEqual({ enabled: true });
-    expect(params.shipping_options).toEqual([
-      {
-        shipping_rate_data: {
-          type: 'fixed_amount',
-          fixed_amount: { amount: 70, currency: 'cad' },
-          display_name: 'Delivery',
-          tax_behavior: 'exclusive',
-          tax_code: 'txcd_00000000',
-        },
-      },
-    ]);
-    expect(params.line_items).toEqual([
-      expect.objectContaining({
-        price_data: expect.objectContaining({
-          product_data: expect.objectContaining({ tax_code: 'txcd_99999999' }),
-        }),
-      }),
-    ]);
-    expect(JSON.stringify(params)).not.toContain('txcd_92010001');
-    expect(create).toHaveBeenCalledWith(params, { idempotencyKey: 'checkout_ord-ca-1' });
-  });
-
-  it('keeps an XAF delivery fee in francs and still untaxed', async () => {
-    const create = jest.fn().mockResolvedValue({ id: 'cs_xaf' });
-    (service as any).client = { checkout: { sessions: { create } } };
-
-    await service.createCheckoutSession({
-      amount: 5000,
-      currency: 'XAF',
-      description: 'Order',
-      reference: 'ord-cm-1',
-      successUrl: 'https://example.com/ok',
-      cancelUrl: 'https://example.com/cancel',
-      automaticTax: true,
-      deliveryFee: 1500,
-      taxLineItems: [
-        { name: 'Plat', unitAmount: 3500, quantity: 1, taxCode: 'txcd_99999999' },
-      ],
-    });
-
-    const shipping = create.mock.calls[0][0].shipping_options[0];
-    expect(shipping.shipping_rate_data.fixed_amount).toEqual({
-      amount: 1500,
-      currency: 'xaf',
-    });
-    expect(shipping.shipping_rate_data.tax_code).toBe('txcd_00000000');
-  });
-
-  it('takes an outside-tax discount off untaxed delivery before taxing items', async () => {
-    const create = jest.fn().mockResolvedValue({ id: 'cs_disc' });
-    const coupons = jest.fn();
-    (service as any).client = { checkout: { sessions: { create } }, coupons: { create: coupons } };
-
-    await service.createCheckoutSession({
-      amount: 22.99,
-      currency: 'CAD',
-      description: 'Order',
-      reference: 'ord-disc',
-      successUrl: 'https://example.com/ok',
-      cancelUrl: 'https://example.com/cancel',
-      automaticTax: true,
-      deliveryFee: 5,
-      outsideTaxDiscount: 0.6,
-      taxLineItems: [
-        { name: 'Burger', unitAmount: 880, quantity: 2, taxCode: 'txcd_99999999', reference: 'inv-1' },
-      ],
-    });
-
-    const params = create.mock.calls[0][0];
-    expect(params.shipping_options[0].shipping_rate_data.fixed_amount.amount).toBe(440);
-    expect(params.line_items[0].price_data.unit_amount).toBe(880);
-    expect(params.discounts).toBeUndefined();
-    expect(coupons).not.toHaveBeenCalled();
-  });
-
-  it('coupons the outside-tax discount that delivery cannot absorb', async () => {
-    const create = jest.fn().mockResolvedValue({ id: 'cs_coupon' });
-    const coupons = jest.fn().mockResolvedValue({ id: 'coup_1' });
-    (service as any).client = { checkout: { sessions: { create } }, coupons: { create: coupons } };
-
-    await service.createCheckoutSession({
-      amount: 90,
-      currency: 'CAD',
-      description: 'Order',
-      reference: 'ord-pickup',
-      successUrl: 'https://example.com/ok',
-      cancelUrl: 'https://example.com/cancel',
-      automaticTax: true,
-      deliveryFee: 0,
-      outsideTaxDiscount: 10,
-      taxLineItems: [
-        { name: 'Burger', unitAmount: 10000, quantity: 1, taxCode: 'txcd_99999999', reference: 'inv-1' },
-      ],
-    });
-
-    expect(coupons).toHaveBeenCalledWith(
-      expect.objectContaining({ amount_off: 1000, currency: 'cad', duration: 'once' }),
-      { idempotencyKey: 'coupon_ord-pickup_cad_1000' }
-    );
-    expect(create.mock.calls[0][0].discounts).toEqual([{ coupon: 'coup_1' }]);
-    expect(create.mock.calls[0][0].shipping_options).toBeUndefined();
-  });
-
-  it('keys the coupon by amount so a rebuilt session with another discount does not collide', async () => {
-    const create = jest.fn().mockResolvedValue({ id: 'cs_split' });
-    const coupons = jest.fn().mockResolvedValue({ id: 'coup_2' });
-    (service as any).client = { checkout: { sessions: { create } }, coupons: { create: coupons } };
-    const base = {
-      amount: 90,
-      currency: 'CAD',
-      description: 'Order',
-      reference: 'ord-retry',
-      successUrl: 'https://example.com/ok',
-      cancelUrl: 'https://example.com/cancel',
-      automaticTax: true,
-      taxLineItems: [
-        { name: 'Burger', unitAmount: 10000, quantity: 1, taxCode: 'txcd_99999999', reference: 'inv-1' },
-      ],
+      taxMinor: 315,
+      taxLabel: 'Taxes',
+      shippingMinor: 0,
+      discountMinor: 0,
     };
+    const base = {
+      amount: 20.99,
+      currency: 'CAD',
+      description: 'Order',
+      reference: 'ord-tax',
+      customerEmail: 'buyer@example.com',
+      successUrl: 'https://example.com/ok',
+      cancelUrl: 'https://example.com/cancel',
+      metadata: { reference: 'ord-tax', paymentEntity: 'order', entityId: 'ORD-1' },
+    };
+    function stub() {
+      const create = jest.fn().mockResolvedValue({ id: 'cs_tax' });
+      const coupons = { create: jest.fn().mockResolvedValue({ id: 'coup_1' }) };
+      (service as any).client = { checkout: { sessions: { create } }, coupons };
+      return { create, coupons };
+    }
 
-    // Delivery 3 absorbs first, coupon gets the remaining 7.
-    await service.createCheckoutSession({ ...base, deliveryFee: 3, outsideTaxDiscount: 10 });
-    await service.createCheckoutSession({ ...base, deliveryFee: 0, outsideTaxDiscount: 10 });
+    it('shows buyer-price lines, the service fee and one Taxes line, with automatic tax off', async () => {
+      const { create, coupons } = stub();
+      await service.createCheckoutSession({ ...base, computedTax: tax });
+      const params = create.mock.calls[0][0];
+      expect(params.automatic_tax).toBeUndefined();
+      expect(params.customer).toBeUndefined();
+      expect(params.customer_email).toBe('buyer@example.com');
+      expect(params.payment_intent_data.shipping).toBeUndefined();
+      expect(params.line_items.map((l: any) => [l.price_data.product_data.name, l.price_data.unit_amount, l.quantity])).toEqual([
+        ['Shirt', 2000, 1],
+        ['Service fee', 99, 1],
+        ['Taxes', 315, 1],
+      ]);
+      expect(params.line_items.some((l: any) => /commission/i.test(l.price_data.product_data.name))).toBe(false);
+      expect(params.metadata.stripe_tax_calculation_id).toBe('taxcalc_1');
+      expect(params.payment_intent_data.metadata.stripe_tax_calculation_id).toBe('taxcalc_1');
+      expect(params.payment_intent_data.metadata.entityId).toBe('ORD-1');
+      expect(params.shipping_options).toBeUndefined();
+      expect(params.discounts).toBeUndefined();
+      expect(coupons.create).not.toHaveBeenCalled();
+    });
 
-    expect(create.mock.calls[0][0].shipping_options).toBeUndefined();
-    expect(coupons.mock.calls[0][0]).toEqual(expect.objectContaining({ amount_off: 700 }));
-    expect(coupons.mock.calls[0][1]).toEqual({ idempotencyKey: 'coupon_ord-retry_cad_700' });
-    expect(coupons.mock.calls[1][1]).toEqual({ idempotencyKey: 'coupon_ord-retry_cad_1000' });
+    it('charges delivery as an untaxed shipping option and the discount as one amount-keyed coupon', async () => {
+      const { create, coupons } = stub();
+      await service.createCheckoutSession({
+        ...base,
+        computedTax: { ...tax, shippingMinor: 440, discountMinor: 700, taxMinor: 209 },
+      });
+      const params = create.mock.calls[0][0];
+      expect(params.shipping_options[0].shipping_rate_data.fixed_amount).toEqual({ amount: 440, currency: 'cad' });
+      expect(params.shipping_options[0].shipping_rate_data.tax_code).toBe('txcd_00000000');
+      expect(coupons.create).toHaveBeenCalledWith(
+        expect.objectContaining({ amount_off: 700, currency: 'cad', duration: 'once' }),
+        { idempotencyKey: 'coupon_ord-tax_cad_700' }
+      );
+      expect(params.discounts).toEqual([{ coupon: 'coup_1' }]);
+    });
+
+    it('FR: shows "Frais de service" and "Livraison", and sets the Checkout locale', async () => {
+      const { create } = stub();
+      await service.createCheckoutSession({
+        ...base,
+        locale: 'fr',
+        computedTax: {
+          ...tax,
+          lines: [tax.lines[0], { name: 'Frais de service', unitAmount: 99, quantity: 1 }],
+          deliveryLabel: 'Livraison',
+          shippingMinor: 500,
+          locale: 'fr',
+        },
+      });
+      const params = create.mock.calls[0][0];
+      expect(params.locale).toBe('fr');
+      expect(params.line_items.map((l: any) => l.price_data.product_data.name)).toEqual(['Shirt', 'Frais de service', 'Taxes']);
+      expect(params.shipping_options[0].shipping_rate_data.display_name).toBe('Livraison');
+    });
+
+    it('omits the Taxes line when tax is 0 and keeps one plain line without computed tax', async () => {
+      const { create } = stub();
+      await service.createCheckoutSession({ ...base, computedTax: { ...tax, taxMinor: 0 } });
+      expect(create.mock.calls[0][0].line_items).toHaveLength(2);
+      await service.createCheckoutSession({ ...base });
+      const plain = create.mock.calls[1][0];
+      expect(plain.line_items).toEqual([
+        expect.objectContaining({ quantity: 1, price_data: expect.objectContaining({ unit_amount: 2099 }) }),
+      ]);
+      expect(plain.metadata.stripe_tax_calculation_id).toBeUndefined();
+    });
   });
 
   it('reads every Checkout line item page by page (more than 10 lines)', async () => {
@@ -276,124 +225,6 @@ describe('StripeService', () => {
     );
   });
 
-  describe('hosted Checkout tax address', () => {
-    const base = {
-      amount: 22.99,
-      currency: 'CAD',
-      description: 'Order',
-      reference: 'ord-addr',
-      customerEmail: 'buyer@example.com',
-      successUrl: 'https://example.com/ok',
-      cancelUrl: 'https://example.com/cancel',
-      automaticTax: true,
-      metadata: { accountId: 'acct-1' },
-      shippingName: 'Ada Buyer',
-      customerAddress: {
-        line1: '1 Rue Sainte-Catherine',
-        city: 'Montréal',
-        state: 'QC',
-        postal_code: 'H2X 1K4',
-        country: 'CA',
-      },
-      taxLineItems: [
-        { name: 'Shirt', unitAmount: 2000, quantity: 1, taxCode: 'txcd_99999999', reference: 'inv-1' },
-      ],
-    };
-
-    function stub(existing: any[] = []) {
-      const create = jest.fn().mockResolvedValue({ id: 'cs_addr' });
-      const customers = {
-        list: jest.fn().mockResolvedValue({ data: existing }),
-        update: jest.fn().mockResolvedValue({}),
-        create: jest.fn().mockResolvedValue({ id: 'cus_new' }),
-      };
-      (service as any).client = { checkout: { sessions: { create } }, customers };
-      return { create, customers };
-    }
-
-    it('gives Checkout the tax address through a Customer, never payment_intent_data.shipping', async () => {
-      const { create, customers } = stub();
-
-      await service.createCheckoutSession(base as any);
-
-      const params = create.mock.calls[0][0];
-      expect(params.automatic_tax).toEqual({ enabled: true });
-      expect(params.payment_intent_data.shipping).toBeUndefined();
-      expect(params.customer).toBe('cus_new');
-      expect(params.customer_email).toBeUndefined();
-      expect(customers.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          email: 'buyer@example.com',
-          metadata: { rendasua_account_id: 'acct-1' },
-          shipping: expect.objectContaining({
-            name: 'Ada Buyer',
-            address: expect.objectContaining({ city: 'Montréal', state: 'QC', country: 'CA' }),
-          }),
-        }),
-        { idempotencyKey: 'customer_ord-addr' }
-      );
-    });
-
-    it('reuses the buyer Customer and refreshes its shipping address', async () => {
-      const { create, customers } = stub([
-        { id: 'cus_other', metadata: { rendasua_account_id: 'acct-9' } },
-        { id: 'cus_mine', metadata: { rendasua_account_id: 'acct-1' } },
-      ]);
-
-      await service.createCheckoutSession(base as any);
-
-      expect(customers.create).not.toHaveBeenCalled();
-      expect(customers.update).toHaveBeenCalledWith(
-        'cus_mine',
-        expect.objectContaining({
-          shipping: expect.objectContaining({
-            address: expect.objectContaining({ postal_code: 'H2X 1K4' }),
-          }),
-        })
-      );
-      expect(create.mock.calls[0][0].customer).toBe('cus_mine');
-    });
-
-    it('keeps the delivery shipping option, line items and coupon with the customer', async () => {
-      const { create } = stub();
-      (service as any).client.coupons = { create: jest.fn().mockResolvedValue({ id: 'coup_a' }) };
-
-      await service.createCheckoutSession({ ...base, deliveryFee: 3, outsideTaxDiscount: 5 } as any);
-
-      const params = create.mock.calls[0][0];
-      expect(params.line_items[0].price_data.unit_amount).toBe(2000);
-      expect(params.shipping_options).toBeUndefined();
-      expect(params.discounts).toEqual([{ coupon: 'coup_a' }]);
-      expect(params.customer).toBe('cus_new');
-    });
-  });
-
-  it('omits shipping when the delivery fee is zero, negative, or under one cent', async () => {
-    const create = jest.fn().mockResolvedValue({ id: 'cs_free' });
-    (service as any).client = { checkout: { sessions: { create } } };
-    const base = {
-      amount: 20,
-      currency: 'CAD',
-      description: 'Order',
-      reference: 'ord-free',
-      successUrl: 'https://example.com/ok',
-      cancelUrl: 'https://example.com/cancel',
-      automaticTax: true,
-      taxLineItems: [
-        { name: 'Widget', unitAmount: 2000, quantity: 1, taxCode: 'txcd_99999999' },
-      ],
-    };
-
-    for (const deliveryFee of [0, -2, 0.004]) {
-      await service.createCheckoutSession({ ...base, deliveryFee });
-    }
-
-    expect(create).toHaveBeenCalledTimes(3);
-    for (const [params] of create.mock.calls) {
-      expect(params.shipping_options).toBeUndefined();
-      expect(params.automatic_tax).toEqual({ enabled: true });
-    }
-  });
 
   it('passes a valid receipt_email through to PaymentIntent create', async () => {
     const create = jest.fn().mockResolvedValue({ id: 'pi_123' });
