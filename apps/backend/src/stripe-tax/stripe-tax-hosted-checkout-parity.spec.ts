@@ -40,7 +40,7 @@ describe('hosted Checkout computed tax parity', () => {
   const run = (over: any) =>
     service.calculateForHostedCheckout({
       orderNumber: 'ORD-1', orderId: 'o-1', currency: 'CAD', deliveryFee: 0, discountAmount: 0,
-      serviceFee: 0.99, commissionAmount: 2.4, deliveryAddress: addr('QC'), ...shirt(), ...over,
+      serviceFee: 0.99, commissionAmount: 2.4, deliveryAddress: addr('QC'), preferredLanguage: 'en', ...shirt(), ...over,
     });
   const charged = (r: any) =>
     r.checkout.lines.reduce((s: number, l: any) => s + l.unitAmount * l.quantity, 0) -
@@ -102,6 +102,25 @@ describe('hosted Checkout computed tax parity', () => {
     expect(sent.shippingCost).toBeNull();
     expect(r.split).toEqual(expect.objectContaining({ itemTax: 1.98, commissionTax: 0, serviceFeeTax: 0.11 }));
     expect(r.checkout).toEqual(expect.objectContaining({ shippingMinor: 0, discountMinor: 700, taxMinor: 209 }));
+  });
+
+  it('FR client: French Checkout labels, same amounts and split as EN', async () => {
+    const en = (await run({ deliveryFee: 5 }))!;
+    const fr = (await run({ deliveryFee: 5, preferredLanguage: 'fr-CA' }))!;
+    expect(fr.checkout.lines.map((l) => l.name)).toEqual(['Shirt', 'Frais de service']);
+    expect(fr.checkout).toEqual(expect.objectContaining({ taxLabel: 'Taxes', deliveryLabel: 'Livraison', locale: 'fr' }));
+    expect(en.checkout.lines.map((l) => l.name)).toEqual(['Shirt', 'Service fee']);
+    expect(en.checkout).toEqual(expect.objectContaining({ deliveryLabel: 'Delivery', locale: 'en' }));
+    expect({ ...fr.checkout, lines: 0, deliveryLabel: 0, locale: 0 }).toEqual({ ...en.checkout, lines: 0, deliveryLabel: 0, locale: 0 });
+    expect(fr.checkout.lines.map((l) => [l.unitAmount, l.quantity])).toEqual(en.checkout.lines.map((l) => [l.unitAmount, l.quantity]));
+    expect(fr.split).toEqual(en.split);
+    expect(fr.amountTotal).toBe(en.amountTotal);
+  });
+
+  it('no preferred language defaults to FR, like other client-facing backend copy', async () => {
+    const r = (await run({ preferredLanguage: null }))!;
+    expect(r.checkout.lines.map((l) => l.name)).toEqual(['Shirt', 'Frais de service']);
+    expect(r.checkout.locale).toBe('fr');
   });
 
   it('returns null outside tax markets (no Checkout tax lines)', async () => {

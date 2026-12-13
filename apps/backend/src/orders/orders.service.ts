@@ -140,6 +140,7 @@ import {
   NotificationsService,
 } from '../notifications/notifications.service';
 import { OrderRecipientNotificationsService } from '../notifications/order-recipient-notifications.service';
+import { normalizeLanguage } from '../notifications/email-template-data';
 import { FxEstimateService } from '../diaspora/fx-estimate.service';
 import { RecipientsService } from '../recipients/recipients.service';
 import {
@@ -6889,6 +6890,7 @@ export class OrdersService {
       taxCheckoutParams,
       shippingName: customerDisplayName,
       fulfillmentMethod,
+      preferredLanguage: (order.client?.user as { preferred_language?: string | null } | undefined)?.preferred_language,
     });
     if (!checkout?.paymentUrl) {
       throw new HttpException(
@@ -17640,6 +17642,7 @@ export class OrdersService {
           taxCheckoutParams,
           shippingName: customerDisplayName,
           fulfillmentMethod,
+          preferredLanguage: user.preferred_language,
         });
         await this.schedulePendingPaymentTimeout(order.id);
         return {
@@ -18436,6 +18439,8 @@ export class OrdersService {
     taxCheckoutParams?: ReturnType<OrdersService['buildStripeTaxCheckoutParams']>;
     shippingName?: string;
     fulfillmentMethod?: 'delivery' | 'pickup' | 'shipping';
+    /** Client's users.preferred_language: Checkout labels and page locale (EN/FR). */
+    preferredLanguage?: string | null;
   }): Promise<{
     transactionId: string;
     reference: string;
@@ -18455,6 +18460,7 @@ export class OrdersService {
             serviceFee: tax.serviceFee,
             commissionAmount: tax.commissionAmount,
             deliveryAddress: tax.deliveryAddress,
+            preferredLanguage: params.preferredLanguage,
           })
         : null;
     if (computed && params.orderId && tax?.commissionAmount != null) {
@@ -18476,6 +18482,7 @@ export class OrdersService {
       captureMethod: params.captureMethod,
       fulfillmentMethod: params.fulfillmentMethod,
       ...(computed ? { computedTax: computed.checkout } : {}),
+      locale: normalizeLanguage(params.preferredLanguage),
     });
     return {
       transactionId: result.transactionId,

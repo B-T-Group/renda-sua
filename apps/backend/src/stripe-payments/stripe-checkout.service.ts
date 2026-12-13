@@ -22,6 +22,8 @@ export interface CreateCheckoutParams {
   captureMethod?: 'automatic' | 'manual';
   /** Tax-market orders: buyer lines + one Taxes line from our Stripe Tax Calculation. */
   computedTax?: import('../stripe-payments/stripe.service').HostedCheckoutComputedTax;
+  /** Checkout page language when the order has no computed tax (client preferred language). */
+  locale?: 'en' | 'fr';
   /** Order fulfillment for success-page copy (pickup vs delivery charge timing). */
   fulfillmentMethod?: 'delivery' | 'pickup' | 'shipping';
 }
@@ -134,6 +136,7 @@ export class StripeCheckoutService {
       metadata: this.buildMetadata(params, reference),
       captureMethod: params.captureMethod,
       computedTax: params.computedTax,
+      locale: params.locale,
     });
 
     await this.databaseService.updateTransaction(transaction.id, {

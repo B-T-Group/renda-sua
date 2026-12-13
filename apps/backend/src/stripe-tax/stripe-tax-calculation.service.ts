@@ -12,12 +12,21 @@ import type { OrderTaxLineInput } from './stripe-tax-checkout-builder.service';
 import type { HostedCheckoutComputedTax } from '../stripe-payments/stripe.service';
 import { splitOutsideTaxDiscount } from './checkout-outside-tax.util';
 import { STRIPE_TAX_CODE_NONTAXABLE } from './stripe-tax.constants';
+import { normalizeLanguage } from '../notifications/email-template-data';
 
 export interface CalculateHostedCheckoutTaxParams
   extends Omit<CalculateOrderTaxParams, 'transactionId'> {
   /** What the buyer sees per item: buyer unit price (merchant + commission) and quantity. */
   displayItems: Array<{ name: string; unitPrice: number; quantity: number }>;
+  /** Client's preferred_language; picks the Checkout labels and locale (EN/FR). */
+  preferredLanguage?: string | null;
 }
+
+/** Hosted Checkout labels in the client's language (normalizeLanguage: empty defaults to FR). */
+export const HOSTED_CHECKOUT_LABELS = {
+  en: { serviceFee: 'Service fee', taxes: 'Taxes', adjustment: 'Adjustment', delivery: 'Delivery' },
+  fr: { serviceFee: 'Frais de service', taxes: 'Taxes', adjustment: 'Ajustement', delivery: 'Livraison' },
+} as const;
 
 export interface HostedCheckoutTaxResult {
   calculationId: string;
@@ -279,13 +288,15 @@ export class StripeTaxCalculationService {
       .map((item) => ({ name: item.name, unitAmount: toMinor(item.unitPrice), quantity: item.quantity }))
       .filter((line) => line.unitAmount > 0 && line.quantity > 0);
     const feeMinor = toMinor(params.serviceFee ?? 0);
-    if (feeMinor > 0) lines.push({ name: 'Service fee', unitAmount: feeMinor, quantity: 1 });
+    const locale = normalizeLanguage(params.preferredLanguage);
+    const labels = HOSTED_CHECKOUT_LABELS[locale];
+    if (feeMinor > 0) lines.push({ name: labels.serviceFee, unitAmount: feeMinor, quantity: 1 });
     const taxedBase = taxedLines.reduce((sum, l) => sum + (l.amount ?? l.unitAmount * l.quantity), 0);
     const shown = lines.reduce((sum, l) => sum + l.unitAmount * l.quantity, 0);
     let discountMinor = shown - taxedBase;
     if (discountMinor < 0) {
       // Never expected (buyer lines >= taxed base); keep the charged total exact anyway.
-      lines.push({ name: 'Adjustment', unitAmount: -discountMinor, quantity: 1 });
+      lines.push({ name: labels.adjustment, unitAmount: -discountMinor, quantity: 1 });
       discountMinor = 0;
     }
     const taxMinor = Math.max(0, calculation.tax_amount_exclusive ?? 0);
@@ -297,7 +308,9 @@ export class StripeTaxCalculationService {
         calculationId,
         lines,
         taxMinor,
-        taxLabel: 'Taxes',
+        taxLabel: labels.taxes,
+        deliveryLabel: labels.delivery,
+        locale,
         shippingMinor: outside.shippingMinor,
         discountMinor,
       },

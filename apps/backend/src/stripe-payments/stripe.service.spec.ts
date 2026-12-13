@@ -173,6 +173,25 @@ describe('StripeService', () => {
       expect(params.discounts).toEqual([{ coupon: 'coup_1' }]);
     });
 
+    it('FR: shows "Frais de service" and "Livraison", and sets the Checkout locale', async () => {
+      const { create } = stub();
+      await service.createCheckoutSession({
+        ...base,
+        locale: 'fr',
+        computedTax: {
+          ...tax,
+          lines: [tax.lines[0], { name: 'Frais de service', unitAmount: 99, quantity: 1 }],
+          deliveryLabel: 'Livraison',
+          shippingMinor: 500,
+          locale: 'fr',
+        },
+      });
+      const params = create.mock.calls[0][0];
+      expect(params.locale).toBe('fr');
+      expect(params.line_items.map((l: any) => l.price_data.product_data.name)).toEqual(['Shirt', 'Frais de service', 'Taxes']);
+      expect(params.shipping_options[0].shipping_rate_data.display_name).toBe('Livraison');
+    });
+
     it('omits the Taxes line when tax is 0 and keeps one plain line without computed tax', async () => {
       const { create } = stub();
       await service.createCheckoutSession({ ...base, computedTax: { ...tax, taxMinor: 0 } });

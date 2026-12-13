@@ -24,6 +24,8 @@ export interface CreateCheckoutSessionParams {
    * Absent = one line for the amount (no tax).
    */
   computedTax?: HostedCheckoutComputedTax;
+  /** Checkout page language (client preferred language). */
+  locale?: 'en' | 'fr';
 }
 
 export interface StripeCheckoutTaxLineItem {
@@ -44,6 +46,10 @@ export interface HostedCheckoutComputedTax {
   /** The one Taxes line (Stripe Tax Calculation tax_amount_exclusive). */
   taxMinor: number;
   taxLabel?: string;
+  /** Shipping option label ("Delivery" / "Livraison"). */
+  deliveryLabel?: string;
+  /** Checkout page language. */
+  locale?: 'en' | 'fr';
   /** Delivery fee after it absorbed the discount above the commission. Never taxed. */
   shippingMinor: number;
   /** One amount-off coupon: lines minus the taxed base (commission discount + pre-tax coupon). */
@@ -121,7 +127,8 @@ export class StripeService {
 
   private buildCheckoutShippingOption(
     deliveryFee: number | undefined,
-    currency: string
+    currency: string,
+    displayName = 'Delivery'
   ): Stripe.Checkout.SessionCreateParams.ShippingOption | null {
     if (!deliveryFee || deliveryFee <= 0) return null;
     const amount = this.toMinorUnits(deliveryFee, currency);
@@ -130,7 +137,7 @@ export class StripeService {
       shipping_rate_data: {
         type: 'fixed_amount',
         fixed_amount: { amount, currency: currency.toLowerCase() },
-        display_name: 'Delivery',
+        display_name: displayName,
         tax_behavior: 'exclusive',
         tax_code: STRIPE_TAX_CODE_NONTAXABLE,
       },
@@ -183,7 +190,8 @@ export class StripeService {
     if (tax) {
       const shippingCost = this.buildCheckoutShippingOption(
         this.fromMinorUnits(tax.shippingMinor, params.currency),
-        params.currency
+        params.currency,
+        tax.deliveryLabel
       );
       if (shippingCost) sessionParams.shipping_options = [shippingCost];
       if (tax.discountMinor > 0) {
@@ -195,6 +203,9 @@ export class StripeService {
         sessionParams.discounts = [{ coupon: couponId }];
       }
     }
+
+    const locale = params.locale ?? tax?.locale;
+    if (locale) sessionParams.locale = locale;
 
     return this.createCheckoutSessionOnStripe(sessionParams, params.reference);
   }
