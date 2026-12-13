@@ -27,7 +27,8 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../../hooks/useApiClient';
-import { useCommissionPercent } from '../../../hooks/useCommissionPercent';
+import { useSellerCommissionRate } from '../../../hooks/useSellerCommissionRate';
+import { BuyerPriceLine } from '../BuyerPriceHint';
 import { buyerPriceFromMerchant } from '../../../utils/buyerPrice';
 import { useAppealWithdrawConfirm } from '../../../hooks/useAppealWithdrawConfirm';
 import { useItemVariants } from '../../../hooks/useItemVariants';
@@ -84,6 +85,8 @@ function AmountField({
   currency,
   problem,
   emptyHint,
+  buyerLine,
+  buyerCurrency,
   onChange,
   testId,
 }: {
@@ -92,6 +95,9 @@ function AmountField({
   currency: string;
   problem: PriceIssue['problem'] | null;
   emptyHint?: string;
+  /** Price whose buyer price is shown under the field (option and location prices). */
+  buyerLine?: string | null;
+  buyerCurrency?: string | null;
   onChange: (value: string) => void;
   testId?: string;
 }) {
@@ -104,6 +110,7 @@ function AmountField({
       ? emptyHint
       : undefined;
   return (
+    <Box>
     <TextField
       fullWidth
       size="small"
@@ -117,6 +124,8 @@ function AmountField({
       InputLabelProps={{ shrink: true }}
       placeholder={emptyHint ? '—' : undefined}
     />
+    {buyerLine !== undefined && !problem ? <BuyerPriceLine price={buyerLine} currency={buyerCurrency} /> : null}
+    </Box>
   );
 }
 
@@ -129,7 +138,7 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
   const money = (n: number | null) =>
     n == null || Number.isNaN(n) ? '—' : formatCatalogMoney(n, item.currency || 'XAF', i18n.language);
   const variants = useMemo(() => planVariants(plan) as ItemVariant[], [plan]);
-  const commissionPercent = useCommissionPercent();
+  const commissionPercent = useSellerCommissionRate();
   const { updateVariant, deleteVariant, setDefaultVariant, setVariantPriceOverrides } = useItemVariants(item.id);
   const { confirmWithdraw, dialog: withdrawDialog } = useAppealWithdrawConfirm();
   const apiClient = useApiClient();
@@ -308,6 +317,8 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
                   emptyHint={t('business.itemEdit.price.sameAsDefault', { price: money(parseAmount(draft.base)), defaultValue: 'Same as Default · {{price}}' })}
                   onChange={(value) => edit(setOptionPrice(draft, v.id, value))}
                   testId={`price-option-${v.id}`}
+                  buyerLine={draft.options[v.id] ?? ''}
+                  buyerCurrency={item.currency}
                 />
               </Box>
               <IconButton
@@ -366,6 +377,8 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
                         problem={priceIssueFor(visible, { kind: 'location', locationId: loc.locationId })}
                         onChange={(v) => edit(setLocationBase(draft, loc.locationId, v))}
                         testId={`price-location-base-${loc.locationId}`}
+                        buyerLine={loc.base}
+                        buyerCurrency={item.currency}
                       />
                       {variants.map((v) => (
                         <AmountField
@@ -376,6 +389,8 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
                           problem={priceIssueFor(visible, { kind: 'override', locationId: loc.locationId, variantId: v.id })}
                           emptyHint={t('business.itemEdit.price.usualPrice', { price: money(inherited(loc, v.id)), defaultValue: 'Usual price · {{price}}' })}
                           onChange={(value) => edit(setLocationOverride(draft, loc.locationId, v.id, value))}
+                          buyerLine={loc.overrides[v.id] ?? ''}
+                          buyerCurrency={item.currency}
                         />
                       ))}
                       {own ? (

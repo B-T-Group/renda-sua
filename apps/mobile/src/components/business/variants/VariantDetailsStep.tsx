@@ -1,3 +1,4 @@
+import { BuyerPriceLine } from '../BuyerPriceHint';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, SegmentedButtons, Switch, Text, TextInput } from 'react-native-paper';
@@ -134,6 +135,7 @@ export function VariantDetailsStep({
         keyboardType="decimal-pad"
         onChangeText={(text) => set('price', text)}
       />
+      <BuyerPriceLine price={value.price} currency={currency} testID="variant-buyer-price" />
       <TextInput
         mode="outlined"
         label={t('business.variants.quantity', 'Units in this option')}

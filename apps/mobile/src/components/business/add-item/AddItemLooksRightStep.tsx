@@ -1,3 +1,4 @@
+import { BuyerPriceHint } from '../BuyerPriceHint';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -520,6 +521,12 @@ export function AddItemLooksRightStep({
               keyboardType="decimal-pad"
               right={<TextInput.Affix text={unit} />}
               style={{ backgroundColor: colors.surface, marginTop: spacing.sm }}
+            />
+            <BuyerPriceHint
+              price={hasPrice ? values.price : ''}
+              currency={currency}
+              style={{ marginTop: spacing.xs }}
+              testID="looks-right-buyer-price"
             />
             {sellerPriceKept ? (
               <View style={[styles.inline, { marginTop: 4 }]}>
