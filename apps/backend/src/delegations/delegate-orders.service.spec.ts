@@ -17,7 +17,7 @@ describe('DelegateOrdersService location scope', () => {
   };
 
   let hasura: { executeQuery: jest.Mock };
-  let orders: { getOrderById: jest.Mock };
+  let orders: { getOrderById: jest.Mock; withBusinessItemsAmounts: jest.Mock };
   let acceptance: {
     markBusy: jest.Mock;
     getPendingAcceptanceForLocation: jest.Mock;
@@ -26,7 +26,10 @@ describe('DelegateOrdersService location scope', () => {
 
   beforeEach(() => {
     hasura = { executeQuery: jest.fn() };
-    orders = { getOrderById: jest.fn() };
+    orders = {
+      getOrderById: jest.fn(),
+      withBusinessItemsAmounts: jest.fn(async (list: unknown[]) => list),
+    };
     acceptance = {
       markBusy: jest.fn().mockResolvedValue({ success: true }),
       getPendingAcceptanceForLocation: jest.fn().mockResolvedValue({
@@ -94,6 +97,32 @@ describe('DelegateOrdersService location scope', () => {
     expect(hasura.executeQuery.mock.calls[1][1]).toEqual({
       filters: { business_location_id: { _eq: 'loc-1' } },
     });
+  });
+
+  it('adds the business items amount to the location list, after the status filter', async () => {
+    hasura.executeQuery
+      .mockResolvedValueOnce({
+        business_locations_by_pk: { id: 'loc-1', business_id: 'biz-1' },
+      })
+      .mockResolvedValueOnce({
+        orders: [
+          { id: 'a', current_status: 'pending' },
+          { id: 'b', current_status: 'complete' },
+        ],
+      });
+    orders.withBusinessItemsAmounts.mockImplementation(async (list: Array<{ id: string }>) =>
+      list.map((o) => ({ ...o, business_items_amount: 34.5 }))
+    );
+
+    await expect(service.list(ctx, { current_status: 'pending' })).resolves.toEqual([
+      { id: 'a', current_status: 'pending', business_items_amount: 34.5 },
+    ]);
+    expect(orders.withBusinessItemsAmounts).toHaveBeenCalledWith([
+      { id: 'a', current_status: 'pending' },
+    ]);
+    const listQuery = String(hasura.executeQuery.mock.calls[1][0]);
+    expect(listQuery).toContain('tax_breakdown');
+    expect(listQuery).toContain('tax_jurisdiction');
   });
 
   it('marks Busy only after the order is in the active location', async () => {

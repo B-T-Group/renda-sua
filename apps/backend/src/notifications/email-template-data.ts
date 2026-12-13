@@ -178,7 +178,11 @@ export function buildResendTemplateVariables(
   data: NotificationData,
   userType: string,
   locale: EmailLocale,
-  options?: { orderItemsVariant?: 'default' | 'agentAssigned' }
+  options?: {
+    orderItemsVariant?: 'default' | 'agentAssigned';
+    /** Client order-created email: tax and total are what the client paid (combined tax, total incl. tax). */
+    clientPaidTotals?: boolean;
+  }
 ): Record<string, string | number> {
   const variant = options?.orderItemsVariant ?? 'default';
   const cur = data.currency || 'USD';
@@ -254,6 +258,12 @@ export function buildResendTemplateVariables(
         recipientName: esc(data.clientName || ''),
         businessName: esc(data.businessName || ''),
         agentName: esc(data.agentName || 'Delivery Agent'),
+        ...(options?.clientPaidTotals && data.clientTotals
+          ? {
+              taxAmount: data.clientTotals.taxTotal,
+              totalAmount: data.clientTotals.totalPaid,
+            }
+          : {}),
       };
     case 'business': {
       const items = businessEmailItemsAmount(data);
