@@ -2,7 +2,7 @@
  * One money style for the whole app.
  * FCFA (XAF, XOF): the amount first, then FCFA. English groups with commas (`12,000 FCFA`),
  * French with a non-breaking space (`12 000 FCFA`).
- * CAD and USD keep the Stripe-screen style: `$25.00` in English; in French `25,00 $CA` for CAD
+ * CAD and USD: `25.00 CAD` / `25.00 USD` in English (amount first, 2026-12-12); in French `25,00 $CA` for CAD
  * and `25,00 $` for USD.
  * Any other code: `25.00 EUR`.
  */
@@ -19,7 +19,7 @@ export type MoneyParts = {
   amount: string;
   /** FCFA, $, or the ISO code. */
   unit: string;
-  /** True only for `$` in English. */
+  /** Always false now: every unit follows the amount. */
   unitFirst: boolean;
   negative: boolean;
   /** The whole label, for plain text and screen readers. */
@@ -68,8 +68,9 @@ export function moneyParts(
       const unit = code === 'CAD' ? '$CA' : '$';
       return { amount: digits, unit, unitFirst: false, negative, text: `${sign}${digits}${NBSP}${unit}` };
     }
+    // English: amount first, then the code (Samuel 2026-12-12): "100.00 CAD".
     const digits = `${group(int, ',')}.${dec}`;
-    return { amount: digits, unit: '$', unitFirst: true, negative, text: `${sign}$${digits}` };
+    return { amount: digits, unit: code, unitFirst: false, negative, text: `${sign}${digits}${NBSP}${code}` };
   }
   const digits = fr ? `${group(int, NBSP)},${dec}` : `${group(int, ',')}.${dec}`;
   return { amount: digits, unit: code || 'XAF', unitFirst: false, negative, text: `${sign}${digits}${NBSP}${code}` };

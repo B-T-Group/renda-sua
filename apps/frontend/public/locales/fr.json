@@ -2799,6 +2799,15 @@
     }
   },
   "business": {
+    "orderEarnings": {
+      "title": "Vos revenus",
+      "itemCost": "Coût des articles (votre prix)",
+      "itemTax": "Taxes sur les articles",
+      "exempt": "Taxes sur les articles (votre entreprise est exemptée)",
+      "taxOn": "{{tax}} ({{rate}}) sur {{base}}",
+      "youEarn": "Vous gagnez",
+      "youEarnSub": "Coût des articles + taxes sur les articles"
+    },
     "storeQr": {
       "title": "Le code QR de votre boutique",
       "subtitle": "Vos clients le scannent pour ouvrir votre boutique dans Rendasua.",
@@ -2956,7 +2965,9 @@
         "defaultPrice": "Prix par défaut",
         "defaultOption": "Par défaut",
         "priceHere": "Prix ici",
-        "priceHint": "Les clients paient ce prix dans tous vos lieux. Le modifier les met tous à jour.",
+        "priceHint": "Saisissez votre prix, sans la commission de Rendasua. Nous ajoutons notre commission au paiement.",
+        "buyersWillSee": "Les acheteurs verront",
+        "buyersWillSeeSub": "Votre prix + commission Rendasua",
         "defaultHint": "Pour l’option Par défaut et pour les options sans prix propre. Le modifier met à jour tous les lieux.",
         "optionsTitle": "Options",
         "optionsHint": "Tailles, couleurs ou lots. Laissez un prix vide pour utiliser le prix par défaut.",
@@ -4106,7 +4117,7 @@
           "body": "Ajoutez un court nom et le prix de vente. Nous remplissons le reste — il ne reste qu’à vérifier.",
           "required": "Ajoutez une courte description de ce que vous avez photographié",
           "productLabel": "Produit",
-          "priceHint": "C’est le prix que verront les clients. Vous pourrez encore le modifier ensuite."
+          "priceHint": "Saisissez votre prix, sans la commission de Rendasua. Nous ajoutons notre commission au paiement."
         },
         "processing": {
           "title": "Préparation de votre fiche",
@@ -6642,6 +6653,18 @@
     "title": "Historique des Commandes"
   },
   "orders": {
+    "statement": {
+      "download": "Télécharger le relevé",
+      "error": "Impossible d’ouvrir le relevé. Veuillez réessayer."
+    },
+    "taxesLabel": "Taxes",
+    "totalPaid": "Total payé",
+    "taxLine": { "gst": "TPS", "qst": "TVQ", "hst": "TVH", "pst": "TVP" },
+    "receipt": {
+      "download": "Télécharger le reçu",
+      "viewStripe": "Voir le reçu Stripe",
+      "error": "Impossible d’ouvrir le reçu. Veuillez réessayer."
+    },
     "progressStepOf": "Étape {{current}} sur {{total}} : {{status}}",
     "locationFilter": "Affichage de {{name}}",
     "thisLocation": "ce point de vente",
@@ -9008,6 +9031,16 @@
     }
   },
   "profile": {
+    "taxProfile": {
+      "title": "Taxes de vente",
+      "exempt": "Exempté de taxes",
+      "exemptHint": "Activez cette option si vous ne facturez pas de taxes de vente sur vos articles. Les acheteurs ne paieront pas de taxes sur les articles et vous recevez uniquement votre prix. Les frais de Rendasua restent taxés.",
+      "gst": "Numéro de TPS (facultatif)",
+      "qst": "Numéro de TVQ (facultatif)",
+      "numbersHint": "Les numéros figurent sur les reçus des acheteurs et sur vos relevés de commande. Les changements s’appliquent aux nouvelles commandes.",
+      "saved": "Enregistré. Les nouvelles commandes utiliseront ces réglages.",
+      "saveFailed": "Impossible d’enregistrer. Veuillez réessayer."
+    },
     "businessName": {
       "label": "Nom de l’entreprise",
       "hint": "Vos clients voient ce nom sur votre boutique, vos articles et vos commandes.",

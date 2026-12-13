@@ -27,6 +27,8 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../../hooks/useApiClient';
+import { useCommissionPercent } from '../../../hooks/useCommissionPercent';
+import { buyerPriceFromMerchant } from '../../../utils/buyerPrice';
 import { useAppealWithdrawConfirm } from '../../../hooks/useAppealWithdrawConfirm';
 import { useItemVariants } from '../../../hooks/useItemVariants';
 import type { CreateItemData, Item } from '../../../hooks/useItems';
@@ -127,6 +129,7 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
   const money = (n: number | null) =>
     n == null || Number.isNaN(n) ? '—' : formatCatalogMoney(n, item.currency || 'XAF', i18n.language);
   const variants = useMemo(() => planVariants(plan) as ItemVariant[], [plan]);
+  const commissionPercent = useCommissionPercent();
   const { updateVariant, deleteVariant, setDefaultVariant, setVariantPriceOverrides } = useItemVariants(item.id);
   const { confirmWithdraw, dialog: withdrawDialog } = useAppealWithdrawConfirm();
   const apiClient = useApiClient();
@@ -176,6 +179,7 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
   const visible = showErrors ? issues : issues.filter((i) => i.problem === 'invalid');
   const ops = planPriceSave(plan, draft);
   const hasOptions = variants.length > 0;
+  const buyerPrice = buyerPriceFromMerchant(parseAmount(draft.base), commissionPercent, item.currency);
   const defaultLabel = t('business.itemEdit.price.defaultOption', 'Default');
 
   const save = async () => {
@@ -245,10 +249,29 @@ export function ItemPriceDrawer({ open, item, businessId, note, onClose, onSaved
             testId="price-base"
           />
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            {t('business.itemEdit.price.priceHint', "Enter your price, without Rendasua's commission. We add our commission at checkout.")}
             {hasOptions
-              ? t('business.itemEdit.price.defaultHint', 'For the Default option, and for options without their own price. Changing it updates every location.')
-              : t('business.itemEdit.price.priceHint', 'Customers pay this at every location. Changing it updates them all.')}
+              ? ' ' + t('business.itemEdit.price.defaultHint', 'For the Default option, and for options without their own price. Changing it updates every location.')
+              : ''}
           </Typography>
+          {buyerPrice != null ? (
+            <Box
+              data-testid="price-buyers-will-see"
+              sx={{ mt: 1.5, p: 2, borderRadius: 2, bgcolor: 'rgba(10, 79, 181, 0.08)', display: 'flex', alignItems: 'center', gap: 2 }}
+            >
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography variant="subtitle2" sx={{ color: 'primary.main', fontWeight: 700 }}>
+                  {t('business.itemEdit.price.buyersWillSee', 'Buyers will see')}
+                </Typography>
+                <Typography variant="body2" sx={{ color: 'primary.main' }}>
+                  {t('business.itemEdit.price.buyersWillSeeSub', 'Your price + Rendasua commission')}
+                </Typography>
+              </Box>
+              <Typography variant="h6" sx={{ color: 'primary.main', fontWeight: 800, whiteSpace: 'nowrap' }}>
+                {money(buyerPrice)}
+              </Typography>
+            </Box>
+          ) : null}
         </Box>
 
         <Divider />
