@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
+  Platform,
   RefreshControl,
   ScrollView,
   Share,
@@ -606,6 +607,7 @@ function StoreDetailScreen({ route, navigation }: Props) {
         <FlatList
           data={[]}
           renderItem={() => null}
+          removeClippedSubviews={false}
           ListHeaderComponent={
             <>
               {listHeader}
@@ -623,7 +625,8 @@ function StoreDetailScreen({ route, navigation }: Props) {
           keyExtractor={keyExtractorListRow}
           renderItem={renderListRow}
           ListHeaderComponent={listHeader}
-          stickyHeaderIndices={[1]}
+          removeClippedSubviews={false}
+          stickyHeaderIndices={Platform.OS === 'ios' ? [1] : undefined}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }

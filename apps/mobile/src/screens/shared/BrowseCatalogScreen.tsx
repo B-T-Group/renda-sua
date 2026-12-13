@@ -1468,6 +1468,9 @@ function BrowseCatalogScreenInner({
         /* The header and skeleton change height while the first page loads; FlashList's default
            scroll anchoring would move the feed to keep the skeleton in place. */
         maintainVisibleContentPosition={{ disabled: true }}
+        // Android Fabric drops clipped rows, then crashes inserting the next one
+        // (addViewAt index past the native child count). Keep every row mounted.
+        removeClippedSubviews={false}
         renderItem={renderFeedRow}
         refreshControl={
           <RefreshControl
