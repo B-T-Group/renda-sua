@@ -1,4 +1,5 @@
 import React from 'react';
+import { BuyerPriceHint } from '../BuyerPriceHint';
 import { StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, Text, TextInput } from 'react-native-paper';
@@ -35,8 +36,8 @@ export function AddItemPricingStep({ form, busy, onSubmit }: AddItemPricingStepP
         style={[styles.hint, { color: colors.text.secondary }]}
       >
         {t(
-          'business.onboarding.firstSale.create.pricingHint',
-          'Set the price customers will see for this product.'
+          'business.itemEdit.price.priceHint',
+          "Enter your price, without Rendasua's commission. We add our commission at checkout."
         )}
       </Text>
 
@@ -59,6 +60,12 @@ export function AddItemPricingStep({ form, busy, onSubmit }: AddItemPricingStepP
         right={
           <TextInput.Affix text={form.currency || (form.defaultCurrency ?? '—')} />
         }
+      />
+      <BuyerPriceHint
+        price={form.priceValid ? form.price : ''}
+        currency={form.currency || form.defaultCurrency}
+        style={{ marginTop: spacing.xs }}
+        testID="pricing-step-buyer-price"
       />
       <Text
         variant="bodySmall"

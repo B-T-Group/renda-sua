@@ -7,7 +7,8 @@ import { ConfirmActionDialog } from '@/components/dialogs/ConfirmActionDialog';
 import { VariantWizard } from '@/components/business/variants/VariantWizard';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAppealWithdrawConfirm } from '@/hooks/useAppealWithdrawConfirm';
-import { useCommissionPercent } from '@/hooks/business/useCommissionPercent';
+import { useSellerCommissionRate } from '@/hooks/business/useSellerCommissionRate';
+import { BuyerPriceLine } from '@/components/business/BuyerPriceHint';
 import { businessApi } from '@/services/businessApi';
 import { updateBusinessItemWithAppealConfirm } from '@/services/businessItemFormService';
 import type { BusinessCatalogItem } from '@/types/business/items';
@@ -59,6 +60,8 @@ function AmountField({
   currency,
   problem,
   emptyHint,
+  buyerLine,
+  buyerCurrency,
   onChange,
   testID,
 }: {
@@ -66,6 +69,10 @@ function AmountField({
   value: string;
   /** Shown under an empty optional field: what customers pay instead. */
   emptyHint?: string;
+  /** Price whose buyer price is shown under the field (option and location prices). */
+  buyerLine?: string | number | null;
+  /** ISO currency of the item (rounding and formatting of the buyer line). */
+  buyerCurrency?: string | null;
   currency: string;
   problem: PriceIssue['problem'] | null;
   onChange: (value: string) => void;
@@ -96,6 +103,9 @@ function AmountField({
           {emptyHint}
         </Text>
       ) : null}
+      {buyerLine !== undefined && !problem ? (
+        <BuyerPriceLine price={buyerLine} currency={buyerCurrency} />
+      ) : null}
     </View>
   );
 }
@@ -107,7 +117,7 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
   const currency = priceCurrencyLabel(item.currency);
   const money = (n: number | null) => (n == null || Number.isNaN(n) ? '—' : earnMoney(n, item.currency, i18n.language));
   const variants = useMemo(() => planVariants(item) as ItemVariant[], [item]);
-  const commissionPercent = useCommissionPercent();
+  const commissionPercent = useSellerCommissionRate();
   const [draft, setDraft] = useState<PriceDraft>(() => priceDraftFrom(item));
   const dirtyRef = useRef(false);
   const [open, setOpen] = useState<Set<string>>(
@@ -248,6 +258,8 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
               problem={priceIssueFor(visibleIssues, { kind: 'location', locationId: loc.locationId })}
               onChange={(v) => edit(setLocationBase(draft, loc.locationId, v))}
               testID={`price-location-base-${loc.locationId}`}
+              buyerLine={loc.base}
+              buyerCurrency={item.currency}
             />
             {variants.map((v) => {
               const inherited = inheritedPrice(draft, loc, v.id);
@@ -260,6 +272,8 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
                   currency={currency}
                   problem={priceIssueFor(visibleIssues, { kind: 'override', locationId: loc.locationId, variantId: v.id })}
                   onChange={(value) => edit(setLocationOverride(draft, loc.locationId, v.id, value))}
+                  buyerLine={loc.overrides[v.id] ?? ''}
+                  buyerCurrency={item.currency}
                 />
               );
             })}
@@ -372,6 +386,8 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
                 problem={priceIssueFor(visibleIssues, { kind: 'option', variantId: v.id })}
                 onChange={(value) => edit(setOptionPrice(draft, v.id, value))}
                 testID={`price-option-${v.id}`}
+                buyerLine={draft.options[v.id] ?? ''}
+                buyerCurrency={item.currency}
               />
             </View>
             <Menu
