@@ -4,6 +4,7 @@
  */
 
 import { getEnv } from '../config/auth0';
+import { applyBuyerPrices } from '../utils/buyerPrices';
 import { CLIENT_PLATFORM_HEADERS } from './clientPlatformHeaders';
 
 function baseUrl(): string {
@@ -58,7 +59,8 @@ export async function publicApiGet<T>(
     throw new Error(message || `HTTP ${res.status}`);
   }
   if (!text) return undefined as T;
-  return JSON.parse(text) as T;
+  // Clients see the buyer price (see utils/buyerPrices.ts).
+  return applyBuyerPrices(JSON.parse(text)) as T;
 }
 
 export async function publicApiPost<T>(

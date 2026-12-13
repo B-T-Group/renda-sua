@@ -1173,7 +1173,15 @@
       "messageHint": "Chat with the store or agent",
       "messagePlaceholder": "Write a message…",
       "send": "Send",
-      "ratingsPlaceholder": "Ratings will be available in a future update."
+      "ratingsPlaceholder": "Ratings will be available in a future update.",
+      "taxesLabel": "Taxes",
+      "totalPaid": "Total paid",
+      "taxLine": {
+        "gst": "GST",
+        "qst": "QST",
+        "hst": "HST",
+        "pst": "PST"
+      }
     },
     "retryPayment": {
       "cta": "Retry payment",
@@ -1477,6 +1485,15 @@
         "closed": "This order is no longer open, so check-in is closed.",
         "generic": "Could not reach the restaurant. Check your connection and try again."
       }
+    },
+    "receipt": {
+      "download": "Download receipt",
+      "viewStripe": "View Stripe receipt",
+      "error": "Could not open the receipt. Please try again."
+    },
+    "statement": {
+      "download": "Download statement",
+      "error": "Could not open the statement. Please try again."
     }
   },
   "orderActions": {
@@ -1545,6 +1562,16 @@
     }
   },
   "profile": {
+    "taxProfile": {
+      "title": "Sales tax",
+      "exempt": "Tax exempt",
+      "exemptHint": "Turn on if you don't charge sales tax on your items. Buyers won't pay item tax and you earn only your price. Rendasua's own fees are still taxed.",
+      "gst": "GST number (optional)",
+      "qst": "QST number (optional)",
+      "numbersHint": "Numbers are printed on your buyer receipts and order statements. Changes apply to new orders.",
+      "saved": "Saved. New orders will use these settings.",
+      "saveFailed": "Could not save. Please try again."
+    },
     "businessName": {
       "label": "Business name",
       "hint": "Customers see this name on your store, items and orders.",
@@ -2126,6 +2153,15 @@
     }
   },
   "business": {
+    "orderEarnings": {
+      "title": "Your earnings",
+      "itemCost": "Item cost (your price)",
+      "itemTax": "Item tax",
+      "exempt": "Item tax (your business is tax exempt)",
+      "taxOn": "{{tax}} ({{rate}}) on {{base}}",
+      "youEarn": "You earn",
+      "youEarnSub": "Item cost + item tax"
+    },
     "storeQr": {
       "title": "Your store QR code",
       "subtitle": "Customers scan it to open your store in Rendasua.",
@@ -2374,7 +2410,9 @@
         "defaultPrice": "Default price",
         "defaultOption": "Default",
         "priceHere": "Price here",
-        "priceHint": "Customers pay this at every location. Changing it updates them all.",
+        "priceHint": "Enter your price, without Rendasua's commission. We add our commission at checkout.",
+        "buyersWillSee": "Buyers will see",
+        "buyersWillSeeSub": "Your price + Rendasua commission",
         "defaultHint": "For the Default option, and for options without their own price. Changing it updates every location.",
         "optionsTitle": "Options",
         "optionsHint": "Sizes, colours or packs. Leave a price empty to use the Default price.",
@@ -4074,7 +4112,9 @@
       "confirmClientShipPreferences": "Client's preferred ship-by windows:",
       "tabShipping": "Shipping",
       "confirmNoPickupSlot": "Please select a pickup time slot",
-      "itemsHeader": "Order items ({{lines}} · {{units}} units)",
+      "itemsHeader": "Order items ({{lines}} · {{units}})",
+      "unitsOne": "1 unit",
+      "unitsMany": "{{count}} units",
       "tabFulfillment": "Pickup",
       "detailPickupSlot": "Pickup slot",
       "detailPickupLocation": "Store pickup",
@@ -4725,7 +4765,7 @@
           "body": "Add a short name and the selling price. We’ll fill the rest — you only review next.",
           "required": "Add a short description of what you photographed",
           "productLabel": "Product",
-          "priceHint": "This is the price customers will see. You can still edit it later.",
+          "priceHint": "Enter your price, without Rendasua's commission. We add our commission at checkout.",
           "priceAccessibility": "Selling price"
         },
         "processing": {
