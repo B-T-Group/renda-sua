@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { clientOrderTotals } from './client-order-totals.util';
 import { HttpException, HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
@@ -11121,6 +11122,7 @@ export class OrdersService {
           commission_tax_amount
           service_fee_tax_amount
           client_charged_total
+          tax_snapshot { status total_including_tax captured_total_including_tax }
           stripe_receipt_url
           items_tax_exempt
           business_net_total
@@ -11412,6 +11414,13 @@ export class OrdersService {
     return {
       ...withDeliveryContact(orderForViewer),
       access_reason: accessReason,
+      // What the client paid, tax included, computed like the client receipt.
+      ...(isActivePersona(user, 'client')
+        ? (() => {
+            const totals = clientOrderTotals(orderData as any);
+            return { client_tax_total: totals.taxTotal, client_total_paid: totals.totalPaid };
+          })()
+        : {}),
       // Clients need remainder for deposit UI (not a DB column)
       ...(Number(orderData.deposit_amount) > 0
         ? {
@@ -11869,6 +11878,7 @@ export class OrdersService {
           commission_tax_amount
           service_fee_tax_amount
           client_charged_total
+          tax_snapshot { status total_including_tax captured_total_including_tax }
           stripe_receipt_url
           items_tax_exempt
           business_net_total
@@ -12094,6 +12104,7 @@ export class OrdersService {
           commission_tax_amount
           service_fee_tax_amount
           client_charged_total
+          tax_snapshot { status total_including_tax captured_total_including_tax }
           stripe_receipt_url
           items_tax_exempt
           business_net_total
@@ -12577,6 +12588,7 @@ export class OrdersService {
               totalAmount: orderWithDetails.total_amount || 0,
               currency: orderWithDetails.currency || 'USD',
               deliveryAddress: this.formatAddress(notifyAddress as Addresses),
+              clientTotals: clientOrderTotals(orderWithDetails as any),
               estimatedDeliveryTime:
                 orderWithDetails.estimated_delivery_time || undefined,
               specialInstructions: orderWithDetails.special_instructions || undefined,
@@ -13716,6 +13728,7 @@ export class OrdersService {
         serviceFee: Number(order.service_fee) || 0,
         totalAmount: order.total_amount || 0,
         currency: order.currency || 'USD',
+        clientTotals: clientOrderTotals(order as any),
         deliveryAddress: this.formatAddress(notifyAddress),
         estimatedDeliveryTime: order.estimated_delivery_time || undefined,
         specialInstructions: order.special_instructions || undefined,
@@ -17469,6 +17482,7 @@ export class OrdersService {
               totalAmount: orderWithDetails.total_amount || 0,
               currency: orderWithDetails.currency || 'USD',
               deliveryAddress: this.formatAddress(notifyAddress as Addresses),
+              clientTotals: clientOrderTotals(orderWithDetails as any),
               estimatedDeliveryTime:
                 orderWithDetails.estimated_delivery_time || undefined,
               specialInstructions: orderWithDetails.special_instructions || undefined,

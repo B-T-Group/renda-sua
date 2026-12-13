@@ -2827,7 +2827,9 @@ export class NotificationsService {
             'client_order_created',
             clientLocale
           ),
-          variables: buildResendTemplateVariables(data, 'client', clientLocale),
+          variables: buildResendTemplateVariables(data, 'client', clientLocale, {
+            clientPaidTotals: true,
+          }),
         });
       } catch (error: unknown) {
         this.logger.warn(

@@ -38,6 +38,8 @@ export interface NotificationData {
   serviceFee?: number;
   totalAmount: number;
   currency: string;
+  /** What the client paid (combined tax, total incl. tax), as on the client receipt. Client order-created email only. */
+  clientTotals?: { taxTotal: number; totalPaid: number };
   deliveryAddress: string;
   estimatedDeliveryTime?: string;
   specialInstructions?: string;
