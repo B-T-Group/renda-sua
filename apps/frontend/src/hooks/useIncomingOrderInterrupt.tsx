@@ -84,7 +84,8 @@ export function IncomingOrderInterruptProvider({
   const { userType, isDelegationContext } = useUserProfileContext();
   const isBusinessPersona = userType === 'business';
   // Guests and non-business personas must not hit /stripe-connect/status.
-  const { isStripeRail } = useIsStripeRail(isBusinessPersona);
+  const { isStripeRail, isKnownMobileMoneyRail } =
+    useIsStripeRail(isBusinessPersona);
   const { confirmOrder, markBusy } = useBackendOrders();
   const [visible, setVisible] = useState(false);
   const [order, setOrder] = useState<OrderData | null>(null);
@@ -352,8 +353,9 @@ export function IncomingOrderInterruptProvider({
             ? error.response.data.error
             : error?.code;
         if (
-          code === MOBILE_MONEY_PHONE_UNCONFIRMED ||
-          isMmPhoneUnconfirmedError(error)
+          !isStripeRail &&
+          (code === MOBILE_MONEY_PHONE_UNCONFIRMED ||
+            isMmPhoneUnconfirmedError(error))
         ) {
           openMmPhoneConfirm();
           const wrapped = new Error(
@@ -375,6 +377,7 @@ export function IncomingOrderInterruptProvider({
       clearVisibleState,
       confirmOrder,
       isDelegationContext,
+      isStripeRail,
       openMmPhoneConfirm,
       order,
       orderPath,
@@ -383,7 +386,7 @@ export function IncomingOrderInterruptProvider({
 
   const confirm = useCallback(async () => {
     if (!isActionableIncomingOrder(order) || !apiClient) return;
-    if (orderNeedsMmPhoneBeforeConfirm(order, isStripeRail)) {
+    if (orderNeedsMmPhoneBeforeConfirm(order, isStripeRail, isKnownMobileMoneyRail)) {
       openMmPhoneConfirm();
       return;
     }
@@ -408,6 +411,7 @@ export function IncomingOrderInterruptProvider({
     apiClient,
     confirmWithData,
     isStripeRail,
+    isKnownMobileMoneyRail,
     openMmPhoneConfirm,
     order,
   ]);
