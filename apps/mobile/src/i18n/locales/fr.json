@@ -4095,6 +4095,20 @@
       "refundConfirmBody": "Le client sera remboursé pour cette commande.",
       "cancelTitle": "Annuler la commande",
       "cancelNotes": "Motif (facultatif)",
+      "table": {
+        "order": "Commande",
+        "orderClient": "Commande / client",
+        "client": "Client",
+        "items": "Articles",
+        "when": "Quand",
+        "amount": "Votre prix",
+        "status": "Statut"
+      },
+      "row": {
+        "open": "Ouvrir la commande n° {{number}}",
+        "waiting": "En attente {{duration}}",
+        "dueShort": "Avant {{time}}"
+      },
       "card": {
         "clientLabel": "Client :",
         "itemsYourPrice": "Articles (votre prix)",
