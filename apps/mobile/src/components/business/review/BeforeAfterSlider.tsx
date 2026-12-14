@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo, useRef } from 'react';
 import { Image, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  runOnJS,
   useAnimatedStyle,
   useSharedValue,
 } from 'react-native-reanimated';
@@ -21,6 +22,12 @@ export interface BeforeAfterSliderProps {
   height?: number;
   /** Start position of the divider, 0..1 (captures only). */
   initialPosition?: number;
+  /**
+   * True from the moment a finger touches the photo until it lifts. A parent
+   * carousel turns its own swipe off meanwhile, so dragging the line never
+   * flips the page.
+   */
+  onInteractionChange?: (active: boolean) => void;
 }
 
 const DIVIDER_WIDTH = 3;
@@ -37,11 +44,18 @@ export function BeforeAfterSlider({
   afterUri,
   height = 320,
   initialPosition = 0.5,
+  onInteractionChange,
 }: BeforeAfterSliderProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const pos = useSharedValue(clampFraction(initialPosition));
   const width = useSharedValue(0);
+
+  const interactionRef = useRef(onInteractionChange);
+  interactionRef.current = onInteractionChange;
+  const notify = useCallback((active: boolean) => {
+    interactionRef.current?.(active);
+  }, []);
 
   const gesture = useMemo(() => {
     // Horizontal drags own the gesture; a mostly vertical drag fails so the
@@ -49,6 +63,12 @@ export function BeforeAfterSlider({
     const pan = Gesture.Pan()
       .activeOffsetX([-4, 4])
       .failOffsetY([-12, 12])
+      .onBegin(() => {
+        runOnJS(notify)(true);
+      })
+      .onFinalize(() => {
+        runOnJS(notify)(false);
+      })
       .onStart((e) => {
         pos.value = fractionAtX(e.x, width.value);
       })
@@ -59,7 +79,7 @@ export function BeforeAfterSlider({
       if (success) pos.value = fractionAtX(e.x, width.value);
     });
     return Gesture.Exclusive(pan, tap);
-  }, [pos, width]);
+  }, [notify, pos, width]);
 
   const clipStyle = useAnimatedStyle(() => ({
     width: width.value * pos.value,
