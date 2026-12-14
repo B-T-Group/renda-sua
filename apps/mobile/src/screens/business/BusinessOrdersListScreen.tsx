@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { observer } from 'mobx-react-lite';
 import {
   FlatList,
   Pressable,
@@ -15,19 +16,18 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme } from '@/contexts/ThemeContext';
 import type { BusinessRootStackParamList } from '@/navigation/types';
-import { useBusinessOrdersList } from '@/hooks/business/useBusinessOrdersList';
+import { useBusinessOrdersScreen } from '@/hooks/business/useBusinessOrdersScreen';
 import {
   BusinessOrderCompactRow,
   BusinessOrdersTableHeader,
 } from '@/components/business/BusinessOrderCompactRow';
 import { ordersListLayoutFor } from '@/utils/ordersListLayout';
-import { OrdersActivityGroupedFooter } from '@/components/orders/OrdersActivityGroupedFooter';
-import { useOrdersActivityPartition } from '@/hooks/useOrdersActivityPartition';
+import { ClosedOrdersMore, OrdersClosedSections } from '@/components/orders/OrdersClosedSections';
 import { useMainTabContentBottomPadding } from '@/hooks/useMainTabContentBottomPadding';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandHero } from '@/components/common/BrandHero';
-import type { BusinessOrder, BusinessOrderFilters } from '@/types/business/orders';
-import { orderFiltersForLocation } from '@/utils/businessLocationStats';
+import type { BusinessOrder } from '@/types/business/orders';
+import { CLOSED_ORDER_GROUPS } from '@/utils/orderListGrouping';
 import { businessOrderItemTitle } from '@/utils/businessOrderListDisplay';
 import {
   BUSINESS_ORDER_QUEUE_FILTERS,
@@ -49,8 +49,39 @@ export type BusinessOrdersListViewProps = {
   hero?: boolean;
 };
 
+/** Newest first, each order once (a row can arrive from several sources). */
+function mergeOrders(...lists: BusinessOrder[][]): BusinessOrder[] {
+  const seen = new Set<string>();
+  const merged: BusinessOrder[] = [];
+  for (const list of lists) {
+    for (const order of list) {
+      if (seen.has(order.id)) continue;
+      seen.add(order.id);
+      merged.push(order);
+    }
+  }
+  if (lists.filter((list) => list.length > 0).length <= 1) return merged;
+  return merged.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
+}
+
+/** Type-as-you-go filter over the orders already on the phone. */
+function filterByText(orders: BusinessOrder[], search: string): BusinessOrder[] {
+  const q = search.trim().toLowerCase();
+  if (!q) return orders;
+  return orders.filter((o) => {
+    const client = [o.client?.user?.first_name, o.client?.user?.last_name].join(' ').toLowerCase();
+    const items = businessOrderItemTitle(o).toLowerCase();
+    return (
+      o.order_number?.toLowerCase().includes(q) ||
+      o.current_status?.toLowerCase().includes(q) ||
+      client.includes(q) ||
+      items.includes(q)
+    );
+  });
+}
+
 /** Shared orders list UI for owner business and location delegates. */
-export function BusinessOrdersListView({
+export const BusinessOrdersListView = observer(function BusinessOrdersListView({
   cashMode = false,
   onOpenOrder,
   locationId,
@@ -71,16 +102,6 @@ export function BusinessOrdersListView({
     route.name === 'BusinessOrders'
       ? tabListBottomPadding
       : 24 + insets.bottom;
-  const baseFilters = useMemo(
-    () =>
-      orderFiltersForLocation(
-        locationId,
-        cashMode ? { reconciliation_status: 'pending_manual_reconciliation' } : undefined
-      ),
-    [cashMode, locationId]
-  );
-  const initialFilters = baseFilters as BusinessOrderFilters | undefined;
-  const { orders, loading, error, applyFilters, refresh } = useBusinessOrdersList(initialFilters);
   const [search, setSearch] = useState('');
   const [queueFilter, setQueueFilter] = useState<BusinessOrderQueue>('all');
   // Deep link from the pay-after confirm dialog: BusinessOrdersList { queue: 'prep' }.
@@ -91,66 +112,56 @@ export function BusinessOrdersListView({
     }
   }, [queueParam]);
 
-  // The tab stays mounted, so a new or cleared location must reload the list.
-  // applyFilters changes whenever the filters do, so it is read through a ref
-  // to keep this effect from re-running on its own result.
-  const applyFiltersRef = React.useRef(applyFilters);
-  applyFiltersRef.current = applyFilters;
-  const lastLocationRef = React.useRef<string | undefined>(locationId);
-  useEffect(() => {
-    const changed = lastLocationRef.current !== locationId;
-    lastLocationRef.current = locationId;
-    if (cashMode || changed) {
-      applyFiltersRef.current({ ...(baseFilters ?? {}) });
-    }
-  }, [cashMode, locationId, baseFilters]);
+  const issuesSelected = !cashMode && queueFilter === 'issues';
+  const { feeds, sections, search: serverSearch, refresh, onOrderMutated } =
+    useBusinessOrdersScreen({ cashMode, locationId, issuesSelected });
+  const activeFeed = feeds.active;
+  const orders = activeFeed.orders as BusinessOrder[];
+  const summary = activeFeed.summary;
+  const loading = activeFeed.loading;
+  const error = activeFeed.error;
+  const issueExtras = issuesSelected
+    ? [...((feeds.cash?.orders ?? []) as BusinessOrder[]), ...(sections?.failed.items ?? [])]
+    : [];
+  const searchTerm = search.trim();
+  const serverResults = (serverSearch?.results ?? []) as BusinessOrder[];
+  const searching = !!serverSearch?.searching;
 
-  const filtered = useMemo(() => {
-    const queuedOrders = cashMode
-      ? orders
-      : orders.filter((order) =>
-          matchesBusinessOrderQueue(
-            resolveOrderPhase(orderToPhaseInput(order), 'business'),
-            queueFilter
-          )
-        );
-    const q = search.trim().toLowerCase();
-    if (!q) return queuedOrders;
-    return queuedOrders.filter((o) => {
-      const client = [o.client?.user?.first_name, o.client?.user?.last_name].join(' ').toLowerCase();
-      const items = businessOrderItemTitle(o).toLowerCase();
-      return (
-        o.order_number?.toLowerCase().includes(q) ||
-        o.current_status?.toLowerCase().includes(q) ||
-        client.includes(q) ||
-        items.includes(q)
-      );
-    });
-  }, [cashMode, orders, queueFilter, search]);
+  const filtered = (() => {
+    if (cashMode) return filterByText(orders, search);
+    const q = searchTerm.toLowerCase();
+    // While searching, rows already loaded (closed sections included) are matched
+    // here as you type; the server adds the ones that are not loaded.
+    const loadedClosed = q
+      ? CLOSED_ORDER_GROUPS.flatMap((g) => (sections?.[g].items ?? []) as BusinessOrder[])
+      : [];
+    const local = filterByText(
+      mergeOrders(orders, issueExtras, loadedClosed),
+      search
+    );
+    const pool = mergeOrders(local, q ? serverResults : []);
+    return pool.filter((order) =>
+      matchesBusinessOrderQueue(
+        resolveOrderPhase(orderToPhaseInput(order), 'business'),
+        queueFilter
+      )
+    );
+  })();
 
-  const groupInactive = !cashMode && queueFilter === 'all';
-  const {
-    active: listActive,
-    completed: listCompleted,
-    cancelled: listCancelled,
-    hasInactive,
-  } = useOrdersActivityPartition(filtered, groupInactive);
+  const showSections = !cashMode && !!sections && queueFilter === 'all' && !searchTerm;
 
   const onSearch = useCallback(
     (text: string) => {
       setSearch(text);
-      if (text.trim()) {
-        applyFilters({ ...initialFilters, search: text.trim() });
-      } else {
-        applyFilters({ ...(baseFilters ?? {}) });
-      }
+      serverSearch?.setTerm(text);
     },
-    [applyFilters, baseFilters, initialFilters]
+    [serverSearch]
   );
 
-  const handleMutated = useCallback(() => {
-    void refresh();
-  }, [refresh]);
+  const handleMutated = onOrderMutated;
+  /** Closed sections exist when the summary says some closed orders are there to open. */
+  const hasClosedSections =
+    showSections && !!summary && CLOSED_ORDER_GROUPS.some((g) => summary[g] > 0);
 
   const renderItem = useCallback(
     ({ item }: { item: BusinessOrder }) => (
@@ -158,6 +169,18 @@ export function BusinessOrdersListView({
         order={item}
         layout={layout}
         onPressDetails={() => onOpenOrder(item.id)}
+        onOrderMutated={handleMutated}
+      />
+    ),
+    [onOpenOrder, handleMutated, layout]
+  );
+
+  const renderClosedOrder = useCallback(
+    (order: BusinessOrder) => (
+      <BusinessOrderCompactRow
+        order={order}
+        layout={layout}
+        onPressDetails={() => onOpenOrder(order.id)}
         onOrderMutated={handleMutated}
       />
     ),
@@ -293,7 +316,7 @@ export function BusinessOrdersListView({
         <ActivityIndicator style={{ marginTop: 32 }} />
       ) : (
         <FlatList
-          data={listActive}
+          data={filtered}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
           style={styles.listFlex}
@@ -305,7 +328,7 @@ export function BusinessOrdersListView({
           extraData={layout}
           ListHeaderComponent={
             <>
-              {hasInactive && listActive.length > 0 ? (
+              {hasClosedSections && filtered.length > 0 ? (
                 <Text
                   variant="titleSmall"
                   style={{
@@ -317,30 +340,29 @@ export function BusinessOrdersListView({
                   {t('orders.sections.activeOrders', 'Active orders')}
                 </Text>
               ) : null}
-              {tableLayout && listActive.length > 0 ? <BusinessOrdersTableHeader layout={layout} /> : null}
+              {tableLayout && filtered.length > 0 ? <BusinessOrdersTableHeader layout={layout} /> : null}
             </>
           }
           ListFooterComponent={
-            groupInactive ? (
-              <OrdersActivityGroupedFooter
-                completed={listCompleted}
-                cancelled={listCancelled}
-                renderOrder={(order) => (
-                  <BusinessOrderCompactRow
-                    order={order}
-                    layout={layout}
-                    onPressDetails={() => onOpenOrder(order.id)}
-                    onOrderMutated={handleMutated}
-                  />
-                )}
-              />
-            ) : null
+            <>
+              {searching ? <ActivityIndicator style={{ marginVertical: spacing.md }} /> : null}
+              {showSections && sections ? (
+                <OrdersClosedSections
+                  sections={sections}
+                  summary={summary}
+                  renderOrder={renderClosedOrder}
+                />
+              ) : null}
+              {issuesSelected && sections ? (
+                <ClosedOrdersMore section={sections.failed} testID="orders-issues-failed-more" />
+              ) : null}
+            </>
           }
           refreshControl={
             <RefreshControl refreshing={loading} onRefresh={() => void refresh()} />
           }
           ListEmptyComponent={
-            hasInactive ? null : (
+            hasClosedSections || searching ? null : (
               <Text style={{ textAlign: 'center', marginTop: 24, color: colors.text.secondary }}>
                 {cashMode
                   ? t('business.orders.empty', 'No orders found')
@@ -352,7 +374,7 @@ export function BusinessOrdersListView({
       )}
     </View>
   );
-}
+});
 
 type OrdersRouteParams = {
   cashReconciliation?: boolean;

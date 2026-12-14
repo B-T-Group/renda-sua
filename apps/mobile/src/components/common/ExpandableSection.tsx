@@ -10,6 +10,10 @@ export interface ExpandableSectionProps {
   defaultExpanded?: boolean;
   /** Optional count shown next to the title (e.g. completed orders). */
   count?: number;
+  /** Controlled mode: the parent owns the open state (lazy-loaded sections). */
+  expanded?: boolean;
+  onToggle?: () => void;
+  testID?: string;
 }
 
 /**
@@ -21,17 +25,26 @@ export function ExpandableSection({
   children,
   defaultExpanded = false,
   count,
+  expanded: expandedProp,
+  onToggle,
+  testID,
 }: ExpandableSectionProps) {
   const { colors, spacing, borderRadius } = useTheme();
-  const [expanded, setExpanded] = useState(defaultExpanded);
+  const [expandedState, setExpanded] = useState(defaultExpanded);
+  const controlled = expandedProp !== undefined;
+  const expanded = controlled ? expandedProp : expandedState;
 
-  const toggle = useCallback(() => setExpanded((v) => !v), []);
+  const toggle = useCallback(() => {
+    if (controlled) onToggle?.();
+    else setExpanded((v) => !v);
+  }, [controlled, onToggle]);
   const a11yLabel =
     typeof count === 'number' ? `${title}, ${count}` : title;
 
   return (
     <View style={[styles.container, { borderColor: colors.divider, borderRadius: borderRadius.md }]}>
       <Pressable
+        testID={testID}
         onPress={toggle}
         style={({ pressed }) => [
           styles.header,

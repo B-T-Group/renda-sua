@@ -1224,7 +1224,10 @@
     "sections": {
       "activeOrders": "Commandes actives",
       "completedOrders": "Commandes terminées",
-      "cancelledOrders": "Commandes annulées"
+      "cancelledOrders": "Commandes annulées",
+      "failedOrders": "Commandes échouées",
+      "loadMore": "Charger plus",
+      "loadError": "Impossible de charger d’autres commandes. Touchez pour réessayer."
     },
     "stats": {
       "total": "Total",

@@ -84,3 +84,27 @@ export function partitionOrdersByActivity<
 
   return { active, completed, cancelled };
 }
+
+/** The orders still in play: everything that is not in a terminal status. */
+export const ACTIVE_ORDERS_FILTER = {
+  current_status: { _nin: [...TERMINAL_ORDER_STATUSES] },
+};
+
+export const CLOSED_ORDER_GROUPS = ['completed', 'cancelled', 'failed'] as const;
+export type ClosedOrderGroup = (typeof CLOSED_ORDER_GROUPS)[number];
+
+/**
+ * Statuses behind each closed group. Must match the backend summary groups
+ * (apps/backend/src/orders/orders-list-page.util.ts): completed = delivered and
+ * complete; cancelled = cancelled, refunded and the resolved refund statuses;
+ * failed = failed. Only valid order_status enum values.
+ */
+export const CLOSED_GROUP_STATUSES: Record<ClosedOrderGroup, readonly string[]> = {
+  completed: ['delivered', 'complete'],
+  cancelled: ['cancelled', 'refunded', ...RESOLVED_REFUND_ORDER_STATUSES],
+  failed: ['failed'],
+};
+
+export function closedGroupFilter(group: ClosedOrderGroup) {
+  return { current_status: { _in: [...CLOSED_GROUP_STATUSES[group]] } };
+}
