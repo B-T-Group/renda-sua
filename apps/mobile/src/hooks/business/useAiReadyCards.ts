@@ -134,6 +134,21 @@ export function useAiReadyCards({ enabled, reelsEnabled, onChanged }: Options) {
       }),
     [run]
   );
+  /**
+   * The dashboard's cleanup carousel accepted or rejected this photo itself
+   * (optimistic, with its own rollback): drop it here so every screen agrees.
+   * When the last one goes, the Needs you list re-counts once.
+   */
+  const cleanupRef = useRef(cleanup);
+  cleanupRef.current = cleanup;
+  const dropCleanup = useCallback((resultId: string) => {
+    const prev = cleanupRef.current;
+    const next = prev.filter((c) => c.id !== resultId);
+    if (next.length === prev.length) return;
+    cleanupRef.current = next;
+    setCleanup(next);
+    if (next.length === 0) onChangedRef.current?.();
+  }, []);
   /** Opening the reel counts as seen. */
   const markReelSeen = useCallback((reelId: string) => {
     void dismissReelCard(reelId);
@@ -142,6 +157,10 @@ export function useAiReadyCards({ enabled, reelsEnabled, onChanged }: Options) {
 
   return {
     cards,
+    /** Cleaned photos waiting (shown as the Home cleanup carousel). */
+    cleanupCards: cleanup,
+    /** New AI reels (still shown on To-do). */
+    reelCards: reels,
     loaded,
     busyId,
     failedId,
@@ -154,5 +173,6 @@ export function useAiReadyCards({ enabled, reelsEnabled, onChanged }: Options) {
     keepReel,
     hideReel,
     markReelSeen,
+    dropCleanup,
   };
 }

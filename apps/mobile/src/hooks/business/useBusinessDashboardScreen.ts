@@ -1269,6 +1269,7 @@ export function useBusinessDashboardScreen(
     me,
     businessAccountType: me?.business?.account_type,
     actionsNeededItems,
+    refreshActionsNeeded,
     actionsNeededLoaded,
     actionsNeededTotal,
     actionsNeededDismissableCount,

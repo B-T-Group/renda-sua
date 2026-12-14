@@ -196,7 +196,7 @@ function BusinessTodoViewBase(props: Props) {
                 />
                 {checklist.aiReadyOpen ? (
                   <AiReadyCardsSection
-                    cards={aiReady.cards}
+                    cards={aiReady.reelCards}
                     busyId={aiReady.busyId}
                     failedId={aiReady.failedId}
                     done={aiReady.done}

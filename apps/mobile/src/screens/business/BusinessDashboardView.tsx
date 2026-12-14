@@ -53,6 +53,7 @@ import {
   BusinessHomeTodoCard,
 } from '../../components/business/home/BusinessHomeExtras';
 import { BusinessStoreQrCard } from '../../components/business/home/BusinessStoreQrCard';
+import { BusinessAiReviewSection } from '../../components/business/home/BusinessAiReviewSection';
 import { useHomeLayout } from '../../hooks/useHomeLayout';
 import { splitTwoColumns } from '../../utils/tabletLayout';
 import { splitHomeOrders } from '../../utils/businessHomeOrders';
@@ -120,6 +121,8 @@ export function BusinessDashboardView(props: Props) {
     aggregates,
     aggregatesLoading,
     aiReady,
+    actionsNeededItems,
+    refreshActionsNeeded,
     homeOrders,
     homeOrdersLoaded,
     actionsNeededLoaded,
@@ -270,7 +273,8 @@ export function BusinessDashboardView(props: Props) {
       verificationBlocking:
         !setupMode && verificationStatus != null && verificationStatus.can_accept_orders === false,
       aggregates,
-      aiReadyCount: aiReady.cards.length,
+      // Cleaned photos and suggestions have their own cards on Home; only reels are counted here.
+      aiReadyCount: aiReady.reelCards.length,
       // To-do items and tips are counted once, on the To-do summary card below.
       healthNeedsFix: false,
     });
@@ -354,6 +358,17 @@ export function BusinessDashboardView(props: Props) {
       wide={wide}
     />
   );
+  // Cleaned photos and AI suggestions, decided right here (they left the To-do list).
+  // Shown above the orders block so new businesses don't miss them.
+  const pendingSuggestionCount =
+    actionsNeededItems.find((a) => a.kind === 'item_proposal_pending')?.count ?? 0;
+  const aiReviewNode = (
+    <BusinessAiReviewSection
+      aiReady={aiReady}
+      pendingSuggestionCount={pendingSuggestionCount}
+      onSuggestionsEmptied={() => void refreshActionsNeeded()}
+    />
+  );
   const addNode = !sellEmpty ? (
     <>
       <BusinessAddBlock track="sell" onPress={onStartFirstItem} />
@@ -378,12 +393,14 @@ export function BusinessDashboardView(props: Props) {
   ) : wide ? (
     <>
       {sellHero}
+      {aiReviewNode}
       {ordersNode}
       {exceptionsBlock}
     </>
   ) : (
     <>
       {sellHero}
+      {aiReviewNode}
       {ordersNode}
       {addNode}
       {todayNode}
@@ -399,6 +416,7 @@ export function BusinessDashboardView(props: Props) {
       {/* Kept mounted under the skeleton so its request count is ready for the segment. */}
       <View style={firstLoad ? styles.hidden : undefined}>
         {rentEmpty ? <BusinessFirstListingHero track="rent" onPress={onStartFirstRental} /> : null}
+        {!tracks.includes('sell') && !firstLoad ? aiReviewNode : null}
         <DashboardRentalRequests
           homeBlock
           show="requests"
