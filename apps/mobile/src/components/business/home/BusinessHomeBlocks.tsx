@@ -27,6 +27,7 @@ import {
 } from '../../../utils/businessHomeOrders';
 import { useOrderViewModelContext } from '../../../orders/model/useOrderViewModelContext';
 import type { BusinessAttentionItem, BusinessHomeTrack } from '../../../utils/businessHomeMode';
+import { isReadyCtaKey, readyButtonColors } from '../../../utils/readyAction';
 
 /** Orders the business has to act on now (accept, prepare, hand over). */
 export function ordersNeedingAction(orders: BusinessOrder[]): BusinessOrder[] {
@@ -158,15 +159,19 @@ function CardButton({
   onPress,
   testID,
   outlined = false,
+  ready = false,
   flex = 1,
 }: {
   label: string;
   onPress: () => void;
   testID: string;
   outlined?: boolean;
+  /** Gold "Mark ready" button, so it never looks like Accept. */
+  ready?: boolean;
   flex?: number;
 }) {
   const { colors, borderRadius, swiftRadius } = useTheme();
+  const gold = readyButtonColors(colors);
   return (
     <Pressable
       testID={testID}
@@ -177,15 +182,19 @@ function CardButton({
         {
           flex,
           borderRadius: borderRadius.button,
-          backgroundColor: outlined ? 'transparent' : colors.primary.main,
-          borderColor: outlined ? colors.divider : colors.primary.main,
+          backgroundColor: outlined ? 'transparent' : ready ? gold.background : colors.primary.main,
+          borderColor: outlined ? colors.divider : ready ? gold.border : colors.primary.main,
           borderWidth: 1,
           opacity: pressed ? 0.85 : 1,
         },
       ]}
     >
       <Text
-        style={{ color: outlined ? colors.text.primary : colors.primary.contrast, fontWeight: '700', textAlign: 'center' }}
+        style={{
+          color: outlined ? colors.text.primary : ready ? gold.text : colors.primary.contrast,
+          fontWeight: '700',
+          textAlign: 'center',
+        }}
         numberOfLines={2}
       >
         {label}
@@ -335,6 +344,7 @@ export function NeedsYouOrderCard({
           <CardButton
             testID={`home-order-cta-${order.id}`}
             flex={pending && facts.canDecline ? 1.6 : 1}
+            ready={isReadyCtaKey(model.ctaKey)}
             label={t(cta.key, cta.defaultValue)}
             onPress={() => onPressCta(order, model)}
           />

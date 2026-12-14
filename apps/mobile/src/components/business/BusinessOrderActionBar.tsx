@@ -2,6 +2,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Button } from 'react-native-paper';
 import { useTheme } from '@/contexts/ThemeContext';
 import { splitBusinessActionBar } from '../../utils/businessOrderActionBarLayout';
+import { readyButtonColors } from '../../utils/readyAction';
 
 export interface BusinessActionBarItem {
   id: string;
@@ -9,6 +10,8 @@ export interface BusinessActionBarItem {
   icon?: string;
   destructive?: boolean;
   primary?: boolean;
+  /** ready = gold "Mark ready" button (see utils/readyAction). */
+  tone?: 'ready';
   loading?: boolean;
   disabled?: boolean;
 }
@@ -24,7 +27,7 @@ export const BUSINESS_ACTION_MIN_HEIGHT = 48;
 
 /**
  * Business order actions, stacked so nothing is cramped:
- * - the main action (e.g. Complete preparation) is full width, filled blue, 52px tall;
+ * - the main action (e.g. Complete preparation) is full width, filled blue (gold for Mark ready), 52px tall;
  * - a single secondary action (e.g. Cancel order) sits under it, full width,
  *   outlined (red when destructive), 48px tall;
  * - any other actions stack below, each full width and outlined, 48px tall.
@@ -66,6 +69,8 @@ export function BusinessOrderActionBar({ actions, onActionPress, style }: Busine
   );
 
   const mainIsDestructive = !!main?.destructive;
+  const mainIsReady = main?.tone === 'ready' && !mainIsDestructive;
+  const ready = readyButtonColors(colors);
 
   return (
     <View style={[styles.container, { gap: spacing.sm }, style]}>
@@ -75,8 +80,14 @@ export function BusinessOrderActionBar({ actions, onActionPress, style }: Busine
           icon={main.icon}
           loading={main.loading}
           disabled={main.disabled || main.loading}
-          buttonColor={mainIsDestructive ? undefined : colors.primary.main}
-          textColor={mainIsDestructive ? colors.error.main : colors.background?.paper ?? '#FFFFFF'}
+          buttonColor={mainIsDestructive ? undefined : mainIsReady ? ready.background : colors.primary.main}
+          textColor={
+            mainIsDestructive
+              ? colors.error.main
+              : mainIsReady
+                ? ready.text
+                : colors.background?.paper ?? '#FFFFFF'
+          }
           onPress={() => onActionPress(main.id)}
           contentStyle={styles.mainContent}
           labelStyle={[labelStyle, styles.mainLabel]}
@@ -85,6 +96,7 @@ export function BusinessOrderActionBar({ actions, onActionPress, style }: Busine
             styles.fullWidth,
             { borderRadius: radius },
             mainIsDestructive ? { borderColor: colors.error.main } : null,
+            mainIsReady ? { borderColor: ready.border, borderWidth: 1 } : null,
           ]}
           accessibilityRole="button"
         >

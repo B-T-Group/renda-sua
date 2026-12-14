@@ -5,6 +5,7 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +16,11 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme } from '@/contexts/ThemeContext';
 import type { BusinessRootStackParamList } from '@/navigation/types';
 import { useBusinessOrdersList } from '@/hooks/business/useBusinessOrdersList';
-import { BusinessOrderListRow } from '@/components/business/BusinessOrderListRow';
+import {
+  BusinessOrderCompactRow,
+  BusinessOrdersTableHeader,
+} from '@/components/business/BusinessOrderCompactRow';
+import { ordersListLayoutFor } from '@/utils/ordersListLayout';
 import { OrdersActivityGroupedFooter } from '@/components/orders/OrdersActivityGroupedFooter';
 import { useOrdersActivityPartition } from '@/hooks/useOrdersActivityPartition';
 import { useMainTabContentBottomPadding } from '@/hooks/useMainTabContentBottomPadding';
@@ -57,6 +62,10 @@ export function BusinessOrdersListView({
   const { colors, spacing } = useTheme();
   const route = useRoute();
   const insets = useSafeAreaInsets();
+  // Slim rows on phones, a table on wider windows (iPad, rotation, split view).
+  const { width: windowWidth } = useWindowDimensions();
+  const layout = ordersListLayoutFor(windowWidth);
+  const tableLayout = layout !== 'compact';
   const tabListBottomPadding = useMainTabContentBottomPadding(24);
   const listBottomPadding =
     route.name === 'BusinessOrders'
@@ -145,13 +154,14 @@ export function BusinessOrdersListView({
 
   const renderItem = useCallback(
     ({ item }: { item: BusinessOrder }) => (
-      <BusinessOrderListRow
+      <BusinessOrderCompactRow
         order={item}
+        layout={layout}
         onPressDetails={() => onOpenOrder(item.id)}
         onOrderMutated={handleMutated}
       />
     ),
-    [onOpenOrder, handleMutated]
+    [onOpenOrder, handleMutated, layout]
   );
 
   const filterControls = (
@@ -287,20 +297,28 @@ export function BusinessOrdersListView({
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
           style={styles.listFlex}
-          contentContainerStyle={[styles.list, { paddingBottom: listBottomPadding }]}
+          contentContainerStyle={[
+            styles.list,
+            tableLayout ? styles.listTable : null,
+            { paddingBottom: listBottomPadding },
+          ]}
+          extraData={layout}
           ListHeaderComponent={
-            hasInactive && listActive.length > 0 ? (
-              <Text
-                variant="titleSmall"
-                style={{
-                  color: colors.text.primary,
-                  fontWeight: '700',
-                  marginBottom: 8,
-                }}
-              >
-                {t('orders.sections.activeOrders', 'Active orders')}
-              </Text>
-            ) : null
+            <>
+              {hasInactive && listActive.length > 0 ? (
+                <Text
+                  variant="titleSmall"
+                  style={{
+                    color: colors.text.primary,
+                    fontWeight: '700',
+                    marginBottom: 8,
+                  }}
+                >
+                  {t('orders.sections.activeOrders', 'Active orders')}
+                </Text>
+              ) : null}
+              {tableLayout && listActive.length > 0 ? <BusinessOrdersTableHeader layout={layout} /> : null}
+            </>
           }
           ListFooterComponent={
             groupInactive ? (
@@ -308,8 +326,9 @@ export function BusinessOrdersListView({
                 completed={listCompleted}
                 cancelled={listCancelled}
                 renderOrder={(order) => (
-                  <BusinessOrderListRow
+                  <BusinessOrderCompactRow
                     order={order}
+                    layout={layout}
                     onPressDetails={() => onOpenOrder(order.id)}
                     onOrderMutated={handleMutated}
                   />
@@ -397,4 +416,5 @@ const styles = StyleSheet.create({
   },
   listFlex: { flex: 1 },
   list: { paddingHorizontal: 12, paddingBottom: 24 },
+  listTable: { paddingHorizontal: 16 },
 });

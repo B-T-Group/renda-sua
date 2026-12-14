@@ -4129,6 +4129,20 @@
       "refundConfirmBody": "This will refund the customer for this order.",
       "cancelTitle": "Cancel order",
       "cancelNotes": "Reason (optional)",
+      "table": {
+        "order": "Order",
+        "orderClient": "Order / client",
+        "client": "Client",
+        "items": "Items",
+        "when": "When",
+        "amount": "Your price",
+        "status": "Status"
+      },
+      "row": {
+        "open": "Open order #{{number}}",
+        "waiting": "Waiting {{duration}}",
+        "dueShort": "Due {{time}}"
+      },
       "card": {
         "clientLabel": "Client:",
         "itemsYourPrice": "Items (your price)",
