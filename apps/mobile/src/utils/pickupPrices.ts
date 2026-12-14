@@ -103,6 +103,27 @@ export function itemOffersPickup(item: CatalogInventoryItem): boolean {
   return item.item?.pay_at_pickup_enabled === true;
 }
 
+/** A store that only does pickup / eat-in (never delivery), from its fulfilment summary. */
+export function isPickupOnlyFulfillment(
+  fulfillment: { delivery: boolean; pickup: boolean; eat_in: boolean } | null | undefined
+): boolean {
+  return Boolean(fulfillment && !fulfillment.delivery && (fulfillment.pickup || fulfillment.eat_in));
+}
+
+/**
+ * Item page of a pickup-only store: the row priced at pickup, so the main price, the deal
+ * strike-through, the "From" price, the sticky bar and the cart line all show the pickup buyer
+ * price with no "with pickup" line. Unchanged when the store delivers, the item can't be picked
+ * up, the store summary is unknown (older backend), or the API sent no pickup price. During the
+ * 0 % launch promo the pickup and delivery prices are equal, so nothing visibly changes.
+ */
+export function itemForPickupOnlyStore<T extends CatalogInventoryItem | null>(item: T): T {
+  if (!item || !itemOffersPickup(item) || !isPickupOnlyFulfillment(item.store_fulfillment)) {
+    return item;
+  }
+  return (pickupCatalogItem(item) ?? item) as T;
+}
+
 /**
  * The pickup price worth showing beside the delivery price: only when the item offers pickup
  * and the pickup price is lower (never during the launch promo, where both are the same).
