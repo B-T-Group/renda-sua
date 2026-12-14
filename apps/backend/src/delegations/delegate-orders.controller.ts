@@ -29,6 +29,7 @@ import type {
   OrderStatusChangeRequest,
 } from '../orders/orders.service';
 import type { ResolutionRequest } from '../orders/failed-deliveries.service';
+import { parseOrdersPage } from '../orders/orders-list-page.util';
 
 @ApiTags('delegate')
 @Controller('delegate')
@@ -77,12 +78,39 @@ export class DelegateOrdersController {
   @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_READ)
   @ApiOperation({ summary: 'List orders for the active delegation location' })
   @ApiQuery({ name: 'filters', required: false })
+  @ApiQuery({ name: 'before_created_at', required: false })
+  @ApiQuery({ name: 'before_id', required: false })
+  @ApiQuery({ name: 'page_size', required: false })
   async list(
     @Req() req: { delegation: DelegationAccessContext },
-    @Query('filters') filters?: string
+    @Query('filters') filters?: string,
+    @Query('before_created_at') beforeCreatedAt?: string,
+    @Query('before_id') beforeId?: string,
+    @Query('page_size') pageSize?: string
   ) {
     const parsed = this.parseFilters(filters);
+    const page = parseOrdersPage({
+      before_created_at: beforeCreatedAt,
+      before_id: beforeId,
+      page_size: pageSize,
+    });
+    if (page) {
+      return {
+        success: true,
+        ...(await this.service.listPage(req.delegation, parsed, page)),
+      };
+    }
     return { success: true, orders: await this.service.list(req.delegation, parsed) };
+  }
+
+  // Registered before 'orders/:id'.
+  @Get('orders/summary')
+  @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_READ)
+  @ApiOperation({
+    summary: 'Active, completed, cancelled and failed counts for the location',
+  })
+  async summary(@Req() req: { delegation: DelegationAccessContext }) {
+    return { success: true, summary: await this.service.summary(req.delegation) };
   }
 
   @Get('orders/:id/cancellation-preview')

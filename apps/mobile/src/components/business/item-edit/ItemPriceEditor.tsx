@@ -7,8 +7,8 @@ import { ConfirmActionDialog } from '@/components/dialogs/ConfirmActionDialog';
 import { VariantWizard } from '@/components/business/variants/VariantWizard';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAppealWithdrawConfirm } from '@/hooks/useAppealWithdrawConfirm';
-import { useSellerCommissionRate } from '@/hooks/business/useSellerCommissionRate';
-import { BuyerPriceLine } from '@/components/business/BuyerPriceHint';
+import { useSellerCommissionRate, useSellerPickupCommissionRate } from '@/hooks/business/useSellerCommissionRate';
+import { BuyerPriceLine, pickupBuyerPrice } from '@/components/business/BuyerPriceHint';
 import { businessApi } from '@/services/businessApi';
 import { updateBusinessItemWithAppealConfirm } from '@/services/businessItemFormService';
 import type { BusinessCatalogItem } from '@/types/business/items';
@@ -118,6 +118,7 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
   const money = (n: number | null) => (n == null || Number.isNaN(n) ? '—' : earnMoney(n, item.currency, i18n.language));
   const variants = useMemo(() => planVariants(item) as ItemVariant[], [item]);
   const commissionPercent = useSellerCommissionRate();
+  const pickupCommissionPercent = useSellerPickupCommissionRate();
   const [draft, setDraft] = useState<PriceDraft>(() => priceDraftFrom(item));
   const dirtyRef = useRef(false);
   const [open, setOpen] = useState<Set<string>>(
@@ -160,6 +161,12 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
   const ops = planPriceSave(item, draft);
   const hasOptions = variants.length > 0;
   const buyerPrice = buyerPriceFromMerchant(parseAmount(draft.base), commissionPercent, item.currency);
+  const pickupPrice = pickupBuyerPrice(
+    parseAmount(draft.base),
+    pickupCommissionPercent,
+    buyerPrice,
+    item.currency
+  );
   const defaultLabel = t('business.itemEdit.price.defaultOption', 'Default');
 
   const save = async () => {
@@ -326,11 +333,20 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
         </Text>
         {buyerPrice != null ? (
           <View
-            style={[styles.buyerBox, { backgroundColor: colors.primarySubtle, borderRadius: borderRadius.md, padding: spacing.md }]}
+            style={[styles.buyerBoxOuter, { backgroundColor: colors.primarySubtle, borderRadius: borderRadius.md, padding: spacing.md }]}
             testID="price-buyers-will-see"
             accessible
-            accessibilityLabel={`${t('business.itemEdit.price.buyersWillSee', 'Buyers will see')}: ${money(buyerPrice)}`}
+            accessibilityLabel={
+              pickupPrice != null
+                ? t(
+                    'business.itemEdit.price.buyersWillSeeBoth',
+                    'Buyers will see {{delivery}} for delivery, {{pickup}} for pickup or eat-in',
+                    { delivery: money(buyerPrice), pickup: money(pickupPrice) }
+                  )
+                : `${t('business.itemEdit.price.buyersWillSee', 'Buyers will see')}: ${money(buyerPrice)}`
+            }
           >
+            <View style={styles.buyerBox}>
             <View style={styles.flex}>
               <Text variant="titleSmall" style={[styles.buyerTitle, { color: colors.primary.main }]}>
                 {t('business.itemEdit.price.buyersWillSee', 'Buyers will see')}
@@ -339,9 +355,21 @@ export function ItemPriceEditor({ item, businessId, presentation, note, onClose,
                 {t('business.itemEdit.price.buyersWillSeeSub', 'Your price + Rendasua commission')}
               </Text>
             </View>
-            <Text variant="titleMedium" style={[styles.buyerAmount, { color: colors.primary.main }]}>
-              {money(buyerPrice)}
-            </Text>
+              <Text variant="titleMedium" style={[styles.buyerAmount, { color: colors.primary.main }]}>
+                {money(buyerPrice)}
+              </Text>
+            </View>
+            {pickupPrice != null ? (
+              <Text
+                variant="bodySmall"
+                style={{ color: colors.primary.main, textAlign: 'right', marginTop: 4 }}
+                testID="price-buyers-will-see-pickup"
+              >
+                {t('business.itemEdit.price.pickupLine', '{{price}} for pickup or eat-in', {
+                  price: money(pickupPrice),
+                })}
+              </Text>
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -486,7 +514,8 @@ const styles = StyleSheet.create({
   locRow: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
   locHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
   start: { alignSelf: 'flex-start' },
-  buyerBox: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
+  buyerBoxOuter: { marginTop: 12 },
+  buyerBox: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   buyerTitle: { fontWeight: '700' },
   buyerAmount: { fontWeight: '800' },
 });

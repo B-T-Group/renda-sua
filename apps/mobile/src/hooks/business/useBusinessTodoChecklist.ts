@@ -41,7 +41,7 @@ export type BusinessTodoChecklist = {
   rows: ActionNeededItemProps[];
   tips: TodoTipCard[];
   progress: TodoProgress;
-  /** AI cleanup / reel results waiting (rendered by AiReadyCardsSection). */
+  /** New AI reels waiting (rendered by AiReadyCardsSection; cleaned photos are on Home). */
   aiReadyOpen: boolean;
   /** Nothing left and no tips. */
   allDone: boolean;
@@ -87,7 +87,8 @@ export function useBusinessTodoChecklist(
     actionsNeededDismissableCount,
   } = props;
 
-  const aiReadyOpen = !setupMode && aiReady.cards.length > 0;
+  // Cleaned photos moved to Home's cards; To-do keeps the new-reel cards.
+  const aiReadyOpen = !setupMode && aiReady.reelCards.length > 0;
   const kindWord = mainInterest === 'rent_items' ? 'Rent' : mainInterest === 'both' ? 'Both' : 'Sell';
 
   const verificationStep = setupMode

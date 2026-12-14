@@ -58,6 +58,13 @@ import {
 } from '../../utils/catalogInventoryDisplay';
 import { catalogUnitPriceForSelection } from '../../utils/buildCartLineFromCatalog';
 import {
+  catalogPickupFromPrice,
+  catalogPickupUnitPrice,
+  itemForPickupOnlyStore,
+  itemOffersPickup,
+  pickupPriceToShow,
+} from '../../utils/pickupPrices';
+import {
   isOpeningSoonMerchant,
   merchantCanAcceptOrders,
 } from '../../utils/merchantLifecycle';
@@ -126,9 +133,16 @@ function InventoryItemDetailScreen() {
   const trackEntryTap = useAssistantEntryTap();
   const viewer = assistantViewer(auth.isAuthenticated, persona.activePersona);
   const { selectedMarket } = useMarket();
-  const { item, loading, error, refetch } = useInventoryItemDetail(inventoryItemId, {
+  const {
+    item: fetchedItem,
+    loading,
+    error,
+    refetch,
+  } = useInventoryItemDetail(inventoryItemId, {
     withAuth: auth.isAuthenticated,
   });
+  // A pickup-only store shows the pickup buyer price as the main price (no "with pickup" line).
+  const item = useMemo(() => itemForPickupOnlyStore(fetchedItem), [fetchedItem]);
   const reelsOn = flags.reels_enabled === true && isExpoVideoAvailable();
   const productReel = useProductReel(inventoryItemId, reelsOn);
   const [reelOpen, setReelOpen] = useState(false);
@@ -612,6 +626,17 @@ function InventoryItemDetailScreen() {
     typeof item.original_price === 'number' &&
     typeof item.discounted_price === 'number' &&
     item.original_price > item.discounted_price;
+  // Order-type commissions: pickup / eat-in pays a lower commission, shown as a second line.
+  const pickupPrice = pickupPriceToShow(
+    needsVariantPick ? fromPrice : price,
+    needsVariantPick
+      ? catalogPickupFromPrice(
+          item,
+          dbVariants.map((variant) => variant.id)
+        )
+      : catalogPickupUnitPrice(item, orderVariantUuid ?? null),
+    itemOffersPickup(item)
+  );
   const loc = item.business_location;
   const shipLine = [loc.business?.name, loc.address?.city].filter(Boolean).join(' · ');
   const desc = stripHtml(item.item.description);
@@ -868,6 +893,20 @@ function InventoryItemDetailScreen() {
                   variantPricing.strikeOriginal ?? item.original_price!,
                   currency
                 )}
+              </Text>
+            ) : null}
+            {pickupPrice != null ? (
+              <Text
+                testID="item-detail-pickup-price"
+                style={[typography.body2, { color: colors.text.secondary, marginTop: 2 }]}
+              >
+                {needsVariantPick
+                  ? t('public.items.detail.pickupFromPrice', 'From {{price}} with pickup', {
+                      price: formatCatalogMoney(pickupPrice, currency),
+                    })
+                  : t('public.items.detail.pickupPrice', '{{price}} with pickup', {
+                      price: formatCatalogMoney(pickupPrice, currency),
+                    })}
               </Text>
             ) : null}
               </>

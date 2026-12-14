@@ -484,6 +484,7 @@
     "merchantNotAcceptingNotice": "Some sellers are still setting up payments. You can keep items in your cart, but checkout may be unavailable until they go live."
   },
   "checkout": {
+    "pickupSavings": "You save {{amount}} with pickup",
     "title": "Checkout",
     "progress": {
       "cart": "Cart",
@@ -714,7 +715,10 @@
     "sections": {
       "activeOrders": "Active orders",
       "completedOrders": "Completed orders",
-      "cancelledOrders": "Cancelled orders"
+      "cancelledOrders": "Cancelled orders",
+      "failedOrders": "Failed orders",
+      "loadMore": "Load more",
+      "loadError": "Could not load more orders. Tap to retry."
     },
     "stats": {
       "total": "Total",
@@ -1718,6 +1722,7 @@
       "filterSheetTitle": "Filters & sort",
       "activeFiltersLabel": "Active filters",
       "availableCount": "{{count}} available",
+      "inStock": "In stock ({{count}})",
       "purchaseComingSoon": "Ordering from the catalog in the app is coming soon.",
       "sort": {
         "forYou": "For you",
@@ -1784,6 +1789,8 @@
         "tileA11y": "Open deal: {{name}}"
       },
       "detail": {
+        "pickupPrice": "{{price}} with pickup",
+        "pickupFromPrice": "From {{price}} with pickup",
         "navTitle": "Item",
         "browseMore": "Browse more items",
         "notFound": "Item not found",
@@ -2415,6 +2422,8 @@
         "priceHere": "Price here",
         "priceHint": "Enter your price, without Rendasua's commission. We add our commission at checkout.",
         "buyersWillSee": "Buyers will see",
+        "buyersWillSeeBoth": "Buyers will see {{delivery}} for delivery, {{pickup}} for pickup or eat-in",
+        "pickupLine": "{{price}} for pickup or eat-in",
         "buyersWillSeeSub": "Your price + Rendasua commission",
         "defaultHint": "For the Default option, and for options without their own price. Changing it updates every location.",
         "optionsTitle": "Options",
@@ -3610,6 +3619,37 @@
         "overtimeToast": "Return confirmed for {{item}}. The renter was asked to pay for the extra time.",
         "failed": "Could not confirm the return",
         "cancel": "Cancel"
+      },
+      "aiReview": {
+        "sectionTitle": "Ready for you",
+        "seeAll": "See all",
+        "photosTitle": "Cleaned photos to check",
+        "suggestionsTitle": "AI suggestions for your items",
+        "position": "{{current}} of {{total}}",
+        "previous": "Previous",
+        "next": "Next",
+        "suggestionChip": "AI suggestions",
+        "pickHint": "Tick the changes you want, then accept.",
+        "now": "Now: {{value}}",
+        "suggested": "Suggested: {{value}}",
+        "field": {
+          "title": "Title",
+          "price": "Your price",
+          "description": "Description"
+        },
+        "goesLive": "Your item goes live when you accept or ignore.",
+        "ignore": "Ignore",
+        "acceptAll": "Accept all",
+        "acceptSelected": "Accept selected",
+        "editFirst": "Edit before accepting",
+        "nothingToChange": "Nothing to change here.",
+        "loadFailed": "Couldn’t load these suggestions.",
+        "retry": "Try again",
+        "saveFailed": "Couldn’t save that. The card is back so you can try again.",
+        "acceptedToast": "Changes saved. Your item is live.",
+        "ignoredToast": "Kept your details. Your item is live.",
+        "fallback": "AI suggestions are ready to review",
+        "review": "Review"
       },
       "aiReady": {
         "sectionTitle": "Ready for you",

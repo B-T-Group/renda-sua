@@ -207,7 +207,13 @@ import {
   sumStockUnitsByInventory,
 } from '../item-variants/variant-pricing.util';
 import { calculateDeliveryFeeFallback } from './delivery-fee-fallback';
-import { getCommissionForBusinessAccountType } from '../commissions/business-account-type';
+import { getItemCommissionPercent } from '../commissions/business-account-type';
+import { OrderTaxLifecycleService } from '../stripe-tax/order-tax-lifecycle.service';
+import {
+  computePickupSwitchRepricing,
+  type PickupSwitchOrder,
+  type PickupSwitchRepricing,
+} from './pickup-switch-repricing.util';
 import {
   capDeliveryFee,
   collectedDeliveryFee,
@@ -230,6 +236,14 @@ import {
   isResumableAdminFullRefundCancel,
 } from './admin-order-status.util';
 import { GET_ORDERS } from './orders.queries';
+import {
+  buildOrdersCursorWhere,
+  buildOrdersSummaryVariables,
+  finishOrdersPage,
+  ORDERS_SUMMARY_QUERY,
+  readOrdersSummary,
+} from './orders-list-page.util';
+import type { OrdersPageRequest, OrdersSummary } from './orders-list-page.util';
 import {
   withDeliveryContact,
   withDeliveryContactForFulfiller,
@@ -892,7 +906,9 @@ export class OrdersService {
     @Optional()
     private readonly dedicatedHeadsUp?: DedicatedHeadsUpService,
     @Optional()
-    private readonly designatedFirst?: DesignatedFirstService
+    private readonly designatedFirst?: DesignatedFirstService,
+    @Optional()
+    private readonly orderTaxLifecycle?: OrderTaxLifecycleService
   ) {}
 
   private emitOrderPaid(orderId: string): void {
@@ -2949,7 +2965,12 @@ export class OrdersService {
    */
   async switchToPickup(
     orderId: string
-  ): Promise<{ success: boolean; order: Orders | null; message: string }> {
+  ): Promise<{
+    success: boolean;
+    order: Orders | null;
+    message: string;
+    commission_refund?: { amount: number; currency: string; commission_rate_bps: number };
+  }> {
     const user = await this.hasuraUserService.getUser();
     this.requireActivePersona(
       user,
@@ -2966,7 +2987,7 @@ export class OrdersService {
         HttpStatus.BAD_REQUEST
       );
     }
-    await this.applySwitchToPickup(order);
+    const repricing = await this.applySwitchToPickup(order);
     await this.orderOffersService.cancelAllOffers(orderId);
     const updatedOrder = await this.getOrderDetails(orderId);
     if (updatedOrder) {
@@ -2975,7 +2996,16 @@ export class OrdersService {
     return {
       success: true,
       order: await this.getOrderDetails(orderId),
-      message: 'Order switched to store pickup; delivery fee waived',
+      message: repricing
+        ? 'Order switched to store pickup; delivery fee waived and the lower pickup commission refunded'
+        : 'Order switched to store pickup; delivery fee waived',
+      ...(repricing && {
+        commission_refund: {
+          amount: this.roundCurrency(repricing.commissionRefund + repricing.taxRefund),
+          currency: order.currency,
+          commission_rate_bps: repricing.newRateBps,
+        },
+      }),
     };
   }
 
@@ -3030,34 +3060,245 @@ export class OrdersService {
     );
   }
 
-  private async applySwitchToPickup(order: Orders): Promise<void> {
+  private async applySwitchToPickup(order: Orders): Promise<PickupSwitchRepricing | null> {
     const collectedDelivery = this.orderDeliveryFeesTotal(order);
-    const newTotal = Math.max(0, Number(order.total_amount) - collectedDelivery);
+    // Order-type commissions: the order now pays the pickup rate, so the client gets the
+    // commission difference (and its tax) back. Business net is unchanged.
+    const pricing = await this.loadPickupSwitchPricing(order.id);
+    const repricing = pricing ? computePickupSwitchRepricing(pricing) : null;
+    const commissionRefund = repricing?.commissionRefund ?? 0;
+    const newTotal = Math.max(
+      0,
+      this.roundCurrency(Number(order.total_amount) - collectedDelivery - commissionRefund)
+    );
     const hold = await this.findOrderHold(order.id);
     const heldDelivery = Number(hold?.delivery_fees || 0);
-    await this.persistSwitchToPickupClaim(order.id, newTotal);
+    const heldItems = Number(hold?.client_hold_amount || 0);
+    const paid = (order as any).payment_status === 'paid';
+    const itemRelease = paid ? Math.min(commissionRefund, heldItems) : 0;
+    await this.persistSwitchToPickupClaim(order.id, newTotal, repricing);
     try {
-      if (hold && heldDelivery > 0) {
-        await this.updateOrderHold(hold.id, { delivery_fees: 0 });
+      if (repricing) await this.saveSwitchRepricedLines(order.id, repricing.lines);
+      if (hold && (heldDelivery > 0 || itemRelease > 0)) {
+        await this.updateOrderHold(hold.id, {
+          delivery_fees: 0,
+          ...(itemRelease > 0 && {
+            client_hold_amount: this.roundCurrency(heldItems - itemRelease),
+          }),
+        });
       }
-      if (heldDelivery > 0 && (order as any).payment_status === 'paid') {
+      if (heldDelivery > 0 && paid) {
         await this.releaseClientDeliveryHold(order, heldDelivery);
       }
+      if (itemRelease > 0) {
+        await this.releaseClientCommissionDifference(order, itemRelease);
+      }
+      if (repricing && repricing.taxRefund > 0 && paid) {
+        await this.refundSwitchCommissionTax(order, repricing.taxRefund);
+      }
     } catch (error) {
-      await this.rollbackSwitchToPickup(order, hold?.id, heldDelivery);
+      await this.rollbackSwitchToPickup(order, hold?.id, heldDelivery, {
+        pricing,
+        heldItems: itemRelease > 0 ? heldItems : null,
+      });
       throw error;
+    }
+    // After the client has their money back: a Stripe Tax problem must never undo it.
+    if (repricing && paid) await this.reportSwitchTaxToStripe(order, repricing);
+    return repricing;
+  }
+
+  /**
+   * Stripe Tax orders (Canada): the lower commission and its tax were refunded to the client,
+   * so reverse the same amount on the Stripe tax transaction (see
+   * OrderTaxLifecycleService.recordPickupSwitchTaxAdjustment). No-op for orders without a
+   * Stripe Tax snapshot (Mobile Money, wallet). Best-effort: it logs, raises a Sentry money
+   * anomaly on failure, and is retried by the tax reconciler.
+   */
+  private async reportSwitchTaxToStripe(
+    order: Orders,
+    repricing: PickupSwitchRepricing
+  ): Promise<void> {
+    if (!this.orderTaxLifecycle || !order.order_number) return;
+    try {
+      await this.orderTaxLifecycle.recordPickupSwitchTaxAdjustment({
+        orderNumber: order.order_number,
+        commissionRefund: repricing.commissionRefund,
+        taxRefund: repricing.taxRefund,
+      });
+    } catch (error: any) {
+      this.logger.error(
+        `pickup_switch_tax_report_failed order=${order.order_number}: ${error?.message}`
+      );
+    }
+  }
+
+  /** Net-pricing snapshot of an order and its lines, for the pickup switch repricing. */
+  private async loadPickupSwitchPricing(orderId: string): Promise<PickupSwitchOrder | null> {
+    const res = await this.hasuraSystemService.executeQuery(
+      `query PickupSwitchPricing($id: uuid!) {
+        orders_by_pk(id: $id) {
+          currency
+          pricing_version
+          commission_rate_bps
+          commission_amount
+          commission_promo_applied
+          commission_tax_amount
+          client_charged_total
+          subtotal
+          order_items {
+            id
+            quantity
+            unit_price
+            total_price
+            merchant_unit_price
+            commission_amount
+            commission_tax_amount
+          }
+        }
+      }`,
+      { id: orderId }
+    );
+    return res?.orders_by_pk ?? null;
+  }
+
+  private async saveSwitchRepricedLines(
+    orderId: string,
+    lines: Array<{
+      id: string;
+      unitPrice: number;
+      totalPrice: number;
+      commissionAmount: number;
+      commissionTaxAmount: number;
+    }>
+  ): Promise<void> {
+    for (const line of lines) {
+      await this.hasuraSystemService.executeMutation(
+        `mutation SwitchRepriceLine($id: uuid!, $orderId: uuid!, $set: order_items_set_input!) {
+          update_order_items(
+            where: { id: { _eq: $id }, order_id: { _eq: $orderId } }
+            _set: $set
+          ) { affected_rows }
+        }`,
+        {
+          id: line.id,
+          orderId,
+          set: {
+            unit_price: line.unitPrice,
+            total_price: line.totalPrice,
+            commission_amount: line.commissionAmount,
+            commission_tax_amount: line.commissionTaxAmount,
+          },
+        }
+      );
+    }
+  }
+
+  /** Gives the client back the commission difference from the item hold (once per order). */
+  private async releaseClientCommissionDifference(order: Orders, amount: number): Promise<void> {
+    const clientUserId = order.client?.user_id;
+    if (!clientUserId || amount <= 0) return;
+    const clientAccount = await this.hasuraSystemService.getAccount(clientUserId, order.currency);
+    if (!clientAccount) {
+      throw new HttpException(
+        'Client account not found to refund the pickup commission difference',
+        HttpStatus.NOT_FOUND
+      );
+    }
+    const release = await this.accountsService.registerTransaction({
+      accountId: clientAccount.id,
+      amount,
+      transactionType: 'release',
+      memo: `Lower pickup commission refunded after switch to pickup for order ${order.order_number}`,
+      referenceId: order.id,
+      idempotencyKey: `pickup-switch:commission-release:${order.id}`,
+    });
+    if (!release?.success) {
+      throw new HttpException(
+        release?.error || 'Failed to refund the pickup commission difference',
+        HttpStatus.CONFLICT
+      );
+    }
+  }
+
+  /**
+   * Commission tax is Rendasua's liability and stays on the platform (never in the hold),
+   * so the lower tax is refunded platform-funded: HQ debit first (allowNegative), then the
+   * client credit. Both once per order.
+   */
+  private async refundSwitchCommissionTax(order: Orders, amount: number): Promise<void> {
+    const clientUserId = order.client?.user_id;
+    if (!clientUserId || amount <= 0) return;
+    const hq = await this.hasuraSystemService.getRendasuaHQUser();
+    const hqAccount = hq?.id
+      ? await this.hasuraSystemService.getAccount(hq.id, order.currency)
+      : null;
+    const clientAccount = await this.hasuraSystemService.getAccount(clientUserId, order.currency);
+    if (!hqAccount || !clientAccount) {
+      throw new HttpException(
+        'Account not found to refund the pickup commission tax',
+        HttpStatus.NOT_FOUND
+      );
+    }
+    const funded = await this.accountsService.registerTransaction({
+      accountId: hqAccount.id,
+      amount,
+      transactionType: 'payment',
+      memo: `Commission tax refunded after switch to pickup for order ${order.order_number}`,
+      referenceId: order.id,
+      allowNegative: true,
+      idempotencyKey: `pickup-switch:commission-tax-funding:${order.id}`,
+    });
+    if (!funded?.success) {
+      throw new HttpException(
+        funded?.error || 'Failed to fund the pickup commission tax refund',
+        HttpStatus.CONFLICT
+      );
+    }
+    const refund = await this.accountsService.registerTransaction({
+      accountId: clientAccount.id,
+      amount,
+      transactionType: 'refund',
+      memo: `Commission tax refunded after switch to pickup for order ${order.order_number}`,
+      referenceId: order.id,
+      idempotencyKey: `pickup-switch:commission-tax-refund:${order.id}`,
+    });
+    if (!refund?.success) {
+      throw new HttpException(
+        refund?.error || 'Failed to refund the pickup commission tax',
+        HttpStatus.CONFLICT
+      );
     }
   }
 
   private async rollbackSwitchToPickup(
     order: Orders,
     holdId: string | undefined,
-    heldDelivery: number
+    heldDelivery: number,
+    restore: { pricing: PickupSwitchOrder | null; heldItems: number | null } = {
+      pricing: null,
+      heldItems: null,
+    }
   ): Promise<void> {
     try {
-      await this.revertSwitchToPickupClaim(order);
-      if (holdId && heldDelivery > 0) {
-        await this.updateOrderHold(holdId, { delivery_fees: heldDelivery });
+      await this.revertSwitchToPickupClaim(order, restore.pricing);
+      if (restore.pricing) {
+        await this.saveSwitchRepricedLines(
+          order.id,
+          restore.pricing.order_items.map((l) => ({
+            id: l.id,
+            unitPrice: Number(l.unit_price ?? 0),
+            totalPrice: Number(l.total_price ?? 0),
+            commissionAmount: Number(l.commission_amount ?? 0),
+            commissionTaxAmount: Number(l.commission_tax_amount ?? 0),
+          }))
+        );
+      }
+      if (holdId && (heldDelivery > 0 || restore.heldItems != null)) {
+        await this.updateOrderHold(holdId, {
+          delivery_fees: heldDelivery,
+          ...(restore.heldItems != null && { client_hold_amount: restore.heldItems }),
+        });
       }
     } catch (rollbackError) {
       this.logger.error(
@@ -3068,7 +3309,27 @@ export class OrdersService {
     }
   }
 
-  private async revertSwitchToPickupClaim(order: Orders): Promise<void> {
+  private async revertSwitchToPickupClaim(
+    order: Orders,
+    pricing: PickupSwitchOrder | null = null
+  ): Promise<void> {
+    if (pricing) {
+      await this.hasuraSystemService.executeMutation(
+        `mutation RevertSwitchPricing($id: uuid!, $set: orders_set_input!) {
+          update_orders_by_pk(pk_columns: { id: $id }, _set: $set) { id }
+        }`,
+        {
+          id: order.id,
+          set: {
+            commission_rate_bps: pricing.commission_rate_bps ?? null,
+            commission_amount: pricing.commission_amount ?? null,
+            commission_tax_amount: Number(pricing.commission_tax_amount ?? 0),
+            client_charged_total: pricing.client_charged_total ?? null,
+            subtotal: Number(pricing.subtotal ?? 0),
+          },
+        }
+      );
+    }
     await this.hasuraSystemService.executeMutation(
       `mutation RevertSwitchToPickup(
         $id: uuid!
@@ -3107,13 +3368,29 @@ export class OrdersService {
     );
   }
 
-  /** CAS: only switch while still unassigned delivery ready_for_pickup. */
+  /**
+   * CAS: only switch while still unassigned delivery ready_for_pickup. The pickup
+   * commission snapshot (rate, amount, commission tax, subtotal, charged total) is written in
+   * the same statement, so the switch and the repricing land together or not at all.
+   */
   private async persistSwitchToPickupClaim(
     orderId: string,
-    total: number
+    total: number,
+    repricing: PickupSwitchRepricing | null = null
   ): Promise<void> {
+    const pricingSet = repricing
+      ? {
+          commission_rate_bps: repricing.newRateBps,
+          commission_amount: repricing.newCommissionAmount,
+          commission_tax_amount: repricing.newCommissionTaxAmount,
+          subtotal: repricing.newSubtotal,
+          ...(repricing.newClientChargedTotal != null && {
+            client_charged_total: repricing.newClientChargedTotal,
+          }),
+        }
+      : {};
     const result = await this.hasuraSystemService.executeMutation(
-      `mutation SwitchToPickup($id: uuid!, $total: numeric!) {
+      `mutation SwitchToPickup($id: uuid!, $total: numeric!${repricing ? ', $pricing: orders_set_input!' : ''}) {
         update_orders(
           where: {
             id: { _eq: $id }
@@ -3132,8 +3409,21 @@ export class OrdersService {
             updated_at: "now()"
           }
         ) { affected_rows }
+        ${
+          repricing
+            ? `pricing: update_orders(
+          where: {
+            id: { _eq: $id }
+            fulfillment_method: { _eq: pickup }
+            current_status: { _eq: ready_for_pickup }
+            assigned_agent_id: { _is_null: true }
+          }
+          _set: $pricing
+        ) { affected_rows }`
+            : ''
+        }
       }`,
-      { id: orderId, total }
+      repricing ? { id: orderId, total, pricing: pricingSet } : { id: orderId, total }
     );
     if ((result?.update_orders?.affected_rows ?? 0) < 1) {
       throw new HttpException(
@@ -3145,7 +3435,11 @@ export class OrdersService {
 
   private async findOrderHold(
     orderId: string
-  ): Promise<{ id: string; delivery_fees?: number | null } | null> {
+  ): Promise<{
+    id: string;
+    delivery_fees?: number | null;
+    client_hold_amount?: number | null;
+  } | null> {
     const result = await this.hasuraSystemService.executeQuery(
       `query FindOrderHold($orderId: uuid!) {
         order_holds(
@@ -3157,6 +3451,7 @@ export class OrdersService {
         ) {
           id
           delivery_fees
+          client_hold_amount
         }
       }`,
       { orderId }
@@ -10130,10 +10425,69 @@ export class OrdersService {
   }
 
   /**
+   * One page of the order list (newest first, keyset on created_at then id).
+   * Same persona scoping and filters as getOrders; fetches one extra row to
+   * know whether another page exists.
+   */
+  async getOrdersPage(filters: any, page: OrdersPageRequest) {
+    const rows = (await this.getOrders(
+      filters,
+      page.pageSize + 1,
+      buildOrdersCursorWhere(page.cursor)
+    )) as Array<{ id: string; created_at?: string }>;
+    return finishOrdersPage(rows, page.pageSize);
+  }
+
+  /**
+   * Counts of active, completed, cancelled and failed orders for the business
+   * (same business scope and filters as GET /orders, e.g. one location).
+   * Business only: other personas never see this summary.
+   */
+  async getOrdersSummary(filters?: any): Promise<OrdersSummary> {
+    const user = await this.hasuraUserService.getUser();
+    const persona = resolveActivePersona(
+      user,
+      this.hasuraUserService.sessionPersonaContext()
+    );
+    if (persona !== 'business' || !user.business?.id) {
+      throw new HttpException(
+        'Order summary is only available to businesses',
+        HttpStatus.FORBIDDEN
+      );
+    }
+    const normalizedFilters = filters
+      ? this.normalizeFilters(filters)
+      : undefined;
+    const businessScope = { business_id: { _eq: user.business.id } };
+    const scope = normalizedFilters
+      ? { _and: [businessScope, normalizedFilters] }
+      : businessScope;
+    return this.queryOrdersSummary(scope);
+  }
+
+  /** Four index-backed counts for any orders_bool_exp scope, in one request. */
+  async queryOrdersSummary(
+    scope: Record<string, unknown>
+  ): Promise<OrdersSummary> {
+    const result = await this.hasuraSystemService.executeQuery(
+      ORDERS_SUMMARY_QUERY,
+      buildOrdersSummaryVariables(scope)
+    );
+    return readOrdersSummary(result);
+  }
+
+  /**
    * Fetch orders for the current user (client, agent, or business) with optional filters
    */
-  /** `limit` caps the list (newest first); omit it for the full list. */
-  async getOrders(filters?: any, limit?: number): Promise<Orders[]> {
+  /**
+   * `limit` caps the list (newest first); omit it for the full list.
+   * `extraWhere` (keyset cursor) is AND-ed after the persona scope.
+   */
+  async getOrders(
+    filters?: any,
+    limit?: number,
+    extraWhere?: Record<string, unknown>
+  ): Promise<Orders[]> {
     const user = await this.hasuraUserService.getUser();
     const persona = resolveActivePersona(
       user,
@@ -10208,9 +10562,10 @@ export class OrdersService {
       : undefined;
 
     // Merge persona filter with any additional filters
-    const where = normalizedFilters
+    const scoped = normalizedFilters
       ? { _and: [personaFilter, normalizedFilters] }
       : personaFilter;
+    const where = extraWhere ? { _and: [scoped, extraWhere] } : scoped;
 
     const variables = { filters: where, limit: limit ?? null };
     const result = await this.hasuraSystemService.executeQuery(
@@ -16316,9 +16671,13 @@ export class OrdersService {
 
     // Net pricing (pricing_version 2): stored prices are MERCHANT prices. The buyer item
     // price is merchant price + Rendasua commission; rate and launch promo are fixed here.
+    // The rate depends on the order type: pickup (incl. eat-in) pays the pickup rate, delivery
+    // and shipping the plan rate (getItemCommissionPercent). It is snapshotted on the order, so
+    // a later switch to pickup (switchToPickup) keeps the rate the client paid at checkout.
     const checkoutCommission = await this.commissionsService.resolveCheckoutCommission({
       businessLocationId: businessInventories[0]?.business_location_id ?? null,
       businessId: businessInventories[0]?.business_location?.business_id ?? null,
+      fulfillment: fulfillmentMethod,
     });
     const itemsTaxExempt =
       businessInventories[0]?.business_location?.business?.is_tax_exempt === true;
@@ -20760,10 +21119,12 @@ export class OrdersService {
       }`,
       { id: businessId }
     );
-    const percent = getCommissionForBusinessAccountType(
-      result?.businesses_by_pk?.account_type,
-      countryCode
-    );
+    // Free-delivery threshold: only delivery orders get here, so the delivery rate applies.
+    const percent = getItemCommissionPercent({
+      accountType: result?.businesses_by_pk?.account_type,
+      country: countryCode,
+      fulfillment: 'delivery',
+    });
     return (subtotal * percent) / 100;
   }
 

@@ -1,7 +1,11 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { COMMISSION_FORMULA } from './order-pricing.util';
-import { getCommissionForBusinessAccountType } from '../commissions/business-account-type';
+import {
+  getCommissionForBusinessAccountType,
+  getItemCommissionBps,
+  PICKUP_COMMISSION_PERCENT,
+} from '../commissions/business-account-type';
 
 const MIGRATIONS = join(__dirname, '../../../hasura/migrations/Rendasua');
 const sql = readFileSync(
@@ -28,6 +32,17 @@ describe('net pricing SQL parity', () => {
       `CASE account_type WHEN 'PREMIUM' THEN ${rest[1]} WHEN 'ELITE' THEN ${rest[2]} ELSE ${rest[0]} END`
     );
     expect(sql).toContain("WHEN country IN ('CM', 'GA', 'TG', 'BJ', 'CI', 'CG', 'CD')");
+  });
+
+  it('SQL pickup commission matches PICKUP_COMMISSION_PERCENT', () => {
+    const pickup = readFileSync(
+      join(MIGRATIONS, '20261214015000_business_inventory_client_pickup_price/up.sql'),
+      'utf8'
+    );
+    expect(getItemCommissionBps({ fulfillment: 'pickup' })).toBe(PICKUP_COMMISSION_PERCENT * 100);
+    expect(pickup).toContain(`AS $$ SELECT ${PICKUP_COMMISSION_PERCENT * 100} $$;`);
+    expect(pickup).toContain('public.rendasua_client_price(');
+    expect(pickup).toContain('public.rendasua_pickup_commission_bps()');
   });
 
   it('price migration is snapshot-first and convert-once', () => {

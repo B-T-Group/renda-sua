@@ -486,6 +486,7 @@
     "merchantNotAcceptingNotice": "Certains vendeurs finalisent encore la configuration des paiements. Vous pouvez garder les articles dans votre panier, mais la commande peut être indisponible jusqu’à leur mise en ligne."
   },
   "checkout": {
+    "pickupSavings": "Vous économisez {{amount}} en retrait",
     "title": "Paiement",
     "progress": {
       "cart": "Panier",
@@ -1224,7 +1225,10 @@
     "sections": {
       "activeOrders": "Commandes actives",
       "completedOrders": "Commandes terminées",
-      "cancelledOrders": "Commandes annulées"
+      "cancelledOrders": "Commandes annulées",
+      "failedOrders": "Commandes échouées",
+      "loadMore": "Charger plus",
+      "loadError": "Impossible de charger d’autres commandes. Touchez pour réessayer."
     },
     "stats": {
       "total": "Total",
@@ -1674,6 +1678,7 @@
       "filterSheetTitle": "Filtres et tri",
       "activeFiltersLabel": "Filtres actifs",
       "availableCount": "{{count}} disponibles",
+      "inStock": "En stock ({{count}})",
       "purchaseComingSoon": "La commande depuis le catalogue dans l’application arrive bientôt.",
       "sort": {
         "forYou": "Pour vous",
@@ -1740,6 +1745,8 @@
         "tileA11y": "Ouvrir l’offre : {{name}}"
       },
       "detail": {
+        "pickupPrice": "{{price}} en retrait",
+        "pickupFromPrice": "À partir de {{price}} en retrait",
         "navTitle": "Article",
         "browseMore": "Parcourir d’autres articles",
         "notFound": "Article introuvable",
@@ -2381,6 +2388,8 @@
         "priceHere": "Prix ici",
         "priceHint": "Saisissez votre prix, sans la commission de Rendasua. Nous ajoutons notre commission au paiement.",
         "buyersWillSee": "Les acheteurs verront",
+        "buyersWillSeeBoth": "Les acheteurs verront {{delivery}} en livraison, {{pickup}} en retrait ou sur place",
+        "pickupLine": "{{price}} en retrait ou sur place",
         "buyersWillSeeSub": "Votre prix + commission Rendasua",
         "defaultHint": "Pour l’option Par défaut et pour les options sans prix propre. Le modifier met à jour tous les lieux.",
         "optionsTitle": "Options",
@@ -3576,6 +3585,37 @@
         "overtimeToast": "Retour confirmé pour {{item}}. Le locataire doit payer le temps supplémentaire.",
         "failed": "Impossible de confirmer le retour",
         "cancel": "Annuler"
+      },
+      "aiReview": {
+        "sectionTitle": "Prêt pour vous",
+        "seeAll": "Tout voir",
+        "photosTitle": "Photos retouchées à vérifier",
+        "suggestionsTitle": "Suggestions de l’IA pour vos articles",
+        "position": "{{current}} sur {{total}}",
+        "previous": "Précédent",
+        "next": "Suivant",
+        "suggestionChip": "Suggestions IA",
+        "pickHint": "Cochez les changements que vous voulez, puis acceptez.",
+        "now": "Actuel : {{value}}",
+        "suggested": "Suggéré : {{value}}",
+        "field": {
+          "title": "Titre",
+          "price": "Votre prix",
+          "description": "Description"
+        },
+        "goesLive": "Votre article est mis en ligne quand vous acceptez ou ignorez.",
+        "ignore": "Ignorer",
+        "acceptAll": "Tout accepter",
+        "acceptSelected": "Accepter la sélection",
+        "editFirst": "Modifier avant d’accepter",
+        "nothingToChange": "Rien à changer ici.",
+        "loadFailed": "Impossible de charger ces suggestions.",
+        "retry": "Réessayer",
+        "saveFailed": "Enregistrement impossible. La carte est revenue pour que vous puissiez réessayer.",
+        "acceptedToast": "Changements enregistrés. Votre article est en ligne.",
+        "ignoredToast": "Vos informations sont conservées. Votre article est en ligne.",
+        "fallback": "Des suggestions de l’IA sont prêtes à vérifier",
+        "review": "Vérifier"
       },
       "aiReady": {
         "sectionTitle": "Prêt pour vous",

@@ -95,6 +95,7 @@ import { resolveItemCountry } from '../mobile-payments/item-country.util';
 import { validatePhoneNumber } from '../mobile-payments/phone-validation.util';
 import { VariantInventoryService } from '../item-variants/variant-inventory.service';
 import { clientUnitPrice } from '../order-pricing/order-pricing.util';
+import { listingCommissionBpsFor } from '../commissions/business-account-type';
 
 const BUSINESS_INVENTORY_PREFLIGHT_QUERY = `
   query GetInventoryForPreflight($ids: [uuid!]!) {
@@ -791,13 +792,15 @@ export class CheckoutPreflightService {
           // Net pricing: stored prices are merchant prices; the buyer sees merchant
           // price + commission (same rounding as order create). A launch-promo order is
           // charged without commission at create, so it can only come out lower.
+          // Pickup / eat-in pay the pickup rate, exactly like order create
+          // (listingCommissionBpsFor -> getItemCommissionPercent).
           const unitPrice = clientUnitPrice(
             resolveEffectiveUnitPrice({
               inventorySellingPrice: inv.selling_price,
               variant,
               overrides: inv.variant_price_overrides ?? [],
             }),
-            Number(inv.commission_bps) || 0,
+            listingCommissionBpsFor(inv.commission_bps, fulfillment),
             currency,
             resolveLegacyClientAnchor({
               inventory: inv,
