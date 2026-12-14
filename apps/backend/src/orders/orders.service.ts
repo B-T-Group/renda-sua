@@ -207,7 +207,7 @@ import {
   sumStockUnitsByInventory,
 } from '../item-variants/variant-pricing.util';
 import { calculateDeliveryFeeFallback } from './delivery-fee-fallback';
-import { getCommissionForBusinessAccountType } from '../commissions/business-account-type';
+import { getItemCommissionPercent } from '../commissions/business-account-type';
 import {
   capDeliveryFee,
   collectedDeliveryFee,
@@ -16316,9 +16316,13 @@ export class OrdersService {
 
     // Net pricing (pricing_version 2): stored prices are MERCHANT prices. The buyer item
     // price is merchant price + Rendasua commission; rate and launch promo are fixed here.
+    // The rate depends on the order type: pickup (incl. eat-in) pays the pickup rate, delivery
+    // and shipping the plan rate (getItemCommissionPercent). It is snapshotted on the order, so
+    // a later switch to pickup (switchToPickup) keeps the rate the client paid at checkout.
     const checkoutCommission = await this.commissionsService.resolveCheckoutCommission({
       businessLocationId: businessInventories[0]?.business_location_id ?? null,
       businessId: businessInventories[0]?.business_location?.business_id ?? null,
+      fulfillment: fulfillmentMethod,
     });
     const itemsTaxExempt =
       businessInventories[0]?.business_location?.business?.is_tax_exempt === true;
@@ -20760,10 +20764,12 @@ export class OrdersService {
       }`,
       { id: businessId }
     );
-    const percent = getCommissionForBusinessAccountType(
-      result?.businesses_by_pk?.account_type,
-      countryCode
-    );
+    // Free-delivery threshold: only delivery orders get here, so the delivery rate applies.
+    const percent = getItemCommissionPercent({
+      accountType: result?.businesses_by_pk?.account_type,
+      country: countryCode,
+      fulfillment: 'delivery',
+    });
     return (subtotal * percent) / 100;
   }
 

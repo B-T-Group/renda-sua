@@ -13,7 +13,7 @@ import { StripePayoutService } from '../stripe-payments/stripe-payout.service';
 import { StripeAutoPayoutService } from '../stripe-auto-payout/stripe-auto-payout.service';
 import { Partners } from './generated-types';
 import { CommissionBreakdown, CommissionConfig } from './types';
-import { getCommissionForBusinessAccountType } from './business-account-type';
+import { getItemCommissionPercent } from './business-account-type';
 import { RepresentativeCommissionService } from '../representative-commission/representative-commission.service';
 import { fromMinor, percentOfMinor, roundToMinor, toMinor } from './money-rounding';
 import { commissionPercentToBps, PRICING_VERSION_NET } from '../order-pricing/order-pricing.util';
@@ -281,8 +281,13 @@ export class CommissionsService {
   async resolveCheckoutCommission(params: {
     businessLocationId: string | null;
     businessId: string | null;
+    /** 'pickup' (incl. eat-in) pays the pickup rate; delivery / shipping the plan rate. */
+    fulfillment?: string | null;
   }): Promise<{ commissionRateBps: number; promoApplied: boolean }> {
-    const config = await this.getCommissionConfigs(params.businessLocationId);
+    const config = await this.getCommissionConfigs(
+      params.businessLocationId,
+      params.fulfillment ?? 'delivery'
+    );
     const commissionRateBps = commissionPercentToBps(
       config.rendasuaItemCommissionPercentage
     );
@@ -412,8 +417,7 @@ export class CommissionsService {
 
   private async portfolioOrder(order: any, forceZero: boolean) {
     const locationId = order.business_location_id ?? order.business_location?.id ?? null;
-    const config = await this.getCommissionConfigs(locationId);
-    const percent = forceZero ? 0 : config.rendasuaItemCommissionPercentage;
+    const percent = forceZero ? 0 : await this.portfolioCommissionPercent(order, locationId);
     return {
       orderId: order.id,
       businessId: order.business_id,
@@ -428,6 +432,26 @@ export class CommissionsService {
       countryCode: await this.portfolioCountry(order.business_id),
       completedAt: order.completed_at ?? null,
     };
+  }
+
+  /**
+   * Item commission % behind the representative portfolio accrual. Net-priced orders
+   * (pricing_version 2) use the rate saved at checkout, so a pickup / eat-in order accrues on
+   * its lower pickup commission (reps keep the same share of it, Samuel 2026-12-13) and a later
+   * plan change never rewrites an order. Legacy orders keep the business's current plan rate.
+   */
+  private async portfolioCommissionPercent(order: any, locationId: string | null): Promise<number> {
+    const savedBps = order?.commission_rate_bps;
+    if (
+      Number(order?.pricing_version) >= PRICING_VERSION_NET &&
+      savedBps != null &&
+      savedBps !== '' &&
+      Number.isFinite(Number(savedBps))
+    ) {
+      return Number(savedBps) / 100;
+    }
+    const config = await this.getCommissionConfigs(locationId);
+    return config.rendasuaItemCommissionPercentage;
   }
 
   /** Same ISO country the legacy 1% payout uses for this shop's agent. */
@@ -936,7 +960,10 @@ export class CommissionsService {
    * Item commission is derived from businesses.account_type via the centralized helper.
    * Delivery-fee commissions continue to come from application_configurations.
    */
-  async getCommissionConfigs(businessLocationId?: string | null): Promise<CommissionConfig> {
+  async getCommissionConfigs(
+    businessLocationId?: string | null,
+    fulfillment: string | null = 'delivery'
+  ): Promise<CommissionConfig> {
     const deliveryQuery = `
       query GetDeliveryCommissionConfigs {
         application_configurations(
@@ -966,7 +993,7 @@ export class CommissionsService {
     // Resolve item commission from business account type + business primary country
     // (same source as GET /business-items/business/account-type) so UI rates and
     // order commissions stay aligned for multi-location merchants.
-    let rendasuaItemCommissionPercentage = getCommissionForBusinessAccountType();
+    let rendasuaItemCommissionPercentage = getItemCommissionPercent({ fulfillment });
 
     if (businessLocationId) {
       const locQuery = `
@@ -1008,10 +1035,11 @@ export class CommissionsService {
           }
         }
       }
-      rendasuaItemCommissionPercentage = getCommissionForBusinessAccountType(
+      rendasuaItemCommissionPercentage = getItemCommissionPercent({
         accountType,
-        countryCode
-      );
+        country: countryCode,
+        fulfillment,
+      });
     }
 
     return {
@@ -1829,6 +1857,8 @@ function completedPortfolioOrderQuery(): string {
         subtotal
         current_status
         completed_at
+        pricing_version
+        commission_rate_bps
         delivery_fee_waived
         base_delivery_fee
         per_km_delivery_fee
