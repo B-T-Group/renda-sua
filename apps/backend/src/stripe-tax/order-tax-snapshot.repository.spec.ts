@@ -191,4 +191,77 @@ describe('OrderTaxSnapshotRepository', () => {
       expect(doc).not.toMatch(/\b(total_amount|tax_amount|pre_tax_total|subtotal|service_fee|base_delivery_fee|per_km_delivery_fee|discount_amount)\b/);
     }
   });
+  describe('pickup switch adjustment', () => {
+    it('records once (guarded on NULL) and lowers the snapshot tax fields, never total_including_tax', async () => {
+      hasura.executeMutation.mockResolvedValue({ update_order_tax_snapshots: { affected_rows: 1 } });
+      const wrote = await repo.recordPickupSwitchAdjustment({
+        orderId: 'o-1',
+        adjustmentMinor: 83,
+        taxAdjustmentMinor: 11,
+        taxMajor: 0.11,
+        commissionMajor: 0.72,
+      });
+      expect(wrote).toBe(true);
+      const [doc, vars] = hasura.executeMutation.mock.calls[0];
+      expect(doc).toContain('pickup_switch_adjustment_minor: { _is_null: true }');
+      expect(doc).not.toContain('total_including_tax');
+      expect(vars.adjustment).toBe(83);
+      expect(vars.taxAdjustment).toBe(11);
+      expect(vars.inc).toEqual({
+        estimated_tax_amount: -0.11,
+        pre_tax_amount: -0.72,
+        captured_total_including_tax: -0.83,
+      });
+    });
+
+    it('a replay writes nothing', async () => {
+      hasura.executeMutation.mockResolvedValue({ update_order_tax_snapshots: { affected_rows: 0 } });
+      expect(
+        await repo.recordPickupSwitchAdjustment({
+          orderId: 'o-1',
+          adjustmentMinor: 83,
+          taxAdjustmentMinor: 11,
+          taxMajor: 0.11,
+          commissionMajor: 0.72,
+        })
+      ).toBe(false);
+    });
+
+    it('reads the adjustment columns as numbers', async () => {
+      hasura.executeQuery.mockResolvedValue({
+        orders: [
+          {
+            id: 'o-1',
+            currency: 'CAD',
+            tax_status: 'finalized',
+            tax_snapshot: {
+              id: 's-1',
+              status: 'finalized',
+              currency: 'CAD',
+              stripe_tax_calculation_id: 'c',
+              stripe_tax_transaction_id: 't',
+              total_including_tax: '30.50',
+              estimated_tax_amount: '3.50',
+              pre_tax_amount: '27.00',
+              captured_total_including_tax: '30.50',
+              pickup_switch_adjustment_minor: '83',
+              pickup_switch_tax_adjustment_minor: null,
+            },
+          },
+        ],
+      });
+      const ctx = await repo.getContextByOrderNumber('ORD-1');
+      expect(ctx?.snapshot?.pickup_switch_adjustment_minor).toBe(83);
+      expect(ctx?.snapshot?.pickup_switch_tax_adjustment_minor).toBeNull();
+      expect(ctx?.snapshot?.pre_tax_amount).toBe(27);
+    });
+
+    it('lists finalized orders with an adjustment and no pickup-switch reversal as reconcile candidates', async () => {
+      hasura.executeQuery.mockResolvedValue({ orders: [{ order_number: 'ORD-1' }] });
+      await repo.listReconcileCandidates(25, 15);
+      const doc = String(hasura.executeQuery.mock.calls[0][0]);
+      expect(doc).toContain('pickup_switch_adjustment_minor: { _is_null: false }');
+      expect(doc).toContain('stripe_refund_id: { _like: "pickup-switch-%" }');
+    });
+  });
 });
