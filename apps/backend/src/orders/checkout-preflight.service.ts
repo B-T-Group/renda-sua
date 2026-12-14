@@ -50,6 +50,7 @@ import {
   CheckoutMethod,
   CheckoutPreflightDto,
   CheckoutPreflightResponseDto,
+  CheckoutTaxPreviewDto,
   DeliveryAvailabilityDto,
   VerificationMethod,
 } from './dto/checkout-preflight.dto';
@@ -96,6 +97,9 @@ import { validatePhoneNumber } from '../mobile-payments/phone-validation.util';
 import { VariantInventoryService } from '../item-variants/variant-inventory.service';
 import { clientUnitPrice } from '../order-pricing/order-pricing.util';
 import { listingCommissionBpsFor } from '../commissions/business-account-type';
+import { StripeTaxCalculationService } from '../stripe-tax/stripe-tax-calculation.service';
+import type { CheckoutTaxPreviewLineInput } from '../stripe-tax/stripe-tax-calculation.service';
+import { stripeTaxCodeForOrderLine } from '../stripe-tax/cooked-food-tax-code.util';
 
 const BUSINESS_INVENTORY_PREFLIGHT_QUERY = `
   query GetInventoryForPreflight($ids: [uuid!]!) {
@@ -130,10 +134,11 @@ const BUSINESS_INVENTORY_PREFLIGHT_QUERY = `
           id
           name
           can_accept_orders
+          is_tax_exempt
           default_estimated_prep_minutes
           user { id country }
         }
-        address { country state city latitude longitude }
+        address { country state city latitude longitude address_line_1 address_line_2 postal_code }
       }
       food_settings {
         marked_unavailable_at
@@ -154,6 +159,7 @@ const BUSINESS_INVENTORY_PREFLIGHT_QUERY = `
         export_available
         moderation_status
         pay_at_pickup_enabled
+        stripe_tax_code_id
         shipping_enabled
         shipping_price
         shipping_currency
@@ -186,6 +192,34 @@ const BUSINESS_INVENTORY_PREFLIGHT_QUERY = `
   }
 `;
 
+type TaxAddressRecord = {
+  address_line_1: string;
+  address_line_2?: string | null;
+  city: string;
+  state: string;
+  postal_code: string;
+  country: string;
+};
+
+/** A full address for Stripe Tax, or null when a required part is missing. */
+function toTaxAddressRecord(addr: any): TaxAddressRecord | null {
+  const part = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  const line1 = part(addr?.address_line_1);
+  const city = part(addr?.city);
+  const state = part(addr?.state);
+  const postal = part(addr?.postal_code);
+  const country = part(addr?.country);
+  if (!line1 || !city || !state || !postal || !country) return null;
+  return {
+    address_line_1: line1,
+    address_line_2: part(addr?.address_line_2) || null,
+    city,
+    state,
+    postal_code: postal,
+    country,
+  };
+}
+
 const ADDRESS_COUNTRY_QUERY = `
   query GetAddressCountry($addressId: uuid!) {
     addresses_by_pk(id: $addressId) {
@@ -193,6 +227,10 @@ const ADDRESS_COUNTRY_QUERY = `
       state
       latitude
       longitude
+      address_line_1
+      address_line_2
+      city
+      postal_code
     }
   }
 `;
@@ -221,7 +259,9 @@ export class CheckoutPreflightService {
     @Optional()
     private readonly purchaseCreditsService?: PurchaseCreditsService,
     @Optional()
-    private readonly dedicatedCheckoutCoverage?: DedicatedCheckoutCoverageService
+    private readonly dedicatedCheckoutCoverage?: DedicatedCheckoutCoverageService,
+    @Optional()
+    private readonly taxCalculationService?: StripeTaxCalculationService
   ) {}
 
   private async safeUserId(): Promise<string | null> {
@@ -782,6 +822,7 @@ export class CheckoutPreflightService {
 
       // Build item lines
       const itemLines: CheckoutItemLineDto[] = [];
+      const taxPreviewLines: CheckoutTaxPreviewLineInput[] = [];
       for (const line of group.items) {
         const inv = inventoryById.get(line.business_inventory_id)!;
         try {
@@ -794,12 +835,13 @@ export class CheckoutPreflightService {
           // charged without commission at create, so it can only come out lower.
           // Pickup / eat-in pay the pickup rate, exactly like order create
           // (listingCommissionBpsFor -> getItemCommissionPercent).
+          const merchantUnitPrice = resolveEffectiveUnitPrice({
+            inventorySellingPrice: inv.selling_price,
+            variant,
+            overrides: inv.variant_price_overrides ?? [],
+          });
           const unitPrice = clientUnitPrice(
-            resolveEffectiveUnitPrice({
-              inventorySellingPrice: inv.selling_price,
-              variant,
-              overrides: inv.variant_price_overrides ?? [],
-            }),
+            merchantUnitPrice,
             listingCommissionBpsFor(inv.commission_bps, fulfillment),
             currency,
             resolveLegacyClientAnchor({
@@ -816,6 +858,18 @@ export class CheckoutPreflightService {
             line_total: unitPrice * line.quantity,
             item_name: inv.item?.name,
             seller_country: group.sellerCountry,
+          });
+          taxPreviewLines.push({
+            business_inventory_id: line.business_inventory_id,
+            item_variant_id: line.item_variant_id ?? variant?.id,
+            name: inv.item?.name ?? 'Item',
+            quantity: line.quantity,
+            merchantUnitPrice: Number(merchantUnitPrice),
+            buyerUnitPrice: unitPrice,
+            taxCode: stripeTaxCodeForOrderLine(
+              inv.item?.stripe_tax_code_id,
+              inv.item?.is_cooked_food === true
+            ),
           });
         } catch (error: any) {
           blockers.push({
@@ -867,6 +921,16 @@ export class CheckoutPreflightService {
         currency
       );
       const grandTotal = subtotal + totalFee + serviceFee;
+      const taxPreview = await this.previewGroupTax({
+        rail,
+        fulfillment,
+        paymentTiming: dto.payment_timing,
+        dropOffTaxAddress: dropOff.taxAddress,
+        location: group.inventoryRows[0]?.business_location,
+        currency,
+        lines: taxPreviewLines,
+        serviceFee,
+      });
 
       const requestedOrAvailableTiming = dto.payment_timing ?? 
         (allowedPaymentTimings.includes('pay_at_delivery') ? 'pay_at_delivery' :
@@ -999,6 +1063,7 @@ export class CheckoutPreflightService {
         pickup_eligible: allPayAtPickup,
         shipping_eligible: allShippingEnabled,
         items: itemLines,
+        ...(taxPreview ? { tax_preview: taxPreview } : {}),
         asap_available: asap.available,
         asap_disabled_reason: asap.reason,
         opens_at: asap.opensAt ?? null,
@@ -1305,6 +1370,7 @@ export class CheckoutPreflightService {
   private async loadDropOff(addressId?: string): Promise<{
     country: string | null;
     coords: { lat: number; lon: number } | null;
+    taxAddress?: TaxAddressRecord | null;
   }> {
     if (!addressId) return { country: null, coords: null };
     try {
@@ -1322,15 +1388,50 @@ export class CheckoutPreflightService {
   private dropOffFromAddress(addr: any): {
     country: string | null;
     coords: { lat: number; lon: number } | null;
+    taxAddress?: TaxAddressRecord | null;
   } {
     const country = (addr?.country ?? '').trim().toUpperCase() || null;
+    const taxAddress = toTaxAddressRecord(addr);
     if (addr?.latitude == null || addr?.longitude == null) {
-      return { country, coords: null };
+      return { country, coords: null, taxAddress };
     }
     return {
       country,
       coords: { lat: Number(addr.latitude), lon: Number(addr.longitude) },
+      taxAddress,
     };
+  }
+
+  /**
+   * Per-item after-tax amounts (Stripe Tax markets, pay-now Stripe groups only). The tax
+   * address is the delivery address, or the store's address for pickup / eat-in, exactly as
+   * order create picks it. Best effort: null leaves the response without tax_preview.
+   */
+  private async previewGroupTax(params: {
+    rail: 'stripe' | 'mobile_money';
+    fulfillment: 'delivery' | 'pickup' | 'shipping';
+    paymentTiming?: string;
+    dropOffTaxAddress?: TaxAddressRecord | null;
+    location?: { address?: unknown; business?: { is_tax_exempt?: boolean | null } | null } | null;
+    currency: string;
+    lines: CheckoutTaxPreviewLineInput[];
+    serviceFee: number;
+  }): Promise<CheckoutTaxPreviewDto | null> {
+    if (!this.taxCalculationService || params.rail !== 'stripe') return null;
+    if ((params.paymentTiming ?? 'pay_now') !== 'pay_now') return null;
+    const address = this.needsShipToAddress(params.fulfillment)
+      ? params.dropOffTaxAddress
+      : toTaxAddressRecord(params.location?.address);
+    if (!address) return null;
+    const country = this.taxCheckoutBuilder.normalizeCountryCode(address.country);
+    if (!this.taxCheckoutBuilder.isTaxEnabledForCountry(country)) return null;
+    return this.taxCalculationService.previewCheckoutLineTaxes({
+      currency: params.currency,
+      deliveryAddress: address,
+      lines: params.lines,
+      serviceFee: params.serviceFee,
+      itemsTaxExempt: params.location?.business?.is_tax_exempt === true,
+    });
   }
 
   private pushCountryMismatch(
