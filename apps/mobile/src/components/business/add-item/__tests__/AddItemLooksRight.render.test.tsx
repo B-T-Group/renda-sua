@@ -14,6 +14,7 @@ import type { AiReviewFormValues } from '../addItemFormValues';
 // stub them so this render test never loads the API client / native modules.
 jest.mock('../../../../hooks/business/useSellerCommissionRate', () => ({
   useSellerCommissionRate: () => 12,
+  useSellerPickupCommissionRate: () => null,
   parsePriceInput: (v: unknown) => {
     const n = Number(String(v ?? '').replace(',', '.'));
     return String(v ?? '').trim() !== '' && Number.isFinite(n) ? n : null;

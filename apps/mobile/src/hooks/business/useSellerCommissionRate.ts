@@ -1,5 +1,5 @@
 import { useBusinessVerificationStatus } from '../useBusinessVerificationStatus';
-import { useCommissionPercent } from './useCommissionPercent';
+import { useCommissionPercent, usePickupCommissionPercent } from './useCommissionPercent';
 
 /**
  * The commission rate (percent) that applies to what buyers pay for this business's items.
@@ -9,6 +9,20 @@ import { useCommissionPercent } from './useCommissionPercent';
  */
 export function useSellerCommissionRate(): number | null {
   const percent = useCommissionPercent();
+  const { status } = useBusinessVerificationStatus();
+  if (percent == null) return null;
+  const promo = status?.launchPromo;
+  const promoActive =
+    !!promo && (promo.status === 'claimed' || promo.status === 'confirmed') && promo.ordersRemaining > 0;
+  return promoActive ? 0 : percent;
+}
+
+/**
+ * The commission rate for store pickup / eat-in orders (lower than delivery), or 0 while the
+ * launch promo has orders left (the promo wins over every rate). null until known.
+ */
+export function useSellerPickupCommissionRate(): number | null {
+  const percent = usePickupCommissionPercent();
   const { status } = useBusinessVerificationStatus();
   if (percent == null) return null;
   const promo = status?.launchPromo;

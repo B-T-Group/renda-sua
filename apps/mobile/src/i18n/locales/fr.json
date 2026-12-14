@@ -486,6 +486,7 @@
     "merchantNotAcceptingNotice": "Certains vendeurs finalisent encore la configuration des paiements. Vous pouvez garder les articles dans votre panier, mais la commande peut être indisponible jusqu’à leur mise en ligne."
   },
   "checkout": {
+    "pickupSavings": "Vous économisez {{amount}} en retrait",
     "title": "Paiement",
     "progress": {
       "cart": "Panier",
@@ -1743,6 +1744,8 @@
         "tileA11y": "Ouvrir l’offre : {{name}}"
       },
       "detail": {
+        "pickupPrice": "{{price}} en retrait",
+        "pickupFromPrice": "À partir de {{price}} en retrait",
         "navTitle": "Article",
         "browseMore": "Parcourir d’autres articles",
         "notFound": "Article introuvable",
@@ -2384,6 +2387,8 @@
         "priceHere": "Prix ici",
         "priceHint": "Saisissez votre prix, sans la commission de Rendasua. Nous ajoutons notre commission au paiement.",
         "buyersWillSee": "Les acheteurs verront",
+        "buyersWillSeeBoth": "Les acheteurs verront {{delivery}} en livraison, {{pickup}} en retrait ou sur place",
+        "pickupLine": "{{price}} en retrait ou sur place",
         "buyersWillSeeSub": "Votre prix + commission Rendasua",
         "defaultHint": "Pour l’option Par défaut et pour les options sans prix propre. Le modifier met à jour tous les lieux.",
         "optionsTitle": "Options",
