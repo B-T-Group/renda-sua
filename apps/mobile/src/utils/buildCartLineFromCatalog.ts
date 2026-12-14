@@ -19,6 +19,7 @@ import {
   toCartVariantId,
 } from './shopperVariantSelection';
 import { isFoodCatalogItem } from './foodAvailability';
+import { catalogPickupUnitPrice } from './pickupPrices';
 
 /** Soft upper bound when cooked food has no merchant max_order_quantity. */
 const FOOD_ORDER_SOFT_MAX = 99;
@@ -115,6 +116,7 @@ export function buildCartLineFromCatalog(
 
   const cartVariantId = toCartVariantId(selection) ?? null;
   const price = unitPriceForVariant(item, selection);
+  const pickupPrice = catalogPickupUnitPrice(item, selection);
   const imgs = catalogOrderedImages(item);
   const variant =
     selection && !isShopperBaseVariantId(selection)
@@ -161,6 +163,7 @@ export function buildCartLineFromCatalog(
     itemData: {
       name: item.item.name,
       price,
+      ...(pickupPrice != null ? { pickupPrice } : {}),
       currency: item.item.currency || 'XAF',
       imageUrl: variantImage ?? imgs[0]?.image_url,
       maxOrderQuantity: item.item.max_order_quantity ?? (ignoresStock ? FOOD_ORDER_SOFT_MAX : undefined),

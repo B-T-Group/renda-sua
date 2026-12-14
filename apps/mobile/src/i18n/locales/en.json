@@ -484,6 +484,7 @@
     "merchantNotAcceptingNotice": "Some sellers are still setting up payments. You can keep items in your cart, but checkout may be unavailable until they go live."
   },
   "checkout": {
+    "pickupSavings": "You save {{amount}} with pickup",
     "title": "Checkout",
     "progress": {
       "cart": "Cart",
@@ -1784,6 +1785,8 @@
         "tileA11y": "Open deal: {{name}}"
       },
       "detail": {
+        "pickupPrice": "{{price}} with pickup",
+        "pickupFromPrice": "From {{price}} with pickup",
         "navTitle": "Item",
         "browseMore": "Browse more items",
         "notFound": "Item not found",
@@ -2415,6 +2418,8 @@
         "priceHere": "Price here",
         "priceHint": "Enter your price, without Rendasua's commission. We add our commission at checkout.",
         "buyersWillSee": "Buyers will see",
+        "buyersWillSeeBoth": "Buyers will see {{delivery}} for delivery, {{pickup}} for pickup or eat-in",
+        "pickupLine": "{{price}} for pickup or eat-in",
         "buyersWillSeeSub": "Your price + Rendasua commission",
         "defaultHint": "For the Default option, and for options without their own price. Changing it updates every location.",
         "optionsTitle": "Options",

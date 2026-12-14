@@ -1105,6 +1105,8 @@ export const businessApi = {
         data: {
           accountType: string;
           commissionPercentage: number;
+          /** Store pickup / eat-in commission (same for every plan and country). */
+          pickupCommissionPercentage?: number;
           lockedUntil: string | null;
           countryCode: string | null;
           plans: Array<{ id: string; commissionPercent: number }>;

@@ -36,6 +36,7 @@ import { useTrackItemView } from '../../hooks/useTrackItemView';
 import { BrowseCartFab } from '../../components/browse/BrowseCartFab';
 import { SaveFavoritesSheet } from '../../components/dialogs/SaveFavoritesSheet';
 import { FulfillmentChips, StoreHeaderCard } from '../../components/store/StoreHeaderCard';
+import { pickupCatalogItem } from '../../utils/pickupPrices';
 import { StoreInfoSheet } from '../../components/store/StoreInfoSheet';
 import { useBusinessFollow } from '../../hooks/useBusinessFollow';
 import { storeAddressText, storeCategoryKey, storeHoursRows, storeTelUrl } from '../../utils/storeHeader';
@@ -178,8 +179,22 @@ function StoreDetailScreen({ route, navigation }: Props) {
     collectionFilter.length > 0 ||
     sortFilter === 'deals';
 
+  // Order-type commissions: a store that only does pickup / eat-in shows the pickup buyer
+  // price as the main price; a store with both adds a "with pickup" line under each price.
+  const storeFulfillment = store?.fulfillment;
+  const pickupOnlyStore = Boolean(
+    storeFulfillment && !storeFulfillment.delivery && (storeFulfillment.pickup || storeFulfillment.eat_in)
+  );
+  const showPickupLine = Boolean(
+    storeFulfillment?.delivery && (storeFulfillment.pickup || storeFulfillment.eat_in)
+  );
+  const storeItems = useMemo(
+    () => (pickupOnlyStore ? catalog.items.map((i) => pickupCatalogItem(i) ?? i) : catalog.items),
+    [catalog.items, pickupOnlyStore]
+  );
+
   const feedRows = useStoreFeedComposition({
-    inventoryItems: catalog.items,
+    inventoryItems: storeItems,
     suppressStops,
     dealsItems: browse.context?.deals ?? [],
     popular: browse.context?.popular ?? [],
@@ -532,6 +547,7 @@ function StoreDetailScreen({ route, navigation }: Props) {
             <InventoryCatalogGridTile
               item={row.left}
               onPress={(id) => openItem(id)}
+              showPickupPrice={showPickupLine}
             />
           </View>
           {row.right ? (
@@ -539,6 +555,7 @@ function StoreDetailScreen({ route, navigation }: Props) {
               <InventoryCatalogGridTile
                 item={row.right}
                 onPress={(id) => openItem(id)}
+                showPickupPrice={showPickupLine}
               />
             </View>
           ) : (
@@ -547,7 +564,7 @@ function StoreDetailScreen({ route, navigation }: Props) {
         </View>
       );
     },
-    [openItem, spacing.md, spacing.xs]
+    [openItem, showPickupLine, spacing.md, spacing.xs]
   );
 
   const listRows = useMemo<StoreListRow[]>(

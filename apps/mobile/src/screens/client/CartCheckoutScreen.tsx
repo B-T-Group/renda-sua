@@ -67,6 +67,7 @@ import { GuidedCheckoutCard } from '../../components/checkout/GuidedCheckoutCard
 import { PaymentMethodLockedRow } from '../../components/checkout/PaymentMethodLockedRow';
 import { ReservationDepositExplainer } from '../../components/checkout/ReservationDepositExplainer';
 import { formatCatalogMoney } from '../../utils/catalogInventoryDisplay';
+import { cartLineUnitPrice, checkoutItemsSubtotal } from '../../utils/pickupPrices';
 import { resolveDepositAmount, isMoMoDepositCheckoutPath, preflightDepositCopy } from '../../types/deposit';
 import { checkoutPreflightBlocker } from '../../utils/checkoutPreflightBlocker';
 import {
@@ -571,7 +572,24 @@ export default observer(function CartCheckoutScreen() {
     profilePhone,
   });
 
-  const subtotal = cart.subtotal;
+  // Order-type commissions: pickup / eat-in pays a lower commission, so the items are
+  // repriced at the pickup price (the preflight's group subtotals once loaded, which is what
+  // the order will charge). Delivery and shipping keep the cart (delivery) price.
+  const itemsFulfillment = fulfillmentConfirmed ? fulfillment : 'delivery';
+  const subtotal = useMemo(
+    () =>
+      checkoutItemsSubtotal({
+        lines: cart.items,
+        fulfillment: itemsFulfillment,
+        preflightGroupSubtotals:
+          !preflightLoading && preflightConfig
+            ? preflightConfig.groups.map((group) => group.subtotal)
+            : null,
+      }),
+    [cart.items, itemsFulfillment, preflightConfig, preflightLoading]
+  );
+  const pickupSavings =
+    itemsFulfillment === 'pickup' ? Math.max(0, cart.subtotal - subtotal) : 0;
   const deliveryAmount = useMemo(() => {
     if (!fulfillmentConfirmed || fulfillment === 'pickup') return 0;
     if (fulfillment === 'shipping') {
@@ -685,6 +703,13 @@ export default observer(function CartCheckoutScreen() {
       {
         label: t('cart.subtotal', 'Subtotal'),
         value: formatCatalogMoney(subtotal, currency),
+        ...(pickupSavings > 0
+          ? {
+              hint: t('checkout.pickupSavings', 'You save {{amount}} with pickup', {
+                amount: formatCatalogMoney(pickupSavings, currency),
+              }),
+            }
+          : {}),
       },
     ];
 
@@ -793,6 +818,7 @@ export default observer(function CartCheckoutScreen() {
 
     return lines;
   }, [
+    pickupSavings,
     cartDeliveryBeforeWaiver,
     cartDeliveryWaived,
     currency,
@@ -1490,7 +1516,10 @@ export default observer(function CartCheckoutScreen() {
                   <Text key={`${l.inventoryItemId}::${l.variantId ?? ''}`} variant="bodySmall" style={{ color: colors.text.secondary }}>
                     {l.itemData.name}
                     {l.variantName ? ` (${l.variantName})` : ''} × {l.quantity} —{' '}
-                    {formatCatalogMoney(l.itemData.price * l.quantity, l.itemData.currency)}
+                    {formatCatalogMoney(
+                      cartLineUnitPrice(l, itemsFulfillment) * l.quantity,
+                      l.itemData.currency
+                    )}
                   </Text>
                 ))}
               </View>
