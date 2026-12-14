@@ -3,9 +3,13 @@
  */
 
 import { api } from './apiClient';
+import { buildOrdersQuery } from '../utils/ordersPageQuery';
 import type {
   BusinessOrder,
   BusinessOrderFilters,
+  OrdersPageParams,
+  OrdersPageResponse,
+  OrdersSummary,
   ConfirmOrderPayload,
   OrderActionPayload,
 } from '../types/business/orders';
@@ -46,6 +50,19 @@ export const delegateApi = {
   orders: {
     list: (filters?: BusinessOrderFilters): Promise<OrdersResponse> =>
       api.get<OrdersResponse>(`/delegate/orders${buildFiltersQuery(filters)}`),
+
+    listPage: (
+      filters: BusinessOrderFilters | undefined,
+      page: OrdersPageParams
+    ): Promise<OrdersPageResponse> =>
+      api.get<OrdersPageResponse>(
+        `/delegate/orders${buildOrdersQuery(filters, page)}`,
+        undefined,
+        { signal: page.signal }
+      ),
+
+    summary: (): Promise<{ success: boolean; summary: OrdersSummary }> =>
+      api.get('/delegate/orders/summary'),
 
     getById: (orderId: string): Promise<{ success: boolean; order: BusinessOrder }> =>
       api.get<{ success: boolean; order: BusinessOrder }>(`/delegate/orders/${orderId}`),

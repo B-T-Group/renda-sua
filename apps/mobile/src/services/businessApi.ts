@@ -6,9 +6,13 @@ import { api } from './apiClient';
 import type { DashboardAggregatesResponse } from '../types/business/dashboard';
 import type { LocationAggregatesResponse } from '../types/business/locationAggregates';
 import type { ActionsNeededDto } from '../types/actions';
+import { buildOrdersQuery } from '../utils/ordersPageQuery';
 import type {
   BusinessOrder,
   BusinessOrderFilters,
+  OrdersPageParams,
+  OrdersPageResponse,
+  OrdersSummary,
   ConfirmOrderPayload,
   OrderActionPayload,
   ReconcileCashPayload,
@@ -149,6 +153,23 @@ export const businessApi = {
   orders: {
     list: (filters?: BusinessOrderFilters): Promise<OrdersResponse> =>
       api.get<OrdersResponse>(`/orders${buildFiltersQuery(filters)}`),
+
+    /** One keyset page (newest first); closed-order sections and server search use it. */
+    listPage: (
+      filters: BusinessOrderFilters | undefined,
+      page: OrdersPageParams
+    ): Promise<OrdersPageResponse> =>
+      api.get<OrdersPageResponse>(
+        `/orders${buildOrdersQuery(filters, page)}`,
+        undefined,
+        { signal: page.signal }
+      ),
+
+    /** Counts of active, completed, cancelled and failed orders. */
+    summary: (
+      filters?: BusinessOrderFilters
+    ): Promise<{ success: boolean; summary: OrdersSummary }> =>
+      api.get(`/orders/summary${buildFiltersQuery(filters)}`),
 
     getById: (
       orderId: string,

@@ -714,7 +714,10 @@
     "sections": {
       "activeOrders": "Active orders",
       "completedOrders": "Completed orders",
-      "cancelledOrders": "Cancelled orders"
+      "cancelledOrders": "Cancelled orders",
+      "failedOrders": "Failed orders",
+      "loadMore": "Load more",
+      "loadError": "Could not load more orders. Tap to retry."
     },
     "stats": {
       "total": "Total",

@@ -17,6 +17,9 @@ import { NudgeStore } from './NudgeStore';
 import { FtueStore } from './FtueStore';
 import { IncomingOrderStore } from './IncomingOrderStore';
 import { OrderOfferStore } from './OrderOfferStore';
+import type { OrdersFeed } from './OrdersFeed';
+import { createActiveOrdersFeed, createCashOrdersFeed } from './ordersFeeds';
+import { businessApi } from '../services/businessApi';
 import { OrdersSignalStore } from './OrdersSignalStore';
 import { PersonaStore } from './PersonaStore';
 import { SavedAccountStore } from './SavedAccountStore';
@@ -46,6 +49,13 @@ export class RootStore {
   public pickupReminder: PickupReminderStore;
   public storePickupReminder: StorePickupReminderStore;
   public ordersSignal: OrdersSignalStore;
+  /**
+   * The business owner's active orders (+ counts for the Orders screen), shared
+   * by the tab badge, Home and the Orders screen: one request per live event.
+   */
+  public activeOrders: OrdersFeed;
+  /** Orders waiting on a cash reconciliation (Home rows, Orders > Issues). */
+  public cashOrders: OrdersFeed;
   public nudge: NudgeStore;
   public ftue: FtueStore;
   public market: MarketStore;
@@ -61,6 +71,16 @@ export class RootStore {
     this.cart = new CartStore();
     this.orderOffer = new OrderOfferStore(this);
     this.incomingOrder = new IncomingOrderStore(this);
+    const ownerOrdersApi = {
+      list: (filters?: Parameters<typeof businessApi.orders.list>[0]) =>
+        businessApi.orders.list(filters),
+      summary: async (filters?: Parameters<typeof businessApi.orders.summary>[0]) =>
+        (await businessApi.orders.summary(filters)).summary,
+    };
+    this.activeOrders = createActiveOrdersFeed(ownerOrdersApi);
+    this.cashOrders = createCashOrdersFeed(ownerOrdersApi);
+    this.activeOrders.attach(this.incomingOrder);
+    this.cashOrders.attach(this.incomingOrder);
     this.stockAvailability = new StockAvailabilityStore(this);
     this.orderReadyReminder = new OrderReadyReminderStore(this);
     this.adminBroadcast = new AdminBroadcastStore();
@@ -79,6 +99,8 @@ export class RootStore {
   reset(): void {
     this.orderOffer.dismiss();
     this.incomingOrder.dismiss();
+    this.activeOrders.reset();
+    this.cashOrders.reset();
     this.stockAvailability.reset();
     this.orderReadyReminder.reset();
     this.adminBroadcast.reset();
