@@ -62,7 +62,7 @@ describe('businessOrderCardAmounts', () => {
       business_net_total: 45.07,
       service_fee: 0.99,
       tax_breakdown: QC_BREAKDOWN(300, 600, 5000),
-    });
+    } as never);
     expect(a).toMatchObject({ itemsAmount: 39.2, itemTax: 5.87, youEarn: 45.07, showTax: true });
     expect(a.taxKinds).toEqual(['gst', 'qst']);
   });
