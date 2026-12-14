@@ -34,7 +34,6 @@ import { useAgentOnboarding } from '../hooks/useAgentOnboarding';
 
 import LoadingPage from '../components/common/LoadingPage';
 import StickyDownloadBar from '../components/common/StickyDownloadBar';
-import IncomingOrderOverlay from '../components/incoming-order/IncomingOrderOverlay';
 import StorePickupReminderOverlay from '../components/orders/StorePickupReminderOverlay';
 import OrderReadyReminderOverlay from '../components/orders/OrderReadyReminderOverlay';
 import RoleIntroGate from '../components/roleIntro/RoleIntroGate';
@@ -1332,7 +1331,6 @@ function App() {
           onDefer={() => void setWebLocationConsent('deferred')}
         />
 
-        <IncomingOrderOverlay />
         <StorePickupReminderOverlay />
         <OrderReadyReminderOverlay />
         <RoleIntroGate isAuthenticated={isAuthenticated} />

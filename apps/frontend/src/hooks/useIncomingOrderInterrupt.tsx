@@ -37,7 +37,6 @@ import type {
   OrderStatusChangeResponse,
 } from './useBackendOrders';
 
-const POLL_MS = 15_000;
 const BUSY_SNOOZE_MS = 15 * 60 * 1000;
 
 type InterruptUiState =
@@ -255,10 +254,6 @@ export function IncomingOrderInterruptProvider({
       return;
     }
     void refreshPending();
-    const intervalId = window.setInterval(() => {
-      void refreshPending();
-    }, POLL_MS);
-    return () => window.clearInterval(intervalId);
   }, [clearVisibleState, interruptEnabled, refreshPending]);
 
   useEffect(() => {
