@@ -9,6 +9,12 @@ export interface UseIsStripeRailResult {
   /** False until the first status fetch has finished (or we know it will not run). */
   settled: boolean;
   error: string | null;
+  /**
+   * True only when the loaded status says mobile money. isStripeRail is false
+   * while loading or after an error, so Mobile Money-only UI must check this
+   * instead of !isStripeRail.
+   */
+  isKnownMobileMoneyRail: boolean;
   status: StripeConnectStatus | null;
 }
 
@@ -21,10 +27,19 @@ export function useIsStripeRail(enabled = true): UseIsStripeRailResult {
   const { status, loading, settled, error } = useStripeConnect(enabled);
 
   const isStripeRail = status?.paymentRail === 'stripe';
+  const isKnownMobileMoneyRail = status?.paymentRail === 'mobile_money';
   const stripeReady =
     !!status?.connected &&
     (status?.status === 'active' ||
       (!!status?.chargesEnabled && !!status?.payoutsEnabled));
 
-  return { isStripeRail, stripeReady, loading, settled, error, status };
+  return {
+    isStripeRail,
+    stripeReady,
+    loading,
+    settled,
+    error,
+    isKnownMobileMoneyRail,
+    status,
+  };
 }
