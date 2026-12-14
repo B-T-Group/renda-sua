@@ -3577,6 +3577,37 @@
         "failed": "Impossible de confirmer le retour",
         "cancel": "Annuler"
       },
+      "aiReview": {
+        "sectionTitle": "Prêt pour vous",
+        "seeAll": "Tout voir",
+        "photosTitle": "Photos retouchées à vérifier",
+        "suggestionsTitle": "Suggestions de l’IA pour vos articles",
+        "position": "{{current}} sur {{total}}",
+        "previous": "Précédent",
+        "next": "Suivant",
+        "suggestionChip": "Suggestions IA",
+        "pickHint": "Cochez les changements que vous voulez, puis acceptez.",
+        "now": "Actuel : {{value}}",
+        "suggested": "Suggéré : {{value}}",
+        "field": {
+          "title": "Titre",
+          "price": "Votre prix",
+          "description": "Description"
+        },
+        "goesLive": "Votre article est mis en ligne quand vous acceptez ou ignorez.",
+        "ignore": "Ignorer",
+        "acceptAll": "Tout accepter",
+        "acceptSelected": "Accepter la sélection",
+        "editFirst": "Modifier avant d’accepter",
+        "nothingToChange": "Rien à changer ici.",
+        "loadFailed": "Impossible de charger ces suggestions.",
+        "retry": "Réessayer",
+        "saveFailed": "Enregistrement impossible. La carte est revenue pour que vous puissiez réessayer.",
+        "acceptedToast": "Changements enregistrés. Votre article est en ligne.",
+        "ignoredToast": "Vos informations sont conservées. Votre article est en ligne.",
+        "fallback": "Des suggestions de l’IA sont prêtes à vérifier",
+        "review": "Vérifier"
+      },
       "aiReady": {
         "sectionTitle": "Prêt pour vous",
         "sectionA11y": "Prêt pour vous, {{count}}",

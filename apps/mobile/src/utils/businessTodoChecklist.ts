@@ -8,13 +8,15 @@ import { CATALOG_TARGET, approvedForInterest } from './businessStoreReadiness';
  * dismissible tips. Everything about "what is happening now" lives on Home.
  */
 
-/** Action kinds Home already owns (orders, cash and delivery exceptions). */
+/** Action kinds Home already owns (orders, cash and delivery exceptions, AI suggestions). */
 const HOME_OWNED_KINDS = new Set([
   'orders_pending',
   'orders_pending_payment',
   'cash_reconciliation',
   'failed_deliveries',
   'ai_image_cleanup_applied',
+  // AI suggestions are decided on Home's suggestion cards.
+  'item_proposal_pending',
 ]);
 
 /** Rows of the "needs you" list that belong on To-do (order alerts included). */

@@ -3611,6 +3611,37 @@
         "failed": "Could not confirm the return",
         "cancel": "Cancel"
       },
+      "aiReview": {
+        "sectionTitle": "Ready for you",
+        "seeAll": "See all",
+        "photosTitle": "Cleaned photos to check",
+        "suggestionsTitle": "AI suggestions for your items",
+        "position": "{{current}} of {{total}}",
+        "previous": "Previous",
+        "next": "Next",
+        "suggestionChip": "AI suggestions",
+        "pickHint": "Tick the changes you want, then accept.",
+        "now": "Now: {{value}}",
+        "suggested": "Suggested: {{value}}",
+        "field": {
+          "title": "Title",
+          "price": "Your price",
+          "description": "Description"
+        },
+        "goesLive": "Your item goes live when you accept or ignore.",
+        "ignore": "Ignore",
+        "acceptAll": "Accept all",
+        "acceptSelected": "Accept selected",
+        "editFirst": "Edit before accepting",
+        "nothingToChange": "Nothing to change here.",
+        "loadFailed": "Couldn’t load these suggestions.",
+        "retry": "Try again",
+        "saveFailed": "Couldn’t save that. The card is back so you can try again.",
+        "acceptedToast": "Changes saved. Your item is live.",
+        "ignoredToast": "Kept your details. Your item is live.",
+        "fallback": "AI suggestions are ready to review",
+        "review": "Review"
+      },
       "aiReady": {
         "sectionTitle": "Ready for you",
         "sectionA11y": "Ready for you, {{count}}",
