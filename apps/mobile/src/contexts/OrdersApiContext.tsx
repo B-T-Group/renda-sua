@@ -7,6 +7,9 @@ import type {
   BusinessOrderFilters,
   ConfirmOrderPayload,
   OrderActionPayload,
+  OrdersPageParams,
+  OrdersPageResponse,
+  OrdersSummary,
   ReconcileCashPayload,
 } from '../types/business/orders';
 import type { OrderActionResponse, OrdersResponse } from '../types/agent';
@@ -21,6 +24,13 @@ export type OrdersApiMode = 'owner' | 'delegate';
 export type OrdersApi = {
   mode: OrdersApiMode;
   list: (filters?: BusinessOrderFilters) => Promise<OrdersResponse>;
+  /** One keyset page of orders (closed-order sections, server search). */
+  listPage: (
+    filters: BusinessOrderFilters | undefined,
+    page: OrdersPageParams
+  ) => Promise<OrdersPageResponse>;
+  /** Active / completed / cancelled / failed counts for this scope. */
+  summary: (filters?: BusinessOrderFilters) => Promise<OrdersSummary>;
   getById: (orderId: string) => Promise<{ success: boolean; order: BusinessOrder }>;
   confirm: (body: ConfirmOrderPayload) => Promise<OrderActionResponse>;
   cancel: (body: OrderActionPayload) => Promise<OrderActionResponse>;
@@ -70,6 +80,8 @@ function buildOwnerOrdersApi(): OrdersApi {
   return {
     mode: 'owner',
     list: (f) => businessApi.orders.list(f),
+    listPage: (f, page) => businessApi.orders.listPage(f, page),
+    summary: async (f) => (await businessApi.orders.summary(f)).summary,
     getById: (id) => businessApi.orders.getById(id),
     confirm: (b) => businessApi.orders.confirm(b),
     cancel: (b) => businessApi.orders.cancel(b),
@@ -99,6 +111,8 @@ function buildDelegateOrdersApi(): OrdersApi {
   return {
     mode: 'delegate',
     list: (f) => delegateApi.orders.list(f),
+    listPage: (f, page) => delegateApi.orders.listPage(f, page),
+    summary: async () => (await delegateApi.orders.summary()).summary,
     getById: (id) => delegateApi.orders.getById(id),
     confirm: (b) => delegateApi.orders.confirm(b),
     cancel: (b) => delegateApi.orders.cancel(b),

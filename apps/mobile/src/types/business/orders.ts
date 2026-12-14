@@ -16,6 +16,33 @@ export type BusinessOrderStatusFilter =
   | string
   | { _eq?: string; _in?: string[]; _nin?: string[] };
 
+/** Counts from GET /orders/summary (and /delegate/orders/summary). */
+export interface OrdersSummary {
+  active: number;
+  completed: number;
+  cancelled: number;
+  failed: number;
+}
+
+export interface OrdersPageCursor {
+  created_at: string;
+  id: string;
+}
+
+export interface OrdersPageParams {
+  pageSize?: number;
+  cursor?: OrdersPageCursor | null;
+  signal?: AbortSignal;
+}
+
+/** One keyset page from GET /orders?page_size=… (newest first). */
+export interface OrdersPageResponse {
+  success: boolean;
+  orders: BusinessOrder[];
+  has_more: boolean;
+  next_cursor: OrdersPageCursor | null;
+}
+
 export interface BusinessOrderFilters {
   search?: string;
   status?: string;
