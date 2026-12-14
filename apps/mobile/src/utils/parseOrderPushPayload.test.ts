@@ -63,14 +63,29 @@ describe('parseOrderPushPayload', () => {
     ).toBeNull();
   });
 
-  it('keeps new-order acceptance events for the incoming overlay', () => {
-    expect(
-      parseOrderPushPayload({
-        event: 'order_created',
+  it('opens the business order for new-order acceptance events (no takeover)', () => {
+    for (const event of [
+      'order_created',
+      'order_acceptance_activate',
+      'order_acceptance_reminder',
+      'order_acceptance_escalation',
+      'order_acceptance_missed',
+    ]) {
+      expect(
+        parseOrderPushPayload({
+          event,
+          orderId,
+          persona: 'business',
+        })
+      ).toEqual({
         orderId,
+        openMessages: false,
+        highlightMessageId: undefined,
+        rate: undefined,
         persona: 'business',
-      })
-    ).toBeNull();
+        locationId: undefined,
+      });
+    }
   });
 
   it('opens delegate order_created when locationId is present', () => {

@@ -35,7 +35,7 @@ import type { BusinessRootStackParamList } from '@/navigation/types';
 import { resolveFirstOrderJourney } from '../../utils/firstOrderJourney';
 import { trackFirstOrderReadyMarked } from '../../utils/firstOrderAnalytics';
 import {
-  isMmPhoneUnconfirmedError,
+  shouldOpenMmPhoneGateOnConfirmError,
   orderNeedsMmPhoneBeforeConfirm,
 } from '../../utils/orderMmPhoneGate';
 
@@ -79,7 +79,7 @@ export function BusinessOrderRowActions({
 }: Props) {
   const { t } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<BusinessRootStackParamList>>();
-  const { isStripeRail } = useIsStripeRail();
+  const { isStripeRail, isKnownMobileMoneyRail } = useIsStripeRail();
   const {
     actingId,
     snack,
@@ -149,7 +149,7 @@ export function BusinessOrderRowActions({
       try {
         return await confirmOrder(payload);
       } catch (e: unknown) {
-        if (isMmPhoneUnconfirmedError(e)) {
+        if (shouldOpenMmPhoneGateOnConfirmError(e, isStripeRail)) {
           openMmPhoneGate();
         }
         throw e;
@@ -161,7 +161,13 @@ export function BusinessOrderRowActions({
   const handlePress = useCallback(
     (actionId: BusinessOrderActionId, destructive?: boolean) => {
       if (actionId === 'confirm') {
-        if (orderNeedsMmPhoneBeforeConfirm(order, isStripeRail)) {
+        if (
+          orderNeedsMmPhoneBeforeConfirm(
+            order,
+            isStripeRail,
+            isKnownMobileMoneyRail
+          )
+        ) {
           openMmPhoneGate();
           return;
         }

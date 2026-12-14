@@ -79,9 +79,7 @@ export function useBusinessActiveOrders(enabled = true) {
   useEffect(() => {
     const dispose = reaction(
       () => ({
-        visible: incomingOrder.visible,
-        orderId: incomingOrder.orderId,
-        uiState: incomingOrder.uiState,
+        ordersRefreshEpoch: incomingOrder.ordersRefreshEpoch,
         liveRevision: incomingOrder.liveRevision,
       }),
       () => {

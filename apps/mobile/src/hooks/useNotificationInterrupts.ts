@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Vibration } from 'react-native';
+import { AppState } from 'react-native';
 import { matchInterrupt, type InterruptMatch } from '../notifications/interruptRegistry';
 import { loadExpoNotifications } from '../services/expoNotificationsLoader';
 import { ensureDefaultNotificationHandler } from '../services/notificationRegistrationService';
@@ -11,7 +11,7 @@ function dispatchInterrupt(
   fromTap: boolean,
   stores: ReturnType<typeof useStore>
 ): void {
-  const { orderOffer, incomingOrder, stockAvailability, orderReadyReminder, persona } = stores;
+  const { orderOffer, incomingOrder, stockAvailability, orderReadyReminder } = stores;
 
   if (match.kind === 'order_offer') {
     if (match.cancelled) {
@@ -30,12 +30,11 @@ function dispatchInterrupt(
   }
 
   if (match.kind === 'incoming_order') {
-    if (match.locationId || persona.isDelegationContext) {
-      incomingOrder.notifyDelegateForegroundOrder();
-      return;
-    }
-    Vibration.vibrate([0, 600, 200, 600]);
-    void incomingOrder.handleIncomingPush(match.orderId);
+    // Businesses have no new-order takeover any more: the push (and its sound)
+    // plus a short in-app chime and vibration are the alert. A tap opens the
+    // order via useNotificationOpenedOrderNavigation.
+    if (fromTap) return;
+    incomingOrder.notifyForegroundIncomingOrder();
     return;
   }
 
@@ -57,14 +56,14 @@ function dispatchInterrupt(
 }
 
 /**
- * Single dispatcher for overlay interrupts (delivery offer, incoming order,
- * stock availability, scheduled-order ready reminder). Present-first: the
+ * Single dispatcher for overlay interrupts (delivery offer, stock
+ * availability, scheduled-order ready reminder) and business new-order alerts. Present-first: the
  * matching store shows immediately; persona switch is the store's
  * responsibility behind the modal.
  */
 export function useNotificationInterrupts(navReady: boolean): void {
   const store = useStore();
-  const { orderOffer, incomingOrder, stockAvailability, orderReadyReminder, auth, persona } = store;
+  const { orderOffer, stockAvailability, orderReadyReminder, auth, persona } = store;
   const handledInitial = useRef(false);
   const [notificationsMod, setNotificationsMod] = useState<Awaited<
     ReturnType<typeof loadExpoNotifications>
@@ -136,15 +135,10 @@ export function useNotificationInterrupts(navReady: boolean): void {
   useEffect(() => {
     orderOffer.flushPending();
     void orderOffer.checkPendingOffer();
-    incomingOrder.flushPending();
-    if (!persona.isDelegationContext) {
-      void incomingOrder.checkPendingIncoming();
-    }
     stockAvailability.flushPending();
     orderReadyReminder.flushPending();
   }, [
     orderOffer,
-    incomingOrder,
     stockAvailability,
     orderReadyReminder,
     auth.isAuthenticated,
@@ -159,17 +153,12 @@ export function useNotificationInterrupts(navReady: boolean): void {
       if (state !== 'active') return;
       orderOffer.flushPending();
       void orderOffer.checkPendingOffer();
-      incomingOrder.flushPending();
-      if (!persona.isDelegationContext) {
-        void incomingOrder.checkPendingIncoming();
-      }
       stockAvailability.flushPending();
       orderReadyReminder.flushPending();
     });
     return () => sub.remove();
   }, [
     orderOffer,
-    incomingOrder,
     stockAvailability,
     orderReadyReminder,
     persona.activePersona,
