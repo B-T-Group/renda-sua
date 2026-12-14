@@ -359,6 +359,7 @@ export function BusinessDashboardView(props: Props) {
     />
   );
   // Cleaned photos and AI suggestions, decided right here (they left the To-do list).
+  // Shown above the orders block so new businesses don't miss them.
   const pendingSuggestionCount =
     actionsNeededItems.find((a) => a.kind === 'item_proposal_pending')?.count ?? 0;
   const aiReviewNode = (
@@ -392,15 +393,15 @@ export function BusinessDashboardView(props: Props) {
   ) : wide ? (
     <>
       {sellHero}
-      {ordersNode}
       {aiReviewNode}
+      {ordersNode}
       {exceptionsBlock}
     </>
   ) : (
     <>
       {sellHero}
-      {ordersNode}
       {aiReviewNode}
+      {ordersNode}
       {addNode}
       {todayNode}
       {exceptionsBlock}
