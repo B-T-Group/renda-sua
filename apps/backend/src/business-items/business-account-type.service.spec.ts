@@ -78,6 +78,8 @@ describe('BusinessAccountTypeService', () => {
 
     expect(result.accountType).toBe('ELITE');
     expect(result.commissionPercentage).toBe(20);
+    // Store pickup / eat-in rate: 6 % for every plan and country.
+    expect(result.pickupCommissionPercentage).toBe(6);
     expect(result.plans).toEqual(
       expect.arrayContaining([
         { id: 'STANDARD', commissionPercent: 12 },
@@ -115,6 +117,7 @@ describe('BusinessAccountTypeService', () => {
     const result = await service.selfServeChange('user-1', 'STANDARD');
 
     expect(result.commissionPercentage).toBe(7);
+    expect(result.pickupCommissionPercentage).toBe(6);
     expect(result.countryCode).toBe('CM');
     expect(result.plans).toEqual([
       { id: 'STANDARD', commissionPercent: 7 },
