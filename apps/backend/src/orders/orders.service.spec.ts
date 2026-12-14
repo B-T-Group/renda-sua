@@ -5949,6 +5949,79 @@ describe('OrdersService', () => {
         );
       });
 
+      describe('Stripe Tax reversal of the lower commission', () => {
+        const caOrder = () =>
+          netOrder({
+            currency: 'CAD',
+            order_number: 'ORD-CA-1',
+            subtotal: 11.36,
+            total_amount: 12.36 + 15,
+            commission_rate_bps: 1200,
+            commission_amount: 1.36,
+            commission_tax_amount: 0.2,
+            client_charged_total: 27.56,
+            order_items: [
+              {
+                id: 'line-1',
+                quantity: 1,
+                unit_price: 11.36,
+                total_price: 11.36,
+                merchant_unit_price: 10,
+                commission_amount: 1.36,
+                commission_tax_amount: 0.2,
+              },
+            ],
+          });
+        let taxLifecycle: { recordPickupSwitchTaxAdjustment: jest.Mock };
+        beforeEach(() => {
+          taxLifecycle = {
+            recordPickupSwitchTaxAdjustment: jest.fn().mockResolvedValue('reversed'),
+          };
+          (service as any).orderTaxLifecycle = taxLifecycle;
+        });
+        afterEach(() => {
+          (service as any).orderTaxLifecycle = undefined;
+        });
+
+        it('reports the commission and tax difference to Stripe Tax after the wallet refunds', async () => {
+          wire(caOrder());
+          await service.switchToPickup('order-123');
+          expect(taxLifecycle.recordPickupSwitchTaxAdjustment).toHaveBeenCalledTimes(1);
+          expect(taxLifecycle.recordPickupSwitchTaxAdjustment).toHaveBeenCalledWith({
+            orderNumber: 'ORD-CA-1',
+            commissionRefund: 0.72,
+            taxRefund: 0.11,
+          });
+          const lastMoney = Math.max(...accountsService.registerTransaction.mock.invocationCallOrder);
+          expect(taxLifecycle.recordPickupSwitchTaxAdjustment.mock.invocationCallOrder[0]).toBeGreaterThan(
+            lastMoney
+          );
+        });
+
+        it('a Stripe Tax failure never undoes the client refund or fails the switch', async () => {
+          taxLifecycle.recordPickupSwitchTaxAdjustment.mockRejectedValue(new Error('stripe down'));
+          wire(caOrder());
+          const result = await service.switchToPickup('order-123');
+          expect(result.success).toBe(true);
+          expect(mutationVars('RevertSwitchPricing')).toHaveLength(0);
+          expect(mutationVars('RevertSwitchToPickup')).toHaveLength(0);
+        });
+
+        it('is not called when the commission refund itself fails (rolled back)', async () => {
+          wire(caOrder(), { failRelease: true });
+          await expect(service.switchToPickup('order-123')).rejects.toBeDefined();
+          expect(taxLifecycle.recordPickupSwitchTaxAdjustment).not.toHaveBeenCalled();
+        });
+
+        it('is not called for unpaid orders or when nothing is repriced', async () => {
+          wire({ ...caOrder(), payment_status: 'pending' });
+          await service.switchToPickup('order-123');
+          wire(netOrder({ commission_promo_applied: true, commission_rate_bps: 0, commission_amount: 0 }));
+          await service.switchToPickup('order-123');
+          expect(taxLifecycle.recordPickupSwitchTaxAdjustment).not.toHaveBeenCalled();
+        });
+      });
+
       it('unpaid orders are repriced (lower amount due) without moving money', async () => {
         wire(netOrder({ payment_status: 'pending' }));
         await service.switchToPickup('order-123');

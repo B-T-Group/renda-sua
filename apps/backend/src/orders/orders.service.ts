@@ -208,6 +208,7 @@ import {
 } from '../item-variants/variant-pricing.util';
 import { calculateDeliveryFeeFallback } from './delivery-fee-fallback';
 import { getItemCommissionPercent } from '../commissions/business-account-type';
+import { OrderTaxLifecycleService } from '../stripe-tax/order-tax-lifecycle.service';
 import {
   computePickupSwitchRepricing,
   type PickupSwitchOrder,
@@ -897,7 +898,9 @@ export class OrdersService {
     @Optional()
     private readonly dedicatedHeadsUp?: DedicatedHeadsUpService,
     @Optional()
-    private readonly designatedFirst?: DesignatedFirstService
+    private readonly designatedFirst?: DesignatedFirstService,
+    @Optional()
+    private readonly orderTaxLifecycle?: OrderTaxLifecycleService
   ) {}
 
   private emitOrderPaid(orderId: string): void {
@@ -3092,7 +3095,34 @@ export class OrdersService {
       });
       throw error;
     }
+    // After the client has their money back: a Stripe Tax problem must never undo it.
+    if (repricing && paid) await this.reportSwitchTaxToStripe(order, repricing);
     return repricing;
+  }
+
+  /**
+   * Stripe Tax orders (Canada): the lower commission and its tax were refunded to the client,
+   * so reverse the same amount on the Stripe tax transaction (see
+   * OrderTaxLifecycleService.recordPickupSwitchTaxAdjustment). No-op for orders without a
+   * Stripe Tax snapshot (Mobile Money, wallet). Best-effort: it logs, raises a Sentry money
+   * anomaly on failure, and is retried by the tax reconciler.
+   */
+  private async reportSwitchTaxToStripe(
+    order: Orders,
+    repricing: PickupSwitchRepricing
+  ): Promise<void> {
+    if (!this.orderTaxLifecycle || !order.order_number) return;
+    try {
+      await this.orderTaxLifecycle.recordPickupSwitchTaxAdjustment({
+        orderNumber: order.order_number,
+        commissionRefund: repricing.commissionRefund,
+        taxRefund: repricing.taxRefund,
+      });
+    } catch (error: any) {
+      this.logger.error(
+        `pickup_switch_tax_report_failed order=${order.order_number}: ${error?.message}`
+      );
+    }
   }
 
   /** Net-pricing snapshot of an order and its lines, for the pickup switch repricing. */

@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type Stripe from 'stripe';
+import { reportMoneyAnomaly } from '../common/utils/money-alert.util';
 import { StripePaymentsDatabaseService } from '../stripe-payments/stripe-payments-database.service';
 import { StripeService } from '../stripe-payments/stripe.service';
 import {
@@ -41,6 +42,26 @@ export type TaxReversalOutcome =
   | 'already_reversed'
   | 'skipped'
   | 'failed';
+
+/**
+ * Pickup switch tax adjustment:
+ * - reversed / already_reversed: Stripe Tax holds the lower amounts.
+ * - deferred: recorded, but the tax transaction is not finalized yet. Finalization (or the
+ *   reconciler) reverses it as soon as the transaction exists.
+ * - skipped: nothing to report (no Stripe Tax snapshot, nothing to reverse).
+ * - failed: Stripe or the database failed; it is recorded as a money anomaly (Sentry) and the
+ *   reconciler / admin endpoint retries it. The client refund is never rolled back.
+ */
+export type PickupSwitchTaxOutcome =
+  | 'reversed'
+  | 'already_reversed'
+  | 'deferred'
+  | 'skipped'
+  | 'failed';
+
+/** order_tax_reversals.stripe_refund_id (and reference) of an order's pickup-switch reversal. */
+export const pickupSwitchReversalKey = (orderId: string): string =>
+  `pickup-switch-${orderId}`;
 
 export interface TaxReconcileItem {
   orderNumber: string;
@@ -114,8 +135,9 @@ export class OrderTaxLifecycleService {
     paymentIntent?: CapturedPaymentIntentLike | null;
   }): Promise<TaxFinalizeOutcome> {
     const { orderNumber } = params;
+    let result: { outcome: TaxFinalizeOutcome; pendingPickupSwitch: boolean };
     try {
-      return await this.withDeadline(`finalize ${orderNumber}`, () =>
+      result = await this.withDeadline(`finalize ${orderNumber}`, () =>
         this.finalizeInner(params)
       );
     } catch (error: any) {
@@ -124,22 +146,40 @@ export class OrderTaxLifecycleService {
       );
       return 'deferred';
     }
+    // The order switched to pickup before its tax transaction existed: the transaction was
+    // created from the original calculation, so reverse the lower commission right away.
+    if (
+      result.pendingPickupSwitch &&
+      ['finalized', 'healed', 'already_finalized'].includes(result.outcome)
+    ) {
+      await this.reversePickupSwitch(orderNumber);
+    }
+    return result.outcome;
   }
 
   private async finalizeInner(params: {
     orderNumber: string;
     paymentIntent?: CapturedPaymentIntentLike | null;
-  }): Promise<TaxFinalizeOutcome> {
+  }): Promise<{ outcome: TaxFinalizeOutcome; pendingPickupSwitch: boolean }> {
+    const done = (
+      outcome: TaxFinalizeOutcome,
+      pendingPickupSwitch = false
+    ) => ({ outcome, pendingPickupSwitch });
     const { orderNumber } = params;
     const ctx = await this.repo.getContextByOrderNumber(orderNumber);
-    if (!ctx || ctx.order.tax_status === 'none') return 'skipped';
+    if (!ctx || ctx.order.tax_status === 'none') return done('skipped');
     const { order } = ctx;
     const snapshot = ctx.snapshot;
+    const switchAdjMinor = Number(snapshot?.pickup_switch_adjustment_minor ?? 0);
+    const switchTaxMinor = Number(snapshot?.pickup_switch_tax_adjustment_minor ?? 0);
+    const pending = switchAdjMinor > 0;
 
-    if (!params.paymentIntent) return 'skipped';
+    if (!params.paymentIntent) return done('skipped');
     const pi = await this.resolvePaymentIntent(params.paymentIntent);
-    if (!pi || (pi.status != null && pi.status !== 'succeeded')) return 'skipped';
-    const capturedMinor = pi.amount_received ?? null;
+    if (!pi || (pi.status != null && pi.status !== 'succeeded')) return done('skipped');
+    // What the card actually paid net of a pickup switch (that money went back to the wallet).
+    const capturedMinor =
+      pi.amount_received == null ? null : Math.max(0, pi.amount_received - switchAdjMinor);
 
     if (
       snapshot?.status === 'finalized' &&
@@ -147,7 +187,7 @@ export class OrderTaxLifecycleService {
       order.tax_status === 'finalized' &&
       (snapshot.captured_total_including_tax != null || capturedMinor == null)
     ) {
-      return 'already_finalized';
+      return done('already_finalized', pending);
     }
 
     const piCalcId = pi.metadata?.stripe_tax_calculation_id?.trim() || null;
@@ -155,12 +195,23 @@ export class OrderTaxLifecycleService {
       snapshot?.status === 'finalized'
         ? snapshot.stripe_tax_calculation_id
         : (piCalcId ?? snapshot?.stripe_tax_calculation_id ?? null);
-    if (!calcId) return 'skipped';
+    if (!calcId) return done('skipped');
 
     let calculation: Stripe.Tax.Calculation | null = null;
     if (!snapshot || (snapshot.status !== 'finalized' && snapshot.stripe_tax_calculation_id !== calcId)) {
       calculation = await this.stripeService.retrieveTaxCalculation(calcId);
       await this.writeEstimate(order.id, order.currency, calculation);
+      if (pending) {
+        // The fresh estimate carries the original amounts: take the pickup switch off again.
+        await this.repo.reapplyPickupSwitchToEstimate({
+          orderId: order.id,
+          taxMajor: this.taxBuilder.fromMinorUnits(switchTaxMinor, order.currency),
+          commissionMajor: this.taxBuilder.fromMinorUnits(
+            switchAdjMinor - switchTaxMinor,
+            order.currency
+          ),
+        });
+      }
     }
 
     const knownTxn =
@@ -172,7 +223,7 @@ export class OrderTaxLifecycleService {
       this.logger.warn(
         `order_tax_finalize_deferred order=${orderNumber} calc=${calcId}: no Stripe tax transaction (needs reconcile)`
       );
-      return 'deferred';
+      return done('deferred');
     }
     const captured =
       capturedMinor != null
@@ -188,7 +239,7 @@ export class OrderTaxLifecycleService {
       this.logger.log(
         `order_tax_healed order=${orderNumber} calc=${calcId} txn=${txnId} filled=${filled}`
       );
-      return 'healed';
+      return done('healed', pending);
     }
 
     calculation ??= await this.stripeService.retrieveTaxCalculation(calcId);
@@ -208,12 +259,12 @@ export class OrderTaxLifecycleService {
         taxTransactionId: txnId,
         capturedTotalIncludingTax: captured,
       });
-      return 'already_finalized';
+      return done('already_finalized', pending);
     }
     this.logger.log(
       `order_tax_finalized order=${orderNumber} calc=${calcId} txn=${txnId}`
     );
-    return 'finalized';
+    return done('finalized', pending);
   }
 
   /** Cancelled / expired / never captured: `estimated` becomes `void` (re-openable). */
@@ -363,6 +414,149 @@ export class OrderTaxLifecycleService {
   }
 
   /**
+   * A paid delivery order switched to store pickup and its commission (plus the tax on it)
+   * was repriced at the lower pickup rate: report the lower amounts to Stripe Tax.
+   *
+   * 1. Record the adjustment on the snapshot, once (`pickup_switch_adjustment_minor`), and lower
+   *    its tax fields (estimated tax, pre-tax amount, captured total). `total_including_tax`
+   *    stays: it is the total of the Stripe tax transaction and the cap of every reversal.
+   * 2. When the tax transaction is finalized, reverse the adjustment: a PARTIAL flat-amount
+   *    reversal (tax-inclusive, like a refund; never a full reversal), reference and ledger key
+   *    `pickup-switch-<orderId>`, Stripe idempotency key on the same reference + amount.
+   *    Stripe spreads a flat amount over the transaction, so the reported tax drops by the
+   *    commission-tax difference as long as one rate applies (the same blended-rate rule that
+   *    card refunds use).
+   * 3. Not finalized yet (estimated, e.g. authorized and not captured): only step 1 happens;
+   *    `finalizeAfterCapture` reverses it right after the transaction exists, and it nets the
+   *    adjustment off the captured total.
+   *
+   * Never throws and never undoes the client refund: a failure is reported as a money anomaly
+   * (Sentry marker `pickup_switch_tax_reversal_failed`) and retried by the reconciler / admin
+   * endpoint (candidates: finalized snapshot with an adjustment and no `pickup-switch-*` row).
+   */
+  async recordPickupSwitchTaxAdjustment(params: {
+    orderNumber: string;
+    commissionRefund: number;
+    taxRefund: number;
+  }): Promise<PickupSwitchTaxOutcome> {
+    const { orderNumber } = params;
+    try {
+      return await this.withDeadline(`pickup_switch ${orderNumber}`, async () => {
+        const ctx = await this.repo.getContextByOrderNumber(orderNumber);
+        const snapshot = ctx?.snapshot;
+        if (!ctx || ctx.order.tax_status === 'none' || !snapshot || snapshot.status === 'void') {
+          return 'skipped' as const;
+        }
+        if (snapshot.pickup_switch_adjustment_minor == null) {
+          const currency = snapshot.currency;
+          const taxMinor = Math.max(
+            0,
+            this.taxBuilder.toMinorUnits(params.taxRefund, currency)
+          );
+          const totalMinor =
+            this.taxBuilder.toMinorUnits(params.commissionRefund, currency) + taxMinor;
+          if (!(totalMinor > 0)) return 'skipped' as const;
+          // Only lower the stored estimate by what it holds (the columns cannot go negative).
+          const taxMajor = Math.min(
+            this.taxBuilder.fromMinorUnits(taxMinor, currency),
+            snapshot.estimated_tax_amount
+          );
+          const commissionMajor = Math.min(
+            this.taxBuilder.fromMinorUnits(totalMinor - taxMinor, currency),
+            snapshot.pre_tax_amount
+          );
+          await this.repo.recordPickupSwitchAdjustment({
+            orderId: ctx.order.id,
+            adjustmentMinor: totalMinor,
+            taxAdjustmentMinor: taxMinor,
+            taxMajor,
+            commissionMajor,
+          });
+        }
+        return this.reversePickupSwitchInner(orderNumber);
+      });
+    } catch (error: any) {
+      this.reportPickupSwitchFailure(orderNumber, error);
+      return 'failed';
+    }
+  }
+
+  /** Reverse a recorded pickup-switch adjustment (finalize, reconciler, admin endpoint). */
+  async reversePickupSwitch(orderNumber: string): Promise<PickupSwitchTaxOutcome> {
+    try {
+      return await this.withDeadline(`pickup_switch_reverse ${orderNumber}`, () =>
+        this.reversePickupSwitchInner(orderNumber)
+      );
+    } catch (error: any) {
+      this.reportPickupSwitchFailure(orderNumber, error);
+      return 'failed';
+    }
+  }
+
+  private async reversePickupSwitchInner(
+    orderNumber: string
+  ): Promise<PickupSwitchTaxOutcome> {
+    const ctx = await this.repo.getContextByOrderNumber(orderNumber);
+    const snapshot = ctx?.snapshot;
+    const adjustmentMinor = Number(snapshot?.pickup_switch_adjustment_minor ?? 0);
+    if (!ctx || !snapshot || !(adjustmentMinor > 0)) return 'skipped';
+    if (snapshot.status !== 'finalized' || !snapshot.stripe_tax_transaction_id) {
+      this.logger.log(
+        `order_tax_pickup_switch_deferred order=${orderNumber}: no finalized Stripe tax transaction yet`
+      );
+      return 'deferred';
+    }
+    const key = pickupSwitchReversalKey(ctx.order.id);
+    const state = await this.repo.getReversalState(snapshot.id, key);
+    if (state.alreadyReversed) return 'already_reversed';
+    const currency = snapshot.currency;
+    const remaining =
+      this.taxBuilder.toMinorUnits(snapshot.total_including_tax, currency) -
+      Math.max(0, state.reversedMinor);
+    const amountMinor = Math.min(adjustmentMinor, remaining);
+    if (!(amountMinor > 0)) return 'skipped';
+
+    const reversal = await this.stripeService.createTaxReversal({
+      originalTransactionId: snapshot.stripe_tax_transaction_id,
+      mode: 'partial',
+      flatAmountMinor: amountMinor,
+      reference: key,
+      idempotencyKey: `tax_reversal_${key}_${amountMinor}`,
+      metadata: { orderNumber, source: 'pickup_switch' },
+    });
+    try {
+      await this.repo.insertReversal({
+        snapshotId: snapshot.id,
+        orderId: ctx.order.id,
+        stripeRefundId: key,
+        stripeTaxReversalId: reversal.id ?? null,
+        reference: key,
+        mode: 'partial',
+        amountMinor,
+        currency,
+      });
+    } catch (error: any) {
+      this.logger.error(
+        `order_tax_reversal_unrecorded order=${orderNumber} key=${key} reversal=${reversal.id}: ${error?.message}`
+      );
+      throw error;
+    }
+    this.logger.log(
+      `order_tax_pickup_switch_reversed order=${orderNumber} amount_minor=${amountMinor}`
+    );
+    return 'reversed';
+  }
+
+  private reportPickupSwitchFailure(orderNumber: string, error: any): void {
+    reportMoneyAnomaly(
+      this.logger,
+      'pickup_switch_tax_reversal_failed',
+      `Stripe Tax reversal for the pickup switch of order ${orderNumber} failed: ${error?.message}. The client refund stands; the reconciler retries it.`,
+      { orderNumber }
+    );
+  }
+
+  /**
    * Reconcile one order: finalize (or heal) its snapshot when the payment is captured, then
    * reverse the tax of every succeeded refund that has no reversal row. `dryRun` only reads.
    */
@@ -407,6 +601,7 @@ export class OrderTaxLifecycleService {
         }
       }
       item.reversals = await this.catchUpReversals(orderNumber, opts.dryRun);
+      item.reversals += await this.catchUpPickupSwitch(orderNumber, opts.dryRun);
       if (needsFinalize && item.finalize === 'deferred') {
         this.logger.warn(`order_tax_reconcile_unresolved order=${orderNumber}`);
       }
@@ -444,6 +639,25 @@ export class OrderTaxLifecycleService {
       )}`
     );
     return { scanned: numbers.length, items };
+  }
+
+  /** A recorded pickup-switch adjustment of a finalized snapshot that has no reversal row yet. */
+  private async catchUpPickupSwitch(
+    orderNumber: string,
+    dryRun: boolean
+  ): Promise<number> {
+    const ctx = await this.repo.getContextByOrderNumber(orderNumber);
+    const snapshot = ctx?.snapshot;
+    if (!ctx || !snapshot || snapshot.status !== 'finalized') return 0;
+    if (!snapshot.stripe_tax_transaction_id) return 0;
+    if (!(Number(snapshot.pickup_switch_adjustment_minor ?? 0) > 0)) return 0;
+    const state = await this.repo.getReversalState(
+      snapshot.id,
+      pickupSwitchReversalKey(ctx.order.id)
+    );
+    if (state.alreadyReversed) return 0;
+    if (dryRun) return 1;
+    return (await this.reversePickupSwitch(orderNumber)) === 'reversed' ? 1 : 0;
   }
 
   /** Succeeded refunds of a finalized snapshot order that have no reversal row yet. */
