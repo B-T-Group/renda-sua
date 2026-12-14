@@ -1722,6 +1722,7 @@
       "filterSheetTitle": "Filters & sort",
       "activeFiltersLabel": "Active filters",
       "availableCount": "{{count}} available",
+      "inStock": "In stock ({{count}})",
       "purchaseComingSoon": "Ordering from the catalog in the app is coming soon.",
       "sort": {
         "forYou": "For you",

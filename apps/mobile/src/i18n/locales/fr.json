@@ -1678,6 +1678,7 @@
       "filterSheetTitle": "Filtres et tri",
       "activeFiltersLabel": "Filtres actifs",
       "availableCount": "{{count}} disponibles",
+      "inStock": "En stock ({{count}})",
       "purchaseComingSoon": "La commande depuis le catalogue dans l’application arrive bientôt.",
       "sort": {
         "forYou": "Pour vous",
