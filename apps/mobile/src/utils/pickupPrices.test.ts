@@ -10,6 +10,8 @@ import {
   itemForPickupOnlyStore,
   itemOffersPickup,
   pickupPriceToShow,
+  singleCheckoutLineSubtotal,
+  unitPriceFromLineSubtotal,
 } from './pickupPrices';
 import { buildCartLineFromCatalog } from './buildCartLineFromCatalog';
 
@@ -179,5 +181,57 @@ describe('pickup prices (order-type commissions)', () => {
       );
       expect(item.selling_price).toBe(1000);
     });
+  });
+});
+
+describe('single-item (buy-now) checkout pickup price', () => {
+  const base = { variantId: null, quantity: 2, deliveryUnitPrice: 1075 };
+
+  it('pickup uses the item pickup price before the preflight loads', () => {
+    const item = row();
+    expect(
+      singleCheckoutLineSubtotal({ ...base, item, fulfillment: 'pickup' })
+    ).toBe(2128);
+  });
+
+  it('pickup uses the server preflight group subtotal once loaded', () => {
+    const item = row();
+    expect(
+      singleCheckoutLineSubtotal({
+        ...base,
+        item,
+        fulfillment: 'pickup',
+        preflightGroupSubtotal: 2128,
+      })
+    ).toBe(2128);
+  });
+
+  it('delivery and shipping keep the delivery price, even with a preflight subtotal', () => {
+    const item = row();
+    expect(singleCheckoutLineSubtotal({ ...base, item, fulfillment: 'delivery' })).toBe(2150);
+    expect(
+      singleCheckoutLineSubtotal({
+        ...base,
+        item,
+        fulfillment: 'shipping',
+        preflightGroupSubtotal: 2128,
+      })
+    ).toBe(2150);
+  });
+
+  it('falls back to the delivery price when the API sent no pickup price', () => {
+    const item = row({ client_pickup_price: undefined });
+    expect(singleCheckoutLineSubtotal({ ...base, item, fulfillment: 'pickup' })).toBe(2150);
+  });
+
+  it('launch promo (0 %): pickup equals delivery', () => {
+    const item = row({ client_pickup_price: 1075 });
+    expect(singleCheckoutLineSubtotal({ ...base, item, fulfillment: 'pickup' })).toBe(2150);
+  });
+
+  it('unit price from the line subtotal, cents rounded', () => {
+    expect(unitPriceFromLineSubtotal(2128, 2)).toBe(1064);
+    expect(unitPriceFromLineSubtotal(24.47, 3)).toBe(8.16);
+    expect(unitPriceFromLineSubtotal(10, 0)).toBe(10);
   });
 });

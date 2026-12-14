@@ -35,6 +35,7 @@ import { MobilePaymentPhoneVerifyModal } from '../../components/dialogs/MobilePa
 import { ActionLoadingDialog } from '../../components/feedback/ActionLoadingDialog';
 import { PlaceOrderSummaryCard } from '../../components/browse/PlaceOrderSummaryCard';
 import { afterTaxParts, findTaxPreviewLine } from '../../utils/checkoutTaxPreview';
+import { singleCheckoutLineSubtotal, unitPriceFromLineSubtotal } from '../../utils/pickupPrices';
 import { appliedPurchaseCredit } from '../../utils/purchaseCredits';
 import { PlaceOrderAddressStep } from '../../components/place-order/PlaceOrderAddressStep';
 import { PlaceOrderDeliveryAddressBlock } from '../../components/place-order/PlaceOrderDeliveryAddressBlock';
@@ -781,8 +782,22 @@ export default function PlaceOrderScreen() {
   const discountCode = usePlaceOrderDiscountCode();
 
   const currency = item?.item.currency ?? 'XAF';
-  const unit = item ? unitPrice(item, variantId) : 0;
-  const lineSubtotal = unit * quantity;
+  const deliveryUnit = item ? unitPrice(item, variantId) : 0;
+  // Order-type commissions: pickup / eat-in pays a lower commission, so the item is repriced
+  // at the pickup price (the preflight group subtotal once loaded, which is what the order
+  // will charge), like the cart checkout. Delivery and shipping keep the delivery price.
+  const lineSubtotal = item
+    ? singleCheckoutLineSubtotal({
+        item,
+        variantId,
+        quantity,
+        deliveryUnitPrice: deliveryUnit,
+        fulfillment: fulfillment === 'pickup' && pickupEnabled ? 'pickup' : 'delivery',
+        preflightGroupSubtotal:
+          !preflightLoading && preflightConfig ? preflightConfig.groups?.[0]?.subtotal : null,
+      })
+    : 0;
+  const unit = unitPriceFromLineSubtotal(lineSubtotal, quantity);
 
   const unitMoney = useMemo(
     () => (item ? formatCatalogMoney(unit, currency) : ''),
