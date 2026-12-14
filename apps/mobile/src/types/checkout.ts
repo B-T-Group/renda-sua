@@ -62,6 +62,31 @@ export interface CheckoutBlocker {
   details?: CookedFoodStoreClosedDetails;
 }
 
+/**
+ * Per-item after-tax amounts (Stripe Tax markets such as Canada only). Display only: the group
+ * total stays before tax. Absent for Mobile Money markets, pay at delivery/pickup, or when the
+ * estimate is unavailable, and every screen must render as before when it is missing.
+ */
+export interface CheckoutTaxPreviewLine {
+  business_inventory_id: string;
+  item_variant_id?: string;
+  quantity: number;
+  unit_price: number;
+  line_total: number;
+  /** The item's own tax plus its share of the tax on Rendasua's commission. */
+  line_tax: number;
+  line_total_after_tax: number;
+  unit_price_after_tax: number;
+}
+
+export interface CheckoutTaxPreview {
+  currency: string;
+  items: CheckoutTaxPreviewLine[];
+  /** Tax on the service fee (not part of any item). */
+  service_fee_tax: number;
+  total_tax: number;
+}
+
 export interface CheckoutItemLine {
   business_inventory_id: string;
   quantity: number;
@@ -129,6 +154,8 @@ export interface CheckoutGroup {
   /** True when every item in this group supports carrier shipping checkout. */
   shipping_eligible?: boolean;
   items: CheckoutItemLine[];
+  /** Per-item after-tax prices (Canada). Absent elsewhere. */
+  tax_preview?: CheckoutTaxPreview | null;
   asap_available?: boolean;
   asap_disabled_reason?: 'merchant_closed' | 'too_close_to_close' | 'merchant_paused';
   opens_at?: string | null;
