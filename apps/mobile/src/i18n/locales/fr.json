@@ -504,6 +504,8 @@
     "summary": "Récapitulatif",
     "taxCalculatedAtCheckout": "Calculée au paiement",
     "totalBeforeTax": "Total (hors taxes)",
+    "itemAfterTax": "{{total}} taxes incluses",
+    "itemAfterTaxEach": "{{total}} taxes incluses ({{each}} l’unité)",
     "deliveryFee": "Livraison",
     "serviceFee": "Frais de service",
     "serviceFeeHint": "Pour un paiement sécurisé",

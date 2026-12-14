@@ -7,6 +7,8 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { formatCatalogMoney } from '../../utils/catalogInventoryDisplay';
 import { BottomSheet, BottomSheetTextInput } from '../common/BottomSheet';
 import { shouldShowDeliveryFeeRow } from '../../utils/deliveryFeeRow';
+import { ItemAfterTaxNote } from '../client/ItemAfterTaxNote';
+import type { AfterTaxParts } from '../../utils/checkoutTaxPreview';
 
 type Fulfillment = 'delivery' | 'pickup' | 'shipping';
 
@@ -16,6 +18,8 @@ export interface PlaceOrderSummaryCardProps {
   storeName: string;
   currency: string;
   unitMoney: string;
+  /** Canada: the item's price after tax (from checkout preflight). Hidden when absent. */
+  afterTax?: AfterTaxParts | null;
   quantity: number;
   subtotal: number;
   fulfillment: Fulfillment;
@@ -68,6 +72,7 @@ export function PlaceOrderSummaryCard({
   storeName,
   currency,
   unitMoney,
+  afterTax = null,
   quantity,
   subtotal,
   fulfillment,
@@ -134,6 +139,7 @@ export function PlaceOrderSummaryCard({
             <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: 4 }}>
               {unitMoney} × {quantity}
             </Text>
+            <ItemAfterTaxNote parts={afterTax} currency={currency} />
           </View>
         </View>
 

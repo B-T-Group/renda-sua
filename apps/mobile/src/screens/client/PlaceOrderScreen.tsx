@@ -34,6 +34,7 @@ import { MobilePaymentPhoneChooserSheet } from '../../components/dialogs/MobileP
 import { MobilePaymentPhoneVerifyModal } from '../../components/dialogs/MobilePaymentPhoneVerifyModal';
 import { ActionLoadingDialog } from '../../components/feedback/ActionLoadingDialog';
 import { PlaceOrderSummaryCard } from '../../components/browse/PlaceOrderSummaryCard';
+import { afterTaxParts, findTaxPreviewLine } from '../../utils/checkoutTaxPreview';
 import { appliedPurchaseCredit } from '../../utils/purchaseCredits';
 import { PlaceOrderAddressStep } from '../../components/place-order/PlaceOrderAddressStep';
 import { PlaceOrderDeliveryAddressBlock } from '../../components/place-order/PlaceOrderDeliveryAddressBlock';
@@ -787,6 +788,26 @@ export default function PlaceOrderScreen() {
     () => (item ? formatCatalogMoney(unit, currency) : ''),
     [currency, item, unit]
   );
+
+  // Canada: this item's price after tax, from the same preflight (absent elsewhere).
+  const itemAfterTax = useMemo(
+    () =>
+      item && !preflightLoading
+        ? afterTaxParts(
+            findTaxPreviewLine(
+              preflightConfig?.groups?.[0],
+              // A preview priced for another fulfillment (pickup rate) is not this line's price.
+              { inventoryItemId: item.id, variantId, quantity, unitPrice: unit },
+              0,
+              1
+            )
+          )
+        : null,
+    [item, preflightConfig?.groups, preflightLoading, quantity, unit, variantId]
+  );
+
+  const stickyTotalLabel =
+    itemAfterTax != null ? t('checkout.totalBeforeTax', 'Total (before tax)') : undefined;
 
   const deliveryFullBefore = useMemo(() => {
     const d = deliveryFeeState.data;
@@ -1735,6 +1756,7 @@ export default function PlaceOrderScreen() {
               storeName={item.business_location?.name ?? ''}
               currency={currency}
               unitMoney={unitMoney}
+              afterTax={itemAfterTax}
               quantity={quantity}
               subtotal={lineSubtotal}
               fulfillment={fulfillment}
@@ -2176,6 +2198,7 @@ export default function PlaceOrderScreen() {
           <CheckoutStickyActionBar
             label={t('client.placeOrder.review.continue', 'Continue')}
             total={stickyBreakdown.find((line) => line.tone === 'emphasize')?.value}
+            totalLabel={stickyTotalLabel}
             onPress={() => {
               if (canContinueReceive) goToReviewStep();
             }}
@@ -2196,6 +2219,7 @@ export default function PlaceOrderScreen() {
                     : t('checkout.payWithMoMo', 'Pay with MoMo')
             }
             total={stickyBreakdown.find((line) => line.tone === 'emphasize')?.value}
+            totalLabel={stickyTotalLabel}
             onPress={() => { if (!submitting) void onSubmit(); }}
             loading={submitting}
             disabled={!canSubmit}
