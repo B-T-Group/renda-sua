@@ -18,9 +18,9 @@ import { PickupStoreLocator } from './PickupStoreLocator';
 import { OrderReceiptActions } from './OrderReceiptActions';
 import {
   formatTaxRate,
-  isNetPricingOrder,
   orderTaxLines,
   orderTaxTotal,
+  orderTotalPaid,
 } from '../../../utils/orderTaxLines';
 
 export interface ClientOrderDetailsProps {
@@ -56,6 +56,8 @@ export const ClientOrderDetails: React.FC<ClientOrderDetailsProps> = ({
   onShowNotification,
 }) => {
   const { t, i18n } = useTranslation();
+  // FR house rule: non-breaking space before the colon.
+  const colon = i18n.language?.toLowerCase().startsWith('fr') ? '\u00A0:' : ':';
   const ctx = useOrderViewModelContext();
   const vm = useMemo(
     () => buildClientOrderViewModel(order, ctx),
@@ -63,9 +65,7 @@ export const ClientOrderDetails: React.FC<ClientOrderDetailsProps> = ({
   );
   const taxTotal = useMemo(() => orderTaxTotal(order), [order]);
   const taxLines = useMemo(() => orderTaxLines(order), [order]);
-  const totalShown = isNetPricingOrder(order)
-    ? Number(order.client_charged_total)
-    : vm.summary.total;
+  const totalShown = orderTotalPaid(order, Number(vm.summary.total) || 0);
 
   return (
     <Box>
@@ -181,7 +181,7 @@ export const ClientOrderDetails: React.FC<ClientOrderDetailsProps> = ({
           {(vm.summary.deliveryFee ?? 0) > 0 ? (
             <Stack direction="row" spacing={1} alignItems="baseline">
               <Typography variant="body2" color="text.secondary">
-                {t('orders.deliveryFee', 'Delivery fee')}:
+                {t('orders.deliveryFee', 'Delivery fee')}{colon}
               </Typography>
               <MoneyDisplay
                 amount={vm.summary.deliveryFee}
@@ -193,7 +193,7 @@ export const ClientOrderDetails: React.FC<ClientOrderDetailsProps> = ({
           {(vm.summary.serviceFee ?? 0) > 0 ? (
             <Stack direction="row" spacing={1} alignItems="baseline">
               <Typography variant="body2" color="text.secondary">
-                {t('checkout.serviceFee', 'Service fee')}:
+                {t('checkout.serviceFee', 'Service fee')}{colon}
               </Typography>
               <MoneyDisplay
                 amount={vm.summary.serviceFee}
@@ -206,7 +206,7 @@ export const ClientOrderDetails: React.FC<ClientOrderDetailsProps> = ({
             <>
               <Stack direction="row" spacing={1} alignItems="baseline">
                 <Typography variant="body2" color="text.secondary">
-                  {t('orders.taxesLabel', 'Taxes')}:
+                  {t('orders.taxesLabel', 'Taxes')}{colon}
                 </Typography>
                 <MoneyDisplay amount={taxTotal} currency={vm.summary.currency} variant="body2" />
               </Stack>
@@ -214,7 +214,7 @@ export const ClientOrderDetails: React.FC<ClientOrderDetailsProps> = ({
                 ? taxLines.map((line) => (
                     <Stack key={line.key} direction="row" spacing={1} alignItems="baseline">
                       <Typography variant="caption" color="text.secondary">
-                        {t(`orders.taxLine.${line.key}`, line.key.toUpperCase())} ({formatTaxRate(line.rate, i18n.language)}):
+                        {t(`orders.taxLine.${line.key}`, line.key.toUpperCase())} ({formatTaxRate(line.rate, i18n.language)}){colon}
                       </Typography>
                       <MoneyDisplay amount={line.amount} currency={vm.summary.currency} variant="caption" />
                     </Stack>
@@ -227,7 +227,7 @@ export const ClientOrderDetails: React.FC<ClientOrderDetailsProps> = ({
           order.payment_status !== 'paid' ? (
             <Stack direction="row" spacing={1} alignItems="baseline">
               <Typography variant="subtitle1" fontWeight={700}>
-                {t('deposit.amountDue', 'Amount due')}:
+                {t('deposit.amountDue', 'Amount due')}{colon}
               </Typography>
               <MoneyDisplay
                 amount={vm.summary.amountDue}
@@ -242,7 +242,7 @@ export const ClientOrderDetails: React.FC<ClientOrderDetailsProps> = ({
                 {order.payment_status === 'paid'
                   ? t('orders.totalPaid', 'Total paid')
                   : t('orders.total', 'Total')}
-                :
+                {colon}
               </Typography>
               <MoneyDisplay
                 amount={totalShown}
