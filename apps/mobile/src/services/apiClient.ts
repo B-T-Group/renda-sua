@@ -161,8 +161,17 @@ export async function apiRequestBlob(
 }
 
 export const api = {
-  get: <T = unknown>(endpoint: string, headerOverrides?: Record<string, string>) =>
-    apiRequest<T>(endpoint, { method: 'GET' }, headerOverrides),
+  /** `options.signal` lets a caller cancel a request it no longer needs. */
+  get: <T = unknown>(
+    endpoint: string,
+    headerOverrides?: Record<string, string>,
+    options?: { signal?: AbortSignal }
+  ) =>
+    apiRequest<T>(
+      endpoint,
+      options?.signal ? { method: 'GET', signal: options.signal } : { method: 'GET' },
+      headerOverrides
+    ),
   post: <T = unknown>(
     endpoint: string,
     body?: unknown,
