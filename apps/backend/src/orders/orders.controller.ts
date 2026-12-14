@@ -69,6 +69,7 @@ import type { RequestContext } from '../auth/request-context';
 import { isActivePersona } from '../users/persona.util';
 import { requireUuid } from '../common/uuid.util';
 import { parseOrdersListLimit } from './orders-list-limit.util';
+import { parseOrdersPage } from './orders-list-page.util';
 
 export interface UpdateOrderStatusRequest {
   status: string;
@@ -1197,22 +1198,38 @@ export class OrdersController {
     return this.ordersService.refundOrder(request);
   }
 
+  // The business Orders screens refresh this list on every live order event,
+  // so it gets a higher limit than the rest of the controller.
   @Get()
+  @Throttle({ short: { limit: 60, ttl: 60000 } })
+  @ApiOperation({
+    summary: 'List orders for the current user',
+    description:
+      'Without paging params this returns the full list (newest first). Send page_size, or before_created_at with before_id, to get one keyset page (default 20, max 50) plus has_more and next_cursor.',
+  })
+  @ApiQuery({ name: 'before_created_at', required: false, type: String })
+  @ApiQuery({ name: 'before_id', required: false, type: String })
+  @ApiQuery({ name: 'page_size', required: false, type: Number })
   async getOrders(
     @Query('filters') filters?: string,
-    @Query('limit') limit?: string
+    @Query('limit') limit?: string,
+    @Query('before_created_at') beforeCreatedAt?: string,
+    @Query('before_id') beforeId?: string,
+    @Query('page_size') pageSize?: string
   ) {
     try {
-      let parsedFilters = undefined;
-      if (filters) {
-        try {
-          parsedFilters = JSON.parse(filters);
-        } catch {
-          throw new HttpException(
-            'Invalid filters JSON',
-            HttpStatus.BAD_REQUEST
-          );
-        }
+      const parsedFilters = this.parseListFilters(filters);
+      const page = parseOrdersPage({
+        before_created_at: beforeCreatedAt,
+        before_id: beforeId,
+        page_size: pageSize,
+      });
+      if (page) {
+        const result = await this.ordersService.getOrdersPage(
+          parsedFilters,
+          page
+        );
+        return { success: true, ...result };
       }
       const orders = await this.ordersService.getOrders(
         parsedFilters,
@@ -1227,6 +1244,31 @@ export class OrdersController {
         { success: false, error: error.message || 'Internal server error' },
         HttpStatus.INTERNAL_SERVER_ERROR
       );
+    }
+  }
+
+  // Registered before the parametric ':id' route.
+  @Get('summary')
+  @Throttle({ short: { limit: 60, ttl: 60000 } })
+  @ApiOperation({
+    summary: 'Counts of active, completed, cancelled and failed orders',
+    description:
+      'Business only. Same business scope and filters as GET /orders (for example one location).',
+  })
+  @ApiQuery({ name: 'filters', required: false, type: String })
+  async getOrdersSummary(@Query('filters') filters?: string) {
+    const summary = await this.ordersService.getOrdersSummary(
+      this.parseListFilters(filters)
+    );
+    return { success: true, summary };
+  }
+
+  private parseListFilters(filters?: string): any {
+    if (!filters) return undefined;
+    try {
+      return JSON.parse(filters);
+    } catch {
+      throw new HttpException('Invalid filters JSON', HttpStatus.BAD_REQUEST);
     }
   }
 

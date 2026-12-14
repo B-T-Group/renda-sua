@@ -231,6 +231,14 @@ import {
 } from './admin-order-status.util';
 import { GET_ORDERS } from './orders.queries';
 import {
+  buildOrdersCursorWhere,
+  buildOrdersSummaryVariables,
+  finishOrdersPage,
+  ORDERS_SUMMARY_QUERY,
+  readOrdersSummary,
+} from './orders-list-page.util';
+import type { OrdersPageRequest, OrdersSummary } from './orders-list-page.util';
+import {
   withDeliveryContact,
   withDeliveryContactForFulfiller,
 } from './delivery-contact.util';
@@ -10130,10 +10138,69 @@ export class OrdersService {
   }
 
   /**
+   * One page of the order list (newest first, keyset on created_at then id).
+   * Same persona scoping and filters as getOrders; fetches one extra row to
+   * know whether another page exists.
+   */
+  async getOrdersPage(filters: any, page: OrdersPageRequest) {
+    const rows = (await this.getOrders(
+      filters,
+      page.pageSize + 1,
+      buildOrdersCursorWhere(page.cursor)
+    )) as Array<{ id: string; created_at?: string }>;
+    return finishOrdersPage(rows, page.pageSize);
+  }
+
+  /**
+   * Counts of active, completed, cancelled and failed orders for the business
+   * (same business scope and filters as GET /orders, e.g. one location).
+   * Business only: other personas never see this summary.
+   */
+  async getOrdersSummary(filters?: any): Promise<OrdersSummary> {
+    const user = await this.hasuraUserService.getUser();
+    const persona = resolveActivePersona(
+      user,
+      this.hasuraUserService.sessionPersonaContext()
+    );
+    if (persona !== 'business' || !user.business?.id) {
+      throw new HttpException(
+        'Order summary is only available to businesses',
+        HttpStatus.FORBIDDEN
+      );
+    }
+    const normalizedFilters = filters
+      ? this.normalizeFilters(filters)
+      : undefined;
+    const businessScope = { business_id: { _eq: user.business.id } };
+    const scope = normalizedFilters
+      ? { _and: [businessScope, normalizedFilters] }
+      : businessScope;
+    return this.queryOrdersSummary(scope);
+  }
+
+  /** Four index-backed counts for any orders_bool_exp scope, in one request. */
+  async queryOrdersSummary(
+    scope: Record<string, unknown>
+  ): Promise<OrdersSummary> {
+    const result = await this.hasuraSystemService.executeQuery(
+      ORDERS_SUMMARY_QUERY,
+      buildOrdersSummaryVariables(scope)
+    );
+    return readOrdersSummary(result);
+  }
+
+  /**
    * Fetch orders for the current user (client, agent, or business) with optional filters
    */
-  /** `limit` caps the list (newest first); omit it for the full list. */
-  async getOrders(filters?: any, limit?: number): Promise<Orders[]> {
+  /**
+   * `limit` caps the list (newest first); omit it for the full list.
+   * `extraWhere` (keyset cursor) is AND-ed after the persona scope.
+   */
+  async getOrders(
+    filters?: any,
+    limit?: number,
+    extraWhere?: Record<string, unknown>
+  ): Promise<Orders[]> {
     const user = await this.hasuraUserService.getUser();
     const persona = resolveActivePersona(
       user,
@@ -10208,9 +10275,10 @@ export class OrdersService {
       : undefined;
 
     // Merge persona filter with any additional filters
-    const where = normalizedFilters
+    const scoped = normalizedFilters
       ? { _and: [personaFilter, normalizedFilters] }
       : personaFilter;
+    const where = extraWhere ? { _and: [scoped, extraWhere] } : scoped;
 
     const variables = { filters: where, limit: limit ?? null };
     const result = await this.hasuraSystemService.executeQuery(

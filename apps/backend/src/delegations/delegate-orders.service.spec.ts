@@ -166,6 +166,87 @@ describe('DelegateOrdersService location scope', () => {
       'loc-1'
     );
   });
+
+  describe('paging, status sets and summary', () => {
+    const locationRow = {
+      business_locations_by_pk: { id: 'loc-1', business_id: 'biz-1' },
+    };
+
+    it('filters a status set in the database and keeps the plain list path', async () => {
+      hasura.executeQuery
+        .mockResolvedValueOnce(locationRow)
+        .mockResolvedValueOnce({ orders: [{ id: 'a', current_status: 'pending' }] });
+
+      const shown = await service.list(ctx, {
+        current_status: { _nin: ['delivered'] },
+      });
+
+      expect(shown).toHaveLength(1);
+      const [, vars] = hasura.executeQuery.mock.calls[1];
+      expect(vars.filters).toEqual({
+        _and: [
+          { business_location_id: { _eq: 'loc-1' } },
+          { current_status: { _nin: ['delivered'] } },
+        ],
+      });
+      expect(vars.limit).toBeUndefined();
+    });
+
+    it('a plain list with no filters still queries the location only', async () => {
+      hasura.executeQuery
+        .mockResolvedValueOnce(locationRow)
+        .mockResolvedValueOnce({ orders: [] });
+      await service.list(ctx);
+      expect(hasura.executeQuery.mock.calls[1][1]).toEqual({
+        filters: { business_location_id: { _eq: 'loc-1' } },
+      });
+    });
+
+    it('listPage scopes to the location, applies the cursor and trims the extra row', async () => {
+      hasura.executeQuery.mockResolvedValueOnce(locationRow).mockResolvedValueOnce({
+        orders: [
+          { id: 'o3', created_at: '2026-12-13T10:03:00+00:00' },
+          { id: 'o2', created_at: '2026-12-13T10:02:00+00:00' },
+          { id: 'o1', created_at: '2026-12-13T10:01:00+00:00' },
+        ],
+      });
+
+      const page = await service.listPage(
+        ctx,
+        { current_status: { _in: ['delivered', 'complete'] } },
+        { pageSize: 2, cursor: { createdAt: '2026-12-13T11:00:00+00:00', id: 'o9' } }
+      );
+
+      const [, vars] = hasura.executeQuery.mock.calls[1];
+      expect(vars.limit).toBe(3);
+      expect(vars.filters._and[0]).toEqual({
+        business_location_id: { _eq: 'loc-1' },
+      });
+      expect(vars.filters._and[1]).toEqual({
+        current_status: { _in: ['delivered', 'complete'] },
+      });
+      expect(vars.filters._and).toHaveLength(3);
+      expect(page.orders.map((o: any) => o.id)).toEqual(['o3', 'o2']);
+      expect(page.next_cursor).toEqual({
+        created_at: '2026-12-13T10:02:00+00:00',
+        id: 'o2',
+      });
+    });
+
+    it('summary counts the delegate location only', async () => {
+      hasura.executeQuery.mockResolvedValueOnce(locationRow);
+      (orders as any).queryOrdersSummary = jest
+        .fn()
+        .mockResolvedValue({ active: 1, completed: 2, cancelled: 3, failed: 4 });
+
+      const summary = await service.summary(ctx);
+
+      expect(summary).toEqual({ active: 1, completed: 2, cancelled: 3, failed: 4 });
+      expect((orders as any).queryOrdersSummary).toHaveBeenCalledWith({
+        business_location_id: { _eq: 'loc-1' },
+      });
+    });
+  });
 });
 
 describe('DelegateOrdersService status PATCH side effects', () => {
