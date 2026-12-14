@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import type { CatalogInventoryItem } from '../types/inventoryCatalog';
+import { applyBuyerPrices } from './buyerPrices';
+import {
+  cartLineUnitPrice,
+  catalogPickupFromPrice,
+  catalogPickupUnitPrice,
+  checkoutItemsSubtotal,
+  itemOffersPickup,
+  pickupPriceToShow,
+} from './pickupPrices';
+import { buildCartLineFromCatalog } from './buildCartLineFromCatalog';
+
+function row(over: Record<string, unknown> = {}): CatalogInventoryItem {
+  // Shape of GET /inventory-items after applyBuyerPrices (net 1,000 XAF, 7 % delivery, 6 % pickup).
+  const raw: any = {
+    id: 'inv-1',
+    business_location_id: 'loc-1',
+    item_id: 'item-1',
+    computed_available_quantity: 10,
+    selling_price: 1000,
+    client_price: 1075,
+    client_pickup_price: 1064,
+    is_active: true,
+    created_at: '',
+    updated_at: '',
+    item: {
+      id: 'item-1',
+      name: 'Poulet DG',
+      currency: 'XAF',
+      pay_at_pickup_enabled: true,
+      item_variants: [],
+    },
+    business_location: {
+      id: 'loc-1',
+      business_id: 'biz-1',
+      name: 'Chez Mama',
+      location_type: 'store',
+      is_primary: true,
+      business: { id: 'biz-1', name: 'Chez Mama', is_verified: true },
+      address: { id: 'a', address_line_1: '', city: 'Douala', state: '', postal_code: '', country: 'CM' },
+    },
+    ...over,
+  };
+  return applyBuyerPrices(raw);
+}
+
+describe('pickup prices (order-type commissions)', () => {
+  it('base listing: delivery 1,075, pickup 1,064', () => {
+    const item = row();
+    expect(item.selling_price).toBe(1075);
+    expect(catalogPickupUnitPrice(item, null)).toBe(1064);
+  });
+
+  it('deals apply to the pickup buyer price like delivery', () => {
+    const item = row({
+      hasActiveDeal: true,
+      original_price: 1000,
+      client_original_price: 1075,
+      client_pickup_original_price: 1064,
+      discounted_price: 900,
+      client_discounted_price: 967.5,
+      client_pickup_discounted_price: 957.6,
+    });
+    expect(catalogPickupUnitPrice(item, null)).toBeCloseTo(957.6, 6);
+  });
+
+  it('options: overrides and catalog variants use their pickup prices', () => {
+    const item = row({
+      variant_price_overrides: [
+        { item_variant_id: 'v1', selling_price: 2000, client_price: 2151, client_pickup_price: 2128 },
+      ],
+      item: {
+        id: 'item-1',
+        name: 'Poulet DG',
+        currency: 'XAF',
+        pay_at_pickup_enabled: true,
+        item_variants: [
+          { id: 'v1', name: 'Large', price: 2000, client_price: 2151, client_pickup_price: 2128, is_active: true },
+          { id: 'v2', name: 'Small', price: 500, client_price: 538, client_pickup_price: 532, is_active: true },
+        ],
+      },
+    });
+    expect(catalogPickupUnitPrice(item, 'v1')).toBe(2128);
+    expect(catalogPickupUnitPrice(item, 'v2')).toBe(532);
+    expect(catalogPickupFromPrice(item, ['v1', 'v2'])).toBe(532);
+  });
+
+  it('no pickup price from the API: nothing to show', () => {
+    const item = row({ client_pickup_price: undefined });
+    expect(catalogPickupUnitPrice(item, null)).toBeNull();
+    expect(pickupPriceToShow(1075, null, true)).toBeNull();
+  });
+
+  it('shows the pickup line only when pickup is offered and cheaper', () => {
+    expect(pickupPriceToShow(1075, 1064, true)).toBe(1064);
+    expect(pickupPriceToShow(1075, 1064, false)).toBeNull();
+    expect(pickupPriceToShow(1000, 1000, true)).toBeNull(); // launch promo: same price
+    expect(itemOffersPickup(row())).toBe(true);
+    expect(itemOffersPickup(row({ item: { id: 'i', name: 'x', currency: 'XAF' } }))).toBe(false);
+  });
+
+  it('cart lines snapshot the pickup price', () => {
+    const line = buildCartLineFromCatalog(row(), 2);
+    expect(line.itemData.price).toBe(1075);
+    expect(line.itemData.pickupPrice).toBe(1064);
+    expect(cartLineUnitPrice(line, 'pickup')).toBe(1064);
+    expect(cartLineUnitPrice(line, 'delivery')).toBe(1075);
+    expect(cartLineUnitPrice({ itemData: { price: 1075 } }, 'pickup')).toBe(1075); // older line
+  });
+
+  it('checkout subtotal: preflight group subtotals win for pickup', () => {
+    const lines = [{ quantity: 3, itemData: { price: 1075, pickupPrice: 1064 } }];
+    expect(checkoutItemsSubtotal({ lines, fulfillment: 'delivery' })).toBe(3225);
+    expect(checkoutItemsSubtotal({ lines, fulfillment: 'pickup' })).toBe(3192);
+    expect(
+      checkoutItemsSubtotal({ lines, fulfillment: 'pickup', preflightGroupSubtotals: [3190] })
+    ).toBe(3190);
+    expect(
+      checkoutItemsSubtotal({ lines, fulfillment: 'pickup', preflightGroupSubtotals: [null] })
+    ).toBe(3192);
+    expect(
+      checkoutItemsSubtotal({ lines, fulfillment: 'delivery', preflightGroupSubtotals: [1] })
+    ).toBe(3225);
+  });
+});
