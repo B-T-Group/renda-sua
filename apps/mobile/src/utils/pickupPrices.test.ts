@@ -6,6 +6,8 @@ import {
   catalogPickupFromPrice,
   catalogPickupUnitPrice,
   checkoutItemsSubtotal,
+  isPickupOnlyFulfillment,
+  itemForPickupOnlyStore,
   itemOffersPickup,
   pickupPriceToShow,
 } from './pickupPrices';
@@ -122,5 +124,60 @@ describe('pickup prices (order-type commissions)', () => {
     expect(
       checkoutItemsSubtotal({ lines, fulfillment: 'delivery', preflightGroupSubtotals: [1] })
     ).toBe(3225);
+  });
+
+  describe('item page of a pickup-only store', () => {
+    const pickupOnly = { delivery: false, pickup: true, eat_in: false };
+
+    it('detects pickup-only from the store summary', () => {
+      expect(isPickupOnlyFulfillment(pickupOnly)).toBe(true);
+      expect(isPickupOnlyFulfillment({ delivery: false, pickup: false, eat_in: true })).toBe(true);
+      expect(isPickupOnlyFulfillment({ delivery: true, pickup: true, eat_in: false })).toBe(false);
+      expect(isPickupOnlyFulfillment({ delivery: false, pickup: false, eat_in: false })).toBe(false);
+      expect(isPickupOnlyFulfillment(null)).toBe(false);
+      expect(isPickupOnlyFulfillment(undefined)).toBe(false);
+    });
+
+    it('shows the pickup price as the main price, with no "with pickup" line', () => {
+      const item = itemForPickupOnlyStore(row({ store_fulfillment: pickupOnly }));
+      expect(item.selling_price).toBe(1064);
+      expect(catalogPickupUnitPrice(item, null)).toBe(1064);
+      expect(pickupPriceToShow(1064, catalogPickupUnitPrice(item, null), true)).toBeNull();
+    });
+
+    it('applies the pickup deal price and option prices as the main prices', () => {
+      const item = itemForPickupOnlyStore(
+        row({
+          store_fulfillment: pickupOnly,
+          hasActiveDeal: true,
+          original_price: 1000,
+          client_original_price: 1075,
+          client_pickup_original_price: 1064,
+          discounted_price: 800,
+          client_discounted_price: 860,
+          client_pickup_discounted_price: 851,
+        })
+      );
+      expect(item.original_price).toBe(1064);
+      expect(item.discounted_price).toBe(851);
+    });
+
+    it('leaves the item unchanged when the store delivers, is unknown, or pickup is not offered', () => {
+      const delivers = row({ store_fulfillment: { delivery: true, pickup: true, eat_in: false } });
+      expect(itemForPickupOnlyStore(delivers)).toBe(delivers);
+      const unknown = row();
+      expect(itemForPickupOnlyStore(unknown)).toBe(unknown);
+      const noPickup = row({ store_fulfillment: pickupOnly });
+      noPickup.item.pay_at_pickup_enabled = false;
+      expect(itemForPickupOnlyStore(noPickup)).toBe(noPickup);
+      expect(itemForPickupOnlyStore(null)).toBeNull();
+    });
+
+    it('is a no-op during the 0 % launch promo (pickup price equals delivery)', () => {
+      const item = itemForPickupOnlyStore(
+        row({ store_fulfillment: pickupOnly, client_price: 1000, client_pickup_price: 1000 })
+      );
+      expect(item.selling_price).toBe(1000);
+    });
   });
 });

@@ -60,6 +60,7 @@ import { catalogUnitPriceForSelection } from '../../utils/buildCartLineFromCatal
 import {
   catalogPickupFromPrice,
   catalogPickupUnitPrice,
+  itemForPickupOnlyStore,
   itemOffersPickup,
   pickupPriceToShow,
 } from '../../utils/pickupPrices';
@@ -132,9 +133,16 @@ function InventoryItemDetailScreen() {
   const trackEntryTap = useAssistantEntryTap();
   const viewer = assistantViewer(auth.isAuthenticated, persona.activePersona);
   const { selectedMarket } = useMarket();
-  const { item, loading, error, refetch } = useInventoryItemDetail(inventoryItemId, {
+  const {
+    item: fetchedItem,
+    loading,
+    error,
+    refetch,
+  } = useInventoryItemDetail(inventoryItemId, {
     withAuth: auth.isAuthenticated,
   });
+  // A pickup-only store shows the pickup buyer price as the main price (no "with pickup" line).
+  const item = useMemo(() => itemForPickupOnlyStore(fetchedItem), [fetchedItem]);
   const reelsOn = flags.reels_enabled === true && isExpoVideoAvailable();
   const productReel = useProductReel(inventoryItemId, reelsOn);
   const [reelOpen, setReelOpen] = useState(false);
