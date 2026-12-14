@@ -13,7 +13,8 @@ describe('order_tax_pickup_switch_adjustment migration', () => {
   it('adds two nullable, check-guarded columns without a default or rewrite', () => {
     expect(up).toContain('ADD COLUMN IF NOT EXISTS pickup_switch_adjustment_minor bigint');
     expect(up).toContain('ADD COLUMN IF NOT EXISTS pickup_switch_tax_adjustment_minor bigint');
-    expect(up).not.toMatch(/NOT NULL|DEFAULT/i);
+    const sql = up.replace(/--.*$/gm, '');
+    expect(sql).not.toMatch(/NOT NULL|DEFAULT/i);
     expect(up).toContain("lock_timeout = '5s'");
   });
 
