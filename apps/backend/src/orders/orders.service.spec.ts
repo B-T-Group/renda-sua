@@ -8367,6 +8367,140 @@ describe('OrdersService', () => {
     });
   });
 
+  describe('order list paging and summary', () => {
+    const businessCtx = () => {
+      hasuraUserService.getUser.mockResolvedValue(mockUser);
+      hasuraUserService.sessionPersonaContext.mockReturnValue({
+        jwtDefaultRole: 'business',
+        jwtAllowedRoles: ['business'],
+      });
+    };
+
+    it('getOrders without a page keeps the legacy query: persona scope only, no limit', async () => {
+      businessCtx();
+      hasuraSystemService.executeQuery.mockResolvedValue({ orders: [] });
+
+      await service.getOrders(undefined);
+
+      const [, variables] = hasuraSystemService.executeQuery.mock.calls[0];
+      expect(variables).toEqual({
+        filters: { business_id: { _eq: 'business-123' } },
+        limit: null,
+      });
+    });
+
+    it('getOrdersPage ANDs the cursor after the persona scope and the filters, and asks for one extra row', async () => {
+      businessCtx();
+      const rows = [1, 2, 3].map((n) => ({
+        id: `o${n}`,
+        created_at: `2026-12-13T10:0${n}:00.000000+00:00`,
+      }));
+      hasuraSystemService.executeQuery.mockResolvedValue({ orders: rows });
+
+      const page = await service.getOrdersPage(
+        { current_status: { _nin: ['delivered'] } },
+        {
+          pageSize: 2,
+          cursor: { createdAt: '2026-12-13T11:00:00.000000+00:00', id: 'o9' },
+        }
+      );
+
+      const [, variables] = hasuraSystemService.executeQuery.mock.calls[0];
+      expect(variables.limit).toBe(3);
+      expect(variables.filters._and[0]).toEqual({
+        _and: [
+          { business_id: { _eq: 'business-123' } },
+          { current_status: { _nin: ['delivered'] } },
+        ],
+      });
+      expect(variables.filters._and[1]).toEqual({
+        _or: [
+          { created_at: { _lt: '2026-12-13T11:00:00.000000+00:00' } },
+          {
+            created_at: { _eq: '2026-12-13T11:00:00.000000+00:00' },
+            id: { _lt: 'o9' },
+          },
+        ],
+      });
+      expect(page.orders.map((o: any) => o.id)).toEqual(['o1', 'o2']);
+      expect(page.has_more).toBe(true);
+      expect(page.next_cursor).toEqual({
+        created_at: '2026-12-13T10:02:00.000000+00:00',
+        id: 'o2',
+      });
+    });
+
+    it('getOrdersPage first page (no cursor) adds no cursor clause and reports no more rows', async () => {
+      businessCtx();
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        orders: [{ id: 'o1', created_at: '2026-12-13T10:00:00+00:00' }],
+      });
+
+      const page = await service.getOrdersPage(undefined, { pageSize: 20 });
+
+      const [, variables] = hasuraSystemService.executeQuery.mock.calls[0];
+      expect(variables.filters).toEqual({
+        business_id: { _eq: 'business-123' },
+      });
+      expect(variables.limit).toBe(21);
+      expect(page.has_more).toBe(false);
+      expect(page.next_cursor).toBeNull();
+    });
+
+    it('getOrdersSummary counts by group inside the business scope', async () => {
+      businessCtx();
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        active: { aggregate: { count: 4 } },
+        completed: { aggregate: { count: 120 } },
+        cancelled: { aggregate: { count: 9 } },
+        failed: { aggregate: { count: 2 } },
+      });
+
+      const summary = await service.getOrdersSummary(undefined);
+
+      expect(summary).toEqual({
+        active: 4,
+        completed: 120,
+        cancelled: 9,
+        failed: 2,
+      });
+      const [query, variables] = hasuraSystemService.executeQuery.mock.calls[0];
+      expect(query).toContain('orders_aggregate');
+      for (const group of ['active', 'completed', 'cancelled', 'failed']) {
+        expect(variables[group]._and[0]).toEqual({
+          business_id: { _eq: 'business-123' },
+        });
+      }
+    });
+
+    it('getOrdersSummary applies the same filters as the list (one location)', async () => {
+      businessCtx();
+      hasuraSystemService.executeQuery.mockResolvedValue({});
+
+      await service.getOrdersSummary({ business_location_id: 'loc-1' });
+
+      const [, variables] = hasuraSystemService.executeQuery.mock.calls[0];
+      expect(variables.active._and[0]).toEqual({
+        _and: [
+          { business_id: { _eq: 'business-123' } },
+          { business_location_id: { _eq: 'loc-1' } },
+        ],
+      });
+    });
+
+    it('getOrdersSummary is business-only', async () => {
+      hasuraUserService.getUser.mockResolvedValue(mockClientUser);
+      hasuraUserService.sessionPersonaContext.mockReturnValue({
+        jwtDefaultRole: 'client',
+        jwtAllowedRoles: ['client'],
+      });
+      await expect(service.getOrdersSummary(undefined)).rejects.toMatchObject({
+        status: 403,
+      });
+      expect(hasuraSystemService.executeQuery).not.toHaveBeenCalled();
+    });
+  });
+
   describe('settlement copy for pay-at-pickup deposit orders', () => {
     it('labels the settlement deposit release as a settlement, not a refund', async () => {
       jest

@@ -3,7 +3,11 @@ import { gql } from 'graphql-request';
 // Query for listing orders with filters
 export const GET_ORDERS = gql`
   query GetBusinessOrders($filters: orders_bool_exp, $limit: Int) {
-    orders(where: $filters, order_by: { created_at: desc }, limit: $limit) {
+    orders(
+      where: $filters
+      order_by: [{ created_at: desc }, { id: desc }]
+      limit: $limit
+    ) {
       id
       order_number
       client_id
