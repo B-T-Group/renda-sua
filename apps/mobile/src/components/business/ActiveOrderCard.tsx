@@ -10,6 +10,7 @@ import {
   type ActiveOrderCardUrgency,
 } from '../../utils/buildActiveOrderCardModel';
 import { Money } from '../common/Money';
+import { isReadyCtaKey, readyButtonColors } from '../../utils/readyAction';
 
 export interface ActiveOrderCardProps {
   model: ActiveOrderCardModel;
@@ -50,6 +51,7 @@ export function ActiveOrderCard({
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, swiftRadius, shadows } = useTheme();
   const borderColor = urgencyBorder(model.urgency, colors);
+  const ready = isReadyCtaKey(model.ctaKey) ? readyButtonColors(colors) : null;
   const ago = useMemo(() => receivedAgoParts(model.createdAt), [model.createdAt]);
   const receivedLabel =
     ago.count != null
@@ -221,7 +223,9 @@ export function ActiveOrderCard({
             mode="contained"
             icon={readyCtaIcon(model.ctaKey)}
             onPress={onPressCta}
-            style={{ borderRadius: borderRadius.md }}
+            buttonColor={ready?.background}
+            textColor={ready?.text}
+            style={[{ borderRadius: borderRadius.md }, ready ? { borderWidth: 1, borderColor: ready.border } : null]}
             contentStyle={{ minHeight: 44 }}
           >
             {t(model.ctaKey, model.ctaDefault)}

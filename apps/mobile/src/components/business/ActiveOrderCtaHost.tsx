@@ -213,7 +213,7 @@ export function ActiveOrderCtaHost({
             t,
             'The order will be ready for agent pickup.'
           ),
-          confirmLabel: t('orderActions.readyForPickup', 'Ready'),
+          confirmLabel: t('business.home.orders.cta.markReady', 'Mark ready'),
         });
         return;
       }

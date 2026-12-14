@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { BusinessOrderActionBar } from './BusinessOrderActionBar';
+import { BusinessOrderInlineActions } from './BusinessOrderInlineActions';
+import { isReadyActionId } from '../../utils/readyAction';
 import { BottomOverlaySnackbar } from '../feedback/BottomOverlaySnackbar';
 import { ActionLoadingDialog } from '../feedback/ActionLoadingDialog';
 import type { ActionLoadingKind } from '../feedback/actionLoadingKinds';
@@ -37,10 +39,8 @@ import {
   orderNeedsMmPhoneBeforeConfirm,
 } from '../../utils/orderMmPhoneGate';
 
-function readyActionIcon(id: string, labelKey: string): string | undefined {
-  if (id !== 'completePreparation') return undefined;
-  if (labelKey !== 'orderActions.readyForPickup') return undefined;
-  return 'check-circle';
+function readyActionIcon(id: string, _labelKey: string): string | undefined {
+  return id === 'completePreparation' ? 'check-circle' : undefined;
 }
 
 /** iOS freezes if a second Modal presents while another is still dismissing. */
@@ -55,6 +55,10 @@ function waitForModalDismiss(ms = 350): Promise<void> {
 type Props = {
   order: BusinessOrder;
   onSuccess?: () => void;
+  /** full: stacked full-width buttons (order card, details). inline: slim buttons for a list row. */
+  variant?: 'full' | 'inline';
+  /** inline only: also show Decline / Cancel next to the main action (tablets). */
+  showSecondary?: boolean;
 };
 
 type PendingConfirm = {
@@ -65,7 +69,12 @@ type PendingConfirm = {
   destructive?: boolean;
 };
 
-export function BusinessOrderRowActions({ order, onSuccess }: Props) {
+export function BusinessOrderRowActions({
+  order,
+  onSuccess,
+  variant = 'full',
+  showSecondary = false,
+}: Props) {
   const { t } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<BusinessRootStackParamList>>();
   const { isStripeRail, isKnownMobileMoneyRail } = useIsStripeRail();
@@ -210,7 +219,7 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
             t,
             'Rendasua will start looking for a delivery agent to pick up this order from your location.'
           ),
-          confirmLabel: t('orderActions.readyForPickup', 'Ready'),
+          confirmLabel: t('business.home.orders.cta.markReady', 'Mark ready'),
         });
         return;
       }
@@ -260,23 +269,41 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
 
   if (actions.length === 0) return null;
 
+  const inline = variant === 'inline';
+  const inlineLabel = (a: (typeof actions)[number]): string => {
+    if (a.id === 'confirm') return t('business.home.orders.cta.accept', 'Accept');
+    if (a.id === 'cancel' && order.current_status === 'pending') {
+      return t('business.home.orders.card.decline', 'Decline');
+    }
+    return t(a.labelKey, a.defaultLabel);
+  };
+  const barActions = actions.map((a) => ({
+    id: a.id,
+    label: inline ? inlineLabel(a) : t(a.labelKey, a.defaultLabel),
+    icon: inline ? undefined : readyActionIcon(a.id, a.labelKey),
+    destructive: a.destructive,
+    primary: a.primary,
+    tone: isReadyActionId(a.id) ? ('ready' as const) : undefined,
+    loading: acting,
+    disabled: acting,
+  }));
+  const onBarPress = (id: string) => {
+    const action = actions.find((a) => a.id === id);
+    if (action) void handlePress(action.id, action.destructive);
+  };
+
   return (
     <>
-      <BusinessOrderActionBar
-        actions={actions.map((a) => ({
-          id: a.id,
-          label: t(a.labelKey, a.defaultLabel),
-          icon: readyActionIcon(a.id, a.labelKey),
-          destructive: a.destructive,
-          primary: a.primary,
-          loading: acting,
-          disabled: acting,
-        }))}
-        onActionPress={(id) => {
-          const action = actions.find((a) => a.id === id);
-          if (action) void handlePress(action.id, action.destructive);
-        }}
-      />
+      {inline ? (
+        <BusinessOrderInlineActions
+          actions={barActions}
+          showSecondary={showSecondary}
+          testIDPrefix={'order-row-' + order.id}
+          onActionPress={onBarPress}
+        />
+      ) : (
+        <BusinessOrderActionBar actions={barActions} onActionPress={onBarPress} />
+      )}
 
       <ConfirmActionDialog
         visible={!!pendingConfirm}
