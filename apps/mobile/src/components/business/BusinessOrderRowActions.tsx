@@ -39,10 +39,8 @@ import {
   orderNeedsMmPhoneBeforeConfirm,
 } from '../../utils/orderMmPhoneGate';
 
-function readyActionIcon(id: string, labelKey: string): string | undefined {
-  if (id !== 'completePreparation') return undefined;
-  if (labelKey !== 'orderActions.readyForPickup') return undefined;
-  return 'check-circle';
+function readyActionIcon(id: string, _labelKey: string): string | undefined {
+  return id === 'completePreparation' ? 'check-circle' : undefined;
 }
 
 /** iOS freezes if a second Modal presents while another is still dismissing. */
@@ -221,7 +219,7 @@ export function BusinessOrderRowActions({
             t,
             'Rendasua will start looking for a delivery agent to pick up this order from your location.'
           ),
-          confirmLabel: t('orderActions.readyForPickup', 'Ready'),
+          confirmLabel: t('business.home.orders.cta.markReady', 'Mark ready'),
         });
         return;
       }
@@ -274,7 +272,6 @@ export function BusinessOrderRowActions({
   const inline = variant === 'inline';
   const inlineLabel = (a: (typeof actions)[number]): string => {
     if (a.id === 'confirm') return t('business.home.orders.cta.accept', 'Accept');
-    if (a.id === 'completePreparation') return t('business.home.orders.cta.markReady', 'Mark ready');
     if (a.id === 'cancel' && order.current_status === 'pending') {
       return t('business.home.orders.card.decline', 'Decline');
     }

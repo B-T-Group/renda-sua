@@ -182,8 +182,8 @@ function standardOrderActions(
       }
       actions.push({
         id: 'completePreparation',
-        labelKey: 'orderActions.readyForPickup',
-        defaultLabel: 'Ready',
+        labelKey: 'business.home.orders.cta.markReady',
+        defaultLabel: 'Mark ready',
         primary: true,
       });
       pushCancelIfAllowed(actions, order);
@@ -195,8 +195,8 @@ function standardOrderActions(
       }
       actions.push({
         id: 'completePreparation',
-        labelKey: 'orderActions.completePreparation',
-        defaultLabel: 'Complete preparation',
+        labelKey: 'business.home.orders.cta.markReady',
+        defaultLabel: 'Mark ready',
         primary: true,
       });
       if (!isCookedFoodPayAfterPaid(order)) {
