@@ -125,6 +125,10 @@ export interface InventoryItem {
   client_price?: number;
   client_original_price?: number;
   client_discounted_price?: number;
+  /** Same prices at the store pickup / eat-in commission (6 %). Added by ClientPriceInterceptor. */
+  client_pickup_price?: number;
+  client_pickup_original_price?: number;
+  client_pickup_discounted_price?: number;
   is_active: boolean;
   created_at: string;
   updated_at: string;

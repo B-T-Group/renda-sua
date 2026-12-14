@@ -619,7 +619,8 @@ describe('CheckoutPreflightService', () => {
 
       expect(ordersService.quoteDeliveryFeeForCheckout).not.toHaveBeenCalled();
       expect(result.groups[0].delivery_fee ?? null).toBeNull();
-      expect(result.groups[0].total).toBeCloseTo(40.99, 2);
+      // Pickup pays the 6 % pickup commission: 20.00 net -> 21.28 x 2 + 0.99 service fee.
+      expect(result.groups[0].total).toBeCloseTo(43.55, 2);
     });
 
     it('does not quote guests or carts without an address', async () => {
@@ -2642,8 +2643,9 @@ describe('CheckoutPreflightService', () => {
 
       expect(result.can_proceed).toBe(true);
       expect(result.groups[0]?.deposit_required).toBe(true);
-      expect(result.groups[0]?.deposit_amount).toBe(500); // 5% of the 10000 item
-      expect(result.groups[0]?.amount_due).toBe(9500);
+      // Pickup buyer price = 10000 net + 6 % pickup commission (638) = 10638; 5% = 532.
+      expect(result.groups[0]?.deposit_amount).toBe(532);
+      expect(result.groups[0]?.amount_due).toBe(10106);
     });
 
     it('skips deposit for cooked-food MoMo pickup (pay-after-confirm)', async () => {
