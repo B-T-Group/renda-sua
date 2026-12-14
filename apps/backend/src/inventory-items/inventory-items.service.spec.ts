@@ -1132,6 +1132,105 @@ describe('InventoryItemsService.getInventoryItemById', () => {
   });
 });
 
+describe('InventoryItemsService.attachStoreFulfillment (item page)', () => {
+  const locationId = '11111111-1111-4111-8111-111111111111';
+  const momoKey = 'momo_pay_now_delivery_enabled';
+
+  function baseItem(overrides?: Record<string, unknown>, itemOverrides?: Record<string, unknown>) {
+    return {
+      id: 'inv-1',
+      business_location_id: locationId,
+      business_location: { pay_at_confirm: false, address: { country: ' cm ' } },
+      item: { pay_at_pickup_enabled: true, export_available: false, ...itemOverrides },
+      ...overrides,
+    } as any;
+  }
+
+  function setup(options?: {
+    pod?: unknown[];
+    cooked?: unknown[];
+    cookedPickup?: unknown[];
+    pickup?: unknown[];
+    flags?: unknown[];
+    rail?: 'stripe' | 'mobile_money';
+    fail?: boolean;
+  }) {
+    const hasura = {
+      executeQuery: jest.fn(async (query: string) => {
+        if (options?.fail) throw new Error('boom');
+        if (!query.includes('ItemStoreFulfillment')) return {};
+        return {
+          any_item: [{ id: 'a' }],
+          pod_item: options?.pod ?? [],
+          cooked_item: options?.cooked ?? [],
+          pickup_item: options?.pickup ?? [{ id: 'p' }],
+          cooked_pickup_item: options?.cookedPickup ?? [],
+          application_configurations: options?.flags ?? [],
+        };
+      }),
+    };
+    const paymentRouting = {
+      resolveOrderRail: jest.fn(async () => ({ rail: options?.rail ?? 'mobile_money' })),
+    };
+    const service = new InventoryItemsService(
+      hasura as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      undefined,
+      undefined,
+      paymentRouting as any
+    );
+    return { service: service as any, hasura };
+  }
+
+  it('marks a store with only pickup items as not delivering (one query)', async () => {
+    const { service, hasura } = setup();
+    const out = await service.attachStoreFulfillment(baseItem(), false);
+    expect(out.store_fulfillment).toEqual({ delivery: false, pickup: true, eat_in: false });
+    const calls = hasura.executeQuery.mock.calls.filter((c: any[]) =>
+      String(c[0]).includes('ItemStoreFulfillment')
+    );
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1].country).toBe('CM');
+  });
+
+  it('reports delivery when the market flag, card rail, pay on delivery or cooked food allow it', async () => {
+    const flag = [{ config_key: momoKey, country_code: null, boolean_value: true }];
+    expect((await setup({ flags: flag }).service.attachStoreFulfillment(baseItem(), false)).store_fulfillment.delivery).toBe(true);
+    expect((await setup({ rail: 'stripe' }).service.attachStoreFulfillment(baseItem(), false)).store_fulfillment.delivery).toBe(true);
+    expect((await setup({ pod: [{ id: 'x' }] }).service.attachStoreFulfillment(baseItem(), false)).store_fulfillment.delivery).toBe(true);
+    expect((await setup({ cooked: [{ id: 'x' }] }).service.attachStoreFulfillment(baseItem(), false)).store_fulfillment.delivery).toBe(true);
+  });
+
+  it('keeps eat-in when the store has cooked pickup items', async () => {
+    const out = await setup({ cookedPickup: [{ id: 'c' }] }).service.attachStoreFulfillment(baseItem(), false);
+    expect(out.store_fulfillment.eat_in).toBe(true);
+  });
+
+  it('does no lookup when the item does not offer pickup, is an export item, or in owner preview', async () => {
+    for (const [item, preview] of [
+      [baseItem(undefined, { pay_at_pickup_enabled: false }), false],
+      [baseItem(undefined, { export_available: true }), false],
+      [baseItem(), true],
+    ] as const) {
+      const { service, hasura } = setup();
+      const out = await service.attachStoreFulfillment(item, preview);
+      expect(out.store_fulfillment).toBeUndefined();
+      expect(hasura.executeQuery).not.toHaveBeenCalled();
+    }
+  });
+
+  it('leaves the item untouched when the lookup fails', async () => {
+    const item = baseItem();
+    const out = await setup({ fail: true }).service.attachStoreFulfillment(item, false);
+    expect(out).toBe(item);
+    expect(out.store_fulfillment).toBeUndefined();
+  });
+});
+
 describe('InventoryItemsService.getInventoryStoreById', () => {
   const locationId = '11111111-1111-4111-8111-111111111111';
 

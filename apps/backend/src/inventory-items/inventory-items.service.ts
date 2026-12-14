@@ -133,6 +133,12 @@ export interface InventoryItem {
   created_at: string;
   updated_at: string;
   promotion?: InventoryListingPromotion | null;
+  /**
+   * Item page only (GET /inventory-items/:id), additive: what the item's store offers
+   * (same summary as the store header). Present only when the item offers pickup;
+   * omitted for export items, owner preview, or when the lookup fails.
+   */
+  store_fulfillment?: StoreFulfillmentSummary | null;
   /** Per-location variant price overrides (shared stock model). */
   variant_price_overrides?: Array<{
     id?: string;
@@ -3605,6 +3611,7 @@ export class InventoryItemsService {
               country_code
             }
             pay_at_pickup_enabled
+            is_cooked_food
             shipping_enabled
             shipping_price
             shipping_currency
@@ -3831,7 +3838,7 @@ export class InventoryItemsService {
       }
       const [withLike] = await this.attachLikeState([enriched]);
       const [withFood] = this.attachFoodAvailability([withLike]);
-      return withFood;
+      return await this.attachStoreFulfillment(withFood, ownerPreview);
     } catch (error) {
       if (error instanceof HttpException) {
         throw error;
@@ -3843,6 +3850,134 @@ export class InventoryItemsService {
         HttpStatus.INTERNAL_SERVER_ERROR,
         { cause: error instanceof Error ? error : undefined }
       );
+    }
+  }
+
+  /**
+   * Item page: tell the app whether the item's store delivers, so a pickup-only store
+   * shows the pickup buyer price as the main price (same summary as the store header).
+   * Only looked up when the item offers pickup (nothing to decide otherwise). One Hasura
+   * round trip (five `limit: 1` existence checks on `idx_business_inventory_location`
+   * plus the two delivery flags) and the cached rail lookup. Best-effort: any failure
+   * leaves the field out and never fails the item request.
+   */
+  private async attachStoreFulfillment(
+    item: InventoryItem,
+    ownerPreview: boolean
+  ): Promise<InventoryItem> {
+    const raw = item as any;
+    const location = raw.business_location;
+    if (
+      ownerPreview ||
+      raw.item?.pay_at_pickup_enabled !== true ||
+      raw.item?.export_available === true ||
+      !item.business_location_id ||
+      !location
+    ) {
+      return item;
+    }
+    try {
+      const country: string | null =
+        location.address?.country?.trim().toUpperCase() || null;
+      const foodLane =
+        raw.item?.is_cooked_food === true ||
+        raw.item?.item_sub_category?.item_category?.name === FOOD_CATEGORY_NAME;
+      const built = await this.buildInventoryCatalogWhere({
+        is_active: true,
+        include_unavailable: false,
+        business_location_id: item.business_location_id,
+        food_only: foodLane,
+      });
+      if ('unsupported' in built) return item;
+      const visible = built.where;
+      const cooked = {
+        _or: [
+          { item: { is_cooked_food: { _eq: true } } },
+          {
+            item: {
+              item_sub_category: {
+                item_category: { name: { _eq: FOOD_CATEGORY_NAME } },
+              },
+            },
+          },
+        ],
+      };
+      const pickup = { item: { pay_at_pickup_enabled: { _eq: true } } };
+      const res = await this.hasuraSystemService.executeQuery(
+        `
+        query ItemStoreFulfillment(
+          $flagKeys: [String!]!
+          $country: String!
+          $wAny: business_inventory_bool_exp!
+          $wPod: business_inventory_bool_exp!
+          $wCooked: business_inventory_bool_exp!
+          $wPickup: business_inventory_bool_exp!
+          $wCookedPickup: business_inventory_bool_exp!
+        ) {
+          any_item: business_inventory(where: $wAny, limit: 1) { id }
+          pod_item: business_inventory(where: $wPod, limit: 1) { id }
+          cooked_item: business_inventory(where: $wCooked, limit: 1) { id }
+          pickup_item: business_inventory(where: $wPickup, limit: 1) { id }
+          cooked_pickup_item: business_inventory(where: $wCookedPickup, limit: 1) { id }
+          application_configurations(
+            where: {
+              config_key: { _in: $flagKeys }
+              _or: [{ country_code: { _eq: $country } }, { country_code: { _is_null: true } }]
+            }
+          ) {
+            config_key
+            country_code
+            boolean_value
+          }
+        }
+      `,
+        {
+          flagKeys: [MOMO_PAY_NOW_DELIVERY_FLAG_KEY, PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY],
+          country: country ?? '',
+          wAny: visible,
+          wPod: { _and: [visible, { item: { pay_on_delivery_enabled: { _eq: true } } }] },
+          wCooked: { _and: [visible, cooked] },
+          wPickup: { _and: [visible, pickup] },
+          wCookedPickup: { _and: [visible, pickup, cooked] },
+        }
+      );
+      const flags = (res?.application_configurations ?? []) as Array<{
+        config_key: string;
+        country_code: string | null;
+        boolean_value: boolean | null;
+      }>;
+      const flag = (key: string): boolean => {
+        const rows = flags.filter((f) => f.config_key === key);
+        const scoped = rows.find((f) => !!f.country_code && f.country_code === country);
+        const global = rows.find((f) => !f.country_code);
+        return (scoped ?? global)?.boolean_value === true;
+      };
+      const rail = this.paymentRoutingService
+        ? await this.paymentRoutingService
+            .resolveOrderRail({ sellerCountry: country, payerCountry: null })
+            .then((r) => r.rail)
+            .catch(() => 'mobile_money' as const)
+        : ('mobile_money' as const);
+      const has = (key: string) => (res?.[key]?.length ?? 0) > 0;
+      const store_fulfillment = storeFulfillmentSummary({
+        rail,
+        momoPayNowDeliveryEnabled: flag(MOMO_PAY_NOW_DELIVERY_FLAG_KEY),
+        locationPayAfter:
+          rail === 'mobile_money' &&
+          location.pay_at_confirm === true &&
+          flag(PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY),
+        hasItems: has('any_item'),
+        anyPayOnDeliveryItem: has('pod_item'),
+        anyCookedFoodItem: has('cooked_item'),
+        anyPickupItem: has('pickup_item'),
+        anyCookedFoodPickupItem: has('cooked_pickup_item'),
+      });
+      return { ...item, store_fulfillment };
+    } catch (error) {
+      this.logger.warn(
+        `Item store fulfillment failed for ${item.id}: ${(error as Error)?.message}`
+      );
+      return item;
     }
   }
 
