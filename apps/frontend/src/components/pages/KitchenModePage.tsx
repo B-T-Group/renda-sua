@@ -23,6 +23,7 @@ import CookedFoodConfirmOrderModal from '../business/food/CookedFoodConfirmOrder
 import { MobilePaymentPhoneVerifyModal } from '../dialogs/MobilePaymentPhoneVerifyModal';
 import { FoodServiceStyleLabel } from '../orders/FoodServiceStyleLabel';
 import { formatMoney, isFcfaCurrency } from '../../utils/money';
+import { businessOrderItemsAmount, hasBusinessOrderItemsAmount } from '../../utils/businessOrderAmount';
 
 type WakeLockSentinelLike = {
   release: () => Promise<void>;
@@ -241,13 +242,15 @@ export function KitchenModePage() {
                       '& .MuiChip-label': { px: 1.5, fontSize: 24, fontWeight: 700 },
                     }}
                   />
+                  {hasBusinessOrderItemsAmount(order) ? (
                   <Chip
-                    label={formatCurrency(order.total_amount, order.currency)}
+                    label={formatCurrency(businessOrderItemsAmount(order), order.currency)}
                     sx={{
                       height: 56,
                       '& .MuiChip-label': { px: 1.5, fontSize: 24, fontWeight: 700 },
                     }}
                   />
+                  ) : null}
                 </Stack>
               </Box>
 

@@ -1,4 +1,5 @@
 import { formatMoney } from '../../utils/money';
+import { businessOrderItemsAmount } from '../../utils/businessOrderAmount';
 import {
   CalendarToday,
   CheckCircle,
@@ -312,14 +313,11 @@ const ConfirmOrderModal: React.FC<ConfirmOrderModalProps> = ({
               <Box sx={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
                 <Box>
                   <Typography variant="body2" color="text.secondary">
-                    {t('orders.confirmModal.totalAmount', 'Total Amount')}
+                    {t('orders.confirmModal.itemsAmount', 'Items amount')}
                   </Typography>
                   <Typography variant="h6">
                     {formatMoney(
-                      order.total_amount ||
-                        (order.subtotal || 0) +
-                          (order.base_delivery_fee || 0) +
-                          (order.per_km_delivery_fee || 0),
+                      businessOrderItemsAmount(order),
                       order.currency || 'USD'
                     )}
                   </Typography>

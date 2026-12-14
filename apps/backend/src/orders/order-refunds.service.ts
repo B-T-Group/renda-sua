@@ -764,6 +764,7 @@ export class OrderRefundsService {
           sla_due_at return_status approved_amount currency
           order {
             id order_number current_status subtotal total_amount
+            pricing_version merchant_items_subtotal
             base_delivery_fee per_km_delivery_fee delivery_fee_waived
             currency completed_at payment_source
             order_items { id item_name quantity unit_price total_price }

@@ -230,5 +230,37 @@ describe('DashboardLocationAggregatesService', () => {
       salesTodayCount: 0,
       itemCount: 0,
     });
+
+  });
+  it('adds net-priced orders at the business price (merchant_items_subtotal)', async () => {
+    executeQuery.mockImplementation(async (query: string) => {
+      if (query.includes('DashboardLocationIds')) {
+        return { business_locations: [{ id: 'loc-a' }] };
+      }
+      if (query.includes('DashboardLocationLowStock')) {
+        return { business_inventory: [] };
+      }
+      return {
+        s30_0: { aggregate: { count: 2, sum: { subtotal: '1000' } } },
+        s30n_0: {
+          aggregate: { count: 1, sum: { merchant_items_subtotal: '350.25' } },
+        },
+        std_0: { aggregate: { count: 1, sum: { subtotal: '400' } } },
+        stdn_0: {
+          aggregate: { count: 1, sum: { merchant_items_subtotal: '150.10' } },
+        },
+      };
+    });
+    const out = await service.getLocationAggregates();
+    expect(out.locations[0]).toMatchObject({
+      sales30dAmount: 1350.25,
+      sales30dCount: 3,
+      salesTodayAmount: 550.1,
+      salesTodayCount: 2,
+    });
+    const statsQuery = String(
+      executeQuery.mock.calls.find((c) => String(c[0]).includes('s30n_0'))?.[0]
+    );
+    expect(statsQuery).toContain('pricing_version: { _gte: 2 }');
   });
 });

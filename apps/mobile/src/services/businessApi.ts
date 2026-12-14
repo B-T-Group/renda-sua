@@ -172,32 +172,6 @@ export const businessApi = {
       return assertActionSuccess(res, 'Failed to confirm order');
     },
 
-    getPendingAcceptance: (
-      headerOverrides?: Record<string, string>
-    ): Promise<{
-      active: boolean;
-      order: import('../types/incomingOrder').IncomingOrderDetails | null;
-      queue?: Array<{ id: string }>;
-    }> => api.get('/orders/acceptance/pending', headerOverrides),
-
-    markBusy: async (
-      orderId: string,
-      headerOverrides?: Record<string, string>
-    ): Promise<{
-      success: boolean;
-      order: import('../types/incomingOrder').IncomingOrderDetails;
-      message?: string;
-      snoozeUntil?: string;
-    }> => {
-      const res = await api.post<{
-        success: boolean;
-        order: import('../types/incomingOrder').IncomingOrderDetails;
-        message?: string;
-        snoozeUntil?: string;
-      }>('/orders/busy', { orderId }, undefined, headerOverrides);
-      return assertActionSuccess(res, 'Failed to mark order busy');
-    },
-
     getReliability: (): Promise<{
       acceptanceRatePct: number;
       autoDeclineRatePct: number;

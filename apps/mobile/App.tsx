@@ -48,7 +48,6 @@ import { MAINTENANCE_MODE } from './src/config/maintenance';
 import { OrderOfferOverlay } from './src/components/orderOffer/OrderOfferOverlay';
 import { PersonaSwitchOverlay } from './src/components/deliveryConfirm/PersonaSwitchOverlay';
 import { useNotificationOpenedDeliveryConfirm } from './src/hooks/useNotificationOpenedDeliveryConfirm';
-import { IncomingOrderOverlay } from './src/components/incomingOrder/IncomingOrderOverlay';
 import { StockAvailabilityOverlay } from './src/components/stockAvailability/StockAvailabilityOverlay';
 import { OrderReadyReminderOverlay } from './src/components/business/OrderReadyReminderOverlay';
 import { AdminBroadcastOverlay } from './src/components/admin/AdminBroadcastOverlay';
@@ -131,7 +130,6 @@ function AppContentBase() {
                 <AppNavigator />
               </NavigationContainer>
               <OrderOfferOverlay />
-              <IncomingOrderOverlay />
               <StockAvailabilityOverlay />
               <OrderReadyReminderOverlay />
               <AdminBroadcastOverlay />

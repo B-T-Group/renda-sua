@@ -6937,6 +6937,8 @@
     }
   },
   "orderActions": {
+    "cancelShort": "Cancel",
+    "completeShort": "Complete",
     "cancelOrder": "Cancel Order",
     "claimOrder": "Claim Order",
     "claiming": "Claiming...",
@@ -6980,6 +6982,14 @@
     "title": "Order History"
   },
   "orders": {
+    "businessCard": {
+      "clientLabel": "Client:",
+      "itemsYourPrice": "Items (your price)",
+      "itemTax": "Item tax",
+      "itemTaxKinds": "Item tax ({{kinds}})",
+      "itemTaxExempt": "Item tax (tax exempt)",
+      "youEarn": "You earn"
+    },
     "statement": {
       "download": "Download statement",
       "error": "Could not open the statement. Please try again."
@@ -7687,6 +7697,7 @@
       "items": "Items",
       "itemCount": "item(s)",
       "totalAmount": "Total Amount",
+      "itemsAmount": "Items amount",
       "clientPreferences": "Client's preferred delivery windows:",
       "deliveryWindow": "Delivery Time Window",
       "createDifferentWindow": "Create Different Time Window",

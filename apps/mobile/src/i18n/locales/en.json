@@ -1497,6 +1497,8 @@
     }
   },
   "orderActions": {
+    "cancelShort": "Cancel",
+    "completeShort": "Complete",
     "completePreparation": "Complete preparation",
     "requestPickupPayment": "Request pickup payment",
     "claimOrder": "Claim Order",
@@ -4054,6 +4056,8 @@
     },
     "orders": {
       "title": "Orders",
+      "summaryTitle": "Order summary",
+      "itemsAmount": "Items amount",
       "detailTitle": "Order",
       "detailPlaced": "Placed",
       "detailActions": "Actions",
@@ -4126,6 +4130,12 @@
       "cancelTitle": "Cancel order",
       "cancelNotes": "Reason (optional)",
       "card": {
+        "clientLabel": "Client:",
+        "itemsYourPrice": "Items (your price)",
+        "itemTax": "Item tax",
+        "itemTaxKinds": "Item tax ({{kinds}})",
+        "itemTaxExempt": "Item tax (tax exempt)",
+        "youEarn": "You earn",
         "pickupLocation": "Pickup",
         "pickupSlot": "Pickup slot",
         "deliverySlot": "Delivery slot",
@@ -4182,7 +4192,7 @@
       "momoWaitingHint": "Listening for payment…",
       "momoOrderNumber": "Order {{orderNumber}}",
       "momoPaidTitle": "Payment confirmed",
-      "momoPaidBody": "The client paid {{amount}}. You can hand over the order when they are ready.",
+      "momoPaidBody": "Payment received{{amount}}. You can hand over the order when the client is ready.",
       "momoFailedTitle": "Payment not received",
       "momoFailedBody": "The mobile money request did not succeed. You can try again or go back.",
       "momoTimeoutTitle": "Still waiting",

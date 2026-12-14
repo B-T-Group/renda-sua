@@ -1,3 +1,4 @@
+import { businessOrderItemsAmount, hasBusinessOrderItemsAmount } from '../../utils/businessOrderAmount';
 import { useCallback, useState } from 'react';
 import { formatMoney } from '../../utils/money';
 import { InteractionManager } from 'react-native';
@@ -32,7 +33,7 @@ import type { BusinessRootStackParamList } from '@/navigation/types';
 import { resolveFirstOrderJourney } from '../../utils/firstOrderJourney';
 import { trackFirstOrderReadyMarked } from '../../utils/firstOrderAnalytics';
 import {
-  isMmPhoneUnconfirmedError,
+  shouldOpenMmPhoneGateOnConfirmError,
   orderNeedsMmPhoneBeforeConfirm,
 } from '../../utils/orderMmPhoneGate';
 
@@ -67,7 +68,7 @@ type PendingConfirm = {
 export function BusinessOrderRowActions({ order, onSuccess }: Props) {
   const { t } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<BusinessRootStackParamList>>();
-  const { isStripeRail } = useIsStripeRail();
+  const { isStripeRail, isKnownMobileMoneyRail } = useIsStripeRail();
   const {
     actingId,
     snack,
@@ -137,7 +138,7 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
       try {
         return await confirmOrder(payload);
       } catch (e: unknown) {
-        if (isMmPhoneUnconfirmedError(e)) {
+        if (shouldOpenMmPhoneGateOnConfirmError(e, isStripeRail)) {
           openMmPhoneGate();
         }
         throw e;
@@ -149,7 +150,13 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
   const handlePress = useCallback(
     (actionId: BusinessOrderActionId, destructive?: boolean) => {
       if (actionId === 'confirm') {
-        if (orderNeedsMmPhoneBeforeConfirm(order, isStripeRail)) {
+        if (
+          orderNeedsMmPhoneBeforeConfirm(
+            order,
+            isStripeRail,
+            isKnownMobileMoneyRail
+          )
+        ) {
           openMmPhoneGate();
           return;
         }
@@ -362,8 +369,8 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
             orderId: order.id,
             phoneE164: phone,
             orderNumber: order.order_number ?? undefined,
-            amount: order.total_amount
-              ? formatMoney(order.total_amount, order.currency)
+            amount: hasBusinessOrderItemsAmount(order)
+              ? ` · ${formatMoney(businessOrderItemsAmount(order), order.currency)}`
               : undefined,
           });
         }}

@@ -43,3 +43,18 @@ describe('orderTaxLines', () => {
     expect(itemTaxLines({ ...qc, item_tax_amount: 0 })).toEqual([]);
   });
 });
+
+describe('client paid totals from GET /orders/:id', () => {
+  it('legacy order: uses the receipt tax and total (order 50935049)', async () => {
+    const m = await import('./orderTaxLines');
+    const o = { currency: 'CAD', tax_jurisdiction: 'CA-QC', pricing_version: 1, tax_amount: 0, client_tax_total: 6.02, client_total_paid: 46.21 };
+    expect(m.orderTaxTotal(o)).toBe(6.02);
+    expect(m.orderTotalPaid(o, 40.19)).toBe(46.21);
+    expect(m.orderTaxLines(o).map((l) => l.key)).toEqual(['gst', 'qst']);
+  });
+  it('without the client fields: falls back to client_charged_total, then the ledger total', async () => {
+    const m = await import('./orderTaxLines');
+    expect(m.orderTotalPaid({ pricing_version: 2, client_charged_total: 60.36 }, 52.5)).toBe(60.36);
+    expect(m.orderTotalPaid({ pricing_version: 1 }, 40.19)).toBe(40.19);
+  });
+});

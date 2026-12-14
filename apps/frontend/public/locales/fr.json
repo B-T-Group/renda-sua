@@ -6610,6 +6610,8 @@
     }
   },
   "orderActions": {
+    "cancelShort": "Annuler",
+    "completeShort": "Terminer",
     "cancelOrder": "Annuler la Commande",
     "claimOrder": "Réclamer la Commande",
     "claiming": "Réclamation en cours...",
@@ -6653,6 +6655,14 @@
     "title": "Historique des Commandes"
   },
   "orders": {
+    "businessCard": {
+      "clientLabel": "Client :",
+      "itemsYourPrice": "Articles (votre prix)",
+      "itemTax": "Taxes sur les articles",
+      "itemTaxKinds": "Taxes sur les articles ({{kinds}})",
+      "itemTaxExempt": "Taxes sur les articles (exemptées)",
+      "youEarn": "Vous gagnez"
+    },
     "statement": {
       "download": "Télécharger le relevé",
       "error": "Impossible d’ouvrir le relevé. Veuillez réessayer."
@@ -7363,6 +7373,7 @@
       "items": "Articles",
       "itemCount": "article(s)",
       "totalAmount": "Montant Total",
+      "itemsAmount": "Montant des articles",
       "clientPreferences": "Fenêtres de livraison préférées du client :",
       "deliveryWindow": "Fenêtre de Temps de Livraison",
       "createDifferentWindow": "Créer une Fenêtre de Temps Différente",
