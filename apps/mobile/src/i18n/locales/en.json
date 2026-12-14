@@ -511,6 +511,8 @@
     "summary": "Order summary",
     "taxCalculatedAtCheckout": "Calculated at checkout",
     "totalBeforeTax": "Total (before tax)",
+    "itemAfterTax": "{{total}} after tax",
+    "itemAfterTaxEach": "{{total}} after tax ({{each}} each)",
     "deliveryFee": "Delivery",
     "serviceFee": "Service fee",
     "serviceFeeHint": "Helps us run secure checkout",

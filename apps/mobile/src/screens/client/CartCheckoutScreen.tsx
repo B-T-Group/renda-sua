@@ -90,6 +90,8 @@ import {
 import { useCompleteAddressPrompt } from '../../hooks/useCompleteAddressPrompt';
 import { toOrderItemVariantId } from '../../utils/shopperVariantSelection';
 import type { CartLine } from '../../types/cart';
+import { ItemAfterTaxNote } from '../../components/client/ItemAfterTaxNote';
+import { afterTaxParts, findTaxPreviewLine } from '../../utils/checkoutTaxPreview';
 import type { RecipientContact } from '../../types/clientOrder';
 import type { SavedRecipient } from '../../types/recipient';
 import {
@@ -248,6 +250,14 @@ export default observer(function CartCheckoutScreen() {
     : isStripeRail;
 
   // Store pickup is offered only when every seller group supports it.
+  // Canada: item lines show their price after tax, so the sticky total says it is before tax.
+  const hasAfterTaxLines = (preflightConfig?.groups ?? []).some(
+    (g) => (g.tax_preview?.items?.length ?? 0) > 0
+  );
+  const stickyTotalLabel = hasAfterTaxLines
+    ? t('checkout.totalBeforeTax', 'Total (before tax)')
+    : undefined;
+
   const pickupEligible = useMemo(() => {
     const groups = preflightConfig?.groups ?? [];
     return groups.length > 0 && groups.every((g) => g.pickup_eligible === true);
@@ -1512,15 +1522,36 @@ export default observer(function CartCheckoutScreen() {
                     )}
                   </Text>
                 ) : null}
-                {lines.map((l) => (
-                  <Text key={`${l.inventoryItemId}::${l.variantId ?? ''}`} variant="bodySmall" style={{ color: colors.text.secondary }}>
-                    {l.itemData.name}
-                    {l.variantName ? ` (${l.variantName})` : ''} × {l.quantity} —{' '}
-                    {formatCatalogMoney(
-                      cartLineUnitPrice(l, itemsFulfillment) * l.quantity,
-                      l.itemData.currency
-                    )}
-                  </Text>
+                {lines.map((l, lineIndex) => (
+                  <View
+                    key={`${l.inventoryItemId}::${l.variantId ?? ''}`}
+                    style={{ marginBottom: spacing.xs }}
+                  >
+                    <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+                      {l.itemData.name}
+                      {l.variantName ? ` (${l.variantName})` : ''} × {l.quantity} —{' '}
+                      {formatCatalogMoney(
+                        cartLineUnitPrice(l, itemsFulfillment) * l.quantity,
+                        l.itemData.currency
+                      )}
+                    </Text>
+                    <ItemAfterTaxNote
+                      currency={l.itemData.currency}
+                      parts={afterTaxParts(
+                        findTaxPreviewLine(
+                          preflightConfig?.groups.find((g) => g.business_id === l.businessId),
+                          {
+                            inventoryItemId: l.inventoryItemId,
+                            variantId: l.variantId,
+                            quantity: l.quantity,
+                            unitPrice: cartLineUnitPrice(l, itemsFulfillment),
+                          },
+                          lineIndex,
+                          lines.length
+                        )
+                      )}
+                    />
+                  </View>
                 ))}
               </View>
             ))}
@@ -1907,6 +1938,7 @@ export default observer(function CartCheckoutScreen() {
           <CheckoutStickyActionBar
             label={t('client.placeOrder.review.continue', 'Continue')}
             total={stickyBreakdown.find((line) => line.tone === 'emphasize')?.value}
+            totalLabel={stickyTotalLabel}
             onPress={() => {
               if (canContinueReceive) goToReviewStep();
             }}
@@ -1927,6 +1959,7 @@ export default observer(function CartCheckoutScreen() {
                     : t('checkout.payWithMoMo', 'Pay with MoMo')
             }
             total={stickyBreakdown.find((line) => line.tone === 'emphasize')?.value}
+            totalLabel={stickyTotalLabel}
             onPress={() => { if (!submitting) void onSubmit(); }}
             loading={submitting}
             disabled={!canSubmit}
