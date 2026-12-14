@@ -7,8 +7,25 @@ import {
   UnavailableRentalReasonCode,
 } from './dto/respond-rental-request.dto';
 
-const OPEN = '2026-12-15T00:00:00.000Z';
-const OPEN_END = '2026-12-16T00:00:00.000Z';
+/** Far enough ahead that a 24-hour contract still ends before the rental starts. */
+function openWindow() {
+  const start = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+  start.setUTCMinutes(0, 0, 0);
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  const next = new Date(start.getTime() + 2 * 24 * 60 * 60 * 1000);
+  return {
+    start: start.toISOString(),
+    end: end.toISOString(),
+    day: start.toISOString().slice(0, 10),
+    nextStart: end.toISOString(),
+    nextEnd: next.toISOString(),
+    nextDay: end.toISOString().slice(0, 10),
+  };
+}
+
+const OPEN_WINDOW = openWindow();
+const OPEN = OPEN_WINDOW.start;
+const OPEN_END = OPEN_WINDOW.end;
 
 function pendingRequest(overrides: Record<string, unknown> = {}) {
   return {
@@ -19,7 +36,7 @@ function pendingRequest(overrides: Record<string, unknown> = {}) {
     units_requested: 1,
     client_request_note: 'For a site in Bastos.',
     rental_selection_windows: [
-      { billing: 'all_day', calendar_date: '2026-12-15', start_at: OPEN, end_at: OPEN_END },
+      { billing: 'all_day', calendar_date: OPEN_WINDOW.day, start_at: OPEN, end_at: OPEN_END },
     ],
     rental_location_listing_id: 'listing-1',
     rental_location_listing: {
@@ -91,15 +108,15 @@ describe('RentalsService rental request edits', () => {
     windows: [
       {
         billing: 'all_day' as const,
-        calendarDate: '2026-12-15',
+        calendarDate: OPEN_WINDOW.day,
         requestedStartAt: OPEN,
         requestedEndAt: OPEN_END,
       },
       {
         billing: 'all_day' as const,
-        calendarDate: '2026-12-16',
-        requestedStartAt: '2026-12-16T00:00:00.000Z',
-        requestedEndAt: '2026-12-17T00:00:00.000Z',
+        calendarDate: OPEN_WINDOW.nextDay,
+        requestedStartAt: OPEN_WINDOW.nextStart,
+        requestedEndAt: OPEN_WINDOW.nextEnd,
       },
     ],
   };
@@ -219,7 +236,7 @@ describe('RentalsService rental request edits', () => {
         windows: [
           {
             billing: 'all_day',
-            calendar_date: '2026-12-15',
+            calendar_date: OPEN_WINDOW.day,
             start_at: OPEN,
             end_at: OPEN_END,
           },
