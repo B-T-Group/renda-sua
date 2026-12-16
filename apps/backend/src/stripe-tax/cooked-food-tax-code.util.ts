@@ -2,6 +2,7 @@ import {
   STRIPE_TAX_CODE_GENERAL_TANGIBLE,
   STRIPE_TAX_CODE_PREPARED_FOOD,
 } from './stripe-tax.constants';
+import { alcoholStripeTaxCode, AlcoholTaxInput } from './alcohol-tax-code.util';
 
 /** True when a tax code is missing or is the general tangible-goods default. */
 export function isDefaultStripeTaxCode(code: unknown): boolean {
@@ -52,14 +53,22 @@ export function resolveItemStripeTaxCode(params: {
 
 /**
  * Order-time tax code for a line: a cooked-food item with no code or the
- * general default is taxed as prepared food.
+ * general default is taxed as prepared food; an alcohol item (by category,
+ * subcategory or name) with no code or the general default is taxed with the
+ * Stripe alcoholic-beverage code (wine, beer/malt or spirits). A non-default
+ * code chosen by the seller is always kept.
  */
 export function stripeTaxCodeForOrderLine(
   stored: string | null | undefined,
-  isCookedFood: boolean
+  isCookedFood: boolean,
+  alcohol?: AlcoholTaxInput | null
 ): string {
   if (isCookedFood && isDefaultStripeTaxCode(stored)) {
     return STRIPE_TAX_CODE_PREPARED_FOOD;
+  }
+  if (!isCookedFood && alcohol && isDefaultStripeTaxCode(stored)) {
+    const code = alcoholStripeTaxCode({ ...alcohol, stripeTaxCodeId: null });
+    if (code) return code;
   }
   return normalize(stored) ?? STRIPE_TAX_CODE_GENERAL_TANGIBLE;
 }
