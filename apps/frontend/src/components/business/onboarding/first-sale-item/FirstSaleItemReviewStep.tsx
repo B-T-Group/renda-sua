@@ -23,7 +23,8 @@ import { useNavigate } from 'react-router-dom';
 import { useBusinessLockedCurrency } from '../../../../hooks/useBusinessLockedCurrency';
 import { useUserProfileContext } from '../../../../contexts/UserProfileContext';
 import type { ImageItemSuggestions } from '../../../../hooks/useImageItemSuggestions';
-import { FOOD_CATEGORY_NAME, FOOD_SUB_CATEGORY_NAME } from '../../../../constants/food';
+import { FOOD_CATEGORY_NAME } from '../../../../constants/food';
+import { cookedDishSubcategory } from '../../../../utils/restaurantMenuSections';
 import ItemCategoryNamePickers from '../../ItemCategoryNamePickers';
 import { ProductTitleField } from '../../../common/ProductTitleField';
 import { isProductTitleBlocked } from '../../../../utils/items/productTitle';
@@ -106,7 +107,7 @@ const FirstSaleItemReviewStep: React.FC<FirstSaleItemReviewStepProps> = ({
     );
     setSubCategoryName(
       isFoodItem
-        ? FOOD_SUB_CATEGORY_NAME
+        ? cookedDishSubcategory(suggestions?.subCategoryName)
         : suggestions?.subCategoryName?.trim() || ''
     );
     setBrandName(suggestions?.brandName?.trim() || '');

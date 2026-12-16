@@ -5039,6 +5039,7 @@
       "createCategoryError": "Échec de la création de la catégorie",
       "createSubCategoryError": "Échec de la création de la sous-catégorie",
       "addNamedOption": "Ajouter « {{name}} »",
+      "menuSection": "Section du menu",
       "color": "Couleur",
       "colorHelper": "Only specify if color is a key differentiator for this product",
       "confirmDelete": "Confirmer la suppression",
@@ -9728,6 +9729,10 @@
     "merchantOpeningSoonNotice": "Ce vendeur finalise la configuration de son compte. Vous pouvez enregistrer des articles, mais le paiement sera disponible une fois prêt."
   },
   "checkout": {
+    "alcoholAge": {
+      "confirm": "Je confirme avoir l’âge légal pour consommer de l’alcool",
+      "help": "Votre commande contient de l’alcool."
+    },
     "title": "Caisse",
     "deliveryInformation": "Informations de Livraison",
     "deliveryAddress": "Adresse de Livraison",

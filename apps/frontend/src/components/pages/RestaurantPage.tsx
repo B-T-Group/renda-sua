@@ -26,6 +26,7 @@ import {
 } from '../../types/restaurants';
 import { formatDistanceKm } from '../../utils/formatDistanceKm';
 import { restaurantOpenLabel } from '../../utils/restaurantLabels';
+import { menuSectionTitle } from '../../utils/restaurantMenuSections';
 import SEOHead from '../seo/SEOHead';
 import MenuDishRow from '../restaurants/MenuDishRow';
 import { RestaurantLogo, RestaurantOpenBadge } from '../restaurants/RestaurantListCard';
@@ -37,12 +38,14 @@ export function sectionDomId(index: number): string {
 }
 
 export function sectionLabel(
-  section: { name: string | null },
+  section: { name: string | null; name_en?: string | null; name_fr?: string | null },
   sectionCount: number,
-  t: (k: string, f: string) => string
+  t: (k: string, f: string) => string,
+  language?: string | null
 ): string {
-  if (section.name?.trim()) return section.name.trim();
-  return sectionCount === 1 ? t('restaurants.menu', 'Menu') : t('restaurants.otherSection', 'Other');
+  const fallback =
+    sectionCount === 1 ? t('restaurants.menu', 'Menu') : t('restaurants.otherSection', 'Other');
+  return menuSectionTitle(section, language, fallback);
 }
 
 type Props = {
@@ -301,7 +304,7 @@ const RestaurantPage: React.FC<Props> = ({ initialMenu }) => {
                 key={section.id ?? 'other'}
                 role="tab"
                 aria-selected={activeSection === index}
-                label={sectionLabel(section, sections.length, t)}
+                label={sectionLabel(section, sections.length, t, i18n.language)}
                 onClick={() => scrollToSection(index)}
                 color={activeSection === index ? 'primary' : 'default'}
                 variant={activeSection === index ? 'filled' : 'outlined'}
@@ -323,7 +326,7 @@ const RestaurantPage: React.FC<Props> = ({ initialMenu }) => {
                 sx={{ mb: 3, scrollMarginTop: 64 }}
               >
                 <Typography variant="h6" component="h2" fontWeight={800} sx={{ mb: 0.5 }}>
-                  {sectionLabel(section, sections.length, t)}
+                  {sectionLabel(section, sections.length, t, i18n.language)}
                 </Typography>
                 <Box sx={{ display: 'grid', columnGap: 4, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' } }}>
                   {section.dishes.map((dish) => (

@@ -73,6 +73,7 @@ import { buildMomoAwaitingPaymentTo } from '../../utils/momoAwaitingPaymentNav';
 import PlacingOrderOverlay from '../common/PlacingOrderOverlay';
 import AddressDialog, { AddressFormData } from '../dialogs/AddressDialog';
 import DiasporaCheckoutBanner from '../checkout/DiasporaCheckoutBanner';
+import AlcoholAgeConfirm from '../checkout/AlcoholAgeConfirm';
 import { DeliveryAddressEmptyState } from '../checkout/DeliveryAddressEmptyState';
 import PayerChargeSummary from '../checkout/PayerChargeSummary';
 import RecipientDetailsSection from '../checkout/RecipientDetailsSection';
@@ -783,6 +784,7 @@ const CheckoutPage: React.FC = () => {
   ]);
 
   const [preflightRefreshKey, setPreflightRefreshKey] = useState(0);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const checkoutPreflight = useCheckoutPreflight(
     checkoutPreflightRequest,
     cartItems.length > 0,
@@ -860,6 +862,7 @@ const CheckoutPage: React.FC = () => {
 
   // Store pickup is offered only when every seller group supports it.
   const preflightGroups = checkoutPreflight?.groups ?? [];
+  const ageConfirmationRequired = checkoutPreflight?.requires_age_confirmation === true;
   const cookedFoodAsapOnly = checkoutPreflight?.schedule_allowed === false;
   const cookedFoodClosedBlocker =
     checkoutPreflight?.blocking_errors?.find(
@@ -1286,7 +1289,8 @@ const CheckoutPage: React.FC = () => {
           recipient: recipientPayload,
         },
         paymentPhoneId,
-        eatIn && isPickup
+        eatIn && isPickup,
+        ageConfirmationRequired && ageConfirmed
       );
 
       if (isPickup) {
@@ -1970,6 +1974,14 @@ const CheckoutPage: React.FC = () => {
             </Box>
           )}
 
+          {ageConfirmationRequired ? (
+            <AlcoholAgeConfirm
+              checked={ageConfirmed}
+              onChange={setAgeConfirmed}
+              disabled={checkoutLoading || isCheckoutInProgress}
+            />
+          ) : null}
+
           {/* Place Order Button */}
           <Button
             variant="contained"
@@ -1981,6 +1993,7 @@ const CheckoutPage: React.FC = () => {
               checkoutLoading ||
               isCheckoutInProgress ||
               recipientIncomplete ||
+              (ageConfirmationRequired && !ageConfirmed) ||
               Boolean(cookedFoodClosedMessage) ||
               (checkoutPreflight?.checkout_method === 'MOBILE_MONEY' &&
                 !linkedPaymentPhoneId &&

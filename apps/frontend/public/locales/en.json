@@ -5395,6 +5395,7 @@
       "createCategoryError": "Failed to create category",
       "createSubCategoryError": "Failed to create subcategory",
       "addNamedOption": "Add \"{{name}}\"",
+      "menuSection": "Menu section",
       "color": "Color",
       "colorHelper": "Only specify if color is a key differentiator for this product",
       "confirmDelete": "Confirm Delete",
@@ -10055,6 +10056,10 @@
     "merchantOpeningSoonNotice": "This seller is finishing account setup. You can save items, but checkout opens once they are ready."
   },
   "checkout": {
+    "alcoholAge": {
+      "confirm": "I confirm I’m of legal drinking age",
+      "help": "Your order includes alcohol."
+    },
     "title": "Checkout",
     "deliveryInformation": "Delivery Information",
     "deliveryAddress": "Delivery Address",
