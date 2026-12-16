@@ -1,0 +1,418 @@
+import { BadRequestException, HttpException, HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
+import { AccountsService } from '../accounts/accounts.service';
+import { HasuraSystemService } from '../hasura/hasura-system.service';
+import { META_MARKETING_CLIENT, type MetaMarketingClient } from '../meta-marketing/meta-marketing.types';
+import { MobilePaymentsDatabaseService } from '../mobile-payments/mobile-payments-database.service';
+import { MobilePaymentsService } from '../mobile-payments/mobile-payments.service';
+import { PaymentRoutingService } from '../stripe-payments/payment-routing.service';
+import { StripeCheckoutService } from '../stripe-payments/stripe-checkout.service';
+import { BoostMetaService } from './boost-meta.service';
+import {
+  extendDays,
+  minUnspentForChoice,
+  paymentMatchesBoost,
+  unspentBudgetRefund,
+} from './boost-payment.util';
+import type { BoostCurrency } from './business-boost-pricing';
+import { BusinessBoostsService } from './business-boosts.service';
+
+export type BoostPayMethod = 'wallet' | 'rail';
+
+interface PayBoostRow {
+  id: string;
+  status: string;
+  business_id: string;
+  currency: BoostCurrency;
+  ad_budget_amount: number | string;
+  fee_amount: number | string;
+  total_amount: number | string;
+  meta_spend_cad: number | string;
+  meta_spend_to_date_cad: number | string;
+  duration_days: number;
+  payment_reference: string | null;
+  payment_rail: string | null;
+  updated_at: string;
+  meta_campaign_id: string | null;
+  meta_adset_id: string | null;
+  meta_ad_ids: string[] | null;
+  refund_amount: number | string | null;
+  business: { user_id: string; name: string } | null;
+  creatives_aggregate?: { aggregate: { count: number } };
+}
+
+const PAY_BOOST_GQL = `
+  query BoostForPayment($id: uuid!) {
+    business_boosts_by_pk(id: $id) {
+      id status business_id currency ad_budget_amount fee_amount total_amount meta_spend_cad meta_spend_to_date_cad
+      duration_days payment_reference payment_rail updated_at meta_campaign_id meta_adset_id meta_ad_ids refund_amount
+      business { user_id name }
+      creatives_aggregate(where: { is_selected: { _eq: true } }) { aggregate { count } }
+    }
+  }
+`;
+
+const SET_BOOST_GQL = `
+  mutation SetBoostPayment($id: uuid!, $from: [String!]!, $set: business_boosts_set_input!) {
+    update_business_boosts(where: { id: { _eq: $id }, status: { _in: $from } }, _set: $set) { affected_rows }
+  }
+`;
+
+const CLEAR_CREATIVE_META_GQL = `
+  mutation ClearBoostCreativeMeta($boostId: uuid!) {
+    update_business_boost_creatives(where: { boost_id: { _eq: $boostId } }, _set: { meta_creative_id: null, meta_ad_id: null }) { affected_rows }
+  }
+`;
+
+// accounts (user_id, currency) — one wallet per user and currency.
+const ACCOUNT_GQL = `
+  query BoostWallet($userId: uuid!, $currency: String!) {
+    accounts(where: { user_id: { _eq: $userId }, currency: { _eq: $currency } }, limit: 1) { id }
+  }
+`;
+
+// Partial idx_business_boosts_live_status does not cover rejected; this scan is small and bounded.
+const STALE_REJECTED_GQL = `
+  query StaleRejectedBoosts($before: timestamptz!, $limit: Int!) {
+    business_boosts(where: { status: { _eq: "rejected" }, rejected_at: { _lt: $before } }, order_by: [{ rejected_at: asc }], limit: $limit) { id }
+  }
+`;
+
+/** Abandoned checkout / MoMo prompt: a new attempt is allowed after this. */
+export const BOOST_PAYMENT_RETRY_AFTER_MS = 30 * 60 * 1000;
+/** A rejected boost the business does not fix is refunded in full after this. */
+export const BOOST_REJECTED_AUTO_REFUND_DAYS = 7;
+
+/**
+ * MONEY (held for Samuel's review). Boost payment on Mobile Money, Stripe or wallet (same
+ * pattern as AI reel token packs), payment callbacks, refunds to the Rendasua wallet, the
+ * unspent extend-or-wallet choice, and activation on Meta (the only call that starts spend).
+ *
+ * Ledger: rail payments (MoMo/Stripe) never touch the wallet (like token packs); a wallet
+ * payment is one idempotent "payment" debit; refunds are idempotent wallet deposits with
+ * skipCashAdvanceRepayment. Every money move is keyed on the boost id.
+ */
+@Injectable()
+export class BoostPaymentService {
+  private readonly logger = new Logger(BoostPaymentService.name);
+
+  constructor(
+    private readonly hasura: HasuraSystemService,
+    private readonly boosts: BusinessBoostsService,
+    private readonly boostMeta: BoostMetaService,
+    @Inject(META_MARKETING_CLIENT) private readonly meta: MetaMarketingClient,
+    private readonly accounts: AccountsService,
+    private readonly paymentRouting: PaymentRoutingService,
+    private readonly stripeCheckout: StripeCheckoutService,
+    private readonly mobilePayments: MobilePaymentsService,
+    private readonly mobilePaymentsDb: MobilePaymentsDatabaseService
+  ) {}
+
+  async loadBoost(boostId: string): Promise<PayBoostRow> {
+    const res = await this.hasura.executeQuery<{ business_boosts_by_pk: PayBoostRow | null }>(PAY_BOOST_GQL, { id: boostId });
+    const boost = res?.business_boosts_by_pk;
+    if (!boost) throw new BadRequestException('Boost not found');
+    return boost;
+  }
+
+  // ---------- Pay ----------
+
+  async initiatePayment(params: {
+    businessId: string;
+    userId: string;
+    boostId: string;
+    method: BoostPayMethod;
+    phoneNumber?: string;
+    email?: string | null;
+    stripePaymentMethod?: 'checkout' | 'payment_sheet';
+  }) {
+    const boost = await this.loadBoost(params.boostId);
+    if (boost.business_id !== params.businessId) throw new HttpException('Not your boost', HttpStatus.FORBIDDEN);
+    const retryable =
+      boost.status === 'pending_payment' && Date.now() - new Date(boost.updated_at).getTime() > BOOST_PAYMENT_RETRY_AFTER_MS;
+    if (boost.status !== 'draft' && !retryable) throw new BadRequestException(`Boost is ${boost.status}`);
+    if ((boost.creatives_aggregate?.aggregate.count ?? 0) === 0) {
+      throw new BadRequestException('Generate and pick the ad before paying');
+    }
+    const total = Number(boost.total_amount);
+    const fromStatuses = retryable ? ['pending_payment'] : ['draft'];
+    if (params.method === 'wallet') return this.payFromWallet(boost, total, fromStatuses);
+
+    const rail = await this.paymentRouting.resolveRailForBusiness(params.businessId);
+    await this.claimForPayment(boost.id, fromStatuses, { payment_rail: rail === 'stripe' ? 'stripe' : 'mobile_money', payment_reference: null });
+    try {
+      if (rail === 'stripe') {
+        return await this.startStripe(boost, total, params.email, params.stripePaymentMethod);
+      }
+      return await this.startMobileMoney(boost, total, params.userId, params.phoneNumber, params.email);
+    } catch (error) {
+      await this.boosts.transition(boost.id, 'draft', { payment_reference: null }, 'pending_payment');
+      throw error;
+    }
+  }
+
+  private async claimForPayment(boostId: string, from: string[], set: Record<string, unknown>) {
+    const res = await this.hasura.executeMutation<{ update_business_boosts: { affected_rows: number } }>(SET_BOOST_GQL, {
+      id: boostId,
+      from,
+      set: { ...set, status: 'pending_payment' },
+    });
+    if ((res?.update_business_boosts?.affected_rows ?? 0) === 0) throw new BadRequestException('Boost payment already started');
+  }
+
+  private async payFromWallet(boost: PayBoostRow, total: number, fromStatuses: string[]) {
+    const accountId = await this.walletAccountId(boost);
+    await this.claimForPayment(boost.id, fromStatuses, { payment_rail: 'wallet', payment_reference: `wallet:${boost.id}` });
+    const debit = await this.accounts.registerPaymentIfNotExists({
+      accountId,
+      amount: total,
+      referenceId: boost.id,
+      memo: `Boost ad ${boost.id} (budget ${boost.ad_budget_amount} + fee ${boost.fee_amount} ${boost.currency})`,
+      idempotencyKey: `boost-wallet-pay:${boost.id}`,
+    });
+    if (!debit.success) {
+      await this.boosts.transition(boost.id, 'draft', { payment_rail: null, payment_reference: null }, 'pending_payment');
+      throw new BadRequestException(debit.error || 'Wallet payment failed (insufficient balance?)');
+    }
+    await this.markPaid(boost.id, 'wallet');
+    return { success: true, payment_rail: 'wallet' as const, paymentPending: false, amount: total, currency: boost.currency };
+  }
+
+  private async startStripe(boost: PayBoostRow, total: number, email?: string | null, method?: 'checkout' | 'payment_sheet') {
+    const description = `Rendasua boost ad (${boost.duration_days} days)`;
+    const common = {
+      amount: total,
+      currency: boost.currency,
+      description,
+      paymentEntity: 'business_boost' as const,
+      entityId: boost.id,
+      customerEmail: email ?? undefined,
+      captureMethod: 'automatic' as const,
+    };
+    if (method === 'payment_sheet') {
+      const intent = await this.stripeCheckout.createPaymentIntent(common);
+      if (!intent.clientSecret) throw new HttpException('Failed to create Stripe PaymentIntent', HttpStatus.BAD_GATEWAY);
+      await this.setReference(boost.id, intent.reference);
+      return { success: true, payment_rail: 'stripe' as const, payment_method: 'payment_sheet' as const, reference: intent.reference, payment_intent_client_secret: intent.clientSecret, paymentPending: true, amount: total, currency: boost.currency };
+    }
+    const checkout = await this.stripeCheckout.createCheckout(common);
+    await this.setReference(boost.id, checkout.reference);
+    return { success: true, payment_rail: 'stripe' as const, payment_method: 'checkout' as const, reference: checkout.reference, paymentUrl: checkout.paymentUrl, paymentPending: true, amount: total, currency: boost.currency };
+  }
+
+  private async startMobileMoney(boost: PayBoostRow, total: number, userId: string, phoneNumber?: string, email?: string | null) {
+    const phone = (phoneNumber || '').trim();
+    if (!phone) throw new BadRequestException('Phone number is required for mobile money payment');
+    if (boost.currency !== 'XAF') throw new BadRequestException('Mobile money payments are only supported for XAF currency');
+    const reference = `RBO-${boost.id.replace(/-/g, '').slice(0, 8)}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const provider = this.mobilePayments.getProvider(phone);
+    const description = `Rendasua boost ${boost.duration_days}d`;
+    const tx = await this.mobilePaymentsDb.createTransaction({
+      reference,
+      amount: total,
+      currency: boost.currency,
+      description,
+      provider,
+      payment_method: 'mobile_money',
+      customer_phone: phone,
+      ...(email ? { customer_email: email } : {}),
+      transaction_type: 'PAYMENT',
+      payment_entity: 'business_boost',
+      entity_id: boost.id,
+    });
+    await this.setReference(boost.id, reference);
+    const response = await this.mobilePayments.initiatePayment(
+      { amount: total, currency: boost.currency, description, customerPhone: phone, provider, ownerCharge: 'CUSTOMER' as const, transactionType: 'PAYMENT' as const },
+      reference,
+      userId
+    );
+    if (response.success && response.transactionId) {
+      await this.mobilePaymentsDb.updateTransaction(tx.id, { transaction_id: response.transactionId });
+      if (response.transactionId.startsWith('mock-')) {
+        await this.mobilePayments.scheduleMockCallback(response.transactionId, reference);
+      }
+    } else if (!response.success) {
+      await this.mobilePaymentsDb.updateTransaction(tx.id, { status: 'failed', error_message: response.message, error_code: response.errorCode });
+      throw new HttpException(response.message || 'Failed to initiate payment', HttpStatus.BAD_REQUEST);
+    }
+    return { success: true, payment_rail: 'mobile_money' as const, paymentPending: true, reference, amount: total, currency: boost.currency };
+  }
+
+  private async setReference(boostId: string, reference: string) {
+    await this.hasura.executeMutation(SET_BOOST_GQL, { id: boostId, from: ['pending_payment'], set: { payment_reference: reference } });
+  }
+
+  /** pending_payment → paid → in_review (ops queue). Idempotent. */
+  private async markPaid(boostId: string, rail: string, reference?: string | null): Promise<boolean> {
+    const paid = await this.boosts.transition(
+      boostId,
+      'paid',
+      { payment_rail: rail, ...(reference ? { payment_reference: reference } : {}) },
+      'pending_payment'
+    );
+    if (paid) await this.boosts.transition(boostId, 'in_review', {}, 'paid');
+    return paid;
+  }
+
+  // ---------- Callbacks (MoMo + Stripe, via the payment callback registry) ----------
+
+  async processPaymentSuccess(tx: { id?: string; entity_id?: string | null; reference?: string | null; amount: number; currency: string; provider?: string }): Promise<void> {
+    const boostId = tx.entity_id;
+    if (!boostId) throw new Error('Boost payment missing boost id (entity_id)');
+    const boost = await this.loadBoost(boostId);
+    const matches = paymentMatchesBoost({ amount: Number(tx.amount), currency: tx.currency, total: Number(boost.total_amount), boostCurrency: boost.currency });
+    if (boost.status === 'pending_payment' && matches) {
+      const rail = boost.payment_rail === 'stripe' ? 'stripe' : 'mobile_money';
+      if (await this.markPaid(boost.id, rail, tx.reference)) {
+        this.logger.log(`Boost ${boost.id} paid (${rail}, ref ${tx.reference}); queued for ops review`);
+        return;
+      }
+    }
+    if (['paid', 'in_review', 'submitted', 'in_meta_review', 'active', 'completed'].includes(boost.status) && boost.payment_reference === tx.reference) {
+      return; // replay of the payment that already counted
+    }
+    // Duplicate, late (after a retry) or mismatched payment: never lose the money — credit the wallet.
+    if (!tx.id) throw new Error(`Unmatched boost payment for ${boost.id} without a transaction id`);
+    const accountId = await this.walletAccountId(boost, tx.currency);
+    const credit = await this.accounts.registerDepositIfNotExists({
+      accountId,
+      amount: Number(tx.amount),
+      referenceId: tx.id,
+      memo: `Boost payment not applied (boost ${boost.id}, ref ${tx.reference}) — credited to wallet`,
+      skipCashAdvanceRepayment: true,
+      idempotencyKey: `boost-unapplied:${tx.id}`,
+    });
+    if (!credit.success) throw new Error(`Could not credit unapplied boost payment ${tx.id}: ${credit.error}`);
+    this.logger.warn(`Boost ${boost.id}: payment ${tx.reference} not applied (status ${boost.status}); credited ${tx.amount} ${tx.currency} to wallet`);
+  }
+
+  async processPaymentFailure(tx: { entity_id?: string | null; reference?: string | null }, message: string): Promise<void> {
+    if (!tx.entity_id) return;
+    const boost = await this.loadBoost(tx.entity_id);
+    if (boost.status === 'pending_payment' && boost.payment_reference === tx.reference) {
+      await this.boosts.transition(boost.id, 'draft', { payment_reference: null }, 'pending_payment');
+    }
+    this.logger.log(`Boost ${tx.entity_id} payment failed: ${message}`);
+  }
+
+  // ---------- Refunds ----------
+
+  /** Rejected and not fixed: full refund (budget + fee) to the wallet. */
+  async refundRejected(boostId: string, businessId?: string): Promise<{ refunded: number }> {
+    const boost = await this.loadBoost(boostId);
+    if (businessId && boost.business_id !== businessId) throw new HttpException('Not your boost', HttpStatus.FORBIDDEN);
+    if (boost.status !== 'rejected') throw new BadRequestException('Only rejected boosts get a full refund');
+    const amount = Number(boost.total_amount);
+    await this.creditRefund(boost, amount, 'boost-refund-rejected', `Full refund for rejected boost ${boost.id}`);
+    await this.boosts.transition(boost.id, 'refunded', { refund_amount: amount }, 'rejected');
+    if (boost.meta_campaign_id) await this.boostMeta.archive(boost.id).catch((e) => this.logger.warn(`Archive ${boost.id}: ${e.message}`));
+    return { refunded: amount };
+  }
+
+  /** Daily: rejected boosts not fixed within 7 days are refunded in full. */
+  @Cron('41 3 * * *')
+  async autoRefundStaleRejected(): Promise<void> {
+    const before = new Date(Date.now() - BOOST_REJECTED_AUTO_REFUND_DAYS * 24 * 3600 * 1000).toISOString();
+    const res = await this.hasura.executeQuery<{ business_boosts: Array<{ id: string }> }>(STALE_REJECTED_GQL, { before, limit: 50 });
+    for (const row of res?.business_boosts ?? []) {
+      await this.refundRejected(row.id).catch((e) => this.logger.error(`Auto-refund ${row.id} failed: ${e.message}`));
+    }
+  }
+
+  /** Business fixed a rejected boost: back to ops review; old Meta ads are archived and rebuilt on approval. */
+  async resubmitRejected(boostId: string, businessId: string) {
+    const boost = await this.loadBoost(boostId);
+    if (boost.business_id !== businessId) throw new HttpException('Not your boost', HttpStatus.FORBIDDEN);
+    if (boost.status !== 'rejected') throw new BadRequestException('Only rejected boosts can be resubmitted');
+    if (!boost.payment_reference) throw new BadRequestException('This boost was never paid');
+    for (const adId of boost.meta_ad_ids ?? []) {
+      await this.meta.setStatus(adId, 'ARCHIVED').catch((e) => this.logger.warn(`Archive ad ${adId}: ${e.message}`));
+    }
+    await this.hasura.executeMutation(CLEAR_CREATIVE_META_GQL, { boostId });
+    const ok = await this.boosts.transition(boost.id, 'in_review', { meta_ad_ids: null, approved_at: null, rejection_reason: null }, 'rejected');
+    if (!ok) throw new BadRequestException('Boost is no longer rejected');
+    return { status: 'in_review' };
+  }
+
+  /**
+   * Finished with unspent budget: the business picks "extend" (same Meta budget, longer run)
+   * or "wallet" (refund of the unspent share of the ad budget; the fee is kept).
+   */
+  async settleUnspent(params: { boostId: string; businessId: string; choice: 'extend' | 'wallet' }) {
+    const boost = await this.loadBoost(params.boostId);
+    if (boost.business_id !== params.businessId) throw new HttpException('Not your boost', HttpStatus.FORBIDDEN);
+    if (boost.status !== 'completed') throw new BadRequestException('Only finished boosts have unspent budget');
+    const metaBudget = Number(boost.meta_spend_cad);
+    const spent = Number(boost.meta_spend_to_date_cad);
+    const refund = unspentBudgetRefund({ adBudget: Number(boost.ad_budget_amount), currency: boost.currency, metaBudgetCad: metaBudget, metaSpentCad: spent });
+    if (refund < minUnspentForChoice(boost.currency)) throw new BadRequestException('No unspent budget left on this boost');
+
+    if (params.choice === 'wallet') {
+      await this.creditRefund(boost, refund, 'boost-refund-unspent', `Unspent ad budget refund for boost ${boost.id}`);
+      await this.boosts.transition(boost.id, 'refunded', { refund_amount: refund, unspent_choice: 'wallet' }, 'completed');
+      if (boost.meta_campaign_id) await this.boostMeta.archive(boost.id).catch((e) => this.logger.warn(`Archive ${boost.id}: ${e.message}`));
+      return { choice: 'wallet', refunded: refund, currency: boost.currency };
+    }
+
+    if (!boost.meta_adset_id || !boost.meta_campaign_id) throw new BadRequestException('Boost has no Meta ad set to extend');
+    const days = extendDays(boost.duration_days, metaBudget, spent);
+    const end = new Date(Date.now() + days * 24 * 3600 * 1000).toISOString();
+    // Same lifetime budget on Meta (spend so far counts against it), so only the end date moves.
+    await this.meta.updateAdSetSchedule(boost.meta_adset_id, null, end);
+    await this.activateObjects(boost);
+    await this.boosts.transition(boost.id, 'active', { unspent_choice: 'extend', ends_at: end, completed_at: null }, 'completed');
+    return { choice: 'extend', extra_days: days, ends_at: end };
+  }
+
+  private async creditRefund(boost: PayBoostRow, amount: number, keyPrefix: string, memo: string) {
+    if (!(amount > 0)) return;
+    const accountId = await this.walletAccountId(boost);
+    const res = await this.accounts.registerDepositIfNotExists({
+      accountId,
+      amount,
+      referenceId: boost.id,
+      memo,
+      skipCashAdvanceRepayment: true,
+      idempotencyKey: `${keyPrefix}:${boost.id}`,
+    });
+    if (!res.success) throw new Error(`Boost refund to wallet failed for ${boost.id}: ${res.error}`);
+  }
+
+  private async walletAccountId(boost: PayBoostRow, currency?: string): Promise<string> {
+    const userId = boost.business?.user_id;
+    if (!userId) throw new BadRequestException('Business owner not found');
+    const res = await this.hasura.executeQuery<{ accounts: Array<{ id: string }> }>(ACCOUNT_GQL, { userId, currency: (currency || boost.currency).toUpperCase() });
+    const id = res?.accounts?.[0]?.id;
+    if (!id) throw new BadRequestException(`No ${boost.currency} wallet for this business`);
+    return id;
+  }
+
+  // ---------- Activation (the only path that starts real spend) ----------
+
+  /**
+   * Ops-only: start delivery of a paid, ops-approved boost whose PAUSED objects exist
+   * (submitted → in_meta_review). Sets the real schedule, then turns ads, ad set and
+   * campaign ACTIVE; Meta reviews before anything is shown.
+   */
+  async activate(boostId: string) {
+    const boost = await this.loadBoost(boostId);
+    if (boost.status !== 'submitted') throw new BadRequestException('Only submitted (paid, approved, PAUSED) boosts can be activated');
+    if (!boost.payment_reference) throw new BadRequestException('Boost has no payment');
+    if (!boost.meta_campaign_id || !boost.meta_adset_id || !(boost.meta_ad_ids?.length)) {
+      throw new BadRequestException('Boost has no Meta objects yet');
+    }
+    const start = new Date(Date.now() + 5 * 60 * 1000);
+    const end = new Date(start.getTime() + boost.duration_days * 24 * 3600 * 1000);
+    await this.meta.updateAdSetSchedule(boost.meta_adset_id, start.toISOString(), end.toISOString());
+    await this.activateObjects(boost);
+    await this.boosts.transition(boost.id, 'in_meta_review', { starts_at: start.toISOString(), ends_at: end.toISOString() }, 'submitted');
+    this.logger.warn(`Boost ${boost.id} ACTIVATED on Meta (${this.meta.kind}) until ${end.toISOString()}`);
+    return { status: 'in_meta_review', starts_at: start.toISOString(), ends_at: end.toISOString(), meta_client: this.meta.kind };
+  }
+
+  private async activateObjects(boost: PayBoostRow) {
+    for (const adId of boost.meta_ad_ids ?? []) await this.meta.activate(adId);
+    if (boost.meta_adset_id) await this.meta.activate(boost.meta_adset_id);
+    if (boost.meta_campaign_id) await this.meta.activate(boost.meta_campaign_id);
+  }
+}

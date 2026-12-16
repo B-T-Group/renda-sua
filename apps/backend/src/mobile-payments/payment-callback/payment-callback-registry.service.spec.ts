@@ -15,6 +15,9 @@ jest.mock('../../business-tokens/token-payment-callback.handler', () => ({
 jest.mock('../../reel-ai-tokens/reel-ai-token-payment-callback.handler', () => ({
   ReelAiTokenPaymentCallbackHandler: class ReelAiTokenPaymentCallbackHandler {},
 }));
+jest.mock('../../business-boosts/business-boost-payment-callback.handler', () => ({
+  BusinessBoostPaymentCallbackHandler: class BusinessBoostPaymentCallbackHandler {},
+}));
 jest.mock('../../mobile-payment-phones/phone-verification-callback.handler', () => ({
   PhoneVerificationCallbackHandler: class PhoneVerificationCallbackHandler {},
 }));
@@ -35,7 +38,7 @@ describe('PaymentCallbackRegistryService', () => {
     const handlers = service.getHandlers();
 
     expect(handlers).toEqual([orderHandler, tokenHandler]);
-    expect(moduleRef.get).toHaveBeenCalledTimes(5);
+    expect(moduleRef.get).toHaveBeenCalledTimes(6);
     expect(moduleRef.get).toHaveBeenCalledWith(expect.any(Function), {
       strict: false,
     });

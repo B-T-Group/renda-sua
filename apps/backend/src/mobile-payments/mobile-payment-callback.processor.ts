@@ -1123,7 +1123,7 @@ export class MobilePaymentCallbackProcessor {
     }
     if (
       callbackData.status === 'SUCCESS' &&
-      (tx.payment_entity === 'token' || tx.payment_entity === 'reel_ai_token')
+      this.isTokenPackEntity(tx.payment_entity)
     ) {
       await this.finalizeTokenPaymentSuccess(tx, callbackData.transactionId);
       return;
@@ -1150,7 +1150,7 @@ export class MobilePaymentCallbackProcessor {
     }
     if (
       callbackData.status === 'SUCCESS' &&
-      (tx.payment_entity === 'token' || tx.payment_entity === 'reel_ai_token')
+      this.isTokenPackEntity(tx.payment_entity)
     ) {
       await this.finalizeTokenPaymentSuccess(tx, callbackData.reference);
       return;
@@ -1185,7 +1185,7 @@ export class MobilePaymentCallbackProcessor {
     }
     if (
       isApproved &&
-      (tx.payment_entity === 'token' || tx.payment_entity === 'reel_ai_token')
+      this.isTokenPackEntity(tx.payment_entity)
     ) {
       await this.finalizeTokenPaymentSuccess(tx, providerTxId);
       return;
@@ -1627,7 +1627,11 @@ export class MobilePaymentCallbackProcessor {
   }
 
   private isTokenPackEntity(paymentEntity?: string | null): boolean {
-    return paymentEntity === 'token' || paymentEntity === 'reel_ai_token';
+    return (
+      paymentEntity === 'token' ||
+      paymentEntity === 'reel_ai_token' ||
+      paymentEntity === 'business_boost'
+    );
   }
 
   /**
@@ -1841,6 +1845,7 @@ export class MobilePaymentCallbackProcessor {
       !transaction.account_id ||
       transaction.payment_entity === 'token' ||
       transaction.payment_entity === 'reel_ai_token' ||
+      transaction.payment_entity === 'business_boost' ||
       transaction.payment_entity === 'order_deposit' ||
       transaction.transaction_type !== 'PAYMENT'
     ) {

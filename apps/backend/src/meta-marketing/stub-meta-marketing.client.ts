@@ -64,6 +64,13 @@ export class StubMetaMarketingClient implements MetaMarketingClient {
     this.record('setStatus', { objectId, status });
     this.statuses.set(objectId, status);
   }
+  async activate(objectId: string) {
+    this.record('activate', { objectId });
+    this.statuses.set(objectId, 'ACTIVE');
+  }
+  async updateAdSetSchedule(adSetId: string, startTime: string | null, endTime: string) {
+    this.record('updateAdSetSchedule', { adSetId, startTime, endTime });
+  }
   async getAdStatuses(adIds: string[]): Promise<MetaAdStatus[]> {
     this.record('getAdStatuses', adIds);
     return adIds.map((id) => ({ id, effective_status: this.statuses.get(id) ?? 'PAUSED', ad_review_feedback: null }));
