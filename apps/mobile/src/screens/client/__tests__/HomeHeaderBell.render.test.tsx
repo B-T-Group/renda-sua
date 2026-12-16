@@ -172,9 +172,10 @@ jest.mock('../../shared/BrowseCatalogScreen', () => {
   const React = require('react');
   const { Text, View } = require('react-native');
   return {
-    BrowseCatalogScreen: () => (
+    BrowseCatalogScreen: ({ searchRowTrailing }: { searchRowTrailing?: React.ReactNode }) => (
       <View testID="catalog-search-row">
         <Text>Search</Text>
+        {searchRowTrailing}
       </View>
     ),
   };
@@ -253,8 +254,18 @@ function expectBellBesideMarket() {
 }
 
 describe('ClientBrowseHomeScreen header bell', () => {
+  it('puts the Shop shortcut and cart beside the search, with no title row (Home redesign)', async () => {
+    resetClient({ segment: 'shop' });
+    await renderScreen(<ClientBrowseHomeScreen />);
+    expectBellBesideMarket();
+    expect(screen.queryByTestId('lane-title-row')).toBeNull();
+    const search = screen.getByTestId('catalog-search-row');
+    expect(within(search).queryByLabelText('Activity')).toBeNull();
+    expect(within(search).getByTestId('catalog-my-orders')).toBeTruthy();
+    expect(within(search).getByLabelText('Open cart')).toBeTruthy();
+  });
+
   it.each([
-    ['shop', 'catalog-my-orders', 'Shop'],
     ['food', 'catalog-my-orders', 'Food'],
     ['exports', 'catalog-my-exports', 'Exports'],
   ] as const)(

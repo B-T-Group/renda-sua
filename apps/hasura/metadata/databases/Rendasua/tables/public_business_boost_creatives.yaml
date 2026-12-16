@@ -1,0 +1,31 @@
+table:
+  name: business_boost_creatives
+  schema: public
+object_relationships:
+  - name: boost
+    using:
+      foreign_key_constraint_on: boost_id
+select_permissions:
+  - role: business
+    permission:
+      columns:
+        - id
+        - boost_id
+        - format
+        - language
+        - headline
+        - primary_text
+        - description
+        - call_to_action
+        - media
+        - source
+        - is_selected
+        - policy_status
+        - created_at
+        - updated_at
+      filter:
+        boost:
+          business:
+            user_id:
+              _eq: X-Hasura-User-Id
+    comment: Own boosts only. policy_check details and Meta ids stay internal.

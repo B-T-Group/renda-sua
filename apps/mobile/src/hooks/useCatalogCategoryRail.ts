@@ -13,6 +13,9 @@ export function useCatalogCategoryRail(options: {
   const [title, setTitle] = useState('');
   const [items, setItems] = useState<CatalogCategoryTile[]>([]);
 
+  // Key of the last finished request, so "loading" is known during render.
+  const requestKey = `${options.countryCode ?? ''}|${options.state ?? ''}|${options.language}`;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   useEffect(() => {
     if (!options.enabled) {
       setItems([]);
@@ -31,11 +34,14 @@ export function useCatalogCategoryRail(options: {
       })
       .catch(() => {
         if (!cancelled) setItems([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadedKey(requestKey);
       });
     return () => {
       cancelled = true;
     };
-  }, [options.enabled, options.countryCode, options.state, options.language]);
+  }, [options.enabled, options.countryCode, options.state, options.language, requestKey]);
 
-  return { title, items };
+  return { title, items, loading: options.enabled && loadedKey !== requestKey };
 }

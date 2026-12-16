@@ -1,0 +1,57 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+
+export class CreateBusinessBoostDto {
+  @ApiProperty({ description: 'Store location to promote' })
+  @IsUUID()
+  businessLocationId!: string;
+
+  @ApiProperty({ example: 'boost_7d' })
+  @IsString()
+  @Matches(/^[a-z0-9_]{3,40}$/)
+  packageId!: string;
+
+  @ApiPropertyOptional({ type: [String], enum: ['fr', 'en'] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(2)
+  @IsIn(['fr', 'en'], { each: true })
+  languages?: string[];
+
+  @ApiPropertyOptional({ description: 'Business message to include in the ad', maxLength: 500 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  customText?: string;
+
+  @ApiPropertyOptional({ maxLength: 500 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  websiteUrl?: string;
+
+  @ApiPropertyOptional({ maxLength: 40 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  contactPhone?: string;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 80, default: 10 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(80)
+  targetRadiusKm?: number;
+}

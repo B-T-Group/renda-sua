@@ -1,8 +1,13 @@
 import React, { memo } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { Pressable } from 'react-native';
 import { Button, Chip, IconButton, Text } from 'react-native-paper';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { CatalogBrowseHero } from './CatalogBrowseHero';
+import { CatalogCategoryChips } from './CatalogCategoryChips';
+import { CatalogTrustLine } from './CatalogTrustLine';
+import type { CatalogCategoryTile } from '../../services/catalogExperienceApi';
 import { ClientHomeOrdersStrip } from '../client/ClientHomeOrdersStrip';
 import { CatalogBrowseActiveFilterChips } from './CatalogBrowseActiveFilterChips';
 import type { Order } from '../../types/agent';
@@ -62,6 +67,18 @@ export interface BrowseCatalogListHeaderProps {
    */
   exportsLane?: boolean;
   exportsSlot?: React.ReactNode;
+  /**
+   * Home redesign (Shop lane): no big hero. Category chips, a one-line trust strip and the
+   * "Available items" title with sort on its right; Filters moves into the search field.
+   */
+  compactHome?: boolean;
+  compactCategories?: {
+    items: CatalogCategoryTile[];
+    loading: boolean;
+    selected: string;
+    onSelect: (name: string) => void;
+    onMore?: () => void;
+  };
 }
 
 export const BrowseCatalogListHeader = memo(function BrowseCatalogListHeader({
@@ -97,9 +114,52 @@ export const BrowseCatalogListHeader = memo(function BrowseCatalogListHeader({
   restaurantsSlot,
   exportsLane = false,
   exportsSlot,
+  compactHome = false,
+  compactCategories,
 }: BrowseCatalogListHeaderProps) {
   const { t } = useTranslation();
   const { colors, typography, spacing } = theme;
+  const compact = compactHome && !foodOnly && !exportsLane;
+
+  const openFilters = () => onOpenFilterSheet();
+  const sortControl = discoverySort ? (
+    discoverySort.control === 'hidden' ? null : (
+      <Pressable
+        onPress={discoverySort.onPress}
+        disabled={discoverySort.control === 'disabled'}
+        accessibilityRole="button"
+        accessibilityLabel={discoverySort.a11yLabel}
+        style={({ pressed }) => [
+          styles.sortLink,
+          { backgroundColor: colors.primaryTint, opacity: pressed ? 0.75 : 1 },
+        ]}
+        testID="catalog-compact-sort"
+      >
+        <MaterialCommunityIcons name="sort-variant" size={16} color={colors.primary.main} />
+        <Text numberOfLines={1} style={[styles.sortLinkText, { color: colors.primary.main }]}>
+          {discoverySort.chipLabel
+            ? `${t('public.items.sortLabel', 'Sort')}: ${discoverySort.chipLabel}`
+            : discoverySort.a11yLabel}
+        </Text>
+      </Pressable>
+    )
+  ) : (
+    <Pressable
+      onPress={openFilters}
+      accessibilityRole="button"
+      accessibilityLabel={sortSummaryLabel}
+      style={({ pressed }) => [
+        styles.sortLink,
+        { backgroundColor: colors.primaryTint, opacity: pressed ? 0.75 : 1 },
+      ]}
+      testID="catalog-compact-sort"
+    >
+      <MaterialCommunityIcons name="sort-variant" size={16} color={colors.primary.main} />
+      <Text numberOfLines={1} style={[styles.sortLinkText, { color: colors.primary.main }]}>
+        {sortSummaryLabel}
+      </Text>
+    </Pressable>
+  );
 
   return (
     <View style={{ paddingHorizontal: spacing.md, paddingTop: exportsLane ? 0 : spacing.md }}>
@@ -111,10 +171,24 @@ export const BrowseCatalogListHeader = memo(function BrowseCatalogListHeader({
           onPressCta={onHomeOrderCta}
           ctaBusyOrderId={homeOrderCtaBusyId}
           onSeeAll={onSeeAllHomeOrders}
+          compact={compactHome}
         />
       ) : null}
 
-      {foodOnly ? (
+      {compact ? (
+        <>
+          {compactCategories ? (
+            <CatalogCategoryChips
+              items={compactCategories.items}
+              loading={compactCategories.loading}
+              selected={compactCategories.selected}
+              onSelect={compactCategories.onSelect}
+              onMore={compactCategories.onMore}
+            />
+          ) : null}
+          <CatalogTrustLine nearbyAgentsCount={nearbyAgentsCount} />
+        </>
+      ) : foodOnly ? (
         // Food: the restaurants feed (restaurantsSlot) carries its own title and count.
         restaurantsCarousel ?? null
       ) : exportsLane ? (
@@ -131,13 +205,39 @@ export const BrowseCatalogListHeader = memo(function BrowseCatalogListHeader({
         />
       )}
 
-      {nudgeSlot && !exportsLane ? (
+      {nudgeSlot && !exportsLane && !compact ? (
         <View style={{ marginTop: spacing.md }}>{nudgeSlot}</View>
       ) : null}
 
-      {discoverySlot}
+      {compact ? null : discoverySlot}
 
-      {showDishTools ? (
+      {showDishTools && compact ? (
+        <>
+          {discoveryBanner}
+          <CatalogBrowseActiveFilterChips
+            values={catalogFilters}
+            onClearField={onClearFilterField}
+            onClearAll={onClearAllFilters}
+          />
+          <View style={[styles.availRow, { marginTop: spacing.md, marginBottom: spacing.sm }]}>
+            <Text
+              style={[typography.subtitle1, styles.availTitle, { color: colors.text.primary }]}
+              accessibilityRole="header"
+            >
+              {t('public.items.catalogTitle', 'Available items')}
+            </Text>
+            {sortControl}
+          </View>
+          {error && itemsLength === 0 ? (
+            <View style={[styles.errorBox, { borderColor: colors.error.light }]}>
+              <Text style={[typography.body2, { color: colors.error.main }]}>{error}</Text>
+              <Chip icon="refresh" onPress={onListRefresh} style={{ marginTop: spacing.sm }}>
+                {t('common.retry', 'Retry')}
+              </Chip>
+            </View>
+          ) : null}
+        </>
+      ) : showDishTools ? (
         <>
           <View style={[styles.toolbar, { marginTop: spacing.md }]}>
             <Button
@@ -220,6 +320,26 @@ export const BrowseCatalogListHeader = memo(function BrowseCatalogListHeader({
 });
 
 const styles = StyleSheet.create({
+  availRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  availTitle: { flexShrink: 1, fontWeight: '700' },
+  sortLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderTopLeftRadius: 10,
+    borderBottomRightRadius: 10,
+    borderTopRightRadius: 4,
+    borderBottomLeftRadius: 4,
+    maxWidth: '60%',
+  },
+  sortLinkText: { fontSize: 13, fontWeight: '700' },
   toolbar: {
     flexDirection: 'row',
     flexWrap: 'wrap',
