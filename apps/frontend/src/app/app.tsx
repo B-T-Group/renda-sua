@@ -1097,6 +1097,30 @@ function App() {
               }
             />
             <Route
+              path="/business/boosts"
+              element={
+                <ProtectedRoute>
+                  <LazyPages.BusinessBoostsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/business/boosts/new"
+              element={
+                <ProtectedRoute>
+                  <LazyPages.BusinessBoostCreatePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/business/boosts/:boostId"
+              element={
+                <ProtectedRoute>
+                  <LazyPages.BusinessBoostDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/business/ai-tokens"
               element={
                 <ProtectedRoute>

@@ -33,6 +33,8 @@ export type LocationDetailActions = {
   onTables?: () => void;
   /** Only on the one-location tab: a way to add a second location. */
   onAddAnother?: () => void;
+  /** Boost ads for this store (paid Facebook ad). */
+  onBoost?: () => void;
 };
 
 type Props = {
@@ -377,6 +379,19 @@ export function LocationDetailView({
               onPress={actions.onListings}
             >
               {t('business.locations.overview.viewListings', 'View listings')}
+            </Button>
+          ) : null}
+          {sells && actions.onBoost ? (
+            <Button
+              testID="location-action-boost"
+              mode="contained"
+              icon="bullhorn-outline"
+              style={styles.half}
+              buttonColor={colors.accent.main}
+              textColor={colors.accent.ink}
+              onPress={actions.onBoost}
+            >
+              {t('business.boosts.store.boost', 'Boost this store')}
             </Button>
           ) : null}
           {sells ? (

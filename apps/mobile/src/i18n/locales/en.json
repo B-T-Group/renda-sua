@@ -2171,6 +2171,175 @@
     }
   },
   "business": {
+    "boosts": {
+      "nav": {
+        "list": "My boosts",
+        "create": "New boost",
+        "detail": "Your boost",
+        "fix": "Fix your ad"
+      },
+      "error": "Something went wrong. Please try again.",
+      "home": {
+        "title": "Boost your business",
+        "body": "Show your store to more people nearby on Facebook.",
+        "start": "Get started",
+        "myBoosts": "My boosts"
+      },
+      "store": {
+        "boost": "Boost this store"
+      },
+      "stage": {
+        "draft": "Draft",
+        "awaiting_payment": "Waiting for payment",
+        "rendasua_review": "Rendasua review",
+        "meta_review": "Meta review",
+        "live": "Live",
+        "completed": "Completed",
+        "rejected": "Rejected",
+        "refunded": "Refunded",
+        "cancelled": "Cancelled"
+      },
+      "list": {
+        "empty": "No boosts yet. A boost shows your store in a Facebook ad to people nearby.",
+        "new": "New boost",
+        "dayOf": "Day {{day}} of {{total}}",
+        "spent": "{{percent}}% of ad budget spent",
+        "draftHint": "Not paid yet. Tap to continue.",
+        "awaitingHint": "Waiting for your payment",
+        "reviewHint": "Paid {{date}} · usually within 24 hours",
+        "rejectedHint": "Needs a fix, or get a full refund",
+        "refundedHint": "{{amount}} refunded to your wallet",
+        "unspentHint": "Budget left: choose what to do",
+        "ranHint": "{{start}} – {{end}}",
+        "daysName": "{{count}} days"
+      },
+      "price": {
+        "adBudget": "Ad budget",
+        "fee": "Rendasua fee ({{percent}}%, tax included)",
+        "total": "Total",
+        "explain": "The ad budget pays for showing your ad. The fee covers creating and managing it."
+      },
+      "ad": {
+        "sponsored": "Sponsored",
+        "onRendasua": "{{name}} on Rendasua",
+        "cta": {
+          "ORDER_NOW": "Order now",
+          "SHOP_NOW": "Shop now",
+          "LEARN_MORE": "Learn more"
+        }
+      },
+      "create": {
+        "stepOf": "Step {{n}} of {{total}}",
+        "store": "Store to promote",
+        "continue": "Continue",
+        "back": "Back",
+        "createAd": "Create my ad",
+        "writing": "Writing your ad…",
+        "continueToPay": "Continue to payment",
+        "resubmit": "Send for review again",
+        "package": {
+          "title": "Choose a package",
+          "subtitle": "Pick how long your ad runs."
+        },
+        "details": {
+          "title": "Your ad",
+          "customText": "What should people know? (optional)",
+          "customTextPlaceholder": "e.g. New lunch menu every day",
+          "website": "Website (optional)",
+          "phone": "Phone / WhatsApp (optional)",
+          "languages": "Ad languages",
+          "aiNote": "Next, we write your ad and pick your best photos. You can edit everything."
+        },
+        "area": {
+          "title": "Where your ad shows",
+          "around": "Around {{name}}",
+          "radius": "Distance",
+          "hint": "People within this distance of your store can see your ad.",
+          "noAddress": "Add your store address before boosting it."
+        },
+        "preview": {
+          "title": "Preview your ad",
+          "ai": "Written by AI",
+          "single": "Single photo",
+          "carousel": "Carousel",
+          "edit": "Edit text",
+          "regenerate": "Regenerate",
+          "headline": "Headline",
+          "text": "Ad text",
+          "save": "Save",
+          "cancel": "Cancel",
+          "flagged": "This text may not pass review. Please edit it.",
+          "opensStore": "Tapping the ad opens your Rendasua store page."
+        },
+        "pay": {
+          "title": "Review and pay",
+          "summary": "{{package}} · {{km}} km around {{name}}",
+          "with": "Pay with",
+          "momo": "Mobile Money",
+          "momoPhone": "Mobile Money number",
+          "card": "Card",
+          "cardHint": "You’ll pay on a secure Stripe page.",
+          "wallet": "Rendasua wallet",
+          "walletHint": "Paid from your Rendasua balance.",
+          "payAmount": "Pay {{amount}}"
+        }
+      },
+      "detail": {
+        "package": "Package",
+        "area": "Area",
+        "areaValue": "{{km}} km around {{name}}",
+        "paid": "Paid · {{amount}}",
+        "paymentReceived": "Payment received",
+        "rendasuaReviewBody": "We’re checking your ad before it goes to Facebook. Usually within 24 hours.",
+        "approved": "Approved by Rendasua",
+        "metaReviewBody": "Facebook is reviewing your ad. We’ll let you know when it goes live.",
+        "awaitingTitle": "Waiting for your payment",
+        "awaitingBody": "Approve the payment on your phone or finish the card payment. This page updates when it’s received.",
+        "retryHint": "You can try another payment 30 minutes after the last attempt.",
+        "payAgain": "Pay again",
+        "live": "Live · day {{day}} of {{total}}"
+      },
+      "stats": {
+        "title": "Boost stats",
+        "reach": "Reach",
+        "impressions": "Impressions",
+        "clicks": "Clicks",
+        "ctr": "CTR",
+        "storeVisits": "Store visits",
+        "budgetSpent": "Ad budget spent",
+        "clicksPerDay": "Clicks per day",
+        "updated": "Updated every 2 hours · last update {{time}}",
+        "updatedNever": "Updated every 2 hours",
+        "noData": "Numbers appear a few hours after your ad goes live."
+      },
+      "completed": {
+        "title": "Your {{count}}-day boost has ended",
+        "unspent": "Unspent ad budget",
+        "question": "What would you like to do?",
+        "extend": "Extend my boost",
+        "extendHint": "Keep running with the {{amount}} left",
+        "wallet": "Refund to my wallet",
+        "walletHint": "{{amount}} to your Rendasua wallet. The fee is not refunded.",
+        "confirm": "Confirm",
+        "extendedDone": "Your boost is running again.",
+        "refundedDone": "{{amount}} refunded to your wallet."
+      },
+      "rejected": {
+        "title": "Your ad couldn’t be approved",
+        "reason": "Reason",
+        "refundTitle": "Full refund: {{amount}}",
+        "refundBody": "Goes to your Rendasua wallet. If you don’t fix the ad, it’s refunded automatically on {{date}}.",
+        "fix": "Fix and resubmit",
+        "refundNow": "Refund now",
+        "confirmRefund": "Refund {{amount}} to your wallet? This boost will end."
+      },
+      "refunded": {
+        "body": "{{amount}} went to your Rendasua wallet."
+      },
+      "cancelled": {
+        "body": "This boost was cancelled."
+      }
+    },
     "restaurantPrompt": {
       "thisLocation": "this location",
       "title": "Show {{place}} in Food?",

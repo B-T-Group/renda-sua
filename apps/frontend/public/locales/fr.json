@@ -2799,6 +2799,175 @@
     }
   },
   "business": {
+    "boosts": {
+      "nav": {
+        "list": "Mes boosts",
+        "create": "Nouveau boost",
+        "detail": "Votre boost",
+        "fix": "Corriger votre publicité"
+      },
+      "error": "Une erreur s’est produite. Veuillez réessayer.",
+      "home": {
+        "title": "Boostez votre activité",
+        "body": "Montrez votre boutique à plus de personnes près de chez vous sur Facebook.",
+        "start": "Commencer",
+        "myBoosts": "Mes boosts"
+      },
+      "store": {
+        "boost": "Booster cette boutique"
+      },
+      "stage": {
+        "draft": "Brouillon",
+        "awaiting_payment": "En attente de paiement",
+        "rendasua_review": "Vérification Rendasua",
+        "meta_review": "Vérification Meta",
+        "live": "En ligne",
+        "completed": "Terminé",
+        "rejected": "Refusé",
+        "refunded": "Remboursé",
+        "cancelled": "Annulé"
+      },
+      "list": {
+        "empty": "Aucun boost pour l’instant. Un boost montre votre boutique dans une publicité Facebook aux personnes proches.",
+        "new": "Nouveau boost",
+        "dayOf": "Jour {{day}} sur {{total}}",
+        "spent": "{{percent}} % du budget publicitaire dépensé",
+        "draftHint": "Pas encore payé. Touchez pour continuer.",
+        "awaitingHint": "En attente de votre paiement",
+        "reviewHint": "Payé le {{date}} · en général sous 24 heures",
+        "rejectedHint": "À corriger, ou remboursement complet",
+        "refundedHint": "{{amount}} remboursés sur votre portefeuille",
+        "unspentHint": "Budget restant : choisissez quoi en faire",
+        "ranHint": "{{start}} – {{end}}",
+        "daysName": "{{count}} jours"
+      },
+      "price": {
+        "adBudget": "Budget publicitaire",
+        "fee": "Frais Rendasua ({{percent}} %, taxes incluses)",
+        "total": "Total",
+        "explain": "Le budget publicitaire paie l’affichage de votre publicité. Les frais couvrent sa création et son suivi."
+      },
+      "ad": {
+        "sponsored": "Sponsorisé",
+        "onRendasua": "{{name}} sur Rendasua",
+        "cta": {
+          "ORDER_NOW": "Commander",
+          "SHOP_NOW": "Acheter",
+          "LEARN_MORE": "En savoir plus"
+        }
+      },
+      "create": {
+        "stepOf": "Étape {{n}} sur {{total}}",
+        "store": "Boutique à promouvoir",
+        "continue": "Continuer",
+        "back": "Retour",
+        "createAd": "Créer ma publicité",
+        "writing": "Rédaction de votre publicité…",
+        "continueToPay": "Continuer vers le paiement",
+        "resubmit": "Renvoyer pour vérification",
+        "package": {
+          "title": "Choisissez une formule",
+          "subtitle": "Choisissez la durée de votre publicité."
+        },
+        "details": {
+          "title": "Votre publicité",
+          "customText": "Que doivent savoir les gens ? (facultatif)",
+          "customTextPlaceholder": "ex. Nouveau menu du midi chaque jour",
+          "website": "Site web (facultatif)",
+          "phone": "Téléphone / WhatsApp (facultatif)",
+          "languages": "Langues de la publicité",
+          "aiNote": "Ensuite, nous rédigeons votre publicité et choisissons vos meilleures photos. Vous pouvez tout modifier."
+        },
+        "area": {
+          "title": "Où votre publicité s’affiche",
+          "around": "Autour de {{name}}",
+          "radius": "Distance",
+          "hint": "Les personnes à cette distance de votre boutique peuvent voir votre publicité.",
+          "noAddress": "Ajoutez l’adresse de votre boutique avant de la booster."
+        },
+        "preview": {
+          "title": "Aperçu de votre publicité",
+          "ai": "Rédigé par l’IA",
+          "single": "Photo unique",
+          "carousel": "Carrousel",
+          "edit": "Modifier le texte",
+          "regenerate": "Régénérer",
+          "headline": "Titre",
+          "text": "Texte de la publicité",
+          "save": "Enregistrer",
+          "cancel": "Annuler",
+          "flagged": "Ce texte risque de ne pas être accepté. Merci de le modifier.",
+          "opensStore": "Un appui sur la publicité ouvre votre page boutique Rendasua."
+        },
+        "pay": {
+          "title": "Vérifier et payer",
+          "summary": "{{package}} · {{km}} km autour de {{name}}",
+          "with": "Payer avec",
+          "momo": "Mobile Money",
+          "momoPhone": "Numéro Mobile Money",
+          "card": "Carte",
+          "cardHint": "Vous payerez sur une page Stripe sécurisée.",
+          "wallet": "Portefeuille Rendasua",
+          "walletHint": "Payé avec votre solde Rendasua.",
+          "payAmount": "Payer {{amount}}"
+        }
+      },
+      "detail": {
+        "package": "Formule",
+        "area": "Zone",
+        "areaValue": "{{km}} km autour de {{name}}",
+        "paid": "Payé · {{amount}}",
+        "paymentReceived": "Paiement reçu",
+        "rendasuaReviewBody": "Nous vérifions votre publicité avant son envoi à Facebook. En général sous 24 heures.",
+        "approved": "Approuvée par Rendasua",
+        "metaReviewBody": "Facebook vérifie votre publicité. Nous vous préviendrons dès sa mise en ligne.",
+        "awaitingTitle": "En attente de votre paiement",
+        "awaitingBody": "Validez le paiement sur votre téléphone ou terminez le paiement par carte. Cette page se met à jour dès sa réception.",
+        "retryHint": "Vous pourrez réessayer de payer 30 minutes après la dernière tentative.",
+        "payAgain": "Payer à nouveau",
+        "live": "En ligne · jour {{day}} sur {{total}}"
+      },
+      "stats": {
+        "title": "Statistiques du boost",
+        "reach": "Portée",
+        "impressions": "Impressions",
+        "clicks": "Clics",
+        "ctr": "Taux de clics",
+        "storeVisits": "Visites de la boutique",
+        "budgetSpent": "Budget publicitaire dépensé",
+        "clicksPerDay": "Clics par jour",
+        "updated": "Mis à jour toutes les 2 heures · dernière mise à jour {{time}}",
+        "updatedNever": "Mis à jour toutes les 2 heures",
+        "noData": "Les chiffres apparaissent quelques heures après la mise en ligne de votre publicité."
+      },
+      "completed": {
+        "title": "Votre boost de {{count}} jours est terminé",
+        "unspent": "Budget publicitaire non dépensé",
+        "question": "Que souhaitez-vous faire ?",
+        "extend": "Prolonger mon boost",
+        "extendHint": "Continuer avec les {{amount}} restants",
+        "wallet": "Rembourser sur mon portefeuille",
+        "walletHint": "{{amount}} sur votre portefeuille Rendasua. Les frais ne sont pas remboursés.",
+        "confirm": "Confirmer",
+        "extendedDone": "Votre boost est relancé.",
+        "refundedDone": "{{amount}} remboursés sur votre portefeuille."
+      },
+      "rejected": {
+        "title": "Votre publicité n’a pas pu être approuvée",
+        "reason": "Motif",
+        "refundTitle": "Remboursement complet : {{amount}}",
+        "refundBody": "Il est versé sur votre portefeuille Rendasua. Si vous ne corrigez pas la publicité, il est remboursé automatiquement le {{date}}.",
+        "fix": "Corriger et renvoyer",
+        "refundNow": "Rembourser maintenant",
+        "confirmRefund": "Rembourser {{amount}} sur votre portefeuille ? Ce boost prendra fin."
+      },
+      "refunded": {
+        "body": "{{amount}} ont été versés sur votre portefeuille Rendasua."
+      },
+      "cancelled": {
+        "body": "Ce boost a été annulé."
+      }
+    },
     "orderEarnings": {
       "title": "Vos revenus",
       "itemCost": "Coût des articles (votre prix)",
