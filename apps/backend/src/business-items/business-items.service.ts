@@ -36,7 +36,14 @@ import {
   cookedFoodIgnoresStock,
   resolveInitialInventoryQuantity,
 } from '../food/food-inventory-quantity.util';
-import { FOOD_DEFAULT_INVENTORY_QUANTITY } from '../food/food.constants';
+import {
+  FOOD_CATEGORY_NAME,
+  FOOD_DEFAULT_INVENTORY_QUANTITY,
+} from '../food/food.constants';
+import {
+  clampCookedDishSubcategoryName,
+  normalizeSectionName,
+} from '../food/restaurant-menu-sections';
 import { shortenProductTitle } from '../common/product-title';
 import { CatalogCacheService } from '../catalog-cache/catalog-cache.service';
 import {
@@ -300,6 +307,8 @@ const GET_BUSINESS_LOCATIONS = `
       auto_withdraw_commissions
       pay_at_confirm
       logo_url
+      is_restaurant
+      cuisine_label
       created_at
       updated_at
       mobile_payment_phone {
@@ -3615,9 +3624,20 @@ export class BusinessItemsService {
     subCategoryName: string
   ): Promise<number> {
     const tree = await this.categoriesService.listCategoryTree();
-    const match = matchItemCategoryNames(tree, categoryName, subCategoryName, {
+    let match = matchItemCategoryNames(tree, categoryName, subCategoryName, {
       allowGlobalSubMatch: false,
     });
+    // Cooked dishes use only the fixed restaurant menu sections (no free-text subcategory).
+    if (
+      normalizeSectionName(match.categoryName) === normalizeSectionName(FOOD_CATEGORY_NAME)
+    ) {
+      match = matchItemCategoryNames(
+        tree,
+        FOOD_CATEGORY_NAME,
+        clampCookedDishSubcategoryName(subCategoryName),
+        { allowGlobalSubMatch: false }
+      );
+    }
     if (match.subCategoryId != null) {
       return match.subCategoryId;
     }

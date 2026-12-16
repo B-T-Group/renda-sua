@@ -198,11 +198,12 @@ export class AiController {
       .map((img) => img!.alt_text)
       .filter((a): a is string => !!a?.trim());
 
-    const [currency, country, catalogItems, categoryTree] = await Promise.all([
+    const [currency, country, catalogItems, categoryTree, isRestaurant] = await Promise.all([
       this.hasuraSystemService.resolveBusinessCurrency(businessId),
       this.hasuraSystemService.getBusinessPrimaryAddressCountry(businessId),
       this.businessItemsService.getItems(businessId),
       this.categoriesService.listCategoryTree(),
+      this.resolveRestaurantLocation(businessId, body.businessLocationId),
     ]);
 
     const linkedItemIds = new Set(
@@ -247,6 +248,7 @@ export class AiController {
       existingBrandNames,
       existingCatalogPrompt: formatCatalogForVisionPrompt(categoryTree),
       isFoodItem: body.isFoodItem === true ? true : undefined,
+      isRestaurant,
     });
     const suggestion = remapImageItemSuggestionCategories(
       suggestionRaw,
@@ -597,5 +599,36 @@ export class AiController {
         caption: img.caption,
       })),
     };
+  }
+
+  /**
+   * True when the item goes to a restaurant location of the caller's business. The client's
+   * location id is checked against the business; without one, a business whose only active
+   * location is a restaurant counts as a restaurant. Never trusts a client "is restaurant" flag.
+   */
+  private async resolveRestaurantLocation(
+    businessId: string,
+    businessLocationId?: string
+  ): Promise<boolean> {
+    try {
+      const res = await this.hasuraSystemService.executeQuery<{
+        business_locations: Array<{ id: string; is_restaurant: boolean | null }>;
+      }>(
+        `query AiRestaurantLocations($businessId: uuid!) {
+          business_locations(where: { business_id: { _eq: $businessId }, is_active: { _eq: true } }, limit: 50) {
+            id
+            is_restaurant
+          }
+        }`,
+        { businessId }
+      );
+      const locations = res?.business_locations ?? [];
+      if (businessLocationId) {
+        return locations.find((l) => l.id === businessLocationId)?.is_restaurant === true;
+      }
+      return locations.length === 1 && locations[0].is_restaurant === true;
+    } catch {
+      return false;
+    }
   }
 }

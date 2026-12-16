@@ -18,7 +18,7 @@ describe('isCookedFoodSuggestion', () => {
 });
 
 describe('applyCookedFoodCategories', () => {
-  it('forces the restaurant cooked-food taxonomy', () => {
+  it('forces the cooked-food category and keeps a fixed menu section', () => {
     const actual = applyCookedFoodCategories({
       categoryName: 'Food & Beverages',
       subCategoryName: 'Snacks',
@@ -26,11 +26,19 @@ describe('applyCookedFoodCategories', () => {
     });
 
     expect(actual.categoryName).toBe(FOOD_CATEGORY_NAME);
-    expect(actual.subCategoryName).toBe(FOOD_SUB_CATEGORY_NAME);
+    expect(actual.subCategoryName).toBe('Snacks');
     expect(actual.isFoodItem).toBe(true);
     expect(actual.categoryAlternates).toEqual([
       'Food & Beverages',
       'Groceries',
     ]);
+  });
+
+  it('clamps an invented subcategory onto the fixed list (never a new name)', () => {
+    expect(
+      applyCookedFoodCategories({ subCategoryName: 'Cuisine africaine', subCategoryAlternates: ['Grillades', 'Weird'] })
+    ).toMatchObject({ subCategoryName: 'Main Dishes', subCategoryAlternates: ['Grilled & BBQ', FOOD_SUB_CATEGORY_NAME] });
+    expect(applyCookedFoodCategories({ subCategoryName: 'Laptops' }).subCategoryName).toBe(FOOD_SUB_CATEGORY_NAME);
+    expect(applyCookedFoodCategories({}).subCategoryName).toBe(FOOD_SUB_CATEGORY_NAME);
   });
 });

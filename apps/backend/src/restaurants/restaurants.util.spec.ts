@@ -27,6 +27,7 @@ const dish = (over: Partial<RestaurantDish>): RestaurantDish => ({
   preparation_minutes: null,
   pay_at_pickup_enabled: false,
   subcategory: null,
+  is_alcohol: false,
   food_availability: null,
   ...over,
 });
@@ -107,16 +108,54 @@ describe('restaurants.util', () => {
     expect(out.deal_end_at).toBe('2026-12-31T00:00:00Z');
   });
 
-  it('groups menu sections by subcategory in a stable order, Other last', () => {
+  it('groups menu sections in the fixed order, unknown subcategories next, Other dishes then none last', () => {
     const sections = groupMenuSections([
-      dish({ inventory_item_id: 'b', name: 'Soya', subcategory: { id: 's2', name: 'Grill' } }),
+      dish({ inventory_item_id: 'b', name: 'Soya', subcategory: { id: 's2', name: 'Grilled & BBQ' } }),
       dish({ inventory_item_id: 'c', name: 'Water', subcategory: null }),
-      dish({ inventory_item_id: 'a', name: 'ndolé', subcategory: { id: 's1', name: 'Dishes' } }),
-      dish({ inventory_item_id: 'd', name: 'Beignets', subcategory: { id: 's1', name: 'Dishes' } }),
+      dish({ inventory_item_id: 'a', name: 'ndolé', subcategory: { id: 's1', name: 'Local Dishes' } }),
+      dish({ inventory_item_id: 'd', name: 'Beignets', subcategory: { id: 's1', name: 'Local Dishes' } }),
+      dish({ inventory_item_id: 'e', name: 'Griot', subcategory: { id: 's9', name: 'Cuisine créole haïtienne' } }),
+      dish({ inventory_item_id: 'f', name: 'Omelette', subcategory: { id: 's3', name: 'Breakfast' } }),
+      dish({ inventory_item_id: 'g', name: 'Poulet DG', subcategory: { id: 's4', name: 'Main Dishes' } }),
     ]);
-    expect(sections.map((s) => s.name)).toEqual(['Dishes', 'Grill', null]);
-    expect(sections[0].dishes.map((d) => d.inventory_item_id)).toEqual(['d', 'a']);
-    expect(sections[2].id).toBeNull();
+    expect(sections.map((s) => s.key)).toEqual(['breakfast', 'mains', 'grills', null, 'other', null]);
+    expect(sections.map((s) => s.name_en)).toEqual([
+      'Breakfast',
+      'Main Dishes',
+      'Grills & BBQ',
+      'Cuisine créole haïtienne',
+      'Other dishes',
+      null,
+    ]);
+    expect(sections.map((s) => s.name_fr)).toEqual([
+      'Petits-déjeuners',
+      'Plats principaux',
+      'Grillades et BBQ',
+      'Cuisine créole haïtienne',
+      'Autres plats',
+      null,
+    ]);
+    expect(sections[4].dishes.map((d) => d.inventory_item_id)).toEqual(['d', 'a']);
+    expect(sections[4].id).toBe('s1');
+    expect(sections[5].id).toBeNull();
+  });
+
+  it('pulls shop drinks and alcohol into Drinks & Juices and Alcohol, after desserts', () => {
+    const sections = groupMenuSections(
+      [
+        dish({ inventory_item_id: 'j', name: 'Jus de bissap', subcategory: { id: 's7', name: 'Drinks & Juices' } }),
+        dish({ inventory_item_id: 'k', name: 'Gâteau', subcategory: { id: 's8', name: 'Desserts & Pastries' } }),
+      ],
+      [
+        { dish: dish({ inventory_item_id: 'w', name: 'Vin rouge', is_alcohol: true }), kind: 'alcohol' },
+        { dish: dish({ inventory_item_id: 'c', name: 'Coca-Cola' }), kind: 'drink' },
+        { dish: dish({ inventory_item_id: 'j', name: 'dup' }), kind: 'drink' },
+      ]
+    );
+    expect(sections.map((s) => s.key)).toEqual(['desserts', 'drinks', 'alcohol']);
+    expect(sections[1].id).toBe('s7');
+    expect(sections[1].dishes.map((d) => d.name)).toEqual(['Coca-Cola', 'Jus de bissap']);
+    expect(sections[2]).toMatchObject({ id: 'section:alcohol', name_en: 'Alcohol', name_fr: 'Alcools', sort_order: 100 });
   });
 
   it('ranks open first, then nearest, then name', () => {

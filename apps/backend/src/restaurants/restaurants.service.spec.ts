@@ -8,6 +8,7 @@ import {
 const LOC_A = '11111111-1111-4111-8111-111111111111';
 const LOC_B = '22222222-2222-4222-8222-222222222222';
 const FOOD_WHERE = { marker: 'food-lane' };
+const SHOP_WHERE = { marker: 'shop-lane' };
 
 function location(id: string, over: Record<string, unknown> = {}) {
   return {
@@ -61,6 +62,7 @@ function setup(responses: { directory?: any[]; page?: any[]; menu?: any }) {
     resolveFoodLaneScope: jest
       .fn()
       .mockResolvedValue({ where: FOOD_WHERE, origin: null, region: null }),
+    resolveLocationShopLaneWhere: jest.fn().mockResolvedValue(SHOP_WHERE),
     distanceWithinShopperRegion: jest.fn().mockReturnValue(null),
     activeDealsForInventoryIds: jest.fn().mockResolvedValue({}),
   };
@@ -175,10 +177,45 @@ describe('RestaurantsService.getMenu', () => {
       expect.objectContaining({ business_location_id: LOC_A })
     );
     const [, vars] = hasura.executeQuery.mock.calls[0];
-    expect(vars).toMatchObject({ id: LOC_A, w: FOOD_WHERE, limit: 300 });
+    expect(vars).toMatchObject({ id: LOC_A, w: FOOD_WHERE, limit: 300, drinkLimit: 100 });
+    expect(JSON.stringify(vars.wDrinks)).toContain('"marker":"shop-lane"');
+    expect(JSON.stringify(vars.wDrinks)).toContain('_iregex');
     expect(menu?.restaurant.dish_count).toBe(3);
-    expect(menu?.sections.map((s) => s.name)).toEqual(['Grill', 'Mains', null]);
+    // 'Mains' and 'Grill' are aliases of the fixed Main Dishes and Grills & BBQ sections.
+    expect(menu?.sections.map((s) => s.name)).toEqual(['Main Dishes', 'Grills & BBQ', null]);
     expect(JSON.stringify(menu)).not.toContain('selling_price');
+  });
+
+  it('adds shop drinks and alcohol (kept in their categories) as Drinks & Juices and Alcohol sections', async () => {
+    const shopRow = (id: string, cat: string, sub: string) =>
+      dishRow(id, {
+        item: {
+          ...dishRow(id).item,
+          name: `Shop ${id}`,
+          is_cooked_food: false,
+          item_sub_category: { id: `sub-${id}`, name: sub, item_category: { name: cat } },
+        },
+      });
+    const { service, inventory } = setup({
+      menu: {
+        business_locations_by_pk: location(LOC_A),
+        business_inventory: [
+          dishRow('d1', { item: { ...dishRow('d1').item, item_sub_category: { id: 's3', name: 'Main Dishes' } } }),
+        ],
+        drinks: [
+          shopRow('w1', 'Beverages', 'Wine'),
+          shopRow('c1', 'Boissons', 'Sodas'),
+          shopRow('x1', 'Cuisine', 'Accessoires de boisson'),
+        ],
+      },
+    });
+    const menu = await service.getMenu(LOC_A);
+    expect(menu?.sections.map((s) => s.key)).toEqual(['mains', 'drinks', 'alcohol']);
+    expect(menu?.sections[2].dishes.map((d) => d.inventory_item_id)).toEqual(['w1']);
+    expect(menu?.sections[2].dishes[0].is_alcohol).toBe(true);
+    expect(menu?.sections[1].dishes.map((d) => d.inventory_item_id)).toEqual(['c1']);
+    expect(menu?.restaurant.dish_count).toBe(1);
+    expect(inventory.activeDealsForInventoryIds).toHaveBeenCalledWith(['d1', 'w1', 'c1', 'x1']);
   });
 
   it.each([
