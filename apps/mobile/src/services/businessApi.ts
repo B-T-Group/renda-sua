@@ -1099,12 +1099,14 @@ export const businessApi = {
   ai: {
     imageItemSuggestions: (
       imageIds: string[],
-      options?: { hint?: string; isFoodItem?: boolean }
+      options?: { hint?: string; isFoodItem?: boolean; businessLocationId?: string }
     ): Promise<{ success: boolean; data?: ImageItemSuggestions; error?: string }> =>
       api.post('/ai/image-item-suggestions', {
         imageIds,
         ...(options?.hint?.trim() ? { hint: options.hint.trim() } : {}),
         ...(options?.isFoodItem === true ? { isFoodItem: true } : {}),
+        // The server checks the location is ours and whether it is a restaurant.
+        ...(options?.businessLocationId ? { businessLocationId: options.businessLocationId } : {}),
       }),
 
     itemRefinementSuggestions: (

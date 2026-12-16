@@ -19,6 +19,8 @@ export interface RestaurantDish {
   preparation_minutes: number | null;
   pay_at_pickup_enabled: boolean;
   subcategory: { id: string; name: string } | null;
+  /** Alcoholic drink; checkout asks for the legal-drinking-age confirmation. */
+  is_alcohol?: boolean;
   food_availability: {
     has_schedule: boolean;
     is_open_now: boolean;
@@ -60,9 +62,14 @@ export interface RestaurantsPage {
 }
 
 export interface RestaurantMenuSection {
-  /** Dish subcategory id; null for "Other". */
+  /** Dish subcategory id, "section:<key>" for a section without a cooked row (Alcohol), null for none. */
   id: string | null;
+  /** Fixed section key (breakfast … alcohol, other); null for any other subcategory. */
+  key?: string | null;
   name: string | null;
+  name_en?: string | null;
+  name_fr?: string | null;
+  sort_order?: number;
   dishes: RestaurantDish[];
 }
 

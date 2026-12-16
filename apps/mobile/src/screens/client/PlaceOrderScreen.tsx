@@ -47,6 +47,7 @@ import {
 } from '../../components/place-order/PlaceOrderFulfillmentChoice';
 import { GuidedCheckoutCard } from '../../components/checkout/GuidedCheckoutCard';
 import { PlaceOrderSpecialInstructions } from '../../components/place-order/PlaceOrderSpecialInstructions';
+import { AlcoholAgeConfirmRow } from '../../components/checkout/AlcoholAgeConfirmRow';
 import { AddressCapture } from '../../components/forms/AddressCapture';
 import type { DeliveryAddressFormValue } from '../../components/forms/DeliveryAddressForm';
 import { NoticeBanner } from '../../components/common/NoticeBanner';
@@ -186,6 +187,7 @@ export default function PlaceOrderScreen() {
   // Default to pay_at_delivery (safe default when momo_pay_now_delivery_enabled may be false)
   const [payTiming, setPayTiming] = useState<PayTiming>('pay_at_delivery');
   const [instructions, setInstructions] = useState('');
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [snack, setSnack] = useState<string | null>(null);
   const [checkoutStep, setCheckoutStep] = useState<CheckoutFlowStep>('receive');
   const [couponExpanded, setCouponExpanded] = useState(false);
@@ -1203,8 +1205,10 @@ export default function PlaceOrderScreen() {
   }, [wizardPhase, item?.id]);
 
 
+  const ageConfirmationMissing = Boolean(preflightConfig?.requires_age_confirmation) && !ageConfirmed;
   const canSubmit = useMemo(() => {
     if (!item || submitting) return false;
+    if (ageConfirmationMissing) return false;
     if (!fulfillmentConfirmed) return false;
     const variantOk = dbVariants.length === 0 || !!variantId;
     const addrOk = fulfillment === 'pickup' || !!deliveryAddressId;
@@ -1223,6 +1227,7 @@ export default function PlaceOrderScreen() {
 
     return variantOk && addrOk && qtyOk && scheduleOk;
   }, [
+    ageConfirmationMissing,
     deliveryAddressId,
     checkoutBlocker,
     deliveryScheduleOk,
@@ -1328,7 +1333,10 @@ export default function PlaceOrderScreen() {
   const stickyDisabledReason =
     checkoutStep === 'receive'
       ? checkoutReceiveDisabledReason(stickyReasonInput)
-      : checkoutReviewDisabledReason(stickyReasonInput);
+      : (checkoutReviewDisabledReason(stickyReasonInput) ??
+        (ageConfirmationMissing
+          ? t('checkout.alcoholAge.required', 'Confirm you’re of legal drinking age to continue')
+          : undefined));
   const windowSectionVisible = checkoutWindowSectionVisible({
     confirmed: fulfillmentConfirmed,
     fulfillment,
@@ -1458,6 +1466,9 @@ export default function PlaceOrderScreen() {
         ? { delivery_window: deliveryWindow }
         : {}),
       ...(instructions.trim() ? { special_instructions: instructions.trim() } : {}),
+      ...(preflightConfig?.requires_age_confirmation && ageConfirmed
+        ? { alcohol_age_confirmed: true }
+        : {}),
       payment_timing: payTiming,
       ...(!resolvedIsStripeRail && linkedMoMo.selectedPhoneId
         ? { mobile_payment_phone_id: linkedMoMo.selectedPhoneId }
@@ -1587,6 +1598,7 @@ export default function PlaceOrderScreen() {
     });
   }, [
     refetchPreflight,
+    ageConfirmed,
     deliveryAddressId,
     canSubmit,
     submitting,
@@ -2136,6 +2148,14 @@ export default function PlaceOrderScreen() {
                 </Button>
               </View>
             )}
+
+            {preflightConfig?.requires_age_confirmation ? (
+              <AlcoholAgeConfirmRow
+                checked={ageConfirmed}
+                onChange={setAgeConfirmed}
+                disabled={submitting}
+              />
+            ) : null}
 
             <PlaceOrderSpecialInstructions
               value={instructions}

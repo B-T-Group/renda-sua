@@ -10,6 +10,8 @@ import { useBusinessItemForm } from '@/hooks/business/useBusinessItemForm';
 import { ItemEditorFrame } from './ItemEditorFrame';
 import { ProductTitleInput } from '@/components/common/ProductTitleInput';
 import { isProductTitleBlocked } from '@/utils/productTitle';
+import { isFoodCategoryName } from '@/utils/foodAvailability';
+import { dishSectionOptions, menuSectionLabel } from '@/utils/restaurantMenuSections';
 
 type Props = {
   itemId: string;
@@ -64,7 +66,7 @@ function PickerField({ label, value, placeholder, disabled, onPress, testID }: {
 
 /** Name, description, category; rarer details under "More details". One Save. */
 export function ItemBasicsEditor({ itemId, presentation = 'screen', note, onClose, onSaved }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors, spacing } = useTheme();
   const form = useBusinessItemForm(itemId);
   const { values, patch, categories, subCategories, brands, tags, selectedTags } = form;
@@ -72,7 +74,14 @@ export function ItemBasicsEditor({ itemId, presentation = 'screen', note, onClos
   const [more, setMore] = useState(false);
 
   const category = categories.find((c) => c.id === values.categoryId)?.name ?? null;
-  const subCategory = subCategories.find((s) => s.id === values.item_sub_category_id)?.name ?? null;
+  const storedSub = subCategories.find((s) => s.id === values.item_sub_category_id)?.name ?? null;
+  // Cooked dishes use the fixed restaurant menu sections (EN/FR labels, no free text).
+  const isCookedDish = isFoodCategoryName(category);
+  const subCategory =
+    storedSub && isCookedDish ? menuSectionLabel(storedSub, i18n.language) : storedSub;
+  const subFieldLabel = isCookedDish
+    ? t('business.addItem.looks.menuSection', 'Menu section')
+    : t('business.itemEdit.basics.fields.subCategory', 'Sub-category');
   const brand = brands.find((b) => b.id === values.brand_id)?.name ?? null;
 
   const config = useMemo((): {
@@ -97,11 +106,13 @@ export function ItemBasicsEditor({ itemId, presentation = 'screen', note, onClos
         };
       case 'subCategory':
         return {
-          title: t('business.itemEdit.basics.fields.subCategory', 'Sub-category'),
-          options: subCategories.map((s) => ({ id: String(s.id), label: s.name })),
+          title: subFieldLabel,
+          options: isCookedDish
+            ? dishSectionOptions(subCategories, i18n.language)
+            : subCategories.map((s) => ({ id: String(s.id), label: s.name })),
           selectedId: values.item_sub_category_id != null ? String(values.item_sub_category_id) : null,
           onSelect: (id) => patch('item_sub_category_id', Number(id)),
-          onCreateNew: values.categoryId
+          onCreateNew: values.categoryId && !isCookedDish
             ? (name) => void form.createAndSelectSubCategory(name, values.categoryId as number)
             : undefined,
         };
@@ -132,7 +143,21 @@ export function ItemBasicsEditor({ itemId, presentation = 'screen', note, onClos
       default:
         return null;
     }
-  }, [brands, categories, form, patch, picker, selectedTags, subCategories, t, tags, values]);
+  }, [
+    brands,
+    categories,
+    form,
+    patch,
+    picker,
+    selectedTags,
+    subCategories,
+    t,
+    tags,
+    values,
+    isCookedDish,
+    subFieldLabel,
+    i18n.language,
+  ]);
 
   const save = async () => {
     const ok = await form.saveBasics();
@@ -194,7 +219,7 @@ export function ItemBasicsEditor({ itemId, presentation = 'screen', note, onClos
             testID="item-basics-category"
           />
           <PickerField
-            label={t('business.itemEdit.basics.fields.subCategory', 'Sub-category')}
+            label={subFieldLabel}
             value={subCategory}
             placeholder={t('business.items.selectSubCategory', 'Select sub category')}
             disabled={!values.categoryId}

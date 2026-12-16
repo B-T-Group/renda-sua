@@ -77,7 +77,7 @@ type Nav = {
 export type RestaurantMenuParams = { locationId: string };
 
 function RestaurantMenuScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const route = useRoute();
   const navigation = useNavigation() as unknown as Nav;
   const { locationId } = (route.params ?? {}) as RestaurantMenuParams;
@@ -102,8 +102,9 @@ function RestaurantMenuScreen() {
     modeChoice && modes.includes(modeChoice) ? modeChoice : defaultMode(header?.order_modes);
 
   const { rows, sectionRowIndex, titles } = useMemo(
-    () => buildMenuRows(menu?.sections ?? [], t('restaurants.menu.other', 'Other')),
-    [menu?.sections, t]
+    () =>
+      buildMenuRows(menu?.sections ?? [], t('restaurants.menu.other', 'Other'), i18n.language),
+    [menu?.sections, t, i18n.language]
   );
   const allDishes = useMemo(
     () => (menu?.sections ?? []).flatMap((s) => s.dishes),

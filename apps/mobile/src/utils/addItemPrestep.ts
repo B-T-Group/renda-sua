@@ -10,6 +10,7 @@
 import type { AiReviewFormValues } from '../components/business/add-item/addItemFormValues';
 import type { ImageItemSuggestions } from '../types/business/items';
 import { FOOD_CATEGORY_NAME, FOOD_SUB_CATEGORY_NAME } from './foodAvailability';
+import { cookedDishSubcategory, menuSectionFor } from './restaurantMenuSections';
 
 /** Backend limit for `hint` on `/ai/image-item-suggestions`. */
 export const PRESTEP_HINT_MAX = 200;
@@ -106,6 +107,24 @@ export function resolveFoodItem(sellerOn: boolean, aiSaysFood?: boolean | null):
 }
 
 /**
+ * Menu section of a cooked dish after an AI answer. The AI picks from the fixed restaurant
+ * sections; anything else becomes "Local Dishes" (Other dishes). A section the seller already
+ * chose (anything but the default) is kept on late answers.
+ */
+export function cookedSectionAfterAi(
+  current: string,
+  aiSection: string | null | undefined,
+  preferEmptyOnly: boolean
+): string {
+  const kept = current.trim();
+  const sellerChose =
+    !!menuSectionFor(kept)?.dishSection && cookedDishSubcategory(kept) !== FOOD_SUB_CATEGORY_NAME;
+  if (preferEmptyOnly && sellerChose) return cookedDishSubcategory(kept);
+  if (aiSection?.trim()) return cookedDishSubcategory(aiSection);
+  return kept ? cookedDishSubcategory(kept) : FOOD_SUB_CATEGORY_NAME;
+}
+
+/**
  * Merge an AI answer into the card.
  * - `preferEmptyOnly`: only fill lines that are still empty (late answers, re-runs).
  * - `prestep`: name / price the seller typed first are always kept, on every pass.
@@ -131,7 +150,7 @@ export function mergeSuggestionForm(
       ? FOOD_CATEGORY_NAME
       : pick(prev.categoryName, data.categoryName),
     subCategoryName: treatAsFood
-      ? FOOD_SUB_CATEGORY_NAME
+      ? cookedSectionAfterAi(prev.subCategoryName, data.subCategoryName, preferEmptyOnly)
       : pick(prev.subCategoryName, data.subCategoryName),
     brandName: pick(prev.brandName, data.brandName),
     price:

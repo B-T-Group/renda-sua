@@ -21,6 +21,8 @@ export interface RecipientContact {
 export interface CreateOrderPayload {
   items: CreateOrderLineItem[];
   special_instructions?: string;
+  /** Required (true) when the order has alcohol; the server rejects it otherwise. */
+  alcohol_age_confirmed?: boolean;
   fulfillment_method?: 'delivery' | 'pickup' | 'shipping';
   /** Cooked-food pickup only. Asks for a table. */
   eat_in?: boolean;

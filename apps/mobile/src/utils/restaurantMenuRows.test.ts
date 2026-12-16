@@ -27,6 +27,16 @@ function dish(over: Partial<RestaurantDish> = {}): RestaurantDish {
 }
 
 describe('buildMenuRows', () => {
+  it('titles fixed sections in the reader’s language', () => {
+    const sections = [
+      { id: 'a', key: 'main', name: 'Main Dishes', name_en: 'Main Dishes', name_fr: 'Plats principaux', dishes: [dish()] },
+      { id: 'section:alcohol', key: 'alcohol', name: 'Alcohol', name_en: 'Alcohol', name_fr: 'Alcools', dishes: [dish({ inventory_item_id: 'w', is_alcohol: true })] },
+      { id: 'o', key: 'other', name: 'Local Dishes', dishes: [dish({ inventory_item_id: 'l' })] },
+    ];
+    expect(buildMenuRows(sections, 'Autres', 'fr').titles).toEqual(['Plats principaux', 'Alcools', 'Autres plats']);
+    expect(buildMenuRows(sections, 'Other', 'en').titles).toEqual(['Main Dishes', 'Alcohol', 'Other dishes']);
+  });
+
   it('puts header and chips first, then each non-empty section with its dishes', () => {
     const { rows, sectionRowIndex, titles } = buildMenuRows(
       [

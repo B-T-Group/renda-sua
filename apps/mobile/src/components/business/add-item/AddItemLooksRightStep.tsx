@@ -27,6 +27,12 @@ import type { BusinessLocation } from '../../../types/business/locations';
 import type { ItemFormCategory } from '../../../types/business/itemForm';
 import { fetchItemFormCategories } from '../../../services/businessItemFormService';
 import { KeyboardAwareScrollView } from '../../layout/KeyboardAwareScrollView';
+import { FOOD_CATEGORY_NAME, isFoodCategoryName } from '../../../utils/foodAvailability';
+import {
+  cookedDishSubcategory,
+  DISH_SECTIONS,
+  menuSectionLabel,
+} from '../../../utils/restaurantMenuSections';
 import { NoticeBanner } from '../../common/NoticeBanner';
 import { ListingPreviewSheet } from '../ListingPreviewSheet';
 import { ItemFulfillmentMethods } from '../ItemFulfillmentMethods';
@@ -109,7 +115,7 @@ export function AddItemLooksRightStep({
   sellerPriceKept = false,
   initialOpen,
 }: AddItemLooksRightStepProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors, spacing, swiftRadius, shadows } = useTheme();
   const insets = useSafeAreaInsets();
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -161,13 +167,20 @@ export function AddItemLooksRightStep({
     () => (categories ?? []).map((c) => ({ id: c.name, label: c.name })),
     [categories]
   );
+  // Cooked dishes pick a menu section from the fixed restaurant list only (no free text).
+  const isCookedDish = isFoodItem || isFoodCategoryName(values.categoryName);
   const subCategoryOptions = useMemo<FormOption[]>(
     () =>
-      (selectedCategory?.item_sub_categories ?? []).map((s) => ({
-        id: s.name,
-        label: s.name,
-      })),
-    [selectedCategory]
+      isCookedDish
+        ? DISH_SECTIONS.map((s) => ({
+            id: s.name as string,
+            label: menuSectionLabel(s.name, i18n.language),
+          }))
+        : (selectedCategory?.item_sub_categories ?? []).map((s) => ({
+            id: s.name,
+            label: s.name,
+          })),
+    [isCookedDish, selectedCategory, i18n.language]
   );
 
   const pickCategory = (name: string) => {
@@ -183,6 +196,10 @@ export function AddItemLooksRightStep({
   const setQuantity = (n: number) =>
     patch({ quantity: String(Math.max(0, n)) });
 
+  const menuSectionValue = menuSectionLabel(
+    cookedDishSubcategory(values.subCategoryName),
+    i18n.language
+  );
   const categoryValue = values.categoryName
     ? values.subCategoryName
       ? `${values.categoryName} › ${values.subCategoryName}`
@@ -591,17 +608,26 @@ export function AddItemLooksRightStep({
             ) : null}
           </View>
 
-          {row(
-            'shape-outline',
-            t('business.addItem.looks.category', 'Category'),
-            categoryValue,
-            () => void openCategoryPicker(),
-            {
-              testID: 'looks-right-category',
-              muted: !values.categoryName,
-            }
-          )}
-          {categoryAlternates[0] &&
+          {isCookedDish
+            ? row(
+                'silverware-fork-knife',
+                t('business.addItem.looks.menuSection', 'Menu section'),
+                menuSectionValue,
+                () => setPicker('subCategory'),
+                { testID: 'looks-right-menu-section' }
+              )
+            : row(
+                'shape-outline',
+                t('business.addItem.looks.category', 'Category'),
+                categoryValue,
+                () => void openCategoryPicker(),
+                {
+                  testID: 'looks-right-category',
+                  muted: !values.categoryName,
+                }
+              )}
+          {!isCookedDish &&
+          categoryAlternates[0] &&
           categoryAlternates[0] !== values.categoryName ? (
             <View
               style={{
@@ -907,22 +933,35 @@ export function AddItemLooksRightStep({
         />
         <ItemFormOptionDialog
           visible={picker === 'subCategory'}
-          title={t(
-            'business.onboarding.firstSale.create.subCategory',
-            'Subcategory'
-          )}
+          title={
+            isCookedDish
+              ? t('business.addItem.looks.menuSection', 'Menu section')
+              : t('business.onboarding.firstSale.create.subCategory', 'Subcategory')
+          }
           options={subCategoryOptions}
-          selectedId={values.subCategoryName || null}
+          selectedId={
+            (isCookedDish
+              ? cookedDishSubcategory(values.subCategoryName)
+              : values.subCategoryName) || null
+          }
           allowClear={false}
           onDismiss={() => setPicker(null)}
           onSelect={(name) => {
-            patch({ subCategoryName: name });
+            patch(
+              isCookedDish
+                ? { categoryName: FOOD_CATEGORY_NAME, subCategoryName: name }
+                : { subCategoryName: name }
+            );
             setPicker(null);
           }}
-          onCreateNew={(name) => {
-            patch({ subCategoryName: name });
-            setPicker(null);
-          }}
+          onCreateNew={
+            isCookedDish
+              ? undefined
+              : (name) => {
+                  patch({ subCategoryName: name });
+                  setPicker(null);
+                }
+          }
         />
       </KeyboardAwareScrollView>
       <View

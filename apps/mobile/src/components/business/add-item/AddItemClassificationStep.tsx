@@ -7,6 +7,12 @@ import {
   ItemFormOptionDialog,
   type FormOption,
 } from '../item-form/ItemFormOptionDialog';
+import { isFoodCategoryName } from '@/utils/foodAvailability';
+import {
+  cookedDishSubcategory,
+  DISH_SECTIONS,
+  menuSectionLabel,
+} from '@/utils/restaurantMenuSections';
 import { useTheme } from '../../../contexts/ThemeContext';
 import type { UseAddItemFormResult } from '../../../hooks/business/useAddItemForm';
 
@@ -51,8 +57,12 @@ export function AddItemClassificationStep({
   busy,
   onContinue,
 }: AddItemClassificationStepProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors, spacing } = useTheme();
+  const isCookedDish = isFoodCategoryName(form.categoryName);
+  const subFieldLabel = isCookedDish
+    ? t('business.addItem.looks.menuSection', 'Menu section')
+    : t('business.onboarding.firstSale.create.subCategory', 'Subcategory name');
   const [picker, setPicker] = useState<PickerKind>(null);
 
   const pickerConfig = useMemo<{
@@ -75,12 +85,20 @@ export function AddItemClassificationStep({
     }
     if (picker === 'subCategory') {
       return {
-        title: t('business.onboarding.firstSale.create.subCategory', 'Subcategory name'),
-        options: form.subCategoryOptions,
-        selectedId: form.subCategoryName || null,
+        title: subFieldLabel,
+        // Cooked dishes: fixed restaurant menu sections only, no free text.
+        options: isCookedDish
+          ? DISH_SECTIONS.map((s) => ({
+              id: s.name as string,
+              label: menuSectionLabel(s.name, i18n.language),
+            }))
+          : form.subCategoryOptions,
+        selectedId:
+          (isCookedDish ? cookedDishSubcategory(form.subCategoryName) : form.subCategoryName) ||
+          null,
         allowClear: false,
         onSelect: form.setSubCategoryName,
-        onCreateNew: form.setSubCategoryName,
+        onCreateNew: isCookedDish ? undefined : form.setSubCategoryName,
       };
     }
     if (picker === 'brand') {
@@ -94,7 +112,7 @@ export function AddItemClassificationStep({
       };
     }
     return null;
-  }, [picker, form, t]);
+  }, [picker, form, t, isCookedDish, subFieldLabel, i18n.language]);
 
   return (
     <KeyboardAwareScrollView
@@ -124,9 +142,11 @@ export function AddItemClassificationStep({
       />
 
       <PickerField
-        label={`${t('business.onboarding.firstSale.create.subCategory', 'Subcategory name')} *`}
+        label={`${subFieldLabel} *`}
         valueLabel={
-          form.subCategoryName ||
+          (form.subCategoryName && isCookedDish
+            ? menuSectionLabel(form.subCategoryName, i18n.language)
+            : form.subCategoryName) ||
           t('business.items.selectSubCategory', 'Select sub category')
         }
         onPress={() => setPicker('subCategory')}

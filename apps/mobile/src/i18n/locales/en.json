@@ -535,6 +535,11 @@
     "merchantNotAcceptingOrders": "This merchant is currently completing account setup and is not yet accepting orders.",
     "taxAtCheckout": "Sales tax is calculated at checkout",
     "linkMoMoRequired": "Link a Mobile Money number to continue.",
+    "alcoholAge": {
+      "confirm": "I confirm I’m of legal drinking age",
+      "help": "Your order includes alcohol.",
+      "required": "Confirm you’re of legal drinking age to continue"
+    },
     "selectedForPayment": "Selected for payment"
   },
   "deposit": {
@@ -2290,6 +2295,7 @@
         "slow": "Taking longer than usual. We’ll keep going."
       },
       "looks": {
+        "menuSection": "Menu section",
         "title": "Looks right?",
         "subtitle": "We filled this in from your photo. Change anything that’s off.",
         "subtitleManual": "Add the name and price. Everything else is ready.",
