@@ -374,7 +374,9 @@ function MenuHeader({
       <View style={styles.cover}>
         <Image
           source={cover ? { uri: cover } : FALLBACK_COVER}
-          style={StyleSheet.absoluteFill}
+          // Bundled fallback carries its pixel size (960x540); without an explicit size it can
+          // draw past the cover box on native and run behind the header text.
+          style={styles.coverImage}
           resizeMode="cover"
           accessibilityIgnoresInvertColors
         />
@@ -387,38 +389,41 @@ function MenuHeader({
         <View style={styles.headLogo}>
           <RestaurantLogo name={name} logoUrl={restaurant.logo_url} size={72} />
         </View>
-        <Text style={[styles.headName, { color: colors.text.primary }]} accessibilityRole="header">
-          {name}
-        </Text>
-        {meta.length > 0 ? (
-          <Text style={[styles.headMeta, { color: colors.text.secondary }]}>{meta.join(' · ')}</Text>
-        ) : null}
-        <View style={styles.openRow}>
-          {open ? (
-            <View style={styles.openLeft}>
-              <View
-                style={[styles.openDot, { backgroundColor: open.open ? colors.cta.light : colors.text.muted }]}
-              />
-              <Text
-                style={[styles.openText, { color: open.open ? colors.cta.main : colors.text.secondary }]}
-                numberOfLines={1}
-              >
-                {open.open ? t('stores.header.openNow', 'Open now') : open.label}
-                {open.detail ? (
-                  <Text style={{ color: colors.text.secondary, fontFamily: fontFamily.regular }}>
-                    {` · ${open.detail}`}
-                  </Text>
-                ) : null}
-              </Text>
-            </View>
-          ) : (
-            <View />
-          )}
-          {todayHours ? (
-            <Pressable onPress={onHours} accessibilityRole="button" hitSlop={8}>
-              <Text style={[styles.hoursLink, { color: colors.primary.main }]}>{todayHours} ›</Text>
-            </Pressable>
+        {/* Panel keeps the name, place and hours readable if the cover photo shows behind them. */}
+        <View style={styles.headPanel} testID="restaurant-header-panel">
+          <Text style={[styles.headName, { color: colors.text.primary }]} accessibilityRole="header">
+            {name}
+          </Text>
+          {meta.length > 0 ? (
+            <Text style={[styles.headMeta, { color: colors.text.secondary }]}>{meta.join(' · ')}</Text>
           ) : null}
+          <View style={styles.openRow}>
+            {open ? (
+              <View style={styles.openLeft}>
+                <View
+                  style={[styles.openDot, { backgroundColor: open.open ? colors.cta.light : colors.text.muted }]}
+                />
+                <Text
+                  style={[styles.openText, { color: open.open ? colors.cta.main : colors.text.secondary }]}
+                  numberOfLines={1}
+                >
+                  {open.open ? t('stores.header.openNow', 'Open now') : open.label}
+                  {open.detail ? (
+                    <Text style={{ color: colors.text.secondary, fontFamily: fontFamily.regular }}>
+                      {` · ${open.detail}`}
+                    </Text>
+                  ) : null}
+                </Text>
+              </View>
+            ) : (
+              <View />
+            )}
+            {todayHours ? (
+              <Pressable onPress={onHours} accessibilityRole="button" hitSlop={8}>
+                <Text style={[styles.hoursLink, { color: colors.primary.main }]}>{todayHours} ›</Text>
+              </Pressable>
+            ) : null}
+        </View>
         </View>
         {modes.length > 1 ? (
           <View
@@ -665,7 +670,8 @@ function HoursDialog({
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  cover: { height: COVER_HEIGHT, backgroundColor: '#1c1410' },
+  cover: { height: COVER_HEIGHT, backgroundColor: '#1c1410', overflow: 'hidden' },
+  coverImage: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
   coverButtons: {
     position: 'absolute',
     left: 12,
@@ -683,7 +689,17 @@ const styles = StyleSheet.create({
   },
   headBody: { paddingHorizontal: 16, paddingBottom: 14 },
   headLogo: { marginTop: -40 },
-  headName: { fontFamily: fontFamily.displayBold, fontSize: 24, marginTop: 8 },
+  headPanel: {
+    marginTop: 8,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 12,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.98)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: '#E6E1D8',
+  },
+  headName: { fontFamily: fontFamily.displayBold, fontSize: 24 },
   headMeta: { fontFamily: fontFamily.regular, fontSize: 14, marginTop: 4, lineHeight: 20 },
   openRow: {
     flexDirection: 'row',
