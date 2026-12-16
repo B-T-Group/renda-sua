@@ -1,0 +1,19 @@
+table:
+  name: business_boost_packages
+  schema: public
+select_permissions:
+  - role: business
+    permission:
+      columns:
+        - id
+        - name_en
+        - name_fr
+        - xaf_price
+        - cad_price
+        - duration_days
+        - sort_order
+        - is_active
+      filter:
+        is_active:
+          _eq: true
+    comment: Package prices are the ad budget before the fee. cad_ad_spend (Meta budget) stays internal.
