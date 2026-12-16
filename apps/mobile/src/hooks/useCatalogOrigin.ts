@@ -26,6 +26,8 @@ export async function readDeviceCatalogOrigin(): Promise<CatalogOrigin | null> {
  */
 export function useCatalogOrigin(enabled = true) {
   const [origin, setOrigin] = useState<CatalogOrigin | null>(null);
+  /** True once the first device read settled (with or without a fix). */
+  const [resolved, setResolved] = useState(false);
 
   const resolveOrigin = useCallback(async () => {
     if (!enabled) {
@@ -33,11 +35,12 @@ export function useCatalogOrigin(enabled = true) {
       return;
     }
     setOrigin(await readDeviceCatalogOrigin());
+    setResolved(true);
   }, [enabled]);
 
   useEffect(() => {
     void resolveOrigin();
   }, [resolveOrigin]);
 
-  return { origin, needsOrigin: enabled, refreshOrigin: resolveOrigin };
+  return { origin, resolved, needsOrigin: enabled, refreshOrigin: resolveOrigin };
 }

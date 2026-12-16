@@ -3,7 +3,6 @@ import { Animated, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button, Chip, IconButton, Text } from 'react-native-paper';
 import { CatalogBrowseHero } from './CatalogBrowseHero';
-import { FoodsMenuHero } from './FoodsMenuHero';
 import { ClientHomeOrdersStrip } from '../client/ClientHomeOrdersStrip';
 import { CatalogBrowseActiveFilterChips } from './CatalogBrowseActiveFilterChips';
 import type { Order } from '../../types/agent';
@@ -116,15 +115,8 @@ export const BrowseCatalogListHeader = memo(function BrowseCatalogListHeader({
       ) : null}
 
       {foodOnly ? (
-        <View style={{ marginBottom: spacing.sm }}>
-          <FoodsMenuHero />
-          {resultsLabel ? (
-            <Text style={[typography.caption, { color: colors.text.secondary, marginTop: 4 }]}>
-              {resultsLabel}
-            </Text>
-          ) : null}
-          {restaurantsCarousel}
-        </View>
+        // Food: the restaurants feed (restaurantsSlot) carries its own title and count.
+        restaurantsCarousel ?? null
       ) : exportsLane ? (
         <View testID="exports-compact-header">{exportsSlot}</View>
       ) : (

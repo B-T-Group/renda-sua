@@ -1224,6 +1224,8 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
         name: form.name.trim(),
         price,
         currency,
+        locationId: form.locationId,
+        isCookedFood: isFoodItem || isFoodCategoryName(form.categoryName),
       });
       const wasAiFilled = aiFilled;
       finishRun();

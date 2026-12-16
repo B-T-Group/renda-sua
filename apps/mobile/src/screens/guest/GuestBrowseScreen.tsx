@@ -126,6 +126,16 @@ export default observer(function GuestBrowseScreen({
     [navigation]
   );
 
+  const onOpenRestaurant = useCallback(
+    (businessLocationId: string) => {
+      (navigation.getParent() as { navigate?: (name: string, params: object) => void } | undefined)?.navigate?.(
+        'RestaurantMenu',
+        { locationId: businessLocationId }
+      );
+    },
+    [navigation]
+  );
+
   const onOpenExportSellers = useCallback(
     (ctx: ExportSellersContext) => {
       (navigation.getParent() as { navigate?: (name: string, params: object) => void } | undefined)?.navigate?.(
@@ -188,6 +198,7 @@ export default observer(function GuestBrowseScreen({
         onCollectionPress={onCollectionPress}
         onStorePress={onStorePress}
         onSeeAllStores={onSeeAllStores}
+        onOpenRestaurant={onOpenRestaurant}
         onOpenExportSellers={onOpenExportSellers}
         onOpenExportSeller={onOpenExportSeller}
         onLoginRequired={() => {

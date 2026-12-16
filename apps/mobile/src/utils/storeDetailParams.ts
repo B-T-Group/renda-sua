@@ -8,3 +8,13 @@ export function storeDetailParams(
   if (!foodMenu) return { businessId };
   return { businessId, foodOnly: true };
 }
+
+/**
+ * Food store links open the restaurant page (menu by sections). Owner preview and the
+ * classic fallback (no public menu) keep the store page.
+ */
+export function shouldOpenRestaurantPage(
+  params: Pick<StoreDetailParams, 'foodOnly' | 'previewMode' | 'classic'>
+): boolean {
+  return params.foodOnly === true && params.previewMode !== true && params.classic !== true;
+}

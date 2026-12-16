@@ -15,6 +15,8 @@ import {
   useBusinessAddItemFromImage,
 } from '../../hooks/business/useBusinessAddItemFromImage';
 import type { BusinessRootStackParamList } from '../../navigation/types';
+import { RestaurantPromptCard } from '../../components/business/add-item/RestaurantPromptCard';
+import { useRestaurantPrompt } from '../../hooks/business/useRestaurantPrompt';
 
 export default function BusinessAddItemFromImageScreen() {
   const { t } = useTranslation();
@@ -23,6 +25,12 @@ export default function BusinessAddItemFromImageScreen() {
   const initialLocationId = route.params?.locationId;
   const returnToDashboard = route.params?.returnToDashboard === true;
   const wizard = useBusinessAddItemFromImage({ initialLocationId });
+  const created = wizard.createdItem;
+  const restaurantPrompt = useRestaurantPrompt({
+    locationId: created?.locationId,
+    isCookedFood: created?.isCookedFood === true,
+    published: wizard.step === SALE_STEP.done && Boolean(created) && !wizard.savedAsDraft,
+  });
 
   const handleRestart = () => {
     Alert.alert(
@@ -225,6 +233,15 @@ export default function BusinessAddItemFromImageScreen() {
             })
           }
           onEnrichmentError={wizard.setSnackbarMessage}
+          promptSlot={
+            <RestaurantPromptCard
+              state={restaurantPrompt.state}
+              locationName={wizard.locationName}
+              saving={restaurantPrompt.saving}
+              onAccept={() => void restaurantPrompt.accept()}
+              onDismiss={restaurantPrompt.dismiss}
+            />
+          }
         />
       ) : null}
 

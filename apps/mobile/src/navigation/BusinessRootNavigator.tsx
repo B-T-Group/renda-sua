@@ -100,6 +100,7 @@ import UserPurchaseCreditsScreen from '../screens/shared/UserPurchaseCreditsScre
 import CashAdvanceDrawSuccessScreen from '../screens/shared/CashAdvanceDrawSuccessScreen';
 import StoresListScreen from '../screens/shared/StoresListScreen';
 import StoreDetailScreen from '../screens/shared/StoreDetailScreen';
+import RestaurantMenuScreen from '../screens/shared/RestaurantMenuScreen';
 import ProfileScreen from '../screens/shared/ProfileScreen';
 import MyRatingsScreen from '../screens/shared/MyRatingsScreen';
 import NotificationPreferencesScreen from '../screens/shared/NotificationPreferencesScreen';
@@ -1075,6 +1076,11 @@ export function BusinessRootNavigator() {
             title: t('stores.detailTitle', 'Store'),
             headerBackTitle: t('stores.listTitle', 'Store locations'),
           }}
+        />
+        <RootStack.Screen
+          name="RestaurantMenu"
+          component={RestaurantMenuScreen}
+          options={{ headerShown: false }}
         />
         <RootStack.Screen
           name="Messages"
