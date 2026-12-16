@@ -37,6 +37,19 @@ export function isFoodCatalogItem(item: {
   );
 }
 
+/**
+ * True when a catalog row is a food (cooked food / restaurant) item.
+ * Uses the cooked-food flag or food category, plus the food availability
+ * block the API attaches to cooked-food rows.
+ */
+export function isFoodStockLabelItem(
+  item: Parameters<typeof isFoodCatalogItem>[0] & {
+    food_availability?: unknown;
+  }
+): boolean {
+  return Boolean(item.food_availability) || isFoodCatalogItem(item);
+}
+
 /** Drop grocery and general-marketplace rows from a Food-tab list. */
 export function filterFoodCatalogItems<T extends Parameters<typeof isFoodCatalogItem>[0]>(
   items: T[]

@@ -41,6 +41,7 @@ import TopUpModal from '../business/TopUpModal';
 import WithdrawModal from '../business/WithdrawModal';
 import PendingWithdrawalsPanel from './PendingWithdrawalsPanel';
 import { resolveTopUpRequest } from '../../utils/topUpRouting';
+import { formatMoney } from '../../utils/money';
 
 // GraphQL query for fetching account transactions
 const GET_ACCOUNT_TRANSACTIONS = `
@@ -237,10 +238,7 @@ const UserAccount: React.FC<UserAccountProps> = ({
   }
 
   const formatCurrency = (amount: number, currency: string) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency,
-    }).format(amount);
+    return formatMoney(amount, currency);
   };
 
   const formatDate = (dateString: string) => {
@@ -443,9 +441,30 @@ const UserAccount: React.FC<UserAccountProps> = ({
             {formatCurrency(account.total_balance, account.currency)}
           </Typography>
           {account.withheld_balance > 0 && (
-            <Typography variant="caption" color="error">
-              ({formatCurrency(account.withheld_balance, account.currency)}{' '}
-              withheld)
+            <Typography
+              variant="caption"
+              color="warning.main"
+              component="button"
+              onClick={handleViewTransactions}
+              sx={{
+                border: 0,
+                background: 'none',
+                cursor: 'pointer',
+                p: 0,
+                textAlign: 'left',
+                font: 'inherit',
+              }}
+            >
+              {t(
+                'accounts.unavailableForWithdrawal',
+                '{{amount}} unavailable for withdrawal · See why',
+                {
+                  amount: formatCurrency(
+                    account.withheld_balance,
+                    account.currency
+                  ),
+                }
+              )}
             </Typography>
           )}
         </Box>
@@ -550,19 +569,36 @@ const UserAccount: React.FC<UserAccountProps> = ({
               </Box>
               <Typography variant="h4" color="primary" gutterBottom>
                 {formatCurrency(account.total_balance, account.currency)}
-                {account.withheld_balance > 0 && (
-                  <Typography
-                    component="span"
-                    variant="h6"
-                    color="error"
-                    sx={{ ml: 1, fontWeight: 'normal' }}
-                  >
-                    (
-                    {formatCurrency(account.withheld_balance, account.currency)}{' '}
-                    withheld)
-                  </Typography>
-                )}
               </Typography>
+              {account.withheld_balance > 0 ? (
+                <Typography
+                  component="button"
+                  variant="body2"
+                  color="warning.main"
+                  onClick={handleViewTransactions}
+                  sx={{
+                    border: 0,
+                    background: 'none',
+                    cursor: 'pointer',
+                    p: 0,
+                    textAlign: 'left',
+                    font: 'inherit',
+                    display: 'block',
+                    mb: 1,
+                  }}
+                >
+                  {t(
+                    'accounts.unavailableForWithdrawal',
+                    '{{amount}} unavailable for withdrawal · See why',
+                    {
+                      amount: formatCurrency(
+                        account.withheld_balance,
+                        account.currency
+                      ),
+                    }
+                  )}
+                </Typography>
+              ) : null}
             </Box>
 
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
@@ -751,7 +787,11 @@ const UserAccount: React.FC<UserAccountProps> = ({
               </Box>
               <Box>
                 <Typography variant="body2" color="text.secondary">
-                  {t('accounts.withheld')}:
+                  {t(
+                    'accounts.unavailableShort',
+                    'Not ready to withdraw'
+                  )}
+                  :
                 </Typography>
                 <Typography variant="h6" color="warning.main">
                   {formatCurrency(account.withheld_balance, account.currency)}

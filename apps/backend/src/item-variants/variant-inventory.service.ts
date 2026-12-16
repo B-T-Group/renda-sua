@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 
-type ParentStockRow = {
+export type ParentStockRow = {
   id: string;
   business_location_id: string;
   item_id: string;
@@ -223,7 +223,7 @@ export class VariantInventoryService {
           computed_available_quantity
         }
       }`,
-      { object: copyObject(parent, variantId) }
+      { object: optionStockSeed(parent, variantId) }
     );
     const created = res.insert_business_inventory_one;
     if (!created?.id) {
@@ -351,13 +351,22 @@ function listingWithoutVariant(current: object, row: VariantStockRow) {
   };
 }
 
-function copyObject(parent: ParentStockRow, variantId: string) {
+/**
+ * New option row at a location: starts with what the main row has available and nothing
+ * reserved. Same shape as the DB trigger that seeds option rows when a location is added
+ * (migration 20261204203000). Copying reserved_quantity would strand the main row's open
+ * orders on a row no order points at, so the option could never sell those units.
+ */
+export function optionStockSeed(parent: ParentStockRow, variantId: string) {
   return {
     business_location_id: parent.business_location_id,
     item_id: parent.item_id,
     item_variant_id: variantId,
-    quantity: parent.quantity,
-    reserved_quantity: parent.reserved_quantity,
+    quantity: Math.max(
+      Number(parent.quantity ?? 0) - Number(parent.reserved_quantity ?? 0),
+      0
+    ),
+    reserved_quantity: 0,
     selling_price: parent.selling_price,
     unit_cost: parent.unit_cost,
     reorder_point: parent.reorder_point,

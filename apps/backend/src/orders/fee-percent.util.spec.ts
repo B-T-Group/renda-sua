@@ -295,4 +295,67 @@ describe('resolveFeePercent', () => {
       )
     ).rejects.toThrow('hasura down');
   });
+
+  describe('net pricing fee base (pricing_version 2)', () => {
+    it('uses the merchant item subtotal, not the buyer total', () => {
+      expect(
+        itemSubtotalAfterDiscounts({
+          total_amount: 120,
+          base_delivery_fee: 10,
+          service_fee: 1,
+          pricing_version: 2,
+          merchant_items_subtotal: 88.004,
+        })
+      ).toBe(88);
+    });
+    it('keeps the legacy base for legacy orders', () => {
+      expect(
+        itemSubtotalAfterDiscounts({
+          total_amount: 120,
+          base_delivery_fee: 10,
+          service_fee: 1,
+          pricing_version: 1,
+          merchant_items_subtotal: 88,
+        })
+      ).toBe(109);
+    });
+
+    it('does not waive the fee when a net-priced order has no merchant subtotal', () => {
+      expect(
+        itemSubtotalAfterDiscounts({
+          total_amount: 120,
+          base_delivery_fee: 10,
+          pricing_version: 2,
+          merchant_items_subtotal: null,
+        })
+      ).toBe(110);
+    });
+
+    it('a zero or negative merchant subtotal is a zero base, not the buyer total', () => {
+      expect(
+        itemSubtotalAfterDiscounts({
+          total_amount: 120,
+          pricing_version: '2',
+          merchant_items_subtotal: 0,
+        })
+      ).toBe(0);
+      expect(
+        itemSubtotalAfterDiscounts({
+          total_amount: 120,
+          pricing_version: 2,
+          merchant_items_subtotal: -5,
+        })
+      ).toBe(0);
+    });
+
+    it('reads a numeric-string merchant subtotal', () => {
+      expect(
+        itemSubtotalAfterDiscounts({
+          pricing_version: 2,
+          merchant_items_subtotal: '88.50',
+          total_amount: 200,
+        })
+      ).toBe(88.5);
+    });
+  });
 });

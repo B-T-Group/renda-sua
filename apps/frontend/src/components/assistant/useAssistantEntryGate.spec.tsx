@@ -75,7 +75,7 @@ describe('D2: the orb replaces the floating WhatsApp bubble (flag-gated)', () =>
     await renderAt('client', '/');
     expect(await screen.findByTestId('whatsapp-bubble')).toBeInTheDocument();
     expect(screen.queryByTestId('assistant-launcher')).toBeNull();
-    expect(screen.getByTestId('header-entry').textContent).toBe('icon');
+    expect(screen.getByTestId('header-entry').textContent).toBe('character');
   });
 
   it('flag on: client on / gets the launcher instead of the bubble', async () => {
@@ -98,7 +98,7 @@ describe('D2: the orb replaces the floating WhatsApp bubble (flag-gated)', () =>
     await renderAt('business', '/');
     expect(await screen.findByTestId('whatsapp-bubble')).toBeInTheDocument();
     expect(screen.queryByTestId('assistant-launcher')).toBeNull();
-    expect(screen.getByTestId('header-entry').textContent).toBe('icon');
+    expect(screen.getByTestId('header-entry').textContent).toBe('character');
   });
 
   it('flag on: client on /cart keeps the bubble (support one tap away at payment)', async () => {
@@ -116,14 +116,14 @@ describe('D2: the orb replaces the floating WhatsApp bubble (flag-gated)', () =>
     expect(screen.queryByTestId('assistant-launcher')).toBeNull();
   });
 
-  it('flags fetch failed or timed out (loaded, defaults): guest on /items gets the bubble and the icon', async () => {
+  it('flags fetch failed or timed out (loaded, defaults): guest on /items gets the bubble and the character', async () => {
     // useClientFlags reports loaded=true with the defaults on failure or after CLIENT_FLAGS_WAIT_MS.
     mockFlags.loaded = true;
     mockFlags.flags.assistant_launcher_v1 = false;
     await renderAt('guest', '/items');
     expect(await screen.findByTestId('whatsapp-bubble')).toBeInTheDocument();
     expect(screen.queryByTestId('assistant-launcher')).toBeNull();
-    expect(screen.getByTestId('header-entry').textContent).toBe('icon');
+    expect(screen.getByTestId('header-entry').textContent).toBe('character');
   });
 
   it('client/guest: the header slot is pending (invisible) until flags resolve', async () => {
@@ -132,11 +132,11 @@ describe('D2: the orb replaces the floating WhatsApp bubble (flag-gated)', () =>
     expect(screen.getByTestId('header-entry').textContent).toBe('pending');
   });
 
-  it.each(['agent', 'business'] as const)('%s is never held while flags load (bubble + icon as today)', async (persona) => {
+  it.each(['agent', 'business'] as const)('%s is never held while flags load (bubble + character)', async (persona) => {
     mockFlags.loaded = false;
     await renderAt(persona, '/');
     expect(await screen.findByTestId('whatsapp-bubble')).toBeInTheDocument();
-    expect(screen.getByTestId('header-entry').textContent).toBe('icon');
+    expect(screen.getByTestId('header-entry').textContent).toBe('character');
   });
 
   it('flag on + signed-in persona still loading: nothing flashes before the persona is known', async () => {
@@ -154,15 +154,15 @@ describe('D2: the orb replaces the floating WhatsApp bubble (flag-gated)', () =>
     expect(screen.queryByTestId('assistant-launcher')).toBeNull();
   });
 
-  it('flag off: /assistant keeps SmartToy for agent', async () => {
+  it('flag off: /assistant hides the nav entry for agent (page character is the entry)', async () => {
     mockFlags.flags.assistant_launcher_v1 = false;
     await renderAt('agent', '/assistant');
-    expect(screen.getByTestId('header-entry').textContent).toBe('icon');
+    expect(screen.getByTestId('header-entry').textContent).toBe('hidden');
   });
 
-  it('flag off + signed-in persona still loading: today\'s bubble and icon', async () => {
+  it('flag off + signed-in persona still loading: today\'s bubble and character', async () => {
     await renderAt('loading', '/');
     expect(await screen.findByTestId('whatsapp-bubble')).toBeInTheDocument();
-    expect(screen.getByTestId('header-entry').textContent).toBe('icon');
+    expect(screen.getByTestId('header-entry').textContent).toBe('character');
   });
 });

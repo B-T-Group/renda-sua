@@ -192,7 +192,7 @@ function RulesBody({ settings, saveBusiness, saveLocation }: {
  */
 export function RentalBufferRulesEntry() {
   const { t } = useTranslation();
-  const { colors, typography, spacing, borderRadius, shadows } = useTheme();
+  const { colors, typography, spacing, borderRadius, shadows, swiftRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [open, setOpen] = useState(false);
@@ -204,7 +204,7 @@ export function RentalBufferRulesEntry() {
         testID="rental-buffer-rules-entry"
         accessibilityRole="button"
         onPress={() => setOpen(true)}
-        style={[styles.entry, { backgroundColor: colors.surface, borderColor: colors.divider, borderRadius: borderRadius.card, padding: spacing.sm }]}
+        style={[styles.entry, { backgroundColor: colors.surface, borderColor: colors.divider, ...swiftRadius.card, padding: spacing.sm }]}
       >
         <MaterialCommunityIcons name="clock-outline" size={20} color={colors.primary.main} />
         <Text style={[typography.subtitle2, styles.grow, { color: colors.text.primary }]}>

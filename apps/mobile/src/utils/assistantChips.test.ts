@@ -41,6 +41,21 @@ describe('assistantChips', () => {
       ]);
     });
 
+    it('returns rental-specific chips for rental_listing context', () => {
+      const context: AssistantContext = {
+        type: 'rental_listing',
+        listingId: 'listing-1',
+        listingName: 'City bike',
+      };
+      const chips = getContextualChips(context);
+      expect(chips.map((c) => c.id)).toEqual([
+        'rental_availability',
+        'rental_price',
+        'rental_how_to_request',
+        'similar_rentals',
+      ]);
+    });
+
     it('returns tracking chips for order_detail context without status (safer default)', () => {
       const context: AssistantContext = {
         type: 'order_detail',
@@ -255,6 +270,29 @@ describe('assistantChips', () => {
         type: 'delivery_tracking',
         orderId: 'ord_123',
         orderNumber: 'RDS-42',
+      };
+      const chips = getContextualChips(context);
+      expect(chips[0].translationKey).toBe('assistant.suggestion.trackOrderNamed');
+      expect(chips[0].fallback).toContain('{{orderNumber}}');
+    });
+
+    it('selects Named keys when rental_listing context has listingName', () => {
+      const context: AssistantContext = {
+        type: 'rental_listing',
+        listingId: 'listing-1',
+        listingName: 'City bike',
+      };
+      const chips = getContextualChips(context);
+      expect(chips[0].translationKey).toBe('assistant.suggestion.rentalAvailabilityNamed');
+      expect(chips[0].fallback).toContain('{{name}}');
+    });
+
+    it('selects Named tracking keys when order_detail has orderNumber', () => {
+      const context: AssistantContext = {
+        type: 'order_detail',
+        orderId: 'ord_123',
+        orderNumber: 'RDS-99',
+        orderStatus: 'out_for_delivery',
       };
       const chips = getContextualChips(context);
       expect(chips[0].translationKey).toBe('assistant.suggestion.trackOrderNamed');

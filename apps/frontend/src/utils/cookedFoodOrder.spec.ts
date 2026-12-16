@@ -3,6 +3,7 @@ import {
   showEatInUnavailableNotice,
   isCookedFoodAwaitingClientPayment,
   isCookedFoodPayAfterPaid,
+  isNonFoodAsapReadyInOrder,
   isStorePayAfterConfirmOrder,
   shouldUseGuidedConfirmModal,
   isCookedFoodReadyFailEligible,
@@ -292,5 +293,45 @@ describe('flagged-location goods (non-cooked pay-after)', () => {
     expect(
       shouldUseCookedFoodConfirmModal({ ...goods, order_items: [{ is_cooked_food: true }] })
     ).toBe(true);
+  });
+});
+
+describe('non-food ASAP orders ask for a ready time', () => {
+  const goods = {
+    fulfillment_method: 'pickup' as const,
+    fulfillment_timing: 'asap' as const,
+    pay_after_merchant_confirm: false,
+    is_cooked_food_pickup: false,
+    current_status: 'pending',
+    order_items: [{ is_cooked_food: false }],
+  };
+
+  it('opens the ready-time dialog for ASAP pickup and ASAP delivery', () => {
+    expect(isNonFoodAsapReadyInOrder(goods)).toBe(true);
+    expect(shouldUseGuidedConfirmModal(goods)).toBe(true);
+    const delivery = { ...goods, fulfillment_method: 'delivery' as const };
+    expect(isNonFoodAsapReadyInOrder(delivery)).toBe(true);
+    expect(shouldUseGuidedConfirmModal(delivery)).toBe(true);
+  });
+
+  it('is not the cooked-food ready-in cohort', () => {
+    expect(shouldUseCookedFoodConfirmModal(goods)).toBe(false);
+    expect(
+      isCookedFoodStartCookingPriority({ ...goods, current_status: 'confirmed', payment_status: 'paid' })
+    ).toBe(false);
+  });
+
+  it('leaves scheduled, shipping, pay-after and cooked orders alone', () => {
+    const scheduled = {
+      ...goods,
+      fulfillment_timing: 'scheduled' as const,
+      delivery_time_windows: [{ id: 'w1' }],
+    };
+    expect(isNonFoodAsapReadyInOrder(scheduled)).toBe(false);
+    expect(shouldUseGuidedConfirmModal(scheduled)).toBe(false);
+    expect(isNonFoodAsapReadyInOrder({ ...goods, fulfillment_method: 'shipping' })).toBe(false);
+    expect(isNonFoodAsapReadyInOrder({ ...goods, pay_after_merchant_confirm: true })).toBe(false);
+    expect(isNonFoodAsapReadyInOrder({ ...goods, order_items: [{ is_cooked_food: true }] })).toBe(false);
+    expect(isNonFoodAsapReadyInOrder({ ...goods, is_cooked_food_pickup: true })).toBe(false);
   });
 });

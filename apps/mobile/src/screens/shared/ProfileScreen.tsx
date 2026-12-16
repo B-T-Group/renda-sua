@@ -46,6 +46,8 @@ import { ProfileCompletenessCard } from '../../components/profile/ProfileComplet
 import { ProfileMobileMoneySection } from '../../components/profile/ProfileMobileMoneySection';
 import { CustomerActivationChecklist } from '../../components/client/CustomerActivationChecklist';
 import { ProfileRolesSection } from '../../components/enroll/ProfileRolesSection';
+import { BusinessNameCard } from '../../components/profile/BusinessNameCard';
+import { BusinessTaxProfileCard } from '../../components/profile/BusinessTaxProfileCard';
 import { AgentReferralCodeCard } from '../../components/profile/AgentReferralCodeCard';
 import { LateReferralCodeCard } from '../../components/profile/LateReferralCodeCard';
 import { AgentFocusSettings } from '../../components/profile/AgentFocusSettings';
@@ -53,6 +55,7 @@ import { showsCommercialChrome } from '../../types/agentFocus';
 import { EntityRatingsSection } from '../../components/rating/EntityRatingsSection';
 import { useDeleteAccount } from '../../hooks/useDeleteAccount';
 import { PhoneVerificationDialog } from '../../components/dialogs/PhoneVerificationDialog';
+import { ConfirmPhoneDialog } from '../../components/dialogs/ConfirmPhoneDialog';
 import PhoneNumberInput from '../../components/PhoneNumberInput';
 import {
   checkAddressDeletionEligibility,
@@ -176,6 +179,9 @@ function ProfileScreen() {
   const [photoLoading, setPhotoLoading] = useState(false);
   const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
   const [phoneVerifyDialogVisible, setPhoneVerifyDialogVisible] = useState(false);
+  // Confirm-by-code for a phone added or changed here (backend #1131).
+  const [confirmPhone, setConfirmPhone] = useState<{ phone: string; allowSkip: boolean } | null>(null);
+  const [phoneNotice, setPhoneNotice] = useState<string | null>(null);
   const { deleteAccount, loading: deleteLoading, error: deleteError, clearError: clearDeleteError } =
     useDeleteAccount();
 
@@ -202,6 +208,10 @@ function ProfileScreen() {
   const isPhoneVerified = me?.phone_number_verified === true;
   const hasEmailValue = Boolean(me?.email?.trim());
   const hasPhoneValue = Boolean(me?.phone_number?.trim());
+  // Backend #1131 says whether the stored phone can sign in (verified, or a grandfathered legacy
+  // phone). If the field is missing, fall back to phone_number_verified.
+  const phoneCanSignIn = me?.phone_signin_capable ?? isPhoneVerified;
+  const phoneNeedsSignInConfirm = hasPhoneValue && !phoneCanSignIn;
 
   const displayName = useMemo(() => {
     const n = [me?.first_name, me?.last_name].filter(Boolean).join(' ').trim();
@@ -294,10 +304,16 @@ function ProfileScreen() {
       }
       const lang =
         me.preferred_language === 'en' || me.preferred_language === 'fr' ? me.preferred_language : 'fr';
+      // A new or changed number is not saved here: it is saved only once confirmed by code
+      // (ConfirmPhoneDialog), or through the unverified save if the user skips confirmation.
+      const currentPhoneDigits = (me.phone_number ?? '').replace(/\D/g, '');
+      const nextPhoneDigits = (phoneResult.e164 ?? '').replace(/\D/g, '');
+      const phoneNeedsConfirm =
+        Boolean(phoneResult.e164) && nextPhoneDigits !== currentPhoneDigits && !isPhoneVerified;
       const res = await agentApi.users.updateMe({
         firstName: profileForm.first_name.trim(),
         lastName: profileForm.last_name.trim(),
-        phoneNumber: phoneResult.e164,
+        phoneNumber: phoneNeedsConfirm ? me.phone_number?.trim() || undefined : phoneResult.e164,
         timezone: profileForm.timezone.trim() || 'Africa/Douala',
         preferredLanguage: lang,
       });
@@ -306,12 +322,16 @@ function ProfileScreen() {
       }
       setEditingProfile(false);
       await refetchMe();
+      if (phoneNeedsConfirm && phoneResult.e164) {
+        setPhoneNotice(null);
+        setConfirmPhone({ phone: phoneResult.e164, allowSkip: true });
+      }
     } catch (e: unknown) {
       Alert.alert(t('common.error'), e instanceof Error ? e.message : t('profile.updateFailed'));
     } finally {
       setSaveLoading(false);
     }
-  }, [me, profileForm, isEmailVerified, phoneNationalDigits, phoneCountryIso, refetchMe, t]);
+  }, [me, profileForm, isEmailVerified, isPhoneVerified, phoneNationalDigits, phoneCountryIso, refetchMe, t]);
 
   const handleDeleteAddress = useCallback(
     (id: string) => {
@@ -477,6 +497,17 @@ function ProfileScreen() {
         />
       ) : null}
 
+      {persona.activePersona === 'business' && me?.business?.id ? (
+        <BusinessNameCard
+          name={me.business.name ?? ''}
+          onSaved={async () => {
+            await refetchMe();
+          }}
+        />
+      ) : null}
+
+      {persona.activePersona === 'business' && me?.business?.id ? <BusinessTaxProfileCard /> : null}
+
       <ProfileRolesSection />
 
       <View style={[styles.card, cardStyle, shadows.sm]}>
@@ -601,8 +632,8 @@ function ProfileScreen() {
             ) : (
               <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
                 {t(
-                  'profile.phoneNumberHelper',
-                  'Add your number so we can reach you about orders. Verify it when prompted.'
+                  'confirmPhone.editHelper',
+                  'We’ll text you a code to confirm a new number. Until it’s confirmed, it won’t be used to sign in.'
                 )}
               </Text>
             )}
@@ -666,7 +697,7 @@ function ProfileScreen() {
                   />
                 ) : null}
               </View>
-              {!isPhoneVerified && hasPhoneValue && (
+              {!isPhoneVerified && hasPhoneValue && !phoneNeedsSignInConfirm && (
                 <Button
                   mode="text"
                   onPress={() => setPhoneVerifyDialogVisible(true)}
@@ -675,6 +706,30 @@ function ProfileScreen() {
                   {t('profile.verifyPhoneAction', 'Verify phone number')}
                 </Button>
               )}
+              {phoneNeedsSignInConfirm && (
+                <>
+                  <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: 4 }}>
+                    {t(
+                      'confirmPhone.notConfirmedHint',
+                      'Not confirmed yet, so it isn’t used to sign in. Confirm it with a code.'
+                    )}
+                  </Text>
+                  <Button
+                    mode="text"
+                    onPress={() =>
+                      setConfirmPhone({ phone: me?.phone_number?.trim() || '', allowSkip: false })
+                    }
+                    style={{ marginTop: 4, alignSelf: 'flex-start' }}
+                  >
+                    {t('confirmPhone.confirmAction', 'Confirm phone number')}
+                  </Button>
+                </>
+              )}
+              {phoneNotice ? (
+                <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: 4 }}>
+                  {phoneNotice}
+                </Text>
+              ) : null}
             </View>
             <View>
               <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
@@ -736,6 +791,8 @@ function ProfileScreen() {
       <ProfileMobileMoneySection
         profilePhone={me?.phone_number}
         profileCountry={me?.country}
+        isStripeEnabled={me?.is_stripe_enabled}
+        railUnresolved={meLoading && !me}
       />
 
       <View style={[styles.card, cardStyle, shadows.sm, { marginTop: 16 }]}>
@@ -930,6 +987,28 @@ function ProfileScreen() {
         phoneNumber={me?.phone_number || ''}
         onDismiss={() => setPhoneVerifyDialogVisible(false)}
         onVerified={() => void refetchMe()}
+      />
+
+      <ConfirmPhoneDialog
+        visible={confirmPhone != null}
+        initialPhoneE164={confirmPhone?.phone}
+        defaultCountry={me?.country}
+        allowSkip={confirmPhone?.allowSkip ?? true}
+        replacesSignInPhone={hasPhoneValue && phoneCanSignIn}
+        onDismiss={() => setConfirmPhone(null)}
+        onConfirmed={() => {
+          setPhoneNotice(null);
+          void refetchMe();
+        }}
+        onSavedUnverified={() => {
+          setPhoneNotice(
+            t(
+              'confirmPhone.savedUnverifiedSnack',
+              'Number saved. It won’t be used to sign in until you confirm it.'
+            )
+          );
+          void refetchMe();
+        }}
       />
     </>
   );

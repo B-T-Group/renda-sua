@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { formatMoney } from '../../utils/money';
 import {
   Modal,
   Pressable,
@@ -33,6 +34,11 @@ import type {
 import { nationalDigitsToE164 } from '../../utils/phoneLoginUsername';
 
 type Step = 'form' | 'question' | 'waiting' | 'success' | 'error';
+
+
+/** Small MoMo request that proves the buyer owns the number (refunded right after). */
+const VERIFY_AMOUNT_XAF = 150;
+const VERIFY_AMOUNT_LABEL = () => formatMoney(VERIFY_AMOUNT_XAF, 'XAF');
 
 export interface MobilePaymentPhoneVerifyModalProps {
   visible: boolean;
@@ -324,7 +330,8 @@ export function MobilePaymentPhoneVerifyModal({
                     )
                   : t(
                       'mobilePaymentPhone.success',
-                      'Number verified. Refund of 150 XAF is on the way.'
+                      'Number verified. Refund of {{amount}} is on the way.',
+                      { amount: VERIFY_AMOUNT_LABEL() }
                     )}
               </Text>
             ) : null}
@@ -446,7 +453,8 @@ function FormStep({
             )
           : t(
               'mobilePaymentPhone.why',
-              'We verify your number with a small 150 XAF mobile-money request so payouts reach the right wallet.'
+              'We verify your number with a small {{amount}} mobile-money request so payouts reach the right wallet.',
+              { amount: VERIFY_AMOUNT_LABEL() }
             )}
       </Text>
       {!isQuestion ? (
@@ -456,7 +464,8 @@ function FormStep({
         >
           {t(
             'mobilePaymentPhone.procedure',
-            'You will receive a payment request for 150 XAF. Accept it with your PIN. We refund the full amount immediately after confirmation.'
+            'You will receive a payment request for {{amount}}. Accept it with your PIN. We refund the full amount immediately after confirmation.',
+            { amount: VERIFY_AMOUNT_LABEL() }
           )}
         </Text>
       ) : null}

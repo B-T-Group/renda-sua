@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Button, Searchbar, Text } from 'react-native-paper';
+import { ActivityIndicator, Button, Chip, Searchbar, Snackbar, Text } from 'react-native-paper';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { PrimaryCatalogFab } from '../../components/common/PrimaryCatalogFab';
@@ -11,6 +11,7 @@ import { BusinessVerificationBanner } from '../../components/business/BusinessVe
 import { ModerationFilterBanner } from '../../components/common/ModerationFilterBanner';
 import { NoticeBanner } from '../../components/common/NoticeBanner';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useBusinessItemActions } from '../../hooks/business/useBusinessItemActions';
 import { useBusinessVerificationStatus } from '../../hooks/useBusinessVerificationStatus';
 import { useProfileMe } from '../../hooks/useProfileMe';
 import {
@@ -21,6 +22,7 @@ import type { BusinessRootStackParamList } from '../../navigation/types';
 import { businessApi } from '../../services/businessApi';
 import type { BusinessCatalogItem } from '../../types/business/items';
 import { getItemInventories } from '../../utils/businessItemUtils';
+import { listFilterCounts, matchesListFilter, type ItemListFilter } from '../../utils/items/itemListRow';
 import { isSetupMode, requiresMerchantAction } from '../../utils/merchantSetup';
 
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
@@ -44,7 +46,7 @@ function itemMatchesSearch(item: BusinessCatalogItem, query: string): boolean {
 
 export default function BusinessItemsListScreen() {
   const { t } = useTranslation();
-  const { colors, spacing } = useTheme();
+  const { colors } = useTheme();
   const navigation = useNavigation<Nav>();
   const route = useRoute();
   const routeParams = (route.params ?? {}) as ItemsRouteParams;
@@ -86,6 +88,7 @@ export default function BusinessItemsListScreen() {
   const [error, setError] = useState<string | null>(null);
   const [searchDraft, setSearchDraft] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [filter, setFilter] = useState<ItemListFilter>('all');
 
   useEffect(() => {
     const id = setTimeout(() => setDebouncedSearch(searchDraft), 300);
@@ -152,22 +155,59 @@ export default function BusinessItemsListScreen() {
     const list = items.filter((item) => {
       if (locationId && !itemMatchesLocation(item, locationId)) return false;
       if (moderationStatus && item.moderation_status !== moderationStatus) return false;
+      if (!matchesListFilter(item, filter)) return false;
       return itemMatchesSearch(item, debouncedSearch);
     });
     if (!moderationStatus) return list;
     return [...list].sort((a, b) => (a.name ?? '').localeCompare(b.name ?? ''));
-  }, [debouncedSearch, items, locationId, moderationStatus]);
+  }, [debouncedSearch, filter, items, locationId, moderationStatus]);
+
+  const { actingId, snack, setSnack, updateItem } = useBusinessItemActions(() => void load());
+  const counts = useMemo(
+    () =>
+      listFilterCounts(
+        items.filter((item) => !locationId || itemMatchesLocation(item, locationId))
+      ),
+    [items, locationId]
+  );
 
   const renderItem = useCallback(
     ({ item }: { item: BusinessCatalogItem }) => (
       <BusinessItemListRow
         item={item}
-        onPressDetails={() => navigation.navigate('BusinessItemDetail', { itemId: item.id })}
-        onPressEdit={() => navigation.navigate('BusinessItemForm', { itemId: item.id })}
+        onPress={() => navigation.navigate('BusinessItemDetail', { itemId: item.id })}
+        onToggleVisible={(next) => void updateItem(item.id, { is_active: next })}
+        toggling={actingId === item.id}
         onItemMutated={() => void load()}
       />
     ),
-    [load, navigation]
+    [actingId, load, navigation, updateItem]
+  );
+
+  const filterChips = moderationStatus ? null : (
+    <View style={styles.chips} testID="item-list-filters">
+      {(
+        [
+          ['all', t('business.itemList.filters.all', { count: counts.all, defaultValue: 'All {{count}}' })],
+          ['attention', t('business.itemList.filters.attention', { count: counts.attention, defaultValue: 'Needs attention {{count}}' })],
+          ['hidden', t('business.itemList.filters.hidden', { count: counts.hidden, defaultValue: 'Hidden {{count}}' })],
+        ] as Array<[ItemListFilter, string]>
+      )
+        .filter(([key]) => key === 'all' || counts[key] > 0 || filter === key)
+        .map(([key, label]) => (
+          <Chip
+            key={key}
+            selected={filter === key}
+            showSelectedCheck={false}
+            mode={filter === key ? 'flat' : 'outlined'}
+            onPress={() => setFilter(key)}
+            accessibilityState={{ selected: filter === key }}
+            testID={`item-list-filter-${key}`}
+          >
+            {label}
+          </Chip>
+        ))}
+    </View>
   );
 
   const moderationBanner = moderationStatus ? (
@@ -240,6 +280,7 @@ export default function BusinessItemsListScreen() {
         onChangeText={setSearchDraft}
         style={styles.search}
       />
+      {filterChips}
     </View>
   );
 
@@ -274,6 +315,8 @@ export default function BusinessItemsListScreen() {
                   <Text style={{ textAlign: 'center', color: colors.text.secondary }}>
                     {debouncedSearch.trim()
                       ? t('business.items.noMatch', 'No items match your search')
+                      : filter !== 'all'
+                        ? t('business.itemList.filters.empty', 'Nothing here right now.')
                       : moderationStatus
                         ? emptyForModeration(moderationStatus)
                         : locationId
@@ -322,6 +365,9 @@ export default function BusinessItemsListScreen() {
         }
         accessibilityLabel={t('business.items.addFromImage', 'Add from image')}
       />
+      <Snackbar visible={!!snack} onDismiss={() => setSnack(null)} duration={3000}>
+        {snack}
+      </Snackbar>
     </View>
   );
 }
@@ -330,6 +376,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { marginBottom: 4 },
   search: { marginTop: 8, marginBottom: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
   list: { padding: 12, paddingBottom: 88 },
   emptyWrap: { marginTop: 24, alignItems: 'center', paddingHorizontal: 24 },
   emptyBtn: { marginTop: 16 },

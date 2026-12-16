@@ -4,10 +4,15 @@
 
 import { api } from './apiClient';
 import type { DashboardAggregatesResponse } from '../types/business/dashboard';
+import type { LocationAggregatesResponse } from '../types/business/locationAggregates';
 import type { ActionsNeededDto } from '../types/actions';
+import { buildOrdersQuery } from '../utils/ordersPageQuery';
 import type {
   BusinessOrder,
   BusinessOrderFilters,
+  OrdersPageParams,
+  OrdersPageResponse,
+  OrdersSummary,
   ConfirmOrderPayload,
   OrderActionPayload,
   ReconcileCashPayload,
@@ -81,10 +86,23 @@ function buildFiltersQuery(filters?: BusinessOrderFilters): string {
   return `?filters=${encodeURIComponent(JSON.stringify(clean))}`;
 }
 
+/** Parts of `/business-items/page-data` the mobile Items list uses. */
+export const PAGE_DATA_INCLUDE = 'items,locations';
+
+export type BusinessTaxProfile = {
+  is_tax_exempt: boolean;
+  gst_number: string | null;
+  qst_number: string | null;
+};
+
 export const businessApi = {
   dashboard: {
     getAggregates: (): Promise<DashboardAggregatesResponse> =>
       api.get<DashboardAggregatesResponse>('/dashboard/aggregates'),
+
+    /** One stats row per business location (Locations tab). */
+    getLocationAggregates: (): Promise<LocationAggregatesResponse> =>
+      api.get<LocationAggregatesResponse>('/dashboard/location-aggregates'),
 
     getActions: (): Promise<{ success: boolean; data: ActionsNeededDto }> =>
       api.get<{ success: boolean; data: ActionsNeededDto }>('/dashboard/actions'),
@@ -98,9 +116,60 @@ export const businessApi = {
     }> => api.get('/dashboard/client-cities'),
   },
 
+  focus: {
+    /** Save what the business does and stop asking on Home. */
+    update: (
+      mainInterest: 'sell_items' | 'rent_items' | 'both'
+    ): Promise<{
+      success: boolean;
+      business?: {
+        id: string;
+        main_interest: string;
+        main_interest_confirmed_at: string | null;
+      };
+    }> => api.patch('/businesses/me/focus', { main_interest: mainInterest }),
+  },
+
+  name: {
+    /** Rename the business (owner only). The server trims and checks 2–80 characters. */
+    update: (
+      name: string
+    ): Promise<{
+      success: boolean;
+      business?: { id: string; name: string };
+    }> => api.patch('/businesses/me/name', { name }),
+  },
+
+  taxProfile: {
+    get: (): Promise<{ success: boolean; taxProfile?: BusinessTaxProfile }> =>
+      api.get('/businesses/me/tax-profile'),
+    /** Owner only. Blank GST/QST numbers are cleared; changes apply to new orders. */
+    update: (
+      patch: Partial<BusinessTaxProfile>
+    ): Promise<{ success: boolean; taxProfile?: BusinessTaxProfile }> =>
+      api.patch('/businesses/me/tax-profile', patch),
+  },
+
   orders: {
     list: (filters?: BusinessOrderFilters): Promise<OrdersResponse> =>
       api.get<OrdersResponse>(`/orders${buildFiltersQuery(filters)}`),
+
+    /** One keyset page (newest first); closed-order sections and server search use it. */
+    listPage: (
+      filters: BusinessOrderFilters | undefined,
+      page: OrdersPageParams
+    ): Promise<OrdersPageResponse> =>
+      api.get<OrdersPageResponse>(
+        `/orders${buildOrdersQuery(filters, page)}`,
+        undefined,
+        { signal: page.signal }
+      ),
+
+    /** Counts of active, completed, cancelled and failed orders. */
+    summary: (
+      filters?: BusinessOrderFilters
+    ): Promise<{ success: boolean; summary: OrdersSummary }> =>
+      api.get(`/orders/summary${buildFiltersQuery(filters)}`),
 
     getById: (
       orderId: string,
@@ -122,32 +191,6 @@ export const businessApi = {
         headerOverrides
       );
       return assertActionSuccess(res, 'Failed to confirm order');
-    },
-
-    getPendingAcceptance: (
-      headerOverrides?: Record<string, string>
-    ): Promise<{
-      active: boolean;
-      order: import('../types/incomingOrder').IncomingOrderDetails | null;
-      queue?: Array<{ id: string }>;
-    }> => api.get('/orders/acceptance/pending', headerOverrides),
-
-    markBusy: async (
-      orderId: string,
-      headerOverrides?: Record<string, string>
-    ): Promise<{
-      success: boolean;
-      order: import('../types/incomingOrder').IncomingOrderDetails;
-      message?: string;
-      snoozeUntil?: string;
-    }> => {
-      const res = await api.post<{
-        success: boolean;
-        order: import('../types/incomingOrder').IncomingOrderDetails;
-        message?: string;
-        snoozeUntil?: string;
-      }>('/orders/busy', { orderId }, undefined, headerOverrides);
-      return assertActionSuccess(res, 'Failed to mark order busy');
     },
 
     getReliability: (): Promise<{
@@ -226,8 +269,16 @@ export const businessApi = {
       return assertActionSuccess(res, 'Failed to update order timing');
     },
 
-    completePreparation: async (body: OrderActionPayload): Promise<OrderActionResponse> => {
-      const res = await api.post<OrderActionResponse>('/orders/complete_preparation', body);
+    completePreparation: async (
+      body: OrderActionPayload,
+      headerOverrides?: Record<string, string>
+    ): Promise<OrderActionResponse> => {
+      const res = await api.post<OrderActionResponse>(
+        '/orders/complete_preparation',
+        body,
+        undefined,
+        headerOverrides
+      );
       return assertActionSuccess(res, 'Failed to complete preparation');
     },
 
@@ -240,6 +291,18 @@ export const businessApi = {
         body ?? {}
       );
       return assertActionSuccess(res, 'Failed to mark order as shipped');
+    },
+
+    assignTable: async (
+      orderId: string,
+      tableLabel: string | null,
+      tableId: string | null = null
+    ): Promise<OrderActionResponse> => {
+      const res = await api.post<OrderActionResponse>(`/orders/${orderId}/table`, {
+        table_label: tableLabel,
+        ...(tableId ? { table_id: tableId } : {}),
+      });
+      return assertActionSuccess(res, 'Failed to save table');
     },
 
     updateTracking: async (
@@ -284,43 +347,6 @@ export const businessApi = {
         {}
       );
       return assertActionSuccess(res, 'Failed to generate overwrite code');
-    },
-
-    confirmClientPickup: async (
-      orderId: string,
-      pin: string,
-      options?: { useLatestSharedPin?: boolean; pinMessageId?: string }
-    ): Promise<{ success: boolean; message?: string }> => {
-      const res = await api.post<{ success: boolean; message?: string }>(
-        `/orders/${orderId}/confirm-pickup`,
-        {
-          pin: pin || undefined,
-          useLatestSharedPin: options?.useLatestSharedPin,
-          pinMessageId: options?.pinMessageId,
-        }
-      );
-      return assertActionSuccess(res, 'Failed to confirm pickup');
-    },
-
-    getActiveDeliveryPin: async (
-      orderId: string
-    ): Promise<{
-      messageId: string;
-      pin: string;
-      pinVersion: number;
-      sharedAt: string;
-    } | null> => {
-      // apiClient returns the JSON body directly (not axios `{ data }`).
-      const res = await api.get<{
-        success: boolean;
-        activePin: {
-          messageId: string;
-          pin: string;
-          pinVersion: number;
-          sharedAt: string;
-        } | null;
-      }>(`/orders/${orderId}/messages/active-delivery-pin`);
-      return res?.activePin ?? null;
     },
 
     initiatePayAtPickupPayment: async (
@@ -594,7 +620,8 @@ export const businessApi = {
   catalog: {
     getPageData: async (): Promise<{ success: boolean; data: BusinessPageData }> => {
       const res = await api.get<{ success: boolean; data: BusinessPageData }>(
-        '/business-items/page-data'
+        // Mobile never reads the storefront-wide `available_items` list, so do not fetch it.
+        `/business-items/page-data?include=${PAGE_DATA_INCLUDE}`
       );
       if (res.success && res.data?.items) {
         res.data.items = normalizePageDataItems(res.data.items);
@@ -648,6 +675,9 @@ export const businessApi = {
 
     deleteInventory: (inventoryId: string): Promise<{ success: boolean }> =>
       api.delete(`/business-items/inventory/${inventoryId}`),
+
+    removeInventoryGroup: (inventoryIds: string[]): Promise<{ success: boolean }> =>
+      api.post('/business-items/inventory/remove-group', { inventory_ids: inventoryIds }),
 
     updateInventory: (
       inventoryId: string,
@@ -867,7 +897,12 @@ export const businessApi = {
       itemId: string
     ): Promise<{
       success: boolean;
-      data?: { open: boolean; jobId: string | null; status: string | null };
+      data?: {
+        open: boolean;
+        jobId: string | null;
+        status: string | null;
+        waiting_on_photo_review?: boolean;
+      };
     }> =>
       api.get(
         `/business-items/items/${encodeURIComponent(itemId)}/ai-image-cleanup/open`
@@ -901,11 +936,40 @@ export const businessApi = {
           mode?: string;
           item?: { id: string; name: string } | null;
           item_variant?: { id: string; name: string } | null;
-          results?: Array<{ id: string; status: string; confidence_tier?: string | null }>;
+          results?: Array<{
+            id: string;
+            status: string;
+            kind?: string | null;
+            confidence_tier?: string | null;
+            original_image_url?: string | null;
+            cleaned_image_url?: string | null;
+            created_at?: string | null;
+            completed_at?: string | null;
+          }>;
         }>;
         pendingResultCount: number;
       };
     }> => api.get('/business-items/ai-image-cleanup/pending'),
+
+    /** Ready-to-review inbox: items with cleaned photos and/or AI suggestions. */
+    reviewQueue: (params?: { limit?: number; offset?: number }): Promise<{
+      success: boolean;
+      data?: import('../types/reviewQueue').ReviewQueueResponse;
+    }> =>
+      api.get(
+        `/business-items/review-queue?limit=${params?.limit ?? 20}&offset=${params?.offset ?? 0}`
+      ),
+
+    acceptMany: (
+      resultIds: string[]
+    ): Promise<{
+      success: boolean;
+      accepted: string[];
+      failed: Array<{ id: string; error: string }>;
+    }> =>
+      api.post('/business-items/ai-image-cleanup/results/accept-many', {
+        resultIds,
+      }),
 
     activity: (): Promise<{
       success: boolean;
@@ -1062,6 +1126,8 @@ export const businessApi = {
         data: {
           accountType: string;
           commissionPercentage: number;
+          /** Store pickup / eat-in commission (same for every plan and country). */
+          pickupCommissionPercentage?: number;
           lockedUntil: string | null;
           countryCode: string | null;
           plans: Array<{ id: string; commissionPercent: number }>;

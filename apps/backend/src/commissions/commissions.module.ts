@@ -6,6 +6,7 @@ import { MobilePaymentsPayoutModule } from '../mobile-payments/mobile-payments-p
 import { NotificationsModule } from '../notifications/notifications.module';
 import { StripePaymentsModule } from '../stripe-payments/stripe-payments.module';
 import { RepresentativeCommissionModule } from '../representative-commission/representative-commission.module';
+import { StripeAutoPayoutModule } from '../stripe-auto-payout/stripe-auto-payout.module';
 import { CommissionsService } from './commissions.service';
 
 @Module({
@@ -17,6 +18,7 @@ import { CommissionsService } from './commissions.service';
     NotificationsModule,
     StripePaymentsModule,
     RepresentativeCommissionModule,
+    StripeAutoPayoutModule,
   ],
   providers: [CommissionsService],
   exports: [CommissionsService],

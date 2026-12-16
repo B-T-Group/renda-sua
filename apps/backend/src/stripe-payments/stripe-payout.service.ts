@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AccountsService } from '../accounts/accounts.service';
+import { roundToMinor } from '../commissions/money-rounding';
 import { StripeConnectService } from './stripe-connect.service';
 import { StripePaymentsDatabaseService } from './stripe-payments-database.service';
 import { StripeService } from './stripe.service';
@@ -74,6 +75,9 @@ export class StripePayoutService {
     params: StripePayoutParams,
     options: { throwOnFailure: boolean }
   ): Promise<StripePayoutResult> {
+    // Stripe moves whole minor units and the ledger stores 2 decimals: debit
+    // exactly what is transferred.
+    params = { ...params, amount: roundToMinor(params.amount, params.currency) };
     const precheck = await this.runPrechecks(params);
     if (precheck) return this.handleFailure(precheck, options);
 

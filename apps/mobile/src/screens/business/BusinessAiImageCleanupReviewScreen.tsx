@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusPill } from '../../components/common/StatusPill';
 import { ImageCleanupPreviewDialog } from '../../components/dialogs/ImageCleanupPreviewDialog';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useBackgroundRemovalEnabled } from '../../hooks/useBackgroundRemovalEnabled';
 import { useProfileMe } from '../../hooks/useProfileMe';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import { businessApi } from '../../services/businessApi';
@@ -469,6 +470,7 @@ function ResultCard({
   onUpgrade: () => void;
   t: (key: string, def: string) => string;
 }) {
+  const backgroundRemovalEnabled = useBackgroundRemovalEnabled();
   const cleanedPreview = enhancedUrl || rembgUrl || result.cleaned_image_url;
   const cleanedLabel =
     result.kind === 'rembg'
@@ -627,16 +629,18 @@ function ResultCard({
         ) : null}
         {result.status === 'failed' || result.status === 'rejected' ? (
           <>
-            <Button
-              mode="outlined"
-              compact
-              loading={busyId === result.id}
-              disabled={!!busyId || cancelling}
-              onPress={() => onAction('retry')}
-              icon="refresh"
-            >
-              {t('business.images.asyncCleanup.retry', 'Retry')}
-            </Button>
+            {result.kind !== 'rembg' || backgroundRemovalEnabled ? (
+              <Button
+                mode="outlined"
+                compact
+                loading={busyId === result.id}
+                disabled={!!busyId || cancelling}
+                onPress={() => onAction('retry')}
+                icon="refresh"
+              >
+                {t('business.images.asyncCleanup.retry', 'Retry')}
+              </Button>
+            ) : null}
             {result.status === 'failed' ? (
               <Button
                 mode="text"

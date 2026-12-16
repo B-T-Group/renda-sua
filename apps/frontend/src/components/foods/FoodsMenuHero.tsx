@@ -89,12 +89,14 @@ export default function FoodsMenuHero() {
             {message}
           </Typography>
         </Box>
-        <CatalogShortcutButton
-          label={t('catalogShortcut.myOrders', 'My orders')}
-          to="/orders"
-          icon={<Assignment sx={{ fontSize: 22, color: 'primary.main' }} />}
-          testId="catalog-my-orders"
-        />
+        {isAuthenticated ? (
+          <CatalogShortcutButton
+            label={t('catalogShortcut.myOrders', 'My orders')}
+            to="/orders"
+            icon={<Assignment sx={{ fontSize: 22, color: 'primary.main' }} />}
+            testId="catalog-my-orders"
+          />
+        ) : null}
       </Box>
     </Paper>
   );

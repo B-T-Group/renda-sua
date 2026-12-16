@@ -20,7 +20,7 @@ type Props = {
   statusOverride?: BusinessVerificationStatus | null;
   loadingOverride?: boolean;
   onRefreshStatus?: () => Promise<void> | void;
-  mainInterest?: 'sell_items' | 'rent_items';
+  mainInterest?: 'sell_items' | 'rent_items' | 'both';
 };
 
 type SetupStep = {

@@ -1,9 +1,13 @@
-import { Controller, Get } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, Query } from '@nestjs/common';
+import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../auth/public.decorator';
 import { MarketplacePublicService } from './marketplace-public.service';
-import type { MarketplacePublicStatsDto } from './marketplace-public.types';
+import type {
+  MarketplaceAgentEarningsDto,
+  MarketplaceBusinessPricingDto,
+  MarketplacePublicStatsDto,
+} from './marketplace-public.types';
 
 @ApiTags('marketplace')
 @Controller('marketplace')
@@ -64,6 +68,132 @@ export class MarketplacePublicController {
       success: true,
       data,
       message: 'Marketplace public stats retrieved successfully',
+    };
+  }
+
+  @Public()
+  @Get('business-pricing')
+  @ApiOperation({
+    summary:
+      'Public business plan commissions and launch promo for a market country',
+  })
+  @ApiQuery({
+    name: 'countryCode',
+    required: false,
+    description: 'ISO country code (e.g. CM, CA). Defaults to global rates.',
+    example: 'CM',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Plan commission rates and optional launch promo summary',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean', example: true },
+        data: {
+          type: 'object',
+          properties: {
+            countryCode: { type: 'string', nullable: true, example: 'CM' },
+            plans: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  id: {
+                    type: 'string',
+                    enum: ['STANDARD', 'PREMIUM', 'ELITE'],
+                  },
+                  commissionPercent: { type: 'number', example: 7 },
+                },
+              },
+            },
+            launchPromo: {
+              type: 'object',
+              nullable: true,
+              properties: {
+                zeroCommissionOrders: { type: 'number', example: 15 },
+                identificationWindowDays: { type: 'number', example: 30 },
+              },
+            },
+          },
+        },
+        message: { type: 'string' },
+      },
+    },
+  })
+  async getBusinessPricing(
+    @Query('countryCode') countryCode?: string
+  ): Promise<{
+    success: boolean;
+    data: MarketplaceBusinessPricingDto;
+    message: string;
+  }> {
+    const data =
+      await this.marketplacePublicService.getBusinessPricing(countryCode);
+    return {
+      success: true,
+      data,
+      message: 'Marketplace business pricing retrieved successfully',
+    };
+  }
+
+  @Public()
+  @Get('agent-earnings')
+  @ApiOperation({
+    summary:
+      'Public agent delivery share and referral marketing rates for a market',
+  })
+  @ApiQuery({
+    name: 'countryCode',
+    required: false,
+    description: 'ISO country code (e.g. CM, CA).',
+    example: 'CM',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'High-level delivery share and referral commission percent',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean', example: true },
+        data: {
+          type: 'object',
+          properties: {
+            countryCode: { type: 'string', nullable: true, example: 'CM' },
+            currency: { type: 'string', example: 'XAF' },
+            delivery: {
+              type: 'object',
+              properties: {
+                agentShareBasePercent: { type: 'number', example: 80 },
+                agentSharePerKmPercent: { type: 'number', example: 80 },
+              },
+            },
+            referral: {
+              type: 'object',
+              properties: {
+                currency: { type: 'string', example: 'XAF' },
+                salePercent: { type: 'number', example: 1 },
+              },
+            },
+          },
+        },
+        message: { type: 'string' },
+      },
+    },
+  })
+  async getAgentEarnings(
+    @Query('countryCode') countryCode?: string
+  ): Promise<{
+    success: boolean;
+    data: MarketplaceAgentEarningsDto;
+    message: string;
+  }> {
+    const data =
+      await this.marketplacePublicService.getAgentEarnings(countryCode);
+    return {
+      success: true,
+      data,
+      message: 'Marketplace agent earnings retrieved successfully',
     };
   }
 }

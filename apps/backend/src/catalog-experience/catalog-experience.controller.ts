@@ -1,6 +1,14 @@
-import { Controller, Get, Query, UsePipes, ValidationPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Query,
+  UseInterceptors,
+  UsePipes,
+  ValidationPipe,
+} from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Public } from '../auth/public.decorator';
+import { ClientPriceInterceptor } from '../inventory-items/client-price.interceptor';
 import { CatalogExperienceContextBuilder } from './catalog-experience.context';
 import { CatalogExperienceService } from './catalog-experience.service';
 import { CatalogExperienceQueryDto } from './dto/catalog-experience-query.dto';
@@ -27,6 +35,8 @@ export class CatalogExperienceController {
   }
 
   @Public()
+  // Every product module (recently viewed, deals, popular) carries listings: add buyer prices.
+  @UseInterceptors(ClientPriceInterceptor)
   @Get()
   @ApiOperation({
     summary: 'Discovery modules for the shopper catalog home',

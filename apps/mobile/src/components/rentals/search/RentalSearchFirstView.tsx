@@ -6,6 +6,7 @@ import { useTheme } from '../../../contexts/ThemeContext';
 import { rentalCategoryIcon, rentalCategoryLabel } from '../../../utils/rentals/rentalCategoryIcon';
 import type { RentalDateRange } from '../../../utils/rentals/rentalSearchDates';
 import { formatSearchWindow, formatSearchWindowLine } from '../../../utils/rentals/rentalSearchWindow';
+import { LaneTitleRow } from '../../client/LaneTitleRow';
 import { MyRentalsHeaderButton } from './MyRentalsHeaderButton';
 import { NextRentalCard } from './NextRentalCard';
 import { RentalSearchDateSheet } from './RentalSearchDateSheet';
@@ -124,26 +125,33 @@ export function RentalSearchFirstView(props: RentalSearchFirstViewProps) {
           zIndex: 2,
         }}
       >
-        <View style={styles.header}>
-          <View style={[styles.headerSide, props.myRentals?.onPress ? styles.headerSideEntry : null]}>
-            {props.mode === 'landing' || listChrome ? null : (
-              <Pressable onPress={props.onBack} accessibilityRole="button" testID="rental-search-back" style={styles.backHit}>
+        <LaneTitleRow
+          title={title}
+          testID="rental-search-header"
+          left={
+            props.mode === 'landing' || listChrome ? null : (
+              <Pressable
+                onPress={props.onBack}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.back', 'Back')}
+                testID="rental-search-back"
+                style={styles.backHit}
+              >
                 <MaterialCommunityIcons name="arrow-left" size={24} color={colors.text.primary} />
               </Pressable>
-            )}
-          </View>
-          <Text variant="titleLarge" style={[styles.headerTitle, { color: colors.text.primary }]}>{title}</Text>
-          <View style={[styles.headerSide, styles.headerSideEnd, props.myRentals?.onPress ? styles.headerSideEntry : null]}>
-            {props.myRentals?.onPress ? (
+            )
+          }
+          shortcut={
+            props.myRentals?.onPress ? (
               <MyRentalsHeaderButton
                 label={props.myRentals.label}
                 badge={props.myRentals.badge}
                 accessibilityLabel={props.myRentals.accessibilityLabel}
                 onPress={props.myRentals.onPress}
               />
-            ) : null}
-          </View>
-        </View>
+            ) : null
+          }
+        />
         {props.myRentals?.next ? <NextRentalCard {...props.myRentals.next} /> : null}
         <View style={[styles.search, { borderColor: props.mode === 'typing' ? colors.primary.main : colors.divider, backgroundColor: colors.surface, borderRadius: borderRadius.lg }]}>
           <MaterialCommunityIcons name="magnify" size={22} color={colors.text.secondary} />
@@ -577,11 +585,6 @@ function CardSkeletons() {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
-  headerSide: { width: 24, minHeight: 24, justifyContent: 'center' },
-  headerSideEntry: { width: 88 },
-  headerSideEnd: { alignItems: 'flex-end' },
-  headerTitle: { flex: 1, textAlign: 'center', fontWeight: '700' },
   backHit: { minWidth: 44, minHeight: 44, justifyContent: 'center' },
   search: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, paddingHorizontal: 12, minHeight: 48, gap: 8 },
   input: { flex: 1, fontSize: 16, paddingVertical: 10, textAlignVertical: 'center', includeFontPadding: false },

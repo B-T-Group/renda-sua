@@ -56,12 +56,12 @@ export class OrderSystemJobsService {
     );
   }
 
-  /** Daily cleanup: mid-fulfillment past window → failed + failed_deliveries. */
-  failMissedDeliveryOrders(
+  /** Daily cleanup: assigned_to_agent past window → cancelled (missed-pickup path). */
+  cancelMissedAgentPickupOrders(
     graceHours: number,
     limit: number
   ): Promise<number> {
-    return this.orderCleanupService.failMissedDeliveryOrders(
+    return this.orderCleanupService.cancelMissedAgentPickupOrders(
       graceHours,
       limit
     );

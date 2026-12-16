@@ -4,13 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { Button, Text } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '../../contexts/ThemeContext';
-import { StatusPill } from '../common/StatusPill';
-import { orderStatusStripeColor } from '../../utils/clientOrderListDisplay';
 import {
   receivedAgoParts,
   type ActiveOrderCardModel,
   type ActiveOrderCardUrgency,
 } from '../../utils/buildActiveOrderCardModel';
+import { Money } from '../common/Money';
+import { isReadyCtaKey, readyButtonColors } from '../../utils/readyAction';
 
 export interface ActiveOrderCardProps {
   model: ActiveOrderCardModel;
@@ -49,9 +49,9 @@ export function ActiveOrderCard({
   onPressCta,
 }: ActiveOrderCardProps) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius, shadows } = useTheme();
-  const stripe = orderStatusStripeColor(model.status, colors);
+  const { colors, spacing, borderRadius, swiftRadius, shadows } = useTheme();
   const borderColor = urgencyBorder(model.urgency, colors);
+  const ready = isReadyCtaKey(model.ctaKey) ? readyButtonColors(colors) : null;
   const ago = useMemo(() => receivedAgoParts(model.createdAt), [model.createdAt]);
   const receivedLabel =
     ago.count != null
@@ -75,7 +75,7 @@ export function ActiveOrderCard({
           width: cardWidth,
           alignSelf: 'center',
           marginHorizontal: spacing.md,
-          borderRadius: borderRadius.lg,
+          ...swiftRadius.card,
           borderColor,
           backgroundColor: colors.background.paper,
         },
@@ -200,12 +200,7 @@ export function ActiveOrderCard({
         ) : null}
 
         <View style={[styles.metaRow, { marginTop: spacing.sm, gap: spacing.sm }]}>
-          <Text
-            variant="bodyMedium"
-            style={{ color: colors.text.primary, fontWeight: '600' }}
-          >
-            {model.totalLabel}
-          </Text>
+          <Money amount={model.totalAmount} currency={model.currency} size="md" />
           <Text
             variant="bodySmall"
             style={{ color: colors.text.secondary }}
@@ -213,19 +208,6 @@ export function ActiveOrderCard({
           >
             {receivedLabel}
           </Text>
-        </View>
-        <View style={[styles.statusRow, { marginTop: spacing.sm }]}>
-          <StatusPill
-            compact
-            label={t(
-              `common.orderStatus.${model.status}`,
-              model.status.replace(/_/g, ' ')
-            )}
-            backgroundColor={`${stripe}28`}
-            borderColor={`${stripe}55`}
-            textColor={colors.text.primary}
-            leadingDot={model.urgency === 'warning'}
-          />
         </View>
         <Text
           variant="bodyMedium"
@@ -241,7 +223,9 @@ export function ActiveOrderCard({
             mode="contained"
             icon={readyCtaIcon(model.ctaKey)}
             onPress={onPressCta}
-            style={{ borderRadius: borderRadius.md }}
+            buttonColor={ready?.background}
+            textColor={ready?.text}
+            style={[{ borderRadius: borderRadius.md }, ready ? { borderWidth: 1, borderColor: ready.border } : null]}
             contentStyle={{ minHeight: 44 }}
           >
             {t(model.ctaKey, model.ctaDefault)}
@@ -276,9 +260,5 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  statusRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
   },
 });

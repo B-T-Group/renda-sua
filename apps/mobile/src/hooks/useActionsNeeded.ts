@@ -19,6 +19,10 @@ import {
   readDismissedActions,
 } from '../utils/actionsNeededDismissStorage';
 import {
+  dismissableNeedsYouItems,
+  partitionNeedsYou,
+} from '../utils/actionsNeeded/needsYou';
+import {
   notifyActionsNeededRefresh,
   subscribeActionsNeededRefresh,
 } from '../utils/actionsNeededSync';
@@ -40,7 +44,11 @@ type Persona = 'business' | 'agent' | 'client';
 interface UseActionsNeededResult {
   items: ActionNeededItemProps[];
   totalCount: number;
+  /** Rows that can be dismissed (excludes blocking obligations). */
+  dismissableCount: number;
   loading: boolean;
+  /** True once the first load has finished (success or failure). */
+  loaded: boolean;
   refresh: () => Promise<void>;
   dismissAll: () => Promise<void>;
 }
@@ -114,12 +122,8 @@ function buildBusinessItems(
           icon: 'creation',
           count: action.count,
           priority: action.priority,
-          onPress: () =>
-            action.primaryId
-              ? navigation.navigate('BusinessItemAiProposal', { itemId: action.primaryId })
-              : navigateBusinessSaleItems(navigation, mainInterest, {
-                  moderationStatus: 'proposal_pending',
-                }),
+          // One inbox for every suggestion and cleaned photo.
+          onPress: () => navigation.navigate('BusinessReviewQueue'),
         };
       case 'rental_proposal_pending':
         return {
@@ -236,15 +240,8 @@ function buildBusinessItems(
           icon: 'auto-fix',
           count: action.count,
           priority: action.priority,
-          onPress: () => {
-            if (action.primaryId) {
-              navigation.navigate('BusinessAiImageCleanupReview', {
-                jobId: action.primaryId,
-              });
-              return;
-            }
-            navigateBusinessSaleItems(navigation, mainInterest);
-          },
+          // One inbox for every suggestion and cleaned photo.
+          onPress: () => navigation.navigate('BusinessReviewQueue'),
         };
       case 'ai_image_cleanup_applied':
         return {
@@ -269,8 +266,10 @@ function buildBusinessItems(
           priority: action.priority,
           onPress: () => {
             if (action.primaryId) {
-              navigation.navigate('BusinessAiImageCleanupReview', {
-                jobId: action.primaryId,
+              // One inbox for every suggestion and cleaned photo; it opens
+              // this job's item when it is still waiting for review.
+              navigation.navigate('BusinessReviewQueue', {
+                focusJobId: action.primaryId,
               });
               return;
             }
@@ -400,7 +399,8 @@ function buildAgentItems(
           icon: 'package-variant',
           count: action.count,
           priority: action.priority,
-          onPress: () => navigation.navigate('OpenOrders' as any),
+          onPress: () =>
+            (navigation as any).navigate('Orders', { screen: 'OrdersList', params: { filter: 'available' } }),
         };
       case 'active_orders':
         return {
@@ -414,7 +414,8 @@ function buildAgentItems(
           icon: 'truck-delivery-outline',
           count: action.count,
           priority: action.priority,
-          onPress: () => navigation.navigate('Orders' as any),
+          onPress: () =>
+            (navigation as any).navigate('Orders', { screen: 'OrdersList', params: { filter: 'active' } }),
         };
       case 'payment_plan_pending':
         return {
@@ -496,6 +497,7 @@ function buildClientItems(
             navigation.navigate('ClientMainTabs', { screen: 'ClientOrders' } as any),
         };
       case 'active_delivery':
+      case 'active_orders':
         return {
           kind: action.kind,
           title: t('actionsNeeded.client.activeDelivery.title', 'Order on its way'),
@@ -612,7 +614,9 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
   const paymentRail = status?.paymentRail ?? null;
   const [items, setItems] = useState<ActionNeededItemProps[]>([]);
   const [totalCount, setTotalCount] = useState(0);
+  const [dismissableCount, setDismissableCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [rawActions, setRawActions] = useState<ActionItemDto[]>([]);
 
   const applyActions = useCallback(
@@ -620,6 +624,7 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
       if (!persona) {
         setItems([]);
         setTotalCount(0);
+        setDismissableCount(0);
         setRawActions([]);
         return;
       }
@@ -647,10 +652,10 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
       } else {
         built = buildClientItems(railVisible, navigation, t);
       }
-      setItems(built);
-      const localCount =
-        persona === 'business' && reachability.needsAttention ? 1 : 0;
-      setTotalCount(railVisible.reduce((s, a) => s + a.count, 0) + localCount);
+      const needsYou = partitionNeedsYou(built);
+      setItems(needsYou);
+      setTotalCount(needsYou.reduce((s, a) => s + (a.count ?? 1), 0));
+      setDismissableCount(dismissableNeedsYouItems(needsYou).length);
       setRawActions(actions);
     },
     [navigation, paymentRail, persona, reachability, t, mainInterest]
@@ -660,6 +665,7 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
     if (!persona) {
       setItems([]);
       setTotalCount(0);
+      setDismissableCount(0);
       setRawActions([]);
       return;
     }
@@ -670,17 +676,21 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
     } catch {
       setItems([]);
       setTotalCount(0);
+      setDismissableCount(0);
       setRawActions([]);
     } finally {
       setLoading(false);
+      setLoaded(true);
     }
   }, [persona, applyActions]);
 
   const dismissAll = useCallback(async () => {
     if (!persona || rawActions.length === 0) return;
+    const dismissable = dismissableNeedsYouItems(rawActions);
+    if (dismissable.length === 0) return;
     await dismissAllActions(
       persona,
-      rawActions.map((a) => ({ kind: a.kind, count: a.count }))
+      dismissable.map((a) => ({ kind: a.kind, count: a.count }))
     );
     await applyActions(rawActions);
     notifyActionsNeededRefresh();
@@ -704,5 +714,5 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
-  return { items, totalCount, loading, refresh: load, dismissAll };
+  return { items, totalCount, dismissableCount, loading, loaded, refresh: load, dismissAll };
 }

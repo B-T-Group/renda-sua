@@ -31,7 +31,9 @@ export class SupportController {
   ) {}
 
   @Post('tickets')
-  @ApiOperation({ summary: 'Create a support ticket' })
+  @ApiOperation({
+    summary: 'Create a support ticket for an order or rental booking',
+  })
   @ApiResponse({ status: 201, description: 'Ticket created' })
   async createTicket(@ReqContext() ctx: RequestContext, @Body() dto: CreateTicketDto): Promise<SupportTicket> {
     const userId = this.hasuraUserService.getUserId(ctx);

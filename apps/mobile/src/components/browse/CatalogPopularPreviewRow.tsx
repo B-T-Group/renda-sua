@@ -17,17 +17,7 @@ import {
   shopperVariantOptionCount,
 } from '../../utils/buildCartLineFromCatalog';
 import { catalogOrderedImages } from '../../utils/catalogInventoryDisplay';
-
-function formatMoney(amount: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: currency || 'XAF',
-    }).format(amount);
-  } catch {
-    return `${amount} ${currency}`;
-  }
-}
+import { formatMoney } from '../../utils/money';
 
 export interface CatalogPopularPreviewRowProps {
   items: CatalogInventoryItem[];

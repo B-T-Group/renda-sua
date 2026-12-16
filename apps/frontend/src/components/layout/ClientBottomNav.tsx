@@ -4,6 +4,10 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
+import {
+  homeLaneAccountKey,
+  rememberedHomeLanePath,
+} from '../../utils/homeLaneMemory';
 import { useClientFlags } from '../../hooks/useClientFlags';
 import { useClientRentalsTabBadge } from '../../hooks/useClientRentalsTabBadge';
 import { useTrackSiteEvent } from '../../hooks/useTrackSiteEvent';
@@ -14,7 +18,7 @@ import { clientBottomNavModel } from './clientBottomNavModel';
 const ClientBottomNav: React.FC = () => {
   const { t } = useTranslation();
   const location = useLocation();
-  const { userType } = useUserProfileContext();
+  const { userType, profile } = useUserProfileContext();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const { flags } = useClientFlags();
@@ -44,6 +48,7 @@ const ClientBottomNav: React.FC = () => {
     rentalsTabEnabled: rentalsTab,
     pathname: location.pathname,
     search: location.search,
+    homePath: rememberedHomeLanePath(homeLaneAccountKey(true, profile?.id)),
   });
   const tabs: BottomNavTab[] = model.map((tab) => ({
     key: tab.key,

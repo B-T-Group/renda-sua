@@ -85,6 +85,8 @@ import {
   isRecipientDraftIncomplete,
   type RecipientDraft,
 } from '../../utils/diasporaCheckout';
+import { formatMoney } from '../../utils/money';
+import { shouldShowDeliveryFeeRow } from '../../utils/deliveryFeeRow';
 
 // Loading Skeleton Component
 const CheckoutPageSkeleton: React.FC = () => (
@@ -305,7 +307,16 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
               </Typography>
             </Box>
 
-            {fulfillment !== 'pickup' ? (
+            {fulfillment !== 'pickup' &&
+            (business.deliveryFee == null && !business.deliveryFeeWaived
+              ? true
+              : shouldShowDeliveryFeeRow(business.deliveryFee, {
+                  loading: business.deliveryFeeLoading,
+                  error: !!business.deliveryFeeError,
+                  waived: business.deliveryFeeWaived,
+                  fullBefore: business.fullDeliveryFeeWithoutPromo,
+                })) ? (
+            // Delivery is 0 (eat-in, free delivery): leave the row out.
             <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
               <Typography variant="body2" color="text.secondary">
                 {t('checkout.deliveryFee', 'Delivery Fee')}
@@ -1196,10 +1207,7 @@ const CheckoutPage: React.FC = () => {
   const cartCurrency = cartItems.length > 0 ? cartItems[0].itemData.currency : 'USD';
   
   const formatCurrency = (amount: number, currency: string = cartCurrency) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency,
-    }).format(amount);
+    return formatMoney(amount, currency);
   };
 
   // Merchant-currency total for the payer FX line. Preflight is authoritative;
@@ -1890,7 +1898,8 @@ const CheckoutPage: React.FC = () => {
                 />
               )}
 
-              {/* Held Until Store Accepts Trust Banner - shown for all payment methods */}
+              {/* Trust line: delivery only, where the buyer confirms receipt. */}
+              {fulfillment === 'delivery' ? (
               <Box
                 sx={{
                   display: 'flex',
@@ -1907,11 +1916,12 @@ const CheckoutPage: React.FC = () => {
                 <Lock sx={{ color: 'info.main', fontSize: 20 }} />
                 <Typography variant="caption" color="info.main">
                   {t(
-                    'checkout.heldUntilAccepted',
-                    'Held until store accepts'
+                    'buyerProtection.marketing.headline',
+                    'Your delivery isn’t done until you say so.'
                   )}
                 </Typography>
               </Box>
+              ) : null}
             </CardContent>
           </Card>
         </Grid>

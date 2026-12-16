@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, IconButton, Text, TextInput } from 'react-native-paper';
 import { AppModal } from '../common/AppModal';
 import { StarRatingInput } from '../common/StarRatingInput';
+import { QuickCommentChips } from '../rating/QuickCommentChips';
 import { RatingAgentHeader } from '../rating/RatingAgentHeader';
 import { useTheme } from '../../contexts/ThemeContext';
 import { agentApi } from '../../services/agentApi';
@@ -20,6 +21,13 @@ import type {
   CreateRatingBody,
   OrderRatingEligibility,
 } from '../../types/ratingsApi';
+import {
+  agentQuickCommentsForStars,
+  buildComposedComment,
+  itemQuickCommentsForStars,
+  pruneQuickCommentIds,
+  toggleQuickCommentId,
+} from '../../utils/ratingQuickComments';
 
 export type RateOrderMode = 'agent' | 'item';
 
@@ -36,9 +44,66 @@ export interface RateOrderModalProps {
 interface RatingEntry {
   rating: number;
   comment: string;
+  chipIds: string[];
 }
 
-const EMPTY_ENTRY: RatingEntry = { rating: 0, comment: '' };
+const EMPTY_ENTRY: RatingEntry = { rating: 0, comment: '', chipIds: [] };
+
+type Translate = (key: string, fallback: string) => string;
+
+function agentBodies(
+  orderId: string,
+  agentId: string | undefined,
+  entry: RatingEntry,
+  t: Translate
+): CreateRatingBody[] {
+  if (!agentId || entry.rating < 1) return [];
+  const comment = buildComposedComment(
+    entry.chipIds,
+    agentQuickCommentsForStars(entry.rating),
+    entry.comment,
+    t
+  );
+  return [
+    {
+      orderId,
+      ratingType: 'client_to_agent',
+      ratedEntityType: 'agent',
+      ratedEntityId: agentId,
+      rating: entry.rating,
+      comment: comment || undefined,
+      isPublic: true,
+    },
+  ];
+}
+
+function itemBodies(
+  orderId: string,
+  items: Array<{ id: string }>,
+  entries: Record<string, RatingEntry>,
+  t: Translate
+): CreateRatingBody[] {
+  return items
+    .map((item) => ({ item, entry: entries[item.id] ?? EMPTY_ENTRY }))
+    .filter(({ entry }) => entry.rating > 0)
+    .map(({ item, entry }) => {
+      const comment = buildComposedComment(
+        entry.chipIds,
+        itemQuickCommentsForStars(entry.rating),
+        entry.comment,
+        t
+      );
+      return {
+        orderId,
+        ratingType: 'client_to_item' as const,
+        ratedEntityType: 'item' as const,
+        ratedEntityId: item.id,
+        rating: entry.rating,
+        comment: comment || undefined,
+        isPublic: true,
+      };
+    });
+}
 
 /** Fullscreen flow: client rates the delivery agent (immediately) or the order items (after the unlock delay). */
 export function RateOrderModal({
@@ -58,8 +123,6 @@ export function RateOrderModal({
   const [itemEntries, setItemEntries] = useState<Record<string, RatingEntry>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  // Items saved during this session so a retry after a partial failure never
-  // resubmits (and never double-rates) already-saved items.
   const [savedItemIds, setSavedItemIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -74,34 +137,49 @@ export function RateOrderModal({
     (i) => !i.rated && !savedItemIds.has(i.id)
   );
 
+  const agentChips = useMemo(
+    () => agentQuickCommentsForStars(agentEntry.rating),
+    [agentEntry.rating]
+  );
+
+  const setAgentRating = (rating: number) => {
+    setAgentEntry((prev) => ({
+      ...prev,
+      rating,
+      chipIds: pruneQuickCommentIds(prev.chipIds, agentQuickCommentsForStars(rating)),
+    }));
+  };
+
+  const setItemEntry = (itemId: string, patch: Partial<RatingEntry>) => {
+    setItemEntries((prev) => ({
+      ...prev,
+      [itemId]: { ...(prev[itemId] ?? EMPTY_ENTRY), ...patch },
+    }));
+  };
+
+  const setItemRating = (itemId: string, rating: number) => {
+    setItemEntries((prev) => {
+      const current = prev[itemId] ?? EMPTY_ENTRY;
+      return {
+        ...prev,
+        [itemId]: {
+          ...current,
+          rating,
+          chipIds: pruneQuickCommentIds(
+            current.chipIds,
+            itemQuickCommentsForStars(rating)
+          ),
+        },
+      };
+    });
+  };
+
   const buildBodies = useCallback((): CreateRatingBody[] => {
     if (mode === 'agent') {
-      if (!eligibility?.agentId || agentEntry.rating < 1) return [];
-      return [
-        {
-          orderId,
-          ratingType: 'client_to_agent',
-          ratedEntityType: 'agent',
-          ratedEntityId: eligibility.agentId,
-          rating: agentEntry.rating,
-          comment: agentEntry.comment.trim() || undefined,
-          isPublic: true,
-        },
-      ];
+      return agentBodies(orderId, eligibility?.agentId, agentEntry, t);
     }
-    return unratedItems
-      .map((item) => ({ item, entry: itemEntries[item.id] ?? EMPTY_ENTRY }))
-      .filter(({ entry }) => entry.rating > 0)
-      .map(({ item, entry }) => ({
-        orderId,
-        ratingType: 'client_to_item' as const,
-        ratedEntityType: 'item' as const,
-        ratedEntityId: item.id,
-        rating: entry.rating,
-        comment: entry.comment.trim() || undefined,
-        isPublic: true,
-      }));
-  }, [agentEntry, eligibility, itemEntries, mode, orderId, unratedItems]);
+    return itemBodies(orderId, unratedItems, itemEntries, t);
+  }, [agentEntry, eligibility?.agentId, itemEntries, mode, orderId, t, unratedItems]);
 
   const canSubmit = buildBodies().length > 0;
 
@@ -114,7 +192,6 @@ export function RateOrderModal({
         const res = await agentApi.ratings.create(body);
         if (res.success) return { ok: true, message: '' };
         const message = res.message ?? '';
-        // Already-saved ratings (e.g. from a previous partial submit) count as done.
         return { ok: isDuplicateRatingError(message), message };
       } catch (e: unknown) {
         const message = e instanceof Error ? e.message : String(e);
@@ -127,9 +204,6 @@ export function RateOrderModal({
   const submit = useCallback(async () => {
     setSubmitting(true);
     setSubmitError(null);
-
-    // Submit every rating independently: one failure must not abort the rest,
-    // and successes are tracked so a retry only resends what actually failed.
     const failures: string[] = [];
     for (const body of buildBodies()) {
       const { ok, message } = await submitOne(body);
@@ -139,7 +213,6 @@ export function RateOrderModal({
       if (!ok) failures.push(message);
     }
     setSubmitting(false);
-
     if (failures.length > 0) {
       setSubmitError(
         failures[0] || t('rating.submitFailed', 'Could not save rating.')
@@ -152,19 +225,10 @@ export function RateOrderModal({
 
   const handleClose = useCallback(() => {
     if (submitting) return;
-    // Some item ratings may have been saved before a partial failure; let the
-    // parent refresh eligibility so the UI reflects them.
     const hadPartialSave = savedItemIds.size > 0;
     onClose();
     if (hadPartialSave) onSubmitted();
   }, [onClose, onSubmitted, savedItemIds, submitting]);
-
-  const setItemEntry = (itemId: string, patch: Partial<RatingEntry>) => {
-    setItemEntries((prev) => ({
-      ...prev,
-      [itemId]: { ...(prev[itemId] ?? EMPTY_ENTRY), ...patch },
-    }));
-  };
 
   const title =
     mode === 'agent'
@@ -211,9 +275,30 @@ export function RateOrderModal({
               </Text>
               <StarRatingInput
                 value={agentEntry.rating}
-                onChange={(rating) => setAgentEntry((prev) => ({ ...prev, rating }))}
+                onChange={setAgentRating}
                 disabled={submitting}
               />
+              {agentChips.length > 0 ? (
+                <View style={styles.chipsBlock}>
+                  <Text
+                    variant="labelLarge"
+                    style={{ color: colors.text.secondary, marginBottom: spacing.xs }}
+                  >
+                    {t('rating.quickComments.label', 'Quick comments')}
+                  </Text>
+                  <QuickCommentChips
+                    comments={agentChips}
+                    selectedIds={agentEntry.chipIds}
+                    onToggle={(id) =>
+                      setAgentEntry((prev) => ({
+                        ...prev,
+                        chipIds: toggleQuickCommentId(prev.chipIds, id),
+                      }))
+                    }
+                    disabled={submitting}
+                  />
+                </View>
+              ) : null}
               <TextInput
                 mode="outlined"
                 label={t('rating.commentLabel', 'Comment (optional)')}
@@ -232,20 +317,45 @@ export function RateOrderModal({
           ) : (
             unratedItems.map((item) => {
               const entry = itemEntries[item.id] ?? EMPTY_ENTRY;
+              const chips = itemQuickCommentsForStars(entry.rating);
               return (
                 <View
                   key={item.id}
                   style={[styles.block, { borderColor: colors.divider, borderRadius: borderRadius.md }]}
                 >
-                  <Text variant="titleMedium" style={{ color: colors.text.primary, marginBottom: 8 }} numberOfLines={2}>
+                  <Text
+                    variant="titleMedium"
+                    style={{ color: colors.text.primary, marginBottom: 8 }}
+                    numberOfLines={2}
+                  >
                     {item.name}
                   </Text>
                   <StarRatingInput
                     value={entry.rating}
-                    onChange={(rating) => setItemEntry(item.id, { rating })}
+                    onChange={(rating) => setItemRating(item.id, rating)}
                     disabled={submitting}
                     size={30}
                   />
+                  {chips.length > 0 ? (
+                    <View style={styles.chipsBlock}>
+                      <Text
+                        variant="labelLarge"
+                        style={{ color: colors.text.secondary, marginBottom: spacing.xs }}
+                      >
+                        {t('rating.quickComments.label', 'Quick comments')}
+                      </Text>
+                      <QuickCommentChips
+                        comments={chips}
+                        selectedIds={entry.chipIds}
+                        onToggle={(id) =>
+                          setItemEntry(item.id, {
+                            chipIds: toggleQuickCommentId(entry.chipIds, id),
+                          })
+                        }
+                        disabled={submitting}
+                      />
+                    </View>
+                  ) : null}
                   <TextInput
                     mode="outlined"
                     label={t('rating.commentLabel', 'Comment (optional)')}
@@ -302,6 +412,7 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   scroll: { padding: spacing.lg, paddingBottom: spacing.xl },
   hint: { textAlign: 'center', marginBottom: spacing.sm },
+  chipsBlock: { marginTop: spacing.md },
   comment: { marginTop: spacing.sm },
   block: { borderWidth: 1, padding: spacing.md, marginBottom: spacing.sm },
   footer: {

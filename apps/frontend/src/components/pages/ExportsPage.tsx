@@ -46,6 +46,7 @@ import SEOHead from '../seo/SEOHead';
 import ExportsDirectionBar from '../exports/ExportsDirectionBar';
 import { useExportOrigins } from '../../hooks/useExportOrigins';
 import { exportCountryPlace } from '../../utils/exportCountries';
+import { formatMoney } from '../../utils/money';
 
 const ITEMS_PER_PAGE = 24;
 const EXPORT_SKELETON_COUNT = 8;
@@ -136,9 +137,7 @@ const ExportsPage: React.FC = () => {
   const trackAddToCart = useMetaAddToCartTrack();
 
   const formatCurrency = (amount: number, currency = 'USD') =>
-    new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(
-      amount
-    );
+    formatMoney(amount, currency);
 
   const onCartBuilt = useCallback(
     (cartItem: CartItem, item: InventoryItem) => {
@@ -211,12 +210,14 @@ const ExportsPage: React.FC = () => {
           ) : null}
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-          <CatalogShortcutButton
-            label={t('catalogShortcut.myExports', 'My exports')}
-            to="/export-orders"
-            icon={<FlightTakeoff sx={{ fontSize: 22, color: 'primary.main' }} />}
-            testId="catalog-my-exports"
-          />
+          {isAuthenticated ? (
+            <CatalogShortcutButton
+              label={t('catalogShortcut.myExports', 'My exports')}
+              to="/export-orders"
+              icon={<FlightTakeoff sx={{ fontSize: 22, color: 'primary.main' }} />}
+              testId="catalog-my-exports"
+            />
+          ) : null}
           <ExportsDirectionBar direction="into" origins={origins} />
         </Box>
       </Box>

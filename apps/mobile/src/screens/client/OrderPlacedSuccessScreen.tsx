@@ -10,7 +10,7 @@ export default observer(function OrderPlacedSuccessScreen() {
   const { t } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<ClientRootStackParamList>>();
   const route = useRoute<RouteProp<{ OrderPlacedSuccess: OrderPlacedSuccessParams }, 'OrderPlacedSuccess'>>();
-  const { orderNumbers, paymentTiming, paymentCompleted, cardAuthorized, fulfillment, cookedFoodPayAfterConfirm } =
+  const { orderNumbers, orderIds, paymentTiming, paymentCompleted, cardAuthorized, fulfillment, cookedFoodPayAfterConfirm } =
     route.params;
 
   useLayoutEffect(() => {
@@ -24,18 +24,17 @@ export default observer(function OrderPlacedSuccessScreen() {
   return (
     <OrderPlacedSuccessView
       orderNumbers={orderNumbers}
+      orderIds={orderIds}
       paymentTiming={paymentTiming}
       paymentCompleted={paymentCompleted}
       cardAuthorized={cardAuthorized}
       fulfillment={fulfillment}
       cookedFoodPayAfterConfirm={cookedFoodPayAfterConfirm}
-      primaryAction={{
+      onViewOrder={(orderId) => navigation.replace('OrderDetail', { orderId, backTo: 'home' })}
+      onViewAllOrders={() => navigation.navigate('ClientMainTabs', { screen: 'ClientOrders' })}
+      secondaryAction={{
         label: t('client.placeOrder.successScreen.returnToDashboard', 'Return to dashboard'),
         onPress: () => navigation.navigate('ClientMainTabs', { screen: 'ClientBrowse' }),
-      }}
-      secondaryAction={{
-        label: t('client.placeOrder.successScreen.viewOrders', 'My orders'),
-        onPress: () => navigation.navigate('ClientMainTabs', { screen: 'ClientOrders' }),
       }}
     />
   );

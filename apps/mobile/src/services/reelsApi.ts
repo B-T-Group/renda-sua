@@ -1,4 +1,5 @@
 import { api, apiRequest } from './apiClient';
+import { publicApiGet } from './publicApiClient';
 
 export type FeedReel = {
   id: string;
@@ -20,6 +21,10 @@ export type FeedReel = {
   inventoryItemId?: string | null;
   /** Export-only item: no Buy or cart in any market. */
   export_only?: boolean;
+  productName?: string | null;
+  price?: number | null;
+  currency?: string | null;
+  rentalListingId?: string | null;
 };
 
 type FeedResponse = {
@@ -48,6 +53,23 @@ export async function fetchReelsFeed(params: {
   return res.data;
 }
 
+type FeedPresenceResponse = {
+  success: boolean;
+  data: { hasContent: boolean };
+};
+
+/** Public presence check so Home can show Watch without downloading a feed page. */
+export async function fetchReelsFeedPresence(
+  country?: string
+): Promise<{ hasContent: boolean }> {
+  const code = country?.trim();
+  if (!code) return { hasContent: false };
+  const res = await publicApiGet<FeedPresenceResponse>('/reels/feed/presence', {
+    country: code,
+  });
+  return { hasContent: !!res?.data?.hasContent };
+}
+
 export async function recordReelView(
   reelId: string,
   watchTimeMs: number,
@@ -65,4 +87,27 @@ export async function setReelLike(reelId: string, liked: boolean): Promise<void>
     method: 'POST',
     body: JSON.stringify({ liked }),
   });
+}
+
+/** Live reel a shopper can watch from a product page (GET /reels/product/:id). */
+export type ProductReel = {
+  id: string;
+  caption: string | null;
+  video_url: string;
+  thumbnail_url: string | null;
+  duration_ms: number | null;
+  width: number | null;
+  height: number | null;
+  business: { id: string; name: string };
+};
+
+export async function fetchProductReel(
+  inventoryItemId: string
+): Promise<ProductReel | null> {
+  const res = await apiRequest<{
+    success: boolean;
+    data?: { reel: ProductReel | null };
+  }>(`/reels/product/${encodeURIComponent(inventoryItemId)}`);
+  const reel = res.data?.reel;
+  return reel?.video_url ? reel : null;
 }

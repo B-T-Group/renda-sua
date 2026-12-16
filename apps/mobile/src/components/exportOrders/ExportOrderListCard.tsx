@@ -27,7 +27,7 @@ export function ExportOrderListCard({
   sellerView?: boolean;
 }) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const needsAction = sellerView
     ? exportOrderManagerMustAct(order.status)
     : exportOrderNeedsAction(order.status);
@@ -43,7 +43,7 @@ export function ExportOrderListCard({
         alignItems: 'center',
         gap: spacing.sm,
         padding: spacing.md,
-        borderRadius: borderRadius.card,
+        ...swiftRadius.card,
         backgroundColor: colors.surface,
         borderWidth: 1,
         borderColor: needsAction ? `${accent}66` : colors.divider,

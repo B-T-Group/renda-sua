@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAccountSubscription } from './useAccountSubscription';
 import { useApiClient } from './useApiClient';
+import { shareInflight } from '../utils/dashboardDataCache';
 
 export interface Account {
   id: string;
@@ -44,7 +45,8 @@ export interface ClientInfo {
   updated_at: string;
 }
 
-export const useAccountInfo = () => {
+/** @param enabled false skips the /accounts/info request (nothing on screen needs it). */
+export const useAccountInfo = (enabled = true) => {
   const apiClient = useApiClient();
   const [data, setData] = useState<{
     accounts: Account[];
@@ -54,14 +56,17 @@ export const useAccountInfo = () => {
   const [error, setError] = useState<string | null>(null);
 
   const fetchAccountInfo = useCallback(async () => {
-    if (!apiClient) return;
+    if (!apiClient || !enabled) return;
     setLoading(true);
     setError(null);
     try {
-      const response = await apiClient.get<{
-        success: boolean;
-        data: { accounts: Account[]; clients: ClientInfo[] };
-      }>('/accounts/info');
+      // One request at a time: screens that mount together share it.
+      const response = await shareInflight('accounts-info', () =>
+        apiClient.get<{
+          success: boolean;
+          data: { accounts: Account[]; clients: ClientInfo[] };
+        }>('/accounts/info')
+      );
       if (response.data.success && response.data.data) {
         setData(response.data.data);
       } else {
@@ -75,7 +80,7 @@ export const useAccountInfo = () => {
     } finally {
       setLoading(false);
     }
-  }, [apiClient]);
+  }, [apiClient, enabled]);
 
   useEffect(() => {
     fetchAccountInfo();

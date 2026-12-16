@@ -2289,11 +2289,33 @@ export class RentalsService {
     return Boolean(clientOk || businessOk);
   }
 
+  private isClientOwner(user: any, booking: any): boolean {
+    return (
+      isActivePersona(user, 'client') &&
+      Boolean(user.client?.id) &&
+      user.client.id === booking.client_id
+    );
+  }
+
+  private canViewRentalBooking(user: any, booking: any): boolean {
+    const businessOk =
+      isActivePersona(user, 'business') &&
+      user.business?.id === booking.business_id;
+    return this.isClientOwner(user, booking) || Boolean(businessOk);
+  }
+
+  private async loadViewerBooking(bookingId: string): Promise<any | null> {
+    const r = await this.hasuraSystemService.executeQuery<{
+      rental_bookings_by_pk: any | null;
+    }>(Q.GET_RENTAL_BOOKING_DETAIL_FOR_VIEWER, { id: bookingId });
+    return r.rental_bookings_by_pk ?? null;
+  }
+
   async getClientRentalRequests(): Promise<ClientRentalRequestRow[]> {
-    await this.requireClientId();
-    const r = await this.hasuraUserService.executeQuery<{
+    const clientId = await this.requireClientId();
+    const r = await this.hasuraSystemService.executeQuery<{
       rental_requests: ClientRentalRequestRow[];
-    }>(Q.GET_CLIENT_RENTAL_REQUESTS, {});
+    }>(Q.GET_CLIENT_RENTAL_REQUESTS, { clientId });
     return (r.rental_requests ?? []).map((row) => ({
       ...row,
       listing_timezone: this.listingTimeZone(row.rental_location_listing ?? {}),
@@ -2301,10 +2323,10 @@ export class RentalsService {
   }
 
   async getClientRentalBookings(): Promise<any[]> {
-    await this.requireClientId();
-    const r = await this.hasuraUserService.executeQuery<{
+    const clientId = await this.requireClientId();
+    const r = await this.hasuraSystemService.executeQuery<{
       rental_bookings: any[];
-    }>(Q.GET_CLIENT_RENTAL_BOOKINGS, {});
+    }>(Q.GET_CLIENT_RENTAL_BOOKINGS, { clientId });
     return r.rental_bookings ?? [];
   }
 
@@ -4601,19 +4623,12 @@ export class RentalsService {
   }
 
   async getBookingDetailForViewer(bookingId: string) {
-    const r = await this.hasuraUserService.executeQuery<{
-      rental_bookings_by_pk: any | null;
-    }>(Q.GET_RENTAL_BOOKING_DETAIL_FOR_VIEWER, { id: bookingId });
-    const booking = r.rental_bookings_by_pk;
-    if (!booking) {
+    const user = await this.hasuraUserService.getUser();
+    const booking = await this.loadViewerBooking(bookingId);
+    if (!booking || !this.canViewRentalBooking(user, booking)) {
       throw new HttpException('Booking not found', HttpStatus.NOT_FOUND);
     }
-    const user = await this.hasuraUserService.getUser();
-    if (
-      isActivePersona(user, 'client') &&
-      user.client?.id &&
-      user.client.id === booking.client_id
-    ) {
+    if (this.isClientOwner(user, booking)) {
       await this.attachAcceptStartPreview(booking);
     }
     this.attachStartOpens(booking);

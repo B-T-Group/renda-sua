@@ -82,7 +82,7 @@ export function TransferRequestDetailSheet({
   onChanged,
 }: Props) {
   const { t } = useTranslation();
-  const { colors, borderRadius } = useTheme();
+  const { colors, borderRadius, swiftRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const { getRequest, acceptRequest, rejectRequest, cancelRequest } =
@@ -203,7 +203,7 @@ export function TransferRequestDetailSheet({
                     styles.card,
                     {
                       borderColor: colors.divider,
-                      borderRadius: borderRadius.card,
+                      ...swiftRadius.card,
                       backgroundColor: colors.surface,
                     },
                   ]}
@@ -303,7 +303,7 @@ export function TransferRequestDetailSheet({
                   styles.confirmPanel,
                   {
                     borderColor: colors.primary.main,
-                    borderRadius: borderRadius.card,
+                    ...swiftRadius.card,
                     backgroundColor: colors.surface,
                   },
                 ]}

@@ -80,6 +80,8 @@ describe('CORS_ALLOWED_HEADERS', () => {
         'X-Hasura-Role',
         'X-Active-Delegation',
         'X-Active-Persona',
+        'X-Anonymous-Id',
+        'X-User-Id',
       ])
     );
   });

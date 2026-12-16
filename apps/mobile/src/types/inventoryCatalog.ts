@@ -4,7 +4,7 @@ import type {
   ItemVariant,
 } from './business/itemVariant';
 import type { FoodAvailability } from './food';
-import type { CatalogStore } from './stores';
+import type { CatalogStore, StoreFulfillmentSummary } from './stores';
 
 export type InventorySortMode = 'relevance' | 'fastest' | 'cheapest' | 'top_rated' | 'deals';
 export type DiscoverySortMode = 'recommended' | 'relevance' | 'popular' | 'rating' | 'newest';
@@ -26,6 +26,11 @@ export interface CatalogInventoryItem {
   original_price?: number;
   discounted_price?: number;
   variant_price_overrides?: InventoryVariantPriceOverride[];
+  /**
+   * GET /inventory-items/:id only: what the item's store offers (same summary as the store
+   * header). Sent only when the item offers pickup; absent means unknown.
+   */
+  store_fulfillment?: StoreFulfillmentSummary | null;
   deal_end_at?: string;
   /** False when MoMo location phone is missing or unverified. */
   payments_enabled?: boolean;

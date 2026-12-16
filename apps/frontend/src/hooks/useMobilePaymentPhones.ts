@@ -48,11 +48,24 @@ export function useMobilePaymentPhones(autoFetch = true) {
   const [phones, setPhones] = useState<MobilePaymentPhone[]>([]);
   const [verificationMethod, setVerificationMethod] =
     useState<MobileMoneyVerificationMethod | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(!!autoFetch);
+  const [settled, setSettled] = useState(!autoFetch);
   const [error, setError] = useState<string | null>(null);
 
+  // Same-render reset when autoFetch flips, so a late-enabled fetch cannot
+  // look "settled" with the empty default list (hasVerifiedPhone === false).
+  const [prevAutoFetch, setPrevAutoFetch] = useState(!!autoFetch);
+  if (!!autoFetch !== prevAutoFetch) {
+    setPrevAutoFetch(!!autoFetch);
+    setLoading(!!autoFetch);
+    setSettled(!autoFetch);
+  }
+
   const fetchPhones = useCallback(async () => {
-    if (!apiClient) return;
+    if (!apiClient) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -72,6 +85,7 @@ export function useMobilePaymentPhones(autoFetch = true) {
       setError(e?.message || 'Failed to load mobile payment phones');
     } finally {
       setLoading(false);
+      setSettled(true);
     }
   }, [apiClient]);
 
@@ -242,6 +256,7 @@ export function useMobilePaymentPhones(autoFetch = true) {
     phones,
     verificationMethod,
     loading,
+    settled,
     error,
     hasVerifiedPhone,
     fetchPhones,

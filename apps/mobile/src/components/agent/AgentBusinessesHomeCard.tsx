@@ -38,7 +38,7 @@ export default function AgentBusinessesHomeCard({
   onOpen,
 }: Props) {
   const { t } = useTranslation();
-  const { colors, borderRadius } = useTheme();
+  const { colors, borderRadius, swiftRadius } = useTheme();
   const [stores, setStores] = useState<DedicatedHomeStore[]>([]);
 
   useFocusEffect(
@@ -69,7 +69,7 @@ export default function AgentBusinessesHomeCard({
         styles.card,
         {
           backgroundColor: colors.surface,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           borderColor: colors.divider,
         },
       ]}

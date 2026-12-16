@@ -1,3 +1,5 @@
+import { formatMoney } from '../../utils/money';
+import { NotificationsActive } from '@mui/icons-material';
 import { Alert, Box } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,10 +14,7 @@ const ClientOrderAlerts: React.FC<ClientOrderAlertsProps> = ({ order }) => {
   const { t } = useTranslation();
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: order.currency || 'USD',
-    }).format(amount);
+    return formatMoney(amount, order.currency || 'USD');
   };
 
   const getOrderTotal = (): number => {
@@ -28,7 +27,12 @@ const ClientOrderAlerts: React.FC<ClientOrderAlertsProps> = ({ order }) => {
   };
 
   const getAlertsForStatus = () => {
-    const alerts = [];
+    const alerts: Array<{
+      severity: 'success' | 'info' | 'warning' | 'error';
+      message: string;
+      /** Gold "you're up" banner: the Complete order button is live. */
+      gold?: boolean;
+    }> = [];
     const orderTotal = getOrderTotal();
     const isPayAtDelivery = order.payment_timing === 'pay_at_delivery';
 
@@ -87,17 +91,19 @@ const ClientOrderAlerts: React.FC<ClientOrderAlertsProps> = ({ order }) => {
           } else if (readyMode === 'complete_paid') {
             alerts.push({
               severity: 'success' as const,
+              gold: true,
               message: t(
                 'client.orders.storeReadyCompletePaid',
-                'When you arrive, tap Complete order so the merchant gets paid, then collect your order.'
+                'When you arrive, collect your order, then tap Complete order once you have it.'
               ),
             });
           } else {
             alerts.push({
               severity: 'success' as const,
+              gold: true,
               message: t(
-                'client.orders.storeReadySendPin',
-                'Your order is ready at the store. Come during your pickup slot and send your PIN so the seller can confirm pickup.'
+                'client.orders.storeReadyCompletePaid',
+                'When you arrive, collect your order, then tap Complete order once you have it.'
               ),
             });
           }
@@ -163,7 +169,7 @@ const ClientOrderAlerts: React.FC<ClientOrderAlertsProps> = ({ order }) => {
             severity: 'warning' as const,
             message: t(
               'client.orders.payAtDelivery.outForDeliveryPaymentPending',
-              'The agent will send a payment request when they arrive. Keep your phone nearby to approve it.'
+              'The agent will send a payment request when they arrive. Approve it on your phone, then confirm receipt in the app.'
             ),
           });
         }
@@ -267,7 +273,19 @@ const ClientOrderAlerts: React.FC<ClientOrderAlertsProps> = ({ order }) => {
           key={index}
           severity={alert.severity}
           variant="outlined"
-          sx={{ mb: index < alerts.length - 1 ? 1 : 0 }}
+          data-testid={alert.gold ? 'complete-order-banner' : undefined}
+          icon={alert.gold ? <NotificationsActive fontSize="inherit" /> : undefined}
+          sx={[
+            { mb: index < alerts.length - 1 ? 1 : 0 },
+            alert.gold && {
+              bgcolor: 'accent.tint',
+              borderColor: 'accent.main',
+              borderWidth: 1.5,
+              color: 'accent.text',
+              fontWeight: 700,
+              '& .MuiAlert-icon': { color: 'accent.text' },
+            },
+          ]}
         >
           {alert.message}
         </Alert>

@@ -1,4 +1,5 @@
 import type { Order } from '../hooks/useOrders';
+import { isCookedFoodOrderSnapshot } from './cookedFoodOrder';
 import { partitionOrdersByActivity } from './orderListGrouping';
 import {
   orderToPhaseInput,
@@ -7,6 +8,13 @@ import {
 } from './orderPhase';
 
 export const CLIENT_HOME_ORDERS_CAP = 2;
+
+export type ClientHomeOrdersLane = 'shop' | 'food' | 'exports' | 'rentals';
+
+export interface SelectClientHomeOrdersOptions {
+  lane?: ClientHomeOrdersLane;
+  cap?: number;
+}
 
 const NEEDS_CLIENT_ACTIONS = new Set<OrderPrimaryActionId>([
   'pay',
@@ -54,22 +62,36 @@ function orderRecencyMs(order: Order): number {
   return Number.isFinite(ms) ? ms : 0;
 }
 
+function matchesLane(order: Order, lane: ClientHomeOrdersLane | undefined): boolean {
+  if (lane == null) return true;
+  if (lane === 'exports' || lane === 'rentals') return false;
+  const food = isCookedFoodOrderSnapshot(order);
+  if (lane === 'food') return food;
+  return !food;
+}
+
 /**
  * Active client orders for browse home: needs-client first, then in-motion,
  * then waiting/preparing. Cap at `CLIENT_HOME_ORDERS_CAP`.
+ * Lane scopes Shop vs Food; Exports/Rentals get an empty sale-order strip.
  */
 export function selectClientHomeOrders(
   orders: Order[],
-  cap: number = CLIENT_HOME_ORDERS_CAP
+  options: SelectClientHomeOrdersOptions = {}
 ): SelectClientHomeOrdersResult {
+  const cap = options.cap ?? CLIENT_HOME_ORDERS_CAP;
+  if (options.lane === 'exports' || options.lane === 'rentals') {
+    return { selected: [], totalActive: 0 };
+  }
   const { active } = partitionOrdersByActivity(orders);
-  const sorted = [...active].sort((a, b) => {
+  const laneActive = active.filter((order) => matchesLane(order, options.lane));
+  const sorted = [...laneActive].sort((a, b) => {
     const rankDiff = clientHomeOrderRank(a) - clientHomeOrderRank(b);
     if (rankDiff !== 0) return rankDiff;
     return orderRecencyMs(b) - orderRecencyMs(a);
   });
   return {
     selected: sorted.slice(0, Math.max(0, cap)),
-    totalActive: active.length,
+    totalActive: laneActive.length,
   };
 }

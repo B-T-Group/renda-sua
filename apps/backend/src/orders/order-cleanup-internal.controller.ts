@@ -95,7 +95,7 @@ export class OrderCleanupInternalController {
     skipped?: boolean;
     pendingPaymentCancelled: number;
     readyForPickupCancelled: number;
-    midFulfillmentFailed: number;
+    agentPickupCancelled: number;
   }> {
     this.assertInternalKey(internalKey);
     const result = await this.orderCleanupService.runDailyCleanup();

@@ -79,7 +79,7 @@ describe('modify price confirm from the server', () => {
     expect(view.getByText('Update your request?')).toBeTruthy();
     expect(view.getAllByText(/15–16 Dec · 2 days · Return 17\sDec/).length).toBeGreaterThan(0);
     expect(view.queryByText('15–17 Dec · 2 days')).toBeNull();
-    expect(view.getByText('1 200 FCFA')).toBeTruthy();
+    expect(view.getByText(/1,200\s*FCFA/)).toBeTruthy();
     await act(async () => {
       fireEvent.press(view.getByTestId('rental-modify-confirm-save'));
     });

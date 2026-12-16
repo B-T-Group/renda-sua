@@ -1,41 +1,19 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
-import type { DashboardComposingPersona } from '../../hooks/useDashboardComposingSession';
-import { useDashboardComposingSession } from '../../hooks/useDashboardComposingSession';
-import DashboardComposingOverlay from '../common/DashboardComposingOverlay';
 import LoadingPage from '../common/LoadingPage';
+import {
+  homeLaneAccountKey,
+  rememberedHomeLanePath,
+} from '../../utils/homeLaneMemory';
 import AgentDashboard from '../pages/AgentDashboard';
 import BusinessDashboard from '../pages/BusinessDashboard';
 
-function resolveComposingPersona(
-  userType: string | null,
-  isDelegationContext: boolean
-): DashboardComposingPersona | null {
-  if (isDelegationContext) return 'delegate';
-  // Client lands on /items; composing overlay is owned by ItemsPage.
-  if (userType === 'agent' || userType === 'business') {
-    return userType;
-  }
-  return null;
-}
-
 const SmartDashboard: React.FC = () => {
   const location = useLocation();
-  const { loading, userType, isDelegationContext } = useUserProfileContext();
-  const composingPersona = resolveComposingPersona(
-    userType,
-    isDelegationContext
-  );
-  const { showComposing } = useDashboardComposingSession(
-    composingPersona,
-    loading
-  );
-
-  if (showComposing && composingPersona) {
-    return <DashboardComposingOverlay persona={composingPersona} />;
-  }
-
+  const { loading, userType, isDelegationContext, profile } = useUserProfileContext();
+  // Client Home: the lane this account last browsed (Shop when nothing is saved).
+  const clientHomePath = rememberedHomeLanePath(homeLaneAccountKey(true, profile?.id));
   if (loading) {
     return (
       <LoadingPage
@@ -58,7 +36,7 @@ const SmartDashboard: React.FC = () => {
     case 'client':
       return (
         <Navigate
-          to={{ pathname: '/items', search: location.search }}
+          to={{ pathname: clientHomePath, search: location.search }}
           replace
         />
       );

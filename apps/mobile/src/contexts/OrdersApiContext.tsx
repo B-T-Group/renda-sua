@@ -7,6 +7,9 @@ import type {
   BusinessOrderFilters,
   ConfirmOrderPayload,
   OrderActionPayload,
+  OrdersPageParams,
+  OrdersPageResponse,
+  OrdersSummary,
   ReconcileCashPayload,
 } from '../types/business/orders';
 import type { OrderActionResponse, OrdersResponse } from '../types/agent';
@@ -21,6 +24,13 @@ export type OrdersApiMode = 'owner' | 'delegate';
 export type OrdersApi = {
   mode: OrdersApiMode;
   list: (filters?: BusinessOrderFilters) => Promise<OrdersResponse>;
+  /** One keyset page of orders (closed-order sections, server search). */
+  listPage: (
+    filters: BusinessOrderFilters | undefined,
+    page: OrdersPageParams
+  ) => Promise<OrdersPageResponse>;
+  /** Active / completed / cancelled / failed counts for this scope. */
+  summary: (filters?: BusinessOrderFilters) => Promise<OrdersSummary>;
   getById: (orderId: string) => Promise<{ success: boolean; order: BusinessOrder }>;
   confirm: (body: ConfirmOrderPayload) => Promise<OrderActionResponse>;
   cancel: (body: OrderActionPayload) => Promise<OrderActionResponse>;
@@ -34,21 +44,16 @@ export type OrdersApi = {
     body: { tracking_number: string; carrier?: string }
   ) => Promise<OrderActionResponse>;
   complete?: (body: OrderActionPayload) => Promise<OrderActionResponse>;
-  confirmClientPickup: (
+  /** Eat-in only: assign, change or clear (null) the table. */
+  assignTable: (
     orderId: string,
-    pin: string,
-    options?: { useLatestSharedPin?: boolean; pinMessageId?: string }
-  ) => Promise<{ success: boolean; message?: string }>;
+    tableLabel: string | null,
+    tableId?: string | null
+  ) => Promise<OrderActionResponse>;
   initiatePayAtPickupPayment: (
     orderId: string,
     body?: { phone_number?: string }
   ) => Promise<{ success: boolean; message?: string }>;
-  getActiveDeliveryPin: (orderId: string) => Promise<{
-    messageId: string;
-    pin: string;
-    pinVersion: number;
-    sharedAt: string;
-  } | null>;
   generateDeliveryOverwriteCode?: (
     orderId: string
   ) => Promise<{ success: boolean; overwriteCode?: string; message?: string }>;
@@ -75,18 +80,18 @@ function buildOwnerOrdersApi(): OrdersApi {
   return {
     mode: 'owner',
     list: (f) => businessApi.orders.list(f),
+    listPage: (f, page) => businessApi.orders.listPage(f, page),
+    summary: async (f) => (await businessApi.orders.summary(f)).summary,
     getById: (id) => businessApi.orders.getById(id),
     confirm: (b) => businessApi.orders.confirm(b),
     cancel: (b) => businessApi.orders.cancel(b),
     completePreparation: (b) => businessApi.orders.completePreparation(b),
     markShipped: (id, body) => businessApi.orders.markShipped(id, body),
     updateTracking: (id, body) => businessApi.orders.updateTracking(id, body),
+    assignTable: (id, table, tableId) => businessApi.orders.assignTable(id, table, tableId),
     complete: (b) => businessApi.orders.complete(b),
-    confirmClientPickup: (id, pin, opts) =>
-      businessApi.orders.confirmClientPickup(id, pin, opts),
     initiatePayAtPickupPayment: (id, body) =>
       businessApi.orders.initiatePayAtPickupPayment(id, body),
-    getActiveDeliveryPin: (id) => businessApi.orders.getActiveDeliveryPin(id),
     generateDeliveryOverwriteCode: (id) =>
       businessApi.orders.generateDeliveryOverwriteCode(id),
     reconcileCashException: (id, body) =>
@@ -106,17 +111,17 @@ function buildDelegateOrdersApi(): OrdersApi {
   return {
     mode: 'delegate',
     list: (f) => delegateApi.orders.list(f),
+    listPage: (f, page) => delegateApi.orders.listPage(f, page),
+    summary: async () => (await delegateApi.orders.summary()).summary,
     getById: (id) => delegateApi.orders.getById(id),
     confirm: (b) => delegateApi.orders.confirm(b),
     cancel: (b) => delegateApi.orders.cancel(b),
     completePreparation: (b) => delegateApi.orders.completePreparation(b),
     markShipped: (id, body) => delegateApi.orders.markShipped(id, body),
     updateTracking: (id, body) => delegateApi.orders.updateTracking(id, body),
-    confirmClientPickup: (id, pin, opts) =>
-      delegateApi.orders.confirmClientPickup(id, pin, opts),
+    assignTable: (id, table, tableId) => delegateApi.orders.assignTable(id, table, tableId),
     initiatePayAtPickupPayment: (id, body) =>
       delegateApi.orders.initiatePayAtPickupPayment(id, body),
-    getActiveDeliveryPin: (id) => delegateApi.orders.getActiveDeliveryPin(id),
     getMessages: (id) => delegateApi.orders.getMessages(id),
     sendMessage: (id, message, mentionedUserId) =>
       delegateApi.orders.sendMessage(id, message, mentionedUserId),

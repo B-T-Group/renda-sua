@@ -41,15 +41,42 @@ describe('veo-reel-model.util', () => {
     ).toBe(VEO_REEL_MODEL_BY_TIER.fast);
   });
 
-  it('uses allow_adult for Veo 3.1 image-to-video', () => {
+  it('defaults personGeneration to allow_adult except legacy veo-2 ids', () => {
     expect(
       resolveVeoPersonGeneration(VEO_REEL_MODEL_BY_TIER.fast)
     ).toBe('allow_adult');
-    expect(
-      resolveVeoPersonGeneration(VEO_REEL_MODEL_BY_TIER.standard)
-    ).toBe('allow_adult');
     expect(resolveVeoPersonGeneration('veo-2.0-generate-001')).toBe(
       'dont_allow'
+    );
+  });
+
+  it('remaps shut-down veo-* overrides to Omni Flash', () => {
+    expect(
+      resolveVeoReelModel({ modelOverride: 'veo-3.1-fast-generate-preview' })
+    ).toBe(VEO_REEL_MODEL_BY_TIER.fast);
+    expect(
+      resolveVeoReelModel({
+        modelOverride: 'VEO-3.1-generate-preview',
+        tierOverride: 'standard',
+      })
+    ).toBe(VEO_REEL_MODEL_BY_TIER.fast);
+    expect(resolveVeoReelModel({ modelOverride: 'custom-veo-extra' })).toBe(
+      'custom-veo-extra'
+    );
+  });
+
+  it('trims a model override and ignores a blank one', () => {
+    expect(
+      resolveVeoReelModel({
+        modelOverride: '  custom-model  ',
+        tierOverride: 'standard',
+      })
+    ).toBe('custom-model');
+    expect(
+      resolveVeoReelModel({ modelOverride: '   ', envTier: 'standard' })
+    ).toBe(VEO_REEL_MODEL_BY_TIER.standard);
+    expect(resolveVeoReelModel({ modelOverride: null, envTier: 'FAST' })).toBe(
+      VEO_REEL_MODEL_BY_TIER.fast
     );
   });
 });

@@ -3,7 +3,7 @@ const COUNTRY_LABELS: Record<string, readonly [string, string]> = {
   GA: ['admin.credits.countries.GA', 'Gabon'],
   TG: ['admin.credits.countries.TG', 'Togo'],
   BJ: ['admin.credits.countries.BJ', 'Benin'],
-  CI: ['admin.credits.countries.CI', "Côte d'Ivoire"],
+  CI: ['admin.credits.countries.CI', "Côte d’Ivoire"],
   CG: ['admin.credits.countries.CG', 'Congo'],
   CD: ['admin.credits.countries.CD', 'DR Congo'],
   CA: ['admin.credits.countries.CA', 'Canada'],

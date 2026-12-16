@@ -82,6 +82,7 @@ import {
 } from './whatsapp-inbox-push.util';
 import {
   excludeActorFromOrderStatusRecipients,
+  keepClientWhenActor,
   type OrderStatusRecipient,
 } from './order-status-recipients.util';
 import {
@@ -95,6 +96,10 @@ import {
   buildPickupReassignedCustomerPushMessage,
   buildPickupReminderPushMessage,
 } from './pickup-push.messages';
+import {
+  buildOrderReadyReminderCopy,
+  ORDER_READY_REMINDER_EVENT,
+} from './order-ready-reminder-push.messages';
 import { buildStorePickupReminderNotify } from './store-pickup-reminder-push';
 import {
   buildBusinessOrderCreatedPushMessage,
@@ -119,6 +124,21 @@ import {
   buildWalletCreditPushMessage,
   type WalletCreditCommissionType,
 } from './wallet-credit-push.messages';
+import {
+  clientArrivedBody,
+  clientArrivedTitle,
+  inAppArrivedMessage,
+  ORDER_CLIENT_ARRIVED_EVENT,
+  ORDER_CLIENT_ARRIVED_MESSAGE_TYPE,
+} from './order-arrived-push.messages';
+import {
+  buildOrderTablePushMessage,
+  inAppTableMessage,
+  ORDER_TABLE_ASSIGNED_MESSAGE_TYPE,
+  ORDER_TABLE_CHANGED_MESSAGE_TYPE,
+  tableReservedTitle,
+} from './order-table-push.messages';
+import { buildClientReadyPushMessage } from './order-ready-client-push.messages';
 import {
   buildRatePromptPushMessage,
   buildRatingReceivedPushMessage,
@@ -178,6 +198,16 @@ import {
   buildOrderRiskSuperuserPushMessage,
   orderRiskLabel,
 } from './order-risk-push.messages';
+import { buildFailedDeliveryReturnPush } from './failed-delivery-return-push.messages';
+import type {
+  FailedDeliveryReturnPersona,
+  FailedDeliveryReturnStage,
+} from './failed-delivery-return-push.messages';
+import {
+  buildFailedDeliveryFollowupEmail,
+  buildFailedDeliveryFollowupPush,
+  type FailedDeliveryFollowupReason,
+} from './failed-delivery-followup.messages';
 import type {
   OrderRiskActionContext,
   OrderRiskSeverity,
@@ -190,9 +220,25 @@ import type {
 import type { RatingType } from '../ratings/dto/create-rating.dto';
 import { maskEmailForLog, maskPhoneForLog } from '../common/utils/safe-error-log.util';
 import {
+  buildDeliveryOverduePush,
+  type DeliveryOverduePersona,
+  type DeliveryOverdueStage,
+} from './delivery-overdue-push.messages';
+import {
+  buildStripeAutoPayoutAdminAlert,
+  buildStripeVerificationNeededMessage,
+  type StripeAutoPayoutAdminAlertParams,
+} from './stripe-auto-payout.messages';
+import {
   buildExportOrderAdminAlert,
   type ExportOrderAdminAlertParams,
 } from './export-order-admin-alert.messages';
+
+/** Merchant "mark ready" notifications; the WhatsApp Yes/No reply path keys off these. */
+export type MerchantMarkReadyNotificationType =
+  | 'order.mark_ready.prompt'
+  | 'order.ready.nudge'
+  | 'order.ready.reminder';
 
 export type {
   AgentOrderPaymentFailedEmailPayload,
@@ -312,6 +358,12 @@ const RENTAL_NOTICE_INSERT = `mutation InsertRentalNotice($object: user_messages
     on_conflict: { constraint: user_messages_notice_idempotency_key_key, update_columns: [] }
   ) { id }
 }`;
+
+/** A delegate who manages orders at a location, with their own language. */
+interface OrderManagerDelegate {
+  userId: string;
+  preferredLanguage: string | null;
+}
 
 @Injectable()
 export class NotificationsService {
@@ -660,6 +712,9 @@ export class NotificationsService {
   }): Promise<void> {
     const recipientUserId = params.recipientUserId?.trim();
     if (!recipientUserId) return;
+    // Pickup: the business no longer enters a pickup PIN, so no push is sent.
+    // The chat message itself is unchanged.
+    if (params.fulfillmentMethod === 'pickup') return;
     if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
 
     const recipient = await this.getUserRowForEmail(recipientUserId);
@@ -667,7 +722,6 @@ export class NotificationsService {
       orderNumber: params.orderNumber,
       senderName: params.senderName,
       preferredLanguage: recipient?.preferred_language,
-      fulfillmentMethod: params.fulfillmentMethod,
     });
 
     const highlight = params.messageId ?? '';
@@ -840,6 +894,12 @@ export class NotificationsService {
     await this.fanOutPushToOrderManagers(params.businessLocationId, {
       title,
       body,
+      copyFor: (language) =>
+        buildOrderAcceptanceEscalationPushMessage({
+          orderNumber: params.orderNumber,
+          preferredLanguage: language,
+          graceSeconds,
+        }),
       data: {
         url: `/orders/${params.orderId}`,
         orderId: params.orderId,
@@ -1032,6 +1092,280 @@ export class NotificationsService {
     }
   }
 
+  /**
+   * Kitchen assigned or changed the table on an eat-in order after confirm.
+   * Writes an in-app notice (always) and sends a push (when push is on).
+   * Never throws.
+   */
+  async sendOrderTablePush(params: {
+    clientUserId?: string | null;
+    orderId: string;
+    orderNumber: string;
+    table: string;
+    changed: boolean;
+    previousTable?: string | null;
+    businessName?: string | null;
+    preferredLanguage?: string | null;
+  }): Promise<void> {
+    const userId = params.clientUserId?.trim();
+    if (!userId) return;
+    const { title, body } = buildOrderTablePushMessage(params);
+    const event = params.changed ? 'order_table_changed' : 'order_table_assigned';
+    await this.writeOrderTableInApp({
+      userId,
+      orderId: params.orderId,
+      messageType: params.changed
+        ? ORDER_TABLE_CHANGED_MESSAGE_TYPE
+        : ORDER_TABLE_ASSIGNED_MESSAGE_TYPE,
+      message: inAppTableMessage(title, body),
+      event,
+      table: params.table,
+    });
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
+    try {
+      await this.sendPushNotificationByUserId(
+        userId,
+        title,
+        body,
+        {
+          url: `/orders/${params.orderId}`,
+          orderId: params.orderId,
+          orderNumber: params.orderNumber,
+          event,
+          persona: 'client',
+          table: params.table,
+        },
+        { priority: 'high', sound: 'default', channelId: 'order_updates' }
+      );
+    } catch (error: any) {
+      this.logger.warn(
+        `sendOrderTablePush failed: ${error?.message ?? String(error)}`
+      );
+    }
+  }
+
+  /**
+   * In-app notice (user_messages) for the client's table on an eat-in order,
+   * so customers with push off still see it. Idempotency key only for the
+   * confirm notice (one per order); later assigns and changes are already
+   * gated on a real change. Never throws.
+   */
+  private async writeOrderTableInApp(params: {
+    userId: string;
+    orderId: string;
+    messageType: string;
+    message: string;
+    event: string;
+    table: string;
+    idempotencyKey?: string;
+  }): Promise<void> {
+    try {
+      await this.hasuraSystemService.executeMutation(
+        `
+          mutation InsertOrderTableNotice($object: user_messages_insert_input!) {
+            insert_user_messages_one(
+              object: $object
+              on_conflict: { constraint: user_messages_notice_idempotency_key_key, update_columns: [] }
+            ) { id }
+          }
+        `,
+        {
+          object: {
+            user_id: params.userId,
+            entity_type: 'order',
+            entity_id: params.orderId,
+            message_type: params.messageType,
+            message: params.message,
+            message_payload: {
+              path: `/orders/${params.orderId}`,
+              event: params.event,
+              persona: 'client',
+              orderId: params.orderId,
+              table: params.table,
+            },
+            ...(params.idempotencyKey
+              ? { notice_idempotency_key: params.idempotencyKey }
+              : {}),
+          },
+        }
+      );
+    } catch (error: unknown) {
+      this.logger.warn(
+        `order table in-app notice failed for order ${params.orderId}: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+  }
+
+  /**
+   * Eat-in client tapped "I'm here". The business owner and the location's
+   * order-manager delegates each get an in-app entry (always) and a push (when
+   * push is on). The copy names the client and the table, and is built per
+   * recipient in that person's own language (owner and delegates can differ).
+   * One entry per person per arrival (idempotency key carries the arrival
+   * time, so arriving again after an undo notifies again, but a double tap
+   * never does). Never throws.
+   */
+  async sendClientArrivedNotices(params: {
+    orderId: string;
+    orderNumber: string;
+    arrivedAt: string;
+    table?: string | null;
+    clientFirstName?: string | null;
+    clientLastName?: string | null;
+    businessUserId?: string | null;
+    businessLocationId?: string | null;
+    /** The business owner's own language. Delegates use theirs. */
+    businessPreferredLanguage?: string | null;
+  }): Promise<void> {
+    try {
+      const ownerId = params.businessUserId?.trim() || null;
+      const recipients: Array<{
+        userId: string;
+        path: string;
+        preferredLanguage?: string | null;
+      }> = [];
+      if (ownerId) {
+        recipients.push({
+          userId: ownerId,
+          path: `/orders/${params.orderId}`,
+          preferredLanguage: params.businessPreferredLanguage,
+        });
+      }
+      const delegates = await this.listOrderManagerDelegates(
+        params.businessLocationId
+      );
+      for (const delegate of delegates) {
+        if (ownerId && delegate.userId === ownerId) continue;
+        recipients.push({
+          userId: delegate.userId,
+          path: `/delegate/orders/${params.orderId}`,
+          preferredLanguage: delegate.preferredLanguage,
+        });
+      }
+      const pushEnabled =
+        !!this.configService.get<Configuration['push']>('push')?.enabled;
+      for (const recipient of recipients) {
+        const language = normalizeLanguage(recipient.preferredLanguage);
+        const title = clientArrivedTitle({
+          clientFirstName: params.clientFirstName,
+          clientLastName: params.clientLastName,
+          language,
+        });
+        const body = clientArrivedBody({
+          orderNumber: params.orderNumber,
+          table: params.table,
+          language,
+        });
+        await this.writeClientArrivedInApp({
+          userId: recipient.userId,
+          orderId: params.orderId,
+          path: recipient.path,
+          message: inAppArrivedMessage(title, body),
+          table: params.table ?? null,
+          idempotencyKey: `order-arrived:${params.orderId}:${recipient.userId}:${params.arrivedAt}`,
+        });
+        if (!pushEnabled) continue;
+        try {
+          await this.sendPushNotificationByUserId(
+            recipient.userId,
+            title,
+            body,
+            {
+              url: recipient.path,
+              orderId: params.orderId,
+              orderNumber: params.orderNumber,
+              event: ORDER_CLIENT_ARRIVED_EVENT,
+              persona: recipient.path.startsWith('/delegate') ? 'delegate' : 'business',
+              // The app needs the location to switch a delegate into the right delegation.
+              ...(recipient.path.startsWith('/delegate') && params.businessLocationId
+                ? { locationId: params.businessLocationId }
+                : {}),
+              ...(params.table?.trim() ? { table: params.table.trim() } : {}),
+            },
+            { priority: 'high', sound: 'default', channelId: 'order_updates' }
+          );
+        } catch (error: unknown) {
+          this.logger.warn(
+            `client arrived push failed for order ${params.orderId}: ${error instanceof Error ? error.message : String(error)}`
+          );
+        }
+      }
+    } catch (error: unknown) {
+      this.logger.warn(
+        `sendClientArrivedNotices failed for order ${params.orderId}: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+  }
+
+  private async writeClientArrivedInApp(params: {
+    userId: string;
+    orderId: string;
+    path: string;
+    message: string;
+    table: string | null;
+    idempotencyKey: string;
+  }): Promise<void> {
+    try {
+      await this.hasuraSystemService.executeMutation(
+        `
+          mutation InsertClientArrivedNotice($object: user_messages_insert_input!) {
+            insert_user_messages_one(
+              object: $object
+              on_conflict: { constraint: user_messages_notice_idempotency_key_key, update_columns: [] }
+            ) { id }
+          }
+        `,
+        {
+          object: {
+            user_id: params.userId,
+            entity_type: 'order',
+            entity_id: params.orderId,
+            message_type: ORDER_CLIENT_ARRIVED_MESSAGE_TYPE,
+            message: params.message,
+            message_payload: {
+              path: params.path,
+              event: ORDER_CLIENT_ARRIVED_EVENT,
+              persona: params.path.startsWith('/delegate') ? 'delegate' : 'business',
+              orderId: params.orderId,
+              ...(params.table ? { table: params.table } : {}),
+            },
+            notice_idempotency_key: params.idempotencyKey,
+          },
+        }
+      );
+    } catch (error: unknown) {
+      this.logger.warn(
+        `client arrived in-app notice failed for order ${params.orderId}: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+  }
+
+  /** Confirm with a table: the in-app twin of the client confirm push. */
+  private async writeConfirmTableInApp(data: NotificationData): Promise<void> {
+    const table = data.tableLabel?.trim();
+    const userId = data.clientUserId?.trim();
+    if (data.orderStatus !== 'confirmed' || !table || !userId) return;
+    const title = tableReservedTitle(
+      table,
+      data.businessName,
+      data.clientPreferredLanguage
+    );
+    const { body } = this.getPushMessageForOrderStatus(
+      'confirmed',
+      data.orderNumber,
+      data
+    );
+    await this.writeOrderTableInApp({
+      userId,
+      orderId: data.orderId,
+      messageType: ORDER_TABLE_ASSIGNED_MESSAGE_TYPE,
+      message: inAppTableMessage(title, body),
+      event: 'order_table_assigned',
+      table,
+      idempotencyKey: `order-table:${data.orderId}:confirm`,
+    });
+  }
+
   async sendMerchantMissedOrderReminder(params: {
     businessUserId: string;
     orderId: string;
@@ -1143,6 +1477,13 @@ export class NotificationsService {
     await this.fanOutPushToOrderManagers(params.businessLocationId, {
       title,
       body,
+      copyFor: (language) =>
+        buildBusinessOrderCreatedPushMessage({
+          orderNumber: params.orderNumber,
+          clientName: params.clientName || '',
+          preferredLanguage: language,
+          acceptanceTimeoutSeconds: params.acceptanceTimeoutSeconds,
+        }),
       data: {
         url: `/orders/${params.orderId}`,
         orderId: params.orderId,
@@ -1217,10 +1558,22 @@ export class NotificationsService {
     );
     for (const delegate of delegates) {
       if (userId && delegate.userId === userId) continue;
+      // Each delegate gets the reminder in their own language.
+      const delegateLocale = normalizeLanguage(delegate.preferredLanguage);
+      const { title, body } = buildOrderAcceptanceReminderPushMessage({
+        orderNumber: params.orderNumber,
+        preferredLanguage: delegateLocale,
+        remainingSeconds: params.remainingSeconds,
+      });
+      const smsBody = merchantOrderReminderSmsBody({
+        orderNumber: params.orderNumber,
+        locale: delegateLocale,
+        remainingSeconds: params.remainingSeconds,
+      });
       await this.notifyMerchantWithWaFallback({
         type: 'order.acceptance.reminder',
         userId: delegate.userId,
-        locale,
+        locale: delegateLocale,
         orderId: params.orderId,
         dedupeKey: `order.acceptance.reminder:delegate:${params.orderId}:${delegate.userId}:${isoMinute}`,
         push: {
@@ -1307,6 +1660,124 @@ export class NotificationsService {
     });
   }
 
+  /**
+   * Scheduled-order reminder (T-30 / T-15 before pickup): "Is order N of
+   * <item> ready?" by push to the owner and order-manager delegates. WhatsApp
+   * (the approved mark-ready template, order number only) goes only to the
+   * business owner, and only for the T-30 reminder. T-15 and delegates stay
+   * push-only. The template's Yes/No quick replies resolve through the
+   * `order.ready.reminder` type.
+   */
+  async sendOrderReadyReminderNotifications(params: {
+    orderId: string;
+    orderNumber: string;
+    itemName?: string | null;
+    itemCount?: number | null;
+    pickupAt: string;
+    reminderKind: 15 | 30;
+    businessUserId?: string | null;
+    businessLocationId?: string | null;
+    preferredLanguage?: string | null;
+  }): Promise<void> {
+    const en = buildOrderReadyReminderCopy({ ...params, preferredLanguage: 'en' });
+    const fr = buildOrderReadyReminderCopy({ ...params, preferredLanguage: 'fr' });
+    await this.fanOutMerchantMarkReadyMessage({
+      orderId: params.orderId,
+      orderNumber: params.orderNumber,
+      businessUserId: params.businessUserId,
+      businessLocationId: params.businessLocationId,
+      preferredLanguage: params.preferredLanguage,
+      notificationType: 'order.ready.reminder',
+      templateKey: 'order_mark_ready_business',
+      event: ORDER_READY_REMINDER_EVENT,
+      pushTitleEn: en.title,
+      pushTitleFr: fr.title,
+      pushBodyEn: en.body,
+      pushBodyFr: fr.body,
+      includeCta: true,
+      interruptible: false,
+      dedupeSuffix: String(params.reminderKind),
+      // WhatsApp only to the owner, and only on the T-30 reminder.
+      includeOwnerWhatsApp: params.reminderKind === 30,
+      includeDelegateWhatsApp: false,
+      includeLocationAlertWhatsApp: false,
+      pushData: {
+        itemName: params.itemName?.trim() ?? '',
+        itemCount: String(Math.max(0, Math.floor(Number(params.itemCount) || 0))),
+        pickupAt: params.pickupAt,
+        reminderKind: String(params.reminderKind),
+      },
+    });
+  }
+
+  /**
+   * Overdue delivery notice (push only; free). One request per recipient through the
+   * orchestrator, so preferences and channel analytics apply. Returns the number of
+   * recipients a push actually reached.
+   */
+  async sendDeliveryOverdueNotices(params: {
+    orderId: string;
+    orderNumber: string;
+    stage: DeliveryOverdueStage;
+    step: number;
+    recipients: Array<{
+      userId?: string | null;
+      persona: DeliveryOverduePersona;
+      preferredLanguage?: string | null;
+    }>;
+  }): Promise<number> {
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return 0;
+    const links = this.deepLinkService.order(params.orderId);
+    const requests: NotifyRequest[] = [];
+    const seen = new Set<string>();
+    for (const recipient of params.recipients) {
+      const userId = recipient.userId?.trim();
+      // One person can hold several personas on a test order: notify once per persona.
+      const key = `${userId}:${recipient.persona}`;
+      if (!userId || seen.has(key)) continue;
+      seen.add(key);
+      const copy = buildDeliveryOverduePush({
+        persona: recipient.persona,
+        stage: params.stage,
+        orderNumber: params.orderNumber,
+        preferredLanguage: recipient.preferredLanguage,
+      });
+      requests.push({
+        type: 'order.delivery_overdue',
+        category: 'actionable',
+        recipientUserId: userId,
+        locale: normalizeLanguage(recipient.preferredLanguage),
+        preferenceCategory: 'order_updates',
+        entityType: 'order',
+        entityId: params.orderId,
+        dedupeKey: `order.delivery_overdue:${params.orderId}:${params.step}:${recipient.persona}:${userId}`,
+        channels: {
+          push: {
+            title: copy.title,
+            body: copy.body,
+            interruptible: false,
+            data: {
+              type: 'order_status',
+              url: links.path,
+              orderId: params.orderId,
+              orderNumber: params.orderNumber,
+              event: 'delivery_overdue',
+              stage: params.stage,
+              persona: recipient.persona,
+            },
+          },
+        },
+      });
+    }
+    if (!requests.length) return 0;
+    const results = await this.orchestrator.notifyMany(requests);
+    return results.filter((result) =>
+      result.attempts.some(
+        (attempt) => attempt.status === 'sent' || attempt.status === 'delivered'
+      )
+    ).length;
+  }
+
   /** After merchant taps No on a client ready nudge. */
   async notifyClientOrderNotReady(params: {
     clientUserId: string;
@@ -1342,7 +1813,7 @@ export class NotificationsService {
     businessUserId?: string | null;
     businessLocationId?: string | null;
     preferredLanguage?: string | null;
-    notificationType: 'order.mark_ready.prompt' | 'order.ready.nudge';
+    notificationType: MerchantMarkReadyNotificationType;
     templateKey: 'order_mark_ready_business' | 'order_ready_nudge_business';
     event: string;
     pushTitleEn: string;
@@ -1350,6 +1821,13 @@ export class NotificationsService {
     pushBodyEn: string;
     pushBodyFr: string;
     includeCta: boolean;
+    pushData?: Record<string, string>;
+    interruptible?: boolean;
+    dedupeSuffix?: string;
+    /** Defaults to true so the ASAP mark-ready / ready-nudge fan-out is unchanged. */
+    includeOwnerWhatsApp?: boolean;
+    includeDelegateWhatsApp?: boolean;
+    includeLocationAlertWhatsApp?: boolean;
   }): Promise<void> {
     const locale = normalizeLanguage(params.preferredLanguage);
     const title = locale === 'fr' ? params.pushTitleFr : params.pushTitleEn;
@@ -1365,6 +1843,7 @@ export class NotificationsService {
         body,
         ctaUrl: links.universal,
         urlPath: `/orders/${params.orderId}`,
+        includeWhatsApp: params.includeOwnerWhatsApp !== false,
       });
     }
     const delegates = await this.listOrderManagerDelegates(
@@ -1372,17 +1851,22 @@ export class NotificationsService {
     );
     for (const delegate of delegates) {
       if (ownerId && delegate.userId === ownerId) continue;
+      // Each delegate gets the copy in their own language.
+      const delegateLocale = normalizeLanguage(delegate.preferredLanguage);
       await this.notifyMerchantMarkReadyUser({
         ...params,
         userId: delegate.userId,
-        locale,
-        title,
-        body,
+        locale: delegateLocale,
+        title: delegateLocale === 'fr' ? params.pushTitleFr : params.pushTitleEn,
+        body: delegateLocale === 'fr' ? params.pushBodyFr : params.pushBodyEn,
         ctaUrl: links.universal,
         urlPath: `/delegate/orders/${params.orderId}`,
+        includeWhatsApp: params.includeDelegateWhatsApp !== false,
       });
     }
-    await this.sendLocationAlertMarkReadyWhatsApp(params, locale, links.universal);
+    if (params.includeLocationAlertWhatsApp !== false) {
+      await this.sendLocationAlertMarkReadyWhatsApp(params, locale, links.universal);
+    }
   }
 
   private async notifyMerchantMarkReadyUser(params: {
@@ -1390,7 +1874,7 @@ export class NotificationsService {
     orderId: string;
     orderNumber: string;
     locale: EmailLocale;
-    notificationType: 'order.mark_ready.prompt' | 'order.ready.nudge';
+    notificationType: MerchantMarkReadyNotificationType;
     templateKey: 'order_mark_ready_business' | 'order_ready_nudge_business';
     event: string;
     title: string;
@@ -1398,6 +1882,10 @@ export class NotificationsService {
     ctaUrl: string;
     urlPath: string;
     includeCta: boolean;
+    pushData?: Record<string, string>;
+    interruptible?: boolean;
+    dedupeSuffix?: string;
+    includeWhatsApp?: boolean;
   }): Promise<void> {
     const pushEnabled =
       !!this.configService.get<Configuration['push']>('push')?.enabled;
@@ -1409,29 +1897,34 @@ export class NotificationsService {
       preferenceCategory: 'order_updates',
       entityType: 'order',
       entityId: params.orderId,
-      dedupeKey: `${params.notificationType}:${params.orderId}:${params.userId}`,
+      dedupeKey: `${params.notificationType}:${params.orderId}:${params.userId}${params.dedupeSuffix ? `:${params.dedupeSuffix}` : ''}`,
       channels: {
         ...(pushEnabled
           ? {
               push: {
                 title: params.title,
                 body: params.body,
-                interruptible: true,
+                interruptible: params.interruptible ?? true,
                 data: {
                   url: params.urlPath,
                   orderId: params.orderId,
                   orderNumber: params.orderNumber,
                   event: params.event,
                   persona: 'business',
+                  ...(params.pushData ?? {}),
                 },
               },
             }
           : {}),
-        whatsapp: {
-          templateKey: params.templateKey,
-          ctaUrl: params.includeCta ? params.ctaUrl : undefined,
-          variables: { orderNumber: params.orderNumber },
-        },
+        ...(params.includeWhatsApp !== false
+          ? {
+              whatsapp: {
+                templateKey: params.templateKey,
+                ctaUrl: params.includeCta ? params.ctaUrl : undefined,
+                variables: { orderNumber: params.orderNumber },
+              },
+            }
+          : {}),
       },
     });
   }
@@ -1442,7 +1935,7 @@ export class NotificationsService {
       orderNumber: string;
       businessUserId?: string | null;
       businessLocationId?: string | null;
-      notificationType: 'order.mark_ready.prompt' | 'order.ready.nudge';
+      notificationType: MerchantMarkReadyNotificationType;
       templateKey: 'order_mark_ready_business' | 'order_ready_nudge_business';
       includeCta: boolean;
     },
@@ -1808,7 +2301,9 @@ export class NotificationsService {
   private async notifyMerchantOrderCreatedUser(
     data: NotificationData,
     userId: string,
-    isDelegate: boolean
+    isDelegate: boolean,
+    /** Delegates pass their own language; the owner uses the order's business language. */
+    recipientLanguage?: string | null
   ): Promise<boolean> {
     const links = isDelegate
       ? {
@@ -1819,10 +2314,14 @@ export class NotificationsService {
     const { title, body } = buildBusinessOrderCreatedPushMessage({
       orderNumber: data.orderNumber,
       clientName: data.clientName,
-      preferredLanguage: data.businessPreferredLanguage,
+      preferredLanguage: isDelegate
+        ? normalizeLanguage(recipientLanguage)
+        : data.businessPreferredLanguage,
       acceptanceTimeoutSeconds: data.acceptanceTimeoutSeconds,
     });
-    const locale = this.languageForRecipient(data, 'business');
+    const locale = isDelegate
+      ? normalizeLanguage(recipientLanguage)
+      : this.languageForRecipient(data, 'business');
     const vars = {
       orderNumber: data.orderNumber,
       customerName: data.clientName || 'Customer',
@@ -1964,6 +2463,8 @@ export class NotificationsService {
       {
         title,
         body,
+        copyFor: (language) =>
+          pendingOrdersDigestPushMessage(params.count, language),
         data,
         excludeUserId: userId,
         expoOptions: MERCHANT_INCOMING_ORDER_PUSH,
@@ -2153,7 +2654,12 @@ export class NotificationsService {
     );
     for (const delegate of delegates) {
       if (delegate.userId === ownerUserId) continue;
-      await this.notifyMerchantOrderCreatedUser(data, delegate.userId, true);
+      await this.notifyMerchantOrderCreatedUser(
+        data,
+        delegate.userId,
+        true,
+        delegate.preferredLanguage
+      );
     }
     await this.notifyLocationAlertPhoneCreated(data, ownerUserId, delegates);
   }
@@ -2321,7 +2827,9 @@ export class NotificationsService {
             'client_order_created',
             clientLocale
           ),
-          variables: buildResendTemplateVariables(data, 'client', clientLocale),
+          variables: buildResendTemplateVariables(data, 'client', clientLocale, {
+            clientPaidTotals: true,
+          }),
         });
       } catch (error: unknown) {
         this.logger.warn(
@@ -2713,15 +3221,19 @@ export class NotificationsService {
       preferredLanguage: params.preferredLanguage,
     });
 
+    const persona = this.personaForRatedEntity(params.ratedEntityType);
+
     try {
       await this.sendPushNotificationByUserId(recipientUserId, title, body, {
-        url: `/orders/${params.orderId}`,
+        url: '/my-ratings',
+        screen: 'my-ratings',
         orderId: params.orderId,
         orderNumber: params.orderNumber,
         type: 'rating_received',
         ratingType: params.ratingType,
         ratedEntityType: params.ratedEntityType,
         rating: String(params.rating),
+        persona,
       });
     } catch (error: any) {
       this.logger.warn(
@@ -2730,6 +3242,15 @@ export class NotificationsService {
         }`
       );
     }
+  }
+
+  /** Maps the rated entity to the recipient mobile persona shell. */
+  private personaForRatedEntity(
+    ratedEntityType: string
+  ): 'agent' | 'client' | 'business' {
+    if (ratedEntityType === 'agent') return 'agent';
+    if (ratedEntityType === 'client') return 'client';
+    return 'business';
   }
 
   /** Push prompting the client to rate their agent (on completion) or item(s) (after the delay). */
@@ -5128,7 +5649,13 @@ export class NotificationsService {
       // Client templates only — business/agent keep email/push paths.
       if (recipient.type !== 'client') continue;
       const userId = recipient.userId?.trim();
-      if (!userId || (actorUserId && userId === actorUserId)) continue;
+      if (!userId) continue;
+      if (
+        actorUserId &&
+        userId === actorUserId &&
+        !keepClientWhenActor(data.orderStatus).keepClient
+      )
+        continue;
       const locale = this.languageForRecipient(data, 'client');
       const statusLabel = this.whatsAppStatusLabel(data.orderStatus, locale);
       const result = await this.orchestrator.notify({
@@ -5216,7 +5743,8 @@ export class NotificationsService {
       const templateKey = this.getTemplateKey(data.orderStatus);
       const recipients = excludeActorFromOrderStatusRecipients(
         this.getRecipientsForStatus(data.orderStatus, data),
-        options?.actorUserId
+        options?.actorUserId,
+        keepClientWhenActor(data.orderStatus)
       );
 
       const itemsVariant =
@@ -5233,6 +5761,9 @@ export class NotificationsService {
         data,
         options?.actorUserId
       );
+      // Confirmed is a client milestone kept for a same-account client (see
+      // keepClientWhenActor), so the in-app table notice follows the same rule.
+      await this.writeConfirmTableInApp(data);
 
       for (const recipient of recipients) {
         if (recipient.userId && waOkByUser.has(recipient.userId)) {
@@ -5316,7 +5847,8 @@ export class NotificationsService {
     try {
       const recipients = excludeActorFromOrderStatusRecipients(
         this.getRecipientsForStatus(status, data),
-        actorUserId
+        actorUserId,
+        keepClientWhenActor(status)
       );
       for (const recipient of recipients) {
         const pushPayload = {
@@ -5335,12 +5867,44 @@ export class NotificationsService {
         );
         let webSent = 0;
         let expoSent = 0;
+        // Eat-in confirm with a table: the table and business lead the
+        // client's title; the body keeps the usual confirm copy.
+        const recipientTitle =
+          status === 'confirmed' &&
+          recipient.type === 'client' &&
+          data.tableLabel?.trim()
+            ? tableReservedTitle(
+                data.tableLabel,
+                data.businessName,
+                data.clientPreferredLanguage
+              )
+            : title;
+        // Ready: the client gets "Your order is ready" (pickup: ready to
+        // collect; eat-in: food ready, with the table when one is set), in the
+        // client's own language. Other recipients keep the shared copy.
+        const clientReady =
+          status === 'ready_for_pickup' &&
+          recipient.type === 'client' &&
+          (data.fulfillmentMethod === 'pickup' || data.eatIn === true)
+            ? buildClientReadyPushMessage({
+                orderNumber: data.orderNumber,
+                language: data.clientPreferredLanguage,
+                eatIn: data.eatIn,
+                tableLabel: data.tableLabel,
+              })
+            : null;
+        const finalTitle = clientReady ? clientReady.title : recipientTitle;
+        const recipientBody = clientReady ? clientReady.body : body;
+        const pushData =
+          finalTitle !== title
+            ? { ...pushPayload, table: data.tableLabel?.trim() }
+            : pushPayload;
         if (recipient.userId?.trim()) {
           const result = await this.sendPushNotificationByUserId(
             recipient.userId.trim(),
-            title,
-            body,
-            pushPayload,
+            finalTitle,
+            recipientBody,
+            pushData,
             pushOptions
           );
           webSent = result.webSent;
@@ -5351,18 +5915,18 @@ export class NotificationsService {
           ) {
             await this.sendPushNotificationByEmail(
               recipient.email.trim(),
-              title,
-              body,
-              pushPayload,
+              finalTitle,
+              recipientBody,
+              pushData,
               { skipIfUserId: recipient.userId.trim() }
             );
           }
         } else if (recipient.email?.trim()) {
           await this.sendPushNotificationByEmail(
             recipient.email.trim(),
-            title,
-            body,
-            pushPayload
+            finalTitle,
+            recipientBody,
+            pushData
           );
         }
         if (recipient.type === 'client' && webSent + expoSent > 0) {
@@ -5449,12 +6013,12 @@ export class NotificationsService {
     if (isFr) {
       return {
         title: 'Prêt au retrait',
-        body: `Commande ${orderNumber} prête. À votre arrivée, appuyez sur Terminer la commande dans l'application (sans code PIN).`,
+        body: `Commande ${orderNumber} prête. À votre arrivée, appuyez sur Terminer la commande dans l'application.`,
       };
     }
     return {
       title: 'Ready for pickup',
-      body: `Order ${orderNumber} is ready. When you arrive, tap Complete order in the app (no pickup PIN).`,
+      body: `Order ${orderNumber} is ready. When you arrive, tap Complete order in the app.`,
     };
   }
 
@@ -6935,7 +7499,7 @@ export class NotificationsService {
   }
 
   private async listOrderRiskRecipients(
-    params: OrderRiskAlertParams
+    params: Pick<OrderRiskAlertParams, 'action'>
   ): Promise<OrderRiskRecipient[]> {
     const agentUserId = params.action?.referringAgentUserId?.trim();
     const [staff, agent, countryCode] = await Promise.all([
@@ -7001,6 +7565,137 @@ export class NotificationsService {
           : undefined,
       },
     };
+  }
+
+  /**
+   * Ops alert for a failed delivery that needs a human follow-up with the seller or the
+   * agent (platform-funded refund, short clawback, disputed or unanswered return).
+   * Same recipients as order-risk alerts (superusers / order managers, country-filtered,
+   * one staff member); push + email through the orchestrator.
+   */
+  async notifyOpsFailedDeliveryFollowup(params: {
+    orderId: string;
+    orderNumber: string;
+    reason: FailedDeliveryFollowupReason;
+    fault?: string | null;
+    amountLabel?: string | null;
+    action?: OrderRiskActionContext;
+  }): Promise<number> {
+    try {
+      const recipients = await this.listOrderRiskRecipients({
+        action: params.action,
+      });
+      const links = this.deepLinkService.adminOrder(params.orderId);
+      const requests: NotifyRequest[] = recipients.map((recipient) => {
+        const copy = {
+          orderNumber: params.orderNumber,
+          reason: params.reason,
+          fault: params.fault,
+          amountLabel: params.amountLabel,
+        };
+        const push = buildFailedDeliveryFollowupPush({
+          ...copy,
+          preferredLanguage: recipient.preferredLanguage,
+        });
+        const email = buildFailedDeliveryFollowupEmail({
+          ...copy,
+          adminUrl: links.universal,
+        });
+        return {
+          type: 'admin.failed_delivery_followup',
+          category: 'actionable',
+          recipientUserId: recipient.userId,
+          locale: normalizeLanguage(recipient.preferredLanguage),
+          preferenceCategory: 'order_updates',
+          entityType: 'order',
+          entityId: params.orderId,
+          dedupeKey: `failed_delivery_followup:${params.orderId}:${params.reason}:${recipient.userId}`,
+          channels: {
+            push: {
+              ...push,
+              interruptible: true,
+              data: {
+                type: 'admin_failed_delivery_followup',
+                orderId: params.orderId,
+                orderNumber: params.orderNumber,
+                reason: params.reason,
+                url: links.path,
+              },
+            },
+            email: recipient.email
+              ? { to: recipient.email, subject: email.subject, html: email.html }
+              : undefined,
+          },
+        } as NotifyRequest;
+      });
+      const results = await this.orchestrator.notifyMany(requests);
+      return results.length;
+    } catch (error: any) {
+      this.logger.error(
+        `notifyOpsFailedDeliveryFollowup: ${error?.message ?? String(error)}`
+      );
+      return 0;
+    }
+  }
+
+  /**
+   * Push for the failed-delivery return: the agent is asked to bring the item back, and
+   * the seller is asked to accept or dispute it once handed over. Orchestrator push
+   * only; one per (order, stage, user).
+   */
+  async sendFailedDeliveryReturnPush(params: {
+    orderId: string;
+    orderNumber: string;
+    persona: FailedDeliveryReturnPersona;
+    stage: FailedDeliveryReturnStage;
+    recipient: { userId?: string | null; preferredLanguage?: string | null };
+    earningsAtStake?: boolean;
+  }): Promise<boolean> {
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return false;
+    const userId = params.recipient.userId?.trim();
+    if (!userId) return false;
+    const links = this.deepLinkService.order(params.orderId);
+    const copy = buildFailedDeliveryReturnPush({
+      persona: params.persona,
+      stage: params.stage,
+      orderNumber: params.orderNumber,
+      earningsAtStake: params.earningsAtStake,
+      preferredLanguage: params.recipient.preferredLanguage,
+    });
+    const type =
+      params.stage === 'requested' ? 'order.return.requested' : 'order.return.handed_over';
+    const results = await this.orchestrator.notifyMany([
+      {
+        type,
+        category: 'actionable',
+        recipientUserId: userId,
+        locale: normalizeLanguage(params.recipient.preferredLanguage),
+        preferenceCategory: 'order_updates',
+        entityType: 'order',
+        entityId: params.orderId,
+        dedupeKey: `${type}:${params.orderId}:${userId}`,
+        channels: {
+          push: {
+            title: copy.title,
+            body: copy.body,
+            interruptible: false,
+            data: {
+              type: 'order_status',
+              url: links.path,
+              orderId: params.orderId,
+              orderNumber: params.orderNumber,
+              event: params.stage === 'requested' ? 'return_requested' : 'return_handed_over',
+              persona: params.persona,
+            },
+          },
+        },
+      } as NotifyRequest,
+    ]);
+    return results.some((result) =>
+      result.attempts.some(
+        (attempt) => attempt.status === 'sent' || attempt.status === 'delivered'
+      )
+    );
   }
 
   async notifyWhatsAppInboxInbound(params: {
@@ -7235,6 +7930,65 @@ export class NotificationsService {
     }
   }
 
+  /** Ops alert for a failed Stripe auto-payout (deduped by the caller). Never throws. */
+  async notifyAdminsStripeAutoPayoutFailed(
+    params: StripeAutoPayoutAdminAlertParams
+  ): Promise<void> {
+    try {
+      const recipients = await this.listSuperuserRecipients();
+      const copy = buildStripeAutoPayoutAdminAlert(params);
+      const adminTo = process.env.ADMIN_NOTIFICATION_EMAIL || 'support@rendasua.com';
+      const emails = new Set<string>([adminTo]);
+      for (const recipient of recipients) {
+        if (recipient.email) emails.add(recipient.email);
+      }
+      for (const to of emails) {
+        await this.sendSimpleLifecycleEmail({ to, subject: copy.subject, html: copy.html });
+      }
+      for (const recipient of recipients) {
+        try {
+          await this.sendPushNotificationByUserId(recipient.userId, copy.pushTitle, copy.pushBody, {
+            type: 'admin_stripe_auto_payout_failed',
+            accountId: params.accountId,
+            reason: params.reason,
+          });
+        } catch (error: any) {
+          this.logger.warn(`notifyAdminsStripeAutoPayoutFailed push ${recipient.userId}: ${error?.message ?? String(error)}`);
+        }
+      }
+    } catch (error: any) {
+      this.logger.error(`notifyAdminsStripeAutoPayoutFailed: ${error?.message ?? String(error)}`);
+    }
+  }
+
+  /** Ask a merchant/agent to finish Stripe verification so their wallet can be paid out. Never throws. */
+  async notifyStripeVerificationNeededForPayout(params: {
+    userId: string;
+    amount: number;
+    currency: string;
+  }): Promise<void> {
+    try {
+      const user = await this.getUserRowForEmail(params.userId);
+      const copy = buildStripeVerificationNeededMessage({
+        amount: params.amount,
+        currency: params.currency,
+        preferredLanguage: user?.preferred_language,
+      });
+      const links = this.deepLinkService.wallet();
+      await this.sendPushNotificationByUserId(params.userId, copy.title, copy.body, {
+        url: links.path,
+        event: 'stripe_verification_needed',
+      }).catch((error: any) =>
+        this.logger.warn(`notifyStripeVerificationNeededForPayout push ${params.userId}: ${error?.message ?? String(error)}`)
+      );
+      if (user?.email) {
+        await this.sendSimpleLifecycleEmail({ to: user.email, subject: copy.subject, html: copy.html });
+      }
+    } catch (error: any) {
+      this.logger.error(`notifyStripeVerificationNeededForPayout: ${error?.message ?? String(error)}`);
+    }
+  }
+
   private async listSuperuserRecipients(): Promise<OrderRiskRecipient[]> {
     return buildOrderRiskRecipients({
       staff: await this.rbacService.listUsersWithRoles(),
@@ -7291,10 +8045,17 @@ export class NotificationsService {
     const interruptible = data.acceptanceMode !== 'scheduled';
     for (const delegate of delegates) {
       if (delegate.userId === data.businessUserId) continue;
+      const fr = normalizeLanguage(delegate.preferredLanguage) === 'fr';
       await this.sendPushNotificationByUserId(
         delegate.userId,
-        `New order ${data.orderNumber}`,
-        data.clientName ? `From ${data.clientName}` : 'A customer placed an order',
+        fr ? `Nouvelle commande ${data.orderNumber}` : `New order ${data.orderNumber}`,
+        data.clientName
+          ? fr
+            ? `De la part de ${data.clientName}`
+            : `From ${data.clientName}`
+          : fr
+            ? 'Un client a passé une commande'
+            : 'A customer placed an order',
         {
           url: `/delegate/orders/${data.orderId}`,
           orderId: data.orderId,
@@ -7317,10 +8078,12 @@ export class NotificationsService {
     for (const delegate of delegates) {
       if (delegate.userId === data.businessUserId) continue;
       if (actorUserId && delegate.userId === actorUserId) continue;
+      const locale = normalizeLanguage(delegate.preferredLanguage);
+      const label = this.whatsAppStatusLabel(data.orderStatus, locale);
       await this.sendPushNotificationByUserId(
         delegate.userId,
-        `Order ${data.orderNumber}`,
-        `Status: ${data.orderStatus}`,
+        locale === 'fr' ? `Commande ${data.orderNumber}` : `Order ${data.orderNumber}`,
+        locale === 'fr' ? `Statut\u00A0: ${label}` : `Status: ${label}`,
         {
           url: `/delegate/orders/${data.orderId}`,
           orderId: data.orderId,
@@ -7339,6 +8102,8 @@ export class NotificationsService {
     payload: {
       title: string;
       body: string;
+      /** Builds the copy in a delegate's own language (title/body above are the owner's). */
+      copyFor?: (locale: EmailLocale) => { title: string; body: string };
       data: Record<string, string | undefined>;
       excludeUserId?: string;
       expoOptions?: ExpoPushOptions;
@@ -7351,9 +8116,15 @@ export class NotificationsService {
       if (payload.excludeUserId && delegate.userId === payload.excludeUserId) {
         continue;
       }
+      const copy = payload.copyFor
+        ? payload.copyFor(normalizeLanguage(delegate.preferredLanguage))
+        : payload;
       delivered =
-        (await this.pushOneDelegate(delegate.userId, payload, data)) ||
-        delivered;
+        (await this.pushOneDelegate(
+          delegate.userId,
+          { ...payload, title: copy.title, body: copy.body },
+          data
+        )) || delivered;
     }
     return delivered;
   }
@@ -7392,13 +8163,16 @@ export class NotificationsService {
 
   private async listOrderManagerDelegates(
     locationId?: string | null
-  ): Promise<Array<{ userId: string }>> {
+  ): Promise<OrderManagerDelegate[]> {
     if (!locationId || !(await this.isLocationDelegationsEnabled())) return [];
     try {
       const rows = await this.queryActiveLocationDelegates(locationId);
       return rows
         .filter((row) => this.roleHasOrdersManage(row.role))
-        .map((row) => ({ userId: row.user_id }));
+        .map((row) => ({
+          userId: row.user_id,
+          preferredLanguage: row.user?.preferred_language ?? null,
+        }));
     } catch (error: any) {
       this.logger.warn(`listOrderManagerDelegates failed: ${error?.message}`);
       return [];
@@ -7409,6 +8183,7 @@ export class NotificationsService {
     const result = await this.hasuraSystemService.executeQuery<{
       location_delegations: Array<{
         user_id: string;
+        user?: { preferred_language?: string | null } | null;
         role?: {
           role_permissions?: Array<{ permission?: { key?: string } | null }>;
         } | null;
@@ -7423,6 +8198,7 @@ export class NotificationsService {
           }
         ) {
           user_id
+          user { preferred_language }
           role { role_permissions { permission { key } } }
         }
       }

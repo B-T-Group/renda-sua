@@ -22,6 +22,7 @@ import type {
 } from '../../types/business/itemForm';
 import type { UpdateBusinessItemPayload } from '../../types/business/items';
 import { isFoodCategoryName } from '../../utils/foodAvailability';
+import { BASICS_FIELDS, pickPayload } from '../../utils/items/itemBasicsPayload';
 import { useAppealWithdrawConfirm } from '../useAppealWithdrawConfirm';
 import { useSupportedCurrencies } from './useSupportedCurrencies';
 
@@ -29,47 +30,8 @@ function formSaveError(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback;
 }
 
-function validateItemForm(
-  values: BusinessItemFormValues,
-  categories: ItemFormCategory[],
-  t: (key: string, fallback: string) => string
-): string | null {
-  if (!values.name.trim()) return t('business.items.nameRequired', 'Name is required');
-  if (depositPercentInvalid(values, categories)) {
-    return t('business.items.initialDepositPercentInvalid', 'Enter a deposit percent from 1 to 25.');
-  }
-  return null;
-}
 
-async function persistEditedItem(
-  itemId: string,
-  values: BusinessItemFormValues,
-  categories: ItemFormCategory[],
-  defaultCurrency: string | null | undefined,
-  selectedTagIds: string[],
-  confirmWithdraw: () => boolean | Promise<boolean>
-): Promise<boolean> {
-  const saved = await updateBusinessItemWithAppealConfirm(
-    itemId,
-    buildPayload(values, categories, defaultCurrency),
-    confirmWithdraw
-  );
-  if (!saved.ok) return false;
-  await setBusinessItemTags(itemId, selectedTagIds);
-  return true;
-}
 
-function depositPercentInvalid(
-  values: BusinessItemFormValues,
-  categories: ItemFormCategory[]
-): boolean {
-  const isFood = isFoodCategoryName(
-    categories.find((c) => c.id === values.categoryId)?.name
-  );
-  if (isFood || values.is_cooked_food || !values.initial_deposit_enabled) return false;
-  const percent = Number.parseInt(values.initial_deposit_percent, 10);
-  return !(Number.isInteger(percent) && percent >= 1 && percent <= 25);
-}
 
 function initialDepositPayload(
   values: BusinessItemFormValues,
@@ -150,6 +112,13 @@ function buildPayload(
   };
 }
 
+export function buildBasicsPayload(
+  values: BusinessItemFormValues,
+  categories: ItemFormCategory[]
+): UpdateBusinessItemPayload {
+  return pickPayload(buildPayload(values, categories), BASICS_FIELDS);
+}
+
 const EMPTY_FORM: BusinessItemFormValues = {
   name: '',
   description: '',
@@ -183,6 +152,8 @@ export function useBusinessItemForm(itemId: string) {
   const [aiLoading, setAiLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [values, setValues] = useState<BusinessItemFormValues>(EMPTY_FORM);
+  /** The title as saved on the server; a long saved title stays valid until it is edited. */
+  const [savedName, setSavedName] = useState('');
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [categories, setCategories] = useState<ItemFormCategory[]>([]);
   const [brands, setBrands] = useState<ItemFormBrand[]>([]);
@@ -199,6 +170,7 @@ export function useBusinessItemForm(itemId: string) {
         fetchItemFormTags(),
       ]);
       setValues(itemToFormValues(item, defaultCurrency));
+      setSavedName(item.name ?? '');
       setSelectedTagIds((item.item_tags ?? []).map((it) => it.tag.id));
       setCategories(cats);
       setBrands(brandList);
@@ -243,30 +215,30 @@ export function useBusinessItemForm(itemId: string) {
 
   const { confirmWithdraw, dialog: withdrawDialog } = useAppealWithdrawConfirm();
 
-  const save = useCallback(async () => {
-    const invalid = validateItemForm(values, categories, t);
-    if (invalid) {
-      setError(invalid);
+  /** Basics editor save: only name, description, category and details; then tags. */
+  const saveBasics = useCallback(async () => {
+    if (!values.name.trim()) {
+      setError(t('business.items.nameRequired', 'Name is required'));
       return false;
     }
     setSaving(true);
     setError(null);
     try {
-      return await persistEditedItem(
+      const saved = await updateBusinessItemWithAppealConfirm(
         itemId,
-        values,
-        categories,
-        defaultCurrency,
-        selectedTagIds,
+        buildBasicsPayload(values, categories),
         confirmWithdraw
       );
+      if (!saved.ok) return false;
+      await setBusinessItemTags(itemId, selectedTagIds);
+      return true;
     } catch (e: unknown) {
       setError(formSaveError(e, t('business.items.updateError', 'Failed to update item')));
       return false;
     } finally {
       setSaving(false);
     }
-  }, [categories, confirmWithdraw, defaultCurrency, itemId, selectedTagIds, t, values]);
+  }, [categories, confirmWithdraw, itemId, selectedTagIds, t, values]);
 
   const runAiDescription = useCallback(async () => {
     if (!values.name.trim()) return;
@@ -357,6 +329,7 @@ export function useBusinessItemForm(itemId: string) {
     error,
     setError,
     values,
+    savedName,
     patch,
     categories,
     brands,
@@ -364,7 +337,7 @@ export function useBusinessItemForm(itemId: string) {
     selectedTags,
     selectedTagIds,
     subCategories,
-    save,
+    saveBasics,
     withdrawDialog,
     runAiDescription,
     addTagById,

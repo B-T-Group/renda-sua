@@ -18,6 +18,8 @@ export interface CartLine {
   itemData: {
     name: string;
     price: number;
+    /** Store pickup / eat-in unit price (lower commission). Undefined on older cart lines. */
+    pickupPrice?: number;
     currency: string;
     imageUrl?: string;
     maxOrderQuantity?: number;

@@ -16,6 +16,7 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../hooks/useApiClient';
 import SEOHead from '../seo/SEOHead';
+import { formatMoney } from '../../utils/money';
 
 interface BusinessAnalytics {
   orderCountByStatus: Array<{ status: string; count: number }>;
@@ -62,7 +63,7 @@ const BusinessAnalyticsPage: React.FC = () => {
   }, [apiClient]);
 
   const formatCurrency = (amount: number, currency = 'USD') =>
-    new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount);
+    formatMoney(amount, currency);
 
   if (loading) {
     return (

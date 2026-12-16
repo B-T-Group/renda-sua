@@ -61,7 +61,7 @@ describe('AgentDesignatedPage', () => {
     render(<AgentDesignatedPage />);
     expect(screen.getByText(/Pickup: Blue, Bastos 2.3 km/)).toBeTruthy();
     expect(screen.getByText(/Drop-off area: Mvog-Mbi 5.1 km/)).toBeTruthy();
-    expect(screen.getByText(/Earnings: 1500 XAF/)).toBeTruthy();
+    expect(screen.getByText(/Earnings: 1[\s,.]?500\sFCFA/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
     await waitFor(() => expect(mockAccept).toHaveBeenCalledWith('o1'));
     await waitFor(() => expect(screen.getByText('Accepted. It is yours for this slot.')).toBeTruthy());

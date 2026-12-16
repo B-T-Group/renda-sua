@@ -71,10 +71,10 @@ describe('RendaCharacter', () => {
 
     act(() => rerender(<RendaCharacter size={160} state="thinking" />));
     expect(svg.getAttribute('data-renda-eye-shape')).toBe('open');
-    // Thinking still reads without motion: eyes up-right, violet body, static dots.
+    // Thinking still reads without motion: eyes up-right, deeper-blue body, static dots.
     expect(svg.querySelector('[data-r="eye"]')?.getAttribute('transform')).toBe('translate(2 -2)');
     expect(svg.querySelector('[data-r="dots"]')?.getAttribute('opacity')).toBe('1');
-    expect(svg.querySelector('[data-r="shape"]')?.getAttribute('fill')).toBe('#8b5cf6');
+    expect(svg.querySelector('[data-r="shape"]')?.getAttribute('fill')).toBe('#0a4fb5');
     // No breath or float: the body is at rest.
     expect(svg.querySelector('[data-r="body"]')?.getAttribute('transform')).toContain('scale(1 1)');
 

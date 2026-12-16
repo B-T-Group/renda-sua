@@ -8,6 +8,7 @@ jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, defaultValue?: string) =>
       typeof defaultValue === 'string' ? defaultValue : key,
+    i18n: { language: 'en' },
   }),
 }));
 
@@ -31,6 +32,14 @@ jest.mock('../../contexts/UserProfileContext', () => ({
 
 jest.mock('../../hooks/useBusinessCatalogScope', () => ({
   useBusinessCatalogScope: () => ({ businessQueryParams: undefined }),
+}));
+
+jest.mock('../../hooks/useBusinessFocus', () => ({
+  useBusinessFocus: () => ({ focus: 'sell_items' }),
+}));
+
+jest.mock('../../hooks/useLocationAggregates', () => ({
+  useLocationAggregates: () => ({ statsByLocation: {}, failed: false, loading: false }),
 }));
 
 jest.mock('../../hooks/useIsStripeRail', () => ({

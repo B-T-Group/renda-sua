@@ -5,6 +5,7 @@ import Typography from '@mui/material/Typography';
 import { useTranslation } from 'react-i18next';
 import type { CatalogStore } from '../../hooks/useCatalogStores';
 import RestaurantCard from './RestaurantCard';
+import { swiftRadius } from '../../theme/themeUtils';
 
 const TILE_WIDTH = 220;
 
@@ -42,7 +43,7 @@ function MoreRestaurantsTile({ onMore }: { onMore: () => void }) {
   const { t } = useTranslation();
   return (
     <Box sx={{ width: TILE_WIDTH, flex: '0 0 auto', display: 'flex' }}>
-      <Card sx={{ width: '100%', height: '100%', borderRadius: 2 }}>
+      <Card sx={{ width: '100%', height: '100%', borderRadius: swiftRadius.card }}>
         <CardActionArea
           onClick={onMore}
           aria-label={t('foods.restaurants.moreA11y', 'Browse all restaurants')}

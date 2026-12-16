@@ -6,7 +6,7 @@ import type { OrderNextStep, OrderNextStepsContent } from './orderPlacedNextStep
 
 export function OrderNextStepsCard({ content }: { content: OrderNextStepsContent }) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius} = useTheme();
   const palette = stepPalette(content.tone, colors);
   const title = t(content.titleKey, content.titleDefault);
   const summary = [
@@ -22,7 +22,7 @@ export function OrderNextStepsCard({ content }: { content: OrderNextStepsContent
       accessibilityLabel={summary}
       style={{
         marginBottom: spacing.md,
-        borderRadius: borderRadius.md,
+        ...swiftRadius.card,
         backgroundColor: palette.background,
         borderColor: palette.border,
       }}

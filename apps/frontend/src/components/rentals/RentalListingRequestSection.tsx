@@ -53,6 +53,7 @@ import { submitRuleText } from '../../utils/rentalDayHoursCopy';
 import { searchPrefillRanges } from './rentalSearchPrefill';
 import { ListingBufferPolicy } from './ListingBufferPolicy';
 import { bufferedCardEnd, type ListingBuffers } from '../../utils/rentals/rentalBuffers';
+import { swiftRadius } from '../../theme/themeUtils';
 
 export const RENTAL_REQUEST_SECTION_ID = 'rental-request-section';
 
@@ -363,7 +364,7 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
           sx={{
             width: '100%',
             maxWidth: '100%',
-            borderRadius: 3,
+            borderRadius: swiftRadius.card,
             border: 1,
             borderColor: 'divider',
             overflow: 'visible',

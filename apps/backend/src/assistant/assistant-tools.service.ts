@@ -1,8 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import type { Tool, ToolConfiguration } from '@aws-sdk/client-bedrock-runtime';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
-import { InventoryItemsService } from '../inventory-items/inventory-items.service';
+import {
+  InventoryItemsService,
+  type InventorySearchSuggestion,
+} from '../inventory-items/inventory-items.service';
 import { AppConfigService } from '../app-config/app-config.service';
+import { GeoScopeService } from '../rbac/geo-scope.service';
 import { AssistantMarketsCatalogService } from './assistant-markets-catalog.service';
 import {
   getKnowledgeSection,
@@ -10,7 +14,9 @@ import {
   type KnowledgeTopic,
 } from './knowledge';
 import { formatPrice } from './assistant-cards';
+import { broaderCatalogTerms } from './assistant-catalog-query';
 import { AssistantAccountToolsService } from './assistant-account-tools.service';
+import { AssistantAdminToolsService } from './assistant-admin-tools.service';
 import { AssistantAgentToolsService } from './assistant-agent-tools.service';
 import { AssistantBusinessToolsService } from './assistant-business-tools.service';
 import { AssistantClientToolsService } from './assistant-client-tools.service';
@@ -47,18 +53,21 @@ export class AssistantToolsService {
   private readonly clientTools: AssistantClientToolsService;
   private readonly agentTools: AssistantAgentToolsService;
   private readonly businessTools: AssistantBusinessToolsService;
+  private readonly adminTools: AssistantAdminToolsService;
 
   constructor(
     hasura: HasuraSystemService,
     private readonly marketsCatalog: AssistantMarketsCatalogService,
     private readonly inventoryItems: InventoryItemsService,
     private readonly appConfig: AppConfigService,
-    private readonly rentals?: AssistantRentalService
+    geo: GeoScopeService,
+    @Optional() private readonly rentals?: AssistantRentalService
   ) {
     this.accountTools = new AssistantAccountToolsService(hasura);
     this.clientTools = new AssistantClientToolsService(hasura);
     this.agentTools = new AssistantAgentToolsService(hasura);
     this.businessTools = new AssistantBusinessToolsService(hasura);
+    this.adminTools = new AssistantAdminToolsService(hasura, geo);
   }
 
   async getToolConfig(
@@ -85,6 +94,7 @@ export class AssistantToolsService {
       tools.push(...this.clientTools.tools(identity));
       tools.push(...this.agentTools.tools(identity));
       tools.push(...this.businessTools.tools(identity));
+      tools.push(...this.adminTools.tools(identity));
     }
     assertModelCannotCreateRentalRequests(listedToolNames(tools));
     return { tools };
@@ -170,6 +180,9 @@ export class AssistantToolsService {
     if (request.name === 'request_human_support') return this.handoff(request);
     if (this.clientTools.handles(request.name)) return this.clientTools.run(request);
     if (!request.identity.userId) return { content: 'Authentication is required.' };
+    if (this.adminTools.handles(request.name)) {
+      return this.adminTools.run(request.name, request.input, request.identity);
+    }
     if (this.accountTools.handles(request.name)) {
       return this.accountTools.run(request.name, request.identity, request.locale || 'en');
     }
@@ -249,45 +262,31 @@ export class AssistantToolsService {
     }
 
     try {
-      const suggestions = await this.inventoryItems.getInventorySearchSuggestions({
-        q: query,
-        country_code: market.country_code,
-        is_active: true,
-        include_unavailable: false,
-      });
-
-      if (!suggestions.length) {
-        return {
-          content: `No products found for "${query}" in ${market.country_code}. Try a different search term.`,
-        };
-      }
-
-      const products = suggestions
+      const found = await this.catalogMatches(query, market.country_code);
+      const products = found.suggestions
         .filter((s: { kind: string }) => s.kind === 'product')
-        .slice(0, 8) as Array<{
-          kind: 'product';
-          inventoryId: string;
-          title: string;
-          imageUrl?: string | null;
-          price: number;
-          currency: string;
-          available?: boolean;
-        }>;
-      const categories = suggestions
+        .slice(0, 8) as CatalogProductSuggestion[];
+      const categories = found.suggestions
         .filter((s: { kind: string }) => s.kind === 'category')
         .slice(0, 3) as Array<{ kind: 'category'; value: string }>;
 
+      if (!products.length) {
+        return { content: noCatalogProducts(query, market.country_code, found.tried, categories) };
+      }
+
       const formatted = [];
-      
-      if (products.length > 0) {
-        formatted.push('**Products:**');
-        for (const p of products) {
-          // Emit relative path for in-app navigation
-          const itemLink = `/items/${p.inventoryId}`;
-          const price = p.price && p.currency ? ` - ${p.price} ${p.currency}` : '';
-          const availability = p.available === false ? ' (currently unavailable)' : '';
-          formatted.push(`- [${p.title}](${itemLink})${price}${availability}`);
-        }
+      if (found.term !== query) {
+        formatted.push(
+          `No exact match for "${query}". These products match the broader search "${found.term}".`
+        );
+      }
+      formatted.push('**Products:**');
+      for (const p of products) {
+        // Emit relative path for in-app navigation
+        const itemLink = `/items/${p.inventoryId}`;
+        const price = p.price && p.currency ? ` - ${p.price} ${p.currency}` : '';
+        const availability = p.available === false ? ' (currently unavailable)' : '';
+        formatted.push(`- [${p.title}](${itemLink})${price}${availability}`);
       }
 
       if (categories.length > 0) {
@@ -299,8 +298,8 @@ export class AssistantToolsService {
         }
       }
 
-      const searchLink = `/items?search=${encodeURIComponent(query)}`;
-      formatted.push(`\n[View all results for "${query}"](${searchLink})`);
+      const searchLink = `/items?search=${encodeURIComponent(found.term)}`;
+      formatted.push(`\n[View all results for "${found.term}"](${searchLink})`);
 
       return { content: formatted.join('\n'), cards: catalogItemCards(products) };
     } catch (error: any) {
@@ -309,6 +308,33 @@ export class AssistantToolsService {
         content: 'Unable to search the catalog at this time. Please try again.',
       };
     }
+  }
+
+  /**
+   * Suggestions for the query, then for broader terms (fewer words, FR/EN
+   * synonyms) until one returns a product. The suggestions list always starts
+   * with the query itself as a `term` row, so "no results" means no product row.
+   */
+  private async catalogMatches(
+    query: string,
+    country: string
+  ): Promise<{ suggestions: InventorySearchSuggestion[]; term: string; tried: string[] }> {
+    const tried: string[] = [];
+    let first: InventorySearchSuggestion[] = [];
+    for (const term of [query, ...broaderCatalogTerms(query)]) {
+      tried.push(term);
+      const suggestions = await this.inventoryItems.getInventorySearchSuggestions({
+        q: term,
+        country_code: country,
+        is_active: true,
+        include_unavailable: false,
+      });
+      if (tried.length === 1) first = suggestions;
+      if (suggestions.some((s: { kind: string }) => s.kind === 'product')) {
+        return { suggestions, term, tried };
+      }
+    }
+    return { suggestions: first, term: query, tried };
   }
 
   private searchCatalogTool(): Tool {
@@ -338,7 +364,7 @@ export class AssistantToolsService {
       toolSpec: {
         name: 'get_knowledge',
         description:
-          'Get curated copy. Use what_we_offer for what Rendasua is, support_contact for how to reach us, seller_faq for restaurants and sellers (commission, payouts, signup, offices), and the other topics for payments, delivery, pickup, and reels. For live country lists and payment rails, prefer list_supported_country_states and list_supported_payment_systems.',
+          'Get curated copy. Use registration for how to sign up (client/business/agent + device), services_overview for the services menu (shop, restaurant, rentals, export/import, social ads), rentals for how renting works, shopping_food for how local shopping and food orders work (Shop vs Food vs Exports), exports for the full PO→proforma→invoice→wire path, agent_faq for delivery agents and referral network earn, what_we_offer for what Rendasua is, support_contact for how to reach us, seller_faq for restaurants and sellers (commission, payouts, enterprise onboarding, offices), and the other topics for payments, delivery, pickup, and reels. For live country lists and payment rails, prefer list_supported_country_states and list_supported_payment_systems.',
         inputSchema: {
           json: {
             type: 'object',
@@ -437,4 +463,36 @@ function catalogItemCards(
     priceLabel: formatPrice(product.price, product.currency),
     href: `/items/${product.inventoryId}`,
   }));
+}
+
+type CatalogProductSuggestion = {
+  kind: 'product';
+  inventoryId: string;
+  title: string;
+  imageUrl?: string | null;
+  price: number;
+  currency: string;
+  available?: boolean;
+};
+
+const NO_CARDS_RULE =
+  'No app cards are attached for this search. Do not say you found items and do not tell the customer to check attached cards.';
+
+function noCatalogProducts(
+  query: string,
+  country: string,
+  tried: string[],
+  categories: Array<{ value: string }>
+): string {
+  const also = tried.filter((term) => term !== query);
+  const lines = [
+    `No products found for "${query}" in ${country}.` +
+      (also.length ? ` Broader searches (${also.map((t) => `"${t}"`).join(', ')}) found no products either.` : ''),
+    NO_CARDS_RULE,
+  ];
+  if (categories.length) {
+    lines.push(`Related categories: ${categories.map((c) => c.value).join(', ')}.`);
+  }
+  lines.push('Tell the customer you could not find this item, and offer to search for something else.');
+  return lines.join('\n');
 }

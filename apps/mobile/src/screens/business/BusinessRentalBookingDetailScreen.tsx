@@ -580,7 +580,17 @@ export default function BusinessRentalBookingDetailScreen() {
                 onMessage: () => scrollRef.current?.scrollTo({ y: messagesY.current, animated: true }),
               }}
               onConfirm={openEarlyConfirm}
-              onProblem={() => navigation.navigate('BusinessInspection', { bookingId, stage: 'return' })}
+              onProblem={() => {
+                if (showReturnInspection) {
+                  navigation.navigate('BusinessInspection', { bookingId, stage: 'return' });
+                  return;
+                }
+                navigation.navigate('SupportTickets', {
+                  bookingNumber: booking.booking_number ?? undefined,
+                  rentalBookingId: bookingId,
+                  create: true,
+                });
+              }}
             />
             <View
               style={[
@@ -627,7 +637,17 @@ export default function BusinessRentalBookingDetailScreen() {
               }
               openReturnDialog();
             }}
-            onProblem={() => navigation.navigate('BusinessInspection', { bookingId, stage: 'return' })}
+            onProblem={() => {
+              if (showReturnInspection) {
+                navigation.navigate('BusinessInspection', { bookingId, stage: 'return' });
+                return;
+              }
+              navigation.navigate('SupportTickets', {
+                bookingNumber: booking.booking_number ?? undefined,
+                rentalBookingId: bookingId,
+                create: true,
+              });
+            }}
           />
         ) : null}
 

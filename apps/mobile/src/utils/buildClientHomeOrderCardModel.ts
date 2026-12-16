@@ -1,6 +1,11 @@
 import type { Order } from '../types/agent';
 import { getClientOrderJourney } from './clientOrderJourney';
 import { clientShowAgentLocation } from './clientOrderActions';
+import { resolveCompleteBarMode } from './completeOrderBar';
+import {
+  orderBusinessLabel,
+  orderListHeroImageUrl,
+} from './clientOrderListDisplay';
 import {
   ORDER_PRIMARY_ACTION_LABEL,
   orderToPhaseInput,
@@ -14,6 +19,10 @@ export interface ClientHomeOrderCardModel {
   orderId: string;
   orderNumber: string;
   status: string;
+  businessName: string;
+  heroImageUrl: string | null;
+  itemLabel: string;
+  extraItemCount: number;
   titleKey: string;
   titleDefault: string;
   subtitleKey: string;
@@ -23,6 +32,16 @@ export interface ClientHomeOrderCardModel {
   urgency: ClientHomeOrderCardUrgency;
   primaryActionId: OrderPrimaryActionId;
   interpolation: Record<string, string>;
+}
+
+function firstItemParts(order: Order): { itemLabel: string; extraItemCount: number } {
+  const lines = order.order_items ?? [];
+  if (lines.length === 0) return { itemLabel: '', extraItemCount: 0 };
+  const first = lines[0];
+  const name = (first.item?.name ?? first.item_name ?? '').trim();
+  const variant = first.variant_name?.trim();
+  const itemLabel = variant ? `${name} · ${variant}` : name;
+  return { itemLabel, extraItemCount: Math.max(0, lines.length - 1) };
 }
 
 function urgencyFor(
@@ -46,7 +65,11 @@ function ctaFor(
   order: Order,
   action: OrderPrimaryActionId
 ): { key: string; defaultValue: string } {
-  if (action === 'pay' && order.payment_timing === 'pay_at_pickup') {
+  if (
+    (action === 'pay' && order.payment_timing === 'pay_at_pickup') ||
+    // Ready, but the remainder is still due at pickup: the order screen asks for Pay now.
+    resolveCompleteBarMode(order, action) === 'pay'
+  ) {
     return { key: 'orders.payAtPickup.cta', defaultValue: 'Pay now' };
   }
   if (action !== 'none' && ORDER_PRIMARY_ACTION_LABEL[action]) {
@@ -74,10 +97,15 @@ export function buildClientHomeOrderCardModel(
   const subtitleKey = journey.nextKey ?? journey.nowKey;
   const subtitleDefault = journey.nextDefault ?? journey.nowDefault;
 
+  const { itemLabel, extraItemCount } = firstItemParts(order);
   return {
     orderId: order.id,
     orderNumber: order.order_number,
     status: order.current_status || '',
+    businessName: orderBusinessLabel(order),
+    heroImageUrl: orderListHeroImageUrl(order),
+    itemLabel,
+    extraItemCount,
     titleKey: journey.titleKey,
     titleDefault: journey.titleDefault,
     subtitleKey,

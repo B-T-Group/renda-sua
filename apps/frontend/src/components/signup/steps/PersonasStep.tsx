@@ -245,6 +245,12 @@ export const PersonasStep: React.FC = () => {
                     'Renting out items'
                   )}
                 </MenuItem>
+                <MenuItem value="both">
+                  {t(
+                    'completeProfile.mainInterest.both',
+                    'Both selling and renting'
+                  )}
+                </MenuItem>
               </TextField>
             )}
           />

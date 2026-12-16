@@ -11,7 +11,7 @@ export function benefitPersonaFromGoalId(goalId: SignupGoalId): SignupBenefitPer
 
 export function benefitPersonaFromUserType(
   userType: 'client' | 'agent' | 'business',
-  mainInterest?: 'sell_items' | 'rent_items'
+  mainInterest?: 'sell_items' | 'rent_items' | 'both'
 ): SignupBenefitPersona {
   if (userType === 'client') return 'client';
   if (userType === 'agent') return 'agent';

@@ -1,5 +1,10 @@
 import { useState, useCallback } from 'react';
 import { agentApi } from '../services/agentApi';
+import {
+  parsePhoneVerifyError,
+  type PhoneVerifyChannel,
+  type PhoneVerifyError,
+} from '../utils/phoneVerify';
 
 export interface TwilioStartResponse {
   account_sid: string;
@@ -8,7 +13,12 @@ export interface TwilioStartResponse {
   status: string;
   to: string;
   valid: boolean;
+  /** Channel the code was actually sent on (after any fallback). */
   channel: string;
+  requested_channel?: PhoneVerifyChannel;
+  /** True when WhatsApp failed and the code went out by SMS instead. */
+  fallback_used?: boolean;
+  fallback_reason?: string;
   date_created: string;
   date_updated: string;
 }
@@ -26,29 +36,35 @@ export interface TwilioVerifyResponse {
 }
 
 interface UseTwilioVerifyState {
-  startVerification: (phoneNumber: string, channel?: 'sms' | 'call') => Promise<TwilioStartResponse>;
+  startVerification: (
+    phoneNumber: string,
+    channel?: PhoneVerifyChannel
+  ) => Promise<TwilioStartResponse>;
   verifyCode: (phoneNumber: string, code: string) => Promise<TwilioVerifyResponse>;
   loading: boolean;
-  error: string | null;
+  error: PhoneVerifyError | null;
   reset: () => void;
 }
 
 export function useTwilioVerify(): UseTwilioVerifyState {
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<PhoneVerifyError | null>(null);
 
   const startVerification = useCallback(
-    async (phoneNumber: string, channel: 'sms' | 'call' = 'sms'): Promise<TwilioStartResponse> => {
+    async (
+      phoneNumber: string,
+      channel: PhoneVerifyChannel = 'whatsapp'
+    ): Promise<TwilioStartResponse> => {
       setLoading(true);
       setError(null);
       try {
         const response = await agentApi.users.startPhoneVerification({
           phone_number: phoneNumber,
+          channel,
         });
         return response.data;
       } catch (err: any) {
-        const errorMessage = err?.message || 'Failed to start verification';
-        setError(errorMessage);
+        setError(parsePhoneVerifyError(err));
         throw err;
       } finally {
         setLoading(false);
@@ -68,8 +84,7 @@ export function useTwilioVerify(): UseTwilioVerifyState {
         });
         return response.data;
       } catch (err: any) {
-        const errorMessage = err?.message || 'Failed to verify code';
-        setError(errorMessage);
+        setError(parsePhoneVerifyError(err));
         throw err;
       } finally {
         setLoading(false);

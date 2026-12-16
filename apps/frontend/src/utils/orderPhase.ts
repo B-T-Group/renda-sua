@@ -63,6 +63,8 @@ export interface OrderPhaseInput {
   /** Pay-after order that is NOT cooked food (flagged-location goods): use "store" wording. */
   payAfterStoreWording?: boolean | null;
   usesLegacyPin?: boolean | null;
+  /** Cooked-food eat-in order (the kitchen did not say "no table free"). */
+  eatIn?: boolean | null;
 }
 
 export interface OrderPhaseInfo {
@@ -106,6 +108,10 @@ function isPickup(input: OrderPhaseInput): boolean {
   return input.fulfillmentMethod === 'pickup';
 }
 
+function isShipping(input: OrderPhaseInput): boolean {
+  return input.fulfillmentMethod === 'shipping';
+}
+
 function ofdNextStepKey(role: OrderPhaseRole, input: OrderPhaseInput): string {
   const pin = isPinEligible(input);
   if (role === 'client') return pin ? 'orders.nextStep.ofdClientPin' : 'orders.nextStep.ofdClient';
@@ -131,16 +137,13 @@ function isPinEligible(input: OrderPhaseInput): boolean {
   return true;
 }
 
-function isPickupPinReady(input: OrderPhaseInput): boolean {
-  if (!isPickup(input) || !isPinEligible(input)) return false;
-  const payment = input.paymentStatus;
-  return payment === 'authorized' || payment === 'paid';
-}
-
 function readyPickupClientNextStepKey(input: OrderPhaseInput): string {
   if (isPayAtPickupPending(input)) {
-    return 'orders.nextStep.readyPickupPayAtPickupClient';
+    return input.eatIn
+      ? 'orders.nextStep.readyEatInPayClient'
+      : 'orders.nextStep.readyPickupPayAtPickupClient';
   }
+  if (input.eatIn) return 'orders.nextStep.readyEatInCompleteClient';
   if (isCookedFoodPickup(input)) {
     return 'orders.nextStep.readyPickupCompleteClient';
   }
@@ -239,6 +242,9 @@ function nextStepKeyFor(
     ) {
       return 'orders.nextStep.payAfterPaidMarkReadyBusiness';
     }
+    if (input.eatIn && role === 'business') {
+      return 'orders.nextStep.prepareEatInBusiness';
+    }
     return role === 'client'
       ? 'orders.nextStep.prepareClient'
       : role === 'business'
@@ -280,6 +286,27 @@ function nextStepKeyFor(
   return null;
 }
 
+function clientHubNeedsAction(
+  phase: OrderPhase,
+  input: OrderPhaseInput
+): boolean {
+  if (phase === 'pay') return true;
+  if (phase === 'ready' && isPickup(input)) return true;
+  if (
+    isShipping(input) &&
+    (input.status === 'shipped' || input.status === 'in_delivery')
+  ) {
+    return true;
+  }
+  if (phase !== 'in_delivery') return false;
+  const status = input.status ?? '';
+  return (
+    status === 'out_for_delivery' ||
+    status === 'awaiting_client_confirmation' ||
+    status === 'pending_auto_complete'
+  );
+}
+
 function hubGroupFor(
   phase: OrderPhase,
   role: OrderPhaseRole,
@@ -287,7 +314,9 @@ function hubGroupFor(
 ): OrderHubGroup {
   if (phase === 'done') {
     const s = input.status ?? '';
-    if (role === 'client' && (s === 'delivered' || s === 'complete')) {
+    // Client: delivered still needs confirm/complete. Fully complete orders
+    // (rate / order-again) belong in Past — not Action.
+    if (role === 'client' && s === 'delivered') {
       return 'action_needed';
     }
     if (
@@ -300,18 +329,7 @@ function hubGroupFor(
   }
 
   if (role === 'client') {
-    if (phase === 'pay') return 'action_needed';
-    if (phase === 'ready' && isPickup(input) && isPayAtPickupPending(input)) {
-      return 'action_needed';
-    }
-    if (
-      phase === 'in_delivery' &&
-      input.status === 'out_for_delivery' &&
-      isPinEligible(input)
-    ) {
-      return 'action_needed';
-    }
-    return 'waiting';
+    return clientHubNeedsAction(phase, input) ? 'action_needed' : 'waiting';
   }
 
   if (role === 'business') {
@@ -650,5 +668,6 @@ export function orderToPhaseInput(
       order.pay_after_merchant_confirm === true &&
       !isCookedFoodOrderSnapshot(order),
     usesLegacyPin: extras?.usesLegacyPin ?? order.uses_legacy_pin,
+    eatIn: order.eat_in === true && order.eat_in_unavailable !== true,
   };
 }

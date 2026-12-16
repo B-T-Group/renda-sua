@@ -11,6 +11,7 @@ import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CollectionSummary } from '../../hooks/useCollections';
 import { CollectionPreviewMosaic } from './CollectionPreviewMosaic';
+import { swiftRadius } from '../../theme/themeUtils';
 
 export const COLLECTION_BROWSE_CARD_WIDTH = 252;
 
@@ -141,7 +142,7 @@ export function FeaturedCollectionsRow({
       sx={{
         mb: 2,
         mt: 2,
-        borderRadius: 2,
+        borderRadius: swiftRadius.card,
         borderColor: 'divider',
         boxShadow: 1,
         overflow: 'hidden',

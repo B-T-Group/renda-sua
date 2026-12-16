@@ -29,13 +29,17 @@ describe('StripePaymentCallbackProcessor', () => {
   };
   let stripeService: {
     retrievePaymentIntent: jest.Mock;
+    retrieveCheckoutSessionExpanded: jest.Mock;
     retrieveTaxCalculation?: jest.Mock;
     createTaxTransactionFromCalculation?: jest.Mock;
   };
   let hasuraSystemService: {
     executeQuery: jest.Mock;
   };
-  let taxOrderPersistence: { finalizeFromTaxCalculation: jest.Mock };
+  let taxOrderPersistence: {
+    finalizeFromTaxCalculation: jest.Mock;
+    finalizeFromCheckoutSession: jest.Mock;
+  };
   let orderTaxLifecycle: {
     finalizeAfterCapture: jest.Mock;
     voidForOrder: jest.Mock;
@@ -67,9 +71,15 @@ describe('StripePaymentCallbackProcessor', () => {
     paymentCallbackRegistry = {
       getHandlers: jest.fn().mockReturnValue([callbackHandler]),
     };
-    stripeService = { retrievePaymentIntent: jest.fn() };
+    stripeService = {
+      retrievePaymentIntent: jest.fn(),
+      retrieveCheckoutSessionExpanded: jest.fn(),
+    };
     hasuraSystemService = { executeQuery: jest.fn() };
-    taxOrderPersistence = { finalizeFromTaxCalculation: jest.fn() };
+    taxOrderPersistence = {
+      finalizeFromTaxCalculation: jest.fn(),
+      finalizeFromCheckoutSession: jest.fn(),
+    };
     orderTaxLifecycle = {
       finalizeAfterCapture: jest.fn().mockResolvedValue(undefined),
       voidForOrder: jest.fn().mockResolvedValue(undefined),
@@ -146,6 +156,86 @@ describe('StripePaymentCallbackProcessor', () => {
     );
     expect(accountsService.registerDepositIfNotExists).not.toHaveBeenCalled();
     expect(callbackHandler.onPaymentSuccess).not.toHaveBeenCalled();
+  });
+
+  it('persists Checkout tax when a manual-capture session authorizes', async () => {
+    const tx = makeTransaction();
+    databaseService.getTransactionByReference.mockResolvedValue(tx);
+    stripeService.retrievePaymentIntent.mockResolvedValue({
+      id: 'pi_123',
+      status: 'requires_capture',
+    });
+
+    await processor.onCheckoutSessionCompleted(
+      {
+        id: 'cs_123',
+        client_reference_id: 'stripe-ref-123',
+        payment_intent: 'pi_123',
+        automatic_tax: { enabled: true },
+      } as never,
+      req
+    );
+
+    expect(taxOrderPersistence.finalizeFromCheckoutSession).toHaveBeenCalledWith(
+      'ORDER-1001',
+      expect.objectContaining({ id: 'cs_123', automatic_tax: { enabled: true } }),
+      'tx-123'
+    );
+  });
+
+  it('finalizes computed-tax Checkout (no automatic tax) through the calculation, like PaymentSheet', async () => {
+    databaseService.getTransactionByReference.mockResolvedValue(
+      makeTransaction({ capture_method: 'automatic' })
+    );
+    databaseService.getTransactionById.mockResolvedValue(makeTransaction({ status: 'success' }));
+    accountsService.registerDepositIfNotExists.mockResolvedValue({ success: true });
+
+    await processor.onCheckoutSessionCompleted(
+      {
+        id: 'cs_123',
+        client_reference_id: 'stripe-ref-123',
+        payment_intent: 'pi_123',
+        payment_status: 'paid',
+        automatic_tax: { enabled: false },
+        metadata: { reference: 'stripe-ref-123', stripe_tax_calculation_id: 'taxcalc_1' },
+      } as never,
+      req
+    );
+
+    expect(orderTaxLifecycle.finalizeAfterCapture).toHaveBeenCalledWith({
+      orderNumber: 'ORDER-1001',
+      paymentIntent: { id: 'pi_123' },
+    });
+    expect(taxOrderPersistence.finalizeFromCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('loads the Checkout session to split tax when capture has no session', async () => {
+    databaseService.getTransactionByReference.mockResolvedValue(
+      makeTransaction({ status: 'authorized' })
+    );
+    databaseService.getTransactionById.mockResolvedValue(
+      makeTransaction({ status: 'success' })
+    );
+    accountsService.registerDepositIfNotExists.mockResolvedValue({ success: true });
+    stripeService.retrieveCheckoutSessionExpanded.mockResolvedValue({
+      id: 'cs_123',
+      automatic_tax: { enabled: true },
+    });
+
+    await processor.onPaymentIntentSucceeded(
+      {
+        id: 'pi_123',
+        metadata: { reference: 'stripe-ref-123' },
+      } as never,
+      req
+    );
+
+    expect(stripeService.retrieveCheckoutSessionExpanded).toHaveBeenCalledWith('cs_123');
+    expect(taxOrderPersistence.finalizeFromCheckoutSession).toHaveBeenCalledWith(
+      'ORDER-1001',
+      expect.objectContaining({ id: 'cs_123' }),
+      'tx-123'
+    );
   });
 
   it('finalizes authorized manual payments when the PaymentIntent succeeds', async () => {

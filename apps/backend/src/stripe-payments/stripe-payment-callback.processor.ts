@@ -106,7 +106,7 @@ export class StripePaymentCallbackProcessor {
         ? await this.stripeService.retrievePaymentIntent(paymentIntentId)
         : null;
       if (pi?.status === 'requires_capture') {
-        await this.applyAuthorized(tx, paymentIntentId);
+        await this.applyAuthorized(tx, paymentIntentId, session);
       } else if (pi?.status === 'succeeded') {
         await this.applyCaptured(tx, paymentIntentId, session);
       }
@@ -253,7 +253,8 @@ export class StripePaymentCallbackProcessor {
 
   private async applyAuthorized(
     tx: StripePaymentTransaction,
-    paymentIntentId: string | undefined
+    paymentIntentId: string | undefined,
+    checkoutSession?: Stripe.Checkout.Session
   ): Promise<void> {
     if (tx.payment_entity === 'order_cash_reconciliation') {
       return;
@@ -267,6 +268,9 @@ export class StripePaymentCallbackProcessor {
     this.logger.log(
       `stripe_payment_authorized entity=${tx.payment_entity} ref=${tx.reference} tx=${tx.id}`
     );
+    if (tx.payment_entity === 'order') {
+      await this.finalizeOrderTaxIfNeeded(tx, checkoutSession);
+    }
     await this.runHandlerAuthorized(tx);
   }
 
@@ -349,30 +353,64 @@ export class StripePaymentCallbackProcessor {
     const orderNumber = (tx.entity_id || '').trim();
     if (!orderNumber) return;
 
+    const session = await this.checkoutSessionForTax(tx, checkoutSession);
+    // Hosted Checkout with tax we computed (no automatic_tax): the calculation id is on the
+    // session and on its PaymentIntent, and it finalizes exactly like PaymentSheet.
+    const sessionCalcId = session?.metadata?.stripe_tax_calculation_id?.trim();
     const taxExpected =
-      checkoutSession?.automatic_tax?.enabled === true ||
+      session?.automatic_tax?.enabled === true ||
+      Boolean(sessionCalcId) ||
       Boolean(paymentIntent?.metadata?.stripe_tax_calculation_id?.trim());
 
     if (!taxExpected) return;
 
-    if (checkoutSession?.automatic_tax?.enabled) {
+    if (session?.automatic_tax?.enabled) {
       await this.taxOrderPersistence.finalizeFromCheckoutSession(
         orderNumber,
-        checkoutSession,
+        session,
         tx.id
       );
       return;
     }
 
-    if (!paymentIntent) return;
+    const pi = paymentIntent ?? (sessionCalcId ? this.sessionPaymentIntentRef(session) : undefined);
+    if (!pi) return;
     // One finalizer for calculation-based orders (shared with our own capture and the
     // refund/reconcile heal paths). Never rewrites total_amount / tax_amount / tx.amount:
     // the wallet is credited the pre-tax ledger amount and tax stays in the Stripe pool.
     const outcome = await this.orderTaxLifecycle.finalizeAfterCapture({
       orderNumber,
-      paymentIntent,
+      paymentIntent: pi,
     });
     this.logger.log(`order_tax_finalize_webhook order=${orderNumber} outcome=${outcome}`);
+  }
+
+  /** The session's PaymentIntent as an id reference (the finalizer loads it). */
+  private sessionPaymentIntentRef(
+    session?: Stripe.Checkout.Session
+  ): { id: string } | undefined {
+    const ref = session?.payment_intent;
+    const id = typeof ref === 'string' ? ref : ref?.id;
+    return id ? { id } : undefined;
+  }
+
+  private async checkoutSessionForTax(
+    tx: StripePaymentTransaction,
+    checkoutSession?: Stripe.Checkout.Session
+  ): Promise<Stripe.Checkout.Session | undefined> {
+    if (checkoutSession?.automatic_tax?.enabled) return checkoutSession;
+    if (!tx.stripe_session_id) return checkoutSession;
+    try {
+      const expanded = await this.stripeService.retrieveCheckoutSessionExpanded(
+        tx.stripe_session_id
+      );
+      return expanded ?? checkoutSession;
+    } catch (error: any) {
+      this.logger.error(
+        `Could not load checkout session ${tx.stripe_session_id}: ${error?.message}`
+      );
+      return checkoutSession;
+    }
   }
 
   private async creditWalletIfNeeded(
@@ -497,6 +535,33 @@ export class StripePaymentCallbackProcessor {
       error_message: 'Checkout session expired',
     });
     await this.runHandlerFailure(tx, 'Checkout session expired');
+  }
+
+  /**
+   * Save Stripe's hosted receipt link on the order (shown as "View Stripe receipt" to the
+   * buyer; card orders only, Mobile Money orders never have one). First link wins.
+   * Needs the charge.succeeded event enabled on the webhook endpoint.
+   */
+  async onChargeSucceeded(charge: Stripe.Charge): Promise<void> {
+    const receiptUrl = charge.receipt_url;
+    const paymentIntentId =
+      typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
+    if (!receiptUrl || !paymentIntentId) return;
+    const tx = await this.databaseService.getTransactionByPaymentIntentId(paymentIntentId);
+    if (!tx || tx.payment_entity !== 'order' || !tx.entity_id) return;
+    try {
+      await this.hasuraSystemService.executeMutation(
+        `mutation SaveStripeReceiptUrl($orderNumber: String!, $url: String!) {
+          update_orders(
+            where: { order_number: { _eq: $orderNumber }, stripe_receipt_url: { _is_null: true } }
+            _set: { stripe_receipt_url: $url }
+          ) { affected_rows }
+        }`,
+        { orderNumber: tx.entity_id.trim(), url: receiptUrl }
+      );
+    } catch (error: any) {
+      this.logger.warn(`stripe_receipt_url_save_failed order=${tx.entity_id} err=${error?.message}`);
+    }
   }
 
   async onChargeRefunded(charge: Stripe.Charge): Promise<void> {

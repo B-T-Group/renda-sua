@@ -7,7 +7,10 @@ import { MemoryRouter } from 'react-router-dom';
 import en from '../../../public/locales/en.json';
 import fr from '../../../public/locales/fr.json';
 import { theme } from '../../theme/theme';
-import { BusinessDashboardRentalRequests } from './BusinessDashboardRentalRequests';
+import {
+  BusinessDashboardRentalRequests,
+  type BusinessDashboardRentalRequestsProps,
+} from './BusinessDashboardRentalRequests';
 
 const mockDashboard = {
   requests: [] as unknown[],
@@ -75,13 +78,13 @@ const slaNotice = {
   window: 'sla' as const,
 };
 
-function renderDash() {
+function renderDash(props: BusinessDashboardRentalRequestsProps = {}) {
   return render(
     <ThemeProvider theme={theme}>
       <I18nextProvider i18n={i18n}>
         <SnackbarProvider>
           <MemoryRouter>
-            <BusinessDashboardRentalRequests />
+            <BusinessDashboardRentalRequests {...props} />
           </MemoryRouter>
         </SnackbarProvider>
       </I18nextProvider>
@@ -225,5 +228,55 @@ describe('business return confirmation card', () => {
     renderDash();
     await waitFor(() => expect(mockFetchDashboard).toHaveBeenCalled());
     expect(screen.queryByTestId('dashboard-return-card')).not.toBeInTheDocument();
+  });
+});
+
+describe('business Home rental requests block', () => {
+  beforeEach(async () => {
+    mockFetchDashboard.mockClear();
+    mockFetchReturns.mockClear();
+    mockDashboard.requests = [];
+    mockDashboard.expiryNotices = [];
+    mockReturns.rows = [];
+    mockFlags.rentals_dashboard_requests_enabled = true;
+    mockFlags.rentals_renter_return_report_enabled = false;
+    await i18n.changeLanguage('en');
+  });
+
+  afterEach(() => {
+    cleanup();
+    mockFlags.rentals_dashboard_requests_enabled = true;
+    mockFlags.rentals_renter_return_report_enabled = false;
+  });
+
+  it('loads on Home even when rentals_dashboard_requests_enabled is off, with an empty state', async () => {
+    mockFlags.rentals_dashboard_requests_enabled = false;
+    const onRequestCount = jest.fn();
+    renderDash({ homeBlock: true, show: 'requests', onRequestCount });
+    await waitFor(() => expect(screen.getByTestId('home-requests-empty')).toBeInTheDocument());
+    expect(mockFetchDashboard).toHaveBeenCalled();
+    expect(screen.getByText('No requests yet')).toBeInTheDocument();
+    expect(onRequestCount).toHaveBeenLastCalledWith(0);
+  });
+
+  it('keeps the legacy section behind the flag', async () => {
+    mockFlags.rentals_dashboard_requests_enabled = false;
+    renderDash();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(mockFetchDashboard).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('home-requests-empty')).not.toBeInTheDocument();
+  });
+
+  it('does not fetch requests in the returns slot', async () => {
+    mockFlags.rentals_renter_return_report_enabled = true;
+    renderDash({ show: 'returns' });
+    await waitFor(() => expect(mockFetchReturns).toHaveBeenCalled());
+    expect(mockFetchDashboard).not.toHaveBeenCalled();
+  });
+
+  it('shows French empty copy', async () => {
+    await i18n.changeLanguage('fr');
+    renderDash({ homeBlock: true, show: 'requests' });
+    await waitFor(() => expect(screen.getByText('Aucune demande pour l’instant')).toBeInTheDocument());
   });
 });

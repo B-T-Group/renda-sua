@@ -142,7 +142,7 @@ describe('firstOrderClientJourney', () => {
     expect(transit).toBe('on_the_way');
   });
 
-  it('uses pickup-specific steps and PIN explainer', () => {
+  it('uses pickup-specific steps with Complete order copy and no PIN explainer', () => {
     const view = resolveClientFirstOrderJourney({
       order: {
         id: 'o1',
@@ -158,8 +158,10 @@ describe('firstOrderClientJourney', () => {
     });
     expect(view.fulfillmentPath).toBe('pickup');
     expect(view.currentStepId).toBe('ready_for_pickup');
-    expect(view.pinExplainerKey).toBe('client.firstOrder.pinExplainerPickup');
-    expect(view.pinExplainerDefault).toMatch(/merchant is paid only/i);
+    expect(view.pinExplainerKey).toBeNull();
+    const prepaidReady = view.steps.find((step) => step.id === 'ready_for_pickup');
+    expect(prepaidReady?.whatHappensDefault).toMatch(/slide to complete/i);
+    expect(prepaidReady?.whatHappensDefault).not.toMatch(/PIN/i);
     expect(view.steps.some((step) => step.id === 'courier_assigned')).toBe(false);
   });
 
@@ -206,7 +208,7 @@ describe('firstOrderClientJourney', () => {
     expect(readyStep?.whatHappensKey).toBe(
       'client.firstOrder.steps.readyForPickup.whatHappensCompletePaid'
     );
-    expect(readyStep?.whatHappensDefault).toMatch(/Complete order/i);
+    expect(readyStep?.whatHappensDefault).toMatch(/slide to complete/i);
     expect(readyStep?.whatHappensDefault).not.toMatch(/tap Pay/i);
   });
 

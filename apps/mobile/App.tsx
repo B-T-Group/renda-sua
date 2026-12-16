@@ -34,6 +34,7 @@ import { useNotificationOpenedAdminOrderNavigation } from './src/hooks/useNotifi
 import { useNotificationOpenedAdminExportOrderNavigation } from './src/hooks/useNotificationOpenedAdminExportOrderNavigation';
 import { useNotificationOpenedWhatsAppInboxNavigation } from './src/hooks/useNotificationOpenedWhatsAppInboxNavigation';
 import { useNotificationOpenedRestockAlertNavigation } from './src/hooks/useNotificationOpenedRestockAlertNavigation';
+import { useNotificationOpenedRatingReceivedNavigation } from './src/hooks/useNotificationOpenedRatingReceivedNavigation';
 import { useNotificationInterrupts } from './src/hooks/useNotificationInterrupts';
 import { useAdminBroadcastNotifications } from './src/hooks/useAdminBroadcastNotifications';
 import { useReferralRejectionNotifications } from './src/hooks/useReferralRejectionNotifications';
@@ -48,8 +49,8 @@ import { MAINTENANCE_MODE } from './src/config/maintenance';
 import { OrderOfferOverlay } from './src/components/orderOffer/OrderOfferOverlay';
 import { PersonaSwitchOverlay } from './src/components/deliveryConfirm/PersonaSwitchOverlay';
 import { useNotificationOpenedDeliveryConfirm } from './src/hooks/useNotificationOpenedDeliveryConfirm';
-import { IncomingOrderOverlay } from './src/components/incomingOrder/IncomingOrderOverlay';
 import { StockAvailabilityOverlay } from './src/components/stockAvailability/StockAvailabilityOverlay';
+import { OrderReadyReminderOverlay } from './src/components/business/OrderReadyReminderOverlay';
 import { AdminBroadcastOverlay } from './src/components/admin/AdminBroadcastOverlay';
 import { StoreUpdateModal } from './src/components/common/StoreUpdateModal';
 import { ReferralRejectionOverlay } from './src/components/agent/ReferralRejectionOverlay';
@@ -78,6 +79,7 @@ function AppContentBase() {
   useAuthForegroundRefresh();
   usePushTokenRegistration();
   useNotificationOpenedOrderNavigation(navReady);
+  useNotificationOpenedRatingReceivedNavigation(navReady);
   useNotificationOpenedDeliveryConfirm(navReady);
   useNotificationOpenedRentalNavigation(navReady);
   useNotificationOpenedLocationTransferNavigation(navReady);
@@ -130,8 +132,8 @@ function AppContentBase() {
                 <AppNavigator />
               </NavigationContainer>
               <OrderOfferOverlay />
-              <IncomingOrderOverlay />
               <StockAvailabilityOverlay />
+              <OrderReadyReminderOverlay />
               <AdminBroadcastOverlay />
               <StoreUpdateModal
                 visible={storeUpdate.visible}

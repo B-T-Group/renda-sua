@@ -1,3 +1,4 @@
+import { businessOrderItemsAmount, hasBusinessOrderItemsAmount } from '../../utils/businessOrderAmount';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -272,11 +273,11 @@ export function ResolveFailedDeliveryModal({
               <>
                 <SummaryBlock
                   orderNumber={fd.order.order_number}
-                  amount={formatCurrency(
-                    fd.order.total_amount,
+                  amount={hasBusinessOrderItemsAmount(fd.order) ? formatCurrency(
+                    businessOrderItemsAmount(fd.order),
                     fd.order.currency,
                     locale
-                  )}
+                  ) : '—'}
                   reason={reason}
                   notes={fd.notes}
                   createdAt={formatDate(fd.created_at, 'datetime', locale)}

@@ -55,7 +55,7 @@ import { useExportViewer } from '../../hooks/useExportViewer';
 import ExportOnlyBadge from '../exports/ExportOnlyBadge';
 import ExportedToBox from '../exports/ExportedToBox';
 import ExportViewerNote from '../exports/ExportViewerNote';
-import { catalogStorePath } from '../../constants/food';
+import { catalogStorePath, isFoodStockLabelItem } from '../../constants/food';
 import { useIsStripeRail } from '../../hooks/useIsStripeRail';
 import { useExportOrderForInventory } from '../../hooks/useExportOrderForInventory';
 import { ProductInterestDialog } from '../product-interest/ProductInterestDialog';
@@ -94,6 +94,7 @@ import { ItemDetailAvailabilityCheck } from '../common/ItemDetailAvailabilityChe
 import { ItemDetailSocialProof } from '../common/ItemDetailSocialProof';
 import { ItemDetailTrustStrip } from '../common/ItemDetailTrustStrip';
 import { ImageLightboxTapZones } from '../common/ImageLightboxTapZones';
+import { ProductReelEntry } from '../common/ProductReelEntry';
 import { MobileMoneyOrderIcon } from '../common/MobileMoneyOrderIcon';
 import OrderRatingsDisplay from '../common/OrderRatingsDisplay';
 import PageShareMenu from '../common/PageShareMenu';
@@ -105,6 +106,10 @@ import { useRestockAlertsEnabled } from '../../hooks/useRestockAlerts';
 import SEOHead from '../seo/SEOHead';
 import { buildInventoryItemSeoShareUrl } from '../../utils/buildInventoryItemSeoShareUrl';
 import { orderedItemImages } from '../../utils/orderedItemImages';
+import {
+  clearAssistantPageContext,
+  setAssistantPageContext,
+} from '../../utils/assistantPageContext';
 import {
   availableBaseUnitsForSelection,
   listingHasSellableStock,
@@ -120,12 +125,10 @@ import { DeliveryExpectationsCard } from '../common/DeliveryExpectationsCard';
 import { useDeliveryEstimate } from '../../hooks/useDeliveryEstimate';
 import { useMarket } from '../../contexts/MarketContext';
 import { MarketPickerDialog } from '../market/MarketPickerDialog';
+import { formatMoney } from '../../utils/money';
 
 const formatCurrency = (amount: number, currency = 'USD') => {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: currency,
-  }).format(amount);
+  return formatMoney(amount, currency);
 };
 
 const SEO_DESC_MAX = 160;
@@ -567,6 +570,19 @@ export default function ItemDetailPage() {
     setSelectedImageIndex(0);
     setImageLightboxOpen(false);
   }, [inventoryItem?.id]);
+
+  React.useEffect(() => {
+    if (!inventoryItem?.id) {
+      clearAssistantPageContext();
+      return;
+    }
+    setAssistantPageContext({
+      type: 'item_detail',
+      inventoryId: inventoryItem.id,
+      itemName: inventoryItem.item?.name?.trim() || undefined,
+    });
+    return () => clearAssistantPageContext();
+  }, [inventoryItem?.id, inventoryItem?.item?.name]);
 
   React.useEffect(() => {
     setSelectedImageIndex(0);
@@ -1175,11 +1191,13 @@ export default function ItemDetailPage() {
         <Grid size={{ xs: 12, md: 6 }}>
           <Card
             sx={{
+              position: 'relative',
               overflow: 'hidden',
               border: '1px solid',
               borderColor: 'divider',
             }}
           >
+            <ProductReelEntry inventoryItemId={id} productName={item.name} />
             {selectedImageUrl ? (
               <ButtonBase
                 onClick={() => setImageLightboxOpen(true)}
@@ -1468,7 +1486,9 @@ export default function ItemDetailPage() {
               formatCurrency={formatCurrency}
             />
 
-            {!foodAvailability && !exportAvailable ? (
+            {!foodAvailability &&
+            !isFoodStockLabelItem(inventoryItem) &&
+            !exportAvailable ? (
               <ItemDetailAvailabilityCheck
                 inventoryId={inventoryItem.id}
                 itemName={item.name}

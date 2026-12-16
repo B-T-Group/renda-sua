@@ -1,105 +1,36 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
-import { reaction } from 'mobx';
-import { businessApi } from '../../services/businessApi';
+import { useCallback, useMemo } from 'react';
 import { useStore } from '../../stores/RootStore';
 import type { BusinessOrder } from '../../types/business/orders';
-import {
-  partitionOrdersByActivity,
-  TERMINAL_ORDER_STATUSES,
-} from '../../utils/orderListGrouping';
 import { sortActiveOrders } from '../../utils/buildActiveOrderCardModel';
+import { useOrdersFeedSnapshot, useRetainedOrdersFeed } from './useOrdersFeedLifecycle';
 
-const ACTIVE_ORDERS_FILTER = {
-  current_status: { _nin: [...TERMINAL_ORDER_STATUSES] },
-};
+const NO_ORDERS: BusinessOrder[] = [];
 
 /**
- * Loads non-terminal business orders for the dashboard Active Orders carousel.
- * Refreshes on focus, when the app returns to the foreground, and when the
- * business orders subscription reports a new or updated order.
+ * Non-terminal business orders for the tab badge and the Home Active Orders
+ * carousel. Every caller reads the one shared feed (`RootStore.activeOrders`):
+ * a live event costs one request however many screens are mounted, and the
+ * feed refreshes on focus, on app resume and from the order subscription / push.
  */
-export function useBusinessActiveOrders() {
-  const { incomingOrder } = useStore();
-  const [orders, setOrders] = useState<BusinessOrder[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const focusedRef = useRef(false);
-  const fetchRef = useRef<() => Promise<void>>(async () => undefined);
+export function useBusinessActiveOrders(enabled = true) {
+  const { activeOrders: feed } = useStore();
+  useRetainedOrdersFeed(feed, { enabled });
+  useOrdersFeedSnapshot(feed);
 
-  const fetchOrders = useCallback(async () => {
-    setError(null);
-    try {
-      const res = await businessApi.orders.list(ACTIVE_ORDERS_FILTER);
-      if (res.success && res.orders) {
-        const { active } = partitionOrdersByActivity(
-          res.orders as BusinessOrder[]
-        );
-        setOrders(sortActiveOrders(active));
-      } else {
-        setOrders([]);
-      }
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to load active orders');
-      setOrders([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  fetchRef.current = fetchOrders;
-
-  const refresh = useCallback(async () => {
-    await fetchOrders();
-  }, [fetchOrders]);
-
-  useFocusEffect(
-    useCallback(() => {
-      focusedRef.current = true;
-      setLoading(true);
-      void fetchOrders();
-      return () => {
-        focusedRef.current = false;
-      };
-    }, [fetchOrders])
-  );
-
-  useEffect(() => {
-    const dispose = reaction(
-      () => ({
-        visible: incomingOrder.visible,
-        orderId: incomingOrder.orderId,
-        uiState: incomingOrder.uiState,
-        liveRevision: incomingOrder.liveRevision,
-      }),
-      () => {
-        void fetchRef.current();
-      }
-    );
-    return dispose;
-  }, [incomingOrder]);
-
-  useEffect(() => {
-    const onAppState = (state: AppStateStatus) => {
-      if (state === 'active' && focusedRef.current) {
-        void fetchRef.current();
-      }
-    };
-    const sub = AppState.addEventListener('change', onAppState);
-    return () => sub.remove();
-  }, []);
-
-  const activeCount = orders.length;
+  const source = enabled ? feed.orders : NO_ORDERS;
+  const orders = useMemo(() => sortActiveOrders(source as BusinessOrder[]), [source]);
+  const refresh = useCallback(() => feed.refresh(), [feed]);
 
   return useMemo(
     () => ({
       orders,
-      activeCount,
-      loading,
-      error,
+      activeCount: orders.length,
+      loading: enabled && feed.loading,
+      /** True once the first fetch has finished; unlike `loading`, never goes back to false. */
+      loaded: !enabled || feed.loaded,
+      error: enabled ? feed.error : null,
       refresh,
     }),
-    [orders, activeCount, loading, error, refresh]
+    [orders, enabled, feed.loading, feed.loaded, feed.error, refresh]
   );
 }

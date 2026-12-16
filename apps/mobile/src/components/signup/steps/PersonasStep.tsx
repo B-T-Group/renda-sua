@@ -274,12 +274,17 @@ export function PersonasStep({
             buttons={[
               {
                 value: 'sell_items',
-                label: t('enrollPersona.business.focusSell', 'Sell items'),
+                label: t('enrollPersona.business.focusSellShort', 'Sell'),
                 disabled,
               },
               {
                 value: 'rent_items',
-                label: t('enrollPersona.business.focusRent', 'Rent & earn'),
+                label: t('enrollPersona.business.focusRentShort', 'Rent'),
+                disabled,
+              },
+              {
+                value: 'both',
+                label: t('enrollPersona.business.focusBoth', 'Both'),
                 disabled,
               },
             ]}

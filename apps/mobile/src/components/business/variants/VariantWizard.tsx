@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { ImagePickerAsset } from 'expo-image-picker';
@@ -6,6 +6,7 @@ import { Button, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppModal } from '@/components/common/AppModal';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useBackgroundRemovalEnabled } from '@/hooks/useBackgroundRemovalEnabled';
 import { useProfileMe } from '@/hooks/useProfileMe';
 import { useVariantAiAutofill } from '@/hooks/business/useVariantAiAutofill';
 import { businessApi } from '@/services/businessApi';
@@ -16,6 +17,7 @@ import type { ImageCleanupKindSelection } from '@/types/imageCleanup';
 import {
   buildCleanupSelections,
   removeCleanupKindAt,
+  stripBackgroundRemoval,
   toggleCleanupKindAt,
   type CleanupKindsByIndex,
 } from '@/utils/imageCleanupKinds';
@@ -95,7 +97,15 @@ export function VariantWizard(props: Props) {
   const [step, setStep] = useState<'images' | 'details'>('images');
   const [draft, setDraft] = useState(emptyDraft);
   const [assets, setAssets] = useState<ImagePickerAsset[]>([]);
-  const [cleanupKinds, setCleanupKinds] = useState<CleanupKindsByIndex>({});
+  const backgroundRemovalEnabled = useBackgroundRemovalEnabled();
+  const [storedCleanupKinds, setCleanupKinds] = useState<CleanupKindsByIndex>({});
+  const cleanupKinds = useMemo(
+    () =>
+      backgroundRemovalEnabled
+        ? storedCleanupKinds
+        : stripBackgroundRemoval(storedCleanupKinds),
+    [backgroundRemovalEnabled, storedCleanupKinds]
+  );
   const [saving, setSaving] = useState(false);
   const [uploadingForAi, setUploadingForAi] = useState(false);
   const [preUploaded, setPreUploaded] = useState<

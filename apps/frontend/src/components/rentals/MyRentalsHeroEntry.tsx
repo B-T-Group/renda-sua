@@ -28,7 +28,7 @@ export function MyRentalsHeroEntry() {
     navigate(`/rentals/requests?segment=${myRentalsEntrySegment(count)}`);
   }, [count, navigate]);
 
-  if (!enabled) return null;
+  if (!enabled || !isAuthenticated) return null;
 
   return (
     <Box

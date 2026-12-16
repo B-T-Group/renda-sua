@@ -35,6 +35,22 @@ export interface DashboardAggregates {
   approvedReelCount?: number;
   /** Non-deleted reels (any status). */
   reelCount?: number;
+  /** Sum of views on approved/ready reels. */
+  reelViewCount?: number;
+  /** Sum of likes on approved/ready reels. */
+  reelLikeCount?: number;
+  /** Rental listings awaiting moderation (included in pendingItemCount). */
+  pendingRentalCount?: number;
+  /** Rental listings declined (included in rejectedItemCount). */
+  rejectedRentalCount?: number;
+  /** The declined sale item, set only when exactly one sale item is declined. */
+  rejectedItemId?: string | null;
+  /** Order subtotals created today in the owner's zone; rentals excluded. */
+  salesToday?: number;
+  ordersToday?: number;
+  /** Rental bookings starting / ending today that still need a hand-over / return. */
+  rentalHandoversToday?: number;
+  rentalReturnsToday?: number;
 }
 
 export interface DashboardAggregatesResponse {

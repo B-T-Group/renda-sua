@@ -24,14 +24,14 @@ export function DashboardReturnConfirmationCard({
   onProblem: (row: BusinessReturnConfirmationRow) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const model = buildReturnCardModel(row, i18n.language);
   return (
     <View
       testID="dashboard-return-card"
       style={[
         styles.card,
-        { width, borderColor: colors.divider, backgroundColor: colors.surface, padding: spacing.sm, borderRadius: borderRadius.card },
+        { width, borderColor: colors.divider, backgroundColor: colors.surface, padding: spacing.sm, ...swiftRadius.card },
       ]}
     >
       <Pressable

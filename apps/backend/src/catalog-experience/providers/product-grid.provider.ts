@@ -31,5 +31,7 @@ function gridQuery(context: CatalogExperienceContext): Record<string, string> {
   const query: Record<string, string> = {};
   if (context.country) query.country_code = context.country;
   if (context.state) query.state = context.state;
+  if (context.surface === 'food') query.food_only = 'true';
+  if (context.surface === 'export') query.export_only = 'true';
   return query;
 }

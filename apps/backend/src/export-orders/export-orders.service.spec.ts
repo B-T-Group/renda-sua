@@ -632,6 +632,98 @@ describe('ExportOrdersService create, list, and resubmit', () => {
       expect(orderQueue.sendExportOrderSubmittedMessage).toHaveBeenCalled();
     });
 
+    it('does not invent a line, a zero quantity, or a BC version for the alert', async () => {
+      enable([{ boolean_value: true, country_code: null }]);
+      transitions.getOrder.mockResolvedValue({
+        ...storedOrder,
+        status: 'SUBMITTED',
+        bc_number: 'BC-9',
+        bc_version: 0,
+        country_code: 'GA',
+        lines: [],
+        business: undefined,
+      });
+      await service.createFromInterest({
+        businessInventoryId: 'inv-1',
+        countryCode: 'GA',
+        quantity: 3,
+      });
+      const empty = {
+        itemName: 'Export product',
+        quantity: 1,
+        unit: null,
+        sellerBusinessName: null,
+        bcVersion: 1,
+        resubmitted: false,
+      };
+      expect(orderQueue.sendExportOrderSubmittedMessage).toHaveBeenCalledWith(
+        expect.objectContaining(empty)
+      );
+      expect(notifications.notifyAdminsExportOrderSubmitted).toHaveBeenCalledWith(
+        expect.objectContaining({
+          itemName: 'Export product',
+          quantity: 1,
+          unit: null,
+          sellerBusinessName: null,
+        })
+      );
+
+      orderQueue.sendExportOrderSubmittedMessage.mockClear();
+      transitions.getOrder.mockResolvedValue({
+        ...storedOrder,
+        status: 'SUBMITTED',
+        bc_number: 'BC-9',
+        bc_version: 4,
+        country_code: 'GA',
+        lines: [{ product_name: '   ', quantity: 0, unit: 'kg' }],
+        business: { name: 'Biz' },
+      });
+      await service.createFromInterest({
+        businessInventoryId: 'inv-1',
+        countryCode: 'GA',
+      });
+      expect(orderQueue.sendExportOrderSubmittedMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          quantity: 0,
+          itemName: '   ',
+          unit: 'kg',
+          bcVersion: 4,
+        })
+      );
+
+      orderQueue.sendExportOrderSubmittedMessage.mockClear();
+      transitions.getOrder.mockResolvedValue({
+        ...storedOrder,
+        status: 'SUBMITTED',
+        bc_number: 'BC-9',
+        country_code: 'GA',
+        lines: [{ product_name: 'Widget', quantity: '4', unit: 'ea' }],
+      });
+      await service.createFromInterest({
+        businessInventoryId: 'inv-1',
+        countryCode: 'GA',
+      });
+      expect(orderQueue.sendExportOrderSubmittedMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ quantity: 4, itemName: 'Widget' })
+      );
+
+      orderQueue.sendExportOrderSubmittedMessage.mockClear();
+      transitions.getOrder.mockResolvedValue({
+        ...storedOrder,
+        status: 'SUBMITTED',
+        bc_number: 'BC-9',
+        country_code: 'GA',
+        lines: [{ product_name: 'Widget', quantity: 'nope', unit: 'ea' }],
+      });
+      await service.createFromInterest({
+        businessInventoryId: 'inv-1',
+        countryCode: 'GA',
+      });
+      expect(orderQueue.sendExportOrderSubmittedMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ quantity: Number.NaN, itemName: 'Widget' })
+      );
+    });
+
     it('uses the new BC version on resubmit so the alert is not deduped away', async () => {
       hasuraUser.getUser.mockResolvedValue({
         id: 'user-1',

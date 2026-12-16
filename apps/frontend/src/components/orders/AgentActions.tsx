@@ -42,6 +42,7 @@ import RequestPayAtDeliveryPaymentDialog from '../dialogs/RequestPayAtDeliveryPa
 import { orderNeedsPayAtDeliveryAgentActions } from '../../utils/orderPaymentAgentActions';
 import { hasCashExceptionBlockingDeposit } from '../../utils/depositRemainder';
 import ClaimOrderDialog from './ClaimOrderDialog';
+import { formatMoney } from '../../utils/money';
 
 interface AgentActionsProps {
   order: OrderData;
@@ -123,10 +124,7 @@ const AgentActions: React.FC<AgentActionsProps> = ({
   };
 
   const formatCurrency = (amount: number, currency = 'USD') => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency,
-    }).format(amount);
+    return formatMoney(amount, currency);
   };
 
   // Check if agent has sufficient funds to claim the order

@@ -377,6 +377,10 @@ export interface StripeConfig {
   taxEnabled: boolean;
   /** ISO country codes where Stripe Tax is active (subset of enabledCountries). */
   taxCountries: string[];
+  /** Rendasua's Canadian GST/HST registration number, printed on receipts and statements. Empty = not printed. */
+  gstNumber: string;
+  /** Rendasua's Quebec QST registration number, printed on receipts and statements. Empty = not printed. */
+  qstNumber: string;
 }
 
 export interface NotificationConfig {
@@ -927,6 +931,8 @@ export default (): Configuration => {
         .split(',')
         .map((c) => c.trim().toUpperCase())
         .filter((c) => c.length === 2),
+      gstNumber: (process.env.RENDASUA_GST_NUMBER || '').trim(),
+      qstNumber: (process.env.RENDASUA_QST_NUMBER || '').trim(),
     },
     app: {
       port: parseInt(process.env.PORT || '3000', 10),
@@ -1435,10 +1441,11 @@ export default (): Configuration => {
         process.env.RUNWAY_VIDEO_MODEL_STANDARD?.trim() || 'gen4.5',
     },
     videoGeneration: {
+      // Omni Flash is primary; Runway is backup when Google fails.
       primaryProvider:
         process.env.VIDEO_GENERATION_PRIMARY_PROVIDER?.trim() || 'google',
       fallbackProviders: parseCsvProviders(
-        process.env.VIDEO_GENERATION_FALLBACK_PROVIDERS
+        process.env.VIDEO_GENERATION_FALLBACK_PROVIDERS ?? 'runway'
       ),
       enableFallback:
         process.env.VIDEO_GENERATION_ENABLE_FALLBACK !== 'false',

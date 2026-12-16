@@ -10,7 +10,7 @@ export interface SignupStartPayload {
   user_type_id: 'client' | 'agent' | 'business';
   profile: {
     name?: string;
-    main_interest?: 'sell_items' | 'rent_items';
+    main_interest?: 'sell_items' | 'rent_items' | 'both';
     vehicle_type_id?: string;
     agent_focus?: 'delivery' | 'commercial' | 'both';
   };

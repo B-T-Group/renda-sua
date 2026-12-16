@@ -13,6 +13,7 @@ const ORDER_FIELDS = `
   acceptance_deadline_at grace_deadline_at
   busy_extra_prep_minutes estimated_prep_minutes
   created_at total_amount currency fulfillment_method
+  subtotal pricing_version merchant_items_subtotal
   fulfillment_timing promised_ready_at promised_fulfill_by business_id
   pay_after_merchant_confirm is_cooked_food_pickup
   client { user { first_name last_name } }

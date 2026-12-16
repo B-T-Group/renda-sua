@@ -39,8 +39,22 @@ export type AssistantRentalMeta = {
   suggestionNote?: string;
 };
 
+export type AssistantUserCardDetails = {
+  email?: string | null;
+  phone?: string | null;
+  accountType: 'client' | 'agent' | 'business';
+  verified?: boolean;
+};
+
+export type AssistantListMeta = {
+  total: number;
+  page: number;
+  limit: number;
+  hasMore: boolean;
+};
+
 export type AssistantResultCard = {
-  kind: 'item' | 'order' | 'rental' | 'store' | 'sign_in';
+  kind: 'item' | 'order' | 'rental' | 'store' | 'sign_in' | 'user';
   id: string;
   title?: string;
   imageUrl?: string | null;
@@ -48,6 +62,7 @@ export type AssistantResultCard = {
   href?: string;
   secondaryHref?: string;
   rental?: AssistantRentalDetails;
+  user?: AssistantUserCardDetails;
 };
 
 export function readAssistantRental(value: unknown): AssistantRentalMeta | undefined {
@@ -55,7 +70,26 @@ export function readAssistantRental(value: unknown): AssistantRentalMeta | undef
   return value as AssistantRentalMeta;
 }
 
-const KINDS = new Set(['item', 'order', 'rental', 'store', 'sign_in']);
+export function readAssistantListMeta(value: unknown): AssistantListMeta | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const meta = value as Partial<AssistantListMeta>;
+  if (
+    typeof meta.total !== 'number' ||
+    typeof meta.page !== 'number' ||
+    typeof meta.limit !== 'number' ||
+    typeof meta.hasMore !== 'boolean'
+  ) {
+    return undefined;
+  }
+  return {
+    total: meta.total,
+    page: meta.page,
+    limit: meta.limit,
+    hasMore: meta.hasMore,
+  };
+}
+
+const KINDS = new Set(['item', 'order', 'rental', 'store', 'sign_in', 'user']);
 
 const LIST_LINE = /^\s*(?:[-*•+]|\d+[.)])\s+/;
 

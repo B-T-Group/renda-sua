@@ -1,7 +1,7 @@
 import { PERSONA_HEADER_COLORS } from '../constants/personaTheme';
 import { brandTokens } from './brandTokens';
 import { theme } from './theme';
-import { spacing, transitions } from './themeUtils';
+import { spacing, swiftRadius, transitions } from './themeUtils';
 
 const channelLuminance = (channel: number) => {
   const c = channel / 255;
@@ -75,14 +75,36 @@ describe('logo brand palette', () => {
     expect(brandTokens.surface.input).toBe('#F4F1EC');
     expect(brandTokens.surface.borderStrong).toBe('#D0C9BE');
     expect(theme.typography.fontFamily).toContain('Inter Variable');
-    expect(String(theme.typography.h1.fontFamily)).toContain('Inter Variable');
-    expect(String(theme.typography.h4.fontFamily)).toContain('Inter Variable');
-    expect(String(theme.typography.display.fontFamily)).toContain('Inter Variable');
+    expect(String(theme.typography.h1.fontFamily)).toContain('Sora Variable');
+    expect(String(theme.typography.h4.fontFamily)).toContain('Sora Variable');
+    expect(String(theme.typography.display.fontFamily)).toContain('Sora Variable');
     expect(String(theme.typography.h1.fontFamily)).not.toContain('Poppins');
+    // Small headings, body and prices stay Inter.
+    expect(String(theme.typography.h6.fontFamily ?? theme.typography.fontFamily)).toContain('Inter Variable');
+    expect(String(theme.typography.fontFamily)).not.toContain('Sora');
     expect(
       (theme.components?.MuiDialogTitle?.styleOverrides?.root as { fontFamily?: string })
         ?.fontFamily
     ).toContain('Inter Variable');
+  });
+
+  it('adds the gold accent as a fill with ink text, never gold text on white', () => {
+    expect(theme.palette.accent.main).toBe('#F5B91E');
+    expect(contrastRatio(brandTokens.accent.contrastText, brandTokens.accent.main)).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(brandTokens.accent.text, brandTokens.surface.background)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(brandTokens.accent.text, brandTokens.accent.tint)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(brandTokens.accent.main, brandTokens.surface.paper)).toBeLessThan(3);
+  });
+
+  it('leans cards and buttons forward (large top-left and bottom-right corners)', () => {
+    expect(swiftRadius.card).toBe('22px 8px 22px 8px');
+    expect(swiftRadius.button).toBe('14px 6px 14px 6px');
+    const card = theme.components?.MuiCard?.styleOverrides?.root as { borderRadius?: string };
+    const button = theme.components?.MuiButton?.styleOverrides?.root as { borderRadius?: string };
+    expect(card.borderRadius).toBe(swiftRadius.card);
+    expect(button.borderRadius).toBe(swiftRadius.button);
+    const chip = theme.components?.MuiChip?.styleOverrides?.root as { borderRadius?: number };
+    expect(chip.borderRadius).toBe(999);
   });
 
   it('maps persona chrome to client blue, agent navy and business green', () => {

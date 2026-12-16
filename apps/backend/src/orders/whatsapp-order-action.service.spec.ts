@@ -187,6 +187,12 @@ describe('WhatsAppOrderActionService', () => {
       service.resolveActionForBoundTemplate('DECLINE', 'order.mark_ready.prompt')
     ).toBe('NOT_READY');
     expect(
+      service.resolveActionForBoundTemplate('CONFIRM', 'order.ready.reminder')
+    ).toBe('MARK_AS_READY');
+    expect(
+      service.resolveActionForBoundTemplate('DECLINE', 'order.ready.reminder')
+    ).toBe('NOT_READY');
+    expect(
       service.resolveActionForBoundTemplate('CONFIRM', 'order.created')
     ).toBe('CONFIRM');
     expect(
@@ -805,6 +811,96 @@ describe('WhatsAppOrderActionService', () => {
     expect(result.message).toMatch(/ORD-NEW/);
     expect(result.message).toMatch(/mark it as ready/i);
   });
+
+  describe.each(['confirmed', 'preparing'])(
+    'ready reminder on a scheduled order in %s',
+    (status) => {
+      const scheduledOrder = {
+        id: 'o-sched',
+        order_number: 'ORD-SCHED',
+        current_status: status,
+        business_id: 'b1',
+        business_location_id: 'loc1',
+        fulfillment_timing: 'scheduled',
+        fulfillment_method: 'pickup',
+        delivery_time_windows: [{ id: 'w1' }],
+        business_location: {
+          id: 'loc1',
+          business_id: 'b1',
+          order_alert_phone: null,
+          business: { user_id: 'u1' },
+        },
+      };
+      const bound = () =>
+        hasura.executeQuery
+          .mockResolvedValueOnce({
+            notification_events: [
+              { entity_id: 'o-sched', notification_type: 'order.ready.reminder' },
+            ],
+          })
+          .mockResolvedValueOnce({ orders_by_pk: scheduledOrder })
+          .mockResolvedValueOnce({
+            users: [{ id: 'u1', business: { id: 'b1' }, location_delegations: [] }],
+          });
+
+      it.each(['CONFIRM', 'MARK_AS_READY'] as const)(
+        'marks it ready when the bound reminder gets Yes (%s)',
+        async (action) => {
+          bound();
+          orders.completePreparation.mockResolvedValue({ success: true });
+          const result = await service.handleAction({
+            fromPhone: '+237600000000',
+            action,
+            contextMessageId: 'wamid.out.reminder',
+          });
+          expect(orders.completePreparation).toHaveBeenCalledWith(
+            expect.objectContaining({ orderId: 'o-sched' }),
+            expect.objectContaining({ businessId: 'b1', locationId: 'loc1' })
+          );
+          expect(orders.confirmOrder).not.toHaveBeenCalled();
+          expect(result.message).toMatch(/ORD-SCHED/);
+        }
+      );
+
+      it.each(['DECLINE', 'NOT_READY'] as const)(
+        'only acknowledges the bound reminder on No (%s)',
+        async (action) => {
+          bound();
+          const result = await service.handleAction({
+            fromPhone: '+237600000000',
+            action,
+            contextMessageId: 'wamid.out.reminder',
+          });
+          expect(orders.completePreparation).not.toHaveBeenCalled();
+          expect(orders.cancelOrder).not.toHaveBeenCalled();
+          expect(notifications.notifyClientOrderNotReady).not.toHaveBeenCalled();
+          expect(result.handled).toBe(true);
+          expect(result.message).toMatch(/ORD-SCHED/);
+        }
+      );
+
+      it('marks it ready when an unbound Yes follows the reminder', async () => {
+        hasura.executeQuery
+          .mockResolvedValueOnce({
+            users: [{ id: 'u1', business: { id: 'b1' }, location_delegations: [] }],
+          })
+          .mockResolvedValueOnce({ orders: [{ id: 'o-sched' }] })
+          .mockResolvedValueOnce({
+            notification_events: [
+              { entity_id: 'o-sched', notification_type: 'order.ready.reminder' },
+            ],
+          })
+          .mockResolvedValueOnce({ orders_by_pk: scheduledOrder });
+        orders.completePreparation.mockResolvedValue({ success: true });
+        await service.handleAction({ fromPhone: '237600000000', action: 'CONFIRM' });
+        expect(orders.confirmOrder).not.toHaveBeenCalled();
+        expect(orders.completePreparation).toHaveBeenCalledWith(
+          expect.objectContaining({ orderId: 'o-sched' }),
+          expect.objectContaining({ businessId: 'b1' })
+        );
+      });
+    }
+  );
 
   it('does not fall back to an older order when the bound order is no longer pending', async () => {
     hasura.executeQuery

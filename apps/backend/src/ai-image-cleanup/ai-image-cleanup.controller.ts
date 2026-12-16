@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -9,6 +9,8 @@ import {
 } from '@nestjs/swagger';
 import { AiImageCleanupService } from './ai-image-cleanup.service';
 import { RequestAiImageCleanupDto } from './dto/request-ai-image-cleanup.dto';
+import { AcceptManyResultsDto } from './dto/accept-many-results.dto';
+import { parsePaging } from './review-queue.util';
 
 @ApiTags('ai-image-cleanup')
 @ApiBearerAuth()
@@ -60,9 +62,39 @@ export class AiImageCleanupController {
       'List AI cleanup jobs that need merchant review (low-confidence / review_all)',
   })
   @ApiResponse({ status: 200, description: 'Pending jobs' })
-  async listPending() {
-    const data = await this.cleanupService.listPending();
+  async listPending(
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string
+  ) {
+    const data = await this.cleanupService.listPending(
+      parsePaging(limit, offset)
+    );
     return { success: true, data };
+  }
+
+  @Get('review-queue')
+  @ApiOperation({
+    summary:
+      'One list of sale items with cleaned photos and/or AI suggestions to review, plus counts (paged: limit<=50, offset).',
+  })
+  async reviewQueue(
+    @Query('limit') limit?: string,
+    @Query('offset') offset?: string
+  ) {
+    const data = await this.cleanupService.getReviewQueue(
+      parsePaging(limit, offset)
+    );
+    return { success: true, data };
+  }
+
+  @Post('ai-image-cleanup/results/accept-many')
+  @ApiOperation({
+    summary:
+      'Accept up to 50 ready cleaned photos in one request. Returns accepted ids and the ones that could not be applied.',
+  })
+  @ApiBody({ type: AcceptManyResultsDto })
+  async acceptMany(@Body() body: AcceptManyResultsDto) {
+    return this.cleanupService.acceptManyResults(body?.resultIds ?? []);
   }
 
   @Get('ai-image-cleanup/activity')

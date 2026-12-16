@@ -3,6 +3,7 @@ import { Box, Button, Paper, Typography } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
+import { swiftRadius } from '../../theme/themeUtils';
 
 type Props = {
   compact?: boolean;
@@ -40,7 +41,7 @@ export function AssistantHomeEntry({ compact = false }: Props) {
       sx={{
         p: 2,
         mb: 2,
-        borderRadius: 2,
+        borderRadius: swiftRadius.card,
         border: '1px solid',
         borderColor: 'info.light',
         background: (theme) =>

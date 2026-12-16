@@ -10,10 +10,13 @@ import {
   PaymentRoutingService,
 } from '../stripe-payments/payment-routing.service';
 import { StripePayoutService } from '../stripe-payments/stripe-payout.service';
+import { StripeAutoPayoutService } from '../stripe-auto-payout/stripe-auto-payout.service';
 import { Partners } from './generated-types';
 import { CommissionBreakdown, CommissionConfig } from './types';
-import { getCommissionForBusinessAccountType } from './business-account-type';
+import { getItemCommissionPercent } from './business-account-type';
 import { RepresentativeCommissionService } from '../representative-commission/representative-commission.service';
+import { fromMinor, percentOfMinor, roundToMinor, toMinor } from './money-rounding';
+import { commissionPercentToBps, PRICING_VERSION_NET } from '../order-pricing/order-pricing.util';
 
 @Injectable()
 export class CommissionsService {
@@ -27,7 +30,8 @@ export class CommissionsService {
     private readonly paymentRoutingService: PaymentRoutingService,
     private readonly stripePayoutService: StripePayoutService,
     private readonly launchPromoService: LaunchPromoService,
-    @Optional() private readonly portfolio?: RepresentativeCommissionService
+    @Optional() private readonly portfolio?: RepresentativeCommissionService,
+    @Optional() private readonly autoPayout?: StripeAutoPayoutService
   ) {}
 
   /**
@@ -57,7 +61,8 @@ export class CommissionsService {
         isAgentVerified,
         config,
         [], // Empty partners array since we only want agent portion
-        !!order.first_order_delivery_fee_promo
+        !!order.first_order_delivery_fee_promo,
+        order.currency
       ).agent;
 
       // Calculate per-km delivery fee commission for agent
@@ -65,10 +70,14 @@ export class CommissionsService {
         order.per_km_delivery_fee,
         isAgentVerified,
         config,
-        [] // Empty partners array since we only want agent portion
+        [], // Empty partners array since we only want agent portion
+        order.currency
       ).agent;
 
-      const totalEarnings = baseDeliveryCommission + perKmDeliveryCommission;
+      const totalEarnings = roundToMinor(
+        baseDeliveryCommission + perKmDeliveryCommission,
+        order.currency
+      );
 
       return {
         totalEarnings,
@@ -110,7 +119,8 @@ export class CommissionsService {
         isAgentVerified,
         config,
         [], // Empty partners array since we only want agent portion
-        !!order.first_order_delivery_fee_promo
+        !!order.first_order_delivery_fee_promo,
+        order.currency
       ).agent;
 
       // Calculate per-km delivery fee commission for agent
@@ -118,10 +128,14 @@ export class CommissionsService {
         order.per_km_delivery_fee,
         isAgentVerified,
         config,
-        [] // Empty partners array since we only want agent portion
+        [], // Empty partners array since we only want agent portion
+        order.currency
       ).agent;
 
-      const totalEarnings = baseDeliveryCommission + perKmDeliveryCommission;
+      const totalEarnings = roundToMinor(
+        baseDeliveryCommission + perKmDeliveryCommission,
+        order.currency
+      );
 
       return {
         totalEarnings,
@@ -188,7 +202,8 @@ export class CommissionsService {
           order.assigned_agent?.is_verified || false,
           config,
           partners,
-          !!order.first_order_delivery_fee_promo
+          !!order.first_order_delivery_fee_promo,
+          order.currency
         ),
         !!order.delivery_fee_waived
       );
@@ -198,7 +213,8 @@ export class CommissionsService {
           order.per_km_delivery_fee,
           order.assigned_agent?.is_verified || false,
           config,
-          partners
+          partners,
+          order.currency
         ),
         !!order.delivery_fee_waived
       );
@@ -206,12 +222,14 @@ export class CommissionsService {
       const itemCommissionBreakdown = this.calculateItemCommission(
         order.subtotal,
         config.rendasuaItemCommissionPercentage,
-        partners
+        partners,
+        order.currency
       );
 
       const orderSubtotalBreakdown = this.calculateOrderSubtotalBreakdown(
         order.subtotal,
-        config.rendasuaItemCommissionPercentage
+        config.rendasuaItemCommissionPercentage,
+        order.currency
       );
 
       return {
@@ -230,6 +248,11 @@ export class CommissionsService {
    * Distribute item-side commissions and business subtotal (on agent pickup).
    */
   async distributeItemCommissions(order: any): Promise<void> {
+    const netPricing = await this.loadNetPricing(order?.id);
+    if (netPricing && Number(netPricing.pricing_version) >= PRICING_VERSION_NET) {
+      await this.settleNetPricedItems({ ...order, ...netPricing });
+      return;
+    }
     const businessId = await this.resolveOrderBusinessId(order);
     const orderId = order?.id as string | undefined;
     const promoApplied =
@@ -249,6 +272,114 @@ export class CommissionsService {
       }
       throw error;
     }
+  }
+
+  /**
+   * Checkout commission for net pricing (pricing_version 2): the rate of the business's
+   * plan and country, and whether the 0% launch promo applies, both fixed on the order.
+   */
+  async resolveCheckoutCommission(params: {
+    businessLocationId: string | null;
+    businessId: string | null;
+    /** 'pickup' (incl. eat-in) pays the pickup rate; delivery / shipping the plan rate. */
+    fulfillment?: string | null;
+  }): Promise<{ commissionRateBps: number; promoApplied: boolean }> {
+    const config = await this.getCommissionConfigs(
+      params.businessLocationId,
+      params.fulfillment ?? 'delivery'
+    );
+    const commissionRateBps = commissionPercentToBps(
+      config.rendasuaItemCommissionPercentage
+    );
+    const promoApplied = params.businessId
+      ? await this.launchPromoService.promoAvailableForBusiness(params.businessId)
+      : false;
+    return { commissionRateBps, promoApplied };
+  }
+
+  /** Saved checkout pricing for an order; null when the columns are unreadable. */
+  private async loadNetPricing(orderId?: string | null): Promise<{
+    pricing_version: number;
+    merchant_items_subtotal: number | null;
+    commission_amount: number | null;
+    commission_rate_bps: number | null;
+    commission_promo_applied: boolean;
+    item_tax_amount: number | null;
+    business_net_total: number | null;
+  } | null> {
+    if (!orderId) return null;
+    const res = await this.hasuraSystemService.executeQuery(
+      `query OrderNetPricing($id: uuid!) {
+        orders_by_pk(id: $id) {
+          pricing_version
+          merchant_items_subtotal
+          commission_amount
+          commission_rate_bps
+          commission_promo_applied
+          item_tax_amount
+          business_net_total
+        }
+      }`,
+      { id: orderId }
+    );
+    return res?.orders_by_pk ?? null;
+  }
+
+  /**
+   * Net pricing settlement: the business location wallet gets exactly the saved
+   * business_net_total (merchant items + item tax). Rendasua (and partners, from
+   * Rendasua's share) get the saved commission_amount. Discounts and credits are
+   * Rendasua-funded, so they never reduce the business credit. Commission and service-fee
+   * tax stay on the platform as Rendasua's liability (not credited to any wallet).
+   */
+  private async settleNetPricedItems(order: any): Promise<void> {
+    const currency = order.currency || 'XAF';
+    const businessId = await this.resolveOrderBusinessId(order);
+    if (order.commission_promo_applied && businessId && order.id) {
+      // Counts the promo order; the commission is already 0 on the order either way.
+      await this.launchPromoService.consumePromoOrder(businessId, order.id);
+    }
+    const rendasuaHQUser = await this.getRendasuaHQUser();
+    if (!rendasuaHQUser) {
+      throw new Error('RendaSua HQ user not found');
+    }
+    const commissionMinor = Math.max(0, toMinor(Number(order.commission_amount) || 0, currency));
+    if (commissionMinor > 0) {
+      const partners = await this.getActivePartners();
+      let partnerMinor = 0;
+      for (const partner of partners) {
+        const minor = percentOfMinor(commissionMinor, partner.item_commission);
+        if (minor <= 0) continue;
+        partnerMinor += minor;
+        await this.payCommission(
+          order,
+          partner.user_id,
+          'partner',
+          'item_sale',
+          fromMinor(minor, currency),
+          currency,
+          partner.item_commission
+        );
+      }
+      const hqMinor = commissionMinor - partnerMinor;
+      if (hqMinor > 0) {
+        await this.payCommission(
+          order,
+          rendasuaHQUser.id,
+          'rendasua',
+          'item_sale',
+          fromMinor(hqMinor, currency),
+          currency,
+          order.commission_rate_bps != null ? Number(order.commission_rate_bps) / 100 : undefined
+        );
+      }
+    }
+    const businessNet = Number(order.business_net_total);
+    if (businessNet > 0) {
+      await this.processOrderSubtotalPayment(order, { business: businessNet, rendasua: 0 });
+    }
+    await this.creditServiceFee(order, rendasuaHQUser);
+    await this.recordPortfolioAccrual(order, !!order.commission_promo_applied);
   }
 
   private async settleItemCommissions(
@@ -286,8 +417,7 @@ export class CommissionsService {
 
   private async portfolioOrder(order: any, forceZero: boolean) {
     const locationId = order.business_location_id ?? order.business_location?.id ?? null;
-    const config = await this.getCommissionConfigs(locationId);
-    const percent = forceZero ? 0 : config.rendasuaItemCommissionPercentage;
+    const percent = forceZero ? 0 : await this.portfolioCommissionPercent(order, locationId);
     return {
       orderId: order.id,
       businessId: order.business_id,
@@ -302,6 +432,26 @@ export class CommissionsService {
       countryCode: await this.portfolioCountry(order.business_id),
       completedAt: order.completed_at ?? null,
     };
+  }
+
+  /**
+   * Item commission % behind the representative portfolio accrual. Net-priced orders
+   * (pricing_version 2) use the rate saved at checkout, so a pickup / eat-in order accrues on
+   * its lower pickup commission (reps keep the same share of it, Samuel 2026-12-13) and a later
+   * plan change never rewrites an order. Legacy orders keep the business's current plan rate.
+   */
+  private async portfolioCommissionPercent(order: any, locationId: string | null): Promise<number> {
+    const savedBps = order?.commission_rate_bps;
+    if (
+      Number(order?.pricing_version) >= PRICING_VERSION_NET &&
+      savedBps != null &&
+      savedBps !== '' &&
+      Number.isFinite(Number(savedBps))
+    ) {
+      return Number(savedBps) / 100;
+    }
+    const config = await this.getCommissionConfigs(locationId);
+    return config.rendasuaItemCommissionPercentage;
   }
 
   /** Same ISO country the legacy 1% payout uses for this shop's agent. */
@@ -810,7 +960,10 @@ export class CommissionsService {
    * Item commission is derived from businesses.account_type via the centralized helper.
    * Delivery-fee commissions continue to come from application_configurations.
    */
-  async getCommissionConfigs(businessLocationId?: string | null): Promise<CommissionConfig> {
+  async getCommissionConfigs(
+    businessLocationId?: string | null,
+    fulfillment: string | null = 'delivery'
+  ): Promise<CommissionConfig> {
     const deliveryQuery = `
       query GetDeliveryCommissionConfigs {
         application_configurations(
@@ -840,7 +993,7 @@ export class CommissionsService {
     // Resolve item commission from business account type + business primary country
     // (same source as GET /business-items/business/account-type) so UI rates and
     // order commissions stay aligned for multi-location merchants.
-    let rendasuaItemCommissionPercentage = getCommissionForBusinessAccountType();
+    let rendasuaItemCommissionPercentage = getItemCommissionPercent({ fulfillment });
 
     if (businessLocationId) {
       const locQuery = `
@@ -882,10 +1035,11 @@ export class CommissionsService {
           }
         }
       }
-      rendasuaItemCommissionPercentage = getCommissionForBusinessAccountType(
+      rendasuaItemCommissionPercentage = getItemCommissionPercent({
         accountType,
-        countryCode
-      );
+        country: countryCode,
+        fulfillment,
+      });
     }
 
     return {
@@ -918,18 +1072,19 @@ export class CommissionsService {
     isAgentVerified: boolean,
     config: CommissionConfig,
     partners: Partners[],
-    firstOrderDeliveryFeePromo = false
+    firstOrderDeliveryFeePromo = false,
+    currency?: string | null
   ): { agent: number; partner: number; rendasua: number } {
+    const feeMinor = Math.max(0, toMinor(baseDeliveryFee || 0, currency));
+    const partnerMinor = partners.reduce(
+      (sum, partner) =>
+        sum + percentOfMinor(feeMinor, partner.base_delivery_fee_commission),
+      0
+    );
     if (firstOrderDeliveryFeePromo) {
-      let partnerAmount = 0;
-      partners.forEach((partner) => {
-        partnerAmount +=
-          (baseDeliveryFee * partner.base_delivery_fee_commission) / 100;
-      });
-      const agentAmount = Math.max(0, baseDeliveryFee - partnerAmount);
       return {
-        agent: agentAmount,
-        partner: partnerAmount,
+        agent: fromMinor(Math.max(0, feeMinor - partnerMinor), currency),
+        partner: fromMinor(partnerMinor, currency),
         rendasua: 0,
       };
     }
@@ -937,21 +1092,24 @@ export class CommissionsService {
     const agentCommission = isAgentVerified
       ? config.verifiedAgentBaseDeliveryCommission
       : config.unverifiedAgentBaseDeliveryCommission;
+    return this.splitDeliveryFee(feeMinor, agentCommission, partnerMinor, currency);
+  }
 
-    const agentAmount = (baseDeliveryFee * agentCommission) / 100;
-
-    let partnerAmount = 0;
-    partners.forEach((partner) => {
-      partnerAmount +=
-        (baseDeliveryFee * partner.base_delivery_fee_commission) / 100;
-    });
-
-    const rendasuaAmount = baseDeliveryFee - agentAmount - partnerAmount;
-
+  /**
+   * Agent and partner shares are rounded to minor units (half-up); the platform
+   * gets the exact remainder, so agent + partner + rendasua === fee.
+   */
+  private splitDeliveryFee(
+    feeMinor: number,
+    agentPercent: number,
+    partnerMinor: number,
+    currency?: string | null
+  ): { agent: number; partner: number; rendasua: number } {
+    const agentMinor = percentOfMinor(feeMinor, agentPercent);
     return {
-      agent: agentAmount,
-      partner: partnerAmount,
-      rendasua: rendasuaAmount,
+      agent: fromMinor(agentMinor, currency),
+      partner: fromMinor(partnerMinor, currency),
+      rendasua: fromMinor(feeMinor - agentMinor - partnerMinor, currency),
     };
   }
 
@@ -962,27 +1120,66 @@ export class CommissionsService {
     perKmDeliveryFee: number,
     isAgentVerified: boolean,
     config: CommissionConfig,
-    partners: Partners[]
+    partners: Partners[],
+    currency?: string | null
   ): { agent: number; partner: number; rendasua: number } {
     const agentCommission = isAgentVerified
       ? config.verifiedAgentPerKmDeliveryCommission
       : config.unverifiedAgentPerKmDeliveryCommission;
+    const feeMinor = Math.max(0, toMinor(perKmDeliveryFee || 0, currency));
+    const partnerMinor = partners.reduce(
+      (sum, partner) =>
+        sum + percentOfMinor(feeMinor, partner.per_km_delivery_fee_commission),
+      0
+    );
+    return this.splitDeliveryFee(feeMinor, agentCommission, partnerMinor, currency);
+  }
 
-    const agentAmount = (perKmDeliveryFee * agentCommission) / 100;
+  /** One partner's share of a delivery fee, same rounding as the breakdown. */
+  private partnerDeliveryShare(
+    fee: number,
+    partnerPercent: number,
+    currency?: string | null
+  ): number {
+    const feeMinor = Math.max(0, toMinor(fee || 0, currency));
+    return fromMinor(percentOfMinor(feeMinor, partnerPercent), currency);
+  }
 
-    // Calculate partner commissions
-    let partnerAmount = 0;
-    partners.forEach((partner) => {
-      partnerAmount +=
-        (perKmDeliveryFee * partner.per_km_delivery_fee_commission) / 100;
-    });
-
-    const rendasuaAmount = perKmDeliveryFee - agentAmount - partnerAmount;
-
+  /**
+   * Item-side split in minor units. The merchant share is rounded half-up; the
+   * platform total is the exact remainder (merchant + platform === subtotal).
+   * Partners take a rounded cut of the platform total and the platform keeps the rest.
+   */
+  private splitItemSubtotal(
+    subtotal: number,
+    rendasuaItemCommissionPercentage: number,
+    partners: Partners[],
+    currency?: string | null
+  ): {
+    business: number;
+    rendasuaTotal: number;
+    partner: number;
+    rendasua: number;
+    partnerShares: { partner: Partners; amount: number }[];
+  } {
+    const subtotalMinor = Math.max(0, toMinor(subtotal || 0, currency));
+    const pct = Number(rendasuaItemCommissionPercentage) || 0;
+    const businessMinor = percentOfMinor(subtotalMinor, 100 - pct);
+    const rendasuaTotalMinor = subtotalMinor - businessMinor;
+    const shares = partners.map((partner) => ({
+      partner,
+      minor: percentOfMinor(rendasuaTotalMinor, partner.item_commission),
+    }));
+    const partnerMinor = shares.reduce((sum, s) => sum + s.minor, 0);
     return {
-      agent: agentAmount,
-      partner: partnerAmount,
-      rendasua: rendasuaAmount,
+      business: fromMinor(businessMinor, currency),
+      rendasuaTotal: fromMinor(rendasuaTotalMinor, currency),
+      partner: fromMinor(partnerMinor, currency),
+      rendasua: fromMinor(rendasuaTotalMinor - partnerMinor, currency),
+      partnerShares: shares.map((s) => ({
+        partner: s.partner,
+        amount: fromMinor(s.minor, currency),
+      })),
     };
   }
 
@@ -992,23 +1189,16 @@ export class CommissionsService {
   private calculateItemCommission(
     subtotal: number,
     rendasuaItemCommissionPercentage: number,
-    partners: Partners[]
+    partners: Partners[],
+    currency?: string | null
   ): { partner: number; rendasua: number } {
-    const rendasuaItemAmount =
-      (subtotal * rendasuaItemCommissionPercentage) / 100;
-
-    // Calculate partner commissions on RendaSua's portion
-    let partnerAmount = 0;
-    partners.forEach((partner) => {
-      partnerAmount += (rendasuaItemAmount * partner.item_commission) / 100;
-    });
-
-    const rendasuaAmount = rendasuaItemAmount - partnerAmount;
-
-    return {
-      partner: partnerAmount,
-      rendasua: rendasuaAmount,
-    };
+    const split = this.splitItemSubtotal(
+      subtotal,
+      rendasuaItemCommissionPercentage,
+      partners,
+      currency
+    );
+    return { partner: split.partner, rendasua: split.rendasua };
   }
 
   /**
@@ -1016,15 +1206,16 @@ export class CommissionsService {
    */
   private calculateOrderSubtotalBreakdown(
     subtotal: number,
-    rendasuaItemCommissionPercentage: number
+    rendasuaItemCommissionPercentage: number,
+    currency?: string | null
   ): { business: number; rendasua: number } {
-    const rendasuaAmount = (subtotal * rendasuaItemCommissionPercentage) / 100;
-    const businessAmount = subtotal - rendasuaAmount;
-
-    return {
-      business: businessAmount,
-      rendasua: rendasuaAmount,
-    };
+    const split = this.splitItemSubtotal(
+      subtotal,
+      rendasuaItemCommissionPercentage,
+      [],
+      currency
+    );
+    return { business: split.business, rendasua: split.rendasuaTotal };
   }
 
   /**
@@ -1050,8 +1241,11 @@ export class CommissionsService {
 
     // Pay partners
     for (const partner of partners) {
-      const partnerAmount =
-        (order.base_delivery_fee * partner.base_delivery_fee_commission) / 100;
+      const partnerAmount = this.partnerDeliveryShare(
+        order.base_delivery_fee,
+        partner.base_delivery_fee_commission,
+        order.currency
+      );
       if (partnerAmount > 0) {
         await this.payCommission(
           order,
@@ -1101,9 +1295,11 @@ export class CommissionsService {
 
     // Pay partners
     for (const partner of partners) {
-      const partnerAmount =
-        (order.per_km_delivery_fee * partner.per_km_delivery_fee_commission) /
-        100;
+      const partnerAmount = this.partnerDeliveryShare(
+        order.per_km_delivery_fee,
+        partner.per_km_delivery_fee_commission,
+        order.currency
+      );
       if (partnerAmount > 0) {
         await this.payCommission(
           order,
@@ -1146,11 +1342,14 @@ export class CommissionsService {
     const businessLocationId =
       order.business_location_id ?? order.business_location?.id ?? null;
     const config = await this.getCommissionConfigs(businessLocationId);
-    const rendasuaItemAmount =
-      (order.subtotal * config.rendasuaItemCommissionPercentage) / 100;
+    const split = this.splitItemSubtotal(
+      order.subtotal,
+      config.rendasuaItemCommissionPercentage,
+      partners,
+      order.currency
+    );
 
-    for (const partner of partners) {
-      const partnerAmount = (rendasuaItemAmount * partner.item_commission) / 100;
+    for (const { partner, amount: partnerAmount } of split.partnerShares) {
       if (partnerAmount > 0) {
         await this.payCommission(
           order,
@@ -1218,6 +1417,10 @@ export class CommissionsService {
     commissionPercentage?: number,
     businessLocationId?: string | null
   ): Promise<void> {
+    // Ledger stores DECIMAL(18,2) and Stripe moves minor units: credit exactly
+    // what can later be paid out (2 decimals, 0 for XAF/XOF).
+    amount = roundToMinor(amount, currency);
+    if (!(amount > 0)) return;
     try {
       const account = await this.hasuraSystemService.getAccount(
         recipientUserId,
@@ -1454,6 +1657,10 @@ export class CommissionsService {
     );
   }
 
+  /**
+   * Sweep the wallet's whole available balance (not just this credit) to the
+   * Connect account, so balances stuck by an earlier failed payout go out too.
+   */
   private async payoutStripeCommission(ctx: {
     order: any;
     recipientUserId: string;
@@ -1462,6 +1669,24 @@ export class CommissionsService {
     amount: number;
     currency: string;
   }): Promise<void> {
+    // Location wallets only hold merchant earnings, so the whole balance is swept.
+    // Agents keep paying out just this credit (their wallet can hold client funds).
+    if (this.autoPayout && ctx.recipientType === 'business') {
+      const swept = await this.autoPayout.sweepAccount(
+        {
+          accountId: ctx.accountId,
+          userId: ctx.recipientUserId,
+          currency: ctx.currency,
+          orderNumber: ctx.order.order_number,
+        },
+        'commission'
+      );
+      if (swept.status !== 'failed') return;
+      this.logger.error(
+        `stripe_auto_payout_failed order=${ctx.order.order_number} recipient=${ctx.recipientType} user=${ctx.recipientUserId} amount=${swept.amount ?? ctx.amount} ${ctx.currency} error=${swept.reason ?? 'unknown'}`
+      );
+      return;
+    }
     const result = await this.stripePayoutService.executePayout(
       {
         amount: ctx.amount,
@@ -1632,6 +1857,8 @@ function completedPortfolioOrderQuery(): string {
         subtotal
         current_status
         completed_at
+        pricing_version
+        commission_rate_bps
         delivery_fee_waived
         base_delivery_fee
         per_km_delivery_fee

@@ -15,12 +15,41 @@ import {
 import {
   CANCEL_REASON_NOT_PICKED_UP_IN_TIME,
   CANCEL_REASON_PAYMENT_NOT_COMPLETED,
-  FAILURE_REASON_DELIVERY_WINDOW_MISSED,
-  MID_FULFILLMENT_STATUSES,
   PAYMENT_FAILED_GRACE_MINUTES,
+  PRE_PICKUP_AGENT_STATUSES,
 } from './order-cleanup.constants';
 import { OrderQueueService } from './order-queue.service';
 import { releaseReservedInventory } from './release-reserved-inventory.util';
+import { reportMoneyAnomaly } from '../common/utils/money-alert.util';
+
+const PICKUP_FLIGHT_QUERY = `
+  query AgentPickupInFlight($orderId: uuid!, $orderNumber: String!) {
+    orders_by_pk(id: $orderId) {
+      payment_source
+      payment_captured_at
+      order_holds(limit: 1) { item_settlement_completed_at item_settlement_claimed_at }
+    }
+    stripe_payment_transactions(
+      where: {
+        entity_id: { _eq: $orderNumber }
+        payment_entity: { _eq: "order" }
+        status: { _in: ["success", "authorized", "capture_pending"] }
+      }
+      order_by: { created_at: desc }
+      limit: 1
+    ) { capture_method }
+  }
+`;
+
+interface PickupFlightRow {
+  payment_source?: string | null;
+  payment_captured_at?: string | null;
+  capture_method?: string | null;
+  order_holds?: Array<{
+    item_settlement_completed_at?: string | null;
+    item_settlement_claimed_at?: string | null;
+  }>;
+}
 
 interface CleanupOrderRow extends CleanupWindowOrder {
   id: string;
@@ -49,8 +78,6 @@ interface CleanupOrderRow extends CleanupWindowOrder {
     quantity?: number;
     variant_snapshot?: { quantity?: number | string | null } | null;
   }>;
-  /** Hasura array relationship on orders (singular name). */
-  failed_delivery?: Array<{ id: string }>;
   order_status_history?: Array<{ status?: string | null; created_at?: string }>;
 }
 
@@ -84,7 +111,7 @@ export class OrderCleanupService {
     skipped?: boolean;
     pendingPaymentCancelled: number;
     readyForPickupCancelled: number;
-    midFulfillmentFailed: number;
+    agentPickupCancelled: number;
   }> {
     const cfg = this.configService.get<Configuration['order']>('order');
     if (cfg?.cleanupEnabled === false) {
@@ -93,7 +120,7 @@ export class OrderCleanupService {
         skipped: true,
         pendingPaymentCancelled: 0,
         readyForPickupCancelled: 0,
-        midFulfillmentFailed: 0,
+        agentPickupCancelled: 0,
       };
     }
     const grace = cfg?.cleanupGraceHours ?? 24;
@@ -105,15 +132,17 @@ export class OrderCleanupService {
       limit
     );
     const missed = await this.cancelMissedPickupOrders(grace, limit);
-    const failed = await this.failMissedDeliveryOrders(grace, limit);
+    const agentPickup = await this.cancelMissedAgentPickupOrders(grace, limit);
     const readyCancelled = storePickup + missed;
+    // In-delivery orders (item with the agent) are never auto-failed here; the
+    // hourly OrderDeliveryOverdueService marks, reminds and escalates them.
     this.logger.log(
-      `Order cleanup: pending_payment=${pending}, store_pickup=${storePickup}, ready_window=${missed}, mid_fulfillment_failed=${failed}`
+      `Order cleanup: pending_payment=${pending}, store_pickup=${storePickup}, ready_window=${missed}, agent_pickup_cancelled=${agentPickup}`
     );
     return {
       pendingPaymentCancelled: pending,
       readyForPickupCancelled: readyCancelled,
-      midFulfillmentFailed: failed,
+      agentPickupCancelled: agentPickup,
     };
   }
 
@@ -292,26 +321,24 @@ export class OrderCleanupService {
     return res.orders_by_pk;
   }
 
-  /** Fail mid-fulfillment orders past window + grace; create failed_deliveries. */
-  async failMissedDeliveryOrders(
+  /**
+   * Assigned to an agent but never picked up, past window + grace: cancel through
+   * the same claim path as a missed ready_for_pickup (CAS on assigned_to_agent,
+   * Stripe auth cancel or refund, inventory release, order.cancelled to the Lambda,
+   * which releases the client / delivery / agent holds). Not the failed-delivery path.
+   */
+  async cancelMissedAgentPickupOrders(
     graceHours: number,
     limit: number
   ): Promise<number> {
-    const reasonId = await this.getDeliveryWindowMissedReasonId();
-    if (!reasonId) {
-      this.logger.error(
-        `Missing delivery_failure_reasons.${FAILURE_REASON_DELIVERY_WINDOW_MISSED}`
-      );
-      return 0;
-    }
     return this.processWindowOrders(
-      [...MID_FULFILLMENT_STATUSES],
+      [...PRE_PICKUP_AGENT_STATUSES],
       graceHours,
       limit,
       async (order) => {
-        if (order.failed_delivery?.length) return false;
         if (!(await this.isStaleWindowOrder(order, graceHours))) return false;
-        return this.failMissedDeliveryOrder(order, reasonId);
+        if (await this.agentPickupInFlight(order)) return false;
+        return this.cancelMissedAgentPickupOrder(order);
       }
     );
   }
@@ -586,63 +613,94 @@ export class OrderCleanupService {
     return true;
   }
 
-  private async failMissedDeliveryOrder(
-    order: CleanupOrderRow,
-    reasonId: string
+  private async cancelMissedAgentPickupOrder(
+    order: CleanupOrderRow
   ): Promise<boolean> {
-    const previousStatus = order.current_status;
-    const claimed = await this.claimFailed(order.id, previousStatus);
+    const claimed = await this.claimCancelled(
+      order.id,
+      'assigned_to_agent',
+      CANCEL_REASON_NOT_PICKED_UP_IN_TIME,
+      'Order was not picked up in time'
+    );
     if (!claimed) return false;
+    // A pickup racing this claim may have captured the card or started the item
+    // settlement just before it: give the order back rather than refund a sale the
+    // merchant is being paid for (the agent's pickup then completes normally).
+    if (await this.agentPickupInFlight(order)) {
+      await this.revertCancelledClaim(order.id, 'assigned_to_agent');
+      reportMoneyAnomaly(
+        this.logger,
+        'agent_pickup_cancel_race',
+        `order=${order.order_number} orderId=${order.id}: pickup capture/settlement started during auto-cancel; cancel reverted`,
+        { orderId: order.id }
+      );
+      return false;
+    }
     try {
-      await this.insertFailedDeliveryRecord(order.id, reasonId);
+      const ok = await this.finalizeClaimedCancel(
+        order,
+        'assigned_to_agent',
+        'Auto-cancelled: agent did not pick up before the window elapsed',
+        true,
+        true
+      );
+      if (ok) await this.restorePurchaseCredits(order.id);
+      return ok;
     } catch (error) {
-      await this.revertFailedClaim(order.id, previousStatus);
+      if (!(error as { paymentFinalized?: boolean }).paymentFinalized) {
+        await this.revertCancelledClaim(order.id, 'assigned_to_agent');
+      }
       throw error;
     }
-    await this.insertSystemHistory(
-      order.id,
-      'failed',
-      'Auto-failed: delivery window missed'
-    );
-    await this.queueFailedStatusUpdate(order.id, previousStatus);
-    await this.restorePurchaseCredits(order.id);
-    return true;
   }
 
-  private async revertFailedClaim(
-    orderId: string,
-    previousStatus: string
-  ): Promise<void> {
-    await this.hasuraSystemService.executeMutation(
-      `mutation RevertFailedClaim($orderId: uuid!, $previousStatus: order_status!) {
-        update_orders(
-          where: {
-            id: { _eq: $orderId }
-            current_status: { _eq: failed }
-          }
-          _set: { current_status: $previousStatus, updated_at: "now()" }
-        ) { affected_rows }
-      }`,
-      { orderId, previousStatus }
+  /**
+   * True when pickup has already moved money. Item settlement is the signal for
+   * every rail. A captured card counts only when capture_method is manual:
+   * that capture runs inside pickup, while status is still assigned_to_agent.
+   * Automatic capture is taken at checkout, so its timestamp must not block
+   * a later missed-pickup refund.
+   */
+  private async agentPickupInFlight(order: CleanupOrderRow): Promise<boolean> {
+    const row = await this.loadPickupFlight(order);
+    if (!row) return true;
+    if (this.itemSettlementStarted(row)) return true;
+    return this.manualCaptureDuringPickup(row);
+  }
+
+  private async loadPickupFlight(
+    order: CleanupOrderRow
+  ): Promise<PickupFlightRow | null> {
+    const res = await this.hasuraSystemService.executeQuery<{
+      orders_by_pk: Omit<PickupFlightRow, 'capture_method'> | null;
+      stripe_payment_transactions: Array<{ capture_method?: string | null }>;
+    }>(PICKUP_FLIGHT_QUERY, {
+      orderId: order.id,
+      orderNumber: order.order_number,
+    });
+    const row = res.orders_by_pk;
+    if (!row) return null;
+    return {
+      ...row,
+      capture_method: res.stripe_payment_transactions?.[0]?.capture_method ?? null,
+    };
+  }
+
+  private itemSettlementStarted(row: PickupFlightRow): boolean {
+    const hold = row.order_holds?.[0];
+    return !!(
+      hold?.item_settlement_completed_at || hold?.item_settlement_claimed_at
     );
   }
 
-  private async queueFailedStatusUpdate(
-    orderId: string,
-    previousStatus: string
-  ): Promise<void> {
-    try {
-      await this.orderQueueService.sendOrderStatusUpdatedMessage(
-        orderId,
-        previousStatus,
-        'failed',
-        null
-      );
-    } catch (error: any) {
-      this.logger.error(
-        `Failed to queue status.updated for ${orderId}: ${error?.message}`
-      );
-    }
+  /**
+   * Manual capture while still assigned means pickup is between capture and status change.
+   * Only a confirmed automatic (checkout) capture lets the cancel proceed; when no live
+   * Stripe transaction is found the capture method is unknown, so stay fail-closed.
+   */
+  private manualCaptureDuringPickup(row: PickupFlightRow): boolean {
+    if (row.payment_source !== 'credit_card' || !row.payment_captured_at) return false;
+    return row.capture_method !== 'automatic';
   }
 
   private async isStaleWindowOrder(
@@ -823,7 +881,6 @@ export class OrderCleanupService {
             time_slot_end
           }
           order_items { id business_inventory_id quantity variant_snapshot }
-          failed_delivery(limit: 1) { id }
         }
       }
     `,
@@ -965,88 +1022,6 @@ export class OrderCleanupService {
     `,
       { orderId, paymentStatus }
     );
-  }
-
-  /** CAS: fail only while still mid-fulfillment (not complete/delivered). */
-  private async claimFailed(
-    orderId: string,
-    expectedStatus: string
-  ): Promise<boolean> {
-    const at = new Date().toISOString();
-    const result = await this.hasuraSystemService.executeMutation<{
-      update_orders: { affected_rows: number } | null;
-    }>(
-      `
-      mutation CleanupClaimFail(
-        $orderId: uuid!
-        $expectedStatus: order_status!
-        $at: timestamptz!
-      ) {
-        update_orders(
-          where: {
-            _and: [
-              { id: { _eq: $orderId } }
-              { current_status: { _eq: $expectedStatus } }
-            ]
-          }
-          _set: { current_status: failed, updated_at: $at }
-        ) { affected_rows }
-      }
-    `,
-      { orderId, expectedStatus, at }
-    );
-    return (result?.update_orders?.affected_rows ?? 0) === 1;
-  }
-
-  private async insertFailedDeliveryRecord(
-    orderId: string,
-    reasonId: string
-  ): Promise<void> {
-    try {
-      await this.hasuraSystemService.executeMutation(
-        `
-        mutation CleanupInsertFailedDelivery(
-          $orderId: uuid!
-          $reasonId: uuid!
-          $notes: String!
-        ) {
-          insert_failed_deliveries_one(object: {
-            order_id: $orderId
-            failure_reason_id: $reasonId
-            notes: $notes
-            status: pending
-          }) { id }
-        }
-      `,
-        {
-          orderId,
-          reasonId,
-          notes: 'System: delivery window missed / order stuck past slot',
-        }
-      );
-    } catch (error: any) {
-      this.logger.error(
-        `failed_deliveries insert failed for ${orderId}: ${error?.message}`
-      );
-      throw error;
-    }
-  }
-
-  private async getDeliveryWindowMissedReasonId(): Promise<string | null> {
-    const res = await this.hasuraSystemService.executeQuery<{
-      delivery_failure_reasons: Array<{ id: string }>;
-    }>(
-      `
-      query DeliveryWindowMissedReason($key: String!) {
-        delivery_failure_reasons(
-          where: { reason_key: { _eq: $key } }
-          limit: 1
-        ) { id }
-      }
-    `,
-      { key: FAILURE_REASON_DELIVERY_WINDOW_MISSED }
-    );
-    return res.delivery_failure_reasons?.[0]?.id ?? null;
   }
 
   private async insertSystemHistory(

@@ -46,6 +46,7 @@ import {
   useTopRentalCategories,
   type RentalCatalogSort,
 } from '../../hooks/useRentalSearchCatalog';
+import { swiftRadius } from '../../theme/themeUtils';
 
 const SORTS: RentalCatalogSort[] = ['recommended', 'relevance', 'newest', 'cheapest', 'expensive'];
 
@@ -99,7 +100,7 @@ const RentalsDefaultCatalog: React.FC = () => {
       <SEOHead title={t('rentals.catalog.heroEyebrow', 'Rentals')} description={market} />
       <CatalogHero market={market} />
       <Container maxWidth="lg" sx={{ mt: -2 }}>
-        <Paper sx={{ p: { xs: 2, md: 2.5 }, borderRadius: 3 }}>
+        <Paper sx={{ p: { xs: 2, md: 2.5 }, borderRadius: swiftRadius.card }}>
           <SearchField
             value={draft}
             onChange={setDraft}
@@ -312,7 +313,7 @@ function CatalogResults({ loading, emptyMarket, city, hits, stayLabel, onOpen }:
 function EmptyMarket({ city }: { city: string }) {
   const { t } = useTranslation();
   return (
-    <Paper variant="outlined" data-testid="rentals-empty-market" sx={{ py: 8, px: 3, textAlign: 'center', borderStyle: 'dashed', borderRadius: 3 }}>
+    <Paper variant="outlined" data-testid="rentals-empty-market" sx={{ py: 8, px: 3, textAlign: 'center', borderStyle: 'dashed', borderRadius: swiftRadius.card }}>
       <EmptySearchMark />
       <Typography variant="h6" fontWeight={800} sx={{ mt: 2 }}>
         {t('rentals.catalog.emptyMarketTitle', 'No rentals here yet')}

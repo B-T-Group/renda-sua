@@ -36,6 +36,9 @@ object_relationships:
         table:
           name: order_holds
           schema: public
+  - name: location_table
+    using:
+      foreign_key_constraint_on: table_id
   - name: tax_snapshot
     using:
       foreign_key_constraint_on:
@@ -247,6 +250,7 @@ select_permissions:
         - pay_after_merchant_confirm
         - promised_ready_at
         - promised_fulfill_by
+        - delivery_overdue_at
         - dispatch_round
         - dispatch_exhausted_at
         - assigned_at
@@ -284,6 +288,8 @@ select_permissions:
   - role: business
     permission:
       columns:
+        - items_tax_exempt
+        - stripe_receipt_url
         - id
         - order_number
         - client_id
@@ -301,6 +307,13 @@ select_permissions:
         - per_km_delivery_fee
         - tax_amount
         - service_fee
+        - pricing_version
+        - merchant_items_subtotal
+        - commission_amount
+        - item_tax_amount
+        - commission_tax_amount
+        - business_net_total
+        - client_charged_total
         - tax_status
         - tax_jurisdiction
         - tax_breakdown
@@ -368,9 +381,13 @@ select_permissions:
         - is_cooked_food_pickup
         - eat_in
         - eat_in_unavailable
+        - table_label
+        - client_arrived_at
+        - table_id
         - pay_after_merchant_confirm
         - promised_ready_at
         - promised_fulfill_by
+        - delivery_overdue_at
         - dispatch_round
         - dispatch_exhausted_at
         - assigned_at
@@ -406,6 +423,8 @@ select_permissions:
   - role: client
     permission:
       columns:
+        - items_tax_exempt
+        - stripe_receipt_url
         - id
         - order_number
         - client_id
@@ -423,6 +442,11 @@ select_permissions:
         - per_km_delivery_fee
         - tax_amount
         - service_fee
+        - client_charged_total
+        - item_tax_amount
+        - commission_tax_amount
+        - service_fee_tax_amount
+        - pricing_version
         - tax_status
         - tax_jurisdiction
         - tax_breakdown
@@ -489,9 +513,12 @@ select_permissions:
         - is_cooked_food_pickup
         - eat_in
         - eat_in_unavailable
+        - table_label
+        - client_arrived_at
         - pay_after_merchant_confirm
         - promised_ready_at
         - promised_fulfill_by
+        - delivery_overdue_at
         - dispatch_round
         - dispatch_exhausted_at
         - assigned_at

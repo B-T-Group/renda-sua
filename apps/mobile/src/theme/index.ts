@@ -1,6 +1,6 @@
 import { colors, lightColors, darkColors, type ThemeColors, type ThemeMode } from './colors';
 import { typography } from './typography';
-import { spacing, borderRadius, paperRoundness } from './spacing';
+import { spacing, borderRadius, swiftRadius, paperRoundness } from './spacing';
 import { shadows } from './shadows';
 import { motion } from './motion';
 
@@ -9,6 +9,7 @@ export type Theme = {
   typography: typeof typography;
   spacing: typeof spacing;
   borderRadius: typeof borderRadius;
+  swiftRadius: typeof swiftRadius;
   shadows: typeof shadows;
   motion: typeof motion;
 };
@@ -19,6 +20,7 @@ export function createTheme(palette: ThemeColors): Theme {
     typography,
     spacing,
     borderRadius,
+    swiftRadius,
     shadows,
     motion,
   };
@@ -34,6 +36,7 @@ export {
   typography,
   spacing,
   borderRadius,
+  swiftRadius,
   paperRoundness,
   shadows,
   motion,

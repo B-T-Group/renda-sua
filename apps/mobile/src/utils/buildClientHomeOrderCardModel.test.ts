@@ -41,7 +41,7 @@ describe('buildClientHomeOrderCardModel', () => {
     expect(model.ctaDefault).toMatch(/Complete/i);
   });
 
-  it('explains Complete for pay-at-pickup when ready', () => {
+  it('explains Pay now for pay-at-pickup when ready', () => {
     const model = buildClientHomeOrderCardModel(
       order({
         fulfillment_method: 'pickup',
@@ -53,9 +53,9 @@ describe('buildClientHomeOrderCardModel', () => {
     expect(model.subtitleKey).toBe(
       'client.orderJourney.readyPickup.nextPayAtPickup'
     );
-    expect(model.subtitleDefault).toMatch(/Complete order/i);
+    expect(model.subtitleDefault).toMatch(/Pay now/i);
+    expect(model.ctaDefault).toBe('Pay now');
     expect(model.primaryActionId).toBe('complete');
-    expect(model.ctaDefault).toBe('Complete order');
   });
 
   it('explains Complete for already-paid cooked food when ready', () => {
@@ -72,7 +72,8 @@ describe('buildClientHomeOrderCardModel', () => {
     expect(model.subtitleKey).toBe(
       'client.orderJourney.readyPickup.nextCompletePaid'
     );
-    expect(model.subtitleDefault).toMatch(/merchant gets paid/i);
+    expect(model.subtitleDefault).toMatch(/slide to complete once you have it/);
+    expect(model.subtitleDefault).not.toMatch(/merchant/i);
     expect(model.primaryActionId).toBe('complete');
   });
 
@@ -87,5 +88,28 @@ describe('buildClientHomeOrderCardModel', () => {
     expect(model.primaryActionId).toBe('none');
     expect(model.ctaKey).toBe('client.home.liveOrders.ctaTrack');
     expect(model.ctaDefault).toBe('Track order');
+  });
+
+  it('includes store, photo, and item identity', () => {
+    const model = buildClientHomeOrderCardModel(
+      order({
+        business: { name: 'Studio' } as never,
+        order_items: [
+          {
+            id: '1',
+            quantity: 1,
+            item: {
+              name: 'Camera',
+              item_images: [{ image_type: 'main', image_url: 'https://img/c.jpg' }],
+            },
+          },
+          { id: '2', quantity: 1, item: { name: 'Bag' } },
+        ] as never,
+      })
+    );
+    expect(model.businessName).toBe('Studio');
+    expect(model.itemLabel).toBe('Camera');
+    expect(model.extraItemCount).toBe(1);
+    expect(model.heroImageUrl).toBe('https://img/c.jpg');
   });
 });

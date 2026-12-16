@@ -5,6 +5,7 @@ export interface RecipientSmsContext {
   businessName?: string | null;
   payerName?: string | null;
   locale: EmailLocale;
+  fulfillmentMethod?: string | null;
 }
 
 function sender(ctx: RecipientSmsContext): string {
@@ -33,16 +34,25 @@ export function smsRecipientOrderConfirmed(ctx: RecipientSmsContext): string {
     : `Rendasua: order ${ctx.orderNumber} confirmed by the seller. We'll text you when it's on the way.`;
 }
 
-/** Sent when the order is ready to be collected in store. */
+/**
+ * Sent when the order is ready. Store pickup has no pickup code: the recipient
+ * collects at the store, and the order is completed by the payer in the app or
+ * by a diaspora recipient's WhatsApp Complete order button. Delivery orders
+ * that pass through ready_for_pickup only say the order is ready at the store.
+ */
 export function smsRecipientOrderReady(ctx: RecipientSmsContext): string {
   const store = ctx.businessName?.trim();
-  return ctx.locale === 'fr'
-    ? `Rendasua: commande ${ctx.orderNumber} prête à retirer${
-        store ? ` chez ${store}` : ''
-      }. Présentez votre code de retrait.`
-    : `Rendasua: order ${ctx.orderNumber} is ready for pickup${
-        store ? ` at ${store}` : ''
-      }. Show your pickup code to collect it.`;
+  const isPickup = ctx.fulfillmentMethod === 'pickup';
+  if (ctx.locale === 'fr') {
+    const base = `Rendasua: commande ${ctx.orderNumber} prête à retirer${
+      store ? ` chez ${store}` : ''
+    }.`;
+    return isPickup ? `${base} Récupérez-la au magasin.` : base;
+  }
+  const base = `Rendasua: order ${ctx.orderNumber} is ready for pickup${
+    store ? ` at ${store}` : ''
+  }.`;
+  return isPickup ? `${base} Collect it at the store.` : base;
 }
 
 /** Sent when an agent is on the way to the recipient. */

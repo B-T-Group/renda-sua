@@ -28,6 +28,7 @@ import {
 import { formatCurrency } from '../../utils/formatters';
 import { agentApi } from '../../services/agentApi';
 import PhoneNumberInput from '../PhoneNumberInput';
+import { formatMoney } from '../../utils/money';
 
 export interface AgentWithdrawDialogProps {
   visible: boolean;
@@ -282,9 +283,8 @@ export function AgentWithdrawDialog({
 
             {!balanceOk && (
               <Text variant="bodySmall" style={{ color: colors.warning.main, marginBottom: 8 }}>
-                {t('accounts.minWithdrawBalance', 'Minimum withdrawal is {{min}} {{currency}}.', {
-                  min: minAmount,
-                  currency: safeCurrency,
+                {t('accounts.minWithdrawBalance', 'Minimum withdrawal is {{min}}.', {
+                  min: formatMoney(minAmount, safeCurrency),
                 })}
               </Text>
             )}
@@ -360,9 +360,8 @@ export function AgentWithdrawDialog({
             />
             {!isStripe && (
               <Text variant="bodySmall" style={{ color: colors.text.disabled, marginTop: 4 }}>
-                {t('accounts.minAmountHint', 'Min. {{min}} {{currency}}', {
-                  min: minAmount,
-                  currency: safeCurrency,
+                {t('accounts.minAmountHint', 'Min. {{min}}', {
+                  min: formatMoney(minAmount, safeCurrency),
                 })}
               </Text>
             )}

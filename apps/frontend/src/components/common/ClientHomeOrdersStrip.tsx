@@ -1,10 +1,12 @@
 import {
   LocalShipping,
+  TableRestaurant,
   Payment,
   Pin,
   ShoppingBag,
 } from '@mui/icons-material';
 import {
+  Avatar,
   Box,
   Button,
   Card,
@@ -25,6 +27,9 @@ import {
   resolveOrderPhase,
   type OrderPrimaryActionId,
 } from '../../utils/orderPhase';
+import { swiftRadius } from '../../theme/themeUtils';
+import { clientTableLabel, tableCore } from '../../utils/orderTable';
+import { brandTokens } from '../../theme/brandTokens';
 
 const TRACK_STATUSES = new Set(['picked_up', 'in_transit', 'out_for_delivery']);
 
@@ -71,6 +76,23 @@ function ctaFor(order: Order, action: OrderPrimaryActionId): {
   };
 }
 
+function orderIdentity(order: Order, moreLabel: (count: number) => string) {
+  const businessName = order.business_location?.name?.trim() || '';
+  const lines = order.order_items ?? [];
+  const first = lines[0];
+  const name = (first?.item?.name ?? first?.item_name ?? '').trim();
+  const extra = Math.max(0, lines.length - 1);
+  const itemSummary = name
+    ? extra > 0
+      ? `${name} · ${moreLabel(extra)}`
+      : name
+    : '';
+  const heroImage = lines
+    .map((line) => line.item?.item_images?.[0]?.image_url?.trim())
+    .find(Boolean) ?? null;
+  return { businessName, itemSummary, heroImage };
+}
+
 export interface ClientHomeOrdersStripProps {
   orders: Order[];
   totalActive: number;
@@ -106,29 +128,70 @@ const ClientHomeOrdersStrip: React.FC<ClientHomeOrdersStripProps> = ({
           const isTrack =
             phase.primaryActionId === 'none' &&
             TRACK_STATUSES.has(order.current_status || '');
+          const table = clientTableLabel(order);
+          const identity = orderIdentity(order, (count) =>
+            t('orders.itemSummaryMore', '+{{count}} more', { count })
+          );
 
           return (
             <Card
               key={order.id}
               variant="outlined"
               sx={{
-                borderRadius: 2,
+                borderRadius: swiftRadius.card,
                 bgcolor: (theme) =>
                   alpha(theme.palette.primary.main, theme.palette.mode === 'dark' ? 0.12 : 0.06),
                 borderColor: (theme) => alpha(theme.palette.primary.main, 0.35),
               }}
             >
               <CardContent sx={{ pb: 1 }}>
-                <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
-                  <Typography variant="caption" color="text.secondary">
-                    #{order.order_number}
-                  </Typography>
+                <Stack direction="row" spacing={1.5} alignItems="flex-start" sx={{ mb: 1 }}>
+                  <Avatar
+                    variant="rounded"
+                    src={identity.heroImage ?? undefined}
+                    sx={{ width: 48, height: 48 }}
+                  >
+                    <ShoppingBag fontSize="small" />
+                  </Avatar>
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    {identity.businessName ? (
+                      <Typography variant="subtitle2" fontWeight={800} noWrap>
+                        {identity.businessName}
+                      </Typography>
+                    ) : null}
+                    {identity.itemSummary ? (
+                      <Typography variant="body2" color="text.secondary" noWrap>
+                        {identity.itemSummary}
+                      </Typography>
+                    ) : null}
+                    <Typography variant="caption" color="text.secondary">
+                      #{order.order_number}
+                    </Typography>
+                  </Box>
                   <Chip size="small" label={title} color="primary" variant="outlined" />
                 </Stack>
                 {subtitle ? (
                   <Typography variant="body2" color="text.secondary">
                     {subtitle}
                   </Typography>
+                ) : null}
+                {table ? (
+                  <Box sx={{ mt: 1 }}>
+                    <Chip
+                      size="small"
+                      icon={<TableRestaurant />}
+                      label={t('orders.eatInTable.tableName', 'Table {{table}}', { table: tableCore(table) })}
+                      variant="outlined"
+                      data-testid="home-order-table-chip"
+                      sx={{
+                        bgcolor: brandTokens.accent.tint,
+                        borderColor: brandTokens.accent.main,
+                        color: brandTokens.accent.text,
+                        fontWeight: 700,
+                        '& .MuiChip-icon': { color: brandTokens.accent.text },
+                      }}
+                    />
+                  </Box>
                 ) : null}
               </CardContent>
               <CardActions sx={{ px: 2, pb: 1.5, pt: 0 }}>

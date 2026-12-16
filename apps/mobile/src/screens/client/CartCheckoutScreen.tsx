@@ -38,6 +38,7 @@ import { useCartDeliveryFees } from '../../hooks/useCartDeliveryFees';
 import { useIsStripeRail } from '../../hooks/useIsStripeRail';
 import { useResolvedCheckout } from '../../hooks/useResolvedCheckout';
 import { useCheckoutLinkedMoMoPhone } from '../../hooks/useCheckoutLinkedMoMoPhone';
+import { useAutoLinkProfileMoMoPhone } from '../../hooks/useAutoLinkProfileMoMoPhone';
 import { PayAfterConfirmExplainer } from '../../components/client/PayAfterConfirmExplainer';
 import { PlaceOrderDeliveryWindowBlock } from '../../components/browse/PlaceOrderDeliveryWindowBlock';
 import { PlaceOrderPaymentBlock } from '../../components/browse/PlaceOrderPaymentBlock';
@@ -66,6 +67,7 @@ import { GuidedCheckoutCard } from '../../components/checkout/GuidedCheckoutCard
 import { PaymentMethodLockedRow } from '../../components/checkout/PaymentMethodLockedRow';
 import { ReservationDepositExplainer } from '../../components/checkout/ReservationDepositExplainer';
 import { formatCatalogMoney } from '../../utils/catalogInventoryDisplay';
+import { cartLineUnitPrice, checkoutItemsSubtotal } from '../../utils/pickupPrices';
 import { resolveDepositAmount, isMoMoDepositCheckoutPath, preflightDepositCopy } from '../../types/deposit';
 import { checkoutPreflightBlocker } from '../../utils/checkoutPreflightBlocker';
 import {
@@ -88,6 +90,8 @@ import {
 import { useCompleteAddressPrompt } from '../../hooks/useCompleteAddressPrompt';
 import { toOrderItemVariantId } from '../../utils/shopperVariantSelection';
 import type { CartLine } from '../../types/cart';
+import { ItemAfterTaxNote } from '../../components/client/ItemAfterTaxNote';
+import { afterTaxParts, findTaxPreviewLine } from '../../utils/checkoutTaxPreview';
 import type { RecipientContact } from '../../types/clientOrder';
 import type { SavedRecipient } from '../../types/recipient';
 import {
@@ -100,6 +104,8 @@ import {
   requiresStripePayNow,
   usableDeliveryAddressId,
 } from '../../utils/diasporaCheckout';
+import { formatMoney } from '../../utils/money';
+import { shouldShowDeliveryFeeRow } from '../../utils/deliveryFeeRow';
 
 type PayTiming = 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
 type Fulfillment = OrderFulfillment;
@@ -244,6 +250,14 @@ export default observer(function CartCheckoutScreen() {
     : isStripeRail;
 
   // Store pickup is offered only when every seller group supports it.
+  // Canada: item lines show their price after tax, so the sticky total says it is before tax.
+  const hasAfterTaxLines = (preflightConfig?.groups ?? []).some(
+    (g) => (g.tax_preview?.items?.length ?? 0) > 0
+  );
+  const stickyTotalLabel = hasAfterTaxLines
+    ? t('checkout.totalBeforeTax', 'Total (before tax)')
+    : undefined;
+
   const pickupEligible = useMemo(() => {
     const groups = preflightConfig?.groups ?? [];
     return groups.length > 0 && groups.every((g) => g.pickup_eligible === true);
@@ -562,8 +576,30 @@ export default observer(function CartCheckoutScreen() {
   }, [openPrompt, refetchAddresses, selectedAddress]);
 
   const profilePhone = meUser?.phone_number;
+  useAutoLinkProfileMoMoPhone(linkedMoMo, {
+    enabled: needsLinkedMoMoPhone,
+    profileLoading,
+    profilePhone,
+  });
 
-  const subtotal = cart.subtotal;
+  // Order-type commissions: pickup / eat-in pays a lower commission, so the items are
+  // repriced at the pickup price (the preflight's group subtotals once loaded, which is what
+  // the order will charge). Delivery and shipping keep the cart (delivery) price.
+  const itemsFulfillment = fulfillmentConfirmed ? fulfillment : 'delivery';
+  const subtotal = useMemo(
+    () =>
+      checkoutItemsSubtotal({
+        lines: cart.items,
+        fulfillment: itemsFulfillment,
+        preflightGroupSubtotals:
+          !preflightLoading && preflightConfig
+            ? preflightConfig.groups.map((group) => group.subtotal)
+            : null,
+      }),
+    [cart.items, itemsFulfillment, preflightConfig, preflightLoading]
+  );
+  const pickupSavings =
+    itemsFulfillment === 'pickup' ? Math.max(0, cart.subtotal - subtotal) : 0;
   const deliveryAmount = useMemo(() => {
     if (!fulfillmentConfirmed || fulfillment === 'pickup') return 0;
     if (fulfillment === 'shipping') {
@@ -677,6 +713,13 @@ export default observer(function CartCheckoutScreen() {
       {
         label: t('cart.subtotal', 'Subtotal'),
         value: formatCatalogMoney(subtotal, currency),
+        ...(pickupSavings > 0
+          ? {
+              hint: t('checkout.pickupSavings', 'You save {{amount}} with pickup', {
+                amount: formatCatalogMoney(pickupSavings, currency),
+              }),
+            }
+          : {}),
       },
     ];
 
@@ -689,7 +732,7 @@ export default observer(function CartCheckoutScreen() {
     } else if (fulfillment === 'pickup') {
       // Pickup has no delivery fee; don't show a "Waived" line.
     } else if (fulfillment === 'shipping') {
-      lines.push({
+      if (shouldShowDeliveryFeeRow(deliveryAmount)) lines.push({
         label: t('client.placeOrder.summary.shippingFee', 'Shipping fee'),
         value: formatCatalogMoney(deliveryAmount, currency),
       });
@@ -715,7 +758,8 @@ export default observer(function CartCheckoutScreen() {
             : undefined,
         tone: 'success',
       });
-    } else {
+    } else if (shouldShowDeliveryFeeRow(deliveryAmount)) {
+      // Delivery is 0 (eat-in, free delivery): leave the row out.
       lines.push({
         label: t('checkout.deliveryFee', 'Delivery'),
         value: formatCatalogMoney(deliveryAmount, currency),
@@ -784,6 +828,7 @@ export default observer(function CartCheckoutScreen() {
 
     return lines;
   }, [
+    pickupSavings,
     cartDeliveryBeforeWaiver,
     cartDeliveryWaived,
     currency,
@@ -1301,6 +1346,7 @@ export default observer(function CartCheckoutScreen() {
           name: 'OrderPlacedSuccess',
           params: {
             orderNumbers: outcome.orderNumbers,
+            orderIds: outcome.orderIds,
             paymentTiming: payTiming,
             paymentCompleted,
             cardAuthorized,
@@ -1476,12 +1522,36 @@ export default observer(function CartCheckoutScreen() {
                     )}
                   </Text>
                 ) : null}
-                {lines.map((l) => (
-                  <Text key={`${l.inventoryItemId}::${l.variantId ?? ''}`} variant="bodySmall" style={{ color: colors.text.secondary }}>
-                    {l.itemData.name}
-                    {l.variantName ? ` (${l.variantName})` : ''} × {l.quantity} —{' '}
-                    {formatCatalogMoney(l.itemData.price * l.quantity, l.itemData.currency)}
-                  </Text>
+                {lines.map((l, lineIndex) => (
+                  <View
+                    key={`${l.inventoryItemId}::${l.variantId ?? ''}`}
+                    style={{ marginBottom: spacing.xs }}
+                  >
+                    <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+                      {l.itemData.name}
+                      {l.variantName ? ` (${l.variantName})` : ''} × {l.quantity} —{' '}
+                      {formatCatalogMoney(
+                        cartLineUnitPrice(l, itemsFulfillment) * l.quantity,
+                        l.itemData.currency
+                      )}
+                    </Text>
+                    <ItemAfterTaxNote
+                      currency={l.itemData.currency}
+                      parts={afterTaxParts(
+                        findTaxPreviewLine(
+                          preflightConfig?.groups.find((g) => g.business_id === l.businessId),
+                          {
+                            inventoryItemId: l.inventoryItemId,
+                            variantId: l.variantId,
+                            quantity: l.quantity,
+                            unitPrice: cartLineUnitPrice(l, itemsFulfillment),
+                          },
+                          lineIndex,
+                          lines.length
+                        )
+                      )}
+                    />
+                  </View>
                 ))}
               </View>
             ))}
@@ -1652,11 +1722,11 @@ export default observer(function CartCheckoutScreen() {
                   fulfillment === 'pickup'
                     ? t(
                         'diaspora.paymentNoticePickup',
-                        'Pay by card now. Funds held until the recipient picks up the order.'
+                        'Pay by card now. The order is complete once the recipient picks it up.'
                       )
                     : t(
                         'diaspora.paymentNoticeDelivery',
-                        'Pay by card now. Funds held until the recipient receives the order.'
+                        'Pay by card now. The order is complete once the recipient receives it.'
                       )
                 }
               />
@@ -1785,6 +1855,7 @@ export default observer(function CartCheckoutScreen() {
                     onChangePhonePress={linkedMoMo.openChangePhone}
                     onLinkProfilePress={() => void linkedMoMo.linkProfilePhone()}
                     linkingBusy={linkedMoMo.linkingBusy}
+                    fulfillment={fulfillment}
                   />
                 ) : null}
               </>
@@ -1867,6 +1938,7 @@ export default observer(function CartCheckoutScreen() {
           <CheckoutStickyActionBar
             label={t('client.placeOrder.review.continue', 'Continue')}
             total={stickyBreakdown.find((line) => line.tone === 'emphasize')?.value}
+            totalLabel={stickyTotalLabel}
             onPress={() => {
               if (canContinueReceive) goToReviewStep();
             }}
@@ -1879,15 +1951,15 @@ export default observer(function CartCheckoutScreen() {
               resolvedIsStripeRail
                 ? t('checkout.payNow', 'Pay now')
                 : depositAmount != null && depositAmount > 0
-                  ? t('deposit.payDepositCta', 'Pay deposit · {{amount}} {{currency}}', {
-                      amount: depositAmount,
-                      currency,
+                  ? t('deposit.payDepositCta', 'Pay deposit · {{amount}}', {
+                      amount: formatMoney(depositAmount, currency),
                     })
                   : isCookedFoodMoMoPayAfter
                     ? t('client.placeOrder.submit', 'Place order')
                     : t('checkout.payWithMoMo', 'Pay with MoMo')
             }
             total={stickyBreakdown.find((line) => line.tone === 'emphasize')?.value}
+            totalLabel={stickyTotalLabel}
             onPress={() => { if (!submitting) void onSubmit(); }}
             loading={submitting}
             disabled={!canSubmit}

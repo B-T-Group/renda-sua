@@ -13,11 +13,16 @@ describe('AssistantToolsService', () => {
   const appConfig = {
     getClientFlags: jest.fn(),
   };
+  const geo = {
+    scopeForUser: jest.fn().mockResolvedValue({ all: true }),
+    usersWhere: jest.fn().mockResolvedValue(null),
+  };
   const service = new AssistantToolsService(
     hasura as any,
     marketsCatalog as any,
     inventoryItems as any,
-    appConfig as any
+    appConfig as any,
+    geo as any
   );
 
   const anonymous: AssistantIdentity = {
@@ -284,6 +289,45 @@ describe('AssistantToolsService', () => {
     expect(result.content).not.toContain('200 null');
   });
 
+  it('search_catalog retries a broader term when the full phrase has no product', async () => {
+    inventoryItems.getInventorySearchSuggestions.mockImplementation(async ({ q }: { q: string }) =>
+      q === 'parfum'
+        ? [
+            { kind: 'term', value: 'parfum' },
+            { kind: 'product', inventoryId: 'inv-9', title: 'Eau de Parfum', price: 5000, currency: 'XAF' },
+          ]
+        : [{ kind: 'term', value: q }]
+    );
+    const result = await service.executeTool({
+      name: 'search_catalog',
+      input: { query: 'parfum pour homme' },
+      identity: { ...anonymous, market: { country_code: 'CM' } },
+      locale: 'fr',
+    });
+    expect(inventoryItems.getInventorySearchSuggestions.mock.calls.map(([arg]) => arg.q)).toEqual([
+      'parfum pour homme',
+      'parfum',
+    ]);
+    expect(result.cards).toHaveLength(1);
+    expect(result.content).toContain('broader search "parfum"');
+    expect(result.content).toContain('/items?search=parfum');
+  });
+
+  it('search_catalog tells the model plainly when nothing matches, with no cards', async () => {
+    inventoryItems.getInventorySearchSuggestions.mockImplementation(async ({ q }: { q: string }) => [
+      { kind: 'term', value: q },
+    ]);
+    const result = await service.executeTool({
+      name: 'search_catalog',
+      input: { query: 'échelle' },
+      identity: { ...anonymous, market: { country_code: 'CM' } },
+      locale: 'fr',
+    });
+    expect(result.cards).toBeUndefined();
+    expect(result.content).toContain('No products found for "échelle"');
+    expect(result.content).toContain('No app cards are attached');
+  });
+
   it('search_catalog requires market context', async () => {
     const result = await service.executeTool({
       name: 'search_catalog',
@@ -303,6 +347,16 @@ describe('AssistantToolsService', () => {
       json?: { properties?: { topic?: { enum?: string[] } } };
     };
     expect(schema?.json?.properties?.topic?.enum).toContain('seller_faq');
+    expect(schema?.json?.properties?.topic?.enum).toEqual(
+      expect.arrayContaining([
+        'registration',
+        'services_overview',
+        'exports',
+        'agent_faq',
+        'rentals',
+        'shopping_food',
+      ])
+    );
 
     const en = await service.executeTool({
       name: 'get_knowledge',
@@ -320,6 +374,43 @@ describe('AssistantToolsService', () => {
     expect(en.content).toMatch(/0% item commission on the first 15 sales, then 7%/);
     expect(fr.content).toMatch(/0 % de commission sur les 15 premières ventes, puis 7 %/);
     expect(fr.content).not.toEqual(en.content);
+  });
+
+  it('returns registration and exports knowledge topics', async () => {
+    const registration = await service.executeTool({
+      name: 'get_knowledge',
+      input: { topic: 'registration' },
+      identity: anonymous,
+      locale: 'en',
+    });
+    const exportsTopic = await service.executeTool({
+      name: 'get_knowledge',
+      input: { topic: 'exports' },
+      identity: anonymous,
+      locale: 'en',
+    });
+    expect(registration.content).toMatch(/How to register on Rendasua/);
+    expect(exportsTopic.content).toMatch(/proforma/);
+    expect(exportsTopic.content).toMatch(/wire in CAD/);
+  });
+
+  it('returns rentals and shopping_food knowledge topics', async () => {
+    const rentals = await service.executeTool({
+      name: 'get_knowledge',
+      input: { topic: 'rentals' },
+      identity: anonymous,
+      locale: 'en',
+    });
+    const shoppingFood = await service.executeTool({
+      name: 'get_knowledge',
+      input: { topic: 'shopping_food' },
+      identity: anonymous,
+      locale: 'en',
+    });
+    expect(rentals.content).toMatch(/How renting works/);
+    expect(rentals.content).toMatch(/Start rental/);
+    expect(shoppingFood.content).toMatch(/Shop \/ Items/);
+    expect(shoppingFood.content).toMatch(/Food/);
   });
 
   it('returns curated knowledge for payments', async () => {

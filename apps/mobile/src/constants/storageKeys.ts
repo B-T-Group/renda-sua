@@ -19,4 +19,6 @@ export const STORAGE_KEYS = {
   pendingSignupWelcome: '@RendasuaAgent:pendingSignupWelcome',
   /** After welcome, show campaign store-credit screens until dismissed. */
   pendingSignupCredits: '@RendasuaAgent:pendingSignupCredits',
+  /** What the pre-signup personalise step captured (store name, first name or city). Cleared after signup. */
+  ftueSignupPrefill: '@RendasuaAgent:ftue:signupPrefill:v1',
 } as const;

@@ -64,18 +64,18 @@ describe('GoogleVideoGenerationProvider', () => {
     });
   });
 
-  it('uses dont_allow only for non-Veo-3 model overrides', async () => {
+  it('remaps legacy veo-* model overrides to Omni Flash', async () => {
     config.get.mockReturnValue({ modelOverride: 'veo-2.0-generate-001' });
     veo.startImageToVideo.mockResolvedValue('op-2');
 
     await expect(provider.submit(makeRequest())).resolves.toMatchObject({
       jobId: 'op-2',
-      providerModel: 'veo-2.0-generate-001',
+      providerModel: VEO_REEL_MODEL_BY_TIER.fast,
     });
     expect(veo.startImageToVideo).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: 'veo-2.0-generate-001',
-        personGeneration: 'dont_allow',
+        model: VEO_REEL_MODEL_BY_TIER.fast,
+        personGeneration: 'allow_adult',
       })
     );
   });
@@ -99,6 +99,20 @@ describe('GoogleVideoGenerationProvider', () => {
     await expect(provider.getJobStatus('op-1')).resolves.toEqual({
       jobId: 'op-1',
       status: 'PROCESSING',
+    });
+  });
+
+  it('classifies prepaid credit billing errors as quota', async () => {
+    veo.getOperation.mockResolvedValueOnce({
+      done: true,
+      error: {
+        message:
+          'Your prepayment credits are depleted. Please go to AI Studio to manage billing.',
+      },
+    });
+    await expect(provider.getJobStatus('op-1')).resolves.toMatchObject({
+      status: 'FAILED',
+      failureCategory: 'QUOTA_EXCEEDED',
     });
   });
 
@@ -128,6 +142,14 @@ describe('GoogleVideoGenerationProvider', () => {
       error: { message: 'Deadline exceeded: timed out' },
     });
     await expect(provider.getJobStatus('op-1')).resolves.toMatchObject({
+      failureCategory: 'TIMEOUT',
+    });
+
+    veo.getOperation.mockResolvedValueOnce({
+      done: true,
+      error: { message: 'Service unavailable, try again' },
+    });
+    await expect(provider.getJobStatus('op-1b')).resolves.toMatchObject({
       failureCategory: 'PROVIDER_UNAVAILABLE',
     });
 
@@ -154,7 +176,7 @@ describe('GoogleVideoGenerationProvider', () => {
     await expect(provider.getJobStatus('op-2')).resolves.toMatchObject({
       status: 'FAILED',
       failureCategory: 'UNKNOWN_PROVIDER_ERROR',
-      errorMessage: 'Veo generation returned no video',
+      errorMessage: 'Omni generation returned no video',
     });
   });
 

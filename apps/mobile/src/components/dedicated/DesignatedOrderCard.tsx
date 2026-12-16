@@ -16,6 +16,7 @@ import {
   isFreeRelease,
 } from '../../utils/designatedFirst';
 import { DeclineReasonChips } from './DeclineReasonChips';
+import { formatMoney } from '../../utils/money';
 
 interface Props {
   orderId: string | null | undefined;
@@ -144,9 +145,8 @@ export function DesignatedOrderCard({ orderId, onDesignated, onGone, onRefresh }
         {earnings != null ? (
           <Text variant="bodyMedium" style={{ color: colors.text.primary }}>
             {t('designatedFirst.offer.earnings', {
-              defaultValue: 'Earnings: {{amount}} {{currency}}',
-              amount: Math.round(earnings),
-              currency: offer.currency ?? d?.currency ?? '',
+              defaultValue: 'Earnings: {{amount}}',
+              amount: formatMoney(Math.round(earnings), offer.currency ?? d?.currency ?? 'XAF'),
             })}
           </Text>
         ) : null}

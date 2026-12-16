@@ -1,4 +1,6 @@
+import { businessOrderItemsAmount, hasBusinessOrderItemsAmount } from '../../utils/businessOrderAmount';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { formatMoney } from '../../utils/money';
 import { InteractionManager } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
@@ -16,20 +18,19 @@ import {
   getBusinessOrderActions,
   type BusinessOrderActionId,
 } from '../../utils/businessOrderActions';
+import { BusinessCancelOrderDialog } from './BusinessCancelOrderDialog';
 import { BusinessConfirmOrderDialog } from './BusinessConfirmOrderDialog';
 import { CookedFoodConfirmOrderDialog } from './CookedFoodConfirmOrderDialog';
 import { shouldUseGuidedConfirmModal } from '../../utils/cookedFoodOrder';
 import { businessReadyConfirmMessage } from '../../utils/businessReadyConfirmCopy';
 import { BusinessMarkShippedSheet } from './BusinessMarkShippedSheet';
-import { useActivePickupPin } from '../../hooks/business/useActivePickupPin';
-import { BusinessConfirmPickupPinDialog } from './BusinessConfirmPickupPinDialog';
 import { BusinessPickupPaymentDialog } from './BusinessPickupPaymentDialog';
 import { FailPickupSheet } from './FailPickupSheet';
 import { PickupNoshowSheet } from './PickupNoshowSheet';
 import { ReconcileCashDialog } from './ReconcileCashDialog';
 import type { BusinessRootStackParamList } from '@/navigation/types';
 import {
-  isMmPhoneUnconfirmedError,
+  shouldOpenMmPhoneGateOnConfirmError,
   orderNeedsMmPhoneBeforeConfirm,
 } from '../../utils/orderMmPhoneGate';
 
@@ -51,37 +52,40 @@ type PendingConfirm = {
 
 type Props = {
   order: BusinessOrder | null;
-  /** Increment to fire the primary action for `order`. */
+  /** Increment to fire the primary action for `order` (or `actionId` when given). */
   requestId: number;
+  /** Run this action instead of the order's primary one, e.g. 'cancel' for Decline. */
+  actionId?: BusinessOrderActionId | null;
   onSuccess?: () => void;
   onNavigateDetail?: (orderId: string) => void;
 };
 
 /**
  * Runs the merchant primary fulfillment action for an Active Orders card CTA
- * (confirm, mark ready, pickup PIN, etc.) without leaving the dashboard.
+ * (confirm, mark ready, etc.) without leaving the dashboard.
  */
 export function ActiveOrderCtaHost({
   order,
   requestId,
+  actionId: requestedActionId,
   onSuccess,
   onNavigateDetail,
 }: Props) {
   const { t } = useTranslation();
   const navigation =
     useNavigation<NativeStackNavigationProp<BusinessRootStackParamList>>();
-  const { isStripeRail } = useIsStripeRail();
+  const { isStripeRail, isKnownMobileMoneyRail } = useIsStripeRail();
   const {
     actingId,
     snack,
     setSnack,
     confirmOrder,
     runImmediateAction,
-    confirmClientPickup,
     requestPickupPayment,
     markShipped,
     updateTracking,
     reconcileCash,
+    cancelOrder,
   } = useBusinessOrderActions(onSuccess);
 
   const acting = !!order && actingId === order.id;
@@ -91,16 +95,8 @@ export function ActiveOrderCtaHost({
   const [pickupOpen, setPickupOpen] = useState(false);
   const [failPickupOpen, setFailPickupOpen] = useState(false);
   const [noshowOpen, setNoshowOpen] = useState(false);
-  const [pickupPinOpen, setPickupPinOpen] = useState(false);
-  const [pickupPinError, setPickupPinError] = useState<string | null>(null);
-  const {
-    autoSharedPin,
-    autoPinMessageId,
-    resolvingSharedPin,
-    noSharedPin,
-    resetSharedPinState,
-  } = useActivePickupPin(order?.id ?? '', pickupPinOpen);
   const [reconcileOpen, setReconcileOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [shipOpen, setShipOpen] = useState(false);
   const [shipMode, setShipMode] = useState<'ship' | 'update'>('ship');
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
@@ -147,7 +143,7 @@ export function ActiveOrderCtaHost({
       try {
         return await confirmOrder(payload);
       } catch (e: unknown) {
-        if (isMmPhoneUnconfirmedError(e)) {
+        if (shouldOpenMmPhoneGateOnConfirmError(e, isStripeRail)) {
           openMmPhoneGate();
         }
         throw e;
@@ -159,7 +155,11 @@ export function ActiveOrderCtaHost({
   const handlePrimary = useCallback(
     (actionOrder: BusinessOrder, actionId: BusinessOrderActionId) => {
       if (actionId === 'confirm') {
-        if (orderNeedsMmPhoneBeforeConfirm(actionOrder, isStripeRail)) {
+        if (orderNeedsMmPhoneBeforeConfirm(
+          actionOrder,
+          isStripeRail,
+          isKnownMobileMoneyRail
+        )) {
           openMmPhoneGate();
           return;
         }
@@ -168,6 +168,10 @@ export function ActiveOrderCtaHost({
         } else {
           setConfirmOpen(true);
         }
+        return;
+      }
+      if (actionId === 'cancel') {
+        setCancelOpen(true);
         return;
       }
       if (actionId === 'reconcileCash') {
@@ -209,7 +213,7 @@ export function ActiveOrderCtaHost({
             t,
             'The order will be ready for agent pickup.'
           ),
-          confirmLabel: t('orderActions.readyForPickup', 'Ready'),
+          confirmLabel: t('business.home.orders.cta.markReady', 'Mark ready'),
         });
         return;
       }
@@ -225,11 +229,6 @@ export function ActiveOrderCtaHost({
         });
         return;
       }
-      if (actionId === 'confirmClientPickup') {
-        setPickupPinError(null);
-        setPickupPinOpen(true);
-        return;
-      }
       void runAction(actionOrder, actionId);
     },
     [isStripeRail, navigation, openMmPhoneGate, runAction, t]
@@ -240,58 +239,14 @@ export function ActiveOrderCtaHost({
       return;
     }
     lastRequestRef.current = requestId;
-    const primary = getBusinessOrderActions(order).find((a) => a.primary);
-    if (!primary) {
+    const actionId =
+      requestedActionId ?? getBusinessOrderActions(order).find((a) => a.primary)?.id;
+    if (!actionId) {
       onNavigateDetail?.(order.id);
       return;
     }
-    handlePrimary(order, primary.id);
-  }, [order, requestId, handlePrimary, onNavigateDetail]);
-
-  const handlePickupPinSubmit = useCallback(
-    async (pin: string) => {
-      if (!order || acting) return;
-      setPickupPinError(null);
-      try {
-        await confirmClientPickup(order, pin);
-        setPickupPinOpen(false);
-        resetSharedPinState();
-      } catch (e: unknown) {
-        setPickupPinError(
-          e instanceof Error
-            ? e.message
-            : t('business.orders.confirmPickupFailed', 'Failed to confirm pickup')
-        );
-      }
-    },
-    [acting, confirmClientPickup, order, resetSharedPinState, t]
-  );
-
-  const handleSharedPickupPinSubmit = useCallback(async () => {
-    if (!order || acting || !autoPinMessageId) return;
-    setPickupPinError(null);
-    try {
-      await confirmClientPickup(order, '', {
-        useLatestSharedPin: true,
-        pinMessageId: autoPinMessageId,
-      });
-      setPickupPinOpen(false);
-      resetSharedPinState();
-    } catch (e: unknown) {
-      setPickupPinError(
-        e instanceof Error
-          ? e.message
-          : t('business.orders.confirmPickupFailed', 'Failed to confirm pickup')
-      );
-    }
-  }, [
-    acting,
-    autoPinMessageId,
-    confirmClientPickup,
-    order,
-    resetSharedPinState,
-    t,
-  ]);
+    handlePrimary(order, actionId);
+  }, [order, requestId, requestedActionId, handlePrimary, onNavigateDetail]);
 
   const handleConfirmPending = useCallback(async () => {
     if (!order || !pendingConfirm || acting) return;
@@ -363,6 +318,12 @@ export function ActiveOrderCtaHost({
         onDismiss={() => setConfirmOpen(false)}
         onConfirm={confirmOrderGuarded}
       />
+      <BusinessCancelOrderDialog
+        visible={cancelOpen}
+        order={order}
+        onDismiss={() => setCancelOpen(false)}
+        onSubmit={(payload) => cancelOrder(order, payload)}
+      />
       <CookedFoodConfirmOrderDialog
         visible={cookedConfirmOpen}
         order={order}
@@ -400,8 +361,8 @@ export function ActiveOrderCtaHost({
             orderId: order.id,
             phoneE164: phone,
             orderNumber: order.order_number ?? undefined,
-            amount: order.total_amount
-              ? `${order.currency} ${order.total_amount.toLocaleString()}`
+            amount: hasBusinessOrderItemsAmount(order)
+              ? ` · ${formatMoney(businessOrderItemsAmount(order), order.currency)}`
               : undefined,
           });
         }}
@@ -428,23 +389,6 @@ export function ActiveOrderCtaHost({
           }}
         />
       ) : null}
-      <BusinessConfirmPickupPinDialog
-        visible={pickupPinOpen}
-        onDismiss={() => {
-          if (!acting) {
-            setPickupPinOpen(false);
-            setPickupPinError(null);
-            resetSharedPinState();
-          }
-        }}
-        onSubmit={(pin) => void handlePickupPinSubmit(pin)}
-        onSubmitSharedPin={() => void handleSharedPickupPinSubmit()}
-        submitting={acting}
-        errorText={pickupPinError}
-        autoSharedPin={autoSharedPin}
-        resolvingSharedPin={resolvingSharedPin}
-        noSharedPin={noSharedPin}
-      />
       <ReconcileCashDialog
         visible={reconcileOpen}
         itemCountry={order.business_location?.address?.country}

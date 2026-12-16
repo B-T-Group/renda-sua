@@ -12,7 +12,8 @@ type ConnectStatus = NonNullable<StripeConnectStatusResponse['data']>;
  */
 export function useStripeConnect(enabled = true) {
   const [status, setStatus] = useState<ConnectStatus | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(!!enabled);
+  const [settled, setSettled] = useState(!enabled);
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,6 +30,7 @@ export function useStripeConnect(enabled = true) {
       return null;
     } finally {
       setLoading(false);
+      setSettled(true);
     }
   }, []);
 
@@ -71,5 +73,5 @@ export function useStripeConnect(enabled = true) {
     void fetchStatus();
   }, [enabled, fetchStatus]);
 
-  return { status, loading, actionLoading, error, fetchStatus, startOnboarding, openDashboard };
+  return { status, loading, settled, actionLoading, error, fetchStatus, startOnboarding, openDashboard };
 }

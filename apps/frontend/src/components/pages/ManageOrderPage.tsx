@@ -1,5 +1,8 @@
 import { ArrowBack as ArrowBackIcon, History as HistoryIcon, Message as MessageIcon, Star, Support as SupportIcon } from '@mui/icons-material';
 import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
   Alert,
   Box,
   Button,
@@ -13,6 +16,7 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { useSnackbar } from 'notistack';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -22,6 +26,10 @@ import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { useAccountInfo, useBackendOrders } from '../../hooks';
 import { useApiClient } from '../../hooks/useApiClient';
 import { useOrderById } from '../../hooks/useOrderById';
+import {
+  clearAssistantPageContext,
+  setAssistantPageContext,
+} from '../../utils/assistantPageContext';
 import { useOrderSubscription } from '../../hooks/useOrderSubscription';
 import { useOrderRatings } from '../../hooks/useOrderRatings';
 import { useOrderRatingEligibility } from '../../hooks/useOrderRatingEligibility';
@@ -38,10 +46,16 @@ import ReportIssueDialog from '../dialogs/ReportIssueDialog';
 import AgentOrderAlerts from '../orders/AgentOrderAlerts';
 import BusinessOrderAlerts from '../orders/BusinessOrderAlerts';
 import ClientOrderAlerts from '../orders/ClientOrderAlerts';
+import AgentReturnSection from '../orders/failedReturn/AgentReturnSection';
+import DeliveryOverdueAlert from '../orders/failedReturn/DeliveryOverdueAlert';
+import SellerReturnSection from '../orders/failedReturn/SellerReturnSection';
+import { isDeliveryOverdue } from '../../utils/failedDeliveryReturn';
 import BusinessOrderActions from '../orders/business/BusinessOrderActions';
 import ClientOrderActions from '../orders/client/ClientOrderActions';
 import DeliveryOrderActions from '../orders/delivery/DeliveryOrderActions';
 import { OrderPhaseBanner } from '../orders/OrderPhaseBanner';
+import { OrderTableSection } from '../orders/OrderTableSection';
+import { OrderArrivalSection } from '../orders/OrderArrivalSection';
 import { OrderJourneyTimeline } from '../orders/OrderJourneyTimeline';
 import PersonaOrderDetails, {
   type OrderPersona,
@@ -116,7 +130,7 @@ const ManageOrderPageContent: React.FC = () => {
   const { status: connectStatus } = useStripeConnect();
   const isStripeRail = connectStatus?.paymentRail === 'stripe';
 
-  const { order, loading, error, fetchOrder, refetch } = useOrderById();
+  const { order, loading, error, fetchOrder, refetch, patchOrder } = useOrderById();
   const { ratings, refetch: refetchRatings } = useOrderRatings(orderId || '');
   const { eligibility, refetch: refetchEligibility } =
     useOrderRatingEligibility(
@@ -151,6 +165,20 @@ const ManageOrderPageContent: React.FC = () => {
       void fetchOrder(orderId);
     }
   }, [orderId, fetchOrder]);
+
+  useEffect(() => {
+    if (!order?.id) {
+      clearAssistantPageContext();
+      return;
+    }
+    setAssistantPageContext({
+      type: 'order_detail',
+      orderId: order.id,
+      orderNumber: order.order_number || undefined,
+      orderStatus: order.current_status || undefined,
+    });
+    return () => clearAssistantPageContext();
+  }, [order?.id, order?.order_number, order?.current_status]);
 
   useEffect(() => {
     const rateParam = searchParams.get('rate');
@@ -447,12 +475,30 @@ const ManageOrderPageContent: React.FC = () => {
         </Alert>
       )}
       {persona === 'agent' && <AgentOrderAlerts order={order as never} />}
+      {persona === 'agent' && <AgentReturnSection order={order} />}
+      {persona === 'business' && (
+        <SellerReturnSection order={order} enabled={!isDelegationContext} />
+      )}
+      <OrderTableSection
+        order={order}
+        persona={persona}
+        onUpdated={() => void refetch()}
+      />
+      <OrderArrivalSection
+        order={order}
+        persona={persona}
+        onPatch={patchOrder}
+        onStale={() => void refetch()}
+      />
       {persona === 'business' && (
         <BusinessOrderAlerts
           order={order as never}
           onCancelOrder={() => handleCancelOrder()}
           onOrderUpdated={() => void refetch()}
         />
+      )}
+      {persona === 'client' && isDeliveryOverdue(order) && (
+        <DeliveryOverdueAlert />
       )}
       {persona === 'client' && <ClientOrderAlerts order={order as never} />}
       {isRefundOrderStatus(order.current_status) && (
@@ -563,7 +609,28 @@ const ManageOrderPageContent: React.FC = () => {
               action={phaseBannerAction}
             />
           )}
-          {persona === 'client' ? <OrderJourneyTimeline order={order} /> : null}
+          {persona === 'client' ? (
+            <Accordion
+              disableGutters
+              elevation={0}
+              sx={{
+                mb: 2,
+                border: 1,
+                borderColor: 'divider',
+                borderRadius: 2,
+                '&:before': { display: 'none' },
+              }}
+            >
+              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                <Typography fontWeight={700}>
+                  {t('orders.clientManage.progressLabel', 'Progress')}
+                </Typography>
+              </AccordionSummary>
+              <AccordionDetails>
+                <OrderJourneyTimeline order={order} stepsOnly />
+              </AccordionDetails>
+            </Accordion>
+          ) : null}
 
           <PersonaOrderDetails
             persona={persona}
@@ -660,6 +727,7 @@ const ManageOrderPageContent: React.FC = () => {
           })) || []
         }
         orderNumber={order.order_number}
+        showInternalDetails={persona !== 'client'}
       />
 
       <ReportIssueDialog

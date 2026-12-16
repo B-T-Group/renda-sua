@@ -3,7 +3,12 @@ import { VideoGenerationError } from '../video-generation.error';
 import type { GenerateVideoRequest } from '../video-generation.types';
 
 const mockSharpToBuffer = jest.fn();
+const mockSharpMetadata = jest.fn().mockResolvedValue({
+  width: 720,
+  height: 1280,
+});
 const mockSharp = jest.fn(() => ({
+  metadata: mockSharpMetadata,
   resize: jest.fn().mockReturnThis(),
   jpeg: jest.fn().mockReturnThis(),
   toBuffer: mockSharpToBuffer,
@@ -54,6 +59,7 @@ describe('RunwayVideoGenerationProvider', () => {
       modelStandard: 'gen4.5',
     });
     mockSharpToBuffer.mockResolvedValue(Buffer.from('compressed'));
+    mockSharpMetadata.mockResolvedValue({ width: 720, height: 1280 });
   });
 
   it('does not support unconfigured, empty, or illegal requests', () => {
@@ -66,8 +72,9 @@ describe('RunwayVideoGenerationProvider', () => {
     expect(provider.supports(makeRequest())).toBe(true);
   });
 
-  it('submits a small image without compressing and returns QUEUED', async () => {
+  it('normalizes a small image and returns QUEUED', async () => {
     runway.startImageToVideo.mockResolvedValue('rw-1');
+    mockSharpToBuffer.mockResolvedValue(Buffer.from('small'));
 
     await expect(provider.submit(makeRequest())).resolves.toEqual({
       jobId: 'rw-1',
@@ -77,11 +84,13 @@ describe('RunwayVideoGenerationProvider', () => {
       status: 'QUEUED',
       fallbackUsed: false,
     });
-    expect(mockSharp).not.toHaveBeenCalled();
+    expect(mockSharp).toHaveBeenCalled();
     expect(runway.startImageToVideo).toHaveBeenCalledWith({
       model: 'gen4_turbo',
       prompt: 'Product ad',
-      promptImageDataUri: 'data:image/jpeg;base64,abc=',
+      promptImageDataUri: `data:image/jpeg;base64,${Buffer.from(
+        'small'
+      ).toString('base64')}`,
       ratio: '720:1280',
       duration: 8,
     });

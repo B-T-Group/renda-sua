@@ -10,6 +10,41 @@ export interface CatalogStore {
   is_storefront_visible: boolean;
   is_partner?: boolean;
   distance_meters?: number | null;
+  /** Store header details (GET /inventory-items/stores/:id only). */
+  address?: StoreHeaderAddress | null;
+  phone?: string | null;
+  email?: string | null;
+  operating_hours?: Record<string, { open?: string; close?: string; closed?: boolean }> | null;
+  is_open_now?: boolean | null;
+  next_change?: StoreNextChange | null;
+  timezone?: string | null;
+  fulfillment?: StoreFulfillmentSummary | null;
+  /** Signed-in caller follows this business. */
+  following?: boolean;
+}
+
+export interface StoreHeaderAddress {
+  line: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  latitude: number | null;
+  longitude: number | null;
+}
+
+export interface StoreNextChange {
+  type: 'opens' | 'closes';
+  at: string;
+  /** Store-local HH:mm. */
+  local_time: string;
+  day: string;
+  is_today: boolean;
+}
+
+export interface StoreFulfillmentSummary {
+  delivery: boolean;
+  pickup: boolean;
+  eat_in: boolean;
 }
 
 export interface CatalogStoresEnvelope {

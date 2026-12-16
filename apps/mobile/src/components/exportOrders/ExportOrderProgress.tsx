@@ -64,7 +64,7 @@ function StepRow({ index, currentIndex }: { index: number; currentIndex: number 
 }
 
 export function ExportOrderProgress({ status }: { status: string }) {
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const { t } = useTranslation();
   if (exportOrderIsStopped(status)) return null;
   const currentIndex = exportOrderProgressIndex(status);
@@ -72,7 +72,7 @@ export function ExportOrderProgress({ status }: { status: string }) {
     <View
       style={{
         padding: spacing.md,
-        borderRadius: borderRadius.card,
+        ...swiftRadius.card,
         backgroundColor: colors.surface,
         borderWidth: 1,
         borderColor: colors.divider,

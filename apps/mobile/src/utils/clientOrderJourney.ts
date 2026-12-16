@@ -5,6 +5,7 @@ import {
   type PickupReadyCopyMode,
 } from './cookedFoodOrder';
 import { isCarrierShipping } from './fulfillmentMethod';
+import { isEatInOrder, tableCore } from './orderTable';
 
 export type JourneyTone = 'info' | 'success' | 'warning' | 'error';
 
@@ -88,15 +89,19 @@ function pendingStage(): ClientOrderJourney {
   });
 }
 
-function pendingPickupStage(): ClientOrderJourney {
+function pendingPickupStage(eatIn = false): ClientOrderJourney {
   return stage({
     stageId: 'pending_pickup',
     titleKey: 'client.orderJourney.pendingPickup.title',
     titleDefault: 'Order received',
     nowKey: 'client.orderJourney.pendingPickup.now',
     nowDefault: 'The business has received your order.',
-    nextKey: 'client.orderJourney.pendingPickup.next',
-    nextDefault: 'It will be confirmed shortly and prepared for store pickup.',
+    nextKey: eatIn
+      ? 'client.orderJourney.pendingPickup.nextEatIn'
+      : 'client.orderJourney.pendingPickup.next',
+    nextDefault: eatIn
+      ? 'The restaurant will confirm it shortly and give you a table.'
+      : 'It will be confirmed shortly and prepared for store pickup.',
     tone: 'info',
     illustrationId: 'received',
     agentFirstName: null,
@@ -122,19 +127,23 @@ function confirmedStage(): ClientOrderJourney {
   });
 }
 
-function preparingStage(pickup: boolean): ClientOrderJourney {
+function preparingStage(pickup: boolean, eatIn = false): ClientOrderJourney {
   return stage({
     stageId: 'preparing',
     titleKey: 'client.orderJourney.preparing.title',
     titleDefault: 'Being prepared',
-    nowKey: 'client.orderJourney.preparing.now',
-    nowDefault: 'Your order is being prepared carefully.',
-    nextKey: pickup
-      ? 'client.orderJourney.preparing.nextPickup'
-      : 'client.orderJourney.preparing.nextDelivery',
-    nextDefault: pickup
-      ? 'When ready, you can collect it at the store.'
-      : 'When ready, it will be offered to delivery agents.',
+    nowKey: eatIn ? 'client.orderJourney.preparing.nowEatIn' : 'client.orderJourney.preparing.now',
+    nowDefault: eatIn ? 'The kitchen is cooking your order.' : 'Your order is being prepared carefully.',
+    nextKey: eatIn
+      ? 'client.orderJourney.preparing.nextEatIn'
+      : pickup
+        ? 'client.orderJourney.preparing.nextPickup'
+        : 'client.orderJourney.preparing.nextDelivery',
+    nextDefault: eatIn
+      ? 'We’ll let you know when it’s ready to serve.'
+      : pickup
+        ? 'When ready, you can collect it at the store.'
+        : 'When ready, it will be offered to delivery agents.',
     tone: 'info',
     illustrationId: 'preparing',
     agentFirstName: null,
@@ -167,21 +176,48 @@ function pickupReadyNextCopy(
     return {
       key: 'client.orderJourney.readyPickup.nextPayAtPickup',
       defaultValue:
-        'When you arrive, tap Complete order and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.',
+        'When you arrive, tap Pay now and approve the mobile money request on your phone. The store will see the payment, then you can collect your order.',
     };
   }
   if (mode === 'complete_paid') {
     return {
       key: 'client.orderJourney.readyPickup.nextCompletePaid',
       defaultValue:
-        'When you arrive, tap Complete order so the merchant gets paid, then collect your order.',
+        'When you arrive, collect your order, then slide to complete once you have it.',
     };
   }
   return {
     key: 'client.orderJourney.readyPickup.next',
     defaultValue:
-      'Head to the store and tap Complete order when you collect it.',
+      'Head to the store and slide to complete once you have your order.',
   };
+}
+
+function readyEatInStage(mode: PickupReadyCopyMode, table: string | null): ClientOrderJourney {
+  const payAtPickup = mode === 'pay_at_pickup';
+  return stage({
+    stageId: 'ready_pickup',
+    titleKey: 'client.orderJourney.readyEatIn.title',
+    titleDefault: 'Your food is ready',
+    nowKey: table
+      ? 'client.orderJourney.readyEatIn.now'
+      : 'client.orderJourney.readyEatIn.nowNoTable',
+    nowDefault: table
+      ? 'Your food is ready. It will be served at Table {{table}}.'
+      : 'Your food is ready. It will be served at your table.',
+    nextKey: payAtPickup
+      ? 'client.orderJourney.readyEatIn.nextPayAtPickup'
+      : 'client.orderJourney.readyEatIn.next',
+    nextDefault: payAtPickup
+      ? 'Tap Pay now, then approve the Mobile Money request.'
+      : 'Slide to complete once you’ve been served.',
+    tone: 'success',
+    illustrationId: 'pickupReady',
+    agentFirstName: null,
+    showPinHint: false,
+    emphasizePinCta: false,
+    interpolation: table ? { table } : {},
+  });
 }
 
 function readyPickupStage(mode: PickupReadyCopyMode): ClientOrderJourney {
@@ -225,11 +261,95 @@ function claimedStage(name: string | null): ClientOrderJourney {
   });
 }
 
+type DoorstepNextMode = 'pin' | 'pay_at_delivery' | 'confirm_receipt';
+
+function isClassicPayAtDelivery(order: Order): boolean {
+  return (
+    order.payment_timing === 'pay_at_delivery' ||
+    order.payment_method === 'pay_on_delivery'
+  );
+}
+
+function isPaymentCollected(order: Order): boolean {
+  const status = order.payment_status;
+  return status === 'paid' || status === 'authorized';
+}
+
+function doorstepNextMode(
+  order: Order,
+  pinEligible: boolean,
+  status: string
+): DoorstepNextMode {
+  if (pinEligible) return 'pin';
+  if (
+    status === 'awaiting_client_confirmation' ||
+    status === 'pending_auto_complete'
+  ) {
+    return 'confirm_receipt';
+  }
+  if (isClassicPayAtDelivery(order) && !isPaymentCollected(order)) {
+    return 'pay_at_delivery';
+  }
+  return 'confirm_receipt';
+}
+
+function onTheWayNext(mode: DoorstepNextMode): {
+  nextKey: string;
+  nextDefault: string;
+} {
+  if (mode === 'pin') {
+    return {
+      nextKey: 'client.orderJourney.onTheWay.next',
+      nextDefault:
+        'When they arrive, send them the delivery PIN from this app so they can complete the delivery and get paid.',
+    };
+  }
+  if (mode === 'pay_at_delivery') {
+    return {
+      nextKey: 'client.orderJourney.onTheWay.nextPayAtDelivery',
+      nextDefault:
+        'When they arrive, approve the payment request on your phone, then confirm receipt in the app.',
+    };
+  }
+  return {
+    nextKey: 'client.orderJourney.onTheWay.nextConfirmReceipt',
+    nextDefault:
+      'When they arrive, confirm receipt in the app after the agent marks the order delivered.',
+  };
+}
+
+function outForDeliveryNext(mode: DoorstepNextMode): {
+  nextKey: string;
+  nextDefault: string;
+} {
+  if (mode === 'pin') {
+    return {
+      nextKey: 'client.orderJourney.outForDelivery.next',
+      nextDefault:
+        'Be available at your address. When they arrive, send the delivery PIN from this app so they can complete the order and get paid.',
+    };
+  }
+  if (mode === 'pay_at_delivery') {
+    return {
+      nextKey: 'client.orderJourney.outForDelivery.nextPayAtDelivery',
+      nextDefault:
+        'Be available at your address. Approve the agent’s payment request on your phone, then confirm receipt in the app.',
+    };
+  }
+  return {
+    nextKey: 'client.orderJourney.outForDelivery.nextConfirmReceipt',
+    nextDefault:
+      'Be available at your address. When the agent marks it delivered, confirm receipt in the app.',
+  };
+}
+
 function onTheWayStage(
   name: string | null,
-  pinEligible: boolean
+  pinEligible: boolean,
+  mode: DoorstepNextMode
 ): ClientOrderJourney {
   const hasName = !!name;
+  const next = onTheWayNext(mode);
   return stage({
     stageId: 'on_the_way',
     titleKey: 'client.orderJourney.onTheWay.title',
@@ -240,12 +360,8 @@ function onTheWayStage(
     nowDefault: hasName
       ? '{{agentName}} picked up your order and is coming to you.'
       : 'Your delivery person picked up your order and is coming to you.',
-    nextKey: pinEligible
-      ? 'client.orderJourney.onTheWay.next'
-      : 'client.orderJourney.onTheWay.nextPayAtDelivery',
-    nextDefault: pinEligible
-      ? 'When they arrive, send them the delivery PIN from this app so they can complete the delivery and get paid.'
-      : 'When they arrive, they will send a payment request. Keep your phone ready to approve it.',
+    nextKey: next.nextKey,
+    nextDefault: next.nextDefault,
     tone: 'info',
     illustrationId: 'courier',
     agentFirstName: name,
@@ -257,9 +373,11 @@ function onTheWayStage(
 
 function outForDeliveryStage(
   name: string | null,
-  pinEligible: boolean
+  pinEligible: boolean,
+  mode: DoorstepNextMode
 ): ClientOrderJourney {
   const hasName = !!name;
+  const next = outForDeliveryNext(mode);
   return stage({
     stageId: 'out_for_delivery',
     titleKey: 'client.orderJourney.outForDelivery.title',
@@ -270,12 +388,8 @@ function outForDeliveryStage(
     nowDefault: hasName
       ? '{{agentName}} is out for delivery and will arrive soon.'
       : 'Your order is out for delivery and will arrive soon.',
-    nextKey: pinEligible
-      ? 'client.orderJourney.outForDelivery.next'
-      : 'client.orderJourney.outForDelivery.nextPayAtDelivery',
-    nextDefault: pinEligible
-      ? 'Be available at your address. When they arrive, send the delivery PIN from this app so they can complete the order and get paid.'
-      : 'Be available at your address. The agent will send a payment request; approve it on your phone.',
+    nextKey: next.nextKey,
+    nextDefault: next.nextDefault,
     tone: 'warning',
     illustrationId: pinEligible ? 'pin' : 'courier',
     agentFirstName: name,
@@ -519,6 +633,7 @@ function isRefundStatus(status: string): boolean {
 export function getClientOrderJourney(order: Order): ClientOrderJourney {
   const status = order.current_status || '';
   const pickup = isPickup(order);
+  const eatIn = pickup && isEatInOrder(order);
   const name = agentFirstName(order);
   const hasAgent = !!(order.assigned_agent_id || name);
   const pinEligible = isPinEligible(order);
@@ -534,12 +649,16 @@ export function getClientOrderJourney(order: Order): ClientOrderJourney {
     case 'pending_payment':
       return pendingPaymentStage();
     case 'pending':
-      return pickup ? pendingPickupStage() : pendingStage();
+      return pickup ? pendingPickupStage(eatIn) : pendingStage();
     case 'confirmed':
       return confirmedStage();
     case 'preparing':
-      return preparingStage(pickup);
+      return preparingStage(pickup, eatIn);
     case 'ready_for_pickup':
+      if (eatIn) {
+        const label = order.table_label?.trim();
+        return readyEatInStage(resolvePickupReadyCopyMode(order), label ? tableCore(label) : null);
+      }
       if (pickup) {
         return readyPickupStage(resolvePickupReadyCopyMode(order));
       }
@@ -549,11 +668,19 @@ export function getClientOrderJourney(order: Order): ClientOrderJourney {
       return claimedStage(name);
     case 'picked_up':
     case 'in_transit':
-      return onTheWayStage(name, pinEligible);
+      return onTheWayStage(
+        name,
+        pinEligible,
+        doorstepNextMode(order, pinEligible, status)
+      );
     case 'out_for_delivery':
     case 'awaiting_client_confirmation':
     case 'pending_auto_complete':
-      return outForDeliveryStage(name, pinEligible);
+      return outForDeliveryStage(
+        name,
+        pinEligible,
+        doorstepNextMode(order, pinEligible, status)
+      );
     case 'delivered':
       return deliveredStage();
     case 'complete':

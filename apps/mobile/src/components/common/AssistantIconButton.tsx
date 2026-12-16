@@ -9,15 +9,21 @@ export interface AssistantIconButtonProps {
   onPress: () => void;
   style?: object;
   /**
-   * #451 (flag `assistant_launcher_v1`, client / guest only, where the
-   * launcher is hidden): render the 36 px animated character with expressive
-   * eyes and full Idle life cycle (glance, blink, morph) instead of the line icon.
+   * Render the shared 36 px Renda blob (expressive eyes + Idle life cycle)
+   * instead of the line-art robot. Prefer this for every persona's entry point.
    */
   character?: boolean;
+  /** Override the default "Ask Rendasua assistant" accessibility label. */
+  accessibilityLabel?: string;
 }
 
 /** Compact header control that opens the AI assistant chat. */
-export function AssistantIconButton({ onPress, style, character = false }: AssistantIconButtonProps) {
+export function AssistantIconButton({
+  onPress,
+  style,
+  character = true,
+  accessibilityLabel,
+}: AssistantIconButtonProps) {
   const { t } = useTranslation();
   const { colors } = useTheme();
 
@@ -26,7 +32,9 @@ export function AssistantIconButton({ onPress, style, character = false }: Assis
       onPress={onPress}
       hitSlop={10}
       accessibilityRole="button"
-      accessibilityLabel={t('assistant.openA11y', 'Ask Rendasua assistant')}
+      accessibilityLabel={
+        accessibilityLabel ?? t('assistant.openA11y', 'Ask Rendasua assistant')
+      }
       style={[styles.btn, style]}
     >
       {character ? (

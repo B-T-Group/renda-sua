@@ -309,6 +309,7 @@ export class OrderRecipientNotificationsService {
     locale: EmailLocale
   ): RecipientSmsContext {
     return {
+      fulfillmentMethod: contact.fulfillmentMethod,
       orderNumber: contact.orderNumber,
       businessName: contact.businessName,
       payerName: contact.payerName,

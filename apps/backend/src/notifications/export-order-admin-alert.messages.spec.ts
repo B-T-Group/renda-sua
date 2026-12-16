@@ -42,4 +42,26 @@ describe('buildExportOrderAdminAlert', () => {
     expect(copy.html).toContain('40 ea');
     expect(copy.pushBody).toContain('buyer —');
   });
+
+  it('escapes quotes and does not keep a blank item or a padded market', () => {
+    const copy = buildExportOrderAdminAlert(
+      {
+        ...base,
+        itemName: '   ',
+        quantity: 0,
+        unit: '  ',
+        buyerCountryCode: ' cm ',
+        sellerBusinessName: `O'Hare & "Co"`,
+      },
+      'https://rendasua.com/admin/export-orders/ord-1?x="1"'
+    );
+    expect(copy.subject).toContain('Export product ×0');
+    expect(copy.html).toContain('Export product');
+    expect(copy.html).toContain('0 ea');
+    expect(copy.pushBody).toContain('buyer CM');
+    expect(copy.html).toContain('O&#39;Hare &amp; &quot;Co&quot;');
+    expect(copy.html).toContain(
+      'href="https://rendasua.com/admin/export-orders/ord-1?x=&quot;1&quot;"'
+    );
+  });
 });

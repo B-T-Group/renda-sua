@@ -3,8 +3,11 @@ import type { RejectionCategory } from '../../item-appeals/item-recovery.constan
 import {
   IsBoolean,
   IsIn,
+  IsNumber,
   IsOptional,
+  IsPositive,
   IsString,
+  Max,
   MaxLength,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -45,6 +48,25 @@ export class AcceptAiProposalDto {
   @IsString()
   @MaxLength(8000)
   description?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Change the item price. Defaults to false: the current price is kept unless this is true. When true, `price` (or the AI-suggested price when `price` is omitted) is applied.',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  applyPrice?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'New price in the item currency. Only used when applyPrice is true.',
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsPositive()
+  @Max(99999999)
+  price?: number;
 }
 
 export class AiReviewFeedbackDto {

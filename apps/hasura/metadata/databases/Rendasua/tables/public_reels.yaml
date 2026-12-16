@@ -33,11 +33,49 @@ array_relationships:
 select_permissions:
   - role: business
     permission:
-      columns: "*"
+      columns:
+        - id
+        - business_id
+        - subject_type
+        - subject_id
+        - caption
+        - moderation_status
+        - processing_status
+        - processing_error_category
+        - generation_retry_count
+        - generation_source
+        - market_country
+        - currency
+        - price_at_approval
+        - like_count
+        - view_count
+        - share_count
+        - comment_count
+        - source_s3_key
+        - processed_s3_key
+        - thumbnail_s3_key
+        - video_url
+        - thumbnail_url
+        - duration_ms
+        - width
+        - height
+        - moderation_reason
+        - moderated_by_user_id
+        - moderated_at
+        - submitted_at
+        - published_at
+        - created_at
+        - updated_at
+        - deleted_at
+        - is_active
+        - prompt_preset
+        - generation_prompt
+        - platform_sponsored
       filter:
         business:
           user_id:
             _eq: X-Hasura-User-Id
+      comment: 'processing_error (raw provider text) is withheld; use processing_error_category'
   - role: client
     permission:
       columns:

@@ -16,6 +16,9 @@ export const CORS_ALLOWED_HEADERS = [
   'X-Hasura-Role',
   'X-Active-Delegation',
   'X-Active-Persona',
+  // Analytics / funnel tracking from web (preflight must allow these)
+  'X-Anonymous-Id',
+  'X-User-Id',
 ] as const;
 
 const DEFAULT_LOCAL_ORIGIN = 'http://localhost:4200';

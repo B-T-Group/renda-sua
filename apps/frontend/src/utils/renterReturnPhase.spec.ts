@@ -8,16 +8,16 @@ const day = 24 * 60 * 60 * 1000;
 
 describe('renterReturnPhase', () => {
   it('hides an active rental until the end instant and shows it at that instant', () => {
-    expect(renterReturnPhase({ status: 'active', endAt: end, now: new Date(new Date(end).getTime() - 1) })).toBe('hidden');
-    expect(renterReturnPhase({ status: 'active', endAt: end, now: new Date(end) })).toBe('overdue');
+    expect(renterReturnPhase({ status: 'active', endAt: end, now: new Date(new Date(end).getTime() - 1), timeZone: 'UTC' })).toBe('hidden');
+    expect(renterReturnPhase({ status: 'active', endAt: end, now: new Date(end), timeZone: 'UTC' })).toBe('overdue');
     expect(renterReturnPhase({ status: 'active', endAt: 'not-a-date', now: after })).toBe('hidden');
-    expect(renterReturnPhase({ status: 'reserved', endAt: end, now: after })).toBe('hidden');
-    expect(renterReturnPhase({ status: 'completed', endAt: end, reportedAt: reported, now: after })).toBe('hidden');
+    expect(renterReturnPhase({ status: 'reserved', endAt: end, now: after, timeZone: 'UTC' })).toBe('hidden');
+    expect(renterReturnPhase({ status: 'completed', endAt: end, reportedAt: reported, now: after, timeZone: 'UTC' })).toBe('hidden');
   });
 
   it('shows due before the end on awaiting return, including a bad end', () => {
-    expect(renterReturnPhase({ status: 'awaiting_return', endAt: end, now: new Date(new Date(end).getTime() - 1) })).toBe('due');
-    expect(renterReturnPhase({ status: 'awaiting_return', endAt: end, now: new Date(end) })).toBe('overdue');
+    expect(renterReturnPhase({ status: 'awaiting_return', endAt: end, now: new Date(new Date(end).getTime() - 1), timeZone: 'UTC' })).toBe('due');
+    expect(renterReturnPhase({ status: 'awaiting_return', endAt: end, now: new Date(end), timeZone: 'UTC' })).toBe('overdue');
     expect(renterReturnPhase({ status: 'awaiting_return', endAt: null, now: after })).toBe('due');
     expect(renterReturnPhase({ status: 'awaiting_return', endAt: 'not-a-date', now: after })).toBe('due');
   });
@@ -25,29 +25,31 @@ describe('renterReturnPhase', () => {
   it('waits until 24 hours and escalates at that instant or when support already stamped it', () => {
     const almost = new Date(new Date(reported).getTime() + day - 1);
     const exact = new Date(new Date(reported).getTime() + day);
-    expect(renterReturnPhase({ status: 'awaiting_return', endAt: end, reportedAt: reported, now: almost })).toBe('waiting');
-    expect(renterReturnPhase({ status: 'awaiting_return', endAt: end, reportedAt: reported, now: exact })).toBe('escalated');
+    expect(renterReturnPhase({ status: 'awaiting_return', endAt: end, reportedAt: reported, now: almost, timeZone: 'UTC' })).toBe('waiting');
+    expect(renterReturnPhase({ status: 'awaiting_return', endAt: end, reportedAt: reported, now: exact, timeZone: 'UTC' })).toBe('escalated');
     expect(renterReturnPhase({
       status: 'active',
       endAt: end,
       reportedAt: reported,
       escalatedAt: reported,
       now: after,
+      timeZone: 'UTC',
     })).toBe('escalated');
   });
 
   it('lists Overdue only before a report and hides the chip once escalated', () => {
-    expect(listReturnChip({ status: 'awaiting_return', endAt: end, now: before })).toBeNull();
-    expect(listReturnChip({ status: 'active', endAt: end, now: new Date(end) })).toBe('overdue');
-    expect(listReturnChip({ status: 'active', endAt: end, reportedAt: reported, now: after })).toBe('waiting');
+    expect(listReturnChip({ status: 'awaiting_return', endAt: end, now: before, timeZone: 'UTC' })).toBeNull();
+    expect(listReturnChip({ status: 'active', endAt: end, now: new Date(end), timeZone: 'UTC' })).toBe('overdue');
+    expect(listReturnChip({ status: 'active', endAt: end, reportedAt: reported, now: after, timeZone: 'UTC' })).toBe('waiting');
     expect(listReturnChip({
       status: 'awaiting_return',
       endAt: end,
       reportedAt: reported,
       escalatedAt: reported,
       now: after,
+      timeZone: 'UTC',
     })).toBeNull();
-    expect(listReturnChip({ status: 'completed', endAt: end, now: after })).toBeNull();
+    expect(listReturnChip({ status: 'completed', endAt: end, now: after, timeZone: 'UTC' })).toBeNull();
   });
 
   it('formats the report time on the listing clock', () => {

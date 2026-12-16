@@ -134,7 +134,8 @@ function readBuildEnv(): EnvName | null {
  * Détermine l’environnement (dev / prod / local).
  * Par défaut : prod. Puis choix persisté, puis `EXPO_PUBLIC_ENV`, puis `MANUAL_ENV`.
  */
-function getEnvName(): EnvName {
+/** Env the API client actually uses (persisted choice, then build env, then prod). */
+export function getEnvName(): EnvName {
   return getRuntimeEnv() ?? readBuildEnv() ?? MANUAL_ENV ?? 'prod';
 }
 

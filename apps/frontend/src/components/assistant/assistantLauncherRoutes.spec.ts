@@ -16,7 +16,6 @@ describe('isAssistantOrbRoute (spec §1 allowlist)', () => {
     '/store/abc-123',
     '/likes',
     '/orders',
-    '/orders/2b4f0f2c-1111-4222-8333-944445555666',
   ])('shows on %s (desktop and mobile)', (path) => {
     expect(isAssistantOrbRoute(path, false)).toBe(true);
     expect(isAssistantOrbRoute(path, true)).toBe(true);
@@ -25,6 +24,12 @@ describe('isAssistantOrbRoute (spec §1 allowlist)', () => {
   it('item detail: desktop only (mobile has the sticky order bar)', () => {
     expect(isAssistantOrbRoute('/items/abc', false)).toBe(true);
     expect(isAssistantOrbRoute('/items/abc', true)).toBe(false);
+  });
+
+  it('order detail: desktop only (mobile has the sticky action bar)', () => {
+    const path = '/orders/2b4f0f2c-1111-4222-8333-944445555666';
+    expect(isAssistantOrbRoute(path, false)).toBe(true);
+    expect(isAssistantOrbRoute(path, true)).toBe(false);
   });
 
   it.each([
@@ -82,28 +87,27 @@ describe('persona × route × flag', () => {
     isMobile,
   });
 
-  it('flag off: no launcher, the WhatsApp bubble is never swapped; client/guest get header character (agent/business keep icon)', () => {
+  it('flag off: no launcher; client/guest and agent/business get the header character', () => {
     for (const path of ['/', '/items', '/cart']) {
       expect(shouldShowAssistantLauncher(at(path, false, true))).toBe(false);
       expect(orbReplacesWhatsApp(at(path, false, true))).toBe(false);
       expect(headerAssistantEntry(at(path, false, true))).toBe('character');
-      // Agent/business still get icon
       expect(shouldShowAssistantLauncher(at(path, false, false))).toBe(false);
       expect(orbReplacesWhatsApp(at(path, false, false))).toBe(false);
-      expect(headerAssistantEntry(at(path, false, false))).toBe('icon');
+      expect(headerAssistantEntry(at(path, false, false))).toBe('character');
     }
-    // /assistant already has the page character for client/guest, so hide the nav robot
-    // even with the flag off. Agent/business keep SmartToy.
+    // /assistant already has the page character, so hide the nav entry for every persona.
     expect(headerAssistantEntry(at('/assistant', false, true))).toBe('hidden');
-    expect(headerAssistantEntry(at('/assistant', false, false))).toBe('icon');
+    expect(headerAssistantEntry(at('/assistant', false, false))).toBe('hidden');
   });
 
-  it('agent/business: unchanged even with the flag on', () => {
-    for (const path of ['/', '/items', '/orders', '/assistant']) {
+  it('agent/business: no launcher; header shows the shared character (hidden on /assistant)', () => {
+    for (const path of ['/', '/items', '/orders']) {
       expect(shouldShowAssistantLauncher(at(path, true, false))).toBe(false);
       expect(orbReplacesWhatsApp(at(path, true, false))).toBe(false);
-      expect(headerAssistantEntry(at(path, true, false))).toBe('icon');
+      expect(headerAssistantEntry(at(path, true, false))).toBe('character');
     }
+    expect(headerAssistantEntry(at('/assistant', true, false))).toBe('hidden');
   });
 
   it('client/guest with the flag on: launcher + D2 on orb routes, one entry point at a time', () => {
@@ -121,5 +125,16 @@ describe('persona × route × flag', () => {
     // Mobile item detail: launcher hidden, header character instead.
     expect(shouldShowAssistantLauncher(at('/items/a', true, true, true))).toBe(false);
     expect(headerAssistantEntry(at('/items/a', true, true, true))).toBe('character');
+    // Mobile order detail: launcher hidden, header character instead.
+    expect(
+      shouldShowAssistantLauncher(
+        at('/orders/2b4f0f2c-1111-4222-8333-944445555666', true, true, true)
+      )
+    ).toBe(false);
+    expect(
+      headerAssistantEntry(
+        at('/orders/2b4f0f2c-1111-4222-8333-944445555666', true, true, true)
+      )
+    ).toBe('character');
   });
 });
