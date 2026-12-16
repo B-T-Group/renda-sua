@@ -61,6 +61,7 @@ select_permissions:
         - unspent_choice
         - refund_amount
         - meta_last_synced_at
+        - meta_insights_totals
         - created_at
         - updated_at
       filter:

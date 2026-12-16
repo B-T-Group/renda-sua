@@ -101,6 +101,8 @@ export interface MetaMarketingClient {
   setStatus(objectId: string, status: MetaWritableStatus): Promise<void>;
   getAdStatuses(adIds: string[]): Promise<MetaAdStatus[]>;
   getCampaignInsightsDaily(campaignId: string, since: string, until: string): Promise<MetaInsightsRow[]>;
+  /** Lifetime totals (reach is de-duplicated by Meta, so it can't be summed from days). */
+  getCampaignInsightsTotal(campaignId: string): Promise<MetaInsightsRow | null>;
   searchGeoLocation(input: { q: string; countryCode: string; type: 'city' | 'region' }): Promise<MetaGeoSearchResult[]>;
 }
 

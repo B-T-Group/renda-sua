@@ -14,6 +14,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '../auth/auth.guard';
 import { HasuraUserService } from '../hasura/hasura-user.service';
 import { BoostAiService } from './boost-ai.service';
+import { BoostInsightsService } from './boost-insights.service';
 import { BusinessBoostsService } from './business-boosts.service';
 import { UpdateBoostCreativeDto } from './dto/boost-creative.dto';
 import { CreateBusinessBoostDto } from './dto/create-business-boost.dto';
@@ -30,6 +31,7 @@ export class BusinessBoostsController {
   constructor(
     private readonly boosts: BusinessBoostsService,
     private readonly boostAi: BoostAiService,
+    private readonly boostInsights: BoostInsightsService,
     private readonly hasuraUserService: HasuraUserService
   ) {}
 
@@ -83,6 +85,13 @@ export class BusinessBoostsController {
   async updateCreative(@Param('id') id: string, @Param('creativeId') creativeId: string, @Body() dto: UpdateBoostCreativeDto) {
     const { businessId } = await this.requireBusiness();
     return { success: true, data: await this.boostAi.updateCreative(businessId, id, creativeId, dto) };
+  }
+
+  @Get(':id/stats')
+  @ApiOperation({ summary: 'Boost stats from our DB (synced from Meta every 2 hours): reach, clicks, CTR, spend vs budget, daily series' })
+  async stats(@Param('id') id: string) {
+    const { businessId } = await this.requireBusiness();
+    return { success: true, data: await this.boostInsights.getStatsForBusiness(businessId, id) };
   }
 
   private async requireBusiness(): Promise<{ businessId: string; userId: string }> {
