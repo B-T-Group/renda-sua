@@ -23,6 +23,7 @@ import { setupRequestContextCls } from '../auth/request-context-cls.setup';
 import { AwsModule } from '../aws/aws.module';
 import { BusinessTokensModule } from '../business-tokens/business-tokens.module';
 import { ReelAiTokensModule } from '../reel-ai-tokens/reel-ai-tokens.module';
+import { BusinessBoostsModule } from '../business-boosts/business-boosts.module';
 import { BrandsModule } from '../brands/brands.module';
 import { BusinessAgentsModule } from '../business-agents/business-agents.module';
 import { BusinessItemsModule } from '../business-items/business-items.module';
@@ -228,6 +229,7 @@ import { AppService } from './app.service';
     BusinessImagesModule,
     BusinessTokensModule,
     ReelAiTokensModule,
+    BusinessBoostsModule,
     CommerceIntegrationsModule,
     ImageValidationModule,
     BusinessVerificationModule,
