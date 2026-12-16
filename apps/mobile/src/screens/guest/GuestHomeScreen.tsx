@@ -61,7 +61,7 @@ export default observer(function GuestHomeScreen() {
   return (
     <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: colors.pageBackground }}>
       <HomeLaneHeader value={lane} onChange={onLaneChange} />
-      {lane === 'rentals' ? null : (
+      {lane === 'rentals' || lane === 'shop' ? null : (
         <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }} testID="guest-lane-title">
           <LaneTitleRow title={laneTitle(t, lane)} bottomGap={0} />
         </View>
