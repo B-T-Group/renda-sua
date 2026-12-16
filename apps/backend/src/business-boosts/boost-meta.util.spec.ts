@@ -1,0 +1,52 @@
+import {
+  boostMetaName,
+  boostStoreLink,
+  buildBoostTargeting,
+  cityGeoTargeting,
+  radiusGeoTargeting,
+  reviewFeedbackReason,
+  reviewOutcome,
+} from './boost-meta.util';
+
+describe('boost Meta helpers', () => {
+  it('targets a radius around the store pin, clamped to Meta limits', () => {
+    expect(radiusGeoTargeting({ latitude: 4.05, longitude: 9.7 }, 10)?.custom_locations).toEqual([
+      { latitude: 4.05, longitude: 9.7, radius: 10, distance_unit: 'kilometer' },
+    ]);
+    expect(radiusGeoTargeting({ latitude: '4.05', longitude: '9.7' }, 500)?.custom_locations?.[0].radius).toBe(80);
+    expect(radiusGeoTargeting({ latitude: 0, longitude: 0 }, 10)).toBeNull();
+    expect(radiusGeoTargeting({ city: 'Douala' }, 10)).toBeNull();
+  });
+
+  it('uses at least 17 km for city targeting', () => {
+    expect(cityGeoTargeting('123', 5).cities?.[0].radius).toBe(17);
+  });
+
+  it('keeps Advantage+ audience off and adults only', () => {
+    const t = buildBoostTargeting({ location_types: ['home'] }, { instagram: true });
+    expect(t.targeting_automation.advantage_audience).toBe(0);
+    expect(t.age_min).toBe(18);
+    expect(t.publisher_platforms).toEqual(['facebook', 'instagram']);
+    expect(buildBoostTargeting({ location_types: ['home'] }, { instagram: false }).publisher_platforms).toEqual(['facebook']);
+  });
+
+  it('links to the store page with UTM tags (restaurants on the menu)', () => {
+    const link = boostStoreLink({ origin: 'https://rendasua.com/', locationId: 'loc1', boostId: 'b1', isRestaurant: true, content: 'cr1' });
+    expect(link).toBe('https://rendasua.com/store/loc1?menu=food&utm_source=meta&utm_medium=paid&utm_campaign=boost_b1&utm_content=cr1');
+  });
+
+  it('names Meta objects with the business and its vendor id', () => {
+    expect(boostMetaName('campaign', { boostId: 'b1', businessId: 'biz1', businessName: 'Chez  X' })).toBe(
+      'Rendasua boost campaign | Chez X on Rendasua | boost:b1 | vendor_id:biz1'
+    );
+  });
+
+  it('maps Meta review statuses', () => {
+    expect(reviewOutcome(['DISAPPROVED', 'DISAPPROVED'])).toBe('rejected');
+    expect(reviewOutcome(['DISAPPROVED', 'ACTIVE'])).toBe('active');
+    expect(reviewOutcome(['PENDING_REVIEW'])).toBe('pending');
+    expect(reviewOutcome(['PAUSED'])).toBe('unknown');
+    expect(reviewFeedbackReason({ global: { ALCOHOL: 'Ads may not promote alcohol' } })).toBe('Ads may not promote alcohol');
+    expect(reviewFeedbackReason(null)).toBeNull();
+  });
+});

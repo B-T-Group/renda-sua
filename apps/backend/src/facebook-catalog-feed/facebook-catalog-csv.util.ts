@@ -41,6 +41,9 @@ const FACEBOOK_CATALOG_HEADERS = [
   'product_tags[8]',
   'product_tags[9]',
   'style[0]',
+  // Developer Policy 10.5: boosts for many businesses share one ad account, so every product
+  // carries its business (vendor) id next to brand.
+  'vendor_id',
 ] as const;
 
 /** Facebook catalog allows multiple `product_tags[n]` columns; we cap at 10. */
@@ -88,6 +91,7 @@ export type FeedInventoryRow = {
   item_variant_id?: string | null;
   business_location?: {
     name?: string | null;
+    business_id?: string | null;
     business?: { name?: string | null } | null;
   } | null;
   item_variant?: {
@@ -365,6 +369,7 @@ function buildRow(
     gtin: '',
     ...productTagRowFields(combinedProductTagLabels(inv)),
     'style[0]': '',
+    vendor_id: inv.business_location?.business_id?.trim() || '',
   };
 }
 
