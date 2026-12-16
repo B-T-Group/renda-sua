@@ -146,7 +146,7 @@ export function weekWindow(nowMs = Date.now(), timeZone?: string | null): Rental
 
 const FROM_UNTIL: Record<PickerLang, { from: string; until: string }> = {
   en: { from: 'from', until: 'until' },
-  fr: { from: 'dès', until: "jusqu'à" },
+  fr: { from: 'dès', until: "jusqu’à" },
 };
 
 /** "Sat 28 Nov, 9 AM – Sun 29 Nov". Whole-day edges show no time. */

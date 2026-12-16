@@ -13,6 +13,7 @@ export const TOOL_SUCCESS_BLOCK_KINDS: ReadonlySet<string> = new Set([
   'order',
   'rental',
   'reorder',
+  'user',
 ]);
 
 export type AssistantReplyPayload = {

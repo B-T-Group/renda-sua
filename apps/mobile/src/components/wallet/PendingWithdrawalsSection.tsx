@@ -7,8 +7,10 @@ import type { TFunction } from 'i18next';
 import { useTheme } from '../../contexts/ThemeContext';
 import { agentApi } from '../../services/agentApi';
 import type { PendingWithdrawalRow } from '../../types/accountWallet';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 function formatAmount(amount: number, currency: string): string {
+  if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
   return new Intl.NumberFormat(undefined, {
     style: 'currency',
     currency,

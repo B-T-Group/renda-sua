@@ -1,3 +1,4 @@
+import { isBusinessMainInterest } from '../businesses/business-focus.util';
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import { HasuraSystemService } from './hasura-system.service';
 import { HasuraUserService } from './hasura-user.service';
@@ -125,7 +126,7 @@ export class HasuraController {
       };
       business: {
         name: string;
-        main_interest?: 'sell_items' | 'rent_items';
+        main_interest?: 'sell_items' | 'rent_items' | 'both';
       };
     }
   ) {
@@ -135,6 +136,9 @@ export class HasuraController {
         {
           name: data.business.name,
           main_interest: data.business.main_interest ?? 'sell_items',
+          main_interest_confirmed: isBusinessMainInterest(
+            data.business.main_interest
+          ),
         }
       );
       return {

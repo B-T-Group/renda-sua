@@ -1,3 +1,4 @@
+import { isBusinessMainInterest } from '../businesses/business-focus.util';
 import {
   HttpException,
   HttpStatus,
@@ -78,7 +79,7 @@ interface SignupStartPayload {
   profile: {
     vehicle_type_id?: string;
     name?: string;
-    main_interest?: 'sell_items' | 'rent_items';
+    main_interest?: 'sell_items' | 'rent_items' | 'both';
     agent_focus?: 'delivery' | 'commercial' | 'both';
   };
   country?: string;
@@ -1998,6 +1999,9 @@ export class SignupService {
           agent_focus: payload.profile?.agent_focus,
           business_name: businessName,
           main_interest: payload.profile?.main_interest ?? 'sell_items',
+          main_interest_confirmed: isBusinessMainInterest(
+            payload.profile?.main_interest
+          ),
           ...businessReferralFields,
           ...agentReferralFields,
           ...this.referralProvisioning.clientInsertFields(

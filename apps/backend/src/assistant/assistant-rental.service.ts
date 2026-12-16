@@ -37,6 +37,7 @@ import {
 import { quoteDayTotal, quoteHourlyWindow } from './assistant-rental-quote';
 import { rentalAnswerGrounded, rentalQuestionSay, rentalQuestionTopic, type RentalBufferFacts } from './assistant-rental-questions';
 import { rentalSearchTerms } from './assistant-rental-query';
+import { broaderCatalogTerms } from './assistant-catalog-query';
 import { buildZeroResultDraft, rentalDayBucket } from './assistant-rental-zero-results';
 
 const SEARCH_MS = 4000;
@@ -478,7 +479,11 @@ export class AssistantRentalService {
   private async buyItems(query: string, country: string, locale: AssistantLocale) {
     if (!(await this.shoppingOn(country)) || query.trim().length < 2) return [];
     try {
-      const rows = await this.inventory.getInventorySearchSuggestions({ q: query, country_code: country });
+      let rows = await this.inventory.getInventorySearchSuggestions({ q: query, country_code: country });
+      for (const term of broaderCatalogTerms(query)) {
+        if (rows.some((row) => row.kind === 'product')) break;
+        rows = await this.inventory.getInventorySearchSuggestions({ q: term, country_code: country });
+      }
       return rows
         .filter((row) => row.kind === 'product')
         .slice(0, 3)

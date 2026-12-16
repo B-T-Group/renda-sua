@@ -27,6 +27,7 @@ import {
   SITE_EVENT_SUBJECT_INVENTORY_ITEM,
   useTrackSiteEvent,
 } from '../../hooks/useTrackSiteEvent';
+import { swiftRadius } from '../../theme/themeUtils';
 
 export interface DeliveryExpectationsCardProps {
   estimate: DeliveryEstimateResponse | null;
@@ -175,7 +176,7 @@ export const DeliveryExpectationsCard: React.FC<DeliveryExpectationsCardProps> =
       <Card
         variant="outlined"
         sx={{
-          borderRadius: 2,
+          borderRadius: swiftRadius.card,
           borderColor: 'divider',
         }}
       >
@@ -202,7 +203,7 @@ export const DeliveryExpectationsCard: React.FC<DeliveryExpectationsCardProps> =
     <Card
       variant="outlined"
       sx={{
-        borderRadius: 2,
+        borderRadius: swiftRadius.card,
         borderColor: needsArea || isFoodClosed || isOutOfCoverage ? 'warning.main' : 'divider',
         borderWidth: needsArea || isFoodClosed || isOutOfCoverage ? 2 : 1,
         bgcolor: needsArea || isFoodClosed || isOutOfCoverage ? alpha(theme.palette.warning.main, 0.04) : 'background.paper',

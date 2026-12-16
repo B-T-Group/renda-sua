@@ -24,6 +24,12 @@ export function approvedForInterest(
   mainInterest: string
 ): number {
   if (!aggregates) return 0;
+  if (mainInterest === 'both') {
+    return (
+      approvedForInterest(aggregates, 'sell_items') +
+      approvedForInterest(aggregates, 'rent_items')
+    );
+  }
   if (mainInterest === 'rent_items') {
     if (typeof aggregates.approvedRentalCount === 'number') {
       return aggregates.approvedRentalCount;

@@ -99,9 +99,9 @@ describe('jelly blob geometry (matches web)', () => {
 });
 
 describe('palette', () => {
-  it('solid blue body, violet thinking, white eyes', () => {
+  it('solid blue body, deeper-blue thinking (no purple), white eyes', () => {
     expect(T.blue).toBe('#2F6BFF');
-    expect(T.violet).toBe('#8B5CF6');
+    expect(T.thinking).toBe('#0A4FB5');
     expect(T.eye).toBe('#FFFFFF');
   });
 });
@@ -116,7 +116,7 @@ describe('state table', () => {
     expect(RENDA_STATE_CONFIG.success).toMatchObject({ eyes: 'arc' });
   });
 
-  it('only thinking turns violet, shows dots and scans', () => {
+  it('only thinking tints the body, shows dots and scans', () => {
     expect(ALL_STATES.filter((s) => RENDA_STATE_CONFIG[s].tint > 0)).toEqual(['thinking']);
     expect(ALL_STATES.filter((s) => RENDA_STATE_CONFIG[s].dots)).toEqual(['thinking']);
     expect(ALL_STATES.filter((s) => RENDA_STATE_CONFIG[s].scan)).toEqual(['thinking']);

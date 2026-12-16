@@ -387,6 +387,9 @@ export class StripePaymentsController {
           req
         );
         break;
+      case 'charge.succeeded':
+        await this.callbackProcessor.onChargeSucceeded(event.data.object as Stripe.Charge);
+        break;
       case 'charge.refunded':
         await this.callbackProcessor.onChargeRefunded(
           event.data.object as Stripe.Charge
@@ -432,7 +435,9 @@ export class StripePaymentsController {
     }
     const accountId = this.extractConnectAccountId(event);
     if (accountId) {
-      await this.connectService.syncFromStripe(accountId);
+      await this.connectService.syncFromStripe(accountId, {
+        notifyPayoutReady: true,
+      });
     } else {
       this.logger.debug(`Unhandled Stripe connect event: ${event.type}`);
     }

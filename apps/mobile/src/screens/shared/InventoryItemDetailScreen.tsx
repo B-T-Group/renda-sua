@@ -9,6 +9,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PublicItemCheckoutSheet } from '../../components/dialogs/PublicItemCheckoutSheet';
 import { InventoryItemShareButton } from '../../components/browse/InventoryItemShareButton';
 import { ItemLikeButton } from '../../components/browse/ItemLikeButton';
+import { AssistantIconButton } from '../../components/common/AssistantIconButton';
+import { useAssistantEntryTap } from '../../components/assistant/launcher/useAssistantEntryTap';
+import {
+  assistantViewer,
+  canSeeRendaCharacter,
+} from '../../utils/assistantLauncher';
 import { RestockGoneAgainBanner } from '../../components/browse/RestockGoneAgainBanner';
 import { RestockSoldOutBar } from '../../components/browse/RestockSoldOutBar';
 import { RestockToast } from '../../components/browse/RestockToast';
@@ -17,6 +23,10 @@ import { useRestockBellToggle } from '../../hooks/useRestockBellToggle';
 import { useRestockItemAlert } from '../../hooks/useRestockItemAlert';
 import { useSimilarInStockItems } from '../../hooks/useSimilarInStockItems';
 import { trackRestockEvent } from '../../utils/restockAnalytics';
+import { ProductReelBadge } from '../../components/reels/ProductReelBadge';
+import { ProductReelPlayerModal } from '../../components/reels/ProductReelPlayerModal';
+import { useProductReel } from '../../hooks/useProductReel';
+import { isExpoVideoAvailable } from '../../utils/expoVideoAvailability';
 import { InventoryItemDetailImageGallery } from '../../components/browse/InventoryItemDetailImageGallery';
 import { DetailVariantCarousel } from '../../components/browse/DetailVariantCarousel';
 import { InventoryItemDetailProductInfo } from '../../components/browse/InventoryItemDetailProductInfo';
@@ -26,7 +36,7 @@ import { StatusPill } from '../../components/common/StatusPill';
 import { FoodAvailabilityChip } from '../../components/food/FoodAvailabilityChip';
 import { FoodScheduleList } from '../../components/food/FoodScheduleList';
 import type { CatalogInventoryItem } from '../../types/inventoryCatalog';
-import { isFoodOrderBlocked, isFoodCatalogItem } from '../../utils/foodAvailability';
+import { isFoodOrderBlocked, isFoodCatalogItem, isFoodStockLabelItem } from '../../utils/foodAvailability';
 import { storeDetailParams } from '../../utils/storeDetailParams';
 import { TrustBadge } from '../../components/common/TrustBadge';
 import { EntityRatingsSection } from '../../components/rating/EntityRatingsSection';
@@ -47,6 +57,13 @@ import {
   formatCatalogMoney,
 } from '../../utils/catalogInventoryDisplay';
 import { catalogUnitPriceForSelection } from '../../utils/buildCartLineFromCatalog';
+import {
+  catalogPickupFromPrice,
+  catalogPickupUnitPrice,
+  itemForPickupOnlyStore,
+  itemOffersPickup,
+  pickupPriceToShow,
+} from '../../utils/pickupPrices';
 import {
   isOpeningSoonMerchant,
   merchantCanAcceptOrders,
@@ -112,11 +129,23 @@ function InventoryItemDetailScreen() {
   const fromRestockAlert = src === 'restock_alert';
   const { flags } = useClientFlags();
   const restockOn = flags.restock_alerts_v1 === true;
-  const { auth, cart, ftue } = useStore();
+  const { auth, cart, ftue, persona } = useStore();
+  const trackEntryTap = useAssistantEntryTap();
+  const viewer = assistantViewer(auth.isAuthenticated, persona.activePersona);
   const { selectedMarket } = useMarket();
-  const { item, loading, error, refetch } = useInventoryItemDetail(inventoryItemId, {
+  const {
+    item: fetchedItem,
+    loading,
+    error,
+    refetch,
+  } = useInventoryItemDetail(inventoryItemId, {
     withAuth: auth.isAuthenticated,
   });
+  // A pickup-only store shows the pickup buyer price as the main price (no "with pickup" line).
+  const item = useMemo(() => itemForPickupOnlyStore(fetchedItem), [fetchedItem]);
+  const reelsOn = flags.reels_enabled === true && isExpoVideoAvailable();
+  const productReel = useProductReel(inventoryItemId, reelsOn);
+  const [reelOpen, setReelOpen] = useState(false);
   const [snack, setSnack] = useState<string | null>(null);
   const [likedOverride, setLikedOverride] = useState<boolean | null>(null);
   const [interestOpen, setInterestOpen] = useState(false);
@@ -266,6 +295,18 @@ function InventoryItemDetailScreen() {
     return formatCatalogMoney(catalogSalePrice(item), item.item.currency || 'XAF');
   }, [item]);
 
+  const openAssistant = useCallback(() => {
+    trackEntryTap('header_icon', 'header_icon');
+    const itemName = item?.item.name?.trim() || undefined;
+    navigation.navigate('AssistantChat' as never, {
+      context: {
+        type: 'item_detail',
+        inventoryId: inventoryItemId,
+        itemName,
+      },
+    } as never);
+  }, [inventoryItemId, item?.item.name, navigation, trackEntryTap]);
+
   useLayoutEffect(() => {
     const title = item?.item.name?.trim() || t('public.items.detail.navTitle', 'Item');
     navigation.setOptions({
@@ -274,6 +315,10 @@ function InventoryItemDetailScreen() {
         item != null
           ? () => (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <AssistantIconButton
+                  onPress={openAssistant}
+                  character={canSeeRendaCharacter(viewer)}
+                />
                 <ItemLikeButton
                   itemId={item.item_id || item.item.id}
                   initiallyLiked={item.liked === true}
@@ -288,7 +333,16 @@ function InventoryItemDetailScreen() {
             )
           : undefined,
     });
-  }, [inventoryItemId, item, navigation, sharePriceLine, t, setLikedOverride]);
+  }, [
+    inventoryItemId,
+    item,
+    navigation,
+    openAssistant,
+    sharePriceLine,
+    t,
+    setLikedOverride,
+    viewer,
+  ]);
 
   const onAddToCart = useCallback(() => {
     if (!item || item.item.export_available === true) return;
@@ -572,6 +626,17 @@ function InventoryItemDetailScreen() {
     typeof item.original_price === 'number' &&
     typeof item.discounted_price === 'number' &&
     item.original_price > item.discounted_price;
+  // Order-type commissions: pickup / eat-in pays a lower commission, shown as a second line.
+  const pickupPrice = pickupPriceToShow(
+    needsVariantPick ? fromPrice : price,
+    needsVariantPick
+      ? catalogPickupFromPrice(
+          item,
+          dbVariants.map((variant) => variant.id)
+        )
+      : catalogPickupUnitPrice(item, orderVariantUuid ?? null),
+    itemOffersPickup(item)
+  );
   const loc = item.business_location;
   const shipLine = [loc.business?.name, loc.address?.city].filter(Boolean).join(' · ');
   const desc = stripHtml(item.item.description);
@@ -586,6 +651,8 @@ function InventoryItemDetailScreen() {
   };
 
   const isFood = isFoodCatalogItem(item);
+  // Food never shows "Only N left"; sold-out / kitchen states are unchanged.
+  const hideStockLabelsForFood = isFoodStockLabelItem(item);
   const isBase = !variantId || isShopperBaseVariantId(variantId);
   const stockVariant = item.item.item_variants?.find(
     (variant) => variant.id === variantId
@@ -617,8 +684,8 @@ function InventoryItemDetailScreen() {
     !exportAvailable && !orderBlocked && paymentsEnabled && acceptsOrders && variantSelectionReady;
   const showRestockBar = restockSoldOut && outOfStock && !isExportInterestOnly;
   const showStickyBar = isExportInterestOnly || !orderBlocked || showRestockBar;
-  const showLowStock = !isFood && qty > 0 && qty <= LOW_STOCK_THRESHOLD;
-  const showInStock = !isFood && qty > LOW_STOCK_THRESHOLD;
+  const showLowStock = !hideStockLabelsForFood && qty > 0 && qty <= LOW_STOCK_THRESHOLD;
+  const showInStock = !hideStockLabelsForFood && qty > LOW_STOCK_THRESHOLD;
 
   return (
     <View style={[styles.flex, { backgroundColor: colors.pageBackground }]}>
@@ -730,7 +797,20 @@ function InventoryItemDetailScreen() {
           images={imgs}
           emptyLabel={t('public.items.noImage', 'Photo')}
           itemName={item.item.name}
+          heroOverlay={
+            productReel ? (
+              <ProductReelBadge onPress={() => setReelOpen(true)} />
+            ) : undefined
+          }
         />
+        {productReel ? (
+          <ProductReelPlayerModal
+            reel={productReel}
+            productName={item.item.name}
+            visible={reelOpen}
+            onClose={() => setReelOpen(false)}
+          />
+        ) : null}
 
         <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>
           {variants.length > 1 ? (
@@ -813,6 +893,20 @@ function InventoryItemDetailScreen() {
                   variantPricing.strikeOriginal ?? item.original_price!,
                   currency
                 )}
+              </Text>
+            ) : null}
+            {pickupPrice != null ? (
+              <Text
+                testID="item-detail-pickup-price"
+                style={[typography.body2, { color: colors.text.secondary, marginTop: 2 }]}
+              >
+                {needsVariantPick
+                  ? t('public.items.detail.pickupFromPrice', 'From {{price}} with pickup', {
+                      price: formatCatalogMoney(pickupPrice, currency),
+                    })
+                  : t('public.items.detail.pickupPrice', '{{price}} with pickup', {
+                      price: formatCatalogMoney(pickupPrice, currency),
+                    })}
               </Text>
             ) : null}
               </>

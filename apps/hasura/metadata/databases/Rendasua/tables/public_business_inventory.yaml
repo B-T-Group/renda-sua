@@ -79,6 +79,27 @@ computed_fields:
         schema: public
       table_argument: business_inventory_row
     comment: True when available units cover one sale of this option
+  - name: client_pickup_price
+    definition:
+      function:
+        name: business_inventory_client_pickup_price
+        schema: public
+      table_argument: business_inventory_row
+    comment: Buyer price for store pickup / eat-in = selling_price (merchant price) + the pickup commission
+  - name: client_price
+    definition:
+      function:
+        name: business_inventory_client_price
+        schema: public
+      table_argument: business_inventory_row
+    comment: Buyer price = selling_price (merchant price) + Rendasua commission
+  - name: commission_bps
+    definition:
+      function:
+        name: business_inventory_commission_bps
+        schema: public
+      table_argument: business_inventory_row
+    comment: Rendasua item commission rate for this listing's business, in basis points
 insert_permissions:
   - role: business
     permission:
@@ -143,6 +164,9 @@ select_permissions:
         - promotion
       computed_fields:
         - computed_available_quantity
+        - client_pickup_price
+        - client_price
+        - commission_bps
       filter:
         business_location:
           business:
@@ -163,6 +187,8 @@ select_permissions:
         - updated_at
       computed_fields:
         - computed_available_quantity
+        - client_pickup_price
+        - client_price
       filter:
         computed_available_quantity:
           _gt: 0

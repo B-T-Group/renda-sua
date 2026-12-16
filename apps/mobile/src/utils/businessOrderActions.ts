@@ -21,7 +21,6 @@ export type BusinessOrderActionId =
   | 'reconcileCash'
   | 'generateOverwriteCode'
   | 'requestPickupPayment'
-  | 'confirmClientPickup'
   | 'failPickup'
   | 'pickupFollowUp'
   | 'printLabel'
@@ -35,6 +34,9 @@ export interface BusinessOrderAction {
   destructive?: boolean;
   primary?: boolean;
 }
+
+/** Print label is hidden for now (no feature flag; flip this constant to bring it back). */
+export const SHOW_PRINT_LABEL = false;
 
 const DELEGATE_HIDDEN_ACTIONS = new Set<BusinessOrderActionId>([
   'reconcileCash',
@@ -79,7 +81,7 @@ function shippingOrderActions(order: BusinessOrder): BusinessOrderAction[] {
 function pendingShippingActions(): BusinessOrderAction[] {
   return [
     { id: 'confirm', labelKey: 'orderActions.confirmOrder', defaultLabel: 'Confirm order', primary: true },
-    { id: 'cancel', labelKey: 'orderActions.cancelOrder', defaultLabel: 'Cancel order', destructive: true },
+    { id: 'cancel', labelKey: 'orderActions.cancelShort', defaultLabel: 'Cancel', destructive: true },
   ];
 }
 
@@ -95,8 +97,8 @@ function readyToShipActions(order: BusinessOrder): BusinessOrderAction[] {
   if (businessMayCancelOrder(order)) {
     actions.push({
       id: 'cancel',
-      labelKey: 'orderActions.cancelOrder',
-      defaultLabel: 'Cancel order',
+      labelKey: 'orderActions.cancelShort',
+      defaultLabel: 'Cancel',
       destructive: true,
     });
   }
@@ -131,8 +133,8 @@ function pushCancelIfAllowed(
   if (!businessMayCancelOrder(order)) return;
   actions.push({
     id: 'cancel',
-    labelKey: 'orderActions.cancelOrder',
-    defaultLabel: 'Cancel order',
+    labelKey: 'orderActions.cancelShort',
+    defaultLabel: 'Cancel',
     destructive: true,
   });
 }
@@ -167,8 +169,8 @@ function standardOrderActions(
         },
         {
           id: 'cancel',
-          labelKey: 'orderActions.cancelOrder',
-          defaultLabel: 'Cancel order',
+          labelKey: 'orderActions.cancelShort',
+          defaultLabel: 'Cancel',
           destructive: true,
         }
       );
@@ -180,8 +182,8 @@ function standardOrderActions(
       }
       actions.push({
         id: 'completePreparation',
-        labelKey: 'orderActions.readyForPickup',
-        defaultLabel: 'Ready',
+        labelKey: 'business.home.orders.cta.markReady',
+        defaultLabel: 'Mark ready',
         primary: true,
       });
       pushCancelIfAllowed(actions, order);
@@ -193,8 +195,8 @@ function standardOrderActions(
       }
       actions.push({
         id: 'completePreparation',
-        labelKey: 'orderActions.completePreparation',
-        defaultLabel: 'Complete preparation',
+        labelKey: 'business.home.orders.cta.markReady',
+        defaultLabel: 'Mark ready',
         primary: true,
       });
       if (!isCookedFoodPayAfterPaid(order)) {
@@ -252,8 +254,8 @@ function standardOrderActions(
       if (mode === 'owner') {
         actions.push({
           id: 'completeOrder',
-          labelKey: 'orders.actions.completeOrder',
-          defaultLabel: 'Complete order',
+          labelKey: 'orderActions.completeShort',
+          defaultLabel: 'Complete',
           primary: true,
         });
       }
@@ -264,7 +266,7 @@ function standardOrderActions(
       if (mode === 'owner') {
         actions.push({
           id: 'manageRefunds',
-          labelKey: 'orders.refunds.manageInDashboard',
+          labelKey: 'orders.actions.openRefunds',
           defaultLabel: 'Manage refund request',
           primary: true,
         });
@@ -281,13 +283,14 @@ function standardOrderActions(
   if (businessMayCancelDeferredUncollectedOrder(order) && !hasCancel) {
     actions.push({
       id: 'cancel',
-      labelKey: 'orderActions.cancelOrder',
-      defaultLabel: 'Cancel order',
+      labelKey: 'orderActions.cancelShort',
+      defaultLabel: 'Cancel',
       destructive: true,
     });
   }
 
-  if (mode === 'owner' && businessCanPrintLabel(order)) {
+  // TODO(print-label): hidden for now at Samuel's request (2026-12-12). Set to true to restore the Print label action.
+  if (SHOW_PRINT_LABEL && mode === 'owner' && businessCanPrintLabel(order)) {
     actions.push({
       id: 'printLabel',
       labelKey: 'orderActions.printLabel',

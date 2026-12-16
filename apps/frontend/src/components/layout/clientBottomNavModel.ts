@@ -27,6 +27,11 @@ export function clientBottomNavModel(input: {
   rentalsTabEnabled: boolean;
   pathname: string;
   search: string;
+  /**
+   * Where the Home tab goes: the lane this account last browsed. Defaults to Shop
+   * (`/items`). Home stays highlighted on every lane page.
+   */
+  homePath?: string;
 }): ClientBottomTabModel[] {
   const ordersActive =
     input.pathname === '/orders' ||
@@ -36,7 +41,7 @@ export function clientBottomNavModel(input: {
   const tabs: ClientBottomTabModel[] = [
     {
       key: 'home',
-      path: '/items',
+      path: input.homePath ?? '/items',
       active: homeActive(input.pathname, input.rentalsTabEnabled),
     },
     {

@@ -28,6 +28,8 @@ import {
   useItemRefinementSuggestions,
   type ItemRefinementSuggestionData,
 } from '../../hooks/useItemRefinementSuggestions';
+import { ProductTitleField } from '../common/ProductTitleField';
+import { isProductTitleBlocked } from '../../utils/items/productTitle';
 
 function resolveSubCategoryId(
   itemSubCategories: Array<{
@@ -414,10 +416,11 @@ const RefineItemWithAiDialog: React.FC<RefineItemWithAiDialogProps> = ({
                 InputProps={{ readOnly: true }}
               />
             </Stack>
-            <TextField
+            <ProductTitleField
               label={t('business.items.name', 'Name')}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              savedValue={currentItem?.name}
+              onChange={setName}
               fullWidth
               required
               helperText={currentHelperText(currentItem?.name)}
@@ -656,7 +659,7 @@ const RefineItemWithAiDialog: React.FC<RefineItemWithAiDialogProps> = ({
         <Button
           variant="contained"
           onClick={handleApply}
-          disabled={loading || applyLoading}
+          disabled={loading || applyLoading || isProductTitleBlocked(name, currentItem?.name)}
         >
           {applyLoading ? (
             <CircularProgress size={22} color="inherit" />

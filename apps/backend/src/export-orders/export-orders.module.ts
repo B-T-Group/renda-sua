@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AdminAuthModule } from '../admin/admin-auth.module';
 import { HasuraModule } from '../hasura/hasura.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { OrderQueueService } from '../orders/order-queue.service';
 import { PdfModule } from '../pdf/pdf.module';
 import { AdminExportOrdersController } from './admin-export-orders.controller';
 import { AgentExportOrdersController } from './agent-export-orders.controller';
@@ -41,6 +42,7 @@ import { FinanceExportOrdersController } from './finance-export-orders.controlle
     ExportOrdersDashboardService,
     ExportDocNumberService,
     ExportOrdersCron,
+    OrderQueueService,
   ],
   exports: [ExportOrdersService],
 })

@@ -1,6 +1,5 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { AiImageCleanupService } from '../ai-image-cleanup/ai-image-cleanup.service';
-import type { AiImageCleanupJobRow } from '../ai-image-cleanup/ai-image-cleanup.types';
 import { PermissionService } from '../auth/permission.service';
 import { BusinessLocationTransferService } from '../business-items/business-location-transfer.service';
 import { isDefaultOperatingHours } from '../common/operating-hours.util';
@@ -13,6 +12,13 @@ import { ID_DOCUMENT_TYPE_NAMES, parseIdRejectionReason } from '../services/uplo
 import { PaymentRoutingService } from '../stripe-payments/payment-routing.service';
 import { StripeConnectService } from '../stripe-payments/stripe-connect.service';
 import { isActivePersona } from '../users/persona.util';
+import {
+  HANDOVER_BOOKING_STATUSES,
+  NON_SALE_ORDER_STATUSES,
+  RETURN_BOOKING_STATUSES,
+  finiteAggregate,
+  todayWindow,
+} from './dashboard-today.util';
 
 export interface TopViewedProductDto {
   inventoryItemId: string;
@@ -54,8 +60,32 @@ export interface DashboardAggregatesDto {
   lastCatalogItemAt: string | null;
   /** Active items with images that have not been AI-cleaned. */
   itemsNeedingAiCleanupCount: number;
+  /** Items + rental listings awaiting moderation. */
   pendingItemCount: number;
+  /** Items + rental listings declined by moderation. */
   rejectedItemCount: number;
+  /** Rental listings awaiting moderation (subset of pendingItemCount). */
+  pendingRentalCount: number;
+  /** Rental listings declined by moderation (subset of rejectedItemCount). */
+  rejectedRentalCount: number;
+  /**
+   * Id of the declined sale item when exactly one sale item is declined (and
+   * no more), so Home can open it directly. Null when there are none or many.
+   */
+  rejectedItemId: string | null;
+  /**
+   * Business items amount of orders created today in the owner's time zone
+   * (legacy: subtotal; net-priced: merchant_items_subtotal; never the client service fee). Orders
+   * only: rentals are not included. Excludes unpaid, cancelled, failed and
+   * fully refunded orders.
+   */
+  salesToday: number;
+  /** Count of the orders behind salesToday. */
+  ordersToday: number;
+  /** Rental bookings starting today that still need a hand-over. */
+  rentalHandoversToday: number;
+  /** Rental bookings ending today that still need a return. */
+  rentalReturnsToday: number;
   /** Top-viewed products with available stock <= 0. */
   topViewedOutOfStockCount: number;
   /** Merchant preference: engagement tips / push / digest (default true). */
@@ -64,6 +94,10 @@ export interface DashboardAggregatesDto {
   approvedReelCount: number;
   /** Any non-deleted reel for this business (any status). */
   reelCount: number;
+  /** Sum of view_count on approved/ready reels. */
+  reelViewCount: number;
+  /** Sum of like_count on approved/ready reels. */
+  reelLikeCount: number;
   clientCount?: number;
   agentsVerified?: number;
   agentsUnverified?: number;
@@ -136,7 +170,9 @@ export class DashboardService {
       productViewStats,
       topViewed,
       readiness,
+      today,
       adminAggregates,
+      declines,
     ] = await Promise.all([
       this.getOrdersByStatus(businessId),
       this.getPendingCashReconciliationCount(businessId),
@@ -149,7 +185,9 @@ export class DashboardService {
       this.getProductViewStats(businessId),
       this.getTopViewedProducts(businessId),
       this.getStoreReadinessSignals(businessId),
+      this.getTodayStats(businessId, user.timezone),
       adminAggregatesPromise,
+      this.conditionDeclineStats(businessId),
     ]);
 
     const result: DashboardAggregatesDto = {
@@ -166,6 +204,7 @@ export class DashboardService {
       productViewsLast7d: productViewStats.productViewsLast7d,
       topViewedProducts: topViewed.products,
       ...readiness,
+      ...today,
       topViewedOutOfStockCount: topViewed.topViewedOutOfStockCount,
     };
     if (adminAggregates) {
@@ -175,63 +214,140 @@ export class DashboardService {
       result.businessesVerified = adminAggregates.businessesVerified;
       result.businessesNotVerified = adminAggregates.businessesNotVerified;
     }
-    const declines = await this.conditionDeclineStats(businessId);
     result.conditionDeclines90d = declines.conditionDeclines90d;
     result.pickupsReached90d = declines.pickupsReached90d;
     return result;
   }
 
+  /**
+   * "Today" on Home: order sales and count (rentals excluded) plus rental
+   * hand-overs and returns due, all bounded by the owner's calendar day.
+   */
+  private async getTodayStats(
+    businessId: string,
+    timezone: string | null | undefined,
+    now: Date = new Date()
+  ): Promise<{
+    salesToday: number;
+    ordersToday: number;
+    rentalHandoversToday: number;
+    rentalReturnsToday: number;
+  }> {
+    const { startIso, endIso } = todayWindow(timezone, now);
+    const query = `
+      query DashboardToday(
+        $businessId: uuid!
+        $start: timestamptz!
+        $end: timestamptz!
+        $nonSale: [order_status!]!
+        $handover: [rental_booking_status_enum!]!
+        $returns: [rental_booking_status_enum!]!
+      ) {
+        orders_today: orders_aggregate(
+          where: {
+            business_id: { _eq: $businessId }
+            created_at: { _gte: $start, _lt: $end }
+            current_status: { _nin: $nonSale }
+            pricing_version: { _lt: 2 }
+          }
+        ) { aggregate { count sum { subtotal } } }
+        orders_today_net: orders_aggregate(
+          where: {
+            business_id: { _eq: $businessId }
+            created_at: { _gte: $start, _lt: $end }
+            current_status: { _nin: $nonSale }
+            pricing_version: { _gte: 2 }
+          }
+        ) { aggregate { count sum { merchant_items_subtotal } } }
+        handovers_today: rental_bookings_aggregate(
+          where: {
+            business_id: { _eq: $businessId }
+            start_at: { _gte: $start, _lt: $end }
+            status: { _in: $handover }
+          }
+        ) { aggregate { count } }
+        returns_today: rental_bookings_aggregate(
+          where: {
+            business_id: { _eq: $businessId }
+            end_at: { _gte: $start, _lt: $end }
+            status: { _in: $returns }
+          }
+        ) { aggregate { count } }
+      }
+    `;
+    const res = await this.hasuraSystemService.executeQuery<any>(query, {
+      businessId,
+      start: startIso,
+      end: endIso,
+      nonSale: [...NON_SALE_ORDER_STATUSES],
+      handover: [...HANDOVER_BOOKING_STATUSES],
+      returns: [...RETURN_BOOKING_STATUSES],
+    });
+    return {
+      salesToday:
+        Math.round(
+          (finiteAggregate(res?.orders_today?.aggregate?.sum?.subtotal) +
+            finiteAggregate(
+              res?.orders_today_net?.aggregate?.sum?.merchant_items_subtotal
+            )) *
+            100
+        ) / 100,
+      ordersToday:
+        finiteAggregate(res?.orders_today?.aggregate?.count) +
+        finiteAggregate(res?.orders_today_net?.aggregate?.count),
+      rentalHandoversToday: finiteAggregate(
+        res?.handovers_today?.aggregate?.count
+      ),
+      rentalReturnsToday: finiteAggregate(res?.returns_today?.aggregate?.count),
+    };
+  }
+
+  /**
+   * Rental pickup-decline stats for Home, hidden (null) unless
+   * rentals_pickup_decline_enabled is on. The flag and both counts come back
+   * in one Hasura request so this does not add a round trip after the others.
+   */
   private async conditionDeclineStats(businessId: string): Promise<{
     conditionDeclines90d: number | null;
     pickupsReached90d: number | null;
   }> {
     const hidden = { conditionDeclines90d: null, pickupsReached90d: null };
     try {
-      if (!(await this.pickupDeclineOn())) return hidden;
-      return await this.readDeclineStats(businessId);
-    } catch (error: any) {
-      void error;
+      const result = await this.hasuraSystemService.executeQuery<{
+        application_configurations: Array<{ boolean_value?: boolean | null }>;
+        rental_condition_decline_counts_90d: Array<{ decline_count: number }>;
+        rental_business_pickup_reach_90d: Array<{ pickups_reached: number }>;
+      }>(
+        `query BusinessDeclineStat($id: uuid!) {
+          application_configurations(
+            where: {
+              config_key: { _eq: "rentals_pickup_decline_enabled" }
+              status: { _eq: "active" }
+            }
+          ) { boolean_value }
+          rental_condition_decline_counts_90d(
+            where: { role: { _eq: "business" }, party_id: { _eq: $id } }
+            limit: 1
+          ) { decline_count }
+          rental_business_pickup_reach_90d(where: { business_id: { _eq: $id } }, limit: 1) {
+            pickups_reached
+          }
+        }`,
+        { id: businessId }
+      );
+      const on = (result.application_configurations ?? []).some(
+        (row) => row.boolean_value === true
+      );
+      if (!on) return hidden;
+      return {
+        conditionDeclines90d:
+          result.rental_condition_decline_counts_90d?.[0]?.decline_count ?? 0,
+        pickupsReached90d:
+          result.rental_business_pickup_reach_90d?.[0]?.pickups_reached ?? 0,
+      };
+    } catch {
       return hidden;
     }
-  }
-
-  private async pickupDeclineOn(): Promise<boolean> {
-    const flag = await this.hasuraSystemService.executeQuery<{
-      application_configurations: Array<{ boolean_value?: boolean | null }>;
-    }>(
-      `query PickupDeclineFlag {
-        application_configurations(
-          where: {
-            config_key: { _eq: "rentals_pickup_decline_enabled" }
-            status: { _eq: "active" }
-          }
-        ) { boolean_value }
-      }`,
-      {}
-    );
-    return (flag.application_configurations ?? []).some((row) => row.boolean_value === true);
-  }
-
-  private async readDeclineStats(businessId: string) {
-    const result = await this.hasuraSystemService.executeQuery<{
-      rental_condition_decline_counts_90d: Array<{ decline_count: number }>;
-      rental_business_pickup_reach_90d: Array<{ pickups_reached: number }>;
-    }>(
-      `query BusinessDeclineStat($id: uuid!) {
-        rental_condition_decline_counts_90d(
-          where: { role: { _eq: "business" }, party_id: { _eq: $id } }
-          limit: 1
-        ) { decline_count }
-        rental_business_pickup_reach_90d(where: { business_id: { _eq: $id } }, limit: 1) {
-          pickups_reached
-        }
-      }`,
-      { id: businessId }
-    );
-    return {
-      conditionDeclines90d: result.rental_condition_decline_counts_90d?.[0]?.decline_count ?? 0,
-      pickupsReached90d: result.rental_business_pickup_reach_90d?.[0]?.pickups_reached ?? 0,
-    };
   }
 
   private async canViewPlatformStats(userId: string): Promise<boolean> {
@@ -325,11 +441,11 @@ export class DashboardService {
         id: 'ai_image_cleanup_ready',
         kind: 'ai_image_cleanup_ready',
         priority: 'normal',
-        count: cleanupPending.pendingResultCount,
-        primaryId: cleanupPending.jobs[0]?.id,
+        count: cleanupPending.count,
+        primaryId: cleanupPending.firstJob?.id,
         primaryLabel:
-          cleanupPending.jobs[0]?.item_variant?.name ??
-          cleanupPending.jobs[0]?.item?.name,
+          cleanupPending.firstJob?.item_variant?.name ??
+          cleanupPending.firstJob?.item?.name,
       },
     ];
     return this.buildDto(raw);
@@ -346,14 +462,14 @@ export class DashboardService {
     }
   }
 
-  private async loadCleanupPendingSafe(): Promise<{
-    jobs: AiImageCleanupJobRow[];
-    pendingResultCount: number;
-  }> {
+  /** Count + newest job only; the full list is loaded by the screen that shows it. */
+  private async loadCleanupPendingSafe(): Promise<
+    Awaited<ReturnType<AiImageCleanupService['pendingSummary']>>
+  > {
     try {
-      return await this.aiImageCleanupService.listPending();
+      return await this.aiImageCleanupService.pendingSummary();
     } catch {
-      return { jobs: [], pendingResultCount: 0 };
+      return { count: 0, firstJob: null };
     }
   }
 
@@ -1043,9 +1159,14 @@ export class DashboardService {
     itemsNeedingAiCleanupCount: number;
     pendingItemCount: number;
     rejectedItemCount: number;
+    pendingRentalCount: number;
+    rejectedRentalCount: number;
+    rejectedItemId: string | null;
     tipsRemindersEnabled: boolean;
     approvedReelCount: number;
     reelCount: number;
+    reelViewCount: number;
+    reelLikeCount: number;
   }> {
     const [catalog, locations, cleanupCount, tipsRemindersEnabled, reelCounts] =
       await Promise.all([
@@ -1064,17 +1185,26 @@ export class DashboardService {
       tipsRemindersEnabled,
       approvedReelCount: reelCounts.approvedReelCount,
       reelCount: reelCounts.reelCount,
+      reelViewCount: reelCounts.reelViewCount,
+      reelLikeCount: reelCounts.reelLikeCount,
     };
   }
 
   private async getReelCounts(businessId: string): Promise<{
     approvedReelCount: number;
     reelCount: number;
+    reelViewCount: number;
+    reelLikeCount: number;
   }> {
     try {
       const res = await this.hasuraSystemService.executeQuery<{
         all_reels: { aggregate: { count: number } };
-        approved_reels: { aggregate: { count: number } };
+        approved_reels: {
+          aggregate: {
+            count: number;
+            sum: { view_count: number | null; like_count: number | null };
+          };
+        };
       }>(
         `query($businessId:uuid!){
           all_reels: reels_aggregate(where:{
@@ -1086,16 +1216,27 @@ export class DashboardService {
             deleted_at:{_is_null:true}
             moderation_status:{_eq:approved}
             processing_status:{_eq:ready}
-          }){aggregate{count}}
+          }){aggregate{count sum{view_count like_count}}}
         }`,
         { businessId }
       );
       return {
         reelCount: Number(res?.all_reels?.aggregate?.count ?? 0),
         approvedReelCount: Number(res?.approved_reels?.aggregate?.count ?? 0),
+        reelViewCount: Number(
+          res?.approved_reels?.aggregate?.sum?.view_count ?? 0
+        ),
+        reelLikeCount: Number(
+          res?.approved_reels?.aggregate?.sum?.like_count ?? 0
+        ),
       };
     } catch (error: any) {
-      return { reelCount: 0, approvedReelCount: 0 };
+      return {
+        reelCount: 0,
+        approvedReelCount: 0,
+        reelViewCount: 0,
+        reelLikeCount: 0,
+      };
     }
   }
 
@@ -1121,8 +1262,14 @@ export class DashboardService {
     approvedRentalCount: number;
     pendingItemCount: number;
     rejectedItemCount: number;
+    pendingRentalCount: number;
+    rejectedRentalCount: number;
+    rejectedItemId: string | null;
     lastCatalogItemAt: string | null;
   }> {
+    // Match GET_ITEMS / listItemsByModeration (status=active) and the
+    // rentals studio (listing + parent rental_item not soft-deleted), so
+    // Home "needs attention" counts only listings the merchant can still fix.
     const query = `
       query DashboardCatalogReadiness($businessId: uuid!) {
         approved: items_aggregate(
@@ -1135,15 +1282,26 @@ export class DashboardService {
         pending: items_aggregate(
           where: {
             business_id: { _eq: $businessId }
+            status: { _eq: active }
             moderation_status: { _in: [pending, ai_reviewing, proposal_pending] }
           }
         ) { aggregate { count } }
         rejected: items_aggregate(
           where: {
             business_id: { _eq: $businessId }
+            status: { _eq: active }
             moderation_status: { _eq: rejected }
           }
         ) { aggregate { count } }
+        rejected_first: items(
+          where: {
+            business_id: { _eq: $businessId }
+            status: { _eq: active }
+            moderation_status: { _eq: rejected }
+          }
+          order_by: { updated_at: desc }
+          limit: 1
+        ) { id }
         approved_rentals: rental_location_listings_aggregate(
           where: {
             is_active: { _eq: true }
@@ -1159,6 +1317,7 @@ export class DashboardService {
             deleted_at: { _is_null: true }
             moderation_status: { _in: [pending, ai_reviewing, proposal_pending] }
             business_location: { business_id: { _eq: $businessId } }
+            rental_item: { deleted_at: { _is_null: true } }
           }
         ) { aggregate { count } }
         rejected_rentals: rental_location_listings_aggregate(
@@ -1166,6 +1325,7 @@ export class DashboardService {
             deleted_at: { _is_null: true }
             moderation_status: { _eq: rejected }
             business_location: { business_id: { _eq: $businessId } }
+            rental_item: { deleted_at: { _is_null: true } }
           }
         ) { aggregate { count } }
         latest_item: items(
@@ -1191,6 +1351,9 @@ export class DashboardService {
     approvedRentalCount: number;
     pendingItemCount: number;
     rejectedItemCount: number;
+    pendingRentalCount: number;
+    rejectedRentalCount: number;
+    rejectedItemId: string | null;
     lastCatalogItemAt: string | null;
   } {
     const itemAt = res?.latest_item?.[0]?.created_at as string | undefined;
@@ -1210,6 +1373,13 @@ export class DashboardService {
       rejectedItemCount:
         Number(res?.rejected?.aggregate?.count ?? 0) +
         Number(res?.rejected_rentals?.aggregate?.count ?? 0),
+      pendingRentalCount: Number(res?.pending_rentals?.aggregate?.count ?? 0),
+      rejectedRentalCount: Number(res?.rejected_rentals?.aggregate?.count ?? 0),
+      // Only when exactly one sale item is declined, so "Fix" can open it.
+      rejectedItemId:
+        Number(res?.rejected?.aggregate?.count ?? 0) === 1
+          ? (res?.rejected_first?.[0]?.id ?? null)
+          : null,
       lastCatalogItemAt,
     };
   }

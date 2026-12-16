@@ -1,3 +1,4 @@
+import { formatMoney } from '../../utils/money';
 import {
   Cancel,
   CheckCircle,
@@ -473,10 +474,9 @@ const CancellationReasonModal: React.FC<CancellationReasonModalProps> = ({
                         >
                           {t(
                             'orders.stripe.feeAmount',
-                            'Fee: {{amount}} {{currency}}',
+                            'Fee: {{amount}}',
                             {
-                              amount: cancellationFee.toLocaleString(),
-                              currency,
+                              amount: formatMoney(cancellationFee, currency),
                             }
                           )}
                         </Typography>
@@ -524,8 +524,8 @@ const CancellationReasonModal: React.FC<CancellationReasonModalProps> = ({
                           <Typography variant="body2" color="text.primary" sx={{ mt: 1 }}>
                             {t(
                               'orders.cancellationNetRefund',
-                              'You get back {{amount}} {{currency}}.',
-                              { amount: refundAmount.toLocaleString(), currency }
+                              'You get back {{amount}}.',
+                              { amount: formatMoney(refundAmount, currency) }
                             )}
                           </Typography>
                         ) : null}

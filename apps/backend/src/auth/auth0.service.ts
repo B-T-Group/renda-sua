@@ -18,9 +18,14 @@ export interface Auth0TokenResponse {
   expires_in: number;
 }
 
+const PERSONA_ROLES: ReadonlySet<string> = new Set(['client', 'agent', 'business']);
+const ROLE_SYNC_MIN_INTERVAL_MS = 10 * 60 * 1000;
+
 @Injectable()
 export class Auth0Service {
   private managementClient: ManagementClient | null = null;
+  /** Auth0 sub -> last time we tried to sync that account's allowed roles. */
+  private readonly roleSyncAttempts = new Map<string, number>();
 
   constructor(private readonly configService: ConfigService<Configuration>) {}
 
@@ -365,6 +370,64 @@ export class Auth0Service {
         },
       }
     );
+  }
+
+  /**
+   * Make sure the Hasura allowed roles in Auth0 `app_metadata` cover the profiles
+   * the user really has. Those roles are stamped at signup and (as the refresh
+   * grant reads them) never updated afterwards, so an account that added a
+   * business later keeps a token that cannot use the `business` role until it
+   * logs in again.
+   *
+   * Security: additive and database-driven only.
+   * - `personas` must come from the authenticated user's own profile rows in the
+   *   database, never from request input.
+   * - Roles are only ever added (existing roles, including any the tenant
+   *   grants for other purposes, are kept) and only the three persona roles plus
+   *   `user` can be added.
+   * - Hasura row permissions for each role still filter by `X-Hasura-User-Id`.
+   *
+   * Returns the roles that were added (empty when nothing was needed or the
+   * attempt was throttled). Attempts for one account are limited to one per
+   * `ROLE_SYNC_MIN_INTERVAL_MS` unless `force` is set, so calling this from a
+   * frequent endpoint stays cheap.
+   */
+  async ensureAllowedRolesForPersonas(input: {
+    auth0Sub: string;
+    personas: readonly string[];
+    force?: boolean;
+  }): Promise<string[]> {
+    const sub = input.auth0Sub?.trim();
+    if (!sub) return [];
+    const wanted = Array.from(
+      new Set(['user', ...input.personas.filter((p) => PERSONA_ROLES.has(p))])
+    );
+    const now = Date.now();
+    const last = this.roleSyncAttempts.get(sub);
+    if (!input.force && last !== undefined && now - last < ROLE_SYNC_MIN_INTERVAL_MS) {
+      return [];
+    }
+    this.roleSyncAttempts.set(sub, now);
+    if (this.roleSyncAttempts.size > 5000) {
+      for (const [key, at] of this.roleSyncAttempts) {
+        if (now - at >= ROLE_SYNC_MIN_INTERVAL_MS) this.roleSyncAttempts.delete(key);
+      }
+    }
+    const client = this.getManagementClient();
+    const { data } = await client.users.get({ id: sub });
+    const metadata = (data?.app_metadata ?? {}) as Record<string, unknown>;
+    const current = Array.isArray(metadata.rendasua_allowed_roles)
+      ? (metadata.rendasua_allowed_roles as unknown[]).filter(
+          (r): r is string => typeof r === 'string'
+        )
+      : [];
+    const added = wanted.filter((role) => !current.includes(role));
+    if (added.length === 0) return [];
+    await client.users.update(
+      { id: sub },
+      { app_metadata: { rendasua_allowed_roles: [...current, ...added] } }
+    );
+    return added;
   }
 
   /**

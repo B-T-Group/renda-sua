@@ -28,6 +28,7 @@ import {
 import { resolveRentalPhase } from '../../utils/rentalPhase';
 import { clientRequestPeriodLines } from '../../utils/rentalRequestFormat';
 import { requestStartIso, respondWindow } from '../../utils/dashboardRentalRequests';
+import { swiftRadius } from '../../theme/themeUtils';
 
 function phaseChipColor(
   phase: string
@@ -163,7 +164,7 @@ export const ClientRentalRequestRowCard: React.FC<ClientRentalRequestRowCardProp
         aria-label={t('rentals.hub.openCard', 'Open {{name}}', { name: itemName })}
         sx={{
           p: { xs: 2, sm: 2.5 },
-          borderRadius: 2,
+          borderRadius: swiftRadius.card,
           border: 1,
           borderColor: 'divider',
           bgcolor: 'background.paper',

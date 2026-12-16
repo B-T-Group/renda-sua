@@ -33,6 +33,8 @@ import {
   remainingAfterDeposit,
 } from '../../utils/depositRemainder';
 import { useNavigate } from 'react-router-dom';
+import { formatMoney } from '../../utils/money';
+import { businessOrderItemsAmount } from '../../utils/businessOrderAmount';
 
 function isPickupMomoPhone(phone: string): boolean {
   if (!phone.trim()) return false;
@@ -75,6 +77,10 @@ export default function RequestPayAtPickupPaymentDialog({
   const depositPaid = isDepositPaid(order);
   const remainder = remainingAfterDeposit(order);
   const depositAmount = Number(order.deposit_amount) || 0;
+  // Businesses never see the client's service fee or a total that includes it
+  // (Samuel, 2026-12-13). The client is still charged the full amount.
+  const isBusiness = audience === 'business';
+  const businessItemsAmount = businessOrderItemsAmount(order);
 
   useEffect(() => {
     if (!open) {
@@ -150,7 +156,7 @@ export default function RequestPayAtPickupPaymentDialog({
           </Alert>
         ) : (
           <Alert severity="info" sx={{ mb: 2 }}>
-            {depositPaid
+            {depositPaid && !isBusiness
               ? t(
                   'orders.payAtPickup.hintRemainder',
                   'You already paid a deposit. We will request the remaining {{amount}} {{currency}} on this number.',
@@ -168,23 +174,27 @@ export default function RequestPayAtPickupPaymentDialog({
           </Alert>
         )}
 
-        {depositPaid ? (
+        {depositPaid || isBusiness ? (
           <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2, mb: 2 }}>
             <Stack spacing={0.5}>
-              <Stack direction="row" justifyContent="space-between">
-                <Typography variant="body2" color="text.secondary">
-                  {t('deposit.summaryPaid', 'Deposit paid')}
-                </Typography>
-                <Typography variant="body2" fontWeight={600}>
-                  {depositAmount} {currency}
-                </Typography>
-              </Stack>
+              {isBusiness || !depositPaid ? null : (
+                <Stack direction="row" justifyContent="space-between">
+                  <Typography variant="body2" color="text.secondary">
+                    {t('deposit.summaryPaid', 'Deposit paid')}
+                  </Typography>
+                  <Typography variant="body2" fontWeight={600}>
+                    {formatMoney(depositAmount, currency)}
+                  </Typography>
+                </Stack>
+              )}
               <Stack direction="row" justifyContent="space-between">
                 <Typography variant="subtitle2" fontWeight={700}>
-                  {t('deposit.requestAmount', 'Amount to request')}
+                  {isBusiness
+                    ? t('orders.confirmModal.itemsAmount', 'Items amount')
+                    : t('deposit.requestAmount', 'Amount to request')}
                 </Typography>
                 <Typography variant="subtitle2" fontWeight={700} color="primary.main">
-                  {remainder} {currency}
+                  {formatMoney(isBusiness ? businessItemsAmount : remainder, currency)}
                 </Typography>
               </Stack>
             </Stack>
@@ -303,7 +313,9 @@ export default function RequestPayAtPickupPaymentDialog({
                 )
               : t('orders.payAtPickup.cta', 'Pay now')
             : depositPaid
-              ? t(
+              ? isBusiness
+                ? t('orderActions.requestPickupPayment', 'Request pickup payment')
+                : t(
                   'orderActions.requestPaymentAmount',
                   'Request {{amount}} {{currency}}',
                   { amount: remainder, currency }

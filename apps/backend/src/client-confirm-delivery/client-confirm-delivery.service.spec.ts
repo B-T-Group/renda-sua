@@ -282,6 +282,116 @@ describe('ClientConfirmDeliveryService', () => {
     }
   });
 
+  it('lets the order client confirm when the session persona is still agent', async () => {
+    const ctx = buildService();
+    ctx.users.getUser.mockResolvedValue({
+      id: 'client-user',
+      active_persona: 'agent',
+      client: { id: 'c1' },
+      agent: { id: 'agent-9' },
+      personas: ['client', 'agent'],
+    });
+    ctx.repo.loadOrder.mockResolvedValue(
+      deliveryOrder({ current_status: AWAITING_CLIENT_CONFIRMATION })
+    );
+
+    await ctx.svc.confirmReceipt('order-1');
+
+    expect(ctx.orders.completeAfterClientConfirmation).toHaveBeenCalledWith(
+      'order-1',
+      expect.any(String),
+      'client'
+    );
+  });
+
+  it('confirms from the client id when the order has no client user id', async () => {
+    const ctx = buildService();
+    ctx.users.getUser.mockResolvedValue({
+      id: 'session-user',
+      active_persona: 'agent',
+      client: { id: 'c1' },
+    });
+    ctx.repo.loadOrder.mockResolvedValue(
+      deliveryOrder({
+        current_status: AWAITING_CLIENT_CONFIRMATION,
+        client: { id: 'c1', user_id: null },
+      })
+    );
+
+    await ctx.svc.confirmReceipt('order-1');
+
+    expect(ctx.orders.completeAfterClientConfirmation).toHaveBeenCalledWith(
+      'order-1',
+      expect.any(String),
+      'client'
+    );
+  });
+
+  it('rejects a client profile that does not own the order', async () => {
+    const ctx = buildService();
+    ctx.users.getUser.mockResolvedValue({
+      id: 'other-user',
+      active_persona: 'client',
+      client: { id: 'c-other' },
+    });
+    ctx.repo.loadOrder.mockResolvedValue(
+      deliveryOrder({ current_status: AWAITING_CLIENT_CONFIRMATION })
+    );
+
+    await expect(ctx.svc.confirmReceipt('order-1')).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(ctx.orders.completeAfterClientConfirmation).not.toHaveBeenCalled();
+  });
+
+  it('does not treat a blank client id or a padded user id as ownership', async () => {
+    const blank = buildService();
+    blank.users.getUser.mockResolvedValue({
+      id: '',
+      active_persona: 'client',
+      client: { id: '' },
+    });
+    blank.repo.loadOrder.mockResolvedValue(
+      deliveryOrder({
+        current_status: AWAITING_CLIENT_CONFIRMATION,
+        client: { id: '', user_id: '' },
+        client_id: '',
+      })
+    );
+    await expect(blank.svc.confirmReceipt('order-1')).rejects.toMatchObject({
+      status: 403,
+    });
+
+    const padded = buildService();
+    padded.users.getUser.mockResolvedValue({
+      id: 'client-user',
+      active_persona: 'agent',
+      client: { id: 'c-other' },
+    });
+    padded.repo.loadOrder.mockResolvedValue(
+      deliveryOrder({
+        current_status: AWAITING_CLIENT_CONFIRMATION,
+        client: { id: 'c1', user_id: ' client-user ' },
+      })
+    );
+    await expect(padded.svc.confirmReceipt('order-1')).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(padded.orders.completeAfterClientConfirmation).not.toHaveBeenCalled();
+  });
+
+  it('rejects confirmReceipt from an agent who does not own the order', async () => {
+    const ctx = buildService();
+    ctx.repo.loadOrder.mockResolvedValue(
+      deliveryOrder({ current_status: AWAITING_CLIENT_CONFIRMATION })
+    );
+
+    await expect(ctx.svc.confirmReceipt('order-1')).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(ctx.orders.completeAfterClientConfirmation).not.toHaveBeenCalled();
+  });
+
   it('still lets a client confirm a cash-exception delivery', async () => {
     const ctx = buildService();
     ctx.users.getUser.mockResolvedValue({

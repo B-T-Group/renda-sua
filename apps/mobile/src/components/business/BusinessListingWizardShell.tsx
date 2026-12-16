@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Appbar, ProgressBar, Text } from 'react-native-paper';
+import { Appbar, Text } from 'react-native-paper';
+import { ProgressTrail } from '@/components/common/ProgressTrail';
 import { useTheme } from '@/contexts/ThemeContext';
 
 export interface BusinessListingWizardShellProps {
@@ -28,7 +29,6 @@ export function BusinessListingWizardShell({
   children,
 }: BusinessListingWizardShellProps) {
   const { colors } = useTheme();
-  const progress = (stepIndex + 1) / stepCount;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.pageBackground }]}>
@@ -43,7 +43,7 @@ export function BusinessListingWizardShell({
           {' · '}
           {stepLabel}
         </Text>
-        <ProgressBar progress={progress} />
+        <ProgressTrail steps={stepCount} current={stepIndex} accessibilityLabel={stepLabel} />
         {subPageRow}
       </View>
       {children}

@@ -1,3 +1,4 @@
+import { formatMoney } from '../../../utils/money';
 import { BusinessInventoryItem } from '../../../hooks/useBusinessInventory';
 import { Item } from '../../../hooks/useItems';
 
@@ -23,10 +24,7 @@ export interface InventorySummary {
 }
 
 export function formatItemCurrency(amount: number, currency: string): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: currency || 'USD',
-  }).format(amount);
+  return formatMoney(amount, currency || 'USD');
 }
 
 export function formatItemDate(dateString: string): string {

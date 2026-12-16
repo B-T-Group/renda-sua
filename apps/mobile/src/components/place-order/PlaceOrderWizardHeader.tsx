@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { ProgressBar, Text } from 'react-native-paper';
+import { Text } from 'react-native-paper';
+import { ProgressTrail } from '../common/ProgressTrail';
 import { useTheme } from '../../contexts/ThemeContext';
 
 export interface PlaceOrderWizardHeaderProps {
@@ -10,13 +11,16 @@ export interface PlaceOrderWizardHeaderProps {
 
 export function PlaceOrderWizardHeader({ step, totalSteps = 3 }: PlaceOrderWizardHeaderProps) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
-  const progress = step / totalSteps;
+  const { colors, spacing } = useTheme();
+  const stepLabel = t('client.placeOrder.wizard.stepLabel', 'Step {{current}} of {{total}}', {
+    current: step,
+    total: totalSteps,
+  });
 
   return (
     <View style={{ marginBottom: spacing.lg }}>
       <Text variant="labelLarge" style={{ color: colors.primary.main, fontWeight: '700', marginBottom: spacing.xs }}>
-        {t('client.placeOrder.wizard.stepLabel', 'Step {{current}} of {{total}}', { current: step, total: totalSteps })}
+        {stepLabel}
       </Text>
       <Text variant="titleLarge" style={{ color: colors.text.primary, fontWeight: '700', marginBottom: spacing.sm }}>
         {step === 1
@@ -25,7 +29,7 @@ export function PlaceOrderWizardHeader({ step, totalSteps = 3 }: PlaceOrderWizar
             ? t('client.placeOrder.wizard.titlePhone', 'Mobile Money number')
             : t('client.placeOrder.wizard.titleCheckout', 'Review and place order')}
       </Text>
-      <ProgressBar progress={progress} color={colors.primary.main} style={{ height: 6, borderRadius: borderRadius.sm }} />
+      <ProgressTrail steps={totalSteps} current={step - 1} accessibilityLabel={stepLabel} />
     </View>
   );
 }

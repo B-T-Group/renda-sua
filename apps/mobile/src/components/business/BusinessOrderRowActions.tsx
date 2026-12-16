@@ -1,9 +1,13 @@
+import { businessOrderItemsAmount, hasBusinessOrderItemsAmount } from '../../utils/businessOrderAmount';
 import { useCallback, useState } from 'react';
+import { formatMoney } from '../../utils/money';
 import { InteractionManager } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { EntityActionRow } from '../common/EntityActionRow';
+import { BusinessOrderActionBar } from './BusinessOrderActionBar';
+import { BusinessOrderInlineActions } from './BusinessOrderInlineActions';
+import { isReadyActionId } from '../../utils/readyAction';
 import { BottomOverlaySnackbar } from '../feedback/BottomOverlaySnackbar';
 import { ActionLoadingDialog } from '../feedback/ActionLoadingDialog';
 import type { ActionLoadingKind } from '../feedback/actionLoadingKinds';
@@ -23,8 +27,6 @@ import { CookedFoodConfirmOrderDialog } from './CookedFoodConfirmOrderDialog';
 import { shouldUseGuidedConfirmModal } from '../../utils/cookedFoodOrder';
 import { businessReadyConfirmMessage } from '../../utils/businessReadyConfirmCopy';
 import { BusinessMarkShippedSheet } from './BusinessMarkShippedSheet';
-import { useActivePickupPin } from '../../hooks/business/useActivePickupPin';
-import { BusinessConfirmPickupPinDialog } from './BusinessConfirmPickupPinDialog';
 import { BusinessPickupPaymentDialog } from './BusinessPickupPaymentDialog';
 import { FailPickupSheet } from './FailPickupSheet';
 import { PickupNoshowSheet } from './PickupNoshowSheet';
@@ -33,14 +35,12 @@ import type { BusinessRootStackParamList } from '@/navigation/types';
 import { resolveFirstOrderJourney } from '../../utils/firstOrderJourney';
 import { trackFirstOrderReadyMarked } from '../../utils/firstOrderAnalytics';
 import {
-  isMmPhoneUnconfirmedError,
+  shouldOpenMmPhoneGateOnConfirmError,
   orderNeedsMmPhoneBeforeConfirm,
 } from '../../utils/orderMmPhoneGate';
 
-function readyActionIcon(id: string, labelKey: string): string | undefined {
-  if (id !== 'completePreparation') return undefined;
-  if (labelKey !== 'orderActions.readyForPickup') return undefined;
-  return 'check-circle';
+function readyActionIcon(id: string, _labelKey: string): string | undefined {
+  return id === 'completePreparation' ? 'check-circle' : undefined;
 }
 
 /** iOS freezes if a second Modal presents while another is still dismissing. */
@@ -55,6 +55,10 @@ function waitForModalDismiss(ms = 350): Promise<void> {
 type Props = {
   order: BusinessOrder;
   onSuccess?: () => void;
+  /** full: stacked full-width buttons (order card, details). inline: slim buttons for a list row. */
+  variant?: 'full' | 'inline';
+  /** inline only: also show Decline / Cancel next to the main action (tablets). */
+  showSecondary?: boolean;
 };
 
 type PendingConfirm = {
@@ -65,10 +69,15 @@ type PendingConfirm = {
   destructive?: boolean;
 };
 
-export function BusinessOrderRowActions({ order, onSuccess }: Props) {
+export function BusinessOrderRowActions({
+  order,
+  onSuccess,
+  variant = 'full',
+  showSecondary = false,
+}: Props) {
   const { t } = useTranslation();
   const navigation = useNavigation<NativeStackNavigationProp<BusinessRootStackParamList>>();
-  const { isStripeRail } = useIsStripeRail();
+  const { isStripeRail, isKnownMobileMoneyRail } = useIsStripeRail();
   const {
     actingId,
     snack,
@@ -76,7 +85,6 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
     confirmOrder,
     cancelOrder,
     runImmediateAction,
-    confirmClientPickup,
     requestPickupPayment,
     markShipped,
     updateTracking,
@@ -94,15 +102,6 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
   const [pickupOpen, setPickupOpen] = useState(false);
   const [failPickupOpen, setFailPickupOpen] = useState(false);
   const [noshowOpen, setNoshowOpen] = useState(false);
-  const [pickupPinOpen, setPickupPinOpen] = useState(false);
-  const [pickupPinError, setPickupPinError] = useState<string | null>(null);
-  const {
-    autoSharedPin,
-    autoPinMessageId,
-    resolvingSharedPin,
-    noSharedPin,
-    resetSharedPinState,
-  } = useActivePickupPin(order.id, pickupPinOpen);
   const [reconcileOpen, setReconcileOpen] = useState(false);
   const [shipOpen, setShipOpen] = useState(false);
   const [shipMode, setShipMode] = useState<'ship' | 'update'>('ship');
@@ -148,7 +147,7 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
       try {
         return await confirmOrder(payload);
       } catch (e: unknown) {
-        if (isMmPhoneUnconfirmedError(e)) {
+        if (shouldOpenMmPhoneGateOnConfirmError(e, isStripeRail)) {
           openMmPhoneGate();
         }
         throw e;
@@ -160,7 +159,13 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
   const handlePress = useCallback(
     (actionId: BusinessOrderActionId, destructive?: boolean) => {
       if (actionId === 'confirm') {
-        if (orderNeedsMmPhoneBeforeConfirm(order, isStripeRail)) {
+        if (
+          orderNeedsMmPhoneBeforeConfirm(
+            order,
+            isStripeRail,
+            isKnownMobileMoneyRail
+          )
+        ) {
           openMmPhoneGate();
           return;
         }
@@ -214,7 +219,7 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
             t,
             'Rendasua will start looking for a delivery agent to pick up this order from your location.'
           ),
-          confirmLabel: t('orderActions.readyForPickup', 'Ready'),
+          confirmLabel: t('business.home.orders.cta.markReady', 'Mark ready'),
         });
         return;
       }
@@ -230,53 +235,10 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
         });
         return;
       }
-      if (actionId === 'confirmClientPickup') {
-        setPickupPinError(null);
-        setPickupPinOpen(true);
-        return;
-      }
       void runAction(actionId);
     },
     [isStripeRail, navigation, openMmPhoneGate, order, runAction, t]
   );
-
-  const handlePickupPinSubmit = useCallback(
-    async (pin: string) => {
-      if (acting) return;
-      setPickupPinError(null);
-      try {
-        await confirmClientPickup(order, pin);
-        setPickupPinOpen(false);
-        resetSharedPinState();
-      } catch (e: unknown) {
-        setPickupPinError(
-          e instanceof Error
-            ? e.message
-            : t('business.orders.confirmPickupFailed', 'Failed to confirm pickup')
-        );
-      }
-    },
-    [acting, confirmClientPickup, order.id, resetSharedPinState, t]
-  );
-
-  const handleSharedPickupPinSubmit = useCallback(async () => {
-    if (acting || !autoPinMessageId) return;
-    setPickupPinError(null);
-    try {
-      await confirmClientPickup(order, '', {
-        useLatestSharedPin: true,
-        pinMessageId: autoPinMessageId,
-      });
-      setPickupPinOpen(false);
-      resetSharedPinState();
-    } catch (e: unknown) {
-      setPickupPinError(
-        e instanceof Error
-          ? e.message
-          : t('business.orders.confirmPickupFailed', 'Failed to confirm pickup')
-      );
-    }
-  }, [acting, autoPinMessageId, confirmClientPickup, order.id, resetSharedPinState, t]);
 
   const handleConfirmPending = useCallback(async () => {
     if (!pendingConfirm || acting) return;
@@ -307,25 +269,41 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
 
   if (actions.length === 0) return null;
 
+  const inline = variant === 'inline';
+  const inlineLabel = (a: (typeof actions)[number]): string => {
+    if (a.id === 'confirm') return t('business.home.orders.cta.accept', 'Accept');
+    if (a.id === 'cancel' && order.current_status === 'pending') {
+      return t('business.home.orders.card.decline', 'Decline');
+    }
+    return t(a.labelKey, a.defaultLabel);
+  };
+  const barActions = actions.map((a) => ({
+    id: a.id,
+    label: inline ? inlineLabel(a) : t(a.labelKey, a.defaultLabel),
+    icon: inline ? undefined : readyActionIcon(a.id, a.labelKey),
+    destructive: a.destructive,
+    primary: a.primary,
+    tone: isReadyActionId(a.id) ? ('ready' as const) : undefined,
+    loading: acting,
+    disabled: acting,
+  }));
+  const onBarPress = (id: string) => {
+    const action = actions.find((a) => a.id === id);
+    if (action) void handlePress(action.id, action.destructive);
+  };
+
   return (
     <>
-      <EntityActionRow
-        actions={actions.map((a) => ({
-          id: a.id,
-          label: t(a.labelKey, a.defaultLabel),
-          icon: readyActionIcon(a.id, a.labelKey),
-          mode: a.destructive ? 'outlined' : a.primary ? 'contained' : 'contained-tonal',
-          destructive: a.destructive,
-          primary: a.primary,
-          compact: true,
-          loading: acting,
-          disabled: acting,
-        }))}
-        onActionPress={(id) => {
-          const action = actions.find((a) => a.id === id);
-          if (action) void handlePress(action.id, action.destructive);
-        }}
-      />
+      {inline ? (
+        <BusinessOrderInlineActions
+          actions={barActions}
+          showSecondary={showSecondary}
+          testIDPrefix={'order-row-' + order.id}
+          onActionPress={onBarPress}
+        />
+      ) : (
+        <BusinessOrderActionBar actions={barActions} onActionPress={onBarPress} />
+      )}
 
       <ConfirmActionDialog
         visible={!!pendingConfirm}
@@ -418,8 +396,8 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
             orderId: order.id,
             phoneE164: phone,
             orderNumber: order.order_number ?? undefined,
-            amount: order.total_amount
-              ? `${order.currency} ${order.total_amount.toLocaleString()}`
+            amount: hasBusinessOrderItemsAmount(order)
+              ? ` · ${formatMoney(businessOrderItemsAmount(order), order.currency)}`
               : undefined,
           });
         }}
@@ -441,23 +419,6 @@ export function BusinessOrderRowActions({ order, onSuccess }: Props) {
           setNoshowOpen(false);
           onSuccess?.();
         }}
-      />
-      <BusinessConfirmPickupPinDialog
-        visible={pickupPinOpen}
-        onDismiss={() => {
-          if (!acting) {
-            setPickupPinOpen(false);
-            setPickupPinError(null);
-            resetSharedPinState();
-          }
-        }}
-        onSubmit={(pin) => void handlePickupPinSubmit(pin)}
-        onSubmitSharedPin={() => void handleSharedPickupPinSubmit()}
-        submitting={acting}
-        errorText={pickupPinError}
-        autoSharedPin={autoSharedPin}
-        resolvingSharedPin={resolvingSharedPin}
-        noSharedPin={noSharedPin}
       />
       <ReconcileCashDialog
         visible={reconcileOpen}

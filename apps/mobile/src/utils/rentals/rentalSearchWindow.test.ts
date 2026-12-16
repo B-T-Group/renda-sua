@@ -111,7 +111,7 @@ describe('rental search window', () => {
     expect(formatSearchWindow(until, 'en')).toContain('until 17:00');
     expect(formatSearchWindow(both, 'en')).toMatch(/09:00.*17:00/);
     expect(formatSearchWindow(from, 'fr')).toContain('dès');
-    expect(formatSearchWindow(until, 'fr')).toContain("jusqu'à");
+    expect(formatSearchWindow(until, 'fr')).toContain("jusqu’à");
   });
 
   it('keeps the day count for whole-day windows', () => {

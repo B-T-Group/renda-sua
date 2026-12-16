@@ -13,6 +13,8 @@ import {
   ProductList,
 } from '../shared';
 import BusinessOrderActions from './BusinessOrderActions';
+import { businessOrderItemsAmount } from '../../../utils/businessOrderAmount';
+import { BusinessEarningsCard, hasBusinessEarnings } from './BusinessEarningsCard';
 
 export interface BusinessOrderDetailsProps {
   order: OrderData;
@@ -47,6 +49,22 @@ export const BusinessOrderDetails: React.FC<BusinessOrderDetailsProps> = ({
   const vm = useMemo(
     () => buildBusinessOrderViewModel(order, ctx),
     [order, ctx]
+  );
+  // Businesses never see the client's service fee or the delivery fee in their total.
+  const businessTotal = businessOrderItemsAmount(order);
+  // Net pricing: the business sees its own price per unit, not what the buyer paid.
+  const items = useMemo(
+    () =>
+      Number(order.pricing_version) >= 2
+        ? vm.items.map((it) => {
+            const src = (order.order_items ?? []).find((o) => o.id === it.id);
+            const own = src?.merchant_unit_price;
+            return own == null
+              ? it
+              : { ...it, unitPrice: Number(own), totalPrice: Number(own) * (it.quantity || 1) };
+          })
+        : vm.items,
+    [order, vm.items]
   );
 
   return (
@@ -125,60 +143,34 @@ export const BusinessOrderDetails: React.FC<BusinessOrderDetailsProps> = ({
       ) : null}
 
       <Stack spacing={2}>
-        <ProductList items={vm.items} />
+        <ProductList items={items} />
         {vm.paymentStatusLabel ? (
           <Typography variant="body2">
             {t('orders.paymentStatus', 'Payment')}: {vm.paymentStatusLabel}
           </Typography>
         ) : null}
+        {hasBusinessEarnings(order) ? null : (
         <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 0.5 }}>
-          {vm.summary.depositAmount != null &&
-          (vm.summary.depositStatus === 'paid' ||
-            vm.summary.depositStatus === 'pending' ||
-            vm.summary.depositStatus === 'failed') ? (
-            <Stack direction="row" spacing={1} alignItems="baseline">
-              <Typography variant="body2" color="text.secondary">
-                {vm.summary.depositStatus === 'paid'
-                  ? t('deposit.summaryPaid', 'Deposit paid')
-                  : vm.summary.depositStatus === 'failed'
-                    ? t('deposit.summaryFailed', 'Deposit failed — retry')
-                    : t('deposit.summaryDue', 'Deposit due')}
-                :
-              </Typography>
-              <MoneyDisplay
-                amount={vm.summary.depositAmount}
-                currency={vm.summary.currency}
-                variant="body2"
-              />
-            </Stack>
-          ) : null}
-          {vm.summary.amountDue != null &&
-          vm.summary.depositStatus === 'paid' &&
-          order.payment_status !== 'paid' ? (
-            <Stack direction="row" spacing={1} alignItems="baseline">
-              <Typography variant="subtitle1" fontWeight={700}>
-                {t('deposit.amountDue', 'Amount due')}:
-              </Typography>
-              <MoneyDisplay
-                amount={vm.summary.amountDue}
-                currency={vm.summary.currency}
-                variant="h6"
-                color="primary"
-              />
-            </Stack>
-          ) : (
-            <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+          {/* Businesses never see the client's deposit or amount due (client totals
+              that include the service fee); they see the items amount only. */}
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
               <Typography variant="subtitle1" fontWeight={700}>
                 {t('orders.total', 'Total')}:
               </Typography>
               <MoneyDisplay
-                amount={vm.summary.total}
+                amount={businessTotal}
                 currency={vm.summary.currency}
                 variant="h6"
               />
-            </Box>
-          )}
+          </Box>
         </Box>
+        )}
+        {hasBusinessEarnings(order) ? (
+          <BusinessEarningsCard
+            order={order}
+            onError={onShowNotification ? (m) => onShowNotification(m, 'error') : undefined}
+          />
+        ) : null}
         {messages}
         {extras}
       </Stack>

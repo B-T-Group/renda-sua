@@ -1,3 +1,4 @@
+import { formatMoney } from '../../utils/money';
 import {
   Alert,
   Box,
@@ -99,7 +100,7 @@ function OfferCard({ offer, run, busy, onAccept, onDecline, onOpen }: {
         ) : null}
         {earnings != null ? (
           <Typography variant="body2" fontWeight={600}>
-            {t('designatedFirst.offer.earnings', { defaultValue: 'Earnings: {{amount}} {{currency}}', amount: Math.round(earnings), currency: offer.currency ?? d?.currency ?? '' })}
+            {t('designatedFirst.offer.earnings', { defaultValue: 'Earnings: {{amount}}', amount: formatMoney(Math.round(earnings), offer.currency ?? d?.currency ?? 'XAF') })}
           </Typography>
         ) : null}
         {declining ? (

@@ -1,6 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as libphonenumber from 'google-libphonenumber';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
+import { PlatformPermissions } from '../rbac/platform-permissions';
+import { RbacService } from '../rbac/rbac.service';
 import type {
   AssistantIdentity,
   AssistantLocale,
@@ -31,7 +33,10 @@ export class AssistantIdentityService {
   private readonly logger = new Logger(AssistantIdentityService.name);
   private readonly phoneUtil = libphonenumber.PhoneNumberUtil.getInstance();
 
-  constructor(private readonly hasura: HasuraSystemService) {}
+  constructor(
+    private readonly hasura: HasuraSystemService,
+    private readonly rbac: RbacService
+  ) {}
 
   async resolveFromPhone(phone: string): Promise<AssistantIdentity> {
     const normalized = phone.replace(/^\+/, '').trim();
@@ -187,6 +192,8 @@ export class AssistantIdentityService {
       clientId: null,
       agentId: null,
       businessId: null,
+      canAccessPlatformStats: false,
+      canAccessUsersRead: false,
       lastName: null,
       email: null,
     };
@@ -225,13 +232,14 @@ export class AssistantIdentityService {
     return result.users?.[0] ?? null;
   }
 
-  private fromUser(
+  private async fromUser(
     user: UserIdentityRow,
     phoneE164: string | null,
     market: AssistantMarket | null,
     activePersona: string | null,
     activeDelegation: string | null
-  ): AssistantIdentity {
+  ): Promise<AssistantIdentity> {
+    const accountType = resolveAccountType(user, activePersona, activeDelegation);
     return {
       isVerified: true,
       userId: user.id,
@@ -242,11 +250,59 @@ export class AssistantIdentityService {
       market,
       country: market?.country_code || null,
       phoneE164,
-      accountType: resolveAccountType(user, activePersona, activeDelegation),
+      accountType,
       clientId: user.client?.id ?? null,
       agentId: user.agent?.id ?? null,
       businessId: user.business?.id ?? null,
+      canAccessPlatformStats: await this.canAccessPlatformStats(
+        user.id,
+        accountType
+      ),
+      canAccessUsersRead: await this.canAccessUsersRead(user.id, accountType),
     };
+  }
+
+  private async canAccessPlatformStats(
+    userId: string,
+    accountType: string | null
+  ): Promise<boolean> {
+    return this.hasPlatformPermission(
+      userId,
+      accountType,
+      PlatformPermissions.DASHBOARD_PLATFORM_STATS,
+      'Platform stats'
+    );
+  }
+
+  private async canAccessUsersRead(
+    userId: string,
+    accountType: string | null
+  ): Promise<boolean> {
+    return this.hasPlatformPermission(
+      userId,
+      accountType,
+      PlatformPermissions.USERS_READ,
+      'Users read'
+    );
+  }
+
+  private async hasPlatformPermission(
+    userId: string,
+    accountType: string | null,
+    permission: string,
+    label: string
+  ): Promise<boolean> {
+    if (accountType === 'delegate') return false;
+    try {
+      // Match AdminAuthGuard / PermissionsGuard: any grant (global or geo-scoped),
+      // not only RbacService.hasPermission (global-only).
+      const access = await this.rbac.getEffectiveAccess(userId);
+      if (access.isSuperuser) return true;
+      return access.permissions.includes(permission);
+    } catch (error: any) {
+      this.logger.warn(`${label} permission check failed: ${error.message}`);
+      return false;
+    }
   }
 }
 

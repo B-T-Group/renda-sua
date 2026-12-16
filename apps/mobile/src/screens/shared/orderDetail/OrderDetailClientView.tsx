@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { RECENT_CLIENT_ORDERS_LIMIT } from '../../../services/clientOrdersCache';
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Button,
   Divider,
-  IconButton,
   Snackbar,
   Text,
 } from 'react-native-paper';
@@ -14,6 +14,8 @@ import { AgentLocationMapModal } from '../../../components/client/AgentLocationM
 import { CancellationConfirmSheet } from '../../../components/client/CancellationConfirmSheet';
 import { ForfeitDepositCancelDialog } from '../../../components/dialogs/ForfeitDepositCancelDialog';
 import { ClientPickupPaymentSheet } from '../../../components/client/ClientPickupPaymentSheet';
+import { CompleteOrderReadyNote } from '../../../components/client/CompleteOrderReadyNote';
+import { SlideToComplete } from '../../../components/client/SlideToComplete';
 import { NoAgentOptionsSheet } from '../../../components/client/NoAgentOptionsSheet';
 import { SendDeliveryPinButton } from '../../../components/client/SendDeliveryPinButton';
 import { navigateToDeliveryConfirm } from '../../../navigation/rootNavigationRef';
@@ -22,16 +24,22 @@ import { ReportDeliveryProblemDialog } from '../../../components/dialogs/ReportD
 import { StatusPill } from '../../../components/common/StatusPill';
 import { SectionCard } from '../../../components/common/SectionCard';
 import { InfoRow } from '../../../components/common/InfoRow';
+import { AssistantIconButton } from '../../../components/common/AssistantIconButton';
+import { useAssistantEntryTap } from '../../../components/assistant/launcher/useAssistantEntryTap';
 import { RateOrderModal, type RateOrderMode } from '../../../components/dialogs/RateOrderModal';
+import { shouldPollOrderStatus, useOrderStatusPolling } from '../../../hooks/useOrderStatusPolling';
+import { clientOrderEndNote } from '../../../utils/clientOrderEndNote';
 import { OrderPhaseBanner } from '../../../components/orders/OrderPhaseBanner';
+import { DeliveryOverdueNotice } from '../../../components/failedReturn/DeliveryOverdueNotice';
+import { isDeliveryOverdue } from '../../../utils/failedDeliveryReturn';
 import { OrderFulfillmentCard } from '../../../components/orders/OrderFulfillmentCard';
 import { OrderJourneyTimeline } from '../../../components/client/OrderJourneyTimeline';
-import { ClientTrackingHero } from '../../../components/client/ClientTrackingHero';
 import { ClientRefundRequestButton } from '../../../components/client/ClientRefundRequestButton';
 import { FirstOrderJourneyCard } from '../../../components/client/FirstOrderJourneyCard';
 import { ShippingTrackingCard } from '../../../components/orders/ShippingTrackingCard';
 import { ContactCard } from '../../../components/orders/shared/ContactCard';
 import { OrderBusyDemandBanner } from '../../../components/client/OrderBusyDemandBanner';
+import { OrderMessageHeaderButton } from '../../../components/orders/OrderMessageHeaderButton';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { useMainTabContentBottomPadding } from '../../../hooks/useMainTabContentBottomPadding';
 import { useOrderDetail } from '../../../hooks/useOrderDetail';
@@ -41,6 +49,7 @@ import { useOrderRatingEligibility } from '../../../hooks/useOrderRatingEligibil
 import { useCancellationPreview } from '../../../hooks/useCancellationPreview';
 import { agentApi } from '../../../services/agentApi';
 import type { Order, OrderItem } from '../../../types/agent';
+import { useStore } from '../../../stores/RootStore';
 import { clientCanCancelOrder, clientShowAgentLocation, clientShowDeliveryPin, clientShowNoAgentOptions } from '../../../utils/clientOrderActions';
 import { useDeliveryConfirmation } from '../../../hooks/useDeliveryConfirmation';
 import {
@@ -48,6 +57,7 @@ import {
   resolveUsesLegacyPin,
 } from '../../../utils/deliveryConfirmationUi';
 import { getClientOrderJourney } from '../../../utils/clientOrderJourney';
+import { resolveCompleteBarMode } from '../../../utils/completeOrderBar';
 import { isOrderRefundRequestAllowed } from '../../../utils/orderRefundWindow';
 import { trackCancellationEvent } from '../../../utils/cancellationAnalytics';
 import {
@@ -62,14 +72,24 @@ import {
 import { formatPreferredDate, formatTimeSlotValue } from '../../../utils/deliveryWindowUtils';
 import { payAfterPayByDeadline } from '../../../utils/payAfterConfirm';
 import { formatCurrency } from '../../../utils/formatters';
+import { formatMoney } from '../../../utils/money';
 import { isCarrierShipping } from '../../../utils/fulfillmentMethod';
 import {
   ORDER_PRIMARY_ACTION_LABEL,
   orderToPhaseInput,
   resolveOrderPhase,
 } from '../../../utils/orderPhase';
+import {
+  assistantViewer,
+  canSeeRendaCharacter,
+} from '../../../utils/assistantLauncher';
 import { OrderClientSummaryCard } from './OrderClientSummaryCard';
 import { EatInUnavailableNotice } from '../../../components/orders/EatInUnavailableNotice';
+import { ClientTableCard, EatInChip } from '../../../components/orders/OrderTableCard';
+import { clientTableLabel, clientTableState, isEatInOrder } from '../../../utils/orderTable';
+import { canSignalArrival, hasArrived } from '../../../utils/orderArrived';
+import { ClientArrivalControl } from '../../../components/orders/ClientArrivalControl';
+import { readyAtCopy } from '../../../utils/readyAt';
 import { ClientOrderJourneyCard } from '../../../components/client/ClientOrderJourneyCard';
 import {
   buildClientOrderViewModel,
@@ -89,6 +109,8 @@ import { ReorderCartConflictSheet } from '../../../components/orders/ReorderCart
 type Props = OrderDetailScreenProps;
 
 const SECTION_GAP = 12;
+/** How long the green "Order completed" bar stays after a successful slide. */
+const COMPLETE_DONE_VISIBLE_MS = 2400;
 
 type WindowLike = {
   preferred_date?: string | null;
@@ -127,20 +149,25 @@ function ClientOrderHeroCard({
   locale,
   status,
   vm,
-  onRefetch,
+  journeyTitle,
 }: {
   order: Order;
   locale: string;
   status: string;
   vm: ClientOrderViewModel | null;
-  onRefetch: () => void;
+  journeyTitle: string;
 }) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
-  const isPickup = isStorePickupOrder(order);
   const statusLabel = vm?.statusMessage ?? t(`common.orderStatus.${status}`, status);
+  const readyAt = readyAtCopy(order, locale);
   const heroTitle = vm?.heroTitle?.trim() ?? '';
-  const showHeroTitle = heroTitle.length > 0 && heroTitle.toLowerCase() !== statusLabel.trim().toLowerCase();
+  const journeyNorm = journeyTitle.trim().toLowerCase();
+  const endNote = useMemo(() => clientOrderEndNote(order), [order]);
+  const showHeroTitle =
+    heroTitle.length > 0 &&
+    heroTitle.toLowerCase() !== statusLabel.trim().toLowerCase() &&
+    heroTitle.toLowerCase() !== journeyNorm;
 
   const shell = useMemo(
     () => ({
@@ -157,39 +184,19 @@ function ClientOrderHeroCard({
 
   return (
     <View style={shell}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text variant="titleLarge" numberOfLines={1} style={{ color: colors.primary.main, flex: 1, marginRight: spacing.xs }}>
-          #{order.order_number}
-        </Text>
-        <IconButton
-          icon="refresh"
-          mode="contained-tonal"
-          size={20}
-          onPress={() => void onRefetch()}
-          accessibilityLabel={t('common.refresh', 'Refresh')}
-        />
-      </View>
+      <Text variant="titleLarge" numberOfLines={1} style={{ color: colors.primary.main }}>
+        #{order.order_number}
+      </Text>
       <View
         style={{
+          marginTop: spacing.xxs,
           flexDirection: 'row',
           flexWrap: 'wrap',
           alignItems: 'center',
-          columnGap: spacing.xs,
-          rowGap: 4,
-          marginTop: spacing.xxs,
+          gap: spacing.xs,
         }}
       >
-        <StatusPill
-          compact
-          label={
-            isPickup
-              ? t('orders.pickupSection', 'Store pickup')
-              : t('orders.deliveryLabel', 'Delivery')
-          }
-          backgroundColor={colors.primaryTint}
-          borderColor={`${colors.primary.main}44`}
-          textColor={colors.primary.main}
-        />
+        {isEatInOrder(order) ? <EatInChip /> : null}
         <StatusPill
           compact
           label={statusLabel}
@@ -212,7 +219,19 @@ function ClientOrderHeroCard({
           {vm?.heroTitle}
         </Text>
       ) : null}
-      {vm?.etaText ? (
+      {readyAt ? (
+        <Text
+          testID="order-ready-at"
+          variant="titleSmall"
+          style={{ color: colors.text.primary, fontWeight: '700', marginTop: spacing.xs }}
+        >
+          {readyAt.kind === 'at'
+            ? t('orders.cookedFood.readyAtAbout', 'Ready at about {{time}}', { time: readyAt.time })
+            : t('orders.cookedFood.readyAfterPay', 'Ready about {{m}} min after you pay', {
+                m: readyAt.minutes,
+              })}
+        </Text>
+      ) : vm?.etaText ? (
         <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: spacing.xxs }}>
           {vm.etaText}
         </Text>
@@ -223,18 +242,83 @@ function ClientOrderHeroCard({
           {t(`common.orderStatus.${status}`, status)}
         </Text>
       ) : null}
+
+      {endNote?.reason ? (
+        <Text variant="bodyMedium" style={{ color: colors.text.primary, marginTop: spacing.sm }}>
+          {t(endNote.reason.key, endNote.reason.defaultValue)}
+        </Text>
+      ) : null}
+      {endNote?.refund ? (
+        <Text variant="bodyMedium" style={{ color: colors.text.primary, marginTop: spacing.xs, fontWeight: '600' }}>
+          {t(endNote.refund.key, {
+            defaultValue: endNote.refund.defaultValue,
+            amount: endNote.refund.money
+              ? formatMoney(endNote.refund.money.amount, endNote.refund.money.currency)
+              : '',
+          })}
+        </Text>
+      ) : null}
     </View>
   );
 }
 
 export default function OrderDetailClientView({ route, navigation }: Props) {
-  const { orderId, rate: rateIntent } = route.params;
+  const { orderId, rate: rateIntent, highlightMessageId } = route.params;
   const { t, i18n } = useTranslation();
   const locale = i18n.language.startsWith('fr') ? 'fr-FR' : 'en-US';
   const { colors, spacing, borderRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const tabPad = useMainTabContentBottomPadding(24);
-  const { order, loading, error, refetch } = useOrderDetail(orderId);
+  const { auth, persona } = useStore();
+  const trackEntryTap = useAssistantEntryTap();
+  const viewer = assistantViewer(auth.isAuthenticated, persona.activePersona);
+  const { order, loading, error, refetch, refreshQuietly, patchOrder } = useOrderDetail(orderId, {
+    withAgentEarnings: false,
+  });
+  // The buyer sees the store accept, the courier assign and so on without leaving the screen.
+  useOrderStatusPolling(shouldPollOrderStatus(order?.current_status), refreshQuietly);
+
+  const openAssistant = useCallback(() => {
+    trackEntryTap('header_icon', 'header_icon');
+    navigation.navigate(
+      'AssistantChat' as never,
+      {
+        context: {
+          type: 'order_detail',
+          orderId,
+          orderNumber: order?.order_number || undefined,
+          orderStatus: order?.current_status || undefined,
+        },
+      } as never
+    );
+  }, [
+    navigation,
+    order?.current_status,
+    order?.order_number,
+    orderId,
+    trackEntryTap,
+  ]);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <AssistantIconButton
+            onPress={openAssistant}
+            character={canSeeRendaCharacter(viewer)}
+          />
+          <OrderMessageHeaderButton
+            onPress={() =>
+              navigation.navigate('OrderMessages', {
+                orderId,
+                highlightMessageId,
+              })
+            }
+          />
+        </View>
+      ),
+    });
+  }, [highlightMessageId, navigation, openAssistant, orderId, viewer]);
   const { state: confirmState, refetch: refetchConfirm } = useDeliveryConfirmation(
     orderId,
     order?.current_status,
@@ -253,10 +337,17 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
     payAfterMerchantConfirm: order?.pay_after_merchant_confirm,
   });
   const [problemOpen, setProblemOpen] = useState(false);
-  const { orders, loading: ordersLoading, error: ordersError } = useClientOrders(true);
+  // Newest few orders, shared with Home: enough to tell a first order from a repeat buyer.
+  const {
+    orders,
+    loading: ordersLoading,
+    error: ordersError,
+    hasMore: hasOlderOrders,
+  } = useClientOrders(true, { limit: RECENT_CLIENT_ORDERS_LIMIT });
   const firstOrderJourney = useFirstOrderClientJourney({
     order,
-    clientOrders: ordersLoading || ordersError ? null : orders,
+    // A full page means older orders exist, so this cannot be the first order.
+    clientOrders: ordersLoading || ordersError ? null : hasOlderOrders ? [] : orders,
   });
 
   const [mapOpen, setMapOpen] = useState(false);
@@ -272,9 +363,17 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   const [snack, setSnack] = useState<string | null>(null);
   const [rateMode, setRateMode] = useState<RateOrderMode | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
+  // Keeps the green "Order completed" bar on screen for a moment after a successful slide.
+  const [completeDone, setCompleteDone] = useState(false);
+  useEffect(() => {
+    if (!completeDone) return undefined;
+    const timer = setTimeout(() => setCompleteDone(false), COMPLETE_DONE_VISIBLE_MS);
+    return () => clearTimeout(timer);
+  }, [completeDone]);
   const [payPickupOpen, setPayPickupOpen] = useState(false);
   const [payPickupLoading, setPayPickupLoading] = useState(false);
   const [payDepositLoading, setPayDepositLoading] = useState(false);
+  const [progressOpen, setProgressOpen] = useState(true);
   const scrollRef = useRef<ScrollView>(null);
   const paymentSectionY = useRef(0);
   // Keyed by order + intent so a new deep link (same mounted screen, different
@@ -369,6 +468,9 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
 
   const status = order.current_status ?? 'unknown';
   const isPickup = isStorePickupOrder(order);
+  const eatIn = isEatInOrder(order);
+  const tableState = clientTableState(order);
+  const readyAtForCard = eatIn ? readyAtCopy(order, locale) : null;
   const slotWindow = resolveOrderTimeWindow(order);
   const slotLabel = formatOrderTimeWindowLabel(order, locale);
   const windowRows =
@@ -400,6 +502,11 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
       : primaryActionId === 'rate' && !canShowRatePrimary
         ? 'none'
         : primaryActionId;
+  // Store pickup: a greyed bar before ready, a slide when ready, a plain "Pay now" tap when
+  // the remainder is still due at pickup.
+  const completeBarMode = resolveCompleteBarMode(order, stickyPrimaryId);
+  const completeBarVisible =
+    completeBarMode === 'slide' || completeBarMode === 'locked' || completeDone;
   const showStickyPrimary = [
     'pay',
     'send_pin',
@@ -408,6 +515,14 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
     ...(canConfirmDelivery ? [] : ['confirm_receipt']),
     'reorder',
   ].includes(stickyPrimaryId);
+  const showPrimaryButton = showStickyPrimary && !completeBarVisible;
+  const completeBarState = completeDone
+    ? 'done'
+    : completeBarMode === 'locked'
+      ? 'locked'
+      : actionLoading
+        ? 'completing'
+        : 'ready';
   
   // Determine the label for the sticky primary button
   let primaryLabelKey: string;
@@ -416,16 +531,25 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   if (stickyPrimaryId === 'reorder') {
     primaryLabelKey = 'orders.reorder.cta';
     primaryLabelDefault = 'Reorder';
+  } else if (completeBarMode === 'pay') {
+    // Ready, but the remainder is still due at pickup: a normal "Pay now" tap.
+    if ((order.deposit_amount ?? 0) > 0 && order.deposit_status === 'paid') {
+      primaryLabelKey = 'orders.payAtPickup.ctaAmount';
+      primaryLabelDefault = 'Pay now · {{amount}}';
+    } else {
+      primaryLabelKey = 'orders.payAtPickup.cta';
+      primaryLabelDefault = 'Pay now';
+    }
   } else if (stickyPrimaryId === 'pay') {
     if (depositIsPending) {
       // Deposit pending: show "Pay deposit" CTA
       primaryLabelKey = 'deposit.payDepositCta';
-      primaryLabelDefault = 'Pay deposit · {{amount}} {{currency}}';
+      primaryLabelDefault = 'Pay deposit · {{amount}}';
     } else if (order.payment_timing === 'pay_at_pickup') {
       // Pay at pickup: show remainder when deposit already paid
       if ((order.deposit_amount ?? 0) > 0 && order.deposit_status === 'paid') {
         primaryLabelKey = 'orders.payAtPickup.ctaAmount';
-        primaryLabelDefault = 'Pay now · {{amount}} {{currency}}';
+        primaryLabelDefault = 'Pay now · {{amount}}';
       } else {
         primaryLabelKey = 'orders.payAtPickup.cta';
         primaryLabelDefault = 'Pay now';
@@ -448,18 +572,24 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   const depositAmount = order.deposit_amount ?? null;
   const showForfeitDialog = showCancel && isForfeitRiskState && depositAmount != null && depositAmount > 0;
   
-  const scrollPad = {
-    paddingHorizontal: spacing.sm,
-    paddingTop: spacing.sm,
-    paddingBottom: showStickyPrimary || showCancel ? 120 : tabPad,
-  };
   const cur = order.currency || 'XAF';
   const showPin = clientShowDeliveryPin(order, usesLegacyPin);
   const showMap = clientShowAgentLocation(status, order.fulfillment_method);
   const isShipping = isCarrierShipping(order.fulfillment_method);
   const journey = getClientOrderJourney(order);
-  const pinInJourney = showPin && journey.emphasizePinCta;
-  const showPinInActions = showPin && !pinInJourney;
+  const journeyTitle = t(journey.titleKey, {
+    ...journey.interpolation,
+    defaultValue: journey.titleDefault,
+  });
+  const showStickyPin = showPin && stickyPrimaryId !== 'send_pin';
+  const showArrival = canSignalArrival(order) || hasArrived(order);
+  const showStickyBar =
+    showPrimaryButton || completeBarVisible || showCancel || showMap || showStickyPin || showArrival;
+  const scrollPad = {
+    paddingHorizontal: spacing.sm,
+    paddingTop: spacing.sm,
+    paddingBottom: showStickyBar ? 140 : tabPad,
+  };
   const itemRatingLocked =
     !!eligibility &&
     !eligibility.canRateItem &&
@@ -467,7 +597,7 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
     new Date(eligibility.itemRatingUnlocksAt) > new Date() &&
     eligibility.items.some((i) => !i.rated);
 
-  const runCompleteOrder = async () => {
+  const runCompleteOrder = async (options?: { quiet?: boolean }): Promise<boolean> => {
     setActionLoading(true);
     try {
       if (
@@ -479,17 +609,27 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
       } else {
         await agentApi.orders.complete({ orderId });
       }
-      setSnack(t('messages.orderCompleteSuccess', 'Order completed successfully'));
+      // The slide shows its own green "Order completed" bar, so it skips the snackbar.
+      if (!options?.quiet) {
+        setSnack(t('messages.orderCompleteSuccess', 'Order completed successfully'));
+      }
       void refetch();
+      return true;
     } catch (e: unknown) {
       setSnack(
         e instanceof Error
           ? e.message
           : t('messages.orderCompleteError', 'Failed to complete order')
       );
+      return false;
     } finally {
       setActionLoading(false);
     }
+  };
+
+  const onSlideComplete = async () => {
+    if (actionLoading) return;
+    if (await runCompleteOrder({ quiet: true })) setCompleteDone(true);
   };
 
   const runConfirmReceipt = async () => {
@@ -695,12 +835,29 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
       void runConfirmReceipt();
       return;
     }
-    if (stickyPrimaryId === 'complete') void runCompleteOrder();
+    if (stickyPrimaryId === 'complete') {
+      // Only the "Pay now" tap reaches here; the slide has its own handler.
+      if (completeBarMode === 'pay') setPayPickupOpen(true);
+      else void runCompleteOrder();
+    }
   };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.pageBackground }}>
-      <ScrollView ref={scrollRef} contentContainerStyle={scrollPad} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={scrollPad}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading && !!order}
+            onRefresh={() => {
+              void refetch();
+              void refetchConfirm();
+            }}
+          />
+        }
+      >
 
         {/* ── Timeline ─────────────────────────────────────────────────── */}
         <EatInUnavailableNotice order={order} />
@@ -710,8 +867,29 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
           locale={locale}
           status={status}
           vm={clientVm}
-          onRefetch={() => void refetch()}
+          journeyTitle={journeyTitle}
         />
+
+        {completeBarMode === 'slide' ? (
+          <CompleteOrderReadyNote
+            message={
+              eatIn
+                ? t('orders.completeOrder.readyNoteEatIn', 'Your food is ready to be served')
+                : t('orders.completeOrder.readyNote', 'Your order is ready to collect')
+            }
+            marginBottom={SECTION_GAP}
+          />
+        ) : null}
+
+        {tableState ? (
+          <ClientTableCard
+            state={tableState}
+            table={clientTableLabel(order)}
+            businessName={order.business?.name ?? order.business_location?.name}
+            showArrivalHint={status !== 'complete'}
+            marginBottom={SECTION_GAP}
+          />
+        ) : null}
 
         {firstOrderJourney ? (
           <FirstOrderJourneyCard
@@ -719,30 +897,59 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
             storeAddress={order.business_location?.address}
             storeName={order.business_location?.name}
           />
-        ) : payAfterPayByDeadline(order) ? (
+        ) : (
+          <View style={{ marginBottom: SECTION_GAP }}>
+            <ClientOrderJourneyCard
+              order={order}
+              variant="full"
+              showPinAction={false}
+              onPinSent={onPinSent}
+              onPinError={onPinError}
+            />
+            <Pressable
+              onPress={() => setProgressOpen((open) => !open)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: progressOpen }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginTop: spacing.sm,
+                paddingVertical: spacing.xs,
+              }}
+            >
+              <Text variant="labelLarge" style={{ color: colors.primary.main, fontWeight: '700' }}>
+                {t('orders.clientManage.progressLabel', 'Progress')}
+              </Text>
+              <MaterialCommunityIcons
+                name={progressOpen ? 'chevron-up' : 'chevron-down'}
+                size={22}
+                color={colors.primary.main}
+              />
+            </Pressable>
+            {progressOpen ? (
+              <OrderJourneyTimeline
+                input={orderToPhaseInput(order)}
+                eatIn={eatIn}
+                agentName={order.assigned_agent?.user?.first_name}
+                showMessage={false}
+              />
+            ) : null}
+          </View>
+        )}
+
+        {!firstOrderJourney && payAfterPayByDeadline(order) ? (
           <OrderPhaseBanner order={order} role="client" omitNextStep />
         ) : null}
 
-        {firstOrderJourney ? null : (
-          <OrderJourneyTimeline
-            input={orderToPhaseInput(order)}
-            agentName={order.assigned_agent?.user?.first_name}
-            showMessage={false}
-          />
-        )}
-        <ClientTrackingHero
-          phase={phaseInfo.phase}
-          status={order.current_status}
-          fulfillment={order.fulfillment_method}
-          agentName={order.assigned_agent?.user?.first_name}
-          storeName={order.business_location?.name}
-          storeAddress={order.business_location?.address?.address_line_1}
-          onOpenMap={phaseInfo.phase === 'in_delivery' ? () => setMapOpen(true) : undefined}
-        />
+        {isDeliveryOverdue(order) ? (
+          <DeliveryOverdueNotice style={{ marginBottom: spacing.md }} />
+        ) : null}
 
         {canConfirmDelivery ? (
           <ClientConfirmReceiptCard
             state={confirmState}
+            orderStatus={order.current_status}
             busy={actionLoading}
             onConfirm={() => void runConfirmReceipt()}
             onReportProblem={() => setProblemOpen(true)}
@@ -790,18 +997,6 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
             />
           </View>
         ) : null}
-
-        {firstOrderJourney ? null : (
-          <View style={{ marginBottom: SECTION_GAP }}>
-            <ClientOrderJourneyCard
-              order={order}
-              variant="full"
-              showPinAction={false}
-              onPinSent={onPinSent}
-              onPinError={onPinError}
-            />
-          </View>
-        )}
 
         {isShipping ? (
           <ShippingTrackingCard
@@ -856,44 +1051,7 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
           </SectionCard>
         ) : null}
 
-        {/* ── Actions (prominent primary actions) ──────────────────────── */}
-        {(showPinInActions || showMap) ? (
-          <SectionCard title={t('orders.clientManage.actionsTitle', 'Actions')} style={styles.section}>
-            <View style={styles.actionsRow}>
-              {showMap ? (
-                <Button mode="contained" icon="map" onPress={() => setMapOpen(true)} style={styles.actionBtn} contentStyle={styles.actionBtnContent}>
-                  {t('orders.viewOnMap', 'View agent on map')}
-                </Button>
-              ) : null}
-              {showPinInActions ? (
-                <View style={styles.actionBtn}>
-                  <SendDeliveryPinButton
-                    orderId={orderId}
-                    pinAudience={isStorePickupOrder(order) ? 'business' : 'agent'}
-                    onSent={onPinSent}
-                    onError={onPinError}
-                  />
-                </View>
-              ) : null}
-            </View>
-          </SectionCard>
-        ) : null}
-
-        {/* ── Payment summary ───────────────────────────────────────────── */}
-        <View onLayout={(event) => { paymentSectionY.current = event.nativeEvent.layout.y; }}>
-          <OrderClientSummaryCard
-            order={order}
-            locale={locale}
-            cardStyle={styles.section}
-            onRefetch={() => void refetch()}
-            onNotify={(msg) => setSnack(msg)}
-            onAwaitingPayment={(params) =>
-              navigation.navigate('MobileMoneyAwaitingPayment', params)
-            }
-          />
-        </View>
-
-        {/* ── Items ────────────────────────────────────────────────────── */}
+        {/* ── Items then payment ────────────────────────────────────────── */}
         <SectionCard title={t('orders.orderItems', 'Items')} style={styles.section}>
           {(order.order_items ?? []).map((oi, idx) => {
             const imageUri = orderItemImageUrl(oi);
@@ -938,6 +1096,19 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
           ) : null}
         </SectionCard>
 
+        <View onLayout={(event) => { paymentSectionY.current = event.nativeEvent.layout.y; }}>
+          <OrderClientSummaryCard
+            order={order}
+            locale={locale}
+            cardStyle={styles.section}
+            onRefetch={() => void refetch()}
+            onNotify={(msg) => setSnack(msg)}
+            onAwaitingPayment={(params) =>
+              navigation.navigate('MobileMoneyAwaitingPayment', params)
+            }
+          />
+        </View>
+
         {clientVm?.contacts.recipient ? (
           <View style={styles.section}>
             <ContactCard
@@ -953,17 +1124,21 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
         <OrderFulfillmentCard
           style={styles.section}
           title={
-            isPickup
-              ? t('orders.pickupSection', 'Store pickup')
-              : t('orders.deliveryLabel', 'Delivery')
+            eatIn
+              ? t('orders.eatIn.section', 'Eat in at')
+              : isPickup
+                ? t('orders.pickupSection', 'Store pickup')
+                : t('orders.deliveryLabel', 'Delivery')
           }
           locale={locale}
           places={[
             {
-              icon: 'storefront-outline',
-              label: isPickup
-                ? t('orders.pickupLabel', 'Pick up from')
-                : t('orders.merchantLocationLabel', 'From store'),
+              icon: eatIn ? ('silverware-fork-knife' as const) : ('storefront-outline' as const),
+              label: eatIn
+                ? t('orders.eatIn.restaurantLabel', 'Restaurant')
+                : isPickup
+                  ? t('orders.pickupLabel', 'Pick up from')
+                  : t('orders.merchantLocationLabel', 'From store'),
               name: order.business_location?.name,
               address: order.business_location?.address,
             },
@@ -978,13 +1153,23 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
               : []),
           ]}
           windowLabel={
-            windowValue
-              ? isPickup
-                ? t('orders.clientManage.pickupTime', 'Pickup time')
-                : t('orders.clientManage.deliveryTime', 'Delivery time')
-              : null
+            eatIn
+              ? readyAtForCard?.kind === 'at'
+                ? t('orders.eatIn.readyLabel', 'Ready at')
+                : null
+              : windowValue
+                ? isPickup
+                  ? t('orders.clientManage.pickupTime', 'Pickup time')
+                  : t('orders.clientManage.deliveryTime', 'Delivery time')
+                : null
           }
-          windowValue={windowValue}
+          windowValue={
+            eatIn
+              ? readyAtForCard?.kind === 'at'
+                ? t('orders.cookedFood.aboutTime', 'About {{time}}', { time: readyAtForCard.time })
+                : ''
+              : windowValue
+          }
         />
         {isPickup && clientVm?.contacts.business ? (
           <View style={styles.section}>
@@ -997,7 +1182,7 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
 
       </ScrollView>
 
-      {showStickyPrimary || showCancel ? (
+      {showStickyBar ? (
         <View
           style={{
             paddingHorizontal: spacing.sm,
@@ -1009,18 +1194,31 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
             gap: spacing.sm,
           }}
         >
+          {showArrival ? (
+            <ClientArrivalControl
+              order={order}
+              secondary={showPrimaryButton || completeBarVisible}
+              onPatch={patchOrder}
+              onStale={() => void refreshQuietly()}
+            />
+          ) : null}
           {stickyPrimaryId === 'send_pin' ? (
             <SendDeliveryPinButton
               orderId={orderId}
-              pinAudience={isStorePickupOrder(order) ? 'business' : 'agent'}
               onSent={onPinSent}
               onError={onPinError}
             />
-          ) : showStickyPrimary ? (
+          ) : completeBarVisible ? (
+            <SlideToComplete
+              testID="client-complete-order-bar"
+              state={completeBarState}
+              onComplete={() => void onSlideComplete()}
+            />
+          ) : showPrimaryButton ? (
             <Button
               mode="contained"
-              buttonColor={stickyPrimaryId === 'pay' ? colors.cta.main : undefined}
-              textColor={stickyPrimaryId === 'pay' ? colors.cta.contrast : undefined}
+              buttonColor={stickyPrimaryId === 'pay' || completeBarMode === 'pay' ? colors.cta.main : undefined}
+              textColor={stickyPrimaryId === 'pay' || completeBarMode === 'pay' ? colors.cta.contrast : undefined}
               loading={
                 stickyPrimaryId === 'reorder'
                   ? reorderFlow.loading
@@ -1034,41 +1232,54 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
               }
             >
               {depositIsPending
-                ? t('deposit.payDepositCta', 'Pay deposit · {{amount}} {{currency}}', {
-                    amount: order.deposit_amount ?? 0,
-                    currency: order.currency || 'XAF',
+                ? t('deposit.payDepositCta', 'Pay deposit · {{amount}}', {
+                    amount: formatMoney(order.deposit_amount ?? 0, order.currency || 'XAF'),
                   })
-                : stickyPrimaryId === 'pay' &&
+                : (stickyPrimaryId === 'pay' || completeBarMode === 'pay') &&
                     order.payment_timing === 'pay_at_pickup' &&
                     (order.deposit_amount ?? 0) > 0 &&
                     order.deposit_status === 'paid'
                   ? t(primaryLabelKey, primaryLabelDefault, {
-                      amount: remainingAfterDeposit(order),
-                      currency: order.currency || 'XAF',
+                      amount: formatMoney(remainingAfterDeposit(order), order.currency || 'XAF'),
                     })
                   : t(primaryLabelKey, primaryLabelDefault)}
             </Button>
           ) : null}
-          {showCancel ? (
-          <Button
-            mode="outlined"
-            textColor={colors.error.main}
-            icon="close-circle-outline"
-            onPress={() => {
-              if (showForfeitDialog) {
-                setForfeitCancelOpen(true);
-              } else {
-                setCancelOpen(true);
-              }
-              trackCancellationEvent('cancellation_dialog_opened', {
-                orderId: order.id,
-                orderStatus: status,
-                paymentSource: (order as any).payment_source ?? '',
-              });
-            }}
-          >
-            {t('orderActions.cancelOrder', 'Cancel order')}
-          </Button>
+          {showMap ? (
+            <Button mode="outlined" icon="map" onPress={() => setMapOpen(true)}>
+              {t('orders.viewOnMap', 'View agent on map')}
+            </Button>
+          ) : null}
+          {showStickyPin ? (
+            <SendDeliveryPinButton
+              orderId={orderId}
+              onSent={onPinSent}
+              onError={onPinError}
+            />
+          ) : null}
+          {showCancel && !completeDone ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('orderActions.cancelOrder', 'Cancel order')}
+              hitSlop={{ top: 8, bottom: 8, left: 24, right: 24 }}
+              style={{ alignSelf: 'center', paddingVertical: spacing.xs }}
+              onPress={() => {
+                if (showForfeitDialog) {
+                  setForfeitCancelOpen(true);
+                } else {
+                  setCancelOpen(true);
+                }
+                trackCancellationEvent('cancellation_dialog_opened', {
+                  orderId: order.id,
+                  orderStatus: status,
+                  paymentSource: (order as any).payment_source ?? '',
+                });
+              }}
+            >
+              <Text variant="labelLarge" style={{ color: colors.error.main, fontWeight: '600' }}>
+                {t('orderActions.cancelOrder', 'Cancel order')}
+              </Text>
+            </Pressable>
           ) : null}
         </View>
       ) : null}

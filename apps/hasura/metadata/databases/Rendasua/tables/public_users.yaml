@@ -149,7 +149,6 @@ insert_permissions:
         - last_name
         - email
         - phone_number
-        - phone_number_verified
         - email_verified
         - profile_picture_url
         - preferred_language
@@ -166,7 +165,6 @@ insert_permissions:
         - last_name
         - email
         - phone_number
-        - phone_number_verified
         - email_verified
         - profile_picture_url
         - preferred_language
@@ -183,7 +181,6 @@ insert_permissions:
         - last_name
         - email
         - phone_number
-        - phone_number_verified
         - email_verified
         - profile_picture_url
         - preferred_language
@@ -200,7 +197,6 @@ insert_permissions:
         - last_name
         - email
         - phone_number
-        - phone_number_verified
         - email_verified
         - profile_picture_url
         - preferred_language
@@ -217,7 +213,6 @@ insert_permissions:
         - last_name
         - email
         - phone_number
-        - phone_number_verified
         - email_verified
         - profile_picture_url
         - preferred_language
@@ -360,8 +355,6 @@ update_permissions:
       columns:
         - first_name
         - last_name
-        - phone_number
-        - phone_number_verified
         - email_verified
         - profile_picture_url
         - preferred_language
@@ -379,8 +372,6 @@ update_permissions:
       columns:
         - first_name
         - last_name
-        - phone_number
-        - phone_number_verified
         - email_verified
         - profile_picture_url
         - preferred_language
@@ -398,8 +389,6 @@ update_permissions:
       columns:
         - first_name
         - last_name
-        - phone_number
-        - phone_number_verified
         - email_verified
         - profile_picture_url
         - preferred_language
@@ -417,8 +406,6 @@ update_permissions:
       columns:
         - first_name
         - last_name
-        - phone_number
-        - phone_number_verified
         - email_verified
         - profile_picture_url
         - preferred_language
@@ -436,8 +423,6 @@ update_permissions:
       columns:
         - first_name
         - last_name
-        - phone_number
-        - phone_number_verified
         - email_verified
         - profile_picture_url
         - preferred_language

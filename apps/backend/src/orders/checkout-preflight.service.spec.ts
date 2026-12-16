@@ -29,6 +29,7 @@ import { DepositCalculationService } from './deposit-calculation.service';
 import { FxEstimateService } from '../diaspora/fx-estimate.service';
 import { FulfillmentPromiseService } from './fulfillment-promise.service';
 import { StripeTaxCheckoutBuilderService } from '../stripe-tax/stripe-tax-checkout-builder.service';
+import { StripeTaxCalculationService } from '../stripe-tax/stripe-tax-calculation.service';
 import {
   CheckoutMethod,
   CheckoutPreflightDto,
@@ -167,6 +168,8 @@ describe('CheckoutPreflightService', () => {
   let deliveryAvailabilityService: jest.Mocked<DeliveryAvailabilityService>;
   let fxEstimateService: jest.Mocked<FxEstimateService>;
   let dedicatedCoverage: { isEnabled: jest.Mock; coveredSlots: jest.Mock };
+  let taxCalculation: { previewCheckoutLineTaxes: jest.Mock };
+  let taxBuilder: { isTaxEnabledForCountry: jest.Mock; normalizeCountryCode: jest.Mock };
 
   beforeEach(async () => {
     // #594: flag off by default, so every other test sees today's response.
@@ -274,6 +277,10 @@ describe('CheckoutPreflightService', () => {
           },
         },
         {
+          provide: StripeTaxCalculationService,
+          useValue: { previewCheckoutLineTaxes: jest.fn().mockResolvedValue(null) },
+        },
+        {
           provide: DeliveryAvailabilityService,
           useValue: {
             evaluate: jest.fn().mockResolvedValue({
@@ -343,6 +350,8 @@ describe('CheckoutPreflightService', () => {
     }).compile();
 
     service = module.get<CheckoutPreflightService>(CheckoutPreflightService);
+    taxCalculation = module.get(StripeTaxCalculationService);
+    taxBuilder = module.get(StripeTaxCheckoutBuilderService);
     serviceFee = module.get(require('./service-fee.service').ServiceFeeService);
     ordersService = module.get(OrdersService);
     hasuraSystemService = module.get(HasuraSystemService);
@@ -356,7 +365,12 @@ describe('CheckoutPreflightService', () => {
 
   function mockInventory(
     rows: ReturnType<typeof makeInventoryRow>[],
-    options: { addressCountry?: string | null; stripeCountries?: string[] } = {}
+    options: {
+      addressCountry?: string | null;
+      /** Full address row (tax preview needs line 1, city, state, postal code). */
+      address?: Record<string, unknown>;
+      stripeCountries?: string[];
+    } = {}
   ) {
     (hasuraSystemService.executeQuery as jest.Mock).mockImplementation(
       (query: string) => {
@@ -366,7 +380,7 @@ describe('CheckoutPreflightService', () => {
         if (query.includes('GetAddressCountry')) {
           return Promise.resolve({
             addresses_by_pk: options.addressCountry
-              ? { country: options.addressCountry }
+              ? { country: options.addressCountry, ...(options.address ?? {}) }
               : null,
           });
         }
@@ -546,6 +560,140 @@ describe('CheckoutPreflightService', () => {
       expect(group.total).toBeCloseTo(48.99, 2);
     });
 
+    describe('tax_preview (Stripe Tax markets)', () => {
+      const torontoAddress = {
+        address_line_1: '1 Main St',
+        address_line_2: null,
+        city: 'Toronto',
+        state: 'ON',
+        postal_code: 'M5V 2T6',
+      };
+      const preview = {
+        currency: 'CAD',
+        items: [
+          {
+            business_inventory_id: 'inv-1',
+            quantity: 2,
+            unit_price: 20,
+            line_total: 40,
+            line_tax: 5.2,
+            line_total_after_tax: 45.2,
+            unit_price_after_tax: 22.6,
+          },
+        ],
+        service_fee_tax: 0.13,
+        total_tax: 5.33,
+      };
+
+      beforeEach(() => {
+        taxBuilder.isTaxEnabledForCountry.mockReturnValue(true);
+        taxCalculation.previewCheckoutLineTaxes.mockResolvedValue(preview);
+        ordersService.quoteDeliveryFeeForCheckout.mockResolvedValue(quote());
+      });
+
+      it('adds the per-item preview for a pay-now Stripe delivery group, taxed at the delivery address', async () => {
+        mockInventory([caRow()], { addressCountry: 'CA', address: torontoAddress });
+
+        const result = await service.resolve(deliveryDto(), true);
+
+        expect(result.groups[0].tax_preview).toEqual(preview);
+        expect(taxCalculation.previewCheckoutLineTaxes).toHaveBeenCalledTimes(1);
+        expect(taxCalculation.previewCheckoutLineTaxes).toHaveBeenCalledWith({
+          currency: 'CAD',
+          deliveryAddress: { ...torontoAddress, address_line_2: null, country: 'CA' },
+          lines: [
+            expect.objectContaining({
+              business_inventory_id: 'inv-1',
+              quantity: 2,
+              merchantUnitPrice: 20,
+              buyerUnitPrice: 20,
+            }),
+          ],
+          serviceFee: 0.99,
+          itemsTaxExempt: false,
+        });
+        // The group totals are untouched by the preview (still before tax).
+        expect(result.groups[0].total).toBeCloseTo(48.99, 2);
+      });
+
+      it('omits the preview when the delivery address is incomplete', async () => {
+        mockInventory([caRow()], { addressCountry: 'CA' });
+
+        const result = await service.resolve(deliveryDto(), true);
+
+        expect(result.groups[0].tax_preview).toBeUndefined();
+        expect(taxCalculation.previewCheckoutLineTaxes).not.toHaveBeenCalled();
+      });
+
+      it('omits the preview when Stripe Tax is not on for the country', async () => {
+        taxBuilder.isTaxEnabledForCountry.mockReturnValue(false);
+        mockInventory([caRow()], { addressCountry: 'CA', address: torontoAddress });
+
+        const result = await service.resolve(deliveryDto(), true);
+
+        expect(result.groups[0].tax_preview).toBeUndefined();
+        expect(taxCalculation.previewCheckoutLineTaxes).not.toHaveBeenCalled();
+      });
+
+      it('omits the preview for pay at delivery (no Stripe charge, no tax calculation)', async () => {
+        mockInventory([caRow()], { addressCountry: 'CA', address: torontoAddress });
+
+        const result = await service.resolve(
+          deliveryDto({ payment_timing: 'pay_at_delivery' }),
+          true
+        );
+
+        expect(result.groups[0].tax_preview).toBeUndefined();
+        expect(taxCalculation.previewCheckoutLineTaxes).not.toHaveBeenCalled();
+      });
+
+      it('omits the field when the preview is unavailable', async () => {
+        taxCalculation.previewCheckoutLineTaxes.mockResolvedValue(null);
+        mockInventory([caRow()], { addressCountry: 'CA', address: torontoAddress });
+
+        const result = await service.resolve(deliveryDto(), true);
+
+        expect('tax_preview' in result.groups[0]).toBe(false);
+      });
+
+      it('uses the store address for pickup', async () => {
+        const row = caRow();
+        (row.business_location as any).address = {
+          country: 'CA',
+          address_line_1: '9 Store Rd',
+          city: 'Montreal',
+          state: 'QC',
+          postal_code: 'H2X 1Y4',
+        };
+        mockInventory([row], { addressCountry: 'CA' });
+
+        await service.resolve(
+          deliveryDto({ fulfillment_method: 'pickup', delivery_address_id: undefined }),
+          true
+        );
+
+        expect(taxCalculation.previewCheckoutLineTaxes).toHaveBeenCalledWith(
+          expect.objectContaining({
+            deliveryAddress: expect.objectContaining({ state: 'QC', city: 'Montreal' }),
+          })
+        );
+      });
+
+      it('never calls the tax service for a Mobile Money (XAF) group', async () => {
+        (paymentRoutingService.resolveRailForCountry as jest.Mock).mockResolvedValue('mobile_money');
+        (paymentRoutingService.resolveRailForUser as jest.Mock).mockResolvedValue('mobile_money');
+        mockInventory([makeInventoryRow({ sellerCountry: 'CM' })], {
+          addressCountry: 'CM',
+          address: { ...torontoAddress, state: 'Centre', city: 'Yaounde' },
+        });
+
+        const result = await service.resolve(deliveryDto(), true);
+
+        expect(result.groups[0].tax_preview).toBeUndefined();
+        expect(taxCalculation.previewCheckoutLineTaxes).not.toHaveBeenCalled();
+      });
+    });
+
     it('passes fast delivery through and flags the flat fallback as an estimate', async () => {
       mockInventory([caRow()], { addressCountry: 'CA' });
       ordersService.quoteDeliveryFeeForCheckout.mockResolvedValue(
@@ -619,7 +767,8 @@ describe('CheckoutPreflightService', () => {
 
       expect(ordersService.quoteDeliveryFeeForCheckout).not.toHaveBeenCalled();
       expect(result.groups[0].delivery_fee ?? null).toBeNull();
-      expect(result.groups[0].total).toBeCloseTo(40.99, 2);
+      // Pickup pays the 6 % pickup commission: 20.00 net -> 21.28 x 2 + 0.99 service fee.
+      expect(result.groups[0].total).toBeCloseTo(43.55, 2);
     });
 
     it('does not quote guests or carts without an address', async () => {
@@ -2642,8 +2791,9 @@ describe('CheckoutPreflightService', () => {
 
       expect(result.can_proceed).toBe(true);
       expect(result.groups[0]?.deposit_required).toBe(true);
-      expect(result.groups[0]?.deposit_amount).toBe(500); // 5% of the 10000 item
-      expect(result.groups[0]?.amount_due).toBe(9500);
+      // Pickup buyer price = 10000 net + 6 % pickup commission (638) = 10638; 5% = 532.
+      expect(result.groups[0]?.deposit_amount).toBe(532);
+      expect(result.groups[0]?.amount_due).toBe(10106);
     });
 
     it('skips deposit for cooked-food MoMo pickup (pay-after-confirm)', async () => {

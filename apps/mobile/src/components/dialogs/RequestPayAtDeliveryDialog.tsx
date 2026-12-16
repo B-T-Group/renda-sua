@@ -10,6 +10,7 @@ import { getDeviceDefaultCountryCode } from '../../utils/deviceDefaultCountry';
 import { orderNeedsPayAtDeliveryAgentActions } from '../../utils/orderPaymentAgentActions';
 import { e164ToCountryAndNational, nationalDigitsToE164 } from '../../utils/phoneLoginUsername';
 import { resolveAmountDueAfterDeposit } from '../../utils/depositResume';
+import { formatMoney } from '../../utils/money';
 
 export interface RequestPayAtDeliveryDialogProps {
   visible: boolean;
@@ -103,10 +104,9 @@ export function RequestPayAtDeliveryDialog({
                 {showRemainder
                   ? t('agent.orders.payAtDelivery.requestHelpRemainder', {
                       defaultValue:
-                        'The client already paid a deposit of {{deposit}} {{currency}}. Request the remaining {{amount}} {{currency}}.',
-                      deposit: depositAmount,
-                      amount: remainder,
-                      currency,
+                        'The client already paid a deposit of {{deposit}}. Request the remaining {{amount}}.',
+                      deposit: formatMoney(depositAmount, currency),
+                      amount: formatMoney(remainder, currency),
                     })
                   : t('agent.orders.payAtDelivery.requestHelp', {
                       defaultValue:
@@ -119,9 +119,8 @@ export function RequestPayAtDeliveryDialog({
                   style={{ color: colors.text.primary, marginBottom: 12, fontWeight: '700' }}
                 >
                   {t('agent.orders.payAtDelivery.amountToCollect', {
-                    defaultValue: 'Amount to collect: {{amount}} {{currency}}',
-                    amount: remainder,
-                    currency,
+                    defaultValue: 'Amount to collect: {{amount}}',
+                    amount: formatMoney(remainder, currency),
                   })}
                 </Text>
               ) : null}

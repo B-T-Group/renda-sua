@@ -20,34 +20,38 @@ import { ItemLikeButton } from './ItemLikeButton';
 import { formatDistanceKm } from '../../utils/formatDistanceKm';
 import { trackDiscoveryEvent } from '../../utils/discoveryAnalytics';
 import { resolveProductCardHint } from '../../utils/resolveProductCardHint';
+import { isFoodStockLabelItem } from '../../utils/foodAvailability';
 import { exportDestinationCodes } from '../../utils/exportItemRules';
 import { ExportOnlyBadge } from '../exports/ExportOnlyBadge';
 import { ExportDestinationsLine } from '../exports/ExportViewerNote';
-
-function formatMoney(amount: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: currency || 'XAF',
-    }).format(amount);
-  } catch {
-    return `${amount} ${currency}`;
-  }
-}
+import { MONEY_SLOT } from '../../utils/money';
+import {
+  catalogPickupFromPrice,
+  catalogPickupUnitPrice,
+  itemOffersPickup,
+  pickupPriceToShow,
+} from '../../utils/pickupPrices';
+import { Money } from '../common/Money';
 
 export interface InventoryCatalogGridTileProps {
   item: CatalogInventoryItem;
   onPress: (inventoryItemId: string) => void;
   onLikedChange?: (itemId: string, liked: boolean) => void;
+  /**
+   * Store page only: add the lower store pickup / eat-in buyer price under the price.
+   * Browse lanes leave this off and keep the delivery price alone.
+   */
+  showPickupPrice?: boolean;
 }
 
 function InventoryCatalogGridTileInner({
   item,
   onPress,
   onLikedChange,
+  showPickupPrice = false,
 }: InventoryCatalogGridTileProps) {
   const { t } = useTranslation();
-  const { colors, typography, borderRadius, spacing, shadows } = useTheme();
+  const { colors, typography, borderRadius, swiftRadius, spacing, shadows } = useTheme();
   const exportAvailable = item.item.export_available === true;
   const exportDestinations = useMemo(
     () => (exportAvailable ? exportDestinationCodes(item) : []),
@@ -88,6 +92,13 @@ function InventoryCatalogGridTileInner({
     () => (hasVariantOptions ? catalogFromPrice(item) : unitPrice),
     [hasVariantOptions, item, unitPrice]
   );
+  const pickupPrice = useMemo(() => {
+    if (!showPickupPrice) return null;
+    const pickup = hasVariantOptions
+      ? catalogPickupFromPrice(item, (item.item.item_variants ?? []).map((v) => v.id))
+      : catalogPickupUnitPrice(item, null);
+    return pickupPriceToShow(hasVariantOptions ? fromPrice : unitPrice, pickup, itemOffersPickup(item));
+  }, [showPickupPrice, hasVariantOptions, item, fromPrice, unitPrice]);
   const currency = item.item.currency || 'XAF';
   const distanceKm = exportAvailable ? null : formatDistanceKm(item.distance_value);
   const packSavings = useMemo(
@@ -130,8 +141,8 @@ function InventoryCatalogGridTileInner({
       style={[
         styles.tile,
         shadows.sm,
+        swiftRadius.card,
         {
-          borderRadius: borderRadius.md,
           backgroundColor: colors.surface,
         },
       ]}
@@ -207,19 +218,35 @@ function InventoryCatalogGridTileInner({
             {t('productInterest.priceNotApplicable', 'Price on request')}
           </Text>
         ) : (
-          <Text
-            style={[
-              typography.subtitle2,
-              { color: colors.primary.main, fontWeight: '700', marginTop: 2 },
-            ]}
-          >
-            {hasVariantOptions
-              ? t('public.items.card.fromPrice', 'From {{price}}', {
-                  price: formatMoney(fromPrice, currency),
-                })
-              : formatMoney(unitPrice, currency)}
-          </Text>
+          <Money
+            testID="catalog-tile-price"
+            amount={hasVariantOptions ? fromPrice : unitPrice}
+            currency={currency}
+            size="md"
+            color={colors.primary.main}
+            style={{ marginTop: 2 }}
+            template={
+              hasVariantOptions
+                ? t('public.items.card.fromPrice', 'From {{price}}', { price: MONEY_SLOT })
+                : undefined
+            }
+          />
         )}
+
+        {!exportAvailable && pickupPrice != null ? (
+          <Money
+            testID="catalog-tile-pickup-price"
+            amount={pickupPrice}
+            currency={currency}
+            size="sm"
+            color={colors.text.secondary}
+            template={
+              hasVariantOptions
+                ? t('public.items.detail.pickupFromPrice', 'From {{price}} with pickup', { price: MONEY_SLOT })
+                : t('public.items.detail.pickupPrice', '{{price}} with pickup', { price: MONEY_SLOT })
+            }
+          />
+        ) : null}
 
         {distanceKm ? (
           <Text
@@ -284,7 +311,7 @@ function ProductHint({ item, hasDeal }: { item: CatalogInventoryItem; hasDeal: b
   const { colors, typography } = useTheme();
   const hint = resolveProductCardHint({
     quantity: item.computed_available_quantity,
-    isFood: Boolean(item.food_availability),
+    isFood: isFoodStockLabelItem(item),
     foodOpen: item.food_availability?.is_available_now,
     hasDeal,
   });

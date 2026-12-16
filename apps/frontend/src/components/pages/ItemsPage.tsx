@@ -34,7 +34,6 @@ import { useNearbyAgents } from '../../hooks/useNearbyAgents';
 import { usePublicBrowserGeo } from '../../hooks/usePublicBrowserGeo';
 import { useTrackItemView } from '../../hooks/useTrackItemView';
 import { useMetaAddToCartTrack } from '../../hooks/useMetaAddToCartTrack';
-import { useDashboardComposingSession } from '../../hooks/useDashboardComposingSession';
 import { CatalogShortcutButton } from '../catalog/CatalogShortcutButton';
 import { useClientFlags } from '../../hooks/useClientFlags';
 import {
@@ -43,9 +42,9 @@ import {
 } from '../../hooks/useCatalogGeoParams';
 import { useSearchRecovery } from '../../hooks/useSearchRecovery';
 import { CatalogExperience } from '../catalog-experience/CatalogExperience';
-import DashboardComposingOverlay from '../common/DashboardComposingOverlay';
 import CatalogSortControl from '../common/CatalogSortControl';
 import EmptySearchRecovery, { SearchCorrectionBanner } from '../common/EmptySearchRecovery';
+import { requestAssistantAttention } from '../assistant/AssistantLauncher';
 import {
   SITE_EVENT_INVENTORY_SORT_SELECT,
   SITE_EVENT_SEARCH_RESULTS_SHOWN,
@@ -89,6 +88,7 @@ import { catalogSearchShouldFocus } from '../../utils/catalogSearchFocus';
 import { selectClientHomeOrders } from '../../utils/selectClientHomeOrders';
 import type { Order } from '../../hooks/useOrders';
 import { useMarket } from '../../hooks/useMarket';
+import { formatMoney } from '../../utils/money';
 
 /** Same columns/gap as the main catalog grid below curated sections. */
 const ITEMS_CATALOG_GRID_SX = {
@@ -458,6 +458,19 @@ const ItemsPage: React.FC = () => {
       businessLocationId
   );
   
+  const showAskRendaRecovery =
+    discoveryEnabled &&
+    !!recovery &&
+    recovery.enabled &&
+    recovery.ask_renda.enabled &&
+    inventoryItems.length === 0 &&
+    !loading;
+
+  useEffect(() => {
+    if (!showAskRendaRecovery) return;
+    requestAssistantAttention('zero_results');
+  }, [showAskRendaRecovery, recovery?.ask_renda.query]);
+
   // Empty-result recovery (#342 §2): call only when the list returned total = 0.
   const recoveryKeyRef = useRef('');
   useEffect(() => {
@@ -603,15 +616,6 @@ const ItemsPage: React.FC = () => {
     enabled: shouldFetchCurated && !popularDuplicatesMain,
   });
 
-  const { inventoryItems: exportItems, loading: exportLoading } = useInventoryItems({
-    page: 1,
-    limit: 24,
-    is_active: true,
-    export_only: true,
-    anonymousOrigin: browserGeo,
-    enabled: shouldFetchCurated && !businessLocationId,
-  });
-
   const { collections: featuredCollections, loading: collectionsLoading } =
     useCollections({
       featured: true,
@@ -738,7 +742,7 @@ const ItemsPage: React.FC = () => {
     if (!isClient || !orders?.length) {
       return { selected: [] as Order[], totalActive: 0 };
     }
-    return selectClientHomeOrders(orders);
+    return selectClientHomeOrders(orders, { lane: 'shop' });
   }, [isClient, orders]);
 
   /** Catalog list is server-paginated; filter panel only drives `filters` + API query. */
@@ -756,13 +760,6 @@ const ItemsPage: React.FC = () => {
     isAuthenticated &&
     profile?.client !== null &&
     profile?.client !== undefined;
-
-  const firstCatalogLoading =
-    isClientUser && loading && inventoryItems.length === 0 && !hasActiveFilters;
-  const { showComposing: showCatalogComposing } = useDashboardComposingSession(
-    isClientUser ? 'client' : null,
-    firstCatalogLoading
-  );
 
   const { trackView } = useTrackItemView(null);
   const trackAddToCart = useMetaAddToCartTrack();
@@ -826,10 +823,7 @@ const ItemsPage: React.FC = () => {
 
   // Format currency helper
   const formatCurrency = (amount: number, currency = 'USD') => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency,
-    }).format(amount);
+    return formatMoney(amount, currency);
   };
 
 
@@ -838,7 +832,6 @@ const ItemsPage: React.FC = () => {
     dealsDisplay,
     topRatedDisplay,
     popularDisplay,
-    exportDisplay,
     catalogDisplay,
   } = useMemo(() => {
     if (hasActiveFilters || !showCuratedSections) {
@@ -846,7 +839,6 @@ const ItemsPage: React.FC = () => {
         dealsDisplay: dealsItems,
         topRatedDisplay: topRatedItems,
         popularDisplay: popularItems,
-        exportDisplay: exportItems,
         catalogDisplay: inventoryItems,
       };
     }
@@ -858,14 +850,12 @@ const ItemsPage: React.FC = () => {
     // When popular would duplicate main grid, derive from inventoryItems instead
     const popularSource = popularDuplicatesMain ? inventoryItems : popularItems;
     const popularDisplay = pickUniqueCatalogItems(popularSource, seen, 8);
-    const exportDisplay = pickUniqueCatalogItems(exportItems, seen, 8);
     const catalogDisplay = filterExcludedCatalogItems(inventoryItems, seen);
 
     return {
       dealsDisplay,
       topRatedDisplay,
       popularDisplay,
-      exportDisplay,
       catalogDisplay,
     };
   }, [
@@ -874,7 +864,6 @@ const ItemsPage: React.FC = () => {
     dealsItems,
     topRatedItems,
     popularItems,
-    exportItems,
     inventoryItems,
     popularDuplicatesMain,
   ]);
@@ -902,10 +891,6 @@ const ItemsPage: React.FC = () => {
     );
   }
 
-  if (showCatalogComposing) {
-    return <DashboardComposingOverlay persona="client" />;
-  }
-
   return (
     <Container
       maxWidth={false}
@@ -925,8 +910,15 @@ const ItemsPage: React.FC = () => {
         </Box>
       )}
 
-      {/* Header / Hero */}
+      {/* Header / Hero — live orders sit above the shop hero, not inside it */}
       <Box sx={{ mb: 2.5, px: { xs: 1, sm: 2 } }}>
+        {isClient && homeOrdersSelection.selected.length > 0 ? (
+          <ClientHomeOrdersStrip
+            orders={homeOrdersSelection.selected}
+            totalActive={homeOrdersSelection.totalActive}
+            onTrackOrder={(order) => setTrackOrderId(order.id)}
+          />
+        ) : null}
         <Paper
           elevation={0}
           sx={(theme) => ({
@@ -995,12 +987,14 @@ const ItemsPage: React.FC = () => {
                 flexWrap: 'wrap',
               }}
             >
-              <CatalogShortcutButton
-                label={t('catalogShortcut.myOrders', 'My orders')}
-                to="/orders"
-                icon={<Assignment sx={{ fontSize: 22, color: 'primary.main' }} />}
-                testId="catalog-my-orders"
-              />
+              {isAuthenticated ? (
+                <CatalogShortcutButton
+                  label={t('catalogShortcut.myOrders', 'My orders')}
+                  to="/orders"
+                  icon={<Assignment sx={{ fontSize: 22, color: 'primary.main' }} />}
+                  testId="catalog-my-orders"
+                />
+              ) : null}
               <AssistantHomeEntry compact />
               {isClient && nearbyAgentsCount > 0 && (
                 <Chip
@@ -1032,14 +1026,6 @@ const ItemsPage: React.FC = () => {
           {/* Address Alert - Only for authenticated clients */}
           {isClient && <AddressAlert />}
 
-          {isClient && homeOrdersSelection.selected.length > 0 && (
-            <ClientHomeOrdersStrip
-              orders={homeOrdersSelection.selected}
-              totalActive={homeOrdersSelection.totalActive}
-              onTrackOrder={(order) => setTrackOrderId(order.id)}
-            />
-          )}
-
           {/* Unified filter for all users (contains search bar) */}
           <ItemsPageFilter
             items={facetInventoryItems}
@@ -1066,16 +1052,6 @@ const ItemsPage: React.FC = () => {
 
           {/* Quick picks */}
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1 }}>
-            {!businessLocationId &&
-            (exportLoading || exportDisplay.length > 0) ? (
-              <Chip
-                label={t('exportCatalog.chip', 'Exports')}
-                onClick={() => navigate('/exports')}
-                color="secondary"
-                variant="outlined"
-                size="medium"
-              />
-            ) : null}
             {(showDiscoverySort
               ? (['deals', 'top_rated', 'fastest', 'cheapest', 'relevance'] as const)
               : []
@@ -1450,27 +1426,6 @@ const ItemsPage: React.FC = () => {
           </>
           ) : null}
 
-          <CatalogSection
-            title={t('exportCatalog.sectionTitle', 'Available for export')}
-            subtitle={t(
-              'exportCatalog.sectionSubtitle',
-              'Goods listed from Canada — request interest to import'
-            )}
-            items={exportDisplay}
-            loading={exportLoading}
-            formatCurrency={formatCurrency}
-            onOrderClick={handleOrderClick}
-            onAddToCart={handleAddToCart}
-            isPublicView={!isAuthenticated}
-            canOrder={!isAuthenticated || isClientUser}
-            showCartButtons={isAuthenticated && isClientUser}
-            loginButtonText={t('public.items.login', 'Sign In to Order')}
-            orderButtonText={t('common.orderNow', 'Order Now')}
-            addToCartButtonText={t('cart.addToCart', 'Add to Cart')}
-            buyNowButtonText={t('cart.buyNow', 'Buy Now')}
-            seeAllLabel={t('exportCatalog.seeAll', 'See all exports')}
-            onSeeAll={() => navigate('/exports')}
-          />
           </Box>
         )}
 

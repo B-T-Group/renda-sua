@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Icon, Text } from 'react-native-paper';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useBackgroundRemovalEnabled } from '@/hooks/useBackgroundRemovalEnabled';
 import type { ImageCleanupKindSelection } from '@/types/imageCleanup';
 
 const CLEANUP_KIND_ICONS = {
@@ -29,22 +30,26 @@ export function ImageCleanupKindChips({
 }: ChipProps) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
+  // Without background removal this is one AI cleanup toggle, not a choice.
+  const showRembg = useBackgroundRemovalEnabled();
 
   const rembgSelected = value === 'rembg';
   const aiSelected = value === 'ai';
 
   return (
     <View style={[styles.stack, { marginTop: spacing.sm, gap: spacing.xs }]}>
-      <LabeledToggle
-        icon={CLEANUP_KIND_ICONS.rembg}
-        title={t('business.images.cleanupKinds.removeBg', 'Remove background')}
-        detail={t('business.images.cleanupKinds.free', 'Free')}
-        selected={rembgSelected}
-        disabled={disabled || (rembgDisabled && !rembgSelected)}
-        onPress={() => onChange(rembgSelected ? null : 'rembg')}
-        colors={colors}
-        radius={borderRadius.md}
-      />
+      {showRembg ? (
+        <LabeledToggle
+          icon={CLEANUP_KIND_ICONS.rembg}
+          title={t('business.images.cleanupKinds.removeBg', 'Remove background')}
+          detail={t('business.images.cleanupKinds.free', 'Free')}
+          selected={rembgSelected}
+          disabled={disabled || (rembgDisabled && !rembgSelected)}
+          onPress={() => onChange(rembgSelected ? null : 'rembg')}
+          colors={colors}
+          radius={borderRadius.md}
+        />
+      ) : null}
       <LabeledToggle
         icon={CLEANUP_KIND_ICONS.ai}
         title={t('business.images.cleanupKinds.aiCleanup', 'AI cleanup')}
@@ -63,16 +68,22 @@ export function ImageCleanupKindChips({
 export function ImageCleanupKindLegend() {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
+  const showRembg = useBackgroundRemovalEnabled();
 
   return (
     <Text
       variant="bodySmall"
       style={{ color: colors.text.secondary, marginTop: spacing.sm }}
     >
-      {t(
-        'business.images.cleanupKinds.chooseHint',
-        'Choose Remove background (free) or AI cleanup (1 token) under each photo. Tap again to clear.'
-      )}
+      {showRembg
+        ? t(
+            'business.images.cleanupKinds.chooseHint',
+            'Choose Remove background (free) or AI cleanup (1 token) under each photo. Tap again to clear.'
+          )
+        : t(
+            'business.images.cleanupKinds.chooseHintAi',
+            'Choose AI cleanup (1 token) under a photo to improve it. Tap again to clear.'
+          )}
     </Text>
   );
 }

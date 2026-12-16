@@ -1,3 +1,4 @@
+import { businessOrderItemsAmount, hasBusinessOrderItemsAmount } from '../../utils/businessOrderAmount';
 import {
   CheckCircle,
   Error as ErrorIcon,
@@ -360,8 +361,9 @@ const FailedDeliveriesPage: React.FC = () => {
                           </Typography>
                           <Typography variant="body2" color="text.secondary">
                             {t('business.failedDeliveries.amount', 'Amount')}:{' '}
-                            {failedDelivery.order.total_amount.toFixed(2)}{' '}
-                            {failedDelivery.order.currency}
+                            {hasBusinessOrderItemsAmount(failedDelivery.order)
+                              ? `${businessOrderItemsAmount(failedDelivery.order).toFixed(2)} ${failedDelivery.order.currency}`
+                              : '—'}
                           </Typography>
                           <Typography variant="body2" color="text.secondary">
                             {t(

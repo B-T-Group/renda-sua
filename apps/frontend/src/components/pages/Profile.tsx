@@ -10,6 +10,7 @@ import {
   Notifications as NotificationsIcon,
   PersonOff as PersonOffIcon,
   Save as SaveIcon,
+  ArrowBack as ArrowBackIcon,
 } from '@mui/icons-material';
 import {
   Alert,
@@ -45,16 +46,20 @@ import {
 import axios from 'axios';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   type UserProfile,
   type UserType,
   useUserProfileContext,
 } from '../../contexts/UserProfileContext';
+import AddressAlert from '../common/AddressAlert';
 import { useApiClient } from '../../hooks/useApiClient';
+import { queueRoleIntro } from '../../utils/roleIntroStorage';
 import { useVehicleTypes } from '../../hooks/useVehicleTypes';
 
 import AccountManager, { AccountManagerRef } from '../common/AccountManager';
+import { BusinessNameCard } from '../profile/BusinessNameCard';
+import { BusinessTaxProfileCard } from '../profile/BusinessTaxProfileCard';
 import { BusinessAccountCard } from '../business/BusinessAccountCard';
 import AddressManager from '../common/AddressManager';
 import AgentReferralCodeCard from '../common/AgentReferralCodeCard';
@@ -155,6 +160,16 @@ const PERSONA_CONFIRM_DEFAULTS: Record<
 
 const Profile: React.FC = () => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const location = useLocation();
+  // Back to where the user came from; a direct visit (no history) goes to the dashboard.
+  const handleBack = useCallback(() => {
+    if (location.key !== 'default') {
+      navigate(-1);
+      return;
+    }
+    navigate('/dashboard');
+  }, [location.key, navigate]);
   const [editingProfile, setEditingProfile] = useState(false);
 
   // Form states
@@ -202,7 +217,7 @@ const Profile: React.FC = () => {
   const [agentFocus, setAgentFocus] = useState<AgentFocus>('both');
   const [businessName, setBusinessName] = useState('');
   const [businessMainInterest, setBusinessMainInterest] = useState<
-    'sell_items' | 'rent_items'
+    'sell_items' | 'rent_items' | 'both'
   >('sell_items');
   const [personaReferralCode, setPersonaReferralCode] = useState('');
   const [personaConfirmTarget, setPersonaConfirmTarget] =
@@ -238,6 +253,15 @@ const Profile: React.FC = () => {
     setMissingEmailOpen(false);
     await refetch();
   }, [refetch]);
+
+  const handleRenameBusiness = useCallback(
+    async (name: string) => {
+      if (!apiClient) throw new Error('Not signed in');
+      await apiClient.patch('/businesses/me/name', { name });
+      await refetch();
+    },
+    [apiClient, refetch]
+  );
 
   const handleProfileSave = async () => {
     if (!profile) return;
@@ -337,6 +361,7 @@ const Profile: React.FC = () => {
     setPersonaError(null);
     try {
       await apiClient.post(`/users/me/personas/${persona}`, body);
+      queueRoleIntro(persona);
       await refetch();
       setAgentDialogOpen(false);
       setBusinessDialogOpen(false);
@@ -468,6 +493,9 @@ const Profile: React.FC = () => {
         </Stack>
       )}
 
+      {/* Business: the missing-address prompt lives here, not on the To-do page. */}
+      {profile && activePersona === 'business' && <AddressAlert sx={{ mb: 2 }} />}
+
       {personaError && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setPersonaError(null)}>
           {personaError}
@@ -523,18 +551,26 @@ const Profile: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      <Typography
-        variant="h5"
-        component="h1"
-        sx={{
-          fontWeight: 500,
-          color: 'text.primary',
-          mb: 3,
-          fontSize: { xs: '1.25rem', sm: '1.5rem' },
-        }}
-      >
-        {t('profile.title')}
-      </Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 3 }}>
+        <IconButton
+          onClick={handleBack}
+          aria-label={t('common.back', 'Back')}
+          edge="start"
+        >
+          <ArrowBackIcon />
+        </IconButton>
+        <Typography
+          variant="h5"
+          component="h1"
+          sx={{
+            fontWeight: 500,
+            color: 'text.primary',
+            fontSize: { xs: '1.25rem', sm: '1.5rem' },
+          }}
+        >
+          {t('profile.title')}
+        </Typography>
+      </Box>
 
       <Grid container spacing={3} sx={{ width: '100%' }}>
         {/* Profile card: avatar + personal info */}
@@ -714,6 +750,8 @@ const Profile: React.FC = () => {
                     variant="profile"
                     profilePhone={profile?.phone_number}
                     profileCountry={profile?.country}
+                    isStripeEnabled={profile?.is_stripe_enabled}
+                    railUnresolved={!profile}
                   />
                   <Autocomplete
                     size="small"
@@ -824,6 +862,8 @@ const Profile: React.FC = () => {
                     variant="profile"
                     profilePhone={profile?.phone_number}
                     profileCountry={profile?.country}
+                    isStripeEnabled={profile?.is_stripe_enabled}
+                    railUnresolved={!profile}
                   />
                   <Box>
                     <Typography variant="caption" color="text.secondary" display="block">
@@ -856,6 +896,15 @@ const Profile: React.FC = () => {
         {/* Quick links: Documents and Addresses */}
         <Grid size={{ xs: 12, md: 6 }}>
           <Stack spacing={2}>
+            {activePersona === 'business' && profile?.business?.id ? (
+              <BusinessNameCard
+                name={profile.business.name ?? ''}
+                onRename={handleRenameBusiness}
+              />
+            ) : null}
+            {activePersona === 'business' && profile?.business?.id ? (
+              <BusinessTaxProfileCard />
+            ) : null}
             {profile && (
               <Card variant="outlined" sx={{ p: 2 }}>
                 <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
@@ -1301,7 +1350,9 @@ const Profile: React.FC = () => {
                 label={t('completeProfile.mainInterestLabel', 'Focus')}
                 value={businessMainInterest}
                 onChange={(e) =>
-                  setBusinessMainInterest(e.target.value as 'sell_items' | 'rent_items')
+                  setBusinessMainInterest(
+                    e.target.value as 'sell_items' | 'rent_items' | 'both'
+                  )
                 }
               >
                 <MenuItem value="sell_items">
@@ -1309,6 +1360,9 @@ const Profile: React.FC = () => {
                 </MenuItem>
                 <MenuItem value="rent_items">
                   {t('completeProfile.mainInterest.rentItems', 'Renting out items')}
+                </MenuItem>
+                <MenuItem value="both">
+                  {t('completeProfile.mainInterest.both', 'Both selling and renting')}
                 </MenuItem>
               </Select>
             </FormControl>

@@ -22,7 +22,19 @@ import {
   CleanupImageTooLargeError,
   fetchFittedCleanupImage,
 } from './cleanup-image-fetch';
+import {
+  CLEANUP_UNAVAILABLE_MESSAGE,
+  CleanupProviderHttpException,
+  classifyOpenAiCleanupError,
+  reportCleanupProviderFailure,
+  type CleanupFailureDiagnostic,
+} from './openai-cleanup-error.util';
+import { DEFAULT_OPENAI_IMAGE_CLEANUP_MODEL } from '../ai-image-cleanup/cleanup-model-routing.util';
 import { buildProductImageCleanupPrompt } from './product-image-cleanup-prompt';
+import {
+  PRODUCT_TITLE_MAX_LENGTH,
+  shortenProductTitle,
+} from '../common/product-title';
 
 export interface GenerateDescriptionResponse {
   success: boolean;
@@ -45,7 +57,7 @@ export interface CleanupProductImageInput {
   imageBase64?: string;
   mimeType?: string;
   issues?: CleanupProductImageIssue[];
-  /** OpenAI Images model override (e.g. gpt-image-1.5). */
+  /** OpenAI Images model override (e.g. gpt-image-2.6-flare). */
   model?: string;
 }
 
@@ -304,11 +316,22 @@ export class AiService {
     const resolved =
       typeof input === 'string' ? { imageUrl: input } : input;
     const apiKey = this.configService.get<string>('openai.apiKey');
+    const cleanupModel = resolved.model?.trim() || DEFAULT_OPENAI_IMAGE_CLEANUP_MODEL;
     if (!apiKey) {
       this.logger.error('OpenAI API key not configured');
-      throw new HttpException(
-        'OpenAI API key not configured',
-        HttpStatus.INTERNAL_SERVER_ERROR
+      const diagnostic: CleanupFailureDiagnostic = {
+        kind: 'provider',
+        status: null,
+        code: 'api_key_missing',
+        type: 'configuration',
+        message: 'OpenAI API key not configured',
+        model: cleanupModel,
+      };
+      reportCleanupProviderFailure(diagnostic);
+      throw new CleanupProviderHttpException(
+        CLEANUP_UNAVAILABLE_MESSAGE,
+        HttpStatus.SERVICE_UNAVAILABLE,
+        diagnostic
       );
     }
 
@@ -348,7 +371,7 @@ export class AiService {
       this.logger.log('Image cleanup completed successfully');
       return { b64_json };
     } catch (error: unknown) {
-      this.throwCleanupImageError(error);
+      this.throwCleanupImageError(error, cleanupModel);
     }
   }
 
@@ -369,7 +392,7 @@ export class AiService {
 
   private catalogArtworkBody(prompt: string): Record<string, unknown> {
     return {
-      model: 'gpt-image-1.5',
+      model: DEFAULT_OPENAI_IMAGE_CLEANUP_MODEL,
       prompt,
       n: 1,
       size: '1024x1024',
@@ -389,7 +412,7 @@ export class AiService {
     form.append('image', buffer, { filename, contentType: mimeType });
     form.append(
       'model',
-      model?.trim() || 'gpt-image-1.5'
+      model?.trim() || DEFAULT_OPENAI_IMAGE_CLEANUP_MODEL
     );
     form.append('prompt', prompt);
     form.append('n', '1');
@@ -481,7 +504,7 @@ export class AiService {
     return 'product.jpg';
   }
 
-  private throwCleanupImageError(error: unknown): never {
+  private throwCleanupImageError(error: unknown, model: string): never {
     if (error instanceof HttpException) {
       this.logCleanupHttpException(error);
       throw error;
@@ -493,7 +516,7 @@ export class AiService {
       'Failed to cleanup product image',
       error instanceof Error ? error.message : error
     );
-    this.throwMappedCleanupAxiosError(error);
+    this.throwMappedCleanupAxiosError(error, model);
   }
 
   private logCleanupHttpException(error: HttpException): void {
@@ -505,34 +528,10 @@ export class AiService {
     this.logger.error('Failed to cleanup product image', detail);
   }
 
-  private throwMappedCleanupAxiosError(error: unknown): never {
-    if (axios.isAxiosError(error)) {
-      const status = error.response?.status;
-      const apiMessage = this.openAiErrorMessage(error.response?.data);
-      if (apiMessage) {
-        this.logger.error(`OpenAI image edit error: ${apiMessage}`);
-      }
-      if (status === 401) {
-        throw new HttpException(
-          'Image cleanup is temporarily unavailable. Please try again later.',
-          HttpStatus.SERVICE_UNAVAILABLE
-        );
-      }
-      if (status === 429) {
-        throw new HttpException(
-          'Image cleanup is temporarily unavailable. Please try again later.',
-          HttpStatus.TOO_MANY_REQUESTS
-        );
-      }
-      if (status === 400) {
-        throw new HttpException(
-          {
-            message: 'Failed to cleanup image',
-            error: apiMessage || 'The image could not be cleaned up',
-          },
-          HttpStatus.BAD_REQUEST
-        );
-      }
+  private throwMappedCleanupAxiosError(error: unknown, model: string): never {
+    const diagnostic = classifyOpenAiCleanupError(error, model);
+    if (diagnostic) {
+      this.throwClassifiedCleanupError(error, diagnostic);
     }
     if (error && typeof error === 'object' && 'code' in error) {
       const err = error as { code?: string };
@@ -551,11 +550,50 @@ export class AiService {
     );
   }
 
-  private openAiErrorMessage(data: unknown): string | null {
-    if (!data || typeof data !== 'object') return null;
-    const err = (data as { error?: { message?: string } }).error;
-    return typeof err?.message === 'string' ? err.message : null;
+  /**
+   * OpenAI failures: provider-side problems (billing, quota, auth, model access,
+   * 5xx, network) become "temporarily unavailable"; only 400s whose OpenAI code
+   * says the photo was the problem keep the generic failure.
+   */
+  private throwClassifiedCleanupError(
+    error: unknown,
+    diagnostic: CleanupFailureDiagnostic
+  ): never {
+    this.logger.error(
+      `OpenAI image edit error: status=${diagnostic.status ?? 'network'} code=${
+        diagnostic.code ?? 'unknown'
+      } type=${diagnostic.type ?? 'unknown'} model=${
+        diagnostic.model ?? 'unknown'
+      } message=${diagnostic.message ?? ''}`
+    );
+    if (diagnostic.kind === 'bad_input') {
+      throw new CleanupProviderHttpException(
+        {
+          message: 'Failed to cleanup image',
+          error: diagnostic.message || 'The image could not be cleaned up',
+        },
+        HttpStatus.BAD_REQUEST,
+        diagnostic
+      );
+    }
+    reportCleanupProviderFailure(diagnostic);
+    const code = (error as { code?: string } | null)?.code;
+    if (diagnostic.status === null && code === 'ECONNABORTED') {
+      throw new CleanupProviderHttpException(
+        'Request timeout. Please try again.',
+        HttpStatus.REQUEST_TIMEOUT,
+        diagnostic
+      );
+    }
+    throw new CleanupProviderHttpException(
+      CLEANUP_UNAVAILABLE_MESSAGE,
+      diagnostic.status === 429
+        ? HttpStatus.TOO_MANY_REQUESTS
+        : HttpStatus.SERVICE_UNAVAILABLE,
+      diagnostic
+    );
   }
+
 
   private getSystemPrompt(language: string): string {
     const languageText = language === 'fr' ? 'French' : 'English';
@@ -644,7 +682,9 @@ export class AiService {
     const textContext = textContextParts.join('\n');
     const emptyResult = (): ImageItemSuggestionResult => {
       const base: ImageItemSuggestionResult = {
-        name: input.hint?.trim() || input.caption || input.altText || undefined,
+        name: this.shortenOptionalTitle(
+          input.hint?.trim() || input.caption || input.altText
+        ),
         categoryName: undefined,
         subCategoryName: undefined,
         brandName: undefined,
@@ -1041,8 +1081,10 @@ Do not include any text outside the JSON.`;
       return null;
     };
     return {
+      // Variant names are "{parent} — {trait}" option labels, not product titles.
       name: this.sanitizeSuggestedProductName(
-        typeof parsed.name === 'string' ? parsed.name : undefined
+        typeof parsed.name === 'string' ? parsed.name : undefined,
+        null
       ),
       color: typeof parsed.color === 'string' ? parsed.color : undefined,
       sku: typeof parsed.sku === 'string' ? parsed.sku : undefined,
@@ -1076,6 +1118,7 @@ Rules:
 - Tags MUST be provided in BOTH languages: English and French and should be short and concise and one word related to the product, at most 5 tags per language.
 - Prefer small, justified improvements; keep names truthful to what is visible.
 - For "name": use only a real product name visible on the image or in the current fields. Never invent placeholders such as "Test product", "Test product API", "Sample product", "Dummy product", or "Product name". If no real name can be determined, set "name" to null (leave blank).
+- The "name" MUST be at most ${PRODUCT_TITLE_MAX_LENGTH} characters: short and specific (product type, brand, key trait). Shorten a longer current name instead of repeating it; never exceed the limit.
 - If a field should stay as-is, repeat the current value or omit if unchanged.
 - Only specify dimensions/weight/weightUnit if they are visible on the image.
 - weightUnit MUST be one of: "g", "kg", "lb", "oz" (lowercase). Never use "Kg", "KG", "ml", or "l".
@@ -1083,7 +1126,7 @@ Rules:
 
 Return ONLY a single JSON object with this exact shape (null allowed for unknowns):
 {
-  "name": string | null,
+  "name": string | null (at most ${PRODUCT_TITLE_MAX_LENGTH} characters),
   "categoryName": string | null,
   "subCategoryName": string | null,
   "brandName": string | null,
@@ -1169,7 +1212,7 @@ Do not include any text outside the JSON.`;
       ? `
 Merchant hint rules:
 - The merchant hint is authoritative for product *identity* (what the item is called).
-- Prefer the hint for the product name when the image is ambiguous.
+- Prefer the hint for the product name when the image is ambiguous (still at most ${PRODUCT_TITLE_MAX_LENGTH} characters: shorten a long hint, keep its meaning).
 - Still read visual attributes (size, color, brand marks, price tags) from the images.
 - Reconcile conflicts: identity → hint; visual facts → image.
 `
@@ -1200,6 +1243,7 @@ Then extract from the images:
 
 Name rules:
 - Use the real commercial product name from the image text when readable.
+- The name MUST be at most ${PRODUCT_TITLE_MAX_LENGTH} characters. Keep it short and specific: product type, brand, and the key trait (model, size, flavour or colour). No marketing phrases, no keyword lists, no repeated words. If the full name is longer, shorten it; never exceed the limit.
 - Do NOT use placeholders such as "Test product", "Test product API", "Sample product", "Dummy product", "Product name", or similar demo/API test strings.
 - If you cannot determine a real name, set "name" to null (leave blank). Prefer null over guessing.
 ${hintRules}
@@ -1208,7 +1252,7 @@ ${textContext || 'N/A'}
 
 Return ONLY a single JSON object with this exact shape:
 {
-  "name": string | null,
+  "name": string | null (at most ${PRODUCT_TITLE_MAX_LENGTH} characters),
   "categoryName": string | null,
   "subCategoryName": string | null,
   "brandName": string | null,
@@ -1419,14 +1463,28 @@ The "description" field MUST be written in ${languageLabel}.`;
     };
   }
 
-  /** Drop empty or demo/placeholder product names (e.g. Open Food Facts "Test product API"). */
+  /**
+   * Drop empty or demo/placeholder product names (e.g. Open Food Facts "Test product API")
+   * and shorten the rest to the product title limit (pass `null` to skip the limit).
+   */
   private sanitizeSuggestedProductName(
-    name: string | null | undefined
+    name: string | null | undefined,
+    maxLength: number | null = PRODUCT_TITLE_MAX_LENGTH
   ): string | undefined {
     if (typeof name !== 'string') return undefined;
     const trimmed = name.trim();
     if (!trimmed || this.isPlaceholderProductName(trimmed)) return undefined;
-    return trimmed;
+    // Safety net: the prompts ask for a short title, but the model's length is
+    // never trusted. Over-long titles are cut at a word boundary.
+    if (maxLength == null) return trimmed;
+    return shortenProductTitle(trimmed, maxLength) || undefined;
+  }
+
+  /** Fallback names come from merchant text, not the model: only apply the length limit. */
+  private shortenOptionalTitle(
+    name: string | null | undefined
+  ): string | undefined {
+    return name ? shortenProductTitle(name) || undefined : undefined;
   }
 
   private isPlaceholderProductName(name: string): boolean {
@@ -1581,7 +1639,8 @@ No markdown, no explanation outside JSON.`;
     const tags = parsed.suggestedTags;
     return {
       name: this.sanitizeSuggestedProductName(
-        typeof parsed.name === 'string' ? parsed.name : undefined
+        typeof parsed.name === 'string' ? parsed.name : undefined,
+        null
       ),
       description:
         typeof parsed.description === 'string' ? parsed.description : undefined,
@@ -1654,8 +1713,11 @@ No markdown, no explanation outside JSON.`;
       const product = resp.data?.product;
       if (!product) return null;
 
-      const name: string | undefined =
-        product.product_name || product.generic_name || undefined;
+      // Open Food Facts names can be very long; clamp at the source so no caller
+      // can overwrite a short AI title with a long one.
+      const name: string | undefined = this.sanitizeSuggestedProductName(
+        product.product_name || product.generic_name || undefined
+      );
       const brandName: string | undefined =
         typeof product.brands === 'string' && product.brands.trim()
           ? product.brands.split(',')[0].trim()

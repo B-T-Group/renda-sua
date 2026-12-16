@@ -14,9 +14,9 @@ export const fontFamily = {
   medium: brandFace('Inter_500Medium'),
   semibold: brandFace('Inter_600SemiBold'),
   bold: brandFace('Inter_700Bold'),
-  /** Geometric face for large headings. Body and prices stay Inter. */
-  display: brandFace('Poppins_600SemiBold'),
-  displayBold: brandFace('Poppins_700Bold'),
+  /** Sora for large headings. Body and prices stay Inter. */
+  display: brandFace('Sora_600SemiBold'),
+  displayBold: brandFace('Sora_700Bold'),
 } as const;
 
 /** Inter face for a fontWeight, the way typography.ts pairs them (800/900 use the bold face). */

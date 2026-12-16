@@ -54,12 +54,7 @@ select_permissions:
         - order_id
         - status
         - previous_status
-        - changed_by_user_id
         - changed_by_type
-        - notes
-        - location_lat
-        - location_lng
-        - location_address
         - created_at
       filter:
         order:

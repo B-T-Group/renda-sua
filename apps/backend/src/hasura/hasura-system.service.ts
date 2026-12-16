@@ -1,3 +1,4 @@
+import type { BusinessMainInterest } from '../businesses/business-focus.util';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { GraphQLClient } from 'graphql-request';
@@ -611,26 +612,112 @@ export class HasuraSystemService {
     return result.update_agents_by_pk;
   }
 
+  /**
+   * Save the business focus and mark it confirmed: any explicit pick answers
+   * "What does your business do?" so the app stops asking.
+   */
+  async getBusinessTaxProfile(
+    businessId: string
+  ): Promise<{ is_tax_exempt: boolean; gst_number: string | null; qst_number: string | null } | null> {
+    const query = 'query BusinessTaxProfile($id: uuid!) { businesses_by_pk(id: $id) { is_tax_exempt gst_number qst_number } }';
+    const result = await this.executeQuery<{
+      businesses_by_pk: { is_tax_exempt: boolean; gst_number: string | null; qst_number: string | null } | null;
+    }>(query, { id: businessId });
+    return result.businesses_by_pk;
+  }
+
+  async updateBusinessTaxProfile(
+    businessId: string,
+    patch: { is_tax_exempt?: boolean; gst_number?: string | null; qst_number?: string | null }
+  ): Promise<{ is_tax_exempt: boolean; gst_number: string | null; qst_number: string | null } | null> {
+    const mutation = 'mutation UpdateBusinessTaxProfile($id: uuid!, $set: businesses_set_input!) { update_businesses_by_pk(pk_columns: { id: $id }, _set: $set) { is_tax_exempt gst_number qst_number } }';
+    const result = await this.executeMutation<{
+      update_businesses_by_pk: { is_tax_exempt: boolean; gst_number: string | null; qst_number: string | null } | null;
+    }>(mutation, { id: businessId, set: patch });
+    return result.update_businesses_by_pk;
+  }
+
+  async updateBusinessName(
+    businessId: string,
+    name: string
+  ): Promise<{ id: string; name: string } | null> {
+    const mutation = `
+      mutation UpdateBusinessName($id: uuid!, $name: String!) {
+        update_businesses_by_pk(
+          pk_columns: { id: $id }
+          _set: { name: $name }
+        ) {
+          id
+          name
+        }
+      }
+    `;
+    const result = await this.executeMutation<{
+      update_businesses_by_pk: { id: string; name: string } | null;
+    }>(mutation, { id: businessId, name });
+    return result.update_businesses_by_pk;
+  }
+
+  async updateBusinessMainInterest(
+    businessId: string,
+    mainInterest: BusinessMainInterest
+  ): Promise<{
+    id: string;
+    main_interest: BusinessMainInterest;
+    main_interest_confirmed_at: string | null;
+  } | null> {
+    const mutation = `
+      mutation UpdateBusinessMainInterest($id: uuid!, $set: businesses_set_input!) {
+        update_businesses_by_pk(pk_columns: { id: $id }, _set: $set) {
+          id
+          main_interest
+          main_interest_confirmed_at
+        }
+      }
+    `;
+    const set = {
+      main_interest: mainInterest,
+      main_interest_confirmed_at: new Date().toISOString(),
+    };
+    const result = await this.executeMutation<{
+      update_businesses_by_pk: {
+        id: string;
+        main_interest: BusinessMainInterest;
+        main_interest_confirmed_at: string | null;
+      } | null;
+    }>(mutation, { id: businessId, set });
+    return result.update_businesses_by_pk;
+  }
+
   async updateAgentFocus(
     agentId: string,
     focus: string,
     goOffline?: boolean
-  ): Promise<{ id: string; focus: string; is_available: boolean } | null> {
+  ): Promise<{
+    id: string;
+    focus: string;
+    is_available: boolean;
+    focus_confirmed_at: string | null;
+  } | null> {
     const mutation = `
       mutation UpdateAgentFocus($id: uuid!, $set: agents_set_input!) {
         update_agents_by_pk(pk_columns: { id: $id }, _set: $set) {
           id
           focus
           is_available
+          focus_confirmed_at
         }
       }
     `;
-    const set = goOffline ? { focus, is_available: false } : { focus };
+    // Any explicit pick counts as answering "How do you want to earn?".
+    const confirmed = { focus, focus_confirmed_at: new Date().toISOString() };
+    const set = goOffline ? { ...confirmed, is_available: false } : confirmed;
     const result = await this.executeMutation<{
       update_agents_by_pk: {
         id: string;
         focus: string;
         is_available: boolean;
+        focus_confirmed_at: string | null;
       } | null;
     }>(mutation, { id: agentId, set });
     return result.update_agents_by_pk;
@@ -949,7 +1036,9 @@ export class HasuraSystemService {
     vehicle_type_id?: string;
     agent_focus?: 'delivery' | 'commercial' | 'both';
     business_name?: string;
-    main_interest?: 'sell_items' | 'rent_items';
+    main_interest?: 'sell_items' | 'rent_items' | 'both';
+    /** True when the caller sent main_interest explicitly (stamps main_interest_confirmed_at). */
+    main_interest_confirmed?: boolean;
     business_referral_agent_id?: string;
     business_referral_business_id?: string;
     business_referral_code_used?: string;
@@ -994,7 +1083,9 @@ export class HasuraSystemService {
     vehicle_type_id?: string;
     agent_focus?: 'delivery' | 'commercial' | 'both';
     business_name?: string;
-    main_interest?: 'sell_items' | 'rent_items';
+    main_interest?: 'sell_items' | 'rent_items' | 'both';
+    /** True when the caller sent main_interest explicitly (stamps main_interest_confirmed_at). */
+    main_interest_confirmed?: boolean;
     business_referral_agent_id?: string;
     business_referral_business_id?: string;
     business_referral_code_used?: string;
@@ -1052,6 +1143,12 @@ export class HasuraSystemService {
         'vehicle_type_id: $vehicle_type_id',
         'focus: $agent_focus',
       ];
+      if (params.agent_focus) {
+        // The signup form asked; don't ask again on first Home.
+        varDecls.push('$agent_focus_confirmed_at: timestamptz!');
+        vars.agent_focus_confirmed_at = new Date().toISOString();
+        agentDataFields.push('focus_confirmed_at: $agent_focus_confirmed_at');
+      }
       if (params.agent_referral_agent_id && params.agent_referral_code_used) {
         varDecls.push('$agent_referred_by_agent_id: uuid!');
         varDecls.push('$agent_referral_code_used: String!');
@@ -1076,7 +1173,7 @@ export class HasuraSystemService {
       }
       objectFields.push(`agent: { data: { ${agentDataFields.join(', ')} } }`);
       returnSel.push(
-        'agent { id user_id vehicle_type_id focus is_verified created_at updated_at }'
+        'agent { id user_id vehicle_type_id focus focus_confirmed_at is_verified created_at updated_at }'
       );
     }
     if (personas.includes('business')) {
@@ -1094,6 +1191,14 @@ export class HasuraSystemService {
         'ai_tokens: $ai_tokens',
         'ai_tokens_nongiftable: $ai_tokens_nongiftable',
       ];
+      if (params.main_interest_confirmed) {
+        // The caller asked; don't ask again on first Home.
+        varDecls.push('$main_interest_confirmed_at: timestamptz!');
+        vars.main_interest_confirmed_at = new Date().toISOString();
+        businessDataFields.push(
+          'main_interest_confirmed_at: $main_interest_confirmed_at'
+        );
+      }
       if (params.business_referral_agent_id && params.business_referral_code_used) {
         varDecls.push('$referred_by_agent_id: uuid!');
         varDecls.push('$referral_code_used: String!');
@@ -1124,7 +1229,7 @@ export class HasuraSystemService {
         `business: { data: { ${businessDataFields.join(', ')} } }`
       );
       returnSel.push(
-        'business { id user_id name main_interest is_verified ai_tokens created_at updated_at }'
+        'business { id user_id name main_interest main_interest_confirmed_at is_verified ai_tokens created_at updated_at }'
       );
     }
     const mutation = `
@@ -1323,7 +1428,12 @@ export class HasuraSystemService {
       phone_number?: string;
       user_type_id: string;
     },
-    businessData: { name: string; main_interest?: 'sell_items' | 'rent_items' }
+    businessData: {
+      name: string;
+      main_interest?: 'sell_items' | 'rent_items' | 'both';
+      /** True when the caller sent main_interest explicitly. */
+      main_interest_confirmed?: boolean;
+    }
   ): Promise<{ user: any; business: any }> {
     const mutation = `
       mutation CreateUserWithBusiness(
@@ -1334,6 +1444,7 @@ export class HasuraSystemService {
         $user_type_id: user_types_enum!,
         $business_name: String!,
         $main_interest: business_main_interest_enum!
+        $main_interest_confirmed_at: timestamptz
       ) {
         insert_users_one(object: {
           email: $email,
@@ -1345,6 +1456,7 @@ export class HasuraSystemService {
             data: {
               name: $business_name
               main_interest: $main_interest
+              main_interest_confirmed_at: $main_interest_confirmed_at
             }
           }
         }) {
@@ -1363,6 +1475,7 @@ export class HasuraSystemService {
             user_id
             name
             main_interest
+            main_interest_confirmed_at
             is_verified
             created_at
             updated_at
@@ -1379,6 +1492,9 @@ export class HasuraSystemService {
       user_type_id: userData.user_type_id,
       business_name: businessData.name,
       main_interest: businessData.main_interest ?? 'sell_items',
+      main_interest_confirmed_at: businessData.main_interest_confirmed
+        ? new Date().toISOString()
+        : null,
     });
 
     const user = result.insert_users_one;

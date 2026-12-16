@@ -17,7 +17,8 @@ const ROUTES: RouteRule[] = [
   { pattern: /^\/store\/[^/]+\/?$/, screen: 'store_detail' },
   { pattern: /^\/likes\/?$/, screen: 'likes' },
   { pattern: /^\/orders\/?$/, screen: 'orders' },
-  { pattern: /^\/orders\/[^/]+\/?$/, screen: 'order_detail' },
+  // Mobile order detail has the sticky Pay / Confirm bar; the header entry shows there instead.
+  { pattern: /^\/orders\/[^/]+\/?$/, screen: 'order_detail', desktopOnly: true },
   // Mobile item detail has the sticky order bar; the header entry shows there instead.
   { pattern: /^\/items\/[^/]+\/?$/, screen: 'item_detail', desktopOnly: true },
 ];
@@ -119,21 +120,15 @@ export type HeaderAssistantEntry = 'icon' | 'character' | 'hidden' | 'pending';
 
 /**
  * Site header assistant button. One entry point at a time: hidden where the
- * launcher shows and on /assistant for client/guest (the page character is the
- * entry, flagged or not); elsewhere client/guest get the 28 px character
- * (independent of the launcher flag). Agent/business: today's SmartToy icon.
+ * launcher shows and on /assistant (the page character is the entry). Everywhere
+ * else the shared Renda blob is shown — client, guest, agent, and business.
  */
 export function headerAssistantEntry(
   i: AssistantEntryInputs
 ): HeaderAssistantEntry {
-  // /assistant already shows the page character for client/guest (flagged or not),
-  // so the global-nav SmartToy would be a second entry point.
-  if (
-    i.isClientOrGuest &&
-    (i.pathname === '/assistant' || i.pathname === '/assistant/')
-  )
-    return 'hidden';
-  if (!i.isClientOrGuest) return 'icon';
+  // /assistant already shows the page character, so the nav button would be a
+  // second entry point for every persona.
+  if (i.pathname === '/assistant' || i.pathname === '/assistant/') return 'hidden';
   if (shouldShowAssistantLauncher(i)) return 'hidden';
   return 'character';
 }

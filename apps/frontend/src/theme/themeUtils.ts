@@ -22,6 +22,15 @@ export const spacing = {
 } as const;
 
 // Border radius utilities
+/**
+ * Sillage corners: cards and buttons lean forward, like the cat in the logo.
+ * Large on the top-left and bottom-right, small on the other two (CSS order: TL TR BR BL).
+ */
+export const swiftRadius = {
+  card: '22px 8px 22px 8px',
+  button: '14px 6px 14px 6px',
+} as const;
+
 export const borderRadius = {
   xs: 4,
   sm: 8,

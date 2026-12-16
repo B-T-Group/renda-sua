@@ -132,6 +132,8 @@ import AddressDialog, { AddressFormData } from '../dialogs/AddressDialog';
 import { DeliveryAddressEmptyState } from '../checkout/DeliveryAddressEmptyState';
 import MissingEmailDialog from '../dialogs/MissingEmailDialog';
 import { isFoodCatalogItem, placeOrderMaxQuantity } from '../../constants/food';
+import { formatMoney } from '../../utils/money';
+import { shouldShowDeliveryFeeRow } from '../../utils/deliveryFeeRow';
 
 const confirmOrderPulse = keyframes`
   0%, 100% {
@@ -621,7 +623,14 @@ const OrderSummary: React.FC<OrderSummaryProps> = ({
             </Paper>
           )}
 
-          {!pickupSelected && allowDelivery ? (
+          {!pickupSelected &&
+          allowDelivery &&
+          shouldShowDeliveryFeeRow(computedDeliveryFee, {
+            loading: deliveryFeeLoading,
+            error: deliveryAddressMissing || !!deliveryFeeError,
+            fullBefore: deliveryFeeFullBeforeDiscount,
+          }) ? (
+          // Delivery is 0 (eat-in, free delivery): leave the row out.
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
             <Typography variant="body2" color="text.secondary">
               {t('orders.deliveryFee', 'Delivery Fee')}
@@ -1221,7 +1230,6 @@ const PlaceOrderPage: React.FC = () => {
     );
   }, [orderedSelectedItemImages.length]);
 
-  const isPayAtDeliveryEligible = !!selectedItem?.item?.pay_on_delivery_enabled;
   const isPickupEligible = !!selectedItem?.item?.pay_at_pickup_enabled;
   const cookedFoodAsapOnly =
     !!selectedItem && isFoodCatalogItem(selectedItem);
@@ -1236,6 +1244,9 @@ const PlaceOrderPage: React.FC = () => {
         system.name?.toLowerCase() === 'stripe'
     );
   }, [selectedItem, paymentSystems]);
+
+  const isPayAtDeliveryEligible =
+    !!selectedItem?.item?.pay_on_delivery_enabled && !itemCountrySupportsStripe;
 
   useEffect(() => {
     if (pickupAtStore && isPickupEligible) {
@@ -1612,10 +1623,7 @@ const PlaceOrderPage: React.FC = () => {
   }, [addressDialogOpen, itemOriginCity, itemOriginCountryIso, itemOriginState]);
 
   const formatCurrency = (amount: number, currency = 'USD') => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency,
-    }).format(amount);
+    return formatMoney(amount, currency);
   };
 
   type ApiErrorResponseData = {
@@ -2939,7 +2947,17 @@ const PlaceOrderPage: React.FC = () => {
                       </Typography>
                     </Box>
 
-                    {!isPickupOrder ? (
+                    {!isPickupOrder &&
+                    shouldShowDeliveryFeeRow(mobileReviewDelivery, {
+                      loading: deliveryFeeLoading,
+                      error: deliveryAddressMissing || !!deliveryFeeError,
+                      fullBefore:
+                        deliveryFee != null
+                          ? (Number(deliveryFee.baseDeliveryFeeBeforeDiscount) || 0) +
+                            (Number(deliveryFee.perKmDeliveryFee) || 0)
+                          : 0,
+                    }) ? (
+                    // Delivery is 0 (eat-in, free delivery): leave the row out.
                     <Box
                       sx={{
                         display: 'flex',
@@ -4453,7 +4471,7 @@ const PlaceOrderPage: React.FC = () => {
                     <Typography variant="body2" color="text.secondary" noWrap>
                       {t(
                         'orders.paymentTiming.payAtDeliveryShort',
-                        'The agent will send a payment request when they arrive.'
+                        'The agent will send a payment request when they arrive. Then confirm receipt in the app.'
                       )}
                     </Typography>
                   </Box>
@@ -4482,7 +4500,7 @@ const PlaceOrderPage: React.FC = () => {
                   )
                 : t(
                     'orders.paymentTiming.payAtDeliveryDescription',
-                    'You will place the order now. When the agent arrives, they will send a mobile payment request. Approve it on your phone.'
+                    'You will place the order now. When the agent arrives, they will send a mobile payment request. Approve it on your phone, then confirm receipt in the app.'
                   )}
             </Typography>
           </Alert>

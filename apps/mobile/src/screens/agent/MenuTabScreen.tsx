@@ -21,6 +21,7 @@ import { UserProfileHeaderCard } from '../../components/common/UserProfileHeader
 import { AccountSettingsSection } from '../../components/auth/AccountSettingsSection';
 import { LogoutAccountSheet } from '../../components/auth/LogoutAccountSheet';
 import { useLogoutAccountSheet } from '../../hooks/useLogoutAccountSheet';
+import { MenuConnectedServer } from '../../components/common/MenuConnectedServer';
 import { formatAppFooterLabel } from '../../utils/appVersion';
 import type { AppNavScreen } from '../../navigation/AppNavigator';
 import { agentDisplayName, agentInitial } from '../../utils/agentProfileDisplay';
@@ -35,6 +36,7 @@ const ROOT_STACK_SCREENS: AppNavScreen[] = [
   'AgentBusinessReferral',
   'AgentBusinessesHub',
   'Profile',
+  'MyRatings',
   'NotificationPreferences',
   'AgentAvailability',
   'SavedAccounts',
@@ -54,7 +56,7 @@ const ROOT_STACK_SCREENS: AppNavScreen[] = [
 
 function MenuTabScreen() {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const { auth } = useStore();
   const tabScrollBottomPad = useMainTabContentBottomPadding(40);
   const {
@@ -147,7 +149,7 @@ function MenuTabScreen() {
             subtitle={locationSubtitle()}
             onPress={() => goTo('AgentLocationTracking')}
           />
-          <MyRatingMenuRow persona="agent" onPress={() => goTo('Profile')} />
+          <MyRatingMenuRow persona="agent" onPress={() => goTo('MyRatings')} />
         </UserMenuSection>
 
         {showDelivery ? (
@@ -248,15 +250,6 @@ function MenuTabScreen() {
 
         <UserMenuSection title={t('menuTab.sections.support', 'Support')}>
           <UserMenuRow
-            icon="robot-outline"
-            label={t('assistant.title', 'Rendasua Assistant')}
-            subtitle={t(
-              'assistant.subtitle',
-              'Ask about delivery, payments, and more'
-            )}
-            onPress={() => goTo('AssistantChat')}
-          />
-          <UserMenuRow
             icon="message-text-outline"
             label={t('nav.messages', 'Messages')}
             subtitle={t('menuTab.messagesSubtitle', 'Message center')}
@@ -309,7 +302,7 @@ function MenuTabScreen() {
             {
               backgroundColor: colors.error.main + '0e',
               borderColor: colors.error.main + '40',
-              borderRadius: borderRadius.card,
+              ...swiftRadius.card,
               marginBottom: spacing.xl,
               opacity: pressed ? 0.85 : 1,
             },
@@ -325,6 +318,7 @@ function MenuTabScreen() {
           <Text variant="bodySmall" style={[styles.footerText, { color: colors.text.disabled }]}>
             {formatAppFooterLabel('Rendasua Agent')}
           </Text>
+          <MenuConnectedServer color={colors.text.disabled} />
         </View>
       </ScrollView>
 

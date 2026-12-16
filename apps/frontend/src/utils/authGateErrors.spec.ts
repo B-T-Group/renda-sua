@@ -21,3 +21,15 @@ describe('authGateErrors', () => {
     expect(lockout?.remainingMs).toBe(120_000);
   });
 });
+
+describe('mapKnownAuthMessage never shows raw server text', () => {
+  const t = (_k: string, d: string) => d;
+  const { mapKnownAuthMessage: map } = jest.requireActual('./authGateErrors');
+  it.each([
+    ['Unsupported country code for phone normalization: US', 'Please enter a valid phone number for the selected country.'],
+    ['Invalid or expired code', 'That code did not work. Please try again.'],
+    ['Some internal stack message', 'Something went wrong. Please try again.'],
+  ])('%s', (error, expected) => {
+    expect(map({ error }, t)).toBe(expected);
+  });
+});

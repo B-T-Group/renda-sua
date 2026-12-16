@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { formatMoney } from '../../../utils/money';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -69,6 +70,9 @@ import {
 } from '../../../utils/agentOrderDetailMoreItems';
 import { resolveAgentOrderPrimaryCta } from '../../../utils/resolveAgentOrderPrimaryCta';
 import { useDeliveryConfirmation } from '../../../hooks/useDeliveryConfirmation';
+import { useFailedDeliveryReturn } from '../../../hooks/useFailedDeliveryReturn';
+import { AgentReturnCard } from '../../../components/failedReturn/AgentReturnCard';
+import { orderMayHaveReturn } from '../../../utils/failedDeliveryReturn';
 import { captureAndUploadDeliveryProof } from '../../../services/deliveryProofUpload';
 import { resolveUsesLegacyPin } from '../../../utils/deliveryConfirmationUi';
 import type { DeliveryProofPhotoInput } from '../../../types/deliveryConfirmation';
@@ -156,6 +160,11 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
     orderId,
     order?.current_status,
     order?.fulfillment_method
+  );
+  // Only a failed order can have a return, so no other order asks the backend.
+  const { value: failedReturn } = useFailedDeliveryReturn(
+    orderId,
+    orderMayHaveReturn(order?.current_status)
   );
   const usesLegacyPin = resolveUsesLegacyPin(confirmState);
   const [fallbackSheetVisible, setFallbackSheetVisible] = useState(false);
@@ -864,6 +873,8 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
           <AgentWaitingForClientCard state={confirmState} payAtDeliveryPaid={payAtDeliveryPaid} />
         ) : null}
 
+        {failedReturn && order ? <AgentReturnCard order={order} ret={failedReturn} /> : null}
+
         <DesignatedOrderCard
           orderId={order?.id}
           onDesignated={setIsDesignated}
@@ -923,7 +934,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
                 {t('agent.orders.detail.subtotal')}
               </Text>
               <Text style={[styles.financialValue, { color: colors.text.primary }, typography.body2]}>
-                {order.subtotal} {order.currency}
+                {formatMoney(order.subtotal, order.currency)}
               </Text>
             </View>
           )}
@@ -933,7 +944,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
                 {t('agent.orders.detail.deliveryFee')}
               </Text>
               <Text style={[styles.financialValue, { color: colors.text.primary }, typography.body2]}>
-                {order.base_delivery_fee ?? order.delivery_commission ?? 0} {order.currency}
+                {formatMoney(order.base_delivery_fee ?? order.delivery_commission ?? 0, order.currency)}
               </Text>
             </View>
           )}
@@ -943,7 +954,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
                 {t('agent.orders.detail.tax')}
               </Text>
               <Text style={[styles.financialValue, { color: colors.text.primary }, typography.body2]}>
-                {order.tax_amount} {order.currency}
+                {formatMoney(order.tax_amount, order.currency)}
               </Text>
             </View>
           )}
@@ -953,7 +964,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
                 {t('agent.orders.detail.total')}
               </Text>
               <Text style={[styles.financialValue, { color: colors.text.primary }, typography.subtitle2]}>
-                {order.total_amount} {order.currency}
+                {formatMoney(order.total_amount, order.currency)}
               </Text>
             </View>
           )}
@@ -964,7 +975,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
                   {t('agent.orders.detail.depositPaid', 'Deposit paid')}
                 </Text>
                 <Text style={[styles.financialValue, { color: colors.text.primary }, typography.body2]}>
-                  {order.deposit_amount} {order.currency}
+                  {formatMoney(order.deposit_amount, order.currency)}
                 </Text>
               </View>
               {agentAmountDue != null ? (
@@ -973,7 +984,7 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
                     {t('agent.orders.detail.amountDue', 'Amount due')}
                   </Text>
                   <Text style={[styles.financialValue, { color: colors.primary.main }, typography.subtitle2]}>
-                    {agentAmountDue} {order.currency}
+                    {formatMoney(agentAmountDue, order.currency)}
                   </Text>
                 </View>
               ) : null}

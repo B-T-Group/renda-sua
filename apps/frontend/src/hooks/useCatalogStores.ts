@@ -107,6 +107,7 @@ export function useCatalogStore(
   options: {
     include_unavailable?: boolean;
     owner_preview?: boolean;
+    food_only?: boolean;
     anonymousOrigin?: PublicBrowserGeo | null;
     enabled?: boolean;
   } = {}
@@ -118,6 +119,7 @@ export function useCatalogStore(
 
   const includeUnavailable = options.include_unavailable ?? false;
   const ownerPreview = options.owner_preview === true;
+  const foodOnly = options.food_only === true;
   const anonymousOrigin = options.anonymousOrigin;
   const enabled =
     options.enabled !== false && Boolean(locationOrBusinessId?.trim());
@@ -141,6 +143,7 @@ export function useCatalogStore(
           params: {
             include_unavailable: includeUnavailable,
             ...(ownerPreview && { owner_preview: true }),
+            ...(foodOnly && { food_only: true }),
             ...(anonymousOrigin && {
               origin_lat: anonymousOrigin.lat,
               origin_lng: anonymousOrigin.lng,
@@ -166,6 +169,7 @@ export function useCatalogStore(
     locationOrBusinessId,
     includeUnavailable,
     ownerPreview,
+    foodOnly,
     anonymousOrigin,
   ]);
 

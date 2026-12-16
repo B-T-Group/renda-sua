@@ -89,14 +89,12 @@ describe('MyRentalsHeroEntry', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/rentals/requests?segment=upcoming');
   });
 
-  it('asks a signed-out renter to sign in by opening Upcoming My rentals', () => {
+  it('hides for signed-out renters', () => {
     mockAuth.isAuthenticated = false;
     mockBadge.badge = '2';
     mockBadge.count = 2;
     renderEntry();
-    expect(screen.queryByTestId('rental-my-rentals-badge')).toBeNull();
-    fireEvent.click(screen.getByTestId('rental-my-rentals-entry'));
-    expect(mockNavigate).toHaveBeenCalledWith('/rentals/requests?segment=upcoming');
+    expect(screen.queryByTestId('rental-my-rentals-entry')).toBeNull();
   });
 
   it('hides when the existing My rentals entry flag is off', () => {

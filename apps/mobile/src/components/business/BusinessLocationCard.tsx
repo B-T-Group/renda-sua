@@ -31,7 +31,7 @@ export function BusinessLocationCard({
   onDedicatedAgents,
 }: Props) {
   const { t } = useTranslation();
-  const { colors, borderRadius, shadows } = useTheme();
+  const { colors, borderRadius, shadows, swiftRadius } = useTheme();
   const address = formatBusinessLocationAddress(location.address);
   const warning = phoneWarning(location, isStripeRail || railLoading, t);
   const open = location.is_active;
@@ -42,7 +42,7 @@ export function BusinessLocationCard({
       style={[
         styles.card,
         shadows.sm,
-        { backgroundColor: colors.surface, borderRadius: borderRadius.card },
+        { backgroundColor: colors.surface, ...swiftRadius.card },
       ]}
     >
       <View style={styles.head}>

@@ -22,13 +22,13 @@ describe('agentOrder copy keys', () => {
   });
 
   it('has the locked FR vous strings', () => {
-    expect(fr.agentOrder.more.a11y).toBe("Plus d'actions");
+    expect(fr.agentOrder.more.a11y).toBe('Plus d’actions');
     expect(fr.agentOrder.more.runningLate).toBe('Je suis en retard');
     expect(fr.agentOrder.more.release).toBe('Libérer la commande');
     expect(fr.agentOrder.more.reportIssue).toBe('Signaler un problème');
-    expect(fr.agentOrder.release.confirmTitle).toBe('Libérer cette commande ?');
+    expect(fr.agentOrder.release.confirmTitle).toBe('Libérer cette commande\u00a0?');
     expect(fr.agentOrder.release.confirmBody).toBe(
-      'Elle sera proposée à d\'autres livreurs. Vous ne pourrez plus la livrer.'
+      'Elle sera proposée à d’autres livreurs. Vous ne pourrez plus la livrer.'
     );
     expect(fr.agentOrder.release.confirmCta).toBe('Libérer');
     expect(fr.agentOrder.release.cancel).toBe('Garder la commande');

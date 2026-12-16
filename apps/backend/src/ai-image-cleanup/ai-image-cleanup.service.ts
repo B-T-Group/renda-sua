@@ -12,6 +12,7 @@ import axios from 'axios';
 import sharp from 'sharp';
 import { fetchFittedCleanupImage } from '../ai/cleanup-image-fetch';
 import { AiService } from '../ai/ai.service';
+import { AppConfigService } from '../app-config/app-config.service';
 import { AwsService } from '../aws/aws.service';
 import { CLEANUP_TOKEN_COST } from '../business-tokens/business-tokens.packs';
 import { BusinessTokensService } from '../business-tokens/business-tokens.service';
@@ -24,6 +25,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { RentalListingAiReviewService } from '../rental-listing-ai-review/rental-listing-ai-review.service';
 import { isActivePersona } from '../users/persona.util';
 import { AiImageCleanupQueueService } from './ai-image-cleanup-queue.service';
+import { assertBackgroundRemovalAllowed } from './background-removal-flag';
 import {
   freeTokensToRestore,
   holdAfterConsume,
@@ -31,6 +33,10 @@ import {
   tokenHoldFromJob,
   type CleanupTokenHold,
 } from './cleanup-token-hold';
+import {
+  getCleanupFailureDiagnostic,
+  toCleanupErrorDetail,
+} from '../ai/openai-cleanup-error.util';
 import * as Q from './ai-image-cleanup.queries';
 import type {
   AiImageCleanupConfidenceTier,
@@ -69,6 +75,21 @@ import { analyzeLocalImageQuality } from './local-image-quality.util';
 import type { CleanupProductImageIssue } from '../ai/ai.service';
 import { RembgCleanupService } from './rembg-cleanup.service';
 
+import {
+  buildReviewQueue,
+  isWaitingOnPhotoReview,
+  toReviewListResult,
+  type ReviewListResult,
+  type ReviewListResultView,
+  type ReviewQueueItemRow,
+  type ReviewQueueJob,
+} from './review-queue.util';
+
+/** Most items looked at when building the review queue. */
+export const REVIEW_QUEUE_CAP = 100;
+/** Most photos accepted in one accept-many request. */
+export const ACCEPT_MANY_MAX = 50;
+
 @Injectable()
 export class AiImageCleanupService implements OnModuleInit {
   private readonly logger = new Logger(AiImageCleanupService.name);
@@ -86,7 +107,8 @@ export class AiImageCleanupService implements OnModuleInit {
     private readonly confidence: EnhancementConfidenceService,
     private readonly itemAiReview: ItemAiReviewService,
     private readonly rentalListingAiReview: RentalListingAiReviewService,
-    private readonly rembgCleanup: RembgCleanupService
+    private readonly rembgCleanup: RembgCleanupService,
+    private readonly appConfig: AppConfigService
   ) {}
 
   onModuleInit(): void {
@@ -102,10 +124,15 @@ export class AiImageCleanupService implements OnModuleInit {
     selections?: CleanupImageSelection[]
   ): Promise<{ job: AiImageCleanupJobRow; ai_tokens_remaining: number }> {
     const { businessId, userId } = await this.requireBusinessContext();
+    const normalized = normalizeCleanupSelections({ imageIds, selections });
+    await assertBackgroundRemovalAllowed(
+      this.appConfig,
+      (normalized ?? []).map((s) => s.kind)
+    );
     const images = await this.loadEligibleItemImages(
       itemId,
       businessId,
-      normalizeCleanupSelections({ imageIds, selections })
+      normalized
     );
     return this.enqueueCleanupJob({
       businessId,
@@ -133,6 +160,10 @@ export class AiImageCleanupService implements OnModuleInit {
     ai_tokens_remaining: number;
     appliedExistingReview: boolean;
   }> {
+    await assertBackgroundRemovalAllowed(
+      this.appConfig,
+      (opts?.selections ?? []).map((s) => s.kind)
+    );
     const item = await this.loadItemBusiness(itemId);
     const open = await this.findOpenJobForItem(itemId);
     if (open?.status === 'queued' || open?.status === 'processing') {
@@ -218,10 +249,15 @@ export class AiImageCleanupService implements OnModuleInit {
     selections?: CleanupImageSelection[]
   ): Promise<{ job: AiImageCleanupJobRow; ai_tokens_remaining: number }> {
     const { businessId, userId } = await this.requireBusinessContext();
+    const normalized = normalizeCleanupSelections({ imageIds, selections });
+    await assertBackgroundRemovalAllowed(
+      this.appConfig,
+      (normalized ?? []).map((s) => s.kind)
+    );
     const { itemId, images } = await this.loadEligibleVariantImages(
       variantId,
       businessId,
-      normalizeCleanupSelections({ imageIds, selections })
+      normalized
     );
     return this.enqueueCleanupJob({
       businessId,
@@ -240,6 +276,7 @@ export class AiImageCleanupService implements OnModuleInit {
     kind: AiImageCleanupKind = 'ai'
   ): Promise<{ job: AiImageCleanupJobRow; ai_tokens_remaining: number }> {
     const { businessId, userId } = await this.requireBusinessContext();
+    await assertBackgroundRemovalAllowed(this.appConfig, [kind]);
     const image = await this.loadItemImageRow(imageId);
     if (!image || image.business_id !== businessId) {
       throw new HttpException('Image not found', HttpStatus.NOT_FOUND);
@@ -282,6 +319,7 @@ export class AiImageCleanupService implements OnModuleInit {
     kind: AiImageCleanupKind = 'ai'
   ): Promise<{ job: AiImageCleanupJobRow; ai_tokens_remaining: number }> {
     const { businessId, userId } = await this.requireBusinessContext();
+    await assertBackgroundRemovalAllowed(this.appConfig, [kind]);
     const image = await this.loadRentalImageRow(imageId);
     if (!image || image.business_id !== businessId) {
       throw new HttpException('Image not found', HttpStatus.NOT_FOUND);
@@ -338,6 +376,10 @@ export class AiImageCleanupService implements OnModuleInit {
       source,
       chargeTokens = true,
     } = args;
+    await assertBackgroundRemovalAllowed(
+      this.appConfig,
+      images.map((img) => img.kind)
+    );
     await this.assertNoOpenKindLocks(images);
     const classified = await this.classifyByContentHash(businessId, images);
     if (!classified.toProcess.length && classified.reusable.length) {
@@ -803,32 +845,162 @@ export class AiImageCleanupService implements OnModuleInit {
     }
   }
 
-  async listPending(): Promise<{
-    jobs: AiImageCleanupJobRow[];
+  /**
+   * Jobs with ready or failed photos, newest first, one page at a time.
+   * Lean fields only (no confidence_signals); originals come with a thumbnail.
+   */
+  async listPending(paging: { limit?: number; offset?: number } = {}): Promise<{
+    jobs: Array<Record<string, unknown> & { results: ReviewListResultView[] }>;
     pendingResultCount: number;
+    totalJobs: number;
+    hasMore: boolean;
   }> {
     const { businessId } = await this.requireBusinessContext();
+    const limit = paging.limit ?? 20;
+    const offset = paging.offset ?? 0;
+    const [data, summary] = await Promise.all([
+      this.hasura.executeQuery<{
+        ai_image_cleanup_jobs: Array<
+          Record<string, unknown> & { results?: ReviewListResult[] }
+        >;
+        jobs_total: { aggregate: { count: number } };
+      }>(Q.GET_PENDING_JOBS, { businessId, limit, offset }),
+      this.pendingSummaryFor(businessId),
+    ]);
+    const jobs = (data.ai_image_cleanup_jobs ?? [])
+      .map((job) => ({
+        ...job,
+        results: (job.results ?? []).map(toReviewListResult),
+      }))
+      .filter((j) => j.results.length > 0);
+    const totalJobs = data.jobs_total?.aggregate?.count ?? jobs.length;
+    return {
+      jobs,
+      pendingResultCount: summary.count,
+      totalJobs,
+      hasMore: offset + limit < totalJobs,
+    };
+  }
+
+  /** Count + newest job only, for /dashboard/actions (no full list load). */
+  async pendingSummary(): Promise<{
+    count: number;
+    firstJob: { id: string; item?: { name: string } | null; item_variant?: { name: string } | null } | null;
+  }> {
+    const { businessId } = await this.requireBusinessContext();
+    return this.pendingSummaryFor(businessId);
+  }
+
+  private async pendingSummaryFor(businessId: string): Promise<{
+    count: number;
+    firstJob: { id: string; item?: { name: string } | null; item_variant?: { name: string } | null } | null;
+  }> {
     const data = await this.hasura.executeQuery<{
-      ai_image_cleanup_jobs: AiImageCleanupJobRow[];
-    }>(Q.GET_PENDING_JOBS, { businessId });
-    const jobs = (data.ai_image_cleanup_jobs ?? []).map((job) => ({
-      ...job,
-      results: (job.results ?? []).filter((r) => {
-        if (r.status === 'failed') return true;
-        if (r.status !== 'ready') return false;
-        // Hold for review: low tier, missing tier, review_all mode, or auto-apply skipped.
-        if (job.mode === 'review_all') return true;
-        if (!r.confidence_tier || r.confidence_tier === 'low') return true;
-        if (!r.applied_at) return true;
-        return false;
-      }),
-    }));
-    const withPending = jobs.filter((j) => (j.results?.length ?? 0) > 0);
-    const pendingResultCount = withPending.reduce(
-      (sum, j) => sum + (j.results?.length ?? 0),
-      0
+      ai_image_cleanup_results_aggregate: { aggregate: { count: number } };
+      ai_image_cleanup_jobs: Array<{
+        id: string;
+        item?: { name: string } | null;
+        item_variant?: { name: string } | null;
+      }>;
+    }>(Q.GET_PENDING_SUMMARY, { businessId });
+    return {
+      count: data.ai_image_cleanup_results_aggregate?.aggregate?.count ?? 0,
+      firstJob: data.ai_image_cleanup_jobs?.[0] ?? null,
+    };
+  }
+
+  /** One list of items with photos and/or AI suggestions to review. */
+  async getReviewQueue(paging: { limit: number; offset: number }) {
+    const { businessId } = await this.requireBusinessContext();
+    const sources = await this.hasura.executeQuery<{
+      ai_image_cleanup_jobs: ReviewQueueJob[];
+      proposal_items: Array<{ id: string }>;
+    }>(Q.GET_REVIEW_QUEUE_SOURCES, { businessId, cap: REVIEW_QUEUE_CAP });
+    const jobs = sources.ai_image_cleanup_jobs ?? [];
+    const ids = [
+      ...new Set([
+        ...jobs.map((j) => j.item_id),
+        ...(sources.proposal_items ?? []).map((i) => i.id),
+      ]),
+    ];
+    if (!ids.length) {
+      return buildReviewQueue({ jobs: [], items: [], ...paging });
+    }
+    const itemsData = await this.hasura.executeQuery<{
+      items: ReviewQueueItemRow[];
+    }>(Q.GET_REVIEW_QUEUE_ITEMS, { ids });
+    const items = (itemsData.items ?? []).filter(
+      (i) => i.business_id === businessId
     );
-    return { jobs: withPending, pendingResultCount };
+    return buildReviewQueue({ jobs, items, ...paging });
+  }
+
+  /**
+   * Accept several ready photos in one request (one owner check, one job
+   * completion check per job). Photos that cannot be applied are reported,
+   * not thrown, so the rest still go through.
+   */
+  async acceptManyResults(resultIds: string[]): Promise<{
+    success: boolean;
+    accepted: string[];
+    failed: Array<{ id: string; error: string }>;
+  }> {
+    const { businessId } = await this.requireBusinessContext();
+    const ids = [...new Set((resultIds ?? []).filter(Boolean))];
+    if (!ids.length || ids.length > ACCEPT_MANY_MAX) {
+      throw new HttpException(
+        `Send between 1 and ${ACCEPT_MANY_MAX} result ids`,
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    const data = await this.hasura.executeQuery<{
+      ai_image_cleanup_results: Array<
+        AiImageCleanupResultRow & { job: AiImageCleanupJobRow }
+      >;
+    }>(Q.GET_RESULTS_BY_IDS, { ids });
+    const rows = data.ai_image_cleanup_results ?? [];
+    if (rows.some((r) => r.job?.business_id !== businessId)) {
+      throw new HttpException('Forbidden', HttpStatus.FORBIDDEN);
+    }
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const accepted: string[] = [];
+    const failed: Array<{ id: string; error: string }> = [];
+    const touchedJobs = new Set<string>();
+    for (const id of ids) {
+      const result = byId.get(id);
+      if (!result) {
+        failed.push({ id, error: 'NOT_FOUND' });
+        continue;
+      }
+      if (result.status !== 'ready') {
+        failed.push({ id, error: 'NOT_READY' });
+        continue;
+      }
+      try {
+        const applied = await this.applyEnhancement(result, { force: true });
+        if (!applied) {
+          failed.push({ id, error: 'NOT_APPLIED' });
+          continue;
+        }
+        await this.markResult(id, 'accepted', {
+          applied_at: new Date().toISOString(),
+        });
+        accepted.push(id);
+        touchedJobs.add(result.job_id);
+        await this.trackEvent('enhancement_approved', id, {
+          job_id: result.job_id,
+          tier: result.confidence_tier,
+          bulk: true,
+        });
+      } catch (error: any) {
+        this.logger.warn(`accept-many ${id} failed: ${error?.message ?? error}`);
+        failed.push({ id, error: 'APPLY_FAILED' });
+      }
+    }
+    for (const jobId of touchedJobs) {
+      await this.maybeCompleteJob(jobId);
+    }
+    return { success: failed.length === 0, accepted, failed };
   }
 
   async listActivity(): Promise<{ results: AiImageCleanupResultRow[] }> {
@@ -1124,6 +1296,7 @@ export class AiImageCleanupService implements OnModuleInit {
       );
     }
     const kind = result.kind ?? 'ai';
+    await assertBackgroundRemovalAllowed(this.appConfig, [kind]);
     const tokenCost = kind === 'ai' ? CLEANUP_TOKEN_COST : 0;
     let balanceAfter = await this.tokens.getBalance(businessId);
     let spentNongiftable = 0;
@@ -1448,10 +1621,25 @@ export class AiImageCleanupService implements OnModuleInit {
       if (tokenUnit > 0) {
         await this.refundHeldTokens(job.business_id, job.id, hold, tokenUnit);
       }
+      const diagnostic = getCleanupFailureDiagnostic(error);
+      const errorDetails = diagnostic ? toCleanupErrorDetail(diagnostic) : null;
+      if (errorDetails) {
+        await this.hasura
+          .executeMutation(Q.UPDATE_RESULT_ERROR_DETAILS, {
+            id: result.id,
+            details: errorDetails,
+          })
+          .catch((detailError: any) =>
+            this.logger.warn(
+              `Could not save error details for result ${result.id}: ${detailError?.message ?? detailError}`
+            )
+          );
+      }
       await this.trackEvent('enhancement_failed', result.id, {
         job_id: job.id,
         error: error?.message,
         kind,
+        ...(errorDetails ? { provider_error: errorDetails } : {}),
       });
       return 'failed';
     }
@@ -1637,10 +1825,11 @@ export class AiImageCleanupService implements OnModuleInit {
     let status: AiImageCleanupJobRow['status'];
     if (readyForReview.length > 0) {
       status = 'ready_for_review';
+    } else if (anyFailed) {
+      // Failed photos stay listed for Try again / Dismiss but never block review.
+      status = 'failed';
     } else if (anyAccepted) {
       status = 'completed';
-    } else if (anyFailed) {
-      status = 'failed';
     } else {
       status = 'completed';
     }
@@ -2045,9 +2234,13 @@ export class AiImageCleanupService implements OnModuleInit {
     itemId: string
   ): Promise<{ businessId: string }> {
     const data = await this.hasura.executeQuery<{
-      items_by_pk: { id: string; business_id: string } | null;
+      items_by_pk: {
+        id: string;
+        business_id: string;
+        moderation_status?: string;
+      } | null;
     }>(
-      `query($id: uuid!) { items_by_pk(id: $id) { id business_id } }`,
+      `query($id: uuid!) { items_by_pk(id: $id) { id business_id moderation_status } }`,
       { id: itemId }
     );
     if (!data.items_by_pk?.business_id) {
@@ -2059,12 +2252,21 @@ export class AiImageCleanupService implements OnModuleInit {
   /** Public check used by AI proposal UI to hide cleanup CTA when a job is open. */
   async getOpenJobForItem(
     itemId: string
-  ): Promise<{ open: boolean; jobId: string | null; status: string | null }> {
+  ): Promise<{
+    open: boolean;
+    jobId: string | null;
+    status: string | null;
+    waiting_on_photo_review: boolean;
+  }> {
     const { businessId } = await this.requireBusinessContext();
     const data = await this.hasura.executeQuery<{
-      items_by_pk: { id: string; business_id: string } | null;
+      items_by_pk: {
+        id: string;
+        business_id: string;
+        moderation_status?: string;
+      } | null;
     }>(
-      `query($id: uuid!) { items_by_pk(id: $id) { id business_id } }`,
+      `query($id: uuid!) { items_by_pk(id: $id) { id business_id moderation_status } }`,
       { id: itemId }
     );
     if (!data.items_by_pk || data.items_by_pk.business_id !== businessId) {
@@ -2075,6 +2277,10 @@ export class AiImageCleanupService implements OnModuleInit {
       open: !!open,
       jobId: open?.id ?? null,
       status: open?.status ?? null,
+      waiting_on_photo_review: isWaitingOnPhotoReview(
+        data.items_by_pk.moderation_status,
+        open?.status
+      ),
     };
   }
 
@@ -2336,18 +2542,27 @@ export class AiImageCleanupService implements OnModuleInit {
     });
   }
 
+  /**
+   * Close the review once nothing is waiting for the business. A failed photo
+   * no longer holds the job (and so the item's AI review) open: the job moves
+   * to `failed`, which keeps the photo listed for Try again / Dismiss but does
+   * not block moderation.
+   */
   private async maybeCompleteJob(jobId: string): Promise<void> {
     const job = await this.loadJob(jobId);
-    const open = (job.results ?? []).some((r) =>
-      ['queued', 'processing', 'ready', 'failed'].includes(r.status)
+    const results = job.results ?? [];
+    const open = results.some((r) =>
+      ['queued', 'processing', 'ready'].includes(r.status)
     );
     if (open) return;
+    const anyFailed = results.some((r) => r.status === 'failed');
+    const now = new Date().toISOString();
     await this.hasura.executeMutation(Q.UPDATE_JOB, {
       id: jobId,
       _set: {
-        status: 'completed',
-        completed_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+        status: anyFailed ? 'failed' : 'completed',
+        completed_at: now,
+        updated_at: now,
       },
     });
     await this.maybeResumeModeration(await this.loadJob(jobId));

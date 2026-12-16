@@ -8,7 +8,9 @@ import {
   ParseUUIDPipe,
   Query,
   Res,
+  UseInterceptors,
 } from '@nestjs/common';
+import { ClientPriceInterceptor } from './client-price.interceptor';
 import {
   ApiOperation,
   ApiParam,
@@ -40,7 +42,10 @@ import type {
   TopInventoryLocationRow,
   TopInventoryStoreRow,
 } from './inventory-items.service';
-import { InventoryItemsService } from './inventory-items.service';
+import {
+  InventoryItemsService,
+  parseCatalogPriceBound,
+} from './inventory-items.service';
 import type { ExportOriginSummary } from './export-origins.util';
 import {
   clampExportStoresWindow,
@@ -89,6 +94,7 @@ interface GetInventorySearchSuggestionsQueryParams
 
 @ApiTags('Inventory Items')
 @Controller('inventory-items')
+@UseInterceptors(ClientPriceInterceptor)
 export class InventoryItemsController {
   constructor(
     private readonly inventoryItemsService: InventoryItemsService,
@@ -491,6 +497,13 @@ export class InventoryItemsController {
     description:
       'When true and caller is the verified business owner, show hidden/unavailable catalog',
   })
+  @ApiQuery({
+    name: 'food_only',
+    required: false,
+    type: Boolean,
+    description:
+      'Count cooked-food inventory for Food menu store pages (default: shop lane)',
+  })
   @ApiResponse({ status: 200, description: 'Store location header' })
   @ApiResponse({ status: 400, description: 'Invalid store id (must be a UUID)' })
   @ApiResponse({ status: 404, description: 'Store not found or not visible' })
@@ -501,6 +514,7 @@ export class InventoryItemsController {
     @Query('is_active') is_active?: string,
     @Query('include_unavailable') include_unavailable?: string,
     @Query('owner_preview') owner_preview?: string,
+    @Query('food_only') food_only?: string,
     @Query('origin_lat') origin_lat?: string,
     @Query('origin_lng') origin_lng?: string
   ): Promise<{
@@ -528,6 +542,7 @@ export class InventoryItemsController {
             ? include_unavailable === 'true'
             : undefined,
         owner_preview: owner_preview === 'true',
+        food_only: food_only === 'true',
         ...(Number.isFinite(lat) && { origin_lat: lat }),
         ...(Number.isFinite(lng) && { origin_lng: lng }),
       }
@@ -849,8 +864,8 @@ export class InventoryItemsController {
         location_name: query.location_name,
         business_name: query.business_name,
         brand: query.brand,
-        min_price: query.min_price ? Number(query.min_price) : undefined,
-        max_price: query.max_price ? Number(query.max_price) : undefined,
+        min_price: parseCatalogPriceBound(query.min_price),
+        max_price: parseCatalogPriceBound(query.max_price),
         currency: query.currency,
         is_active:
           query.is_active !== undefined

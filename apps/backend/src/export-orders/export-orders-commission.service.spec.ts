@@ -184,6 +184,40 @@ describe('ExportOrdersCommissionService', () => {
     expect(hasura.executeMutation).not.toHaveBeenCalled();
   });
 
+  it('does not award when the covering row is voided, netted short, or the balance is negative', async () => {
+    const row = (amount: unknown, patch: Record<string, unknown> = {}) => ({
+      id: `p-${amount}`,
+      amount,
+      currency: 'CAD',
+      method: 'wire',
+      reference: null,
+      value_date: '2026-11-27',
+      allocation: 'balance',
+      receipt_document_id: null,
+      voided_at: null,
+      created_at: '2026-11-27T00:00:00.000Z',
+      ...patch,
+    });
+    await service.awardPaymentCredit(
+      order({
+        payments: [row(200, { voided_at: '2026-11-28T00:00:00.000Z' })] as any,
+      })
+    );
+    await service.awardPaymentCredit(
+      order({ payments: [row(200), row(-0.01)] as any })
+    );
+    await service.awardPaymentCredit(
+      order({ balance_amount: -50, payments: [] })
+    );
+    expect(hasura.executeQuery).not.toHaveBeenCalled();
+    expect(docNumbers.next).not.toHaveBeenCalled();
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+
+    hasura.executeQuery.mockResolvedValue({ export_credit_notes: null });
+    await service.awardPaymentCredit(order({ payments: [row('200')] as any }));
+    expect(docNumbers.next).toHaveBeenCalledTimes(1);
+  });
+
   it('does not award the full-pay credit until the balance payment is recorded', async () => {
     await service.awardPaymentCredit(order({ payments: [] }));
     await service.awardPaymentCredit(

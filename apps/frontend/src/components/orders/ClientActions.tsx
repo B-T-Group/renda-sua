@@ -7,6 +7,7 @@ import { useClientReorderFlow } from '../../hooks/useClientReorderFlow';
 import type { OrderData } from '../../hooks/useOrderById';
 import { isWithinRefundWindow } from '../../hooks/useOrderRefunds';
 import CancellationReasonModal from '../dialogs/CancellationReasonModal';
+import CompleteOrderConfirmDialog from '../dialogs/CompleteOrderConfirmDialog';
 import ClientRefundRequestDialog from '../dialogs/ClientRefundRequestDialog';
 import RequestPayAtPickupPaymentDialog from '../dialogs/RequestPayAtPickupPaymentDialog';
 import { ClientDeliveryPinButton } from './ClientDeliveryPinButton';
@@ -60,7 +61,6 @@ const ClientActions: React.FC<ClientActionsProps> = ({
 }) => {
   const { t } = useTranslation();
   const {
-    completeOrder,
     completeClientPickup,
     confirmOrderReceipt,
     reportDeliveryProblem,
@@ -87,6 +87,7 @@ const ClientActions: React.FC<ClientActionsProps> = ({
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [refundOpen, setRefundOpen] = useState(false);
   const [payPickupOpen, setPayPickupOpen] = useState(false);
+  const [completeConfirmOpen, setCompleteConfirmOpen] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [switchingToPickup, setSwitchingToPickup] = useState(false);
   const [remindingReady, setRemindingReady] = useState(false);
@@ -109,29 +110,10 @@ const ClientActions: React.FC<ClientActionsProps> = ({
   };
 
   const handleCompletePickup = async () => {
+    setCompleteConfirmOpen(false);
     setCompleting(true);
     try {
       await completeClientPickup(order.id);
-      onShowNotification?.(
-        t('messages.orderCompleteSuccess', 'Order completed successfully'),
-        'success'
-      );
-      onActionComplete?.();
-    } catch (error: any) {
-      onShowNotification?.(
-        error?.message ||
-          t('messages.orderCompleteError', 'Failed to complete order'),
-        'error'
-      );
-    } finally {
-      setCompleting(false);
-    }
-  };
-
-  const handleCompleteOrder = async () => {
-    setCompleting(true);
-    try {
-      await completeOrder({ orderId: order.id });
       onShowNotification?.(
         t('messages.orderCompleteSuccess', 'Order completed successfully'),
         'success'
@@ -239,7 +221,7 @@ const ClientActions: React.FC<ClientActionsProps> = ({
     const actions: Array<{
       label: string;
       action: () => void;
-      color: 'error' | 'warning' | 'success' | 'cta' | 'primary';
+      color: 'error' | 'warning' | 'success' | 'cta' | 'primary' | 'accent';
       icon: React.ReactNode;
       variant?: 'outlined' | 'contained';
       loading?: boolean;
@@ -287,19 +269,9 @@ const ClientActions: React.FC<ClientActionsProps> = ({
     ) {
       actions.push({
         label: t('orders.actions.complete', 'Complete order'),
-        action: () => void handleCompletePickup(),
-        color: 'success',
-        icon: <CheckCircle />,
-        variant: 'contained',
-        loading: completing,
-      });
-    }
-
-    if (order.current_status === 'delivered') {
-      actions.push({
-        label: t('orders.actions.completeOrder', 'Complete Order'),
-        action: () => void handleCompleteOrder(),
-        color: 'success',
+        // Completing is final: ask once, then call complete-pickup.
+        action: () => setCompleteConfirmOpen(true),
+        color: 'accent',
         icon: <CheckCircle />,
         variant: 'contained',
         loading: completing,
@@ -411,9 +383,6 @@ const ClientActions: React.FC<ClientActionsProps> = ({
           {showPin && (
             <ClientDeliveryPinButton
               orderId={order.id}
-              pinAudience={
-                order.fulfillment_method === 'pickup' ? 'business' : 'agent'
-              }
               onShowNotification={onShowNotification}
               fullWidth={deliveryPinFullWidth}
               size="medium"
@@ -491,6 +460,12 @@ const ClientActions: React.FC<ClientActionsProps> = ({
           );
           onActionComplete?.();
         }}
+      />
+      <CompleteOrderConfirmDialog
+        open={completeConfirmOpen}
+        loading={completing}
+        onClose={() => setCompleteConfirmOpen(false)}
+        onConfirm={() => void handleCompletePickup()}
       />
       <ReorderCartConflictDialog
         open={reorderFlow.sheetOpen}

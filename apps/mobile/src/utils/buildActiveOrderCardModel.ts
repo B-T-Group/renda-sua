@@ -1,3 +1,4 @@
+import { isEatInOrder } from './orderTable';
 import {
   orderToPhaseInput,
   resolveOrderPhase,
@@ -40,6 +41,8 @@ export interface ActiveOrderCardModel {
   /** Pickup/delivery slot or ASAP; null when shipping / unknown. */
   slotLabel: string | null;
   totalLabel: string;
+  totalAmount: number;
+  currency: string;
   status: string;
   phase: OrderPhase;
   primaryActionId: OrderPrimaryActionId;
@@ -85,6 +88,9 @@ function fulfillmentCopy(order: BusinessOrder): {
       key: 'business.dashboard.activeOrders.fulfillment.shipping',
       defaultValue: 'Shipping',
     };
+  }
+  if (isEatInOrder(order)) {
+    return { key: 'orders.eatIn.eatIn', defaultValue: 'Eat in' };
   }
   if (isPickup(order)) {
     return {
@@ -426,6 +432,8 @@ export function buildActiveOrderCardModel(
     fulfillmentDefault: fulfillment.defaultValue,
     slotLabel: formatOrderTimeWindowLabel(order as Order, locale),
     totalLabel: formatCurrency(pricing.total, currency, locale),
+    totalAmount: pricing.total,
+    currency,
     status,
     phase: phaseInfo.phase,
     primaryActionId: phaseInfo.primaryActionId,

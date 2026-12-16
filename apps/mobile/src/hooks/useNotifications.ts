@@ -63,3 +63,21 @@ export function useNotifications(): UseNotificationsResult {
 
   return { messages, unreadCount, loading, refreshing, refresh, markRead, markAllRead };
 }
+
+/**
+ * Badge-only variant: GET /messages/unread-count on focus, without downloading
+ * the message list (Home and dashboards only render the number).
+ */
+export function useUnreadNotificationsCount(): { unreadCount: number; refresh: () => Promise<void> } {
+  const [unreadCount, setUnreadCount] = useState(0);
+  const refresh = useCallback(async () => {
+    try {
+      const res = await messagesApi.getUnreadCount();
+      setUnreadCount(res.count ?? 0);
+    } catch {
+      // keep the last count
+    }
+  }, []);
+  useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
+  return { unreadCount, refresh };
+}

@@ -1,3 +1,4 @@
+import { formatMoney } from '../../utils/money';
 import { Close as CloseIcon } from '@mui/icons-material';
 import {
   Alert,
@@ -147,8 +148,8 @@ const TopUpModal: React.FC<TopUpModalProps> = ({
       setError(
         t(
           'accounts.minTopUpAmount',
-          'Amount must be greater than or equal to {{min}} {{currency}}',
-          { min: MIN_TOP_UP_AMOUNT, currency }
+          'Amount must be greater than or equal to {{min}}',
+          { min: formatMoney(MIN_TOP_UP_AMOUNT, currency) }
         )
       );
       return;

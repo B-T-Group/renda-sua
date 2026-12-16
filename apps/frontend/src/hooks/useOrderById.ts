@@ -24,6 +24,8 @@ export interface OrderData {
   pickup_state?: string | null;
   pickup_extension_minutes?: number | null;
   pickup_paused_at?: string | null;
+  /** When the delivery went past its promised time (ISO); set by the overdue cron, null otherwise. */
+  delivery_overdue_at?: string | null;
   pickup_pause_reason?: string | null;
   reassignment_count?: number | null;
   dispatch_round?: number | null;
@@ -33,6 +35,16 @@ export interface OrderData {
   per_km_delivery_fee?: number; // Optional for agents
   tax_amount: number;
   service_fee?: number;
+  pricing_version?: number | null;
+  item_tax_amount?: number | null;
+  commission_tax_amount?: number | null;
+  service_fee_tax_amount?: number | null;
+  client_charged_total?: number | null;
+  business_net_total?: number | null;
+  items_tax_exempt?: boolean | null;
+  merchant_items_subtotal?: number | null;
+  stripe_receipt_url?: string | null;
+  tax_jurisdiction?: string | null;
   total_amount?: number; // Optional for agents
   currency: string;
   client_ready_nudge_sent_at?: string | null;
@@ -46,6 +58,11 @@ export interface OrderData {
   is_cooked_food_pickup?: boolean | null;
   eat_in?: boolean | null;
   eat_in_unavailable?: boolean | null;
+  /** Table the kitchen gave an eat-in order (free text). */
+  table_label?: string | null;
+  table_id?: string | null;
+  /** Eat-in: when the customer tapped "I'm here" (null until then, or after Undo). */
+  client_arrived_at?: string | null;
   pay_after_merchant_confirm?: boolean | null;
   estimated_delivery_time?: string;
   actual_delivery_time?: string;
@@ -163,6 +180,7 @@ export interface OrderData {
     item_description?: string;
     item_variant_id?: string | null;
     variant_name?: string | null;
+    merchant_unit_price?: number | null;
     variant_snapshot?: {
       price?: number | null;
       weight?: number | null;
@@ -302,6 +320,8 @@ interface UseOrderByIdResult {
   error: string | null;
   fetchOrder: (orderId: string) => Promise<void>;
   refetch: () => Promise<void>;
+  /** Optimistic local change (e.g. "I'm here"). */
+  patchOrder: (patch: Partial<OrderData>) => void;
 }
 
 export const useOrderById = (): UseOrderByIdResult => {
@@ -347,11 +367,16 @@ export const useOrderById = (): UseOrderByIdResult => {
     }
   }, [fetchOrder, lastOrderId]);
 
+  const patchOrder = useCallback((patch: Partial<OrderData>) => {
+    setOrder((prev) => (prev ? { ...prev, ...patch } : prev));
+  }, []);
+
   return {
     order,
     loading,
     error,
     fetchOrder,
     refetch,
+    patchOrder,
   };
 };

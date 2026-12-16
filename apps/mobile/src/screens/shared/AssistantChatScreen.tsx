@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useHeaderHeight } from '@react-navigation/elements';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -22,13 +21,17 @@ import { AppTextInput } from '@/components/common/AppTextInput';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useStore } from '@/stores/RootStore';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
+import { useMeasuredKeyboardOffset } from '@/hooks/useKeyboardVerticalOffset';
 import { spacing, borderRadius } from '@/theme/spacing';
 import { motionDuration } from '@/theme/motion';
 import { postAssistantChat, type AssistantMarketContext } from '@/services/assistantApi';
 import type { AssistantMessage } from '@/stores/AssistantStore';
 import { RendaCharacter } from '@/components/assistant/renda/RendaCharacter';
 import { StageDisc } from '@/components/assistant/renda/rendaCharacterLayers';
-import { useInteractionSettled } from '@/components/assistant/launcher/launcherHooks';
+import {
+  useInteractionSettled,
+  useKeyboardOpen,
+} from '@/components/assistant/launcher/launcherHooks';
 import { assistantViewer, canSeeRendaCharacter } from '@/utils/assistantLauncher';
 import type { AssistantContext } from '@/utils/assistantChips';
 import { assistantChipPersona, getContextualChips, buildChipMessage } from '@/utils/assistantChips';
@@ -80,7 +83,7 @@ function MiniOrb({ size = 36 }: { size?: number }) {
   );
 }
 
-/** #451: client / guest see the Renda character; agent / business keep the static smart-toy orb. */
+/** Every persona uses the shared Renda blob in chat (header + hero + avatars). */
 function useShowsRendaCharacter(): boolean {
   const { auth, persona } = useStore();
   return canSeeRendaCharacter(assistantViewer(auth.isAuthenticated, persona.activePersona));
@@ -302,7 +305,12 @@ function MessageBubble({
         />
       ) : null}
       {!isUser && !item.rental && item.cards?.some((card) => !card.rental) && onOpenCard ? (
-        <AssistantEntityCards cards={item.cards.filter((card) => !card.rental)} onOpen={onOpenCard} onReorder={onReorder} />
+        <AssistantEntityCards
+          cards={item.cards.filter((card) => !card.rental)}
+          onOpen={onOpenCard}
+          onReorder={onReorder}
+          listMeta={item.listMeta}
+        />
       ) : null}
     </Animated.View>
   );
@@ -381,10 +389,15 @@ function EmptyState({
       <View style={styles.chips}>
         {chips.map((chip) => {
           // Build interpolation variables from context
-          let interpolation = {};
+          let interpolation: Record<string, string> = {};
           if (context?.type === 'item_detail' && context.itemName) {
             interpolation = { name: context.itemName };
-          } else if (context?.type === 'delivery_tracking' && context.orderNumber) {
+          } else if (context?.type === 'rental_listing' && context.listingName) {
+            interpolation = { name: context.listingName };
+          } else if (
+            (context?.type === 'delivery_tracking' || context?.type === 'order_detail') &&
+            context.orderNumber
+          ) {
             interpolation = { orderNumber: context.orderNumber };
           }
           
@@ -431,7 +444,8 @@ const AssistantChatScreen = observer(function AssistantChatScreen({
   const { t, i18n } = useTranslation();
   const { colors, typography } = useTheme();
   const insets = useSafeAreaInsets();
-  const headerHeight = useHeaderHeight();
+  const { offset: keyboardOffset, rootRef, onRootLayout } = useMeasuredKeyboardOffset();
+  const keyboardOpen = useKeyboardOpen();
   const store = useStore();
   const { assistant, auth, market, persona } = store;
   const { assistantCharacter } = store;
@@ -441,6 +455,7 @@ const AssistantChatScreen = observer(function AssistantChatScreen({
   const [dateSheetOpen, setDateSheetOpen] = useState(false);
   const [dateDraft, setDateDraft] = useState<RentalDateRange | null>(null);
   const [composerFocused, setComposerFocused] = useState(false);
+  const [handoffDismissed, setHandoffDismissed] = useState(false);
   const character = useShowsRendaCharacter();
   const assistantTransport = useAssistantTransport();
   const context = route?.params?.context;
@@ -492,7 +507,9 @@ const AssistantChatScreen = observer(function AssistantChatScreen({
   useEffect(() => {
     if (assistant.handoff && !prevHandoffRef.current) {
       trackHandoffRequested(analyticsCtx);
+      setHandoffDismissed(false);
     }
+    if (!assistant.handoff) setHandoffDismissed(false);
     prevHandoffRef.current = assistant.handoff;
   }, [assistant.handoff, analyticsCtx]);
 
@@ -776,9 +793,11 @@ const AssistantChatScreen = observer(function AssistantChatScreen({
   return (
     <>
       <KeyboardAvoidingView
+        ref={rootRef}
+        onLayout={onRootLayout}
         style={[styles.root, { backgroundColor: colors.pageBackground }]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={headerHeight}
+        keyboardVerticalOffset={keyboardOffset}
       >
       <FlatList
         ref={listRef}
@@ -786,6 +805,8 @@ const AssistantChatScreen = observer(function AssistantChatScreen({
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
         renderItem={renderItem}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
         ListEmptyComponent={<EmptyState onPick={(text) => void onSend(text)} context={context} />}
         ListFooterComponent={
           assistant.isSending ? (
@@ -795,7 +816,7 @@ const AssistantChatScreen = observer(function AssistantChatScreen({
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
       />
 
-      {assistant.handoff ? (
+      {assistant.handoff && !handoffDismissed ? (
         <View
           style={[
             styles.banner,
@@ -804,6 +825,7 @@ const AssistantChatScreen = observer(function AssistantChatScreen({
               backgroundColor: colors.infoTint,
             },
           ]}
+          testID="assistant-handoff-banner"
         >
           <MaterialCommunityIcons
             name="face-agent"
@@ -839,6 +861,23 @@ const AssistantChatScreen = observer(function AssistantChatScreen({
               </Text>
             </Pressable>
           </View>
+          <Pressable
+            onPress={() => setHandoffDismissed(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t('assistant.handoffDismiss', 'Dismiss')}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={({ pressed }) => [
+              styles.bannerDismiss,
+              { opacity: pressed ? 0.6 : 1 },
+            ]}
+            testID="assistant-handoff-dismiss"
+          >
+            <MaterialCommunityIcons
+              name="close"
+              size={20}
+              color={colors.info.main}
+            />
+          </Pressable>
         </View>
       ) : null}
 
@@ -882,7 +921,9 @@ const AssistantChatScreen = observer(function AssistantChatScreen({
           styles.composer,
           {
             borderTopColor: colors.divider,
-            paddingBottom: Math.max(insets.bottom, 10),
+            // Drop home-indicator padding while the keyboard is open so the
+            // composer sits flush above it (KAV already lifts the whole block).
+            paddingBottom: keyboardOpen ? 10 : Math.max(insets.bottom, 10),
           },
         ]}
       >
@@ -1073,6 +1114,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   bannerButtonText: { fontSize: 13, fontWeight: '600' },
+  bannerDismiss: {
+    marginLeft: spacing.xs,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   errorText: { flex: 1, fontSize: 12 },
   retryButton: {
     paddingVertical: spacing.sm - 2,

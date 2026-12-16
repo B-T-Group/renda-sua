@@ -67,11 +67,10 @@ import {
   DiscoveryCorrectionBanner,
   DiscoveryRecoveryLadder,
 } from '../../components/browse/DiscoveryRecoveryLadder';
+import { requestAssistantAttention } from '../../components/assistant/launcher/AssistantLauncherHost';
 import { fetchSearchRecovery } from '../../services/inventoryItemsApi';
 import { hasRecoveryContent } from '../../utils/discoveryRecovery';
 import { trackDiscoveryEvent } from '../../utils/discoveryAnalytics';
-import { DashboardComposingOverlay } from '../../components/feedback/DashboardComposingOverlay';
-import { useDashboardComposingSession } from '../../hooks/useDashboardComposingSession';
 import { CatalogEmptyIllustration } from '../../components/illustrations/CatalogEmptyIllustration';
 import { ExportsFromEmptyState } from '../../components/exports/ExportsFromEmptyState';
 import {
@@ -213,8 +212,6 @@ export interface BrowseCatalogScreenProps {
   nearbyAgentsCount?: number;
   /** When true, catalog list + facets use authenticated GET /inventory-items (Bearer + persona). */
   inventoryRequestsWithAuth?: boolean;
-  /** Optional control rendered beside the sticky search bar (e.g. My orders and cart). */
-  headerTrailing?: React.ReactNode;
   /**
    * When false, skip top safe-area inset (parent already applied it — e.g. client home
    * with Actions needed above the catalog). Defaults to true.
@@ -262,7 +259,6 @@ function BrowseCatalogScreenInner({
   onSeeAllHomeOrders,
   nearbyAgentsCount = 0,
   inventoryRequestsWithAuth = false,
-  headerTrailing,
   applyTopSafeArea = true,
   foodOnly: legacyFoodOnly = false,
   exportOnly: forcedExportOnly = false,
@@ -354,11 +350,7 @@ function BrowseCatalogScreenInner({
     business: '',
     collection: '',
   });
-  const [exportOnlyState, setExportOnly] = useState(forcedExportOnly);
-  useEffect(() => {
-    setExportOnly(forcedExportOnly);
-  }, [forcedExportOnly]);
-  const exportOnly = forcedExportOnly || exportOnlyState;
+  const exportOnly = forcedExportOnly;
   useEffect(() => {
     if (!requestedCategory || !categoryRequestId) return;
     setCatalogFilters((prev) => ({
@@ -433,12 +425,14 @@ function BrowseCatalogScreenInner({
     enabled: forcedExportOnly && catalogReady,
   });
 
+  // Filter options come from a 250-item facet query: load it only once the shopper opens Filters.
+  const [facetsWanted, setFacetsWanted] = useState(false);
   const { facetItems, facetLoading, refetchFacets } = useInventoryCatalogFacets({
     withAuth: inventoryRequestsWithAuth,
     countryCode: catalogCountryCode,
     state: catalogState,
     food_only: foodOnly || undefined,
-    enabled: catalogReady,
+    enabled: catalogReady && facetsWanted,
   });
 
   const filterOptions = useMemo(
@@ -639,19 +633,6 @@ function BrowseCatalogScreenInner({
     });
   }, [discoveryOn, loading, debouncedSearch, listSearch, currentDiscoverySort, total]);
 
-  const isClientHome =
-    auth.isAuthenticated && persona.activePersona === 'client' && !foodOnly;
-  const firstCatalogLoading =
-    isClientHome &&
-    loading &&
-    items.length === 0 &&
-    activeFilterCount === 0 &&
-    debouncedSearch.length === 0;
-  const { showComposing } = useDashboardComposingSession(
-    isClientHome ? 'client' : null,
-    firstCatalogLoading
-  );
-
   // Non-category filter count for Top in Category stop
   // (category filter alone shouldn't suppress the category rail)
   const nonCategoryFilterCount = useMemo(() => {
@@ -750,20 +731,6 @@ function BrowseCatalogScreenInner({
     enabled: bagComplementsStopEnabled,
   });
 
-  const {
-    items: exportStopItems,
-    loading: exportStopLoading,
-  } = useInventoryCatalog({
-    search: '',
-    sort: 'relevance',
-    countryCode: catalogCountryCode,
-    state: catalogState,
-    origin: catalogOrigin,
-    export_only: true,
-    withAuth: inventoryRequestsWithAuth,
-    enabled: stopsEnabled && !suppressStops && !foodOnly,
-  });
-
   const feedRows = useCatalogFeedComposition({
     inventoryItems: items,
     suppressStops,
@@ -778,8 +745,6 @@ function BrowseCatalogScreenInner({
     collectionsLoading: essentialsLoading,
     stores: featuredStores,
     storesLoading: featuredStoreLoading,
-    exportItems: exportStopItems,
-    exportLoading: exportStopLoading,
   });
 
   const resultsLabel = useMemo(() => {
@@ -888,7 +853,8 @@ function BrowseCatalogScreenInner({
   const onListRefresh = useCallback(async () => {
     setPullRefreshing(true);
     try {
-      const tasks: Promise<unknown>[] = [refetch(), refetchFacets()];
+      const tasks: Promise<unknown>[] = [refetch()];
+      if (facetsWanted) tasks.push(refetchFacets());
       if (showAllRestaurants) tasks.push(refetchRestaurants());
       else if (foodOnly) tasks.push(refetchRestaurantPreview());
       if (dealsStopEnabled) tasks.push(refetchDealsStop());
@@ -903,6 +869,7 @@ function BrowseCatalogScreenInner({
   }, [
     refetch,
     refetchFacets,
+    facetsWanted,
     dealsStopEnabled,
     refetchDealsStop,
     categoryStopEnabled,
@@ -935,19 +902,6 @@ function BrowseCatalogScreenInner({
       business: '',
       collection: '',
     });
-    setExportOnly(false);
-  }, []);
-
-  const onToggleExportOnly = useCallback(() => {
-    setExportOnly((prev) => !prev);
-  }, []);
-
-  const onClearExportOnly = useCallback(() => {
-    setExportOnly(false);
-  }, []);
-
-  const onSeeAllExports = useCallback(() => {
-    setExportOnly(true);
   }, []);
 
   const onSeeAllDeals = useCallback(() => {
@@ -1018,6 +972,19 @@ function BrowseCatalogScreenInner({
     [navigation]
   );
 
+  const showAskRendaRecovery =
+    discoveryOn &&
+    !!recovery &&
+    !recoveryLoading &&
+    hasRecoveryContent(recovery, flags.assistant_shopping_v1) &&
+    recovery.ask_renda.enabled &&
+    flags.assistant_shopping_v1 === true;
+
+  useEffect(() => {
+    if (!showAskRendaRecovery) return;
+    requestAssistantAttention('zero_results');
+  }, [showAskRendaRecovery, recovery?.ask_renda.query]);
+
   const discoverySortLabel = useCallback(
     (mode: DiscoverySortMode) => t(`public.items.discoverySort.${mode}`, mode),
     [t]
@@ -1058,11 +1025,6 @@ function BrowseCatalogScreenInner({
         }}
       />
     ) : null;
-
-  const showExportsChip =
-    !foodOnly &&
-    !forcedExportOnly &&
-    (exportOnly || exportStopLoading || exportStopItems.length > 0);
 
   const listHeaderElement = useMemo(
     () => (
@@ -1202,7 +1164,10 @@ function BrowseCatalogScreenInner({
           catalogFilters={catalogFilters}
           onClearFilterField={onClearFilterField}
           onClearAllFilters={onClearAllFilters}
-          onOpenFilterSheet={() => setFilterSheetVisible(true)}
+          onOpenFilterSheet={() => {
+            setFacetsWanted(true);
+            setFilterSheetVisible(true);
+          }}
           activeFilterCount={activeFilterCount}
           sortSummaryLabel={sortSummaryLabel}
           discoverySort={discoverySortControl}
@@ -1210,10 +1175,6 @@ function BrowseCatalogScreenInner({
           error={error}
           itemsLength={items.length}
           onListRefresh={onListRefresh}
-          showExportsChip={showExportsChip}
-          exportOnly={exportOnly}
-          onToggleExportOnly={onToggleExportOnly}
-          onClearExportOnly={onClearExportOnly}
         />
         {typeof discoveryExtra === 'function'
           ? discoveryExtra({ foodOnly, exportOnly })
@@ -1264,10 +1225,7 @@ function BrowseCatalogScreenInner({
       refetchRestaurants,
       spacing.sm,
       t,
-      showExportsChip,
       exportOnly,
-      onToggleExportOnly,
-      onClearExportOnly,
       discoveryExtra,
       forcedExportOnly,
       exportsDirection,
@@ -1323,7 +1281,6 @@ function BrowseCatalogScreenInner({
               onStorePress={onStorePress}
               onSeeAllDeals={onSeeAllDeals}
               onSeeAllStores={onSeeAllStores}
-              onSeeAllExports={onSeeAllExports}
             />
           </View>
         );
@@ -1360,7 +1317,6 @@ function BrowseCatalogScreenInner({
       onStorePress,
       onSeeAllDeals,
       onSeeAllStores,
-      onSeeAllExports,
     ]
   );
 
@@ -1464,10 +1420,6 @@ function BrowseCatalogScreenInner({
     i18n.language,
   ]);
 
-  if (showComposing) {
-    return <DashboardComposingOverlay persona="client" />;
-  }
-
   return (
     <SafeAreaView
       style={[styles.safe, { backgroundColor: colors.pageBackground }]}
@@ -1503,7 +1455,6 @@ function BrowseCatalogScreenInner({
               }
             />
           </View>
-          {headerTrailing}
         </View>
       </Reanimated.View>
       <FlashList
@@ -1514,6 +1465,12 @@ function BrowseCatalogScreenInner({
         extraData={listExtraData}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        /* The header and skeleton change height while the first page loads; FlashList's default
+           scroll anchoring would move the feed to keep the skeleton in place. */
+        maintainVisibleContentPosition={{ disabled: true }}
+        // Android Fabric drops clipped rows, then crashes inserting the next one
+        // (addViewAt index past the native child count). Keep every row mounted.
+        removeClippedSubviews={false}
         renderItem={renderFeedRow}
         refreshControl={
           <RefreshControl

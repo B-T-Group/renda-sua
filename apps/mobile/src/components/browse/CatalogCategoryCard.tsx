@@ -20,7 +20,7 @@ export function CatalogCategoryCard({
   onPress: () => void;
   accessibilityLabel: string;
 }) {
-  const { colors, borderRadius, shadows } = useTheme();
+  const { colors, borderRadius, shadows, swiftRadius } = useTheme();
   return (
     <Pressable
       onPress={onPress}
@@ -29,7 +29,7 @@ export function CatalogCategoryCard({
       style={[
         styles.tile,
         shadows.sm,
-        { width, height, borderRadius: borderRadius.card, backgroundColor: colors.background.paper },
+        { width, height, ...swiftRadius.card, backgroundColor: colors.background.paper },
       ]}
     >
       <CategoryArt name={name} imageUrl={imageUrl} color={colors.primary.main} text={colors.primary.contrast} />

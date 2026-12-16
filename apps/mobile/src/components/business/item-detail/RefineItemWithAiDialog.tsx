@@ -11,6 +11,8 @@ import { businessApi } from '../../../services/businessApi';
 import type { ItemRefinementSuggestion } from '../../../types/business/collections';
 import type { BusinessCatalogItem } from '../../../types/business/items';
 import { isCookedFoodItem } from '../../../utils/businessFood';
+import { ProductTitleInput } from '@/components/common/ProductTitleInput';
+import { isProductTitleBlocked } from '@/utils/productTitle';
 
 type Props = {
   visible: boolean;
@@ -144,7 +146,7 @@ export function RefineItemWithAiDialog({ visible, item, onDismiss, onApplied }: 
                 <Text variant="bodySmall" style={styles.hint}>
                   {t('business.items.refineWithAi.priceLocked', 'Price and currency are not changed here')}
                 </Text>
-                <TextInput label={t('business.items.name', 'Name')} value={name} onChangeText={setName} mode="outlined" style={styles.field} />
+                <ProductTitleInput label={t('business.items.name', 'Name')} value={name} savedValue={item.name} onChangeText={setName} mode="outlined" style={styles.field} />
                 <TextInput
                   label={t('business.items.description', 'Description')}
                   value={description}
@@ -192,7 +194,7 @@ export function RefineItemWithAiDialog({ visible, item, onDismiss, onApplied }: 
           <Button onPress={onDismiss} disabled={saving || loading}>
             {t('common.cancel', 'Cancel')}
           </Button>
-          <Button mode="contained" loading={saving} disabled={loading} onPress={() => void handleApply()}>
+          <Button mode="contained" loading={saving} disabled={loading || isProductTitleBlocked(name, item.name)} onPress={() => void handleApply()}>
             {t('business.items.refineWithAi.apply', 'Apply changes')}
           </Button>
         </Dialog.Actions>

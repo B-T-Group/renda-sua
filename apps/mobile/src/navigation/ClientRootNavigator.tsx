@@ -21,6 +21,7 @@ import ReelsFeedScreen from '../screens/shared/ReelsFeedScreen';
 import { ReelsTabIcon } from '../components/reels/ReelsTabIcon';
 import ManageRecipientsScreen from '../screens/client/ManageRecipientsScreen';
 import ProfileScreen from '../screens/shared/ProfileScreen';
+import MyRatingsScreen from '../screens/shared/MyRatingsScreen';
 import UserLikesScreen from '../screens/shared/UserLikesScreen';
 import FollowingStoresScreen from '../screens/client/FollowingStoresScreen';
 import ClientProductInterestScreen from '../screens/client/ClientProductInterestScreen';
@@ -78,6 +79,7 @@ import RentalRateBookingScreen from '../screens/client/RentalRateBookingScreen';
 import { EnrollPersonaExplainScreen } from '../screens/shared/enroll/EnrollPersonaExplainScreen';
 import { EnrollPersonaSetupScreen } from '../screens/shared/enroll/EnrollPersonaSetupScreen';
 import { EnrollPersonaSuccessScreen } from '../screens/shared/enroll/EnrollPersonaSuccessScreen';
+import { EnrollPersonaRoleIntroScreen } from '../screens/shared/enroll/EnrollPersonaRoleIntroScreen';
 import { useStore } from '../stores/RootStore';
 import { useMyRentalsTodoCount, useResumePendingMyRentals } from '../hooks/useMyRentalsLandingEntry';
 import { usePersonaAttentionBadge } from '../hooks/usePersonaAttentionBadge';
@@ -122,9 +124,6 @@ function clientTabScreens(input: {
         key="ClientBrowse"
         name="ClientBrowse"
         component={ClientBrowseHomeScreen}
-        listeners={({ navigation }) => ({
-          tabPress: () => navigation.setParams({ segment: 'all' }),
-        })}
         options={{
           tabBarLabel: home,
           tabBarAccessibilityLabel: home,
@@ -598,7 +597,12 @@ export function ClientRootNavigator() {
             gestureEnabled: false,
           }}
         />
-        <ClientRootStack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profil' }} />
+        <ClientRootStack.Screen name="Profile" component={ProfileScreen} options={{ title: t('nav.profile', 'Profile') }} />
+        <ClientRootStack.Screen
+          name="MyRatings"
+          component={MyRatingsScreen}
+          options={{ title: t('rating.myRatingsTitle', 'My ratings') }}
+        />
         <ClientRootStack.Screen
           name="ManageRecipients"
           component={ManageRecipientsScreen}
@@ -672,6 +676,11 @@ export function ClientRootNavigator() {
           name="EnrollPersonaSetup"
           component={EnrollPersonaSetupScreen}
           options={{ title: t('enrollPersona.setup.navTitle', 'Setup') }}
+        />
+        <ClientRootStack.Screen
+          name="EnrollPersonaRoleIntro"
+          component={EnrollPersonaRoleIntroScreen}
+          options={{ headerShown: false, gestureEnabled: false }}
         />
         <ClientRootStack.Screen
           name="EnrollPersonaSuccess"

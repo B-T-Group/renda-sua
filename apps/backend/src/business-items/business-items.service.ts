@@ -27,18 +27,31 @@ import { StripeTaxCodesService } from '../stripe-tax/stripe-tax-codes.service';
 import { MerchantLifecycleService } from '../merchant-lifecycle/merchant-lifecycle.service';
 import { ItemAiReviewService } from '../item-ai-review/item-ai-review.service';
 import { CollectionAutoAssignService } from '../collections/collection-auto-assign.service';
-import { resolveSaleItemRejectionReason } from '../common/moderation-rejection-reason';
+import {
+  resolveSaleItemRejectionReason,
+  resolveSaleItemRejectionReasons,
+} from '../common/moderation-rejection-reason';
 import { resolvePayOnDeliveryDefault } from './item-payment-defaults.util';
 import {
   cookedFoodIgnoresStock,
   resolveInitialInventoryQuantity,
 } from '../food/food-inventory-quantity.util';
 import { FOOD_DEFAULT_INVENTORY_QUANTITY } from '../food/food.constants';
+import { shortenProductTitle } from '../common/product-title';
 import { CatalogCacheService } from '../catalog-cache/catalog-cache.service';
 import {
   UPDATABLE_BUSINESS_LOCATION_FIELDS,
   UpdateBusinessLocationDto,
 } from './dto/update-business-location.dto';
+import {
+  isBusinessLocationAddressUniqueViolation,
+  locationAddressInUseException,
+} from './business-location-address.util';
+
+import {
+  ALL_PAGE_DATA_PARTS,
+  type PageDataPart,
+} from './page-data-include.util';
 
 const GET_ITEMS = `
   query GetItems($businessId: uuid!) {
@@ -814,6 +827,27 @@ const DELETE_BUSINESS_INVENTORY_BY_PK = `
   }
 `;
 
+const GET_INVENTORY_GROUP_FOR_DELETE = `
+  query GetInventoryGroupForDelete($ids: [uuid!]!) {
+    business_inventory(where: { id: { _in: $ids } }) {
+      id
+      item_id
+      business_location_id
+      reserved_quantity
+      business_location { business_id }
+      order_items(limit: 1) { id }
+    }
+  }
+`;
+
+const DELETE_INVENTORY_GROUP = `
+  mutation DeleteInventoryGroup($ids: [uuid!]!) {
+    delete_business_inventory(where: { id: { _in: $ids } }) {
+      affected_rows
+    }
+  }
+`;
+
 const UPDATE_ITEM_STATUS = `
   mutation UpdateItemStatus($itemId: uuid!, $status: item_status_enum!) {
     update_items_by_pk(pk_columns: { id: $itemId }, _set: { status: $status }) {
@@ -859,6 +893,83 @@ const GET_ITEM_BUSINESS = `
     }
   }
 `;
+
+const LOCATION_BY_ADDRESS_ID = `
+  query BusinessLocationByAddress($addressId: uuid!) {
+    business_locations(where: { address_id: { _eq: $addressId } }, limit: 1) {
+      id
+    }
+  }
+`;
+
+const CREATE_ADDRESS_FOR_LOCATION = `
+  mutation CreateAddress($addressLine1: String!, $addressLine2: String, $city: String!, $state: String!, $postalCode: String!, $country: String!) {
+    insert_addresses_one(object: {
+      address_line_1: $addressLine1,
+      address_line_2: $addressLine2,
+      city: $city,
+      state: $state,
+      postal_code: $postalCode,
+      country: $country,
+      address_type: "home"
+    }) { id }
+  }
+`;
+
+const CREATE_BUSINESS_LOCATION = `
+  mutation CreateBusinessLocation($businessId: uuid!, $addressId: uuid!, $name: String!, $locationType: location_type_enum!, $isPrimary: Boolean!, $phone: String, $orderAlertPhone: String, $mobilePaymentPhoneId: uuid, $email: String, $autoWithdraw: Boolean!, $logoUrl: String) {
+    insert_business_locations_one(object: {
+      business_id: $businessId,
+      address_id: $addressId,
+      name: $name,
+      location_type: $locationType,
+      is_primary: $isPrimary,
+      phone: $phone,
+      order_alert_phone: $orderAlertPhone,
+      mobile_payment_phone_id: $mobilePaymentPhoneId,
+      email: $email,
+      auto_withdraw_commissions: $autoWithdraw,
+      logo_url: $logoUrl,
+      is_active: true
+    }) {
+      id
+      name
+      phone
+      order_alert_phone
+      mobile_payment_phone_id
+      email
+      location_type
+      is_primary
+      is_active
+      auto_withdraw_commissions
+      logo_url
+      mobile_payment_phone {
+        id phone_e164 is_verified verified_at
+      }
+      address { id address_line_1 address_line_2 city state postal_code country }
+    }
+  }
+`;
+
+type CreateBusinessLocationData = {
+  name: string;
+  address?: {
+    address_line_1: string;
+    address_line_2?: string;
+    city: string;
+    state: string;
+    postal_code: string;
+  };
+  address_id?: string;
+  phone?: string;
+  order_alert_phone?: string | null;
+  mobile_payment_phone_id?: string | null;
+  email?: string;
+  location_type?: 'store' | 'warehouse' | 'office' | 'pickup_point';
+  is_primary?: boolean;
+  auto_withdraw_commissions?: boolean;
+  logo_url?: string | null;
+};
 
 @Injectable()
 export class BusinessItemsService {
@@ -952,12 +1063,32 @@ export class BusinessItemsService {
     };
   }
 
+  /**
+   * Catalog items for one business. Reads with admin rights, like the dashboard
+   * counts on Home, so Home and the Items list share one source of truth. The
+   * caller must already have resolved `businessId` to the signed-in user's own
+   * business (or a platform admin's permitted target) with
+   * `BusinessItemsAccessService.resolveAccess`; do not pass a client-supplied id.
+   *
+   * Reading with the caller's Hasura role is not reliable: the token's allowed
+   * roles are a snapshot from the last interactive login, so an account that
+   * added a business later can fall back to `client` and see nothing (or error).
+   */
   async getItems(
     businessId: string,
-    options?: { moderationStatus?: string }
+    options?: { moderationStatus?: string; withRejectionReasons?: boolean }
   ) {
+    const items = await this.loadCatalogItems(businessId, options);
+    if (!options?.withRejectionReasons) return items;
+    return this.attachRejectionReasons(items);
+  }
+
+  private async loadCatalogItems(
+    businessId: string,
+    options?: { moderationStatus?: string }
+  ): Promise<any[]> {
     if (options?.moderationStatus) {
-      const result = await this.hasuraUserService.executeQuery<{
+      const result = await this.hasuraSystemService.executeQuery<{
         items: any[];
       }>(GET_ITEMS_BY_MODERATION_STATUS, {
         businessId,
@@ -965,11 +1096,31 @@ export class BusinessItemsService {
       });
       return result.items ?? [];
     }
-    const result = await this.hasuraUserService.executeQuery<{ items: any[] }>(
-      GET_ITEMS,
-      { businessId }
-    );
+    const result = await this.hasuraSystemService.executeQuery<{
+      items: any[];
+    }>(GET_ITEMS, { businessId });
     return result.items ?? [];
+  }
+
+  /**
+   * Adds `rejection_reason` (admin message first, then the AI reviewer's reason)
+   * to each declined item, in two batched queries for the whole list. Other items
+   * are returned untouched.
+   */
+  private async attachRejectionReasons(items: any[]): Promise<any[]> {
+    const rejectedIds = items
+      .filter((it) => it?.moderation_status === 'rejected')
+      .map((it) => it.id as string);
+    if (rejectedIds.length === 0) return items;
+    const reasons = await resolveSaleItemRejectionReasons(
+      this.hasuraSystemService,
+      rejectedIds
+    );
+    return items.map((it) =>
+      it?.moderation_status === 'rejected'
+        ? { ...it, rejection_reason: reasons.get(it.id) ?? null }
+        : it
+    );
   }
 
   async getItemSubCategoryIds(): Promise<Set<number>> {
@@ -1016,174 +1167,179 @@ export class BusinessItemsService {
    * Create a business location with address and account.
    * Provide either a new `address` (country = business primary) or an existing
    * `address_id` already linked to the business in business_addresses.
+   * `address_id` must not already be used by another business_location.
    */
   async createBusinessLocation(
     businessId: string,
-    data: {
-      name: string;
-      address?: {
-        address_line_1: string;
-        address_line_2?: string;
-        city: string;
-        state: string;
-        postal_code: string;
-      };
-      address_id?: string;
-      phone?: string;
-      order_alert_phone?: string | null;
-      mobile_payment_phone_id?: string | null;
-      email?: string;
-      location_type?: 'store' | 'warehouse' | 'office' | 'pickup_point';
-      is_primary?: boolean;
-      auto_withdraw_commissions?: boolean;
-      logo_url?: string | null;
-    }
+    data: CreateBusinessLocationData
   ): Promise<any> {
-    let addressId: string;
-    if (data.address_id) {
-      if (data.address) {
-        throw new HttpException(
-          {
-            success: false,
-            error: 'Send either address or address_id, not both.',
-          },
-          HttpStatus.BAD_REQUEST
-        );
-      }
-      const owns =
-        await this.hasuraSystemService.verifyBusinessAddressOwnership(
-          businessId,
-          data.address_id
-        );
-      if (!owns) {
-        throw new HttpException(
-          {
-            success: false,
-            error: 'Invalid address_id for this business.',
-          },
-          HttpStatus.BAD_REQUEST
-        );
-      }
-      addressId = data.address_id;
-    } else if (data.address) {
-      const country =
-        await this.hasuraSystemService.getBusinessPrimaryAddressCountry(
-          businessId
-        );
-      if (!country) {
-        throw new HttpException(
-          {
-            success: false,
-            error: 'Add a business address first before adding locations.',
-          },
-          HttpStatus.BAD_REQUEST
-        );
-      }
-      const addressMutation = `
-      mutation CreateAddress($addressLine1: String!, $addressLine2: String, $city: String!, $state: String!, $postalCode: String!, $country: String!) {
-        insert_addresses_one(object: {
-          address_line_1: $addressLine1,
-          address_line_2: $addressLine2,
-          city: $city,
-          state: $state,
-          postal_code: $postalCode,
-          country: $country,
-          address_type: "home"
-        }) { id }
-      }
-    `;
-      const addressResult = await this.hasuraSystemService.executeMutation<{
-        insert_addresses_one: { id: string };
-      }>(addressMutation, {
-        addressLine1: data.address.address_line_1,
-        addressLine2: data.address.address_line_2 ?? null,
-        city: data.address.city,
-        state: data.address.state,
-        postalCode: postalCodeForStorage(data.address.postal_code),
-        country,
-      });
-      addressId = addressResult.insert_addresses_one?.id ?? '';
-      if (!addressId) {
-        throw new HttpException(
-          { success: false, error: 'Failed to create address' },
-          HttpStatus.INTERNAL_SERVER_ERROR
-        );
-      }
-    } else {
-      throw new HttpException(
-        {
-          success: false,
-          error: 'Either address or address_id is required.',
-        },
-        HttpStatus.BAD_REQUEST
-      );
-    }
-    const logoUrl =
-      data.logo_url != null && String(data.logo_url).trim() !== ''
-        ? String(data.logo_url).trim()
-        : null;
+    const addressId = await this.resolveNewLocationAddressId(businessId, data);
     const phoneFields = await this.resolveLocationPhoneFields(
       businessId,
       data.mobile_payment_phone_id,
       data.phone
     );
-    const locationMutation = `
-      mutation CreateBusinessLocation($businessId: uuid!, $addressId: uuid!, $name: String!, $locationType: location_type_enum!, $isPrimary: Boolean!, $phone: String, $orderAlertPhone: String, $mobilePaymentPhoneId: uuid, $email: String, $autoWithdraw: Boolean!, $logoUrl: String) {
-        insert_business_locations_one(object: {
-          business_id: $businessId,
-          address_id: $addressId,
-          name: $name,
-          location_type: $locationType,
-          is_primary: $isPrimary,
-          phone: $phone,
-          order_alert_phone: $orderAlertPhone,
-          mobile_payment_phone_id: $mobilePaymentPhoneId,
-          email: $email,
-          auto_withdraw_commissions: $autoWithdraw,
-          logo_url: $logoUrl,
-          is_active: true
-        }) {
-          id
-          name
-          phone
-          order_alert_phone
-          mobile_payment_phone_id
-          email
-          location_type
-          is_primary
-          is_active
-          auto_withdraw_commissions
-          logo_url
-          mobile_payment_phone {
-            id phone_e164 is_verified verified_at
-          }
-          address { id address_line_1 address_line_2 city state postal_code country }
-        }
-      }
-    `;
-    const locationResult = await this.hasuraSystemService.executeMutation(locationMutation, {
+    const location = await this.insertBusinessLocationRow({
       businessId,
       addressId,
-      name: data.name,
-      locationType: data.location_type ?? 'store',
-      isPrimary: data.is_primary ?? false,
+      data,
       phone: phoneFields.phone,
-      orderAlertPhone: data.order_alert_phone?.trim() || null,
       mobilePaymentPhoneId: phoneFields.mobilePaymentPhoneId,
-      email: data.email ?? null,
-      autoWithdraw: data.auto_withdraw_commissions ?? true,
-      logoUrl,
     });
-    const location = (locationResult as any).insert_business_locations_one;
+    await this.hasuraSystemService.ensureAccountForBusinessLocation(location.id);
+    this.triggerLifecycleRecompute(businessId);
+    return location;
+  }
+
+  private async resolveNewLocationAddressId(
+    businessId: string,
+    data: CreateBusinessLocationData
+  ): Promise<string> {
+    if (data.address_id && data.address) {
+      throw new HttpException(
+        { success: false, error: 'Send either address or address_id, not both.' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (data.address_id) {
+      return this.useOwnedLocationAddress(businessId, data.address_id);
+    }
+    if (data.address) {
+      return this.createLocationAddress(businessId, data.address);
+    }
+    throw new HttpException(
+      { success: false, error: 'Either address or address_id is required.' },
+      HttpStatus.BAD_REQUEST
+    );
+  }
+
+  private async useOwnedLocationAddress(
+    businessId: string,
+    addressId: string
+  ): Promise<string> {
+    const owns = await this.hasuraSystemService.verifyBusinessAddressOwnership(
+      businessId,
+      addressId
+    );
+    if (!owns) {
+      throw new HttpException(
+        { success: false, error: 'Invalid address_id for this business.' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    await this.assertAddressFreeForLocation(addressId);
+    return addressId;
+  }
+
+  private async assertAddressFreeForLocation(addressId: string): Promise<void> {
+    const result = await this.hasuraSystemService.executeQuery<{
+      business_locations: Array<{ id: string }>;
+    }>(LOCATION_BY_ADDRESS_ID, { addressId });
+    if (result.business_locations?.[0]) {
+      throw locationAddressInUseException();
+    }
+  }
+
+  private async createLocationAddress(
+    businessId: string,
+    address: NonNullable<CreateBusinessLocationData['address']>
+  ): Promise<string> {
+    const country =
+      await this.hasuraSystemService.getBusinessPrimaryAddressCountry(
+        businessId
+      );
+    if (!country) {
+      throw new HttpException(
+        {
+          success: false,
+          error: 'Add a business address first before adding locations.',
+        },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    return this.insertLocationAddress(address, country);
+  }
+
+  private async insertLocationAddress(
+    address: NonNullable<CreateBusinessLocationData['address']>,
+    country: string
+  ): Promise<string> {
+    const addressResult = await this.hasuraSystemService.executeMutation<{
+      insert_addresses_one: { id: string };
+    }>(CREATE_ADDRESS_FOR_LOCATION, {
+      addressLine1: address.address_line_1,
+      addressLine2: address.address_line_2 ?? null,
+      city: address.city,
+      state: address.state,
+      postalCode: postalCodeForStorage(address.postal_code),
+      country,
+    });
+    const addressId = addressResult.insert_addresses_one?.id ?? '';
+    if (!addressId) {
+      throw new HttpException(
+        { success: false, error: 'Failed to create address' },
+        HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+    return addressId;
+  }
+
+  private async insertBusinessLocationRow(input: {
+    businessId: string;
+    addressId: string;
+    data: CreateBusinessLocationData;
+    phone: string | null;
+    mobilePaymentPhoneId: string | null;
+  }): Promise<any> {
+    try {
+      const locationResult = await this.hasuraSystemService.executeMutation(
+        CREATE_BUSINESS_LOCATION,
+        this.toInsertLocationVariables(input)
+      );
+      return this.requireInsertedLocation(locationResult);
+    } catch (error: any) {
+      if (isBusinessLocationAddressUniqueViolation(error)) {
+        throw locationAddressInUseException();
+      }
+      throw error;
+    }
+  }
+
+  private toInsertLocationVariables(input: {
+    businessId: string;
+    addressId: string;
+    data: CreateBusinessLocationData;
+    phone: string | null;
+    mobilePaymentPhoneId: string | null;
+  }) {
+    const logoUrl =
+      input.data.logo_url != null && String(input.data.logo_url).trim() !== ''
+        ? String(input.data.logo_url).trim()
+        : null;
+    return {
+      businessId: input.businessId,
+      addressId: input.addressId,
+      name: input.data.name,
+      locationType: input.data.location_type ?? 'store',
+      isPrimary: input.data.is_primary ?? false,
+      phone: input.phone,
+      orderAlertPhone: input.data.order_alert_phone?.trim() || null,
+      mobilePaymentPhoneId: input.mobilePaymentPhoneId,
+      email: input.data.email ?? null,
+      autoWithdraw: input.data.auto_withdraw_commissions ?? true,
+      logoUrl,
+    };
+  }
+
+  private requireInsertedLocation(locationResult: unknown): any {
+    const location = (locationResult as { insert_business_locations_one?: any })
+      ?.insert_business_locations_one;
     if (!location?.id) {
       throw new HttpException(
         { success: false, error: 'Failed to create business location' },
         HttpStatus.INTERNAL_SERVER_ERROR
       );
     }
-    await this.hasuraSystemService.ensureAccountForBusinessLocation(location.id);
-    // Primary/location country can change the payment rail → storefront visibility.
-    this.triggerLifecycleRecompute(businessId);
     return location;
   }
 
@@ -1607,22 +1763,40 @@ export class BusinessItemsService {
   }
 
   /**
-   * Fetch all data needed for the business items page in one call.
-   * Runs items, locations, and available-items queries in parallel.
+   * Fetch the data the business items page needs in one call. `include` picks the
+   * parts to load (default: all, which is what the web page expects). Mobile asks
+   * for `items,locations` only, so the storefront-wide `available_items` list is
+   * never fetched for it.
    */
-  async getPageData(businessId: string) {
+  async getPageData(
+    businessId: string,
+    include: ReadonlySet<PageDataPart> = ALL_PAGE_DATA_PARTS
+  ) {
     const [rawItems, business_locations, available_items, favoriteIds] =
       await Promise.all([
-        this.getItems(businessId),
-        this.getBusinessLocations(businessId),
-        this.getAvailableItems(),
-        this.getFavoriteItemIds(businessId),
+        include.has('items')
+          ? this.getItems(businessId, { withRejectionReasons: true })
+          : Promise.resolve([] as any[]),
+        include.has('locations')
+          ? this.getBusinessLocations(businessId)
+          : Promise.resolve([] as any[]),
+        include.has('available_items')
+          ? this.getAvailableItems()
+          : Promise.resolve(undefined),
+        include.has('items')
+          ? this.getFavoriteItemIds(businessId)
+          : Promise.resolve(new Set<string>()),
       ]);
-    const items = rawItems.map((it: { id: string }) => ({
-      ...it,
-      is_favorite: favoriteIds.has(it.id),
-    }));
-    return { items, business_locations, available_items };
+    const data: Record<string, unknown> = {};
+    if (include.has('items')) {
+      data.items = rawItems.map((it: { id: string }) => ({
+        ...it,
+        is_favorite: favoriteIds.has(it.id),
+      }));
+    }
+    if (include.has('locations')) data.business_locations = business_locations;
+    if (include.has('available_items')) data.available_items = available_items;
+    return data;
   }
 
   async getFavoriteItemIds(businessId: string): Promise<Set<string>> {
@@ -1838,6 +2012,23 @@ export class BusinessItemsService {
     this.triggerLifecycleRecompute(businessId);
   }
 
+  /**
+   * Remove every stock row for one item at one location, or none of them.
+   * A per-row delete would drop option quantities before the parent row's
+   * order history refuses the rest.
+   */
+  async deleteInventoryGroup(
+    businessId: string,
+    inventoryIds: string[]
+  ): Promise<void> {
+    const ids = [...new Set(inventoryIds)];
+    const rows = await this.loadInventoryGroupForDelete(ids);
+    this.assertInventoryGroupDeletable(businessId, ids, rows);
+    await this.deleteInventoryIds(ids);
+    this.triggerLifecycleRecompute(businessId);
+    void this.invalidateCatalogCache();
+  }
+
   private async getInventoryForDelete(businessId: string, inventoryId: string) {
     const invResult = await this.hasuraUserService.executeQuery<{
       business_inventory_by_pk: {
@@ -1884,6 +2075,79 @@ export class BusinessItemsService {
       );
     }
     if ((inv.order_items?.length ?? 0) > 0) {
+      throw new HttpException(
+        {
+          success: false,
+          error:
+            'Cannot remove inventory linked to past orders. Deactivate it instead.',
+        },
+        HttpStatus.CONFLICT
+      );
+    }
+  }
+
+  private async loadInventoryGroupForDelete(ids: string[]) {
+    const res = await this.hasuraUserService.executeQuery<{
+      business_inventory: Array<{
+        id: string;
+        item_id: string;
+        business_location_id: string;
+        reserved_quantity: number;
+        business_location: { business_id: string };
+        order_items: Array<{ id: string }>;
+      }>;
+    }>(GET_INVENTORY_GROUP_FOR_DELETE, { ids });
+    return res.business_inventory ?? [];
+  }
+
+  private assertInventoryGroupDeletable(
+    businessId: string,
+    ids: string[],
+    rows: Awaited<ReturnType<BusinessItemsService['loadInventoryGroupForDelete']>>
+  ): void {
+    this.assertGroupOwned(businessId, ids, rows);
+    this.assertSameItemLocation(rows);
+    for (const row of rows) this.assertInventoryDeletable(row);
+  }
+
+  private assertGroupOwned(
+    businessId: string,
+    ids: string[],
+    rows: Awaited<ReturnType<BusinessItemsService['loadInventoryGroupForDelete']>>
+  ): void {
+    const owned =
+      rows.length === ids.length &&
+      rows.every((row) => row.business_location.business_id === businessId);
+    if (!owned) {
+      throw new HttpException(
+        { success: false, error: 'Inventory not found' },
+        HttpStatus.NOT_FOUND
+      );
+    }
+  }
+
+  private assertSameItemLocation(
+    rows: Awaited<ReturnType<BusinessItemsService['loadInventoryGroupForDelete']>>
+  ): void {
+    const first = rows[0];
+    if (!first) return;
+    const mixed = rows.some(
+      (row) =>
+        row.item_id !== first.item_id ||
+        row.business_location_id !== first.business_location_id
+    );
+    if (!mixed) return;
+    throw new HttpException(
+      { success: false, error: 'Inventory rows must be one item at one location' },
+      HttpStatus.BAD_REQUEST
+    );
+  }
+
+  private async deleteInventoryIds(ids: string[]): Promise<void> {
+    try {
+      await this.hasuraUserService.executeMutation(DELETE_INVENTORY_GROUP, { ids });
+    } catch (error: any) {
+      if (!isOrderItemsInventoryFkViolation(error)) throw error;
       throw new HttpException(
         {
           success: false,
@@ -3194,7 +3458,9 @@ export class BusinessItemsService {
       preferredLanguage
     );
 
-    const name = (dto.name?.trim() || 'Untitled product').trim();
+    // Drafts are filled from AI output or a free-text hint, so a long title is
+    // shortened (never rejected) and the seller can still edit it.
+    const name = shortenProductTitle(dto.name?.trim() || 'Untitled product');
     const baseSku = this.buildSkuBase(name);
     const sku = await this.generateUniqueSku(businessId, baseSku);
 

@@ -92,6 +92,14 @@ const ORDER_INTERRUPT_EVENTS = new Set([
   'order_acceptance_reminder',
 ]);
 const STORE_PICKUP_REMINDER_EVENT = 'store_pickup_reminder';
+const ORDER_READY_REMINDER_EVENT = 'order_ready_reminder';
+const ORDER_READY_REMINDER_FIELDS = [
+  'orderNumber',
+  'itemName',
+  'itemCount',
+  'pickupAt',
+  'reminderKind',
+];
 
 self.addEventListener('install', () => {
   // Activate new SW as soon as it’s ready.
@@ -153,6 +161,7 @@ self.addEventListener('push', (event) => {
     (async () => {
       await postOrderInterruptToClients(data, orderId);
       await postStorePickupReminderToClients(data, orderId);
+      await postOrderReadyReminderToClients(data, orderId, false);
       try {
         await self.registration.showNotification(data.title || 'Rendasua', {
           body: data.body,
@@ -168,6 +177,9 @@ self.addEventListener('push', (event) => {
               typeof data.orderNumber === 'string'
                 ? data.orderNumber
                 : undefined,
+            ...(data.event === ORDER_READY_REMINDER_EVENT
+              ? readyReminderFields(data)
+              : {}),
           },
           tag: requestId
             ? `transfer-${requestId}`
@@ -175,6 +187,8 @@ self.addEventListener('push', (event) => {
               ? `order-${data.orderId}`
               : 'rendasua-notification',
           requireInteraction: true,
+          // The T-15 reminder should alert again over the T-30 one (same order tag).
+          renotify: data.event === ORDER_READY_REMINDER_EVENT,
         });
       } catch (e) {
         // no-op
@@ -206,6 +220,31 @@ self.addEventListener('notificationclick', (event) => {
               url,
             })
           );
+          return;
+        }
+      }
+      if (clickEvent === ORDER_READY_REMINDER_EVENT && orderId) {
+        const payload = {
+          orderId,
+          url,
+          ...readyReminderFields(event.notification.data),
+        };
+        if (clientList.length > 0) {
+          await clientList[0].focus();
+          clientList.forEach((client) =>
+            client.postMessage({
+              type: 'order-ready-reminder',
+              fromClick: true,
+              ...payload,
+            })
+          );
+          return;
+        }
+        if (self.clients.openWindow) {
+          // No window open: the order page opens the dialog from this param.
+          const kind = Number(payload.reminderKind) === 15 ? 15 : 30;
+          const sep = url.includes('?') ? '&' : '?';
+          await self.clients.openWindow(`${url}${sep}readyReminder=${kind}`);
           return;
         }
       }
@@ -320,6 +359,36 @@ async function postStorePickupReminderToClients(data, orderId) {
       })
     );
   } catch (error) {
+    // no-op
+  }
+}
+
+function readyReminderFields(source) {
+  const out = {};
+  ORDER_READY_REMINDER_FIELDS.forEach((key) => {
+    const value = source?.[key];
+    if (typeof value === 'string' || typeof value === 'number') out[key] = value;
+  });
+  return out;
+}
+
+async function postOrderReadyReminderToClients(data, orderId, fromClick) {
+  if (data?.event !== ORDER_READY_REMINDER_EVENT || !orderId) return;
+  try {
+    const windowClients = await self.clients.matchAll({
+      type: 'window',
+      includeUncontrolled: true,
+    });
+    windowClients.forEach((client) =>
+      client.postMessage({
+        type: 'order-ready-reminder',
+        fromClick,
+        orderId,
+        url: data?.url || '/',
+        ...readyReminderFields(data),
+      })
+    );
+  } catch {
     // no-op
   }
 }

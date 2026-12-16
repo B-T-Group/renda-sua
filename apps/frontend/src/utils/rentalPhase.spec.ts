@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import {
+  bookingDetailFactLabels,
   bookingDetailStatusLabelKey,
   bookingDetailTimeline,
   bookingDetailTimelineIndex,
@@ -107,6 +108,36 @@ describe('booking detail status labels', () => {
     expect(fr.rentals.phases.inProgress).toBe('En cours');
     expect(en.rentals.bookingStatus.awaiting_return).toBe('Return due');
     expect(fr.rentals.bookingStatus.awaiting_return).toBe('Retour dû');
+  });
+});
+
+describe('booking detail fact labels', () => {
+  it('keeps request wording on a proposed offer even when payment looks paid', () => {
+    expect(bookingDetailFactLabels('proposed', 'paid')).toEqual({
+      periodKey: 'rentals.clientRequests.requestedPeriod',
+      amountKey: 'rentals.clientRequests.quotedTotal',
+    });
+    expect(bookingDetailFactLabels('proposed', 'authorized').amountKey).toBe(
+      'rentals.clientRequests.quotedTotal'
+    );
+  });
+
+  it('says Total until payment is exactly paid or authorized', () => {
+    for (const payment of [null, undefined, '', 'pending', 'failed', 'PAID', ' Paid ']) {
+      expect(bookingDetailFactLabels('reserved', payment).amountKey).toBe(
+        'rentals.bookingDetail.total'
+      );
+      expect(bookingDetailFactLabels('reserved', payment).periodKey).toBe(
+        'rentals.bookingDetail.yourDates'
+      );
+    }
+    expect(bookingDetailFactLabels('active', 'paid')).toEqual({
+      periodKey: 'rentals.bookingDetail.yourDates',
+      amountKey: 'rentals.bookingDetail.paid',
+    });
+    expect(bookingDetailFactLabels('confirmed', 'authorized').amountKey).toBe(
+      'rentals.bookingDetail.paid'
+    );
   });
 });
 

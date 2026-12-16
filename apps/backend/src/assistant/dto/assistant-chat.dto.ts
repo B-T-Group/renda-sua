@@ -81,7 +81,9 @@ export class AssistantChatRequestDto {
 }
 
 export class AssistantCardDto {
-  @ApiProperty({ enum: ['item', 'order', 'rental', 'store', 'sign_in'] })
+  @ApiProperty({
+    enum: ['item', 'order', 'rental', 'store', 'sign_in', 'user'],
+  })
   kind!: string;
 
   @ApiProperty()
@@ -104,6 +106,25 @@ export class AssistantCardDto {
 
   @ApiPropertyOptional({ description: 'Rental card details. Older apps ignore this.' })
   rental?: Record<string, unknown>;
+
+  @ApiPropertyOptional({
+    description: 'Admin user identity details (kind=user). Older apps ignore this.',
+  })
+  user?: Record<string, unknown>;
+}
+
+export class AssistantListMetaDto {
+  @ApiProperty()
+  total!: number;
+
+  @ApiProperty()
+  page!: number;
+
+  @ApiProperty()
+  limit!: number;
+
+  @ApiProperty()
+  hasMore!: boolean;
 }
 
 export class AssistantChatResponseDto {
@@ -118,4 +139,10 @@ export class AssistantChatResponseDto {
 
   @ApiPropertyOptional({ description: 'Rental date chip, follow-up chips and estimate footnote' })
   rental?: Record<string, unknown>;
+
+  @ApiPropertyOptional({
+    type: AssistantListMetaDto,
+    description: 'Pagination for typed list results (admin user search)',
+  })
+  listMeta?: AssistantListMetaDto;
 }

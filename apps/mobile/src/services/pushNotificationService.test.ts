@@ -41,7 +41,6 @@ describe('PushNotificationService alarm channels', () => {
       expect.objectContaining({
         name: 'Delivery offers',
         importance: 'max',
-        sound: 'default',
         audioAttributes: { usage: 'alarm', contentType: 'sonification' },
       })
     );
@@ -50,9 +49,11 @@ describe('PushNotificationService alarm channels', () => {
       expect.objectContaining({
         name: 'Incoming orders',
         importance: 'max',
-        sound: 'default',
         audioAttributes: { usage: 'alarm', contentType: 'sonification' },
       })
     );
+    for (const [, options] of setNotificationChannelAsync.mock.calls) {
+      expect(options).not.toHaveProperty('sound');
+    }
   });
 });

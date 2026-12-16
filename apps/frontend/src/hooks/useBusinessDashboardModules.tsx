@@ -39,12 +39,14 @@ interface UseBusinessDashboardModulesOptions {
   aggregates: DashboardAggregates | null;
   isRentalFocused: boolean;
   itemAppealsPending?: number | null;
+  pendingFailedPickupsCount?: number | null;
 }
 
 export function useBusinessDashboardModules({
   aggregates,
   isRentalFocused,
   itemAppealsPending = null,
+  pendingFailedPickupsCount = null,
 }: UseBusinessDashboardModulesOptions) {
   const { t } = useTranslation();
   const { can, isSuperuser } = usePermissions();
@@ -216,17 +218,22 @@ export function useBusinessDashboardModules({
         color: brandTokens.success.main,
         path: '/business/refunds',
       },
-      {
-        title: t('business.dashboard.failedPickups', 'Failed pickups'),
-        description: t(
-          'business.dashboard.failedPickupsDescription',
-          'Cooked-food pickups marked as failed with partial refunds.'
-        ),
-        icon: <ErrorIcon sx={{ fontSize: 40 }} />,
-        count: null,
-        color: brandTokens.error.main,
-        path: '/business/failed-pickups',
-      },
+      ...((pendingFailedPickupsCount ?? 0) > 0
+        ? [
+            {
+              title: t('business.dashboard.failedPickups', 'Failed pickups'),
+              description: t(
+                'business.dashboard.failedPickupsDescription',
+                'Cooked-food pickups marked as failed with partial refunds.'
+              ),
+              icon: <ErrorIcon sx={{ fontSize: 40 }} />,
+              count: pendingFailedPickupsCount,
+              color: brandTokens.error.main,
+              path: '/business/failed-pickups',
+              showBadge: true,
+            },
+          ]
+        : []),
     ];
 
     const rentalModules: BusinessDashboardModule[] = [
@@ -808,5 +815,5 @@ export function useBusinessDashboardModules({
       adminHubModule,
       hasAdminAccess: isSuperuser || visibleAdminModules.length > 0,
     };
-  }, [aggregates, can, isRentalFocused, isSuperuser, itemAppealsPending, t]);
+  }, [aggregates, can, isRentalFocused, isSuperuser, itemAppealsPending, pendingFailedPickupsCount, t]);
 }

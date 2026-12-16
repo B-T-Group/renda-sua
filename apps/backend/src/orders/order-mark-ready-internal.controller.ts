@@ -65,7 +65,7 @@ export class OrderMarkReadyInternalController {
   @Public()
   @Post('internal/auto-mark-ready')
   @ApiOperation({
-    summary: 'Internal: auto-mark cooked-food pickup ready (wait-handler)',
+    summary: 'Internal: auto-mark an order ready after its ready-in timer (wait-handler)',
   })
   @ApiBody({
     schema: {

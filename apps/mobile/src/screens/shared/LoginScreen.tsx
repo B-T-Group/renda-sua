@@ -7,6 +7,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  type TextInput as RNTextInput,
   View,
 } from 'react-native';
 import type { CountryCode } from 'libphonenumber-js';
@@ -64,6 +65,7 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
   } | null>(null);
   const [channelOptions, setChannelOptions] = useState<LoginOtpOptions | null>(null);
   const [selectedChannel, setSelectedChannel] = useState<LoginOtpChannel>('email');
+  const passwordRef = useRef<RNTextInput>(null);
 
   const clearErrors = useCallback(() => {
     setValidationError(null);
@@ -144,9 +146,10 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
         availableChannels: input.options?.availableChannels,
         maskedEmail: input.options?.maskedEmail,
         maskedPhone: input.options?.maskedPhone,
+        resendAvailableAt: auth.otpResendAvailableAt ?? undefined,
       });
     },
-    [navigation]
+    [auth, navigation]
   );
 
   const startOtpForContact = useCallback(
@@ -344,7 +347,11 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
                   'auth.otp.chooseChannelSubtitle',
                   'Choose where we should send your login code.'
                 )
-              : t('auth.loginSubtitle')}
+              : loginMethod === 'phone'
+                ? t('auth.loginSubtitlePhone', 'Enter your phone number and we’ll send you a code.')
+                : emailSignInMode === 'password'
+                  ? t('auth.loginSubtitlePassword', 'Enter your email and password.')
+                  : t('auth.loginSubtitleEmail', 'Enter your email and we’ll send you a code.')}
           </Text>
 
           {/* Error banner — always visible at top of form */}
@@ -393,6 +400,8 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
                 onNationalDigitsChange={handlePhoneNationalChange}
                 hasError={!!displayError}
                 disabled={auth.isLoading}
+                autoFocus={!route.params?.autoStartOtp}
+                onSubmitEditing={() => void handleLogin()}
               />
               <Pressable
                 onPress={switchToEmail}
@@ -417,6 +426,14 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
                 autoCorrect={false}
                 keyboardType="email-address"
                 textContentType="emailAddress"
+                autoComplete="email"
+                autoFocus={!route.params?.autoStartOtp}
+                returnKeyType={emailSignInMode === 'password' ? 'next' : 'go'}
+                blurOnSubmit={emailSignInMode !== 'password'}
+                onSubmitEditing={() => {
+                  if (emailSignInMode === 'password') passwordRef.current?.focus();
+                  else void handleLogin();
+                }}
                 editable={!auth.isLoading}
                 error={!!displayError}
                 style={styles.textInput}
@@ -486,12 +503,16 @@ function LoginScreen({ navigation, route }: LoginScreenProps) {
               {/* Password field */}
               {emailSignInMode === 'password' ? (
                 <TextInput
+                  ref={passwordRef}
                   mode="outlined"
                   label={t('auth.password')}
                   value={password}
                   onChangeText={handlePasswordChange}
                   secureTextEntry={!passwordVisible}
                   textContentType="password"
+                  autoComplete="current-password"
+                  returnKeyType="go"
+                  onSubmitEditing={() => void handleLogin()}
                   editable={!auth.isLoading}
                   error={!!displayError}
                   style={styles.textInput}
@@ -632,7 +653,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingHorizontal: 2,
     marginBottom: 4,
-    minHeight: 36,
+    minHeight: 44,
     justifyContent: 'center',
   },
   switchMethodLink: {

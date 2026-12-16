@@ -23,10 +23,10 @@ describe('businessChangedThePrice', () => {
 
 describe('formatRequestAmount', () => {
   it('groups XAF and XOF with a non-breaking space and an FCFA suffix', () => {
-    expect(formatRequestAmount(45000, 'XAF', 'en')).toBe(joined('45 000 FCFA'));
+    expect(formatRequestAmount(45000, 'XAF', 'en')).toBe(joined('45,000 FCFA'));
     expect(formatRequestAmount(45000, 'XAF', 'fr')).toBe(joined('45 000 FCFA'));
     expect(formatRequestAmount(55000, 'XOF', 'fr')).toBe(joined('55 000 FCFA'));
-    expect(formatRequestAmount(10000, 'FCFA', 'en')).toBe(joined('10 000 FCFA'));
+    expect(formatRequestAmount(10000, 'FCFA', 'en')).toBe(joined('10,000 FCFA'));
   });
 
   it('keeps digit groups and FCFA on one line', () => {
@@ -48,21 +48,21 @@ describe('formatRequestAmount', () => {
   });
 
   it('rounds to the nearest franc, keeps the sign, and groups millions', () => {
-    expect(formatRequestAmount(45000.4, 'XAF', 'en')).toBe(joined('45 000 FCFA'));
+    expect(formatRequestAmount(45000.4, 'XAF', 'en')).toBe(joined('45,000 FCFA'));
     expect(formatRequestAmount(45000.5, 'xaf', 'fr')).toBe(joined('45 001 FCFA'));
     expect(formatRequestAmount(0, 'XOF', 'en')).toBe(joined('0 FCFA'));
     expect(formatRequestAmount(-2500, 'XAF', 'fr')).toBe(joined('-2 500 FCFA'));
-    expect(formatRequestAmount(1000000, 'FCFA', 'en')).toBe(joined('1 000 000 FCFA'));
+    expect(formatRequestAmount(1000000, 'FCFA', 'en')).toBe(joined('1,000,000 FCFA'));
   });
 });
 
 describe('formatRentalMoney', () => {
   it('formats XAF, XOF, and FCFA as amount then FCFA with non-breaking spaces', () => {
-    expect(formatRentalMoney(2500, 'XAF')).toBe(joined('2 500 FCFA'));
-    expect(formatRentalMoney(15000, 'XAF')).toBe(joined('15 000 FCFA'));
-    expect(formatRentalMoney(20000, 'xaf')).toBe(joined('20 000 FCFA'));
-    expect(formatRentalMoney(55000, 'XOF')).toBe(joined('55 000 FCFA'));
-    expect(formatRentalMoney(10000, 'FCFA')).toBe(joined('10 000 FCFA'));
+    expect(formatRentalMoney(2500, 'XAF')).toBe(joined('2,500 FCFA'));
+    expect(formatRentalMoney(15000, 'XAF')).toBe(joined('15,000 FCFA'));
+    expect(formatRentalMoney(20000, 'xaf')).toBe(joined('20,000 FCFA'));
+    expect(formatRentalMoney(55000, 'XOF')).toBe(joined('55,000 FCFA'));
+    expect(formatRentalMoney(10000, 'FCFA')).toBe(joined('10,000 FCFA'));
     expect(formatRentalMoney(2500, 'XAF').startsWith('FCFA')).toBe(false);
   });
 

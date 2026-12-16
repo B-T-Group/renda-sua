@@ -19,12 +19,25 @@ describe('businessReferralPayoutSchedule', () => {
     expect(businessReferralPayoutSchedule('CM').currency).toBe('XAF');
     expect(businessReferralPayoutSchedule('GA').catalog10Amount).toBe(7500);
     expect(businessReferralPayoutSchedule('CM').catalogSelfAmount).toBe(5000);
-    expect(businessReferralPayoutSchedule('CM').catalog10MinSaleTotal).toBe(2500);
+    expect(businessReferralPayoutSchedule('CM').catalog10MinSaleTotal).toBe(
+      2500
+    );
     expect(businessReferralPayoutSchedule('xx').salePercent).toBe(1);
+  });
+
+  it('treats a padded Canada code as CAD and everything else as XAF', () => {
+    expect(businessReferralPayoutSchedule(' ca ').currency).toBe('CAD');
+    expect(businessReferralPayoutSchedule(' ca ').catalog10Amount).toBe(25);
+    expect(businessReferralPayoutSchedule('  ').currency).toBe('XAF');
+    expect(businessReferralPayoutSchedule('US').currency).toBe('XAF');
+    expect(businessReferralPayoutSchedule('canada').catalog10Amount).toBe(7500);
   });
 
   it('prefers the account country over the catalog market', () => {
     expect(payoutCountryCode('CA', 'CM')).toBe('CA');
+    expect(payoutCountryCode(' CA ', 'CM')).toBe('CA');
+    expect(payoutCountryCode('  ', ' cm ')).toBe('CM');
     expect(payoutCountryCode(null, 'GA')).toBe('GA');
+    expect(payoutCountryCode('', '   ')).toBeUndefined();
   });
 });

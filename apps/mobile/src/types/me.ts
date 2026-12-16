@@ -11,6 +11,8 @@ export interface MeUser {
     id?: string;
     agent_code?: string;
     focus?: import('./agentFocus').AgentFocus;
+    /** Set once the agent picked a focus; null = show the earn choice once. */
+    focus_confirmed_at?: string | null;
     is_verified?: boolean;
     status?: string;
     is_available?: boolean;
@@ -21,7 +23,9 @@ export interface MeUser {
     id?: string;
     name?: string;
     is_verified?: boolean;
-    main_interest?: 'sell_items' | 'rent_items';
+    main_interest?: 'sell_items' | 'rent_items' | 'both';
+    /** Null = the business never picked a focus; ask "What does your business do?" once. */
+    main_interest_confirmed_at?: string | null;
     ai_tokens?: number;
     /** @deprecated Removed from API; use is_superuser / permissions */
     is_admin?: boolean;
@@ -35,6 +39,11 @@ export interface MeUser {
   phone_number?: string | null;
   email_verified?: boolean | null;
   phone_number_verified?: boolean | null;
+  /**
+   * From `GET /users/me` (backend #1131): true when the current phone can sign in, i.e. it is
+   * verified by code or a legacy phone that was on the account before add-phone confirmation.
+   */
+  phone_signin_capable?: boolean | null;
   profile_picture_url?: string | null;
   timezone?: string | null;
   preferred_language?: string | null;
@@ -97,4 +106,22 @@ export interface UpdateMyEmailResponse {
   message?: string;
   error?: string;
   user?: MeUser;
+}
+
+/** `POST /users/me/phone/verification/start` (backend #1131) */
+export interface PhoneSignInVerificationStartResponse {
+  success: boolean;
+  alreadyVerified: boolean;
+  maskedPhone: string;
+  codeExpiresAt?: string;
+  resendAvailableAt?: string;
+}
+
+/** `POST /users/me/phone/verification/confirm` (backend #1131) */
+export interface PhoneSignInVerificationConfirmResponse {
+  success: boolean;
+  user?: Pick<MeUser, 'id'> & {
+    phone_number?: string | null;
+    phone_number_verified?: boolean | null;
+  };
 }

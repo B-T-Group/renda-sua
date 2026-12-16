@@ -106,7 +106,7 @@ describe('Dedicated Agents Locale Keys', () => {
     expect(frLocale.dedicatedAgents.chips.type.independent).toBe('Indépendant');
     expect(frLocale.dedicatedAgents.chips.status.active).toBe('Actif');
     expect(frLocale.dedicatedAgents.chips.status.paused).toBe('En pause');
-    expect(frLocale.dedicatedAgents.chips.status.offToday).toBe('Absent aujourd\'hui');
+    expect(frLocale.dedicatedAgents.chips.status.offToday).toBe('Absent aujourd’hui');
   });
 
   it('should have action keys in EN locale', () => {
@@ -176,7 +176,7 @@ describe('Dedicated Agents Locale Keys', () => {
   it('should have accessibility labels in FR locale', () => {
     expect(frLocale.dedicatedAgents.accessibilityLabels.moreOptions).toBeDefined();
     expect(frLocale.dedicatedAgents.accessibilityLabels.editTerms).toBeDefined();
-    expect(frLocale.dedicatedAgents.accessibilityLabels.pickupTime).toBe('Sélectionner l\'heure de collecte');
+    expect(frLocale.dedicatedAgents.accessibilityLabels.pickupTime).toBe('Sélectionner l’heure de collecte');
     expect(frLocale.dedicatedAgents.accessibilityLabels.decreaseCount).toBe('Diminuer le nombre');
     expect(frLocale.dedicatedAgents.accessibilityLabels.increaseCount).toBe('Augmenter le nombre');
   });

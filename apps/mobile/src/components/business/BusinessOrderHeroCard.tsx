@@ -5,6 +5,8 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { StatusPill } from '../common/StatusPill';
 import type { BusinessOrder } from '../../types/business/orders';
 import { orderListHeroImageUrl, orderStatusStripeColor } from '../../utils/clientOrderListDisplay';
+import { isEatInOrder } from '../../utils/orderTable';
+import { EatInChip } from '../orders/OrderTableCard';
 
 type Props = {
   order: BusinessOrder;
@@ -20,7 +22,10 @@ export function BusinessOrderHeroCard({ order, locale, onRefetch }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
   const status = order.current_status || 'unknown';
-  const statusLabel = t(`common.orderStatus.${status}`, status.replace(/_/g, ' '));
+  const statusLabel =
+    status === 'ready_for_pickup' && isEatInOrder(order)
+      ? t('orders.client.status.ready_for_pickup_eat_in', 'Ready to serve')
+      : t(`common.orderStatus.${status}`, status.replace(/_/g, ' '));
   const stripeColor = orderStatusStripeColor(status, colors);
   const heroUri = orderListHeroImageUrl(order);
   const pendingCash = order.reconciliation_status === 'pending_manual_reconciliation';
@@ -58,7 +63,8 @@ export function BusinessOrderHeroCard({ order, locale, onRefetch }: Props) {
             accessibilityLabel={t('common.refresh', 'Refresh')}
           />
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: spacing.xxs }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: spacing.xxs }}>
+          {isEatInOrder(order) ? <EatInChip table={order.table_label?.trim() || null} /> : null}
           <StatusPill
             compact
             label={statusLabel}

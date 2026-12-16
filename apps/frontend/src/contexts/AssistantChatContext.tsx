@@ -34,7 +34,9 @@ import {
 
 import {
   readAssistantCards,
+  readAssistantListMeta,
   readAssistantRental,
+  type AssistantListMeta,
   type AssistantRentalMeta,
   type AssistantResultCard,
 } from '../components/assistant/assistantResultCards';
@@ -45,6 +47,7 @@ export type AssistantChatMessage = {
   content: string;
   cards?: AssistantResultCard[];
   rental?: AssistantRentalMeta;
+  listMeta?: AssistantListMeta;
 };
 
 type ChatApiResponse = {
@@ -52,12 +55,20 @@ type ChatApiResponse = {
   handoff: boolean;
   cards?: unknown;
   rental?: unknown;
+  listMeta?: unknown;
   /** Contract v2 (#451 §5.2): structured tool results. Absent on today's backend. */
   blocks?: Array<{ kind?: unknown } | null> | null;
 };
 
 /** Block kinds that only come from a successful tool call (order/item/store found, reorder ready). */
-const TOOL_RESULT_BLOCK_KINDS = new Set(['item', 'store', 'order', 'rental', 'reorder']);
+const TOOL_RESULT_BLOCK_KINDS = new Set([
+  'item',
+  'store',
+  'order',
+  'rental',
+  'reorder',
+  'user',
+]);
 
 /**
  * True when a reply carried a successful tool result, which is the only trigger for
@@ -591,6 +602,7 @@ export function AssistantChatProvider({ children }: { children: ReactNode }) {
               content: reply,
               cards: readAssistantCards(data?.cards),
               rental: readAssistantRental(data?.rental),
+              listMeta: readAssistantListMeta(data?.listMeta),
             },
           ]);
           setLastReply((prev) => ({

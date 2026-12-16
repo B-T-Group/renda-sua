@@ -38,6 +38,10 @@ import type { RentalListingRow } from '../../hooks/useRentalListings';
 import { useRentalApi } from '../../hooks/useRentalApi';
 import { showsRentalDetailsDeposit } from '../../utils/rentals/cardDeposit';
 import { formatCatalogMoney } from '../../utils/rentalRequestDisplay';
+import {
+  clearAssistantPageContext,
+  setAssistantPageContext,
+} from '../../utils/assistantPageContext';
 import { useSwipeImageNavigation } from '../../hooks/useSwipeImageNavigation';
 import { ImageLightboxTapZones } from '../common/ImageLightboxTapZones';
 import LoadingPage from '../common/LoadingPage';
@@ -490,6 +494,19 @@ const RentalListingDetailPage: React.FC = () => {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!row?.id) {
+      clearAssistantPageContext();
+      return;
+    }
+    setAssistantPageContext({
+      type: 'rental_listing',
+      listingId: row.id,
+      listingName: row.rental_item.name?.trim() || undefined,
+    });
+    return () => clearAssistantPageContext();
+  }, [row?.id, row?.rental_item.name]);
 
   useEffect(() => {
     if (location.hash !== `#${RENTAL_REQUEST_SECTION_ID}` || !row) return;

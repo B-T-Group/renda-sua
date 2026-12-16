@@ -3,7 +3,6 @@ import { Pressable } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { observer } from 'mobx-react-lite';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { OrderMessageHeaderButton } from '../../components/orders/OrderMessageHeaderButton';
 import { useTheme } from '../../contexts/ThemeContext';
 import { leaveClientOrderDetail } from '../../utils/clientOrderDetailBack';
 import OrderDetailClientView from '../shared/orderDetail/OrderDetailClientView';
@@ -36,18 +35,8 @@ function ClientOrderDetailScreenBase(props: Props) {
           <MaterialCommunityIcons name="arrow-left" size={24} color={colors.text.primary} />
         </Pressable>
       ),
-      headerRight: () => (
-        <OrderMessageHeaderButton
-          onPress={() =>
-            navigation.navigate('OrderMessages', {
-              orderId,
-              highlightMessageId,
-            })
-          }
-        />
-      ),
     });
-  }, [navigation, t, colors.text.primary, orderId, highlightMessageId, onBack]);
+  }, [navigation, t, colors.text.primary, onBack]);
 
   useEffect(() => {
     if (!openMessages) return;

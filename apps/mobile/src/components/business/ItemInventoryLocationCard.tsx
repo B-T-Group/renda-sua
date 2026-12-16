@@ -117,7 +117,7 @@ export function ItemInventoryLocationCard({
         quantity: Number.parseInt(qty, 10) || 0,
         is_active: active,
         ...(hasPrice
-          ? { selling_price, unit_cost: selling_price }
+          ? { selling_price }
           : {}),
       });
       const dirtyOverrides = variants
@@ -248,7 +248,7 @@ export function ItemInventoryLocationCard({
             {overridesOpen ? (
               <View style={{ marginBottom: spacing.sm }}>
                 <Text variant="bodySmall" style={{ color: colors.text.secondary, marginBottom: spacing.sm }}>
-                  {t('business.variants.overrideHint', 'Leave blank to inherit the variant or inventory price. Quantity is shared.')}
+                  {t('business.variants.overrideHint', 'Leave blank to use the option price. Each option has its own stock.')}
                 </Text>
                 {variants.map((variant) => (
                   <TextInput

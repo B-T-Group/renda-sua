@@ -32,7 +32,8 @@ export const ARC_STROKE = 3.6;
 /** Solid colours only (no gradients). */
 export const RENDA_COLORS = {
   blue: '#2F6BFF',
-  violet: '#8B5CF6',
+  /** Thinking: the body crossfades to the deeper brand blue (no purple in the brand). */
+  thinking: '#0A4FB5',
   mote: '#8FB4FF',
   eye: '#FFFFFF',
   highlight: '#FFFFFF',

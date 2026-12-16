@@ -24,6 +24,7 @@ import {
 } from 'react-native-paper';
 import { ImageLightbox } from '../../components/common/ImageLightbox';
 import { StatusPill } from '../../components/common/StatusPill';
+import { ItemDetailReelsSection } from '../../components/business/item-detail/ItemDetailReelsSection';
 import { RentalItemActivityStatsStrip } from '../../components/business/rentals/RentalItemActivityStatsStrip';
 import { useTheme } from '../../contexts/ThemeContext';
 import { rentalsApi } from '../../services/rentalsApi';
@@ -356,6 +357,12 @@ export default function BusinessRentalItemDetailScreen() {
           ) : null}
         </>
       ) : null}
+
+      <ItemDetailReelsSection
+        subjectType="rental"
+        itemId={itemId}
+        onMessage={setSnack}
+      />
 
       <Button
         mode="contained"

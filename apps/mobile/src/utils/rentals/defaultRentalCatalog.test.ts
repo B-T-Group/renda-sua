@@ -42,7 +42,7 @@ describe('default rental catalog', () => {
   });
 
   it('formats XAF with a non-breaking space and CAD for EN and FR', () => {
-    expect(formatCatalogMoney(45000, 'XAF', 'en')).toBe('45\u00A0000\u00A0FCFA');
+    expect(formatCatalogMoney(45000, 'XAF', 'en')).toBe('45,000\u00A0FCFA');
     expect(formatCatalogMoney(45000, 'XAF', 'fr')).toBe('45\u00A0000\u00A0FCFA');
     expect(formatCatalogMoney(45, 'CAD', 'en')).toBe('$45.00');
     expect(formatCatalogMoney(45, 'CAD', 'fr')).toBe('45,00\u00A0$');

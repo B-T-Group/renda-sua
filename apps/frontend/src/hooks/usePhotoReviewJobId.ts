@@ -2,7 +2,16 @@ import { useEffect, useState } from 'react';
 import {
   useAiImageCleanup,
   type AiImageCleanupPendingData,
+  type AiImageCleanupPendingParams,
 } from './useAiImageCleanup';
+
+type PendingLoader = (
+  params?: AiImageCleanupPendingParams
+) => Promise<AiImageCleanupPendingData>;
+
+/** Pending is paged now: read it in pages of 50, at most 6 pages (300 jobs). */
+export const RENTAL_REVIEW_PAGE_SIZE = 50;
+export const RENTAL_REVIEW_MAX_PAGES = 6;
 
 type OpenJob = { status: string | null; jobId: string | null };
 
@@ -27,7 +36,7 @@ function useResolvedPhotoReviewJob(
   itemId: string | null | undefined,
   rentalKey: string,
   getOpenForItem: (id: string) => Promise<OpenJob>,
-  getPending: () => Promise<AiImageCleanupPendingData>
+  getPending: PendingLoader
 ): string | null {
   const [jobId, setJobId] = useState<string | null>(null);
   useEffect(() => {
@@ -60,7 +69,7 @@ async function resolvePhotoReviewJob(input: {
   itemId?: string | null;
   rentalKey: string;
   getOpenForItem: (itemId: string) => Promise<OpenJob>;
-  getPending: () => Promise<AiImageCleanupPendingData>;
+  getPending: PendingLoader;
 }): Promise<string | null> {
   if (input.itemId) return itemPhotoReviewJob(input.getOpenForItem, input.itemId);
   if (!input.rentalKey) return null;
@@ -79,13 +88,23 @@ async function itemPhotoReviewJob(
   }
 }
 
-async function rentalPhotoReviewJob(
-  getPending: () => Promise<AiImageCleanupPendingData>,
+/** Walk the paged pending list until the rental's job turns up. */
+export async function rentalPhotoReviewJob(
+  getPending: PendingLoader,
   imageIds: string[]
 ): Promise<string | null> {
+  const wanted = new Set(imageIds);
   try {
-    const pending = await getPending();
-    return matchRentalPhotoJob(pending, new Set(imageIds));
+    for (let page = 0; page < RENTAL_REVIEW_MAX_PAGES; page += 1) {
+      const pending = await getPending({
+        limit: RENTAL_REVIEW_PAGE_SIZE,
+        offset: page * RENTAL_REVIEW_PAGE_SIZE,
+      });
+      const found = matchRentalPhotoJob(pending, wanted);
+      if (found) return found;
+      if (!pending.hasMore) return null;
+    }
+    return null;
   } catch {
     return null;
   }

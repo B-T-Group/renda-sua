@@ -2,7 +2,8 @@ import type { ParamListBase } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 export type OrdersStackParamList = {
-  OrdersList: undefined;
+  /** Agent Orders hub: open on one filter (old Active / Available tabs and deep links). */
+  OrdersList: { filter?: 'all' | 'active' | 'available' | 'completed' } | undefined;
   OrderDetail: {
     orderId: string;
     openMessages?: boolean;

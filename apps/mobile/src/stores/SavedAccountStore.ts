@@ -24,11 +24,18 @@ export class SavedAccountStore {
     return [...this.accounts].sort((a, b) => b.lastUsedAt - a.lastUsedAt);
   }
 
+  /**
+   * Reload the saved accounts for the current environment. The current list stays on
+   * screen while it refreshes (no wipe, no spinner flash on focus); the spinner only
+   * shows on the very first load. A failed read keeps what was already shown.
+   */
   async hydrate(): Promise<void> {
-    runInAction(() => {
-      this.accounts = [];
-      this.isLoading = true;
-    });
+    const firstLoad = !this.hydrated;
+    if (firstLoad) {
+      runInAction(() => {
+        this.isLoading = true;
+      });
+    }
     try {
       const accounts = await SavedAccountService.listForEnv(getEffectiveEnv());
       runInAction(() => {
@@ -38,7 +45,6 @@ export class SavedAccountStore {
       });
     } catch {
       runInAction(() => {
-        this.accounts = [];
         this.hydrated = true;
         this.isLoading = false;
       });

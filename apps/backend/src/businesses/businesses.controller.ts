@@ -1,12 +1,15 @@
 import {
+  Body,
   Controller,
   Get,
   HttpException,
   HttpStatus,
   Param,
+  Patch,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
   ApiOperation,
   ApiParam,
   ApiResponse,
@@ -17,9 +20,18 @@ import { Throttle } from '@nestjs/throttler';
 import { PUBLIC_REFERRAL_LOOKUP_THROTTLE } from '../common/utils/mask-name.util';
 import { ReqContext } from '../auth/req-context.decorator';
 import type { RequestContext } from '../auth/request-context';
+import { CatalogCacheService } from '../catalog-cache/catalog-cache.service';
 import { BusinessReferralsService } from '../business-referrals/business-referrals.service';
 import { ReferralProjectedPayoutService } from '../business-referral-payouts/referral-projected-payout.service';
+import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { HasuraUserService } from '../hasura/hasura-user.service';
+import { isActivePersona } from '../users/persona.util';
+import { isBusinessMainInterest } from './business-focus.util';
+import { checkBusinessName } from './business-name.util';
+import { UpdateBusinessFocusDto } from './dto/update-business-focus.dto';
+import { UpdateBusinessNameDto } from './dto/update-business-name.dto';
+import { UpdateBusinessTaxProfileDto } from './dto/update-business-tax-profile.dto';
+import { checkTaxProfilePatch } from './business-tax-profile.util';
 
 @ApiTags('businesses')
 @Controller('businesses')
@@ -27,7 +39,9 @@ export class BusinessesController {
   constructor(
     private readonly businessReferralsService: BusinessReferralsService,
     private readonly hasuraUserService: HasuraUserService,
-    private readonly referralProjectedPayoutService: ReferralProjectedPayoutService
+    private readonly hasuraSystemService: HasuraSystemService,
+    private readonly referralProjectedPayoutService: ReferralProjectedPayoutService,
+    private readonly catalogCacheService: CatalogCacheService
   ) {}
 
   @Public()
@@ -85,6 +99,152 @@ export class BusinessesController {
       businessCode: normalized,
       businessName: lookup.businessName,
     };
+  }
+
+  @Patch('me/focus')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Set what the current business does (sell, rent, or both)',
+    description:
+      'Saves businesses.main_interest and stamps main_interest_confirmed_at, so the app stops asking.',
+  })
+  @ApiBody({ type: UpdateBusinessFocusDto })
+  @ApiResponse({ status: 200, description: 'Focus updated' })
+  @ApiResponse({ status: 400, description: 'Invalid main_interest' })
+  @ApiResponse({ status: 403, description: 'User is not acting as a business' })
+  async updateMyFocus(
+    @ReqContext() ctx: RequestContext,
+    @Body() dto: UpdateBusinessFocusDto
+  ) {
+    const user = await this.hasuraUserService.getUser(ctx);
+    const businessId = user?.business?.id;
+    if (!businessId || !isActivePersona(user, 'business')) {
+      throw new HttpException(
+        { success: false, error: 'Business profile required' },
+        HttpStatus.FORBIDDEN
+      );
+    }
+    const mainInterest = dto?.main_interest;
+    if (!isBusinessMainInterest(mainInterest)) {
+      throw new HttpException(
+        { success: false, error: 'Invalid main_interest' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    const business = await this.hasuraSystemService.updateBusinessMainInterest(
+      businessId,
+      mainInterest
+    );
+    return { success: true, business };
+  }
+
+  @Patch('me/name')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Rename the current business',
+    description:
+      'Owner only (the user whose business it is, acting as business). Saves businesses.name after trimming it to 2–80 characters. Nothing else changes: the business id, referral code and links stay the same, and contracts already signed keep the name they were signed with. Catalog caches are refreshed so the new name shows on stores and listings.',
+  })
+  @ApiBody({ type: UpdateBusinessNameDto })
+  @ApiResponse({ status: 200, description: 'Business renamed' })
+  @ApiResponse({ status: 400, description: 'Name missing, too short or too long' })
+  @ApiResponse({ status: 403, description: 'User is not acting as a business' })
+  async updateMyName(
+    @ReqContext() ctx: RequestContext,
+    @Body() dto: UpdateBusinessNameDto
+  ) {
+    const user = await this.hasuraUserService.getUser(ctx);
+    const businessId = user?.business?.id;
+    if (!businessId || !isActivePersona(user, 'business')) {
+      throw new HttpException(
+        { success: false, error: 'Business profile required' },
+        HttpStatus.FORBIDDEN
+      );
+    }
+    const check = checkBusinessName(dto?.name);
+    if (!check.ok) {
+      throw new HttpException(
+        { success: false, error: check.error },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    const business = await this.hasuraSystemService.updateBusinessName(
+      businessId,
+      check.name
+    );
+    if (!business) {
+      throw new HttpException(
+        { success: false, error: 'Business not found' },
+        HttpStatus.NOT_FOUND
+      );
+    }
+    await this.refreshCatalogCache();
+    return { success: true, business };
+  }
+
+  private async requireOwnBusinessId(ctx: RequestContext): Promise<string> {
+    const user = await this.hasuraUserService.getUser(ctx);
+    const businessId = user?.business?.id;
+    if (!businessId || !isActivePersona(user, 'business')) {
+      throw new HttpException(
+        { success: false, error: 'Business profile required' },
+        HttpStatus.FORBIDDEN
+      );
+    }
+    return businessId;
+  }
+
+  @Get('me/tax-profile')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Get the current business tax profile',
+    description:
+      'Owner only. Returns is_tax_exempt and the optional GST/QST registration numbers printed on business statements.',
+  })
+  @ApiResponse({ status: 200, description: 'Tax profile' })
+  @ApiResponse({ status: 403, description: 'User is not acting as a business' })
+  async getMyTaxProfile(@ReqContext() ctx: RequestContext) {
+    const businessId = await this.requireOwnBusinessId(ctx);
+    const taxProfile = await this.hasuraSystemService.getBusinessTaxProfile(businessId);
+    if (!taxProfile) {
+      throw new HttpException({ success: false, error: 'Business not found' }, HttpStatus.NOT_FOUND);
+    }
+    return { success: true, taxProfile };
+  }
+
+  @Patch('me/tax-profile')
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Update the current business tax profile',
+    description:
+      'Owner only. Tax exempt businesses are not charged item tax at checkout and earn only their price; commission and service-fee tax still apply. Status is frozen on each order at checkout, so changes affect new orders only. Blank GST/QST numbers are cleared.',
+  })
+  @ApiBody({ type: UpdateBusinessTaxProfileDto })
+  @ApiResponse({ status: 200, description: 'Tax profile saved' })
+  @ApiResponse({ status: 400, description: 'Invalid values' })
+  @ApiResponse({ status: 403, description: 'User is not acting as a business' })
+  async updateMyTaxProfile(
+    @ReqContext() ctx: RequestContext,
+    @Body() dto: UpdateBusinessTaxProfileDto
+  ) {
+    const businessId = await this.requireOwnBusinessId(ctx);
+    const check = checkTaxProfilePatch(dto);
+    if (!check.ok) {
+      throw new HttpException({ success: false, error: check.error }, HttpStatus.BAD_REQUEST);
+    }
+    const taxProfile = await this.hasuraSystemService.updateBusinessTaxProfile(businessId, check.patch);
+    if (!taxProfile) {
+      throw new HttpException({ success: false, error: 'Business not found' }, HttpStatus.NOT_FOUND);
+    }
+    return { success: true, taxProfile };
+  }
+
+  private async refreshCatalogCache(): Promise<void> {
+    try {
+      await this.catalogCacheService.incrementGeneration('global');
+    } catch {
+      // Cached listings expire on their own; the rename itself already saved.
+    }
   }
 
   @Get('me/referred-businesses')

@@ -10,7 +10,7 @@ describe('creditCountryLabelParts', () => {
       key: 'admin.credits.countries.PH',
       fallback: 'Philippines',
     });
-    expect(creditCountryLabelParts('CI').fallback).toBe("Côte d'Ivoire");
+    expect(creditCountryLabelParts('CI').fallback).toBe("Côte d’Ivoire");
   });
 
   it('keeps an unknown market renderable', () => {

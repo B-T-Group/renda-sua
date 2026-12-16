@@ -31,8 +31,6 @@ describe('assistant intents', () => {
     'How much do you charge?',
     'Je veux devenir un restaurant',
     'Je veux devenir marchand',
-    "Comment m'inscrire ?",
-    'Comment m’inscrire ?',
     'Y a-t-il des frais mensuels ?',
     'Comment se désabonner ?',
     "Qu'est-ce que je gagne ?",
@@ -44,6 +42,62 @@ describe('assistant intents', () => {
     'How can I contact you about your commission?',
   ])('routes seller question %s to seller_faq', (text) => {
     expect(staticKnowledgeTopic(text)).toBe('seller_faq');
+  });
+
+  it.each([
+    'How do I register?',
+    'How can I sign up?',
+    'Download the app',
+    "Comment m'inscrire ?",
+    'Comment m’inscrire ?',
+    'Comment s’inscrire ?',
+    'Créer un compte',
+  ])('routes registration question %s to registration', (text) => {
+    expect(staticKnowledgeTopic(text)).toBe('registration');
+  });
+
+  it.each([
+    'How do I become a delivery agent?',
+    'Je veux devenir un agent',
+    'What is the agent referral network?',
+    'What are the advantages of being an agent?',
+    'Why become a delivery agent?',
+    'Quels sont les avantages d’être agent ?',
+  ])('routes agent question %s to agent_faq', (text) => {
+    expect(staticKnowledgeTopic(text)).toBe('agent_faq');
+  });
+
+  it.each([
+    'How do exports work?',
+    'What is the proforma for export orders?',
+    'Mes commandes export',
+  ])('routes export question %s to exports', (text) => {
+    expect(staticKnowledgeTopic(text)).toBe('exports');
+  });
+
+  it.each([
+    'How does renting work?',
+    'What is renting?',
+    'Comment louer ?',
+    'Comment ça marche la location ?',
+  ])('routes rental process question %s to rentals', (text) => {
+    expect(staticKnowledgeTopic(text)).toBe('rentals');
+  });
+
+  it.each([
+    'How does shopping work?',
+    'How can I order food?',
+    'Shop vs Food',
+    "Comment ça marche l'achat ?",
+  ])('routes shopping/food process question %s to shopping_food', (text) => {
+    expect(staticKnowledgeTopic(text)).toBe('shopping_food');
+  });
+
+  it.each([
+    'What services do you offer?',
+    'Quels services proposez-vous ?',
+  ])('routes services question %s to services_overview', (text) => {
+    expect(staticKnowledgeTopic(text)).toBe('services_overview');
   });
 
   it.each([
@@ -61,14 +115,18 @@ describe('assistant intents', () => {
     const fr = getKnowledgeSection({ topic: 'seller_faq', locale: 'fr' });
     expect(en).toMatch(/no monthly fee/);
     expect(en).toMatch(/Cameroon and Gabon/);
-    expect(en).toMatch(/0% item commission on the first 15 sales, then 7%/);
+    expect(en).toMatch(
+      /0% item commission on the first 15 sales, then the plan rate \(7% on Standard\)/
+    );
     expect(en).toMatch(/not taken out of the 7%/);
     expect(en).toMatch(/paid when the courier picks up the order/);
     expect(en).toMatch(/paid when the customer confirms collection/);
     expect(en).toMatch(/Mobile Money/);
     expect(fr).toMatch(/pas de frais mensuels/);
     expect(fr).toMatch(/Au Cameroun et au Gabon/);
-    expect(fr).toMatch(/0 % de commission sur les 15 premières ventes, puis 7 %/);
+    expect(fr).toMatch(
+      /0 % de commission sur les 15 premières ventes, puis le taux du forfait \(7 % en Standard\)/
+    );
     expect(fr).toMatch(/ne sont pas déduits des 7 %/);
     expect(fr).toMatch(/payé dès que le livreur récupère/);
     expect(fr).toMatch(/payé dès que le client confirme le retrait/);
@@ -154,7 +212,102 @@ describe('assistant intents', () => {
     const fr = getKnowledgeSection({ topic: 'what_we_offer', locale: 'fr' });
     expect(en).toMatch(/super app/i);
     expect(en).toMatch(/client/i);
+    expect(en).toMatch(/rentals topic/);
+    expect(en).toMatch(/shopping_food topic/);
     expect(fr).toMatch(/super-app/i);
+    expect(fr).toMatch(/sujet rentals/);
     expect(fr).not.toEqual(en);
+  });
+
+  it('returns rentals process playbook in English and French', () => {
+    const en = getKnowledgeSection({ topic: 'rentals', locale: 'en' });
+    const fr = getKnowledgeSection({ topic: 'rentals', locale: 'fr' });
+    expect(en).toMatch(/How renting works/);
+    expect(en).toMatch(/Start rental/);
+    expect(en).toMatch(/WhatsApp cannot search/);
+    expect(en).toMatch(/not Shop cart checkout/);
+    expect(fr).toMatch(/Comment fonctionne la location/);
+    expect(fr).toMatch(/Démarrer la location/);
+    expect(fr).toMatch(/WhatsApp ne peut ni chercher/);
+    expect(fr).not.toEqual(en);
+  });
+
+  it('returns shopping/food process playbook in English and French', () => {
+    const en = getKnowledgeSection({ topic: 'shopping_food', locale: 'en' });
+    const fr = getKnowledgeSection({ topic: 'shopping_food', locale: 'fr' });
+    expect(en).toMatch(/How shopping and food work/);
+    expect(en).toMatch(/Separate product lanes/);
+    expect(en).toMatch(/Cameroon \(CM\), Gabon \(GA\), and Canada/);
+    expect(en).toMatch(/ASAP only/);
+    expect(fr).toMatch(/Comment fonctionnent l'achat et la nourriture/);
+    expect(fr).toMatch(/Voies produit séparées/);
+    expect(fr).toMatch(/ASAP uniquement/);
+    expect(fr).not.toEqual(en);
+  });
+
+  it('returns registration guidance in English and French', () => {
+    const en = getKnowledgeSection({ topic: 'registration', locale: 'en' });
+    const fr = getKnowledgeSection({ topic: 'registration', locale: 'fr' });
+    expect(en).toMatch(/Client — buy/);
+    expect(en).toMatch(/On WhatsApp/);
+    expect(en).toMatch(/Stripe Connect/);
+    expect(en).toMatch(/Cameroon \(CM\), Gabon \(GA\), and Canada/);
+    expect(fr).toMatch(/Client — acheter/);
+    expect(fr).toMatch(/Sur WhatsApp/);
+    expect(fr).toMatch(/Stripe Connect/);
+    expect(fr).not.toEqual(en);
+  });
+
+  it('returns services overview including social ads', () => {
+    const en = getKnowledgeSection({ topic: 'services_overview', locale: 'en' });
+    const fr = getKnowledgeSection({ topic: 'services_overview', locale: 'fr' });
+    expect(en).toMatch(/Online shop/);
+    expect(en).toMatch(/Social media ads for covered stores/);
+    expect(en).toMatch(/Export \/ import/);
+    expect(fr).toMatch(/Boutique en ligne/);
+    expect(fr).toMatch(/Publicités sur les réseaux sociaux/);
+    expect(fr).not.toEqual(en);
+  });
+
+  it('returns the full export walkthrough in English and French', () => {
+    const en = getKnowledgeSection({ topic: 'exports', locale: 'en' });
+    const fr = getKnowledgeSection({ topic: 'exports', locale: 'fr' });
+    expect(en).toMatch(/purchase order \(bon de commande \/ PO\)/);
+    expect(en).toMatch(/proforma/);
+    expect(en).toMatch(/invoice/);
+    expect(en).toMatch(/wire in CAD/);
+    expect(en).toMatch(/Democratic Republic of the Congo \(RDC, CD\)/);
+    expect(fr).toMatch(/bon de commande \(PO\)/);
+    expect(fr).toMatch(/proforma/);
+    expect(fr).toMatch(/facture/);
+    expect(fr).toMatch(/virement en CAD/);
+    expect(fr).not.toEqual(en);
+  });
+
+  it('returns agent faq with delivery share and referral example', () => {
+    const en = getKnowledgeSection({ topic: 'agent_faq', locale: 'en' });
+    const fr = getKnowledgeSection({ topic: 'agent_faq', locale: 'fr' });
+    expect(en).toMatch(/80% of the base delivery fee/);
+    expect(en).toMatch(/7,500 XAF/);
+    expect(en).toMatch(/Boutique Marie/);
+    expect(en).toMatch(/become-a-delivery-agent/);
+    expect(en).toMatch(/advantages of being an agent/);
+    expect(fr).toMatch(/80 % des frais de base/);
+    expect(fr).toMatch(/7 500 XAF/);
+    expect(fr).toMatch(/Boutique Marie/);
+    expect(fr).toMatch(/avantages d'être agent/);
+    expect(fr).not.toEqual(en);
+  });
+
+  it('includes enterprise onboarding steps in seller faq', () => {
+    const en = getKnowledgeSection({ topic: 'seller_faq', locale: 'en' });
+    const fr = getKnowledgeSection({ topic: 'seller_faq', locale: 'fr' });
+    expect(en).toMatch(/Enterprise \/ larger merchants/);
+    expect(en).toMatch(/first name, last name, and email/);
+    expect(en).toMatch(/Stripe Connect/);
+    expect(en).toMatch(/always share https:\/\/www\.rendasua\.com\/for-business/);
+    expect(fr).toMatch(/Entreprise \/ grands commerces/);
+    expect(fr).toMatch(/prénom, nom et e-mail/);
+    expect(fr).toMatch(/partagez toujours https:\/\/www\.rendasua\.com\/for-business/);
   });
 });

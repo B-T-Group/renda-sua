@@ -11,7 +11,7 @@ export type WelcomeNextStep = {
 };
 
 function StepRow({ step, index }: { step: WelcomeNextStep; index: number }) {
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const done = Boolean(step.done);
   return (
     <View style={[styles.row, { gap: spacing.sm }]}>
@@ -49,7 +49,7 @@ function StepRow({ step, index }: { step: WelcomeNextStep; index: number }) {
 
 export function SignupWelcomeNextSteps({ steps }: { steps: WelcomeNextStep[] }) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius, shadows } = useTheme();
+  const { colors, spacing, borderRadius, shadows, swiftRadius } = useTheme();
   return (
     <View
       style={[
@@ -57,7 +57,7 @@ export function SignupWelcomeNextSteps({ steps }: { steps: WelcomeNextStep[] }) 
         shadows.sm,
         {
           backgroundColor: colors.surface,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           padding: spacing.md,
           gap: spacing.sm,
         },

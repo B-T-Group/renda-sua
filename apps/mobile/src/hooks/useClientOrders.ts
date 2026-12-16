@@ -1,113 +1,144 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { agentApi } from '../services/agentApi';
+import {
+  clientOrdersKey,
+  isClientOrdersLoading,
+  loadClientOrders,
+  readClientOrders,
+  subscribeClientOrders,
+} from '../services/clientOrdersCache';
+import { useStore } from '../stores/RootStore';
 import type { Order } from '../types/agent';
 
 export type ClientOrderListFilters = Record<string, string>;
 
-export interface ClientOrderStats {
-  total: number;
-  active: number;
-  pending: number;
-  delivered: number;
-  byStatus: Record<string, number>;
-}
-
-function buildFiltersParam(filters: ClientOrderListFilters | undefined): string | undefined {
+function buildFiltersParam(
+  filters: ClientOrderListFilters | undefined
+): string | undefined {
   if (!filters) return undefined;
   const clean = Object.fromEntries(
-    Object.entries(filters).filter(([, v]) => v !== '' && v !== null && v !== undefined)
+    Object.entries(filters).filter(
+      ([, v]) => v !== '' && v !== null && v !== undefined
+    )
   ) as Record<string, string>;
   return Object.keys(clean).length ? JSON.stringify(clean) : undefined;
 }
 
-function computeStats(orders: Order[]): ClientOrderStats {
-  const nonCancelled = orders.filter((o) => o.current_status !== 'cancelled');
-  const byStatus: Record<string, number> = {};
-  nonCancelled.forEach((o) => {
-    const s = o.current_status || '';
-    byStatus[s] = (byStatus[s] ?? 0) + 1;
-  });
-  const active = nonCancelled.filter((o) =>
-    [
-      'confirmed',
-      'preparing',
-      'ready_for_pickup',
-      'assigned_to_agent',
-      'picked_up',
-      'in_transit',
-      'out_for_delivery',
-    ].includes(o.current_status || '')
-  );
-  const pending = nonCancelled.filter((o) => ['pending', 'pending_payment'].includes(o.current_status || ''));
-  const delivered = nonCancelled.filter((o) => ['delivered', 'complete'].includes(o.current_status || ''));
-  return {
-    total: nonCancelled.length,
-    active: active.length,
-    pending: pending.length,
-    delivered: delivered.length,
-    byStatus,
-  };
-}
-
 async function requestOrders(
-  filters: ClientOrderListFilters | undefined
+  filters: string | undefined,
+  limit: number | undefined
 ): Promise<{ orders: Order[]; error: string | null }> {
-  const res = await agentApi.orders.getList(buildFiltersParam(filters));
+  const res = await agentApi.orders.getList(filters, limit);
   if (!res.success) {
     return { orders: [], error: res.message || 'Failed to fetch orders' };
   }
   return { orders: res.orders ?? [], error: null };
 }
 
-export function useClientOrders(enabled = true) {
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [loading, setLoading] = useState(enabled);
-  const [error, setError] = useState<string | null>(null);
-  const lastFiltersRef = useRef<ClientOrderListFilters | undefined>(undefined);
+export type UseClientOrdersOptions = {
+  /** Only the newest N orders (Home, success, order detail). Omit for the full history. */
+  limit?: number;
+  /** Refetch on mount even when a fresh copy is cached (e.g. right after checkout). */
+  revalidateOnMount?: boolean;
+  /**
+   * Fixed GET /orders filters (JSON bool_exp) for this screen, e.g.
+   * ACTIVE_CLIENT_ORDERS_FILTER. Cached separately from the unfiltered list.
+   */
+  queryFilters?: string;
+};
+
+/**
+ * Buyer orders backed by the shared cache in services/clientOrdersCache:
+ * screens asking for the same list share one request and one copy.
+ */
+export function useClientOrders(
+  enabled = true,
+  options: UseClientOrdersOptions = {}
+) {
+  const { limit, revalidateOnMount = false, queryFilters } = options;
+  const { auth } = useStore();
+  const scope = String(auth.user?.id ?? 'anon');
+  const [filters, setFilters] = useState<string | undefined>(queryFilters);
+  const key = useMemo(
+    () => clientOrdersKey(scope, { filters, limit }),
+    [scope, filters, limit]
+  );
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  const [blockingLoad, setBlockingLoad] = useState(false);
+  const keyRef = useRef(key);
+  keyRef.current = key;
+
+  useEffect(() => subscribeClientOrders(rerender), []);
+
+  const run = useCallback(
+    (nextFilters: string | undefined, force: boolean) =>
+      loadClientOrders(
+        clientOrdersKey(scope, { filters: nextFilters, limit }),
+        () => requestOrders(nextFilters, limit),
+        { force }
+      ),
+    [limit, scope]
+  );
 
   const fetchOrders = useCallback(
-    async (filters?: ClientOrderListFilters, silent = false) => {
-      if (!enabled) {
-        setLoading(false);
-        return;
-      }
-      lastFiltersRef.current = filters;
-      if (!silent) setLoading(true);
-      setError(null);
+    async (nextFilters?: ClientOrderListFilters, silent = false) => {
+      if (!enabled) return;
+      const param = buildFiltersParam(nextFilters);
+      setFilters(param);
+      if (!silent) setBlockingLoad(true);
       try {
-        const result = await requestOrders(filters);
-        if (result.error) {
-          if (!silent) setOrders([]);
-          setError(result.error);
-          return;
-        }
-        setOrders(result.orders);
-      } catch (e: unknown) {
-        if (!silent) setOrders([]);
-        setError(e instanceof Error ? e.message : 'Failed to fetch orders');
+        await run(param, true);
       } finally {
-        setLoading(false);
+        if (!silent) setBlockingLoad(false);
       }
     },
-    [enabled]
+    [enabled, run]
   );
 
-  const refresh = useCallback(() => {
-    return fetchOrders(lastFiltersRef.current);
-  }, [fetchOrders]);
+  const refresh = useCallback(async () => {
+    if (!enabled) return;
+    setBlockingLoad(true);
+    try {
+      await run(filters, true);
+    } finally {
+      setBlockingLoad(false);
+    }
+  }, [enabled, filters, run]);
 
+  const mountedRef = useRef(false);
   useFocusEffect(
     useCallback(() => {
-      if (!enabled) {
-        setLoading(false);
-        return;
-      }
-      void fetchOrders(lastFiltersRef.current, true);
-    }, [enabled, fetchOrders])
+      if (!enabled) return;
+      const force = revalidateOnMount && !mountedRef.current;
+      mountedRef.current = true;
+      void run(filters, force);
+    }, [enabled, filters, revalidateOnMount, run])
   );
 
-  const stats = useMemo(() => computeStats(orders), [orders]);
-
-  return { orders, loading, error, stats, fetchOrders, refresh };
+  const entry = enabled ? readClientOrders(key) : undefined;
+  const orders = entry?.orders ?? EMPTY;
+  const loading =
+    enabled &&
+    (blockingLoad ||
+      (!entry && isClientOrdersLoading(key)) ||
+      (!entry && !mountedRef.current));
+  return {
+    orders,
+    loading,
+    error: enabled ? entry?.error ?? null : null,
+    /** True when a limited list came back full, so older orders may exist. */
+    hasMore: limit != null && orders.length >= limit,
+    fetchOrders,
+    refresh,
+  };
 }
+
+const EMPTY: Order[] = [];

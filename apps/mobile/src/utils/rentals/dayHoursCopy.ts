@@ -1,11 +1,12 @@
 /**
  * Copy and formatting for the day-and-hours picker. EN and FR ("vous").
- * Amounts use the house money format (NBSP before FCFA and between groups).
+ * Amounts use the shared money format (`12,000 FCFA` in English, `12 000 FCFA` in French).
  * A copy lives in apps/frontend/src/utils/rentalDayHoursCopy.ts.
  */
 import type { BlockNote, DayInfo, PickedDay } from './dayHoursPicker';
 import { withRateUnit } from './moneyRateUnit';
 import { formatRentalShortMonth } from './rentalRequestFormat';
+import { formatMoney } from '../money';
 
 export type PickerLang = 'en' | 'fr';
 
@@ -163,11 +164,11 @@ function groupedDigits(amount: number, sep: string): string {
   return String(Math.abs(rounded)).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
 }
 
-/** "27 000 FCFA", "$40.00", "40,00 $". */
+/** "27,000 FCFA" (EN) / "27 000 FCFA" (FR), "$40.00", "40,00 $". */
 export function pickerMoney(amount: number, currency: string, lang: PickerLang): string {
   const code = (currency || 'XAF').toUpperCase();
   const value = Number.isFinite(amount) ? amount : 0;
-  if (code === 'XAF' || code === 'XOF' || code === 'FCFA') return `${groupedDigits(value, '\u00A0')}\u00A0FCFA`;
+  if (code === 'XAF' || code === 'XOF' || code === 'FCFA') return formatMoney(value, code, lang);
   const digits = value.toFixed(2);
   if (code === 'CAD' || code === 'USD') {
     return lang === 'fr' ? `${digits.replace('.', ',')}\u00A0$` : `$${digits}`;
@@ -318,14 +319,14 @@ export function sharedLockReason(infos: DayInfo[], lang: PickerLang): string | n
   return null;
 }
 
-/** Hourly-only listings never show a day price: "from 3 000 FCFA / h". */
+/** Hourly-only listings never show a day price: "from 3,000 FCFA / h" (EN). */
 export function fromHourlyPrice(hourRate: number, currency: string, lang: PickerLang): string {
   return pickerText(lang, 'fromPerHour', {
     amount: withRateUnit(pickerMoney(hourRate, currency, lang), 'h'),
   });
 }
 
-/** Rate chips and labels: `15 000 FCFA / day`, `3 000 FCFA / h`. */
+/** Rate chips and labels: `15,000 FCFA / day` (EN) / `15 000 FCFA / jour` (FR). */
 export function pickerRate(amount: string, lang: PickerLang, kind: 'day' | 'hour'): string {
   const unit = kind === 'hour' ? 'h' : lang === 'fr' ? 'jour' : 'day';
   return withRateUnit(amount, unit);

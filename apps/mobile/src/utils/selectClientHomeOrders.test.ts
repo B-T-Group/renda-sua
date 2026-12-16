@@ -90,4 +90,48 @@ describe('selectClientHomeOrders', () => {
     const result = selectClientHomeOrders([older, newer]);
     expect(result.selected.map((o) => o.id)).toEqual(['new', 'old']);
   });
+
+  it('scopes food vs shop by cooked-food snapshot', () => {
+    const food = order({
+      id: 'food',
+      current_status: 'preparing',
+      is_cooked_food_pickup: true,
+    });
+    const shop = order({
+      id: 'shop',
+      current_status: 'preparing',
+      order_items: [{ is_cooked_food: false } as never],
+    });
+    expect(selectClientHomeOrders([food, shop], { lane: 'food' }).selected.map((o) => o.id)).toEqual([
+      'food',
+    ]);
+    expect(selectClientHomeOrders([food, shop], { lane: 'shop' }).selected.map((o) => o.id)).toEqual([
+      'shop',
+    ]);
+  });
+
+  it('hides the sale-order strip on exports and rentals', () => {
+    const active = order({ id: 'a', current_status: 'preparing' });
+    expect(selectClientHomeOrders([active], { lane: 'exports' })).toEqual({
+      selected: [],
+      totalActive: 0,
+    });
+    expect(selectClientHomeOrders([active], { lane: 'rentals' })).toEqual({
+      selected: [],
+      totalActive: 0,
+    });
+  });
+
+  it('shows an active order older than the newest 5 when fed the active-only list', () => {
+    const newestFive = Array.from({ length: 5 }, (_, i) =>
+      order({ id: `done-${i}`, current_status: i % 2 ? 'complete' : 'cancelled' })
+    );
+    const oldActive = order({ id: 'old-active', current_status: 'preparing' });
+    // Newest-5 list alone hides it (the bug this guards against).
+    expect(selectClientHomeOrders(newestFive).selected).toEqual([]);
+    // Server-side active filter returns only active orders, however old.
+    const result = selectClientHomeOrders([oldActive]);
+    expect(result.selected.map((o) => o.id)).toEqual(['old-active']);
+    expect(result.totalActive).toBe(1);
+  });
 });

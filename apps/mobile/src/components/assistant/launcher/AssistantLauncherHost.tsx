@@ -37,6 +37,7 @@ import {
   type LauncherPersona,
   type NudgeDismissReason,
 } from '../../../utils/assistantLauncher';
+import { useAgentEarnFlowCovering } from '../../../utils/agentEarnFlowChrome';
 import { buildAssistantContextFromRoute } from '../../../utils/buildAssistantContext';
 import {
   trackAttentionPlayed,
@@ -112,6 +113,7 @@ const LauncherBody = observer(function LauncherBody({ persona }: { persona: Laun
   const route = useFocusedRouteName();
   const keyboardOpen = useKeyboardOpen();
   const suppressed = useLauncherSuppressed();
+  const earnFlowCovering = useAgentEarnFlowCovering();
   const reducedMotion = useReducedMotion();
   const [seen, markSeen] = useNudgeSeen();
   const [nudgeVisible, setNudgeVisible] = useState(false);
@@ -129,6 +131,7 @@ const LauncherBody = observer(function LauncherBody({ persona }: { persona: Laun
     suppressed,
     ftueShowing: !ftue.hydrated || ftue.shouldShowOnboarding,
     marketPromptShowing: market.pendingPromptCountry !== null,
+    earnFlowCovering,
   });
 
   const ctx: LauncherEventContext = {

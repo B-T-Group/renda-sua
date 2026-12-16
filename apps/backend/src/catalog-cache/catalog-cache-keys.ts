@@ -141,7 +141,7 @@ function inventoryItemsFilterKeyParts(
     input.includeUnavailable ? 'incl' : 'avail',
     input.businessLocationId || '',
     input.collection || '',
-    input.foodOnly ? 'food' : 'all',
+    input.foodOnly ? 'food' : 'shop',
     input.exportOnly ? 'export' : 'local',
     ...(input.originCountry ? [`from_${input.originCountry}`] : []),
   ];

@@ -1,23 +1,29 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { ContentBlock, Message } from '@aws-sdk/client-bedrock-runtime';
+import type { ContentBlock, Message, ToolConfiguration } from '@aws-sdk/client-bedrock-runtime';
 import { BedrockLunaService } from '../ai/bedrock-luna.service';
 import type { Configuration } from '../config/configuration';
 import { GET_BACK_SHORTLY, TECHNICAL_FAILURE } from './assistant-fallback';
 import { collectCards, signInCard } from './assistant-cards';
+import { asksPlatformHeadcount } from './assistant-admin-headcount';
 import { guestAsksForPersonalData, staticKnowledgeTopic } from './assistant-intents';
 import { needsKnowledgeGrounding } from './needs-knowledge-grounding';
 import { sanitizeAssistantReply } from './sanitize-assistant-reply';
 import { rentalPromptAddendum } from './assistant-rental-prompt';
-import { alignRentalCountClaim, sanitizeRentalModelText } from './assistant-rental-guard';
+import { alignRentalCountClaim, listedToolNames, sanitizeRentalModelText } from './assistant-rental-guard';
+import { claimsItemsWithoutCards, couldNotFindReply } from './assistant-card-claims';
+import { broaderCatalogTerms } from './assistant-catalog-query';
+import { skippedSearchTool, skippedSearchNudge } from './assistant-skipped-search';
 import { AssistantToolsService } from './assistant-tools.service';
 import type { AssistantRentalTurn } from './assistant-rental.service';
 import type {
   AssistantCard,
   AssistantChatInput,
+  AssistantListMeta,
   AssistantLocale,
   AssistantRentalMeta,
   AssistantReply,
+  AssistantToolResult,
   AssistantTurnInput,
 } from './assistant.types';
 import { SiteEventsService } from '../site-events/site-events.service';
@@ -109,9 +115,12 @@ export class AssistantService implements OnModuleInit {
     let handoff = false;
     let usedKnowledge = false;
     let groundedStatic = false;
+    let groundedAdmin = false;
     let cards: AssistantCard[] = [];
     let rentalMeta: AssistantRentalMeta | undefined;
+    let listMeta: AssistantListMeta | undefined;
     const toolsUsed = new Set<string>();
+    let groundedSearch = false;
     const maxLoops = Math.max(1, settings?.maxToolIterations || 5);
     const toolConfig = await this.tools.buildToolConfig(input.identity, input.channel);
     const hasShoppingTools = toolConfig.tools?.some(
@@ -135,6 +144,14 @@ export class AssistantService implements OnModuleInit {
         const stoppedBeforeGrounding = this.stoppedReply(input.signal, locale);
         if (stoppedBeforeGrounding) return stoppedBeforeGrounding;
         if (
+          !groundedAdmin &&
+          (await this.injectAdminHeadcount(input, locale, messages))
+        ) {
+          groundedAdmin = true;
+          toolsUsed.add('get_admin_growth_summary');
+          continue;
+        }
+        if (
           !groundedStatic &&
           (await this.injectStaticKnowledge(input, locale, messages))
         ) {
@@ -152,7 +169,34 @@ export class AssistantService implements OnModuleInit {
           usedKnowledge = true;
           continue;
         }
-        const reply = this.finalize(result.text, handoff, input.channel, locale, cards, rentalMeta, rentalOn);
+        if (!groundedSearch) {
+          const searched = await this.injectSearchIfSkipped(
+            input,
+            locale,
+            messages,
+            turn,
+            toolsUsed,
+            toolConfig
+          );
+          if (searched) {
+            groundedSearch = true;
+            toolsUsed.add(searched.name);
+            cards = collectCards([cards, searched.cards]);
+            if (searched.rental) rentalMeta = mergeRentalMeta(rentalMeta, searched.rental);
+            continue;
+          }
+        }
+        const reply = this.finalize(
+          result.text,
+          handoff,
+          input.channel,
+          locale,
+          cards,
+          rentalMeta,
+          rentalOn,
+          listMeta,
+          toolsUsed
+        );
         this.emitMessageClassified(input, locale, toolsUsed, handoff);
         return reply;
       }
@@ -174,10 +218,11 @@ export class AssistantService implements OnModuleInit {
       handoff ||= executed.handoff;
       cards = collectCards([cards, executed.cards]);
       if (executed.rental) rentalMeta = executed.rental;
+      if (executed.listMeta) listMeta = executed.listMeta;
       messages.push({ role: 'user', content: executed.content });
     }
     this.emitMessageClassified(input, locale, toolsUsed, handoff);
-    return this.fallback(input.channel, locale, false, handoff, cards);
+    return this.fallback(input.channel, locale, false, handoff, cards, listMeta);
   }
 
   /**
@@ -354,6 +399,55 @@ export class AssistantService implements OnModuleInit {
     return true;
   }
 
+  private async injectAdminHeadcount(
+    input: Omit<AssistantChatInput, 'locale'>,
+    locale: AssistantLocale,
+    messages: Message[]
+  ): Promise<boolean> {
+    if (!input.identity.canAccessPlatformStats) return false;
+    if (!asksPlatformHeadcount(latestUserText(input.messages))) return false;
+    const stats = await this.tools.executeTool({
+      name: 'get_admin_growth_summary',
+      input: { period: 'all_time' },
+      identity: input.identity,
+      locale,
+    });
+    if (stats.handoff || !stats.content.includes('currentTotals')) return false;
+    this.logger.warn('Assistant grounded via get_admin_growth_summary (model skipped tools)');
+    messages.push({ role: 'user', content: [{ text: adminHeadcountNudge(stats.content) }] });
+    return true;
+  }
+
+  /**
+   * The model sometimes answers a "je cherche X" turn without calling search_catalog
+   * or search_rentals, so no cards can be attached. Run the search once and let the
+   * model answer again from its result.
+   */
+  private async injectSearchIfSkipped(
+    input: Omit<AssistantChatInput, 'locale'>,
+    locale: AssistantLocale,
+    messages: Message[],
+    turn: AssistantRentalTurn,
+    toolsUsed: ReadonlySet<string>,
+    toolConfig: ToolConfiguration
+  ): Promise<(AssistantToolResult & { name: string }) | null> {
+    if (input.channel !== 'app') return null;
+    const available = new Set(listedToolNames(toolConfig.tools || []));
+    const name = skippedSearchTool(latestUserText(input.messages), toolsUsed, available);
+    if (!name) return null;
+    const userText = latestUserText(input.messages);
+    const result = await this.tools.executeTool({
+      name,
+      input: { query: broaderCatalogTerms(userText)[0] || userText },
+      identity: input.identity,
+      locale,
+      turn,
+    });
+    this.logger.warn(`Assistant grounded via ${name} (model skipped the search)`);
+    messages.push({ role: 'user', content: [{ text: skippedSearchNudge(name, result) }] });
+    return { ...result, name };
+  }
+
   private stoppedReply(
     signal: AbortSignal | undefined,
     locale: AssistantLocale
@@ -379,6 +473,7 @@ export class AssistantService implements OnModuleInit {
     usedStaticKnowledge: boolean;
     cards: AssistantCard[];
     rental?: AssistantRentalMeta;
+    listMeta?: AssistantListMeta;
   }> {
     const content: ContentBlock[] = [];
     const cards: AssistantCard[] = [];
@@ -386,6 +481,7 @@ export class AssistantService implements OnModuleInit {
     let usedKnowledge = false;
     let usedStaticKnowledge = false;
     let rental: AssistantRentalMeta | undefined;
+    let listMeta: AssistantListMeta | undefined;
     for (const use of uses) {
       if (signal?.aborted) break;
       const result = await this.tools.executeTool({
@@ -396,6 +492,7 @@ export class AssistantService implements OnModuleInit {
         turn,
       });
       if (result.rental) rental = mergeRentalMeta(rental, result.rental);
+      if (result.listMeta) listMeta = result.listMeta;
       if (this.tools.isMarketCatalogTool(use.name)) usedKnowledge = true;
       if (use.name === 'get_knowledge') usedStaticKnowledge = true;
       handoff ||= !!result.handoff;
@@ -403,12 +500,20 @@ export class AssistantService implements OnModuleInit {
       content.push({
         toolResult: {
           toolUseId: use.toolUseId,
-          content: [{ text: cardNote(result.content, result.cards, input.channel) }],
+          content: [{ text: cardNote(result.content, result.cards, input.channel, use.name) }],
           status: 'success',
         },
       });
     }
-    return { content, handoff, usedKnowledge, usedStaticKnowledge, cards, rental };
+    return {
+      content,
+      handoff,
+      usedKnowledge,
+      usedStaticKnowledge,
+      cards,
+      rental,
+      listMeta,
+    };
   }
 
   private toMessages(
@@ -457,27 +562,37 @@ export class AssistantService implements OnModuleInit {
     const channelRules =
       input.channel === 'whatsapp'
         ? `WhatsApp channel rules:
-Answer only from tool results and knowledge topics (company, markets, payments, delivery, pickup, support, seller_faq; plus the customer's orders/profile when those tools are provided). Never invent information.
-Questions from a seller or restaurant about joining, commission, payouts, delivery, or signup are in scope. Call get_knowledge with seller_faq. Do not answer them with ${NO_REPLY_TOKEN}.
+Answer only from tool results and knowledge topics (company, markets, payments, delivery, pickup, support, seller_faq, registration, services_overview, exports, agent_faq, rentals, shopping_food; plus the customer's orders/profile when those tools are provided). Never invent information.
+Questions from a seller or restaurant about joining, commission, payouts, delivery, or signup are in scope. Call get_knowledge with seller_faq (or registration for general signup). Do not answer them with ${NO_REPLY_TOKEN}.
+Registration on WhatsApp: ask whether they use iPhone, Android, or the website before sharing one primary App Store / Play Store / web link.
+Do not offer rental search tools or claim you can browse rentals on WhatsApp — rentals stay off on this channel; point them to the app or website and use get_knowledge topic rentals for rental process copy.
 If the latest user message is not a Rendasua customer inquiry (automated business replies, away messages, order receipts, thanks/ok, off-topic), or you cannot ground an answer in tools/knowledge, reply with exactly ${NO_REPLY_TOKEN} and nothing else.
 Do not greet, acknowledge automated messages, or promise a callback on WhatsApp.
 Do not call request_human_support for automated or non-inquiry text. Call it only for a real customer question you cannot answer; after that tool, still reply with exactly ${NO_REPLY_TOKEN} on WhatsApp (no customer-facing handoff copy).`
         : `In-app channel rules:
 If no answer is available, request human support and say we will get back shortly.
-For app errors, bugs, or payment failures, request human support and say the technical team will investigate.`;
+For app errors, bugs, or payment failures, request human support and say the technical team will investigate.
+Registration on web/in-app: prefer App Store vs Play Store from any device hints in the conversation (iPhone → App Store, Android → Play Store). If unclear, share both store links and website signup from the registration topic.`;
     return `You are Rendasua's professional customer assistant. ${name}
 ${marketContext}
 Mirror the customer's language; the current language is ${locale}.
 Use tools for company facts and private account data. Never invent information.
 ${audienceRules(input.identity)}
 When they ask what Rendasua offers, call get_knowledge with topic what_we_offer. When they ask how to contact Rendasua, call get_knowledge with topic support_contact.
+When they ask how to register, sign up, join, or download the app, call get_knowledge with topic registration (ask persona if unclear).
+When they ask what services you offer (shop, restaurant, rentals, export/import, social ads), call get_knowledge with topic services_overview.
+When they ask how exports work, export orders, bon de commande, proforma, invoice, or CAD wire, call get_knowledge with topic exports.
+When they ask how renting works, what a rental is, or the rental process, call get_knowledge with topic rentals (on WhatsApp explain process only — no rental search tools).
+When they ask how shopping or food ordering works, or Shop vs Food, call get_knowledge with topic shopping_food.
+When they ask about becoming a delivery agent, advantages of being an agent, agent benefits, agent earnings, agent commission, or referral/network earn, call get_knowledge with topic agent_faq and always include https://www.rendasua.com/become-a-delivery-agent in the reply.
 ${sellerReplyRules()}
+${adminStatsRules(input.identity)}
 Use get_my_purchase_credits for store credits and get_my_wallet for balance. Use search_rentals and search_restaurants when those tools are available.
 When search_rentals includes latest_card_end_at, use card_window.say exactly when it is set and keep the asked dates. Do not write card_window.suggestion_note. The app shows it above the suggestion chip. Do not say the cards' dates work. date_chips are the only suggestions. Do not add today, tomorrow, or this weekend unless that chip is listed. Do not say inspected rental. Do not offer an end after latest_card_end_at.
 Do not place orders, take payment, cancel, claim a delivery, or withdraw money. Tell them where to do that in the app.
 If tool results include app cards, write one short sentence and do not list names, prices, order numbers, dates, or statuses. On WhatsApp, include names and prices.
 ${shoppingGuidance}
-Before answering about countries, markets, coverage, regions/states, or payment methods/rails (including short follow-ups like "and Brazil?"), you MUST call list_supported_country_states and/or list_supported_payment_systems. Answer only from those tool results. Use get_knowledge for process copy (pay-at-delivery, pickup, support), not as the sole source of live country lists.
+Before answering about countries, markets, coverage, regions/states, or payment methods/rails (including short follow-ups like "and Brazil?"), you MUST call list_supported_country_states and/or list_supported_payment_systems. Answer only from those tool results. Use get_knowledge for process copy (pay-at-delivery, pickup, support, exports, registration, rentals, shopping_food), not as the sole source of live country lists. For shopping guidance, lead with Cameroon, Gabon, and Canada unless tools show another active shopping market; other countries may be export-open — use exports / markets knowledge carefully and never invent coverage.
 ${market && !hasShoppingTools ? `NEVER ask the customer which country they are in or list ISO country codes when they express buy intent. You already know they are in ${market.country_code}.` : ''}
 If a country is not returned as configured/active, say we are not available there yet. Never invent local payment methods (for example Pix) or claim Groupe BT presence equals Rendasua availability.
 When the customer asks about their orders, recent purchases, deliveries, or a specific order number, call get_my_recent_orders or get_order_status (only available when those tools are provided). When they express reorder intent ("order again", "reorder", "my previous order"), call get_reorder_options (clients only) to show their recent completed orders with reorder links.
@@ -513,17 +628,20 @@ Never include chain-of-thought, scratchpads, or tags such as <thinking>, <reason
     locale: AssistantLocale,
     cards: AssistantCard[],
     rental?: AssistantRentalMeta,
-    rentalIntent = false
+    rentalIntent = false,
+    listMeta?: AssistantListMeta,
+    toolsUsed: ReadonlySet<string> = new Set()
   ): AssistantReply {
     const beside = replyBesideCards(text, channel, cards, locale);
     const rentalCardCount = cards.filter((card) => card.kind === 'rental' || card.rental).length;
     const counted = alignRentalReply(beside, rentalCardCount, locale, rental, rentalIntent);
-    const cleaned = sanitizeAssistantReply(counted);
+    const honest = this.withoutEmptyCardClaim(counted, channel, locale, cards, rental, toolsUsed);
+    const cleaned = sanitizeAssistantReply(honest);
     if (!cleaned || this.isNoReplyToken(cleaned)) {
       if (channel === 'whatsapp') {
         return { reply: '', handoff, locale, silent: true };
       }
-      return this.fallback(channel, locale, false, handoff, cards);
+      return this.fallback(channel, locale, false, handoff, cards, listMeta);
     }
     return {
       reply: this.cap(cleaned, channel),
@@ -532,7 +650,29 @@ Never include chain-of-thought, scratchpads, or tags such as <thinking>, <reason
       silent: false,
       cards: channel === 'app' && cards.length ? cards : undefined,
       rental: channel === 'app' ? rental : undefined,
+      listMeta: channel === 'app' ? listMeta : undefined,
     };
+  }
+
+  /**
+   * The app only shows cards the tools returned. When none came back, a reply that
+   * says it found items or points at "attached cards" is false, so say so plainly.
+   */
+  private withoutEmptyCardClaim(
+    text: string,
+    channel: AssistantChatInput['channel'],
+    locale: AssistantLocale,
+    cards: AssistantCard[],
+    rental: AssistantRentalMeta | undefined,
+    toolsUsed: ReadonlySet<string>
+  ): string {
+    if (channel !== 'app' || cards.length || !text.trim()) return text;
+    if (rental?.status && rental.status !== 'ok' && rental.status !== 'needs_dates') return text;
+    if (!claimsItemsWithoutCards(text, toolsUsed)) return text;
+    this.logger.warn(
+      `Assistant reply claimed items with no cards attached (tools: ${[...toolsUsed].join(',') || 'none'}); replaced with could-not-find copy`
+    );
+    return couldNotFindReply(locale);
   }
 
   private isNoReplyToken(text: string): boolean {
@@ -544,7 +684,8 @@ Never include chain-of-thought, scratchpads, or tags such as <thinking>, <reason
     locale: AssistantLocale,
     isTechnical: boolean,
     handoff = true,
-    cards: AssistantCard[] = []
+    cards: AssistantCard[] = [],
+    listMeta?: AssistantListMeta
   ): AssistantReply {
     if (channel === 'whatsapp') {
       return { reply: '', handoff, locale, silent: true };
@@ -558,6 +699,7 @@ Never include chain-of-thought, scratchpads, or tags such as <thinking>, <reason
       locale,
       silent: false,
       cards: cards.length ? cards : undefined,
+      listMeta,
     };
   }
 
@@ -592,7 +734,8 @@ function latestUserText(messages: AssistantChatInput['messages']): string {
 }
 
 function sellerReplyRules(): string {
-  return `When they ask about selling, a restaurant, commission, merchant payouts, or signing up a store, call get_knowledge with topic seller_faq.
+  return `When they ask about selling, a restaurant, merchant commission / our commission rates, merchant payouts, or signing up a store, call get_knowledge with topic seller_faq and always include https://www.rendasua.com/for-business for live plan rates.
+For enterprise onboarding (what documents / steps you need from a larger merchant), use seller_faq or registration: first name, last name, email; sign contract; add products; mobile money if in Africa or Stripe bank account for payouts.
 Reply in their language. If they write in French, stay in French. Use both languages only when their language is unknown.
 Keep a seller answer to 3 to 5 sentences.
 When they ask how they get paid, explain why the customer pays Rendasua first, using seller_faq.
@@ -607,7 +750,40 @@ function audienceRules(identity: AssistantChatInput['identity']): string {
     return 'This person is a location delegate. Do not list orders. Tell them to open Delegate orders in the app.';
   }
   const persona = identity.accountType || 'account';
-  return `Active persona: ${persona}. Use only the tools registered for this persona.`;
+  const adminBits = [
+    identity.canAccessPlatformStats ? 'platform admin analytics tools' : '',
+    identity.canAccessUsersRead ? 'admin user directory search' : '',
+  ].filter(Boolean);
+  const admin = adminBits.length
+    ? ` They also have ${adminBits.join(' and ')}.`
+    : '';
+  return `Active persona: ${persona}.${admin} Use only the tools registered for this session.`;
+}
+
+function adminStatsRules(identity: AssistantChatInput['identity']): string {
+  const parts: string[] = [];
+  if (identity.canAccessPlatformStats) {
+    parts.push(`Platform admin analytics (only when these tools are registered):
+When they ask how many merchants, businesses, sellers, stores, clients, or agents we have (headcount / totals), call get_admin_growth_summary with period all_time and report currentTotals (businesses = merchants/sellers/stores). Never say those counts are unavailable and never request human support for them when the tool returns data.
+When they ask how many new ones in a recent period, call get_admin_growth_summary (period last_7_days / last_30_days / last_90_days / all_time; optional country_code).
+When they ask which agent has the most referrals or most deliveries, call get_admin_top_agents (metric business_referrals or deliveries).
+When they ask about order volume, completion/cancellation, GMV, payouts, or top stores, call get_admin_platform_metrics.
+Use get_admin_markets when they need a country filter list. Answer only from tool results — never invent counts.`);
+  }
+  if (identity.canAccessUsersRead) {
+    parts.push(`Admin user directory (only when list_admin_users is registered):
+When they ask for recent users, or to find/search users by name, email, or phone, call list_admin_users (optional query, page, limit, account_type).
+Always mention showing page size of total when hasMore is true, and suggest asking for the next page or a higher limit. Do not invent users — answer only from tool results. Prefer the in-app user cards for identity; keep the reply short.`);
+  }
+  return parts.join('\n');
+}
+
+function adminHeadcountNudge(content: string): string {
+  return (
+    `Authoritative platform headcount (get_admin_growth_summary):\n${content}\n` +
+    'Answer only from currentTotals (businesses = merchants/sellers/stores). ' +
+    'Do not say the count is unavailable when currentTotals is present. Do not request human support for this.'
+  );
 }
 
 function mergeRentalMeta(prev: AssistantRentalMeta | undefined, next: AssistantRentalMeta): AssistantRentalMeta {
@@ -633,12 +809,18 @@ function rentalTurn(input: Omit<AssistantChatInput, 'locale'>): AssistantRentalT
   };
 }
 
+const SEARCH_TOOLS = new Set(['search_catalog', 'search_rentals', 'search_restaurants']);
+
 function cardNote(
   content: string,
   cards: AssistantCard[] | undefined,
-  channel: AssistantChatInput['channel']
+  channel: AssistantChatInput['channel'],
+  toolName?: string
 ): string {
-  if (!cards?.length) return content;
+  if (!cards?.length) {
+    if (!toolName || !SEARCH_TOOLS.has(toolName) || channel === 'whatsapp') return content;
+    return `No app cards are attached to this result. Do not say you found items and do not mention attached cards.\n${content}`;
+  }
   if (cards.some((card) => card.rental)) {
     return `App rental cards are attached (${cards.length}). Do not repeat prices. Mentioning the dates once is fine.\n${content}`;
   }

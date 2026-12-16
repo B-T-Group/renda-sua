@@ -15,7 +15,7 @@ interface Props {
 
 export function ExportOrderNextStepCard({ status, balanceOption, children }: Props) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const hint = exportOrderNextStepHint(status, balanceOption);
   if (!hint) return null;
   const tone = exportOrderNeedsAction(status)
@@ -29,7 +29,7 @@ export function ExportOrderNextStepCard({ status, balanceOption, children }: Pro
       testID="export-next-step"
       style={{
         padding: spacing.md,
-        borderRadius: borderRadius.card,
+        ...swiftRadius.card,
         backgroundColor: `${tone.main}12`,
         borderWidth: 1,
         borderColor: `${tone.main}40`,

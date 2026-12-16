@@ -1,4 +1,6 @@
 import { randomUUID } from 'crypto';
+import { clientOrderTotals } from './client-order-totals.util';
+import { withBusinessItemsAmount } from './business-items-amount.util';
 import { HttpException, HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
@@ -138,6 +140,7 @@ import {
   NotificationsService,
 } from '../notifications/notifications.service';
 import { OrderRecipientNotificationsService } from '../notifications/order-recipient-notifications.service';
+import { normalizeLanguage } from '../notifications/email-template-data';
 import { FxEstimateService } from '../diaspora/fx-estimate.service';
 import { RecipientsService } from '../recipients/recipients.service';
 import {
@@ -156,7 +159,16 @@ import { PaymentRoutingService } from '../stripe-payments/payment-routing.servic
 import { StripeCaptureService } from '../stripe-payments/stripe-capture.service';
 import { StripeCheckoutService } from '../stripe-payments/stripe-checkout.service';
 import { StripeRefundService } from '../stripe-payments/stripe-refund.service';
-import { STRIPE_TAX_CODE_GENERAL_TANGIBLE } from '../stripe-tax/stripe-tax.constants';
+import { stripeTaxCodeForOrderLine } from '../stripe-tax/cooked-food-tax-code.util';
+import type { OrderTaxSplit } from '../stripe-tax/stripe-tax-calculation.service';
+import { itemTaxCodeFor } from '../stripe-tax/stripe-tax-checkout-builder.service';
+import {
+  buildNetPricing,
+  clientUnitPrice,
+  businessNetTotal,
+  clientChargedTotal,
+  PRICING_VERSION_NET,
+} from '../order-pricing/order-pricing.util';
 import { StripeTaxCalculationService } from '../stripe-tax/stripe-tax-calculation.service';
 import { StripeTaxCheckoutBuilderService } from '../stripe-tax/stripe-tax-checkout-builder.service';
 import type { PersonaId } from '../users/persona.types';
@@ -190,11 +202,18 @@ import { buildOrderMetaCapiContext } from '../meta-conversions/order-meta-capi.u
 import {
   packQuantityOf,
   resolveEffectiveUnitPrice,
+  resolveLegacyClientAnchor,
   sumBaseUnitsForItem,
   sumStockUnitsByInventory,
 } from '../item-variants/variant-pricing.util';
 import { calculateDeliveryFeeFallback } from './delivery-fee-fallback';
-import { getCommissionForBusinessAccountType } from '../commissions/business-account-type';
+import { getItemCommissionPercent } from '../commissions/business-account-type';
+import { OrderTaxLifecycleService } from '../stripe-tax/order-tax-lifecycle.service';
+import {
+  computePickupSwitchRepricing,
+  type PickupSwitchOrder,
+  type PickupSwitchRepricing,
+} from './pickup-switch-repricing.util';
 import {
   capDeliveryFee,
   collectedDeliveryFee,
@@ -217,6 +236,14 @@ import {
   isResumableAdminFullRefundCancel,
 } from './admin-order-status.util';
 import { GET_ORDERS } from './orders.queries';
+import {
+  buildOrdersCursorWhere,
+  buildOrdersSummaryVariables,
+  finishOrdersPage,
+  ORDERS_SUMMARY_QUERY,
+  readOrdersSummary,
+} from './orders-list-page.util';
+import type { OrdersPageRequest, OrdersSummary } from './orders-list-page.util';
 import {
   withDeliveryContact,
   withDeliveryContactForFulfiller,
@@ -268,6 +295,21 @@ import { cookedFoodIgnoresStock } from '../food/food-inventory-quantity.util';
 import { shouldReuseConfirmedDeliveryWindow } from './confirm-existing-delivery-window.util';
 import { TERMINAL_ORDER_STATUSES } from '../users/account-deletion.constants';
 import { OrderCleanupService } from './order-cleanup.service';
+import {
+  assertOrderTakesTable,
+  assertTableAtOrderLocation,
+  assertTableEditable,
+  escapeLike,
+  type LocationTableRef,
+  normalizeTableId,
+  normalizeTableLabel,
+  type OrderTablePick,
+  tableChangeNeedsNotify,
+} from './order-table.util';
+import {
+  ORDER_ARRIVED_ACTIVE_STATUSES,
+  assertCanSignalArrival,
+} from './order-arrived.util';
 import { remainderTimingLabel } from './remainder-timing-label.util';
 import { DepositCalculationService } from './deposit-calculation.service';
 import { ServiceFeeService } from './service-fee.service';
@@ -277,7 +319,10 @@ import {
   DepositRefundService,
   RESOLVED_DEPOSIT_STATUSES,
 } from './deposit-refund.service';
-import { insertOrderStatusHistory as writeOrderStatusHistory } from './order-status-history.util';
+import {
+  insertOrderStatusHistory as writeOrderStatusHistory,
+  withClientSafeStatusHistory,
+} from './order-status-history.util';
 import {
   ADMIN_CANCEL_LEASE_MS,
   ADMIN_CANCEL_NON_REPEATABLE,
@@ -343,12 +388,25 @@ export interface ConfirmOrderRequest {
    */
   food_stock_updates?: FoodConfirmationStockUpdate[];
   /**
-   * Cooked-food ASAP pickup: minutes until ready (15/30/45/60 or custom 5–180).
-   * WhatsApp one-tap defaults to 30.
+   * ASAP pickup/delivery: minutes until ready (15/30/45/60 or custom 5–180).
+   * Cooked food always uses it (WhatsApp one-tap defaults to 30). Non-food
+   * ASAP orders use it only when sent: the order is then marked ready
+   * automatically when the time is up (it stays `confirmed` until then).
    */
   ready_in_minutes?: number;
   /** Kitchen has no table for an eat-in request. Payment request is unchanged. */
   eat_in_unavailable?: boolean;
+  /**
+   * Eat-in cooked food only: free-text table (max 40 chars) given at confirm.
+   * Empty is ignored. Rejected for orders where the client did not choose eat in.
+   */
+  table_label?: string | null;
+  /**
+   * Eat-in cooked food only: one of the location's tables
+   * (GET /business-locations/:id/tables). Wins over table_label; the table's
+   * name is copied into table_label. Must belong to the order's location.
+   */
+  table_id?: string | null;
 }
 
 export interface GetOrderRequest {
@@ -848,7 +906,9 @@ export class OrdersService {
     @Optional()
     private readonly dedicatedHeadsUp?: DedicatedHeadsUpService,
     @Optional()
-    private readonly designatedFirst?: DesignatedFirstService
+    private readonly designatedFirst?: DesignatedFirstService,
+    @Optional()
+    private readonly orderTaxLifecycle?: OrderTaxLifecycleService
   ) {}
 
   private emitOrderPaid(orderId: string): void {
@@ -1043,10 +1103,11 @@ export class OrdersService {
     items: Array<{ quantity: number }>,
     dealsMap: Record<string, { discount_type: string; discount_value: number }>,
     currency: string,
-    orderTotal: number
+    orderTotal: number,
+    netLines?: Array<{ clientUnitPrice: number }>
   ) {
     const lines = lineContexts.map((ctx, idx) =>
-      this.depositLineInput(ctx, items[idx]?.quantity ?? 0, dealsMap)
+      this.depositLineInput(ctx, items[idx]?.quantity ?? 0, dealsMap, netLines?.[idx])
     );
     return this.depositCalculationService.calculateItemDeposit({
       lines,
@@ -1058,15 +1119,18 @@ export class OrdersService {
   private depositLineInput(
     ctx: { inventory: any; variant: any },
     quantity: number,
-    dealsMap: Record<string, { discount_type: string; discount_value: number }>
+    dealsMap: Record<string, { discount_type: string; discount_value: number }>,
+    netLine?: { clientUnitPrice: number }
   ) {
     const item = ctx.inventory.item;
     return {
-      unitPrice: this.computeUnitPriceFromVariantOrInventory(
-        ctx.inventory,
-        ctx.variant,
-        dealsMap[ctx.inventory.id]
-      ),
+      unitPrice:
+        netLine?.clientUnitPrice ??
+        this.computeUnitPriceFromVariantOrInventory(
+          ctx.inventory,
+          ctx.variant,
+          dealsMap[ctx.inventory.id]
+        ),
       quantity,
       initialDepositEnabled: item?.initial_deposit_enabled === true,
       initialDepositPercent: item?.initial_deposit_percent ?? null,
@@ -1829,6 +1893,334 @@ export class OrdersService {
     order.eat_in_unavailable = true;
   }
 
+  /**
+   * Table given with confirm. Only for a pending eat-in order (a replay of an
+   * already-confirmed order never rewrites the table). Empty input is ignored.
+   */
+  private async resolveConfirmTable(
+    request: ConfirmOrderRequest,
+    order: {
+      current_status?: string | null;
+      eat_in?: boolean | null;
+      eat_in_unavailable?: boolean | null;
+      business_location_id?: string | null;
+    }
+  ): Promise<OrderTablePick | null> {
+    const tableId = normalizeTableId(request.table_id);
+    const label = tableId ? null : normalizeTableLabel(request.table_label);
+    if (!tableId && !label) return null;
+    assertOrderTakesTable(order);
+    if (order.current_status !== 'pending') return null;
+    return this.resolveTablePick(order.business_location_id, tableId, label);
+  }
+
+  /**
+   * table_id → the location's table (validated) and its name as the label.
+   * Free text → that label, linked to an active table with the same name
+   * (case-insensitive) when the location has one, so busy marks stay right
+   * for clients that only send text.
+   */
+  private async resolveTablePick(
+    locationId: string | null | undefined,
+    tableId: string | null,
+    label: string | null
+  ): Promise<OrderTablePick> {
+    if (tableId) {
+      const res = await this.hasuraSystemService.executeQuery<{
+        business_location_tables_by_pk: LocationTableRef | null;
+      }>(
+        `query OrderPickTable($id: uuid!) {
+          business_location_tables_by_pk(id: $id) {
+            id business_location_id name archived_at
+          }
+        }`,
+        { id: tableId }
+      );
+      const table = assertTableAtOrderLocation(
+        res?.business_location_tables_by_pk,
+        locationId
+      );
+      return { label: table.name, tableId: table.id };
+    }
+    if (!label || !locationId) return { label, tableId: null };
+    const res = await this.hasuraSystemService.executeQuery<{
+      business_location_tables: Array<{ id: string; name: string }>;
+    }>(
+      `query OrderTableByName($locationId: uuid!, $name: String!) {
+        business_location_tables(
+          where: {
+            business_location_id: { _eq: $locationId }
+            archived_at: { _is_null: true }
+            name: { _ilike: $name }
+          }
+          limit: 1
+        ) { id name }
+      }`,
+      { locationId, name: escapeLike(label) }
+    );
+    return { label, tableId: res?.business_location_tables?.[0]?.id ?? null };
+  }
+
+  private async writeOrderTable(
+    orderId: string,
+    table: string | null,
+    tableId: string | null = null
+  ): Promise<void> {
+    await this.hasuraSystemService.executeMutation(
+      `mutation SetOrderTable($id: uuid!, $table: String, $tableId: uuid) {
+        update_orders_by_pk(
+          pk_columns: { id: $id }
+          _set: { table_label: $table, table_id: $tableId }
+        ) { id }
+      }`,
+      { id: orderId, table, tableId: table ? tableId : null }
+    );
+  }
+
+  /**
+   * Business assigns, changes or clears the table on an eat-in cooked-food
+   * order (confirmed, preparing or ready). The client gets a push when a table
+   * is set or changed; clearing or re-sending the same value is silent.
+   */
+  async assignOrderTable(
+    orderId: string,
+    rawTable: unknown,
+    actor?: AuthorizedBusinessActor,
+    rawTableId?: unknown
+  ): Promise<{
+    success: true;
+    order: any;
+    table_label: string | null;
+    table_id: string | null;
+    changed: boolean;
+  }> {
+    await this.requireBusinessOrderAccess(
+      orderId,
+      'Only business users can assign a table',
+      'Unauthorized to assign a table for this order',
+      actor
+    );
+    const order = (await this.getOrderDetails(orderId)) as any;
+    if (!order) throw new HttpException('Order not found', HttpStatus.NOT_FOUND);
+    const pickedId = normalizeTableId(rawTableId);
+    const typed = pickedId ? null : normalizeTableLabel(rawTable);
+    assertTableEditable(order);
+    const pick = await this.resolveTablePick(
+      order.business_location_id,
+      pickedId,
+      typed
+    );
+    const table = pick.label;
+    const previous: string | null = order.table_label ?? null;
+    const previousId: string | null = order.table_id ?? null;
+    if (previous === table && previousId === pick.tableId) {
+      return {
+        success: true,
+        order,
+        table_label: table,
+        table_id: pick.tableId,
+        changed: false,
+      };
+    }
+    await this.writeOrderTable(orderId, table, pick.tableId);
+    if (tableChangeNeedsNotify(previous, table)) {
+      void this.notificationsService.sendOrderTablePush({
+        clientUserId: order.client?.user_id,
+        orderId: order.id,
+        orderNumber: order.order_number,
+        table: table as string,
+        changed: previous !== null,
+        previousTable: previous,
+        businessName: order.business?.name ?? null,
+        preferredLanguage: order.client?.user?.preferred_language,
+      });
+    }
+    return {
+      success: true,
+      order: { ...order, table_label: table, table_id: pick.tableId },
+      table_label: table,
+      table_id: pick.tableId,
+      changed: previous !== table,
+    };
+  }
+
+  /** Slim read for "I'm here": primary key only, just what the guards and the notice need. */
+  private async loadOrderForArrival(orderId: string): Promise<{
+    id: string;
+    order_number: string;
+    current_status: string;
+    eat_in: boolean | null;
+    eat_in_unavailable: boolean | null;
+    table_label: string | null;
+    client_arrived_at: string | null;
+    business_location_id: string | null;
+    client_id: string | null;
+    client?: {
+      user_id?: string | null;
+      user?: { first_name?: string | null; last_name?: string | null } | null;
+    } | null;
+    business?: {
+      user_id?: string | null;
+      user?: { preferred_language?: string | null } | null;
+    } | null;
+  }> {
+    const res = await this.hasuraSystemService.executeQuery<{
+      orders_by_pk: any;
+    }>(
+      `query OrderForArrival($id: uuid!) {
+        orders_by_pk(id: $id) {
+          id
+          order_number
+          current_status
+          eat_in
+          eat_in_unavailable
+          table_label
+          client_arrived_at
+          business_location_id
+          client_id
+          client { user_id user { first_name last_name } }
+          business { user_id user { preferred_language } }
+        }
+      }`,
+      { id: orderId }
+    );
+    if (!res.orders_by_pk) {
+      throw new HttpException('Order not found', HttpStatus.NOT_FOUND);
+    }
+    return res.orders_by_pk;
+  }
+
+  /** The signed-in client, who must own the order (403 for anyone else). */
+  private async requireArrivalOwner(order: {
+    client_id?: string | null;
+    client?: { user_id?: string | null } | null;
+  }): Promise<void> {
+    const user = await this.hasuraUserService.getUser();
+    const owns =
+      this.idsMatch(order.client?.user_id, user?.id) ||
+      this.idsMatch(order.client_id, user?.client?.id);
+    if (!owns) {
+      throw new HttpException(
+        'Unauthorized to update this order',
+        HttpStatus.FORBIDDEN
+      );
+    }
+  }
+
+  /**
+   * Client taps "I'm here" on their own eat-in order (confirmed, preparing or
+   * ready). A signal only: no location check, payment unchanged. Idempotent:
+   * the conditional update only matches while client_arrived_at is null, so a
+   * repeat or a double tap changes nothing and sends no second notice.
+   */
+  async markClientArrived(orderId: string): Promise<{
+    success: true;
+    order_id: string;
+    client_arrived_at: string;
+    changed: boolean;
+  }> {
+    const order = await this.loadOrderForArrival(orderId);
+    await this.requireArrivalOwner(order);
+    assertCanSignalArrival(order);
+    if (order.client_arrived_at) {
+      return {
+        success: true,
+        order_id: order.id,
+        client_arrived_at: order.client_arrived_at,
+        changed: false,
+      };
+    }
+    const arrivedAt = new Date().toISOString();
+    const res = await this.hasuraSystemService.executeMutation<{
+      update_orders: { affected_rows: number };
+    }>(
+      `mutation MarkClientArrived($id: uuid!, $at: timestamptz!, $statuses: [order_status!]!) {
+        update_orders(
+          where: {
+            id: { _eq: $id }
+            client_arrived_at: { _is_null: true }
+            current_status: { _in: $statuses }
+          }
+          _set: { client_arrived_at: $at }
+        ) { affected_rows }
+      }`,
+      {
+        id: order.id,
+        at: arrivedAt,
+        statuses: [...ORDER_ARRIVED_ACTIVE_STATUSES],
+      }
+    );
+    if ((res?.update_orders?.affected_rows ?? 0) === 0) {
+      // Lost a race: another tap won, or the order just left the active states.
+      const fresh = await this.loadOrderForArrival(orderId);
+      assertCanSignalArrival(fresh);
+      return {
+        success: true,
+        order_id: fresh.id,
+        client_arrived_at: fresh.client_arrived_at ?? arrivedAt,
+        changed: false,
+      };
+    }
+    void this.notificationsService.sendClientArrivedNotices({
+      orderId: order.id,
+      orderNumber: order.order_number,
+      arrivedAt,
+      table: order.table_label,
+      clientFirstName: order.client?.user?.first_name,
+      clientLastName: order.client?.user?.last_name,
+      businessUserId: order.business?.user_id,
+      businessLocationId: order.business_location_id,
+      businessPreferredLanguage: order.business?.user?.preferred_language,
+    });
+    return {
+      success: true,
+      order_id: order.id,
+      client_arrived_at: arrivedAt,
+      changed: true,
+    };
+  }
+
+  /** Client takes "I'm here" back. Idempotent, silent (no push), same guards. */
+  async undoClientArrived(orderId: string): Promise<{
+    success: true;
+    order_id: string;
+    client_arrived_at: null;
+    changed: boolean;
+  }> {
+    const order = await this.loadOrderForArrival(orderId);
+    await this.requireArrivalOwner(order);
+    assertCanSignalArrival(order);
+    if (!order.client_arrived_at) {
+      return {
+        success: true,
+        order_id: order.id,
+        client_arrived_at: null,
+        changed: false,
+      };
+    }
+    const res = await this.hasuraSystemService.executeMutation<{
+      update_orders: { affected_rows: number };
+    }>(
+      `mutation UndoClientArrived($id: uuid!, $statuses: [order_status!]!) {
+        update_orders(
+          where: {
+            id: { _eq: $id }
+            client_arrived_at: { _is_null: false }
+            current_status: { _in: $statuses }
+          }
+          _set: { client_arrived_at: null }
+        ) { affected_rows }
+      }`,
+      { id: order.id, statuses: [...ORDER_ARRIVED_ACTIVE_STATUSES] }
+    );
+    return {
+      success: true,
+      order_id: order.id,
+      client_arrived_at: null,
+      changed: (res?.update_orders?.affected_rows ?? 0) > 0,
+    };
+  }
+
   private notifyEatInUnavailable(order: any): void {
     const awaitingPayment =
       order.pay_after_merchant_confirm === true &&
@@ -1886,6 +2278,7 @@ export class OrdersService {
     this.orderAcceptanceService.assertConfirmableAcceptance(order as any);
     await this.assertMerchantConfirmPhoneReady(order as any);
     await this.applyEatInUnavailable(request, order as any);
+    const confirmTable = await this.resolveConfirmTable(request, order as any);
 
     const isAsapConfirm =
       (order as any).fulfillment_timing === 'asap' ||
@@ -1988,6 +2381,24 @@ export class OrdersService {
     // ready-in cohort or on what the confirming UI sent (old apps, WhatsApp, batch).
     const payAfterConfirm =
       this.cookedFoodPickupFlow.isPayAfterMerchantConfirm(order as any);
+    // Non-food ASAP pickup/delivery: same ready-in, optional on the API so old
+    // apps, WhatsApp and batch confirm keep the manual mark-ready flow.
+    const isNonFoodAsapReadyIn =
+      !isCookedFoodAsapReadyIn &&
+      isAsapConfirm &&
+      request.ready_in_minutes != null &&
+      this.cookedFoodPickupFlow.canTakeNonFoodReadyIn(order as any) &&
+      !isCookedFoodOrderSnapshot(order as any);
+    let nonFoodReadyInMinutes: number | undefined;
+    if (isNonFoodAsapReadyIn) {
+      nonFoodReadyInMinutes = this.cookedFoodPickupFlow.normalizeReadyInMinutes(
+        request.ready_in_minutes
+      );
+      await this.cookedFoodPickupFlow.writeEstimatedPrepMinutes(
+        request.orderId,
+        nonFoodReadyInMinutes
+      );
+    }
     let cookedReadyInMinutes: number | undefined;
     if (isCookedFoodAsapReadyIn) {
       cookedReadyInMinutes = this.cookedFoodPickupFlow.normalizeReadyInMinutes(
@@ -2014,8 +2425,29 @@ export class OrdersService {
       }
     }
 
-    const { order: updatedOrder, alreadyConfirmed } =
-      await this.confirmPendingOrderStatus(request.orderId, actor);
+    // Written before the status flip so the confirm notification (loaded
+    // async from the status queue) carries the table in the same push.
+    if (confirmTable) {
+      await this.writeOrderTable(
+        request.orderId,
+        confirmTable.label,
+        confirmTable.tableId
+      );
+    }
+    let confirmed: { order: any; alreadyConfirmed: boolean };
+    try {
+      confirmed = await this.confirmPendingOrderStatus(request.orderId, actor);
+    } catch (error) {
+      if (confirmTable) {
+        await this.writeOrderTable(
+          request.orderId,
+          (order as any).table_label ?? null,
+          (order as any).table_id ?? null
+        ).catch(() => undefined);
+      }
+      throw error;
+    }
+    const { order: updatedOrder, alreadyConfirmed } = confirmed;
     if (alreadyConfirmed) {
       return this.alreadyConfirmedResult(updatedOrder);
     }
@@ -2085,6 +2517,22 @@ export class OrdersService {
         message: payAfterResult.message,
         pay_after_merchant_confirm: payAfterResult.payAfterConfirm,
       };
+    }
+
+    if (nonFoodReadyInMinutes != null) {
+      const armed = await this.cookedFoodPickupFlow.scheduleAutoMarkReady(
+        request.orderId,
+        nonFoodReadyInMinutes * 60
+      );
+      if (armed) {
+        return {
+          success: true,
+          order: updatedOrder,
+          message: `Order confirmed. Ready in ${nonFoodReadyInMinutes} minutes.`,
+          ready_in_minutes: nonFoodReadyInMinutes,
+        };
+      }
+      // Timer could not be armed: fall back to the manual mark-ready reminder.
     }
 
     void this.orderMarkReadyService.scheduleAfterConfirm({
@@ -2517,7 +2965,12 @@ export class OrdersService {
    */
   async switchToPickup(
     orderId: string
-  ): Promise<{ success: boolean; order: Orders | null; message: string }> {
+  ): Promise<{
+    success: boolean;
+    order: Orders | null;
+    message: string;
+    commission_refund?: { amount: number; currency: string; commission_rate_bps: number };
+  }> {
     const user = await this.hasuraUserService.getUser();
     this.requireActivePersona(
       user,
@@ -2534,7 +2987,7 @@ export class OrdersService {
         HttpStatus.BAD_REQUEST
       );
     }
-    await this.applySwitchToPickup(order);
+    const repricing = await this.applySwitchToPickup(order);
     await this.orderOffersService.cancelAllOffers(orderId);
     const updatedOrder = await this.getOrderDetails(orderId);
     if (updatedOrder) {
@@ -2543,7 +2996,16 @@ export class OrdersService {
     return {
       success: true,
       order: await this.getOrderDetails(orderId),
-      message: 'Order switched to store pickup; delivery fee waived',
+      message: repricing
+        ? 'Order switched to store pickup; delivery fee waived and the lower pickup commission refunded'
+        : 'Order switched to store pickup; delivery fee waived',
+      ...(repricing && {
+        commission_refund: {
+          amount: this.roundCurrency(repricing.commissionRefund + repricing.taxRefund),
+          currency: order.currency,
+          commission_rate_bps: repricing.newRateBps,
+        },
+      }),
     };
   }
 
@@ -2598,34 +3060,245 @@ export class OrdersService {
     );
   }
 
-  private async applySwitchToPickup(order: Orders): Promise<void> {
+  private async applySwitchToPickup(order: Orders): Promise<PickupSwitchRepricing | null> {
     const collectedDelivery = this.orderDeliveryFeesTotal(order);
-    const newTotal = Math.max(0, Number(order.total_amount) - collectedDelivery);
+    // Order-type commissions: the order now pays the pickup rate, so the client gets the
+    // commission difference (and its tax) back. Business net is unchanged.
+    const pricing = await this.loadPickupSwitchPricing(order.id);
+    const repricing = pricing ? computePickupSwitchRepricing(pricing) : null;
+    const commissionRefund = repricing?.commissionRefund ?? 0;
+    const newTotal = Math.max(
+      0,
+      this.roundCurrency(Number(order.total_amount) - collectedDelivery - commissionRefund)
+    );
     const hold = await this.findOrderHold(order.id);
     const heldDelivery = Number(hold?.delivery_fees || 0);
-    await this.persistSwitchToPickupClaim(order.id, newTotal);
+    const heldItems = Number(hold?.client_hold_amount || 0);
+    const paid = (order as any).payment_status === 'paid';
+    const itemRelease = paid ? Math.min(commissionRefund, heldItems) : 0;
+    await this.persistSwitchToPickupClaim(order.id, newTotal, repricing);
     try {
-      if (hold && heldDelivery > 0) {
-        await this.updateOrderHold(hold.id, { delivery_fees: 0 });
+      if (repricing) await this.saveSwitchRepricedLines(order.id, repricing.lines);
+      if (hold && (heldDelivery > 0 || itemRelease > 0)) {
+        await this.updateOrderHold(hold.id, {
+          delivery_fees: 0,
+          ...(itemRelease > 0 && {
+            client_hold_amount: this.roundCurrency(heldItems - itemRelease),
+          }),
+        });
       }
-      if (heldDelivery > 0 && (order as any).payment_status === 'paid') {
+      if (heldDelivery > 0 && paid) {
         await this.releaseClientDeliveryHold(order, heldDelivery);
       }
+      if (itemRelease > 0) {
+        await this.releaseClientCommissionDifference(order, itemRelease);
+      }
+      if (repricing && repricing.taxRefund > 0 && paid) {
+        await this.refundSwitchCommissionTax(order, repricing.taxRefund);
+      }
     } catch (error) {
-      await this.rollbackSwitchToPickup(order, hold?.id, heldDelivery);
+      await this.rollbackSwitchToPickup(order, hold?.id, heldDelivery, {
+        pricing,
+        heldItems: itemRelease > 0 ? heldItems : null,
+      });
       throw error;
+    }
+    // After the client has their money back: a Stripe Tax problem must never undo it.
+    if (repricing && paid) await this.reportSwitchTaxToStripe(order, repricing);
+    return repricing;
+  }
+
+  /**
+   * Stripe Tax orders (Canada): the lower commission and its tax were refunded to the client,
+   * so reverse the same amount on the Stripe tax transaction (see
+   * OrderTaxLifecycleService.recordPickupSwitchTaxAdjustment). No-op for orders without a
+   * Stripe Tax snapshot (Mobile Money, wallet). Best-effort: it logs, raises a Sentry money
+   * anomaly on failure, and is retried by the tax reconciler.
+   */
+  private async reportSwitchTaxToStripe(
+    order: Orders,
+    repricing: PickupSwitchRepricing
+  ): Promise<void> {
+    if (!this.orderTaxLifecycle || !order.order_number) return;
+    try {
+      await this.orderTaxLifecycle.recordPickupSwitchTaxAdjustment({
+        orderNumber: order.order_number,
+        commissionRefund: repricing.commissionRefund,
+        taxRefund: repricing.taxRefund,
+      });
+    } catch (error: any) {
+      this.logger.error(
+        `pickup_switch_tax_report_failed order=${order.order_number}: ${error?.message}`
+      );
+    }
+  }
+
+  /** Net-pricing snapshot of an order and its lines, for the pickup switch repricing. */
+  private async loadPickupSwitchPricing(orderId: string): Promise<PickupSwitchOrder | null> {
+    const res = await this.hasuraSystemService.executeQuery(
+      `query PickupSwitchPricing($id: uuid!) {
+        orders_by_pk(id: $id) {
+          currency
+          pricing_version
+          commission_rate_bps
+          commission_amount
+          commission_promo_applied
+          commission_tax_amount
+          client_charged_total
+          subtotal
+          order_items {
+            id
+            quantity
+            unit_price
+            total_price
+            merchant_unit_price
+            commission_amount
+            commission_tax_amount
+          }
+        }
+      }`,
+      { id: orderId }
+    );
+    return res?.orders_by_pk ?? null;
+  }
+
+  private async saveSwitchRepricedLines(
+    orderId: string,
+    lines: Array<{
+      id: string;
+      unitPrice: number;
+      totalPrice: number;
+      commissionAmount: number;
+      commissionTaxAmount: number;
+    }>
+  ): Promise<void> {
+    for (const line of lines) {
+      await this.hasuraSystemService.executeMutation(
+        `mutation SwitchRepriceLine($id: uuid!, $orderId: uuid!, $set: order_items_set_input!) {
+          update_order_items(
+            where: { id: { _eq: $id }, order_id: { _eq: $orderId } }
+            _set: $set
+          ) { affected_rows }
+        }`,
+        {
+          id: line.id,
+          orderId,
+          set: {
+            unit_price: line.unitPrice,
+            total_price: line.totalPrice,
+            commission_amount: line.commissionAmount,
+            commission_tax_amount: line.commissionTaxAmount,
+          },
+        }
+      );
+    }
+  }
+
+  /** Gives the client back the commission difference from the item hold (once per order). */
+  private async releaseClientCommissionDifference(order: Orders, amount: number): Promise<void> {
+    const clientUserId = order.client?.user_id;
+    if (!clientUserId || amount <= 0) return;
+    const clientAccount = await this.hasuraSystemService.getAccount(clientUserId, order.currency);
+    if (!clientAccount) {
+      throw new HttpException(
+        'Client account not found to refund the pickup commission difference',
+        HttpStatus.NOT_FOUND
+      );
+    }
+    const release = await this.accountsService.registerTransaction({
+      accountId: clientAccount.id,
+      amount,
+      transactionType: 'release',
+      memo: `Lower pickup commission refunded after switch to pickup for order ${order.order_number}`,
+      referenceId: order.id,
+      idempotencyKey: `pickup-switch:commission-release:${order.id}`,
+    });
+    if (!release?.success) {
+      throw new HttpException(
+        release?.error || 'Failed to refund the pickup commission difference',
+        HttpStatus.CONFLICT
+      );
+    }
+  }
+
+  /**
+   * Commission tax is Rendasua's liability and stays on the platform (never in the hold),
+   * so the lower tax is refunded platform-funded: HQ debit first (allowNegative), then the
+   * client credit. Both once per order.
+   */
+  private async refundSwitchCommissionTax(order: Orders, amount: number): Promise<void> {
+    const clientUserId = order.client?.user_id;
+    if (!clientUserId || amount <= 0) return;
+    const hq = await this.hasuraSystemService.getRendasuaHQUser();
+    const hqAccount = hq?.id
+      ? await this.hasuraSystemService.getAccount(hq.id, order.currency)
+      : null;
+    const clientAccount = await this.hasuraSystemService.getAccount(clientUserId, order.currency);
+    if (!hqAccount || !clientAccount) {
+      throw new HttpException(
+        'Account not found to refund the pickup commission tax',
+        HttpStatus.NOT_FOUND
+      );
+    }
+    const funded = await this.accountsService.registerTransaction({
+      accountId: hqAccount.id,
+      amount,
+      transactionType: 'payment',
+      memo: `Commission tax refunded after switch to pickup for order ${order.order_number}`,
+      referenceId: order.id,
+      allowNegative: true,
+      idempotencyKey: `pickup-switch:commission-tax-funding:${order.id}`,
+    });
+    if (!funded?.success) {
+      throw new HttpException(
+        funded?.error || 'Failed to fund the pickup commission tax refund',
+        HttpStatus.CONFLICT
+      );
+    }
+    const refund = await this.accountsService.registerTransaction({
+      accountId: clientAccount.id,
+      amount,
+      transactionType: 'refund',
+      memo: `Commission tax refunded after switch to pickup for order ${order.order_number}`,
+      referenceId: order.id,
+      idempotencyKey: `pickup-switch:commission-tax-refund:${order.id}`,
+    });
+    if (!refund?.success) {
+      throw new HttpException(
+        refund?.error || 'Failed to refund the pickup commission tax',
+        HttpStatus.CONFLICT
+      );
     }
   }
 
   private async rollbackSwitchToPickup(
     order: Orders,
     holdId: string | undefined,
-    heldDelivery: number
+    heldDelivery: number,
+    restore: { pricing: PickupSwitchOrder | null; heldItems: number | null } = {
+      pricing: null,
+      heldItems: null,
+    }
   ): Promise<void> {
     try {
-      await this.revertSwitchToPickupClaim(order);
-      if (holdId && heldDelivery > 0) {
-        await this.updateOrderHold(holdId, { delivery_fees: heldDelivery });
+      await this.revertSwitchToPickupClaim(order, restore.pricing);
+      if (restore.pricing) {
+        await this.saveSwitchRepricedLines(
+          order.id,
+          restore.pricing.order_items.map((l) => ({
+            id: l.id,
+            unitPrice: Number(l.unit_price ?? 0),
+            totalPrice: Number(l.total_price ?? 0),
+            commissionAmount: Number(l.commission_amount ?? 0),
+            commissionTaxAmount: Number(l.commission_tax_amount ?? 0),
+          }))
+        );
+      }
+      if (holdId && (heldDelivery > 0 || restore.heldItems != null)) {
+        await this.updateOrderHold(holdId, {
+          delivery_fees: heldDelivery,
+          ...(restore.heldItems != null && { client_hold_amount: restore.heldItems }),
+        });
       }
     } catch (rollbackError) {
       this.logger.error(
@@ -2636,7 +3309,27 @@ export class OrdersService {
     }
   }
 
-  private async revertSwitchToPickupClaim(order: Orders): Promise<void> {
+  private async revertSwitchToPickupClaim(
+    order: Orders,
+    pricing: PickupSwitchOrder | null = null
+  ): Promise<void> {
+    if (pricing) {
+      await this.hasuraSystemService.executeMutation(
+        `mutation RevertSwitchPricing($id: uuid!, $set: orders_set_input!) {
+          update_orders_by_pk(pk_columns: { id: $id }, _set: $set) { id }
+        }`,
+        {
+          id: order.id,
+          set: {
+            commission_rate_bps: pricing.commission_rate_bps ?? null,
+            commission_amount: pricing.commission_amount ?? null,
+            commission_tax_amount: Number(pricing.commission_tax_amount ?? 0),
+            client_charged_total: pricing.client_charged_total ?? null,
+            subtotal: Number(pricing.subtotal ?? 0),
+          },
+        }
+      );
+    }
     await this.hasuraSystemService.executeMutation(
       `mutation RevertSwitchToPickup(
         $id: uuid!
@@ -2675,13 +3368,29 @@ export class OrdersService {
     );
   }
 
-  /** CAS: only switch while still unassigned delivery ready_for_pickup. */
+  /**
+   * CAS: only switch while still unassigned delivery ready_for_pickup. The pickup
+   * commission snapshot (rate, amount, commission tax, subtotal, charged total) is written in
+   * the same statement, so the switch and the repricing land together or not at all.
+   */
   private async persistSwitchToPickupClaim(
     orderId: string,
-    total: number
+    total: number,
+    repricing: PickupSwitchRepricing | null = null
   ): Promise<void> {
+    const pricingSet = repricing
+      ? {
+          commission_rate_bps: repricing.newRateBps,
+          commission_amount: repricing.newCommissionAmount,
+          commission_tax_amount: repricing.newCommissionTaxAmount,
+          subtotal: repricing.newSubtotal,
+          ...(repricing.newClientChargedTotal != null && {
+            client_charged_total: repricing.newClientChargedTotal,
+          }),
+        }
+      : {};
     const result = await this.hasuraSystemService.executeMutation(
-      `mutation SwitchToPickup($id: uuid!, $total: numeric!) {
+      `mutation SwitchToPickup($id: uuid!, $total: numeric!${repricing ? ', $pricing: orders_set_input!' : ''}) {
         update_orders(
           where: {
             id: { _eq: $id }
@@ -2700,8 +3409,21 @@ export class OrdersService {
             updated_at: "now()"
           }
         ) { affected_rows }
+        ${
+          repricing
+            ? `pricing: update_orders(
+          where: {
+            id: { _eq: $id }
+            fulfillment_method: { _eq: pickup }
+            current_status: { _eq: ready_for_pickup }
+            assigned_agent_id: { _is_null: true }
+          }
+          _set: $pricing
+        ) { affected_rows }`
+            : ''
+        }
       }`,
-      { id: orderId, total }
+      repricing ? { id: orderId, total, pricing: pricingSet } : { id: orderId, total }
     );
     if ((result?.update_orders?.affected_rows ?? 0) < 1) {
       throw new HttpException(
@@ -2713,7 +3435,11 @@ export class OrdersService {
 
   private async findOrderHold(
     orderId: string
-  ): Promise<{ id: string; delivery_fees?: number | null } | null> {
+  ): Promise<{
+    id: string;
+    delivery_fees?: number | null;
+    client_hold_amount?: number | null;
+  } | null> {
     const result = await this.hasuraSystemService.executeQuery(
       `query FindOrderHold($orderId: uuid!) {
         order_holds(
@@ -2725,6 +3451,7 @@ export class OrdersService {
         ) {
           id
           delivery_fees
+          client_hold_amount
         }
       }`,
       { orderId }
@@ -2814,159 +3541,6 @@ export class OrdersService {
     await this.setOrderDeliveryPinHash(order.id, deliveryPinHash);
     await this.deliveryPinService.setPinForClient(order.id, deliveryPin);
     await this.shareDeliveryPinWithRecipient(order.id, deliveryPin);
-  }
-
-  /**
-   * Business confirms the client collected a pickup order at the store.
-   * Requires the client's PIN (Stripe authorized / prepaid). Captures card,
-   * settles item/delivery shares, and completes the order. MoMo pay-at-pickup orders
-   * are completed by their payment callback instead (initiatePayAtPickupPayment).
-   */
-  async confirmClientPickup(
-    orderId: string,
-    pin: string,
-    options?: {
-      useLatestSharedPin?: boolean;
-      pinMessageId?: string;
-      actor?: AuthorizedBusinessActor;
-    }
-  ) {
-    const actor = options?.actor;
-    const userId = await this.requireBusinessOrderAccess(
-      orderId,
-      'Only business users can confirm client pickup',
-      'Unauthorized to confirm this pickup',
-      actor
-    );
-    const order = await this.getOrderDetails(orderId);
-    if (!order)
-      throw new HttpException('Order not found', HttpStatus.NOT_FOUND);
-    this.assertConfirmClientPickupAllowed(
-      order,
-      actor ? order.business.user_id : userId
-    );
-
-    let pinTrimmed = pin?.trim() ?? '';
-    let pinMessageId = options?.pinMessageId;
-    if (!pinTrimmed && (options?.useLatestSharedPin || options?.pinMessageId)) {
-      // Shared pickup PINs are stored against the business owner user id.
-      const pinOwnerUserId = actor ? order.business.user_id : userId;
-      const resolved = await this.deliveryPinShareService.resolvePinForCompletion(
-        orderId,
-        pinOwnerUserId,
-        {
-          pinMessageId: options?.pinMessageId,
-          useLatestSharedPin: options?.useLatestSharedPin,
-        }
-      );
-      if (resolved) {
-        pinTrimmed = resolved.pin;
-        pinMessageId = resolved.messageId;
-      } else if (options?.useLatestSharedPin) {
-        throw new HttpException(
-          'No valid pickup PIN found in the order chat. Ask the client to send the PIN.',
-          HttpStatus.BAD_REQUEST
-        );
-      }
-    }
-    if (!pinTrimmed) {
-      throw new HttpException(
-        'Pickup PIN is required to confirm store pickup',
-        HttpStatus.BAD_REQUEST
-      );
-    }
-    await this.verifyOrderDeliveryPinForBusiness(order, pinTrimmed);
-
-    try {
-      // Re-read payment fields so a concurrent wallet settle is not double-captured.
-      const orderForCapture = (await this.getOrderDetails(orderId)) ?? order;
-      // Capture authorized card PI only. Skips wallet / already-paid orders.
-      await this.captureStripeAuthorizedOrderIfNeeded(orderForCapture);
-
-      // Settlement and completion are idempotent.
-      await this.processOrderPayment(orderId);
-      await this.processOrderDeliveryPayment(orderId);
-      await this.completeOrderWithSideEffects(
-        order,
-        'Order completed after client pickup confirmation'
-      );
-    } catch (error) {
-      await this.refundOrderPinAttempt(orderId);
-      throw error;
-    }
-
-    if (pinMessageId) {
-      await this.deliveryPinShareService.markPinConsumed(orderId, pinMessageId);
-    }
-
-    const updatedOrder = await this.getOrderDetails(orderId);
-    return {
-      success: true,
-      order: updatedOrder,
-      message: 'Pickup confirmed; order completed',
-    };
-  }
-
-  /** Verify client PIN for business store-pickup confirmation (no agent strike). */
-  private async verifyOrderDeliveryPinForBusiness(
-    order: Orders,
-    pin: string
-  ): Promise<void> {
-    const hash = (order as any).delivery_pin_hash;
-    if (!hash) {
-      throw new HttpException(
-        'This order has no pickup PIN set. Ask the client to refresh the app or contact support.',
-        HttpStatus.BAD_REQUEST
-      );
-    }
-    const claimed = await this.claimOrderDeliveryPinAttempt(order.id);
-    if (claimed == null) {
-      throw new HttpException(
-        'Maximum PIN attempts reached for this order. Ask the client to contact support.',
-        HttpStatus.FORBIDDEN
-      );
-    }
-    if (!this.deliveryPinService.verifyPin(order.id, pin, hash)) {
-      throw new HttpException(
-        claimed >= this.deliveryPinService.getMaxPinAttempts()
-          ? 'Maximum PIN attempts reached for this order.'
-          : 'Invalid PIN',
-        HttpStatus.FORBIDDEN
-      );
-    }
-    await this.upgradeLegacyDeliveryPinHash(order.id, pin, hash);
-  }
-
-  private assertConfirmClientPickupAllowed(
-    order: Orders,
-    userId: string
-  ): void {
-    if (order.business.user_id !== userId)
-      throw new HttpException(
-        'Unauthorized to confirm pickup for this order',
-        HttpStatus.FORBIDDEN
-      );
-    if ((order as any).fulfillment_method !== 'pickup')
-      throw new HttpException(
-        'Only store pickup orders can be confirmed as picked up',
-        HttpStatus.BAD_REQUEST
-      );
-    if (order.current_status !== 'ready_for_pickup')
-      throw new HttpException(
-        `Cannot confirm pickup for order in ${order.current_status} status`,
-        HttpStatus.BAD_REQUEST
-      );
-    if ((order as any).payment_timing === 'pay_at_pickup')
-      throw new HttpException(
-        'Pay-at-pickup orders are completed by the pickup payment request',
-        HttpStatus.BAD_REQUEST
-      );
-    const paymentStatus = (order as any).payment_status;
-    if (paymentStatus !== 'authorized' && paymentStatus !== 'paid')
-      throw new HttpException(
-        'Order payment must be authorized or paid before confirming pickup',
-        HttpStatus.PAYMENT_REQUIRED
-      );
   }
 
   async claimOrder(
@@ -6602,6 +7176,7 @@ export class OrdersService {
 
     const checkout = await this.createStripeOrderCheckout({
       orderNumber: order.order_number,
+      orderId: order.id,
       amount: checkoutAmount,
       currency: order.currency,
       accountId: account.id,
@@ -6610,6 +7185,7 @@ export class OrdersService {
       taxCheckoutParams,
       shippingName: customerDisplayName,
       fulfillmentMethod,
+      preferredLanguage: (order.client?.user as { preferred_language?: string | null } | undefined)?.preferred_language,
     });
     if (!checkout?.paymentUrl) {
       throw new HttpException(
@@ -9792,6 +10368,24 @@ export class OrdersService {
       };
     }
 
+    // Scope to one of the business's locations (Locations tab). The persona
+    // filter is ANDed in getOrders, so this can only narrow, never widen.
+    // A blank id is "all locations": do not turn it into `_eq: ""`.
+    if (
+      'business_location_id' in filters &&
+      typeof filters.business_location_id === 'string'
+    ) {
+      const { business_location_id, ...rest } = filters;
+      const locationId = business_location_id.trim();
+      const normalizedRest =
+        Object.keys(rest).length > 0 ? this.normalizeFilters(rest) : {};
+      if (!locationId) return normalizedRest;
+      return {
+        ...normalizedRest,
+        business_location_id: { _eq: locationId },
+      };
+    }
+
     // Convert 'status' to 'current_status' if present
     if ('status' in filters && !('current_status' in filters)) {
       const { status, ...rest } = filters;
@@ -9831,9 +10425,69 @@ export class OrdersService {
   }
 
   /**
+   * One page of the order list (newest first, keyset on created_at then id).
+   * Same persona scoping and filters as getOrders; fetches one extra row to
+   * know whether another page exists.
+   */
+  async getOrdersPage(filters: any, page: OrdersPageRequest) {
+    const rows = (await this.getOrders(
+      filters,
+      page.pageSize + 1,
+      buildOrdersCursorWhere(page.cursor)
+    )) as Array<{ id: string; created_at?: string }>;
+    return finishOrdersPage(rows, page.pageSize);
+  }
+
+  /**
+   * Counts of active, completed, cancelled and failed orders for the business
+   * (same business scope and filters as GET /orders, e.g. one location).
+   * Business only: other personas never see this summary.
+   */
+  async getOrdersSummary(filters?: any): Promise<OrdersSummary> {
+    const user = await this.hasuraUserService.getUser();
+    const persona = resolveActivePersona(
+      user,
+      this.hasuraUserService.sessionPersonaContext()
+    );
+    if (persona !== 'business' || !user.business?.id) {
+      throw new HttpException(
+        'Order summary is only available to businesses',
+        HttpStatus.FORBIDDEN
+      );
+    }
+    const normalizedFilters = filters
+      ? this.normalizeFilters(filters)
+      : undefined;
+    const businessScope = { business_id: { _eq: user.business.id } };
+    const scope = normalizedFilters
+      ? { _and: [businessScope, normalizedFilters] }
+      : businessScope;
+    return this.queryOrdersSummary(scope);
+  }
+
+  /** Four index-backed counts for any orders_bool_exp scope, in one request. */
+  async queryOrdersSummary(
+    scope: Record<string, unknown>
+  ): Promise<OrdersSummary> {
+    const result = await this.hasuraSystemService.executeQuery(
+      ORDERS_SUMMARY_QUERY,
+      buildOrdersSummaryVariables(scope)
+    );
+    return readOrdersSummary(result);
+  }
+
+  /**
    * Fetch orders for the current user (client, agent, or business) with optional filters
    */
-  async getOrders(filters?: any): Promise<Orders[]> {
+  /**
+   * `limit` caps the list (newest first); omit it for the full list.
+   * `extraWhere` (keyset cursor) is AND-ed after the persona scope.
+   */
+  async getOrders(
+    filters?: any,
+    limit?: number,
+    extraWhere?: Record<string, unknown>
+  ): Promise<Orders[]> {
     const user = await this.hasuraUserService.getUser();
     const persona = resolveActivePersona(
       user,
@@ -9908,11 +10562,12 @@ export class OrdersService {
       : undefined;
 
     // Merge persona filter with any additional filters
-    const where = normalizedFilters
+    const scoped = normalizedFilters
       ? { _and: [personaFilter, normalizedFilters] }
       : personaFilter;
+    const where = extraWhere ? { _and: [scoped, extraWhere] } : scoped;
 
-    const variables = { filters: where };
+    const variables = { filters: where, limit: limit ?? null };
     const result = await this.hasuraSystemService.executeQuery(
       GET_ORDERS,
       variables
@@ -9936,6 +10591,21 @@ export class OrdersService {
       }
     );
 
+    // Buyers never see staff notes or staff identities in status history.
+    const visibleOrders =
+      persona === 'client'
+        ? ordersWithPendingClaimMetadata.map((order) =>
+            withClientSafeStatusHistory(order, user.id)
+          )
+        : ordersWithPendingClaimMetadata;
+
+    // Business cards show what the business is paid for the items on orders placed before
+    // net pricing (the payout, not the buyer subtotal). Never includes the service fee.
+    const listedOrders =
+      persona === 'business'
+        ? await this.withBusinessItemsAmounts(visibleOrders)
+        : visibleOrders;
+
     // Transform orders for agents to show commission amounts
     const agentInfo = await this.getAgentInfo();
     if (agentInfo?.isAgent) {
@@ -9944,14 +10614,50 @@ export class OrdersService {
         await this.commissionsService.getCommissionConfigs();
       const holdPercentage = await this.agentHoldService.getHoldPercentageForAgent();
       return this.transformOrdersForAgentSync(
-        ordersWithPendingClaimMetadata,
+        visibleOrders,
         agentInfo.isVerified,
         commissionConfig,
         holdPercentage
       );
     }
 
-    return ordersWithPendingClaimMetadata;
+    return listedOrders;
+  }
+
+  /**
+   * Adds business_items_amount to orders placed before net pricing (see
+   * business-items-amount.util). One indexed payout query per list
+   * (commission_payouts: order_id, recipient_type, commission_type).
+   */
+  async withBusinessItemsAmounts(orders: any[]): Promise<any[]> {
+    try {
+      return await this.attachBusinessItemsAmounts(orders);
+    } catch (error: any) {
+      // The list is load-bearing: a failed payout lookup must not break it.
+      this.logger.error(`business_items_amount skipped: ${error?.message}`);
+      return orders;
+    }
+  }
+
+  private async attachBusinessItemsAmounts(orders: any[]): Promise<any[]> {
+    return withBusinessItemsAmount(orders, {
+      fetchBusinessPayouts: async (orderIds) => {
+        const res = await this.hasuraSystemService.executeQuery(
+          `query BusinessItemPayouts($ids: [uuid!]!, $recipient: String!, $type: String!) {
+            commission_payouts(where: {
+              order_id: { _in: $ids }
+              recipient_type: { _eq: $recipient }
+              commission_type: { _eq: $type }
+            }) { order_id amount }
+          }`,
+          { ids: orderIds, recipient: 'business', type: 'order_subtotal' }
+        );
+        return res?.commission_payouts ?? [];
+      },
+      itemCommissionPercent: async (locationId) =>
+        (await this.commissionsService.getCommissionConfigs(locationId))
+          .rendasuaItemCommissionPercentage,
+    });
   }
 
   async getOpenOrders() {
@@ -10568,6 +11274,7 @@ export class OrdersService {
           first_order_delivery_fee_promo
           currency
           current_status
+          delivery_overdue_at
           acceptance_state
           acceptance_deadline_at
           acceptance_activates_at
@@ -10597,6 +11304,9 @@ export class OrdersService {
           is_cooked_food_pickup
           eat_in
           eat_in_unavailable
+          table_label
+          table_id
+          client_arrived_at
           pay_after_merchant_confirm
           verified_agent_delivery
           created_at
@@ -10806,10 +11516,22 @@ export class OrdersService {
           delivery_fee_waived
           first_order_delivery_fee_promo
           tax_amount
+          tax_jurisdiction
           service_fee
+          pricing_version
+          merchant_items_subtotal
+          item_tax_amount
+          commission_tax_amount
+          service_fee_tax_amount
+          client_charged_total
+          tax_snapshot { status total_including_tax captured_total_including_tax }
+          stripe_receipt_url
+          items_tax_exempt
+          business_net_total
           total_amount
           currency
           current_status
+          delivery_overdue_at
           acceptance_state
           acceptance_deadline_at
           acceptance_activates_at
@@ -10831,6 +11553,9 @@ export class OrdersService {
           is_cooked_food_pickup
           eat_in
           eat_in_unavailable
+          table_label
+          table_id
+          client_arrived_at
           pay_after_merchant_confirm
           verified_agent_delivery
           deposit_amount
@@ -10928,6 +11653,8 @@ export class OrdersService {
             unit_price
             quantity
             total_price
+            merchant_unit_price
+            variant_name
             special_instructions
             is_cooked_food
             item {
@@ -11081,9 +11808,21 @@ export class OrdersService {
       };
     }
 
+    // Buyers never see staff notes or staff identities in status history.
+    const orderForViewer = isActivePersona(user, 'client')
+      ? withClientSafeStatusHistory(orderData, user.id)
+      : orderData;
+
     return {
-      ...withDeliveryContact(orderData),
+      ...withDeliveryContact(orderForViewer),
       access_reason: accessReason,
+      // What the client paid, tax included, computed like the client receipt.
+      ...(isActivePersona(user, 'client')
+        ? (() => {
+            const totals = clientOrderTotals(orderData as any);
+            return { client_tax_total: totals.taxTotal, client_total_paid: totals.totalPaid };
+          })()
+        : {}),
       // Clients need remainder for deposit UI (not a DB column)
       ...(Number(orderData.deposit_amount) > 0
         ? {
@@ -11535,6 +12274,16 @@ export class OrdersService {
           first_order_base_delivery_discount_amount
           tax_amount
           service_fee
+          pricing_version
+          merchant_items_subtotal
+          item_tax_amount
+          commission_tax_amount
+          service_fee_tax_amount
+          client_charged_total
+          tax_snapshot { status total_including_tax captured_total_including_tax }
+          stripe_receipt_url
+          items_tax_exempt
+          business_net_total
           total_amount
           currency
           payment_method
@@ -11548,6 +12297,9 @@ export class OrdersService {
           is_cooked_food_pickup
           eat_in
           eat_in_unavailable
+          table_label
+          table_id
+          client_arrived_at
           pay_after_merchant_confirm
           deposit_amount
           deposit_mobile_payment_transaction_id
@@ -11592,6 +12344,7 @@ export class OrdersService {
           }
           business {
             user_id
+            name
           }
           business_location_id
           business_location {
@@ -11747,6 +12500,16 @@ export class OrdersService {
           first_order_delivery_fee_promo
           tax_amount
           service_fee
+          pricing_version
+          merchant_items_subtotal
+          item_tax_amount
+          commission_tax_amount
+          service_fee_tax_amount
+          client_charged_total
+          tax_snapshot { status total_including_tax captured_total_including_tax }
+          stripe_receipt_url
+          items_tax_exempt
+          business_net_total
           total_amount
           currency
           payment_method
@@ -11757,6 +12520,9 @@ export class OrdersService {
           is_cooked_food_pickup
           eat_in
           eat_in_unavailable
+          table_label
+          table_id
+          client_arrived_at
           pay_after_merchant_confirm
           deposit_amount
           deposit_mobile_payment_transaction_id
@@ -11838,6 +12604,7 @@ export class OrdersService {
             quantity
             unit_price
             total_price
+            merchant_unit_price
             business_inventory_id
             business_inventory {
               id
@@ -12213,6 +12980,7 @@ export class OrdersService {
                   quantity: item.quantity || 0,
                   unitPrice: item.unit_price || 0,
                   totalPrice: item.total_price || 0,
+                  merchantUnitPrice: item.merchant_unit_price != null ? Number(item.merchant_unit_price) : null,
                 })) || [],
               subtotal: orderWithDetails.subtotal || 0,
               deliveryFee:
@@ -12221,9 +12989,13 @@ export class OrdersService {
               fastDeliveryFee: orderWithDetails.per_km_delivery_fee || 0,
               taxAmount: orderWithDetails.tax_amount || 0,
               serviceFee: Number(orderWithDetails.service_fee) || 0,
+              pricingVersion: Number((orderWithDetails as any).pricing_version) || 1,
+              merchantItemsSubtotal: (orderWithDetails as any).merchant_items_subtotal != null ? Number((orderWithDetails as any).merchant_items_subtotal) : null,
+              itemTaxAmount: (orderWithDetails as any).item_tax_amount != null ? Number((orderWithDetails as any).item_tax_amount) : null,
               totalAmount: orderWithDetails.total_amount || 0,
               currency: orderWithDetails.currency || 'USD',
               deliveryAddress: this.formatAddress(notifyAddress as Addresses),
+              clientTotals: clientOrderTotals(orderWithDetails as any),
               estimatedDeliveryTime:
                 orderWithDetails.estimated_delivery_time || undefined,
               specialInstructions: orderWithDetails.special_instructions || undefined,
@@ -13354,6 +14126,7 @@ export class OrdersService {
             quantity: item.quantity || 0,
             unitPrice: item.unit_price || 0,
             totalPrice: item.total_price || 0,
+            merchantUnitPrice: item.merchant_unit_price != null ? Number(item.merchant_unit_price) : null,
           })) || [],
         subtotal: order.subtotal || 0,
         deliveryFee:
@@ -13361,8 +14134,12 @@ export class OrdersService {
         fastDeliveryFee: order.per_km_delivery_fee || 0,
         taxAmount: order.tax_amount || 0,
         serviceFee: Number(order.service_fee) || 0,
+        pricingVersion: Number((order as any).pricing_version) || 1,
+        merchantItemsSubtotal: (order as any).merchant_items_subtotal != null ? Number((order as any).merchant_items_subtotal) : null,
+        itemTaxAmount: (order as any).item_tax_amount != null ? Number((order as any).item_tax_amount) : null,
         totalAmount: order.total_amount || 0,
         currency: order.currency || 'USD',
+        clientTotals: clientOrderTotals(order as any),
         deliveryAddress: this.formatAddress(notifyAddress),
         estimatedDeliveryTime: order.estimated_delivery_time || undefined,
         specialInstructions: order.special_instructions || undefined,
@@ -15418,6 +16195,8 @@ export class OrdersService {
           id
           computed_available_quantity
           selling_price
+          legacy_client_price
+          legacy_commission_bps
           is_active
           business_location_id
           item_variant_id
@@ -15425,12 +16204,16 @@ export class OrdersService {
             id
             item_variant_id
             selling_price
+            legacy_client_price
+            legacy_commission_bps
           }
           item_variant {
             id
             name
             sku
             price
+            legacy_client_price
+            legacy_commission_bps
             quantity
             weight
             weight_unit
@@ -15475,6 +16258,7 @@ export class OrdersService {
               name
               is_verified
               can_accept_orders
+              is_tax_exempt
               user {
                 id
                 email
@@ -15885,16 +16669,53 @@ export class OrdersService {
       dedicatedGatePending = gate?.deferred === true;
     }
 
-    // Calculate order amounts for all items
-    const totalAmount = lineContexts.reduce((sum, ctx, idx) => {
-      const deal = dealsMap[ctx.inventory.id];
-      const unitPrice = this.computeUnitPriceFromVariantOrInventory(
-        ctx.inventory,
-        ctx.variant,
-        deal
-      );
-      return sum + unitPrice * orderData.items[idx].quantity;
-    }, 0);
+    // Net pricing (pricing_version 2): stored prices are MERCHANT prices. The buyer item
+    // price is merchant price + Rendasua commission; rate and launch promo are fixed here.
+    // The rate depends on the order type: pickup (incl. eat-in) pays the pickup rate, delivery
+    // and shipping the plan rate (getItemCommissionPercent). It is snapshotted on the order, so
+    // a later switch to pickup (switchToPickup) keeps the rate the client paid at checkout.
+    const checkoutCommission = await this.commissionsService.resolveCheckoutCommission({
+      businessLocationId: businessInventories[0]?.business_location_id ?? null,
+      businessId: businessInventories[0]?.business_location?.business_id ?? null,
+      fulfillment: fulfillmentMethod,
+    });
+    const itemsTaxExempt =
+      businessInventories[0]?.business_location?.business?.is_tax_exempt === true;
+    const netPricing = buildNetPricing({
+      lines: lineContexts.map((ctx, idx) => ({
+        merchantUnitPrice: this.computeUnitPriceFromVariantOrInventory(
+          ctx.inventory,
+          ctx.variant
+        ),
+        quantity: orderData.items[idx].quantity,
+        anchor: resolveLegacyClientAnchor({
+          inventory: ctx.inventory,
+          variant: ctx.variant,
+          overrides: ctx.inventory.variant_price_overrides ?? [],
+        }),
+        // Deals apply to the buyer price exactly as before; net is derived from it.
+        buyerUnitPrice: dealsMap[ctx.inventory.id]
+          ? this.computeUnitPriceFromBase(
+              clientUnitPrice(
+                this.computeUnitPriceFromVariantOrInventory(ctx.inventory, ctx.variant),
+                checkoutCommission.promoApplied ? 0 : checkoutCommission.commissionRateBps,
+                currency,
+                resolveLegacyClientAnchor({
+                  inventory: ctx.inventory,
+                  variant: ctx.variant,
+                  overrides: ctx.inventory.variant_price_overrides ?? [],
+                })
+              ),
+              dealsMap[ctx.inventory.id]
+            )
+          : null,
+      })),
+      commissionRateBps: checkoutCommission.commissionRateBps,
+      promoApplied: checkoutCommission.promoApplied,
+      currency,
+    });
+    // Buyer item subtotal (orders.subtotal): merchant items + commission.
+    const totalAmount = netPricing.clientItemsSubtotal;
     const sellerCountry = resolveItemCountry(
       businessInventories[0]?.business_location?.address?.country,
       businessInventories[0]?.business_location?.business?.user?.country
@@ -16229,13 +17050,21 @@ export class OrdersService {
       !isZeroOrNegativeOrder &&
       paymentRail === 'stripe';
 
-    if (paymentTiming === 'pay_at_pickup' && paymentRail === 'stripe') {
+    if (
+      (paymentTiming === 'pay_at_pickup' || paymentTiming === 'pay_at_delivery') &&
+      paymentRail === 'stripe'
+    ) {
       throw new HttpException(
         {
           success: false,
           message:
-            'Pay at pickup is not supported for card payment sellers. Pay online when placing your order.',
-          error: 'PAY_AT_PICKUP_STRIPE_NOT_SUPPORTED',
+            paymentTiming === 'pay_at_pickup'
+              ? 'Pay at pickup is not supported for card payment sellers. Pay online when placing your order.'
+              : 'Pay at delivery is not supported for card payment sellers.',
+          error:
+            paymentTiming === 'pay_at_pickup'
+              ? 'PAY_AT_PICKUP_STRIPE_NOT_SUPPORTED'
+              : 'PAY_AT_DELIVERY_STRIPE_NOT_SUPPORTED',
         },
         HttpStatus.BAD_REQUEST
       );
@@ -16331,7 +17160,8 @@ export class OrdersService {
       orderData.items,
       dealsMap,
       currency,
-      total_amount
+      total_amount,
+      netPricing.lines
     );
     // When a deposit is required, start in pending_payment (not pending)
     // so acceptance SLA does not start before the deposit is paid.
@@ -16448,7 +17278,15 @@ export class OrdersService {
         $payAfterMerchantConfirm: Boolean!,
         $eatIn: Boolean!,
         $serviceFee: numeric!,
-        $coverageSlotKey: String
+        $coverageSlotKey: String,
+        $pricingVersion: smallint!,
+        $merchantItemsSubtotal: numeric!,
+        $commissionRateBps: Int!,
+        $commissionAmount: numeric!,
+        $commissionPromoApplied: Boolean!,
+        $itemsTaxExempt: Boolean!,
+        $clientChargedTotal: numeric!,
+        $businessNetTotal: numeric!
       ) {
         insert_orders_one(object: {
           client_id: $clientId,
@@ -16468,6 +17306,14 @@ export class OrdersService {
           subtotal: $subTotal,
           tax_amount: $taxAmount,
           service_fee: $serviceFee,
+          pricing_version: $pricingVersion,
+          merchant_items_subtotal: $merchantItemsSubtotal,
+          commission_rate_bps: $commissionRateBps,
+          commission_amount: $commissionAmount,
+          commission_promo_applied: $commissionPromoApplied,
+          items_tax_exempt: $itemsTaxExempt,
+          client_charged_total: $clientChargedTotal,
+          business_net_total: $businessNetTotal,
           tax_status: $taxStatus,
           pre_tax_total: $preTaxTotal,
           total_amount: $totalAmount,
@@ -16522,6 +17368,15 @@ export class OrdersService {
           subtotal
           tax_amount
           service_fee
+          pricing_version
+          merchant_items_subtotal
+          item_tax_amount
+          commission_tax_amount
+          service_fee_tax_amount
+          client_charged_total
+          stripe_receipt_url
+          items_tax_exempt
+          business_net_total
           tax_status
           pre_tax_total
           total_amount
@@ -16559,6 +17414,7 @@ export class OrdersService {
           is_cooked_food_pickup
           eat_in
           eat_in_unavailable
+          table_label
           pay_after_merchant_confirm
           order_items {
             id
@@ -16582,12 +17438,8 @@ export class OrdersService {
       const ctx = lineContexts[idx];
       const businessInventory = ctx.inventory;
       const variant = ctx.variant;
-      const deal = dealsMap[businessInventory.id];
-      const unitPrice = this.computeUnitPriceFromVariantOrInventory(
-        businessInventory,
-        variant,
-        deal
-      );
+      const pricedLine = netPricing.lines[idx];
+      const unitPrice = pricedLine.clientUnitPrice;
       const snapshot = this.buildVariantSnapshot(variant, unitPrice);
       const activeVariants = businessInventory.item?.item_variants ?? [];
       const choseBaseWithOptions =
@@ -16599,7 +17451,9 @@ export class OrdersService {
         item_description: businessInventory.item.description,
         quantity: item.quantity,
         unit_price: unitPrice,
-        total_price: unitPrice * item.quantity,
+        total_price: pricedLine.clientLineTotal,
+        merchant_unit_price: pricedLine.merchantUnitPrice,
+        commission_amount: pricedLine.commissionAmount,
         ...(variant && {
           item_variant_id: variant.id,
           variant_name: variant.name,
@@ -16611,9 +17465,13 @@ export class OrdersService {
           item_sub_category: businessInventory.item?.item_sub_category,
         }),
         ...this.orderItemDepositSnapshot(collectInitialDeposit, depositQuote.lines[idx]),
-        stripe_tax_code_id:
-          businessInventory.item.stripe_tax_code_id ||
-          STRIPE_TAX_CODE_GENERAL_TANGIBLE,
+        stripe_tax_code_id: stripeTaxCodeForOrderLine(
+          businessInventory.item.stripe_tax_code_id,
+          lineIsCookedFood({
+            is_cooked_food: businessInventory.item?.is_cooked_food,
+            item_sub_category: businessInventory.item?.item_sub_category,
+          })
+        ),
       };
     });
 
@@ -16632,6 +17490,16 @@ export class OrdersService {
         subTotal: subtotal,
         taxAmount: tax_amount,
         serviceFee: serviceFee,
+        pricingVersion: PRICING_VERSION_NET,
+        merchantItemsSubtotal: netPricing.merchantItemsSubtotal,
+        commissionRateBps: netPricing.commissionRateBps,
+        commissionAmount: netPricing.commissionAmount,
+        commissionPromoApplied: netPricing.promoApplied,
+        // Business profile 'Tax exempt', frozen on the order at checkout like the commission.
+        itemsTaxExempt,
+        // Tax (Canada) is added when the PaymentIntent's Stripe Tax calculation runs.
+        clientChargedTotal: total_amount,
+        businessNetTotal: businessNetTotal(netPricing.merchantItemsSubtotal, 0, currency),
         taxStatus: tax_status,
         preTaxTotal: pre_tax_total,
         baseDeliveryFee: deliveryFeeInfo.baseDeliveryFee,
@@ -17018,6 +17886,7 @@ export class OrdersService {
                   quantity: item.quantity || 0,
                   unitPrice: item.unit_price || 0,
                   totalPrice: item.total_price || 0,
+                  merchantUnitPrice: item.merchant_unit_price != null ? Number(item.merchant_unit_price) : null,
                 })) || [],
               subtotal: orderWithDetails.subtotal || 0,
               deliveryFee:
@@ -17026,9 +17895,13 @@ export class OrdersService {
               fastDeliveryFee: orderWithDetails.per_km_delivery_fee || 0,
               taxAmount: orderWithDetails.tax_amount || 0,
               serviceFee: Number(orderWithDetails.service_fee) || 0,
+              pricingVersion: Number((orderWithDetails as any).pricing_version) || 1,
+              merchantItemsSubtotal: (orderWithDetails as any).merchant_items_subtotal != null ? Number((orderWithDetails as any).merchant_items_subtotal) : null,
+              itemTaxAmount: (orderWithDetails as any).item_tax_amount != null ? Number((orderWithDetails as any).item_tax_amount) : null,
               totalAmount: orderWithDetails.total_amount || 0,
               currency: orderWithDetails.currency || 'USD',
               deliveryAddress: this.formatAddress(notifyAddress as Addresses),
+              clientTotals: clientOrderTotals(orderWithDetails as any),
               estimatedDeliveryTime:
                 orderWithDetails.estimated_delivery_time || undefined,
               specialInstructions: orderWithDetails.special_instructions || undefined,
@@ -17083,6 +17956,8 @@ export class OrdersService {
 
         const taxCheckoutParams = this.buildStripeTaxCheckoutParams({
           currency,
+          commissionAmount: netPricing.commissionAmount,
+          itemsTaxExempt,
           orderItemsData,
           deliveryFee: deliveryFeeInfo.deliveryFee,
           discountAmount: discountAmount ?? 0,
@@ -17130,6 +18005,7 @@ export class OrdersService {
 
         const checkout = await this.createStripeOrderCheckout({
           orderNumber,
+          orderId: order.id,
           amount: total_amount,
           currency,
           accountId: account.id,
@@ -17138,6 +18014,7 @@ export class OrdersService {
           taxCheckoutParams,
           shippingName: customerDisplayName,
           fulfillmentMethod,
+          preferredLanguage: user.preferred_language,
         });
         await this.schedulePendingPaymentTimeout(order.id);
         return {
@@ -17588,6 +18465,73 @@ export class OrdersService {
     return { transaction, paymentTransaction };
   }
 
+  /**
+   * Net pricing: store the Stripe Tax split. Item tax (per line and total) is the
+   * business's and is added to business_net_total; commission and service-fee tax are
+   * Rendasua's. client_charged_total = pre-tax ledger total + every tax.
+   * Best effort: a failed write must not block checkout (the snapshot keeps the totals).
+   */
+  private async persistOrderTaxSplit(params: {
+    orderId: string;
+    currency: string;
+    preTaxTotal: number;
+    split: OrderTaxSplit;
+  }): Promise<void> {
+    try {
+      const res = await this.hasuraSystemService.executeQuery<{
+        orders_by_pk: { merchant_items_subtotal: number | null } | null;
+      }>(
+        `query OrderMerchantSubtotal($id: uuid!) {
+          orders_by_pk(id: $id) { merchant_items_subtotal }
+        }`,
+        { id: params.orderId }
+      );
+      const merchantItems = Number(res.orders_by_pk?.merchant_items_subtotal ?? 0);
+      await this.hasuraSystemService.executeMutation(
+        `mutation SaveOrderTaxSplit($id: uuid!, $set: orders_set_input!) {
+          update_orders_by_pk(pk_columns: { id: $id }, _set: $set) { id }
+        }`,
+        {
+          id: params.orderId,
+          set: {
+            item_tax_amount: params.split.itemTax,
+            commission_tax_amount: params.split.commissionTax,
+            service_fee_tax_amount: params.split.serviceFeeTax,
+            business_net_total: businessNetTotal(
+              merchantItems,
+              params.split.itemTax,
+              params.currency
+            ),
+            client_charged_total: clientChargedTotal(
+              params.preTaxTotal,
+              {
+                item: params.split.itemTax,
+                commission: params.split.commissionTax,
+                serviceFee: params.split.serviceFeeTax,
+              },
+              params.currency
+            ),
+          },
+        }
+      );
+      for (const [inventoryId, tax] of Object.entries(params.split.itemLineTaxes)) {
+        await this.hasuraSystemService.executeMutation(
+          `mutation SaveOrderItemTax($orderId: uuid!, $inv: uuid!, $tax: numeric!) {
+            update_order_items(
+              where: { order_id: { _eq: $orderId }, business_inventory_id: { _eq: $inv } }
+              _set: { tax_amount: $tax }
+            ) { affected_rows }
+          }`,
+          { orderId: params.orderId, inv: inventoryId, tax }
+        );
+      }
+    } catch (error: any) {
+      this.logger.error(
+        `Failed to save tax split for order ${params.orderId}: ${error?.message}`
+      );
+    }
+  }
+
   private resolveOrderFulfillmentMethod(
     fulfillment?: string | null
   ): 'delivery' | 'pickup' | 'shipping' {
@@ -17605,9 +18549,18 @@ export class OrdersService {
 
   private buildStripeTaxCheckoutParams(input: {
     currency: string;
+    /** Net pricing commission (pricing_version 2); null/undefined = legacy order. */
+    commissionAmount?: number | null;
+    /**
+     * The business is tax exempt (profile setting, frozen on the order): item lines are sent
+     * as non-taxable, so item tax is 0. Commission and service fee are still taxed.
+     */
+    itemsTaxExempt?: boolean | null;
     orderItemsData: Array<{
       item_name: string;
       unit_price: number;
+      /** Net pricing: item tax lines use the merchant price. */
+      merchant_unit_price?: number | null;
       quantity: number;
       stripe_tax_code_id?: string | null;
       business_inventory_id?: string;
@@ -17645,11 +18598,15 @@ export class OrdersService {
     const taxEnabled =
       !!customerAddress &&
       this.taxCheckoutBuilder.isTaxEnabledForCountry(customerAddress.country);
+    const netPriced = input.commissionAmount != null;
     const orderItems = input.orderItemsData.map((item) => ({
       name: item.item_name,
-      unitPrice: Number(item.unit_price),
+      unitPrice:
+        netPriced && item.merchant_unit_price != null
+          ? Number(item.merchant_unit_price)
+          : Number(item.unit_price),
       quantity: item.quantity,
-      taxCode: item.stripe_tax_code_id,
+      taxCode: itemTaxCodeFor(item.stripe_tax_code_id, input.itemsTaxExempt),
       reference: item.business_inventory_id,
     }));
     const taxLineItems = taxEnabled
@@ -17659,6 +18616,7 @@ export class OrdersService {
           deliveryFee: 0,
           discountAmount: input.discountAmount,
           serviceFee: input.serviceFee,
+          commissionAmount: netPriced ? input.commissionAmount : undefined,
           customerAddress,
         })
       : undefined;
@@ -17668,9 +18626,16 @@ export class OrdersService {
       taxLineItems,
       deliveryAddress: addressRecord,
       orderItems,
+      /** Hosted Checkout display lines: what the buyer pays per item (buyer price). */
+      displayItems: input.orderItemsData.map((item) => ({
+        name: item.item_name,
+        unitPrice: Number(item.unit_price),
+        quantity: item.quantity,
+      })),
       deliveryFee: input.deliveryFee,
       discountAmount: input.discountAmount,
       serviceFee: input.serviceFee ?? 0,
+      commissionAmount: netPriced ? Number(input.commissionAmount) : undefined,
     };
   }
 
@@ -17712,13 +18677,23 @@ export class OrdersService {
               address_line_1 address_line_2 city state postal_code country
             }
           }
+          pricing_version
+          commission_amount
+          items_tax_exempt
           order_items {
             item_name
             unit_price
+            merchant_unit_price
             quantity
             business_inventory_id
             business_inventory {
-              item { stripe_tax_code_id }
+              item {
+                stripe_tax_code_id
+                is_cooked_food
+                item_sub_category {
+                  item_category { name }
+                }
+              }
             }
           }
         }
@@ -17734,15 +18709,27 @@ export class OrdersService {
         delivery_fee_waived?: boolean | null;
         discount_amount?: number | null;
         service_fee?: number | null;
+        pricing_version?: number | null;
+        commission_amount?: number | null;
+        items_tax_exempt?: boolean | null;
         fulfillment_method?: string | null;
         delivery_address?: Record<string, string> | null;
         business_location?: { address?: Record<string, string> | null } | null;
         order_items: Array<{
           item_name: string;
           unit_price: number;
+          merchant_unit_price?: number | null;
           quantity: number;
           business_inventory_id: string;
-          business_inventory?: { item?: { stripe_tax_code_id?: string | null } };
+          business_inventory?: {
+            item?: {
+              stripe_tax_code_id?: string | null;
+              is_cooked_food?: boolean | null;
+              item_sub_category?: {
+                item_category?: { name?: string | null } | null;
+              } | null;
+            };
+          };
         }>;
       } | null;
     }>(query, { id: orderId });
@@ -17760,11 +18747,14 @@ export class OrdersService {
     const orderItemsData = row.order_items.map((item) => ({
       item_name: item.item_name,
       unit_price: Number(item.unit_price),
+      merchant_unit_price:
+        item.merchant_unit_price != null ? Number(item.merchant_unit_price) : null,
       quantity: item.quantity,
       business_inventory_id: item.business_inventory_id,
-      stripe_tax_code_id:
-        item.business_inventory?.item?.stripe_tax_code_id ??
-        STRIPE_TAX_CODE_GENERAL_TANGIBLE,
+      stripe_tax_code_id: stripeTaxCodeForOrderLine(
+        item.business_inventory?.item?.stripe_tax_code_id,
+        lineIsCookedFood(item.business_inventory?.item)
+      ),
     }));
     type TaxAddress = {
       address_line_1: string;
@@ -17781,6 +18771,11 @@ export class OrdersService {
       | undefined;
     const taxCheckoutParams = this.buildStripeTaxCheckoutParams({
       currency: row.currency,
+      commissionAmount:
+        Number(row.pricing_version) >= PRICING_VERSION_NET
+          ? Number(row.commission_amount ?? 0)
+          : null,
+      itemsTaxExempt: row.items_tax_exempt === true,
       orderItemsData,
       deliveryFee,
       discountAmount,
@@ -17801,10 +18796,13 @@ export class OrdersService {
 
   /**
    * Create a Stripe Checkout session for a Stripe-rail order.
+   * Tax markets: we compute the tax with a Stripe Tax Calculation (as PaymentSheet does),
+   * save the split on the order, and show buyer-price lines plus one Taxes line.
    * Failures propagate so createOrder can compensate the pending_payment row.
    */
   private async createStripeOrderCheckout(params: {
     orderNumber: string;
+    orderId?: string;
     amount: number;
     currency: string;
     accountId: string;
@@ -17813,12 +18811,38 @@ export class OrdersService {
     taxCheckoutParams?: ReturnType<OrdersService['buildStripeTaxCheckoutParams']>;
     shippingName?: string;
     fulfillmentMethod?: 'delivery' | 'pickup' | 'shipping';
+    /** Client's users.preferred_language: Checkout labels and page locale (EN/FR). */
+    preferredLanguage?: string | null;
   }): Promise<{
     transactionId: string;
     reference: string;
     paymentUrl?: string;
   }> {
     const tax = params.taxCheckoutParams;
+    const computed =
+      tax?.taxEnabled && tax.deliveryAddress && tax.orderItems.length > 0
+        ? await this.taxCalculationService.calculateForHostedCheckout({
+            orderNumber: params.orderNumber,
+            orderId: params.orderId,
+            currency: params.currency,
+            orderItems: tax.orderItems,
+            displayItems: tax.displayItems,
+            deliveryFee: tax.deliveryFee,
+            discountAmount: tax.discountAmount,
+            serviceFee: tax.serviceFee,
+            commissionAmount: tax.commissionAmount,
+            deliveryAddress: tax.deliveryAddress,
+            preferredLanguage: params.preferredLanguage,
+          })
+        : null;
+    if (computed && params.orderId && tax?.commissionAmount != null) {
+      await this.persistOrderTaxSplit({
+        orderId: params.orderId,
+        currency: params.currency,
+        preTaxTotal: params.amount,
+        split: computed.split,
+      });
+    }
     const result = await this.stripeCheckoutService.createCheckout({
       amount: params.amount,
       currency: params.currency,
@@ -17829,15 +18853,8 @@ export class OrdersService {
       customerEmail: params.customerEmail,
       captureMethod: params.captureMethod,
       fulfillmentMethod: params.fulfillmentMethod,
-      ...(tax?.taxEnabled && tax.taxLineItems?.length
-        ? {
-            automaticTax: true,
-            taxLineItems: tax.taxLineItems,
-            deliveryFee: tax.deliveryFee,
-            customerAddress: tax.customerAddress ?? undefined,
-            shippingName: params.shippingName,
-          }
-        : {}),
+      ...(computed ? { computedTax: computed.checkout } : {}),
+      locale: normalizeLanguage(params.preferredLanguage),
     });
     return {
       transactionId: result.transactionId,
@@ -17885,9 +18902,18 @@ export class OrdersService {
         deliveryFee: tax.deliveryFee,
         discountAmount: tax.discountAmount,
         serviceFee: tax.serviceFee,
+        commissionAmount: tax.commissionAmount,
         deliveryAddress: tax.deliveryAddress,
         transactionId: result.transactionId,
       });
+      if (taxResult?.split && params.orderId && tax.commissionAmount != null) {
+        await this.persistOrderTaxSplit({
+          orderId: params.orderId,
+          currency: params.currency,
+          preTaxTotal: params.amount,
+          split: taxResult.split,
+        });
+      }
       if (taxResult && result.paymentIntentId) {
         await this.stripeCheckoutService.updatePaymentIntentTax(
           result.paymentIntentId,
@@ -20093,10 +21119,12 @@ export class OrdersService {
       }`,
       { id: businessId }
     );
-    const percent = getCommissionForBusinessAccountType(
-      result?.businesses_by_pk?.account_type,
-      countryCode
-    );
+    // Free-delivery threshold: only delivery orders get here, so the delivery rate applies.
+    const percent = getItemCommissionPercent({
+      accountType: result?.businesses_by_pk?.account_type,
+      country: countryCode,
+      fulfillment: 'delivery',
+    });
     return (subtotal * percent) / 100;
   }
 

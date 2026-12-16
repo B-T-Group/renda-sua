@@ -7,6 +7,7 @@ import { RbacModule } from '../rbac/rbac.module';
 import { OrdersModule } from '../orders/orders.module';
 import { StripePaymentsModule } from '../stripe-payments/stripe-payments.module';
 import { DashboardController } from './dashboard.controller';
+import { DashboardLocationAggregatesService } from './dashboard-location-aggregates.service';
 import { DashboardService } from './dashboard.service';
 
 @Module({
@@ -20,7 +21,7 @@ import { DashboardService } from './dashboard.service';
     OrdersModule,
   ],
   controllers: [DashboardController],
-  providers: [DashboardService],
+  providers: [DashboardService, DashboardLocationAggregatesService],
   exports: [DashboardService],
 })
 export class DashboardModule {}

@@ -5,12 +5,12 @@
  */
 
 export type LauncherPersona = 'client' | 'guest' | 'agent';
-/** Who is looking at the assistant (business keeps the static icon). */
+/** Who is looking at the assistant. */
 export type AssistantViewer = LauncherPersona | 'business';
 
 export const ASSISTANT_LAUNCHER_FLAG = 'assistant_launcher_v1' as const;
 
-/** Client, guest, and agent see the Renda character; business keeps smart-toy. */
+/** Resolves the active persona for launcher / header entry rules. */
 export function assistantViewer(isAuthenticated: boolean, activePersona: string | null | undefined): AssistantViewer {
   if (!isAuthenticated) return 'guest';
   if (activePersona === 'client') return 'client';
@@ -18,8 +18,9 @@ export function assistantViewer(isAuthenticated: boolean, activePersona: string 
   return activePersona === 'business' ? 'business' : 'agent';
 }
 
-export function canSeeRendaCharacter(viewer: AssistantViewer): boolean {
-  return viewer === 'client' || viewer === 'guest' || viewer === 'agent';
+/** Every persona uses the shared Renda blob for assistant entry points. */
+export function canSeeRendaCharacter(_viewer: AssistantViewer): boolean {
+  return true;
 }
 
 const SHARED_BROWSE_ROUTES = ['CategoriesBrowse', 'CollectionDetail', 'StoresList', 'StoreDetail'] as const;
@@ -34,7 +35,6 @@ export const LAUNCHER_ALLOWLIST: Record<LauncherPersona, ReadonlySet<string>> = 
     'ClientOrders',
     'ClientMenu',
     ...SHARED_BROWSE_ROUTES,
-    'OrderDetail',
   ]),
   guest: new Set(['GuestHome', ...SHARED_BROWSE_ROUTES]),
   agent: new Set([
@@ -42,7 +42,6 @@ export const LAUNCHER_ALLOWLIST: Record<LauncherPersona, ReadonlySet<string>> = 
     'OpenOrders',
     'Orders',
     'OrdersList',
-    'OrderDetail',
     'Pay',
     'Menu',
   ]),
@@ -85,11 +84,14 @@ export type LauncherVisibilityInput = {
   suppressed: boolean;
   ftueShowing: boolean;
   marketPromptShowing: boolean;
+  /** Full-screen earn choice / tutorial — hide the floating bubble. */
+  earnFlowCovering?: boolean;
 };
 
 export function shouldShowLauncher(i: LauncherVisibilityInput): boolean {
   if (!i.flagOn || !i.mounted) return false;
   if (i.viewer === 'business') return false;
+  if (i.earnFlowCovering) return false;
   if (!isLauncherRoute(i.viewer, i.route)) return false;
   return !i.keyboardOpen && !i.suppressed && !i.ftueShowing && !i.marketPromptShowing;
 }

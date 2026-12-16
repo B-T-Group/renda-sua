@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS public.idx_items_business_proposal_pending_updated;

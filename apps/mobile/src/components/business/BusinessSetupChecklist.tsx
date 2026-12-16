@@ -23,7 +23,7 @@ type SetupStep = {
 
 type Props = {
   status: BusinessVerificationStatus;
-  mainInterest: 'sell_items' | 'rent_items';
+  mainInterest: 'sell_items' | 'rent_items' | 'both';
   /** Soft catalog progress when the MM rail omits steps.catalog. */
   hasAnyItem?: boolean;
   onSignAgreement: () => void;
@@ -301,7 +301,7 @@ function SetupStepFocus({
 
 type BuildArgs = {
   status: BusinessVerificationStatus;
-  mainInterest: 'sell_items' | 'rent_items';
+  mainInterest: 'sell_items' | 'rent_items' | 'both';
   hasAnyItem: boolean;
   t: (key: string, defaultValue: string) => string;
   onSignAgreement: () => void;

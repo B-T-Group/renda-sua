@@ -1,4 +1,4 @@
-import { Box, Link, Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
@@ -6,8 +6,10 @@ import { useTranslation } from 'react-i18next';
 import { useCart } from '../../contexts/CartContext';
 import { useTrackSiteEvent, SITE_EVENT_ORDERS_REORDER_TAP, SITE_EVENT_ORDERS_REORDER_RESULT, SITE_EVENT_ASSISTANT_DEEPLINK_SHOWN, SITE_EVENT_ASSISTANT_DEEPLINK_TAP } from '../../hooks/useTrackSiteEvent';
 import { useReorderOrder } from '../../hooks/useClientFlags';
+import { AssistantChatLink } from '../assistant/AssistantChatLink';
 import { ReorderCartConflictDialog } from '../orders/ReorderCartConflictDialog';
 import type { ReorderCartAction, ReorderOrderResponse } from '../../types/reorder';
+import { autolinkPlainText } from '../../utils/assistantChatLinks';
 import { formatSkippedNames, mapReorderLineToCartItem, resolveReorderCartAction } from '../../utils/reorderCart';
 
 type DeeplinkType = 'item' | 'store' | 'cart' | 'reorder' | 'order' | 'search';
@@ -54,6 +56,20 @@ type Block =
 
 const INLINE_RE = /(\[([^\]]+)\]\(([^)]+)\)|\*\*[^*]+\*\*|\*[^*]+\*|_[^_]+_)/g;
 
+function expandAutolinks(parts: Inline[]): Inline[] {
+  const out: Inline[] = [];
+  for (const part of parts) {
+    if (part.type !== 'text') {
+      out.push(part);
+      continue;
+    }
+    for (const piece of autolinkPlainText(part.text)) {
+      out.push(piece);
+    }
+  }
+  return out.length ? out : parts;
+}
+
 function parseInline(text: string): Inline[] {
   if (!text) return [];
   const parts: Inline[] = [];
@@ -64,8 +80,7 @@ function parseInline(text: string): Inline[] {
       parts.push({ type: 'text', text: text.slice(last, index) });
     }
     const token = match[0];
-    
-    // Check for [text](url) link
+
     if (token.startsWith('[')) {
       const linkText = match[2];
       const url = match[3];
@@ -89,7 +104,7 @@ function parseInline(text: string): Inline[] {
   if (last < text.length) {
     parts.push({ type: 'text', text: text.slice(last) });
   }
-  return parts.length ? parts : [{ type: 'text', text }];
+  return expandAutolinks(parts.length ? parts : [{ type: 'text', text }]);
 }
 
 export function parseAssistantMarkdown(source: string): Block[] {
@@ -184,21 +199,12 @@ function InlineRuns({
         }
         if (part.type === 'link') {
           return (
-            <Link
+            <AssistantChatLink
               key={index}
-              href={part.url}
-              onClick={(e) => onLinkClick(e, part.url)}
-              sx={{
-                color: 'primary.main',
-                textDecorationColor: 'primary.main',
-                cursor: 'pointer',
-                '&:hover': {
-                  textDecorationColor: 'primary.dark',
-                },
-              }}
-            >
-              {part.text}
-            </Link>
+              url={part.url}
+              text={part.text}
+              onClick={onLinkClick}
+            />
           );
         }
         return <React.Fragment key={index}>{part.text}</React.Fragment>;
@@ -465,14 +471,23 @@ export function AssistantMarkdown({ content, rich = true }: Props) {
                 <Typography variant="body2" sx={{ lineHeight: 1.7, fontWeight: 700 }}>
                   •
                 </Typography>
-                <Typography variant="body2" sx={{ lineHeight: 1.7, flex: 1, minWidth: 0 }}>
+                <Typography
+                  component="div"
+                  variant="body2"
+                  sx={{ lineHeight: 1.7, flex: 1, minWidth: 0 }}
+                >
                   <InlineRuns inlines={block.inlines} onLinkClick={handleLinkClick} trackSiteEvent={trackSiteEvent} />
                 </Typography>
               </Box>
             );
           }
           return (
-            <Typography key={index} variant="body2" sx={{ lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>
+            <Typography
+              key={index}
+              component="div"
+              variant="body2"
+              sx={{ lineHeight: 1.7, whiteSpace: 'pre-wrap' }}
+            >
               <InlineRuns inlines={block.inlines} onLinkClick={handleLinkClick} trackSiteEvent={trackSiteEvent} />
             </Typography>
           );

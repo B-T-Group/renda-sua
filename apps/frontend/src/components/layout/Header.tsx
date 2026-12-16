@@ -10,7 +10,6 @@ import {
     Person,
     ShoppingCart,
     Storefront,
-    SmartToy,
     SwapHoriz,
 } from '@mui/icons-material';
 import {
@@ -60,7 +59,6 @@ import UserBalanceSummary from '../common/UserBalanceSummary';
 import UserRatingSummary from '../common/UserRatingSummary';
 import { MarketSelector } from '../market/MarketSelector';
 import { HeaderSearchPopover } from './HeaderSearchPopover';
-import { useAgentFocus } from '../../hooks/useAgentFocus';
 import { useBusinessDashboardModules } from '../../hooks/useBusinessDashboardModules';
 import type { MarketStatesCatalog } from '../../types/market';
 import { brandTokens } from '../../theme/brandTokens';
@@ -96,15 +94,14 @@ function catalogContextFromPath(pathname: string): MarketStatesCatalog {
 
 export interface HeaderProps {
   /**
-   * Assistant button treatment (#451 PR-6): `icon` = today's SmartToy, `character` =
-   * the 28 px Renda character (client/guest with `assistant_launcher_v1`), `hidden`
-   * where the floating launcher shows or on /assistant itself, `pending` = slot kept
-   * but invisible while client flags resolve (no icon flash before the launcher).
+   * Assistant button treatment: `character` (and legacy `icon`) = shared Renda blob,
+   * `hidden` where the floating launcher shows or on /assistant, `pending` = slot
+   * kept but invisible while client flags resolve (no icon flash before the launcher).
    */
   assistantEntry?: HeaderAssistantEntry;
 }
 
-const Header: React.FC<HeaderProps> = ({ assistantEntry = 'icon' }) => {
+const Header: React.FC<HeaderProps> = ({ assistantEntry = 'character' }) => {
   const {
     isAuthenticated: hasSession,
     isSessionReady,
@@ -132,7 +129,6 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'icon' }) => {
   });
   const { enqueueSnackbar } = useSnackbar();
   const { t } = useTranslation();
-  const { showDelivery } = useAgentFocus();
 
   const personaLabel = (p: UserType) => {
     switch (p) {
@@ -328,16 +324,15 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'icon' }) => {
     }
 
     if (userType === 'agent') {
+      // Home + one Orders menu (active, available to claim, history).
       return [
         {
-          label: showDelivery
-            ? t('agent.openOrders.title', 'Available Orders')
-            : t('common.dashboard', 'Dashboard'),
+          label: t('common.dashboard', 'Dashboard'),
           path: '/open-orders',
-          icon: showDelivery ? <Assignment /> : <Dashboard />,
+          icon: <Dashboard />,
         },
         {
-          label: t('agent.activeOrders', 'Active Orders'),
+          label: t('agent.ordersHub.title', 'Orders'),
           path: '/orders',
           icon: <Assignment />,
         },
@@ -373,7 +368,7 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'icon' }) => {
           icon: <Assignment />,
         },
         {
-          label: t('common.locations', 'Locations'),
+          label: t('business.locations.navLabel', 'Locations'),
           path: '/business/locations',
           icon: <Assignment />,
         },
@@ -892,7 +887,11 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'icon' }) => {
                 size="small"
                 onClick={onAssistantHeaderTap}
                 data-assistant-entry={assistantEntry}
-                aria-label={t('assistant.headerLabel', 'Ask Rendasua assistant')}
+                aria-label={
+                  userType === 'business'
+                    ? t('assistant.businessHeaderLabel', 'Ask about your store.')
+                    : t('assistant.headerLabel', 'Ask Rendasua assistant')
+                }
                 // `pending` (client/guest while flags resolve, ≤ 3 s): keep the slot so
                 // nothing shifts, but don't flash an icon the flag may be about to hide.
                 {...(assistantEntry === 'pending'
@@ -912,11 +911,12 @@ const Header: React.FC<HeaderProps> = ({ assistantEntry = 'icon' }) => {
                   },
                 }}
               >
-                {assistantEntry === 'character' ? (
-                  <RendaCharacter size={36} surface="header" state="idle" style={{ margin: -4 }} />
-                ) : (
-                  <SmartToy fontSize="small" />
-                )}
+                <RendaCharacter
+                  size={36}
+                  surface="header"
+                  state="idle"
+                  style={{ margin: -4 }}
+                />
               </IconButton>
               )}
 

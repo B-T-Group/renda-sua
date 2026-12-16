@@ -3,9 +3,13 @@
  */
 
 import { api } from './apiClient';
+import { buildOrdersQuery } from '../utils/ordersPageQuery';
 import type {
   BusinessOrder,
   BusinessOrderFilters,
+  OrdersPageParams,
+  OrdersPageResponse,
+  OrdersSummary,
   ConfirmOrderPayload,
   OrderActionPayload,
 } from '../types/business/orders';
@@ -47,6 +51,19 @@ export const delegateApi = {
     list: (filters?: BusinessOrderFilters): Promise<OrdersResponse> =>
       api.get<OrdersResponse>(`/delegate/orders${buildFiltersQuery(filters)}`),
 
+    listPage: (
+      filters: BusinessOrderFilters | undefined,
+      page: OrdersPageParams
+    ): Promise<OrdersPageResponse> =>
+      api.get<OrdersPageResponse>(
+        `/delegate/orders${buildOrdersQuery(filters, page)}`,
+        undefined,
+        { signal: page.signal }
+      ),
+
+    summary: (): Promise<{ success: boolean; summary: OrdersSummary }> =>
+      api.get('/delegate/orders/summary'),
+
     getById: (orderId: string): Promise<{ success: boolean; order: BusinessOrder }> =>
       api.get<{ success: boolean; order: BusinessOrder }>(`/delegate/orders/${orderId}`),
 
@@ -74,6 +91,18 @@ export const delegateApi = {
       return assertActionSuccess(res, 'Failed to mark order as shipped');
     },
 
+    assignTable: async (
+      orderId: string,
+      tableLabel: string | null,
+      tableId: string | null = null
+    ): Promise<OrderActionResponse> => {
+      const res = await api.post<OrderActionResponse>(
+        `/delegate/orders/${orderId}/table`,
+        { table_label: tableLabel, ...(tableId ? { table_id: tableId } : {}) }
+      );
+      return assertActionSuccess(res, 'Failed to save table');
+    },
+
     updateTracking: async (
       orderId: string,
       body: { tracking_number: string; carrier?: string }
@@ -92,48 +121,6 @@ export const delegateApi = {
 
     getCancellationPreview: (orderId: string) =>
       api.get(`/delegate/orders/${orderId}/cancellation-preview`),
-
-    confirmClientPickup: async (
-      orderId: string,
-      pin: string,
-      options?: { useLatestSharedPin?: boolean; pinMessageId?: string }
-    ): Promise<{ success: boolean; message?: string }> => {
-      const res = await api.post<{ success: boolean; message?: string }>(
-        `/delegate/orders/${orderId}/confirm-pickup`,
-        {
-          pin: pin || undefined,
-          useLatestSharedPin: options?.useLatestSharedPin,
-          pinMessageId: options?.pinMessageId,
-        }
-      );
-      return assertActionSuccess(res, 'Failed to confirm pickup');
-    },
-
-    getActiveDeliveryPin: async (
-      orderId: string
-    ): Promise<{
-      messageId: string;
-      pin: string;
-      pinVersion: number;
-      sharedAt: string;
-    } | null> => {
-      const res = await api.get<{
-        success: boolean;
-        pin?: {
-          messageId: string;
-          pin: string;
-          pinVersion: number;
-          sharedAt: string;
-        } | null;
-        activePin?: {
-          messageId: string;
-          pin: string;
-          pinVersion: number;
-          sharedAt: string;
-        } | null;
-      }>(`/delegate/orders/${orderId}/messages/active-delivery-pin`);
-      return res?.activePin ?? res?.pin ?? null;
-    },
 
     initiatePayAtPickupPayment: async (
       orderId: string,

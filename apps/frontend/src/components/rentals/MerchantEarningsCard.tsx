@@ -5,6 +5,7 @@ import type { RentalMerchantEarnings } from '../../hooks/useRentalApi';
 import { commissionPercent } from '../../utils/rentals/commission';
 import { formatRequestAmount } from '../../utils/rentalRequestDisplay';
 import { CommissionSplitIllustration } from './CommissionSplitIllustration';
+import { swiftRadius } from '../../theme/themeUtils';
 
 const STATUS_COPY: Record<RentalMerchantEarnings['status'], [string, string]> = {
   quoted: ['rentals.commission.statusQuoted', 'Paid to you when the rental is completed'],
@@ -20,7 +21,7 @@ export function MerchantEarningsCard({ earnings }: { earnings: RentalMerchantEar
   const [statusKey, statusDefault] = STATUS_COPY[earnings.status];
   const waived = earnings.status === 'waived';
   return (
-    <Paper elevation={0} data-testid="merchant-earnings" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: 2, border: 1, borderColor: 'divider' }}>
+    <Paper elevation={0} data-testid="merchant-earnings" sx={{ p: { xs: 2, sm: 2.5 }, borderRadius: swiftRadius.card, border: 1, borderColor: 'divider' }}>
       <Stack spacing={1}>
         <Typography variant="h6" fontWeight={900}>
           {t('rentals.commission.earningsTitle', 'Your earnings')}

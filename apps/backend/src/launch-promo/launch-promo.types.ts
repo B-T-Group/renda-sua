@@ -13,3 +13,9 @@ export interface LaunchPromoSlot {
   zeroCommissionOrders: number | null;
   identificationWindowDays: number | null;
 }
+
+/** Public marketing summary of launch promo for a country (no slot limits). */
+export interface LaunchPromoPublicSummary {
+  zeroCommissionOrders: number;
+  identificationWindowDays: number;
+}

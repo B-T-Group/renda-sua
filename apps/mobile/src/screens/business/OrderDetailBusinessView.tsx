@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { isEatInOrder } from '../../utils/orderTable';
+import { useCallback, useState, type ComponentProps } from 'react';
 import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -13,6 +14,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import { BottomOverlaySnackbar } from '../../components/feedback/BottomOverlaySnackbar';
 import { BusinessOrderHeroCard } from '../../components/business/BusinessOrderHeroCard';
+import { OrderArrivedBanner } from '../../components/business/OrderArrivedBadge';
 import { BusinessOrderTimingCard } from '../../components/business/BusinessOrderTimingCard';
 import { BusinessOrderItemsCard } from '../../components/business/BusinessOrderItemsCard';
 import { BusinessOrderRowActions } from '../../components/business/BusinessOrderRowActions';
@@ -21,6 +23,7 @@ import { SectionCard } from '../../components/common/SectionCard';
 import { ContactCard } from '../../components/orders/shared/ContactCard';
 import { InfoRow } from '../../components/common/InfoRow';
 import { OrderPhaseBanner } from '../../components/orders/OrderPhaseBanner';
+import { BusinessOrderTableSection } from '../../components/business/BusinessOrderTableSection';
 import { ShippingTrackingCard } from '../../components/orders/ShippingTrackingCard';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useBusinessOrderDetail } from '../../hooks/business/useBusinessOrderDetail';
@@ -29,6 +32,9 @@ import { useFirstOrderJourney } from '../../hooks/business/useFirstOrderJourney'
 import type { Address } from '../../types/agent';
 import { getBusinessOrderActions } from '../../utils/businessOrderActions';
 import { useOrdersApi } from '../../contexts/OrdersApiContext';
+import { useFailedDeliveryReturn } from '../../hooks/useFailedDeliveryReturn';
+import { SellerReturnSection } from '../../components/failedReturn/SellerReturnSection';
+import { orderMayHaveReturn } from '../../utils/failedDeliveryReturn';
 import {
   businessOrderAgentLabel,
   isStorePickupOrder,
@@ -36,7 +42,33 @@ import {
 import { isCarrierShipping } from '../../utils/fulfillmentMethod';
 import { recipientContact } from '../../orders/model/helpers';
 import { orderToPhaseInput, resolveOrderPhase } from '../../utils/orderPhase';
-import { OrderClientSummaryCard } from '../shared/orderDetail/OrderClientSummaryCard';
+import { BusinessLegacyOrderSummaryCard } from '../../components/business/BusinessLegacyOrderSummaryCard';
+import { BusinessEarningsCard } from '../../components/business/BusinessEarningsCard';
+
+function ContactLinkRow({
+  icon,
+  value,
+  href,
+  color,
+}: {
+  icon: ComponentProps<typeof MaterialCommunityIcons>['name'];
+  value: string;
+  href: string;
+  color: string;
+}) {
+  return (
+    <Pressable
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 }}
+      onPress={() => void Linking.openURL(href)}
+      accessibilityRole="link"
+    >
+      <MaterialCommunityIcons name={icon} size={16} color={color} />
+      <Text style={{ color, flex: 1 }} numberOfLines={2}>
+        {value}
+      </Text>
+    </Pressable>
+  );
+}
 
 type OrderDetailParams = {
   orderId: string;
@@ -74,6 +106,11 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
   const { mode } = useOrdersApi();
   const { order, loading, error, refetch } = useBusinessOrderDetail(orderId);
+  // Only the owner answers a return, and only a failed order can have one.
+  const { value: failedReturn, refetch: refetchReturn } = useFailedDeliveryReturn(
+    orderId,
+    mode === 'owner' && orderMayHaveReturn(order?.current_status)
+  );
   const { data: aggregates } = useDashboardAggregates(Boolean(order?.business_id));
   const firstOrderJourney = useFirstOrderJourney({
     order,
@@ -112,10 +149,13 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
 
   const clientName = [order.client?.user?.first_name, order.client?.user?.last_name].filter(Boolean).join(' ');
   const clientPhone = order.client?.user?.phone_number;
+  const clientEmail = order.client?.user?.email?.trim() || null;
   const recipient = recipientContact(order);
   const agentLabel = businessOrderAgentLabel(order);
   const agentPhone = order.assigned_agent?.user?.phone_number;
+  const agentEmail = order.assigned_agent?.user?.email?.trim() || null;
   const isPickup = isStorePickupOrder(order);
+  const eatIn = isEatInOrder(order);
   const isShipping = isCarrierShipping(order.fulfillment_method);
   const phaseInfo = resolveOrderPhase(orderToPhaseInput(order), 'business');
   const showStickyActions =
@@ -136,13 +176,30 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
       <ScrollView
         contentContainerStyle={{
           padding: spacing.sm,
-          paddingBottom: showStickyActions ? 120 : spacing.xl,
+          paddingBottom: showStickyActions ? 160 : spacing.xl,
         }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void refetch()} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={() => {
+              void refetch();
+              if (failedReturn) void refetchReturn();
+            }}
+          />
+        }
       >
+        <OrderArrivedBanner order={order} />
         <BusinessOrderHeroCard order={order} locale={locale} onRefetch={() => void refetch()} />
         <BusinessOrderTimingCard order={order} locale={locale} />
+
+        {failedReturn ? (
+          <SellerReturnSection
+            order={order}
+            ret={failedReturn}
+            style={{ marginBottom: spacing.xs }}
+          />
+        ) : null}
 
         {order.acceptance_state === 'scheduled' ? (
           <SectionCard
@@ -172,12 +229,20 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
           <OrderPhaseBanner order={order} role="business" />
         )}
 
-        <OrderClientSummaryCard
+        <BusinessOrderTableSection
           order={order}
-          locale={locale}
-          onRefetch={() => void refetch()}
+          onSaved={() => void refetch()}
           onNotify={(msg) => setSnack(msg)}
         />
+
+        {/* Net-pricing orders: businesses see their earnings card instead of the buyer's payment summary. */}
+        {Number(order.pricing_version) >= 2 ? null : (
+          <BusinessLegacyOrderSummaryCard
+            order={order}
+            locale={locale}
+            cardStyle={itemsCardStyle}
+          />
+        )}
 
         {recipient ? (
           <View style={{ marginBottom: spacing.xs }}>
@@ -202,6 +267,8 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
               value: 'delivery',
               label: isShipping
                 ? t('business.orders.tabShipping', 'Shipping')
+                : eatIn
+                ? t('orders.eatIn.eatIn', 'Eat in')
                 : isPickup
                 ? t('business.orders.tabFulfillment', 'Pickup')
                 : t('business.orders.tabDelivery', 'Delivery'),
@@ -210,7 +277,15 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
         />
 
         {tab === 'details' ? (
-          <BusinessOrderItemsCard order={order} locale={locale} cardStyle={itemsCardStyle} />
+          <>
+            <BusinessOrderItemsCard order={order} locale={locale} cardStyle={itemsCardStyle} />
+            <BusinessEarningsCard
+              order={order}
+              locale={locale}
+              cardStyle={itemsCardStyle}
+              onNotify={(msg) => setSnack(msg)}
+            />
+          </>
         ) : null}
 
         {tab === 'delivery' ? (
@@ -224,27 +299,29 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
                 label={t('common.name', 'Name')}
                 value={clientName || '—'}
               />
-              {order.client?.user?.email ? (
-                <InfoRow
+              {clientEmail ? (
+                <ContactLinkRow
                   icon="email-outline"
-                  label={t('common.email', 'Email')}
-                  value={order.client.user.email}
+                  value={clientEmail}
+                  href={`mailto:${clientEmail}`}
+                  color={colors.primary.main}
                 />
               ) : null}
               {clientPhone ? (
-                <Pressable
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: spacing.xs }}
-                  onPress={() => void Linking.openURL(`tel:${clientPhone}`)}
-                >
-                  <MaterialCommunityIcons name="phone" size={16} color={colors.primary.main} />
-                  <Text style={{ color: colors.primary.main }}>{clientPhone}</Text>
-                </Pressable>
+                <ContactLinkRow
+                  icon="phone"
+                  value={clientPhone}
+                  href={`tel:${clientPhone}`}
+                  color={colors.primary.main}
+                />
               ) : null}
             </SectionCard>
 
             <SectionCard
               title={
-                isPickup
+                eatIn
+                  ? t('orders.eatIn.section', 'Eat in at')
+                  : isPickup
                   ? t('business.orders.detailPickupLocation', 'Store pickup')
                   : isShipping
                     ? t('orders.shipping.shipTo', 'Ship to')
@@ -254,7 +331,11 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
             >
               <InfoRow
                 icon="store-outline"
-                label={t('business.orders.card.pickupLocation', 'Pickup')}
+                label={
+                  eatIn
+                    ? t('business.orders.card.restaurant', 'Restaurant')
+                    : t('business.orders.card.pickupLocation', 'Pickup')
+                }
                 value={
                   [order.business_location?.name, formatAddress(order.business_location?.address)]
                     .filter(Boolean)
@@ -290,14 +371,21 @@ export default function OrderDetailBusinessView({ route, navigation }: Props) {
                   label={t('common.name', 'Name')}
                   value={agentLabel ?? t('business.orders.card.unassignedAgent', 'Not assigned yet')}
                 />
+                {agentEmail ? (
+                  <ContactLinkRow
+                    icon="email-outline"
+                    value={agentEmail}
+                    href={`mailto:${agentEmail}`}
+                    color={colors.primary.main}
+                  />
+                ) : null}
                 {agentPhone ? (
-                  <Pressable
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: spacing.xs }}
-                    onPress={() => void Linking.openURL(`tel:${agentPhone}`)}
-                  >
-                    <MaterialCommunityIcons name="phone" size={16} color={colors.primary.main} />
-                    <Text style={{ color: colors.primary.main }}>{agentPhone}</Text>
-                  </Pressable>
+                  <ContactLinkRow
+                    icon="phone"
+                    value={agentPhone}
+                    href={`tel:${agentPhone}`}
+                    color={colors.primary.main}
+                  />
                 ) : null}
               </SectionCard>
             ) : null}

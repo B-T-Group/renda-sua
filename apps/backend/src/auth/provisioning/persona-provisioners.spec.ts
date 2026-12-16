@@ -24,6 +24,20 @@ describe('buildPersonaFragments', () => {
     expect(frags[0].objectField).toContain('focus: $agent_focus');
   });
 
+  it('stamps focus_confirmed_at only when the signup sent an agent focus', () => {
+    const asked = buildPersonaFragments({
+      personas: ['agent'],
+      agent_focus: 'delivery',
+    });
+    expect(asked[0].objectField).toContain(
+      'focus_confirmed_at: $agent_focus_confirmed_at'
+    );
+    expect(Number.isNaN(Date.parse(String(asked[0].vars.agent_focus_confirmed_at)))).toBe(false);
+    const notAsked = buildPersonaFragments({ personas: ['agent'] });
+    expect(notAsked[0].objectField).not.toContain('focus_confirmed_at');
+    expect(notAsked[0].vars.agent_focus_confirmed_at).toBeUndefined();
+  });
+
   it('nests business_locations when store address is present', () => {
     const frags = buildPersonaFragments({
       personas: ['business'],

@@ -316,3 +316,95 @@ def send_slack_for_order_event(
         cancelled_by,
     )
     return post_slack_order_alert(payload, webhook)
+
+
+# --- Export orders (#934 follow-up): admin alert on submit / resubmit -------
+
+
+def _export_admin_link_block(export_order_id: str) -> Optional[Dict[str, Any]]:
+    base = (os.environ.get("PUBLIC_WEB_APP_URL") or "").strip().rstrip("/")
+    if not base or not export_order_id:
+        return None
+    href = f"{base}/admin/export-orders/{export_order_id}"
+    text = f"*Review it:* <{href}|Open in admin>"
+    return {"type": "section", "text": {"type": "mrkdwn", "text": text}}
+
+
+def _export_quantity_text(data: Dict[str, Any]) -> str:
+    qty = data.get("quantity")
+    unit = str(data.get("unit") or "").strip()
+    if qty is None or qty == "":
+        return "—"
+    try:
+        qty_text = f"{float(qty):g}"
+    except (TypeError, ValueError):
+        qty_text = str(qty)
+    return _escape_mrkdwn(f"{qty_text} {unit}".strip())
+
+
+def _export_field(label: str, value: Any) -> Dict[str, str]:
+    text = _escape_mrkdwn(str(value)) if value not in (None, "") else "—"
+    return {"type": "mrkdwn", "text": f"*{label}:*\n{text}"}
+
+
+def build_export_order_slack_payload(data: Dict[str, Any]) -> Dict[str, Any]:
+    """Slack blocks for a new (or resubmitted) export order waiting for review."""
+    export_order_id = str(data.get("orderId") or "")
+    resubmitted = bool(data.get("resubmitted"))
+    title = (
+        "*🔁 Export order resubmitted*"
+        if resubmitted
+        else "*📦 New export order*"
+    )
+    blocks: List[Dict[str, Any]] = [
+        _environment_context_block(),
+        {"type": "section", "text": {"type": "mrkdwn", "text": title}},
+    ]
+    link = _export_admin_link_block(export_order_id)
+    if link:
+        blocks.append(link)
+    blocks.append(
+        {
+            "type": "section",
+            "fields": [
+                _export_field("BC number", data.get("bcNumber")),
+                _export_field("Item", data.get("itemName")),
+                {"type": "mrkdwn", "text": f"*Quantity:*\n{_export_quantity_text(data)}"},
+                _export_field("Buyer market", data.get("buyerCountryCode")),
+                _export_field("Seller", data.get("sellerBusinessName")),
+            ],
+        }
+    )
+    blocks.append(
+        {
+            "type": "context",
+            "elements": [
+                {
+                    "type": "mrkdwn",
+                    "text": f"Export order id `{_escape_mrkdwn(export_order_id)}`",
+                }
+            ],
+        }
+    )
+    return {"blocks": blocks}
+
+
+def send_slack_for_export_order(data: Optional[Dict[str, Any]]) -> bool:
+    """Post the export-order admin alert to the order alerts channel. Never raises."""
+    if not _slack_posting_enabled():
+        _slack_log_info(
+            "Slack skipped for development (set SLACK_ORDER_ALERTS_IN_DEVELOPMENT=true to enable)"
+        )
+        return False
+    if not data or not data.get("orderId"):
+        _slack_log_error("No export order data for Slack notification", None)
+        return False
+    webhook = os.environ.get("SLACK_ORDER_WEBHOOK_URL", "").strip()
+    if not webhook:
+        _slack_log_info("SLACK_ORDER_WEBHOOK_URL unset; skipping Slack")
+        return False
+    try:
+        return post_slack_order_alert(build_export_order_slack_payload(data), webhook)
+    except Exception as exc:  # pragma: no cover - defensive
+        _slack_log_error("Export order Slack alert failed", exc)
+        return False

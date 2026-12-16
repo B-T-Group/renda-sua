@@ -2,7 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { agentApi } from '../services/agentApi';
 import { useStore } from '../stores/RootStore';
 import type { Order } from '../types/agent';
-import { partitionOrdersByActivity } from '../utils/orderListGrouping';
+import {
+  COMPLETED_ORDER_STATUSES,
+  partitionOrdersByActivity,
+  TERMINAL_ORDER_STATUSES,
+} from '../utils/orderListGrouping';
 import { sortOrdersByModifiedDesc } from '../utils/orderListSort';
 
 function categorizeOrders<T extends Order>(orders: T[]) {
@@ -14,7 +18,58 @@ function categorizeOrders<T extends Order>(orders: T[]) {
   };
 }
 
-export function useAgentOrders() {
+/** Server filter for orders still in play (the Home carousel). */
+export const ACTIVE_AGENT_ORDERS_FILTER = JSON.stringify({
+  current_status: { _nin: TERMINAL_ORDER_STATUSES },
+});
+
+/** Valid enum values only (no `completed` alias) so the `_in` query cannot fail. */
+const FINISHED_DELIVERY_FILTER = JSON.stringify({
+  current_status: {
+    _in: COMPLETED_ORDER_STATUSES.filter((status) => status !== 'completed'),
+  },
+});
+
+/**
+ * Whether the agent has ever finished a delivery: one row at most, instead of
+ * downloading the whole history to read `.length`.
+ */
+export async function fetchAgentHasCompletedDelivery(): Promise<boolean> {
+  const res = await agentApi.orders.getList(FINISHED_DELIVERY_FILTER, 1);
+  return !!res.success && (res.orders?.length ?? 0) > 0;
+}
+
+/** Has-completed flag for the activation checklist (one-row probe, refreshable). */
+export function useAgentHasCompletedDelivery(enabled: boolean) {
+  const [hasCompleted, setHasCompleted] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = useCallback(async () => {
+    if (!enabled) return;
+    try {
+      setHasCompleted(await fetchAgentHasCompletedDelivery());
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to load delivery history');
+    } finally {
+      setSettled(true);
+    }
+  }, [enabled]);
+  useEffect(() => {
+    if (!enabled) return;
+    void refresh();
+  }, [refresh, enabled]);
+  // `enabled && !settled` is true on the same render the Deliveries tab is selected,
+  // so the checklist never sees a false "not completed" default.
+  return { hasCompleted, loading: enabled && !settled, error, refresh };
+}
+
+/**
+ * Agent orders. `activeOnly` (Home) asks the server for orders still in play
+ * only; the Orders screen keeps the full list.
+ */
+export function useAgentOrders(options: { activeOnly?: boolean } = {}) {
+  const activeOnly = options.activeOnly === true;
   const { ordersSignal } = useStore();
   const [orders, setOrders] = useState<Order[]>([]);
   const [categorized, setCategorized] = useState<{ active: Order[]; completed: Order[]; cancelled: Order[] }>({
@@ -29,7 +84,7 @@ export function useAgentOrders() {
     setLoading(true);
     setError(null);
     try {
-      const res = await agentApi.orders.getList();
+      const res = await agentApi.orders.getList(activeOnly ? ACTIVE_AGENT_ORDERS_FILTER : undefined);
       if (res.success && res.orders) {
         setOrders(res.orders);
         setCategorized(categorizeOrders(res.orders));
@@ -47,7 +102,7 @@ export function useAgentOrders() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [activeOnly]);
 
   useEffect(() => {
     fetchOrders();

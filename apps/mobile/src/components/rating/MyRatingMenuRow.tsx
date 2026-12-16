@@ -4,14 +4,16 @@ import { UserMenuRow } from '../common/UserMenuRow';
 import { StarRatingDisplay } from './StarRatingDisplay';
 
 export interface MyRatingMenuRowProps {
-  persona: 'agent' | 'client';
+  persona: 'agent' | 'client' | 'business';
   onPress: () => void;
 }
 
-/** Menu row showing the current persona's received rating (stars + count), linking to profile. */
+/** Menu row showing the current persona's received rating (stars + count). */
 export function MyRatingMenuRow({ persona, onPress }: MyRatingMenuRowProps) {
   const { t } = useTranslation();
-  const { aggregate } = useMyRatingAggregate(persona);
+  const { aggregate } = useMyRatingAggregate(
+    persona === 'business' ? null : persona
+  );
   const total = aggregate?.total_ratings ?? 0;
 
   return (
@@ -19,9 +21,14 @@ export function MyRatingMenuRow({ persona, onPress }: MyRatingMenuRowProps) {
       icon="star-outline"
       label={t('rating.myRatingsTitle', 'My ratings')}
       subtitle={
-        total > 0
-          ? t('rating.ratingCount', '{{count}} rating(s)', { count: total })
-          : t('rating.noRatingsYet', 'No ratings yet.')
+        persona === 'business'
+          ? t(
+              'rating.myRatingsMenuSubtitle',
+              'Notes and linked orders from customers'
+            )
+          : total > 0
+            ? t('rating.ratingCount', '{{count}} rating(s)', { count: total })
+            : t('rating.noRatingsYet', 'No ratings yet.')
       }
       onPress={onPress}
       trailingElement={

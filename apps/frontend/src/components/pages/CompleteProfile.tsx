@@ -73,7 +73,7 @@ interface ProfileData {
   profile: {
     vehicle_type_id?: string;
     name?: string;
-    main_interest?: 'sell_items' | 'rent_items';
+    main_interest?: 'sell_items' | 'rent_items' | 'both';
   };
   referral_agent_code?: string;
 }
@@ -132,15 +132,18 @@ function legacyUserTypeFromPersonas(personas: PersonaKind[]): PersonaKind {
 function nextMainInterestForSignupGoals(
   goalIds: SignupGoalId[],
   personas: PersonaKind[],
-  current: 'sell_items' | 'rent_items' | undefined
-): 'sell_items' | 'rent_items' | undefined {
+  current: 'sell_items' | 'rent_items' | 'both' | undefined
+): 'sell_items' | 'rent_items' | 'both' | undefined {
   if (!personas.includes('business')) return current;
   const bizGoals = goalIds.filter((id) => GOAL_TO_PERSONA[id] === 'business');
   const hasRent = bizGoals.includes('rent_and_earn');
   const hasSell = bizGoals.includes('sell_items');
   if (hasRent && hasSell) {
-    if (current === 'rent_items' || current === 'sell_items') return current;
-    return 'sell_items';
+    if (current === 'rent_items' || current === 'sell_items' || current === 'both') {
+      return current;
+    }
+    // Picked both goals: the focus is both.
+    return 'both';
   }
   if (bizGoals.includes('rent_and_earn')) return 'rent_items';
   if (bizGoals.includes('sell_items')) return 'sell_items';
@@ -646,15 +649,20 @@ const CompleteProfile: React.FC = () => {
                 <strong>
                   {t('completeProfile.reviewMainInterest', 'Focus')}:
                 </strong>{' '}
-                {profileData.profile.main_interest === 'rent_items'
+                {profileData.profile.main_interest === 'both'
                   ? t(
-                      'completeProfile.mainInterest.rentItems',
-                      'Renting out items'
+                      'completeProfile.mainInterest.both',
+                      'Both selling and renting'
                     )
-                  : t(
-                      'completeProfile.mainInterest.sellItems',
-                      'Selling products'
-                    )}
+                  : profileData.profile.main_interest === 'rent_items'
+                    ? t(
+                        'completeProfile.mainInterest.rentItems',
+                        'Renting out items'
+                      )
+                    : t(
+                        'completeProfile.mainInterest.sellItems',
+                        'Selling products'
+                      )}
               </Typography>
             )}
           {isAgent && (
@@ -1012,7 +1020,8 @@ const CompleteProfile: React.FC = () => {
                             ...profileData.profile,
                             main_interest: e.target.value as
                               | 'sell_items'
-                              | 'rent_items',
+                              | 'rent_items'
+                              | 'both',
                           },
                         })
                       }
@@ -1022,6 +1031,9 @@ const CompleteProfile: React.FC = () => {
                       </MenuItem>
                       <MenuItem value="rent_items">
                         {t('completeProfile.mainInterest.rentItems', 'Renting out items')}
+                      </MenuItem>
+                      <MenuItem value="both">
+                        {t('completeProfile.mainInterest.both', 'Both selling and renting')}
                       </MenuItem>
                     </Select>
                   </FormControl>

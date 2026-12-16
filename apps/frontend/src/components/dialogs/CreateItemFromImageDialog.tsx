@@ -21,6 +21,8 @@ import { useCreateItemFromImage } from '../../hooks/useCreateItemFromImage';
 import { useImageItemSuggestions } from '../../hooks/useImageItemSuggestions';
 import ImageCleanupLoadingAnimation from '../common/ImageCleanupLoadingAnimation';
 import ItemCategoryNamePickers from '../business/ItemCategoryNamePickers';
+import { ProductTitleField } from '../common/ProductTitleField';
+import { isProductTitleBlocked } from '../../utils/items/productTitle';
 
 interface CreateItemFromImageDialogProps {
   open: boolean;
@@ -220,14 +222,14 @@ export const CreateItemFromImageDialog: React.FC<
         </Box>
       )}
 
-      <TextField
+      <ProductTitleField
         label={t(
           'business.images.createItemFromImage.fields.name',
           'Item name'
         )}
         fullWidth
         value={name}
-        onChange={(e) => setName(e.target.value)}
+        onChange={setName}
         disabled={createLoading || suggestionsLoading}
       />
 
@@ -422,7 +424,9 @@ export const CreateItemFromImageDialog: React.FC<
           <Button
             variant="contained"
             onClick={handleSubmit}
-            disabled={createLoading || suggestionsLoading}
+            disabled={
+              createLoading || suggestionsLoading || isProductTitleBlocked(name)
+            }
           >
             {t(
               'business.images.createItemFromImage.submit',

@@ -40,7 +40,7 @@ import {
   businessMayCancelOrder,
 } from '../../utils/orderUtils';
 import {
-  isMmPhoneUnconfirmedError,
+  shouldOpenMmPhoneGateOnConfirmError,
   orderNeedsMmPhoneBeforeConfirm,
 } from '../../utils/orderMmPhoneGate';
 import { useShippingLabels } from '../../hooks/useShippingLabels';
@@ -58,6 +58,9 @@ import { hasCashExceptionBlockingDeposit } from '../../utils/depositRemainder';
 import RequestPayAtPickupPaymentDialog from '../dialogs/RequestPayAtPickupPaymentDialog';
 import { MobilePaymentPhoneVerifyModal } from '../dialogs/MobilePaymentPhoneVerifyModal';
 import type { MobilePaymentPhone } from '../../hooks/useMobilePaymentPhones';
+
+/** Print label is hidden for now (no feature flag; flip this constant to bring it back). */
+const SHOW_PRINT_LABEL = false;
 
 /** ISO 3166-1 alpha-2 from order addresses; falls back when missing or not a 2-letter code. */
 function resolveOrderPhoneCountryIso2(order: OrderData): string {
@@ -146,7 +149,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
   const { isDelegationContext } = useUserProfileContext();
   const isDelegate =
     isDelegationContext || ordersPrefix === '/delegate';
-  const { isStripeRail } = useIsStripeRail();
+  const { isStripeRail, isKnownMobileMoneyRail } = useIsStripeRail();
   const apiClient = useApiClient();
   const {
     confirmOrder,
@@ -224,7 +227,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
   };
 
   const handleConfirmOrder = () => {
-    if (orderNeedsMmPhoneBeforeConfirm(order, isStripeRail)) {
+    if (orderNeedsMmPhoneBeforeConfirm(order, isStripeRail, isKnownMobileMoneyRail)) {
       openMmPhoneConfirm();
       return;
     }
@@ -271,7 +274,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
       setCookedFoodConfirmOpen(false);
       return result;
     } catch (error: unknown) {
-      if (isMmPhoneUnconfirmedError(error)) {
+      if (shouldOpenMmPhoneGateOnConfirmError(error, isStripeRail)) {
         setConfirmModalOpen(false);
         setCookedFoodConfirmOpen(false);
         openMmPhoneConfirm();
@@ -461,7 +464,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
           icon: <CheckCircle />,
         });
         actions.push({
-          label: t('orderActions.cancelOrder', 'Cancel Order'),
+          label: t('orderActions.cancelShort', 'Cancel'),
           action: handleCancelClick,
           color: 'error' as const,
           icon: <Cancel />,
@@ -476,7 +479,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
           ['confirmed', 'preparing'].includes(order.current_status || '')
         ) {
           actions.push({
-            label: t('orderActions.cancelOrder', 'Cancel Order'),
+            label: t('orderActions.cancelShort', 'Cancel'),
             action: handleCancelClick,
             color: 'error' as const,
             icon: <Cancel />,
@@ -503,7 +506,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
         }
         if (businessMayCancelOrder(order)) {
           actions.push({
-            label: t('orderActions.cancelOrder', 'Cancel Order'),
+            label: t('orderActions.cancelShort', 'Cancel'),
             action: handleCancelClick,
             color: 'error' as const,
             icon: <Cancel />,
@@ -575,7 +578,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
       case 'delivered':
         if (!isDelegate) {
           actions.push({
-            label: t('orders.actions.completeOrder', 'Complete Order'),
+            label: t('orderActions.completeShort', 'Complete'),
             action: handleCompleteOrder,
             color: 'success' as const,
             icon: <CheckCircle />,
@@ -621,14 +624,15 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
       !hasCancelAction
     ) {
       actions.push({
-        label: t('orderActions.cancelOrder', 'Cancel Order'),
+        label: t('orderActions.cancelShort', 'Cancel'),
         action: handleCancelClick,
         color: 'error' as const,
         icon: <Cancel />,
       });
     }
 
-    if (!isDelegate && canPrintLabel) {
+    // TODO(print-label): hidden for now at Samuel's request (2026-12-12). Set SHOW_PRINT_LABEL to true to restore it.
+    if (SHOW_PRINT_LABEL && !isDelegate && canPrintLabel) {
       actions.push({
         label: t('orderActions.printLabel', 'Print label'),
         action: handlePrintLabel,
@@ -671,7 +675,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
               startIcon={
                 isLoadingAction ? <CircularProgress size={16} /> : action.icon
               }
-              sx={{ minWidth: 120 }}
+              sx={{ minWidth: 120, whiteSpace: 'nowrap', flexShrink: 0 }}
             >
               {action.label}
             </Button>
@@ -732,7 +736,7 @@ const BusinessActions: React.FC<BusinessActionsProps> = ({
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {t(
               'orders.overwriteCode.shareWithAgent',
-              'Share this code with the delivery agent so they can complete the order without the client PIN.'
+              'Share this code with the delivery agent so they can complete the order without the client’s code.'
             )}
           </Typography>
           {overwriteCode && (

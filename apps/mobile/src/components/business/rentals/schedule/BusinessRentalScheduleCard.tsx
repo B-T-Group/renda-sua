@@ -51,7 +51,7 @@ function DetailLine({ icon, children }: { icon: React.ComponentProps<typeof Mate
 
 function BusinessRentalScheduleCardInner({ row, showItemName, onPress }: BusinessRentalScheduleCardProps) {
   const { t, i18n } = useTranslation();
-  const { colors, spacing, typography, borderRadius, shadows } = useTheme();
+  const { colors, spacing, typography, borderRadius, shadows, swiftRadius } = useTheme();
   const name = scheduleClientName(row) || t('business.rentals.schedule.client', 'Client');
   const itemName = row.rental_location_listing?.rental_item?.name;
   const accent = rentalPhaseColors(resolveBookingPhase(row.status, 'business').phase, colors).textColor;
@@ -72,7 +72,7 @@ function BusinessRentalScheduleCardInner({ row, showItemName, onPress }: Busines
     <View
       style={[
         shadows.sm,
-        { borderRadius: borderRadius.card, backgroundColor: colors.surface, marginBottom: spacing.sm },
+        { ...swiftRadius.card, backgroundColor: colors.surface, marginBottom: spacing.sm },
       ]}
     >
       <Pressable
@@ -81,7 +81,7 @@ function BusinessRentalScheduleCardInner({ row, showItemName, onPress }: Busines
         onPress={() => onPress(row.id)}
         style={({ pressed }) => [
           styles.card,
-          { borderColor: colors.divider, borderRadius: borderRadius.card, opacity: pressed ? 0.92 : 1 },
+          { borderColor: colors.divider, ...swiftRadius.card, opacity: pressed ? 0.92 : 1 },
         ]}
       >
         <View style={[styles.accent, { backgroundColor: accent }]} />

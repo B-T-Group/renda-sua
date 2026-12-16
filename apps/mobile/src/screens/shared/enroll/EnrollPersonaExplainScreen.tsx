@@ -8,6 +8,7 @@ import { Banner, Button, Text } from 'react-native-paper';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useStore } from '@/stores/RootStore';
+import { navigateAfterPersonaEnrolled } from '@/utils/navigateAfterPersonaEnrolled';
 import { PERSONA_ACCENT } from '@/constants/personaTheme';
 import { PersonaBenefitBullets } from '@/components/signup/PersonaBenefitBullets';
 import type { SignupBenefitPersona } from '@/constants/signupBenefits';
@@ -37,7 +38,7 @@ function EnrollPersonaExplainScreenBase({ navigation, route }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { colors, spacing, borderRadius } = useTheme();
-  const { persona } = useStore();
+  const { persona, ftue } = useStore();
   const [error, setError] = useState<string | null>(null);
   const [checkingAddress, setCheckingAddress] = useState(false);
   const accent = PERSONA_ACCENT[targetPersona];
@@ -50,7 +51,9 @@ function EnrollPersonaExplainScreenBase({ navigation, route }: Props) {
     if (targetPersona === 'client') {
       try {
         await persona.enrollPersona('client', {});
-        navigation.replace('EnrollPersonaSuccess', { targetPersona });
+        navigateAfterPersonaEnrolled(navigation, targetPersona, (p) =>
+          ftue.shouldShowRoleIntro(p)
+        );
       } catch (e: unknown) {
         const msg =
           e instanceof Error ? e.message : t('enrollPersona.errors.generic', 'Could not add this role.');
@@ -59,7 +62,7 @@ function EnrollPersonaExplainScreenBase({ navigation, route }: Props) {
       return;
     }
     navigation.navigate('EnrollPersonaSetup', { targetPersona });
-  }, [navigation, persona, t, targetPersona]);
+  }, [ftue, navigation, persona, t, targetPersona]);
 
   const ensureAddressThenContinue = useCallback(async () => {
     setError(null);

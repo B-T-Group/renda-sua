@@ -13,6 +13,25 @@ import type { OrderOfferDetails } from '../types/orderOffer';
 import type { DedicatedDeclineReason } from '../utils/dedicatedRelease';
 import type { RootStore } from './RootStore';
 
+/**
+ * Cap the offer fetch: the loading screen has no close button, so a stalled
+ * request would otherwise pin the agent on a spinner.
+ */
+const OFFER_LOAD_TIMEOUT_MS = 15_000;
+
+function withLoadTimeout<T>(promise: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('ORDER_OFFER_LOAD_TIMEOUT')),
+      OFFER_LOAD_TIMEOUT_MS
+    );
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
 export type OrderOfferUiState =
   | 'loading'
   | 'active'
@@ -41,6 +60,12 @@ export class OrderOfferStore {
   private lastClosedOrderId: string | null = null;
   /** Ignore "already taken" pushes for an order this user just accepted. */
   private lastAcceptedOrderId: string | null = null;
+  /**
+   * Invalidates in-flight offer loads. Bumped whenever the screen changes
+   * (new present, close, decline, taken push) so a late response can't
+   * overwrite or revive a newer state.
+   */
+  private presentEpoch = 0;
 
   constructor(root: RootStore) {
     this.root = root;
@@ -63,6 +88,7 @@ export class OrderOfferStore {
    */
   async handleOfferPush(orderId: string): Promise<void> {
     if (!orderId) return;
+    if (this.isShowingOffer(orderId)) return;
     if (!this.canPresent) {
       this.pendingOrderId = orderId;
       return;
@@ -77,6 +103,7 @@ export class OrderOfferStore {
   async handleOfferTap(orderId: string): Promise<void> {
     if (!orderId) return;
     this.lastClosedOrderId = null;
+    if (this.isShowingOffer(orderId)) return;
     if (!this.canPresent) {
       this.pendingOrderId = orderId;
       return;
@@ -94,8 +121,11 @@ export class OrderOfferStore {
       return;
     }
     if (this.visible) return;
+    const epoch = this.presentEpoch;
     try {
       const res = await agentApi.orders.getPendingOffer();
+      // A push presented (or the user closed) an offer while this check ran.
+      if (epoch !== this.presentEpoch || this.visible) return;
       if (!res.active || !res.offer) return;
       if (res.offer.orderId === this.lastClosedOrderId) return;
       runInAction(() => {
@@ -127,7 +157,19 @@ export class OrderOfferStore {
     }
   }
 
+  /** Same offer already loading or on screen: don't flash back to loading. */
+  private isShowingOffer(orderId: string): boolean {
+    return (
+      this.visible &&
+      this.orderId === orderId &&
+      (this.uiState === 'loading' ||
+        this.uiState === 'active' ||
+        this.uiState === 'accepting')
+    );
+  }
+
   private async present(orderId: string): Promise<void> {
+    const epoch = ++this.presentEpoch;
     runInAction(() => {
       this.visible = true;
       this.orderId = orderId;
@@ -138,14 +180,19 @@ export class OrderOfferStore {
     startOrderAlertSound('orderOffer');
 
     try {
-      const res = await agentApi.orders.getOffer(orderId);
+      const res = await withLoadTimeout(agentApi.orders.getOffer(orderId));
+      // Closed, declined, taken or replaced while loading: drop the stale result.
+      if (epoch !== this.presentEpoch || !this.visible) return;
       runInAction(() => this.showFromResponse(res));
     } catch (error) {
+      if (epoch !== this.presentEpoch || !this.visible) return;
       stopOrderAlertSound('orderOffer');
       runInAction(() => {
         this.uiState = 'error';
         this.message =
-          error instanceof Error
+          error instanceof Error &&
+          error.message &&
+          error.message !== 'ORDER_OFFER_LOAD_TIMEOUT'
             ? error.message
             : this.t('agent.orderOffer.loadError', 'Could not load the offer.');
       });
@@ -255,6 +302,7 @@ export class OrderOfferStore {
   cancelIfMatches(orderId: string): void {
     if (this.lastAcceptedOrderId === orderId) return;
     if (this.visible && this.orderId === orderId) {
+      this.presentEpoch += 1;
       stopOrderAlertSound('orderOffer');
       runInAction(() => {
         this.uiState = 'unavailable';
@@ -274,6 +322,7 @@ export class OrderOfferStore {
   }
 
   dismiss(): void {
+    this.presentEpoch += 1;
     stopOrderAlertSound('orderOffer');
     // Remember the closed offer so app-open/foreground checks don't re-pop it.
     if (this.orderId) {

@@ -166,6 +166,28 @@ Recipient matrix for each **new** status (before actor exclusion):
 - **failed**: Client + Business + Agent (if assigned)
 - **refunded**: Client + Business
 
+### Scheduled-order "is it ready?" reminders
+
+`OrderReadyReminderService` (orders module) sweeps every minute for scheduled
+(slot) pickup and delivery orders in `confirmed` or `preparing`, and asks the
+business "Is order N of <item> ready?" at slot start - 30 min and - 15 min.
+Delivery uses the same anchor (the slot start). ASAP orders keep the existing
+mark-ready prompt, and ASAP cooked food is auto-marked ready.
+
+- Channels: push (event `order_ready_reminder`, data `orderId`, `orderNumber`,
+  `itemName`, `itemCount`, `pickupAt`, `reminderKind`, `url`) to the owner and
+  order-manager delegates, honouring the `order_updates` preference. The
+  approved `rs_order_mark_ready` WhatsApp template (order number only) goes
+  only to the business owner, and only for the T-30 reminder. T-15 and
+  delegates stay push-only.
+- WhatsApp Yes/No quick replies resolve through the `order.ready.reminder`
+  notification type (`whatsapp-order-action.service.ts`): Yes marks the order
+  ready, No only acknowledges.
+- Idempotency: a row in `order_ready_reminders (order_id, kind, pickup_at)` is
+  claimed before sending. A moved slot changes `pickup_at`, which re-arms both
+  reminders; an order confirmed late gets the reminder that is still due, never
+  one that is already past.
+
 ## Error Handling
 
 - Status mutations do not wait on Resend, Expo, or web-push; failures are logged on the Lambda / internal route and can be retried via SQS visibility timeout.

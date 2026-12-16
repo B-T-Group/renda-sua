@@ -11,6 +11,8 @@ import {
   rethrowNumericOverflow,
 } from './item-numeric-fields';
 import { resolveInitialDepositSave } from './initial-deposit.util';
+import { assertProductTitleLength } from '../common/product-title';
+import { resolveItemStripeTaxCode } from '../stripe-tax/cooked-food-tax-code.util';
 
 /** Payload for `items` insert; `business_id` is set by the service. */
 export type ItemsInsertInput = Record<string, unknown>;
@@ -64,6 +66,7 @@ const GET_ITEM_BY_ID = `
       price
       export_available
       is_cooked_food
+      stripe_tax_code_id
       item_sub_category_id
       item_sub_category {
         item_category {
@@ -169,6 +172,7 @@ export class ItemsService {
   ): Promise<Record<string, unknown>> {
     const marketCodes = this.extractExportMarketCodes(input);
     const mutable = this.pickMutableFields(input);
+    assertProductTitleLength(mutable.name);
     const categoryName = await this.resolveCategoryNameForSubCategory(
       mutable.item_sub_category_id
     );
@@ -189,6 +193,7 @@ export class ItemsService {
         isCookedFood,
       }),
       business_id: businessId,
+      ...this.cookedFoodTaxCodeOnCreate(mutable, isCookedFood),
       // Never allow clients to activate on create; moderation must approve first
       is_active: false,
       // Explicit draft so create-from-image / catalog creates never inherit a
@@ -259,8 +264,17 @@ export class ItemsService {
     },
     updates: UpdateItemDto | Record<string, unknown>
   ): Promise<Record<string, unknown> | null> {
+    // Only a CHANGED title is checked, so an existing over-long title keeps
+    // saving other edits (price, stock, description) untouched.
+    if (
+      typeof updates.name === 'string' &&
+      updates.name.trim() !== (item.name ?? '').trim()
+    ) {
+      assertProductTitleLength(updates.name);
+    }
     const marketCodes = this.extractExportMarketCodes(updates);
     const itemData = await this.normalizeUpdatePayloadWithFoodMin(item, updates);
+    this.applyCookedFoodTaxCode(item, itemData);
     this.assertShippingFields(itemData, item);
     this.assertExportAvailableClearRequiresPrice(itemData, item);
     await this.assertActivationAllowed(item, itemData, itemId);
@@ -672,6 +686,63 @@ export class ItemsService {
       });
     }
     return this.withInitialDeposit(withDescription, isCookedFood, withDescription);
+  }
+
+  /** Cooked food saved with no tax code or the general default gets the prepared-food code. */
+  private cookedFoodTaxCodeOnCreate(
+    mutable: Record<string, unknown>,
+    isCookedFood: boolean
+  ): Record<string, unknown> {
+    const provided = Object.prototype.hasOwnProperty.call(
+      mutable,
+      'stripe_tax_code_id'
+    );
+    const code = resolveItemStripeTaxCode({
+      isCookedFood,
+      wasCookedFood: false,
+      requestedTaxCode: mutable.stripe_tax_code_id,
+      taxCodeProvided: provided,
+    });
+    return code === undefined ? {} : { stripe_tax_code_id: code };
+  }
+
+  /**
+   * On update: cooked food with no code or the general default gets the
+   * prepared-food code (a seller's non-default code is kept); an item that
+   * stops being cooked food and still has the prepared-food code goes back
+   * to the general default.
+   */
+  private applyCookedFoodTaxCode(
+    existing: {
+      is_cooked_food?: boolean | null;
+      stripe_tax_code_id?: string | null;
+      item_sub_category?: {
+        item_category?: { name?: string | null } | null;
+      } | null;
+    },
+    itemData: Record<string, unknown>
+  ): void {
+    // normalizeUpdatePayloadWithFoodMin writes is_cooked_food: true whenever the
+    // resolved item is cooked food.
+    const isCookedFood = itemData.is_cooked_food === true;
+    const wasCookedFood = cookedFoodIgnoresStock(
+      existing.item_sub_category?.item_category?.name,
+      existing.is_cooked_food
+    );
+    const provided = Object.prototype.hasOwnProperty.call(
+      itemData,
+      'stripe_tax_code_id'
+    );
+    const code = resolveItemStripeTaxCode({
+      isCookedFood,
+      wasCookedFood,
+      requestedTaxCode: itemData.stripe_tax_code_id,
+      taxCodeProvided: provided,
+      existingTaxCode: existing.stripe_tax_code_id,
+    });
+    if (code !== undefined) {
+      itemData.stripe_tax_code_id = code;
+    }
   }
 
   private withInitialDeposit(

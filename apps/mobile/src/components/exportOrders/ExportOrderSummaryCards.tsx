@@ -14,10 +14,10 @@ import type {
 } from '../../services/exportOrdersApi';
 
 function useCardStyle() {
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   return {
     padding: spacing.md,
-    borderRadius: borderRadius.card,
+    ...swiftRadius.card,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.divider,

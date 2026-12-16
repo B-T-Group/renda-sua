@@ -1,4 +1,5 @@
 import { FORMATS, LIMITS } from '../constants/AppConstants';
+import { formatMoney, isFcfaCurrency } from './money';
 
 /**
  * Valide et normalise un code de devise
@@ -49,7 +50,10 @@ export const formatCurrency = (
   const safeAmount = parseAmount(amount);
 
   const normalizedCurrency = normalizeCurrency(currency);
+  // FCFA: one style everywhere, amount first (`12 000 FCFA`). See utils/money.ts.
   const config = (FORMATS.CURRENCY as any)[normalizedCurrency];
+  // CAD, USD and any currency without its own format use the shared style (2 decimals, 100.00 CAD / 100,00 $CA).
+  if (isFcfaCurrency(normalizedCurrency) || normalizedCurrency === 'USD' || !config) return formatMoney(safeAmount, normalizedCurrency, locale);
   const decimals = config?.decimals ?? 0; // FCFA = 0 décimale
 
   try {

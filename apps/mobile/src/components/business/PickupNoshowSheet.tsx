@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
 import { businessApi } from '../../services/businessApi';
 import type { BusinessOrder } from '../../types/business/orders';
+import { formatMoney } from '../../utils/money';
 
 type Reason = { id: string; reason: string };
 type Preview = {
@@ -121,20 +122,18 @@ export function PickupNoshowSheet({ visible, order, onDismiss, onSuccess }: Prop
                   {(preview.depositForfeitAmount ?? 0) > 0
                     ? t(
                         'orders.pickupNoshow.depositLine',
-                        "No fee. The client's {{amount}} {{currency}} reservation deposit is kept by Rendasua as the no-show penalty.",
+                        "No fee. The client's {{amount}} reservation deposit is kept by Rendasua as the no-show penalty.",
                         {
-                          amount: (preview.depositForfeitAmount ?? 0).toLocaleString(),
-                          currency: preview.currency,
+                          amount: formatMoney(preview.depositForfeitAmount ?? 0, preview.currency),
                         }
                       )
                     : t(
                         'orders.pickupNoshow.feeLine',
-                        'Fee {{fee}} {{currency}} ({{percent}}% of the items). You receive {{share}} {{currency}}. The client gets back {{refund}} {{currency}}.',
+                        'Fee {{fee}} ({{percent}}% of the items). You receive {{share}}. The client gets back {{refund}}.',
                         {
-                          fee: preview.cancellationFee.toLocaleString(),
-                          share: preview.merchantShare.toLocaleString(),
-                          refund: preview.refundAmount.toLocaleString(),
-                          currency: preview.currency,
+                          fee: formatMoney(preview.cancellationFee, preview.currency),
+                          share: formatMoney(preview.merchantShare, preview.currency),
+                          refund: formatMoney(preview.refundAmount, preview.currency),
                           percent: preview.cancellationFeePercent,
                         }
                       )}

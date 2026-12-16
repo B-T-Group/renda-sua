@@ -80,4 +80,35 @@ describe('selectClientHomeOrders', () => {
     expect(result.selected).toHaveLength(CLIENT_HOME_ORDERS_CAP);
     expect(result.totalActive).toBe(3);
   });
+
+  it('scopes food vs shop by cooked-food snapshot', () => {
+    const food = order({
+      id: 'food',
+      current_status: 'preparing',
+      is_cooked_food_pickup: true,
+    });
+    const shop = order({
+      id: 'shop',
+      current_status: 'preparing',
+      order_items: [{ is_cooked_food: false } as never],
+    });
+    expect(selectClientHomeOrders([food, shop], { lane: 'food' }).selected.map((o) => o.id)).toEqual([
+      'food',
+    ]);
+    expect(selectClientHomeOrders([food, shop], { lane: 'shop' }).selected.map((o) => o.id)).toEqual([
+      'shop',
+    ]);
+  });
+
+  it('hides the sale-order strip on exports and rentals', () => {
+    const active = order({ id: 'a', current_status: 'preparing' });
+    expect(selectClientHomeOrders([active], { lane: 'exports' })).toEqual({
+      selected: [],
+      totalActive: 0,
+    });
+    expect(selectClientHomeOrders([active], { lane: 'rentals' })).toEqual({
+      selected: [],
+      totalActive: 0,
+    });
+  });
 });

@@ -2,8 +2,12 @@ import { gql } from 'graphql-request';
 
 // Query for listing orders with filters
 export const GET_ORDERS = gql`
-  query GetBusinessOrders($filters: orders_bool_exp) {
-    orders(where: $filters, order_by: { created_at: desc }) {
+  query GetBusinessOrders($filters: orders_bool_exp, $limit: Int) {
+    orders(
+      where: $filters
+      order_by: [{ created_at: desc }, { id: desc }]
+      limit: $limit
+    ) {
       id
       order_number
       client_id
@@ -16,9 +20,21 @@ export const GET_ORDERS = gql`
       per_km_delivery_fee
       tax_amount
       service_fee
+      pricing_version
+      merchant_items_subtotal
+      item_tax_amount
+      commission_tax_amount
+      service_fee_tax_amount
+      client_charged_total
+      stripe_receipt_url
+      items_tax_exempt
+      business_net_total
+      tax_breakdown
+      tax_jurisdiction
       total_amount
       currency
       current_status
+      delivery_overdue_at
       estimated_delivery_time
       actual_delivery_time
       special_instructions
@@ -37,6 +53,10 @@ export const GET_ORDERS = gql`
       pickup_due_at
       estimated_prep_minutes
       is_cooked_food_pickup
+      eat_in
+      eat_in_unavailable
+      table_label
+      client_arrived_at
       pay_after_merchant_confirm
       shipping_tracking_number
       shipping_carrier
@@ -218,6 +238,15 @@ export const GET_ORDER_BY_ID = gql`
       base_delivery_fee
       tax_amount
       service_fee
+      pricing_version
+      merchant_items_subtotal
+      item_tax_amount
+      commission_tax_amount
+      service_fee_tax_amount
+      client_charged_total
+      stripe_receipt_url
+      items_tax_exempt
+      business_net_total
       total_amount
       per_km_delivery_fee
       currency
@@ -244,6 +273,10 @@ export const GET_ORDER_BY_ID = gql`
       promised_fulfill_by
       estimated_prep_minutes
       is_cooked_food_pickup
+      eat_in
+      eat_in_unavailable
+      table_label
+      client_arrived_at
       pay_after_merchant_confirm
       shipping_tracking_number
       shipping_carrier
@@ -480,6 +513,15 @@ export const GET_ORDER_BY_NUMBER = gql`
       per_km_delivery_fee
       tax_amount
       service_fee
+      pricing_version
+      merchant_items_subtotal
+      item_tax_amount
+      commission_tax_amount
+      service_fee_tax_amount
+      client_charged_total
+      stripe_receipt_url
+      items_tax_exempt
+      business_net_total
       total_amount
       currency
       estimated_delivery_time
@@ -641,6 +683,15 @@ export const GET_ORDER_WITH_ITEMS = gql`
       base_delivery_fee
       tax_amount
       service_fee
+      pricing_version
+      merchant_items_subtotal
+      item_tax_amount
+      commission_tax_amount
+      service_fee_tax_amount
+      client_charged_total
+      stripe_receipt_url
+      items_tax_exempt
+      business_net_total
       total_amount
       currency
       business_id
@@ -818,6 +869,15 @@ export const GET_OPEN_ORDERS = gql`
       base_delivery_fee
       tax_amount
       service_fee
+      pricing_version
+      merchant_items_subtotal
+      item_tax_amount
+      commission_tax_amount
+      service_fee_tax_amount
+      client_charged_total
+      stripe_receipt_url
+      items_tax_exempt
+      business_net_total
       total_amount
       currency
       estimated_delivery_time
@@ -843,6 +903,17 @@ export const GET_ORDER_FOR_RECEIPT = gql`
       per_km_delivery_fee
       tax_amount
       service_fee
+      pricing_version
+      merchant_items_subtotal
+      item_tax_amount
+      commission_tax_amount
+      service_fee_tax_amount
+      client_charged_total
+      stripe_receipt_url
+      items_tax_exempt
+      business_net_total
+      payment_source
+      discount_amount
       tax_jurisdiction
       tax_breakdown
       tax_snapshot {
@@ -859,11 +930,17 @@ export const GET_ORDER_FOR_RECEIPT = gql`
           first_name
           last_name
           email
+          preferred_language
         }
       }
       business {
         user_id
         name
+        gst_number
+        qst_number
+        user {
+          preferred_language
+        }
       }
       business_location {
         id
@@ -900,9 +977,11 @@ export const GET_ORDER_FOR_RECEIPT = gql`
       order_items {
         id
         item_name
+        variant_name
         quantity
         unit_price
         total_price
+        merchant_unit_price
       }
     }
   }

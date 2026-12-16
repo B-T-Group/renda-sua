@@ -953,4 +953,100 @@ describe('AssistantService', () => {
       { kind: 'sign_in', id: 'sign_in', href: '/auth/login' },
     ]);
   });
+  describe('items claimed without cards', () => {
+    const clientFr = {
+      isVerified: true,
+      userId: 'u1',
+      firstName: 'Ada',
+      preferredLanguage: 'fr' as const,
+      market: { country_code: 'CM' },
+      country: 'CM',
+      phoneE164: null,
+      accountType: 'client' as const,
+      clientId: 'c1',
+    };
+    const claim = 'Je vous ai trouvé un parfum pour homme. Veuillez consulter les cartes attachées pour plus d’informations.';
+
+    it('replaces "see attached cards" with an honest fallback when the search returned no cards', async () => {
+      bedrock.converseWithTools
+        .mockResolvedValueOnce({
+          stopReason: 'tool_use',
+          text: '',
+          toolUses: [{ toolUseId: 't1', name: 'search_catalog', input: { query: 'parfum pour homme' } }],
+          assistantContent: [{ toolUse: { toolUseId: 't1', name: 'search_catalog', input: { query: 'parfum pour homme' } } }],
+        })
+        .mockResolvedValueOnce({ stopReason: 'end_turn', text: claim, toolUses: [], assistantContent: [] });
+      tools.executeTool.mockResolvedValue({ content: 'No products found' });
+      const result = await service.runTurn({
+        channel: 'app',
+        messages: [{ role: 'user', content: 'Je cherche un parfum pour homme' }],
+        identity: clientFr,
+      });
+      expect(result.reply).toBe('Je n’ai rien trouvé pour cette recherche. Essayez un autre mot, ou dites-moi en plus sur ce que vous cherchez.');
+      expect(result.cards).toBeUndefined();
+      const toolResult = bedrock.converseWithTools.mock.calls[1][0].messages.at(-1).content[0].toolResult;
+      expect(toolResult.content[0].text).toMatch(/No app cards are attached/);
+    });
+
+    it('also replaces the claim when the model answered without calling any tool', async () => {
+      bedrock.converseWithTools.mockResolvedValue({ stopReason: 'end_turn', text: claim, toolUses: [], assistantContent: [] });
+      const result = await service.runTurn({
+        channel: 'app',
+        messages: [{ role: 'user', content: 'Bonjour' }],
+        identity: clientFr,
+      });
+      expect(result.reply).toMatch(/Je n’ai rien trouvé/);
+    });
+
+    it('keeps the reply when cards are attached', async () => {
+      const card = { kind: 'item' as const, id: 'i1', title: 'Eau de Parfum', href: '/items/i1' };
+      bedrock.converseWithTools
+        .mockResolvedValueOnce({
+          stopReason: 'tool_use',
+          text: '',
+          toolUses: [{ toolUseId: 't1', name: 'search_catalog', input: { query: 'parfum' } }],
+          assistantContent: [{ toolUse: { toolUseId: 't1', name: 'search_catalog', input: { query: 'parfum' } } }],
+        })
+        .mockResolvedValueOnce({ stopReason: 'end_turn', text: claim, toolUses: [], assistantContent: [] });
+      tools.executeTool.mockResolvedValue({ content: 'products', cards: [card] });
+      const result = await service.runTurn({
+        channel: 'app',
+        messages: [{ role: 'user', content: 'Je cherche un parfum' }],
+        identity: clientFr,
+      });
+      expect(result.reply).toBe(claim);
+      expect(result.cards).toEqual([card]);
+    });
+
+    it('runs the catalog search itself when the model skipped it, then answers from the result', async () => {
+      const card = { kind: 'item' as const, id: 'i1', title: 'Eau de Parfum', href: '/items/i1' };
+      tools.buildToolConfig.mockResolvedValue({
+        tools: [{ toolSpec: { name: 'search_catalog' } }],
+      });
+      bedrock.converseWithTools
+        .mockResolvedValueOnce({ stopReason: 'end_turn', text: claim, toolUses: [], assistantContent: [] })
+        .mockResolvedValueOnce({ stopReason: 'end_turn', text: 'Voici ce que j’ai trouvé.', toolUses: [], assistantContent: [] });
+      tools.executeTool.mockResolvedValue({ content: 'products', cards: [card] });
+      const result = await service.runTurn({
+        channel: 'app',
+        messages: [{ role: 'user', content: 'Je cherche un parfum pour homme' }],
+        identity: clientFr,
+      });
+      expect(tools.executeTool).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'search_catalog', input: { query: 'parfum' } })
+      );
+      expect(result.cards).toEqual([card]);
+      expect(result.reply).toBe('Voici ce que j’ai trouvé.');
+    });
+
+    it('does not touch WhatsApp replies', async () => {
+      bedrock.converseWithTools.mockResolvedValue({ stopReason: 'end_turn', text: 'I found a ladder.', toolUses: [], assistantContent: [] });
+      const result = await service.runTurn({
+        channel: 'whatsapp',
+        messages: [{ role: 'user', content: 'Hello' }],
+        identity: { ...clientFr, preferredLanguage: 'en' },
+      });
+      expect(result.reply).toBe('I found a ladder.');
+    });
+  });
 });

@@ -15,7 +15,7 @@ import {
 } from 'class-validator';
 
 export const PERSONA_IDS = ['client', 'agent', 'business'] as const;
-const MAIN_INTERESTS = ['sell_items', 'rent_items'] as const;
+const MAIN_INTERESTS = ['sell_items', 'rent_items', 'both'] as const;
 const AGENT_FOCUSES = ['delivery', 'commercial', 'both'] as const;
 
 class SignupStartProfileDto {
@@ -33,7 +33,7 @@ class SignupStartProfileDto {
   @ApiPropertyOptional({ enum: MAIN_INTERESTS })
   @IsOptional()
   @IsIn(MAIN_INTERESTS)
-  main_interest?: 'sell_items' | 'rent_items';
+  main_interest?: 'sell_items' | 'rent_items' | 'both';
 
   @ApiPropertyOptional({ enum: AGENT_FOCUSES })
   @IsOptional()

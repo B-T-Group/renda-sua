@@ -39,6 +39,7 @@ import {
   useAccountManager,
 } from '../../hooks/useAccountManager';
 import UserAccount from './UserAccount';
+import { formatMoney } from '../../utils/money';
 
 interface AccountManagerProps {
   entityType: EntityType;
@@ -118,11 +119,7 @@ const AccountManager = forwardRef<AccountManagerRef, AccountManagerProps>(
 
     // Format currency amount
     const formatCurrency = (amount: number, currency: string) => {
-      return new Intl.NumberFormat('en-US', {
-        style: 'currency',
-        currency: currency,
-        minimumFractionDigits: 2,
-      }).format(amount);
+      return formatMoney(amount, currency);
     };
 
     // Format date - replacement for date-fns format function

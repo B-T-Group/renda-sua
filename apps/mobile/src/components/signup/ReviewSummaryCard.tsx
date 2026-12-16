@@ -53,7 +53,7 @@ function ReviewIconBadge({
   iconColor: string;
   badge?: React.ReactNode;
 }) {
-  const { colors, borderRadius } = useTheme();
+  const { colors, borderRadius, swiftRadius } = useTheme();
   return (
     <View
       style={[
@@ -95,7 +95,7 @@ export function ReviewSummaryCard({
   children,
 }: ReviewSummaryCardProps) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius, shadows, typography } = useTheme();
+  const { colors, spacing, borderRadius, shadows, typography, swiftRadius } = useTheme();
   const enter = useCardEnter(delayMs);
   const accent = iconColor ?? colors.primary.main;
 
@@ -105,7 +105,7 @@ export function ReviewSummaryCard({
         shadows.sm,
         {
           backgroundColor: colors.surface,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           opacity: enter.opacity,
           transform: [{ translateY: enter.translateY }],
         },

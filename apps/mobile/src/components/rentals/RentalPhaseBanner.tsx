@@ -71,6 +71,8 @@ interface Props {
   /** Replaces the status next-step when an inspected rental does not use a PIN. */
   nextStepKey?: string;
   action?: React.ReactNode;
+  /** Hide the status pill when the screen already shows the status elsewhere. */
+  hideChip?: boolean;
 }
 
 export function RentalPhaseBanner({
@@ -80,6 +82,7 @@ export function RentalPhaseBanner({
   chipLabel,
   nextStepKey,
   action,
+  hideChip,
 }: Props) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, typography } = useTheme();
@@ -112,16 +115,18 @@ export function RentalPhaseBanner({
       accessibilityRole="text"
     >
       <View style={styles.row}>
-        <StatusPill
-          label={chipLabel || t(info.labelKey, PHASE_DEFAULTS[info.labelKey] ?? info.phase)}
-          backgroundColor={toneColors?.backgroundColor ?? phaseColors.backgroundColor}
-          textColor={toneColors?.textColor ?? phaseColors.textColor}
-          borderColor={toneColors?.borderColor ?? phaseColors.borderColor}
-        />
+        {hideChip ? null : (
+          <StatusPill
+            label={chipLabel || t(info.labelKey, PHASE_DEFAULTS[info.labelKey] ?? info.phase)}
+            backgroundColor={toneColors?.backgroundColor ?? phaseColors.backgroundColor}
+            textColor={toneColors?.textColor ?? phaseColors.textColor}
+            borderColor={toneColors?.borderColor ?? phaseColors.borderColor}
+          />
+        )}
         <Text
           style={[
             typography.caption,
-            { color: colors.info.main, fontWeight: '700', marginLeft: spacing.sm },
+            { color: colors.info.main, fontWeight: '700', marginLeft: hideChip ? 0 : spacing.sm },
           ]}
         >
           {t('rentals.nextStep.label', 'Next step')}

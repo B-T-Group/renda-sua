@@ -7,6 +7,7 @@ import { isExpoVideoAvailable } from '@/utils/expoVideoAvailability';
 interface Props {
   uri: string;
   active: boolean;
+  muted?: boolean;
   posterUri?: string | null;
   preloadUri?: string | null;
   onMaxLoopsReached?: () => void;
@@ -17,7 +18,15 @@ interface Props {
  * Plays a reel when the native binary includes expo-video.
  * Older installs (pre-reels native build) get a thumbnail + upgrade message instead of crashing.
  */
-export function ReelPlayer({ uri, active, posterUri, preloadUri, onMaxLoopsReached, onDoubleTap }: Props) {
+export function ReelPlayer({
+  uri,
+  active,
+  muted = true,
+  posterUri,
+  preloadUri,
+  onMaxLoopsReached,
+  onDoubleTap,
+}: Props) {
   if (!isExpoVideoAvailable()) {
     return <ReelPlayerUnavailable posterUri={posterUri} />;
   }
@@ -29,6 +38,7 @@ export function ReelPlayer({ uri, active, posterUri, preloadUri, onMaxLoopsReach
     <ReelPlayerNative
       uri={uri}
       active={active}
+      muted={muted}
       posterUri={posterUri}
       preloadUri={preloadUri}
       onMaxLoopsReached={onMaxLoopsReached}

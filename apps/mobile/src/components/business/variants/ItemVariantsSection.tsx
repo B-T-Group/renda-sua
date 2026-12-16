@@ -72,7 +72,7 @@ export function ItemVariantsSection({ item, businessId, onChanged, onMessage }: 
         </Button>
       </View>
       <Text variant="bodySmall" style={{ color: colors.text.secondary, marginBottom: spacing.sm }}>
-        {t('business.variants.description', 'Manage colors, sizes, prices, and photos. Stock remains shared by location.')}
+        {t('business.variants.description', 'Manage colors, sizes, prices, and photos. Each option has its own stock at each location.')}
       </Text>
       {loading ? <ActivityIndicator /> : null}
       {error ? <Text style={{ color: colors.error.main }}>{error}</Text> : null}

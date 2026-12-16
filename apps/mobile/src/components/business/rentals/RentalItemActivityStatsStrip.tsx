@@ -12,7 +12,7 @@ export function RentalItemActivityStatsStrip({
   stats: BusinessRentalItemActivityStats;
 }) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const currency = stats.currency || 'XAF';
   const cells = [
     {
@@ -43,7 +43,7 @@ export function RentalItemActivityStatsStrip({
         {
           borderColor: colors.divider,
           backgroundColor: colors.surface,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           padding: spacing.sm,
           gap: spacing.xs,
         },
