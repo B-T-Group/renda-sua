@@ -1,0 +1,70 @@
+table:
+  name: business_boosts
+  schema: public
+object_relationships:
+  - name: business
+    using:
+      foreign_key_constraint_on: business_id
+  - name: business_location
+    using:
+      foreign_key_constraint_on: business_location_id
+  - name: package
+    using:
+      foreign_key_constraint_on: package_id
+array_relationships:
+  - name: creatives
+    using:
+      foreign_key_constraint_on:
+        column: boost_id
+        table:
+          name: business_boost_creatives
+          schema: public
+  - name: stats_snapshots
+    using:
+      foreign_key_constraint_on:
+        column: boost_id
+        table:
+          name: business_boost_stats_snapshots
+          schema: public
+select_permissions:
+  - role: business
+    permission:
+      columns:
+        - id
+        - business_id
+        - business_location_id
+        - package_id
+        - status
+        - currency
+        - ad_budget_amount
+        - fee_amount
+        - total_amount
+        - meta_spend_cad
+        - meta_spend_to_date_cad
+        - duration_days
+        - languages
+        - custom_text
+        - website_url
+        - contact_phone
+        - target_radius_km
+        - payment_rail
+        - paid_at
+        - submitted_at
+        - activated_at
+        - starts_at
+        - ends_at
+        - completed_at
+        - rejected_at
+        - refunded_at
+        - cancelled_at
+        - rejection_reason
+        - unspent_choice
+        - refund_amount
+        - meta_last_synced_at
+        - created_at
+        - updated_at
+      filter:
+        business:
+          user_id:
+            _eq: X-Hasura-User-Id
+    comment: Own boosts only. No fee_percent, ops notes, Meta ids or raw review payloads. Writes go through the backend.
