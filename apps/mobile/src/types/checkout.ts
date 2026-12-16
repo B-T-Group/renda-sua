@@ -221,6 +221,8 @@ export interface ResolvedCheckoutConfig {
   blocking_errors: CheckoutBlocker[];
   /** Authoritative checkout method for this order. Drives the full UI path. */
   checkout_method: CheckoutMethod;
+  /** The cart has alcohol: the buyer must confirm they are of legal drinking age. */
+  requires_age_confirmation?: boolean;
   /**
    * Verification method for guest checkout. STRIPE ? email only. MOBILE_MONEY ? phone only.
    * Never let the user change this.

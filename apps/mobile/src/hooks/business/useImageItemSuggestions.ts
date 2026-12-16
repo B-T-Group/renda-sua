@@ -13,7 +13,7 @@ export function useImageItemSuggestions() {
   const fetchSuggestions = useCallback(
     async (
       imageIds: string[],
-      options?: { hint?: string; isFoodItem?: boolean }
+      options?: { hint?: string; isFoodItem?: boolean; businessLocationId?: string }
     ) => {
       const ids = imageIds.filter(Boolean);
       if (!ids.length) return null;
