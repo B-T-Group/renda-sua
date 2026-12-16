@@ -1,12 +1,24 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsIn,
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
 } from 'class-validator';
 import { RentalDefaultBufferHoursDto } from '../../rentals/dto/rental-buffer-hours.dto';
+
+/** Matches the business_locations_cuisine_label_length DB check. */
+export const CUISINE_LABEL_MAX_LENGTH = 60;
+
+/** Fields only the business owner may change (not delegates or location managers). */
+export const OWNER_ONLY_BUSINESS_LOCATION_FIELDS = [
+  'pay_at_confirm',
+  'is_restaurant',
+  'cuisine_label',
+] as const;
 
 export const BUSINESS_LOCATION_TYPES = [
   'store',
@@ -89,6 +101,28 @@ export class UpdateBusinessLocationDto extends RentalDefaultBufferHoursDto {
   @IsOptional()
   @IsBoolean()
   pay_at_confirm?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Owner-only. "This location is a restaurant": restaurants are listed in the client Food section (GET /restaurants).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  is_restaurant?: boolean;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    maxLength: CUISINE_LABEL_MAX_LENGTH,
+    description:
+      'Owner-only. Short cuisine line under the restaurant name (trimmed, max 60 characters). Empty or null clears.',
+  })
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim() || null : value
+  )
+  @IsOptional()
+  @IsString()
+  @MaxLength(CUISINE_LABEL_MAX_LENGTH)
+  cuisine_label?: string | null;
 }
 
 /** Keys the service copies into business_locations_set_input (single source of truth). */
@@ -106,4 +140,6 @@ export const UPDATABLE_BUSINESS_LOCATION_FIELDS = [
   'pay_at_confirm',
   'rental_pickup_window_hours',
   'rental_return_buffer_hours',
+  'is_restaurant',
+  'cuisine_label',
 ] as const satisfies ReadonlyArray<keyof UpdateBusinessLocationDto>;

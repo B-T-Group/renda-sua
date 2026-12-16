@@ -46,7 +46,10 @@ import { SetItemFavoriteDto } from './dto/set-item-favorite.dto';
 import { SetItemTagsDto } from './dto/set-item-tags.dto';
 import { SetItemCollectionsDto } from './dto/set-item-collections.dto';
 import { CreateLocationTransferRequestDto } from './dto/create-location-transfer-request.dto';
-import { UpdateBusinessLocationDto } from './dto/update-business-location.dto';
+import {
+  OWNER_ONLY_BUSINESS_LOCATION_FIELDS,
+  UpdateBusinessLocationDto,
+} from './dto/update-business-location.dto';
 import { ReqContext } from '../auth/req-context.decorator';
 import type { RequestContext } from '../auth/request-context';
 import { BusinessAccountTypeService } from './business-account-type.service';
@@ -171,8 +174,10 @@ export class BusinessItemsController {
     @Body() body: UpdateBusinessLocationDto
   ) {
     const ctx = await this.accessService.resolveAccess(businessId);
+    for (const field of OWNER_ONLY_BUSINESS_LOCATION_FIELDS) {
+      if (body?.[field] !== undefined) this.accessService.assertOwnBusiness(ctx, field);
+    }
     if (body?.pay_at_confirm !== undefined) {
-      this.accessService.assertOwnBusiness(ctx, 'pay_at_confirm');
       if (typeof body.pay_at_confirm !== 'boolean') {
         throw new HttpException(
           { success: false, error: 'pay_at_confirm must be a boolean' },

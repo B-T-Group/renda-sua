@@ -1383,6 +1383,9 @@ export class BusinessItemsService {
     if (setInput.logo_url === '') {
       setInput.logo_url = null;
     }
+    if (typeof setInput.cuisine_label === 'string') {
+      setInput.cuisine_label = setInput.cuisine_label.trim().slice(0, 60) || null;
+    }
     if (
       data.mobile_payment_phone_id !== undefined ||
       data.phone !== undefined
@@ -1413,6 +1416,8 @@ export class BusinessItemsService {
           is_primary
           rental_pickup_window_hours
           rental_return_buffer_hours
+          is_restaurant
+          cuisine_label
           mobile_payment_phone {
             id phone_e164 is_verified verified_at
           }
@@ -1431,8 +1436,13 @@ export class BusinessItemsService {
       // Primary/active flips can change the resolved payment rail for visibility.
       this.triggerLifecycleRecompute(businessId);
     }
-    if (data.pay_at_confirm !== undefined) {
-      // Storefront "pay after the store confirms" badge is part of cached catalog payloads.
+    if (
+      data.pay_at_confirm !== undefined ||
+      data.is_restaurant !== undefined ||
+      data.cuisine_label !== undefined
+    ) {
+      // Storefront "pay after the store confirms" badge and the restaurant directory are
+      // part of cached catalog payloads.
       void this.invalidateCatalogCache();
     }
     return result?.update_business_locations_by_pk ?? null;
