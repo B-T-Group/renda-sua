@@ -239,6 +239,11 @@ export class OrdersController {
           description:
             'ISO 3166-1 alpha-2 billing country of the payer. When it resolves to a Stripe country and the merchant settles in mobile money, the order is routed as a diaspora card payment and must be pay_now.',
         },
+        alcohol_age_confirmed: {
+          type: 'boolean',
+          description:
+            'Buyer ticked "I confirm I\'m of legal drinking age". Required (true) when any item is alcohol; otherwise the order is refused with ALCOHOL_AGE_CONFIRMATION_REQUIRED.',
+        },
         sending_to_someone_else: {
           type: 'boolean',
           description:

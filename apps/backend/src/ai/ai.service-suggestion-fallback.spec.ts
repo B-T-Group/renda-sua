@@ -94,7 +94,8 @@ describe('AiService suggestion fallbacks', () => {
 
     expect(result.isFoodItem).toBe(true);
     expect(result.categoryName).toBe('Restaurant & Cooked Food');
-    expect(result.subCategoryName).toBe('Local Dishes');
+    // The model's section is kept when it is on the fixed restaurant menu list.
+    expect(result.subCategoryName).toBe('Snacks');
   });
 
   it('defaults isSizeRequired to false when Bedrock omits the flag', async () => {

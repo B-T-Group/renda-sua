@@ -1822,6 +1822,27 @@ export class InventoryItemsService {
     return { where: built.where, origin, region };
   }
 
+  /**
+   * Restaurant menus (GET /restaurants/:locationId/menu): the public Shop-lane filter of one
+   * location's store page (no caller geo), used to pull its drinks and alcohol, which keep their
+   * shop category. Additive: built by the same buildInventoryCatalogWhere as the store page.
+   * Null when the market is unsupported.
+   */
+  async resolveLocationShopLaneWhere(
+    businessLocationId: string
+  ): Promise<Record<string, unknown> | null> {
+    const locationId = businessLocationId?.trim();
+    if (!locationId) return null;
+    const built = await this.buildInventoryCatalogWhere({
+      is_active: true,
+      include_unavailable: false,
+      food_only: false,
+      business_location_id: locationId,
+    });
+    if ('unsupported' in built) return null;
+    return built.where;
+  }
+
   /** Same distance rule as the store directory (only within the shopper's city). */
   distanceWithinShopperRegion(
     origin: { lat: number; lng: number } | null,

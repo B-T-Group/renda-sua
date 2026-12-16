@@ -62,4 +62,15 @@ describe('InventoryItemsService restaurant lane (additive)', () => {
     expect(json).not.toContain('"country":{"_eq":"CA"}');
     expect(scope?.origin).toBeNull();
   });
+
+  it('resolveLocationShopLaneWhere is the store-page Shop lane for one location (cooked food excluded)', async () => {
+    const { service } = serviceWith({});
+    const where = await service.resolveLocationShopLaneWhere('11111111-1111-4111-8111-111111111111');
+    const json = JSON.stringify(where);
+    expect(json).toContain('"business_location_id":{"_eq":"11111111-1111-4111-8111-111111111111"}');
+    expect(json).toContain('"_not":{"_or":[{"item":{"is_cooked_food":{"_eq":true}}}');
+    expect(json).toContain('"is_storefront_visible":{"_eq":true}');
+    expect(json).toContain('"moderation_status":{"_eq":"approved"}');
+    await expect(service.resolveLocationShopLaneWhere('  ')).resolves.toBeNull();
+  });
 });

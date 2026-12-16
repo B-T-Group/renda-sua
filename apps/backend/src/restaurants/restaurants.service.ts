@@ -3,6 +3,7 @@ import { CatalogCacheService } from '../catalog-cache/catalog-cache.service';
 import { marketTimeZone } from '../common/market-timezones';
 import { storeOpeningStatus } from '../common/store-opening-status.util';
 import { isUuid } from '../common/uuid.util';
+import { drinkCandidateWhere } from '../food/drink-classification.util';
 import { DeliveryConfigService } from '../delivery-configs/delivery-configs.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { InventoryItemsService } from '../inventory-items/inventory-items.service';
@@ -12,11 +13,13 @@ import {
   buildRestaurantDirectoryWhere,
   clampRestaurantPage,
   compareRestaurants,
+  dishDrinkKind,
   groupMenuSections,
   normalizeRestaurantQuery,
   RawDishRow,
   RESTAURANT_DIRECTORY_SCAN_MAX,
   RESTAURANT_MENU_MAX_DISHES,
+  RESTAURANT_MENU_MAX_DRINKS,
   RESTAURANT_PREVIEW_DISHES,
   RestaurantMenuSection,
   RestaurantRow,
@@ -72,6 +75,7 @@ const DISH_FIELDS = `
     description
     currency
     is_cooked_food
+    stripe_tax_code_id
     pay_at_pickup_enabled
     preparation_minutes
     item_sub_category {
@@ -131,12 +135,30 @@ export const RESTAURANT_PAGE_DETAILS_GQL = `
   }
 `;
 
+/**
+ * Menu: the location, its Food-lane dishes and (drinks) its Shop-lane drink/alcohol candidates.
+ * Drinks keep their shop category; classifyDrink makes the final call. Both lists are bounded
+ * by business_location_id (idx_business_inventory_location) and a limit.
+ */
 export const RESTAURANT_MENU_GQL = `
-  query RestaurantMenu($id: uuid!, $w: business_inventory_bool_exp!, $limit: Int!) {
+  query RestaurantMenu(
+    $id: uuid!
+    $w: business_inventory_bool_exp!
+    $limit: Int!
+    $wDrinks: business_inventory_bool_exp!
+    $drinkLimit: Int!
+  ) {
     business_locations_by_pk(id: $id) {
       ${LOCATION_FIELDS}
     }
     business_inventory(where: $w, limit: $limit, order_by: [{ created_at: asc }, { id: asc }]) {
+      ${DISH_FIELDS}
+    }
+    drinks: business_inventory(
+      where: $wDrinks
+      limit: $drinkLimit
+      order_by: [{ created_at: asc }, { id: asc }]
+    ) {
       ${DISH_FIELDS}
     }
   }
@@ -317,10 +339,14 @@ export class RestaurantsService {
       origin_lng: query.origin_lng,
     });
     if (!scope) return null;
+    // Drinks and alcohol keep their shop category: same rules as the shop store page.
+    const shopWhere = await this.inventoryItemsService.resolveLocationShopLaneWhere(id);
     const res = await this.hasuraSystemService.executeQuery(RESTAURANT_MENU_GQL, {
       id,
       w: scope.where,
       limit: RESTAURANT_MENU_MAX_DISHES,
+      wDrinks: shopWhere ? { _and: [shopWhere, drinkCandidateWhere()] } : { id: { _is_null: true } },
+      drinkLimit: shopWhere ? RESTAURANT_MENU_MAX_DRINKS : 0,
     });
     const loc: LocationRecord | null = res?.business_locations_by_pk ?? null;
     if (
@@ -337,11 +363,23 @@ export class RestaurantsService {
       this.logger.warn(`restaurant_menu_dish_cap hit for ${id} (${RESTAURANT_MENU_MAX_DISHES})`);
     }
     const now = new Date();
-    const deals = await this.inventoryItemsService.activeDealsForInventoryIds(
-      dishRows.map((d) => d.id)
-    );
+    const drinkRows: RawDishRow[] = res?.drinks ?? [];
+    const deals = await this.inventoryItemsService.activeDealsForInventoryIds([
+      ...dishRows.map((d) => d.id),
+      ...drinkRows.map((d) => d.id),
+    ]);
     const country = loc.address?.country?.trim().toUpperCase() || null;
     const dishes = dishRows.map((d) => toRestaurantDish(d, deals[d.id], country, now));
+    const drinks = drinkRows.flatMap((d) => {
+      const kind = dishDrinkKind(d);
+      return kind ? [{ dish: toRestaurantDish(d, deals[d.id], country, now), kind }] : [];
+    });
+    if (drinkRows.length >= RESTAURANT_MENU_MAX_DRINKS) {
+      this.logger.warn(`restaurant_menu_drink_cap hit for ${id} (${RESTAURANT_MENU_MAX_DRINKS})`);
+    }
+    this.logger.debug(
+      `restaurant_menu ${id}: dishes=${dishes.length} drinks=${drinks.filter((d) => d.kind === 'drink').length} alcohol=${drinks.filter((d) => d.kind === 'alcohol').length}`
+    );
     const restaurant = this.toRow(loc, {
       timezone: await this.timezoneFor(loc.address?.country, new Map()),
       distance: this.inventoryItemsService.distanceWithinShopperRegion(
@@ -356,7 +394,7 @@ export class RestaurantsService {
       true,
       dishRows.some((d) => d.item?.pay_at_pickup_enabled === true)
     );
-    return { restaurant, sections: groupMenuSections(dishes) };
+    return { restaurant, sections: groupMenuSections(dishes, drinks) };
   }
 
   /**

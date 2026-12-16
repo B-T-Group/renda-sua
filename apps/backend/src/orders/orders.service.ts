@@ -160,6 +160,7 @@ import { StripeCaptureService } from '../stripe-payments/stripe-capture.service'
 import { StripeCheckoutService } from '../stripe-payments/stripe-checkout.service';
 import { StripeRefundService } from '../stripe-payments/stripe-refund.service';
 import { stripeTaxCodeForOrderLine } from '../stripe-tax/cooked-food-tax-code.util';
+import { assertAlcoholAgeConfirmed } from './alcohol-age.util';
 import type { OrderTaxSplit } from '../stripe-tax/stripe-tax-calculation.service';
 import { itemTaxCodeFor } from '../stripe-tax/stripe-tax-checkout-builder.service';
 import {
@@ -16298,6 +16299,7 @@ export class OrdersService {
             initial_deposit_percent
             stripe_tax_code_id
             item_sub_category {
+              name
               item_category { name }
             }
             item_variants(
@@ -16353,6 +16355,9 @@ export class OrdersService {
 
     const businessInventories =
       businessInventoryResult.business_inventory as any[];
+
+    // Legal drinking age: an order with alcohol needs the buyer's confirmation (checkout box).
+    assertAlcoholAgeConfirmed(businessInventories, orderData.alcohol_age_confirmed);
 
     const stripeCountries = await fetchStripeEnabledCountries(
       this.hasuraSystemService
