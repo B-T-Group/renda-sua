@@ -1,10 +1,13 @@
-import { Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AdminAuthGuard } from '../admin/admin-auth.guard';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
+import { HasuraUserService } from '../hasura/hasura-user.service';
 import { RequirePermissions } from '../rbac/permissions.decorator';
 import { PlatformPermissions } from '../rbac/platform-permissions';
 import { BoostMetaService } from './boost-meta.service';
+import { BoostOpsService } from './boost-ops.service';
+import { ApproveBoostDto, RejectBoostDto } from './dto/boost-creative.dto';
 
 // Partial index idx_business_boosts_live_status (status, updated_at).
 const OPS_QUEUE_GQL = `
@@ -23,7 +26,7 @@ const OPS_QUEUE_GQL = `
   }
 `;
 
-/** Ops view of boosts. Pausing only reduces spend; nothing here activates an ad. */
+/** Ops view of boosts. Approving creates PAUSED Meta objects; nothing here activates an ad. */
 @ApiTags('admin-business-boosts')
 @Controller('admin/business-boosts')
 @UseGuards(AdminAuthGuard)
@@ -32,7 +35,9 @@ const OPS_QUEUE_GQL = `
 export class AdminBusinessBoostsController {
   constructor(
     private readonly hasura: HasuraSystemService,
-    private readonly boostMeta: BoostMetaService
+    private readonly boostMeta: BoostMetaService,
+    private readonly boostOps: BoostOpsService,
+    private readonly users: HasuraUserService
   ) {}
 
   @Get('queue')
@@ -40,6 +45,21 @@ export class AdminBusinessBoostsController {
   async queue() {
     const res = await this.hasura.executeQuery<{ business_boosts: unknown[] }>(OPS_QUEUE_GQL, { limit: 100 });
     return { success: true, data: res?.business_boosts ?? [], meta_client: this.boostMeta.clientKind };
+  }
+
+  @Post(':id/approve')
+  @ApiOperation({ summary: 'Ops approval: create the PAUSED Meta campaign/ad set/ads for a paid boost in review' })
+  async approve(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: ApproveBoostDto) {
+    const admin = await this.users.getUser();
+    const data = await this.boostOps.approve({ boostId: id, adminUserId: admin.id as string, notes: dto.notes, overridePolicy: dto.overridePolicy });
+    return { success: true, data, meta_client: this.boostMeta.clientKind };
+  }
+
+  @Post(':id/reject')
+  @ApiOperation({ summary: 'Ops rejection with a reason (refund follows the payment flow)' })
+  async reject(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: RejectBoostDto) {
+    const admin = await this.users.getUser();
+    return { success: true, data: await this.boostOps.reject({ boostId: id, adminUserId: admin.id as string, reason: dto.reason }) };
   }
 
   @Post(':id/pause')
