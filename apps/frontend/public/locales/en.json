@@ -6134,6 +6134,27 @@
       "settings": {
         "notFound": "We couldn't find this location.",
         "seo": "Location settings"
+      },
+      "restaurant": {
+        "section": "Restaurant",
+        "label": "This location is a restaurant",
+        "helpOn": "Turn this on if you serve cooked meals. Your menu appears in Food, grouped under your restaurant, and customers see a menu-style page.",
+        "helpOff": "Leave this off for a shop. Your items stay in Shop.",
+        "shownInFood": "Shown in Food as a restaurant",
+        "cuisine": "Cuisine or style (optional)",
+        "cuisinePlaceholder": "Cameroonian \u00b7 Grill",
+        "cuisineHelp": "Shown under your restaurant name.",
+        "cuisineTooLong": "Use {{max}} characters or fewer.",
+        "saved": "Restaurant setting saved",
+        "saveFailed": "Couldn\u2019t save the restaurant setting. Please try again.",
+        "loadFailed": "Couldn\u2019t load the restaurant setting.",
+        "promptTitle": "Is this location a restaurant?",
+        "promptBody": "You added a cooked dish to this location. Mark it as a restaurant so customers find your menu in Food, grouped under your restaurant.",
+        "promptBodyNamed": "You added a cooked dish to {{name}}. Mark it as a restaurant so customers find your menu in Food, grouped under your restaurant.",
+        "promptLater": "You can change this anytime in Location settings.",
+        "promptYes": "Mark as restaurant",
+        "promptNo": "Not now",
+        "promptFailed": "Couldn\u2019t mark this location as a restaurant. You can do it later in Location settings."
       }
     },
     "orders": {
@@ -12270,5 +12291,58 @@
     "step3": "Get it delivered or collect it",
     "getApp": "Get the Rendasua app",
     "noApp": "No app yet? The code takes you to our store page."
+  },
+  "restaurants": {
+    "searchPlaceholder": "Search a dish or a restaurant",
+    "nearYou": "Restaurants near you",
+    "resultsFor": "Restaurants for \u201c{{q}}\u201d",
+    "count_one": "{{count}} restaurant",
+    "count_other": "{{count}} restaurants",
+    "clearSearch": "Show all restaurants",
+    "noMatches": "No restaurants match your search",
+    "noFilterMatches": "No restaurants match this filter",
+    "tryAgain": "Try another dish or restaurant name.",
+    "showMore": "Show more restaurants",
+    "open": "Open",
+    "closed": "Closed",
+    "closesAt": "Closes {{time}}",
+    "opensAt": "Opens {{time}}",
+    "opensDayAt": "Opens {{day}} {{time}}",
+    "seeFullMenuCount_one": "See full menu \u00b7 {{count}} dish",
+    "seeFullMenuCount_other": "See full menu \u00b7 {{count}} dishes",
+    "seeFullMenuOrderFor": "See full menu \u00b7 Order for {{time}}",
+    "filter": {
+      "label": "Filter restaurants",
+      "all": "All",
+      "openNow": "Open now"
+    },
+    "mode": {
+      "delivery": "Delivery",
+      "pickup": "Pickup",
+      "eatIn": "Eat in"
+    },
+    "backToRestaurants": "Food / Restaurants",
+    "backToFood": "Back to Food",
+    "howToGetOrder": "How you\u2019ll get your order",
+    "readyIn": "Ready in ~{{min}} min",
+    "eatInHint": "Eat at the restaurant",
+    "closedNow": "Closed now. You can still browse the menu.",
+    "closedNowDetail": "Closed now. {{detail}}. You can still browse the menu.",
+    "menuSections": "Menu sections",
+    "menu": "Menu",
+    "otherSection": "Other",
+    "addDish": "Add {{name}} to your order",
+    "addOne": "Add one {{name}}",
+    "removeOne": "Remove one {{name}}",
+    "yourOrder": "Your order",
+    "yourOrderMode": "Your order \u00b7 {{mode}}",
+    "orderEmpty": "Tap + next to a dish to start your order.",
+    "feesAtCheckout": "Service fee, taxes and delivery are shown at checkout.",
+    "goToCheckout": "Go to checkout",
+    "signInToCheckout": "Sign in to check out",
+    "viewOrder": "View your order",
+    "hours": "Hours",
+    "loadError": "We couldn\u2019t load this restaurant. Please try again.",
+    "notFound": "This restaurant isn\u2019t available right now."
   }
 }

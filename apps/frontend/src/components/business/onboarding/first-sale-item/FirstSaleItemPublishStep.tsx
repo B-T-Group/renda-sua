@@ -1,3 +1,6 @@
+import { maybePromptRestaurantAfterCookedFoodAdd } from '../../../../utils/restaurantPrompt';
+import useGraphQLClient from '../../../../hooks/useGraphQLClient';
+import { useBusinessCatalogScope } from '../../../../hooks/useBusinessCatalogScope';
 import {
   Button,
   CircularProgress,
@@ -107,6 +110,8 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
     [locationId, locations]
   );
 
+  const { client: gqlClient } = useGraphQLClient();
+  const { isViewingOtherBusiness } = useBusinessCatalogScope();
   const priceNum = Number.parseFloat(form.price);
   const canPublish =
     !!form.name.trim() &&
@@ -189,6 +194,16 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
         hintUsed: !!merchantHint.trim(),
         qualityScore,
       });
+      if (treatAsCookedFood) {
+        // Owner-only, once per location: offer to mark it as a restaurant after a cooked dish is added.
+        void maybePromptRestaurantAfterCookedFoodAdd({
+          client: gqlClient,
+          locationId,
+          locationName: selectedLocation?.name,
+          item: { is_cooked_food: true },
+          isOwner: !isViewingOtherBusiness,
+        });
+      }
       onComplete(summary, false, selectedLocation?.name);
     } catch (e: any) {
       enqueueSnackbar(

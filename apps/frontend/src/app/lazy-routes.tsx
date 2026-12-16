@@ -393,6 +393,7 @@ export const FoodsPage = lazy(() => import('../components/pages/FoodsPage'));
 export const LikesPage = lazy(() => import('../components/pages/LikesPage'));
 export const FollowingPage = lazy(() => import('../components/pages/FollowingPage'));
 export const StorePage = lazy(() => import('../components/pages/StorePage'));
+export const StoreOrRestaurantPage = lazy(() => import('../components/pages/StoreOrRestaurantPage'));
 export const StorePosterPage = lazy(
   () => import('../components/pages/StorePosterPage')
 );

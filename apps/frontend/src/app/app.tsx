@@ -1,3 +1,4 @@
+import RestaurantPromptHost from '../components/business/restaurant-prompt/RestaurantPromptHost';
 import { useSessionAuth } from '../contexts/SessionAuthContext';
 import { AssistantChatProvider } from '../contexts/AssistantChatContext';
 import { Box, Container, useMediaQuery, useTheme } from '@mui/material';
@@ -226,6 +227,7 @@ function App() {
       <StorePickupReminderProvider>
       <OrderReadyReminderProvider>
       <AgentContractProvider>
+      <RestaurantPromptHost />
       <Box
         sx={{
           minHeight: '100vh',
@@ -367,7 +369,7 @@ function App() {
               }
             />
             <Route path="/stores" element={<LazyPages.StoresIndexPage />} />
-            <Route path="/store/:businessId" element={<LazyPages.StorePage />} />
+            <Route path="/store/:businessId" element={<LazyPages.StoreOrRestaurantPage />} />
             {/* Printable store QR poster; outside /store/* so app links never catch it. */}
             <Route path="/store-poster/:locationId" element={<LazyPages.StorePosterPage />} />
             <Route path="/categories" element={<LazyPages.CategoriesBrowsePage />} />
