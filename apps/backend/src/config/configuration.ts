@@ -637,6 +637,8 @@ export interface MetaMarketingConfig {
   accessToken: string;
   /** CAD ad account id, digits only or act_<id>. */
   adAccountId: string;
+  /** Business Manager id that owns the ad account. */
+  businessId?: string;
   /** Rendasua Facebook Page id (ads run under it). */
   pageId: string;
   /** Rendasua Instagram account id (optional; Facebook-only placements when empty). */
@@ -1515,8 +1517,12 @@ export default (): Configuration => {
     },
     metaMarketing: {
       accessToken: process.env.META_MARKETING_ACCESS_TOKEN || '',
-      adAccountId: process.env.META_AD_ACCOUNT_ID || '',
-      pageId: process.env.META_PAGE_ID || '',
+      // Public ids, not secrets (Samuel, 2026-12-16). The ad account belongs to business
+      // 1509964527313046; the Page sits in business 521447337351837, so the Page must be usable
+      // for ads from the ad account (shared/assigned in Business Manager).
+      adAccountId: process.env.META_AD_ACCOUNT_ID || 'act_1464574301829462',
+      businessId: process.env.META_BUSINESS_ID || '1509964527313046',
+      pageId: process.env.META_PAGE_ID || '392376353968446',
       instagramUserId: process.env.META_INSTAGRAM_USER_ID || '',
       appSecret: process.env.META_APP_SECRET || '',
       apiVersion: process.env.META_MARKETING_API_VERSION || 'v23.0',
