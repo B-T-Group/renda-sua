@@ -100,6 +100,7 @@ import { listingCommissionBpsFor } from '../commissions/business-account-type';
 import { StripeTaxCalculationService } from '../stripe-tax/stripe-tax-calculation.service';
 import type { CheckoutTaxPreviewLineInput } from '../stripe-tax/stripe-tax-calculation.service';
 import { stripeTaxCodeForOrderLine } from '../stripe-tax/cooked-food-tax-code.util';
+import { requiresAlcoholAgeConfirmation } from './alcohol-age.util';
 
 const BUSINESS_INVENTORY_PREFLIGHT_QUERY = `
   query GetInventoryForPreflight($ids: [uuid!]!) {
@@ -167,6 +168,7 @@ const BUSINESS_INVENTORY_PREFLIGHT_QUERY = `
         initial_deposit_enabled
         initial_deposit_percent
         item_sub_category {
+          name
           item_category { name }
         }
         item_variants(where: { is_active: { _eq: true } }, order_by: { sort_order: asc }) {
@@ -868,7 +870,12 @@ export class CheckoutPreflightService {
             buyerUnitPrice: unitPrice,
             taxCode: stripeTaxCodeForOrderLine(
               inv.item?.stripe_tax_code_id,
-              inv.item?.is_cooked_food === true
+              inv.item?.is_cooked_food === true,
+              {
+                categoryName: inv.item?.item_sub_category?.item_category?.name,
+                subCategoryName: inv.item?.item_sub_category?.name,
+                itemName: inv.item?.name,
+              }
             ),
           });
         } catch (error: any) {
@@ -1269,6 +1276,7 @@ export class CheckoutPreflightService {
       deposit_minimum_applied: groups[0]?.deposit_minimum_applied,
       deposit_percent: groups[0]?.deposit_percent,
       momo_pay_now_delivery_enabled: groups[0]?.momo_pay_now_delivery_enabled,
+      requires_age_confirmation: requiresAlcoholAgeConfirmation(inventories),
     };
   }
 

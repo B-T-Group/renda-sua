@@ -535,6 +535,11 @@
     "merchantNotAcceptingOrders": "This merchant is currently completing account setup and is not yet accepting orders.",
     "taxAtCheckout": "Sales tax is calculated at checkout",
     "linkMoMoRequired": "Link a Mobile Money number to continue.",
+    "alcoholAge": {
+      "confirm": "I confirm I’m of legal drinking age",
+      "help": "Your order includes alcohol.",
+      "required": "Confirm you’re of legal drinking age to continue"
+    },
     "selectedForPayment": "Selected for payment"
   },
   "deposit": {
@@ -2166,6 +2171,15 @@
     }
   },
   "business": {
+    "restaurantPrompt": {
+      "thisLocation": "this location",
+      "title": "Show {{place}} in Food?",
+      "body": "You added a cooked dish. Mark this location as a restaurant and customers find your menu in Food, grouped under your restaurant. You can change this later in the location settings.",
+      "accept": "Yes, it’s a restaurant",
+      "notNow": "Not now",
+      "done": "{{place}} now shows in Food as a restaurant.",
+      "error": "We couldn’t save this. Only the business owner can change it."
+    },
     "orderEarnings": {
       "title": "Your earnings",
       "itemCost": "Item cost (your price)",
@@ -2281,6 +2295,7 @@
         "slow": "Taking longer than usual. We’ll keep going."
       },
       "looks": {
+        "menuSection": "Menu section",
         "title": "Looks right?",
         "subtitle": "We filled this in from your photo. Change anything that’s off.",
         "subtitleManual": "Add the name and price. Everything else is ready.",
@@ -4373,6 +4388,16 @@
       "refundSummary": "Refund {{refund}} (fee {{fee}})"
     },
     "locations": {
+      "restaurant": {
+        "label": "This location is a restaurant",
+        "help": "Turn this on if you serve cooked meals. Your menu appears in Food, grouped under your restaurant, and customers see a menu-style page.",
+        "shown": "✓ Shown in Food as a restaurant",
+        "cuisineLabel": "Cuisine or style (optional)",
+        "cuisinePlaceholder": "e.g. Cameroonian · Grill",
+        "cuisineHelp": "Shown under your restaurant name.",
+        "saveCuisine": "Save cuisine",
+        "offHint": "Leave this off for a shop. Your items stay in Shop."
+      },
       "orders": {
         "loading": "Checking orders…",
         "accepting": "Accepting orders",
@@ -7166,6 +7191,24 @@
     }
   },
   "agentOrder": {
+    "keyFacts": {
+      "orderNumber": "Order number",
+      "orderNumberA11y": "Order number {{number}}",
+      "pickupBy": "Pick up by",
+      "deliverBy": "Deliver by",
+      "pickedUp": "Picked up",
+      "delivered": "Delivered",
+      "asap": "As soon as possible",
+      "in": "in {{duration}}",
+      "late": "Late by {{duration}}",
+      "minutes": "{{mins}} min",
+      "hours": "{{hours}} h",
+      "hoursMinutes": "{{hours}} h {{mins}} min",
+      "tomorrowAt": "Tomorrow, {{time}}",
+      "yesterdayAt": "Yesterday, {{time}}",
+      "dayAt": "{{day}}, {{time}}",
+      "slot": "Slot {{start}} – {{end}}"
+    },
     "more": {
       "a11y": "More actions",
       "runningLate": "I'm running late",
@@ -8548,6 +8591,8 @@
       "hideTimes": "Hide times",
       "allDay": "All day",
       "youReceive": "You receive {{amount}}",
+      "wouldHaveReceived": "Would have received {{amount}}",
+      "expired": "Expired",
       "deposit": "Deposit {{amount}}",
       "sent": "Sent {{time}}",
       "quoteUnavailable": "Quote unavailable",
@@ -10163,6 +10208,94 @@
           "body": "After production you settle the balance and we ship your order to you."
         }
       }
+    },
+    "manage": {
+      "title": "Your next step",
+      "sellerTitle": "Export orders",
+      "sellerHint": "Orders buyers placed on your export products. Open one to take the next step.",
+      "needsYou": "Needs you",
+      "buyerMarket": "Buyer market",
+      "buyer": "Buyer",
+      "buyerEmail": "Buyer email",
+      "buyerPhone": "Buyer phone",
+      "adminTitle": "Export order",
+      "item": "Item",
+      "quantity": "Quantity",
+      "note": "Note",
+      "noteHelp": "Required to ask for changes or decline.",
+      "accept": "Accept request",
+      "askChanges": "Ask for changes",
+      "decline": "Decline",
+      "leadTime": "Lead time (days)",
+      "unitPrice": "Price per unit (CAD)",
+      "unitCost": "Manufacturer cost per unit (CAD)",
+      "sendProforma": "Send proforma",
+      "resendProforma": "Send updated proforma",
+      "markReady": "Goods are ready",
+      "carrier": "Carrier",
+      "tracking": "Tracking number",
+      "recordShipment": "Record shipment",
+      "actionError": "That action did not go through. Try again.",
+      "balanceNotPaid": "Rendasua has not recorded your balance payment yet. You can record the shipment once it is paid.",
+      "done": "Done",
+      "steps": {
+        "review": {
+          "title": "Review this request",
+          "body": "Check the item and quantity, then accept the request or tell the buyer what to change."
+        },
+        "price": {
+          "title": "Set your price",
+          "body": "Enter the lead time and the price per unit. The buyer gets a proforma to approve."
+        },
+        "reprice": {
+          "title": "Proforma sent",
+          "body": "The buyer is reviewing your proforma. You can still change the price."
+        },
+        "waitChanges": {
+          "title": "Waiting for the buyer",
+          "body": "The buyer is updating the request. You can review it again when they send it back."
+        },
+        "waitDeposit": {
+          "title": "Waiting for the deposit",
+          "body": "Production starts once Rendasua records the buyer’s deposit."
+        },
+        "waitStart": {
+          "title": "Deposit received",
+          "body": "Rendasua is starting production."
+        },
+        "ready": {
+          "title": "Mark the goods ready",
+          "body": "When production is finished, mark the order ready so the buyer can pay the balance."
+        },
+        "waitBalance": {
+          "title": "Waiting for the balance",
+          "body": "The goods are ready. The buyer is paying the balance."
+        },
+        "ship": {
+          "title": "Record the shipment",
+          "body": "The balance is settled. Enter the carrier and tracking number when the goods leave."
+        },
+        "waitDelivery": {
+          "title": "On its way",
+          "body": "The shipment is recorded. The buyer confirms delivery."
+        },
+        "done": {
+          "title": "Order complete",
+          "body": "The buyer received this order."
+        },
+        "stopped": {
+          "title": "Order closed",
+          "body": "This order was declined or cancelled."
+        }
+      },
+      "menuSubtitle": "Orders on your export products",
+      "status": {
+        "MFR_QUOTE": "Price needed",
+        "PROFORMA_ISSUED": "Proforma sent",
+        "DEPOSIT_REQUIRED": "Awaiting deposit",
+        "BALANCE_REQUIRED": "Awaiting balance",
+        "CHANGES_REQUESTED": "Awaiting buyer"
+      }
     }
   },
   "productInterest": {
@@ -11431,5 +11564,49 @@
   "deliveryOverdue": {
     "badge": "Running late",
     "line": "Your delivery is late. We’re following up with the agent and the store."
+  },
+  "restaurants": {
+    "open": "Open",
+    "closed": "Closed",
+    "closesAt": "Closes {{time}}",
+    "opensAt": "Opens {{time}}",
+    "opensDayAt": "Opens {{day}} {{time}}",
+    "modes": {
+      "delivery": "Delivery",
+      "pickup": "Pickup",
+      "eatIn": "Eat in"
+    },
+    "dishCount": "{{count}} dish",
+    "dishCount_plural": "{{count}} dishes",
+    "openMenuA11y": "Open the {{name}} menu",
+    "seeFullMenu": "See the full menu",
+    "nearYouTitle": "Restaurants near you",
+    "servingTitle": "Restaurants for “{{q}}”",
+    "loadError": "We couldn’t load restaurants.",
+    "noMatchTitle": "No restaurant serves “{{q}}” yet",
+    "noMatchHint": "Try another dish or restaurant name.",
+    "showMore": "Show more restaurants",
+    "searchPlaceholder": "Search a dish or a restaurant",
+    "menu": {
+      "other": "Other",
+      "addFailed": "We couldn’t add this dish. Try again.",
+      "loadError": "We couldn’t load the menu.",
+      "viewCart": "View cart",
+      "closedToday": "Closed today",
+      "todayHours": "Today {{open}} – {{close}}",
+      "modeHint": {
+        "delivery": "To your door",
+        "eatIn": "At a table",
+        "pickup": "At the counter",
+        "pickupReady": "Ready in ~{{min}} min"
+      },
+      "onlyMode": "{{mode}} only",
+      "deal": "Deal",
+      "notNow": "Not available right now",
+      "addA11y": "Add {{name}} to cart",
+      "hoursTitle": "Opening hours",
+      "share": "Share",
+      "shareMessage": "See the {{name}} menu on Rendasua: {{url}}"
+    }
   }
 }

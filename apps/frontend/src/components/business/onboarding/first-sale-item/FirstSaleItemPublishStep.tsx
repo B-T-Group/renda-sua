@@ -1,3 +1,6 @@
+import { maybePromptRestaurantAfterCookedFoodAdd } from '../../../../utils/restaurantPrompt';
+import useGraphQLClient from '../../../../hooks/useGraphQLClient';
+import { useBusinessCatalogScope } from '../../../../hooks/useBusinessCatalogScope';
 import {
   Button,
   CircularProgress,
@@ -20,7 +23,8 @@ import { useApiClient } from '../../../../hooks/useApiClient';
 import { useBusinessImages } from '../../../../hooks/useBusinessImages';
 import { useBusinessLocations } from '../../../../hooks/useBusinessLocations';
 import { useItems } from '../../../../hooks/useItems';
-import { FOOD_CATEGORY_NAME, FOOD_SUB_CATEGORY_NAME, isFoodCategoryName } from '../../../../constants/food';
+import { FOOD_CATEGORY_NAME, isFoodCategoryName } from '../../../../constants/food';
+import { cookedDishSubcategory } from '../../../../utils/restaurantMenuSections';
 import { trackProductCreateEvent } from '../../../../utils/productCreateAnalytics';
 import type { CreatedSaleItemSummary } from './FirstSaleItemCreateStep';
 import type { ReviewFormValues } from './FirstSaleItemReviewStep';
@@ -107,6 +111,8 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
     [locationId, locations]
   );
 
+  const { client: gqlClient } = useGraphQLClient();
+  const { isViewingOtherBusiness } = useBusinessCatalogScope();
   const priceNum = Number.parseFloat(form.price);
   const canPublish =
     !!form.name.trim() &&
@@ -130,7 +136,7 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
           ? FOOD_CATEGORY_NAME
           : form.categoryName.trim() || undefined,
         subCategoryName: treatAsCookedFood
-          ? form.subCategoryName.trim() || FOOD_SUB_CATEGORY_NAME
+          ? cookedDishSubcategory(form.subCategoryName)
           : form.subCategoryName.trim() || undefined,
         brandName: form.brandName.trim() || undefined,
         is_used: form.isUsed,
@@ -189,6 +195,16 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
         hintUsed: !!merchantHint.trim(),
         qualityScore,
       });
+      if (treatAsCookedFood) {
+        // Owner-only, once per location: offer to mark it as a restaurant after a cooked dish is added.
+        void maybePromptRestaurantAfterCookedFoodAdd({
+          client: gqlClient,
+          locationId,
+          locationName: selectedLocation?.name,
+          item: { is_cooked_food: true },
+          isOwner: !isViewingOtherBusiness,
+        });
+      }
       onComplete(summary, false, selectedLocation?.name);
     } catch (e: any) {
       enqueueSnackbar(

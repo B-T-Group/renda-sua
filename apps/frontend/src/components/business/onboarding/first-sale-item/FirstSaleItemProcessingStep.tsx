@@ -45,6 +45,8 @@ export interface FirstSaleItemProcessingStepProps {
   files: File[];
   merchantHint: string;
   isFoodItem?: boolean;
+  /** Location the item is being added to; lets the AI pick a restaurant menu section. */
+  businessLocationId?: string;
   asyncCleanupRequested: boolean;
   initialImageIds?: string[];
   initialItemId?: string | null;
@@ -114,6 +116,7 @@ const FirstSaleItemProcessingStep: React.FC<
   files,
   merchantHint,
   isFoodItem = false,
+  businessLocationId,
   asyncCleanupRequested,
   initialImageIds = [],
   initialItemId = null,
@@ -212,13 +215,15 @@ const FirstSaleItemProcessingStep: React.FC<
         imageIds: ids,
         ...(merchantHint.trim() ? { hint: merchantHint.trim() } : {}),
         ...(isFoodItem ? { isFoodItem: true } : {}),
+        // The server checks the location is ours and whether it is a restaurant.
+        ...(businessLocationId ? { businessLocationId } : {}),
       });
       if (response.data.success && response.data.data) {
         return response.data.data;
       }
       throw new Error(response.data.error || 'Could not analyze photos');
     },
-    [apiClient, isFoodItem, merchantHint]
+    [apiClient, isFoodItem, merchantHint, businessLocationId]
   );
 
   const runPipeline = useCallback(async () => {

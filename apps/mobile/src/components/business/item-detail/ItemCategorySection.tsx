@@ -5,6 +5,8 @@ import { Button, Text } from 'react-native-paper';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useItemCategoryEditor } from '@/hooks/business/useItemCategoryEditor';
 import type { BusinessCatalogItem } from '@/types/business/items';
+import { isFoodCategoryName } from '@/utils/foodAvailability';
+import { dishSectionOptions, menuSectionLabel } from '@/utils/restaurantMenuSections';
 import {
   ItemFormOptionDialog,
   type FormOption,
@@ -47,7 +49,7 @@ export function ItemCategorySection({
   onMessage,
   embedded = false,
 }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors, spacing } = useTheme();
   const editor = useItemCategoryEditor(item, onChanged, onMessage);
   const busy = editor.loading || editor.saving;
@@ -56,10 +58,17 @@ export function ItemCategorySection({
     editor.categories.find((c) => c.id === editor.categoryId)?.name ??
     item.item_sub_category?.item_category?.name ??
     t('business.items.selectCategory', 'Select category');
-  const subLabel =
+  // Cooked dishes use the fixed restaurant menu sections (EN/FR labels, no free text).
+  const isCookedDish = isFoodCategoryName(categoryLabel);
+  const storedSub =
     editor.subCategories.find((s) => s.id === editor.subCategoryId)?.name ??
-    (editor.subCategoryId != null ? item.item_sub_category?.name : undefined) ??
+    (editor.subCategoryId != null ? item.item_sub_category?.name : undefined);
+  const subLabel =
+    (storedSub && isCookedDish ? menuSectionLabel(storedSub, i18n.language) : storedSub) ??
     t('business.items.selectSubCategory', 'Select sub category');
+  const subFieldLabel = isCookedDish
+    ? t('business.addItem.looks.menuSection', 'Menu section')
+    : t('business.items.subCategory', 'Sub Category');
 
   const pickerConfig = useMemo((): {
     title: string;
@@ -77,14 +86,16 @@ export function ItemCategorySection({
     }
     if (editor.picker === 'subCategory') {
       return {
-        title: t('business.items.subCategory', 'Sub Category'),
-        options: editor.subCategories.map((s) => ({ id: String(s.id), label: s.name })),
+        title: subFieldLabel,
+        options: isCookedDish
+          ? dishSectionOptions(editor.subCategories, i18n.language)
+          : editor.subCategories.map((s) => ({ id: String(s.id), label: s.name })),
         selectedId: editor.subCategoryId != null ? String(editor.subCategoryId) : null,
         onSelect: (id) => editor.selectSubCategory(Number(id)),
       };
     }
     return null;
-  }, [editor, t]);
+  }, [editor, t, isCookedDish, subFieldLabel, i18n.language]);
 
   return (
     <View style={{ marginTop: embedded ? spacing.sm : spacing.md }}>
@@ -95,7 +106,7 @@ export function ItemCategorySection({
         disabled={busy}
       />
       <PickerField
-        label={t('business.items.subCategory', 'Sub Category')}
+        label={subFieldLabel}
         valueLabel={subLabel}
         onPress={() => editor.setPicker('subCategory')}
         disabled={busy || editor.categoryId == null}
@@ -116,7 +127,11 @@ export function ItemCategorySection({
         selectedId={pickerConfig?.selectedId}
         onDismiss={() => editor.setPicker(null)}
         onSelect={(id) => pickerConfig?.onSelect(id)}
-        onCreateNew={(name) => void editor.createFromPicker(editor.picker, name)}
+        onCreateNew={
+          isCookedDish && editor.picker === 'subCategory'
+            ? undefined
+            : (name) => void editor.createFromPicker(editor.picker, name)
+        }
       />
     </View>
   );

@@ -27,6 +27,8 @@ interface CreateOrderRequest {
   phone_number?: string;
   mobile_payment_phone_id?: string;
   special_instructions?: string;
+  /** Required (true) when the order has alcohol; the server rejects it otherwise. */
+  alcohol_age_confirmed?: boolean;
   requires_fast_delivery?: boolean;
   discount_code?: string;
   payment_timing?: 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
@@ -187,7 +189,8 @@ export const useCheckout = () => {
       fulfillmentMethod: 'delivery' | 'pickup' = 'delivery',
       diaspora?: DiasporaCheckoutOptions,
       mobilePaymentPhoneId?: string,
-      eatIn?: boolean
+      eatIn?: boolean,
+      alcoholAgeConfirmed?: boolean
     ): Promise<OrderResult[]> => {
       if (!apiClient) {
         throw new Error('API client not available');
@@ -340,6 +343,7 @@ export const useCheckout = () => {
               ? { mobile_payment_phone_id: mobilePaymentPhoneId }
               : {}),
             special_instructions: specialInstructions,
+            ...(alcoholAgeConfirmed ? { alcohol_age_confirmed: true } : {}),
             discount_code: discountCode,
             requires_fast_delivery:
               fulfillmentMethod === 'pickup' ? false : requiresFastDelivery,

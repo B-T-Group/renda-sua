@@ -64,6 +64,27 @@ export function respondWindow(createdAt: string, startAt: string | null): 'sla' 
   return Number.isFinite(start) && start < sla ? 'start' : 'sla';
 }
 
+/** Auto-declined after the business missed the respond-by window. */
+export function isExpiredRentalRequest(row: {
+  status?: string | null;
+  unavailable_reason_code?: string | null;
+}): boolean {
+  return row.status === 'unavailable' && row.unavailable_reason_code === 'no_response';
+}
+
+export function expiredRequestWindow(row: {
+  created_at: string;
+  requested_start_at?: string | null;
+  rental_selection_windows?: unknown;
+  respond_window?: 'sla' | 'start' | null;
+}): 'sla' | 'start' {
+  if (row.respond_window === 'sla' || row.respond_window === 'start') return row.respond_window;
+  return respondWindow(
+    row.created_at,
+    requestStartIso({ ...row, rental_selection_windows: row.rental_selection_windows as RentalSelectionWindow[] | null })
+  );
+}
+
 export function requestStartIso(row: {
   rental_selection_windows?: RentalSelectionWindow[] | null;
   requested_start_at?: string | null;
@@ -139,4 +160,11 @@ export function startInDays(calendarDate: string | undefined, timeZone: string, 
   const todayMs = Date.parse(`${today}T00:00:00Z`);
   if (!Number.isFinite(start) || !Number.isFinite(todayMs)) return null;
   return Math.round((start - todayMs) / DAY_MS);
+}
+
+export function requestPhotoUrl(row: BusinessRentalRequestRow): string | null {
+  const image = row.rental_location_listing.rental_item.rental_item_images?.[0] as
+    | { display_url?: string | null; image_url?: string | null; thumbnail?: string | null }
+    | undefined;
+  return image?.display_url || image?.thumbnail || image?.image_url || null;
 }

@@ -1,3 +1,6 @@
+import { maybePromptRestaurantAfterCookedFoodAdd } from '../../utils/restaurantPrompt';
+import useGraphQLClient from '../../hooks/useGraphQLClient';
+import { useBusinessCatalogScope } from '../../hooks/useBusinessCatalogScope';
 import { BuyerPriceHint, BuyerPriceLine } from './BuyerPriceHint';
 import {
   Alert,
@@ -62,6 +65,8 @@ export default function UpdateInventoryDialog({
   const { listVariants, setVariantPriceOverrides } = useItemVariants(
     item?.id ?? ''
   );
+  const { client: gqlClient } = useGraphQLClient();
+  const { isViewingOtherBusiness } = useBusinessCatalogScope();
   const isFoodItem = isFoodCategoryName(
     item?.item_sub_category?.item_category?.name
   );
@@ -355,6 +360,17 @@ export default function UpdateInventoryDialog({
 
       if (onInventoryUpdated && item) {
         onInventoryUpdated(item.id);
+      }
+
+      if (!wasUpdate && item) {
+        // Owner-only, once per location: offer to mark it as a restaurant after a cooked dish is added.
+        void maybePromptRestaurantAfterCookedFoodAdd({
+          client: gqlClient,
+          locationId: formData.business_location_id,
+          locationName: businessLocations.find((l) => l.id === formData.business_location_id)?.name,
+          item,
+          isOwner: !isViewingOtherBusiness,
+        });
       }
 
       onClose();

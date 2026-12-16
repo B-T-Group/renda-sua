@@ -5039,6 +5039,7 @@
       "createCategoryError": "Échec de la création de la catégorie",
       "createSubCategoryError": "Échec de la création de la sous-catégorie",
       "addNamedOption": "Ajouter « {{name}} »",
+      "menuSection": "Section du menu",
       "color": "Couleur",
       "colorHelper": "Only specify if color is a key differentiator for this product",
       "confirmDelete": "Confirmer la suppression",
@@ -5778,6 +5779,27 @@
       "settings": {
         "notFound": "Nous n’avons pas trouvé ce lieu.",
         "seo": "Réglages du lieu"
+      },
+      "restaurant": {
+        "section": "Restaurant",
+        "label": "Ce lieu est un restaurant",
+        "helpOn": "Activez cette option si vous servez des plats cuisin\u00e9s. Votre menu appara\u00eet dans Restauration, regroup\u00e9 sous votre restaurant, et les clients voient une page de type menu.",
+        "helpOff": "Laissez cette option d\u00e9sactiv\u00e9e pour une boutique. Vos articles restent dans Boutique.",
+        "shownInFood": "Affich\u00e9 dans Restauration comme restaurant",
+        "cuisine": "Cuisine ou style (facultatif)",
+        "cuisinePlaceholder": "Camerounais \u00b7 Grillades",
+        "cuisineHelp": "Affich\u00e9 sous le nom de votre restaurant.",
+        "cuisineTooLong": "Utilisez {{max}} caract\u00e8res au maximum.",
+        "saved": "Param\u00e8tre restaurant enregistr\u00e9",
+        "saveFailed": "Impossible d\u2019enregistrer le param\u00e8tre restaurant. Veuillez r\u00e9essayer.",
+        "loadFailed": "Impossible de charger le param\u00e8tre restaurant.",
+        "promptTitle": "Ce lieu est-il un restaurant\u00a0?",
+        "promptBody": "Vous avez ajout\u00e9 un plat cuisin\u00e9 \u00e0 ce lieu. Marquez-le comme restaurant pour que les clients trouvent votre menu dans Restauration, regroup\u00e9 sous votre restaurant.",
+        "promptBodyNamed": "Vous avez ajout\u00e9 un plat cuisin\u00e9 \u00e0 {{name}}. Marquez-le comme restaurant pour que les clients trouvent votre menu dans Restauration, regroup\u00e9 sous votre restaurant.",
+        "promptLater": "Vous pouvez modifier ce choix \u00e0 tout moment dans les param\u00e8tres du lieu.",
+        "promptYes": "Marquer comme restaurant",
+        "promptNo": "Pas maintenant",
+        "promptFailed": "Impossible de marquer ce lieu comme restaurant. Vous pourrez le faire plus tard dans les param\u00e8tres du lieu."
       }
     },
     "orders": {
@@ -7060,6 +7082,24 @@
         "complete": "Terminer la livraison",
         "markDelivered": "Marquer comme livrée",
         "waitClient": "En attente de la confirmation du client"
+      },
+      "keyFacts": {
+        "orderNumber": "Numéro de commande",
+        "orderNumberA11y": "Numéro de commande {{number}}",
+        "pickupBy": "À récupérer avant",
+        "deliverBy": "À livrer avant",
+        "pickedUp": "Récupérée",
+        "delivered": "Livrée",
+        "asap": "Dès que possible",
+        "in": "dans {{duration}}",
+        "late": "En retard de {{duration}}",
+        "minutes": "{{mins}} min",
+        "hours": "{{hours}} h",
+        "hoursMinutes": "{{hours}} h {{mins}} min",
+        "tomorrowAt": "Demain, {{time}}",
+        "yesterdayAt": "Hier, {{time}}",
+        "dayAt": "{{day}}, {{time}}",
+        "slot": "Créneau {{start}} – {{end}}"
       },
       "urgency": {
         "pickupWithin": "Retrait dans",
@@ -8892,8 +8932,10 @@
       "hideTimes": "Masquer les horaires",
       "allDay": "Toute la journée",
       "youReceive": "Vous recevez {{amount}}",
+      "wouldHaveReceived": "Vous auriez reçu {{amount}}",
+      "expired": "Expirée",
       "deposit": "Caution {{amount}}",
-      "sent": "Envoyée {{time}}",
+      "sent": "Envoyée à {{time}}",
       "quoteUnavailable": "Devis indisponible",
       "openRequest": "Ouvrir la demande",
       "acceptUnavailable": "Accepter indisponible — dates prises",
@@ -9687,6 +9729,10 @@
     "merchantOpeningSoonNotice": "Ce vendeur finalise la configuration de son compte. Vous pouvez enregistrer des articles, mais le paiement sera disponible une fois prêt."
   },
   "checkout": {
+    "alcoholAge": {
+      "confirm": "Je confirme avoir l’âge légal pour consommer de l’alcool",
+      "help": "Votre commande contient de l’alcool."
+    },
     "title": "Caisse",
     "deliveryInformation": "Informations de Livraison",
     "deliveryAddress": "Adresse de Livraison",
@@ -10973,6 +11019,92 @@
           "body": "Après la production, vous réglez le solde et nous expédions votre commande."
         }
       }
+    },
+    "manage": {
+      "title": "Votre prochaine étape",
+      "sellerTitle": "Commandes export",
+      "sellerHint": "Commandes passées par des acheteurs sur vos produits export. Ouvrez-en une pour passer à l’étape suivante.",
+      "needsYou": "À traiter",
+      "buyerMarket": "Marché de l’acheteur",
+      "buyer": "Acheteur",
+      "buyerEmail": "E-mail de l’acheteur",
+      "buyerPhone": "Téléphone de l’acheteur",
+      "item": "Article",
+      "quantity": "Quantité",
+      "note": "Note",
+      "noteHelp": "Obligatoire pour demander des modifications ou refuser.",
+      "accept": "Accepter la demande",
+      "askChanges": "Demander des modifications",
+      "decline": "Refuser",
+      "leadTime": "Délai de fabrication (jours)",
+      "unitPrice": "Prix unitaire (CAD)",
+      "unitCost": "Coût fabricant unitaire (CAD)",
+      "sendProforma": "Envoyer la proforma",
+      "resendProforma": "Envoyer la proforma mise à jour",
+      "markReady": "La marchandise est prête",
+      "carrier": "Transporteur",
+      "tracking": "Numéro de suivi",
+      "recordShipment": "Enregistrer l’expédition",
+      "actionError": "Cette action n’a pas abouti. Réessayez.",
+      "balanceNotPaid": "Rendasua n’a pas encore enregistré le paiement de votre solde. Vous pourrez enregistrer l’expédition une fois le solde payé.",
+      "done": "Terminé",
+      "steps": {
+        "review": {
+          "title": "Examinez cette demande",
+          "body": "Vérifiez l’article et la quantité, puis acceptez la demande ou indiquez à l’acheteur ce qu’il doit modifier."
+        },
+        "price": {
+          "title": "Fixez votre prix",
+          "body": "Indiquez le délai de fabrication et le prix unitaire. L’acheteur reçoit une proforma à approuver."
+        },
+        "reprice": {
+          "title": "Proforma envoyée",
+          "body": "L’acheteur examine votre proforma. Vous pouvez encore modifier le prix."
+        },
+        "waitChanges": {
+          "title": "En attente de l’acheteur",
+          "body": "L’acheteur modifie sa demande. Vous pourrez l’examiner à nouveau dès qu’il la renverra."
+        },
+        "waitDeposit": {
+          "title": "En attente de l’acompte",
+          "body": "La production commence dès que Rendasua enregistre l’acompte de l’acheteur."
+        },
+        "waitStart": {
+          "title": "Acompte reçu",
+          "body": "Rendasua lance la production."
+        },
+        "ready": {
+          "title": "Signalez que la marchandise est prête",
+          "body": "Une fois la production terminée, signalez que la commande est prête pour que l’acheteur règle le solde."
+        },
+        "waitBalance": {
+          "title": "En attente du solde",
+          "body": "La marchandise est prête. L’acheteur règle le solde."
+        },
+        "ship": {
+          "title": "Enregistrez l’expédition",
+          "body": "Le solde est réglé. Indiquez le transporteur et le numéro de suivi au départ de la marchandise."
+        },
+        "waitDelivery": {
+          "title": "En route",
+          "body": "L’expédition est enregistrée. L’acheteur confirmera la réception."
+        },
+        "done": {
+          "title": "Commande terminée",
+          "body": "L’acheteur a reçu cette commande."
+        },
+        "stopped": {
+          "title": "Commande fermée",
+          "body": "Cette commande a été refusée ou annulée."
+        }
+      },
+      "status": {
+        "MFR_QUOTE": "Prix à fixer",
+        "PROFORMA_ISSUED": "Proforma envoyée",
+        "DEPOSIT_REQUIRED": "Acompte attendu",
+        "BALANCE_REQUIRED": "Solde attendu",
+        "CHANGES_REQUESTED": "En attente de l’acheteur"
+      }
     }
   },
   "productInterest": {
@@ -12139,5 +12271,58 @@
     "step3": "Faites-vous livrer ou venez les récupérer",
     "getApp": "Téléchargez l’application Rendasua",
     "noApp": "Pas encore l’application ? Le code vous mène à notre page boutique."
+  },
+  "restaurants": {
+    "searchPlaceholder": "Rechercher un plat ou un restaurant",
+    "nearYou": "Restaurants pr\u00e8s de vous",
+    "resultsFor": "Restaurants pour \u00ab {{q}} \u00bb",
+    "count_one": "{{count}} restaurant",
+    "count_other": "{{count}} restaurants",
+    "clearSearch": "Afficher tous les restaurants",
+    "noMatches": "Aucun restaurant ne correspond \u00e0 votre recherche",
+    "noFilterMatches": "Aucun restaurant ne correspond \u00e0 ce filtre",
+    "tryAgain": "Essayez un autre plat ou un autre nom de restaurant.",
+    "showMore": "Afficher plus de restaurants",
+    "open": "Ouvert",
+    "closed": "Ferm\u00e9",
+    "closesAt": "Ferme \u00e0 {{time}}",
+    "opensAt": "Ouvre \u00e0 {{time}}",
+    "opensDayAt": "Ouvre {{day}} \u00e0 {{time}}",
+    "seeFullMenuCount_one": "Voir tout le menu \u00b7 {{count}} plat",
+    "seeFullMenuCount_other": "Voir tout le menu \u00b7 {{count}} plats",
+    "seeFullMenuOrderFor": "Voir tout le menu \u00b7 Commander pour {{time}}",
+    "filter": {
+      "label": "Filtrer les restaurants",
+      "all": "Tous",
+      "openNow": "Ouverts"
+    },
+    "mode": {
+      "delivery": "Livraison",
+      "pickup": "\u00c0 emporter",
+      "eatIn": "Sur place"
+    },
+    "backToRestaurants": "Restauration / Restaurants",
+    "backToFood": "Retour \u00e0 Restauration",
+    "howToGetOrder": "Comment vous recevrez votre commande",
+    "readyIn": "Pr\u00eat dans ~{{min}} min",
+    "eatInHint": "\u00c0 d\u00e9guster au restaurant",
+    "closedNow": "Ferm\u00e9 pour le moment. Vous pouvez quand m\u00eame consulter le menu.",
+    "closedNowDetail": "Ferm\u00e9 pour le moment. {{detail}}. Vous pouvez quand m\u00eame consulter le menu.",
+    "menuSections": "Sections du menu",
+    "menu": "Menu",
+    "otherSection": "Autres",
+    "addDish": "Ajouter {{name}} \u00e0 votre commande",
+    "addOne": "Ajouter un {{name}}",
+    "removeOne": "Retirer un {{name}}",
+    "yourOrder": "Votre commande",
+    "yourOrderMode": "Votre commande \u00b7 {{mode}}",
+    "orderEmpty": "Touchez + \u00e0 c\u00f4t\u00e9 d\u2019un plat pour commencer votre commande.",
+    "feesAtCheckout": "Les frais de service, les taxes et la livraison sont affich\u00e9s au paiement.",
+    "goToCheckout": "Passer au paiement",
+    "signInToCheckout": "Connectez-vous pour payer",
+    "viewOrder": "Voir votre commande",
+    "hours": "Horaires",
+    "loadError": "Impossible de charger ce restaurant. Veuillez r\u00e9essayer.",
+    "notFound": "Ce restaurant n\u2019est pas disponible pour le moment."
   }
 }

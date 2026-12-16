@@ -1,5 +1,6 @@
 import Autocomplete from '@mui/material/Autocomplete';
 import Stack from '@mui/material/Stack';
+import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +14,12 @@ import {
   filterWithCreateOption,
   isCreateNamedOption,
 } from '../../utils/namedCreateOption';
+import { isFoodCategoryName } from '../../constants/food';
+import {
+  cookedDishSubcategory,
+  DISH_SECTIONS,
+  menuSectionLabel,
+} from '../../utils/restaurantMenuSections';
 
 type CategoryChoice = ItemCategory | CreateNamedOption;
 type SubCategoryChoice = ItemSubCategory | CreateNamedOption;
@@ -48,8 +55,10 @@ export const ItemCategoryNamePickers: React.FC<ItemCategoryNamePickersProps> = (
   onSubCategoryNameChange,
   disabled = false,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { categories, loading, getSubCategoriesByCategory } = useCategories();
+  // Cooked dishes pick a menu section from the fixed restaurant list only (no free text).
+  const isCookedDish = isFoodCategoryName(categoryName);
 
   const selectedCategory = useMemo(
     () =>
@@ -189,6 +198,23 @@ export const ItemCategoryNamePickers: React.FC<ItemCategoryNamePickersProps> = (
           />
         )}
       />
+      {isCookedDish ? (
+        <TextField
+          select
+          label={t('business.items.menuSection', 'Menu section')}
+          value={cookedDishSubcategory(subCategoryName)}
+          disabled={disabled}
+          onChange={(e) => onSubCategoryNameChange(e.target.value)}
+          inputProps={{ 'data-testid': 'menu-section-select' }}
+          fullWidth
+        >
+          {DISH_SECTIONS.map((section) => (
+            <MenuItem key={section.key} value={section.name as string}>
+              {menuSectionLabel(section.name, i18n.language)}
+            </MenuItem>
+          ))}
+        </TextField>
+      ) : (
       <Autocomplete<SubCategoryChoice>
         options={subCategoryOptions}
         value={subCategoryValue}
@@ -219,6 +245,7 @@ export const ItemCategoryNamePickers: React.FC<ItemCategoryNamePickersProps> = (
           />
         )}
       />
+      )}
     </Stack>
   );
 };

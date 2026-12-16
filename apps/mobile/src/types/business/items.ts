@@ -261,4 +261,8 @@ export interface CreatedSaleItemSummary {
   name: string;
   price?: number;
   currency?: string;
+  /** Location the item was published to (restaurant prompt). */
+  locationId?: string;
+  /** Cooked food (flag or "Restaurant & Cooked Food" category) at publish time. */
+  isCookedFood?: boolean;
 }

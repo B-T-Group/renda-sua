@@ -204,6 +204,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     assets,
     imageIds,
     isFoodItem,
+    locationId: form.locationId || initialLocationId || '',
     businessId,
     cleanupKinds,
     cleanupQueued,
@@ -214,6 +215,7 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     assets,
     imageIds,
     isFoodItem,
+    locationId: form.locationId || initialLocationId || '',
     businessId,
     cleanupKinds,
     cleanupQueued,
@@ -909,14 +911,18 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     readyIds: string[],
     rerun: boolean
   ): Promise<boolean> => {
-    const { isFoodItem: currentIsFoodItem, prestep: seller } =
-      pipelineCtxRef.current;
+    const {
+      isFoodItem: currentIsFoodItem,
+      prestep: seller,
+      locationId: currentLocationId,
+    } = pipelineCtxRef.current;
     patchStage('analyze', { status: 'active' });
     try {
       const data = await withTimeout(
         fetchSuggestions(readyIds, {
           hint: prestepHint(seller.name),
           isFoodItem: currentIsFoodItem ? true : undefined,
+          businessLocationId: currentLocationId || undefined,
         }),
         PROCESSING_TIMEOUTS_MS.analyze,
         'Analyze'
@@ -1224,6 +1230,8 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
         name: form.name.trim(),
         price,
         currency,
+        locationId: form.locationId,
+        isCookedFood: isFoodItem || isFoodCategoryName(form.categoryName),
       });
       const wasAiFilled = aiFilled;
       finishRun();
@@ -1418,11 +1426,20 @@ export function useBusinessAddItemFromImage(options?: { initialLocationId?: stri
     void fetchSuggestions(readyIds, {
       hint: prestepHint(prestep.name),
       isFoodItem: isFoodItem ? true : undefined,
+      businessLocationId: form.locationId || initialLocationId || undefined,
     }).then((data) => {
       if (data) applySuggestions(data, true, isFoodItem);
       else setAiFailed(true);
     });
-  }, [applySuggestions, fetchSuggestions, imageIds, isFoodItem, prestep.name]);
+  }, [
+    applySuggestions,
+    fetchSuggestions,
+    imageIds,
+    isFoodItem,
+    prestep.name,
+    form.locationId,
+    initialLocationId,
+  ]);
 
   // Cleaned photos only replace the hero after the business reviews them, so
   // the looks step shows the original; no polling for an enhanced preview.

@@ -47,4 +47,14 @@ export class ImageItemSuggestionsDto {
   @IsBoolean()
   @IsOptional()
   isFoodItem?: boolean;
+
+  @ApiProperty({
+    description:
+      'Location the item is being added to. When it is a restaurant (checked server-side against the caller\'s business), cooked dishes get a section from the fixed restaurant menu list.',
+    required: false,
+    format: 'uuid',
+  })
+  @IsUUID()
+  @IsOptional()
+  businessLocationId?: string;
 }

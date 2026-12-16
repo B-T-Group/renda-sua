@@ -71,6 +71,8 @@ export interface CreateOrderRequest {
   mobile_payment_phone_id?: string;
   requires_fast_delivery?: boolean;
   discount_code?: string;
+  /** Buyer confirmed legal drinking age (checkout box). Required when the order contains alcohol. */
+  alcohol_age_confirmed?: boolean;
   /** Client-selected payment timing. Defaults to pay_now when omitted. shipping orders require pay_now. */
   payment_timing?: 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
   /**

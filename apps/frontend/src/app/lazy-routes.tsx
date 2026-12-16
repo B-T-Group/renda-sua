@@ -268,6 +268,9 @@ export const AdminExportOrderDetailPage = lazy(() =>
 export const AgentExportOrdersPage = lazy(() =>
   import('../components/pages/AgentExportOrdersPage')
 );
+export const BusinessExportOrderDetailPage = lazy(() =>
+  import('../components/pages/BusinessExportOrderDetailPage')
+);
 export const BusinessExportOrdersPage = lazy(() =>
   import('../components/pages/BusinessExportOrdersPage')
 );
@@ -390,6 +393,7 @@ export const FoodsPage = lazy(() => import('../components/pages/FoodsPage'));
 export const LikesPage = lazy(() => import('../components/pages/LikesPage'));
 export const FollowingPage = lazy(() => import('../components/pages/FollowingPage'));
 export const StorePage = lazy(() => import('../components/pages/StorePage'));
+export const StoreOrRestaurantPage = lazy(() => import('../components/pages/StoreOrRestaurantPage'));
 export const StorePosterPage = lazy(
   () => import('../components/pages/StorePosterPage')
 );

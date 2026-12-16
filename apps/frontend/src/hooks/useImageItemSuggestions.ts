@@ -49,13 +49,15 @@ export type UseImageItemSuggestionsOptions = {
   trigger?: number;
   /** Optional merchant hint describing the product. */
   hint?: string;
+  /** Location the item is added to; at a restaurant the AI picks a menu section. */
+  businessLocationId?: string | null;
 };
 
 export const useImageItemSuggestions = (
   imageIds: string[] | null | undefined,
   options: UseImageItemSuggestionsOptions = {}
 ) => {
-  const { autoWhen = false, trigger = 0, hint } = options;
+  const { autoWhen = false, trigger = 0, hint, businessLocationId } = options;
   const apiClient = useApiClient();
   const [suggestions, setSuggestions] = useState<ImageItemSuggestions | null>(
     null
@@ -81,6 +83,7 @@ export const useImageItemSuggestions = (
           ...(overrideHint?.trim() || hintKey
             ? { hint: (overrideHint ?? hintKey).trim() }
             : {}),
+          ...(businessLocationId ? { businessLocationId } : {}),
         });
         if (response.data.success && response.data.data) {
           setSuggestions(response.data.data);
@@ -101,7 +104,7 @@ export const useImageItemSuggestions = (
         setLoading(false);
       }
     },
-    [apiClient, hintKey, imageIds]
+    [apiClient, hintKey, imageIds, businessLocationId]
   );
 
   useEffect(() => {

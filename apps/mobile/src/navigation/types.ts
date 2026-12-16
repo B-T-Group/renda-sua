@@ -156,9 +156,14 @@ export type StoreDetailParams = {
   businessId: string;
   /** Merchant preview chrome + owner catalog visibility. */
   previewMode?: boolean;
-  /** Opened from Foods: show this location's cooked-food menu. */
+  /** Opened from Foods: show this location's cooked-food menu (the restaurant page). */
   foodOnly?: boolean;
+  /** Keep the classic store page even with foodOnly (restaurant page had no menu). */
+  classic?: boolean;
 };
+
+/** Restaurant page (Food): header and menu of one restaurant location. */
+export type RestaurantMenuParams = { locationId: string };
 
 /** Exports seller directory: the Into / From context the list was opened from. */
 export type ExportSellersParams = {
@@ -193,6 +198,7 @@ export type GuestRootStackParamList = {
   CollectionDetail: CollectionDetailParams;
   StoresList: StoresListParams | undefined;
   StoreDetail: StoreDetailParams;
+  RestaurantMenu: RestaurantMenuParams;
   ExportSellers: ExportSellersParams;
   ExportSeller: ExportSellerParams;
   Cart:
@@ -252,6 +258,7 @@ export type ClientRootStackParamList = {
   CollectionDetail: CollectionDetailParams;
   StoresList: StoresListParams | undefined;
   StoreDetail: StoreDetailParams;
+  RestaurantMenu: RestaurantMenuParams;
   ExportSellers: ExportSellersParams;
   ExportSeller: ExportSellerParams;
   PlaceOrder: PlaceOrderParams;
@@ -419,6 +426,9 @@ export type BusinessRootStackParamList = {
       }
     | undefined;
   BusinessProductInterest: undefined;
+  BusinessExportOrders: undefined;
+  BusinessExportOrderDetail: { orderId: string };
+  AdminExportOrderDetail: { orderId: string };
   BusinessAddRentalFromImage: { returnToDashboard?: boolean } | undefined;
   BusinessRentalItemDetail: { itemId: string };
   BusinessRentalItemActivity: { itemId: string };
@@ -481,6 +491,7 @@ export type BusinessRootStackParamList = {
   BusinessMobilePaymentPhones: undefined;
   StoresList: StoresListParams | undefined;
   StoreDetail: StoreDetailParams;
+  RestaurantMenu: RestaurantMenuParams;
   Profile: undefined;
   MyRatings: undefined;
   NotificationPreferences: undefined;

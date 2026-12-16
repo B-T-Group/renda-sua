@@ -26,6 +26,7 @@ import {
 } from 'react-native-paper';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useStore } from '../../stores/RootStore';
+import { checkoutPrefillFromHint } from '../../utils/checkoutModeHint';
 import type { ClientRootStackParamList } from '../../navigation/types';
 import type { ClientDeliveryWindowPayload } from '../../types/deliveryWindow';
 import { agentApi } from '../../services/agentApi';
@@ -55,6 +56,7 @@ import {
   type OrderFulfillment,
 } from '../../components/place-order/PlaceOrderFulfillmentChoice';
 import { PlaceOrderSpecialInstructions } from '../../components/place-order/PlaceOrderSpecialInstructions';
+import { AlcoholAgeConfirmRow } from '../../components/checkout/AlcoholAgeConfirmRow';
 import { AddressCapture } from '../../components/forms/AddressCapture';
 import type { DeliveryAddressFormValue } from '../../components/forms/DeliveryAddressForm';
 import { NoticeBanner } from '../../components/common/NoticeBanner';
@@ -158,16 +160,23 @@ export default observer(function CartCheckoutScreen() {
   const provisionalCountry = cart.items[0]?.sellerCountry?.trim().toUpperCase();
 
   const [addressId, setAddressId] = useState(reorderPrefill?.deliveryAddressId ?? '');
-  const [fulfillment, setFulfillment] = useState<Fulfillment>(
-    (reorderPrefill?.fulfillmentMethod as Fulfillment) || 'pickup'
+  // Restaurant page choice, unless reorder passed its own method.
+  const modeHint = checkoutPrefillFromHint(
+    cart.checkoutModeHint,
+    cart.items,
+    reorderPrefill?.fulfillmentMethod
   );
-  const [eatIn, setEatIn] = useState(false);
+  const [fulfillment, setFulfillment] = useState<Fulfillment>(
+    (reorderPrefill?.fulfillmentMethod as Fulfillment) || modeHint?.fulfillment || 'pickup'
+  );
+  const [eatIn, setEatIn] = useState(modeHint?.eatIn ?? false);
   // Pickup is the default when available; confirmed immediately.
   const [hasChosenFulfillment, setHasChosenFulfillment] = useState(true);
   const [couponExpanded, setCouponExpanded] = useState(false);
   // Default to pay_at_delivery (safe default when momo_pay_now_delivery_enabled may be false)
   const [payTiming, setPayTiming] = useState<PayTiming>('pay_at_delivery');
   const [instructions, setInstructions] = useState('');
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [snack, setSnack] = useState<string | null>(null);
   const [checkoutStep, setCheckoutStep] = useState<CheckoutFlowStep>('receive');
   const [deliveryScheduleOk, setDeliveryScheduleOk] = useState(true);
@@ -988,8 +997,10 @@ export default observer(function CartCheckoutScreen() {
    * - DO NOT determine rail from buyer country alone; trust preflight response
    */
 
+  const ageConfirmationMissing = Boolean(preflightConfig?.requires_age_confirmation) && !ageConfirmed;
   const canSubmit = useMemo(() => {
     if (submitting) return false;
+    if (ageConfirmationMissing) return false;
     if (!fulfillmentConfirmed) return false;
     if (checkoutBlocker) return false;
     if (preflightLoading) return false;
@@ -1015,6 +1026,7 @@ export default observer(function CartCheckoutScreen() {
     if (needsLinkedMoMoPhone && !linkedMoMo.selectedPhoneId) return false;
     return true;
   }, [
+    ageConfirmationMissing,
     deliveryAddressId,
     checkoutBlocker,
     deliveryScheduleOk,
@@ -1119,7 +1131,10 @@ export default observer(function CartCheckoutScreen() {
   const stickyDisabledReason =
     checkoutStep === 'receive'
       ? checkoutReceiveDisabledReason(stickyReasonInput)
-      : checkoutReviewDisabledReason(stickyReasonInput);
+      : (checkoutReviewDisabledReason(stickyReasonInput) ??
+        (ageConfirmationMissing
+          ? t('checkout.alcoholAge.required', 'Confirm you’re of legal drinking age to continue')
+          : undefined));
   const windowSectionVisible = checkoutWindowSectionVisible({
     confirmed: fulfillmentConfirmed,
     fulfillment,
@@ -1236,6 +1251,9 @@ export default observer(function CartCheckoutScreen() {
         ? { delivery_window: deliveryWindow }
         : {}),
       ...(instructions.trim() ? { special_instructions: instructions.trim() } : {}),
+      ...(preflightConfig?.requires_age_confirmation && ageConfirmed
+        ? { alcohol_age_confirmed: true }
+        : {}),
       payment_timing: payTiming,
       ...(!resolvedIsStripeRail && linkedMoMo.selectedPhoneId
         ? { mobile_payment_phone_id: linkedMoMo.selectedPhoneId }
@@ -1359,6 +1377,7 @@ export default observer(function CartCheckoutScreen() {
     });
   }, [
     refetchPreflight,
+    ageConfirmed,
     deliveryAddressId,
     businessGroups,
     canSubmit,
@@ -1859,6 +1878,14 @@ export default observer(function CartCheckoutScreen() {
                   />
                 ) : null}
               </>
+            ) : null}
+
+            {preflightConfig?.requires_age_confirmation ? (
+              <AlcoholAgeConfirmRow
+                checked={ageConfirmed}
+                onChange={setAgeConfirmed}
+                disabled={submitting}
+              />
             ) : null}
 
             <PlaceOrderSpecialInstructions
