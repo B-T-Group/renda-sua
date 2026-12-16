@@ -13,7 +13,14 @@ import {
   buildClientHomeOrderCardModel,
   type ClientHomeOrderCardModel,
 } from '../../utils/buildClientHomeOrderCardModel';
-import type { OrderPrimaryActionId } from '../../utils/orderPhase';
+import {
+  clientJourneyActiveIndex,
+  clientJourneySteps,
+  isClientJourneyPickup,
+  orderToPhaseInput,
+  resolveOrderPhase,
+  type OrderPrimaryActionId,
+} from '../../utils/orderPhase';
 
 export interface ClientHomeOrdersStripProps {
   orders: Order[];
@@ -22,6 +29,8 @@ export interface ClientHomeOrdersStripProps {
   onPressCta?: (order: Order, primaryActionId: OrderPrimaryActionId) => void;
   ctaBusyOrderId?: string | null;
   onSeeAll?: () => void;
+  /** Home redesign: one compact card per order, no separate "In progress" header row. */
+  compact?: boolean;
 }
 
 export function ClientHomeOrdersStrip({
@@ -31,6 +40,7 @@ export function ClientHomeOrdersStrip({
   onPressCta,
   ctaBusyOrderId = null,
   onSeeAll,
+  compact = false,
 }: ClientHomeOrdersStripProps) {
   const { t } = useTranslation();
   const { colors, spacing, typography, borderRadius } = useTheme();
@@ -75,12 +85,56 @@ export function ClientHomeOrdersStrip({
         }
         arrivalReplacesCta={item.model.primaryActionId === 'none'}
         tableOrder={item.order}
+        compact={compact}
+        progress={compact ? journeyProgress(item.order) : null}
+        compactLabel={
+          compact
+            ? `${t('client.home.liveOrders.title', 'In progress')} · ${totalActive}`
+            : null
+        }
       />
     ),
-    [ctaBusyOrderId, onOpenOrder, onPressCta]
+    [ctaBusyOrderId, onOpenOrder, onPressCta, compact, totalActive, t]
   );
 
   if (models.length === 0) return null;
+
+  if (compact) {
+    return (
+      <View
+        testID="client-home-orders-strip-compact"
+        style={{ marginTop: spacing.sm, marginBottom: spacing.xs }}
+        onLayout={(e) => setPageWidth(e.nativeEvent.layout.width)}
+      >
+        {pageWidth > 0 ? (
+          <PagedCarousel
+            key={models.map((item) => `${item.order.id}:${item.model.status}`).join('|')}
+            data={models}
+            keyExtractor={(item) => item.order.id}
+            renderItem={renderItem}
+            pageWidth={pageWidth}
+            autoAdvanceMs={null}
+            showDots={models.length > 1}
+          />
+        ) : null}
+        {onSeeAll && totalActive > orders.length ? (
+          <Pressable
+            onPress={onSeeAll}
+            accessibilityRole="button"
+            style={({ pressed }) => [
+              styles.seeAll,
+              { marginHorizontal: spacing.md, marginTop: spacing.xs, opacity: pressed ? 0.7 : 1 },
+            ]}
+          >
+            <Text variant="labelMedium" style={{ color: colors.primary.main, fontWeight: '600' }}>
+              {t('client.home.liveOrders.seeAll', 'View all {{count}} orders', { count: totalActive })}
+            </Text>
+            <MaterialCommunityIcons name="arrow-right" size={16} color={colors.primary.main} />
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  }
 
   return (
     <View
@@ -180,3 +234,14 @@ const styles = StyleSheet.create({
     gap: 4,
   },
 });
+
+/** Journey progress for the compact card track, from the existing client journey steps. */
+function journeyProgress(order: Order): { active: number; steps: number } {
+  const pickup = isClientJourneyPickup({
+    fulfillmentMethod: order.fulfillment_method,
+    paymentTiming: order.payment_timing,
+  });
+  const steps = clientJourneySteps(pickup).length;
+  const phase = resolveOrderPhase(orderToPhaseInput(order), 'client').phase;
+  return { active: clientJourneyActiveIndex(phase, steps), steps };
+}

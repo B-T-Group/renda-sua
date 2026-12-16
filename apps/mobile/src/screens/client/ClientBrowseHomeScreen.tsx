@@ -340,21 +340,23 @@ function ClientBrowseHomeScreenBase() {
       }}
     >
       {laneHeader}
-      <View
-        style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}
-        testID="catalog-lane-title"
-      >
-        <LaneTitleRow
-          title={laneTitle(t, lane)}
-          bottomGap={0}
-          left={<HomeCartButton />}
-          shortcut={
-            isClientAuthenticated ? (
-              <CatalogLaneShortcut lane={lane} onPress={onOpenLaneOrders} />
-            ) : null
-          }
-        />
-      </View>
+      {lane === 'shop' ? null : (
+        <View
+          style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}
+          testID="catalog-lane-title"
+        >
+          <LaneTitleRow
+            title={laneTitle(t, lane)}
+            bottomGap={0}
+            left={<HomeCartButton />}
+            shortcut={
+              isClientAuthenticated ? (
+                <CatalogLaneShortcut lane={lane} onPress={onOpenLaneOrders} />
+              ) : null
+            }
+          />
+        </View>
+      )}
       {showActions ? (
         <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>
           <ActionsNeededSection
@@ -378,6 +380,17 @@ function ClientBrowseHomeScreenBase() {
         </View>
       ) : null}
       <BrowseCatalogScreen
+        compactHome
+        searchRowTrailing={
+          lane === 'shop' ? (
+            <View style={styles.searchTrailing}>
+              {isClientAuthenticated ? (
+                <CatalogLaneShortcut lane={lane} onPress={onOpenLaneOrders} />
+              ) : null}
+              <HomeCartButton />
+            </View>
+          ) : undefined
+        }
         onSearchBarPress={
           // Food searches restaurants in place (a dish shows the restaurants that serve it).
           flags.rentals_client_tab_enabled && !foodOnly ? openCatalogSearch : undefined
@@ -455,3 +468,5 @@ function ClientBrowseHomeScreenBase() {
 }
 
 export default observer(ClientBrowseHomeScreenBase);
+
+const styles = { searchTrailing: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4 } };
