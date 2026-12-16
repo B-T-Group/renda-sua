@@ -128,6 +128,7 @@ import {
   checkoutTotalLabelKey,
 } from '../common/CheckoutTaxSummaryLines';
 import { ReservationDepositNote } from '../checkout/ReservationDepositNote';
+import AlcoholAgeConfirm from '../checkout/AlcoholAgeConfirm';
 import AddressDialog, { AddressFormData } from '../dialogs/AddressDialog';
 import { DeliveryAddressEmptyState } from '../checkout/DeliveryAddressEmptyState';
 import MissingEmailDialog from '../dialogs/MissingEmailDialog';
@@ -959,6 +960,7 @@ const PlaceOrderPage: React.FC = () => {
   const [pickupChosenByUser, setPickupChosenByUser] = useState(false);
   const { trackSiteEvent } = useTrackSiteEvent();
   const [specialInstructions, setSpecialInstructions] = useState('');
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [showSpecialInstructions, setShowSpecialInstructions] = useState(false);
   const [paymentChoiceDialogOpen, setPaymentChoiceDialogOpen] = useState(false);
   
@@ -1695,6 +1697,9 @@ const PlaceOrderPage: React.FC = () => {
             }),
         mobile_payment_phone_id: linkedPaymentPhoneId || checkoutPreflight?.suggested_payment_phone_id || undefined,
         special_instructions: specialInstructions.trim() || undefined,
+        ...(checkoutPreflight?.requires_age_confirmation && ageConfirmed
+          ? { alcohol_age_confirmed: true }
+          : {}),
         discount_code: appliedDiscountCode || undefined,
         ...getMetaBrowserContext(),
       };
@@ -1819,9 +1824,11 @@ const PlaceOrderPage: React.FC = () => {
       setLoading(false);
     }
   }, [
+    ageConfirmed,
     apiClient,
     appliedDiscountCode,
     asapOnlyCheckout,
+    checkoutPreflight?.requires_age_confirmation,
     cookedFoodMoMoPayAfterConfirm,
     deliveryWindow,
     isPickupOrder,
@@ -2337,10 +2344,12 @@ const PlaceOrderPage: React.FC = () => {
   const hasLinkedPaymentPhone = Boolean(
     linkedPaymentPhoneId || checkoutPreflight?.suggested_payment_phone_id
   );
+  const ageConfirmationRequired = checkoutPreflight?.requires_age_confirmation === true;
   const canPlaceOrder =
     variantSelectionValid &&
     baseCanPlaceOrder &&
-    (!needsLinkedMoMoPhone || hasLinkedPaymentPhone);
+    (!needsLinkedMoMoPhone || hasLinkedPaymentPhone) &&
+    (!ageConfirmationRequired || ageConfirmed);
 
   // Step validation (mobile wizard). Quantity is chosen on the final review step.
   const isStepValid = (step: number): boolean => {
@@ -2845,6 +2854,14 @@ const PlaceOrderPage: React.FC = () => {
                       </Typography>
                     </Paper>
                   )}
+
+                  {ageConfirmationRequired ? (
+                    <AlcoholAgeConfirm
+                      checked={ageConfirmed}
+                      onChange={setAgeConfirmed}
+                      disabled={loading}
+                    />
+                  ) : null}
 
                   {showSpecialInstructions || specialInstructions.trim() ? (
                     <Paper

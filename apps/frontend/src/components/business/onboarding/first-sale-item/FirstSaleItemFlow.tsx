@@ -316,6 +316,7 @@ const FirstSaleItemFlow: React.FC<FirstSaleItemFlowProps> = ({
             files={files}
             merchantHint={merchantHint}
             isFoodItem={isFoodItem}
+            businessLocationId={initialLocationId}
             asyncCleanupRequested={asyncCleanupRequested}
             initialImageIds={imageIds}
             initialItemId={itemId}

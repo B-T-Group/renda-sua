@@ -23,7 +23,8 @@ import { useApiClient } from '../../../../hooks/useApiClient';
 import { useBusinessImages } from '../../../../hooks/useBusinessImages';
 import { useBusinessLocations } from '../../../../hooks/useBusinessLocations';
 import { useItems } from '../../../../hooks/useItems';
-import { FOOD_CATEGORY_NAME, FOOD_SUB_CATEGORY_NAME, isFoodCategoryName } from '../../../../constants/food';
+import { FOOD_CATEGORY_NAME, isFoodCategoryName } from '../../../../constants/food';
+import { cookedDishSubcategory } from '../../../../utils/restaurantMenuSections';
 import { trackProductCreateEvent } from '../../../../utils/productCreateAnalytics';
 import type { CreatedSaleItemSummary } from './FirstSaleItemCreateStep';
 import type { ReviewFormValues } from './FirstSaleItemReviewStep';
@@ -135,7 +136,7 @@ const FirstSaleItemPublishStep: React.FC<FirstSaleItemPublishStepProps> = ({
           ? FOOD_CATEGORY_NAME
           : form.categoryName.trim() || undefined,
         subCategoryName: treatAsCookedFood
-          ? form.subCategoryName.trim() || FOOD_SUB_CATEGORY_NAME
+          ? cookedDishSubcategory(form.subCategoryName)
           : form.subCategoryName.trim() || undefined,
         brandName: form.brandName.trim() || undefined,
         is_used: form.isUsed,
