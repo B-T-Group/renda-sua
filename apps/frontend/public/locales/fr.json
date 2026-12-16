@@ -5778,6 +5778,27 @@
       "settings": {
         "notFound": "Nous n’avons pas trouvé ce lieu.",
         "seo": "Réglages du lieu"
+      },
+      "restaurant": {
+        "section": "Restaurant",
+        "label": "Ce lieu est un restaurant",
+        "helpOn": "Activez cette option si vous servez des plats cuisin\u00e9s. Votre menu appara\u00eet dans Restauration, regroup\u00e9 sous votre restaurant, et les clients voient une page de type menu.",
+        "helpOff": "Laissez cette option d\u00e9sactiv\u00e9e pour une boutique. Vos articles restent dans Boutique.",
+        "shownInFood": "Affich\u00e9 dans Restauration comme restaurant",
+        "cuisine": "Cuisine ou style (facultatif)",
+        "cuisinePlaceholder": "Camerounais \u00b7 Grillades",
+        "cuisineHelp": "Affich\u00e9 sous le nom de votre restaurant.",
+        "cuisineTooLong": "Utilisez {{max}} caract\u00e8res au maximum.",
+        "saved": "Param\u00e8tre restaurant enregistr\u00e9",
+        "saveFailed": "Impossible d\u2019enregistrer le param\u00e8tre restaurant. Veuillez r\u00e9essayer.",
+        "loadFailed": "Impossible de charger le param\u00e8tre restaurant.",
+        "promptTitle": "Ce lieu est-il un restaurant\u00a0?",
+        "promptBody": "Vous avez ajout\u00e9 un plat cuisin\u00e9 \u00e0 ce lieu. Marquez-le comme restaurant pour que les clients trouvent votre menu dans Restauration, regroup\u00e9 sous votre restaurant.",
+        "promptBodyNamed": "Vous avez ajout\u00e9 un plat cuisin\u00e9 \u00e0 {{name}}. Marquez-le comme restaurant pour que les clients trouvent votre menu dans Restauration, regroup\u00e9 sous votre restaurant.",
+        "promptLater": "Vous pouvez modifier ce choix \u00e0 tout moment dans les param\u00e8tres du lieu.",
+        "promptYes": "Marquer comme restaurant",
+        "promptNo": "Pas maintenant",
+        "promptFailed": "Impossible de marquer ce lieu comme restaurant. Vous pourrez le faire plus tard dans les param\u00e8tres du lieu."
       }
     },
     "orders": {
@@ -12245,5 +12266,58 @@
     "step3": "Faites-vous livrer ou venez les récupérer",
     "getApp": "Téléchargez l’application Rendasua",
     "noApp": "Pas encore l’application ? Le code vous mène à notre page boutique."
+  },
+  "restaurants": {
+    "searchPlaceholder": "Rechercher un plat ou un restaurant",
+    "nearYou": "Restaurants pr\u00e8s de vous",
+    "resultsFor": "Restaurants pour \u00ab {{q}} \u00bb",
+    "count_one": "{{count}} restaurant",
+    "count_other": "{{count}} restaurants",
+    "clearSearch": "Afficher tous les restaurants",
+    "noMatches": "Aucun restaurant ne correspond \u00e0 votre recherche",
+    "noFilterMatches": "Aucun restaurant ne correspond \u00e0 ce filtre",
+    "tryAgain": "Essayez un autre plat ou un autre nom de restaurant.",
+    "showMore": "Afficher plus de restaurants",
+    "open": "Ouvert",
+    "closed": "Ferm\u00e9",
+    "closesAt": "Ferme \u00e0 {{time}}",
+    "opensAt": "Ouvre \u00e0 {{time}}",
+    "opensDayAt": "Ouvre {{day}} \u00e0 {{time}}",
+    "seeFullMenuCount_one": "Voir tout le menu \u00b7 {{count}} plat",
+    "seeFullMenuCount_other": "Voir tout le menu \u00b7 {{count}} plats",
+    "seeFullMenuOrderFor": "Voir tout le menu \u00b7 Commander pour {{time}}",
+    "filter": {
+      "label": "Filtrer les restaurants",
+      "all": "Tous",
+      "openNow": "Ouverts"
+    },
+    "mode": {
+      "delivery": "Livraison",
+      "pickup": "\u00c0 emporter",
+      "eatIn": "Sur place"
+    },
+    "backToRestaurants": "Restauration / Restaurants",
+    "backToFood": "Retour \u00e0 Restauration",
+    "howToGetOrder": "Comment vous recevrez votre commande",
+    "readyIn": "Pr\u00eat dans ~{{min}} min",
+    "eatInHint": "\u00c0 d\u00e9guster au restaurant",
+    "closedNow": "Ferm\u00e9 pour le moment. Vous pouvez quand m\u00eame consulter le menu.",
+    "closedNowDetail": "Ferm\u00e9 pour le moment. {{detail}}. Vous pouvez quand m\u00eame consulter le menu.",
+    "menuSections": "Sections du menu",
+    "menu": "Menu",
+    "otherSection": "Autres",
+    "addDish": "Ajouter {{name}} \u00e0 votre commande",
+    "addOne": "Ajouter un {{name}}",
+    "removeOne": "Retirer un {{name}}",
+    "yourOrder": "Votre commande",
+    "yourOrderMode": "Votre commande \u00b7 {{mode}}",
+    "orderEmpty": "Touchez + \u00e0 c\u00f4t\u00e9 d\u2019un plat pour commencer votre commande.",
+    "feesAtCheckout": "Les frais de service, les taxes et la livraison sont affich\u00e9s au paiement.",
+    "goToCheckout": "Passer au paiement",
+    "signInToCheckout": "Connectez-vous pour payer",
+    "viewOrder": "Voir votre commande",
+    "hours": "Horaires",
+    "loadError": "Impossible de charger ce restaurant. Veuillez r\u00e9essayer.",
+    "notFound": "Ce restaurant n\u2019est pas disponible pour le moment."
   }
 }

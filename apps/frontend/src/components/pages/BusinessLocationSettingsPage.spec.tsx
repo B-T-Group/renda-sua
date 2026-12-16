@@ -60,6 +60,7 @@ jest.mock('../seo/SEOHead', () => () => null);
 jest.mock('../business/location-settings/LocationExpectationsCard', () => () => null);
 jest.mock('../business/location-settings/GettingPaidSection', () => () => null);
 jest.mock('../business/location-settings/HowCustomersPaySection', () => () => null);
+jest.mock('../business/location-settings/RestaurantSection', () => () => null);
 jest.mock('../business/location-settings/OrderAlertsSection', () => () => null);
 jest.mock('../business/location-settings/TablesSection', () => () => null);
 jest.mock('../business/location-settings/BasicsSection', () => () => null);

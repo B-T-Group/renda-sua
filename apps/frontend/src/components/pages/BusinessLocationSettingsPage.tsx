@@ -35,6 +35,7 @@ import LocationExpectationsCard from '../business/location-settings/LocationExpe
 import MoreOptionsSection from '../business/location-settings/MoreOptionsSection';
 import OpenClosedSection from '../business/location-settings/OpenClosedSection';
 import OrderAlertsSection from '../business/location-settings/OrderAlertsSection';
+import RestaurantSection from '../business/location-settings/RestaurantSection';
 import { LocationSectionActions } from '../business/location-settings/sectionTypes';
 import DedicatedAgentsSection from '../business/dedicated-agents/DedicatedAgentsSection';
 import TablesSection from '../business/location-settings/TablesSection';
@@ -196,6 +197,7 @@ const BusinessLocationSettingsPage: React.FC = () => {
         />
         <GettingPaidSection {...actions} updateLocation={update} />
         <HowCustomersPaySection {...actions} updateLocation={update} />
+        <RestaurantSection {...actions} updateLocation={update} />
         <OrderAlertsSection {...actions} updateLocation={update} />
         <TablesSection locationId={location.id} />
         <DedicatedAgentsSection locationId={location.id} />
