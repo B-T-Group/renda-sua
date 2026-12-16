@@ -436,13 +436,13 @@ export interface PaginatedInventoryItems {
   matched_stores?: TopInventoryStoreRow[];
 }
 
-type CatalogShopperRegion = {
+export type CatalogShopperRegion = {
   country: string;
   state: string;
   city: string;
 };
 
-type CatalogPlace = {
+export type CatalogPlace = {
   country?: string | null;
   state?: string | null;
   city?: string | null;
@@ -1781,6 +1781,64 @@ export class InventoryItemsService {
           origin && distance_meters != null ? distance_meters : null,
       };
     });
+  }
+
+  /**
+   * Restaurants (GET /restaurants and /restaurants/:locationId/menu). Additive: no existing
+   * endpoint calls this. Returns the public Food-lane inventory filter, built by the same
+   * buildInventoryCatalogWhere as GET /inventory-items/stores?food_only=true (directory: caller
+   * market/address geo) or, with business_location_id, as the food store page (no caller geo),
+   * plus the viewer's distance context. Null when the market is unsupported.
+   */
+  async resolveFoodLaneScope(query: {
+    country_code?: string;
+    state?: string;
+    origin_lat?: number;
+    origin_lng?: number;
+    business_location_id?: string;
+  }): Promise<{
+    where: Record<string, unknown>;
+    origin: { lat: number; lng: number } | null;
+    region: CatalogShopperRegion | null;
+  } | null> {
+    const locationId = query.business_location_id?.trim() || undefined;
+    const geo = locationId
+      ? null
+      : await this.resolveInventoryListGeo({
+          country_code: query.country_code,
+          state: query.state,
+        });
+    const built = await this.buildInventoryCatalogWhere({
+      is_active: true,
+      include_unavailable: false,
+      food_only: true,
+      ...(locationId
+        ? { business_location_id: locationId }
+        : { country_code: geo?.country_code, state: geo?.state }),
+    });
+    if ('unsupported' in built) return null;
+    const origin = await this.resolveTopLocationsOrigin(query);
+    const region = origin ? await this.resolveShopperRegion(query) : null;
+    return { where: built.where, origin, region };
+  }
+
+  /** Same distance rule as the store directory (only within the shopper's city). */
+  distanceWithinShopperRegion(
+    origin: { lat: number; lng: number } | null,
+    region: CatalogShopperRegion | null,
+    place?: CatalogPlace | null
+  ): number | null {
+    return this.metersWithinRegion(origin, region, place);
+  }
+
+  /** Active deals keyed by business_inventory id (same query the catalog uses). */
+  async activeDealsForInventoryIds(inventoryItemIds: string[]): Promise<
+    Record<
+      string,
+      { discount_type: 'percentage' | 'fixed'; discount_value: number; end_at: string }
+    >
+  > {
+    return this.getActiveDealsByInventoryIds(inventoryItemIds);
   }
 
   /**
@@ -4070,6 +4128,12 @@ export class InventoryItemsService {
           item_id
           item {
             export_available
+            is_cooked_food
+            item_sub_category {
+              item_category {
+                name
+              }
+            }
             item_tags {
               tag_id
             }
@@ -4087,6 +4151,11 @@ export class InventoryItemsService {
       }
       const tagIds = row.item.item_tags.map((it: any) => it.tag_id);
       const seedExport = row.item.export_available === true;
+      // Cooked food lives only in the Food section: a Shop item's similar items never
+      // include cooked dishes (2026-12-16). Food seeds keep the previous behaviour.
+      const seedFood =
+        row.item.is_cooked_food === true ||
+        row.item.item_sub_category?.item_category?.name === FOOD_CATEGORY_NAME;
       const itemId = row.item_id;
 
       const similarQuery = `
@@ -4206,6 +4275,7 @@ export class InventoryItemsService {
               },
             },
           },
+          ...(seedFood ? [] : [this.excludeCookedFood()]),
         ],
       };
       const similarResult = await this.hasuraSystemService.executeQuery(

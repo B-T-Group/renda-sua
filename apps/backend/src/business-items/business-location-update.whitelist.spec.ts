@@ -57,8 +57,16 @@ describe('PATCH business-items/locations/:locationId whitelist (UAT S-9)', () =>
       pay_at_confirm: true,
       rental_pickup_window_hours: 3,
       rental_return_buffer_hours: 0,
+      is_restaurant: true,
+      cuisine_label: 'Cameroonian',
     };
     await expect(validate(body)).resolves.toEqual(body);
+  });
+
+  it('trims cuisine_label and turns blank into null', async () => {
+    await expect(validate({ cuisine_label: '  Grill  ' })).resolves.toEqual({ cuisine_label: 'Grill' });
+    await expect(validate({ cuisine_label: '   ' })).resolves.toEqual({ cuisine_label: null });
+    await expect(validate({ cuisine_label: null })).resolves.toEqual({ cuisine_label: null });
   });
 
   it('accepts null rental buffer fields to reset them to the business default', async () => {
@@ -76,6 +84,9 @@ describe('PATCH business-items/locations/:locationId whitelist (UAT S-9)', () =>
     { location_type: 'castle' },
     { mobile_payment_phone_id: 'not-a-uuid' },
     { name: 123 },
+    { is_restaurant: 'yes' },
+    { cuisine_label: 'x'.repeat(61) },
+    { cuisine_label: 42 },
   ])('rejects invalid values %p', async (body) => {
     await expect(validate(body)).rejects.toBeInstanceOf(Error);
   });
@@ -153,6 +164,20 @@ describe('BusinessItemsService.updateBusinessLocation allow-list (UAT S-9)', () 
       pay_at_confirm: false,
     });
     await Promise.resolve();
+    expect(catalogCache.incrementGeneration).toHaveBeenCalledWith('global');
+  });
+
+  it('saves restaurant settings, trims the cuisine and bumps the catalog cache', async () => {
+    const { service, hasuraSystemService, catalogCache } = setup();
+    await service.updateBusinessLocation(BUSINESS_ID, LOCATION_ID, {
+      is_restaurant: false,
+      cuisine_label: '  Grill  ',
+    });
+    await Promise.resolve();
+    const [mutation, vars] = hasuraSystemService.executeMutation.mock.calls[0];
+    expect(vars.data).toEqual({ is_restaurant: false, cuisine_label: 'Grill' });
+    expect(mutation).toContain('is_restaurant');
+    expect(mutation).toContain('cuisine_label');
     expect(catalogCache.incrementGeneration).toHaveBeenCalledWith('global');
   });
 
@@ -250,4 +275,28 @@ describe('BusinessItemsController.patchLocation pay_at_confirm stays owner-only'
       { pay_at_confirm: true }
     );
   });
+
+  it.each([{ is_restaurant: true }, { is_restaurant: false }, { cuisine_label: 'Grill' }, { cuisine_label: null }])(
+    'rejects a non-owner changing restaurant settings %p',
+    async (body) => {
+      const { controller, items } = makeController(false);
+      await expect(controller.patchLocation(LOCATION_ID, BUSINESS_ID, body)).rejects.toBeInstanceOf(
+        HttpException
+      );
+      expect(items.updateBusinessLocation).not.toHaveBeenCalled();
+    }
+  );
+
+  it('lets the owner mark the location as a restaurant with a cuisine', async () => {
+    const { controller, items } = makeController(true);
+    await controller.patchLocation(LOCATION_ID, undefined, {
+      is_restaurant: true,
+      cuisine_label: 'Cameroonian',
+    });
+    expect(items.updateBusinessLocation).toHaveBeenCalledWith(BUSINESS_ID, LOCATION_ID, {
+      is_restaurant: true,
+      cuisine_label: 'Cameroonian',
+    });
+  });
 });
+

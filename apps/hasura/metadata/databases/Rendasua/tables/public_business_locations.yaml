@@ -130,6 +130,8 @@ select_permissions:
         - rendasua_item_commission_percentage
         - auto_withdraw_commissions
         - logo_url
+        - is_restaurant
+        - cuisine_label
         - created_at
         - updated_at
       filter: {}
@@ -150,6 +152,8 @@ select_permissions:
         - rendasua_item_commission_percentage
         - auto_withdraw_commissions
         - logo_url
+        - is_restaurant
+        - cuisine_label
         - created_at
         - updated_at
       filter: {}
@@ -172,6 +176,8 @@ select_permissions:
         - auto_withdraw_commissions
         - pay_at_confirm
         - logo_url
+        - is_restaurant
+        - cuisine_label
         - created_at
         - updated_at
         - rental_pickup_window_hours
@@ -199,6 +205,8 @@ select_permissions:
         - rendasua_item_commission_percentage
         - auto_withdraw_commissions
         - logo_url
+        - is_restaurant
+        - cuisine_label
         - created_at
         - updated_at
       filter: {}
@@ -219,6 +227,8 @@ select_permissions:
         - operating_hours
         - rendasua_item_commission_percentage
         - logo_url
+        - is_restaurant
+        - cuisine_label
         - created_at
         - updated_at
       filter: {}
@@ -237,6 +247,8 @@ update_permissions:
         - order_alert_phone
         - operating_hours
         - logo_url
+        - is_restaurant
+        - cuisine_label
         - updated_at
         - rental_pickup_window_hours
         - rental_return_buffer_hours
