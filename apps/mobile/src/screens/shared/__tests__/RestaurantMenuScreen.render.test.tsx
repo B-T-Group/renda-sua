@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithProviders } from '../../../__tests__/test-utils';
 import { ThemeProvider } from '../../../contexts/ThemeContext';
 import i18n from '../../../i18n';
@@ -148,6 +148,15 @@ describe('RestaurantMenuScreen', () => {
     expect(screen.getByText('Poulet DG')).toBeTruthy();
     expect(screen.getByText('4,500\u00a0FCFA')).toBeTruthy();
     expect(screen.queryByTestId('restaurant-cart-bar')).toBeNull();
+  });
+
+  it('puts the name, place and hours on the header panel', async () => {
+    await wrap();
+    const panel = screen.getByTestId('restaurant-header-panel');
+    expect(within(panel).getByText('Chez Mama Afrika')).toBeTruthy();
+    expect(within(panel).getByText(/Bastos/)).toBeTruthy();
+    expect(within(panel).getByText(/Open now/)).toBeTruthy();
+    expect(within(panel).queryByTestId('restaurant-mode-switch')).toBeNull();
   });
 
   it('switches to pickup buyer prices', async () => {
