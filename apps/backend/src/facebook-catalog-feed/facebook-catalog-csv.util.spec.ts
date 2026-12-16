@@ -55,6 +55,19 @@ function sampleInventory(
 }
 
 describe('facebook-catalog-csv.util', () => {
+  it('tags each product with its business as vendor_id (Developer Policy 10.5)', () => {
+    const { headers, rows } = buildFacebookCatalogRowsFromInventories({
+      inventories: [
+        sampleInventory({ business_location: { name: 'Douala Store', business_id: 'biz-42', business: { name: 'Acme Co' } } }),
+        sampleInventory({ id: 'inv-2' }),
+      ],
+      webOrigin: 'https://rendasua.com',
+    });
+    expect(headers[headers.length - 1]).toBe('vendor_id');
+    expect(rows[0].vendor_id).toBe('biz-42');
+    expect(rows[1].vendor_id).toBe('');
+  });
+
   it('escapes commas and quotes', () => {
     expect(csvEscape('a,b')).toBe('"a,b"');
     expect(csvEscape('say "hi"')).toBe('"say ""hi"""');

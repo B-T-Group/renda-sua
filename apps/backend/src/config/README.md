@@ -75,6 +75,12 @@ Env vars (also loadable via AWS Secrets Manager in `main.ts`):
 - `META_CAPI_ACCESS_TOKEN` - Conversions API access token
 - `META_CAPI_API_VERSION` - Graph API version (default `v21.0`)
 - `META_CAPI_TEST_EVENT_CODE` - optional Events Manager test code
+- `META_MARKETING_ACCESS_TOKEN` - boost ads: system-user token (ads_management, ads_read, pages_manage_ads). Stub client when empty
+- `META_AD_ACCOUNT_ID` - boost ads: CAD ad account id (digits or act_<id>)
+- `META_PAGE_ID` - boost ads: Rendasua Facebook Page id
+- `META_INSTAGRAM_USER_ID` - boost ads: Rendasua Instagram account id (optional)
+- `META_APP_SECRET` - optional; adds appsecret_proof to Marketing API calls
+- `META_MARKETING_API_VERSION` - default `v23.0`
 
 When enabled, Nest fires ViewContent / AddToCart / InitiateCheckout / Purchase to Meta. Web Pixel remains for browser events; shared `event_id` / `eventID` dedupes Purchase and funnel events.
 

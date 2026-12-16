@@ -628,6 +628,24 @@ export interface FacebookCatalogFeedConfig {
   token: string;
 }
 
+/**
+ * Boost ads (Marketing API). When accessToken, adAccountId or pageId is empty the backend
+ * uses the stub client (no Meta calls). The real client only ever creates PAUSED objects.
+ */
+export interface MetaMarketingConfig {
+  /** System-user token with ads_management, ads_read, pages_manage_ads (Secrets Manager). */
+  accessToken: string;
+  /** CAD ad account id, digits only or act_<id>. */
+  adAccountId: string;
+  /** Rendasua Facebook Page id (ads run under it). */
+  pageId: string;
+  /** Rendasua Instagram account id (optional; Facebook-only placements when empty). */
+  instagramUserId: string;
+  /** When set, every call sends appsecret_proof. */
+  appSecret: string;
+  apiVersion: string;
+}
+
 /** WhatsApp Cloud API (webhook verify + business-initiated messages). */
 export interface WhatsAppConfig {
   /** Shared secret entered in Meta "Verify token"; empty rejects verification. */
@@ -721,6 +739,7 @@ export interface Configuration {
   commerceIntegrations: CommerceIntegrationsConfig;
   metaConversions: MetaConversionsConfig;
   facebookCatalogFeed: FacebookCatalogFeedConfig;
+  metaMarketing: MetaMarketingConfig;
   whatsapp: WhatsAppConfig;
 }
 
@@ -1493,6 +1512,14 @@ export default (): Configuration => {
     },
     facebookCatalogFeed: {
       token: process.env.FACEBOOK_CATALOG_FEED_TOKEN || '',
+    },
+    metaMarketing: {
+      accessToken: process.env.META_MARKETING_ACCESS_TOKEN || '',
+      adAccountId: process.env.META_AD_ACCOUNT_ID || '',
+      pageId: process.env.META_PAGE_ID || '',
+      instagramUserId: process.env.META_INSTAGRAM_USER_ID || '',
+      appSecret: process.env.META_APP_SECRET || '',
+      apiVersion: process.env.META_MARKETING_API_VERSION || 'v23.0',
     },
     whatsapp: {
       webhookVerifyToken: process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN || '',

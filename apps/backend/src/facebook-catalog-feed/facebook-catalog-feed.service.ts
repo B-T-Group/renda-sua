@@ -68,6 +68,7 @@ const FEED_INVENTORY_GQL = `
       }
       business_location {
         name
+        business_id
         mobile_payment_phone { is_verified }
         address { country }
         business { name }
