@@ -11,6 +11,10 @@ import {
   FOOD_CATEGORY_NAME,
   FOOD_SUB_CATEGORY_NAME,
 } from '../food/food.constants';
+import {
+  COOKED_DISH_SUBCATEGORY_NAMES,
+  restaurantMenuPromptBlock,
+} from '../food/restaurant-menu-sections';
 import type {
   ChatCompletionRequest,
   ChatCompletionResponse,
@@ -632,6 +636,8 @@ export class AiService {
     existingCatalogPrompt?: string | null;
     /** Merchant indicated a cooked restaurant dish. */
     isFoodItem?: boolean | null;
+    /** The item is being added to a restaurant location (business_locations.is_restaurant, checked server-side). */
+    isRestaurant?: boolean | null;
   }): Promise<ImageItemSuggestionResult> {
     const urls = (input.imageUrls ?? []).filter((u) => !!u?.trim());
     const defaultCurrency = input.defaultCurrency || 'XAF';
@@ -674,9 +680,12 @@ export class AiService {
         `Platform catalog (prefer these exact category and subcategory names when they fit; only invent new names if nothing matches):\n${input.existingCatalogPrompt.trim()}`
       );
     }
+    if (input.isRestaurant) {
+      textContextParts.push(restaurantMenuPromptBlock());
+    }
     if (input.isFoodItem) {
       textContextParts.push(
-        `Merchant indicated this is a cooked restaurant dish. Set isFoodItem true and use category "${FOOD_CATEGORY_NAME}" with subcategory "${FOOD_SUB_CATEGORY_NAME}".`
+        `Merchant indicated this is a cooked restaurant dish. Set isFoodItem true, use category "${FOOD_CATEGORY_NAME}" and pick subCategoryName ONLY from: ${COOKED_DISH_SUBCATEGORY_NAMES.join(', ')}.`
       );
     }
     const textContext = textContextParts.join('\n');
@@ -1237,7 +1246,7 @@ Then extract from the images:
 - isSizeRequired: true when size matters for the purchase decision (clothing, shoes, apparel, perfume, lotion, cream, cosmetics, and similar) — even if dimensions was inferred, so the merchant can confirm. false when size is not purchase-relevant (e.g. a phone charger). null only if truly uncertain.
 - Whether the item appears used / pre-owned (not new): set isUsed true only when photos or text clearly show wear, scratches, open packaging, or "used"/"second-hand"/"refurbished"/"open-box" labels. Set false only when clearly new/sealed. If uncertain, set isUsed to null (do not guess).
 - isFoodItem: true when the product is a cooked/prepared restaurant dish meant to be eaten soon (plated meal, soup, stew, rice dish, grilled meat, takeaway hot food, local cuisine). false for packaged groceries, beverages, raw ingredients, retail goods, or sealed supermarket products. null only if truly uncertain.
-- When isFoodItem is true, set categoryName to "${FOOD_CATEGORY_NAME}" and subCategoryName to "${FOOD_SUB_CATEGORY_NAME}" exactly.
+- When isFoodItem is true, set categoryName to "${FOOD_CATEGORY_NAME}" exactly and subCategoryName to exactly one menu section from this list (never invent another): ${COOKED_DISH_SUBCATEGORY_NAMES.join(', ')}. Use "${FOOD_SUB_CATEGORY_NAME}" only when no other section fits.
 - Up to 3 alternate category names and subcategory names.
 - Per-field confidence: "high" | "medium" | "low".
 

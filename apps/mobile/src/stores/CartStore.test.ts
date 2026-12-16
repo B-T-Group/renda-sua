@@ -241,4 +241,13 @@ describe('CartStore export-only items', () => {
     expect(store.items.map((l) => l.inventoryItemId)).toEqual(['inv-2']);
     expect(store.removeListings([])).toBe(0);
   });
+
+  it('keeps the restaurant order-mode hint in memory and clears it with the cart', async () => {
+    const store = await makeStore();
+    expect(store.checkoutModeHint).toBeNull();
+    store.setCheckoutModeHint('loc-1', 'eat_in');
+    expect(store.checkoutModeHint).toEqual({ locationId: 'loc-1', mode: 'eat_in' });
+    store.clear();
+    expect(store.checkoutModeHint).toBeNull();
+  });
 });

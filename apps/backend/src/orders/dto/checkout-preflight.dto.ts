@@ -851,4 +851,10 @@ export class CheckoutPreflightResponseDto {
       'Hoisted from the first seller group: true when MoMo pay_now is enabled for delivery in this market.',
   })
   momo_pay_now_delivery_enabled?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'True when the cart contains alcohol: checkout shows "I confirm I\'m of legal drinking age" and POST /orders needs alcohol_age_confirmed: true.',
+  })
+  requires_age_confirmation?: boolean;
 }

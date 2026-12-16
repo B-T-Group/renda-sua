@@ -20,6 +20,7 @@ import CollectionDetailScreen from '../screens/shared/CollectionDetailScreen';
 import CategoriesBrowseScreen from '../screens/shared/CategoriesBrowseScreen';
 import StoresListScreen from '../screens/shared/StoresListScreen';
 import StoreDetailScreen from '../screens/shared/StoreDetailScreen';
+import RestaurantMenuScreen from '../screens/shared/RestaurantMenuScreen';
 import ExportSellersScreen from '../screens/shared/ExportSellersScreen';
 import ExportSellerScreen from '../screens/shared/ExportSellerScreen';
 import CartScreen from '../screens/shared/CartScreen';
@@ -307,6 +308,11 @@ export function GuestRootNavigator({
             title: t('stores.detailTitle', 'Store'),
             headerBackTitle: t('stores.listTitle', 'Store locations'),
           }}
+        />
+        <GuestRootStack.Screen
+          name="RestaurantMenu"
+          component={RestaurantMenuScreen}
+          options={{ headerShown: false }}
         />
         <GuestRootStack.Screen
           name="InventoryItemDetail"

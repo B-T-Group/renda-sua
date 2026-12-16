@@ -3,6 +3,13 @@ import { buildFoodAvailabilityPayload } from '../food/food-item-availability.map
 import type { FoodAvailabilityPayload } from '../food/food-item-availability.mapper';
 import type { StoreNextChange } from '../common/store-opening-status.util';
 import type { StoreFulfillmentSummary } from '../orders/fulfillment-eligibility.util';
+import { classifyDrink, DrinkKind } from '../food/drink-classification.util';
+import {
+  menuSectionByKey,
+  menuSectionForSubcategory,
+  RestaurantMenuSectionDef,
+  RestaurantMenuSectionKey,
+} from '../food/restaurant-menu-sections';
 
 export const RESTAURANTS_DEFAULT_LIMIT = 20;
 export const RESTAURANTS_MAX_LIMIT = 50;
@@ -13,6 +20,8 @@ export const RESTAURANT_PREVIEW_DISHES = 4;
 /** Safety cap on dishes in one menu response. */
 export const RESTAURANT_MENU_MAX_DISHES = 300;
 export const RESTAURANT_QUERY_MAX_LENGTH = 80;
+/** Safety cap on shop drinks/alcohol pulled into one menu (Drinks & Juices and Alcohol sections). */
+export const RESTAURANT_MENU_MAX_DRINKS = 100;
 
 export interface RestaurantDish {
   inventory_item_id: string;
@@ -32,6 +41,8 @@ export interface RestaurantDish {
   preparation_minutes: number | null;
   pay_at_pickup_enabled: boolean;
   subcategory: { id: string; name: string } | null;
+  /** Alcoholic drink (alcohol tax code or alcohol category); checkout asks for the legal-age confirmation. */
+  is_alcohol: boolean;
   food_availability: FoodAvailabilityPayload | null;
 }
 
@@ -59,9 +70,19 @@ export interface RestaurantRow {
 }
 
 export interface RestaurantMenuSection {
-  /** Dish subcategory id; null for dishes without a subcategory ("Other"). */
+  /**
+   * Dish subcategory id; "section:<key>" for a fixed section with no cooked subcategory row
+   * (e.g. Alcohol); null for dishes without a subcategory.
+   */
   id: string | null;
+  /** Fixed section key (breakfast, starters, mains, …, alcohol, other); null for any other subcategory. */
+  key: RestaurantMenuSectionKey | null;
+  /** English label of a fixed section, or the stored subcategory name. */
   name: string | null;
+  name_en: string | null;
+  name_fr: string | null;
+  /** Display order: fixed sections 10–100, other subcategories 500, "Other dishes" 999. */
+  sort_order: number;
   dishes: RestaurantDish[];
 }
 
@@ -79,6 +100,7 @@ export interface RawDishRow {
     description?: string | null;
     currency?: string | null;
     is_cooked_food?: boolean | null;
+    stripe_tax_code_id?: string | null;
     pay_at_pickup_enabled?: boolean | null;
     preparation_minutes?: number | null;
     item_sub_category?: {
@@ -222,6 +244,7 @@ export function toRestaurantDish(
     preparation_minutes: num(row.item?.preparation_minutes),
     pay_at_pickup_enabled: row.item?.pay_at_pickup_enabled === true,
     subcategory: sub?.id ? { id: sub.id, name: sub.name?.trim() || '' } : null,
+    is_alcohol: dishDrinkKind(row) === 'alcohol',
     food_availability: availability ?? null,
   };
 }
@@ -229,37 +252,108 @@ export function toRestaurantDish(
 const byText = (a: string | null | undefined, b: string | null | undefined): number =>
   (a ?? '').localeCompare(b ?? '', 'en', { sensitivity: 'base' });
 
+/** Drink kind of an inventory row from its category, subcategory and tax code. */
+export function dishDrinkKind(row: RawDishRow): DrinkKind | null {
+  const sub = row.item?.item_sub_category;
+  return classifyDrink({
+    categoryName: sub?.item_category?.name ?? null,
+    subCategoryName: sub?.name ?? null,
+    stripeTaxCodeId: row.item?.stripe_tax_code_id ?? null,
+  });
+}
+
+const UNKNOWN_SECTION_ORDER = 500;
+
+function fixedSection(def: RestaurantMenuSectionDef, id: string | null): RestaurantMenuSection {
+  return {
+    id: id ?? `section:${def.key}`,
+    key: def.key,
+    name: def.en,
+    name_en: def.en,
+    name_fr: def.fr,
+    sort_order: def.order,
+    dishes: [],
+  };
+}
+
 /**
- * Menu sections by dish subcategory: sections by name (then id), "Other" (no subcategory)
- * last; dishes by name (then inventory id). Stable for the same data.
+ * Menu sections in the fixed order (Breakfast, Starters & Salads, Main Dishes, Grills & BBQ,
+ * Fast Food, Sides, Snacks, Desserts & Pastries, Drinks & Juices, Alcohol), then any other
+ * subcategory alphabetically, then "Other dishes" (Local Dishes), then dishes with no
+ * subcategory. Cooked dishes group by subcategory. Shop drinks (rows that keep their shop
+ * category) join Drinks & Juices or Alcohol by drink kind. Dishes sort by name, then
+ * inventory id. Empty sections are not returned. Stable for the same data.
  */
-export function groupMenuSections(dishes: RestaurantDish[]): RestaurantMenuSection[] {
+export function groupMenuSections(
+  dishes: RestaurantDish[],
+  drinks: Array<{ dish: RestaurantDish; kind: DrinkKind }> = []
+): RestaurantMenuSection[] {
   const sections = new Map<string, RestaurantMenuSection>();
-  for (const dish of dishes) {
-    const key = dish.subcategory?.id ?? '';
-    let section = sections.get(key);
+  const byDef = (def: RestaurantMenuSectionDef, id: string | null): RestaurantMenuSection => {
+    const mapKey = `k:${def.key}`;
+    let section = sections.get(mapKey);
     if (!section) {
-      section = {
-        id: dish.subcategory?.id ?? null,
-        name: dish.subcategory?.name ?? null,
-        dishes: [],
-      };
-      sections.set(key, section);
+      section = fixedSection(def, id);
+      sections.set(mapKey, section);
+    } else if (id && section.id?.startsWith('section:')) {
+      section.id = id;
+    }
+    return section;
+  };
+  for (const dish of dishes) {
+    const sub = dish.subcategory;
+    const def = sub ? menuSectionForSubcategory(sub.name) : null;
+    if (def) {
+      byDef(def, sub?.id != null ? String(sub.id) : null).dishes.push(dish);
+      continue;
+    }
+    const mapKey = sub?.id != null ? `s:${sub.id}` : '';
+    let section = sections.get(mapKey);
+    if (!section) {
+      section =
+        sub?.id != null
+          ? {
+              id: String(sub.id),
+              key: null,
+              name: sub.name || null,
+              name_en: sub.name || null,
+              name_fr: sub.name || null,
+              sort_order: UNKNOWN_SECTION_ORDER,
+              dishes: [],
+            }
+          : {
+              id: null,
+              key: null,
+              name: null,
+              name_en: null,
+              name_fr: null,
+              sort_order: Number.MAX_SAFE_INTEGER,
+              dishes: [],
+            };
+      sections.set(mapKey, section);
     }
     section.dishes.push(dish);
   }
-  const out = [...sections.values()];
+  const seen = new Set(dishes.map((d) => d.inventory_item_id));
+  for (const { dish, kind } of drinks) {
+    if (seen.has(dish.inventory_item_id)) continue;
+    seen.add(dish.inventory_item_id);
+    const def = menuSectionByKey(kind === 'alcohol' ? 'alcohol' : 'drinks');
+    if (def) byDef(def, null).dishes.push(dish);
+  }
+  const out = [...sections.values()].filter((section) => section.dishes.length > 0);
   for (const section of out) {
     section.dishes.sort(
       (a, b) =>
         byText(a.name, b.name) || a.inventory_item_id.localeCompare(b.inventory_item_id)
     );
   }
-  return out.sort((a, b) => {
-    if (a.id === null) return b.id === null ? 0 : 1;
-    if (b.id === null) return -1;
-    return byText(a.name, b.name) || a.id.localeCompare(b.id);
-  });
+  return out.sort(
+    (a, b) =>
+      a.sort_order - b.sort_order ||
+      byText(a.name, b.name) ||
+      String(a.id ?? '').localeCompare(String(b.id ?? ''))
+  );
 }
 
 /** Open now first, then nearest (unknown distance last), then name, then id. */

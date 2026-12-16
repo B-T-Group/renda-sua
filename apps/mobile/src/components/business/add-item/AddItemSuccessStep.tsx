@@ -32,6 +32,8 @@ export interface AddItemSuccessStepProps {
   onMakeReel?: () => void;
   onPhotoAdded?: () => void;
   onEnrichmentError?: (message: string) => void;
+  /** Shown under the item card, e.g. the "show this location in Food?" prompt. */
+  promptSlot?: React.ReactNode;
 }
 
 /** The moment after Publish: the item as buyers will see it, then the next useful step. */
@@ -50,6 +52,7 @@ export function AddItemSuccessStep({
   onMakeReel,
   onPhotoAdded,
   onEnrichmentError,
+  promptSlot,
 }: AddItemSuccessStepProps) {
   const { t } = useTranslation();
   const { colors, spacing, swiftRadius, shadows } = useTheme();
@@ -177,6 +180,8 @@ export function AddItemSuccessStep({
           ) : null}
         </View>
       </View>
+
+      {promptSlot ? <View style={{ marginTop: spacing.lg }}>{promptSlot}</View> : null}
 
       <View style={[styles.actions, { marginTop: spacing.lg }]}>
         {!savedAsDraft && onMakeReel ? (

@@ -36,6 +36,10 @@ export interface BusinessLocation {
   pay_at_confirm?: boolean;
   logo_url?: string | null;
   operating_hours?: OperatingHours | null;
+  /** Owner-only: shown in Food as a restaurant (menu-style page). */
+  is_restaurant?: boolean;
+  /** Owner-only: optional cuisine or style shown under the restaurant name (max 60). */
+  cuisine_label?: string | null;
 }
 
 export interface BusinessLocationsListData {
@@ -85,6 +89,10 @@ export interface UpdateBusinessLocationPayload {
   auto_withdraw_commissions?: boolean;
   pay_at_confirm?: boolean;
   logo_url?: string | null;
+  /** Owner-only. */
+  is_restaurant?: boolean;
+  /** Owner-only; blank clears it. */
+  cuisine_label?: string | null;
 }
 
 export interface PatchBusinessLocationAddressPayload {

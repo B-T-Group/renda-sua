@@ -55,10 +55,7 @@ import { buildCatalogFilterOptions } from '../../utils/catalogFilterOptions';
 import { InventoryCatalogCard } from '../../components/browse/InventoryCatalogCard';
 import { InventoryCatalogGridTile } from '../../components/browse/InventoryCatalogGridTile';
 import { BrowseCatalogListHeader } from '../../components/browse/BrowseCatalogListHeader';
-import {
-  FoodsRestaurantCarousel,
-  FoodsRestaurantList,
-} from '../../components/browse/FoodsRestaurantList';
+import { FoodRestaurantsFeed } from '../../components/food/FoodRestaurantsFeed';
 import { CatalogBrowseSearchBar } from '../../components/browse/CatalogBrowseSearchBar';
 import { CatalogBrowseFilterSheet } from '../../components/browse/CatalogBrowseFilterSheet';
 import { CatalogItemSkeleton } from '../../components/browse/CatalogItemSkeleton';
@@ -86,7 +83,7 @@ import { CatalogFeedStop } from '../../components/browse/CatalogFeedStop';
 import { CATALOG_SORT_OPTIONS } from '../../constants/catalogSortOptions';
 import { FOOD_CATEGORY_NAME } from '../../utils/foodAvailability';
 import { useCatalogOrigin } from '../../hooks/useCatalogOrigin';
-import { useCatalogStores } from '../../hooks/useCatalogStores';
+import { useRestaurants } from '../../hooks/useRestaurants';
 import { useHeroCarouselActions } from '../../hooks/useHeroCarouselActions';
 import { BrowseFtueNudge } from '../../hooks/useBrowseFtueNudge';
 import { useReportTabBarScroll } from '../../navigation/floatingTabBarVisibility';
@@ -202,6 +199,8 @@ export interface BrowseCatalogScreenProps {
     options?: { foodOnly?: boolean }
   ) => void;
   onSeeAllStores?: () => void;
+  /** Food tab: open a restaurant page (location id). */
+  onOpenRestaurant?: (businessLocationId: string) => void;
   homeOrders?: Order[];
   homeOrdersTotalActive?: number;
   onOpenHomeOrder?: (order: Order) => void;
@@ -251,6 +250,7 @@ function BrowseCatalogScreenInner({
   onCollectionPress,
   onStorePress,
   onSeeAllStores,
+  onOpenRestaurant,
   homeOrders,
   homeOrdersTotalActive = 0,
   onOpenHomeOrder,
@@ -285,8 +285,8 @@ function BrowseCatalogScreenInner({
     setCatalogSegment(legacyFoodOnly ? 'food' : initialSegment);
   }, [initialSegment, legacyFoodOnly]);
   const foodOnly = legacyFoodOnly || catalogSegment === 'food';
-  const [browsingAllRestaurants, setBrowsingAllRestaurants] = useState(false);
-  const showAllRestaurants = foodOnly && browsingAllRestaurants;
+  // Food lists restaurants only (Samuel 2026-12-16): no dish grid on the Food tab.
+  const showAllRestaurants = foodOnly;
   const tabBarHeight = useBottomTabBarHeight();
   const bottomPad = tabBarHeight + spacing.lg;
   const isWideHero = width >= 640;
@@ -386,7 +386,7 @@ function BrowseCatalogScreenInner({
   const catalogState = selectedMarket?.stateCode ?? undefined;
   const catalogReady = marketHydrated;
 
-  const { origin: catalogOrigin } = useCatalogOrigin(catalogReady);
+  const { origin: catalogOrigin, resolved: catalogOriginResolved } = useCatalogOrigin(catalogReady);
 
   // Exports lane: Into [my market] (default, unchanged) / From [country].
   // The origin is browse-only state: it never touches the shopping market.
@@ -493,35 +493,19 @@ function BrowseCatalogScreenInner({
     includeUnavailable: discoveryOn,
   });
 
-  const {
-    stores: restaurantPreview,
-    loading: restaurantPreviewLoading,
-    refetch: refetchRestaurantPreview,
-  } = useCatalogStores({
-    limit: 12,
+  // One request per search / market once the device position settled (no duplicate first load).
+  const restaurantsQuery = useRestaurants({
+    q: debouncedSearch,
     countryCode: catalogCountryCode,
     state: catalogState,
     origin: catalogOrigin,
-    withAuth: inventoryRequestsWithAuth,
-    enabled: catalogReady && foodOnly && !showAllRestaurants,
-    foodOnly: true,
+    enabled: catalogReady && foodOnly && catalogOriginResolved,
   });
-
   const {
-    stores: restaurants,
+    restaurants,
     loading: restaurantsLoading,
-    error: restaurantsError,
     refetch: refetchRestaurants,
-  } = useCatalogStores({
-    limit: 50,
-    search: debouncedSearch,
-    countryCode: catalogCountryCode,
-    state: catalogState,
-    origin: catalogOrigin,
-    withAuth: inventoryRequestsWithAuth,
-    enabled: catalogReady && showAllRestaurants,
-    foodOnly: true,
-  });
+  } = restaurantsQuery;
 
   const activeFilterCount = useMemo(() => {
     let n = 0;
@@ -546,7 +530,7 @@ function BrowseCatalogScreenInner({
 
   // Empty-result recovery (#342 §2): only when the list returned total = 0.
   useEffect(() => {
-    if (!discoveryOn || total !== 0 || loading || correction || exportsFrom) {
+    if (!discoveryOn || foodOnly || total !== 0 || loading || correction || exportsFrom) {
       setRecovery(null);
       return;
     }
@@ -622,7 +606,7 @@ function BrowseCatalogScreenInner({
   // search.results_shown: once per settled result set for a search query.
   const lastShownRef = useRef('');
   useEffect(() => {
-    if (!discoveryOn || loading || debouncedSearch.length === 0) return;
+    if (!discoveryOn || foodOnly || loading || debouncedSearch.length === 0) return;
     const key = `${listSearch}|${currentDiscoverySort}|${total}`;
     if (lastShownRef.current === key) return;
     lastShownRef.current = key;
@@ -631,7 +615,7 @@ function BrowseCatalogScreenInner({
       count: total,
       mode: currentDiscoverySort,
     });
-  }, [discoveryOn, loading, debouncedSearch, listSearch, currentDiscoverySort, total]);
+  }, [discoveryOn, foodOnly, loading, debouncedSearch, listSearch, currentDiscoverySort, total]);
 
   // Non-category filter count for Top in Category stop
   // (category filter alone shouldn't suppress the category rail)
@@ -756,7 +740,7 @@ function BrowseCatalogScreenInner({
         return t('foods.restaurants.none', 'No restaurants to show');
       }
       return t('foods.restaurants.count', '{{count}} restaurants', {
-        count: restaurants.length,
+        count: restaurantsQuery.total,
       });
     }
     if (foodOnly) {
@@ -769,7 +753,7 @@ function BrowseCatalogScreenInner({
     if (loading && items.length === 0) return t('public.items.results.loading', 'Loading items…');
     if (total === 0) return t('public.items.results.none', 'No items to show');
     return t('public.items.results.count', '{{count}} items', { count: total });
-  }, [foodOnly, showAllRestaurants, restaurantsLoading, restaurants.length, loading, items.length, total, t]);
+  }, [foodOnly, showAllRestaurants, restaurantsLoading, restaurants.length, restaurantsQuery.total, loading, items.length, total, t]);
 
   const sortSummaryLabel = useMemo(() => {
     const opt = CATALOG_SORT_OPTIONS.find((o) => o.key === sort);
@@ -853,10 +837,8 @@ function BrowseCatalogScreenInner({
   const onListRefresh = useCallback(async () => {
     setPullRefreshing(true);
     try {
-      const tasks: Promise<unknown>[] = [refetch()];
+      const tasks: Promise<unknown>[] = [showAllRestaurants ? refetchRestaurants() : refetch()];
       if (facetsWanted) tasks.push(refetchFacets());
-      if (showAllRestaurants) tasks.push(refetchRestaurants());
-      else if (foodOnly) tasks.push(refetchRestaurantPreview());
       if (dealsStopEnabled) tasks.push(refetchDealsStop());
       if (categoryStopEnabled) tasks.push(refetchTopInCategory());
       if (essentialsStopEnabled) tasks.push(refetchEssentials());
@@ -881,9 +863,7 @@ function BrowseCatalogScreenInner({
     bagComplementsStopEnabled,
     refetchBagComplements,
     showAllRestaurants,
-    foodOnly,
     refetchRestaurants,
-    refetchRestaurantPreview,
   ]);
 
   const onClearFilterField = useCallback((field: keyof CatalogFilterState) => {
@@ -1114,51 +1094,22 @@ function BrowseCatalogScreenInner({
             ) : undefined
           }
           foodOnly={foodOnly}
-          restaurantsCarousel={
-            foodOnly && !showAllRestaurants ? (
-              <FoodsRestaurantCarousel
-                stores={restaurantPreview}
-                loading={restaurantPreviewLoading}
-                onPress={(businessLocationId) =>
-                  onStorePress?.(businessLocationId, { foodOnly: true })
-                }
-                onMore={() => {
-                  setSearchDraft('');
-                  setDebouncedSearch('');
-                  setBrowsingAllRestaurants(true);
-                }}
-              />
-            ) : null
-          }
           showDishTools={!showAllRestaurants}
           restaurantsSlot={
             showAllRestaurants ? (
-              <View>
-                <Chip
-                  icon="arrow-left"
-                  mode="outlined"
-                  onPress={() => {
-                    setSearchDraft('');
-                    setDebouncedSearch('');
-                    setBrowsingAllRestaurants(false);
-                  }}
-                  style={{ alignSelf: 'flex-start', marginBottom: spacing.sm }}
-                >
-                  {t('foods.restaurants.backToDishes', 'Back to dishes')}
-                </Chip>
-                <FoodsRestaurantList
-                  stores={restaurants}
-                  loading={restaurantsLoading}
-                  error={restaurantsError}
-                  hasSearch={debouncedSearch.length > 0}
-                  onPress={(businessLocationId) =>
-                    onStorePress?.(businessLocationId, { foodOnly: true })
-                  }
-                  onRetry={() => {
-                    void refetchRestaurants();
-                  }}
-                />
-              </View>
+              <FoodRestaurantsFeed
+                restaurants={restaurants}
+                total={restaurantsQuery.total}
+                loading={restaurantsLoading || !catalogOriginResolved}
+                loadingMore={restaurantsQuery.loadingMore}
+                error={restaurantsQuery.error}
+                hasMore={restaurantsQuery.hasMore}
+                search={debouncedSearch}
+                onOpen={(r) => onOpenRestaurant?.(r.business_location_id)}
+                onOpenDish={(_r, dish) => handleItemPress(dish.inventory_item_id)}
+                onLoadMore={() => void restaurantsQuery.loadMore()}
+                onRetry={() => void refetchRestaurants()}
+              />
             ) : null
           }
           catalogFilters={catalogFilters}
@@ -1215,13 +1166,13 @@ function BrowseCatalogScreenInner({
       onListRefresh,
       foodOnly,
       showAllRestaurants,
-      restaurantPreview,
-      restaurantPreviewLoading,
       restaurants,
       restaurantsLoading,
-      restaurantsError,
+      restaurantsQuery,
+      catalogOriginResolved,
       debouncedSearch,
-      onStorePress,
+      onOpenRestaurant,
+      handleItemPress,
       refetchRestaurants,
       spacing.sm,
       t,
@@ -1448,9 +1399,7 @@ function BrowseCatalogScreenInner({
               onPress={onSearchBarPress}
               placeholder={
                 foodOnly
-                  ? showAllRestaurants
-                    ? t('foods.restaurants.searchPlaceholder', 'Search restaurants')
-                    : t('foods.searchPlaceholder', 'Search dishes')
+                  ? t('restaurants.searchPlaceholder', 'Search a dish or a restaurant')
                   : undefined
               }
             />
@@ -1485,7 +1434,8 @@ function BrowseCatalogScreenInner({
         onContentSizeChange={pinListToTopIfBootstrapping}
         scrollEventThrottle={16}
         onEndReached={() => {
-          if (!showAllRestaurants && canLoadMore) loadMore();
+          if (showAllRestaurants) void restaurantsQuery.loadMore();
+          else if (canLoadMore) loadMore();
         }}
         onEndReachedThreshold={0.35}
         ListEmptyComponent={showAllRestaurants ? null : listEmpty}

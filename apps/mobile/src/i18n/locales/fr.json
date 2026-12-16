@@ -2132,6 +2132,15 @@
     }
   },
   "business": {
+    "restaurantPrompt": {
+      "thisLocation": "cet emplacement",
+      "title": "Afficher {{place}} dans Repas ?",
+      "body": "Vous avez ajouté un plat cuisiné. Indiquez que cet emplacement est un restaurant et vos clients trouveront votre menu dans Repas, regroupé sous votre restaurant. Vous pourrez changer cela plus tard dans les réglages de l’emplacement.",
+      "accept": "Oui, c’est un restaurant",
+      "notNow": "Pas maintenant",
+      "done": "{{place}} apparaît maintenant dans Repas comme restaurant.",
+      "error": "Nous n’avons pas pu enregistrer. Seul le propriétaire de l’entreprise peut modifier ce réglage."
+    },
     "orderEarnings": {
       "title": "Vos revenus",
       "itemCost": "Coût des articles (votre prix)",
@@ -4317,6 +4326,16 @@
       "refundSummary": "Remboursement {{refund}} (frais {{fee}})"
     },
     "locations": {
+      "restaurant": {
+        "label": "Cet emplacement est un restaurant",
+        "help": "Activez cette option si vous servez des plats cuisinés. Votre menu apparaît dans Repas, regroupé sous votre restaurant, et vos clients voient une page en forme de menu.",
+        "shown": "✓ Affiché dans Repas comme restaurant",
+        "cuisineLabel": "Cuisine ou style (facultatif)",
+        "cuisinePlaceholder": "ex. Camerounaise · Grillades",
+        "cuisineHelp": "Affiché sous le nom de votre restaurant.",
+        "saveCuisine": "Enregistrer la cuisine",
+        "offHint": "Laissez cette option désactivée pour une boutique. Vos articles restent dans Boutique."
+      },
       "orders": {
         "loading": "Vérification des commandes…",
         "accepting": "Accepte les commandes",
@@ -11558,5 +11577,49 @@
   "deliveryOverdue": {
     "badge": "En retard",
     "line": "Votre livraison est en retard. Nous relançons l’agent et le magasin."
+  },
+  "restaurants": {
+    "open": "Ouvert",
+    "closed": "Fermé",
+    "closesAt": "Ferme à {{time}}",
+    "opensAt": "Ouvre à {{time}}",
+    "opensDayAt": "Ouvre {{day}} à {{time}}",
+    "modes": {
+      "delivery": "Livraison",
+      "pickup": "À emporter",
+      "eatIn": "Sur place"
+    },
+    "dishCount": "{{count}} plat",
+    "dishCount_plural": "{{count}} plats",
+    "openMenuA11y": "Ouvrir le menu de {{name}}",
+    "seeFullMenu": "Voir tout le menu",
+    "nearYouTitle": "Restaurants près de vous",
+    "servingTitle": "Restaurants pour « {{q}} »",
+    "loadError": "Nous n’avons pas pu charger les restaurants.",
+    "noMatchTitle": "Aucun restaurant ne sert encore « {{q}} »",
+    "noMatchHint": "Essayez un autre plat ou un autre restaurant.",
+    "showMore": "Voir plus de restaurants",
+    "searchPlaceholder": "Rechercher un plat ou un restaurant",
+    "menu": {
+      "other": "Autres",
+      "addFailed": "Nous n’avons pas pu ajouter ce plat. Réessayez.",
+      "loadError": "Nous n’avons pas pu charger le menu.",
+      "viewCart": "Voir le panier",
+      "closedToday": "Fermé aujourd’hui",
+      "todayHours": "Aujourd’hui {{open}} – {{close}}",
+      "modeHint": {
+        "delivery": "Chez vous",
+        "eatIn": "À table",
+        "pickup": "Au comptoir",
+        "pickupReady": "Prêt en ~{{min}} min"
+      },
+      "onlyMode": "{{mode}} uniquement",
+      "deal": "Promo",
+      "notNow": "Indisponible pour le moment",
+      "addA11y": "Ajouter {{name}} au panier",
+      "hoursTitle": "Horaires d’ouverture",
+      "share": "Partager",
+      "shareMessage": "Découvrez le menu de {{name}} sur Rendasua : {{url}}"
+    }
   }
 }
