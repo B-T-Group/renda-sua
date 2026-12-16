@@ -38,6 +38,8 @@ import BusinessItemDetailScreen from '../screens/business/BusinessItemDetailScre
 import BusinessItemEditorScreen from '../screens/business/BusinessItemEditorScreen';
 import BusinessRentalsStudioScreen from '../screens/business/BusinessRentalsStudioScreen';
 import BusinessProductInterestScreen from '../screens/business/BusinessProductInterestScreen';
+import BusinessExportOrdersScreen from '../screens/business/BusinessExportOrdersScreen';
+import BusinessExportOrderDetailScreen from '../screens/business/BusinessExportOrderDetailScreen';
 import BusinessAddRentalFromImageScreen from '../screens/business/BusinessAddRentalFromImageScreen';
 import BusinessRentalItemDetailScreen from '../screens/business/BusinessRentalItemDetailScreen';
 import BusinessRentalItemActivityScreen from '../screens/business/BusinessRentalItemActivityScreen';
@@ -588,6 +590,19 @@ export function BusinessRootNavigator() {
           }}
         />
         <RootStack.Screen
+          name="BusinessExportOrders"
+          component={BusinessExportOrdersScreen}
+          options={{
+            title: t('exportOrders.manage.sellerTitle', 'Export orders'),
+            headerBackTitle: t('business.tabs.dashboard', 'Dashboard'),
+          }}
+        />
+        <RootStack.Screen
+          name="BusinessExportOrderDetail"
+          component={BusinessExportOrderDetailScreen}
+          options={{ title: t('exportOrders.manage.sellerTitle', 'Export orders') }}
+        />
+        <RootStack.Screen
           name="BusinessAddRentalFromImage"
           component={BusinessAddRentalFromImageScreen}
           options={{
@@ -791,6 +806,11 @@ export function BusinessRootNavigator() {
           name="AdminOrderDetail"
           component={AdminOrderDetailScreen}
           options={{ title: t('admin.orders.detailTitle', 'Order intervention') }}
+        />
+        <RootStack.Screen
+          name="AdminExportOrderDetail"
+          component={BusinessExportOrderDetailScreen}
+          options={{ title: t('exportOrders.manage.adminTitle', 'Export order') }}
         />
         <RootStack.Screen
           name="AdminCredits"

@@ -7,8 +7,9 @@ import {
   exportOrderStatusLabel,
   type ExportOrderChipColor,
 } from '../../utils/exportOrders/exportOrderStatus';
+import { exportOrderSellerStatus } from '../../utils/exportOrders/exportOrderManageStep';
 
-export function ExportOrderStatusBadge({ status }: { status: string }) {
+export function ExportOrderStatusBadge({ status, sellerView }: { status: string; sellerView?: boolean }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const palette: Record<ExportOrderChipColor, { bg: string; fg: string }> = {
@@ -18,11 +19,16 @@ export function ExportOrderStatusBadge({ status }: { status: string }) {
     success: { bg: colors.success.light, fg: colors.success.dark },
     error: { bg: colors.error.light, fg: colors.error.dark },
   };
-  const { bg, fg } = palette[exportOrderStatusColor(status)];
+  const buyerLabel = exportOrderStatusLabel(t, status);
+  const buyerColor = exportOrderStatusColor(status);
+  const { label, color } = sellerView
+    ? exportOrderSellerStatus(t, status, buyerLabel, buyerColor)
+    : { label: buyerLabel, color: buyerColor };
+  const { bg, fg } = palette[color];
   return (
     <StatusPill
       compact
-      label={exportOrderStatusLabel(t, status)}
+      label={label}
       backgroundColor={bg}
       textColor={fg}
     />
