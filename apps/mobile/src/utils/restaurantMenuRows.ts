@@ -4,6 +4,7 @@ import type {
   RestaurantMenuSection,
   RestaurantOrderMode,
 } from '../types/restaurants';
+import { menuSectionTitle } from './restaurantMenuSections';
 
 export type MenuRow =
   | { type: 'header' }
@@ -22,7 +23,8 @@ export function sectionKey(section: RestaurantMenuSection, index: number): strin
  */
 export function buildMenuRows(
   sections: RestaurantMenuSection[],
-  otherLabel: string
+  otherLabel: string,
+  language?: string | null
 ): { rows: MenuRow[]; sectionRowIndex: number[]; titles: string[] } {
   const rows: MenuRow[] = [{ type: 'header' }, { type: 'chips' }];
   const sectionRowIndex: number[] = [];
@@ -30,7 +32,7 @@ export function buildMenuRows(
   sections
     .filter((s) => s.dishes.length > 0)
     .forEach((section, i) => {
-      const title = section.name?.trim() || otherLabel;
+      const title = menuSectionTitle(section, language, otherLabel);
       sectionRowIndex.push(rows.length);
       titles.push(title);
       rows.push({ type: 'section', key: `s-${sectionKey(section, i)}`, index: i, title });

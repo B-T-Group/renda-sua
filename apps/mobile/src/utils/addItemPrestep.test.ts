@@ -100,6 +100,36 @@ describe('mergeSuggestionForm', () => {
     expect(out.subCategoryName).toBe(FOOD_SUB_CATEGORY_NAME);
   });
 
+  it('keeps the AI menu section for a cooked dish instead of forcing Local Dishes', () => {
+    const out = mergeSuggestionForm(
+      form({ categoryName: FOOD_CATEGORY_NAME, subCategoryName: FOOD_SUB_CATEGORY_NAME }),
+      { ...ai, isFoodItem: true, categoryName: FOOD_CATEGORY_NAME, subCategoryName: 'Grilled & BBQ' },
+      false,
+      true
+    );
+    expect(out.subCategoryName).toBe('Grilled & BBQ');
+  });
+
+  it('maps an AI section outside the fixed list to Local Dishes (Other dishes)', () => {
+    const out = mergeSuggestionForm(
+      form(),
+      { ...ai, isFoodItem: true, subCategoryName: 'Cuisine africaine' },
+      false,
+      true
+    );
+    expect(out.subCategoryName).toBe(FOOD_SUB_CATEGORY_NAME);
+  });
+
+  it('a late answer keeps the section the seller picked', () => {
+    const out = mergeSuggestionForm(
+      form({ categoryName: FOOD_CATEGORY_NAME, subCategoryName: 'Desserts & Pastries' }),
+      { ...ai, isFoodItem: true, subCategoryName: 'Main Dishes' },
+      true,
+      true
+    );
+    expect(out.subCategoryName).toBe('Desserts & Pastries');
+  });
+
   it('keeps cooked food on when the seller turned it on and the AI disagrees', () => {
     const out = mergeSuggestionForm(form(), { ...ai, isFoodItem: false }, false, true);
     expect(out.categoryName).toBe(FOOD_CATEGORY_NAME);
