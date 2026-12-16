@@ -15,6 +15,7 @@ import {
   unspentBudgetRefund,
 } from './boost-payment.util';
 import type { BoostCurrency } from './business-boost-pricing';
+import { BOOST_FEE_TAX_INCLUDED } from './business-boost-pricing';
 import { BusinessBoostsService } from './business-boosts.service';
 
 export type BoostPayMethod = 'wallet' | 'rail';
@@ -167,7 +168,7 @@ export class BoostPaymentService {
       accountId,
       amount: total,
       referenceId: boost.id,
-      memo: `Boost ad ${boost.id} (budget ${boost.ad_budget_amount} + fee ${boost.fee_amount} ${boost.currency})`,
+      memo: `Boost ad ${boost.id} (budget ${boost.ad_budget_amount} + fee ${boost.fee_amount} ${boost.currency}, fee tax included)`,
       idempotencyKey: `boost-wallet-pay:${boost.id}`,
     });
     if (!debit.success) {
@@ -175,7 +176,7 @@ export class BoostPaymentService {
       throw new BadRequestException(debit.error || 'Wallet payment failed (insufficient balance?)');
     }
     await this.markPaid(boost.id, 'wallet');
-    return { success: true, payment_rail: 'wallet' as const, paymentPending: false, amount: total, currency: boost.currency };
+    return { success: true, payment_rail: 'wallet' as const, paymentPending: false, amount: total, currency: boost.currency, fee_tax_included: BOOST_FEE_TAX_INCLUDED };
   }
 
   private async startStripe(boost: PayBoostRow, total: number, email?: string | null, method?: 'checkout' | 'payment_sheet') {
@@ -193,11 +194,11 @@ export class BoostPaymentService {
       const intent = await this.stripeCheckout.createPaymentIntent(common);
       if (!intent.clientSecret) throw new HttpException('Failed to create Stripe PaymentIntent', HttpStatus.BAD_GATEWAY);
       await this.setReference(boost.id, intent.reference);
-      return { success: true, payment_rail: 'stripe' as const, payment_method: 'payment_sheet' as const, reference: intent.reference, payment_intent_client_secret: intent.clientSecret, paymentPending: true, amount: total, currency: boost.currency };
+      return { success: true, payment_rail: 'stripe' as const, payment_method: 'payment_sheet' as const, reference: intent.reference, payment_intent_client_secret: intent.clientSecret, paymentPending: true, amount: total, currency: boost.currency, fee_tax_included: BOOST_FEE_TAX_INCLUDED };
     }
     const checkout = await this.stripeCheckout.createCheckout(common);
     await this.setReference(boost.id, checkout.reference);
-    return { success: true, payment_rail: 'stripe' as const, payment_method: 'checkout' as const, reference: checkout.reference, paymentUrl: checkout.paymentUrl, paymentPending: true, amount: total, currency: boost.currency };
+    return { success: true, payment_rail: 'stripe' as const, payment_method: 'checkout' as const, reference: checkout.reference, paymentUrl: checkout.paymentUrl, paymentPending: true, amount: total, currency: boost.currency, fee_tax_included: BOOST_FEE_TAX_INCLUDED };
   }
 
   private async startMobileMoney(boost: PayBoostRow, total: number, userId: string, phoneNumber?: string, email?: string | null) {
@@ -235,7 +236,7 @@ export class BoostPaymentService {
       await this.mobilePaymentsDb.updateTransaction(tx.id, { status: 'failed', error_message: response.message, error_code: response.errorCode });
       throw new HttpException(response.message || 'Failed to initiate payment', HttpStatus.BAD_REQUEST);
     }
-    return { success: true, payment_rail: 'mobile_money' as const, paymentPending: true, reference, amount: total, currency: boost.currency };
+    return { success: true, payment_rail: 'mobile_money' as const, paymentPending: true, reference, amount: total, currency: boost.currency, fee_tax_included: BOOST_FEE_TAX_INCLUDED };
   }
 
   private async setReference(boostId: string, reference: string) {
@@ -298,15 +299,15 @@ export class BoostPaymentService {
   // ---------- Refunds ----------
 
   /** Rejected and not fixed: full refund (budget + fee) to the wallet. */
-  async refundRejected(boostId: string, businessId?: string): Promise<{ refunded: number }> {
+  async refundRejected(boostId: string, businessId?: string): Promise<{ refunded: number; fee_tax_included: true }> {
     const boost = await this.loadBoost(boostId);
     if (businessId && boost.business_id !== businessId) throw new HttpException('Not your boost', HttpStatus.FORBIDDEN);
     if (boost.status !== 'rejected') throw new BadRequestException('Only rejected boosts get a full refund');
     const amount = Number(boost.total_amount);
-    await this.creditRefund(boost, amount, 'boost-refund-rejected', `Full refund for rejected boost ${boost.id}`);
+    await this.creditRefund(boost, amount, 'boost-refund-rejected', `Full refund (budget + fee, fee tax included) for rejected boost ${boost.id}`);
     await this.boosts.transition(boost.id, 'refunded', { refund_amount: amount }, 'rejected');
     if (boost.meta_campaign_id) await this.boostMeta.archive(boost.id).catch((e) => this.logger.warn(`Archive ${boost.id}: ${e.message}`));
-    return { refunded: amount };
+    return { refunded: amount, fee_tax_included: BOOST_FEE_TAX_INCLUDED };
   }
 
   /** Daily: rejected boosts not fixed within 7 days are refunded in full. */
@@ -348,10 +349,10 @@ export class BoostPaymentService {
     if (refund < minUnspentForChoice(boost.currency)) throw new BadRequestException('No unspent budget left on this boost');
 
     if (params.choice === 'wallet') {
-      await this.creditRefund(boost, refund, 'boost-refund-unspent', `Unspent ad budget refund for boost ${boost.id}`);
+      await this.creditRefund(boost, refund, 'boost-refund-unspent', `Unspent ad budget refund for boost ${boost.id} (Rendasua fee tax included, kept)`);
       await this.boosts.transition(boost.id, 'refunded', { refund_amount: refund, unspent_choice: 'wallet' }, 'completed');
       if (boost.meta_campaign_id) await this.boostMeta.archive(boost.id).catch((e) => this.logger.warn(`Archive ${boost.id}: ${e.message}`));
-      return { choice: 'wallet', refunded: refund, currency: boost.currency };
+      return { choice: 'wallet', refunded: refund, currency: boost.currency, fee_tax_included: BOOST_FEE_TAX_INCLUDED };
     }
 
     if (!boost.meta_adset_id || !boost.meta_campaign_id) throw new BadRequestException('Boost has no Meta ad set to extend');

@@ -87,7 +87,7 @@ describe('BoostInsightsService', () => {
       },
     });
     const stats = await service.getStatsForBusiness('biz1', BOOST);
-    expect(stats.boost).toMatchObject({ ad_budget_amount: 10000, fee_amount: 2000, budget_used_percent: 50 });
+    expect(stats.boost).toMatchObject({ ad_budget_amount: 10000, fee_amount: 2000, fee_tax_included: true, budget_used_percent: 50 });
     expect(stats.totals).toMatchObject({ impressions: 500, reach: null, clicks: 10 });
     await expect(service.getStatsForBusiness('other', BOOST)).rejects.toBeInstanceOf(ForbiddenException);
   });

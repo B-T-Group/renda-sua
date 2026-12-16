@@ -153,7 +153,7 @@ describe('BoostPaymentService (money)', () => {
   describe('refunds', () => {
     it('rejected and not fixed: full refund of budget + fee to the wallet', async () => {
       row = { ...base, status: 'rejected', payment_reference: 'RBO-1' };
-      await expect(service.refundRejected('b1', 'biz1')).resolves.toEqual({ refunded: 12000 });
+      await expect(service.refundRejected('b1', 'biz1')).resolves.toEqual({ refunded: 12000, fee_tax_included: true });
       expect(accounts.registerDepositIfNotExists).toHaveBeenCalledWith(
         expect.objectContaining({ accountId: 'acc1', amount: 12000, referenceId: 'b1', idempotencyKey: 'boost-refund-rejected:b1' })
       );
