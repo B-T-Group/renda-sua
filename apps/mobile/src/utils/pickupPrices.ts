@@ -166,3 +166,33 @@ export function checkoutItemsSubtotal(params: {
   }
   return lines.reduce((s, l) => s + cartLineUnitPrice(l, fulfillment) * l.quantity, 0);
 }
+
+/**
+ * Single-item (buy-now) checkout price for the chosen fulfillment, like the cart checkout:
+ * pickup / eat-in uses the server preflight group subtotal once loaded (what the order will
+ * charge), else the item's pickup buyer price times the quantity. Delivery and shipping keep
+ * the delivery price. Display only. During the 0 % launch promo pickup equals delivery.
+ */
+export function singleCheckoutLineSubtotal(params: {
+  item: CatalogInventoryItem;
+  variantId: string | null | undefined;
+  quantity: number;
+  deliveryUnitPrice: number;
+  fulfillment: string;
+  preflightGroupSubtotal?: number | null;
+}): number {
+  const { item, variantId, quantity, deliveryUnitPrice, fulfillment, preflightGroupSubtotal } =
+    params;
+  const deliverySubtotal = deliveryUnitPrice * quantity;
+  if (fulfillment !== 'pickup') return deliverySubtotal;
+  const server = finite(preflightGroupSubtotal);
+  if (server !== null) return server;
+  const pickup = catalogPickupUnitPrice(item, variantId);
+  return pickup !== null ? pickup * quantity : deliverySubtotal;
+}
+
+/** Unit price shown for a line subtotal (rounded to cents for currencies with decimals). */
+export function unitPriceFromLineSubtotal(lineSubtotal: number, quantity: number): number {
+  if (!(quantity > 0)) return lineSubtotal;
+  return Math.round((lineSubtotal / quantity) * 100) / 100;
+}
