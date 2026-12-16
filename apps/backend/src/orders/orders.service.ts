@@ -17475,7 +17475,12 @@ export class OrdersService {
           lineIsCookedFood({
             is_cooked_food: businessInventory.item?.is_cooked_food,
             item_sub_category: businessInventory.item?.item_sub_category,
-          })
+          }),
+          {
+            categoryName: businessInventory.item?.item_sub_category?.item_category?.name,
+            subCategoryName: businessInventory.item?.item_sub_category?.name,
+            itemName: businessInventory.item?.name,
+          }
         ),
       };
     });
@@ -18696,6 +18701,7 @@ export class OrdersService {
                 stripe_tax_code_id
                 is_cooked_food
                 item_sub_category {
+                  name
                   item_category { name }
                 }
               }
@@ -18731,6 +18737,7 @@ export class OrdersService {
               stripe_tax_code_id?: string | null;
               is_cooked_food?: boolean | null;
               item_sub_category?: {
+                name?: string | null;
                 item_category?: { name?: string | null } | null;
               } | null;
             };
@@ -18758,7 +18765,12 @@ export class OrdersService {
       business_inventory_id: item.business_inventory_id,
       stripe_tax_code_id: stripeTaxCodeForOrderLine(
         item.business_inventory?.item?.stripe_tax_code_id,
-        lineIsCookedFood(item.business_inventory?.item)
+        lineIsCookedFood(item.business_inventory?.item),
+        {
+          categoryName: item.business_inventory?.item?.item_sub_category?.item_category?.name,
+          subCategoryName: item.business_inventory?.item?.item_sub_category?.name,
+          itemName: item.item_name,
+        }
       ),
     }));
     type TaxAddress = {
