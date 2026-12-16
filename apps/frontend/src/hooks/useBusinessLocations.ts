@@ -62,6 +62,9 @@ export interface BusinessLocation {
   pay_at_confirm?: boolean;
   /** Public URL for location logo (S3 or external). */
   logo_url?: string | null;
+  /** Owner-only. Restaurants are listed in the client Food section. Not returned by GET /business-items/locations yet. */
+  is_restaurant?: boolean;
+  cuisine_label?: string | null;
 }
 
 export interface AddBusinessLocationData {
@@ -102,6 +105,9 @@ export interface UpdateBusinessLocationData {
   auto_withdraw_commissions?: boolean;
   /** Owner-only; ignored by the API for non-owners. */
   pay_at_confirm?: boolean;
+  /** Owner-only. */
+  is_restaurant?: boolean;
+  cuisine_label?: string | null;
   logo_url?: string | null;
   address?: {
     address_line_1?: string;
@@ -308,6 +314,14 @@ export const useBusinessLocations = (
           }),
           ...(locationData.pay_at_confirm !== undefined && {
             pay_at_confirm: locationData.pay_at_confirm,
+          }),
+          ...(locationData.is_restaurant !== undefined && {
+            is_restaurant: locationData.is_restaurant,
+          }),
+          ...(locationData.cuisine_label !== undefined && {
+            cuisine_label: locationData.cuisine_label?.trim()
+              ? locationData.cuisine_label.trim()
+              : null,
           }),
           ...(locationData.logo_url !== undefined && {
             logo_url: locationData.logo_url?.trim()
