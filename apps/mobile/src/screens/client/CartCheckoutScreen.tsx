@@ -26,6 +26,7 @@ import {
 } from 'react-native-paper';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useStore } from '../../stores/RootStore';
+import { checkoutPrefillFromHint } from '../../utils/checkoutModeHint';
 import type { ClientRootStackParamList } from '../../navigation/types';
 import type { ClientDeliveryWindowPayload } from '../../types/deliveryWindow';
 import { agentApi } from '../../services/agentApi';
@@ -158,10 +159,16 @@ export default observer(function CartCheckoutScreen() {
   const provisionalCountry = cart.items[0]?.sellerCountry?.trim().toUpperCase();
 
   const [addressId, setAddressId] = useState(reorderPrefill?.deliveryAddressId ?? '');
-  const [fulfillment, setFulfillment] = useState<Fulfillment>(
-    (reorderPrefill?.fulfillmentMethod as Fulfillment) || 'pickup'
+  // Restaurant page choice, unless reorder passed its own method.
+  const modeHint = checkoutPrefillFromHint(
+    cart.checkoutModeHint,
+    cart.items,
+    reorderPrefill?.fulfillmentMethod
   );
-  const [eatIn, setEatIn] = useState(false);
+  const [fulfillment, setFulfillment] = useState<Fulfillment>(
+    (reorderPrefill?.fulfillmentMethod as Fulfillment) || modeHint?.fulfillment || 'pickup'
+  );
+  const [eatIn, setEatIn] = useState(modeHint?.eatIn ?? false);
   // Pickup is the default when available; confirmed immediately.
   const [hasChosenFulfillment, setHasChosenFulfillment] = useState(true);
   const [couponExpanded, setCouponExpanded] = useState(false);

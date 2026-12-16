@@ -61,6 +61,7 @@ const mockReplace = jest.fn();
 let mockMenu: RestaurantMenu | null = null;
 let mockNotFound = false;
 let mockCartItems: unknown[] = [];
+const mockSetHint = jest.fn();
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -71,7 +72,7 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('../../../stores/RootStore', () => ({
   useStore: () => ({
     auth: { isAuthenticated: false },
-    cart: { items: mockCartItems, quantityForListing: () => 0 },
+    cart: { items: mockCartItems, quantityForListing: () => 0, setCheckoutModeHint: mockSetHint },
   }),
 }));
 
@@ -134,6 +135,7 @@ describe('RestaurantMenuScreen', () => {
     mockNotFound = false;
     mockCartItems = [];
     mockNavigate.mockClear();
+    mockSetHint.mockClear();
     mockReplace.mockClear();
   });
 
@@ -171,6 +173,23 @@ describe('RestaurantMenuScreen', () => {
     expect(screen.getByText('7,000\u00a0FCFA')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('restaurant-cart-bar'));
     expect(mockNavigate).toHaveBeenCalledWith('Cart');
+    expect(mockSetHint).toHaveBeenCalledWith('loc-1', 'delivery');
+  });
+
+  it('carries the chosen pickup mode to the cart', async () => {
+    mockCartItems = [
+      { inventoryItemId: 'inv-1', quantity: 1, businessId: 'biz-1', businessLocationId: 'loc-1', itemData: { name: 'x', price: 3500, pickupPrice: 3300, currency: 'XAF' } },
+    ];
+    await wrap();
+    await fireEvent.press(screen.getByText('Pickup'));
+    await fireEvent.press(screen.getByTestId('restaurant-cart-bar'));
+    expect(mockSetHint).toHaveBeenCalledWith('loc-1', 'pickup');
+  });
+
+  it('falls back to the store page when the location is not a restaurant', async () => {
+    mockMenu = { ...menuFixture(), restaurant: restaurant({ is_restaurant: false }) };
+    await wrap();
+    expect(mockReplace).toHaveBeenCalledWith('StoreDetail', { businessId: 'loc-1', foodOnly: true, classic: true });
   });
 
   it('opens a dish on tap', async () => {

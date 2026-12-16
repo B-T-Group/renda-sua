@@ -112,10 +112,11 @@ function RestaurantMenuScreen() {
 
   // Missing restaurant (not a location, or no public dishes): fall back to the store page.
   useEffect(() => {
-    if (notFound) {
+    // A location with dishes that is not a restaurant keeps the classic store page.
+    if (notFound || menu?.restaurant.is_restaurant === false) {
       navigation.replace('StoreDetail', { businessId: locationId, foodOnly: true, classic: true });
     }
-  }, [locationId, navigation, notFound]);
+  }, [locationId, navigation, notFound, menu?.restaurant.is_restaurant]);
 
   const variantFlow = useCatalogVariantFlow({
     onPlaceOrder: (item: CatalogInventoryItem, cartVariantId?: string, quantity?: number) =>
@@ -272,7 +273,11 @@ function RestaurantMenuScreen() {
       />
       {summary.count > 0 ? (
         <Pressable
-          onPress={() => navigation.navigate('Cart')}
+          onPress={() => {
+            // Carry the chosen order mode into cart checkout (preselected, still changeable).
+            cart.setCheckoutModeHint(locationId, mode);
+            navigation.navigate('Cart');
+          }}
           accessibilityRole="button"
           style={[
             styles.cartBar,
