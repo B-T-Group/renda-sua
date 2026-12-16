@@ -5,6 +5,7 @@ import {
   HttpException,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -12,12 +13,14 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '../auth/auth.guard';
 import { HasuraUserService } from '../hasura/hasura-user.service';
+import { BoostAiService } from './boost-ai.service';
 import { BusinessBoostsService } from './business-boosts.service';
+import { UpdateBoostCreativeDto } from './dto/boost-creative.dto';
 import { CreateBusinessBoostDto } from './dto/create-business-boost.dto';
 
 /**
  * Boost ads for businesses (backend only for now; no app screen yet).
- * Nothing here talks to Meta or takes money: drafts and quotes only.
+ * Nothing here talks to Meta or takes money: drafts, quotes and creatives only.
  */
 @ApiTags('business-boosts')
 @Controller('business-boosts')
@@ -26,6 +29,7 @@ import { CreateBusinessBoostDto } from './dto/create-business-boost.dto';
 export class BusinessBoostsController {
   constructor(
     private readonly boosts: BusinessBoostsService,
+    private readonly boostAi: BoostAiService,
     private readonly hasuraUserService: HasuraUserService
   ) {}
 
@@ -58,6 +62,27 @@ export class BusinessBoostsController {
   async get(@Param('id') id: string) {
     const { businessId } = await this.requireBusiness();
     return { success: true, data: await this.boosts.getForBusiness(businessId, id) };
+  }
+
+  @Post(':id/creatives/generate')
+  @ApiOperation({ summary: 'AI: write FR/EN ad text and pick item photos (never alcohol), with a policy pre-check' })
+  async generateCreatives(@Param('id') id: string) {
+    const { businessId } = await this.requireBusiness();
+    return { success: true, data: await this.boostAi.generateCreatives(businessId, id) };
+  }
+
+  @Get(':id/creatives')
+  @ApiOperation({ summary: 'Creatives of one boost' })
+  async creatives(@Param('id') id: string) {
+    const { businessId } = await this.requireBusiness();
+    return { success: true, data: await this.boostAi.listCreatives(businessId, id) };
+  }
+
+  @Patch(':id/creatives/:creativeId')
+  @ApiOperation({ summary: 'Edit creative text (re-checked) or pick it' })
+  async updateCreative(@Param('id') id: string, @Param('creativeId') creativeId: string, @Body() dto: UpdateBoostCreativeDto) {
+    const { businessId } = await this.requireBusiness();
+    return { success: true, data: await this.boostAi.updateCreative(businessId, id, creativeId, dto) };
   }
 
   private async requireBusiness(): Promise<{ businessId: string; userId: string }> {
