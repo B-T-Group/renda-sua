@@ -128,7 +128,27 @@ export function boostSpentAmount(adBudget: number | string, currency: string, pe
   return currency === 'XAF' ? Math.round(raw) : Math.round(raw * 100) / 100;
 }
 
-/** Mirrors backend unspentBudgetRefund: the unspent share of the ad budget (the fee is kept). */
+/** Money columns are numeric(_,2): convert to integer hundredths so the refund math is exact. */
+function toHundredths(amount: number): number {
+  return Math.round(amount * 100);
+}
+
+/**
+ * floor(numerator / denominator) for non-negative safe integers, corrected for floating-point
+ * rounding of the division (a quotient a hair under a whole number must not lose a unit).
+ */
+function floorDivExact(numerator: number, denominator: number): number {
+  let q = Math.floor(numerator / denominator);
+  while ((q + 1) * denominator <= numerator) q += 1;
+  while (q > 0 && q * denominator > numerator) q -= 1;
+  return q;
+}
+
+/**
+ * Mirrors backend unspentBudgetRefund: the unspent share of the ad budget (the fee is kept),
+ * rounded down to the currency unit, computed in integer hundredths so the screens match the
+ * backend exactly.
+ */
 export function boostUnspentAmount(params: {
   adBudget: number | string;
   currency: string;
@@ -138,10 +158,14 @@ export function boostUnspentAmount(params: {
   const adBudget = Number(params.adBudget);
   const metaBudget = Number(params.metaBudgetCad);
   if (!(adBudget > 0) || !(metaBudget > 0)) return 0;
-  const spent = Math.max(0, Number(params.metaSpentCad) || 0);
-  const share = Math.max(0, Math.min(1, 1 - spent / metaBudget));
-  const raw = adBudget * share;
-  return params.currency === 'XAF' ? Math.floor(raw) : Math.floor(raw * 100) / 100;
+  const budgetCad = toHundredths(metaBudget);
+  if (budgetCad <= 0) return 0;
+  const spentCad = Math.min(budgetCad, Math.max(0, toHundredths(Math.max(0, Number(params.metaSpentCad)) || 0)));
+  const unspentCad = budgetCad - spentCad;
+  const refundHundredths = floorDivExact(toHundredths(adBudget) * unspentCad, budgetCad);
+  // Round down to the currency unit: whole XAF (100 hundredths) or CAD cents (1 hundredth).
+  const unit = params.currency === 'XAF' ? 100 : 1;
+  return (Math.floor(refundHundredths / unit) * unit) / 100;
 }
 
 /** Below this the extend-or-refund choice is not offered (backend minUnspentForChoice). */
