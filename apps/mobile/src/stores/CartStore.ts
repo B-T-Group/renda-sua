@@ -31,6 +31,11 @@ function clampQty(line: CartLine, qty: number, lines: CartLine[]): number {
 
 export class CartStore {
   items: CartLine[] = [];
+  /**
+   * Restaurant page choice (Delivery / Pickup / Eat-in) to preselect at checkout.
+   * In memory only; applied only while the cart holds just that restaurant's dishes.
+   */
+  checkoutModeHint: { locationId: string; mode: 'delivery' | 'pickup' | 'eat_in' } | null = null;
   private persistTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
@@ -155,8 +160,13 @@ export class CartStore {
     }
   }
 
+  setCheckoutModeHint(locationId: string, mode: 'delivery' | 'pickup' | 'eat_in'): void {
+    this.checkoutModeHint = { locationId, mode };
+  }
+
   clear(): void {
     this.items = [];
+    this.checkoutModeHint = null;
     void AsyncStorage.removeItem(CART_STORAGE_KEY);
   }
 

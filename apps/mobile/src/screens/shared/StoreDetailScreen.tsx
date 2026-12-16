@@ -54,6 +54,7 @@ import type {
 import { useStore } from '../../stores/RootStore';
 import { getEnv } from '../../config/auth0';
 import { storeWebUrl } from '../../utils/storeWebUrl';
+import { shouldOpenRestaurantPage } from '../../utils/storeDetailParams';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -699,7 +700,26 @@ function StoreDetailScreen({ route, navigation }: Props) {
   );
 }
 
-export default observer(StoreDetailScreen);
+const StoreDetailObserver = observer(StoreDetailScreen);
+
+/**
+ * Food entry points (foodOnly) open the restaurant page instead of the store page; the store
+ * page stays for shops, owner preview, and restaurants without a public menu (classic).
+ */
+function StoreDetailRoute(props: Props) {
+  const { businessId, previewMode, foodOnly, classic } = props.route.params;
+  const toRestaurant = shouldOpenRestaurantPage({ foodOnly, previewMode, classic });
+  const navigation = props.navigation as unknown as {
+    replace: (name: string, params: object) => void;
+  };
+  useEffect(() => {
+    if (toRestaurant) navigation.replace('RestaurantMenu', { locationId: businessId });
+  }, [businessId, navigation, toRestaurant]);
+  if (toRestaurant) return null;
+  return <StoreDetailObserver {...props} />;
+}
+
+export default StoreDetailRoute;
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
