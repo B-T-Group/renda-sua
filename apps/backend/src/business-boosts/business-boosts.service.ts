@@ -32,7 +32,7 @@ export const BUSINESS_BOOST_PUBLIC_FIELDS = `
   ad_budget_amount fee_amount total_amount meta_spend_cad meta_spend_to_date_cad duration_days
   languages custom_text website_url contact_phone target_radius_km payment_rail
   paid_at submitted_at activated_at starts_at ends_at completed_at rejected_at refunded_at cancelled_at
-  rejection_reason unspent_choice refund_amount meta_last_synced_at created_at updated_at
+  rejection_reason unspent_choice refund_amount meta_last_synced_at meta_insights_totals created_at updated_at
 `;
 
 const LOCATION_GQL = `

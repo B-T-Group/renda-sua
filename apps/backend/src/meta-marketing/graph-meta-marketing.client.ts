@@ -153,6 +153,15 @@ export class GraphMetaMarketingClient implements MetaMarketingClient {
     return res?.data ?? [];
   }
 
+  async getCampaignInsightsTotal(campaignId: string): Promise<MetaInsightsRow | null> {
+    const res = await this.request<{ data?: MetaInsightsRow[] }>('get', `/${campaignId}/insights`, undefined, {
+      fields: 'impressions,reach,clicks,inline_link_clicks,ctr,spend,cpc',
+      date_preset: 'maximum',
+      level: 'campaign',
+    });
+    return res?.data?.[0] ?? null;
+  }
+
   async searchGeoLocation(input: { q: string; countryCode: string; type: 'city' | 'region' }): Promise<MetaGeoSearchResult[]> {
     const res = await this.request<{ data?: MetaGeoSearchResult[] }>('get', '/search', undefined, {
       type: 'adgeolocation',

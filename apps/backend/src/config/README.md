@@ -76,8 +76,9 @@ Env vars (also loadable via AWS Secrets Manager in `main.ts`):
 - `META_CAPI_API_VERSION` - Graph API version (default `v21.0`)
 - `META_CAPI_TEST_EVENT_CODE` - optional Events Manager test code
 - `META_MARKETING_ACCESS_TOKEN` - boost ads: system-user token (ads_management, ads_read, pages_manage_ads). Stub client when empty
-- `META_AD_ACCOUNT_ID` - boost ads: CAD ad account id (digits or act_<id>)
-- `META_PAGE_ID` - boost ads: Rendasua Facebook Page id
+- `META_AD_ACCOUNT_ID` - boost ads: CAD ad account id (digits or act_<id>; default act_1464574301829462)
+- `META_BUSINESS_ID` - boost ads: Business Manager that owns the ad account (default 1509964527313046; the Page is in business 521447337351837)
+- `META_PAGE_ID` - boost ads: Rendasua Facebook Page id (default 392376353968446)
 - `META_INSTAGRAM_USER_ID` - boost ads: Rendasua Instagram account id (optional)
 - `META_APP_SECRET` - optional; adds appsecret_proof to Marketing API calls
 - `META_MARKETING_API_VERSION` - default `v23.0`

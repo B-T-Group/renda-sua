@@ -72,6 +72,10 @@ export class StubMetaMarketingClient implements MetaMarketingClient {
     this.record('getCampaignInsightsDaily', { campaignId, since, until });
     return [];
   }
+  async getCampaignInsightsTotal(campaignId: string): Promise<MetaInsightsRow | null> {
+    this.record('getCampaignInsightsTotal', { campaignId });
+    return null;
+  }
   async searchGeoLocation(input: { q: string; countryCode: string; type: 'city' | 'region' }): Promise<MetaGeoSearchResult[]> {
     this.record('searchGeoLocation', input);
     return [{ key: `stub_${input.type}_${input.q.toLowerCase()}`, name: input.q, type: input.type, country_code: input.countryCode }];
