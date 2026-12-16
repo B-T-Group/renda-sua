@@ -28,8 +28,10 @@ import { AuthGuard } from '../auth/auth.guard';
 import { HasuraUserService } from '../hasura/hasura-user.service';
 import { CsvUploadRequestDto } from './dto/csv-upload.dto';
 import { BulkVariantPriceOverridesDto } from './dto/bulk-variant-price-overrides.dto';
+import { RemoveInventoryGroupDto } from './dto/remove-inventory-group.dto';
 import { BusinessItemsService } from './business-items.service';
 import { BusinessItemsAccessService } from './business-items-access.service';
+import { parsePageDataInclude } from './page-data-include.util';
 import { BusinessLocationTransferService } from './business-location-transfer.service';
 import { ItemDealsService } from '../item-deals/item-deals.service';
 import { CreateItemDealDto } from './dto/create-item-deal.dto';
@@ -107,12 +109,24 @@ export class BusinessItemsController {
       'Get all page data for business items (items, locations, available-items) in one request',
   })
   @ApiQuery({ name: 'businessId', required: false })
+  @ApiQuery({
+    name: 'include',
+    required: false,
+    description:
+      'Comma-separated parts to load: items, locations, available_items. Omit for all (web). Mobile sends items,locations.',
+  })
   @ApiResponse({ status: 200, description: 'Page data retrieved successfully' })
+  @ApiResponse({ status: 400, description: 'Unknown include value' })
   @ApiResponse({ status: 403, description: 'User has no business' })
-  async getPageData(@Query('businessId') businessId?: string) {
+  async getPageData(
+    @Query('businessId') businessId?: string,
+    @Query('include') include?: string | string[]
+  ) {
+    const parts = parsePageDataInclude(include);
     const ctx = await this.accessService.resolveAccess(businessId);
     const data = await this.businessItemsService.getPageData(
-      ctx.targetBusinessId
+      ctx.targetBusinessId,
+      parts
     );
     return { success: true, data };
   }
@@ -135,7 +149,7 @@ export class BusinessItemsController {
     const ctx = await this.accessService.resolveAccess(businessId);
     const items = await this.businessItemsService.getItems(
       ctx.targetBusinessId,
-      moderationStatus ? { moderationStatus } : undefined
+      { moderationStatus, withRejectionReasons: true }
     );
     return { success: true, data: { items } };
   }
@@ -610,6 +624,36 @@ export class BusinessItemsController {
       body
     );
     return { success: true, data: { inventory } };
+  }
+
+  @Post('inventory/remove-group')
+  @HttpCode(HttpStatus.OK)
+  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  @ApiOperation({
+    summary: 'Remove an item from one location, including every option row',
+    description:
+      'Deletes the given inventory rows only when every row belongs to the caller, is the same item at the same location, and none has reserved stock or order history. Otherwise nothing is deleted.',
+  })
+  @ApiQuery({ name: 'businessId', required: false })
+  @ApiBody({ type: RemoveInventoryGroupDto })
+  @ApiResponse({ status: 200, description: 'Inventory rows removed' })
+  @ApiResponse({ status: 400, description: 'Rows are not one item at one location' })
+  @ApiResponse({ status: 403, description: 'User has no business' })
+  @ApiResponse({ status: 404, description: 'Inventory not found' })
+  @ApiResponse({
+    status: 409,
+    description: 'A row has reserved stock or order history; nothing was removed',
+  })
+  async removeInventoryGroup(
+    @Query('businessId') businessId: string | undefined,
+    @Body() body: RemoveInventoryGroupDto
+  ) {
+    const ctx = await this.accessService.resolveAccess(businessId);
+    await this.businessItemsService.deleteInventoryGroup(
+      ctx.targetBusinessId,
+      body.inventory_ids
+    );
+    return { success: true };
   }
 
   @Delete('inventory/:inventoryId')

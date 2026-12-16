@@ -21,6 +21,10 @@ export const DEDICATED_ASSIGNMENT_SOURCES = ['superuser_assign', 'posting'] as c
 export type DedicatedAssignmentSource =
   (typeof DEDICATED_ASSIGNMENT_SOURCES)[number];
 
+/** Who ended a dedicated assignment. Null on legacy rows that cannot be inferred. */
+export const DEDICATED_REMOVED_CAUSES = ['agent', 'business', 'admin'] as const;
+export type DedicatedRemovedCause = (typeof DEDICATED_REMOVED_CAUSES)[number];
+
 export const DEDICATED_POSTING_STATUSES = ['open', 'filled', 'closed', 'expired'] as const;
 export type DedicatedPostingStatus = (typeof DEDICATED_POSTING_STATUSES)[number];
 
@@ -79,7 +83,6 @@ export const DEDICATED_NUMBER_CONFIG = {
 
 /** Boolean keys -> config field and the fallback when the row is missing. */
 export const DEDICATED_BOOLEAN_CONFIG = {
-  designated_first_enabled: { field: 'designatedFirstEnabled', fallback: false },
   dedicated_auto_assign_internal: { field: 'autoAssignInternal', fallback: true },
   designated_evening_before_enabled: { field: 'designatedEveningBeforeEnabled', fallback: true },
   designated_unconfirmed_auto_release: { field: 'designatedUnconfirmedAutoRelease', fallback: false },
@@ -107,8 +110,6 @@ export interface DedicatedAgentsConfig {
   designatedReleaseCutoffMinutes: number;
   designatedReminderMinutesBefore: number;
   designatedEveningBeforeLocalMinutes: number;
-  /** Offer the designated agent at ready (before the gate) instead of the heads-up. */
-  designatedFirstEnabled: boolean;
   /** Single internal agent: auto-assign (with Release) instead of offering. */
   autoAssignInternal: boolean;
   designatedEveningBeforeEnabled: boolean;
@@ -131,7 +132,6 @@ export const DEFAULT_DEDICATED_AGENTS_CONFIG: DedicatedAgentsConfig = {
   designatedReleaseCutoffMinutes: 120,
   designatedReminderMinutesBefore: 60,
   designatedEveningBeforeLocalMinutes: 1140,
-  designatedFirstEnabled: false,
   autoAssignInternal: true,
   designatedEveningBeforeEnabled: true,
   designatedUnconfirmedAutoRelease: false,

@@ -15,13 +15,13 @@ import { PersonaQuickSwitch } from '../../components/persona/PersonaQuickSwitch'
 import { MenuLanguageSwitcher } from '../../components/menu/MenuLanguageSwitcher';
 import { TabAwareSnackbar } from '../../components/feedback/TabAwareSnackbar';
 import { UserMenuRow } from '../../components/common/UserMenuRow';
-import { useAssistantEntryTap } from '../../components/assistant/launcher/useAssistantEntryTap';
 import { UserMenuSection } from '../../components/common/UserMenuSection';
 import { MyRatingMenuRow } from '../../components/rating/MyRatingMenuRow';
 import { UserProfileHeaderCard } from '../../components/common/UserProfileHeaderCard';
 import { AccountSettingsSection } from '../../components/auth/AccountSettingsSection';
 import { LogoutAccountSheet } from '../../components/auth/LogoutAccountSheet';
 import { useLogoutAccountSheet } from '../../hooks/useLogoutAccountSheet';
+import { MenuConnectedServer } from '../../components/common/MenuConnectedServer';
 import { formatAppFooterLabel } from '../../utils/appVersion';
 import type { ClientAppNavScreen } from '../../navigation/ClientRootNavigator';
 import { agentDisplayName, agentInitial } from '../../utils/agentProfileDisplay';
@@ -32,6 +32,7 @@ const ROOT_STACK_SCREENS: ClientAppNavScreen[] = [
   'UserPurchaseCredits',
   'UserPaymentPrograms',
   'Profile',
+  'MyRatings',
   'ManageRecipients',
   'NotificationPreferences',
   'SavedAccounts',
@@ -47,9 +48,8 @@ const ROOT_STACK_SCREENS: ClientAppNavScreen[] = [
 
 function ClientMenuTabScreenBase() {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const { auth } = useStore();
-  const trackEntryTap = useAssistantEntryTap();
   const tabScrollBottomPad = useMainTabContentBottomPadding(40);
   const {
     checking: checkingUpdate,
@@ -153,6 +153,15 @@ function ClientMenuTabScreenBase() {
             )}
             onPress={() => goTo('ClientProductInterest')}
           />
+          <UserMenuRow
+            icon="package-variant-closed"
+            label={t('exportOrders.myOrders', 'My export orders')}
+            subtitle={t(
+              'exportOrders.myOrdersHint',
+              'Track your purchase order, proforma approval, and delivery.'
+            )}
+            onPress={() => goTo('ClientExportOrders')}
+          />
           <AccountSettingsSection />
           <UserMenuRow
             icon="file-document-multiple-outline"
@@ -160,7 +169,7 @@ function ClientMenuTabScreenBase() {
             subtitle={t('menuTab.documentsSubtitle', 'ID verification documents')}
             onPress={() => goTo('Documents')}
           />
-          <MyRatingMenuRow persona="client" onPress={() => goTo('Profile')} />
+          <MyRatingMenuRow persona="client" onPress={() => goTo('MyRatings')} />
         </UserMenuSection>
 
         <UserMenuSection title={t('menuTab.walletSection', 'Wallet')}>
@@ -203,18 +212,6 @@ function ClientMenuTabScreenBase() {
         </UserMenuSection>
 
         <UserMenuSection title={t('menuTab.sections.support', 'Support')}>
-          <UserMenuRow
-            icon="robot-outline"
-            label={t('assistant.title', 'Rendasua Assistant')}
-            subtitle={t(
-              'assistant.subtitle',
-              'Ask about delivery, payments, and more'
-            )}
-            onPress={() => {
-              trackEntryTap(undefined, 'menu');
-              goTo('AssistantChat');
-            }}
-          />
           <UserMenuRow
             icon="message-text-outline"
             label={t('nav.messages', 'Messages')}
@@ -269,7 +266,7 @@ function ClientMenuTabScreenBase() {
             {
               backgroundColor: colors.error.main + '0e',
               borderColor: colors.error.main + '40',
-              borderRadius: borderRadius.card,
+              ...swiftRadius.card,
               marginBottom: spacing.xl,
               opacity: pressed ? 0.85 : 1,
             },
@@ -285,6 +282,7 @@ function ClientMenuTabScreenBase() {
           <Text variant="bodySmall" style={[styles.footerText, { color: colors.text.disabled }]}>
             {formatAppFooterLabel('Rendasua')}
           </Text>
+          <MenuConnectedServer color={colors.text.disabled} />
         </View>
       </ScrollView>
 

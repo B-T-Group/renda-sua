@@ -109,7 +109,7 @@ export interface StateConfig extends Record<ParamKey, number> {
 
 /**
  * Per-state profiles. `flow` = tempo of the bob / wobble clocks, `deform` / `wave` =
- * jelly outline, `float` = bob (units), `sway` = tilt (deg), `tint` = blue → violet,
+ * jelly outline, `float` = bob (units), `sway` = tilt (deg), `tint` = blue → thinking blue,
  * `dots` / `ticks` = accents, `scan` = thinking eye sweep, `look` = pointer tracking,
  * `wander` = micro-saccades, `hold` = eyes stay pills (idle life cycle sets openness).
  */
@@ -483,7 +483,7 @@ export class RendaEngine {
       this.p.sway * m * (0.7 * Math.sin(ft * 0.83 + 0.5) + 0.3 * Math.sin(ft * 1.71 + 2.2)) +
       this.gazeX * 0.9;
     put(this.n.body, 'transform', `translate(${CX} ${f2(BLOB_BASE_Y + this.floatY)}) rotate(${f2(tilt)}) scale(${f3(sx)} ${f3(sy)}) translate(${-CX} ${-BLOB_BASE_Y})`);
-    this.color = mixHex(RENDA_COLORS.blue, RENDA_COLORS.violet, clamp(this.p.tint));
+    this.color = mixHex(RENDA_COLORS.blue, RENDA_COLORS.thinking, clamp(this.p.tint));
     put(this.n.shape, 'fill', this.color);
     put(this.n.highlight, 'transform', `translate(${f2(-this.gazeX * 0.35)} 0)`);
     const lift = -this.floatY;

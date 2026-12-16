@@ -1,6 +1,7 @@
 import { ArrowBack as ArrowBackIcon } from '@mui/icons-material';
 import {
   Alert,
+  Box,
   Button,
   CircularProgress,
   Container,
@@ -17,25 +18,51 @@ import {
   UpdateBusinessLocationData,
   useBusinessLocations,
 } from '../../hooks/useBusinessLocations';
+import { useBusinessFocus } from '../../hooks/useBusinessFocus';
 import { useIsStripeRail } from '../../hooks/useIsStripeRail';
+import { useLocationAggregates } from '../../hooks/useLocationAggregates';
+import {
+  ordersPathForLocation,
+  previewStorePathForLocation,
+} from '../../utils/businessLocationStats';
+import LocationStatsPanel from '../business/location-stats/LocationStatsPanel';
 import BasicsSection from '../business/location-settings/BasicsSection';
 import ForAllLocationsPanel from '../business/location-settings/ForAllLocationsPanel';
 import GettingPaidSection from '../business/location-settings/GettingPaidSection';
 import HowCustomersPaySection from '../business/location-settings/HowCustomersPaySection';
+import LocationOrdersCard from '../business/location-settings/LocationOrdersCard';
 import LocationExpectationsCard from '../business/location-settings/LocationExpectationsCard';
 import MoreOptionsSection from '../business/location-settings/MoreOptionsSection';
 import OpenClosedSection from '../business/location-settings/OpenClosedSection';
 import OrderAlertsSection from '../business/location-settings/OrderAlertsSection';
 import { LocationSectionActions } from '../business/location-settings/sectionTypes';
 import DedicatedAgentsSection from '../business/dedicated-agents/DedicatedAgentsSection';
+import TablesSection from '../business/location-settings/TablesSection';
 import SEOHead from '../seo/SEOHead';
+
+function locationBalance(
+  accounts: Array<{
+    business_location_id?: string | null;
+    available_balance?: number;
+    currency?: string;
+  }> | undefined,
+  locationId: string
+): { amount: number; currency: string } | null {
+  const row = accounts?.find((a) => a.business_location_id === locationId);
+  if (!row) return null;
+  return { amount: Number(row.available_balance ?? 0), currency: row.currency || 'XAF' };
+}
 
 const BusinessLocationSettingsPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { locationId } = useParams();
   const [searchParams] = useSearchParams();
-  const { profile } = useUserProfileContext();
+  const { profile, accounts } = useUserProfileContext();
+  const { focus } = useBusinessFocus();
+  const { statsByLocation, failed: statsFailed } = useLocationAggregates(
+    Boolean(profile?.business?.id)
+  );
   const { isViewingOtherBusiness } = useBusinessCatalogScope();
   const { isStripeRail, loading: railLoading } = useIsStripeRail();
   const businessId = profile?.business?.id;
@@ -134,6 +161,21 @@ const BusinessLocationSettingsPage: React.FC = () => {
           {t('business.locations.manageItems', 'Manage items')}
         </Button>
       </Stack>
+      <Box sx={{ mb: 2 }}>
+        <LocationStatsPanel
+          locationId={location.id}
+          stats={statsByLocation[location.id] ?? null}
+          focus={focus ?? 'sell_items'}
+          currency={profile?.currency || 'XAF'}
+          failed={statsFailed}
+          balance={locationBalance(accounts, location.id)}
+          onOrders={() => navigate(ordersPathForLocation(location.id))}
+          onItems={actions.onManageItems}
+          onPreview={() => navigate(previewStorePathForLocation(location.id))}
+          onListings={() => navigate('/business/rentals/catalog')}
+          onRequests={() => navigate('/business/rentals/requests')}
+        />
+      </Box>
       <Stack spacing={2}>
         <LocationExpectationsCard
           location={location}
@@ -147,6 +189,7 @@ const BusinessLocationSettingsPage: React.FC = () => {
             })
           }
         />
+        <LocationOrdersCard allLocations={locations.length > 1} />
         <OpenClosedSection
           {...actions}
           startEditing={searchParams.get('edit') === 'hours'}
@@ -154,10 +197,15 @@ const BusinessLocationSettingsPage: React.FC = () => {
         <GettingPaidSection {...actions} updateLocation={update} />
         <HowCustomersPaySection {...actions} updateLocation={update} />
         <OrderAlertsSection {...actions} updateLocation={update} />
+        <TablesSection locationId={location.id} />
         <DedicatedAgentsSection locationId={location.id} />
-        <BasicsSection {...actions} updateLocation={update} />
+        <BasicsSection
+          {...actions}
+          updateLocation={update}
+          startEditing={searchParams.get('edit') === 'logo'}
+        />
         <MoreOptionsSection {...actions} updateLocation={update} />
-        <ForAllLocationsPanel />
+        <ForAllLocationsPanel withPause={false} />
       </Stack>
     </Container>
   );

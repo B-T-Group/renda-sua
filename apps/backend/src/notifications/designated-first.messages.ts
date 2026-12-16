@@ -60,6 +60,28 @@ export function buildDesignatedEarlyOfferMessage(p: {
   };
 }
 
+/** Auto-assigned at ready (sole opted-in or internal agent): the order is theirs, with date and window. */
+export function buildDesignatedAutoAssignedMessage(p: {
+  orderNumber: string;
+  businessName: string;
+  date: string;
+  window: string;
+  preferredLanguage?: string | null;
+}): Msg {
+  const locale = normalizeLanguage(p.preferredLanguage);
+  const when = `${designatedDateLabel(p.date, locale)} ${p.window}`.trim();
+  if (locale === 'fr') {
+    return {
+      title: 'Livraison attribuée',
+      body: `Commande ${p.orderNumber} de ${p.businessName}, ${when}, vous est attribuée`,
+    };
+  }
+  return {
+    title: 'Delivery assigned',
+    body: `Order ${p.orderNumber} from ${p.businessName}, ${when}, is assigned to you`,
+  };
+}
+
 /** Open early offer, ~12 min before the gate. */
 export function buildDesignatedOpenOfferReminderMessage(p: {
   businessName: string;

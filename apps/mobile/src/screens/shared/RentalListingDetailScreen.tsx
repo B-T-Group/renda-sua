@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -22,18 +22,47 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ImageLightbox } from '../../components/common/ImageLightbox';
 import { StatusPill } from '../../components/common/StatusPill';
 import { TrustBadge } from '../../components/common/TrustBadge';
+import { AssistantIconButton } from '../../components/common/AssistantIconButton';
+import { useAssistantEntryTap } from '../../components/assistant/launcher/useAssistantEntryTap';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useRentalListingDetail } from '../../hooks/useRentalListingDetail';
 import type { ClientRootStackParamList } from '../../navigation/types';
+import { useStore } from '../../stores/RootStore';
+import {
+  assistantViewer,
+  canSeeRendaCharacter,
+} from '../../utils/assistantLauncher';
 import { merchantCanAcceptOrders } from '../../utils/merchantLifecycle';
 import { formatRentalMoney } from '../../utils/rentals';
-import { showsCardDeposit } from '../../utils/rentals/cardDeposit';
+import { showsRentalDetailsDeposit } from '../../utils/rentals/cardDeposit';
+import { withRateUnit } from '../../utils/rentals/moneyRateUnit';
 import { confirmationTimeZone } from '../../utils/rentals/confirmationFormat';
 import { rentalCategoryLabel } from '../../utils/rentals/rentalCategoryIcon';
 import { listingRentModes } from '../../utils/rentals/listingRentModes';
 
+function fromRateLabel(
+  t: (key: string, fallback: string, vars?: Record<string, string>) => string,
+  kind: 'hourly' | 'daily',
+  amount: number,
+  currency: string,
+  language: string
+): string {
+  const unit = kind === 'hourly' ? 'h' : language.toLowerCase().startsWith('fr') ? 'jour' : 'day';
+  const price = withRateUnit(formatRentalMoney(amount, currency), unit);
+  return kind === 'hourly'
+    ? t('rentals.detail.fromHourly', 'From {{price}}', { price })
+    : t('rentals.detail.fromDaily', 'From {{price}}', { price });
+}
+
 type DetailParams = {
-  RentalListingDetail: { listingId: string; startDate?: string; endDate?: string; openRequest?: boolean };
+  RentalListingDetail: {
+    listingId: string;
+    startDate?: string;
+    endDate?: string;
+    startTime?: string;
+    endTime?: string;
+    openRequest?: boolean;
+  };
 };
 
 const WEEKDAY_KEYS = [
@@ -93,7 +122,7 @@ function todayCloseLabel(
 const BOTTOM_BAR_HEIGHT = 120;
 
 export default function RentalListingDetailScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors, typography, spacing, borderRadius, shadows } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -101,12 +130,49 @@ export default function RentalListingDetailScreen() {
   const navigation = useNavigation();
   const listingId = route.params?.listingId;
   const { listing, loading, error, refetch } = useRentalListingDetail(listingId);
+  const { auth, persona } = useStore();
+  const trackEntryTap = useAssistantEntryTap();
+  const viewer = assistantViewer(auth.isAuthenticated, persona.activePersona);
   const [galleryIdx, setGalleryIdx] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const startDate = route.params?.startDate;
   const endDate = route.params?.endDate;
+  const startTime = route.params?.startTime;
+  const endTime = route.params?.endTime;
   const openRequest = route.params?.openRequest === true;
+
+  const openAssistant = useCallback(() => {
+    if (!listingId) return;
+    trackEntryTap('header_icon', 'header_icon');
+    const listingName = listing?.rental_item.name?.trim() || undefined;
+    (navigation as NativeStackNavigationProp<ClientRootStackParamList>).navigate(
+      'AssistantChat',
+      {
+        context: {
+          type: 'rental_listing',
+          listingId,
+          listingName,
+        },
+      }
+    );
+  }, [listing?.rental_item.name, listingId, navigation, trackEntryTap]);
+
+  useLayoutEffect(() => {
+    const title =
+      listing?.rental_item.name?.trim() || t('rentals.title', 'Rentals');
+    navigation.setOptions({
+      title,
+      headerRight: listing
+        ? () => (
+            <AssistantIconButton
+              onPress={openAssistant}
+              character={canSeeRendaCharacter(viewer)}
+            />
+          )
+        : undefined,
+    });
+  }, [listing, navigation, openAssistant, t, viewer]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -142,8 +208,10 @@ export default function RentalListingDetailScreen() {
       listingId,
       startDate,
       endDate,
+      startTime,
+      endTime,
     });
-  }, [endDate, listingId, navigation, startDate]);
+  }, [endDate, endTime, listingId, navigation, startDate, startTime]);
   const openedRequest = useRef(false);
   useEffect(() => {
     if (!listing || !openRequest || openedRequest.current) return;
@@ -197,18 +265,18 @@ export default function RentalListingDetailScreen() {
   const hourlyPrice = toNumber(listing.base_price_per_hour);
   const dailyPrice = toNumber(listing.base_price_per_day);
   const modes = listingRentModes(listing);
-  const depositAmount = showsCardDeposit(currency)
+  const depositAmount = showsRentalDetailsDeposit(currency, listing.security_deposit_amount)
     ? toNumber(listing.security_deposit_amount ?? 0)
     : 0;
   const closeToday = todayCloseLabel(weeklySorted);
   const priceSnapshotParts = [
     modes.hourly
-      ? t('rentals.detail.fromHourly', 'From {{price}}/h', { price: formatRentalMoney(hourlyPrice, currency) })
-      : t('rentals.detail.fromDaily', 'From {{price}}/day', { price: formatRentalMoney(dailyPrice, currency) }),
+      ? fromRateLabel(t, 'hourly', hourlyPrice, currency, i18n.language)
+      : fromRateLabel(t, 'daily', dailyPrice, currency, i18n.language),
     closeToday
       ? t('rentals.detail.openTodayUntil', 'Open today until {{time}}', { time: closeToday })
       : null,
-    modes.hourly ? t('rentals.detail.minHoursSnapshot', '{{h}}h minimum', { h: listing.min_rental_hours }) : null,
+    modes.hourly ? t('rentals.detail.minHoursSnapshot', '{{h}}\u00A0h\u00A0minimum', { h: listing.min_rental_hours }) : null,
   ].filter(Boolean);
 
   return (
@@ -366,7 +434,7 @@ export default function RentalListingDetailScreen() {
                 )
               : t(
                   'rentals.businessOperatedNotice',
-                  'Business-operated rental: the business runs this with you at their location (not unattended take-home).'
+                  'Business-operated rental: you rent the item and an operator who runs it for you, like a car with a driver.'
                 )}
           </Text>
         </View>
@@ -419,13 +487,13 @@ export default function RentalListingDetailScreen() {
               </Text>
             </Text>
           ) : null}
-          {toNumber(listing.security_deposit_amount ?? 0) > 0 ? (
+          {depositAmount > 0 ? (
             <>
               <Text style={[typography.body2, { color: colors.text.primary, marginTop: 4 }]}>
                 {t('rentals.detail.securityDeposit', 'Security deposit (card rentals)')}:{' '}
                 <Text style={{ fontWeight: '700' }}>
                   {formatRentalMoney(
-                    toNumber(listing.security_deposit_amount ?? 0),
+                    depositAmount,
                     currency
                   )}
                 </Text>
@@ -584,8 +652,8 @@ export default function RentalListingDetailScreen() {
       <View style={{ alignItems: 'center', marginBottom: spacing.sm }}>
         <Text style={[typography.subtitle1, { color: colors.text.primary, fontWeight: '700' }]}>
           {[
-            modes.hourly ? t('rentals.detail.fromHourly', 'From {{price}}/h', { price: formatRentalMoney(hourlyPrice, currency) }) : null,
-            modes.daily ? t('rentals.detail.fromDaily', 'From {{price}}/day', { price: formatRentalMoney(dailyPrice, currency) }) : null,
+            modes.hourly ? fromRateLabel(t, 'hourly', hourlyPrice, currency, i18n.language) : null,
+            modes.daily ? fromRateLabel(t, 'daily', dailyPrice, currency, i18n.language) : null,
           ]
             .filter(Boolean)
             .join(' · ')}

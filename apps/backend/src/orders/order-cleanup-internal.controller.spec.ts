@@ -20,7 +20,7 @@ describe('OrderCleanupInternalController', () => {
     orderCleanupService.runDailyCleanup.mockResolvedValue({
       pendingPaymentCancelled: 1,
       readyForPickupCancelled: 0,
-      midFulfillmentFailed: 0,
+      agentPickupCancelled: 0,
     });
     controller = new OrderCleanupInternalController(
       orderCleanupService as never,
@@ -109,7 +109,7 @@ describe('OrderCleanupInternalController', () => {
         success: true,
         pendingPaymentCancelled: 1,
         readyForPickupCancelled: 0,
-        midFulfillmentFailed: 0,
+        agentPickupCancelled: 0,
       });
       expect(configService.get).toHaveBeenCalledWith('notificationsInternal');
       expect(orderCleanupService.runDailyCleanup).toHaveBeenCalledTimes(1);

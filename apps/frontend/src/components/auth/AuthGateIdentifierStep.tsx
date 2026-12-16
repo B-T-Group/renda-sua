@@ -10,8 +10,9 @@ import {
   getDefaultLoginMethod,
   type LoginIdentifierMode,
 } from '../../utils/authDefaults';
-import { nationalDigitsToE164 } from '../../utils/phoneUtils';
 import { getAuthOtpCodeLength } from '../../config/authConfig';
+import { useLoginPhoneEntry } from '../../hooks/useLoginPhoneEntry';
+import CountryPhoneNumberInput from '../common/CountryPhoneNumberInput';
 
 export interface AuthGateIdentifierStepProps {
   disabled?: boolean;
@@ -40,23 +41,20 @@ const AuthGateIdentifierStep: React.FC<AuthGateIdentifierStepProps> = ({
     getDefaultLoginMethod(browserCountry)
   );
   const [emailValue, setEmailValue] = useState('');
-  const [phoneValue, setPhoneValue] = useState('');
+  const phone = useLoginPhoneEntry();
 
   const submit = useCallback(() => {
     onClearError();
     if (identifierMode === 'phone') {
-      const trimmed = phoneValue.trim();
-      if (!trimmed) {
+      if (!phone.nationalNumber) {
         onValidationError(t('auth.phoneRequired', 'Please enter your phone number'));
         return;
       }
-      try {
-        onSubmit({ phone_number: nationalDigitsToE164(trimmed, browserCountry) });
-      } catch (err: any) {
-        onValidationError(
-          err?.message || t('auth.phoneInvalid', 'Invalid phone number')
-        );
+      if (!phone.e164) {
+        phone.setShowError(true);
+        return;
       }
+      onSubmit({ phone_number: phone.e164 });
       return;
     }
     const trimmed = emailValue.trim().toLowerCase();
@@ -69,16 +67,7 @@ const AuthGateIdentifierStep: React.FC<AuthGateIdentifierStepProps> = ({
       return;
     }
     onSubmit({ email: trimmed });
-  }, [
-    browserCountry,
-    emailValue,
-    identifierMode,
-    onClearError,
-    onSubmit,
-    onValidationError,
-    phoneValue,
-    t,
-  ]);
+  }, [emailValue, identifierMode, onClearError, onSubmit, onValidationError, phone, t]);
 
   const PrimaryIcon = identifierMode === 'phone' ? SmsOutlined : EmailOutlined;
 
@@ -135,15 +124,29 @@ const AuthGateIdentifierStep: React.FC<AuthGateIdentifierStepProps> = ({
           </Box>
         </Stack>
         {identifierMode === 'phone' ? (
-          <TextField
-            fullWidth
-            placeholder={t('auth.phonePlaceholder', 'Phone number')}
-            value={phoneValue}
-            onChange={(e) => setPhoneValue(e.target.value)}
-            disabled={disabled}
-            autoFocus
-            inputProps={{ inputMode: 'tel' }}
-          />
+          <Box
+            component="form"
+            noValidate
+            onSubmit={(e: React.FormEvent) => {
+              e.preventDefault();
+              submit();
+            }}
+          >
+            <CountryPhoneNumberInput
+              countryCode={phone.countryCode}
+              onCountryCodeChange={phone.setCountryCode}
+              nationalNumber={phone.nationalNumber}
+              onNationalNumberChange={phone.setNationalNumber}
+              countryLabel={t('auth.phoneCountry', 'Country')}
+              phoneLabel={t('auth.phoneNumber', 'Phone Number')}
+              invalidPhoneMessage={t(
+                'auth.addPhoneBanner.phoneInvalid',
+                'Please enter a valid phone number for the selected country.'
+              )}
+              isPhoneValid={!phone.showError}
+              disabled={disabled}
+            />
+          </Box>
         ) : (
           <TextField
             fullWidth

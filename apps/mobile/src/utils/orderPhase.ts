@@ -66,6 +66,8 @@ export interface OrderPhaseInput {
   payAfterStoreWording?: boolean | null;
   /** GET /delivery-confirmation. Doorstep PIN only when true. */
   usesLegacyPin?: boolean | null;
+  /** Eat-in cooked food (customer eats at the restaurant). */
+  eatIn?: boolean | null;
 }
 
 export interface OrderPhaseInfo {
@@ -141,23 +143,20 @@ function isPinEligible(input: OrderPhaseInput): boolean {
   return true;
 }
 
-function isPickupPinReady(input: OrderPhaseInput): boolean {
-  if (!isPickup(input) || !isPinEligible(input)) return false;
-  const payment = input.paymentStatus;
-  return payment === 'authorized' || payment === 'paid';
-}
-
 function readyPickupClientNextStepKey(input: OrderPhaseInput): string {
   if (isPayAtPickupPending(input)) {
-    return 'orders.nextStep.readyPickupPayAtPickupClient';
+    return input.eatIn
+      ? 'orders.nextStep.readyEatInPayClient'
+      : 'orders.nextStep.readyPickupPayAtPickupClient';
   }
+  if (input.eatIn) return 'orders.nextStep.readyEatInCompleteClient';
   if (isCookedFoodPickup(input)) {
     return 'orders.nextStep.readyPickupCompleteClient';
   }
   return 'orders.nextStep.readyPickupCompleteOrderClient';
 }
 
-function isPayAtPickupPending(input: OrderPhaseInput): boolean {
+export function isPayAtPickupPending(input: OrderPhaseInput): boolean {
   if (input.paymentTiming !== 'pay_at_pickup') return false;
   const payment = input.paymentStatus;
   return payment !== 'paid' && payment !== 'authorized';
@@ -257,6 +256,9 @@ function nextStepKeyFor(
           ? 'orders.nextStep.prepareShippingBusiness'
           : null;
     }
+    if (input.eatIn && role === 'business') {
+      return 'orders.nextStep.prepareEatInBusiness';
+    }
     return role === 'client'
       ? 'orders.nextStep.prepareClient'
       : role === 'business'
@@ -309,6 +311,27 @@ function capitalize(role: OrderPhaseRole): string {
   return role.charAt(0).toUpperCase() + role.slice(1);
 }
 
+function clientHubNeedsAction(
+  phase: OrderPhase,
+  input: OrderPhaseInput
+): boolean {
+  if (phase === 'pay') return true;
+  if (phase === 'ready' && isPickup(input)) return true;
+  if (
+    isShipping(input) &&
+    (input.status === 'shipped' || input.status === 'in_delivery')
+  ) {
+    return true;
+  }
+  if (phase !== 'in_delivery') return false;
+  const status = input.status ?? '';
+  return (
+    status === 'out_for_delivery' ||
+    status === 'awaiting_client_confirmation' ||
+    status === 'pending_auto_complete'
+  );
+}
+
 function hubGroupFor(
   phase: OrderPhase,
   role: OrderPhaseRole,
@@ -316,9 +339,9 @@ function hubGroupFor(
 ): OrderHubGroup {
   if (phase === 'done') {
     const s = input.status ?? '';
-    if (role === 'client' && (s === 'delivered' || s === 'complete')) {
-      return 'action_needed';
-    }
+    // Client: confirm-receipt only works from out_for_delivery,
+    // awaiting_client_confirmation and pending_auto_complete, so a plain
+    // `delivered` order has nothing to do and belongs in Past with the rest.
     if (
       role === 'business' &&
       (s === 'delivered' || s === 'refund_requested')
@@ -329,24 +352,7 @@ function hubGroupFor(
   }
 
   if (role === 'client') {
-    if (phase === 'pay') return 'action_needed';
-    if (phase === 'ready' && isPickup(input) && isPayAtPickupPending(input)) {
-      return 'action_needed';
-    }
-    if (
-      isShipping(input) &&
-      (input.status === 'shipped' || input.status === 'in_delivery')
-    ) {
-      return 'action_needed';
-    }
-    if (
-      phase === 'in_delivery' &&
-      input.status === 'out_for_delivery' &&
-      isPinEligible(input)
-    ) {
-      return 'action_needed';
-    }
-    return 'waiting';
+    return clientHubNeedsAction(phase, input) ? 'action_needed' : 'waiting';
   }
 
   if (role === 'business') {
@@ -449,7 +455,6 @@ function standardPrimaryAction(
     ) {
       return 'confirm_receipt';
     }
-    if (s === 'delivered') return 'complete';
     if (s === 'complete') return 'rate';
     return 'none';
   }
@@ -719,5 +724,6 @@ export function orderToPhaseInput(
     payAfterStoreWording:
       order.pay_after_merchant_confirm === true && !isCookedFoodOrderSnapshot(order),
     usesLegacyPin: extras?.usesLegacyPin ?? order.uses_legacy_pin,
+    eatIn: order.eat_in === true && order.eat_in_unavailable !== true,
   };
 }

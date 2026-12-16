@@ -118,3 +118,11 @@ export function isDedicatedEligibleOrder(order: {
   if (order.requireConfirmedWindow && order.windowConfirmed !== true) return false;
   return true;
 }
+
+/**
+ * A sole eligible dedicated agent is assigned instead of offered when they opted in
+ * (`agents.dedicated_auto_assign`), or they are internal and `internalAllowed`.
+ */
+export function shouldAutoAssignSole(agent: { isInternal: boolean; autoAssign: boolean }, internalAllowed: boolean): boolean {
+  return agent.autoAssign || (agent.isInternal && internalAllowed);
+}

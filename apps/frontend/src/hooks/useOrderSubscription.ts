@@ -15,7 +15,6 @@ const ORDER_SUBSCRIPTION = gql`
         id
         status
         previous_status
-        notes
         created_at
       }
     }
@@ -32,7 +31,6 @@ interface OrderSubscriptionData {
       id: string;
       status: string;
       previous_status: string | null;
-      notes: string | null;
       created_at: string;
     }>;
   } | null;

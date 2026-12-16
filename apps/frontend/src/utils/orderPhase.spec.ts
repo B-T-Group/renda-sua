@@ -197,3 +197,81 @@ describe('pay-after ready', () => {
     expect(info.hubGroup).toBe('action_needed');
   });
 });
+
+describe('client hub groups', () => {
+  it('keeps delivered in Action for complete follow-up, complete in Past', () => {
+    expect(
+      resolveOrderPhase(
+        { status: 'delivered', fulfillmentMethod: 'delivery' },
+        'client'
+      ).hubGroup
+    ).toBe('action_needed');
+    expect(
+      resolveOrderPhase(
+        { status: 'complete', fulfillmentMethod: 'delivery' },
+        'client'
+      ).hubGroup
+    ).toBe('past');
+  });
+
+  it('puts confirm-receipt deliveries in Action', () => {
+    expect(
+      resolveOrderPhase(
+        {
+          status: 'awaiting_client_confirmation',
+          fulfillmentMethod: 'delivery',
+        },
+        'client'
+      ).hubGroup
+    ).toBe('action_needed');
+  });
+});
+
+describe('eat-in next steps', () => {
+  const base = {
+    fulfillment_method: 'pickup',
+    is_cooked_food_pickup: true,
+    eat_in: true,
+    payment_timing: 'pay_now',
+    payment_status: 'paid',
+  };
+
+  it('tells the business to mark it ready when it is ready to serve', () => {
+    const input = orderToPhaseInput({ ...base, current_status: 'preparing' });
+    expect(input.eatIn).toBe(true);
+    expect(resolveOrderPhase(input, 'business').nextStepKey).toBe(
+      'orders.nextStep.prepareEatInBusiness'
+    );
+  });
+
+  it('uses eat-in wording for the client when the food is ready', () => {
+    const input = orderToPhaseInput({ ...base, current_status: 'ready_for_pickup' });
+    expect(resolveOrderPhase(input, 'client').nextStepKey).toBe(
+      'orders.nextStep.readyEatInCompleteClient'
+    );
+  });
+
+  it('asks an unpaid pay-at-the-restaurant eat-in client to pay', () => {
+    const input = orderToPhaseInput({
+      ...base,
+      payment_timing: 'pay_at_pickup',
+      payment_status: 'pending',
+      current_status: 'ready_for_pickup',
+    });
+    expect(resolveOrderPhase(input, 'client').nextStepKey).toBe(
+      'orders.nextStep.readyEatInPayClient'
+    );
+  });
+
+  it('falls back to take-out wording when the kitchen had no table', () => {
+    const input = orderToPhaseInput({
+      ...base,
+      eat_in_unavailable: true,
+      current_status: 'ready_for_pickup',
+    });
+    expect(input.eatIn).toBe(false);
+    expect(resolveOrderPhase(input, 'client').nextStepKey).toBe(
+      'orders.nextStep.readyPickupCompleteClient'
+    );
+  });
+});

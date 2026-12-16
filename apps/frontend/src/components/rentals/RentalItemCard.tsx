@@ -20,24 +20,10 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RentalListingRow } from '../../hooks/useRentalListings';
 import { formatCatalogMoney } from '../../utils/rentalRequestDisplay';
+import { withRateUnit } from '../../utils/rentals/moneyRateUnit';
 import { fromHourlyPrice, pickerLang } from '../../utils/rentalDayHoursCopy';
 import { formatRentalDay } from '../../utils/rentalRequestFormat';
-
-function formatListingPrice(amount: string | number, currency: string): string {
-  const n = typeof amount === 'string' ? parseFloat(amount) : amount;
-  if (Number.isNaN(n)) {
-    return `${amount} ${currency}`;
-  }
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: currency.length === 3 ? currency : 'XAF',
-      maximumFractionDigits: 0,
-    }).format(n);
-  } catch {
-    return `${n} ${currency}`;
-  }
-}
+import { swiftRadius } from '../../theme/themeUtils';
 
 function formatLocationAddressLines(
   addr: RentalListingRow['business_location']['address'] | undefined
@@ -57,6 +43,8 @@ export interface RentalCardAvailability {
   totalForDates: number | null;
   dayCount: number | null;
   rangeLabel: string | null;
+  /** Every unit is out on a started rental; shown when no dates are picked. */
+  hasOngoingRental?: boolean;
 }
 
 export interface RentalItemCardProps {
@@ -84,8 +72,9 @@ export const RentalItemCard: React.FC<RentalItemCardProps> = ({
         availability={availability}
         perDay={t('rentals.catalog.perDayShort', '/ day')}
         inspectionLabel={t('rentals.catalog.inspection', 'Inspection')}
-        freeLabel={(range) => t('rentals.catalog.freeRange', 'Free {{range}}', { range })}
+        freeLabel={(range) => t('rentals.catalog.freeRange', 'Available {{range}}', { range })}
         waitLabel={(date) => t('rentals.catalog.availableFrom', 'Available from {{date}}', { date })}
+        outLabel={t('rentals.searchFirst.currentlyOut', 'Currently rented out · see dates')}
         totalLabel={(amount, count) =>
           t('rentals.catalog.totalFor', 'Total · {{amount}} for {{count}} days', { amount, count })
         }
@@ -99,7 +88,11 @@ export const RentalItemCard: React.FC<RentalItemCardProps> = ({
   const addr = listing.business_location.address;
   const { line1, line2 } = formatLocationAddressLines(addr);
   const dailyOnly = listing.offers_hourly === false && listing.offers_daily !== false;
-  const price = formatListingPrice(dailyOnly ? listing.base_price_per_day : listing.base_price_per_hour, item.currency);
+  const rawPrice = dailyOnly ? listing.base_price_per_day : listing.base_price_per_hour;
+  const parsedPrice = typeof rawPrice === 'string' ? parseFloat(rawPrice) : Number(rawPrice);
+  const price = Number.isNaN(parsedPrice)
+    ? `${rawPrice} ${item.currency}`
+    : formatCatalogMoney(parsedPrice, item.currency, i18n.language);
   const hasRoute =
     Boolean(listing.distance_text?.trim()) &&
     Boolean(listing.duration_text?.trim());
@@ -187,16 +180,10 @@ export const RentalItemCard: React.FC<RentalItemCardProps> = ({
           }}
         >
           <Typography variant="subtitle1" fontWeight={800} color="primary.main">
-            {price}
-            <Typography
-              component="span"
-              variant="caption"
-              color="text.secondary"
-              fontWeight={600}
-              sx={{ ml: 0.5 }}
-            >
-              {dailyOnly ? t('rentals.catalog.perDayShort', '/ day') : t('rentals.perHour', '/ hour')}
-            </Typography>
+            {withRateUnit(
+              price,
+              dailyOnly ? t('rentals.catalog.perDayShort', '/ day') : t('rentals.perHour', '/ hour')
+            )}
           </Typography>
         </Box>
       </Box>
@@ -337,6 +324,7 @@ function DailyRentalCard({
   inspectionLabel,
   freeLabel,
   waitLabel,
+  outLabel,
   totalLabel,
 }: {
   listing: RentalListingRow;
@@ -347,6 +335,7 @@ function DailyRentalCard({
   inspectionLabel: string;
   freeLabel: (range: string) => string;
   waitLabel: (date: string) => string;
+  outLabel: string;
   totalLabel: (amount: string, count: number) => string;
 }) {
   const item = listing.rental_item;
@@ -355,7 +344,7 @@ function DailyRentalCard({
   const hourlyOnly = listing.offers_daily === false;
   const price = hourlyOnly
     ? fromHourlyPrice(Number(listing.base_price_per_hour) || 0, item.currency, pickerLang(locale))
-    : `${formatCatalogMoney(Number(listing.base_price_per_day) || 0, item.currency, locale)} ${perDay}`;
+    : withRateUnit(formatCatalogMoney(Number(listing.base_price_per_day) || 0, item.currency, locale), perDay);
   const place = catalogPlace(listing);
   const total =
     !hourlyOnly &&
@@ -363,7 +352,7 @@ function DailyRentalCard({
       ? totalLabel(formatCatalogMoney(availability.totalForDates, item.currency, locale), availability.dayCount)
       : null;
   return (
-    <Card sx={{ width: '100%', height: '100%', borderRadius: 3, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+    <Card sx={{ width: '100%', height: '100%', borderRadius: swiftRadius.card, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
       <CardActionArea onClick={onOpen} sx={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start' }}>
         <Box sx={{ position: 'relative' }}>
           <CardMedia
@@ -389,6 +378,9 @@ function DailyRentalCard({
           ) : null}
           {availability?.available === false ? (
             <Chip label={waitLabel(formatRentalDay(availability.nextAvailableDate ?? '', locale))} size="small" sx={waitChipSx} />
+          ) : null}
+          {availability?.available == null && availability?.hasOngoingRental ? (
+            <Chip label={outLabel} size="small" sx={waitChipSx} data-testid="rental-currently-out" />
           ) : null}
           {total ? <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{total}</Typography> : null}
         </CardContent>

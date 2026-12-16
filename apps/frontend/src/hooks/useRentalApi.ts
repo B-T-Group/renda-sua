@@ -2,6 +2,11 @@ import { useCallback, useMemo } from 'react';
 import { useApiClient } from './useApiClient';
 import { useRentalCatalogGeoParams } from './useRentalCatalogGeoParams';
 import type { RentalListingRow } from './useRentalListings';
+import {
+  availabilityWindows,
+  type BookedWindowRow,
+  type ListingBuffers,
+} from '../utils/rentals/rentalBuffers';
 
 export type RentalPricingSnapshotLine =
   | {
@@ -74,9 +79,12 @@ export interface BusinessRentalListingDetail {
   offers_daily?: boolean;
   offers_hourly?: boolean;
   security_deposit_amount?: number;
+  reservation_fee_enabled?: boolean | null;
   min_rental_hours: number;
   max_rental_hours: number | null;
   units_available: number;
+  pickup_window_hours?: number | null;
+  return_buffer_hours?: number | null;
   is_active: boolean;
   deleted_at?: string | null;
   moderation_status?: string;
@@ -144,11 +152,15 @@ export interface UpdateBusinessRentalListingBody {
   base_price_per_hour?: number;
   base_price_per_day?: number;
   security_deposit_amount?: number;
+  reservation_fee_enabled?: boolean;
   min_rental_hours?: number;
   max_rental_hours?: number | null;
   units_available?: number;
   is_active?: boolean;
   weekly_availability?: RentalWeeklyAvailabilityRow[];
+  /** null inherits the location / business / platform default. */
+  pickup_window_hours?: number | null;
+  return_buffer_hours?: number | null;
 }
 
 export type UnavailableRentalReasonCode =
@@ -164,6 +176,15 @@ export interface RentalTakenWindow {
   unitsBooked?: number;
 }
 
+export interface ListingBookedAvailability {
+  /** Already widened for the return buffer and ongoing units (see availabilityWindows). */
+  windows: RentalTakenWindow[];
+  /** Null when the listing has none. */
+  buffers: ListingBuffers | null;
+}
+
+const EMPTY_AVAILABILITY: ListingBookedAvailability = { windows: [], buffers: null };
+
 export interface RespondRentalRequestBody {
   status: 'available' | 'unavailable';
   rentalPricingSnapshot?: RentalPricingSnapshotBody;
@@ -172,6 +193,31 @@ export interface RespondRentalRequestBody {
   unavailableReasonCode?: UnavailableRentalReasonCode;
   businessResponseNote?: string;
   expectedVersion?: number;
+  /** Rate (basis points) the business saw in the commission preview; the server rejects a stale one. */
+  acknowledgedCommissionRateBps?: number;
+}
+
+export interface RentalCommissionPreview {
+  enabled: boolean;
+  currency: string;
+  base_amount: number;
+  rate_bps: number;
+  commission_amount: number;
+  merchant_payout_amount: number;
+  source?: string;
+  campaign_code?: string | null;
+  promo_ends_at?: string | null;
+}
+
+/** Business-only booking earnings. Never present for the renter. */
+export interface RentalMerchantEarnings {
+  status: 'quoted' | 'earned' | 'reversed' | 'waived';
+  currency: string;
+  rate_bps: number | null;
+  base_amount: number | null;
+  commission_amount: number | null;
+  merchant_payout_amount: number | null;
+  commission_campaign_code: string | null;
 }
 
 export interface RentalSelectionWindow {
@@ -179,6 +225,42 @@ export interface RentalSelectionWindow {
   end_at: string;
   billing?: 'hourly' | 'all_day';
   calendar_date?: string;
+}
+
+/** A booking the renter reported returned that the business still has to confirm. */
+export interface BusinessReturnConfirmationRow {
+  id: string;
+  booking_number?: string | null;
+  status: string;
+  currency?: string | null;
+  renter_reported_returned_at: string;
+  inspection_policy_version?: number | null;
+  end_at?: string | null;
+  return_due_at?: string | null;
+  pickup_window_hours?: number | null;
+  pickup_deadline_at?: string | null;
+  return_buffer_hours?: number | null;
+  client?: {
+    user?: { first_name?: string | null; last_name?: string | null } | null;
+  } | null;
+  rental_location_listing: {
+    base_price_per_hour?: number | string | null;
+    business_location?: {
+      name?: string | null;
+      address?: { country?: string | null } | null;
+    } | null;
+    rental_item: {
+      name: string;
+      currency?: string | null;
+      rental_category?: { name?: string | null } | null;
+      rental_item_images?: Array<{
+        id: string;
+        image_url: string;
+        display_url?: string | null;
+        thumbnail?: string | null;
+      }>;
+    };
+  };
 }
 
 export interface BusinessRentalRequestRow {
@@ -242,6 +324,11 @@ export interface BusinessRentalRequestRow {
     end_at?: string | null;
     booking_number?: string | null;
     actual_start_at?: string | null;
+    /** Return due set at start (hourly early start); listing wall clock like end_at. */
+    return_due_at?: string | null;
+    pickup_window_hours?: number | null;
+    pickup_deadline_at?: string | null;
+    return_buffer_hours?: number | null;
     inspection_policy_version?: number | null;
     renter_reported_returned_at?: string | null;
     renter_return_escalated_at?: string | null;
@@ -269,16 +356,39 @@ export interface ClientRentalRequestRow {
     base_price_per_hour: number | string;
     base_price_per_day?: number | string;
     business_location?: { name: string } | null;
-    rental_item: { name: string; currency: string; business?: { name?: string | null } | null };
+    rental_item: {
+      name: string;
+      currency: string;
+      business?: { name?: string | null } | null;
+      rental_category?: { name?: string | null } | null;
+      rental_item_images?: Array<{
+        id: string;
+        image_url: string;
+        display_url?: string | null;
+        thumbnail?: string | null;
+        alt_text?: string | null;
+      }>;
+    };
   } | null;
   rental_booking?: {
     id: string;
     status: string;
     end_at?: string | null;
+    return_due_at?: string | null;
+    pickup_window_hours?: number | null;
+    pickup_deadline_at?: string | null;
+    return_buffer_hours?: number | null;
     contract_expires_at?: string | null;
     inspection_policy_version?: number | null;
     renter_reported_returned_at?: string | null;
     renter_return_escalated_at?: string | null;
+    /** Reserve now, pay at pickup: the card is authorized at Pay & start, not at reservation. */
+    card_pay_at_pickup?: boolean | null;
+    /** Optional reservation fee (0 when the listing has it off). Counts toward the total. */
+    reservation_fee_amount?: number | string | null;
+    reservation_fee_status?: string | null;
+    reservation_fee_rail?: string | null;
+    reservation_fee_settled_at?: string | null;
   } | null;
 }
 
@@ -287,11 +397,17 @@ export interface BusinessRentalScheduleRow {
   status: string;
   start_at: string;
   end_at: string;
+  actual_start_at?: string | null;
+  return_due_at?: string | null;
+  pickup_window_hours?: number | null;
+  pickup_deadline_at?: string | null;
+  return_buffer_hours?: number | null;
+  renter_reported_returned_at?: string | null;
   total_amount: number;
   currency: string;
   rental_location_listing?: {
     id: string;
-    business_location?: { id: string; name: string } | null;
+    business_location?: { id: string; name: string; address?: { country?: string | null } | null } | null;
     rental_item?: { id: string; name: string } | null;
   } | null;
   rental_request?: {
@@ -324,6 +440,8 @@ export interface BusinessRentalItemActivityStats {
 
 export interface BusinessRentalItemActivityBooking extends BusinessRentalScheduleRow {
   actual_start_at?: string | null;
+  /** Return due set at start (hourly early start); listing wall clock like end_at. */
+  return_due_at?: string | null;
   actual_end_at?: string | null;
   overtime_amount?: number | null;
   settlement_completed_at?: string | null;
@@ -350,6 +468,8 @@ export interface RentalBookingActionResult {
   paymentPending?: boolean;
   confirmed?: boolean;
   reserved?: boolean;
+  /** Set when the listing asks for a reservation fee; the booking reserves once it is paid. */
+  reservation_fee?: { amount: number; currency: string; status: string } | null;
 }
 
 export interface RentalBookingPaymentStatus {
@@ -363,6 +483,7 @@ export interface RentalBookingPaymentStatus {
 
 export interface RentalBookingDetail {
   id: string;
+  merchant_earnings?: RentalMerchantEarnings | null;
   booking_number?: string | null;
   status: string;
   start_at: string;
@@ -379,7 +500,19 @@ export interface RentalBookingDetail {
   reserved_cancel_after?: string | null;
   payment_timing?: 'pay_now' | 'pay_at_pickup' | null;
   payment_status?: 'pending' | 'authorized' | 'paid' | 'cancelled' | null;
+  /** Reserve now, pay at pickup: the card is authorized at Pay & start, not at reservation. */
+  card_pay_at_pickup?: boolean | null;
+  /** Optional reservation fee (0 when the listing has it off). Counts toward the total. */
+  reservation_fee_amount?: number | string | null;
+  reservation_fee_status?: string | null;
+  reservation_fee_rail?: string | null;
+  reservation_fee_settled_at?: string | null;
   actual_start_at?: string | null;
+  /** Return due set at start (hourly early start); listing wall clock like end_at. */
+  return_due_at?: string | null;
+  pickup_window_hours?: number | null;
+  pickup_deadline_at?: string | null;
+  return_buffer_hours?: number | null;
   paid_at?: string | null;
   created_at?: string | null;
   actual_end_at?: string | null;
@@ -407,6 +540,7 @@ export interface RentalBookingDetail {
   accept_start_preview?: {
     payment_rail: 'card' | 'wallet' | 'mobile_money';
     amount_due_at_pickup: number;
+    deposit_hold_amount?: number | null;
   } | null;
   return_handed_back_at?: string | null;
   return_resolution?: string | null;
@@ -500,16 +634,17 @@ export function useRentalApi() {
   );
 
   const fetchListingBookedWindows = useCallback(
-    async (listingId: string): Promise<RentalTakenWindow[]> => {
+    async (listingId: string): Promise<ListingBookedAvailability> => {
       try {
         const { data } = await api.get<{
           success: boolean;
-          data: { windows: RentalTakenWindow[] };
+          data: { windows: BookedWindowRow[]; buffers?: ListingBuffers | null };
         }>(`/rentals/listings/${listingId}/booked-windows`, { params: rentalCatalogGeo });
-        if (!data.success) return [];
-        return data.data?.windows ?? [];
+        if (!data.success) return EMPTY_AVAILABILITY;
+        const buffers = data.data?.buffers ?? null;
+        return { windows: availabilityWindows(data.data?.windows ?? [], buffers), buffers };
       } catch {
-        return [];
+        return EMPTY_AVAILABILITY;
       }
     },
     [api, rentalCatalogGeo]
@@ -538,6 +673,15 @@ export function useRentalApi() {
     }>('/rentals/business/requests');
     if (!data.success) return [];
     return data.data.requests ?? [];
+  }, [api]);
+
+  const fetchBusinessReturnConfirmations = useCallback(async () => {
+    const { data } = await api.get<{
+      success: boolean;
+      data: { bookings: BusinessReturnConfirmationRow[] };
+    }>('/rentals/business/return-confirmations');
+    if (!data.success) return [];
+    return data.data.bookings ?? [];
   }, [api]);
 
   const fetchDashboardRentalRequests = useCallback(async () => {
@@ -637,6 +781,7 @@ export function useRentalApi() {
       offers_daily?: boolean;
       offers_hourly?: boolean;
       security_deposit_amount?: number;
+      reservation_fee_enabled?: boolean;
       min_rental_hours?: number;
       max_rental_hours?: number | null;
       units_available: number;
@@ -745,6 +890,24 @@ export function useRentalApi() {
     [api]
   );
 
+  const fetchCommissionPreview = useCallback(
+    async (requestId: string, totalOverride?: number) => {
+      const { data } = await api.get(`/rentals/business/requests/${requestId}/commission-preview`, {
+        params: totalOverride != null ? { totalOverride } : undefined,
+      });
+      return data.data as RentalCommissionPreview;
+    },
+    [api]
+  );
+
+  const dismissExpiryNotice = useCallback(
+    async (requestId: string) => {
+      const { data } = await api.post(`/rentals/requests/${requestId}/dismiss-expiry-notice`, {});
+      return data as { success: boolean };
+    },
+    [api]
+  );
+
   const createBooking = useCallback(
     async (rentalRequestId: string) => {
       const { data } = await api.post('/rentals/bookings', { rentalRequestId });
@@ -840,6 +1003,8 @@ export function useRentalApi() {
         payment_rail: 'card' | 'wallet' | 'mobile_money';
         amount_due_at_pickup: number;
         bookingId: string;
+        checkout_url?: string;
+        deposit_hold_amount?: number;
       };
     },
     [api]
@@ -867,6 +1032,11 @@ export function useRentalApi() {
       started: boolean;
       paymentPending: boolean;
       start_opens_at?: string;
+      payment_rail?: string;
+      amount_due_at_pickup?: number;
+      /** Card pay at pickup: hosted Checkout for (rental − paid fee + deposit). */
+      checkout_url?: string;
+      deposit_hold_amount?: number;
     };
   }, [api]);
 
@@ -933,6 +1103,7 @@ export function useRentalApi() {
     fetchPublicRentalListing,
     fetchBusinessRentalRequests,
     fetchDashboardRentalRequests,
+    fetchBusinessReturnConfirmations,
     fetchClientRentalRequests,
     fetchBusinessRentalSchedule,
     fetchBusinessRentalItemActivity,
@@ -945,6 +1116,8 @@ export function useRentalApi() {
     createRequest,
     fetchRequestInspectionPolicy,
     respondRequest,
+    fetchCommissionPreview,
+    dismissExpiryNotice,
     createBooking,
     getBookingPaymentStatus,
     retryBookingPayment,

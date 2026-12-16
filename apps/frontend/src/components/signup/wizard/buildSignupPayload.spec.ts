@@ -1,3 +1,4 @@
+import { businessSchema } from '../schemas/signupSchema';
 import { buildSignupPayload } from './buildSignupPayload';
 import { DEFAULT_SIGNUP_VALUES } from './types';
 
@@ -81,6 +82,37 @@ describe('buildSignupPayload', () => {
     expect(payload.profile.name).toBe('Acme');
     expect(payload.referral_agent_code).toBe('AB12CD');
     expect(payload.country).toBe('CA');
+  });
+
+  it('sends the Both focus so the backend stamps the confirmation', () => {
+    const payload = buildSignupPayload({
+      ...DEFAULT_SIGNUP_VALUES,
+      contact: {
+        firstName: 'Biz',
+        lastName: 'Owner',
+        email: 'biz@example.com',
+        phone: '+15145551234',
+      },
+      personas: ['business'],
+      business: { name: 'Acme', mainInterest: 'both', referralAgentCode: '' },
+      country: 'ca',
+    });
+    expect(payload.profile.main_interest).toBe('both');
+  });
+
+  it('accepts Both in the business schema', () => {
+    const ok = businessSchema.safeParse({
+      name: 'Acme',
+      mainInterest: 'both',
+      referralAgentCode: '',
+    });
+    expect(ok.success).toBe(true);
+    const bad = businessSchema.safeParse({
+      name: 'Acme',
+      mainInterest: 'neither',
+      referralAgentCode: '',
+    });
+    expect(bad.success).toBe(false);
   });
 
   it('includes referral for agent without store_location', () => {

@@ -1,6 +1,6 @@
 import { listingNowMs } from './dayHoursPicker';
 import type { RentalSelectionWindow } from '../../types/rentals';
-import { formatRequestAmount, formatRentalDay } from './rentalRequestFormat';
+import { appendReturnDay, formatRequestAmount, formatRentalDay } from './rentalRequestFormat';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
@@ -13,6 +13,16 @@ type StartRow = {
 
 const CONTRACT_HOUR_CAP = 48;
 export const TOTAL_OVERRIDE_RATIO = 10;
+
+/** Rebate taken off the quote. Empty means no rebate. Returns the new total, or 'invalid'. */
+export function rebateToTotal(raw: string, quote: number): number | null | 'invalid' {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const rebate = Number(trimmed);
+  if (!Number.isFinite(rebate) || rebate <= 0) return 'invalid';
+  const next = Number((quote - rebate).toFixed(2));
+  return next > 0 ? next : 'invalid';
+}
 
 export function totalOverrideTooHigh(quote: number, value: number, ceiling: number | null = null): boolean {
   if (!(value > quote)) return false;
@@ -104,10 +114,15 @@ export function dashboardPeriodLabel(
 ): string {
   const days = windows.map((row) => row.calendar_date).filter((day): day is string => Boolean(day)).sort();
   if (days.length === 1 && windows.every((row) => row.billing !== 'hourly')) {
-    return `${formatRentalDay(days[0], locale)} · ${allDay}`;
+    return appendReturnDay(`${formatRentalDay(days[0], locale)} · ${allDay}`, addUtcDay(days[0]), locale);
   }
   if (days.length > 1) {
-    return `${formatRentalDay(days[0], locale)} – ${formatRentalDay(addUtcDay(days[days.length - 1]), locale)} · ${dayCount(days.length)}`;
+    const last = days[days.length - 1];
+    return appendReturnDay(
+      `${formatRentalDay(days[0], locale)} – ${formatRentalDay(last, locale)} · ${dayCount(days.length)}`,
+      addUtcDay(last),
+      locale
+    );
   }
   return windows[0]?.start_at ? formatRentalDay(windows[0].start_at.slice(0, 10), locale) : '';
 }

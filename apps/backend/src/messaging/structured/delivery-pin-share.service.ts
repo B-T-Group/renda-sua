@@ -88,37 +88,30 @@ export class DeliveryPinShareService {
       );
     }
 
-    const isPickup = order.fulfillment_method === 'pickup';
-    if (!isPickup && !order.delivery_pin_hash) {
+    // Pickup PIN sharing is retired: clients complete pickup in the app.
+    if (order.fulfillment_method === 'pickup') {
+      throw new HttpException(
+        'Pickup PIN sharing is no longer available. Complete the pickup in the app.',
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (!order.delivery_pin_hash) {
       throw new HttpException(
         'Delivery PIN is not used for this order. Confirm receipt in the app.',
         HttpStatus.NOT_FOUND
       );
     }
-    if (isPickup && order.current_status !== 'ready_for_pickup') {
-      throw new HttpException(
-        'Pickup PIN can only be shared when the order is ready for pickup',
-        HttpStatus.BAD_REQUEST
-      );
-    }
-
-    const sharedToUserId = isPickup
-      ? order.business?.user_id
-      : order.assigned_agent?.user_id;
+    const sharedToUserId = order.assigned_agent?.user_id;
     if (!sharedToUserId) {
       throw new HttpException(
-        isPickup
-          ? 'Business user is required before sharing the pickup PIN'
-          : 'An assigned delivery agent is required before sharing the delivery PIN',
+        'An assigned delivery agent is required before sharing the delivery PIN',
         HttpStatus.BAD_REQUEST
       );
     }
 
     this.assertRateLimit(orderId);
 
-    const pin = isPickup
-      ? await this.ensurePinAvailable(orderId)
-      : await this.deliveryPinService.getPinForClient(orderId);
+    const pin = await this.deliveryPinService.getPinForClient(orderId);
     if (!pin) {
       throw new HttpException(
         'Delivery PIN is not available for this order',
@@ -150,7 +143,7 @@ export class DeliveryPinShareService {
       payload
     );
 
-    const mentionPersona: PersonaId = isPickup ? 'business' : 'agent';
+    const mentionPersona: PersonaId = 'agent';
     await this.insertMention(created.id, sharedToUserId, mentionPersona);
 
     const recipients = this.deliveryPinHandler.resolveRecipients(order, payload);
@@ -189,26 +182,6 @@ export class DeliveryPinShareService {
     );
   }
 
-  /** Generate + persist a PIN when store-pickup orders lack a retrievable one. */
-  private async ensurePinAvailable(orderId: string): Promise<string | null> {
-    const existing = await this.deliveryPinService.getPinForClient(orderId);
-    if (existing) return existing;
-
-    const pin = this.deliveryPinService.generatePin();
-    const hash = this.deliveryPinService.hashPin(orderId, pin);
-    await this.hasuraSystemService.executeMutation(
-      `mutation SetDeliveryPinHash($orderId: uuid!, $hash: String!) {
-        update_orders_by_pk(
-          pk_columns: { id: $orderId },
-          _set: { delivery_pin_hash: $hash }
-        ) { id }
-      }`,
-      { orderId, hash }
-    );
-    await this.deliveryPinService.setPinForClient(orderId, pin);
-    return pin;
-  }
-
   async getActiveDeliveryPinForCurrentUser(orderId: string): Promise<{
     messageId: string;
     pin: string;
@@ -219,11 +192,8 @@ export class DeliveryPinShareService {
     if (isActivePersona(user, 'agent') && user.agent) {
       return this.getActiveDeliveryPinForAgent(orderId);
     }
-    if (isActivePersona(user, 'business') && user.business) {
-      return this.getActiveDeliveryPinForBusiness(orderId);
-    }
     throw new HttpException(
-      'Only the assigned agent or business can read the shared PIN',
+      'Only the assigned agent can read the shared PIN',
       HttpStatus.FORBIDDEN
     );
   }
@@ -248,52 +218,6 @@ export class DeliveryPinShareService {
     }
 
     return this.readActiveSharedPin(orderId, user.id);
-  }
-
-  /** Latest active pickup PIN shared to the order's business in chat. */
-  async getActiveDeliveryPinForBusiness(orderId: string): Promise<{
-    messageId: string;
-    pin: string;
-    pinVersion: number;
-    sharedAt: string;
-  } | null> {
-    const user = await this.hasuraUserService.getUser();
-    if (!isActivePersona(user, 'business') || !user.business) {
-      throw new HttpException('Business only', HttpStatus.FORBIDDEN);
-    }
-
-    const order = await this.messagingService.loadOrderForMessagingPublic(orderId);
-    if (order.business_id !== user.business.id) {
-      throw new HttpException('Not the business for this order', HttpStatus.FORBIDDEN);
-    }
-    if (order.fulfillment_method !== 'pickup') {
-      return null;
-    }
-    if (order.current_status !== 'ready_for_pickup') {
-      return null;
-    }
-
-    return this.readActiveSharedPin(orderId, user.id);
-  }
-
-  async getActiveDeliveryPinForLocation(
-    orderId: string,
-    businessId: string
-  ): Promise<{
-    messageId: string;
-    pin: string;
-    pinVersion: number;
-    sharedAt: string;
-  } | null> {
-    const order = await this.messagingService.loadOrderForMessagingPublic(orderId);
-    if (order.business_id !== businessId) {
-      throw new HttpException('Not the business for this order', HttpStatus.FORBIDDEN);
-    }
-    if (order.fulfillment_method !== 'pickup') return null;
-    if (order.current_status !== 'ready_for_pickup') return null;
-    const ownerUserId = order.business?.user_id;
-    if (!ownerUserId) return null;
-    return this.readActiveSharedPin(orderId, ownerUserId);
   }
 
   private async readActiveSharedPin(

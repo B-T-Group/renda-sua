@@ -25,6 +25,7 @@ export interface OrderReceiptData {
       first_name: string;
       last_name: string;
       email: string;
+      preferred_language?: string | null;
     };
   };
   business: {

@@ -12,6 +12,8 @@ import { InventoryItemsService } from './inventory-items.service';
 import { StockAvailabilityController } from './stock-availability.controller';
 import { StockAvailabilityService } from './stock-availability.service';
 import { StoreBrowseContextService } from './store-browse-context.service';
+import { DeliveryConfigModule } from '../delivery-configs/delivery-configs.module';
+import { PaymentRoutingService } from '../stripe-payments/payment-routing.service';
 
 @Global()
 @Module({
@@ -22,6 +24,7 @@ import { StoreBrowseContextService } from './store-browse-context.service';
     RbacModule,
     NotificationsModule,
     ItemVariantsModule,
+    DeliveryConfigModule,
   ],
   controllers: [InventoryItemsController, StockAvailabilityController],
   providers: [
@@ -30,6 +33,8 @@ import { StoreBrowseContextService } from './store-browse-context.service';
     DiscoverySignalsService,
     DiscoveryRecoveryService,
     StoreBrowseContextService,
+    // Stateless (Hasura + config); provided here to avoid importing the Stripe module graph.
+    PaymentRoutingService,
   ],
   exports: [InventoryItemsService, StockAvailabilityService],
 })

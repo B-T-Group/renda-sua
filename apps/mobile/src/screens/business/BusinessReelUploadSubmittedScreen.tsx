@@ -55,7 +55,7 @@ export default function BusinessReelUploadSubmittedScreen() {
   const goDashboard = () =>
     navigation.navigate('BusinessMainTabs', { screen: 'BusinessDashboard' });
   const goReels = () =>
-    navigation.navigate('BusinessMainTabs', { screen: 'BusinessReels' });
+    navigation.replace('BusinessReelsFeed');
 
   return (
     <View style={[styles.flex, { backgroundColor: colors.pageBackground }]}>

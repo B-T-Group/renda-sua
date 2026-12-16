@@ -80,6 +80,9 @@ interface OrderForPolicy {
   delivery_fee_waived?: boolean | null;
   tax_amount?: number | string | null;
   service_fee?: number | string | null;
+  /** Net pricing (pricing_version 2): the fee base is merchant_items_subtotal. */
+  pricing_version?: number | string | null;
+  merchant_items_subtotal?: number | string | null;
   currency: string;
   payment_source?: string | null;
   payment_status?: string | null;

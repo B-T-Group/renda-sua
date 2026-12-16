@@ -79,8 +79,23 @@ def item_subtotal_after_discounts(
     delivery_fee_waived: Optional[bool] = False,
     tax_amount: Any = 0,
     service_fee: Any = 0,
+    pricing_version: Any = None,
+    merchant_items_subtotal: Any = None,
 ) -> float:
-    """max(0, total - delivery actually paid - tax - service fee), 2-decimal half-up."""
+    """max(0, total - delivery actually paid - tax - service fee), 2-decimal half-up.
+
+    Net pricing (pricing_version >= 2): the base is the merchant item price
+    (merchant_items_subtotal). Mirrors fee-percent.util.ts itemSubtotalAfterDiscounts.
+    """
+    if (
+        pricing_version is not None
+        and _num(pricing_version) >= 2
+        and merchant_items_subtotal is not None
+    ):
+        merchant = _num(merchant_items_subtotal)
+        if merchant <= 0:
+            return 0.0
+        return float(merchant.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
     delivery = (
         Decimal(0)
         if delivery_fee_waived

@@ -19,15 +19,19 @@ import { buildDeliveryOrderViewModel } from '../model/buildDeliveryOrderViewMode
 import { useOrderViewModelContext } from '../model/useOrderViewModelContext';
 import { Countdown, MoneyDisplay, StatusBadge } from '../shared';
 import DeliveryOrderActions from './DeliveryOrderActions';
+import { swiftRadius } from '../../../theme/themeUtils';
 
 export interface DeliveryOrderCardProps {
   order: OrderData | Record<string, unknown>;
   onActionComplete?: () => void;
+  /** Pinned active-order look (Home carousel, Orders hub): primary border, leaning corners. */
+  prominent?: boolean;
 }
 
 export const DeliveryOrderCard: React.FC<DeliveryOrderCardProps> = ({
   order,
   onActionComplete,
+  prominent = false,
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -93,13 +97,25 @@ export const DeliveryOrderCard: React.FC<DeliveryOrderCardProps> = ({
 
   return (
     <Card
-      sx={{
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        borderLeft: 4,
-        borderColor: 'secondary.main',
-      }}
+      data-testid={prominent ? 'agent-active-order-card' : undefined}
+      sx={
+        prominent
+          ? {
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              border: '1.5px solid',
+              borderColor: 'primary.main',
+              borderRadius: swiftRadius.card,
+            }
+          : {
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              borderLeft: 4,
+              borderColor: 'secondary.main',
+            }
+      }
     >
       <CardContent sx={{ flex: 1 }}>
         <Stack spacing={1.5}>

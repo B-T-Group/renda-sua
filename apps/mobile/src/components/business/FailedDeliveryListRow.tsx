@@ -1,3 +1,4 @@
+import { businessOrderItemsAmount, hasBusinessOrderItemsAmount } from '../../utils/businessOrderAmount';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
@@ -29,11 +30,13 @@ export const FailedDeliveryListRow = memo(function FailedDeliveryListRow({
   const clientName = failedDeliveryPersonName(item.order?.client?.user);
   const agentName = failedDeliveryPersonName(item.order?.assigned_agent?.user);
   const reason = failureReasonLabel(item, i18n.language);
-  const amount = formatCurrency(
-    item.order?.total_amount,
+  const amount = item.order && hasBusinessOrderItemsAmount(item.order)
+    ? formatCurrency(
+    businessOrderItemsAmount(item.order),
     item.order?.currency,
     i18n.language.startsWith('fr') ? 'fr-FR' : 'en-US'
-  );
+  )
+    : '—';
 
   return (
     <Pressable

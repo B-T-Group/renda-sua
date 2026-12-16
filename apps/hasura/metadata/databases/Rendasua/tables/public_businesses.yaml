@@ -171,6 +171,7 @@ insert_permissions:
         - user_id
         - name
         - main_interest
+        - main_interest_confirmed_at
         - created_at
         - updated_at
   - role: business
@@ -183,6 +184,7 @@ insert_permissions:
         - user_id
         - name
         - main_interest
+        - main_interest_confirmed_at
   - role: client
     permission:
       check: {}
@@ -191,6 +193,7 @@ insert_permissions:
         - user_id
         - name
         - main_interest
+        - main_interest_confirmed_at
         - created_at
         - updated_at
   - role: user
@@ -201,6 +204,7 @@ insert_permissions:
         - user_id
         - name
         - main_interest
+        - main_interest_confirmed_at
         - created_at
         - updated_at
 select_permissions:
@@ -211,6 +215,7 @@ select_permissions:
         - user_id
         - name
         - main_interest
+        - main_interest_confirmed_at
         - created_at
         - updated_at
         - is_admin
@@ -245,10 +250,14 @@ select_permissions:
   - role: business
     permission:
       columns:
+        - is_tax_exempt
+        - gst_number
+        - qst_number
         - id
         - user_id
         - name
         - main_interest
+        - main_interest_confirmed_at
         - created_at
         - updated_at
         - is_admin
@@ -283,6 +292,8 @@ select_permissions:
         - accepting_orders
         - paused_until
         - auto_decline_rolling_30d
+        - rental_pickup_window_hours
+        - rental_return_buffer_hours
       filter:
         user:
           id:
@@ -294,6 +305,7 @@ select_permissions:
         - user_id
         - name
         - main_interest
+        - main_interest_confirmed_at
         - created_at
         - updated_at
         - is_admin
@@ -310,6 +322,9 @@ update_permissions:
   - role: business
     permission:
       columns:
+        - is_tax_exempt
+        - gst_number
+        - qst_number
         - name
         - updated_at
         - acceptance_timeout_seconds

@@ -7,6 +7,7 @@ import { Banner, Button, SegmentedButtons, Text, TextInput } from 'react-native-
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useStore } from '@/stores/RootStore';
+import { navigateAfterPersonaEnrolled } from '@/utils/navigateAfterPersonaEnrolled';
 import { ReferralCodeEntryButton } from '@/components/signup/ReferralCodeEntryButton';
 import {
   type AgentReferralLookupResult,
@@ -35,10 +36,10 @@ function EnrollPersonaSetupScreenBase({ navigation, route }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { colors, spacing } = useTheme();
-  const { persona } = useStore();
+  const { persona, ftue } = useStore();
 
   const [businessName, setBusinessName] = useState('');
-  const [mainInterest, setMainInterest] = useState<'sell_items' | 'rent_items'>('sell_items');
+  const [mainInterest, setMainInterest] = useState<'sell_items' | 'rent_items' | 'both'>('sell_items');
   const [agentFocus, setAgentFocus] = useState<AgentFocus | ''>('');
   const [referralAgentCode, setReferralAgentCode] = useState('');
   const [verifiedReferral, setVerifiedReferral] =
@@ -110,10 +111,13 @@ function EnrollPersonaSetupScreenBase({ navigation, route }: Props) {
         ...referralPayload,
       });
     }
-    navigation.replace('EnrollPersonaSuccess', { targetPersona });
+    navigateAfterPersonaEnrolled(navigation, targetPersona, (p) =>
+      ftue.shouldShowRoleIntro(p)
+    );
   }, [
     agentFocus,
     businessName,
+    ftue,
     mainInterest,
     navigation,
     persona,
@@ -245,16 +249,21 @@ function EnrollPersonaSetupScreenBase({ navigation, route }: Props) {
             </Text>
             <SegmentedButtons
               value={mainInterest}
-              onValueChange={(v) => setMainInterest(v as 'sell_items' | 'rent_items')}
+              onValueChange={(v) => setMainInterest(v as 'sell_items' | 'rent_items' | 'both')}
               buttons={[
                 {
                   value: 'sell_items',
-                  label: t('enrollPersona.business.focusSell', 'Sell items'),
+                  label: t('enrollPersona.business.focusSellShort', 'Sell'),
                   disabled: loading,
                 },
                 {
                   value: 'rent_items',
-                  label: t('enrollPersona.business.focusRent', 'Rent & earn'),
+                  label: t('enrollPersona.business.focusRentShort', 'Rent'),
+                  disabled: loading,
+                },
+                {
+                  value: 'both',
+                  label: t('enrollPersona.business.focusBoth', 'Both'),
                   disabled: loading,
                 },
               ]}

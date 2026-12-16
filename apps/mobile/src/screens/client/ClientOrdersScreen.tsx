@@ -1,25 +1,25 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useNavigation } from '@react-navigation/native';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Button, IconButton, SegmentedButtons, Text } from 'react-native-paper';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { Button, IconButton, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ClientOrderListRow } from '../../components/client/ClientOrderListRow';
+import { HubTabs } from '../../components/common/HubTabs';
 import { SearchInput } from '../../components/common/SearchInput';
 import { OrdersActivityGroupedFooter } from '../../components/orders/OrdersActivityGroupedFooter';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useClientOrders } from '../../hooks/useClientOrders';
 import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBottomPadding';
 import { useOrdersActivityPartition } from '../../hooks/useOrdersActivityPartition';
+import { pickInitialClientOrdersSegment } from '../../utils/clientOrdersHubSegment';
 import { sortOrdersByModifiedDesc } from '../../utils/orderListSort';
 import {
   type OrderHubFilter,
@@ -30,39 +30,45 @@ import {
 import type { ClientRootStackParamList } from '../../navigation/types';
 import type { Order } from '../../types/agent';
 
-/** Lightweight summary chip replaces heavy StatTile cards */
-function SummaryChip({
-  icon,
-  color,
-  value,
-  label,
-}: {
-  icon: string;
-  color: string;
-  value: number;
-  label: string;
-}) {
-  const { colors } = useTheme();
-  if (value === 0) return null;
-  return (
-    <View style={[styles.summaryChip, { backgroundColor: color + '18', borderColor: color + '40' }]}>
-      <MaterialCommunityIcons name={icon as never} size={15} color={color} />
-      <Text style={[styles.summaryChipValue, { color }]}>{value}</Text>
-      <Text style={[styles.summaryChipLabel, { color: colors.text.secondary }]}>{label}</Text>
-    </View>
-  );
+function actionNeededCount(orders: Order[]): number {
+  return orders.filter((order) =>
+    matchesOrderHub(
+      resolveOrderPhase(orderToPhaseInput(order), 'client'),
+      'action_needed'
+    )
+  ).length;
 }
 
 export default function ClientOrdersScreen() {
   const { t, i18n } = useTranslation();
   const { colors, spacing, typography } = useTheme();
   const locale = i18n.language.startsWith('fr') ? 'fr-FR' : 'en-US';
-  const { orders, loading, error, stats, fetchOrders, refresh } = useClientOrders();
+  const { orders, loading, error, fetchOrders, refresh } = useClientOrders();
   const listBottomPadding = useMainTabContentBottomPadding();
-  const [hubSegment, setHubSegment] = useState<OrderHubFilter>('all');
+  const [hubSegment, setHubSegmentState] = useState<OrderHubFilter>('action_needed');
+  // Each time the tab gains focus, open on the first non-empty segment once the
+  // list has loaded. A tap on a segment cancels that, so it never flips under the user.
+  const pickPending = useRef(true);
+  const [focusTick, setFocusTick] = useState(0);
+  const setHubSegment = useCallback((next: OrderHubFilter) => {
+    pickPending.current = false;
+    setHubSegmentState(next);
+  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      pickPending.current = true;
+      setFocusTick((n) => n + 1);
+    }, [])
+  );
   const [searchDraft, setSearchDraft] = useState('');
   const navigation = useNavigation();
   const rootNav = navigation.getParent<NativeStackNavigationProp<ClientRootStackParamList>>();
+  const needsActionCount = useMemo(() => actionNeededCount(orders), [orders]);
+  useEffect(() => {
+    if (!pickPending.current || loading) return;
+    pickPending.current = false;
+    setHubSegmentState(pickInitialClientOrdersSegment(orders));
+  }, [focusTick, loading, orders]);
 
   const listData = useMemo(() => {
     const filtered = orders.filter((order) =>
@@ -90,6 +96,14 @@ export default function ClientOrdersScreen() {
     applySearch();
   }, [applySearch]);
 
+  const onBack = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+      return;
+    }
+    navigation.navigate('ClientBrowse' as never);
+  }, [navigation]);
+
   const renderItem = useCallback(
     ({ item }: { item: Order }) => (
       <ClientOrderListRow
@@ -115,12 +129,16 @@ export default function ClientOrdersScreen() {
     () => (
       <View style={{ paddingTop: spacing.md }}>
         <View style={styles.titleRow}>
+          <IconButton
+            icon="arrow-left"
+            iconColor={colors.text.primary}
+            onPress={onBack}
+            accessibilityLabel={t('common.back', 'Back')}
+            style={styles.backButton}
+          />
           <View style={{ flex: 1, paddingRight: spacing.sm }}>
             <Text variant="headlineSmall" style={[typography.h5, { color: colors.text.primary }]}>
               {t('client.orders.title', 'My orders')}
-            </Text>
-            <Text variant="bodyMedium" style={{ color: colors.text.secondary, marginTop: 4 }}>
-              {t('client.orders.subtitle', 'Track the status and history of your orders')}
             </Text>
           </View>
           <IconButton
@@ -146,7 +164,6 @@ export default function ClientOrdersScreen() {
 
         {!loading || orders.length > 0 ? (
           <>
-            {/* Search bar */}
             <View style={[styles.searchRow, { marginBottom: spacing.sm }]}>
               <SearchInput
                 value={searchDraft}
@@ -158,63 +175,22 @@ export default function ClientOrdersScreen() {
               />
             </View>
 
-            {/* Summary chips — lightweight replacement for StatTile grid */}
-            {stats.total > 0 ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={[styles.summaryRow, { paddingBottom: spacing.xs }]}
-              >
-                <SummaryChip
-                  icon="shopping"
-                  color={colors.primary.main}
-                  value={stats.total}
-                  label={t('client.orders.stats.total', 'Total')}
-                />
-                <SummaryChip
-                  icon="clock-outline"
-                  color={colors.warning.main}
-                  value={stats.pending}
-                  label={t('client.orders.stats.pending', 'Pending')}
-                />
-                <SummaryChip
-                  icon="truck-delivery"
-                  color={colors.info.main}
-                  value={stats.active}
-                  label={t('client.orders.stats.active', 'Active')}
-                />
-                <SummaryChip
-                  icon="check-circle"
-                  color={colors.success.main}
-                  value={stats.delivered}
-                  label={t('client.orders.stats.delivered', 'Delivered')}
-                />
-              </ScrollView>
-            ) : null}
-
-            <SegmentedButtons
-              value={hubSegment}
-              onValueChange={(value) => setHubSegment(value as OrderHubFilter)}
-              buttons={[
-                {
-                  value: 'all',
-                  label: t('orders.hub.all', 'All'),
-                },
-                {
-                  value: 'action_needed',
-                  label: t('orders.hub.actionNeeded', 'Action needed'),
-                },
-                {
-                  value: 'waiting',
-                  label: t('orders.hub.waiting', 'Waiting'),
-                },
-                {
-                  value: 'past',
-                  label: t('orders.hub.past', 'Past'),
-                },
-              ]}
-              style={{ marginBottom: spacing.md, marginTop: spacing.xs }}
-            />
+            <View style={{ marginBottom: spacing.md, marginTop: spacing.xs }}>
+              <HubTabs
+                value={hubSegment}
+                onChange={setHubSegment}
+                tabs={[
+                  { value: 'all', label: t('orders.hub.all', 'All') },
+                  {
+                    value: 'action_needed',
+                    label: t('orders.hub.actionNeeded', 'Action'),
+                    count: needsActionCount,
+                  },
+                  { value: 'waiting', label: t('orders.hub.waiting', 'Waiting') },
+                  { value: 'past', label: t('orders.hub.past', 'Past') },
+                ]}
+              />
+            </View>
 
             {hasInactive && active.length > 0 ? (
               <Text
@@ -238,16 +214,17 @@ export default function ClientOrdersScreen() {
       colors,
       error,
       hasInactive,
+      hubSegment,
       loading,
+      needsActionCount,
+      onBack,
       onSearchSubmit,
       orders.length,
+      refresh,
       searchDraft,
       spacing,
-      stats,
       t,
-      hubSegment,
       typography.h5,
-      refresh,
     ]
   );
 
@@ -327,28 +304,9 @@ export default function ClientOrdersScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  titleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  backButton: { margin: 0, marginLeft: -8 },
   searchRow: { flexDirection: 'row', alignItems: 'center' },
   searchInput: { flex: 1 },
-  summaryRow: { flexDirection: 'row', gap: 8, paddingRight: 16 },
-  summaryChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    borderRadius: 20,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  summaryChipValue: {
-    fontSize: 14,
-    fontWeight: '700',
-    includeFontPadding: false,
-  },
-  summaryChipLabel: {
-    fontSize: 12,
-    fontWeight: '500',
-    includeFontPadding: false,
-  },
   banner: { padding: 12, borderWidth: 1, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
 });

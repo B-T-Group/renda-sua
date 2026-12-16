@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { FOOD_CATEGORY_NAME } from '../food/food.constants';
 import { CatalogStopsService } from './catalog-stops.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { CollectionsService } from '../collections/collections.service';
@@ -608,6 +609,82 @@ describe('CatalogStopsService', () => {
     });
   });
 
+  describe('export_only scope (/exports)', () => {
+    it('getTopInCategory keeps only export_available items exported to the viewer country', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({ business_inventory: [] });
+      await service.getTopInCategory({ country_code: 'cd', state: 'Kinshasa', export_only: true });
+      const [, variables] = hasuraSystemService.executeQuery.mock.calls[0];
+      expect(variables.itemWhere).toEqual(
+        expect.objectContaining({
+          moderation_status: { _eq: 'approved' },
+          export_available: { _eq: true },
+          export_markets: { country_code: { _eq: 'CD' } },
+        })
+      );
+      expect(variables.itemWhere._not).toBeUndefined();
+      expect(JSON.stringify(variables.itemWhere)).not.toContain(FOOD_CATEGORY_NAME);
+      expect(variables.locationWhere.address).toEqual({ country: { _is_null: false } });
+    });
+
+    it('getTopInCategory keeps the shop rail on local non-food goods', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({ business_inventory: [] });
+      await service.getTopInCategory({ country_code: 'CM' });
+      const [, variables] = hasuraSystemService.executeQuery.mock.calls[0];
+      expect(variables.itemWhere.export_available).toEqual({ _eq: false });
+      expect(variables.itemWhere.export_markets).toBeUndefined();
+      expect(variables.itemWhere._not).toEqual({
+        _or: [
+          { is_cooked_food: { _eq: true } },
+          {
+            item_sub_category: {
+              item_category: { name: { _eq: FOOD_CATEGORY_NAME } },
+            },
+          },
+        ],
+      });
+    });
+
+    it('getDeals keeps the shop rail on local non-food goods', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({ item_deals: [] });
+      await service.getDeals({ country_code: 'CM' });
+      const [, variables] = hasuraSystemService.executeQuery.mock.calls[0];
+      expect(variables.itemExportScope).toEqual({
+        export_available: { _eq: false },
+        _not: {
+          _or: [
+            { is_cooked_food: { _eq: true } },
+            {
+              item_sub_category: {
+                item_category: { name: { _eq: FOOD_CATEGORY_NAME } },
+              },
+            },
+          ],
+        },
+      });
+    });
+
+    it('getDeals passes the export item scope', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({ item_deals: [] });
+      await service.getDeals({ country_code: 'CD', export_only: true });
+      const [query, variables] = hasuraSystemService.executeQuery.mock.calls[0];
+      expect(query).toContain('$itemExportScope: items_bool_exp!');
+      expect(variables.itemExportScope).toEqual({
+        export_available: { _eq: true },
+        export_markets: { country_code: { _eq: 'CD' } },
+      });
+      expect(variables.itemExportScope._not).toBeUndefined();
+    });
+
+    it('returns nothing without querying when no viewer market is known', async () => {
+      await expect(service.getTopInCategory({ export_only: true })).resolves.toEqual({
+        category_name: 'All',
+        items: [],
+      });
+      await expect(service.getDeals({ export_only: true })).resolves.toEqual({ items: [] });
+      expect(hasuraSystemService.executeQuery).not.toHaveBeenCalled();
+    });
+  });
+
   describe('F-M7: only approved (moderated) items surface', () => {
     const APPROVED = /moderation_status:\s*\{\s*_eq:\s*"approved"\s*\}/;
 
@@ -630,7 +707,11 @@ describe('CatalogStopsService', () => {
     it('getFeaturedStore counts only approved listings', async () => {
       hasuraSystemService.executeQuery.mockResolvedValue({ business_locations: [] });
       await service.getFeaturedStore({ country_code: 'TG' });
-      expect(hasuraSystemService.executeQuery.mock.calls[0][0]).toMatch(APPROVED);
+      const query = hasuraSystemService.executeQuery.mock.calls[0][0] as string;
+      expect(query).toMatch(APPROVED);
+      expect(query).toContain('export_available: { _eq: false }');
+      expect(query).toContain('is_cooked_food: { _eq: true }');
+      expect(query).toContain(FOOD_CATEGORY_NAME);
     });
 
     it('getBagComplements only suggests approved items', async () => {
@@ -640,7 +721,11 @@ describe('CatalogStopsService', () => {
         })
         .mockResolvedValueOnce({ business_inventory: [] });
       await service.getBagComplements({ inventory_item_ids: ['inv-1'], country_code: 'TG' });
-      expect(hasuraSystemService.executeQuery.mock.calls[1][0]).toMatch(APPROVED);
+      const query = hasuraSystemService.executeQuery.mock.calls[1][0] as string;
+      expect(query).toMatch(APPROVED);
+      expect(query).toContain('export_available: { _eq: false }');
+      expect(query).toContain('is_cooked_food: { _eq: true }');
+      expect(query).toContain(FOOD_CATEGORY_NAME);
     });
   });
 });

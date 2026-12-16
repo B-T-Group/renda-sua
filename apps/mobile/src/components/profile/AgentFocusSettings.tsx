@@ -6,6 +6,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { AgentFocusStep } from '@/components/signup/steps/AgentFocusStep';
 import { useAgentFocus } from '@/hooks/useAgentFocus';
 import { agentApi } from '@/services/agentApi';
+import { notifyAgentFocusChanged } from '@/utils/agentFocusEvents';
 import { AGENT_FOCUS_VALUES, type AgentFocus } from '@/types/agentFocus';
 
 interface Props {
@@ -38,6 +39,7 @@ export function AgentFocusSettings({ onSaved }: Props) {
     try {
       await agentApi.agents.updateFocus(value);
       await refetch();
+      notifyAgentFocusChanged();
       onSaved?.();
     } catch (err: unknown) {
       setError(

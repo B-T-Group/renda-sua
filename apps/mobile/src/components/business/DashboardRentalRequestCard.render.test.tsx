@@ -34,7 +34,7 @@ function request(): BusinessRentalRequestRow {
       rental_item: { name: 'Canon EOS R8', currency: 'CAD', rental_category: { name: 'Cameras' }, rental_item_images: [] },
     },
     client: { user: { first_name: 'Marie', last_name: 'Dubois' } },
-  } as BusinessRentalRequestRow;
+  } as unknown as BusinessRentalRequestRow;
 }
 
 describe('dashboard rental request card actions', () => {

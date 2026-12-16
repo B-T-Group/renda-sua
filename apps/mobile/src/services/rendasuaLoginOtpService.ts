@@ -24,6 +24,8 @@ export type LoginOtpOptions = {
 
 export type LoginOtpStartResult = LoginOtpOptions & {
   channel: LoginOtpChannel;
+  /** ISO time when the server allows the next resend. */
+  resendAvailableAt?: string;
 };
 
 function apiBase(): string {
@@ -150,11 +152,13 @@ export async function startLoginOtp(
   });
   if (!result.ok) return result;
   const meta = parseOtpMeta(result.data);
-  const o = result.data as { channel?: LoginOtpChannel };
+  const o = result.data as { channel?: LoginOtpChannel; resendAvailableAt?: unknown };
   return {
     ok: true,
     result: {
       ...meta,
+      resendAvailableAt:
+        typeof o.resendAvailableAt === 'string' ? o.resendAvailableAt : undefined,
       channel:
         o.channel === 'email' || o.channel === 'sms'
           ? o.channel

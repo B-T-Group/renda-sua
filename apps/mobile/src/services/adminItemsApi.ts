@@ -182,6 +182,8 @@ export async function acceptBusinessItemAiProposal(
     applyDescription?: boolean;
     title?: string;
     description?: string;
+    applyPrice?: boolean;
+    price?: number;
   }
 ): Promise<boolean> {
   const res = await apiRequest<{ success: boolean; error?: string }>(

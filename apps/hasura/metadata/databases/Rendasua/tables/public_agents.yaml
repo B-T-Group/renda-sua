@@ -164,9 +164,11 @@ select_permissions:
         - pickup_issues_reported_count
         - pickup_reliability_score
         - focus
+        - focus_confirmed_at
         - pref_morning
         - pref_afternoon
         - pref_evening
+        - dedicated_auto_assign
       filter:
         user:
           id:
@@ -187,6 +189,7 @@ select_permissions:
         - is_available
         - auto_withdraw_commissions
         - focus
+        - focus_confirmed_at
       filter:
         user:
           id:
@@ -207,6 +210,7 @@ select_permissions:
         - is_available
         - auto_withdraw_commissions
         - focus
+        - focus_confirmed_at
       filter:
         user:
           id:
@@ -227,6 +231,7 @@ select_permissions:
         - is_available
         - auto_withdraw_commissions
         - focus
+        - focus_confirmed_at
       filter:
         user:
           id:

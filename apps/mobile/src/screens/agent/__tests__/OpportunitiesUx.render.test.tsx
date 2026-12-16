@@ -83,13 +83,12 @@ beforeEach(() => {
 });
 
 describe('Dedicated hub copy + prefs', () => {
-  it('explains postings, links to Availability, and offers retry when prefs fail', async () => {
+  it('explains postings, leaves times to the Dedicated tab, and offers retry when prefs fail', async () => {
     service.getSlotPreferences.mockRejectedValueOnce(new Error('boom')).mockResolvedValue(prefs(true, true, true));
     service.getOpportunities.mockResolvedValue({ success: true, opportunities: [opportunity()] });
     await render(<DedicatedHubScreen navigation={navigation} route={{ params: undefined } as any} />);
     expect(await screen.findByTestId('opp-list-explainer')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('preferred-slots-hint-cta'));
-    expect(navigation.navigate).toHaveBeenCalledWith('AgentAvailability');
+    expect(screen.queryByTestId('preferred-slots-hint')).toBeNull();
     await fireEvent.press(await screen.findByTestId('dedicated-slot-chips-retry'));
     expect(await screen.findByTestId('dedicated-slot-chips')).toBeTruthy();
   });

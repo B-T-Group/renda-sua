@@ -19,7 +19,7 @@ interface Props {
 
 export default function DedicatedOpportunitiesHomeCard({ onPress }: Props) {
   const { t } = useTranslation();
-  const { colors, borderRadius } = useTheme();
+  const { colors, borderRadius, swiftRadius } = useTheme();
   const [count, setCount] = useState<number | null>(null);
 
   useFocusEffect(
@@ -48,7 +48,7 @@ export default function DedicatedOpportunitiesHomeCard({ onPress }: Props) {
       onPress={onPress}
       style={[
         styles.card,
-        { backgroundColor: colors.primarySubtle ?? colors.background.paper, borderRadius: borderRadius.card },
+        { backgroundColor: colors.primarySubtle ?? colors.background.paper, ...swiftRadius.card },
       ]}
     >
       <MaterialCommunityIcons name="briefcase-search-outline" size={28} color={colors.primary.main} />

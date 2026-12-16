@@ -12,11 +12,16 @@ describe('assistant persona tools', () => {
   };
   const inventoryItems = { getInventorySearchSuggestions: jest.fn() };
   const appConfig = { getClientFlags: jest.fn() };
+  const geo = {
+    scopeForUser: jest.fn().mockResolvedValue({ all: true }),
+    usersWhere: jest.fn().mockResolvedValue(null),
+  };
   const service = new AssistantToolsService(
     hasura as any,
     marketsCatalog as any,
     inventoryItems as any,
-    appConfig as any
+    appConfig as any,
+    geo as any
   );
 
   const guest: AssistantIdentity = {
@@ -70,6 +75,33 @@ describe('assistant persona tools', () => {
     expect(names).not.toContain('get_my_active_deliveries');
     expect(names).not.toContain('get_my_business_orders');
     expect(names).toContain('get_my_recent_orders');
+  });
+
+  it('registers admin analytics tools only when canAccessPlatformStats', async () => {
+    const withAdmin = await toolNames(service, {
+      ...client,
+      canAccessPlatformStats: true,
+    });
+    const withoutAdmin = await toolNames(service, client);
+    expect(withAdmin).toEqual(
+      expect.arrayContaining([
+        'get_admin_growth_summary',
+        'get_admin_platform_metrics',
+        'get_admin_top_agents',
+        'get_admin_markets',
+      ])
+    );
+    expect(withoutAdmin).not.toContain('get_admin_growth_summary');
+  });
+
+  it('registers list_admin_users only when canAccessUsersRead', async () => {
+    const withUsers = await toolNames(service, {
+      ...client,
+      canAccessUsersRead: true,
+    });
+    const withoutUsers = await toolNames(service, client);
+    expect(withUsers).toContain('list_admin_users');
+    expect(withoutUsers).not.toContain('list_admin_users');
   });
 
   it('does not query private data for a guest', async () => {

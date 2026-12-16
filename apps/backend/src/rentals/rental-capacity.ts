@@ -41,6 +41,53 @@ export function peakConcurrentUnits(
   return sweepPeak(events);
 }
 
+export const RENTAL_ONGOING_STATUSES = ['active', 'awaiting_return'] as const;
+
+/** Per-listing inputs for the buffer rules; absent only when the config lookup is unavailable (legacy windows). */
+export interface BufferCapacityContext {
+  returnBufferHours: number;
+  ongoingUnits: number;
+}
+
+export interface HeldWindowRow {
+  start_at: string;
+  end_at: string;
+  blocked_end_at?: string | null;
+  rental_booking?: { id?: string; status?: string | null; units_booked?: number | null } | null;
+}
+
+export function isOngoingStatus(status: string | null | undefined): boolean {
+  return (RENTAL_ONGOING_STATUSES as readonly string[]).includes(String(status ?? ''));
+}
+
+/**
+ * Capacity windows for held rows (mirrors rental_peak_units_core): ongoing bookings
+ * hold their units on every date as one unbounded window, and scheduled windows
+ * block until blocked_end_at (end plus the return buffer). Without a context (config
+ * lookup unavailable) the rows are used as they are.
+ */
+export function capacityWindowsFor(
+  rows: HeldWindowRow[],
+  ctx?: BufferCapacityContext | null,
+  excludeBookingId?: string
+): CapacityWindow[] {
+  const kept = rows.filter((r) => !excludeBookingId || r.rental_booking?.id !== excludeBookingId);
+  const units = (r: HeldWindowRow) => Math.max(1, Number(r.rental_booking?.units_booked) || 1);
+  if (!ctx) {
+    return kept.map((r) => ({ startMs: Date.parse(r.start_at), endMs: Date.parse(r.end_at), units: units(r) }));
+  }
+  const scheduled = kept
+    .filter((r) => !isOngoingStatus(r.rental_booking?.status))
+    .map((r) => ({ startMs: Date.parse(r.start_at), endMs: Date.parse(r.blocked_end_at ?? r.end_at), units: units(r) }));
+  if (ctx.ongoingUnits <= 0) return scheduled;
+  return [...scheduled, { startMs: -Infinity, endMs: Infinity, units: ctx.ongoingUnits }];
+}
+
+/** A requested window also needs its own return buffer before the next renter. */
+export function candidateBufferMs(ctx?: BufferCapacityContext | null): number {
+  return ctx ? Math.max(0, ctx.returnBufferHours) * 3_600_000 : 0;
+}
+
 export function isHeldBooking(
   status: string,
   contractExpiresAt: string | null | undefined,
@@ -75,7 +122,7 @@ export function weekdaysOpen(
   endMs: number
 ): boolean {
   if (!weekly?.length) return true;
-  let cursor = startMs;
+  let cursor = startOfUtcDay(startMs);
   while (cursor < endMs) {
     const day = new Date(cursor).getUTCDay();
     const row = weekly.find((w) => w.weekday === day);
@@ -92,20 +139,29 @@ export function nextFreeStartMs(input: {
   startMs: number;
   endMs: number;
   nowMs: number;
+  bufferMs?: number;
 }): number | null {
   const duration = input.endMs - input.startMs;
   if (duration <= 0) return null;
   const day = 86_400_000;
-  const origin = Math.max(input.startMs, startOfUtcDay(input.nowMs));
+  const origin = firstSearchOrigin(input.startMs, input.nowMs);
   for (let i = 0; i <= RENTAL_AVAILABILITY_HORIZON_DAYS; i += 1) {
     const start = origin + i * day;
     const end = start + duration;
     if (!weekdaysOpen(input.weekly, start, end)) continue;
-    if (unitsStillFree(input.unitsAvailable, input.windows, start, end)) {
+    if (unitsStillFree(input.unitsAvailable, input.windows, start, end + (input.bufferMs ?? 0))) {
       return start;
     }
   }
   return null;
+}
+
+/** First candidate start: the asked start, or the same clock time on the first day not in the past. */
+function firstSearchOrigin(startMs: number, nowMs: number): number {
+  const today = startOfUtcDay(nowMs);
+  if (startMs >= today) return startMs;
+  const day = 86_400_000;
+  return startMs + Math.ceil((today - startMs) / day) * day;
 }
 
 function capacityEvents(

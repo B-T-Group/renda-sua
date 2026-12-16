@@ -8,6 +8,7 @@ import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { groupAdminModules } from '../../constants/adminModuleSections';
 import { useBusinessDashboardModules } from '../../hooks/useBusinessDashboardModules';
 import { useDashboardAggregates } from '../../hooks/useDashboardAggregates';
+import { rentsItems } from '../../utils/businessFocus';
 
 export interface AdminToolsOutletContext {
   adminSearch: string;
@@ -26,8 +27,7 @@ const BusinessDashboardAdminPage: React.FC = () => {
     error: aggregatesError,
   } = useDashboardAggregates(profile?.business?.id);
 
-  const isRentalFocused =
-    (profile?.business?.main_interest ?? 'sell_items') === 'rent_items';
+  const isRentalFocused = rentsItems(profile?.business?.main_interest);
   const { adminModules } = useBusinessDashboardModules({
     aggregates,
     isRentalFocused,

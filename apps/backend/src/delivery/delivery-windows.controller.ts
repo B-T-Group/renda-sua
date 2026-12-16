@@ -27,6 +27,27 @@ import type {
 } from './delivery-windows.service';
 import { DeliveryWindowsService } from './delivery-windows.service';
 
+export const DEFAULT_SLOT_RANGE_DAYS = 21;
+export const MAX_SLOT_RANGE_DAYS = 31;
+
+/** Real calendar date in YYYY-MM-DD (rejects 2026-02-30). */
+export function isValidSlotDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return (
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === value
+  );
+}
+
+/** Null when `days` is present but not an integer in 1..MAX_SLOT_RANGE_DAYS. */
+export function parseSlotRangeDays(raw?: string): number | null {
+  if (raw === undefined || raw === '') return DEFAULT_SLOT_RANGE_DAYS;
+  if (!/^\d+$/.test(raw)) return null;
+  const n = Number(raw);
+  return n >= 1 && n <= MAX_SLOT_RANGE_DAYS ? n : null;
+}
+
 @ApiTags('Delivery Windows')
 @Controller('delivery-windows')
 export class DeliveryWindowsController {
@@ -160,6 +181,114 @@ export class DeliveryWindowsController {
         {
           success: false,
           error: errorMessage,
+        },
+        HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  @Public()
+  @Get('slots/range')
+  @ApiOperation({
+    summary: 'Get available delivery time slots for a date range',
+    description:
+      'One call instead of one GET /delivery-windows/slots per day. Returns the slots for `days` consecutive dates from `startDate`, computed with exactly the per-day rules (timezone lead time, location operating hours, enabled pickup slots, capacity). Every date in the range is returned; a date with no slots has an empty list.',
+  })
+  @ApiQuery({ name: 'countryCode', required: true, type: String, example: 'CM' })
+  @ApiQuery({ name: 'stateCode', required: true, type: String, example: 'Littoral' })
+  @ApiQuery({
+    name: 'startDate',
+    required: true,
+    type: String,
+    description: 'First date, YYYY-MM-DD',
+    example: '2026-12-08',
+  })
+  @ApiQuery({
+    name: 'days',
+    required: false,
+    type: Number,
+    description: `Number of consecutive dates, 1 to ${MAX_SLOT_RANGE_DAYS}. Default ${DEFAULT_SLOT_RANGE_DAYS}.`,
+    example: 21,
+  })
+  @ApiQuery({ name: 'isFastDelivery', required: false, type: Boolean })
+  @ApiQuery({ name: 'businessLocationId', required: false, type: String })
+  @ApiResponse({
+    status: 200,
+    description: 'Slots for every date in the range',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean', example: true },
+        days: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              date: { type: 'string', example: '2026-12-08' },
+              slots: {
+                type: 'array',
+                description: 'Same item shape as GET /delivery-windows/slots',
+                items: { type: 'object' },
+              },
+            },
+          },
+        },
+      },
+    },
+  })
+  async getAvailableSlotsForRange(
+    @Query('countryCode') countryCode: string,
+    @Query('stateCode') stateCode: string,
+    @Query('startDate') startDate: string,
+    @Query('days') days?: string,
+    @Query('isFastDelivery') isFastDelivery?: string,
+    @Query('businessLocationId') businessLocationId?: string
+  ) {
+    if (!countryCode || !stateCode || !startDate) {
+      throw new HttpException(
+        'Country code, state code, and startDate are required',
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    if (!isValidSlotDate(startDate)) {
+      throw new HttpException(
+        'startDate must be a valid date in YYYY-MM-DD format',
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    const dayCount = parseSlotRangeDays(days);
+    if (dayCount === null) {
+      throw new HttpException(
+        `days must be an integer between 1 and ${MAX_SLOT_RANGE_DAYS}`,
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    const isFastDeliveryBool =
+      isFastDelivery === undefined
+        ? false
+        : isFastDelivery.toLowerCase() === 'true';
+    try {
+      const rangeDays =
+        await this.deliverySlotsService.getAvailableSlotsForRange(
+          countryCode,
+          stateCode,
+          startDate,
+          dayCount,
+          isFastDeliveryBool,
+          undefined,
+          businessLocationId
+        );
+      return {
+        success: true,
+        days: rangeDays,
+        message: 'Available delivery slots retrieved successfully',
+      };
+    } catch (error: any) {
+      if (error instanceof HttpException) throw error;
+      throw new HttpException(
+        {
+          success: false,
+          error: error.message || 'Failed to get available slots',
         },
         HttpStatus.INTERNAL_SERVER_ERROR
       );

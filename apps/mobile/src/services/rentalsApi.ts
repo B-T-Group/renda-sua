@@ -5,6 +5,7 @@ import type {
   BusinessRentalItemActivity,
   BusinessRentalItemActivityScope,
   BusinessRentalScheduleRow,
+  BusinessReturnConfirmationRow,
   ClientRentalBookingRow,
   ClientRentalRequestRow,
   CreateBusinessRentalItemBody,
@@ -20,7 +21,8 @@ import type {
   RentalCategory,
   RentalListingRow,
   RentalListingsPage,
-  RentalTakenWindow,
+  ListingBookedAvailability,
+  RentalCommissionPreview,
   RespondRentalRequestBody,
   TopRentalLocationRow,
   UpdateBusinessRentalItemBody,
@@ -28,6 +30,7 @@ import type {
 } from '../types/rentals';
 import { apiRequest } from './apiClient';
 import { publicApiGet } from './publicApiClient';
+import { availabilityWindows, type BookedWindowRow, type ListingBuffers } from '../utils/rentals/rentalBuffers';
 
 type Init = { signal?: AbortSignal };
 
@@ -194,29 +197,29 @@ export async function getListing(
   }
 }
 
+type BookedWindowsResponse = {
+  success: boolean;
+  data: { windows: BookedWindowRow[]; buffers?: ListingBuffers | null };
+};
+
+const EMPTY_AVAILABILITY: ListingBookedAvailability = { windows: [], buffers: null };
+
+/** Windows come back widened for the return buffer and ongoing units (see availabilityWindows). */
 export async function getBookedWindows(
   listingId: string,
   geo?: RentalCatalogGeoParams,
   options?: Init & { withAuth?: boolean }
-): Promise<RentalTakenWindow[]> {
+): Promise<ListingBookedAvailability> {
   const path = `/rentals/listings/${encodeURIComponent(listingId)}/booked-windows${geoQuery(geo)}`;
   try {
-    const fetchWindows = options?.withAuth
-      ? () =>
-          apiRequest<{
-            success: boolean;
-            data: { windows: RentalTakenWindow[] };
-          }>(path, { method: 'GET', signal: options?.signal })
-      : () =>
-          publicApiGet<{
-            success: boolean;
-            data: { windows: RentalTakenWindow[] };
-          }>(path, undefined, { signal: options?.signal });
-    const res = await fetchWindows();
-    if (!res.success) return [];
-    return res.data?.windows ?? [];
+    const res = options?.withAuth
+      ? await apiRequest<BookedWindowsResponse>(path, { method: 'GET', signal: options?.signal })
+      : await publicApiGet<BookedWindowsResponse>(path, undefined, { signal: options?.signal });
+    if (!res.success) return EMPTY_AVAILABILITY;
+    const buffers = res.data?.buffers ?? null;
+    return { windows: availabilityWindows(res.data?.windows ?? [], buffers), buffers };
   } catch {
-    return [];
+    return EMPTY_AVAILABILITY;
   }
 }
 
@@ -351,16 +354,33 @@ export async function retryPayment(
   );
 }
 
-export async function startRental(bookingId: string): Promise<{
+export interface StartRentalResult {
   started: boolean;
   paymentPending: boolean;
   payment_rail?: string;
   start_opens_at?: string;
   message?: string;
-}> {
+  amount_due_at_pickup?: number;
+  /** Card pay at pickup: PaymentSheet for (rental − paid fee + deposit). */
+  payment_intent_client_secret?: string;
+  checkout_url?: string;
+  payment_transaction_id?: string;
+  deposit_hold_amount?: number;
+}
+
+/**
+ * Start (or Pay & start). Card pay-at-pickup bookings send `payment_sheet` so the server
+ * returns a PaymentSheet secret; older servers ignore the body.
+ */
+export async function startRental(
+  bookingId: string,
+  options?: { stripe_payment_method?: 'payment_sheet' }
+): Promise<StartRentalResult> {
   return apiRequest(
     `/rentals/bookings/${encodeURIComponent(bookingId)}/start`,
-    { method: 'POST' }
+    options?.stripe_payment_method
+      ? { method: 'POST', body: JSON.stringify({ stripe_payment_method: options.stripe_payment_method }) }
+      : { method: 'POST' }
   );
 }
 
@@ -387,6 +407,10 @@ export interface AcceptAndStartResult {
   payment_rail: 'card' | 'wallet' | 'mobile_money';
   amount_due_at_pickup: number;
   bookingId: string;
+  payment_intent_client_secret?: string;
+  checkout_url?: string;
+  payment_transaction_id?: string;
+  deposit_hold_amount?: number;
 }
 
 export async function reportReturned(bookingId: string): Promise<{
@@ -414,11 +438,12 @@ export async function reportNotReceived(bookingId: string): Promise<{
 
 export async function acceptAndStart(
   bookingId: string,
-  versionId: string
+  versionId: string,
+  options?: { stripe_payment_method?: 'payment_sheet' }
 ): Promise<AcceptAndStartResult> {
   return apiRequest<AcceptAndStartResult>(
     `/rentals/bookings/${encodeURIComponent(bookingId)}/accept-and-start`,
-    { method: 'POST', body: JSON.stringify({ versionId }) }
+    { method: 'POST', body: JSON.stringify({ versionId, ...(options?.stripe_payment_method ? { stripe_payment_method: options.stripe_payment_method } : {}) }) }
   );
 }
 
@@ -534,6 +559,17 @@ export async function getDashboardRequests(
   return { requests: res.data?.requests ?? [], expiryNotices: res.data?.expiryNotices ?? [] };
 }
 
+export async function getReturnConfirmations(
+  init?: Init
+): Promise<BusinessReturnConfirmationRow[]> {
+  const res = await apiRequest<{
+    success: boolean;
+    data: { bookings: BusinessReturnConfirmationRow[] };
+  }>('/rentals/business/return-confirmations', { method: 'GET', signal: init?.signal });
+  if (!res.success) return [];
+  return res.data?.bookings ?? [];
+}
+
 export async function getBusinessRequests(
   init?: Init & { status?: string; id?: string }
 ): Promise<BusinessRentalRequestRow[]> {
@@ -559,6 +595,25 @@ export async function respondToRequest(
   return apiRequest(
     `/rentals/requests/${encodeURIComponent(requestId)}/respond`,
     { method: 'POST', body: JSON.stringify(body) }
+  );
+}
+
+export async function getCommissionPreview(
+  requestId: string,
+  totalOverride?: number
+): Promise<RentalCommissionPreview> {
+  const query = totalOverride != null ? `?totalOverride=${encodeURIComponent(String(totalOverride))}` : '';
+  const res = await apiRequest<{ success: boolean; data: RentalCommissionPreview }>(
+    `/rentals/business/requests/${encodeURIComponent(requestId)}/commission-preview${query}`,
+    { method: 'GET' }
+  );
+  return res.data;
+}
+
+export async function dismissExpiryNotice(requestId: string): Promise<RentalApiSuccess> {
+  return apiRequest(
+    `/rentals/requests/${encodeURIComponent(requestId)}/dismiss-expiry-notice`,
+    { method: 'POST', body: JSON.stringify({}) }
   );
 }
 
@@ -664,6 +719,16 @@ export async function getBookingMentionableParticipants(bookingId: string): Prom
   );
 }
 
+export async function getBookingUnreadCount(bookingId: string): Promise<{
+  success: boolean;
+  unreadCount?: number;
+}> {
+  return apiRequest(
+    `/rentals/bookings/${encodeURIComponent(bookingId)}/messages/unread-count`,
+    { method: 'GET' }
+  );
+}
+
 export async function markBookingMessagesRead(
   bookingId: string,
   lastReadMessageId: string
@@ -709,11 +774,15 @@ export const rentalsApi = {
   deleteBusinessListing,
   getBusinessRequests,
   getDashboardRequests,
+  getReturnConfirmations,
   respondToRequest,
+  getCommissionPreview,
+  dismissExpiryNotice,
   getBusinessSchedule,
   confirmReturn,
   getBookingMessages,
   sendBookingMessage,
   getBookingMentionableParticipants,
+  getBookingUnreadCount,
   markBookingMessagesRead,
 };

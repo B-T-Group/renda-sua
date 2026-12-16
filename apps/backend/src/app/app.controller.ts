@@ -204,7 +204,7 @@ export class AppController {
       profile: {
         vehicle_type_id?: string;
         name?: string;
-        main_interest?: 'sell_items' | 'rent_items';
+        main_interest?: 'sell_items' | 'rent_items' | 'both';
       };
     }
   ) {

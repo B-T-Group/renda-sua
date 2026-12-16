@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -38,5 +47,22 @@ export class ReelAiGenerateController {
     @Body() dto: GenerateAiReelDto
   ) {
     return this.generate.generate(this.hasuraUser.getUserId(ctx), dto);
+  }
+
+  @Post(':reelId/ai-retry')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Retry a failed AI reel generation without charging tokens',
+  })
+  @ApiResponse({ status: 200, description: 'AI reel generation restarted' })
+  @ApiResponse({ status: 400, description: 'Reel is not retryable' })
+  retryGeneration(
+    @ReqContext() ctx: RequestContext,
+    @Param('reelId') reelId: string
+  ) {
+    return this.generate.retryGeneration(
+      this.hasuraUser.getUserId(ctx),
+      reelId
+    );
   }
 }

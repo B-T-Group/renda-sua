@@ -18,7 +18,7 @@ export class OrderCleanupCronService {
       const result = await this.orderCleanupService.runDailyCleanup();
       if (!result.skipped) {
         this.logger.log(
-          `Daily cleanup done: pending=${result.pendingPaymentCancelled}, ready=${result.readyForPickupCancelled}, failed=${result.midFulfillmentFailed}`
+          `Daily cleanup done: pending=${result.pendingPaymentCancelled}, ready=${result.readyForPickupCancelled}, agent_pickup_cancelled=${result.agentPickupCancelled}`
         );
       }
     } catch (error: any) {

@@ -245,6 +245,114 @@ describe('LocationsController', () => {
       expect(result.success).toBe(true);
       expect(result.totalItemCount).toBe(2);
       expect(result.states).toEqual([{ state: 'Littoral', itemCount: 2 }]);
+      const query = String(hasuraService.executeQuery.mock.calls[0][0]);
+      expect(query).toContain('GetMarketStateRentalCounts');
+      expect(query).toContain('moderation_status: { _eq: "approved" }');
+      expect(query).toContain('deleted_at: { _is_null: true }');
+      expect(query).not.toContain('export_available');
+    });
+
+    it('keeps shop and rental counts separate for catalog=all', async () => {
+      hasuraService.executeQuery
+        .mockResolvedValueOnce({
+          business_inventory_aggregate: { aggregate: { count: 10 } },
+          business_inventory: [
+            { business_location: { address: { state: 'Littoral' } } },
+            { business_location: { address: { state: 'Littoral' } } },
+            { business_location: { address: { state: 'Littoral' } } },
+            { business_location: { address: { state: 'Centre' } } },
+            { business_location: { address: { state: null } } },
+            { business_location: { address: { state: '' } } },
+          ],
+        })
+        .mockResolvedValueOnce({
+          rental_location_listings_aggregate: { aggregate: { count: 9 } },
+          rental_location_listings: [
+            { business_location: { address: { state: 'Estuaire' } } },
+            { business_location: { address: { state: 'Estuaire' } } },
+            { business_location: { address: { state: 'Estuaire' } } },
+            { business_location: { address: { state: 'Estuaire' } } },
+            { business_location: { address: { state: 'Estuaire' } } },
+            { business_location: { address: { state: 'Centre' } } },
+            { business_location: { address: { state: null } } },
+          ],
+        });
+
+      const result = await controller.getMarketStates('CM', 'all');
+
+      expect(hasuraService.executeQuery).toHaveBeenCalledTimes(2);
+      const shopQuery = String(hasuraService.executeQuery.mock.calls[0][0]);
+      const rentalQuery = String(hasuraService.executeQuery.mock.calls[1][0]);
+      expect(shopQuery).toContain('GetMarketStateItemCounts');
+      expect(shopQuery).toContain('export_available: { _eq: false }');
+      expect(shopQuery).toContain('is_storefront_visible: { _eq: true }');
+      expect(rentalQuery).toContain('GetMarketStateRentalCounts');
+      expect(rentalQuery).not.toContain('export_available');
+      expect(result).toEqual({
+        success: true,
+        states: [
+          { state: 'Estuaire', inventoryCount: 0, rentalCount: 5 },
+          { state: 'Littoral', inventoryCount: 3, rentalCount: 0 },
+          { state: 'Centre', inventoryCount: 1, rentalCount: 1 },
+        ],
+        totalItemCount: 10,
+        totalRentalCount: 9,
+      });
+      expect(result.states.some((row) => 'itemCount' in row)).toBe(false);
+    });
+
+    it('uses the shop query for an unknown catalog', async () => {
+      hasuraService.executeQuery.mockResolvedValueOnce({
+        business_inventory_aggregate: { aggregate: { count: 1 } },
+        business_inventory: [
+          { business_location: { address: { state: 'Littoral' } } },
+        ],
+      });
+
+      const result = await controller.getMarketStates('CM', 'ALL');
+
+      expect(hasuraService.executeQuery).toHaveBeenCalledTimes(1);
+      expect(String(hasuraService.executeQuery.mock.calls[0][0])).toContain(
+        'GetMarketStateItemCounts'
+      );
+      expect(result.states).toEqual([{ state: 'Littoral', itemCount: 1 }]);
+      expect(result.totalRentalCount).toBeUndefined();
+    });
+
+    it('fails catalog=all when the rental count query fails', async () => {
+      hasuraService.executeQuery
+        .mockResolvedValueOnce({
+          business_inventory_aggregate: { aggregate: { count: 4 } },
+          business_inventory: [
+            { business_location: { address: { state: 'Littoral' } } },
+          ],
+        })
+        .mockRejectedValueOnce(new Error('rentals down'));
+
+      await expectHttpException(
+        () => controller.getMarketStates('CM', 'all'),
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        {
+          success: false,
+          error: 'Failed to fetch market states',
+          message: 'Failed to fetch market states',
+        }
+      );
+    });
+
+    it('keeps a rental-count 503 instead of returning shop rows alone', async () => {
+      hasuraService.executeQuery
+        .mockResolvedValueOnce({
+          business_inventory_aggregate: { aggregate: { count: 4 } },
+          business_inventory: [],
+        })
+        .mockRejectedValueOnce(hasuraUnavailableException());
+
+      await expectHttpException(
+        () => controller.getMarketStates('CM', 'all'),
+        HttpStatus.SERVICE_UNAVAILABLE,
+        hasuraUnavailableResponse()
+      );
     });
 
     it('rethrows a remapped Hasura 503 instead of wrapping it as 500', async () => {

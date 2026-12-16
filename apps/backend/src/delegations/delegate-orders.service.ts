@@ -1,7 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { MessagingService } from '../messaging/messaging.service';
-import { DeliveryPinShareService } from '../messaging/structured/delivery-pin-share.service';
 import { QuickMessageService } from '../messaging/structured/quick-message.service';
 import type { AuthorizedBusinessActor } from '../orders/authorized-business-actor';
 import { FailedDeliveriesService } from '../orders/failed-deliveries.service';
@@ -15,6 +14,12 @@ import type {
 import { OrdersService } from '../orders/orders.service';
 import { OrderAcceptanceService } from '../orders/order-acceptance.service';
 import { GET_ORDERS } from '../orders/orders.queries';
+import {
+  buildOrdersCursorWhere,
+  finishOrdersPage,
+  statusSetWhere,
+} from '../orders/orders-list-page.util';
+import type { OrdersPageRequest } from '../orders/orders-list-page.util';
 import type { DelegationAccessContext } from './delegation.types';
 
 @Injectable()
@@ -26,7 +31,6 @@ export class DelegateOrdersService {
     private readonly failedDeliveries: FailedDeliveriesService,
     private readonly messaging: MessagingService,
     private readonly quickMessage: QuickMessageService,
-    private readonly deliveryPinShare: DeliveryPinShareService,
     private readonly acceptance: OrderAcceptanceService
   ) {}
 
@@ -56,11 +60,54 @@ export class DelegateOrdersService {
 
   async list(ctx: DelegationAccessContext, filters?: unknown) {
     await this.assertLocation(ctx);
+    // A status set ({ _in | _nin }) is filtered in the database; a plain
+    // status string keeps the old in-memory filter.
+    const setWhere = statusSetWhere(filters);
     const result = await this.hasura.executeQuery<{ orders: unknown[] }>(
       GET_ORDERS,
-      { filters: { business_location_id: { _eq: ctx.locationId } } }
+      {
+        filters: setWhere
+          ? { _and: [this.locationScope(ctx), setWhere] }
+          : this.locationScope(ctx),
+      }
     );
-    return this.applyFilters(result.orders ?? [], filters);
+    const shown = this.applyFilters(result.orders ?? [], filters);
+    return this.orders.withBusinessItemsAmounts(shown);
+  }
+
+  /** One keyset page (newest first) of the location's orders. */
+  async listPage(
+    ctx: DelegationAccessContext,
+    filters: unknown,
+    page: OrdersPageRequest
+  ) {
+    await this.assertLocation(ctx);
+    const parts: Record<string, unknown>[] = [this.locationScope(ctx)];
+    const setWhere = statusSetWhere(filters);
+    if (setWhere) parts.push(setWhere);
+    const cursorWhere = buildOrdersCursorWhere(page.cursor);
+    if (cursorWhere) parts.push(cursorWhere);
+    const result = await this.hasura.executeQuery<{
+      orders: Array<{ id: string; created_at?: string }>;
+    }>(GET_ORDERS, {
+      filters: { _and: parts },
+      limit: page.pageSize + 1,
+    });
+    const paged = finishOrdersPage(result.orders ?? [], page.pageSize);
+    return {
+      ...paged,
+      orders: await this.orders.withBusinessItemsAmounts(paged.orders),
+    };
+  }
+
+  /** Active, completed, cancelled and failed counts for the location. */
+  async summary(ctx: DelegationAccessContext) {
+    await this.assertLocation(ctx);
+    return this.orders.queryOrdersSummary(this.locationScope(ctx));
+  }
+
+  private locationScope(ctx: DelegationAccessContext) {
+    return { business_location_id: { _eq: ctx.locationId } };
   }
 
   async getById(ctx: DelegationAccessContext, orderId: string) {
@@ -71,6 +118,16 @@ export class DelegateOrdersService {
   async confirm(ctx: DelegationAccessContext, request: ConfirmOrderRequest) {
     await this.requireOrderInLocation(ctx, request.orderId);
     return this.orders.confirmOrder(request, this.actor(ctx));
+  }
+
+  async assignTable(
+    ctx: DelegationAccessContext,
+    orderId: string,
+    table: string | null,
+    tableId: string | null = null
+  ) {
+    await this.requireOrderInLocation(ctx, orderId);
+    return this.orders.assignOrderTable(orderId, table, this.actor(ctx), tableId);
   }
 
   async completePreparation(
@@ -135,19 +192,6 @@ export class DelegateOrdersService {
     return this.orderStatus.updateOrderStatus(orderId, status, this.actor(ctx)).then(
       (order) => ({ success: true, order, message: 'Order status updated successfully' })
     );
-  }
-
-  async confirmPickup(
-    ctx: DelegationAccessContext,
-    orderId: string,
-    body: { pin?: string; useLatestSharedPin?: boolean; pinMessageId?: string }
-  ) {
-    await this.requireOrderInLocation(ctx, orderId);
-    return this.orders.confirmClientPickup(orderId, body?.pin ?? '', {
-      useLatestSharedPin: body?.useLatestSharedPin,
-      pinMessageId: body?.pinMessageId,
-      actor: this.actor(ctx),
-    });
   }
 
   async markShipped(
@@ -259,14 +303,6 @@ export class DelegateOrdersService {
     );
   }
 
-  async activeDeliveryPin(ctx: DelegationAccessContext, orderId: string) {
-    await this.requireOrderInLocation(ctx, orderId);
-    return this.deliveryPinShare.getActiveDeliveryPinForLocation(
-      orderId,
-      ctx.businessId
-    );
-  }
-
   async listFailedDeliveries(
     ctx: DelegationAccessContext,
     filters?: { status?: 'pending' | 'completed'; resolution_type?: string }
@@ -374,7 +410,8 @@ export class DelegateOrdersService {
     if (!filters || typeof filters !== 'object') return orders;
     const status = (filters as { current_status?: string; status?: string })
       .current_status || (filters as { status?: string }).status;
-    if (!status) return orders;
+    // A status set ({ _in | _nin }) was already applied in the database.
+    if (!status || typeof status !== 'string') return orders;
     return (orders as Array<{ current_status?: string }>).filter(
       (order) => order.current_status === status
     );

@@ -1,3 +1,4 @@
+import { attachClientPrices } from './client-price.interceptor';
 import type { InventoryItem } from './inventory-items.service';
 
 const SEO_DESC_MAX = 160;
@@ -29,13 +30,21 @@ function truncateSeoText(text: string, max: number): string {
   return `${text.slice(0, Math.max(0, max - 3))}...`;
 }
 
+/** Link previews show what a client pays (net + commission), not the merchant price. */
 function salePriceForShare(inv: InventoryItem): number {
+  attachClientPrices(inv);
+  const priced = inv as InventoryItem & {
+    client_price?: number;
+    client_discounted_price?: number;
+  };
   const hasDeal =
     inv.hasActiveDeal &&
     typeof inv.original_price === 'number' &&
     typeof inv.discounted_price === 'number' &&
     inv.original_price > 0;
-  return hasDeal ? inv.discounted_price! : inv.selling_price;
+  return hasDeal
+    ? (priced.client_discounted_price ?? inv.discounted_price!)
+    : (priced.client_price ?? inv.selling_price);
 }
 
 function sortItemImagesLikeListing(

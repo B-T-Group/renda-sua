@@ -77,6 +77,8 @@ export interface UserProfile {
   last_name: string;
   phone_number?: string;
   phone_number_verified?: boolean | null;
+  /** From GET /users/me: the phone is verified or a grandfathered legacy phone, so it can sign in. */
+  phone_signin_capable?: boolean | null;
   profile_picture_url?: string;
   preferred_language?: string;
   /** IANA timezone (e.g. Africa/Douala) */
@@ -98,6 +100,8 @@ export interface UserProfile {
     status?: 'active' | 'suspended';
     agent_code?: string;
     focus?: 'delivery' | 'commercial' | 'both';
+    /** Set once the agent explicitly picks a focus; null means show the choice screen. */
+    focus_confirmed_at?: string | null;
     location_tracking_consent_web?: 'not_shown' | 'accepted' | 'deferred';
     created_at: string;
     updated_at: string;
@@ -106,7 +110,9 @@ export interface UserProfile {
     id: string;
     user_id: string;
     name: string;
-    main_interest?: 'sell_items' | 'rent_items';
+    main_interest?: 'sell_items' | 'rent_items' | 'both';
+    /** Set once the business confirms what it does; null shows the one-time choice. */
+    main_interest_confirmed_at?: string | null;
     /** @deprecated Removed from API; use is_superuser / permissions */
     is_admin?: boolean;
     is_verified: boolean;

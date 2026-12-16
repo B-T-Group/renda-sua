@@ -6,36 +6,65 @@ import { StatusPill } from '../common/StatusPill';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useMobilePaymentPhones } from '../../hooks/useMobilePaymentPhones';
 import { useMobileMoneyCountries } from '../../hooks/useMobileMoneyCountries';
-import { isMobileMoneyCountry } from '../../utils/placeOrderPhoneValidation';
+import { shouldShowProfileMobileMoneySection } from '../../utils/profileMobileMoneyVisibility';
 import { MobilePaymentPhoneChooserSheet } from '../dialogs/MobilePaymentPhoneChooserSheet';
 import { MobilePaymentPhoneVerifyModal } from '../dialogs/MobilePaymentPhoneVerifyModal';
-import type { MobilePaymentPhone, MobilePaymentPhoneModalMode } from '../../types/mobilePaymentPhone';
-
+import type {
+  MobilePaymentPhone,
+  MobilePaymentPhoneModalMode,
+} from '../../types/mobilePaymentPhone';
 
 type Props = {
   profilePhone?: string | null;
   profileCountry?: string | null;
+  /** GET /users/me `is_stripe_enabled` — official payment rail, already loaded. */
+  isStripeEnabled?: boolean;
+  /** True until /users/me has resolved; hides the card so it cannot flash. */
+  railUnresolved?: boolean;
 };
 
-export function ProfileMobileMoneySection({ profilePhone, profileCountry }: Props) {
+export function ProfileMobileMoneySection({
+  profilePhone,
+  profileCountry,
+  isStripeEnabled,
+  railUnresolved = false,
+}: Props) {
   const { t } = useTranslation();
   const { isos: momoIsos } = useMobileMoneyCountries();
   const { colors, spacing, borderRadius, shadows } = useTheme();
-  const { phones, loading, fetchPhones, verificationMethod, api } = useMobilePaymentPhones(true);
+  const fetchPhonesEnabled =
+    !railUnresolved &&
+    isStripeEnabled !== true &&
+    (isStripeEnabled === false ||
+      shouldShowProfileMobileMoneySection({
+        isStripeEnabled,
+        profileCountry,
+        momoCountryIsos: momoIsos,
+      }));
+  const { phones, loading, fetchPhones, verificationMethod, api } =
+    useMobilePaymentPhones(fetchPhonesEnabled);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [chooserOpen, setChooserOpen] = useState(false);
   const [verifyOpen, setVerifyOpen] = useState(false);
-  const [verifyMode, setVerifyMode] = useState<MobilePaymentPhoneModalMode>('add');
-  const [verifyInitial, setVerifyInitial] = useState<MobilePaymentPhone | null>(null);
+  const [verifyMode, setVerifyMode] =
+    useState<MobilePaymentPhoneModalMode>('add');
+  const [verifyInitial, setVerifyInitial] = useState<MobilePaymentPhone | null>(
+    null
+  );
 
   const defaultPhone = useMemo(
     () => phones.find((p) => p.is_default) ?? phones[0] ?? null,
     [phones]
   );
 
-  const showSection =
-    phones.length > 0 || isMobileMoneyCountry(profileCountry, momoIsos) || Boolean(profilePhone?.trim());
+  const showSection = shouldShowProfileMobileMoneySection({
+    railUnresolved,
+    isStripeEnabled,
+    profileCountry,
+    momoCountryIsos: momoIsos,
+    hasLinkedPhones: phones.length > 0,
+  });
 
   const selectDefault = useCallback(
     async (phone: MobilePaymentPhone) => {
@@ -62,7 +91,11 @@ export function ProfileMobileMoneySection({ profilePhone, profileCountry }: Prop
       }
       await selectDefault(res.data.phone);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : t('common.error', 'Something went wrong'));
+      setError(
+        e instanceof Error
+          ? e.message
+          : t('common.error', 'Something went wrong')
+      );
     } finally {
       setBusy(false);
     }
@@ -89,14 +122,26 @@ export function ProfileMobileMoneySection({ profilePhone, profileCountry }: Prop
           ...shadows.sm,
         }}
       >
-        <Text variant="titleMedium" style={{ color: colors.text.primary, marginBottom: 4 }}>
+        <Text
+          variant="titleMedium"
+          style={{ color: colors.text.primary, marginBottom: 4 }}
+        >
           {t('mobilePaymentPhone.profileTitle', 'Mobile Money number')}
         </Text>
-        <Text variant="bodySmall" style={{ color: colors.text.secondary, marginBottom: spacing.sm }}>
-          {t('mobilePaymentPhone.profileHelper', 'Payment requests go to this number.')}
+        <Text
+          variant="bodySmall"
+          style={{ color: colors.text.secondary, marginBottom: spacing.sm }}
+        >
+          {t(
+            'mobilePaymentPhone.profileHelper',
+            'Payment requests go to this number.'
+          )}
         </Text>
         {error ? (
-          <Text variant="bodySmall" style={{ color: colors.error.main, marginBottom: spacing.sm }}>
+          <Text
+            variant="bodySmall"
+            style={{ color: colors.error.main, marginBottom: spacing.sm }}
+          >
             {error}
           </Text>
         ) : null}
@@ -118,26 +163,50 @@ export function ProfileMobileMoneySection({ profilePhone, profileCountry }: Prop
                   : `${colors.warning.main}24`
               }
               textColor={
-                defaultPhone.is_verified ? colors.success.dark : colors.warning.dark
+                defaultPhone.is_verified
+                  ? colors.success.dark
+                  : colors.warning.dark
               }
             />
-            <Button mode="outlined" compact onPress={() => { void fetchPhones(); setChooserOpen(true); }}>
+            <Button
+              mode="outlined"
+              compact
+              onPress={() => {
+                void fetchPhones();
+                setChooserOpen(true);
+              }}
+            >
               {t('common.change', 'Change')}
             </Button>
           </View>
         ) : (
           <View style={{ gap: spacing.sm }}>
             <Text variant="bodyMedium" style={{ color: colors.text.secondary }}>
-              {t('mobilePaymentPhone.noneYet', 'No Mobile Money number linked yet.')}
+              {t(
+                'mobilePaymentPhone.noneYet',
+                'No Mobile Money number linked yet.'
+              )}
             </Text>
             {profilePhone?.trim() ? (
-              <Button mode="contained" loading={busy} disabled={busy} onPress={() => void linkProfile()}>
-                {t('mobilePaymentPhone.useProfilePhone', 'Use {{phone}} for Mobile Money', {
-                  phone: profilePhone,
-                })}
+              <Button
+                mode="contained"
+                loading={busy}
+                disabled={busy}
+                onPress={() => void linkProfile()}
+              >
+                {t(
+                  'mobilePaymentPhone.useProfilePhone',
+                  'Use {{phone}}',
+                  {
+                    phone: profilePhone,
+                  }
+                )}
               </Button>
             ) : null}
-            <Button mode={profilePhone?.trim() ? 'outlined' : 'contained'} onPress={openAdd}>
+            <Button
+              mode={profilePhone?.trim() ? 'outlined' : 'contained'}
+              onPress={openAdd}
+            >
               {t('mobilePaymentPhone.linkNumber', 'Link a Mobile Money number')}
             </Button>
           </View>

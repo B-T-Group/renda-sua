@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   FlatList,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -9,9 +11,9 @@ import {
   useWindowDimensions,
   type ViewToken,
 } from 'react-native';
-import { IconButton, Snackbar, Text } from 'react-native-paper';
+import { Button, Snackbar, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
-import { useIsFocused, useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { observer } from 'mobx-react-lite';
 import { useMarket } from '../../hooks/useMarket';
@@ -19,6 +21,7 @@ import { useReelsFeed } from '../../hooks/useReelsFeed';
 import { ReelPlayer } from '../../components/reels/ReelPlayer';
 import { ReelOverlay } from '../../components/reels/ReelOverlay';
 import { CatalogVariantPickerDialog } from '../../components/browse/CatalogVariantPickerDialog';
+import { ReelsEmptyIllustration } from '../../components/illustrations/ReelsEmptyIllustration';
 import { recordReelView, type FeedReel } from '../../services/reelsApi';
 import { haptics } from '@/services/haptics';
 import {
@@ -30,6 +33,15 @@ import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBot
 import { useReportTabBarScroll } from '../../navigation/floatingTabBarVisibility';
 import { placeOrderParamsFromCatalog, useCatalogVariantFlow } from '../../hooks/useCatalogVariantFlow';
 import { useStore } from '../../stores/RootStore';
+import {
+  shopperReelsHomeTab,
+  shouldShowReelsFeedBack,
+} from '../../utils/reelsFeedBack';
+import { ReelsFeedBackButton } from '../../components/reels/ReelsFeedBackButton';
+import {
+  getReelSessionMuted,
+  setReelSessionMuted,
+} from '../../utils/reelSessionMute';
 
 const HOME_TAB: Record<string, string> = {
   client: 'ClientBrowse',
@@ -37,12 +49,18 @@ const HOME_TAB: Record<string, string> = {
   agent: 'Dashboard',
 };
 
-function ReelsFeedScreen() {
+type ReelsFeedScreenProps = {
+  /** When true, the parent owns the back control (e.g. merchant header row). */
+  hideBack?: boolean;
+};
+
+function ReelsFeedScreen({ hideBack = false }: ReelsFeedScreenProps) {
   const { height } = useWindowDimensions();
   const { t } = useTranslation();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
+  const route = useRoute();
   const isFocused = useIsFocused();
   const { persona, auth, cart } = useStore();
   const { selectedMarket, hydrated: marketHydrated } = useMarket();
@@ -53,20 +71,28 @@ function ReelsFeedScreen() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [snack, setSnack] = useState<string | null>(null);
   const [likeSignals, setLikeSignals] = useState<Record<string, number>>({});
+  const [muted, setMuted] = useState(getReelSessionMuted);
+  const [offerNext, setOfferNext] = useState(false);
   const viewStartRef = useRef<number>(Date.now());
   const addingRef = useRef(false);
   const listRef = useRef<FlatList<FeedReel>>(null);
   const activeIndexRef = useRef(0);
-  /** Target index after loadMore; null when idle. */
-  const pendingAdvanceIndexRef = useRef<number | null>(null);
   activeIndexRef.current = activeIndex;
+
+  const showShopperActions = persona.activePersona !== 'business';
+  const shopperHomeTab = shopperReelsHomeTab(route.name);
+  const showBack = shouldShowReelsFeedBack({
+    hideBack,
+    routeName: route.name,
+    canGoBack: navigation.canGoBack(),
+  });
 
   const scrollToReel = useCallback((index: number) => {
     listRef.current?.scrollToIndex({ index, animated: true });
   }, []);
 
   const onPullRefresh = useCallback(async () => {
-    pendingAdvanceIndexRef.current = null;
+    setOfferNext(false);
     await refresh();
     setActiveIndex(0);
     viewStartRef.current = Date.now();
@@ -86,37 +112,61 @@ function ReelsFeedScreen() {
     />
   );
 
-  const advanceToNextReel = useCallback(() => {
+  const goToNextReel = useCallback(() => {
     const next = activeIndexRef.current + 1;
+    setOfferNext(false);
     if (next < items.length) {
-      pendingAdvanceIndexRef.current = null;
       scrollToReel(next);
       return;
     }
-    pendingAdvanceIndexRef.current = next;
     loadMore();
   }, [items.length, loadMore, scrollToReel]);
 
-  useEffect(() => {
-    const target = pendingAdvanceIndexRef.current;
-    if (target == null) return;
-    if (activeIndexRef.current !== target - 1) {
-      pendingAdvanceIndexRef.current = null;
-      return;
-    }
-    if (target >= items.length) return;
-    pendingAdvanceIndexRef.current = null;
-    scrollToReel(target);
-  }, [items.length, scrollToReel]);
+  const onToggleMute = useCallback(() => {
+    setMuted((prev) => {
+      const next = !prev;
+      setReelSessionMuted(next);
+      return next;
+    });
+  }, []);
 
   const onBack = useCallback(() => {
+    const nav = navigation as { navigate: (name: string) => void };
+    // Shopper Reels tabs: always leave the feed for the Home tab.
+    if (shopperHomeTab) {
+      nav.navigate(shopperHomeTab);
+      return;
+    }
     if (navigation.canGoBack()) {
       navigation.goBack();
       return;
     }
     const home = HOME_TAB[persona.activePersona] ?? 'GuestHome';
+    nav.navigate(home);
+  }, [navigation, persona.activePersona, shopperHomeTab]);
+
+  // Android hardware back on the shopper Reels tabs leaves reels for Home.
+  // React Navigation 7 no longer forwards an untargeted GO_BACK from the root
+  // stack into the nested tab navigator, so without this the root (single
+  // ClientMainTabs screen) would let Android exit the app.
+  useEffect(() => {
+    if (!shopperHomeTab || Platform.OS !== 'android') return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!isFocused) return false;
+      onBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [isFocused, onBack, shopperHomeTab]);
+
+  const onGoHome = useCallback(() => {
+    const home = HOME_TAB[persona.activePersona] ?? 'GuestHome';
     (navigation as { navigate: (name: string) => void }).navigate(home);
   }, [navigation, persona.activePersona]);
+
+  const onCreateReel = useCallback(() => {
+    (navigation as { navigate: (name: string) => void }).navigate('BusinessAddReel');
+  }, [navigation]);
 
   const onViewableItemsChanged = useCallback(
     ({ viewableItems }: { viewableItems: ViewToken[] }) => {
@@ -127,12 +177,7 @@ function ReelsFeedScreen() {
         const elapsed = Date.now() - viewStartRef.current;
         void recordReelView(items[prev].id, elapsed, sessionId);
       }
-      if (
-        pendingAdvanceIndexRef.current != null &&
-        top.index !== pendingAdvanceIndexRef.current - 1
-      ) {
-        pendingAdvanceIndexRef.current = null;
-      }
+      if (prev !== top.index) setOfferNext(false);
       setActiveIndex(top.index);
       viewStartRef.current = Date.now();
     },
@@ -145,7 +190,7 @@ function ReelsFeedScreen() {
       const inventoryItemId = item.inventoryItemId;
       if (!inventoryItemId) return;
       const nav = navigation as { navigate: (n: string, p: object) => void };
-      if (persona.activePersona === 'client') {
+      if (persona.activePersona === 'client' && item.export_only !== true) {
         nav.navigate('PlaceOrder', { inventoryItemId });
         return;
       }
@@ -176,7 +221,9 @@ function ReelsFeedScreen() {
     async (item: FeedReel) => {
       if (addingRef.current || item.subject_type !== 'item') return;
       const inventoryItemId = item.inventoryItemId;
-      if (!inventoryItemId || item.purchasable === false) return;
+      if (!inventoryItemId || item.purchasable === false || item.export_only === true) {
+        return;
+      }
       addingRef.current = true;
       try {
         const fetchItem = auth.isAuthenticated
@@ -197,8 +244,6 @@ function ReelsFeedScreen() {
     [auth.isAuthenticated, requestAddToCart, t]
   );
 
-  const showCtas = persona.activePersona !== 'business';
-
   const renderItem = useCallback(
     ({ item, index }: { item: FeedReel; index: number }) => (
       <View style={{ height, backgroundColor: '#000' }}>
@@ -207,6 +252,7 @@ function ReelsFeedScreen() {
             uri={item.video_url}
             preloadUri={items[index + 1]?.video_url}
             active={isFocused && index === activeIndex}
+            muted={muted}
             posterUri={item.thumbnail_url}
             onDoubleTap={() => {
               void haptics.success();
@@ -216,14 +262,27 @@ function ReelsFeedScreen() {
               }));
             }}
             onMaxLoopsReached={
-              index === activeIndex ? advanceToNextReel : undefined
+              index === activeIndex ? () => setOfferNext(true) : undefined
             }
           />
         ) : null}
         <ReelOverlay
           reel={item}
-          onBuy={showCtas ? () => onBuy(item) : undefined}
-          onAddToCart={showCtas ? () => void onAddToCart(item) : undefined}
+          showShopperActions={showShopperActions}
+          muted={muted}
+          onToggleMute={onToggleMute}
+          showNext={offerNext && index === activeIndex}
+          onNext={goToNextReel}
+          onBuy={
+            showShopperActions && item.export_only !== true
+              ? () => onBuy(item)
+              : undefined
+          }
+          onAddToCart={
+            showShopperActions && item.export_only !== true
+              ? () => void onAddToCart(item)
+              : undefined
+          }
           inCart={
             !!item.inventoryItemId && cart.isListingInCart(item.inventoryItemId)
           }
@@ -233,32 +292,33 @@ function ReelsFeedScreen() {
     ),
     [
       activeIndex,
-      advanceToNextReel,
       cart,
+      goToNextReel,
       height,
       isFocused,
-      onAddToCart,
       items,
       likeSignals,
+      muted,
+      offerNext,
+      onAddToCart,
       onBuy,
-      showCtas,
+      onToggleMute,
+      showShopperActions,
     ]
   );
 
-  const backButton = (
-    <IconButton
-      icon="arrow-left"
-      iconColor="#fff"
-      containerColor="rgba(0,0,0,0.45)"
-      style={[styles.backBtn, { top: insets.top + 4 }]}
-      onPress={onBack}
-      accessibilityLabel={t('reels.back', 'Back')}
-    />
-  );
+  const backButton = showBack ? (
+    <ReelsFeedBackButton onPress={onBack} topInset={insets.top} />
+  ) : null;
 
   if (loading && !items.length) {
     return (
-      <View style={[styles.center, { backgroundColor: colors.pageBackground, paddingBottom: bottomPad }]}>
+      <View
+        style={[
+          styles.center,
+          { backgroundColor: colors.pageBackground, paddingBottom: bottomPad },
+        ]}
+      >
         {backButton}
         <ActivityIndicator color={colors.primary.main} />
       </View>
@@ -283,8 +343,12 @@ function ReelsFeedScreen() {
             />
           }
         >
-          <Text variant="titleMedium">{t('reels.errorTitle', 'Couldn’t load reels')}</Text>
-          <Text style={[styles.muted, { color: colors.text.secondary }]}>{error}</Text>
+          <Text variant="titleMedium">
+            {t('reels.errorTitle', 'Couldn’t load reels')}
+          </Text>
+          <Text style={[styles.muted, { color: colors.text.secondary }]}>
+            {error}
+          </Text>
           <Text style={[styles.muted, { color: colors.text.secondary }]}>
             {t('reels.pullToRefresh', 'Pull down to refresh')}
           </Text>
@@ -300,7 +364,7 @@ function ReelsFeedScreen() {
         <ScrollView
           contentContainerStyle={[
             styles.center,
-            { flexGrow: 1, paddingBottom: bottomPad },
+            { flexGrow: 1, paddingBottom: bottomPad, gap: 12 },
           ]}
           refreshControl={
             <RefreshControl
@@ -311,15 +375,27 @@ function ReelsFeedScreen() {
             />
           }
         >
+          <ReelsEmptyIllustration />
           <Text
             variant="titleMedium"
-            style={{ color: colors.text.primary, marginBottom: 8, textAlign: 'center' }}
+            style={{ color: colors.text.primary, textAlign: 'center' }}
           >
-            {t('reels.emptyTitle', 'No reels yet')}
+            {t('reels.emptyTitle', 'No short videos here yet')}
           </Text>
           <Text style={{ color: colors.text.secondary, textAlign: 'center' }}>
-            {t('reels.empty', 'Check back soon — merchants will post short videos here.')}
+            {t(
+              'reels.empty',
+              'There are no short product videos in this country yet. Browse the catalog meanwhile.'
+            )}
           </Text>
+          <Button mode="contained" onPress={onGoHome} style={{ marginTop: 8 }}>
+            {t('reels.emptyGoHome', 'Go to Home')}
+          </Button>
+          {persona.activePersona === 'business' ? (
+            <Button mode="outlined" onPress={onCreateReel}>
+              {t('reels.emptyCreate', 'Create a reel')}
+            </Button>
+          ) : null}
           <Text style={[styles.muted, { color: colors.text.secondary }]}>
             {t('reels.pullToRefresh', 'Pull down to refresh')}
           </Text>
@@ -384,7 +460,11 @@ export default observer(ReelsFeedScreen);
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000' },
   black: { flex: 1, backgroundColor: '#000' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
   muted: { marginTop: 8, textAlign: 'center' },
-  backBtn: { position: 'absolute', left: 4, zIndex: 20, elevation: 20 },
 });

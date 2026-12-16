@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { HOME_ACCENTS } from './homeTheme';
+import { swiftRadius } from '../../theme/themeUtils';
 
 interface PersonaCard {
   icon: React.ReactNode;
@@ -161,7 +162,7 @@ const MarketplaceOverviewSection: React.FC = () => {
                   sx={{
                     height: '100%',
                     border: `1.5px solid ${alpha(p.color, 0.18)}`,
-                    borderRadius: 3,
+                    borderRadius: swiftRadius.card,
                     textDecoration: 'none',
                     display: 'block',
                     transition: 'all 0.25s ease',

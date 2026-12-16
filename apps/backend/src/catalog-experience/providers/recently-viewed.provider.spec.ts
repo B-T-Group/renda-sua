@@ -210,4 +210,71 @@ describe('RecentlyViewedProvider surface filter', () => {
     expect(inventory.getBestListingsForCatalogItemIds).toHaveBeenCalledWith(['a', 'b']);
     expect(module?.products.map((row) => row.id)).toEqual(['la', 'lb']);
   });
+
+  it('drops cooked food and export listings from the shop surface', async () => {
+    const { provider } = createProvider([
+      listing({
+        id: 'local-1',
+        item_id: 'local-item',
+        item: { name: 'Phone', export_available: false },
+      }),
+      listing({
+        id: 'food-1',
+        item_id: 'food-item',
+        item: {
+          name: 'Jollof',
+          item_sub_category: {
+            item_category: { name: FOOD_CATEGORY_NAME },
+          },
+        },
+      }),
+      listing({
+        id: 'export-1',
+        item_id: 'export-item',
+        item: { name: 'Tea', export_available: true },
+      }),
+    ]);
+
+    const module = await provider.build(context({ surface: 'all' }));
+    expect(module?.products.map((row) => row.id)).toEqual(['local-1']);
+  });
+
+  it('drops a padded food name from shop and keeps a near miss', async () => {
+    const { provider } = createProvider([
+      listing({
+        id: 'padded',
+        item_id: 'padded-item',
+        item: {
+          name: 'Jollof',
+          item_sub_category: {
+            item_category: { name: `  ${FOOD_CATEGORY_NAME}  ` },
+          },
+        },
+      }),
+      listing({
+        id: 'near',
+        item_id: 'near-item',
+        item: {
+          name: 'Snack',
+          item_sub_category: { item_category: { name: 'Restaurant' } },
+        },
+      }),
+      listing({
+        id: 'export-food',
+        item_id: 'export-food-item',
+        item: {
+          name: 'Exported jollof',
+          export_available: true,
+          item_sub_category: {
+            item_category: { name: FOOD_CATEGORY_NAME },
+          },
+        },
+      }),
+    ]);
+
+    const shop = await provider.build(context({ surface: 'all' }));
+    expect(shop?.products.map((row) => row.id)).toEqual(['near']);
+    const food = await provider.build(context({ surface: 'food' }));
+    expect(food?.products.map((row) => row.id)).toEqual(['padded', 'export-food']);
+  });
 });

@@ -1,3 +1,4 @@
+import { formatMoney } from '../../utils/money';
 import { TrendingUp } from '@mui/icons-material';
 import {
   Alert,
@@ -13,6 +14,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import type { Order } from '../../hooks/useAgentOrders';
+import { swiftRadius } from '../../theme/themeUtils';
 
 interface AgentOrderAlertsProps {
   order: Order;
@@ -31,10 +33,7 @@ const AgentOrderAlerts: React.FC<AgentOrderAlertsProps> = ({ order }) => {
   };
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: order.currency || 'USD',
-    }).format(amount);
+    return formatMoney(amount, order.currency || 'USD');
   };
 
   const getAlertsForStatus = () => {
@@ -302,7 +301,7 @@ const AgentOrderAlerts: React.FC<AgentOrderAlertsProps> = ({ order }) => {
                   bgcolor: 'background.paper',
                   border: `1px solid ${theme.palette.divider}`,
                   borderLeft: `4px solid ${theme.palette.success.main}`,
-                  borderRadius: 2,
+                  borderRadius: swiftRadius.card,
                   overflow: 'hidden',
                   transition: 'all 0.2s ease-in-out',
                   '&:hover': {

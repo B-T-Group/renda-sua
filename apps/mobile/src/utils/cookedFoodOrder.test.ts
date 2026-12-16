@@ -6,6 +6,7 @@ import {
   isCookedFoodPayAfterPaid,
   isCookedFoodReadyFailEligible,
   isCookedFoodStartCookingPriority,
+  isNonFoodAsapReadyInOrder,
   isStorePayAfterConfirmOrder,
   shouldUseCookedFoodConfirmModal,
   shouldUseGuidedConfirmModal,
@@ -198,8 +199,10 @@ describe('flagged-location goods (non-cooked pay-after)', () => {
     expect(shouldUseGuidedConfirmModal(cooked)).toBe(true);
   });
 
-  it('is not guided when the order is not pay-after', () => {
-    expect(shouldUseGuidedConfirmModal(({ ...goods, pay_after_merchant_confirm: false } as Order))).toBe(false);
+  it('is not the store pay-after variant when the order is not pay-after', () => {
+    expect(
+      isStorePayAfterConfirmOrder({ ...goods, pay_after_merchant_confirm: false } as Order)
+    ).toBe(false);
   });
 
   it('awaits client payment until paid, then is not cooked-paid', () => {
@@ -211,5 +214,51 @@ describe('flagged-location goods (non-cooked pay-after)', () => {
   it('has no cooked-only ready-fail / start-cooking behaviour', () => {
     expect(isCookedFoodReadyFailEligible({ ...goods, current_status: 'ready_for_pickup', payment_status: 'paid' })).toBe(false);
     expect(isCookedFoodStartCookingPriority({ ...goods, current_status: 'confirmed', payment_status: 'paid' })).toBe(false);
+  });
+});
+
+describe('non-food ASAP orders ask for a ready time', () => {
+  const goods = {
+    ...asapPickup,
+    pay_after_merchant_confirm: false,
+    is_cooked_food_pickup: false,
+    order_items: [{ is_cooked_food: false }],
+    current_status: 'pending',
+  } as unknown as Order;
+
+  it('opens the ready-time dialog for ASAP pickup and ASAP delivery', () => {
+    expect(isNonFoodAsapReadyInOrder(goods)).toBe(true);
+    expect(shouldUseGuidedConfirmModal(goods)).toBe(true);
+    const delivery = { ...goods, fulfillment_method: 'delivery' } as Order;
+    expect(isNonFoodAsapReadyInOrder(delivery)).toBe(true);
+    expect(shouldUseGuidedConfirmModal(delivery)).toBe(true);
+    // Orders without a timing but also without a booked slot are ASAP.
+    const noTiming = { ...goods, fulfillment_timing: undefined, delivery_time_windows: [] } as Order;
+    expect(isNonFoodAsapReadyInOrder(noTiming)).toBe(true);
+  });
+
+  it('is not the cooked-food ready-in cohort', () => {
+    expect(shouldUseCookedFoodConfirmModal(goods)).toBe(false);
+    expect(isCookedFoodStartCookingPriority({ ...goods, current_status: 'confirmed', payment_status: 'paid' } as Order)).toBe(false);
+  });
+
+  it('leaves scheduled, shipping, pay-after and cooked orders alone', () => {
+    const scheduled = {
+      ...goods,
+      fulfillment_timing: 'scheduled',
+      delivery_time_windows: [{ id: 'w1' }],
+    } as unknown as Order;
+    expect(isNonFoodAsapReadyInOrder(scheduled)).toBe(false);
+    expect(shouldUseGuidedConfirmModal(scheduled)).toBe(false);
+    expect(
+      isNonFoodAsapReadyInOrder({ ...goods, fulfillment_method: 'shipping' } as Order)
+    ).toBe(false);
+    expect(
+      isNonFoodAsapReadyInOrder({ ...goods, pay_after_merchant_confirm: true } as Order)
+    ).toBe(false);
+    expect(
+      isNonFoodAsapReadyInOrder({ ...goods, order_items: [{ is_cooked_food: true }] } as Order)
+    ).toBe(false);
+    expect(isNonFoodAsapReadyInOrder({ ...goods, is_cooked_food_pickup: true } as Order)).toBe(false);
   });
 });

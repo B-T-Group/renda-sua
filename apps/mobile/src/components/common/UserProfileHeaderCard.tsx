@@ -33,7 +33,7 @@ export function UserProfileHeaderCard({
   onPress,
 }: UserProfileHeaderCardProps) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
 
   return (
     <Pressable
@@ -45,7 +45,7 @@ export function UserProfileHeaderCard({
         shadows.sm,
         {
           backgroundColor: colors.surface,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           borderColor: colors.divider,
           marginBottom: spacing.lg,
           opacity: pressed ? 0.9 : 1,

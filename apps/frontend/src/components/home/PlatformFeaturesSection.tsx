@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { HOME_ACCENTS } from './homeTheme';
+import { swiftRadius } from '../../theme/themeUtils';
 
 interface FeatureTile {
   icon: React.ReactNode;
@@ -157,7 +158,7 @@ const PlatformFeaturesSection: React.FC = () => {
                   sx={{
                     height: '100%',
                     border: `1.5px solid ${alpha(f.color, 0.15)}`,
-                    borderRadius: 3,
+                    borderRadius: swiftRadius.card,
                     overflow: 'hidden',
                     transition: 'all 0.25s ease',
                     '&:hover': {
@@ -203,7 +204,7 @@ const PlatformFeaturesSection: React.FC = () => {
                     height: '100%',
                     border: `1.5px solid`,
                     borderColor: 'divider',
-                    borderRadius: 3,
+                    borderRadius: swiftRadius.card,
                     transition: 'all 0.25s ease',
                     '&:hover': { borderColor: f.color, boxShadow: `0 4px 16px ${alpha(f.color, 0.12)}` },
                   }}

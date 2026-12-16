@@ -6,6 +6,7 @@ import {
   respondWithinAmber,
   respondWithinHours,
   respondWindow,
+  rebateToTotal,
   totalOverrideTooHigh,
   expiredRequestWindow,
   isExpiredRentalRequest,
@@ -16,8 +17,8 @@ describe('dashboard rental request display', () => {
     const now = new Date('2026-11-18T15:00:00.000Z');
     const soon = new Date(now.getTime() + 20 * 60 * 1000).toISOString();
     const later = new Date(now.getTime() + 72 * 60 * 60 * 1000).toISOString();
-    expect(contractHoursOffer(soon, now).hidden).toBe(true);
-    expect(contractHoursOffer(later, now)).toEqual({ hidden: false, hours: 48, maxHours: 48 });
+    expect(contractHoursOffer(soon, now, 'UTC').hidden).toBe(true);
+    expect(contractHoursOffer(later, now, 'UTC')).toEqual({ hidden: false, hours: 48, maxHours: 48 });
   });
 
   it('counts whole hours and turns amber under 4 hours', () => {
@@ -42,6 +43,13 @@ describe('dashboard rental request display', () => {
     expect(totalOverrideTooHigh(0, 60_000, 50_000)).toBe(true);
   });
 
+  it('subtracts a rebate from the quote and rejects one that wipes it out', () => {
+    expect(rebateToTotal('', 40)).toBeNull();
+    expect(rebateToTotal('5.5', 40)).toBe(34.5);
+    expect(rebateToTotal('40', 40)).toBe('invalid');
+    expect(rebateToTotal('-1', 40)).toBe('invalid');
+  });
+
   it('formats an all-day stay and a multi-day stay like the dashboard', () => {
     const allDay = dashboardPeriodLabel(
       [{ billing: 'all_day', calendar_date: '2026-11-14', start_at: '2026-11-14T04:00:00.000Z', end_at: '2026-11-15T04:00:00.000Z' }],
@@ -49,7 +57,7 @@ describe('dashboard rental request display', () => {
       'All day',
       (count) => `${count} days`
     );
-    expect(allDay).toBe('14 Nov · All day');
+    expect(allDay).toBe('14 Nov · All day · Return 15\u00A0Nov');
     const stay = dashboardPeriodLabel(
       [
         { billing: 'all_day', calendar_date: '2026-11-17', start_at: 'a', end_at: 'b' },
@@ -59,7 +67,7 @@ describe('dashboard rental request display', () => {
       'All day',
       (count) => `${count} days`
     );
-    expect(stay).toBe('17 Nov – 19 Nov · 2 days');
+    expect(stay).toBe('17 Nov – 18 Nov · 2 days · Return 19\u00A0Nov');
   });
 
   it('formats CAD for English and French', () => {

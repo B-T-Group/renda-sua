@@ -9,6 +9,7 @@ import type { OrderOfferUiState } from '../../stores/OrderOfferStore';
 import type { OrderOfferDetails } from '../../types/orderOffer';
 import type { DedicatedDeclineReason } from '../../utils/dedicatedRelease';
 import { formatKm } from '../../utils/formatKm';
+import { StatusPill } from '../common/StatusPill';
 import { DeclineReasonChips } from '../dedicated/DeclineReasonChips';
 import { OfferCountdownRing } from './OfferCountdownRing';
 import { formatDateTime, LONG_OFFER_THRESHOLD_SECONDS } from '../../utils/designatedFirst';
@@ -277,6 +278,15 @@ export function OrderOfferView({
                 store: details.pickup.locationName ?? details.pickup.businessName ?? t('agent.orderOffer.aStore', 'A store'),
               })}
             </Text>
+            <StatusPill
+              compact
+              icon="star-circle"
+              label={t('dedicatedAgents.agent.offerPriority', 'Priority')}
+              backgroundColor={colors.secondary.main + '24'}
+              textColor={colors.secondary.dark}
+              borderColor={colors.secondary.main + '55'}
+              style={{ marginLeft: spacing.sm }}
+            />
           </View>
         )}
 

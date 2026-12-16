@@ -330,6 +330,52 @@ export class CheckoutItemLineDto {
   seller_country!: string;
 }
 
+export class CheckoutTaxPreviewLineDto {
+  @ApiProperty()
+  business_inventory_id!: string;
+
+  @ApiPropertyOptional()
+  item_variant_id?: string;
+
+  @ApiProperty()
+  quantity!: number;
+
+  @ApiProperty({ description: 'Buyer unit price before tax (same as the item line unit_price).' })
+  unit_price!: number;
+
+  @ApiProperty({ description: 'Buyer line total before tax.' })
+  line_total!: number;
+
+  @ApiProperty({
+    description:
+      "The item's own tax plus its share of the tax on Rendasua's commission. Tax on the service fee is not included.",
+  })
+  line_tax!: number;
+
+  @ApiProperty({ description: 'line_total + line_tax.' })
+  line_total_after_tax!: number;
+
+  @ApiProperty({ description: 'line_total_after_tax / quantity, rounded to the minor unit.' })
+  unit_price_after_tax!: number;
+}
+
+export class CheckoutTaxPreviewDto {
+  @ApiProperty()
+  currency!: string;
+
+  @ApiProperty({ type: [CheckoutTaxPreviewLineDto] })
+  items!: CheckoutTaxPreviewLineDto[];
+
+  @ApiProperty({ description: 'Tax on the service fee (not part of any item line).' })
+  service_fee_tax!: number;
+
+  @ApiProperty({
+    description:
+      'Total tax for the group. sum(items.line_tax) + service_fee_tax = total_tax, exactly.',
+  })
+  total_tax!: number;
+}
+
 export class CheckoutGroupDto {
   @ApiProperty()
   business_id!: string;
@@ -468,6 +514,13 @@ export class CheckoutGroupDto {
 
   @ApiProperty({ type: [CheckoutItemLineDto] })
   items!: CheckoutItemLineDto[];
+
+  @ApiPropertyOptional({
+    type: CheckoutTaxPreviewDto,
+    description:
+      'Stripe Tax markets only (Canada): each item with its after-tax price. Present only for a pay-now Stripe group with a full tax address; absent for Mobile Money markets and whenever the estimate is unavailable. Display only, the amount charged is unchanged and the group total stays before tax.',
+  })
+  tax_preview?: CheckoutTaxPreviewDto;
 
   @ApiPropertyOptional({
     description: 'True when this seller can fulfill as soon as possible right now.',

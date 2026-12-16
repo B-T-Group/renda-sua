@@ -6,7 +6,13 @@ import {
   RecordShipmentDto,
 } from './dto/admin-export-order.dto';
 import { EXPORT_EVENTS } from './export-order.statuses';
+import { hasRecordedBalance } from './export-order-balance.util';
 import { ExportOrdersTransitionService } from './export-orders-transition.service';
+import type { ExportOrderRow } from './export-orders.types';
+import {
+  resolveExportOrderManager,
+  type ExportOrderManagerRole,
+} from './export-order-manager.util';
 import {
   COUNT_SUPPLIER_BALANCE,
   INSERT_MFR_QUOTE,
@@ -93,15 +99,26 @@ export class ExportOrdersFulfillmentService {
     });
   }
 
-  async ship(orderId: string, dto: RecordShipmentDto) {
-    const user = await this.hasuraUser.getUser();
-    const order = await this.transitions.getOrder(orderId);
-    if (!['PAID_IN_FULL', 'FINANCED_30', 'FINANCED_60'].includes(order.status)) {
+  async ship(
+    orderId: string,
+    dto: RecordShipmentDto,
+    role: ExportOrderManagerRole = 'admin'
+  ) {
+    const { userId, order } = await resolveExportOrderManager(
+      this.hasuraUser,
+      this.transitions,
+      orderId,
+      role
+    );
+    if (
+      !['PAID_IN_FULL', 'FINANCED_30', 'FINANCED_60'].includes(order.status)
+    ) {
       throw new HttpException(
         'Pay or finance balance before shipping',
         HttpStatus.BAD_REQUEST
       );
     }
+    this.assertClientBalancePaid(order);
     const bal = await this.hasura.executeQuery<{
       export_supplier_payments_aggregate: { aggregate: { count: number } };
     }>(COUNT_SUPPLIER_BALANCE, { orderId });
@@ -126,9 +143,18 @@ export class ExportOrdersFulfillmentService {
       orderId,
       to: 'SHIPPED',
       eventName: EXPORT_EVENTS.shipmentDispatched,
-      actorUserId: user.id,
-      actorRole: 'admin',
+      actorUserId: userId,
+      actorRole: role,
     });
+  }
+
+  private assertClientBalancePaid(order: ExportOrderRow): void {
+    if (order.status !== 'PAID_IN_FULL') return;
+    if (hasRecordedBalance(order)) return;
+    throw new HttpException(
+      'Client balance must be recorded before SHIPPED',
+      HttpStatus.BAD_REQUEST
+    );
   }
 
   async processExpiries() {

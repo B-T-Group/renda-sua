@@ -25,6 +25,13 @@ jest.mock('./SessionAuthContext', () => ({
 jest.mock('../hooks/useApiClient', () => ({
   useApiClient: () => mockApiClient,
 }));
+jest.mock('./MarketContext', () => {
+  const selectedMarket = { countryCode: 'CM', stateCode: null };
+  return { useMarket: () => ({ selectedMarket }) };
+});
+jest.mock('../components/assistant/useAssistantLauncherAnalytics', () => ({
+  useAssistantLauncherAnalytics: () => jest.fn(),
+}));
 
 const V4 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -421,7 +428,7 @@ describe('AssistantChatProvider: in-flight requests across rotation', () => {
     const pending = deferred<{ data: { reply: string; handoff: boolean } }>();
     mockApiClient.post.mockImplementationOnce(() => pending.promise);
     const h = await chatAs(GUEST);
-    act(() => {
+    await act(async () => {
       void h.result.current.sendMessage('guest q');
     });
     expect(h.result.current.isSending).toBe(true);
@@ -444,7 +451,7 @@ describe('AssistantChatProvider: in-flight requests across rotation', () => {
     const pending = deferred<never>();
     mockApiClient.post.mockImplementationOnce(() => pending.promise);
     const h = await chatAs(GUEST);
-    act(() => {
+    await act(async () => {
       void h.result.current.sendMessage('q');
     });
     await act(async () => {
@@ -474,7 +481,7 @@ describe('AssistantChatProvider: requests across provider unmount/remount (QA B1
     mockApiClient.post.mockImplementationOnce(() => pending.promise);
     mockUseSessionAuth.mockReturnValue(GUEST);
     const guest = renderHook(() => useAssistantChat(), { wrapper });
-    act(() => {
+    await act(async () => {
       void guest.result.current.sendMessage('GUEST SECRET');
     });
     // OTP sign-in batched with navigate('/app'): App shows LoadingPage, the provider unmounts.
@@ -517,7 +524,7 @@ describe('AssistantChatProvider: requests across provider unmount/remount (QA B1
     const pending = deferred<Reply>();
     mockApiClient.post.mockImplementationOnce(() => pending.promise);
     const first = await chatAs(USER_A);
-    act(() => {
+    await act(async () => {
       void first.result.current.sendMessage('q while navigating');
     });
     first.unmount();
@@ -537,7 +544,7 @@ describe('AssistantChatProvider: requests across provider unmount/remount (QA B1
     const pending = deferred<Reply>();
     mockApiClient.post.mockImplementationOnce(() => pending.promise);
     const h = await chatAs(USER_A);
-    act(() => {
+    await act(async () => {
       void h.result.current.sendMessage('my order address?');
     });
     // Same instance stays mounted; storage changes underneath it.
@@ -556,7 +563,7 @@ describe('AssistantChatProvider: requests across provider unmount/remount (QA B1
     const pending = deferred<Reply>();
     mockApiClient.post.mockImplementationOnce(() => pending.promise);
     const h = await chatAs(USER_A);
-    act(() => {
+    await act(async () => {
       void h.result.current.sendMessage('q');
     });
     sessionStorage.setItem(STORAGE_KEY_OWNER, assistantOwnerKey(true, USER_B.user.sub) as string);
@@ -571,7 +578,7 @@ describe('AssistantChatProvider: requests across provider unmount/remount (QA B1
     const pending = deferred<Reply>();
     mockApiClient.post.mockImplementationOnce(() => pending.promise);
     const h = await chatAs(GUEST);
-    act(() => {
+    await act(async () => {
       void h.result.current.sendMessage('q');
     });
     const signal = signalOf(0);
@@ -737,7 +744,7 @@ describe('AssistantChatProvider: retry, draft and offline', () => {
     expect(h.result.current.error).toBeNull();
   });
 
-  it('sends only { messages } with the last 20 turns', async () => {
+  it('sends the last 20 turns plus market and threadId', async () => {
     const h = await chatAs(GUEST);
     for (let i = 0; i < 12; i++) {
       await act(async () => {
@@ -745,8 +752,10 @@ describe('AssistantChatProvider: retry, draft and offline', () => {
       });
     }
     const body = mockApiClient.post.mock.calls.at(-1)[1];
-    expect(Object.keys(body)).toEqual(['messages']);
+    expect(Object.keys(body).sort()).toEqual(['market', 'messages', 'threadId']);
     expect(body.messages).toHaveLength(20);
+    expect(body.market).toEqual({ country_code: 'CM', state: undefined });
+    expect(body.threadId).toEqual(expect.any(String));
     expect(mockApiClient.post.mock.calls.at(-1)[0]).toBe('/assistant/chat');
     // The only request config is the abort signal: no extra headers (no X-Anonymous-Id).
     const config = mockApiClient.post.mock.calls.at(-1)[2];
@@ -883,7 +892,7 @@ describe('AssistantChatProvider: follow-ups from #463', () => {
     const pending = deferred<{ data: { reply: string; handoff: boolean } }>();
     mockApiClient.post.mockImplementationOnce(() => pending.promise);
     const first = await chatAs(USER_A);
-    act(() => {
+    await act(async () => {
       void first.result.current.sendMessage('q while navigating');
     });
     first.unmount();

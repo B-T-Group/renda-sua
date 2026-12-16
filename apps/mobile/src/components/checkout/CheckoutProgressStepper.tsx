@@ -3,6 +3,7 @@ import { Text } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { MaterialCommunityIcons as MaterialIconsType } from '@expo/vector-icons';
 import { useTheme } from '@/contexts/ThemeContext';
+import { Trail } from '@/components/common/Trail';
 
 type IconName = React.ComponentProps<typeof MaterialIconsType>['name'];
 
@@ -24,7 +25,8 @@ const DEFAULT_ICONS: Record<string, IconName> = {
 /**
  * Progress stepper for multi-step checkout flow (Cart → Checkout → Pay).
  * Option A: icon-first rail with nowrap labels and absolute connectors.
- * Completed steps show a check; current step shows its icon; upcoming steps show muted icon.
+ * Completed steps show a check on blue; the current step is gold ("now") with the speed-line
+ * trail leading into it; upcoming steps show a muted icon.
  */
 export function CheckoutProgressStepper({
   steps,
@@ -42,9 +44,13 @@ export function CheckoutProgressStepper({
         const isLast = index === steps.length - 1;
         const icon = step.icon ?? DEFAULT_ICONS[step.key] ?? 'circle-outline';
         const onFilledCircle = isCompleted || isCurrent;
-        const iconColor = onFilledCircle
-          ? colors.primary.contrast
-          : colors.text.secondary;
+        const iconColor = isCurrent
+          ? colors.accent.ink
+          : isCompleted
+            ? colors.primary.contrast
+            : colors.text.secondary;
+        const fill = isCurrent ? colors.accent.main : colors.primary.main;
+        const leadsIntoCurrent = index === currentIndex - 1;
 
         return (
           <View key={step.key} style={styles.stepColumn}>
@@ -53,12 +59,8 @@ export function CheckoutProgressStepper({
                 style={[
                   styles.circle,
                   {
-                    backgroundColor: onFilledCircle
-                      ? colors.primary.main
-                      : 'transparent',
-                    borderColor: onFilledCircle
-                      ? colors.primary.main
-                      : colors.divider,
+                    backgroundColor: onFilledCircle ? fill : 'transparent',
+                    borderColor: onFilledCircle ? fill : colors.divider,
                   },
                 ]}
               >
@@ -77,7 +79,12 @@ export function CheckoutProgressStepper({
                 )}
               </View>
 
-              {!isLast && (
+              {!isLast && leadsIntoCurrent ? (
+                <View testID="checkout-stepper-trail" style={styles.trailConnector}>
+                  <Trail stretch width={22} color={colors.primary.main} />
+                </View>
+              ) : null}
+              {!isLast && !leadsIntoCurrent && (
                 <View
                   style={[
                     styles.connector,
@@ -140,6 +147,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2,
+  },
+  trailConnector: {
+    position: 'absolute',
+    left: '50%',
+    right: '-50%',
+    top: 10,
+    paddingLeft: 18,
+    paddingRight: 18,
+    zIndex: 1,
   },
   connector: {
     position: 'absolute',

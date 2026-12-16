@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { agentApi } from '../services/agentApi';
 import type { Order } from '../types/agent';
+import { isInlineHomeCtaAction } from '../utils/clientHomeCta';
 import type { OrderPrimaryActionId } from '../utils/orderPhase';
 
 type Options = {
@@ -14,27 +15,14 @@ async function runConfirmReceipt(orderId: string): Promise<void> {
   await agentApi.orders.confirmReceipt(orderId);
 }
 
-async function runComplete(order: Order): Promise<void> {
-  if (order.fulfillment_method === 'pickup') {
-    await agentApi.orders.completePickup(order.id);
-    return;
-  }
-  await agentApi.orders.complete({ orderId: order.id });
-}
-
-function isInlineCompleteAction(action: OrderPrimaryActionId): boolean {
-  return action === 'confirm_receipt' || action === 'complete';
-}
-
 export function useClientHomeOrderCta({ onOpenOrder, onMutated, onSnack }: Options) {
   const { t } = useTranslation();
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
   const busyRef = useRef(false);
 
   const runInlineAction = useCallback(
-    async (order: Order, action: OrderPrimaryActionId) => {
-      if (action === 'confirm_receipt') await runConfirmReceipt(order.id);
-      else await runComplete(order);
+    async (order: Order) => {
+      await runConfirmReceipt(order.id);
       await onMutated?.();
       onSnack?.(
         t('orders.clientConfirm.confirmDone', 'Thanks! Your order is complete.')
@@ -46,14 +34,14 @@ export function useClientHomeOrderCta({ onOpenOrder, onMutated, onSnack }: Optio
   const onPressCta = useCallback(
     async (order: Order, primaryActionId: OrderPrimaryActionId) => {
       if (busyRef.current) return;
-      if (!isInlineCompleteAction(primaryActionId)) {
+      if (!isInlineHomeCtaAction(primaryActionId)) {
         onOpenOrder(order);
         return;
       }
       busyRef.current = true;
       setBusyOrderId(order.id);
       try {
-        await runInlineAction(order, primaryActionId);
+        await runInlineAction(order);
       } catch (e: unknown) {
         onSnack?.(
           e instanceof Error

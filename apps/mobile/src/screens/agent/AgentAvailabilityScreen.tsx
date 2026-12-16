@@ -7,6 +7,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { spacing } from '../../theme/spacing';
 import { useSlotPreferences } from '../../hooks/useSlotPreferences';
 import PreferredSlotsToggles from '../../components/agent/PreferredSlotsToggles';
+import DedicatedAutoAssignToggle from '../../components/agent/DedicatedAutoAssignToggle';
 
 export default function AgentAvailabilityScreen() {
   const { t } = useTranslation();
@@ -32,7 +33,10 @@ export default function AgentAvailabilityScreen() {
           <Button onPress={state.reload}>{t('dedicatedAgents.retry', 'Retry')}</Button>
         </View>
       ) : (
-        <PreferredSlotsToggles state={state} variant="large" />
+        <>
+          <PreferredSlotsToggles state={state} variant="large" />
+          <DedicatedAutoAssignToggle state={state} />
+        </>
       )}
       <Text variant="bodySmall" style={{ color: colors.text.secondary, marginTop: spacing.md }}>
         {t('slotPrefs.footnote')}

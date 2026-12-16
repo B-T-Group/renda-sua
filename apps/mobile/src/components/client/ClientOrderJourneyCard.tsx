@@ -166,22 +166,13 @@ export function ClientOrderJourneyCard({
             marginTop: spacing.sm,
           }}
         >
-          {isPickup
-            ? t(
-                'client.orderJourney.pickupPinHint',
-                'Send your pickup PIN from this app when you arrive.'
-              )
-            : t(
-                'client.orderJourney.pinHint',
-                'Have your delivery PIN ready in the app.'
-              )}
+          {t('client.orderJourney.pinHint', 'Have your delivery PIN ready in the app.')}
         </Text>
       ) : null}
       {showPinButton ? (
         <View style={{ marginTop: spacing.md }}>
           <SendDeliveryPinButton
             orderId={order.id}
-            pinAudience={isPickup ? 'business' : 'agent'}
             onSent={onPinSent}
             onError={onPinError}
           />

@@ -13,6 +13,57 @@ describe('delivery pricing', () => {
     expect(maxClientDistanceKm(500, 100, 1000)).toBe(5);
   });
 
+  const canada = {
+    baseFee: 2,
+    perKmRate: 0.7,
+    maxDeliveryFee: 52,
+    maxPerKmFee: 0,
+  };
+
+  it('charges $37 for a 50 km Canada drop-off at $0.70 per km', () => {
+    expect(capDeliveryFee({ ...canada, distanceKm: 50 })).toEqual({
+      baseFee: 2,
+      perKmFee: 35,
+      totalFee: 37,
+    });
+  });
+
+  it('rounds a 3 km Canada trip to $4.10', () => {
+    expect(capDeliveryFee({ ...canada, distanceKm: 3 })).toEqual({
+      baseFee: 2,
+      perKmFee: 2.1,
+      totalFee: 4.1,
+    });
+  });
+
+  it('keeps a 71 km Canada drop-off under the $52 cap and inside the range', () => {
+    const maxKm = maxClientDistanceKm(2, 0.7, 52);
+    expect(maxKm).toBe((52 - 2) / 0.7);
+    expect(isBeyondFeeRange(71, maxKm)).toBe(false);
+    expect(isBeyondFeeRange(71.42, maxKm)).toBe(false);
+    expect(isBeyondFeeRange(maxKm as number, maxKm)).toBe(false);
+    expect(isBeyondFeeRange(71.43, maxKm)).toBe(true);
+    expect(capDeliveryFee({ ...canada, distanceKm: 71 })).toEqual({
+      baseFee: 2,
+      perKmFee: 49.7,
+      totalFee: 51.7,
+    });
+  });
+
+  it('caps an 80 km Canada trip at $52 by trimming the per-km slice', () => {
+    expect(capDeliveryFee({ ...canada, distanceKm: 80 })).toEqual({
+      baseFee: 2,
+      perKmFee: 50,
+      totalFee: 52,
+    });
+    const maxKm = (52 - 2) / 0.7;
+    expect(capDeliveryFee({ ...canada, distanceKm: maxKm })).toEqual({
+      baseFee: 2,
+      perKmFee: 50,
+      totalFee: 52,
+    });
+  });
+
   it('derives 0 km when the base equals the cap', () => {
     expect(maxClientDistanceKm(1000, 100, 1000)).toBe(0);
   });

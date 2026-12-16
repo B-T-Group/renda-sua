@@ -13,7 +13,7 @@ describe('AssistantRentalService edges', () => {
     cardGuardEnabled: jest.fn(),
     topCategories: jest.fn(),
   };
-  const rentals = { getPublicRentalListingById: jest.fn() };
+  const rentals = { getPublicRentalListingById: jest.fn(), unitsFreeForRange: jest.fn() };
   const flags = { allowSelfBooking: jest.fn() };
   const appConfig = { getClientFlags: jest.fn() };
   const hasura = { executeQuery: jest.fn() };
@@ -34,7 +34,8 @@ describe('AssistantRentalService edges', () => {
     search.topCategories.mockResolvedValue([]);
     search.cardGuardEnabled.mockResolvedValue(false);
     search.cardWindow.mockResolvedValue(momoWindow());
-    hasura.executeQuery.mockResolvedValue({ rental_booking_windows: [] });
+    hasura.executeQuery.mockResolvedValue({});
+    rentals.unitsFreeForRange.mockImplementation((_id: string, units: number) => Promise.resolve(units));
   });
 
   it('enables rentals only when the flag is exactly true', async () => {
@@ -110,19 +111,13 @@ describe('AssistantRentalService edges', () => {
     expect(JSON.parse(open.content).quote_total).toBe(2500);
     const negative = await service.run(quoteCall({ start_date: start, end_date: end, units: -3 }));
     expect(JSON.parse(negative.content).quote_total).toBe(2500);
-    hasura.executeQuery.mockResolvedValue({
-      rental_booking_windows: [{
-        start_at: `${start}T00:00:00.000Z`,
-        end_at: `${end}T12:00:00.000Z`,
-        rental_booking: { units_booked: 0 },
-      }],
-    });
+    rentals.unitsFreeForRange.mockResolvedValue(0);
     const held = await service.run(quoteCall({ start_date: start, end_date: end, units: 1 }));
     const body = JSON.parse(held.content);
     expect(body.rule_violation).toBe('units');
     expect(body.units_free).toBe(0);
     expect(body.quote_total).toBeUndefined();
-    hasura.executeQuery.mockResolvedValue({ rental_booking_windows: null });
+    rentals.unitsFreeForRange.mockResolvedValue(1);
     const missing = await service.run(quoteCall({ start_date: start, end_date: end, units: 1 }));
     expect(JSON.parse(missing.content).quote_total).toBe(2500);
   });

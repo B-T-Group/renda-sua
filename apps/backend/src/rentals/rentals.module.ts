@@ -4,6 +4,7 @@ import { AdminAuthModule } from '../admin/admin-auth.module';
 import { AwsModule } from '../aws/aws.module';
 import { ImageValidationModule } from '../image-validation/image-validation.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { RentalCommissionModule } from '../rental-commission/rental-commission.module';
 import { RentalListingAiReviewModule } from '../rental-listing-ai-review/rental-listing-ai-review.module';
 import { StripePaymentsModule } from '../stripe-payments/stripe-payments.module';
 import { MtnMomoModule } from '../mtn-momo/mtn-momo.module';
@@ -15,6 +16,7 @@ import { RentalInspectionsController } from './rental-inspections.controller';
 import { RentalsController } from './rentals.controller';
 import { RentalSearchController } from './rental-search.controller';
 import { RentalsCronService } from './rentals-cron.service';
+import { RentalBufferNoticesService } from './rental-buffer-notices.service';
 import { RentalInspectionEvidenceService } from './inspection/rental-inspection-evidence.service';
 import { InspectionOptInService } from './inspection/inspection-optin.service';
 import { PickupPhotoRulesService } from './inspection/pickup-photo-rules.service';
@@ -25,6 +27,7 @@ import { RentalRenterReturnService } from './renter-return/rental-renter-return.
 import { RentalsService } from './rentals.service';
 import { RentalSearchService } from './rental-search.service';
 import { RentalAvailabilityService } from './rental-availability.service';
+import { RentalBuffersConfigService } from './rental-buffers-config.service';
 import { RentalConditionPhotosService } from './pickup-decline/rental-condition-photos.service';
 import { RentalDeclineCountsService } from './pickup-decline/rental-decline-counts.service';
 import { RentalMomoRefundService } from './pickup-decline/rental-momo-refund.service';
@@ -43,13 +46,16 @@ import { DeclineRankingService } from './decline-ranking/decline-ranking.service
     MtnMomoModule,
     RentalCardWindowModule,
     RentalListingAiReviewModule,
+    RentalCommissionModule,
   ],
   controllers: [RentalsController, RentalSearchController, RentalInspectionsController, AdminRentalBookingsController],
   providers: [
     RentalsService,
     RentalSearchService,
     RentalAvailabilityService,
+    RentalBuffersConfigService,
     RentalsCronService,
+    RentalBufferNoticesService,
     RentalPaymentCallbackHandler,
     RentalStartPinShareService,
     RentalBookingMessagingService,

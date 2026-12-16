@@ -5,6 +5,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useStore } from '../../stores/RootStore';
 import Logo from '../../components/Logo';
 import { agentDisplayName, agentInitial } from '../../utils/agentProfileDisplay';
+import { MenuConnectedServer } from '../../components/common/MenuConnectedServer';
 import { formatAppFooterLabel } from '../../utils/appVersion';
 
 const ICON_SIZE = 24;
@@ -139,6 +140,7 @@ function MainMenuScreen({ navigation }: Props) {
         <Text style={[styles.footerText, { color: colors.text.disabled }, typography.overline]}>
           {formatAppFooterLabel('Rendasua Agent')}
         </Text>
+        <MenuConnectedServer color={colors.text.disabled} />
       </View>
     </View>
   );

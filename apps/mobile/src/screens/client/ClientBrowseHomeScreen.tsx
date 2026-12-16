@@ -1,7 +1,9 @@
-import { useCallback, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Badge } from 'react-native-paper';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ACTIVE_CLIENT_ORDERS_FILTER,
+  RECENT_CLIENT_ORDERS_LIMIT,
+} from '../../services/clientOrdersCache';
+import { View } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useTranslation } from 'react-i18next';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -11,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomOverlaySnackbar } from '../../components/feedback/BottomOverlaySnackbar';
 import { useTabBarGeometry } from '../../navigation/tabBarGeometry';
 import { BrowseCatalogScreen } from '../shared/BrowseCatalogScreen';
+import type { ExportSellersContext } from '../../utils/exportSellers';
 import ClientRentalsHomeScreen from './ClientRentalsHomeScreen';
 import { CatalogVariantPickerDialog } from '../../components/browse/CatalogVariantPickerDialog';
 import type { CatalogInventoryItem } from '../../types/inventoryCatalog';
@@ -26,7 +29,11 @@ import { BuyAgainCard, buyAgainLines } from '../../components/client/BuyAgainCar
 import { selectBuyAgainOrder } from '../../utils/selectBuyAgainOrder';
 import { DiscoveryRails } from '../../components/client/DiscoveryRails';
 import { HomeLaneHeader } from '../../components/client/HomeLaneHeader';
+import { HomeCartButton } from '../../components/client/HomeCartButton';
+import { LaneTitleRow } from '../../components/client/LaneTitleRow';
+import { laneTitle } from '../../components/client/laneTitle';
 import type { HomeLane } from '../../components/client/HomeLaneSwitcher';
+import { HomeWatchReelsEntry } from '../../components/client/HomeWatchReelsEntry';
 import { ActionsNeededSection } from '../../components/common/ActionsNeededSection';
 import { StoreCreditsSnapshot } from '../../components/credits/StoreCreditsSnapshot';
 import { AssistantIconButton } from '../../components/common/AssistantIconButton';
@@ -38,15 +45,24 @@ import { buildAssistantContextFromRoute } from '../../utils/buildAssistantContex
 import { NotificationBellButton } from '../../components/common/NotificationBellButton';
 import { useActionsNeeded } from '../../hooks/useActionsNeeded';
 import { usePurchaseCredits } from '../../hooks/usePurchaseCredits';
-import { useNotifications } from '../../hooks/useNotifications';
+import { useUnreadNotificationsCount } from '../../hooks/useNotifications';
 import { usePostSignupCreditShopNavigation } from '../../hooks/usePostSignupCreditShopNavigation';
+import { useMarket } from '../../hooks/useMarket';
+import { useReelsMarketPresence } from '../../hooks/useReelsMarketPresence';
 import { useTheme } from '../../contexts/ThemeContext';
 import { spacing } from '../../theme';
-import { laneFromSegment, segmentFromLane } from '../../utils/homeLaneSegment';
+import { segmentFromLane } from '../../utils/homeLaneSegment';
+import {
+  homeLaneAccountKey,
+  rememberHomeLane,
+  resolveHomeLane,
+  useRememberedHomeLane,
+} from '../../utils/homeLaneMemory';
 import { selectClientHomeOrders } from '../../utils/selectClientHomeOrders';
 import { purchaseCreditShopTarget } from '../../utils/purchaseCredits';
 import { useClientHomeOrderCta } from '../../hooks/useClientHomeOrderCta';
 import type { Order } from '../../types/agent';
+import { CatalogLaneShortcut } from '../../components/browse/CatalogLaneShortcut';
 
 /** Client browse tab: catalog + navigation to item detail on the root stack. */
 function ClientBrowseHomeScreenBase() {
@@ -59,15 +75,28 @@ function ClientBrowseHomeScreenBase() {
   const { auth, persona } = useStore();
   const [snack, setSnack] = useState<string | null>(null);
   const clientBrowseOrders = auth.isAuthenticated && persona.activePersona === 'client';
-  const { orders, refresh: refreshOrders } = useClientOrders(clientBrowseOrders);
+  // Newest few orders: enough for Buy again and shared with the other client screens.
+  const { orders, refresh: refreshRecentOrders } = useClientOrders(clientBrowseOrders, {
+    limit: RECENT_CLIENT_ORDERS_LIMIT,
+  });
+  // Active orders only, no limit: an active order older than the newest few must
+  // still show on the Home strip, and GET /orders filters by status server-side.
+  const { orders: activeOrders, refresh: refreshActiveOrders } = useClientOrders(
+    clientBrowseOrders,
+    { queryFilters: ACTIVE_CLIENT_ORDERS_FILTER }
+  );
+  const refreshOrders = useCallback(async () => {
+    await Promise.all([refreshRecentOrders(), refreshActiveOrders()]);
+  }, [refreshRecentOrders, refreshActiveOrders]);
   const { count: nearbyAgentsCount } = useNearbyAgentsCount(clientBrowseOrders);
-  const { unreadCount } = useNotifications();
+  const { unreadCount } = useUnreadNotificationsCount();
 
   const rootNav =
     navigation.getParent<NativeStackNavigationProp<ClientRootStackParamList> | undefined>();
   const tabNav = navigation as BottomTabNavigationProp<ClientMainTabParamList>;
 
   const { flags } = useClientFlags();
+  const { selectedMarket, hydrated: marketHydrated } = useMarket();
   const trackEntryTap = useAssistantEntryTap();
   const assistantFlagOn = flags.assistant_launcher_v1;
   const viewer = assistantViewer(auth.isAuthenticated, persona.activePersona);
@@ -88,9 +117,31 @@ function ClientBrowseHomeScreenBase() {
     rootNav?.navigate('AssistantChat', context ? { context } : undefined);
   }, [rootNav, trackEntryTap]);
 
+  // Explicit route param (lane tap, deep link, "browse rentals") wins; otherwise the
+  // lane this account last used on Home; otherwise Shop.
+  const laneAccountKey = homeLaneAccountKey(auth.isAuthenticated, auth.user?.id);
+  const rememberedLane = useRememberedHomeLane(laneAccountKey);
+  const explicitSegment = route.params?.segment;
+  const lane: HomeLane = resolveHomeLane(explicitSegment, rememberedLane);
+  useEffect(() => {
+    if (explicitSegment) rememberHomeLane(laneAccountKey, lane);
+  }, [explicitSegment, lane, laneAccountKey]);
+  const shopCountry = marketHydrated
+    ? selectedMarket?.countryCode
+    : undefined;
+  const { hasContent: marketHasReels } = useReelsMarketPresence(
+    shopCountry,
+    flags.reels_enabled && lane === 'shop'
+  );
+  const openWatchReels = useCallback(() => {
+    tabNav.navigate('ClientReels');
+  }, [tabNav]);
   const { selected: homeOrders, totalActive: homeOrdersTotalActive } = useMemo(
-    () => selectClientHomeOrders(clientBrowseOrders ? orders : []),
-    [clientBrowseOrders, orders]
+    () =>
+      selectClientHomeOrders(clientBrowseOrders ? activeOrders : [], {
+        lane,
+      }),
+    [clientBrowseOrders, lane, activeOrders]
   );
 
   const onOpenHomeOrder = useCallback(
@@ -135,6 +186,20 @@ function ClientBrowseHomeScreenBase() {
     [rootNav]
   );
 
+  const onOpenExportSellers = useCallback(
+    (ctx: ExportSellersContext) => {
+      rootNav?.navigate('ExportSellers', ctx);
+    },
+    [rootNav]
+  );
+
+  const onOpenExportSeller = useCallback(
+    (ctx: ExportSellersContext & { businessLocationId: string; name: string }) => {
+      rootNav?.navigate('ExportSeller', ctx);
+    },
+    [rootNav]
+  );
+
   const onSeeAllStores = useCallback(() => {
     rootNav?.navigate('StoresList');
   }, [rootNav]);
@@ -169,12 +234,21 @@ function ClientBrowseHomeScreenBase() {
   });
 
   const isClientAuthenticated = auth.isAuthenticated && persona.activePersona === 'client';
-  const lane: HomeLane = laneFromSegment(route.params?.segment);
   const foodOnly = lane === 'food';
   const exportOnly = lane === 'exports';
-  const { items: actionsNeededItems, dismissAll } = useActionsNeeded(
-    isClientAuthenticated ? 'client' : null
-  );
+
+  const onOpenLaneOrders = useCallback(() => {
+    if (lane === 'exports') {
+      rootNav?.navigate('ClientExportOrders');
+      return;
+    }
+    tabNav.navigate('ClientOrders');
+  }, [lane, rootNav, tabNav]);
+  const {
+    items: actionsNeededItems,
+    dismissableCount: actionsDismissableCount,
+    dismissAll,
+  } = useActionsNeeded(isClientAuthenticated ? 'client' : null);
   const { summary, usable } = usePurchaseCredits(isClientAuthenticated);
   usePostSignupCreditShopNavigation(isClientAuthenticated);
   const showActions =
@@ -197,9 +271,10 @@ function ClientBrowseHomeScreenBase() {
 
   const onLaneChange = useCallback(
     (next: HomeLane) => {
+      rememberHomeLane(laneAccountKey, next);
       tabNav.setParams({ segment: segmentFromLane(next) });
     },
-    [tabNav]
+    [tabNav, laneAccountKey]
   );
 
   const onShopCredits = useCallback(() => {
@@ -228,6 +303,7 @@ function ClientBrowseHomeScreenBase() {
     <HomeLaneHeader
       value={lane}
       onChange={onLaneChange}
+      besideMarket={notificationBell}
       trailing={
         hideAssistantHeaderButton ? undefined : (
           <AssistantIconButton
@@ -257,10 +333,26 @@ function ClientBrowseHomeScreenBase() {
       }}
     >
       {laneHeader}
+      <View
+        style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}
+        testID="catalog-lane-title"
+      >
+        <LaneTitleRow
+          title={laneTitle(t, lane)}
+          bottomGap={0}
+          left={<HomeCartButton />}
+          shortcut={
+            isClientAuthenticated ? (
+              <CatalogLaneShortcut lane={lane} onPress={onOpenLaneOrders} />
+            ) : null
+          }
+        />
+      </View>
       {showActions ? (
         <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>
           <ActionsNeededSection
             items={actionsNeededItems}
+            dismissableCount={actionsDismissableCount}
             onMarkAllRead={() => void dismissAll()}
           />
         </View>
@@ -303,14 +395,16 @@ function ClientBrowseHomeScreenBase() {
         onCollectionPress={onCollectionPress}
         onStorePress={onStorePress}
         onSeeAllStores={onSeeAllStores}
-        headerTrailing={
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <HomeCartButton />
-            {notificationBell}
-          </View>
-        }
+        onOpenExportSellers={onOpenExportSellers}
+        onOpenExportSeller={onOpenExportSeller}
         discoveryExtra={({ foodOnly: foodSurface, exportOnly: exportSurface }) => (
           <>
+            {!foodSurface && !exportSurface ? (
+              <HomeWatchReelsEntry
+                visible={flags.reels_enabled && marketHasReels}
+                onPress={openWatchReels}
+              />
+            ) : null}
             {buyAgain && !exportSurface ? (
               <BuyAgainCard
                 orderId={buyAgain.order.id}
@@ -347,28 +441,5 @@ function ClientBrowseHomeScreenBase() {
     </View>
   );
 }
-
-const HomeCartButton = observer(function HomeCartButton() {
-  const { t } = useTranslation();
-  const { colors } = useTheme();
-  const navigation = useNavigation();
-  const { cart } = useStore();
-  const count = cart.lineCount;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t('cart.fabA11y', 'Open cart')}
-      onPress={() => (navigation as { navigate: (name: string) => void }).navigate('Cart')}
-      style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
-    >
-      <MaterialCommunityIcons name="cart-outline" size={24} color={colors.text.primary} />
-      {count > 0 ? (
-        <Badge style={{ position: 'absolute', top: 4, right: 0, backgroundColor: colors.cta.main }} size={16}>
-          {count > 99 ? '99+' : String(count)}
-        </Badge>
-      ) : null}
-    </Pressable>
-  );
-});
 
 export default observer(ClientBrowseHomeScreenBase);

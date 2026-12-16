@@ -26,9 +26,13 @@ import {
   getDefaultLoginMethod,
   LoginIdentifierMode,
 } from '../../utils/authDefaults';
-import { nationalDigitsToE164 } from '../../utils/phoneUtils';
+import { mapKnownAuthMessage, parseLockoutFromError } from '../../utils/authGateErrors';
+import { lockoutMinutesFromMs } from '../../utils/authGateLockoutStorage';
+import { useLoginPhoneEntry } from '../../hooks/useLoginPhoneEntry';
+import CountryPhoneNumberInput from '../common/CountryPhoneNumberInput';
 import { validateReturnTo } from '../../utils/returnToValidator';
 import Logo from '../common/Logo';
+import { getAuthOtpCodeLength } from '../../config/authConfig';
 import {
   OtpChannelPicker,
   type OtpChannelChoice,
@@ -51,7 +55,34 @@ type LoginOtpOptionsResponse = {
 
 type LoginStartResponse = LoginOtpOptionsResponse & {
   channel: OtpChannelChoice;
+  codeExpiresAt?: string;
+  resendAvailableAt?: string;
 };
+
+function loginErrorMessage(
+  err: any,
+  t: (key: string, def: string, opts?: Record<string, unknown>) => string
+): string {
+  const status = err?.response?.status;
+  if (status === 404) {
+    return t(
+      'auth.loginNoAccount',
+      'We couldn’t find an account with that email or phone. Check it or sign up.'
+    );
+  }
+  if (status === 429) {
+    const lockout = parseLockoutFromError(err);
+    return t(
+      'auth.gate.lockoutMessage',
+      'Too many attempts. For your security, please wait {{minutes}} min before trying again.',
+      { minutes: lockoutMinutesFromMs(lockout?.remainingMs ?? 60_000) }
+    );
+  }
+  if (!err?.response) {
+    return t('auth.loginError', 'We couldn’t send your code. Please try again.');
+  }
+  return mapKnownAuthMessage(err.response.data, t);
+}
 
 type PendingContact = { email?: string; phone_number?: string };
 
@@ -69,6 +100,8 @@ function persistLoginOtpSession(input: {
   maskedEmail?: string;
   maskedPhone?: string;
   returnTo: string;
+  codeExpiresAt?: string;
+  resendAvailableAt?: string;
 }): void {
   sessionStorage.removeItem('pendingLoginEmail');
   sessionStorage.removeItem('pendingLoginPhone');
@@ -98,10 +131,17 @@ function persistLoginOtpSession(input: {
       ? input.maskedPhone || input.contact.phone_number || ''
       : input.maskedEmail || input.contact.email || '';
   sessionStorage.setItem('pendingLoginDestination', destination);
+  const expiresAtMs = input.codeExpiresAt ? Date.parse(input.codeExpiresAt) : NaN;
   sessionStorage.setItem(
     'pendingLoginOtpExpiresAtMs',
-    String(Date.now() + 15 * 60 * 1000)
+    String(Number.isFinite(expiresAtMs) ? expiresAtMs : Date.now() + 10 * 60 * 1000)
   );
+  const resendAtMs = input.resendAvailableAt ? Date.parse(input.resendAvailableAt) : NaN;
+  if (Number.isFinite(resendAtMs)) {
+    sessionStorage.setItem('pendingLoginResendAvailableAtMs', String(resendAtMs));
+  } else {
+    sessionStorage.removeItem('pendingLoginResendAvailableAtMs');
+  }
   sessionStorage.setItem(
     'pendingLoginReturnTo',
     validateReturnTo(input.returnTo)
@@ -122,11 +162,12 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
   const resolvedReturnTo = resolveReturnTo(returnTo);
 
   const browserCountry = getBrowserDefaultCountryCode();
+  const otpLength = getAuthOtpCodeLength();
   const [identifierMode, setIdentifierMode] = useState<LoginIdentifierMode>(() =>
     getDefaultLoginMethod(browserCountry)
   );
   const [emailValue, setEmailValue] = useState('');
-  const [phoneValue, setPhoneValue] = useState('');
+  const phone = useLoginPhoneEntry();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState<'identifier' | 'channel'>('identifier');
@@ -163,16 +204,14 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
           maskedEmail: data.maskedEmail,
           maskedPhone: data.maskedPhone,
           returnTo: resolvedReturnTo,
+          codeExpiresAt: data.codeExpiresAt,
+          resendAvailableAt: data.resendAvailableAt,
         });
         navigate(`/auth/otp?flow=login`);
         onClose();
         resetChannelStep();
       } catch (err: any) {
-        setError(
-          err?.response?.data?.error ||
-            err?.message ||
-            t('auth.loginError', 'Failed to send login code. Please try again.')
-        );
+        setError(loginErrorMessage(err, t));
       } finally {
         setSubmitting(false);
       }
@@ -202,11 +241,7 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
         setSubmitting(false);
       } catch (err: any) {
         setSubmitting(false);
-        setError(
-          err?.response?.data?.error ||
-            err?.message ||
-            t('auth.loginError', 'Failed to send login code. Please try again.')
-        );
+        setError(loginErrorMessage(err, t));
       }
     },
     [apiClient, startLogin, t]
@@ -218,17 +253,15 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
       return;
     }
     if (identifierMode === 'phone') {
-      const trimmed = phoneValue.trim();
-      if (!trimmed) {
+      if (!phone.nationalNumber) {
         setError(t('auth.phoneRequired', 'Please enter your phone number'));
         return;
       }
-      try {
-        const e164Phone = nationalDigitsToE164(trimmed, browserCountry);
-        void lookupOptionsThenContinue({ phone_number: e164Phone });
-      } catch (err: any) {
-        setError(err.message || t('auth.phoneInvalid', 'Invalid phone number'));
+      if (!phone.e164) {
+        phone.setShowError(true);
+        return;
       }
+      void lookupOptionsThenContinue({ phone_number: phone.e164 });
       return;
     }
     const trimmed = emailValue.trim().toLowerCase();
@@ -242,12 +275,11 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
     }
     void lookupOptionsThenContinue({ email: trimmed });
   }, [
-    browserCountry,
     emailValue,
     identifierMode,
     lookupOptionsThenContinue,
     pendingContact,
-    phoneValue,
+    phone,
     selectedChannel,
     startLogin,
     step,
@@ -282,16 +314,14 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
 
   const primaryHint = useMemo(() => {
     if (identifierMode === 'phone') {
-      return t(
-        'auth.loginMethodHintPhoneShort',
-        "We'll text you a 4-digit code to verify your identity."
-      );
+      return t('auth.gate.hintPhone', 'We’ll text you a {{count}}-digit code.', {
+        count: otpLength,
+      });
     }
-    return t(
-      'auth.loginMethodHintEmailOtpShort',
-      "We'll email you a 4-digit code to verify your identity."
-    );
-  }, [identifierMode, t]);
+    return t('auth.gate.hintEmail', 'We’ll email you a {{count}}-digit code.', {
+      count: otpLength,
+    });
+  }, [identifierMode, otpLength, t]);
 
   const PrimaryIcon = identifierMode === 'phone' ? SmsOutlined : EmailOutlined;
 
@@ -446,25 +476,22 @@ const LegacyLoginMethodDialog: React.FC<LoginMethodDialogProps> = ({
               </Stack>
 
               {identifierMode === 'phone' ? (
-                <TextField
-                  fullWidth
-                  placeholder={
-                    browserCountry === 'GA'
-                      ? '+241 X XX XX XX'
-                      : browserCountry === 'CM'
-                        ? '+237 6 XX XX XX XX'
-                        : t('auth.phonePlaceholder', 'Phone number')
-                  }
-                  value={phoneValue}
-                  onChange={(e) => setPhoneValue(e.target.value)}
-                  onKeyPress={handleKeyPress}
-                  disabled={submitting}
-                  autoFocus
-                  inputProps={{ inputMode: 'tel' }}
-                  sx={{
-                    '& .MuiOutlinedInput-root': { borderRadius: 2 },
-                  }}
-                />
+                <Box onKeyDown={handleKeyPress}>
+                  <CountryPhoneNumberInput
+                    countryCode={phone.countryCode}
+                    onCountryCodeChange={phone.setCountryCode}
+                    nationalNumber={phone.nationalNumber}
+                    onNationalNumberChange={phone.setNationalNumber}
+                    countryLabel={t('auth.phoneCountry', 'Country')}
+                    phoneLabel={t('auth.phoneNumber', 'Phone Number')}
+                    invalidPhoneMessage={t(
+                      'auth.addPhoneBanner.phoneInvalid',
+                      'Please enter a valid phone number for the selected country.'
+                    )}
+                    isPhoneValid={!phone.showError}
+                    disabled={submitting}
+                  />
+                </Box>
               ) : (
                 <TextField
                   fullWidth

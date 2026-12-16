@@ -11,6 +11,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAccountInfo } from '../../hooks/useAccountInfo';
+import { StripePayoutBanner } from '../business/StripePayoutBanner';
 import UserAccount from '../common/UserAccount';
 import SEOHead from '../seo/SEOHead';
 
@@ -52,6 +53,8 @@ const BusinessAccountsPage: React.FC = () => {
           'Balances, top-ups, withdrawals, and recent transactions for each account.'
         )}
       </Typography>
+
+      <StripePayoutBanner accounts={accounts} accountsLoading={loading} />
 
       {loading && (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 4 }}>

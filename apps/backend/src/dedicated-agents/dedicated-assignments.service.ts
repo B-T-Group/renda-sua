@@ -17,8 +17,11 @@ import { PaymentRoutingService, type PaymentRail } from '../stripe-payments/paym
 import {
   buildDedicatedAgentMessage,
   buildDedicatedAssignedBusinessMessage,
+  buildDedicatedLeftBusinessMessage,
+  DEDICATED_LEFT_BUSINESS_MESSAGE_TYPE,
   type DedicatedNoticeEvent,
 } from '../notifications/dedicated-agent-push.messages';
+import type { OrderReassignmentService } from '../orders/order-reassignment.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { resolveTimeZone } from '../restock-alerts/restock-time.util';
 import { DedicatedAgentsConfigService } from './dedicated-agents-config.service';
@@ -28,6 +31,7 @@ import {
   DEDICATED_SLOT_KEYS,
   type DedicatedAgentsConfig,
   type DedicatedPauseReason,
+  type DedicatedRemovedCause,
   type DedicatedSlotKey,
 } from './dedicated-agents.constants';
 import { orderAssignmentsForLocking } from './dedicated-assignment-locking.util';
@@ -38,6 +42,9 @@ import {
   DEDICATED_ASSIGN_AGENT_QUERY,
   DEDICATED_ASSIGNMENT_BY_ID_QUERY,
   DEDICATED_ASSIGNMENT_LOCATION_QUERY,
+  DEDICATED_AGENT_ANY_AT_LOCATION_QUERY,
+  DEDICATED_AGENT_LIVE_AT_LOCATION_QUERY,
+  DEDICATED_AGENT_STORE_ORDERS_QUERY,
   DEDICATED_LOCATION_LIVE_ASSIGNMENTS_QUERY,
   DEDICATED_LOCATION_PICKUP_SLOTS_QUERY,
   DEDICATED_NOTICE_DELEGATES_QUERY,
@@ -61,6 +68,11 @@ import {
 export { DEFAULT_PICKUP_OFFSET_MINUTES, defaultPickupTime } from './dedicated-slot.util';
 const DONE_STATUSES = ['delivered', 'complete'];
 const REMOVED_REASON_MAX = 500;
+/** In the agent's hands: leave is blocked until these are delivered. */
+const LEAVE_BLOCKING_STATUSES = ['picked_up', 'in_transit', 'out_for_delivery'] as const;
+const LEAVE_REASSIGN_STATUSES = ['assigned_to_agent'] as const;
+const LEAVE_STORE_ORDER_STATUSES = [...LEAVE_REASSIGN_STATUSES, ...LEAVE_BLOCKING_STATUSES];
+
 
 export const DEDICATED_NOTICE_MESSAGE_TYPES: Record<DedicatedNoticeEvent, string> = {
   assigned: 'DEDICATED_AGENT_ASSIGNED',
@@ -68,6 +80,7 @@ export const DEDICATED_NOTICE_MESSAGE_TYPES: Record<DedicatedNoticeEvent, string
   resumed: 'DEDICATED_AGENT_RESUMED',
   removed: 'DEDICATED_AGENT_REMOVED',
 };
+export { DEDICATED_LEFT_BUSINESS_MESSAGE_TYPE } from '../notifications/dedicated-agent-push.messages';
 export { DEDICATED_AGENT_NOTICE_PATH, DEDICATED_BUSINESS_NOTICE_PATH } from './dedicated-agents.constants';
 
 interface LocationRow {
@@ -105,6 +118,7 @@ export interface AssignmentRow {
   /** #594 addendum: why the row is paused (see DEDICATED_PAUSE_REASONS); null on legacy rows. */
   pause_reason?: DedicatedPauseReason | null;
   removed_at: string | null;
+  removed_cause?: DedicatedRemovedCause | null;
   created_at: string;
   agent: {
     id: string;
@@ -246,7 +260,8 @@ export class DedicatedAssignmentsService {
     private readonly agentHoldService: AgentHoldService,
     private readonly notifications: NotificationsService,
     @Optional() private readonly siteEventsService?: SiteEventsService,
-    @Optional() private readonly paymentRoutingService?: PaymentRoutingService
+    @Optional() private readonly paymentRoutingService?: PaymentRoutingService,
+    @Optional() private readonly reassignment?: OrderReassignmentService
   ) {}
 
   /** AC section 5: `dedicated.assignment_status_changed (source)`, one per assignment row. */
@@ -524,6 +539,7 @@ export class DedicatedAssignmentsService {
       removed_at: new Date().toISOString(),
       removed_by_user_id: actor.userId,
       removed_reason: trimmed || null,
+      removed_cause: (actor.locationId ? 'business' : 'admin') as DedicatedRemovedCause,
     });
     this.statusChanged([row], row.status, 'removed', actor.locationId ? 'business' : 'superuser');
     await this.notifyAgentForRow('removed', row);
@@ -803,6 +819,148 @@ export class DedicatedAssignmentsService {
     return { assignment: updated, offToday: off, localDate: localToday };
   }
 
+  /**
+   * Agent leaves every live assignment at a store. Blocked while they still
+   * hold a picked-up / in-transit order there. Scheduled `assigned_to_agent`
+   * orders are reassigned without a reliability strike or reassignment_count
+   * bump. Does not reopen a posting. Idempotent once every assignment is already
+   * removed and no mid-fulfillment orders remain.
+   */
+  async leaveLocation(userId: string, locationId: string, reason?: string | null) {
+    const agent = await this.agentForUser(userId);
+    if (!agent) throw new NotFoundException('Assignment not found');
+    const location = await this.loadLocation(locationId);
+    await this.requireEnabled(location.address?.country);
+
+    const live = await this.liveAssignmentsAtLocation(agent.id, locationId);
+    const hadAny = live.length > 0 || (await this.hasAnyAssignmentAtLocation(agent.id, locationId));
+    if (!hadAny) throw new NotFoundException('Assignment not found');
+
+    const orders = await this.loadAgentStoreOrders(agent.id, locationId);
+    const blocking = orders.filter((o) => (LEAVE_BLOCKING_STATUSES as readonly string[]).includes(o.current_status));
+    if (blocking.length > 0) {
+      const orderNumbers = blocking.map((o) => o.order_number).filter(Boolean);
+      throw new ConflictException({
+        code: 'orders_in_progress',
+        message: 'Finish your current delivery before leaving this store.',
+        orderNumbers,
+        orderIds: blocking.map((o) => o.id),
+      });
+    }
+
+    const reassignedOrderIds: string[] = [];
+    const scheduled = orders.filter((o) => o.current_status === 'assigned_to_agent');
+    if (scheduled.length > 0) {
+      if (!this.reassignment) {
+        throw new ConflictException({ code: 'leave_failed', message: 'Could not reassign scheduled orders' });
+      }
+      for (const order of scheduled) {
+        const result = await this.reassignment.releaseForDedicatedLeave(order.id, agent.id);
+        if (!result.success) {
+          const again = await this.loadAgentStoreOrders(agent.id, locationId);
+          const nowBlocking = again.filter((o) =>
+            (LEAVE_BLOCKING_STATUSES as readonly string[]).includes(o.current_status)
+          );
+          if (nowBlocking.length > 0) {
+            const orderNumbers = nowBlocking.map((o) => o.order_number).filter(Boolean);
+            throw new ConflictException({
+              code: 'orders_in_progress',
+              message: 'Finish your current delivery before leaving this store.',
+              orderNumbers,
+              orderIds: nowBlocking.map((o) => o.id),
+            });
+          }
+          throw new ConflictException({
+            code: 'leave_failed',
+            message: result.message || 'Could not reassign scheduled orders',
+            orderId: order.id,
+          });
+        }
+        reassignedOrderIds.push(order.id);
+      }
+    }
+
+    if (this.reassignment) {
+      await this.reassignment.cancelOutstandingDedicatedOffers(agent.id, locationId);
+    }
+
+    const after = await this.loadAgentStoreOrders(agent.id, locationId);
+    const stillBlocking = after.filter((o) => (LEAVE_BLOCKING_STATUSES as readonly string[]).includes(o.current_status));
+    if (stillBlocking.length > 0) {
+      const orderNumbers = stillBlocking.map((o) => o.order_number).filter(Boolean);
+      throw new ConflictException({
+        code: 'orders_in_progress',
+        message: 'Finish your current delivery before leaving this store.',
+        orderNumbers,
+        orderIds: stillBlocking.map((o) => o.id),
+      });
+    }
+
+    if (live.length === 0) {
+      return { assignments: [], reassignedOrderIds };
+    }
+
+    const trimmed = typeof reason === 'string' ? reason.trim().slice(0, REMOVED_REASON_MAX) : '';
+    const now = new Date().toISOString();
+    const ended: Array<Record<string, unknown>> = [];
+    const endedRows: AssignmentRow[] = [];
+    for (const row of live) {
+      try {
+        const updated = await this.guardedUpdate(row.id, ['active', 'paused'], {
+          status: 'removed',
+          removed_at: now,
+          removed_by_user_id: userId,
+          removed_reason: trimmed || null,
+          removed_cause: 'agent' as DedicatedRemovedCause,
+        });
+        this.statusChanged([row], row.status, 'removed', 'agent');
+        ended.push(updated);
+        endedRows.push(row);
+      } catch (error) {
+        if (error instanceof ConflictException) {
+          const code = (error.getResponse() as { code?: string } | string);
+          const value = typeof code === 'string' ? code : code?.code;
+          if (value === 'assignment_changed') continue;
+        }
+        throw error;
+      }
+    }
+
+    if (endedRows.length > 0) {
+      const agentRow = await this.loadAgent(agent.id);
+      await this.notifyBusinessLeft(location, agentRow, endedRows);
+    }
+    return { assignments: ended, reassignedOrderIds };
+  }
+
+  private async liveAssignmentsAtLocation(agentId: string, locationId: string): Promise<AssignmentRow[]> {
+    const res = await this.hasuraSystemService.executeQuery<{
+      dedicated_agent_assignments: AssignmentRow[];
+    }>(DEDICATED_AGENT_LIVE_AT_LOCATION_QUERY, { agentId, locationId });
+    return res?.dedicated_agent_assignments ?? [];
+  }
+
+  private async hasAnyAssignmentAtLocation(agentId: string, locationId: string): Promise<boolean> {
+    const res = await this.hasuraSystemService.executeQuery<{
+      dedicated_agent_assignments: Array<{ id: string }>;
+    }>(DEDICATED_AGENT_ANY_AT_LOCATION_QUERY, { agentId, locationId });
+    return (res?.dedicated_agent_assignments ?? []).length > 0;
+  }
+
+  private async loadAgentStoreOrders(
+    agentId: string,
+    locationId: string
+  ): Promise<Array<{ id: string; order_number: string; current_status: string }>> {
+    const res = await this.hasuraSystemService.executeQuery<{
+      orders: Array<{ id: string; order_number: string; current_status: string }>;
+    }>(DEDICATED_AGENT_STORE_ORDERS_QUERY, {
+      agentId,
+      locationId,
+      statuses: [...LEAVE_STORE_ORDER_STATUSES],
+    });
+    return res?.orders ?? [];
+  }
+
   // ---------------------------------------------------------------- internals
 
   private summary(row: AssignmentRow) {
@@ -813,6 +971,7 @@ export class DedicatedAssignmentsService {
       paused_at: row.paused_at,
       pause_reason: row.pause_reason ?? null,
       removed_at: row.removed_at,
+      removed_cause: row.removed_cause ?? null,
     };
   }
 
@@ -994,6 +1153,54 @@ export class DedicatedAssignmentsService {
       this.logger.warn(`Dedicated card balance lookup failed: ${error instanceof Error ? error.message : String(error)}`);
     }
     return balances;
+  }
+
+
+  private async notifyBusinessLeft(
+    location: LocationRow,
+    agent: { id: string; user?: { first_name: string | null; last_name: string | null } | null } | AgentRow,
+    rows: AssignmentRow[]
+  ): Promise<void> {
+    const recipients = new Map<string, string | null>();
+    if (location.business?.user_id) {
+      recipients.set(location.business.user_id, location.business.user?.preferred_language ?? null);
+    }
+    try {
+      const res = await this.hasuraSystemService.executeQuery<{
+        location_delegations: Array<{ user_id: string; user: { preferred_language: string | null } | null }>;
+      }>(DEDICATED_NOTICE_DELEGATES_QUERY, {
+        locationId: location.id,
+        permission: DELEGATION_PERMISSIONS.DEDICATED_AGENTS_MANAGE,
+      });
+      for (const d of res?.location_delegations ?? []) {
+        if (d.user_id && !recipients.has(d.user_id)) recipients.set(d.user_id, d.user?.preferred_language ?? null);
+      }
+    } catch (error) {
+      this.logger.warn(`Dedicated leave notice delegate lookup failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    const agentName = fullName(agent.user) || 'Agent';
+    const storeName = location.name || '';
+    const slotKeys = [...new Set(rows.map((r) => r.slot_key))];
+    const assignmentId = rows[0]?.id;
+    for (const [userId, lang] of recipients) {
+      const { title, body } = buildDedicatedLeftBusinessMessage({
+        agentName,
+        storeName,
+        slotKeys,
+        preferredLanguage: lang,
+      });
+      await this.notifications.sendDedicatedAgentNotice({
+        userId,
+        title,
+        body,
+        messageType: DEDICATED_LEFT_BUSINESS_MESSAGE_TYPE,
+        assignmentId,
+        path: DEDICATED_BUSINESS_NOTICE_PATH(location.id),
+        event: 'dedicated_agent_left',
+        persona: 'business',
+        locationId: location.id,
+      });
+    }
   }
 
   private async notifyBusinessAssigned(

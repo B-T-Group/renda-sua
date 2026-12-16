@@ -5,6 +5,7 @@ import { ActivityIndicator, Button, Text } from 'react-native-paper';
 import { useTheme } from '../../contexts/ThemeContext';
 import { businessApi } from '../../services/businessApi';
 import type { FailedPickup } from '../../types/business/failedPickups';
+import { formatMoney } from '../../utils/money';
 
 export default function BusinessFailedPickupsListScreen() {
   const { t, i18n } = useTranslation();
@@ -122,11 +123,10 @@ export default function BusinessFailedPickupsListScreen() {
                 <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
                   {t(
                     'business.failedPickups.refundSummary',
-                    'Refund {{refund}} {{currency}} (fee {{fee}})',
+                    'Refund {{refund}} (fee {{fee}})',
                     {
-                      refund: item.refund_amount,
-                      fee: item.fee_retained,
-                      currency: item.currency,
+                      refund: formatMoney(item.refund_amount, item.currency),
+                      fee: formatMoney(item.fee_retained, item.currency),
                     }
                   )}
                 </Text>

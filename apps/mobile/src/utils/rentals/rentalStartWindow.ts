@@ -1,4 +1,5 @@
 import { listingNowMs } from './dayHoursPicker';
+import { pickerLang, uses12h } from './dayHoursCopy';
 
 export type PickupPhase = 'before' | 'today' | 'late' | 'closed' | 'started';
 
@@ -9,12 +10,14 @@ export interface PickupWindowInput {
   startOpensAt?: string | null;
   timeZone: string;
   started?: boolean;
+  /** Frozen pickup deadline (frozen at accept); start closes here instead of endAt. */
+  pickupDeadlineAt?: string | null;
 }
 
 export function pickupPhase(input: PickupWindowInput): PickupPhase {
   if (input.started) return 'started';
   const start = Date.parse(input.startAt);
-  const end = Date.parse(input.endAt);
+  const end = closesAt(input);
   if (!Number.isFinite(start) || !Number.isFinite(end)) return 'before';
   const opens = opensAt(input);
   // start/end/opens are listing wall clock stored as UTC components; read now on that clock.
@@ -23,6 +26,12 @@ export function pickupPhase(input: PickupWindowInput): PickupPhase {
   if (now >= end) return 'closed';
   if (now > start) return 'late';
   return 'today';
+}
+
+/** Last moment the renter can start: the frozen pickup deadline, else the booked end. */
+export function closesAt(input: Pick<PickupWindowInput, 'endAt' | 'pickupDeadlineAt'>): number {
+  const deadline = input.pickupDeadlineAt ? Date.parse(input.pickupDeadlineAt) : NaN;
+  return Number.isFinite(deadline) ? deadline : Date.parse(input.endAt);
 }
 
 /** Booking start/end store listing wall clock in the UTC fields. */
@@ -72,13 +81,36 @@ export function formatZonedWeekdayDay(iso: string, timeZone: string, language: s
   return language.toLowerCase().startsWith('fr') ? text.replace(/ /g, '\u00a0') : text;
 }
 
-export function formatZonedTime(iso: string, timeZone: string): string {
+/**
+ * "14:00", or "2:00 PM" when `language` and the listing's `listingZone` are given and that
+ * listing uses a 12-hour clock (English in the Americas, same rule as the day-hours picker).
+ */
+export function formatZonedTime(iso: string, timeZone: string, language?: string, listingZone?: string | null): string {
   const parts = zonedParts(new Date(iso), timeZone);
+  if (language && listingZone && uses12h(pickerLang(language), listingZone)) {
+    const suffix = parts.hour < 12 ? 'AM' : 'PM';
+    return `${parts.hour % 12 || 12}:${pad(parts.minute)} ${suffix}`;
+  }
   return `${pad(parts.hour)}:${pad(parts.minute)}`;
 }
 
-export function formatPhotoStamp(iso: string, timeZone: string, language: string): string {
-  return `${formatZonedDay(iso, timeZone, language)} ${formatZonedTime(iso, timeZone)}`;
+/**
+ * Per-tile photo stamp (P&UX R2-4): time only for a photo taken on the listing's current day
+ * ("1:52 PM" / "13:52"); an older photo keeps its date without the time ("28 Nov" / "28 nov.").
+ */
+export function formatPhotoStamp(iso: string, timeZone: string, language: string, nowMs: number = Date.now()): string {
+  const a = zonedParts(new Date(iso), timeZone);
+  const b = zonedParts(new Date(nowMs), timeZone);
+  const sameDay = a.year === b.year && a.month === b.month && a.day === b.day;
+  return sameDay ? formatZonedTime(iso, timeZone, language, timeZone) : formatZonedDay(iso, timeZone, language);
+}
+
+/** Grid caption value: the latest photo as "Sat 28 Nov · 1:52 PM" / "sam. 28 nov. · 13:52" (listing clock). */
+export function photosTakenStamp(isos: Array<string | null | undefined>, timeZone: string, language: string): string {
+  const times = isos.map((iso) => Date.parse(iso ?? '')).filter((n) => Number.isFinite(n));
+  if (!times.length) return '';
+  const latest = new Date(Math.max(...times)).toISOString();
+  return `${formatZonedWeekdayDay(latest, timeZone, language)} · ${formatZonedTime(latest, timeZone, language, timeZone)}`;
 }
 
 export function pickupClockLabel(
@@ -89,11 +121,24 @@ export function pickupClockLabel(
 ): string {
   const clock = actualStartAt ? timeZone : BOOKING_CLOCK;
   const iso = actualStartAt || startAt;
-  return `${formatZonedDay(iso, clock, language)} ${formatZonedTime(iso, clock)}`;
+  return `${formatZonedDay(iso, clock, language)} ${formatZonedTime(iso, clock, language, timeZone)}`;
 }
 
-export function formatZonedWhen(iso: string, timeZone: string, language: string): string {
-  return `${formatZonedWeekdayDay(iso, timeZone, language)} · ${formatZonedTime(iso, timeZone)}`;
+export function formatZonedWhen(iso: string, timeZone: string, language: string, listingZone?: string | null): string {
+  const time = formatZonedTime(iso, timeZone, language, listingZone);
+  // EN on an Americas listing reads US style, like the 12 h time next to it: "Thu, Nov 26 · 6:00 PM".
+  if (listingZone && uses12h(pickerLang(language), listingZone)) return `${usWeekdayDay(iso, timeZone)} · ${time}`;
+  return `${formatZonedWeekdayDay(iso, timeZone, language)} · ${time}`;
+}
+
+const US_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const US_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "Thu, Nov 26" in the given zone. */
+function usWeekdayDay(iso: string, timeZone: string): string {
+  const parts = zonedParts(new Date(iso), timeZone);
+  const weekday = new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay();
+  return `${US_WEEKDAYS[weekday]}, ${US_MONTHS[parts.month - 1]} ${parts.day}`;
 }
 
 function pad(value: number): string {

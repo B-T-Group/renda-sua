@@ -5,6 +5,7 @@ import { Button, Text, TextInput } from 'react-native-paper';
 import { KeyboardAwareScrollView } from '../../layout/KeyboardAwareScrollView';
 import { useTheme } from '../../../contexts/ThemeContext';
 import type { UseAddItemFormResult } from '../../../hooks/business/useAddItemForm';
+import { ProductTitleInput } from '@/components/common/ProductTitleInput';
 
 export interface AddItemNameStepProps {
   form: UseAddItemFormResult;
@@ -55,7 +56,7 @@ export function AddItemNameStep({ form, busy, onContinue }: AddItemNameStepProps
         </Text>
       ) : null}
 
-      <TextInput
+      <ProductTitleInput
         label={`${t('business.onboarding.firstSale.create.name', 'Name')} *`}
         value={form.name}
         onChangeText={form.setName}

@@ -4,6 +4,7 @@ import { alpha } from '@mui/material/styles';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
+import { swiftRadius } from '../../theme/themeUtils';
 
 export type FirstItemCtaVariant = 'sale' | 'rental';
 
@@ -26,7 +27,7 @@ const BusinessDashboardFirstItemCta: React.FC<
         mb: 3,
         border: 1,
         borderColor: 'primary.light',
-        borderRadius: 2,
+        borderRadius: swiftRadius.card,
         bgcolor: (theme) => alpha(theme.palette.primary.main, 0.08),
       }}
     >

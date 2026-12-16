@@ -2,6 +2,7 @@ import {
   Add,
   ArrowBack,
   Delete,
+  FlightTakeoff,
   LocalShipping,
   Remove,
   ShoppingCart,
@@ -25,6 +26,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { cartLineKey } from '../../contexts/cartLineKey';
 import { useCart } from '../../contexts/CartContext';
 import { useCheckoutPreflight } from '../../hooks/useCheckoutPreflight';
+import { useExportCartPurge } from '../../hooks/useExportCartPurge';
 import { toOrderItemVariantId } from '../../utils/shopperVariantSelection';
 import {
   CheckoutTaxSummaryLines,
@@ -32,6 +34,8 @@ import {
   checkoutTotalLabelKey,
 } from '../common/CheckoutTaxSummaryLines';
 import CheckoutProgressStepper from '../common/CheckoutProgressStepper';
+import { EXPORT_BRAND_BLUE } from '../exports/ExportOnlyBadge';
+import { formatMoney } from '../../utils/money';
 
 const CartPage: React.FC = () => {
   const { t } = useTranslation();
@@ -47,6 +51,30 @@ const CartPage: React.FC = () => {
     getCartByBusiness,
     getCartTotal,
   } = useCart();
+
+  const exportPurge = useExportCartPurge();
+  const exportRemovedNote =
+    exportPurge.removedCount > 0 ? (
+      <Alert
+        severity="info"
+        icon={<FlightTakeoff fontSize="inherit" />}
+        onClose={exportPurge.dismiss}
+        sx={{
+          mb: 2,
+          textAlign: 'left',
+          // Export UI uses brand blue, not the teal info tone.
+          bgcolor: '#EAF1FB',
+          color: 'text.primary',
+          '& .MuiAlert-icon, & .MuiAlert-action .MuiIconButton-root': { color: EXPORT_BRAND_BLUE },
+        }}
+        data-testid="cart-export-removed-note"
+      >
+        {t('exportItem.cartRemoved', {
+          count: exportPurge.removedCount,
+          defaultValue: '{{count}} item was removed: it’s export only.',
+        })}
+      </Alert>
+    ) : null;
 
   const cartByBusiness = getCartByBusiness();
   const cartTotal = getCartTotal();
@@ -75,10 +103,7 @@ const CartPage: React.FC = () => {
     checkoutPreflight?.tax_notice === 'calculated_at_checkout';
 
   const formatCurrency = (amount: number, currency = 'USD') => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency,
-    }).format(amount);
+    return formatMoney(amount, currency);
   };
 
   const handleProceedToCheckout = () => {
@@ -96,6 +121,7 @@ const CartPage: React.FC = () => {
         sx={{ py: 4, px: { xs: 0, sm: 2 } }}
       >
         <Box sx={{ textAlign: 'center', py: 8 }}>
+          {exportRemovedNote}
           <ShoppingCart sx={{ fontSize: 80, color: 'grey.400', mb: 2 }} />
           <Typography variant="h4" gutterBottom>
             {t('cart.empty', 'Your cart is empty')}
@@ -132,6 +158,8 @@ const CartPage: React.FC = () => {
 
       {/* Progress Stepper */}
       <CheckoutProgressStepper activeStep={0} />
+
+      {exportRemovedNote}
 
       {reorderBanner === 'business_closed' ? (
         <Alert severity="warning" sx={{ mb: 2 }}>

@@ -126,6 +126,51 @@ export const DEDICATED_AGENT_LIVE_ASSIGNMENTS_QUERY = `
   }
 `;
 
+export const DEDICATED_AGENT_LIVE_AT_LOCATION_QUERY = `
+  query DedicatedAgentLiveAtLocation($agentId: uuid!, $locationId: uuid!) {
+    dedicated_agent_assignments(
+      where: {
+        agent_id: { _eq: $agentId }
+        business_location_id: { _eq: $locationId }
+        status: { _in: ["active", "paused"] }
+      }
+      order_by: [{ slot_key: asc }, { created_at: asc }]
+    ) {
+      ${ASSIGNMENT_FIELDS}
+    }
+  }
+`;
+
+/** Any past or live assignment at this store, for leave 404 vs idempotent success. */
+export const DEDICATED_AGENT_ANY_AT_LOCATION_QUERY = `
+  query DedicatedAgentAnyAtLocation($agentId: uuid!, $locationId: uuid!) {
+    dedicated_agent_assignments(
+      where: { agent_id: { _eq: $agentId }, business_location_id: { _eq: $locationId } }
+      limit: 1
+    ) {
+      id
+      status
+    }
+  }
+`;
+
+/** Mid-fulfillment orders this agent still holds at this store. */
+export const DEDICATED_AGENT_STORE_ORDERS_QUERY = `
+  query DedicatedAgentStoreOrders($agentId: uuid!, $locationId: uuid!, $statuses: [order_status!]!) {
+    orders(
+      where: {
+        assigned_agent_id: { _eq: $agentId }
+        business_location_id: { _eq: $locationId }
+        current_status: { _in: $statuses }
+      }
+    ) {
+      id
+      order_number
+      current_status
+    }
+  }
+`;
+
 /** Business-side recipients besides the owner: delegates whose role grants the manage permission. */
 export const DEDICATED_NOTICE_DELEGATES_QUERY = `
   query DedicatedNoticeDelegates($locationId: uuid!, $permission: String!) {
@@ -231,6 +276,7 @@ export const UPDATE_DEDICATED_ASSIGNMENT_MUTATION = `
         paused_at
         pause_reason
         removed_at
+        removed_cause
       }
     }
   }

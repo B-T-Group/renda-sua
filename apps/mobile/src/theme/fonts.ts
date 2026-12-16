@@ -14,9 +14,9 @@ export const fontFamily = {
   medium: brandFace('Inter_500Medium'),
   semibold: brandFace('Inter_600SemiBold'),
   bold: brandFace('Inter_700Bold'),
-  /** Geometric face for large headings. Body and prices stay Inter. */
-  display: brandFace('Poppins_600SemiBold'),
-  displayBold: brandFace('Poppins_700Bold'),
+  /** Sora for large headings. Body and prices stay Inter. */
+  display: brandFace('Sora_600SemiBold'),
+  displayBold: brandFace('Sora_700Bold'),
 } as const;
 
 /** Inter face for a fontWeight, the way typography.ts pairs them (800/900 use the bold face). */
@@ -39,4 +39,23 @@ export function brandFaceStyle(
 ): { fontFamily: string; fontWeight?: 'normal' } {
   const family = fontFamilyForWeight(weight);
   return os === 'android' ? { fontFamily: family, fontWeight: 'normal' } : { fontFamily: family };
+}
+
+/**
+ * Map a react-native-paper typescale (from configureFonts) onto the loaded Inter
+ * faces. Medium variants use Inter_500Medium; regular variants use Inter_400Regular.
+ * Sizes, line heights and letter spacing are left unchanged. On Android the weight
+ * is reset to normal so the platform does not look up a missing bold/medium variant
+ * and fall back to Roboto.
+ */
+export function withBrandPaperFonts<T extends Record<string, { fontWeight?: string | number }>>(
+  typescale: T,
+  os: string = Platform.OS
+): T {
+  return Object.fromEntries(
+    Object.entries(typescale).map(([variant, style]) => [
+      variant,
+      { ...style, ...brandFaceStyle(style.fontWeight, os) },
+    ])
+  ) as unknown as T;
 }

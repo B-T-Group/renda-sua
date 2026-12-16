@@ -32,12 +32,25 @@ interface OrderData {
   created_at: string;
   completed_at?: string | null;
   order_items?: Array<{ item_id: string; item_name: string }>;
+  assigned_agent?: {
+    user?: {
+      first_name?: string | null;
+      last_name?: string | null;
+      profile_picture_url?: string | null;
+    } | null;
+  } | null;
 }
 
 export interface OrderRatingEligibilityItem {
   id: string;
   name: string;
   rated: boolean;
+}
+
+export interface OrderRatingAgentProfile {
+  firstName: string;
+  lastName: string;
+  profilePictureUrl: string | null;
 }
 
 export interface OrderRatingEligibility {
@@ -47,6 +60,8 @@ export interface OrderRatingEligibility {
   /** When client_to_item ratings unlock; null until the order is completed. */
   itemRatingUnlocksAt: string | null;
   agentId: string | null;
+  /** Public profile of the assigned agent; only exposed to the order's client. */
+  agent: OrderRatingAgentProfile | null;
   clientId: string | null;
   items: OrderRatingEligibilityItem[];
 }
@@ -80,6 +95,21 @@ export interface RatingAggregate {
   rating_5_count: number;
   last_rating_at?: string;
   updated_at: string;
+}
+
+export type ReceivedRatingsPersona = 'agent' | 'client' | 'business';
+
+export interface ReceivedRating {
+  id: string;
+  rating: number;
+  comment?: string | null;
+  rating_type: string;
+  rated_entity_type: string;
+  rated_entity_id: string;
+  order_id?: string | null;
+  order_number?: string | null;
+  rental_booking_id?: string | null;
+  created_at: string;
 }
 
 @Injectable()
@@ -638,6 +668,120 @@ export class RatingsService {
     }
   }
 
+  /** Ratings received by the current user for the given persona (incl. private). */
+  async getReceivedRatings(
+    userId: string,
+    persona: ReceivedRatingsPersona,
+    limit = 20,
+    offset = 0
+  ): Promise<ReceivedRating[]> {
+    const profile = await this.getUserProfile(userId);
+    if (!profile) return [];
+    const entityId = this.entityIdForPersona(profile, persona);
+    if (!entityId) return [];
+    const rows = await this.queryReceivedRatings(persona, entityId, limit, offset);
+    return rows.map((row) => this.mapReceivedRating(row));
+  }
+
+  private entityIdForPersona(
+    profile: UserProfile,
+    persona: ReceivedRatingsPersona
+  ): string | null {
+    if (persona === 'agent') return profile.agent?.id ?? null;
+    if (persona === 'client') return profile.client?.id ?? null;
+    return profile.business?.id ?? null;
+  }
+
+  private async queryReceivedRatings(
+    persona: ReceivedRatingsPersona,
+    entityId: string,
+    limit: number,
+    offset: number
+  ): Promise<any[]> {
+    const query =
+      persona === 'business'
+        ? this.businessReceivedRatingsQuery()
+        : this.entityReceivedRatingsQuery();
+    try {
+      const response = await this.hasuraSystemService.executeQuery(query, {
+        entityId,
+        limit,
+        offset,
+        ...(persona !== 'business' ? { entityType: persona } : {}),
+      });
+      return response.ratings ?? [];
+    } catch (error: any) {
+      this.logger.warn(
+        `getReceivedRatings failed: ${error?.message ?? String(error)}`
+      );
+      return [];
+    }
+  }
+
+  private entityReceivedRatingsQuery(): string {
+    return `
+      query GetReceivedRatings($entityType: String!, $entityId: uuid!, $limit: Int!, $offset: Int!) {
+        ratings(
+          where: {
+            rated_entity_type: {_eq: $entityType}
+            rated_entity_id: {_eq: $entityId}
+          }
+          order_by: {created_at: desc}
+          limit: $limit
+          offset: $offset
+        ) {
+          id rating comment rating_type rated_entity_type rated_entity_id
+          order_id rental_booking_id created_at
+          order_details { order_number }
+        }
+      }
+    `;
+  }
+
+  private businessReceivedRatingsQuery(): string {
+    return `
+      query GetBusinessReceivedRatings($entityId: uuid!, $limit: Int!, $offset: Int!) {
+        ratings(
+          where: {
+            _or: [
+              { rated_entity_type: {_eq: "business"}, rated_entity_id: {_eq: $entityId} }
+              {
+                rated_entity_type: {_eq: "item"}
+                order_details: { business_id: {_eq: $entityId} }
+              }
+              {
+                rated_entity_type: {_in: ["rental_item", "business"]}
+                rental_booking: { business_id: {_eq: $entityId} }
+              }
+            ]
+          }
+          order_by: {created_at: desc}
+          limit: $limit
+          offset: $offset
+        ) {
+          id rating comment rating_type rated_entity_type rated_entity_id
+          order_id rental_booking_id created_at
+          order_details { order_number }
+        }
+      }
+    `;
+  }
+
+  private mapReceivedRating(row: any): ReceivedRating {
+    return {
+      id: row.id,
+      rating: row.rating,
+      comment: row.comment ?? null,
+      rating_type: row.rating_type,
+      rated_entity_type: row.rated_entity_type,
+      rated_entity_id: row.rated_entity_id,
+      order_id: row.order_id ?? null,
+      order_number: row.order_details?.order_number ?? null,
+      rental_booking_id: row.rental_booking_id ?? null,
+      created_at: row.created_at,
+    };
+  }
+
   async getRatingsForOrder(orderId: string): Promise<Rating[]> {
     const query = `
       query GetRatingsForOrder($orderId: uuid!) {
@@ -736,8 +880,19 @@ export class RatingsService {
         isComplete && isAgentRater && !hasRated('agent_to_client'),
       itemRatingUnlocksAt: unlocksAt ? unlocksAt.toISOString() : null,
       agentId: order.assigned_agent_id ?? null,
+      agent: isClientRater ? this.toAgentProfile(order) : null,
       clientId: order.client_id ?? null,
       items,
+    };
+  }
+
+  private toAgentProfile(order: OrderData): OrderRatingAgentProfile | null {
+    const user = order.assigned_agent?.user;
+    if (!user) return null;
+    return {
+      firstName: user.first_name ?? '',
+      lastName: user.last_name ?? '',
+      profilePictureUrl: user.profile_picture_url ?? null,
     };
   }
 
@@ -766,6 +921,13 @@ export class RatingsService {
           order_items {
             item_id
             item_name
+          }
+          assigned_agent {
+            user {
+              first_name
+              last_name
+              profile_picture_url
+            }
           }
         }
       }

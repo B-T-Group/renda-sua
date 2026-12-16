@@ -21,6 +21,7 @@ export const DEFAULT_AGENT_SLOT_PREFS: Readonly<AgentSlotPrefs> = Object.freeze(
 });
 
 export interface AgentSlotPrefRow {
+  dedicated_auto_assign?: boolean | null;
   pref_morning?: boolean | null;
   pref_afternoon?: boolean | null;
   pref_evening?: boolean | null;
@@ -33,6 +34,11 @@ export function slotPrefsFromRow(row: AgentSlotPrefRow | null | undefined): Agen
     afternoon: row?.pref_afternoon !== false,
     evening: row?.pref_evening !== false,
   };
+}
+
+/** `agents.dedicated_auto_assign`: opt-in only, so a missing / null column reads as OFF. */
+export function autoAssignFromRow(row: AgentSlotPrefRow | null | undefined): boolean {
+  return row?.dedicated_auto_assign === true;
 }
 
 export function isDedicatedSlotKey(raw: unknown): raw is DedicatedSlotKey {

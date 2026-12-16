@@ -149,7 +149,7 @@ const READY_PICKUP: StepTemplate = {
   titleKey: 'client.firstOrder.steps.readyForPickup.title',
   titleDefault: 'Ready at the store',
   whatHappensKey: 'client.firstOrder.steps.readyForPickup.whatHappens',
-  whatHappensDefault: 'Head to the store and share your pickup PIN when you arrive.',
+  whatHappensDefault: 'Head to the store and slide to complete once you have your order.',
   illustrationId: 'pickupReady',
 };
 
@@ -164,7 +164,7 @@ const READY_PICKUP_COMPLETE_PAID: StepTemplate = {
   ...READY_PICKUP,
   whatHappensKey: 'client.firstOrder.steps.readyForPickup.whatHappensCompletePaid',
   whatHappensDefault:
-    'When you arrive, tap Complete order so the merchant gets paid, then collect your order.',
+    'When you arrive, collect your order, then slide to complete once you have it.',
 };
 
 const PICKED_UP: StepTemplate = {
@@ -205,10 +205,7 @@ const CANCELLED: StepTemplate = {
 
 const PIN_DELIVERY_KEY = 'client.firstOrder.pinExplainerDelivery';
 const PIN_DELIVERY_DEFAULT =
-  'Your delivery PIN is required. The courier is paid only when you share it — that confirms you received the order.';
-const PIN_PICKUP_KEY = 'client.firstOrder.pinExplainerPickup';
-const PIN_PICKUP_DEFAULT =
-  'Your pickup PIN is required. The merchant is paid only when you share it — that confirms you collected your order.';
+  'Your delivery PIN is required. Share it with the courier only once you have your order. Your delivery isn’t done until you say so.';
 
 const FIRST_ORDER_WAVE_MS = 15 * 60 * 1000;
 
@@ -369,9 +366,6 @@ function pinExplainerFor(
   if (!isPinEligible(order)) return { key: null, defaultValue: null };
   if (path === 'delivery' && stepId === 'on_the_way') {
     return { key: PIN_DELIVERY_KEY, defaultValue: PIN_DELIVERY_DEFAULT };
-  }
-  if (path === 'pickup' && stepId === 'ready_for_pickup') {
-    return { key: PIN_PICKUP_KEY, defaultValue: PIN_PICKUP_DEFAULT };
   }
   return { key: null, defaultValue: null };
 }

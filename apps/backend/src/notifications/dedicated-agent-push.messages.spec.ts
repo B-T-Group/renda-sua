@@ -1,6 +1,7 @@
 import {
   buildDedicatedAgentMessage,
   buildDedicatedAssignedBusinessMessage,
+  buildDedicatedLeftBusinessMessage,
   dedicatedSlotLabel,
 } from './dedicated-agent-push.messages';
 
@@ -33,6 +34,40 @@ describe('dedicated agent notice copy (AC v5)', () => {
     expect(msg('resumed', 'fr')).toBe('Chez Mama a réactivé votre créneau dédié (Soir)');
     expect(msg('removed', 'en')).toBe('Chez Mama removed you as a dedicated agent (Evening)');
     expect(msg('removed', 'fr')).toBe('Chez Mama vous a retiré comme livreur dédié (Soir)');
+  });
+
+  it('business: agent left the store in EN and FR, including the typographic apostrophe', () => {
+    expect(
+      buildDedicatedLeftBusinessMessage({
+        agentName: 'Paul Biya',
+        storeName: 'Chez Mama',
+        slotKeys: ['afternoon'],
+        preferredLanguage: 'en',
+      })
+    ).toEqual({ title: 'Dedicated agent', body: 'Paul Biya has left Chez Mama (Afternoon)' });
+    expect(
+      buildDedicatedLeftBusinessMessage({
+        agentName: 'Paul Biya',
+        storeName: 'Chez Mama',
+        slotKeys: ['afternoon'],
+        preferredLanguage: 'fr',
+      })
+    ).toEqual({ title: 'Livreur dédié', body: 'Paul Biya a quitté Chez Mama (Après-midi)' });
+    const several = buildDedicatedLeftBusinessMessage({
+      agentName: 'Paul Biya',
+      storeName: 'Chez Mama',
+      slotKeys: ['morning', 'evening'],
+      preferredLanguage: 'fr',
+    });
+    expect(several.body).toBe('Paul Biya n’est plus livreur dédié de Chez Mama (Matin, Soir)');
+    expect(several.body).toContain('’');
+    expect(
+      buildDedicatedLeftBusinessMessage({
+        agentName: 'Awa',
+        storeName: 'Chez Mama',
+        slotKeys: ['evening'],
+      }).body
+    ).toBe('Awa a quitté Chez Mama (Soir)');
   });
 
   it('slot labels', () => {

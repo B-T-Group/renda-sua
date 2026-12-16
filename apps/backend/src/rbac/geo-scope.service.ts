@@ -14,6 +14,7 @@ import {
   personaGeoWhere,
   resolveCountryCode,
   scopeCovers,
+  usersGeoWhere,
   type MarketRow,
   type ResourceGeo,
 } from './geo-scope.util';
@@ -49,10 +50,17 @@ export class GeoScopeService {
 
   async requireAny(permissionKeys: string[]): Promise<GeoScope> {
     const user = await this.users.getUser();
-    const scopes = await this.scopesFor(user?.id, permissionKeys);
-    const merged = unionScopes(scopes);
+    const merged = await this.scopeForUser(user?.id, permissionKeys);
     if (!merged) throw new ForbiddenException('Access denied');
     return merged;
+  }
+
+  /** Resolve unioned geo scope for a known user id (no CLS dependency). */
+  async scopeForUser(
+    userId: string | null | undefined,
+    permissionKeys: string[]
+  ): Promise<GeoScope | null> {
+    return unionScopes(await this.scopesFor(userId ?? undefined, permissionKeys));
   }
 
   async coversOrder(
@@ -76,6 +84,10 @@ export class GeoScopeService {
 
   async personaWhere(scope: GeoScope, addressPaths: string[]) {
     return personaGeoWhere(scope, await this.markets(), addressPaths);
+  }
+
+  async usersWhere(scope: GeoScope) {
+    return usersGeoWhere(scope, await this.markets());
   }
 
   async creditWhere(scope: GeoScope) {

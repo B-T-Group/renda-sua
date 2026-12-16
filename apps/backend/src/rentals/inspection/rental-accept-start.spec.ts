@@ -3,6 +3,7 @@ import type { ConfigService } from '@nestjs/config';
 import type { HasuraSystemService } from '../../hasura/hasura-system.service';
 import type { NotificationsService as NotificationsServiceType } from '../../notifications/notifications.service';
 import { RentalsService } from '../rentals.service';
+import { commissionOffStub } from '../../rental-commission/rental-commission.test-util';
 
 const { NotificationsService } = jest.requireActual<{
   NotificationsService: new (...args: unknown[]) => NotificationsServiceType;
@@ -45,6 +46,7 @@ function pickupNoticeService(pushes: string[]) {
 
 describe('accept and start', () => {
   const svc: any = Object.create(RentalsService.prototype);
+  svc.commission = commissionOffStub();
 
   const enrolled = (overrides: Record<string, unknown> = {}) => ({
     id: 'b1',
@@ -601,9 +603,7 @@ describe('accept and start', () => {
       payment_timing: 'pay_at_pickup',
       client: { id: 'client', user_id: 'client-user' },
     });
-    svc.hasuraUserService.executeQuery = jest.fn().mockResolvedValue({
-      rental_bookings_by_pk: row,
-    });
+    svc.loadViewerBooking = jest.fn().mockResolvedValue(row);
     svc.hasuraUserService.getUser.mockResolvedValue({
       id: 'biz-user',
       active_persona: 'business',
@@ -633,7 +633,7 @@ describe('accept and start', () => {
       booking_number: 'RB-PAID',
       client: { id: 'client', user_id: 'client-user' },
     });
-    svc.hasuraUserService.executeQuery = jest.fn().mockResolvedValue({ rental_bookings_by_pk: row });
+    svc.loadViewerBooking = jest.fn().mockResolvedValue(row);
     svc.hasuraUserService.getUser.mockResolvedValue({
       id: 'client-user',
       active_persona: 'client',

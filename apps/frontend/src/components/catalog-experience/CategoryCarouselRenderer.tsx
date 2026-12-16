@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import type { CatalogCategoryTile } from './catalogExperience.types';
 import { CategoryPoster } from './CategoryPoster';
+import { swiftRadius } from '../../theme/themeUtils';
 
 export function CategoryCarouselRenderer({
   title,
@@ -58,7 +59,7 @@ function MoreCategoriesTile() {
   const label = t('public.items.sections.moreCategories', 'More');
   return (
     <Box sx={tileFrameSx}>
-      <Card sx={{ width: '100%', height: '100%', borderRadius: 2 }}>
+      <Card sx={{ width: '100%', height: '100%', borderRadius: swiftRadius.card }}>
         <CardActionArea
           onClick={() => navigate('/categories')}
           aria-label={t('public.items.sections.moreCategoriesA11y', 'Browse all categories')}

@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  agentQuickCommentsForStars,
+  buildComposedComment,
   clientQuickCommentsForStars,
   composeRatingComment,
+  itemQuickCommentsForStars,
   labelsForSelectedComments,
   pruneQuickCommentIds,
+  rentalQuickCommentsForStars,
   toggleQuickCommentId,
 } from './ratingQuickComments';
 
@@ -24,6 +28,30 @@ describe('clientQuickCommentsForStars', () => {
     const ids = clientQuickCommentsForStars(2).map((c) => c.id);
     expect(ids).toContain('late');
     expect(ids).not.toContain('polite');
+  });
+});
+
+describe('agent and item quick comments', () => {
+  it('returns agent delivery chips by star band', () => {
+    expect(agentQuickCommentsForStars(5).map((c) => c.id)).toContain('friendly');
+    expect(agentQuickCommentsForStars(2).map((c) => c.id)).toContain('late');
+  });
+
+  it('returns item chips by star band', () => {
+    expect(itemQuickCommentsForStars(5).map((c) => c.id)).toContain('asDescribed');
+    expect(itemQuickCommentsForStars(1).map((c) => c.id)).toContain('damaged');
+  });
+
+  it('returns rental chips by star band', () => {
+    expect(rentalQuickCommentsForStars(5).map((c) => c.id)).toContain('clean');
+    expect(rentalQuickCommentsForStars(2).map((c) => c.id)).toContain('dirty');
+  });
+
+  it('buildComposedComment joins chips and free text', () => {
+    const defs = agentQuickCommentsForStars(5);
+    expect(
+      buildComposedComment(['onTime', 'friendly'], defs, 'Thanks!', (_k, d) => d)
+    ).toBe('On time. Friendly. Thanks!');
   });
 });
 

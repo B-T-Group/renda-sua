@@ -19,6 +19,7 @@ export type MerchantWaAction =
 const MARK_READY_NOTIFICATION_TYPES = new Set([
   'order.mark_ready.prompt',
   'order.ready.nudge',
+  'order.ready.reminder',
 ]);
 
 const ACTIONABLE_PROMPT_TYPES = [
@@ -27,6 +28,7 @@ const ACTIONABLE_PROMPT_TYPES = [
   'order.acceptance.escalation',
   'order.mark_ready.prompt',
   'order.ready.nudge',
+  'order.ready.reminder',
 ] as const;
 
 const READY_ACTIONABLE_STATUSES = new Set(['confirmed', 'preparing']);

@@ -30,11 +30,16 @@ import {
 } from '../../hooks/useRentalApi';
 import RentalCategoryAutocomplete from '../business/RentalCategoryAutocomplete';
 import ConfirmationModal from '../common/ConfirmationModal';
+import { TagsInput } from '../common/TagsInput';
 import LoadingPage from '../common/LoadingPage';
 import RentalListingModerationStatusChip from '../rentals/RentalListingModerationStatusChip';
 import { RichTextEditor } from '../common/RichTextEditor';
 import SEOHead from '../seo/SEOHead';
 import { depositOnSave, showsCardDeposit } from '../../utils/rentals/cardDeposit';
+import { formatConfirmationMoney } from '../../utils/rentals/confirmationFormat';
+import { listingReservationFee } from '../../utils/rentals/reservationFee';
+import { bufferHoursText, parseBufferHours } from '../../utils/rentals/rentalBufferInputs';
+import { ListingBufferOverrideFields } from '../rentals/ListingBufferOverrideFields';
 
 function rentalDeleteErrorMessage(error: unknown, fallback: string): string {
   const err = error as { response?: { data?: { message?: string | string[] } } };
@@ -50,9 +55,12 @@ interface ListingFormState {
   offers_daily: boolean;
   offers_hourly: boolean;
   security_deposit_amount: string;
+  reservation_fee_enabled: boolean;
   min_rental_hours: string;
   max_rental_hours: string;
   units_available: string;
+  pickup_window_hours: string;
+  return_buffer_hours: string;
   pickup_instructions: string;
   dropoff_instructions: string;
   is_active: boolean;
@@ -76,9 +84,12 @@ function listingFormsFromDetail(
       offers_hourly: l.offers_hourly !== false,
       security_deposit_amount:
         l.security_deposit_amount != null ? String(l.security_deposit_amount) : '',
+      reservation_fee_enabled: l.reservation_fee_enabled === true,
       min_rental_hours: String(l.min_rental_hours),
       max_rental_hours: l.max_rental_hours != null ? String(l.max_rental_hours) : '',
       units_available: String(l.units_available),
+      pickup_window_hours: bufferHoursText(l.pickup_window_hours),
+      return_buffer_hours: bufferHoursText(l.return_buffer_hours),
       pickup_instructions: l.pickup_instructions ?? '',
       dropoff_instructions: l.dropoff_instructions ?? '',
       is_active: l.is_active,
@@ -92,7 +103,7 @@ function buildItemUpdateBody(
   name: string,
   desc: string,
   cat: string,
-  tagsCsv: string,
+  tags: string[],
   currency: string,
   itemActive: boolean
 ): UpdateBusinessRentalItemBody {
@@ -100,10 +111,7 @@ function buildItemUpdateBody(
     name: name.trim(),
     description: desc.trim(),
     rental_category_id: cat,
-    tags: tagsCsv
-      .split(',')
-      .map((x) => x.trim())
-      .filter(Boolean),
+    tags,
     currency: currency.trim() || 'XAF',
     is_active: itemActive,
   };
@@ -114,7 +122,9 @@ function buildListingUpdateBody(
   currency: string
 ): UpdateBusinessRentalListingBody | null {
   const parsed = parsePriceFields(f, currency);
-  if (!parsed) return null;
+  const pickupWindow = parseBufferHours(f.pickup_window_hours, 1);
+  const returnBuffer = parseBufferHours(f.return_buffer_hours, 0);
+  if (!parsed || pickupWindow === undefined || returnBuffer === undefined) return null;
   if (!f.offers_daily && !f.offers_hourly) return null;
   if (f.offers_hourly && !(parsed.base_price_per_hour > 0)) return null;
   if (f.offers_daily && !(parsed.base_price_per_day > 0)) return null;
@@ -122,10 +132,13 @@ function buildListingUpdateBody(
     ...parsed,
     offers_daily: f.offers_daily,
     offers_hourly: f.offers_hourly,
+    reservation_fee_enabled: f.reservation_fee_enabled,
     pickup_instructions: f.pickup_instructions.trim(),
     dropoff_instructions: f.dropoff_instructions.trim(),
     is_active: f.is_active,
     weekly_availability: f.weekly_availability,
+    pickup_window_hours: pickupWindow,
+    return_buffer_hours: returnBuffer,
   };
 }
 
@@ -165,7 +178,7 @@ function parsePriceFields(f: ListingFormState, currency: string): {
 }
 
 const BusinessRentalItemEditPage: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { itemId } = useParams<{ itemId: string }>();
   const navigate = useNavigate();
   const { enqueueSnackbar } = useSnackbar();
@@ -186,7 +199,7 @@ const BusinessRentalItemEditPage: React.FC = () => {
   const [name, setName] = useState('');
   const [desc, setDesc] = useState('');
   const [cat, setCat] = useState('');
-  const [tags, setTags] = useState('');
+  const [tags, setTags] = useState<string[]>([]);
   const [itemActive, setItemActive] = useState(true);
   const [listingForms, setListingForms] = useState<Record<string, ListingFormState>>(
     {}
@@ -208,7 +221,7 @@ const BusinessRentalItemEditPage: React.FC = () => {
       setName(next.name);
       setDesc(next.description ?? '');
       setCat(next.rental_category_id);
-      setTags((next.tags ?? []).join(', '));
+      setTags(next.tags ?? []);
       setItemActive(next.is_active);
       setListingForms(listingFormsFromDetail(next));
     }
@@ -523,11 +536,14 @@ const BusinessRentalItemEditPage: React.FC = () => {
               onChange={setCat}
               required
             />
-            <TextField
-              label={t('business.rentals.tagsHint', 'Tags (comma-separated)')}
+            <TagsInput
               value={tags}
-              onChange={(e) => setTags(e.target.value)}
-              fullWidth
+              onChange={setTags}
+              label={t('business.rentals.tagsHint', 'Tags')}
+              placeholder={t(
+                'business.rentals.tagsPlaceholder',
+                'Type a tag and press enter'
+              )}
             />
             <TextField
               label={t('business.rentals.currency', 'Currency')}
@@ -744,6 +760,17 @@ const BusinessRentalItemEditPage: React.FC = () => {
                   required
                   fullWidth
                 />
+                <ListingBufferOverrideFields
+                  locationId={l.business_location_id}
+                  pickup={f.pickup_window_hours}
+                  buffer={f.return_buffer_hours}
+                  onChange={(next) =>
+                    patchListingForm(l.id, {
+                      pickup_window_hours: next.pickup,
+                      return_buffer_hours: next.buffer,
+                    })
+                  }
+                />
                 <TextField
                   label={t('rentals.pickupInstructions', 'Pickup instructions')}
                   value={f.pickup_instructions}
@@ -819,6 +846,29 @@ const BusinessRentalItemEditPage: React.FC = () => {
                     </Button>
                   </Box>
                 ))}
+                <FormControlLabel
+                  data-testid={`reservation-fee-${l.id}`}
+                  control={
+                    <Switch
+                      checked={f.reservation_fee_enabled}
+                      onChange={(_, v) => patchListingForm(l.id, { reservation_fee_enabled: v })}
+                    />
+                  }
+                  label={
+                    <Box>
+                      <Typography variant="body2" color="text.primary" fontWeight={600}>{t('business.rentals.reservationFee.label', 'Ask for a reservation fee')}</Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {t('business.rentals.reservationFee.help', '{{amount}} when the renter reserves. It counts toward the total.', {
+                          amount: formatConfirmationMoney(
+                            listingReservationFee(item?.currency || lockedCurrency),
+                            item?.currency || lockedCurrency || 'CAD',
+                            i18n.language
+                          ),
+                        })}
+                      </Typography>
+                    </Box>
+                  }
+                />
                 <FormControlLabel
                   control={
                     <Switch

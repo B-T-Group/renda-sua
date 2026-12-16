@@ -14,6 +14,7 @@ import type {
   OpenOrdersResponse,
   OrdersResponse,
   OrderActionResponse,
+  OrderArrivedResponse,
   ClaimOrderTopupResponse,
   OrderCancelResponse,
   CancellationPreview,
@@ -23,6 +24,13 @@ import type {
   UserAddress,
 } from '../types/agent';
 
+import type {
+  FailedDeliveryAcceptResponse,
+  FailedDeliveryDisputeResponse,
+  FailedDeliveryHandoverBody,
+  FailedDeliveryHandoverResponse,
+  FailedDeliveryReturnResponse,
+} from '../types/failedDeliveryReturn';
 import type { CreateOrderPayload, CreateOrderResponse } from '../types/clientOrder';
 import type { CheckoutPreflightRequest, ResolvedCheckoutConfig } from '../types/checkout';
 import type { OrderOfferResponse } from '../types/orderOffer';
@@ -33,7 +41,15 @@ import type {
   DeliveryReportInput,
   DeliveryProofPhotoInput,
 } from '../types/deliveryConfirmation';
-import type { MeResponse, MeUser, SetMyPhoneResponse, UpdateMeResponse, UpdateMyEmailResponse } from '../types/me';
+import type {
+  MeResponse,
+  MeUser,
+  PhoneSignInVerificationConfirmResponse,
+  PhoneSignInVerificationStartResponse,
+  SetMyPhoneResponse,
+  UpdateMeResponse,
+  UpdateMyEmailResponse,
+} from '../types/me';
 import type { PersonaSlug } from '../types/persona';
 import type {
   PushTokenStatusResponse,
@@ -53,6 +69,7 @@ import type {
   EntityRatingsResponse,
   OrderRatingEligibilityResponse,
   RatingAggregateResponse,
+  ReceivedRatingsResponse,
 } from '../types/ratingsApi';
 import type {
   InitiateStripePaymentBody,
@@ -218,14 +235,29 @@ const orders = {
   getOpen: (): Promise<OpenOrdersResponse> =>
     api.get<OpenOrdersResponse>('/orders/open'),
 
-  getList: (filters?: string): Promise<OrdersResponse> =>
-    api.get<OrdersResponse>(filters ? `/orders?filters=${encodeURIComponent(filters)}` : '/orders'),
+  /** `limit` caps the list newest-first (servers without it ignore the param). */
+  getList: (filters?: string, limit?: number): Promise<OrdersResponse> => {
+    const params: string[] = [];
+    if (filters) params.push(`filters=${encodeURIComponent(filters)}`);
+    if (limit != null) params.push(`limit=${limit}`);
+    return api.get<OrdersResponse>(params.length ? `/orders?${params.join('&')}` : '/orders');
+  },
 
   getById: async (orderId: string): Promise<Order> => {
     const res = await api.get<{ success: boolean; order: Order }>(`/orders/${orderId}`);
     if (!res.success || !res.order) throw new Error((res as { message?: string }).message || 'Order not found');
     return res.order;
   },
+
+  /**
+   * Eat-in "I'm here". Only a signal to the restaurant; payment is untouched.
+   * Both calls are idempotent (`changed: false` on a repeat).
+   */
+  markArrived: async (orderId: string): Promise<OrderArrivedResponse> =>
+    api.post<OrderArrivedResponse>(`/orders/${orderId}/arrived`, {}),
+
+  undoArrived: async (orderId: string): Promise<OrderArrivedResponse> =>
+    api.delete<OrderArrivedResponse>(`/orders/${orderId}/arrived`),
 
   getDeliveryPin: async (orderId: string): Promise<{ pin: string }> => {
     const res = await api.get<{ pin?: string }>(`/orders/${orderId}/delivery-pin`);
@@ -705,7 +737,8 @@ const recipients = {
 export type SupportTicketType = 'dispute' | 'complaint' | 'question';
 
 export interface CreateSupportTicketRequest {
-  orderId: string;
+  orderId?: string;
+  rentalBookingId?: string;
   type: SupportTicketType;
   subject: string;
   description?: string;
@@ -730,7 +763,8 @@ export interface UserMessage {
 
 export interface SupportTicket {
   id: string;
-  order_id: string;
+  order_id: string | null;
+  rental_booking_id?: string | null;
   user_id: string;
   type: string;
   status: string;
@@ -740,7 +774,8 @@ export interface SupportTicket {
   updated_at: string;
   resolved_at: string | null;
   resolved_by: string | null;
-  order?: { order_number: string };
+  order?: { order_number: string } | null;
+  rental_booking?: { booking_number: string } | null;
 }
 
 export interface UpdateMyAgentLocationApiResponse {
@@ -813,7 +848,7 @@ export type AddPersonaBody = {
   vehicle_type_id?: string;
   agent_focus?: 'delivery' | 'commercial' | 'both';
   name?: string;
-  main_interest?: 'sell_items' | 'rent_items';
+  main_interest?: 'sell_items' | 'rent_items' | 'both';
   referral_agent_code?: string;
 };
 
@@ -837,6 +872,22 @@ const users = {
   setMyPhone: (body: { phoneNumber: string }): Promise<SetMyPhoneResponse> =>
     api.post<SetMyPhoneResponse>('/users/me/phone', body),
 
+  /**
+   * Confirm-by-code for a phone used to sign in (backend #1131). Texts a code; saves nothing.
+   * `alreadyVerified` is true when this is already the account's verified number (no code sent).
+   */
+  startPhoneSignInVerification: (body: {
+    phoneNumber: string;
+  }): Promise<PhoneSignInVerificationStartResponse> =>
+    api.post<PhoneSignInVerificationStartResponse>('/users/me/phone/verification/start', body),
+
+  /** Checks the code and saves the number as verified (backend #1131). */
+  confirmPhoneSignInVerification: (body: {
+    phoneNumber: string;
+    code: string;
+  }): Promise<PhoneSignInVerificationConfirmResponse> =>
+    api.post<PhoneSignInVerificationConfirmResponse>('/users/me/phone/verification/confirm', body),
+
   updateMyEmail: (body: { email: string }): Promise<UpdateMyEmailResponse> =>
     api.post<UpdateMyEmailResponse>('/users/me/update-email', body),
 
@@ -848,7 +899,10 @@ const users = {
     timezone?: string;
   }): Promise<UpdateMeResponse> => api.post<UpdateMeResponse>('/users/me/update', body),
 
-  startPhoneVerification: (body: { phone_number: string }): Promise<{ success: boolean; data: any }> =>
+  startPhoneVerification: (body: {
+    phone_number: string;
+    channel?: 'whatsapp' | 'sms' | 'call';
+  }): Promise<{ success: boolean; data: any }> =>
     api.post<{ success: boolean; data: any }>('/twilio-verify/start', body),
 
   verifyPhoneCode: (body: { phone_number: string; code: string }): Promise<{ success: boolean; data: any }> =>
@@ -930,6 +984,14 @@ const ratings = {
     api.get<EntityRatingsResponse>(
       `/ratings/entity/${entityType}/${entityId}?limit=${limit}&offset=${offset}`
     ),
+  getReceived: (
+    persona: 'agent' | 'client' | 'business',
+    limit = 20,
+    offset = 0
+  ): Promise<ReceivedRatingsResponse> =>
+    api.get<ReceivedRatingsResponse>(
+      `/ratings/received?persona=${persona}&limit=${limit}&offset=${offset}`
+    ),
 };
 
 const notifications = {
@@ -945,8 +1007,33 @@ const notifications = {
     api.post<RegisterPushTokenResponse>('/notifications/push-token', body),
 };
 
+/** The item coming back after a failed delivery (agent hands over, seller accepts or disputes). */
+const failedDeliveryReturns = {
+  get: (orderId: string): Promise<FailedDeliveryReturnResponse> =>
+    api.get<FailedDeliveryReturnResponse>(`/failed-delivery-returns/order/${orderId}`),
+  handover: (
+    orderId: string,
+    body: FailedDeliveryHandoverBody
+  ): Promise<FailedDeliveryHandoverResponse> =>
+    api.post<FailedDeliveryHandoverResponse>(
+      `/failed-delivery-returns/order/${orderId}/handover`,
+      body
+    ),
+  accept: (orderId: string): Promise<FailedDeliveryAcceptResponse> =>
+    api.post<FailedDeliveryAcceptResponse>(
+      `/failed-delivery-returns/order/${orderId}/accept`,
+      {}
+    ),
+  dispute: (orderId: string, note: string): Promise<FailedDeliveryDisputeResponse> =>
+    api.post<FailedDeliveryDisputeResponse>(
+      `/failed-delivery-returns/order/${orderId}/dispute`,
+      { note }
+    ),
+};
+
 export const agentApi = {
   orders,
+  failedDeliveryReturns,
   locations,
   agents,
   clients,

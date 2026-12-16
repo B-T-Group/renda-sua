@@ -1,3 +1,4 @@
+import { BuyerPriceHint } from '../../BuyerPriceHint';
 import {
   AutoAwesome as AutoAwesomeIcon,
   ContentCopy as DuplicateIcon,
@@ -24,6 +25,8 @@ import { useUserProfileContext } from '../../../../contexts/UserProfileContext';
 import type { ImageItemSuggestions } from '../../../../hooks/useImageItemSuggestions';
 import { FOOD_CATEGORY_NAME, FOOD_SUB_CATEGORY_NAME } from '../../../../constants/food';
 import ItemCategoryNamePickers from '../../ItemCategoryNamePickers';
+import { ProductTitleField } from '../../../common/ProductTitleField';
+import { isProductTitleBlocked } from '../../../../utils/items/productTitle';
 
 export interface ReviewFormValues {
   name: string;
@@ -134,6 +137,7 @@ const FirstSaleItemReviewStep: React.FC<FirstSaleItemReviewStepProps> = ({
   const sizeRequired = suggestions?.isSizeRequired === true;
   const canContinue =
     !!name.trim() &&
+    !isProductTitleBlocked(name) &&
     !Number.isNaN(priceNum) &&
     priceNum > 0 &&
     (!sizeRequired || !!dimensions.trim());
@@ -212,11 +216,11 @@ const FirstSaleItemReviewStep: React.FC<FirstSaleItemReviewStepProps> = ({
         </Alert>
       ) : null}
 
-      <TextField
+      <ProductTitleField
         required
         label={t('business.onboarding.firstSale.create.name', 'Name')}
         value={name}
-        onChange={(e) => setName(e.target.value)}
+        onChange={setName}
         fullWidth
         InputProps={{
           endAdornment:
@@ -240,6 +244,7 @@ const FirstSaleItemReviewStep: React.FC<FirstSaleItemReviewStepProps> = ({
           startAdornment: <Typography sx={{ mr: 1 }}>{currency}</Typography>,
         }}
       />
+      <BuyerPriceHint price={price} currency={currency} testId="review-buyer-price" />
       {isFoodItem && (
         <TextField
           label={t(

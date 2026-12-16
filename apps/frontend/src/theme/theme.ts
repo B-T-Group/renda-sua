@@ -1,12 +1,18 @@
 import { alpha, createTheme } from '@mui/material/styles';
 import { brandTokens } from './brandTokens';
-import { spacing, borderRadius, shadows, transitions } from './themeUtils';
+import { spacing, borderRadius, swiftRadius, shadows, transitions } from './themeUtils';
 
-const { primary, secondary, cta, success, warning, error, info, surface, text } =
+const { primary, secondary, cta, accent, success, warning, error, info, surface, text } =
   brandTokens;
 
+// Body copy, dialog titles and small headings use Inter Variable. Large page titles
+// (display, h1–h4) use Sora, like mobile display headings. Both are loaded in main.tsx
+// via @fontsource-variable/inter and @fontsource-variable/sora.
+const brandFont =
+  '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+
 const displayFont =
-  '"Poppins", "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  '"Sora Variable", Sora, "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
 const brandShadow = (color: string, opacity: number, blur: number, y: number) =>
   `0 ${y}px ${blur}px ${alpha(color, opacity)}`;
@@ -17,6 +23,7 @@ export const theme = createTheme({
     primary, // Logo blue - app chrome, links and secondary actions
     secondary, // Navy - delivery and agent chrome
     cta, // Logo green - Buy / Pay / Checkout only
+    accent, // Gold - "now": current step, promo tag, new
     success,
     warning,
     error,
@@ -32,8 +39,7 @@ export const theme = createTheme({
     divider: surface.divider,
   },
   typography: {
-    fontFamily:
-      '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    fontFamily: brandFont,
     h1: {
       fontFamily: displayFont,
       fontWeight: 700,
@@ -175,6 +181,7 @@ export const theme = createTheme({
   custom: {
     spacing,
     borderRadius,
+    swiftRadius,
     shadows,
     transitions,
     // Additional design tokens
@@ -223,10 +230,21 @@ export const theme = createTheme({
     '0px 11px 15px -7px rgba(0,0,0,0.05),0px 24px 38px 3px rgba(0,0,0,0.03),0px 9px 46px 8px rgba(0,0,0,0.02)',
   ],
   components: {
+    // Loading placeholders stay still when the system asks for reduced motion.
+    MuiSkeleton: {
+      styleOverrides: {
+        root: {
+          '@media (prefers-reduced-motion: reduce)': {
+            animation: 'none',
+            '&::after': { animation: 'none' },
+          },
+        },
+      },
+    },
     MuiButton: {
       styleOverrides: {
         root: {
-          borderRadius: 14,
+          borderRadius: swiftRadius.button,
           padding: '8px 20px',
           fontSize: '0.875rem',
           fontWeight: 400,
@@ -283,7 +301,7 @@ export const theme = createTheme({
       styleOverrides: {
         root: {
           boxShadow: shadows.sm,
-          borderRadius: borderRadius.card,
+          borderRadius: swiftRadius.card,
           border: `1px solid ${surface.border}`,
           backgroundImage: 'none',
         },
@@ -337,7 +355,7 @@ export const theme = createTheme({
     MuiChip: {
       styleOverrides: {
         root: {
-          borderRadius: 10,
+          borderRadius: 999,
           fontWeight: 600,
           fontSize: '0.75rem',
           letterSpacing: '0.025em',
@@ -440,6 +458,13 @@ export const theme = createTheme({
         paper: {
           borderRadius: 14,
           boxShadow: '0 20px 60px rgba(0, 0, 0, 0.15)',
+        },
+      },
+    },
+    MuiDialogTitle: {
+      styleOverrides: {
+        root: {
+          fontFamily: brandFont,
         },
       },
     },

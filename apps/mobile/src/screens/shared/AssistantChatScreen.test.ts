@@ -30,4 +30,13 @@ describe('AssistantChatScreen restyle', () => {
     expect(content).toMatch(/import.*useTheme.*from.*ThemeContext/);
     expect(content).toMatch(/const.*colors.*=.*useTheme\(\)/);
   });
+
+  it('avoids the keyboard with a measured window offset', () => {
+    const screenPath = join(__dirname, 'AssistantChatScreen.tsx');
+    const content = readFileSync(screenPath, 'utf-8');
+
+    expect(content).toMatch(/useMeasuredKeyboardOffset/);
+    expect(content).toMatch(/keyboardVerticalOffset=\{keyboardOffset\}/);
+    expect(content).not.toMatch(/keyboardVerticalOffset=\{headerHeight\}/);
+  });
 });

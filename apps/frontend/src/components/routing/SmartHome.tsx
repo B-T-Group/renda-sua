@@ -2,24 +2,13 @@ import React, { lazy, Suspense } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useSessionAuth } from '../../contexts/SessionAuthContext';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
-import type { DashboardComposingPersona } from '../../hooks/useDashboardComposingSession';
-import { useDashboardComposingSession } from '../../hooks/useDashboardComposingSession';
-import DashboardComposingOverlay from '../common/DashboardComposingOverlay';
 import LoadingPage from '../common/LoadingPage';
+import {
+  homeLaneAccountKey,
+  rememberedHomeLanePath,
+} from '../../utils/homeLaneMemory';
 
 const HomePage = lazy(() => import('../pages/HomePage'));
-
-function resolveComposingPersona(
-  userType: string | null,
-  isDelegationContext: boolean
-): DashboardComposingPersona | null {
-  if (isDelegationContext) return 'delegate';
-  // Client home is /items — composing runs there on first catalog paint.
-  if (userType === 'agent' || userType === 'business') {
-    return userType;
-  }
-  return null;
-}
 
 /**
  * Root path `/`: anonymous visitors see the marketing homepage; authenticated
@@ -37,20 +26,10 @@ const SmartHome: React.FC = () => {
     isDelegationContext,
     delegations,
     personas,
+    profile,
   } = useUserProfileContext();
-
-  const composingPersona = resolveComposingPersona(
-    userType,
-    isDelegationContext
-  );
-  const { showComposing } = useDashboardComposingSession(
-    isAuthenticated ? composingPersona : null,
-    isAuthenticated && loading
-  );
-
-  if (showComposing && composingPersona) {
-    return <DashboardComposingOverlay persona={composingPersona} />;
-  }
+  // Client Home: the lane this account last browsed (Shop when nothing is saved).
+  const clientHomePath = rememberedHomeLanePath(homeLaneAccountKey(true, profile?.id));
 
   if (!isSessionReady) {
     return <LoadingPage message="Loading" subtitle="Please wait" showProgress />;
@@ -91,7 +70,7 @@ const SmartHome: React.FC = () => {
   if (userType === 'client') {
     return (
       <Navigate
-        to={{ pathname: '/items', search: location.search }}
+        to={{ pathname: clientHomePath, search: location.search }}
         replace
       />
     );

@@ -44,6 +44,7 @@ describe('UsersController', () => {
   let businessContractsService: {
     ensureContractForBusiness: jest.Mock;
   };
+  let auth0Service: { ensureAllowedRolesForPersonas: jest.Mock };
 
   const currentUser = {
     id: 'user-123',
@@ -80,10 +81,13 @@ describe('UsersController', () => {
     businessContractsService = {
       ensureContractForBusiness: jest.fn().mockResolvedValue(undefined),
     };
+    auth0Service = {
+      ensureAllowedRolesForPersonas: jest.fn().mockResolvedValue([]),
+    };
     controller = new UsersController(
       hasuraUserService as any,
       hasuraSystemService as any,
-      {} as any,
+      auth0Service as any,
       addressesService as any,
       {} as any,
       {} as any,
@@ -257,6 +261,68 @@ describe('UsersController', () => {
     });
   });
 
+  describe('session roles follow the real profiles', () => {
+    const auth0User = { sub: 'auth0|abc' };
+    const clientOnly = {
+      ...currentUser,
+      user_type_id: 'client',
+      client: { id: 'client-1' },
+      personas: ['client'],
+    };
+
+    it('adds the business role to Auth0 right after a business is added', async () => {
+      hasuraUserService.getUser.mockResolvedValue({
+        ...clientOnly,
+        business: { id: 'biz-1' },
+        personas: ['client', 'business'],
+      });
+      await controller.addPersona(ctx, 'business', {}, auth0User);
+      expect(auth0Service.ensureAllowedRolesForPersonas).toHaveBeenCalledWith({
+        auth0Sub: 'auth0|abc',
+        personas: expect.arrayContaining(['client', 'business']),
+        force: true,
+      });
+    });
+
+    it('never fails the request when the Auth0 sync fails', async () => {
+      auth0Service.ensureAllowedRolesForPersonas.mockRejectedValue(
+        new Error('auth0 down')
+      );
+      hasuraUserService.getUser.mockResolvedValue(clientOnly);
+      await expect(
+        controller.addPersona(ctx, 'client', {}, auth0User)
+      ).resolves.toEqual({ success: true, client: { id: 'client-1' } });
+    });
+
+    it('does nothing without a verified Auth0 sub', async () => {
+      hasuraUserService.getUser.mockResolvedValue(clientOnly);
+      await controller.addPersona(ctx, 'client', {});
+      expect(auth0Service.ensureAllowedRolesForPersonas).not.toHaveBeenCalled();
+    });
+
+    it('heals on /me only when the token misses a profile the user has', async () => {
+      const heal = (allowed: string[] | undefined, personas: string[]) =>
+        (controller as any).healStaleSessionRoles(
+          { ...ctx, jwtAllowedRoles: allowed },
+          auth0User,
+          personas
+        );
+      heal(['user', 'client'], ['client', 'business']);
+      await Promise.resolve();
+      expect(auth0Service.ensureAllowedRolesForPersonas).toHaveBeenCalledTimes(1);
+      expect(auth0Service.ensureAllowedRolesForPersonas).toHaveBeenLastCalledWith({
+        auth0Sub: 'auth0|abc',
+        personas: ['client', 'business'],
+        force: false,
+      });
+      heal(['user', 'client', 'business'], ['client', 'business']);
+      heal(undefined, ['client', 'business']);
+      heal([], ['client', 'business']);
+      await Promise.resolve();
+      expect(auth0Service.ensureAllowedRolesForPersonas).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('updateCurrentUser', () => {
     it('blocks changing a verified phone number from profile settings', async () => {
       hasuraUserService.getUser.mockResolvedValue({
@@ -289,7 +355,8 @@ describe('UsersController', () => {
         phone_number: '+237692345678',
         phone_number_verified: false,
       };
-      hasuraUserService.executeMutation.mockResolvedValue({
+      hasuraSystemService.executeQuery.mockResolvedValue({ users: [] });
+      hasuraSystemService.executeMutation.mockResolvedValue({
         update_users_by_pk: updatedUser,
       });
 
@@ -301,14 +368,57 @@ describe('UsersController', () => {
           preferredLanguage: 'fr',
         })
       ).resolves.toEqual({ success: true, user: updatedUser });
-      expect(hasuraUserService.executeMutation).toHaveBeenCalledWith(
-        expect.stringContaining('mutation UpdateUser'),
+      expect(hasuraUserService.executeMutation).not.toHaveBeenCalled();
+      const [mutation, variables] = hasuraSystemService.executeMutation.mock.calls[0];
+      const setClause = String(mutation).match(/_set:\s*\{[^}]+\}/)?.[0] ?? '';
+      expect(setClause).toContain('phone_number: $phone_number');
+      expect(setClause).not.toContain('phone_number_verified');
+      expect(variables).toEqual(
         expect.objectContaining({
           phone_number: '+237692345678',
-          phone_number_verified: false,
           preferred_language: 'fr',
         })
       );
+      expect(variables).not.toHaveProperty('phone_number_verified');
+    });
+
+    it('rejects a profile phone change to a number another account uses', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        users: [{ id: 'other-user' }],
+      });
+
+      await expect(
+        controller.updateCurrentUser(ctx, {
+          firstName: 'Current',
+          lastName: 'User',
+          phoneNumber: '+237699999999',
+        })
+      ).rejects.toThrow(
+        new HttpException(
+          { success: false, error: 'Phone number is already in use' },
+          HttpStatus.CONFLICT
+        )
+      );
+      expect(hasuraSystemService.executeMutation).not.toHaveBeenCalled();
+      expect(hasuraUserService.executeMutation).not.toHaveBeenCalled();
+    });
+
+    it('saves a name without writing the phone or its verified flag', async () => {
+      hasuraUserService.executeMutation.mockResolvedValue({
+        update_users_by_pk: currentUser,
+      });
+
+      await expect(
+        controller.updateCurrentUser(ctx, {
+          firstName: 'New',
+          lastName: 'Name',
+        })
+      ).resolves.toEqual({ success: true, user: currentUser });
+      const [mutation, variables] = hasuraUserService.executeMutation.mock.calls[0];
+      const setClause = String(mutation).match(/_set:\s*\{[^}]+\}/)?.[0] ?? '';
+      expect(setClause).not.toContain('phone_number');
+      expect(variables).not.toHaveProperty('phone_number');
+      expect(variables).not.toHaveProperty('phone_number_verified');
     });
   });
 
@@ -349,7 +459,7 @@ describe('UsersController', () => {
         phone_number_verified: false,
       };
       hasuraSystemService.executeQuery.mockResolvedValue({ users: [] });
-      hasuraUserService.executeMutation.mockResolvedValue({
+      hasuraSystemService.executeMutation.mockResolvedValue({
         update_users_by_pk: updatedUser,
       });
 
@@ -360,13 +470,15 @@ describe('UsersController', () => {
         expect.stringContaining('PhoneTakenExclude'),
         { phone: '+237692345678', excludeId: currentUser.id }
       );
-      expect(hasuraUserService.executeMutation).toHaveBeenCalledWith(
-        expect.stringContaining('mutation UpdateUserPhone'),
-        expect.objectContaining({
-          phone_number: '+237692345678',
-          phone_number_verified: false,
-        })
+      expect(hasuraUserService.executeMutation).not.toHaveBeenCalled();
+      const [mutation, variables] = hasuraSystemService.executeMutation.mock.calls[0];
+      const setClause = String(mutation).match(/_set:\s*\{[^}]+\}/)?.[0] ?? '';
+      expect(setClause).toContain('phone_number: $phone_number');
+      expect(setClause).not.toContain('phone_number_verified');
+      expect(variables).toEqual(
+        expect.objectContaining({ phone_number: '+237692345678' })
       );
+      expect(variables).not.toHaveProperty('phone_number_verified');
     });
 
     it('rejects when phone is already used by another user', async () => {

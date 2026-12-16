@@ -77,7 +77,7 @@ export function ClientTrackingHero({
   onPin,
 }: Props) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius } = useTheme();
+  const { colors, spacing, borderRadius, swiftRadius } = useTheme();
   const delivery = phase === 'in_delivery';
   const pickup = phase === 'ready' && fulfillment === 'pickup';
   if (!delivery && !pickup) return null;
@@ -85,7 +85,7 @@ export function ClientTrackingHero({
     ? deliveryCopy(status, agentName, t as (key: string, fallback: string, options?: Record<string, string>) => string)
     : null;
   return (
-    <View style={{ marginBottom: spacing.md, padding: spacing.md, borderRadius: borderRadius.card, backgroundColor: colors.surface }}>
+    <View style={{ marginBottom: spacing.md, padding: spacing.md, ...swiftRadius.card, backgroundColor: colors.surface }}>
       <AppText role="h3">
         {copy ? copy.title : t('client.tracking.readyForPickup', 'Ready for pickup')}
       </AppText>

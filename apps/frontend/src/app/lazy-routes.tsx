@@ -150,6 +150,12 @@ export const BusinessDashboardMorePage = lazy(() =>
 export const BusinessDashboardCatalogMenuPage = lazy(() =>
   import('../components/pages/BusinessDashboardCatalogMenuPage')
 );
+export const BusinessDashboardTodoPage = lazy(() =>
+  import('../components/pages/BusinessDashboardTodoPage')
+);
+export const BusinessReelsMinePage = lazy(() =>
+  import('../components/pages/BusinessReelsMinePage')
+);
 export const BusinessDashboardAdminPage = lazy(() =>
   import('../components/pages/BusinessDashboardAdminPage')
 );
@@ -179,6 +185,12 @@ export const BusinessAiTokensPage = lazy(() =>
 );
 export const BusinessAiImageCleanupReviewPage = lazy(() =>
   import('../components/pages/BusinessAiImageCleanupReviewPage')
+);
+export const BusinessReviewQueuePage = lazy(() =>
+  import('../components/pages/BusinessReviewQueuePage')
+);
+export const BusinessReviewItemPage = lazy(() =>
+  import('../components/pages/BusinessReviewItemPage')
 );
 export const BusinessItemsPage = lazy(() =>
   import('../components/pages/BusinessItemsPage')
@@ -262,6 +274,9 @@ export const BusinessExportOrdersPage = lazy(() =>
 export const RentalRequestSubmittedPage = lazy(() =>
   import('../components/pages/RentalRequestSubmittedPage')
 );
+export const RentalReservedPage = lazy(() =>
+  import('../components/pages/RentalReservedPage')
+);
 export const CategoriesManagementPage = lazy(() =>
   import('../components/pages/CategoriesManagementPage')
 );
@@ -320,9 +335,6 @@ export const BusinessMerchantAgreementPage = lazy(() =>
 export const FirstSaleItemOnboardingPage = lazy(() =>
   import('../components/pages/FirstSaleItemOnboardingPage')
 );
-export const ItemFormPage = lazy(() =>
-  import('../components/pages/ItemFormPage')
-);
 export const OtpAuthPage = lazy(() =>
   import('../components/pages/OtpAuthPage')
 );
@@ -340,6 +352,9 @@ export const AgentDashboard = lazy(() =>
 );
 export const AgentDesignatedPage = lazy(() =>
   import('../components/pages/AgentDesignatedPage')
+);
+export const AgentDedicatedAssignmentsPage = lazy(() =>
+  import('../components/pages/AgentDedicatedAssignmentsPage')
 );
 export const AgentAgreementPage = lazy(() =>
   import('../components/pages/AgentAgreementPage')
@@ -375,6 +390,9 @@ export const FoodsPage = lazy(() => import('../components/pages/FoodsPage'));
 export const LikesPage = lazy(() => import('../components/pages/LikesPage'));
 export const FollowingPage = lazy(() => import('../components/pages/FollowingPage'));
 export const StorePage = lazy(() => import('../components/pages/StorePage'));
+export const StorePosterPage = lazy(
+  () => import('../components/pages/StorePosterPage')
+);
 export const StoresIndexPage = lazy(
   () => import('../components/pages/StoresIndexPage')
 );
@@ -395,6 +413,15 @@ export const CollectionLandingPage = lazy(() =>
 );
 export const ExportsPage = lazy(() =>
   import('../components/pages/ExportsPage')
+);
+export const ExportsFromCountryPage = lazy(() =>
+  import('../components/pages/ExportsFromCountryPage')
+);
+export const ExportSellersPage = lazy(() =>
+  import('../components/pages/ExportSellersPage')
+);
+export const ExportSellerPage = lazy(() =>
+  import('../components/pages/ExportSellerPage')
 );
 export const ForBusinessPage = lazy(() =>
   import('../components/pages/ForBusinessPage')

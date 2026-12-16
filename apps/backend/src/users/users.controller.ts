@@ -1,4 +1,8 @@
 import {
+  explicitMainInterestConfirmedAt,
+  isBusinessMainInterest,
+} from '../businesses/business-focus.util';
+import {
   Body,
   Controller,
   Get,
@@ -34,6 +38,7 @@ import {
 } from '../common/utils/mask-name.util';
 import { Configuration } from '../config/configuration';
 import { AgentReferralsService } from '../agents/agent-referrals.service';
+import { explicitFocusConfirmedAt } from '../agents/agent-focus.util';
 import {
   BusinessReferralsService,
   ResolvedBusinessReferral,
@@ -66,6 +71,7 @@ import { DelegationAccessService } from '../delegations/delegation-access.servic
 import { LocationDelegationsFlagService } from '../delegations/location-delegations-flag.service';
 import { SetActiveContextDto } from '../delegations/dto/set-active-context.dto';
 import type { DelegationGrant } from '../delegations/delegation.types';
+import { isPhoneSigninCapable } from './phone-signin-capable.util';
 
 const PROFILE_PICTURE_MAX_SIZE = 5 * 1024 * 1024; // 5MB
 const PROFILE_PICTURE_ACCEPTED_TYPES = [
@@ -124,10 +130,10 @@ const GQL_PHONE_TAKEN_BY_OTHER = `
 `;
 
 const GQL_UPDATE_USER_PHONE = `
-  mutation UpdateUserPhone($id: uuid!, $phone_number: String!, $phone_number_verified: Boolean!) {
+  mutation UpdateUserPhone($id: uuid!, $phone_number: String!) {
     update_users_by_pk(
       pk_columns: { id: $id }
-      _set: { phone_number: $phone_number, phone_number_verified: $phone_number_verified }
+      _set: { phone_number: $phone_number }
     ) {
       id
       email
@@ -371,6 +377,7 @@ export class UsersController {
         return this.getCurrentUserWithDelegations(ctx, auth0User);
       }
       const user = await this.hasuraUserService.getUser(ctx);
+      this.healStaleSessionRoles(ctx, auth0User, derivePersonas(user));
       const verifiedViaAuthSession =
         await this.syncVerificationAndContractAfterAuth(user, auth0User?.sub);
       const verifiedFlags = verifiedViaAuthSession
@@ -405,6 +412,7 @@ export class UsersController {
             verifiedFlags.phone_number_verified === true
               ? true
               : user.phone_number_verified,
+          phone_signin_capable: isPhoneSigninCapable(user, verifiedFlags),
           personas: derivePersonas(user),
           country,
           currency,
@@ -465,6 +473,7 @@ export class UsersController {
     const identity = await this.hasuraUserService.getUserIdentity(ctx);
     const delegations = await this.delegationAccess.listActiveForUser(identity.id);
     const activePersona = this.resolveIdentityPersona(identity, ctx, delegations);
+    this.healStaleSessionRoles(ctx, auth0User, derivePersonas(identity));
     const user = await this.hydrateIdentityUser(identity, activePersona);
     return this.buildMeResponse(user, auth0User, ctx, delegations);
   }
@@ -545,6 +554,7 @@ export class UsersController {
           verifiedFlags.phone_number_verified === true
             ? true
             : user.phone_number_verified,
+        phone_signin_capable: isPhoneSigninCapable(user, verifiedFlags),
         personas: derivePersonas(user),
         country,
         currency,
@@ -679,16 +689,22 @@ export class UsersController {
       vehicle_type_id?: string;
       agent_focus?: 'delivery' | 'commercial' | 'both';
       name?: string;
-      main_interest?: 'sell_items' | 'rent_items';
+      main_interest?: 'sell_items' | 'rent_items' | 'both';
       referral_agent_code?: string;
-    }
+    },
+    @CurrentUser() auth0User?: { sub?: string }
   ) {
     const persona = personaParam?.trim().toLowerCase();
     if (!isPersonaId(persona)) {
       throw new HttpException('Invalid persona', HttpStatus.BAD_REQUEST);
     }
     try {
-      return await this.ensurePersonaRecord(persona, body, ctx);
+      const result = await this.ensurePersonaRecord(persona, body, ctx);
+      await this.syncSessionRoles(ctx, auth0User, undefined, {
+        force: true,
+        include: persona,
+      });
+      return result;
     } catch (error: any) {
       if (error instanceof HttpException) {
         throw error;
@@ -781,6 +797,16 @@ export class UsersController {
           HttpStatus.BAD_REQUEST
         );
       }
+      if (
+        phoneChanged &&
+        incomingPhone &&
+        (await this.isPhoneTakenByAnotherUser(incomingPhone, currentUser.id))
+      ) {
+        throw new HttpException(
+          { success: false, error: 'Phone number is already in use' },
+          HttpStatus.CONFLICT
+        );
+      }
 
       const existingTz = currentUser.timezone ?? DEFAULT_USER_TIMEZONE;
       let timezoneToSave = existingTz;
@@ -798,40 +824,24 @@ export class UsersController {
         }
         timezoneToSave = trimmed;
       }
-      const mutation = `
-        mutation UpdateUser($id: uuid!, $first_name: String!, $last_name: String!, $phone_number: String, $phone_number_verified: Boolean, $preferred_language: String, $timezone: String!) {
-          update_users_by_pk(
-            pk_columns: { id: $id }
-            _set: { first_name: $first_name, last_name: $last_name, phone_number: $phone_number, phone_number_verified: $phone_number_verified, preferred_language: $preferred_language, timezone: $timezone }
-          ) {
-            id
-            email
-            first_name
-            last_name
-            phone_number
-            phone_number_verified
-            email_verified
-            user_type_id
-            profile_picture_url
-            preferred_language
-            timezone
-            created_at
-            updated_at
-          }
-        }
-      `;
-      const result = await this.hasuraUserService.executeMutation(mutation, {
+      const variables: Record<string, unknown> = {
         id: currentUser.id,
         first_name: body.firstName,
         last_name: body.lastName,
-        phone_number: incomingPhone || null,
-        phone_number_verified: phoneChanged ? false : currentUser.phone_number_verified,
         preferred_language:
           body.preferredLanguage !== undefined
             ? body.preferredLanguage
             : (currentUser as any).preferred_language ?? 'fr',
         timezone: timezoneToSave,
-      });
+      };
+      if (phoneChanged) variables.phone_number = incomingPhone || null;
+      const hasura = phoneChanged
+        ? this.hasuraSystemService
+        : this.hasuraUserService;
+      const result = await hasura.executeMutation(
+        this.profileUpdateMutation(phoneChanged),
+        variables
+      );
       return {
         success: true,
         user: result.update_users_by_pk,
@@ -961,7 +971,7 @@ export class UsersController {
           HttpStatus.CONFLICT
         );
       }
-      return await this.persistUserPhone(currentUser.id, phone, false);
+      return await this.persistUserPhone(currentUser.id, phone);
     } catch (error: any) {
       if (error instanceof HttpException) throw error;
       throw new HttpException(
@@ -1171,8 +1181,8 @@ export class UsersController {
       phone: string;
       userType: string;
       businessName?: string;
-      /** sell_items | rent_items — defaults to sell_items for business */
-      mainInterest?: 'sell_items' | 'rent_items';
+      /** sell_items | rent_items | both — defaults to sell_items for business */
+      mainInterest?: 'sell_items' | 'rent_items' | 'both';
       address?: string;
       vehicleTypeId?: string;
     }
@@ -1243,6 +1253,9 @@ export class UsersController {
             {
               name: profileData.businessName,
               main_interest: profileData.mainInterest ?? 'sell_items',
+              main_interest_confirmed: isBusinessMainInterest(
+                profileData.mainInterest
+              ),
             }
           );
           return {
@@ -1302,7 +1315,7 @@ export class UsersController {
         vehicle_type_id?: string;
         agent_focus?: 'delivery' | 'commercial' | 'both';
         name?: string;
-        main_interest?: 'sell_items' | 'rent_items';
+        main_interest?: 'sell_items' | 'rent_items' | 'both';
       };
       address?: {
         address_line_1: string;
@@ -1334,8 +1347,8 @@ export class UsersController {
 
       if (personas.length > 0) {
         const mi = userData.profile?.main_interest ?? 'sell_items';
-        if (mi !== 'sell_items' && mi !== 'rent_items') {
-          throw new Error('main_interest must be sell_items or rent_items');
+        if (!isBusinessMainInterest(mi)) {
+          throw new Error('main_interest must be sell_items, rent_items or both');
         }
         let signupReferral: ResolvedBusinessReferral | null = null;
         if (personas.includes('business') || personas.includes('agent')) {
@@ -1357,6 +1370,9 @@ export class UsersController {
             userData.profile?.name?.trim() ||
             `${userData.first_name}'s Business`,
           main_interest: mi,
+          main_interest_confirmed: isBusinessMainInterest(
+            userData.profile?.main_interest
+          ),
           ...this.businessReferralsService.getBusinessInsertReferralFields(
             signupReferral
           ),
@@ -1486,6 +1502,69 @@ export class UsersController {
     return [];
   }
 
+  /**
+   * Keep the Auth0 allowed roles (which become the JWT `x-hasura-allowed-roles`)
+   * in step with the profiles the user really has, so a business added after
+   * signup can use the `business` Hasura role on its next token. Personas are read
+   * from the database for the authenticated user (`auth0User.sub` comes from the
+   * verified JWT); nothing from the request body decides which roles are added.
+   * Best-effort: a failure is logged and never fails the request.
+   */
+  private async syncSessionRoles(
+    ctx: RequestContext,
+    auth0User: { sub?: string } | undefined,
+    knownPersonas: PersonaId[] | undefined,
+    options: { force?: boolean; include?: PersonaId }
+  ): Promise<void> {
+    const sub = auth0User?.sub?.trim();
+    if (!sub) return;
+    try {
+      const personas = [
+        ...(knownPersonas ?? (await this.personasFromDatabase(ctx))),
+        // The profile row was just created or confirmed by ensurePersonaRecord.
+        ...(options.include ? [options.include] : []),
+      ];
+      const added = await this.auth0Service.ensureAllowedRolesForPersonas({
+        auth0Sub: sub,
+        personas,
+        force: options.force,
+      });
+      if (added.length > 0) {
+        this.logger.log(
+          `Added Auth0 allowed roles [${added.join(', ')}] for user ${this.hasuraUserService.getUserId(ctx)}`
+        );
+      }
+    } catch (error: any) {
+      this.logger.warn(
+        `Could not sync Auth0 allowed roles: ${error?.message ?? error}`
+      );
+    }
+  }
+
+  private async personasFromDatabase(ctx: RequestContext): Promise<PersonaId[]> {
+    try {
+      return derivePersonas(await this.hasuraUserService.getUser(ctx));
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * On `/users/me`: when the token's allowed roles miss a profile the user has,
+   * sync them in the background (throttled per account). The current token stays
+   * as it is; the next refresh picks the roles up.
+   */
+  private healStaleSessionRoles(
+    ctx: RequestContext,
+    auth0User: { sub?: string } | undefined,
+    personas: PersonaId[]
+  ): void {
+    const allowed = ctx.jwtAllowedRoles;
+    if (!allowed?.length) return;
+    if (!personas.some((p) => !allowed.includes(p))) return;
+    void this.syncSessionRoles(ctx, auth0User, personas, { force: false });
+  }
+
   private assertUserHasPersona(user: any, p: PersonaId) {
     if (!userHasPersona(user, p)) {
       throw new HttpException(
@@ -1501,7 +1580,7 @@ export class UsersController {
       vehicle_type_id?: string;
       agent_focus?: 'delivery' | 'commercial' | 'both';
       name?: string;
-      main_interest?: 'sell_items' | 'rent_items';
+      main_interest?: 'sell_items' | 'rent_items' | 'both';
       referral_agent_code?: string;
     }
   ,
@@ -1556,6 +1635,7 @@ export class UsersController {
         body.agent_focus === 'both'
           ? body.agent_focus
           : 'both';
+      const focusConfirmedAt = explicitFocusConfirmedAt(body.agent_focus);
       const agentReferral =
         await this.businessReferralsService.resolveBusinessReferralCode(
           body.referral_agent_code,
@@ -1576,6 +1656,7 @@ export class UsersController {
           $userId: uuid!
           $vt: vehicle_types_enum!
           $focus: agent_focus_enum!
+          $focusConfirmedAt: timestamptz
           $agentId: uuid!
           $referralCode: String!
         ) {
@@ -1583,6 +1664,7 @@ export class UsersController {
             user_id: $userId
             vehicle_type_id: $vt
             focus: $focus
+            focus_confirmed_at: $focusConfirmedAt
             referred_by_agent_id: $agentId
             referral_code_used: $referralCode
           }) {
@@ -1590,6 +1672,7 @@ export class UsersController {
             user_id
             vehicle_type_id
             focus
+            focus_confirmed_at
             created_at
             updated_at
           }
@@ -1601,6 +1684,7 @@ export class UsersController {
           $userId: uuid!
           $vt: vehicle_types_enum!
           $focus: agent_focus_enum!
+          $focusConfirmedAt: timestamptz
           $referrerBusinessId: uuid!
           $referralCode: String!
         ) {
@@ -1608,6 +1692,7 @@ export class UsersController {
             user_id: $userId
             vehicle_type_id: $vt
             focus: $focus
+            focus_confirmed_at: $focusConfirmedAt
             referred_by_business_id: $referrerBusinessId
             referral_code_used: $referralCode
           }) {
@@ -1615,6 +1700,7 @@ export class UsersController {
             user_id
             vehicle_type_id
             focus
+            focus_confirmed_at
             created_at
             updated_at
           }
@@ -1625,16 +1711,19 @@ export class UsersController {
           $userId: uuid!
           $vt: vehicle_types_enum!
           $focus: agent_focus_enum!
+          $focusConfirmedAt: timestamptz
         ) {
           insert_agents_one(object: {
             user_id: $userId
             vehicle_type_id: $vt
             focus: $focus
+            focus_confirmed_at: $focusConfirmedAt
           }) {
             id
             user_id
             vehicle_type_id
             focus
+            focus_confirmed_at
             created_at
             updated_at
           }
@@ -1645,6 +1734,7 @@ export class UsersController {
               userId: uid,
               vt,
               focus,
+              focusConfirmedAt,
               agentId: referralFields.agent_referral_agent_id,
               referralCode: referralFields.agent_referral_code_used,
             }
@@ -1653,10 +1743,11 @@ export class UsersController {
                 userId: uid,
                 vt,
                 focus,
+                focusConfirmedAt,
                 referrerBusinessId: referralFields.agent_referral_business_id,
                 referralCode: referralFields.agent_referral_code_used,
               }
-            : { userId: uid, vt, focus }
+            : { userId: uid, vt, focus, focusConfirmedAt }
       );
       if (source) {
         await this.seedAddressOrRollbackPersona(
@@ -1690,9 +1781,11 @@ export class UsersController {
           user
         );
       const mi = body.main_interest ?? 'sell_items';
-      if (mi !== 'sell_items' && mi !== 'rent_items') {
+      if (!isBusinessMainInterest(mi)) {
         throw new HttpException('Invalid main_interest', HttpStatus.BAD_REQUEST);
       }
+      // Enrolment asked "What does your business do?" only when it sent a value.
+      const mic = explicitMainInterestConfirmedAt(body.main_interest);
       const businessReferral =
         await this.businessReferralsService.resolveBusinessReferralCode(
           body.referral_agent_code,
@@ -1717,6 +1810,7 @@ export class UsersController {
           $userId: uuid!
           $name: String!
           $mi: business_main_interest_enum!
+          $mic: timestamptz
           $agentId: uuid!
           $referralCode: String!
         ) {
@@ -1724,6 +1818,7 @@ export class UsersController {
             user_id: $userId
             name: $name
             main_interest: $mi
+            main_interest_confirmed_at: $mic
             referred_by_agent_id: $agentId
             referral_code_used: $referralCode
           }) {
@@ -1742,6 +1837,7 @@ export class UsersController {
           $userId: uuid!
           $name: String!
           $mi: business_main_interest_enum!
+          $mic: timestamptz
           $referrerBusinessId: uuid!
           $referralCode: String!
         ) {
@@ -1749,6 +1845,7 @@ export class UsersController {
             user_id: $userId
             name: $name
             main_interest: $mi
+            main_interest_confirmed_at: $mic
             referred_by_business_id: $referrerBusinessId
             referral_code_used: $referralCode
           }) {
@@ -1762,8 +1859,18 @@ export class UsersController {
         }
       `
             : `
-        mutation AddBusiness($userId: uuid!, $name: String!, $mi: business_main_interest_enum!) {
-          insert_businesses_one(object: { user_id: $userId, name: $name, main_interest: $mi }) {
+        mutation AddBusiness(
+          $userId: uuid!
+          $name: String!
+          $mi: business_main_interest_enum!
+          $mic: timestamptz
+        ) {
+          insert_businesses_one(object: {
+            user_id: $userId
+            name: $name
+            main_interest: $mi
+            main_interest_confirmed_at: $mic
+          }) {
             id
             user_id
             name
@@ -1778,6 +1885,7 @@ export class UsersController {
               userId: uid,
               name,
               mi,
+              mic,
               agentId: referralFields.business_referral_agent_id,
               referralCode: referralFields.business_referral_code_used,
             }
@@ -1786,11 +1894,12 @@ export class UsersController {
                 userId: uid,
                 name,
                 mi,
+                mic,
                 referrerBusinessId:
                   referralFields.business_referral_business_id,
                 referralCode: referralFields.business_referral_code_used,
               }
-            : { userId: uid, name, mi }
+            : { userId: uid, name, mi, mic }
       );
       if (source) {
         const locationId = await this.seedAddressOrRollbackPersona(
@@ -1944,17 +2053,43 @@ export class UsersController {
     return (result.users?.length || 0) > 0;
   }
 
-  private async persistUserPhone(
-    userId: string,
-    phone: string,
-    phoneVerified: boolean
-  ) {
-    const result = await this.hasuraUserService.executeMutation<{
+  /**
+   * Name and language saves must not touch the phone. The user role cannot write
+   * phone_number_verified, and any phone_number write clears sign-in via trigger.
+   */
+  private profileUpdateMutation(includePhone: boolean): string {
+    const phoneVar = includePhone ? '$phone_number: String,' : '';
+    const phoneSet = includePhone ? 'phone_number: $phone_number,' : '';
+    return `
+      mutation UpdateUser($id: uuid!, $first_name: String!, $last_name: String!, ${phoneVar} $preferred_language: String, $timezone: String!) {
+        update_users_by_pk(
+          pk_columns: { id: $id }
+          _set: { first_name: $first_name, last_name: $last_name, ${phoneSet} preferred_language: $preferred_language, timezone: $timezone }
+        ) {
+          id
+          email
+          first_name
+          last_name
+          phone_number
+          phone_number_verified
+          email_verified
+          user_type_id
+          profile_picture_url
+          preferred_language
+          timezone
+          created_at
+          updated_at
+        }
+      }
+    `;
+  }
+
+  private async persistUserPhone(userId: string, phone: string) {
+    const result = await this.hasuraSystemService.executeMutation<{
       update_users_by_pk: Record<string, unknown>;
     }>(GQL_UPDATE_USER_PHONE, {
       id: userId,
       phone_number: phone,
-      phone_number_verified: phoneVerified,
     });
     return { success: true, user: result.update_users_by_pk };
   }

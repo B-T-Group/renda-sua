@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Button, Dialog, Portal, Snackbar, Text } from 'react-native-paper';
+import { Button, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ImageLightbox } from '../../components/common/ImageLightbox';
 import { StatusPill } from '../../components/common/StatusPill';
@@ -23,7 +23,8 @@ import {
 } from '../../components/rentals/DidntReceiveReportButton';
 import { DeclineOutcomeCard, declineCardView } from '../../components/rentals/DeclinePickupScreens';
 import { RentalPhaseBanner } from '../../components/rentals/RentalPhaseBanner';
-import { RentalStartCard } from '../../components/rentals/RentalStartCard';
+import { RentalStartAction, RentalStartCard, type RentalStartCardProps } from '../../components/rentals/RentalStartCard';
+import { StickyActionCard } from '../../components/common/StickyActionCard';
 import { RentalJourneyList } from '../../components/rentals/RentalJourneyList';
 import { RenterReturnCard } from '../../components/rentals/RenterReturnCard';
 import { useClientFlags } from '../../contexts/ClientFlagsContext';
@@ -31,15 +32,21 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useRentalBookingDetail } from '../../hooks/useRentalBookingDetail';
 import { useInspectionSnapshot } from '../../hooks/useInspectionSnapshot';
 import { useRentalBookingMessages } from '../../hooks/useRentalBookingMessages';
+import { useRentalMessagesHeader } from '../../hooks/useRentalMessagesHeader';
 import { useIsStripeRail } from '../../hooks/useIsStripeRail';
 import { cardHoldLines, holdCopyFallback, holdCopyKey, showsCardDeposit } from '../../utils/rentals/cardDeposit';
 import {
+  settlePickupCardPayment,
   settleRentalStripePayment,
   useRentalStripePayment,
 } from '../../hooks/useRentalStripePayment';
+import { PayAtPickupCard } from '../../components/rentals/PayAtPickupCard';
+import { cancelFeeResult, cardDueAtPickup, dueAtPickup, reservationFee, showsPayAtPickupCard } from '../../utils/rentals/reservationFee';
+import { CancelBookingDialog } from '../../components/rentals/CancelBookingDialog';
 import type { ClientRootStackParamList } from '../../navigation/types';
 import {
   REPORT_REVIEW_STEP,
+  bookingDetailFactLabels,
   bookingDetailStatusLabelKey,
   bookingDetailTimeline,
   bookingDetailTimelineIndex,
@@ -49,11 +56,14 @@ import {
   rentalBookingStatusColors,
 } from '../../utils/rentals';
 import {
-  bookingRequestedPeriodLines,
+  bookingDetailPeriodLines,
   formatListingDeadline,
   formatRequestAmount,
 } from '../../utils/rentals/rentalRequestFormat';
-import { clientInspectionAction, pickupGate, reportReadyToReview } from '../../utils/rentals/rentalInspection';
+import { clientInspectionAction, reportReadyToReview } from '../../utils/rentals/rentalInspection';
+import { startErrorMessage } from '../../utils/rentals/startErrors';
+import { ReturnGraceNotice } from '../../components/rentals/ReturnGraceNotice';
+import { pickupDeadlineOf } from '../../utils/rentals/rentalBuffers';
 import {
   confirmationTimeZone,
   confirmationZoneDefault,
@@ -62,14 +72,27 @@ import {
 } from '../../utils/rentals/confirmationFormat';
 import { renterReturnPhase } from '../../utils/rentals/renterReturnPhase';
 import {
+  bookedUntil,
+  canReturnEarly,
+  earlyReportPending,
+  instantClock,
+  returnInstantIso,
+  returnedEarly,
+} from '../../utils/rentals/earlyReturn';
+import { RenterEarlyReturn } from '../../components/rentals/RenterEarlyReturn';
+import { RenterReturnedEarlyCard } from '../../components/rentals/RenterReturnedEarlyCard';
+import {
   isPriceChangeUnseenError,
   PRICE_CHANGE_UNSEEN_KEY,
   PRICE_CHANGE_UNSEEN_TEXT,
 } from '../../utils/rentals/priceChangeUnseen';
-import { BOOKING_CLOCK, formatZonedDay, formatZonedWhen, pickupClockLabel, pickupPhase } from '../../utils/rentals/rentalStartWindow';
+import { BOOKING_CLOCK, formatZonedDay, formatZonedWeekdayDay, formatZonedWhen, pickupClockLabel, pickupPhase } from '../../utils/rentals/rentalStartWindow';
+import { bookingReturnDue } from '../../utils/rentals/returnDue';
 import { RentalMomoWaiting } from '../../components/rentals/RentalMomoWaiting';
 import { BookingQuickActions } from '../../components/rentals/BookingQuickActions';
 import { maskPhoneE164 } from '../../utils/maskPhoneE164';
+import { createModalDismissWaiter } from '../../utils/modalDismissWaiter';
+import { pickupCardOutcomeMessage } from '../../utils/rentals/pickupCardOutcome';
 
 type Params = { RentalBookingDetail: { bookingId: string } };
 
@@ -79,10 +102,19 @@ const DETAIL_STATUS_DEFAULTS: Record<string, string> = {
   'rentals.phases.reserved': 'Reserved',
   'rentals.phases.readyForPickup': 'Ready for pickup',
   'rentals.phases.inProgress': 'In progress',
+  'rentals.phases.awaitingConfirmation': 'Awaiting confirmation',
   'rentals.phases.done': 'Done',
   'rentals.bookingStatus.awaiting_return': 'Return due',
   'rentalInspection.phase.reportReady': 'Report ready to review',
   'rentalInspection.phase.waitingRenter': 'Waiting for renter',
+};
+
+const FACT_LABEL_DEFAULTS: Record<string, string> = {
+  'rentals.clientRequests.requestedPeriod': 'Requested period',
+  'rentals.clientRequests.quotedTotal': 'Quoted total',
+  'rentals.bookingDetail.yourDates': 'Your dates',
+  'rentals.bookingDetail.total': 'Total',
+  'rentals.bookingDetail.paid': 'Paid',
 };
 
 function toAmount(value: number | string | null | undefined): number {
@@ -125,7 +157,17 @@ export default function RentalBookingDetailScreen() {
     refetch: refetchMessages,
     mentionableParticipants,
     markMessagesRead,
+    unreadCount,
   } = useRentalBookingMessages(bookingId ?? '');
+  const openMessages = useCallback(() => {
+    scrollRef.current?.scrollTo({ y: messagesY.current, animated: true });
+    if (unreadCount > 0 && messages[0]?.id) void markMessagesRead(messages[0].id);
+  }, [unreadCount, messages, markMessagesRead]);
+  useRentalMessagesHeader({
+    showMessages: Boolean(booking) && booking?.status !== 'cancelled',
+    unreadCount,
+    onOpenMessages: openMessages,
+  });
 
   const [reportedNow, setReportedNow] = useState(false);
   const [windowForcedClosed, setWindowForcedClosed] = useState(false);
@@ -162,7 +204,10 @@ export default function RentalBookingDetailScreen() {
   }, []);
 
   const statusColorsBase = rentalBookingStatusColors(booking?.status ?? '', colors);
-  const statusLabelKeyBase = bookingDetailStatusLabelKey(booking?.status ?? '');
+  const statusLabelKeyBase = bookingDetailStatusLabelKey(booking?.status ?? '', {
+    returnReportedAt: booking?.renter_reported_returned_at,
+  });
+  const factLabels = bookingDetailFactLabels(booking?.status ?? '', booking?.payment_status);
   const statusLabelBase = t(
     statusLabelKeyBase,
     DETAIL_STATUS_DEFAULTS[statusLabelKeyBase] ?? booking?.status ?? ''
@@ -186,11 +231,17 @@ export default function RentalBookingDetailScreen() {
     i18n.language,
     confirmationZoneDefault(listingCountry, booking?.currency, i18n.language)
   );
-  const periodLines = bookedSpan
-    ? [bookedSpan]
-    : bookingRequestedPeriodLines(windows, booking, i18n.language, dayCountLabel);
-  const returnByLabel = booking?.end_at
-    ? formatZonedWhen(booking.end_at, BOOKING_CLOCK, i18n.language)
+  const periodLines = bookingDetailPeriodLines(
+    windows,
+    booking,
+    i18n.language,
+    dayCountLabel,
+    bookedSpan
+  );
+  // Return due: return_due_at after an hourly early start, else the booked end.
+  const returnDueAt = bookingReturnDue(booking);
+  const returnByLabel = returnDueAt
+    ? formatZonedWhen(returnDueAt, BOOKING_CLOCK, i18n.language, confirmationTimeZone(listingCountry, booking?.currency))
     : '—';
   const timelineStepsBase = bookingDetailTimeline(booking?.status ?? '');
   const currentIdxBase = bookingDetailTimelineIndex(timelineStepsBase, booking?.status ?? '');
@@ -226,12 +277,6 @@ export default function RentalBookingDetailScreen() {
       return undefined;
     }, [confirmationsOn, refetch, snapshot.reload])
   );
-  const gate = pickupGate({
-    enrolled: snapshot.enrolled,
-    status: booking?.status ?? '',
-    submitted: snapshot.pickup?.status === 'submitted' && !snapshot.pickup.yourDecision,
-    accepted: snapshot.pickup?.yourDecision === 'accept',
-  });
   const reviewAction = clientInspectionAction({
     status: booking?.status ?? '',
     pickup: snapshot.pickup,
@@ -252,7 +297,7 @@ export default function RentalBookingDetailScreen() {
   const overtimeAmount = toAmount(booking?.overtime_amount);
   const returnPhase = renterReturnPhase({
     status: booking?.status ?? '',
-    endAt: booking?.end_at,
+    endAt: returnDueAt,
     reportedAt: booking?.renter_reported_returned_at,
     escalatedAt: booking?.renter_return_escalated_at,
     timeZone: booking ? confirmationTimeZone(listingCountry, booking.currency) : null,
@@ -269,9 +314,13 @@ export default function RentalBookingDetailScreen() {
         endAt: booking.end_at,
         startOpensAt: booking.start_opens_at,
         timeZone: startZone,
+        pickupDeadlineAt: pickupDeadlineOf(booking),
       })
     : null;
-  const pickupDay = booking ? formatZonedDay(booking.start_at, BOOKING_CLOCK, i18n.language) : '';
+  // Weekday dates (S6): "Sat 28 Nov" / "sam. 28 nov.".
+  const pickupDay = booking ? formatZonedWeekdayDay(booking.start_at, BOOKING_CLOCK, i18n.language) : '';
+  const pickupFlagged = snapshot.pickup?.status === 'correction_requested';
+  const cancelFee = booking ? cancelFeeResult(booking, Date.now(), startZone, pickupFlagged) : 'none';
   const paidSource = booking?.paid_at || booking?.created_at;
   const paidAside = paidSource && (booking?.payment_status === 'paid' || booking?.payment_status === 'authorized')
     ? formatZonedDay(paidSource, startZone, i18n.language)
@@ -281,7 +330,9 @@ export default function RentalBookingDetailScreen() {
     : undefined;
   const pillLabel = headerOverdue
     ? t('rentals.returnReport.overdue', 'Overdue')
-    : startPhase === 'before'
+    : startPhase === 'before' && showsPayAtPickupCard(booking)
+      ? t('rentals.payAtPickup.pill', 'Reserved · pay at pickup')
+      : startPhase === 'before'
       ? t('rentals.start.pillDay', 'Pickup {{day}}', { day: pickupDay })
       : startPhase === 'today'
         ? t('rentals.start.pickupToday', 'Pickup today')
@@ -306,6 +357,24 @@ export default function RentalBookingDetailScreen() {
     booking?.return_place?.name ||
     booking?.rental_location_listing?.business_location?.name ||
     '—';
+  const earlyOk = booking
+    ? canReturnEarly({
+        booking,
+        timeZone: startZone,
+        flagOn: !flagsLoading && flags.rentals_renter_return_report_enabled === true,
+        notReceived: reportedMissingItem,
+      })
+    : false;
+  const earlyPending = booking ? earlyReportPending(booking, startZone) : false;
+  const earlyDone = booking?.status === 'completed' && returnedEarly(booking, startZone);
+  const earlyJourney = booking && (earlyPending || earlyDone)
+    ? {
+        aside: instantClock(returnInstantIso(booking), i18n.language, startZone),
+        sub: earlyPending
+          ? t('rentals.earlyReturn.waitingStepRenter', 'Waiting for the business to confirm')
+          : t('rentals.earlyReturn.bookedUntil', 'Booked until {{time}}', { time: bookedUntil(booking, i18n.language, startZone) }),
+      }
+    : undefined;
   const isPayAtPickup = booking?.payment_timing === 'pay_at_pickup';
   const paymentPending =
     booking?.status === 'proposed' &&
@@ -318,15 +387,26 @@ export default function RentalBookingDetailScreen() {
     booking?.rental_location_listing?.rental_item?.rental_item_images ?? [];
   const imageUri = bookingImages[0]?.image_url;
 
+  const cardAtPickup = cardDueAtPickup(booking);
+  const startSheetDismiss = useMemo(() => createModalDismissWaiter(), []);
   const onStartRental = useCallback(async () => {
     try {
-      const res = await startRental();
+      const res = await startRental(cardAtPickup ? { stripe_payment_method: 'payment_sheet' } : undefined);
+      const sheetGone = startSheetDismiss.wait();
       setStartOpen(false);
-      if (res.paymentPending) setMomoWaiting(true);
+      if (!cardAtPickup) {
+        if (res.paymentPending) setMomoWaiting(true);
+        return;
+      }
+      await sheetGone;
+      const outcome = await settlePickupCardPayment(res, payWithSheet);
+      setSnack(pickupCardOutcomeMessage(outcome, res.started, t));
+      if (outcome !== 'cancelled' && outcome !== 'failed') void refetch();
     } catch (e: unknown) {
-      setSnack(e instanceof Error ? e.message : t('rentals.requestFailed', 'Request failed'));
+      setStartOpen(false);
+      setSnack(startErrorMessage(e, t) ?? (e instanceof Error ? e.message : t('rentals.requestFailed', 'Request failed')));
     }
-  }, [startRental, t]);
+  }, [cardAtPickup, payWithSheet, refetch, startRental, startSheetDismiss, t]);
 
   const onRetry = useCallback(async () => {
     try {
@@ -432,7 +512,11 @@ export default function RentalBookingDetailScreen() {
   if (momoWaiting) {
     return (
       <RentalMomoWaiting
-        amount={formatConfirmationMoney(Number(booking?.total_amount) || 0, booking?.currency || 'XAF', i18n.language)}
+        amount={formatConfirmationMoney(
+          Number(booking?.accept_start_preview?.amount_due_at_pickup) || dueAtPickup(booking) || Number(booking?.total_amount) || 0,
+          booking?.currency || 'XAF',
+          i18n.language
+        )}
         item={booking?.rental_location_listing?.rental_item?.name ?? ''}
         phone={maskPhoneE164(booking?.client?.user?.phone_number || '')}
         onBack={() => setMomoWaiting(false)}
@@ -461,6 +545,34 @@ export default function RentalBookingDetailScreen() {
     );
   }
 
+  const showStartCard =
+    (booking.status === 'reserved' || booking.status === 'confirmed' || booking.status === 'active') && !showReturnReport;
+  const startProps: RentalStartCardProps = {
+    booking,
+    timeZone: confirmationTimeZone(booking.rental_location_listing?.business_location?.address?.country, booking.currency),
+    role: 'client',
+    place: booking.rental_location_listing?.business_location?.name ?? '',
+    address: booking.return_place?.address,
+    money: formatConfirmationMoney(
+      Number(booking.accept_start_preview?.amount_due_at_pickup) || dueAtPickup(booking) || Number(booking.total_amount) || 0,
+      booking.currency,
+      i18n.language
+    ),
+    returnLabel: returnByLabel,
+    starting: actionLoading,
+    open: startOpen,
+    onOpen: () => setStartOpen(true),
+    onClose: () => setStartOpen(false),
+    onConfirm: () => void onStartRental(),
+    onDismissed: startSheetDismiss.onDismiss,
+  };
+  const reviewLabel =
+    reviewStage === 'return'
+      ? t('rentalInspection.returnReview', 'Review the return against pickup photos')
+      : snapshot.pickup?.yourDecision === 'accept'
+        ? t('rentalInspection.acceptAndStart', 'Accept condition & start rental')
+        : t('rentalInspection.reviewTitle', 'Review item condition');
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.pageBackground }}>
       <ScrollView
@@ -468,7 +580,7 @@ export default function RentalBookingDetailScreen() {
         style={{ flex: 1 }}
         contentContainerStyle={{
           padding: spacing.md,
-          paddingBottom: insets.bottom + (paymentPending || reviewStage ? 120 : spacing.xl + 32),
+          paddingBottom: paymentPending || reviewStage ? spacing.lg : insets.bottom + spacing.xl + 32,
         }}
         refreshControl={
           <RefreshControl
@@ -531,7 +643,13 @@ export default function RentalBookingDetailScreen() {
             refundStatus={declineCardView(booking).refundStatus}
             onViewWallet={() => navigation.navigate('ClientAccounts')}
             onBrowse={() => navigation.navigate('ClientMainTabs', { screen: 'ClientBrowse', params: { segment: 'rentals' } })}
-            onContactSupport={() => navigation.navigate('SupportTickets', { bookingNumber: booking.booking_number ?? '' })}
+            onContactSupport={() =>
+              navigation.navigate('SupportTickets', {
+                bookingNumber: booking.booking_number ?? '',
+                rentalBookingId: booking.id,
+                create: true,
+              })
+            }
           />
         ) : null}
 
@@ -539,7 +657,6 @@ export default function RentalBookingDetailScreen() {
         <View style={{ marginTop: spacing.md }}>
           <RentalPhaseBanner
             bookingStatus={booking.status}
-            chipLabel={statusLabel}
             role="client"
             nextStepKey={
               snapshot.enrolled &&
@@ -547,17 +664,9 @@ export default function RentalBookingDetailScreen() {
                 ? 'rentalInspection.bannerReview'
                 : undefined
             }
+            hideChip
             action={
-              paymentPending ? (
-                <Button
-                  mode="contained"
-                  loading={actionLoading || sheetLoading}
-                  onPress={() => void onRetry()}
-                  style={{ marginTop: spacing.xs }}
-                >
-                  {t('rentals.actions.completePayment', 'Complete payment')}
-                </Button>
-              ) : booking.status === 'completed' ? (
+              booking.status === 'completed' ? (
                 <Button
                   mode="contained"
                   style={{ marginTop: spacing.xs }}
@@ -573,29 +682,39 @@ export default function RentalBookingDetailScreen() {
         </View>
         )}
 
-        {(booking.status === 'reserved' || booking.status === 'confirmed' || booking.status === 'active') && !showReturnReport ? (
+        {showsPayAtPickupCard(booking) && !showReturnReport ? (
+          <View style={{ marginTop: spacing.md }}>
+            <PayAtPickupCard
+              booking={booking}
+              format={formatDetailMoney}
+              itemCheck={snapshot.enrolled}
+              pickupDay={pickupDay}
+              timeZone={confirmationTimeZone(listingCountry, booking.currency)}
+            />
+          </View>
+        ) : null}
+
+        {showStartCard ? (
           <View style={{ marginTop: spacing.md }}>
             <RentalStartCard
-              booking={booking}
-              timeZone={confirmationTimeZone(
-                booking.rental_location_listing?.business_location?.address?.country,
-                booking.currency
-              )}
-              role="client"
-              place={booking.rental_location_listing?.business_location?.name ?? ''}
-              money={formatConfirmationMoney(
-                Number(booking.accept_start_preview?.amount_due_at_pickup) || Number(booking.total_amount) || 0,
-                booking.currency,
-                i18n.language
-              )}
-              returnLabel={returnByLabel}
-              starting={actionLoading}
-              open={startOpen}
-              onOpen={() => setStartOpen(true)}
-              onClose={() => setStartOpen(false)}
-              onConfirm={() => void onStartRental()}
+              {...startProps}
+              actions={
+                earlyOk ? (
+                  <RenterEarlyReturn
+                    booking={booking}
+                    timeZone={startZone}
+                    price={formatConfirmationMoney(Number(booking.total_amount) || 0, booking.currency, i18n.language)}
+                    deposit={hold.showDeposit ? formatConfirmationMoney(depositAmount, booking.currency, i18n.language) : ''}
+                    location={returnLocation}
+                    address={booking.return_place?.address ?? null}
+                    onMessage={() => scrollRef.current?.scrollTo({ y: messagesY.current, animated: true })}
+                    onReported={() => void refetch()}
+                    onAlreadyConfirmed={() => void refetch()}
+                  />
+                ) : undefined
+              }
               missing={
-                reportedMissingItem || (didntWindowOpen && !windowForcedClosed) ? (
+                reportedMissingItem || (didntWindowOpen && !windowForcedClosed && !booking.renter_reported_returned_at) ? (
                   <DidntReceiveReportButton
                     bookingId={booking.id}
                     startedAt={booking.actual_start_at}
@@ -633,6 +752,7 @@ export default function RentalBookingDetailScreen() {
           </View>
         ) : null}
 
+        {booking ? <ReturnGraceNotice booking={booking} timeZone={startZone} /> : null}
         {showReturnReport && booking ? (
           <RenterReturnCard
             phase={returnPhase as Exclude<typeof returnPhase, 'hidden'>}
@@ -640,12 +760,23 @@ export default function RentalBookingDetailScreen() {
             location={returnLocation}
             address={booking.return_place?.address ?? returnLocation}
             phone={booking.return_place?.phone ?? null}
-            endAt={booking.end_at}
+            endAt={returnDueAt ?? booking.end_at}
             reportedAt={booking.renter_reported_returned_at}
+            timeZone={startZone}
             depositLabel={hold.showDeposit ? formatDetailMoney(depositAmount) : ''}
+            early={earlyPending}
             onReported={() => void refetch()}
             onAlreadyConfirmed={() => void refetch()}
             onMessage={() => scrollRef.current?.scrollTo({ y: messagesY.current, animated: true })}
+          />
+        ) : null}
+        {earlyDone ? (
+          <RenterReturnedEarlyCard
+            booking={booking}
+            timeZone={startZone}
+            price={formatConfirmationMoney(Number(booking.total_amount) || 0, booking.currency, i18n.language)}
+            deposit={showsCardDeposit(booking.currency) && depositAmount > 0 ? formatConfirmationMoney(depositAmount, booking.currency, i18n.language) : ''}
+            hold={authorizedAmount > 0 ? formatConfirmationMoney(authorizedAmount, booking.currency, i18n.language) : ''}
           />
         ) : null}
         {!showReturnReport && booking.status === 'awaiting_return' ? (
@@ -725,6 +856,7 @@ export default function RentalBookingDetailScreen() {
               paid={booking.payment_status === 'paid' || booking.payment_status === 'authorized'}
               paidAside={paidAside}
               pickupAside={pickupAside}
+              early={earlyJourney}
             />
           ) : (
             timelineSteps.map((step, idx) => {
@@ -787,7 +919,7 @@ export default function RentalBookingDetailScreen() {
               {isStripePending
                 ? t(
                     'client.rentals.waitingPaymentStripe',
-                    'Complete card payment to confirm this reservation. Use Retry payment if you closed the payment sheet.'
+                    'Complete card payment to confirm this reservation. Use Complete payment if you closed the payment sheet.'
                   )
                 : t('client.rentals.waitingPayment', 'Waiting for payment…')}
             </Text>
@@ -815,7 +947,7 @@ export default function RentalBookingDetailScreen() {
           ]}
         >
           <Text style={[typography.subtitle2, { color: colors.text.primary }]}>
-            {t('rentals.clientRequests.requestedPeriod', 'Requested period')}
+            {t(factLabels.periodKey, FACT_LABEL_DEFAULTS[factLabels.periodKey])}
           </Text>
           {(periodLines.length ? periodLines : ['—']).map((line, index) => (
             <Text
@@ -826,7 +958,7 @@ export default function RentalBookingDetailScreen() {
             </Text>
           ))}
           <Text style={[typography.subtitle2, { color: colors.text.primary, marginTop: spacing.md }]}>
-            {t('rentals.clientRequests.quotedTotal', 'Quoted total')}
+            {t(factLabels.amountKey, FACT_LABEL_DEFAULTS[factLabels.amountKey])}
           </Text>
           <Text style={[typography.h6, { color: colors.text.primary }]}>
             {formatDetailMoney(pricing?.total ?? toAmount(booking.total_amount))}
@@ -955,72 +1087,32 @@ export default function RentalBookingDetailScreen() {
         ) : null}
       </ScrollView>
 
-      {paymentPending || reviewStage ? (
-        <View
-          style={{
-            borderTopWidth: 1,
-            borderTopColor: colors.divider,
-            backgroundColor: colors.surface,
-            paddingHorizontal: spacing.md,
-            paddingTop: spacing.sm,
-            paddingBottom: insets.bottom + spacing.sm,
-            gap: spacing.sm,
-          }}
-        >
-          {paymentPending ? (
-            <Button
-              mode="contained"
-              loading={actionLoading || sheetLoading}
-              onPress={() => void onRetry()}
-            >
-              {t('rentals.actions.completePayment', 'Complete payment')}
-            </Button>
-          ) : (
-            <Button
-              mode="contained"
-              buttonColor={colors.primary.main}
-              icon={
-                confirmationsOn && reviewStage === 'pickup' && snapshot.pickup?.yourDecision !== 'accept'
-                  ? 'clipboard-check'
-                  : undefined
-              }
-              style={{ minHeight: 48 }}
-              onPress={() =>
-                navigation.navigate('ClientInspection', {
-                  bookingId: booking.id,
-                  stage: reviewStage ?? 'pickup',
-                })
-              }
-            >
-              {reviewStage === 'return'
-                ? t('rentalInspection.returnReview', 'Review the return against pickup photos')
-                : snapshot.pickup?.yourDecision === 'accept'
-                  ? t('rentalInspection.acceptAndStart', 'Accept condition & start rental')
-                  : t('rentalInspection.reviewTitle', 'Review item condition')}
-            </Button>
-          )}
-        </View>
+      {paymentPending ? (
+        <StickyActionCard
+          testID="rental-detail-sticky"
+          actionLabel={t('rentals.actions.completePayment', 'Complete payment')}
+          loading={actionLoading || sheetLoading}
+          onAction={() => void onRetry()}
+        />
+      ) : reviewStage ? (
+        <StickyActionCard
+          testID="rental-detail-sticky"
+          actionLabel={reviewLabel}
+          actionIcon={confirmationsOn && reviewStage === 'pickup' && snapshot.pickup?.yourDecision !== 'accept' ? 'clipboard-check' : undefined}
+          onAction={() => navigation.navigate('ClientInspection', { bookingId: booking.id, stage: reviewStage })}
+        />
+      ) : showStartCard ? (
+        <RentalStartAction {...startProps} />
       ) : null}
 
-      <Portal>
-        <Dialog visible={cancelOpen} onDismiss={() => setCancelOpen(false)}>
-          <Dialog.Title>{t('rentals.cancelBooking', 'Cancel booking')}</Dialog.Title>
-          <Dialog.Content>
-            <Text>
-              {t(
-                'rentals.bookingDetail.cancelBeforeStartMessage',
-                'This booking has not started, so cancellation is free. Any card hold or wallet hold is released.'
-              )}
-            </Text>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setCancelOpen(false)}>{t('common.cancel', 'Cancel')}</Button>
-            <Button onPress={() => void onCancel()} textColor={colors.error.main}>
-              {t('rentals.cancelBooking', 'Cancel booking')}
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
+      <CancelBookingDialog
+        visible={cancelOpen}
+        fee={cancelFee}
+        feeLabel={formatConfirmationMoney(reservationFee(booking), booking.currency, i18n.language)}
+        flagged={pickupFlagged}
+        onDismiss={() => setCancelOpen(false)}
+        onConfirm={() => void onCancel()}
+      />
 
       <Snackbar visible={!!snack} onDismiss={() => setSnack(null)} duration={3500}>
         {snack}

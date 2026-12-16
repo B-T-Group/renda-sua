@@ -36,6 +36,7 @@ import LoadingPage from '../common/LoadingPage';
 import { depositInputError, showsListingDeposit } from '../../utils/rentals/cardDeposit';
 import { createListingPrices } from '../../utils/rentals/createListingPrices';
 import { RentalModeSwitches, type RentalModes } from '../rentals/RentalModeSwitches';
+import { RentalBufferSettingsCard } from '../rentals/RentalBufferSettingsCard';
 
 const BusinessRentalsCatalogPage: React.FC = () => {
   const { t } = useTranslation();
@@ -180,6 +181,7 @@ const BusinessRentalsCatalogPage: React.FC = () => {
           'Create rental items and publish listings at your locations.'
         )}
       >
+        <RentalBufferSettingsCard />
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2 }}>
           <Button
             variant="contained"

@@ -1,13 +1,31 @@
 import { HttpException } from '@nestjs/common';
 import * as Q from './rentals-queries';
 import { RentalsService } from './rentals.service';
+import { commissionOffStub } from '../rental-commission/rental-commission.test-util';
 import {
   RespondRentalRequestStatusDto,
   UnavailableRentalReasonCode,
 } from './dto/respond-rental-request.dto';
 
-const OPEN = '2026-12-15T00:00:00.000Z';
-const OPEN_END = '2026-12-16T00:00:00.000Z';
+/** Far enough ahead that a 24-hour contract still ends before the rental starts. */
+function openWindow() {
+  const start = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+  start.setUTCMinutes(0, 0, 0);
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  const next = new Date(start.getTime() + 2 * 24 * 60 * 60 * 1000);
+  return {
+    start: start.toISOString(),
+    end: end.toISOString(),
+    day: start.toISOString().slice(0, 10),
+    nextStart: end.toISOString(),
+    nextEnd: next.toISOString(),
+    nextDay: end.toISOString().slice(0, 10),
+  };
+}
+
+const OPEN_WINDOW = openWindow();
+const OPEN = OPEN_WINDOW.start;
+const OPEN_END = OPEN_WINDOW.end;
 
 function pendingRequest(overrides: Record<string, unknown> = {}) {
   return {
@@ -18,7 +36,7 @@ function pendingRequest(overrides: Record<string, unknown> = {}) {
     units_requested: 1,
     client_request_note: 'For a site in Bastos.',
     rental_selection_windows: [
-      { billing: 'all_day', calendar_date: '2026-12-15', start_at: OPEN, end_at: OPEN_END },
+      { billing: 'all_day', calendar_date: OPEN_WINDOW.day, start_at: OPEN, end_at: OPEN_END },
     ],
     rental_location_listing_id: 'listing-1',
     rental_location_listing: {
@@ -57,6 +75,7 @@ describe('RentalsService rental request edits', () => {
       deleteBooking: jest.Mock;
       emailClientRentalRequestAccepted: jest.Mock;
     };
+    (service as any).commission = commissionOffStub();
     service.hasuraUserService = {
       getUser: jest.fn().mockResolvedValue({
         id: 'client-user',
@@ -89,15 +108,15 @@ describe('RentalsService rental request edits', () => {
     windows: [
       {
         billing: 'all_day' as const,
-        calendarDate: '2026-12-15',
+        calendarDate: OPEN_WINDOW.day,
         requestedStartAt: OPEN,
         requestedEndAt: OPEN_END,
       },
       {
         billing: 'all_day' as const,
-        calendarDate: '2026-12-16',
-        requestedStartAt: '2026-12-16T00:00:00.000Z',
-        requestedEndAt: '2026-12-17T00:00:00.000Z',
+        calendarDate: OPEN_WINDOW.nextDay,
+        requestedStartAt: OPEN_WINDOW.nextStart,
+        requestedEndAt: OPEN_WINDOW.nextEnd,
       },
     ],
   };
@@ -217,7 +236,7 @@ describe('RentalsService rental request edits', () => {
         windows: [
           {
             billing: 'all_day',
-            calendar_date: '2026-12-15',
+            calendar_date: OPEN_WINDOW.day,
             start_at: OPEN,
             end_at: OPEN_END,
           },
@@ -420,6 +439,7 @@ describe('RentalsService.respondToRentalRequest version gate', () => {
     });
     let fetches = 0;
     const service = Object.create(RentalsService.prototype) as any;
+    service.commission = commissionOffStub();
     service.hasuraUserService = {
       getUser: jest.fn().mockResolvedValue({
         id: 'biz-user',
@@ -497,6 +517,42 @@ describe('RentalsService.respondToRentalRequest version gate', () => {
       expect(codeOf(error)).toBe('RENTAL_REQUEST_STALE_VERSION');
     }
     expect(service.deleteBooking).toHaveBeenCalledWith('booking-1');
+  });
+
+  describe('commission at accept', () => {
+    const quote = {
+      rate: { rateBps: 1500, source: 'default', ruleId: 'r1', campaignCode: null },
+      commissionAmount: 114,
+      merchantPayoutAmount: 646,
+    };
+
+    it('freezes the quote on the new booking after it is inserted', async () => {
+      const { service } = responder(pendingRequest());
+      service.commission.quote = jest.fn().mockResolvedValue(quote);
+      await service.respondToRentalRequest('request-1', { ...accept, expectedVersion: 1, acknowledgedCommissionRateBps: 1500 });
+      expect(service.commission.freeze).toHaveBeenCalledWith('booking-1', quote);
+    });
+
+    it('stops with COMMISSION_RATE_CHANGED before inserting anything', async () => {
+      const { service } = responder(pendingRequest());
+      service.commission.quote = jest.fn().mockResolvedValue(quote);
+      service.commission.assertAcknowledged = jest.fn(() => {
+        throw new HttpException({ code: 'COMMISSION_RATE_CHANGED' }, 409);
+      });
+      await expect(
+        service.respondToRentalRequest('request-1', { ...accept, expectedVersion: 1, acknowledgedCommissionRateBps: 1000 })
+      ).rejects.toMatchObject({ status: 409 });
+      expect(service.insertProposedBookingRow).not.toHaveBeenCalled();
+      expect(service.commission.freeze).not.toHaveBeenCalled();
+    });
+
+    it('removes the booking when the freeze fails', async () => {
+      const { service } = responder(pendingRequest());
+      service.commission.quote = jest.fn().mockResolvedValue(quote);
+      service.commission.freeze = jest.fn().mockRejectedValue(new Error('hasura down'));
+      await expect(service.respondToRentalRequest('request-1', { ...accept, expectedVersion: 1 })).rejects.toBeDefined();
+      expect(service.deleteBooking).toHaveBeenCalledWith('booking-1');
+    });
   });
 
   it('requires a version while the flag is on', async () => {

@@ -6,6 +6,8 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { listingBuyerPrice } from '../order-pricing/order-pricing.util';
+import { buyerSortPrice } from './client-price.interceptor';
 import { GoogleDistanceService } from '../google/google-distance.service';
 import {
   ItemEmbeddingService,
@@ -39,6 +41,21 @@ import {
 } from '../food/food-item-availability.mapper';
 import { FOOD_CATEGORY_NAME } from '../food/food.constants';
 import { PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY } from '../food/pay-after-confirm.util';
+import { marketTimeZone } from '../common/market-timezones';
+import {
+  storeOpeningStatus,
+  type StoreNextChange,
+} from '../common/store-opening-status.util';
+import { DEFAULT_USER_TIMEZONE } from '../users/user-timezone.util';
+import { DeliveryConfigService } from '../delivery-configs/delivery-configs.service';
+import { PaymentRoutingService } from '../stripe-payments/payment-routing.service';
+import {
+  storeFulfillmentSummary,
+  type StoreFulfillmentSummary,
+} from '../orders/fulfillment-eligibility.util';
+
+/** Market flag read by checkout preflight for MoMo pay-now on delivery. */
+const MOMO_PAY_NOW_DELIVERY_FLAG_KEY = 'momo_pay_now_delivery_enabled';
 import {
   firstListedByItem,
   marketMeanRating,
@@ -51,6 +68,17 @@ import {
   type SortControlState,
 } from './discovery/discovery-sort.util';
 import { DiscoverySignalsService } from './discovery/discovery-signals.service';
+import {
+  type ExportOriginSummary,
+  normalizeExportOriginCountry,
+  summarizeExportOrigins,
+} from './export-origins.util';
+import {
+  aggregateExportStoreRows,
+  compareExportStores,
+  type ExportStoreRow,
+  type ExportStoresPage,
+} from './export-stores.util';
 import { listingRankSignals } from '../catalog-experience/catalog-listing-rank';
 import { scoreCatalogCandidate } from '../catalog-experience/catalog-ranking.weights';
 
@@ -91,10 +119,26 @@ export interface InventoryItem {
   item_id: string;
   computed_available_quantity: number;
   selling_price: number;
+  /** Rendasua commission rate of the listing's business, basis points (Hasura computed field). */
+  commission_bps?: number | null;
+  /** Buyer price = selling_price (merchant price) + commission. Added by ClientPriceInterceptor. */
+  client_price?: number;
+  client_original_price?: number;
+  client_discounted_price?: number;
+  /** Same prices at the store pickup / eat-in commission (6 %). Added by ClientPriceInterceptor. */
+  client_pickup_price?: number;
+  client_pickup_original_price?: number;
+  client_pickup_discounted_price?: number;
   is_active: boolean;
   created_at: string;
   updated_at: string;
   promotion?: InventoryListingPromotion | null;
+  /**
+   * Item page only (GET /inventory-items/:id), additive: what the item's store offers
+   * (same summary as the store header). Present only when the item offers pickup;
+   * omitted for export items, owner preview, or when the lookup fails.
+   */
+  store_fulfillment?: StoreFulfillmentSummary | null;
   /** Per-location variant price overrides (shared stock model). */
   variant_price_overrides?: Array<{
     id?: string;
@@ -287,12 +331,27 @@ export interface GetInventoryItemsQuery {
    */
   export_only?: boolean;
   /**
+   * With `export_only`: list export items whose home listing (business location address)
+   * is in this ISO-2 country, whatever the viewer market ("From {country}" view and the
+   * public /exports/{cc} page). Absent leaves the destination-market behaviour unchanged.
+   */
+  origin_country?: string;
+  /**
    * #342: set by the controller only when `discovery_sort_v1` is on for the market. Absent means
    * the pre-existing code path runs untouched.
    */
   discovery?: { sort: DiscoverySort };
   /** #342 recovery (internal, never read from the HTTP query): restrict to these catalog items. */
   similar_item_ids?: string[];
+}
+
+/** HTTP price bound. "0" is a real filter; blank and non-numeric are omitted. */
+export function parseCatalogPriceBound(
+  value: string | undefined
+): number | undefined {
+  if (value == null || value.trim() === '') return undefined;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : undefined;
 }
 
 export type InventorySearchSuggestion =
@@ -340,6 +399,26 @@ export interface TopInventoryStoreRow {
   is_partner?: boolean;
   /** Straight-line distance in meters when origin coordinates are available. */
   distance_meters?: number | null;
+  /** Store header details (GET /inventory-items/stores/:id only). */
+  address?: StoreHeaderAddress | null;
+  phone?: string | null;
+  email?: string | null;
+  operating_hours?: unknown;
+  is_open_now?: boolean | null;
+  next_change?: StoreNextChange | null;
+  timezone?: string | null;
+  fulfillment?: StoreFulfillmentSummary | null;
+  /** True when the signed-in caller follows this business; false for guests. */
+  following?: boolean;
+}
+
+export interface StoreHeaderAddress {
+  line: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export interface PaginatedInventoryItems {
@@ -383,6 +462,9 @@ const CATALOG_INVENTORY_ROW_FIELDS = `
       item_id
       computed_available_quantity
       selling_price
+      commission_bps
+      legacy_client_price
+      legacy_commission_bps
       is_active
       created_at
       updated_at
@@ -391,6 +473,8 @@ const CATALOG_INVENTORY_ROW_FIELDS = `
         id
         item_variant_id
         selling_price
+        legacy_client_price
+        legacy_commission_bps
       }
       food_settings {
         marked_unavailable_at
@@ -556,6 +640,37 @@ const CATALOG_INVENTORY_LIST_GQL = `
 `;
 
 /** One page of distinct export items — avoids fetch-all + in-memory slice. */
+const EXPORT_ORIGIN_ROWS_MAX = 5000;
+
+const EXPORT_ORIGIN_ROWS_GQL = `
+  query ExportOriginRows($where: business_inventory_bool_exp!, $limit: Int!) {
+    business_inventory(where: $where, limit: $limit) {
+      item_id
+      business_location {
+        business_id
+        address {
+          country
+        }
+      }
+      item {
+        export_markets {
+          country_code
+        }
+      }
+    }
+  }
+`;
+
+const EXPORT_STORE_ROWS_GQL = `
+  query ExportStoreRows($where: business_inventory_bool_exp!, $lim: Int!, $off: Int!) {
+    business_inventory(where: $where, limit: $lim, offset: $off, order_by: { id: asc }) {
+      item_id
+      business_location_id
+      created_at
+    }
+  }
+`;
+
 const CATALOG_EXPORT_PAGE_GQL = `
   query CatalogExportPage($where: business_inventory_bool_exp!, $limit: Int!, $offset: Int!) {
     items(
@@ -627,7 +742,11 @@ export class InventoryItemsService {
     @Optional()
     private readonly variantInventory?: VariantInventoryService,
     @Optional()
-    private readonly discoverySignals?: DiscoverySignalsService
+    private readonly discoverySignals?: DiscoverySignalsService,
+    @Optional()
+    private readonly paymentRoutingService?: PaymentRoutingService,
+    @Optional()
+    private readonly deliveryConfigService?: DeliveryConfigService
   ) {}
 
   private async resolveInventoryListGeo(
@@ -862,6 +981,10 @@ export class InventoryItemsService {
     ownerPreview?: boolean;
     /** Only export items for the viewer market (no location-country filter). */
     export_only?: boolean;
+    /** With export_only: export items whose home location is in this country (ISO-2). */
+    origin_country?: string;
+    /** With export_only: every live export item with at least one destination (origin picker). */
+    exportAnyOrigin?: boolean;
     /**
      * Include export_available listings without the default exclude filter
      * (store pages, wishlist).
@@ -893,6 +1016,8 @@ export class InventoryItemsService {
       food_only,
       ownerPreview,
       export_only = false,
+      origin_country,
+      exportAnyOrigin = false,
       includeExportListings = false,
       includeExportInSearch = false,
     } = params;
@@ -995,11 +1120,13 @@ export class InventoryItemsService {
         item: { brand: { name: { _ilike: `%${brand}%` } } },
       });
     }
+    // Price bounds are what a client sees (merchant price + commission), so they filter the stored
+    // buyer_price column (indexed, kept in sync by triggers), never the merchant selling_price.
     if (min_price !== undefined) {
-      whereConditions.push({ selling_price: { _gte: min_price } });
+      whereConditions.push({ buyer_price: { _gte: min_price } });
     }
     if (max_price !== undefined) {
-      whereConditions.push({ selling_price: { _lte: max_price } });
+      whereConditions.push({ buyer_price: { _lte: max_price } });
     }
     if (currency) {
       whereConditions.push({ item: { currency: { _eq: currency } } });
@@ -1034,7 +1161,13 @@ export class InventoryItemsService {
       }
     }
 
-    if (export_only) {
+    if (export_only && (exportAnyOrigin || origin_country?.trim())) {
+      const origin = normalizeExportOriginCountry(origin_country);
+      if (!exportAnyOrigin && !origin) {
+        return { unsupported: true };
+      }
+      whereConditions.push(this.exportOriginItemFilter(exportAnyOrigin ? undefined : origin));
+    } else if (export_only) {
       const code = country_code?.trim().toUpperCase();
       if (!code || !(await this.validateExportMarket(code))) {
         return { unsupported: true };
@@ -1060,12 +1193,7 @@ export class InventoryItemsService {
       whereConditions.push({
         _or: [
           { _and: localAnd },
-          {
-            item: {
-              export_available: { _eq: true },
-              export_markets: { country_code: { _eq: code } },
-            },
-          },
+          this.exportMarketItemFilter(code),
         ],
       });
     } else if (skipCallerGeo || includeExportListings) {
@@ -1078,10 +1206,14 @@ export class InventoryItemsService {
           whereConditions.push(geo);
         }
       }
-    } else {
-      whereConditions.push({
-        item: { export_available: { _eq: false } },
+      this.pushPublicStoreLane(whereConditions, {
+        foodOnly: Boolean(food_only),
+        skipCallerGeo,
+        ownerPreview: Boolean(ownerPreview),
+        includeExportListings,
       });
+    } else {
+      whereConditions.push(this.localCatalogScope(Boolean(food_only)));
       const geo = await this.buildSupportedLocationFilter(country_code, state);
       if (Object.keys(geo).length > 0) {
         whereConditions.push(geo);
@@ -1090,6 +1222,46 @@ export class InventoryItemsService {
 
     const where = whereConditions.length > 0 ? { _and: whereConditions } : {};
     return { where };
+  }
+
+  /** Shop and food menus stay local. Exports stay on the export menu. */
+  private localCatalogScope(foodOnly: boolean): Record<string, unknown> {
+    const local = { item: { export_available: { _eq: false } } };
+    if (foodOnly) return local;
+    return { _and: [local, this.excludeCookedFood()] };
+  }
+
+  /** Public store pages follow the same lane split as the shop menu. */
+  private pushPublicStoreLane(
+    whereConditions: Record<string, unknown>[],
+    scope: {
+      foodOnly: boolean;
+      skipCallerGeo: boolean;
+      ownerPreview: boolean;
+      includeExportListings: boolean;
+    }
+  ): void {
+    const publicStore =
+      scope.skipCallerGeo && !scope.ownerPreview && !scope.includeExportListings;
+    if (!publicStore) return;
+    whereConditions.push(this.localCatalogScope(scope.foodOnly));
+  }
+
+  private excludeCookedFood(): Record<string, unknown> {
+    return {
+      _not: {
+        _or: [
+          { item: { is_cooked_food: { _eq: true } } },
+          {
+            item: {
+              item_sub_category: {
+                item_category: { name: { _eq: FOOD_CATEGORY_NAME } },
+              },
+            },
+          },
+        ],
+      },
+    };
   }
 
   private async buildSupportedLocationFilter(
@@ -1437,6 +1609,7 @@ export class InventoryItemsService {
         is_active: boolean;
         is_storefront_visible: boolean;
         logo_url: string | null;
+        reliability_tier?: string;
         latitude?: number | null;
         longitude?: number | null;
         country?: string | null;
@@ -1664,6 +1837,108 @@ export class InventoryItemsService {
     }));
   }
 
+  /**
+   * Exports seller directory (GET /inventory-items/stores?export_only=true).
+   * Business locations with at least one live export item in the Into / From context,
+   * counting export items only. Separate from the generic directory so that path is unchanged.
+   */
+  async getExportStores(query: {
+    limit: number;
+    offset?: number;
+    search?: string;
+    /** Into: viewer market (required when origin_country is absent). */
+    country_code?: string;
+    /** From: home-location country of the seller (ISO-2). */
+    origin_country?: string;
+    /** Restrict to one location (seller page header). */
+    business_location_id?: string;
+  }): Promise<ExportStoresPage> {
+    const origin = normalizeExportOriginCountry(query.origin_country);
+    const market = normalizeExportOriginCountry(query.country_code);
+    const country = origin ?? market ?? null;
+    const empty: ExportStoresPage = { stores: [], total: 0, country };
+    const locationId = query.business_location_id?.trim();
+    if (locationId && !isUuid(locationId)) return empty;
+    const built = await this.buildInventoryCatalogWhere({
+      is_active: true,
+      include_unavailable: false,
+      export_only: true,
+      ...(origin ? { origin_country: origin } : { country_code: market }),
+      ...(locationId && { business_location_id: locationId }),
+    });
+    if ('unsupported' in built) return empty;
+    const aggregates = aggregateExportStoreRows(
+      await this.scanExportStoreRows(built.where)
+    );
+    if (aggregates.size === 0) return empty;
+    const byId = await this.fetchStoreLocationDetailsByIds([...aggregates.keys()]);
+    const counts = new Map<string, number>();
+    const demoted = new Set(['demote', 'restrict', 'suspend']);
+    for (const [id, agg] of aggregates) {
+      const loc = byId.get(id);
+      if (!loc || demoted.has(loc.reliability_tier || 'ok')) {
+        byId.delete(id);
+        continue;
+      }
+      counts.set(id, agg.item_count);
+    }
+    await this.applyStoreDirectoryFilters(counts, byId, { search: query.search });
+    const ranked: ExportStoreRow[] = [...counts.keys()]
+      .map((id) => {
+        const loc = byId.get(id);
+        const agg = aggregates.get(id);
+        return {
+          business_location_id: id,
+          business_id: loc?.business_id ?? '',
+          name: loc?.name ?? '',
+          city: loc?.city ?? null,
+          country: normalizeExportOriginCountry(loc?.country) ?? null,
+          logo_url: loc?.logo_url ?? null,
+          item_count: agg?.item_count ?? 0,
+          latest_export_at: agg?.latest_export_at ?? null,
+          is_verified: loc?.is_verified === true,
+          can_accept_orders: loc?.can_accept_orders === true,
+          is_storefront_visible: loc?.is_storefront_visible === true,
+          distance_meters: null,
+        };
+      })
+      .sort(compareExportStores);
+    const offset = Math.max(query.offset ?? 0, 0);
+    const page = ranked.slice(offset, offset + query.limit);
+    if (page.length === 0) return { stores: [], total: ranked.length, country };
+    const partnerIds = await this.activePartnerBusinessIds();
+    return {
+      stores: page.map((row) => ({
+        ...row,
+        is_partner: partnerIds.has(row.business_id),
+      })),
+      total: ranked.length,
+      country,
+    };
+  }
+
+  /** Pages export inventory rows (item, location, listing date) for the seller directory. */
+  private async scanExportStoreRows(where: Record<string, unknown>): Promise<
+    Array<{ item_id?: string; business_location_id?: string; created_at?: string }>
+  > {
+    const out: Array<{
+      item_id?: string;
+      business_location_id?: string;
+      created_at?: string;
+    }> = [];
+    const chunk = 1000;
+    for (let offset = 0; offset < INVENTORY_CATALOG_FETCH_MAX; offset += chunk) {
+      const res = await this.hasuraSystemService.executeQuery(
+        EXPORT_STORE_ROWS_GQL,
+        { where, lim: chunk, off: offset }
+      );
+      const rows = res?.business_inventory ?? [];
+      out.push(...rows);
+      if (rows.length < chunk) break;
+    }
+    return out;
+  }
+
   private async applyStoreDirectoryFilters(
     counts: Map<string, number>,
     byId: Map<
@@ -1729,6 +2004,7 @@ export class InventoryItemsService {
       | 'origin_lat'
       | 'origin_lng'
       | 'owner_preview'
+      | 'food_only'
     > = {}
   ): Promise<TopInventoryStoreRow | null> {
     const id = idParam.trim();
@@ -1777,6 +2053,8 @@ export class InventoryItemsService {
       include_unavailable: includeUnavailable,
       business_location_id: locationId,
       ownerPreview,
+      // Food menu store pages must count cooked-food inventory, not the shop lane.
+      food_only: query.food_only === true,
     });
     let item_count = 0;
     if (!('unsupported' in built)) {
@@ -1801,7 +2079,185 @@ export class InventoryItemsService {
       is_storefront_visible: loc.is_storefront_visible,
       is_partner: (await this.activePartnerBusinessIds()).has(loc.business_id),
       distance_meters: origin ? distance_meters : null,
+      ...(await this.storeHeaderDetails({
+        locationId,
+        businessId: loc.business_id,
+        country: loc.country ?? null,
+        where: 'unsupported' in built ? null : built.where,
+      })),
     };
+  }
+
+  /**
+   * Additive store-page header details: contact, address, hours, open-now (store
+   * time zone), fulfilment summary (checkout rules) and the caller's follow state.
+   * One Hasura round trip for location + item existence checks + follow + flags;
+   * best-effort: a failure returns no details, never a 404.
+   */
+  private async storeHeaderDetails(params: {
+    locationId: string;
+    businessId: string;
+    country: string | null;
+    where: Record<string, unknown> | null;
+  }): Promise<Partial<TopInventoryStoreRow>> {
+    let userId: string | null = null;
+    try {
+      const id = this.hasuraUserService?.getUserId?.();
+      userId = id && id !== 'anonymous' ? id : null;
+    } catch {
+      userId = null;
+    }
+    const country = params.country?.trim().toUpperCase() || null;
+    const visible = params.where ?? { id: { _is_null: true } };
+    const cooked = {
+      _or: [
+        { item: { is_cooked_food: { _eq: true } } },
+        {
+          item: {
+            item_sub_category: {
+              item_category: { name: { _eq: FOOD_CATEGORY_NAME } },
+            },
+          },
+        },
+      ],
+    };
+    const pickup = { item: { pay_at_pickup_enabled: { _eq: true } } };
+    const query = `
+      query StoreHeaderDetails(
+        $locationId: uuid!
+        $businessId: uuid!
+        $userId: uuid!
+        $withUser: Boolean!
+        $flagKeys: [String!]!
+        $country: String!
+        $wAny: business_inventory_bool_exp!
+        $wPod: business_inventory_bool_exp!
+        $wCooked: business_inventory_bool_exp!
+        $wPickup: business_inventory_bool_exp!
+        $wCookedPickup: business_inventory_bool_exp!
+      ) {
+        business_locations_by_pk(id: $locationId) {
+          phone
+          email
+          operating_hours
+          pay_at_confirm
+          address {
+            address_line_1
+            city
+            state
+            country
+            latitude
+            longitude
+          }
+        }
+        any_item: business_inventory(where: $wAny, limit: 1) { id }
+        pod_item: business_inventory(where: $wPod, limit: 1) { id }
+        cooked_item: business_inventory(where: $wCooked, limit: 1) { id }
+        pickup_item: business_inventory(where: $wPickup, limit: 1) { id }
+        cooked_pickup_item: business_inventory(where: $wCookedPickup, limit: 1) { id }
+        business_follows(
+          where: { user_id: { _eq: $userId }, business_id: { _eq: $businessId } }
+          limit: 1
+        ) @include(if: $withUser) {
+          id
+        }
+        application_configurations(
+          where: {
+            config_key: { _in: $flagKeys }
+            _or: [{ country_code: { _eq: $country } }, { country_code: { _is_null: true } }]
+          }
+        ) {
+          config_key
+          country_code
+          boolean_value
+        }
+      }
+    `;
+    try {
+      const res = await this.hasuraSystemService.executeQuery(query, {
+        locationId: params.locationId,
+        businessId: params.businessId,
+        userId: userId ?? '00000000-0000-0000-0000-000000000000',
+        withUser: Boolean(userId),
+        flagKeys: [MOMO_PAY_NOW_DELIVERY_FLAG_KEY, PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY],
+        country: country ?? '',
+        wAny: visible,
+        wPod: { _and: [visible, { item: { pay_on_delivery_enabled: { _eq: true } } }] },
+        wCooked: { _and: [visible, cooked] },
+        wPickup: { _and: [visible, pickup] },
+        wCookedPickup: { _and: [visible, pickup, cooked] },
+      });
+      const loc = res?.business_locations_by_pk;
+      if (!loc) return { following: false };
+      const flags = (res.application_configurations ?? []) as Array<{
+        config_key: string;
+        country_code: string | null;
+        boolean_value: boolean | null;
+      }>;
+      const flag = (key: string): boolean => {
+        const rows = flags.filter((f) => f.config_key === key);
+        const scoped = rows.find((f) => !!f.country_code && f.country_code === country);
+        const global = rows.find((f) => !f.country_code);
+        return (scoped ?? global)?.boolean_value === true;
+      };
+      const fallbackZone = marketTimeZone(country) ?? DEFAULT_USER_TIMEZONE;
+      const [rail, timezone] = await Promise.all([
+        this.paymentRoutingService
+          ? this.paymentRoutingService
+              .resolveOrderRail({ sellerCountry: country, payerCountry: null })
+              .then((r) => r.rail)
+              .catch(() => 'mobile_money' as const)
+          : Promise.resolve('mobile_money' as const),
+        this.deliveryConfigService && country
+          ? this.deliveryConfigService.getTimezone(country).catch(() => fallbackZone)
+          : Promise.resolve(fallbackZone),
+      ]);
+      const has = (key: string) => (res?.[key]?.length ?? 0) > 0;
+      const fulfillment = storeFulfillmentSummary({
+        rail,
+        momoPayNowDeliveryEnabled: flag(MOMO_PAY_NOW_DELIVERY_FLAG_KEY),
+        locationPayAfter:
+          rail === 'mobile_money' &&
+          loc.pay_at_confirm === true &&
+          flag(PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY),
+        hasItems: has('any_item'),
+        anyPayOnDeliveryItem: has('pod_item'),
+        anyCookedFoodItem: has('cooked_item'),
+        anyPickupItem: has('pickup_item'),
+        anyCookedFoodPickupItem: has('cooked_pickup_item'),
+      });
+      const opening = storeOpeningStatus(loc.operating_hours, timezone);
+      const num = (v: unknown): number | null =>
+        v === null || v === undefined || v === '' || !Number.isFinite(Number(v))
+          ? null
+          : Number(v);
+      const addr = loc.address;
+      return {
+        address: addr
+          ? {
+              line: addr.address_line_1?.trim() || null,
+              city: addr.city?.trim() || null,
+              state: addr.state?.trim() || null,
+              country: addr.country?.trim() || null,
+              latitude: num(addr.latitude),
+              longitude: num(addr.longitude),
+            }
+          : null,
+        phone: loc.phone?.trim() || null,
+        email: loc.email?.trim() || null,
+        operating_hours: loc.operating_hours ?? null,
+        is_open_now: opening.is_open_now,
+        next_change: opening.next_change,
+        timezone: opening.timezone,
+        fulfillment,
+        following: userId ? has('business_follows') : false,
+      };
+    } catch (error) {
+      this.logger.warn(
+        `Store header details failed for ${params.locationId}: ${(error as Error)?.message}`
+      );
+      return { following: false };
+    }
   }
 
   /**
@@ -1832,6 +2288,7 @@ export class InventoryItemsService {
       food_only = false,
       owner_preview: ownerPreviewRequested = false,
       export_only = false,
+      origin_country,
     } = query;
     const limit = this.clampInventoryListLimit(query.limit);
 
@@ -1893,8 +2350,9 @@ export class InventoryItemsService {
       requireCanAcceptOrders: sort === 'deals' || sort === 'top_rated',
       ownerPreview,
       export_only: export_only === true,
-      includeExportListings: Boolean(business_location_id?.trim()),
-      includeExportInSearch: hasSearch && export_only !== true,
+      origin_country,
+      includeExportListings: false,
+      includeExportInSearch: false,
     };
     const built = await this.buildInventoryCatalogWhere({
       ...whereBase,
@@ -2411,7 +2869,9 @@ export class InventoryItemsService {
       state,
       collection: query.collection,
       food_only: query.food_only ?? false,
-      includeExportInSearch: Boolean(query.search?.trim()),
+      export_only: query.export_only === true,
+      origin_country: query.origin_country,
+      includeExportInSearch: false,
     });
     if ('unsupported' in built) return 0;
     return this.countDistinctCatalogItemIds(built.where);
@@ -2628,7 +3088,7 @@ export class InventoryItemsService {
         row.item?.item_images?.[0]?.display_url ??
         row.item?.item_images?.[0]?.image_url ??
         null,
-      price: Number(row.selling_price ?? 0),
+      price: Number(listingBuyerPrice(row) ?? 0),
       currency,
       available,
     });
@@ -2756,7 +3216,8 @@ export class InventoryItemsService {
       business_location_id: query.business_location_id,
       country_code,
       state,
-      includeExportInSearch: true,
+      food_only: query.food_only,
+      includeExportInSearch: false,
     });
     if ('unsupported' in built) return [];
 
@@ -2765,6 +3226,9 @@ export class InventoryItemsService {
         business_inventory(where: $where, limit: $limit, order_by: { created_at: desc }) {
           id
           selling_price
+          commission_bps
+          legacy_client_price
+          legacy_commission_bps
           computed_available_quantity
           item {
             name
@@ -3113,6 +3577,9 @@ export class InventoryItemsService {
           item_id
           computed_available_quantity
           selling_price
+          commission_bps
+          legacy_client_price
+          legacy_commission_bps
           is_active
           created_at
           updated_at
@@ -3121,6 +3588,8 @@ export class InventoryItemsService {
             id
             item_variant_id
             selling_price
+            legacy_client_price
+            legacy_commission_bps
           }
           food_settings {
             marked_unavailable_at
@@ -3142,6 +3611,7 @@ export class InventoryItemsService {
               country_code
             }
             pay_at_pickup_enabled
+            is_cooked_food
             shipping_enabled
             shipping_price
             shipping_currency
@@ -3368,7 +3838,7 @@ export class InventoryItemsService {
       }
       const [withLike] = await this.attachLikeState([enriched]);
       const [withFood] = this.attachFoodAvailability([withLike]);
-      return withFood;
+      return await this.attachStoreFulfillment(withFood, ownerPreview);
     } catch (error) {
       if (error instanceof HttpException) {
         throw error;
@@ -3380,6 +3850,134 @@ export class InventoryItemsService {
         HttpStatus.INTERNAL_SERVER_ERROR,
         { cause: error instanceof Error ? error : undefined }
       );
+    }
+  }
+
+  /**
+   * Item page: tell the app whether the item's store delivers, so a pickup-only store
+   * shows the pickup buyer price as the main price (same summary as the store header).
+   * Only looked up when the item offers pickup (nothing to decide otherwise). One Hasura
+   * round trip (five `limit: 1` existence checks on `idx_business_inventory_location`
+   * plus the two delivery flags) and the cached rail lookup. Best-effort: any failure
+   * leaves the field out and never fails the item request.
+   */
+  private async attachStoreFulfillment(
+    item: InventoryItem,
+    ownerPreview: boolean
+  ): Promise<InventoryItem> {
+    const raw = item as any;
+    const location = raw.business_location;
+    if (
+      ownerPreview ||
+      raw.item?.pay_at_pickup_enabled !== true ||
+      raw.item?.export_available === true ||
+      !item.business_location_id ||
+      !location
+    ) {
+      return item;
+    }
+    try {
+      const country: string | null =
+        location.address?.country?.trim().toUpperCase() || null;
+      const foodLane =
+        raw.item?.is_cooked_food === true ||
+        raw.item?.item_sub_category?.item_category?.name === FOOD_CATEGORY_NAME;
+      const built = await this.buildInventoryCatalogWhere({
+        is_active: true,
+        include_unavailable: false,
+        business_location_id: item.business_location_id,
+        food_only: foodLane,
+      });
+      if ('unsupported' in built) return item;
+      const visible = built.where;
+      const cooked = {
+        _or: [
+          { item: { is_cooked_food: { _eq: true } } },
+          {
+            item: {
+              item_sub_category: {
+                item_category: { name: { _eq: FOOD_CATEGORY_NAME } },
+              },
+            },
+          },
+        ],
+      };
+      const pickup = { item: { pay_at_pickup_enabled: { _eq: true } } };
+      const res = await this.hasuraSystemService.executeQuery(
+        `
+        query ItemStoreFulfillment(
+          $flagKeys: [String!]!
+          $country: String!
+          $wAny: business_inventory_bool_exp!
+          $wPod: business_inventory_bool_exp!
+          $wCooked: business_inventory_bool_exp!
+          $wPickup: business_inventory_bool_exp!
+          $wCookedPickup: business_inventory_bool_exp!
+        ) {
+          any_item: business_inventory(where: $wAny, limit: 1) { id }
+          pod_item: business_inventory(where: $wPod, limit: 1) { id }
+          cooked_item: business_inventory(where: $wCooked, limit: 1) { id }
+          pickup_item: business_inventory(where: $wPickup, limit: 1) { id }
+          cooked_pickup_item: business_inventory(where: $wCookedPickup, limit: 1) { id }
+          application_configurations(
+            where: {
+              config_key: { _in: $flagKeys }
+              _or: [{ country_code: { _eq: $country } }, { country_code: { _is_null: true } }]
+            }
+          ) {
+            config_key
+            country_code
+            boolean_value
+          }
+        }
+      `,
+        {
+          flagKeys: [MOMO_PAY_NOW_DELIVERY_FLAG_KEY, PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY],
+          country: country ?? '',
+          wAny: visible,
+          wPod: { _and: [visible, { item: { pay_on_delivery_enabled: { _eq: true } } }] },
+          wCooked: { _and: [visible, cooked] },
+          wPickup: { _and: [visible, pickup] },
+          wCookedPickup: { _and: [visible, pickup, cooked] },
+        }
+      );
+      const flags = (res?.application_configurations ?? []) as Array<{
+        config_key: string;
+        country_code: string | null;
+        boolean_value: boolean | null;
+      }>;
+      const flag = (key: string): boolean => {
+        const rows = flags.filter((f) => f.config_key === key);
+        const scoped = rows.find((f) => !!f.country_code && f.country_code === country);
+        const global = rows.find((f) => !f.country_code);
+        return (scoped ?? global)?.boolean_value === true;
+      };
+      const rail = this.paymentRoutingService
+        ? await this.paymentRoutingService
+            .resolveOrderRail({ sellerCountry: country, payerCountry: null })
+            .then((r) => r.rail)
+            .catch(() => 'mobile_money' as const)
+        : ('mobile_money' as const);
+      const has = (key: string) => (res?.[key]?.length ?? 0) > 0;
+      const store_fulfillment = storeFulfillmentSummary({
+        rail,
+        momoPayNowDeliveryEnabled: flag(MOMO_PAY_NOW_DELIVERY_FLAG_KEY),
+        locationPayAfter:
+          rail === 'mobile_money' &&
+          location.pay_at_confirm === true &&
+          flag(PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY),
+        hasItems: has('any_item'),
+        anyPayOnDeliveryItem: has('pod_item'),
+        anyCookedFoodItem: has('cooked_item'),
+        anyPickupItem: has('pickup_item'),
+        anyCookedFoodPickupItem: has('cooked_pickup_item'),
+      });
+      return { ...item, store_fulfillment };
+    } catch (error) {
+      this.logger.warn(
+        `Item store fulfillment failed for ${item.id}: ${(error as Error)?.message}`
+      );
+      return item;
     }
   }
 
@@ -3499,6 +4097,9 @@ export class InventoryItemsService {
             item_id
             computed_available_quantity
             selling_price
+            commission_bps
+            legacy_client_price
+            legacy_commission_bps
             is_active
             created_at
             updated_at
@@ -3662,12 +4263,57 @@ export class InventoryItemsService {
     }
   }
 
-  /** Export destinations are active countries even when local delivery is off. */
+  /**
+   * "From {country}": export items with at least one destination whose home listing is in
+   * `origin` (omit for every origin). Viewer market is deliberately not applied.
+   */
+  private exportOriginItemFilter(origin?: string): Record<string, unknown> {
+    const itemFilter = {
+      item: {
+        export_available: { _eq: true },
+        export_markets: { country_code: { _is_null: false } },
+      },
+    };
+    if (!origin) return itemFilter;
+    return {
+      _and: [
+        itemFilter,
+        { business_location: { address: { country: { _eq: origin } } } },
+      ],
+    };
+  }
+
+  /**
+   * Origin picker: countries with at least one live export item, with item, business and
+   * destination counts. Same visibility rules as the export list (approved, active, visible
+   * storefront, sellable stock).
+   */
+  async getExportOrigins(): Promise<ExportOriginSummary[]> {
+    const built = await this.buildInventoryCatalogWhere({
+      is_active: true,
+      include_unavailable: false,
+      export_only: true,
+      exportAnyOrigin: true,
+    });
+    if ('unsupported' in built) return [];
+    const res = await this.hasuraSystemService.executeQuery(
+      EXPORT_ORIGIN_ROWS_GQL,
+      { where: built.where, limit: EXPORT_ORIGIN_ROWS_MAX }
+    );
+    return summarizeExportOrigins(res?.business_inventory ?? []);
+  }
+
+  /** Export destinations are active countries even when local delivery is off.
+   * Seller location must be outside the destination country (exports INTO a
+   * market never include local sellers). */
   private exportMarketItemFilter(code: string): Record<string, unknown> {
     return {
       item: {
         export_available: { _eq: true },
         export_markets: { country_code: { _eq: code } },
+      },
+      business_location: {
+        address: { country: { _neq: code } },
       },
     };
   }
@@ -4136,8 +4782,8 @@ export class InventoryItemsService {
       case 'cheapest': {
         const sorted = [...items];
         sorted.sort((a, b) => {
-          const aPrice = a.discounted_price ?? a.selling_price;
-          const bPrice = b.discounted_price ?? b.selling_price;
+          const aPrice = buyerSortPrice(a);
+          const bPrice = buyerSortPrice(b);
           if (aPrice !== bPrice) return aPrice - bPrice;
           const aDist = a.distance_value ?? Infinity;
           const bDist = b.distance_value ?? Infinity;

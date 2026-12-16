@@ -47,6 +47,7 @@ interface Row {
   removed_at: string | null;
   removed_by_user_id?: string | null;
   removed_reason?: string | null;
+  removed_cause?: string | null;
   posting_id?: string | null;
   created_at: string;
 }
@@ -88,7 +89,7 @@ function world() {
     agents: new Map<string, AgentFake>(),
     rows: [] as Row[],
     pickup: [] as Array<{ business_location_id: string; slot_key: string; is_enabled: boolean; pickup_time: string | null }>,
-    orders: [] as Array<{ assigned_agent_id: string; current_status: string; business_location_id: string; subtotal: number }>,
+    orders: [] as Array<{ id?: string; order_number?: string; assigned_agent_id: string; current_status: string; business_location_id: string; subtotal: number }>,
     faults: [] as Array<{ assigned_agent_id: string; business_location_id: string }>,
     accounts: [] as Array<{ user_id: string; currency: string; available_balance: number }>,
     deadlocksLeft: 0,
@@ -223,6 +224,34 @@ function world() {
       }
       case 'DedicatedAgentBalances':
         return { accounts: state.accounts.filter((a) => vars.userIds.includes(a.user_id) && a.currency === vars.currency) };
+      case 'DedicatedAgentLiveAtLocation':
+        return {
+          dedicated_agent_assignments: state.rows
+            .filter((r) => r.agent_id === vars.agentId && r.business_location_id === vars.locationId && live(r))
+            .map(rowView),
+        };
+      case 'DedicatedAgentAnyAtLocation':
+        return {
+          dedicated_agent_assignments: state.rows
+            .filter((r) => r.agent_id === vars.agentId && r.business_location_id === vars.locationId)
+            .slice(0, 1)
+            .map((r) => ({ id: r.id, status: r.status })),
+        };
+      case 'DedicatedAgentStoreOrders':
+        return {
+          orders: state.orders
+            .filter(
+              (o) =>
+                o.assigned_agent_id === vars.agentId &&
+                o.business_location_id === vars.locationId &&
+                vars.statuses.includes(o.current_status)
+            )
+            .map((o, i) => ({
+              id: o.id ?? `ord-${i}`,
+              order_number: o.order_number ?? `RS-${i}`,
+              current_status: o.current_status,
+            })),
+        };
       default:
         throw new Error(`unexpected query ${op}`);
     }
@@ -326,6 +355,17 @@ function world() {
       .map((c) => c[0] as { eventType: string; metadata: Record<string, unknown> })
       .filter((e) => e.eventType === type)
       .map((e) => e.metadata);
+  const reassignment = {
+    releaseForDedicatedLeave: jest.fn(async (orderId: string, _agentId: string) => {
+      const o = state.orders.find((x) => (x.id ?? '') === orderId);
+      if (o && ['picked_up', 'in_transit', 'out_for_delivery'].includes(o.current_status)) {
+        return { success: false, refusal: 'not_assigned', message: 'already picked up' };
+      }
+      if (o) o.current_status = 'ready_for_pickup';
+      return { success: true, message: 'Order released for reassignment' };
+    }),
+    cancelOutstandingDedicatedOffers: jest.fn(async () => ({ cancelled: 0 })),
+  };
   const service = new DedicatedAssignmentsService(
     hasura,
     config,
@@ -334,7 +374,8 @@ function world() {
     agentHold as unknown as AgentHoldService,
     notifications as unknown as NotificationsService,
     siteEvents as unknown as SiteEventsService,
-    routing as unknown as PaymentRoutingService
+    routing as unknown as PaymentRoutingService,
+    reassignment as never
   );
 
   const addAgent = (id: string, over: Partial<AgentFake> & { lang?: string | null } = {}) => {
@@ -365,7 +406,7 @@ function world() {
     return row;
   };
   const writes = (op: string) => state.mutations.filter((m) => m.op === op);
-  return { state, service, notifications, notices, executeMutation, executeQuery, addAgent, seedRow, writes, agentHold, events, routing };
+  return { state, service, notifications, notices, executeMutation, executeQuery, addAgent, seedRow, writes, agentHold, events, routing, reassignment };
 }
 
 const assign = (w: ReturnType<typeof world>, agentId: string, slotKeys: unknown, locationId = LOC) =>
@@ -638,7 +679,7 @@ describe('DedicatedAssignmentsService — business pause / resume / remove', () 
     w.addAgent(A1);
     const row = w.seedRow({ agent_id: A1, slot_key: 'afternoon', status: 'paused', paused_at: 'x', posting_id: 'post-1' });
     await w.service.remove({ userId: 'u-del-ok', locationId: LOC }, row.id, `  late every day ${'x'.repeat(600)}`);
-    expect(row).toMatchObject({ status: 'removed', removed_by_user_id: 'u-del-ok', posting_id: 'post-1' });
+    expect(row).toMatchObject({ status: 'removed', removed_by_user_id: 'u-del-ok', removed_cause: 'business', posting_id: 'post-1' });
     expect(row.removed_at).toEqual(expect.any(String));
     expect(row.removed_reason?.startsWith('late every day')).toBe(true);
     expect(row.removed_reason).toHaveLength(500);
@@ -1025,6 +1066,127 @@ describe('DedicatedAssignmentsService — PR 8 analytics (AC section 5)', () => 
       { assignmentId: row.id, agentId: A1, businessLocationId: LOC, slotKey: 'morning', off: true, localDate: '2026-10-19' },
       { assignmentId: row.id, agentId: A1, businessLocationId: LOC, slotKey: 'morning', off: false, localDate: '2026-10-19' },
     ]);
+  });
+});
+
+
+describe('DedicatedAssignmentsService — admin remove cause', () => {
+  it('admin remove records removed_cause admin', async () => {
+    const w = world();
+    w.addAgent(A1);
+    const row = w.seedRow({ agent_id: A1, slot_key: 'morning' });
+    await w.service.remove({ userId: ADMIN }, row.id, null);
+    expect(row).toMatchObject({ status: 'removed', removed_by_user_id: ADMIN, removed_cause: 'admin' });
+  });
+});
+
+describe('DedicatedAssignmentsService.leaveLocation', () => {
+  it('ends every live slot at the store, does not touch the posting, notifies the owner and managing delegates (not the agent), and is idempotent', async () => {
+    const w = world();
+    w.addAgent(A1);
+    w.state.delegates.push(
+      { user_id: 'u-del-ok', location: LOC, permissions: ['delegation.dedicated_agents.manage'], lang: 'en', status: 'active' },
+      { user_id: 'u-del-noperm', location: LOC, permissions: ['delegation.orders.manage'], lang: 'en', status: 'active' }
+    );
+    const morning = w.seedRow({ agent_id: A1, slot_key: 'morning', posting_id: 'post-1' });
+    const evening = w.seedRow({ agent_id: A1, slot_key: 'evening', status: 'paused', paused_at: 'x', posting_id: 'post-1' });
+    w.seedRow({ agent_id: A1, slot_key: 'morning', business_location_id: OTHER_LOC });
+
+    const res = await w.service.leaveLocation(`u-${A1}`, LOC);
+
+    expect(morning).toMatchObject({ status: 'removed', removed_by_user_id: `u-${A1}`, removed_cause: 'agent', posting_id: 'post-1' });
+    expect(evening).toMatchObject({ status: 'removed', removed_cause: 'agent', posting_id: 'post-1' });
+    expect(w.state.rows.find((r) => r.business_location_id === OTHER_LOC)?.status).toBe('active');
+    expect(res.assignments).toHaveLength(2);
+    expect(w.reassignment.cancelOutstandingDedicatedOffers).toHaveBeenCalledWith(A1, LOC);
+    const types = w.notices.map((n) => n.messageType);
+    expect(types).toEqual(['DEDICATED_AGENT_LEFT', 'DEDICATED_AGENT_LEFT']);
+    expect(w.notices.map((n) => n.userId).sort()).toEqual([OWNER, 'u-del-ok'].sort());
+    expect(w.notices[0]).toMatchObject({
+      persona: 'business',
+      body: 'Paul Biya n’est plus livreur dédié de Chez Mama (Matin, Soir)',
+    });
+    expect(w.events('dedicated.assignment_status_changed').every((e) => e.cause === 'agent' && e.to === 'removed')).toBe(true);
+
+    const again = await w.service.leaveLocation(`u-${A1}`, LOC);
+    expect(again.assignments).toEqual([]);
+    expect(w.notices).toHaveLength(2);
+  });
+
+  it('blocks leave when an order at the store is picked up, in transit, or out for delivery', async () => {
+    const w = world();
+    w.addAgent(A1);
+    w.seedRow({ agent_id: A1, slot_key: 'morning' });
+    w.state.orders.push({
+      id: 'ord-inhand',
+      order_number: 'RS-99',
+      assigned_agent_id: A1,
+      current_status: 'in_transit',
+      business_location_id: LOC,
+      subtotal: 1000,
+    });
+    await expectConflict(w.service.leaveLocation(`u-${A1}`, LOC), 'orders_in_progress');
+    expect(w.state.rows[0].status).toBe('active');
+    expect(w.reassignment.releaseForDedicatedLeave).not.toHaveBeenCalled();
+  });
+
+  it('reassigns assigned_to_agent orders without leaving the assignment until the drop succeeds', async () => {
+    const w = world();
+    w.addAgent(A1);
+    w.seedRow({ agent_id: A1, slot_key: 'afternoon' });
+    w.state.orders.push({
+      id: 'ord-sched',
+      order_number: 'RS-12',
+      assigned_agent_id: A1,
+      current_status: 'assigned_to_agent',
+      business_location_id: LOC,
+      subtotal: 2000,
+    });
+    const res = await w.service.leaveLocation(`u-${A1}`, LOC);
+    expect(res.reassignedOrderIds).toEqual(['ord-sched']);
+    expect(w.reassignment.releaseForDedicatedLeave).toHaveBeenCalledWith('ord-sched', A1);
+    expect(w.state.rows[0].status).toBe('removed');
+    expect(w.state.orders[0].current_status).toBe('ready_for_pickup');
+  });
+
+  it('does not end the assignment when a scheduled drop fails', async () => {
+    const w = world();
+    w.addAgent(A1);
+    w.seedRow({ agent_id: A1, slot_key: 'morning' });
+    w.state.orders.push({
+      id: 'ord-fail',
+      order_number: 'RS-13',
+      assigned_agent_id: A1,
+      current_status: 'assigned_to_agent',
+      business_location_id: LOC,
+      subtotal: 2000,
+    });
+    w.reassignment.releaseForDedicatedLeave.mockResolvedValue({
+      success: false,
+      refusal: 'release_failed',
+      message: 'Could not reassign scheduled orders',
+    });
+    await expectConflict(w.service.leaveLocation(`u-${A1}`, LOC), 'leave_failed');
+    expect(w.state.rows[0].status).toBe('active');
+  });
+
+  it('404 when the agent has no assignment at that store', async () => {
+    const w = world();
+    w.addAgent(A1);
+    await expect(w.service.leaveLocation(`u-${A1}`, LOC)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('flag off: 404', async () => {
+    const w = world();
+    w.addAgent(A1);
+    w.seedRow({ agent_id: A1, slot_key: 'morning' });
+    w.state.flag = false;
+    await expect(w.service.leaveLocation(`u-${A1}`, LOC)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('unknown callers 404', async () => {
+    const w = world();
+    await expect(w.service.leaveLocation('u-nobody', LOC)).rejects.toBeInstanceOf(NotFoundException);
   });
 });
 

@@ -116,13 +116,7 @@ const LocationModal: React.FC<LocationModalProps> = ({
       setNameError(t('business.locations.basics.nameRequired', 'Enter a name.'));
       return;
     }
-    const hasAddress =
-      reuseProfile ||
-      (!!address.address_line_1.trim() &&
-        !!address.city.trim() &&
-        !!address.state.trim() &&
-        !!address.country.trim());
-    if (!hasAddress) {
+    if (!hasLocationAddress(reuseProfile, address)) {
       setAddressError(
         t(
           'business.locations.basics.addressRequired',
@@ -131,25 +125,18 @@ const LocationModal: React.FC<LocationModalProps> = ({
       );
       return;
     }
-    const payload: AddBusinessLocationData = {
-      name: name.trim(),
-      location_type: locationType,
-      is_primary: false,
-      auto_withdraw_commissions: isStripeRail ? false : true,
-      phone: isStripeRail ? phone.trim() : undefined,
-      mobile_payment_phone_id: isStripeRail ? null : paymentPhoneId,
-    };
-    if (reuseProfile && businessProfileAddress) {
-      await onSave({ ...payload, address_id: businessProfileAddress.id });
-      return;
-    }
-    await onSave({
-      ...payload,
-      address: {
-        ...address,
-        postal_code: address.postal_code?.trim() || '',
-      },
-    });
+    await onSave(
+      buildAddLocationPayload({
+        name,
+        locationType,
+        isStripeRail,
+        phone,
+        paymentPhoneId,
+        reuseProfile,
+        businessProfileAddress,
+        address,
+      })
+    );
   };
 
   return (
@@ -262,6 +249,64 @@ const LocationModal: React.FC<LocationModalProps> = ({
     </Dialog>
   );
 };
+
+function hasLocationAddress(
+  reuseProfile: boolean,
+  address: AddressFormData
+): boolean {
+  return (
+    reuseProfile ||
+    (!!address.address_line_1.trim() &&
+      !!address.city.trim() &&
+      !!address.state.trim() &&
+      !!address.country.trim())
+  );
+}
+
+function buildAddLocationPayload(input: {
+  name: string;
+  locationType: BusinessLocation['location_type'];
+  isStripeRail: boolean;
+  phone: string;
+  paymentPhoneId: string | null;
+  reuseProfile: boolean;
+  businessProfileAddress: Address | null;
+  address: AddressFormData;
+}): AddBusinessLocationData {
+  const payload: AddBusinessLocationData = {
+    name: input.name.trim(),
+    location_type: input.locationType,
+    is_primary: false,
+    auto_withdraw_commissions: input.isStripeRail ? false : true,
+    phone: input.isStripeRail ? input.phone.trim() : undefined,
+    mobile_payment_phone_id: input.isStripeRail ? null : input.paymentPhoneId,
+  };
+  if (input.reuseProfile && input.businessProfileAddress) {
+    return {
+      ...payload,
+      address: copiedProfileAddress(input.businessProfileAddress),
+    };
+  }
+  return {
+    ...payload,
+    address: {
+      ...input.address,
+      postal_code: input.address.postal_code?.trim() || '',
+    },
+  };
+}
+
+function copiedProfileAddress(addr: Address): NonNullable<AddBusinessLocationData['address']> {
+  return {
+    address_line_1: addr.address_line_1,
+    address_line_2: addr.address_line_2 || '',
+    city: addr.city,
+    state: addr.state,
+    postal_code: addr.postal_code || '',
+    country: addr.country,
+    instructions: addr.instructions || '',
+  };
+}
 
 function reuseAddress(
   addr: Address,

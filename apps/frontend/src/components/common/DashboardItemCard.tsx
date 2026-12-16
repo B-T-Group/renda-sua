@@ -1,13 +1,12 @@
 import {
   Business,
-  Category,
+  AssignmentOutlined,
+  PanToolOutlined,
   CheckCircle,
   ChevronLeft,
   ChevronRight,
-  Scale,
   ShoppingCart,
   Store,
-  Straighten,
   Verified,
   Visibility as VisibilityIcon,
 } from '@mui/icons-material';
@@ -21,24 +20,28 @@ import {
   CardMedia,
   Chip,
   IconButton,
-  Rating,
   Tooltip,
   Typography,
 } from '@mui/material';
 import React, { useEffect, useMemo, useState } from 'react';
 import { resolveProductCardHint } from '../../utils/resolveProductCardHint';
-import { formatDistanceKm } from '../../utils/formatDistanceKm';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { useSnackbar } from 'notistack';
 import { useCart } from '../../contexts/CartContext';
 import { useSessionAuth } from '../../contexts/SessionAuthContext';
 import { useAuthGate } from '../../contexts/AuthGateContext';
 import { useAuthFunnelTracking } from '../../hooks/useAuthFunnelTracking';
 import { InventoryItem } from '../../hooks/useInventoryItems';
-import { catalogStorePath, isFoodCatalogItem } from '../../constants/food';
-import { useProductInterest } from '../../hooks/useProductInterest';
+import {
+  catalogStorePath,
+  isFoodCatalogItem,
+  isFoodStockLabelItem,
+} from '../../constants/food';
+import { useExportOrderForInventory } from '../../hooks/useExportOrderForInventory';
 import { ProductInterestDialog } from '../product-interest/ProductInterestDialog';
+import type { ProductInterestSource } from '../../hooks/useProductInterest';
+import { useExportViewer } from '../../hooks/useExportViewer';
+import ExportOnlyBadge from '../exports/ExportOnlyBadge';
 import {
   SITE_EVENT_INVENTORY_BUY_NOW_CLICK,
   SITE_EVENT_INVENTORY_CARD_VIEW_DETAILS_CLICK,
@@ -48,7 +51,6 @@ import {
 } from '../../hooks/useTrackSiteEvent';
 import {
   catalogGalleryForSelection,
-  catalogSpecsForSelection,
   itemImageDisplayUrl,
 } from '../../utils/orderedItemImages';
 import {
@@ -59,25 +61,16 @@ import {
 import {
   isShopperBaseVariantId,
   SHOPPER_BASE_VARIANT_ID,
-  shopperVariantOptions,
 } from '../../utils/shopperVariantSelection';
 import AnonymousBuyNowDialog from '../dialogs/AnonymousBuyNowDialog';
 import ItemLikeButton from './ItemLikeButton';
-import { CatalogOptionChips } from './CatalogOptionChips';
-import FoodAvailabilityChip from './FoodAvailabilityChip';
 import {
-  bestPackSavings,
   listingHasSellableStock,
   selectedAvailableUnits,
   selectionHasPurchasableStock,
 } from '../../types/itemVariant';
 import { resolveFoodAvailabilityStatus } from '../../utils/foodAvailability';
-
-/** Strip HTML and collapse whitespace for card preview text. */
-function plainTextSummary(text: string | null | undefined): string {
-  if (!text?.trim()) return '';
-  return text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-}
+import { Money } from './Money';
 
 interface DashboardItemCardProps {
   item: InventoryItem;
@@ -103,6 +96,11 @@ interface DashboardItemCardProps {
   showCartButtons?: boolean;
   viewsCount?: number;
   onLikedChange?: (itemId: string, liked: boolean) => void;
+  /**
+   * Public /exports/{cc} page: partner inquiries are open to every market and are sent
+   * with this source. Absent = in-app rule (destination markets only).
+   */
+  exportInterestSource?: ProductInterestSource;
 }
 
 const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
@@ -123,30 +121,33 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
   showCartButtons = false,
   viewsCount,
   onLikedChange,
+  exportInterestSource,
 }) => {
   const navigate = useNavigate();
   const [anonBuyNowOpen, setAnonBuyNowOpen] = useState(false);
   const [interestOpen, setInterestOpen] = useState(false);
-  const [interestSubmitting, setInterestSubmitting] = useState(false);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const { t } = useTranslation();
   const { flagOn, requireAuth } = useAuthGate();
   const { loginWithRedirectTracked } = useAuthFunnelTracking('dashboard_item');
   const { isAuthenticated } = useSessionAuth();
-  const { enqueueSnackbar } = useSnackbar();
-  const { submitInterest } = useProductInterest();
   const { trackSiteEvent } = useTrackSiteEvent();
   const { getListingQuantityInCart } = useCart();
   const exportAvailable = inventory.item?.export_available === true;
-  const distanceKm = formatDistanceKm(inventory.distance_value);
+  const exportViewer = useExportViewer(inventory);
+  const publicPartnerInterest = exportInterestSource === 'public_export_catalog';
+  const canSendExportInterest =
+    exportAvailable && (publicPartnerInterest || exportViewer.canSendInterest);
+  const existingExportOrderId = useExportOrderForInventory(
+    inventory.id,
+    isAuthenticated && !publicPartnerInterest && exportViewer.canSendInterest
+  );
   const inCartQuantity = getListingQuantityInCart(inventory.id);
   const inCart = inCartQuantity > 0;
   const inCartLabel =
     inCartQuantity > 1
       ? t('cart.inCartCount', 'In cart ({{count}})', { count: inCartQuantity })
       : t('cart.inCart', 'In cart');
-  const defaultOptionLabel = t('orders.variant.defaultOption', 'Default');
-
   const business = inventory.business_location.business;
   const storeHref = catalogStorePath(
     inventory.business_location.id,
@@ -161,9 +162,9 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
     'catalog.paymentsComingSoon',
     'Coming soon'
   );
-  const openingSoonLabel = t(
-    'catalog.paymentsComingSoon',
-    'Coming soon'
+  const merchantNotAcceptingLabel = t(
+    'catalog.merchantNotAccepting',
+    'Store not accepting orders'
   );
   const paymentSetupIncomplete = !paymentsEnabled || !merchantCanAcceptOrders;
 
@@ -172,30 +173,6 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
     [inventory]
   );
   const hasVariantOptions = variantOptionCount > 1;
-
-  const parentImageUrl = useMemo(() => {
-    const imgs = inventory.item.item_images ?? [];
-    const sorted = [...imgs].sort(
-      (a, b) => (a.display_order ?? 0) - (b.display_order ?? 0)
-    );
-    return itemImageDisplayUrl(sorted[0]);
-  }, [inventory.item.item_images]);
-
-  const optionList = useMemo(
-    () =>
-      shopperVariantOptions({
-        itemName: inventory.item.name,
-        defaultLabel: defaultOptionLabel,
-        variants: inventory.item.item_variants,
-        parentImageUrl,
-      }),
-    [
-      defaultOptionLabel,
-      inventory.item.item_variants,
-      inventory.item.name,
-      parentImageUrl,
-    ]
-  );
 
   const [selectionId, setSelectionId] = useState<string | null>(() =>
     hasVariantOptions ? SHOPPER_BASE_VARIANT_ID : null
@@ -211,50 +188,19 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
     [inventory.item, selectionId]
   );
 
-  const specs = useMemo(
-    () => catalogSpecsForSelection(inventory.item, selectionId),
-    [inventory.item, selectionId]
-  );
-
   useEffect(() => {
     setActiveImageIndex(0);
   }, [selectionId]);
 
-  const descriptionPreview = useMemo(
-    () => plainTextSummary(inventory.item.description),
-    [inventory.item.description]
-  );
-
   const pricing = useMemo(
     () => catalogUnitPriceForVariant(inventory, selectionId),
     [inventory, selectionId]
-  );
-  const packSavings = useMemo(
-    () =>
-      bestPackSavings({
-        variants: inventory.item.item_variants,
-        listingSellingPrice: inventory.selling_price,
-        overrides: inventory.variant_price_overrides,
-        hasActiveDeal: inventory.hasActiveDeal,
-        originalPrice: inventory.original_price,
-        discountedPrice: inventory.discounted_price,
-        discountType: inventory.deal_discount_type,
-        discountValue: inventory.deal_discount_value,
-      }),
-    [inventory]
   );
 
   const hasDealPrices =
     pricing.hasDeal &&
     typeof pricing.strikeOriginal === 'number' &&
     pricing.strikeOriginal > pricing.unit;
-
-  const discountPercent = hasDealPrices
-    ? Math.round(
-        ((pricing.strikeOriginal! - pricing.unit) / pricing.strikeOriginal!) *
-          100
-      )
-    : null;
 
   const cartVariantId = toCartVariantId(selectionId);
 
@@ -279,12 +225,6 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
       i === galleryImages.length - 1 ? 0 : i + 1
     );
   };
-
-  const ratingCount = inventory.rating_count ?? 0;
-  const showAggregateRating =
-    ratingCount > 0 &&
-    inventory.avg_rating != null &&
-    Number.isFinite(inventory.avg_rating);
 
   const foodStatus = resolveFoodAvailabilityStatus(inventory.food_availability);
   const isFoodClosed = foodStatus != null && foodStatus !== 'available';
@@ -318,12 +258,6 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
     'items.itemCard.clientsOnly',
     'Available to clients only'
   );
-  const calculatingDistanceLabel = t(
-    'items.itemCard.calculatingDistance',
-    'Calculating distance…'
-  );
-  const distanceErrorLabel = t('items.itemCard.distanceError', 'Error');
-
   const resolvedLoginButtonText = loginButtonText ?? t('auth.login', 'Sign in');
   const resolvedOrderButtonText = orderButtonText ?? t('common.orderNow', 'Order now');
   const resolvedAddToCartButtonText = addToCartButtonText ?? t('cart.addToCart', 'Add to cart');
@@ -350,7 +284,7 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
         border: '1px solid',
         borderColor: hasDealPrices ? 'secondary.main' : 'divider',
         borderWidth: hasDealPrices ? 2 : 1,
-        boxShadow: hasDealPrices ? '0 8px 20px rgba(156, 39, 176, 0.25)' : 'none',
+        boxShadow: 'none',
         ...(isUnavailable && {
           opacity: 0.88,
           bgcolor: 'action.hover',
@@ -358,7 +292,7 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
         '&:hover': {
           transform: 'translateY(-4px)',
           boxShadow: hasDealPrices
-            ? '0 14px 28px rgba(156, 39, 176, 0.35)'
+            ? '0 14px 28px rgba(10, 79, 181, 0.28)'
             : '0 12px 24px rgba(0,0,0,0.12)',
           borderColor: hasDealPrices ? 'secondary.dark' : 'primary.main',
         },
@@ -424,43 +358,9 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
               overflow: 'hidden',
             }}
           >
+            {exportAvailable ? <ExportOnlyBadge variant="overlay" /> : null}
             {displayImageUrl ? (
               <>
-                {exportAvailable ? (
-                  <Chip
-                    label={t('exportCatalog.badge', 'Export')}
-                    size="small"
-                    color="secondary"
-                    sx={{
-                      position: 'absolute',
-                      top: 8,
-                      left: 8,
-                      zIndex: 1,
-                      fontWeight: 700,
-                    }}
-                  />
-                ) : null}
-                {hasMultipleImages && (
-                  <Chip
-                    label={t(
-                      'business.items.cardGalleryPhotosBadge',
-                      '{{count}} photos',
-                      { count: galleryImages.length }
-                    )}
-                    size="small"
-                    sx={{
-                      position: 'absolute',
-                      top: 8,
-                      right: 8,
-                      zIndex: 1,
-                      bgcolor: 'rgba(0, 0, 0, 0.65)',
-                      color: 'common.white',
-                      fontSize: '0.7rem',
-                      height: 22,
-                      '& .MuiChip-label': { px: 1 },
-                    }}
-                  />
-                )}
                 {hasMultipleImages && (
                   <>
                     <IconButton
@@ -543,7 +443,8 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
                 </Typography>
               </Box>
             )}
-            {/* Price badge overlay */}
+            {/* Price badge overlay (export items show the Export only badge here; price sits in the body) */}
+            {!exportAvailable ? (
             <Box
               sx={{
                 position: 'absolute',
@@ -561,113 +462,46 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
                 pointerEvents: 'none',
               }}
             >
-              {exportAvailable ? (
-                <Typography variant="body2" color="primary" fontWeight="bold">
-                  {t('productInterest.priceNotApplicable', 'Price on request')}
-                </Typography>
-              ) : hasDealPrices ? (
-                <>
-                  <Box>
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{ textDecoration: 'line-through' }}
-                    >
-                      {formatCurrency(
-                        pricing.strikeOriginal!,
-                        inventory.item.currency
-                      )}
-                    </Typography>
-                    <Typography variant="h6" color="primary" fontWeight="bold">
-                      {formatCurrency(pricing.unit, inventory.item.currency)}
-                    </Typography>
-                  </Box>
-                  {discountPercent && discountPercent > 0 && (
-                    <Chip
-                      label={`-${discountPercent}%`}
-                      color="secondary"
-                      size="small"
-                      sx={{ fontWeight: 700 }}
-                    />
-                  )}
-                </>
+              {hasDealPrices ? (
+                <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+                  <Money amount={pricing.strikeOriginal!} currency={inventory.item.currency} size="sm" strike />
+                  <Money
+                    data-testid="dashboard-item-price"
+                    amount={pricing.unit}
+                    currency={inventory.item.currency}
+                    size="lg"
+                    color="primary.main"
+                  />
+                </Box>
               ) : (
-                <Typography variant="h6" color="primary" fontWeight="bold">
-                  {formatCurrency(pricing.unit, inventory.item.currency)}
-                </Typography>
+                <Money
+                  data-testid="dashboard-item-price"
+                  amount={pricing.unit}
+                  currency={inventory.item.currency}
+                  size="lg"
+                  color="primary.main"
+                />
               )}
             </Box>
+            ) : null}
           </Box>
         </Tooltip>
-        {hasMultipleImages && (
-          <Box
-            sx={{
-              flex: '0 0 auto',
-              display: 'flex',
-              gap: 0.5,
-              px: 0.75,
-              py: 0.5,
-              overflowX: 'auto',
-              borderTop: 1,
-              borderColor: 'divider',
-              bgcolor: 'grey.50',
-            }}
-          >
-            {galleryImages.map((img, idx) => (
-              <Box
-                key={img.id ?? `${img.image_url}-${idx}`}
-                component="button"
-                type="button"
-                onClick={() => setActiveImageIndex(idx)}
-                sx={{
-                  flex: '0 0 auto',
-                  width: 40,
-                  height: 40,
-                  p: 0,
-                  border: 2,
-                  borderColor:
-                    idx === displayIdx ? 'primary.main' : 'grey.300',
-                  borderRadius: 0.5,
-                  overflow: 'hidden',
-                  cursor: 'pointer',
-                  bgcolor: 'background.paper',
-                  opacity: idx === displayIdx ? 1 : 0.75,
-                  '&:hover': {
-                    borderColor: 'primary.light',
-                    opacity: 1,
-                  },
-                }}
-              >
-                <Box
-                  component="img"
-                  src={itemImageDisplayUrl(img) ?? img.image_url}
-                  alt=""
-                  sx={{
-                    width: '100%',
-                    height: '100%',
-                    objectFit: 'cover',
-                    display: 'block',
-                  }}
-                />
-              </Box>
-            ))}
-          </Box>
-        )}
       </Box>
 
       {/* Content Section - Bottom */}
       <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
         <CardContent sx={{ flexGrow: 1, p: 1.5, pb: 1 }}>
-          <ProductCardHintLine
-            quantity={inventory.computed_available_quantity}
-            isFood={Boolean(inventory.food_availability)}
-            foodOpen={inventory.food_availability?.is_available_now}
-            hasDeal={Boolean(inventory.hasActiveDeal)}
-          />
-          {packSavings && !exportAvailable ? (
-            <Typography variant="caption" color="success.dark" fontWeight={700} sx={{ display: 'block', mb: 0.5 }}>
-              {t('orders.variant.saveOnPack', 'Save {{pct}}% by buying a pack of {{count}} units', packSavings)}
-            </Typography>
+          {exportAvailable ? (
+            <Box sx={{ mb: 0.75 }}>
+              <Typography
+                variant="subtitle1"
+                fontWeight={700}
+                color="text.primary"
+                data-testid="export-price-on-request"
+              >
+                {t('productInterest.priceNotApplicable', 'Price on request')}
+              </Typography>
+            </Box>
           ) : null}
           {inventory.business_location.logo_url ? (
             <ButtonBase
@@ -725,7 +559,7 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
                 className="rsItemTitle"
                 variant="h6"
                 sx={{
-                  mb: descriptionPreview ? 0.25 : 0.5,
+                  mb: 0.5,
                   lineHeight: 1.2,
                   fontSize: '1rem',
                   fontWeight: 700,
@@ -734,221 +568,17 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
                 {inventory.item.name}
               </Typography>
             </ButtonBase>
-            {descriptionPreview ? (
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                sx={{
-                  mb: 0.5,
-                  fontSize: '0.8125rem',
-                  lineHeight: 1.45,
-                  display: '-webkit-box',
-                  WebkitLineClamp: 3,
-                  WebkitBoxOrient: 'vertical',
-                  overflow: 'hidden',
-                  wordBreak: 'break-word',
-                }}
-              >
-                {descriptionPreview}
-              </Typography>
-            ) : null}
-            {inventory.is_new && (
-              <Box sx={{ mb: 0.75 }}>
-                <Chip
-                  label={t('catalog.newChip', 'New')}
-                  size="small"
-                  color="success"
-                  sx={{ fontWeight: 600, height: 20 }}
-                />
-              </Box>
-            )}
-            {!inventory.is_new && inventory.rating_display && (
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 0.5,
-                  mb: 0.75,
-                }}
-                role="img"
-                aria-label={t('catalog.ratingDisplay', {
-                  rating: inventory.rating_display.rating,
-                  count: inventory.rating_display.count,
-                  defaultValue:
-                    'Rated {{rating}} out of 5, {{count}} reviews',
-                })}
-              >
-                <Typography
-                  component="span"
-                  variant="caption"
-                  fontWeight={600}
-                  color="text.primary"
-                  sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}
-                >
-                  <span style={{ color: '#f57c00' }}>★</span> {inventory.rating_display.rating} ({inventory.rating_display.count})
-                </Typography>
-              </Box>
-            )}
-            {inventory.rating_display === undefined && !inventory.is_new && showAggregateRating && (
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 0.75,
-                  flexWrap: 'wrap',
-                  mb: 0.75,
-                }}
-                aria-label={t('items.itemCard.ratingAria', {
-                  avg: inventory.avg_rating!.toFixed(1),
-                  count: ratingCount,
-                  defaultValue:
-                    'Average rating {{avg}} out of 5, {{count}} ratings',
-                })}
-              >
-                <Rating
-                  value={inventory.avg_rating!}
-                  readOnly
-                  precision={0.1}
-                  size="small"
-                  sx={{ color: 'warning.main' }}
-                />
-                <Typography
-                  component="span"
-                  variant="caption"
-                  fontWeight={700}
-                  color="text.primary"
-                >
-                  {inventory.avg_rating!.toFixed(1)}
-                </Typography>
-                <Typography
-                  component="span"
-                  variant="caption"
-                  color="text.secondary"
-                >
-                  {t('items.itemCard.ratingsCount', {
-                    count: ratingCount,
-                    defaultValue: '{{count}} ratings',
-                  })}
-                </Typography>
-              </Box>
-            )}
-            {hasDealPrices && inventory.deal_end_at && (
-              <Typography
-                variant="caption"
-                color="error.main"
-                sx={{ fontWeight: 600 }}
-              >
-                {t(
-                  'items.dealEndsOn',
-                  'Ends on {{date}}',
-                  {
-                    date: new Date(
-                      inventory.deal_end_at
-                    ).toLocaleDateString(undefined, {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric',
-                    }),
-                  }
-                )}
-              </Typography>
-            )}
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'flex-end',
-                alignItems: 'center',
-                gap: 0.75,
-                flexWrap: 'wrap',
-              }}
-            >
-              {inventory.item?.preparation_minutes ? (
-                <Chip
-                  size="small"
-                  variant="outlined"
-                  sx={{ fontSize: '0.7rem' }}
-                  label={t('foods.prepMinutes', '~{{count}} min prep', {
-                    count: inventory.item.preparation_minutes,
-                  })}
-                />
-              ) : null}
-              <FoodAvailabilityChip
-                availability={inventory.food_availability}
-              />
-              {foodStatus == null ? (
-                <Chip
-                  label={t(
-                    'items.itemCard.availableCount',
-                    '{{count}} available',
-                    { count: selectedAvailable }
-                  )}
-                  color={selectedCanBuy ? 'success' : 'error'}
-                  size="small"
-                  sx={{ fontSize: '0.7rem' }}
-                />
-              ) : null}
-            </Box>
-            {hasVariantOptions ? (
-              <CatalogOptionChips
-                options={optionList}
-                value={selectionId}
-                onChange={setSelectionId}
-                disabled={isUnavailable}
-              />
-            ) : null}
-            {specs.weightLabel || specs.dimensionsLabel ? (
-              <Box
-                sx={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: 1,
-                  mt: 0.75,
-                  alignItems: 'center',
-                }}
-              >
-                {specs.weightLabel ? (
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 0.5,
-                      minWidth: 0,
-                    }}
-                  >
-                    <Scale sx={{ fontSize: 14, color: 'text.secondary' }} />
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{ fontSize: '0.7rem' }}
-                      noWrap
-                    >
-                      {t('items.itemCard.weight', 'Weight')}: {specs.weightLabel}
-                    </Typography>
-                  </Box>
-                ) : null}
-                {specs.dimensionsLabel ? (
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 0.5,
-                      minWidth: 0,
-                    }}
-                  >
-                    <Straighten sx={{ fontSize: 14, color: 'text.secondary' }} />
-                    <Typography
-                      variant="caption"
-                      color="text.secondary"
-                      sx={{ fontSize: '0.7rem' }}
-                      noWrap
-                    >
-                      {t('items.itemCard.dimensions', 'Size')}:{' '}
-                      {specs.dimensionsLabel}
-                    </Typography>
-                  </Box>
-                ) : null}
-              </Box>
-            ) : null}
+            <ProductCardHintLine
+              quantity={
+                isFoodCatalogItem(inventory) ? null : selectedAvailable
+              }
+              isFood={isFoodStockLabelItem(inventory)}
+              foodOpen={inventory.food_availability?.is_available_now}
+              hasDeal={Boolean(hasDealPrices)}
+              hasStrikethroughDeal={Boolean(hasDealPrices)}
+              openingSoon={isOpeningSoon}
+              used={inventory.item.is_used === true}
+            />
           </Box>
 
           {/* Business + store location */}
@@ -990,26 +620,6 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
               {inventory.business_location.business.is_verified && (
                 <Verified fontSize="small" color="success" />
               )}
-              {isOpeningSoon ? (
-                <Chip
-                  size="small"
-                  color="info"
-                  label={openingSoonLabel}
-                  sx={{ height: 20, fontSize: '0.65rem' }}
-                />
-              ) : null}
-              {inventory.pay_after_confirm_badge === true ? (
-                <Chip
-                  size="small"
-                  variant="outlined"
-                  color="info"
-                  label={t(
-                    'catalog.payAfterConfirmBadge',
-                    'Pay after the store confirms'
-                  )}
-                  sx={{ height: 20, fontSize: '0.65rem' }}
-                />
-              ) : null}
               {!inventory.business_location.name?.trim() && (
                 <Typography
                   variant="caption"
@@ -1050,181 +660,6 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
             </ButtonBase>
           </Box>
 
-          {/* Key Details - Horizontal Layout */}
-          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 1 }}>
-            {/* Category */}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-              <Category fontSize="small" color="primary" />
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ fontSize: '0.7rem' }}
-              >
-                {inventory.item.item_sub_category?.item_category?.name}
-              </Typography>
-            </Box>
-
-            {/* Tags */}
-            {inventory.item.tags && inventory.item.tags.length > 0 && (
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                {inventory.item.tags.slice(0, 3).map((tag) => (
-                  <Chip
-                    key={tag.id}
-                    label={tag.name}
-                    size="small"
-                    variant="outlined"
-                    sx={{ fontSize: '0.65rem', height: 20 }}
-                  />
-                ))}
-                {inventory.item.tags.length > 3 && (
-                  <Chip
-                    label={`+${inventory.item.tags.length - 3}`}
-                    size="small"
-                    variant="outlined"
-                    sx={{ fontSize: '0.65rem', height: 20 }}
-                  />
-                )}
-              </Box>
-            )}
-
-            {/* Views */}
-            {typeof viewsCount === 'number' && (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                <VisibilityIcon fontSize="small" color="primary" />
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ fontSize: '0.7rem' }}
-                >
-                  {t(
-                    'items.itemCard.views',
-                    '{{count}} views',
-                    { count: viewsCount }
-                  )}
-                </Typography>
-              </Box>
-            )}
-
-          </Box>
-
-          {/* Compact Info Row */}
-          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 1 }}>
-            {/* Delivery Info */}
-            {inventory.item.max_delivery_distance && (
-              <Chip
-                label={t(
-                  'items.itemCard.maxDeliveryDistance',
-                  'Max {{km}} km',
-                  { km: inventory.item.max_delivery_distance }
-                )}
-                size="small"
-                color="secondary"
-                variant="outlined"
-                sx={{ fontSize: '0.7rem', height: '20px' }}
-              />
-            )}
-            {inventory.item.estimated_delivery_time && (
-              <Chip
-                label={t('items.itemCard.etaMinutes', '~{{min}} min', {
-                  min: inventory.item.estimated_delivery_time,
-                })}
-                size="small"
-                color="secondary"
-                variant="outlined"
-                sx={{ fontSize: '0.7rem', height: '20px' }}
-              />
-            )}
-          </Box>
-
-          {/* Special Handling Chips */}
-          {(inventory.item.is_used ||
-            inventory.item.is_fragile ||
-            inventory.item.is_perishable ||
-            inventory.item.requires_special_handling) && (
-            <Box sx={{ mb: 1 }}>
-              <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-                {inventory.item.is_used && (
-                  <Chip
-                    label={t('items.itemCard.used', 'Used')}
-                    color="default"
-                    size="small"
-                    sx={{ fontSize: '0.7rem', height: '20px' }}
-                  />
-                )}
-                {inventory.item.is_fragile && (
-                  <Chip
-                    label={t('items.itemCard.fragile', 'Fragile')}
-                    color="warning"
-                    size="small"
-                    sx={{ fontSize: '0.7rem', height: '20px' }}
-                  />
-                )}
-                {inventory.item.is_perishable && (
-                  <Chip
-                    label={t('items.itemCard.perishable', 'Perishable')}
-                    color="error"
-                    size="small"
-                    sx={{ fontSize: '0.7rem', height: '20px' }}
-                  />
-                )}
-                {inventory.item.requires_special_handling && (
-                  <Chip
-                    label={t('items.itemCard.specialHandling', 'Special')}
-                    color="info"
-                    size="small"
-                    sx={{ fontSize: '0.7rem', height: '20px' }}
-                  />
-                )}
-              </Box>
-            </Box>
-          )}
-
-          {/* Distance Information — hidden for export catalog items */}
-          {!exportAvailable &&
-            (distanceLoading ||
-              distanceError ||
-              distanceKm ||
-              (estimatedDistance && estimatedDuration)) && (
-            <Box sx={{ mb: 1 }}>
-              {distanceLoading && (
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ fontSize: '0.7rem' }}
-                >
-                  {calculatingDistanceLabel}
-                </Typography>
-              )}
-              {distanceError && (
-                <Typography
-                  variant="caption"
-                  color="error"
-                  sx={{ fontSize: '0.7rem' }}
-                >
-                  {distanceErrorLabel}: {distanceError}
-                </Typography>
-              )}
-              {distanceKm ? (
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ fontSize: '0.75rem', fontWeight: 600 }}
-                >
-                  {t('foods.distanceFromYou', '{{km}} km from you', {
-                    km: distanceKm,
-                  })}
-                </Typography>
-              ) : estimatedDistance && estimatedDuration ? (
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ fontSize: '0.7rem' }}
-                >
-                  {estimatedDistance} • {estimatedDuration}
-                </Typography>
-              ) : null}
-            </Box>
-          )}
         </CardContent>
 
         {/* Action Buttons */}
@@ -1253,11 +688,52 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
           >
             {viewDetailsLabel}
           </Button>
-          {exportAvailable ? (
+          {exportAvailable && !canSendExportInterest ? null : exportAvailable && existingExportOrderId ? (
             <Button
               variant="contained"
               size="small"
-              sx={{ width: '75%', alignSelf: 'center' }}
+              startIcon={<AssignmentOutlined />}
+              data-testid="export-view-order-cta"
+              sx={{
+                width: '100%',
+                alignSelf: 'stretch',
+                bgcolor: '#0A4FB5',
+                '&:hover': { bgcolor: '#083F91' },
+                fontSize: '0.8125rem',
+                lineHeight: 1.2,
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+                px: 1,
+                py: 0.75,
+                minHeight: 36,
+                '& .MuiButton-startIcon': { mr: 0.5, marginLeft: 0 },
+                '& .MuiButton-startIcon > :nth-of-type(1)': { fontSize: 16 },
+              }}
+              onClick={() => navigate(`/export-orders/${existingExportOrderId}`)}
+            >
+              {t('productInterest.viewOrder', 'View order details')}
+            </Button>
+          ) : exportAvailable ? (
+            <Button
+              variant="contained"
+              size="small"
+              startIcon={<PanToolOutlined />}
+              data-testid="export-interest-cta"
+              sx={{
+                width: '100%',
+                alignSelf: 'stretch',
+                bgcolor: '#0A4FB5',
+                '&:hover': { bgcolor: '#083F91' },
+                fontSize: '0.8125rem',
+                lineHeight: 1.2,
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+                px: 1,
+                py: 0.75,
+                minHeight: 36,
+                '& .MuiButton-startIcon': { mr: 0.5, marginLeft: 0 },
+                '& .MuiButton-startIcon > :nth-of-type(1)': { fontSize: 16 },
+              }}
               onClick={() => {
                 if (!isAuthenticated) {
                   if (flagOn) {
@@ -1434,31 +910,11 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
 
       <ProductInterestDialog
         open={interestOpen}
+        businessInventoryId={inventory.id}
         itemName={inventory.item.name}
-        submitting={interestSubmitting}
         onClose={() => setInterestOpen(false)}
-        onSubmit={async (note) => {
-          setInterestSubmitting(true);
-          try {
-            await submitInterest(inventory.id, note);
-            setInterestOpen(false);
-            enqueueSnackbar(
-              t(
-                'productInterest.success',
-                'Interest sent. The seller will contact you.'
-              ),
-              { variant: 'success' }
-            );
-          } catch (e: any) {
-            enqueueSnackbar(
-              e?.response?.data?.message ||
-                t('productInterest.error', 'Could not send interest'),
-              { variant: 'error' }
-            );
-          } finally {
-            setInterestSubmitting(false);
-          }
-        }}
+        source={exportInterestSource}
+        fallbackCountryCode={exportViewer.originCode}
       />
       <AnonymousBuyNowDialog
         open={anonBuyNowOpen}
@@ -1479,36 +935,69 @@ const DashboardItemCardReady: React.FC<DashboardItemCardProps> = ({
   );
 };
 
+function productCardHintLabel(
+  hint: NonNullable<ReturnType<typeof resolveProductCardHint>>,
+  t: (key: string, defaultValue: string, options?: Record<string, unknown>) => string
+): string {
+  if (hint.id === 'low_stock') {
+    return t('client.card.onlyLeft', 'Only {{count}} left', { count: hint.count });
+  }
+  if (hint.id === 'check_availability') {
+    return t('client.card.checkAvailability', 'Check availability');
+  }
+  if (hint.id === 'food_closed') {
+    return t('client.card.kitchenClosed', 'Kitchen closed');
+  }
+  if (hint.id === 'opening_soon') {
+    return t('business.lifecycle.openingSoonBadge', 'Opening Soon');
+  }
+  if (hint.id === 'used') {
+    return t('items.usedBadge', 'Used');
+  }
+  if (hint.id === 'deal') {
+    return t('client.card.deal', 'Deal');
+  }
+  if (hint.id === 'food_open') {
+    return t('client.card.orderNow', 'Order now');
+  }
+  return hint.label;
+}
+
 function ProductCardHintLine({
   quantity,
   isFood,
   foodOpen,
   hasDeal,
+  hasStrikethroughDeal,
+  openingSoon,
+  used,
 }: {
-  quantity: number;
+  quantity: number | null;
   isFood: boolean;
   foodOpen?: boolean;
   hasDeal: boolean;
+  hasStrikethroughDeal?: boolean;
+  openingSoon?: boolean;
+  used?: boolean;
 }) {
   const { t } = useTranslation();
-  const hint = resolveProductCardHint({ quantity, isFood, foodOpen, hasDeal });
+  const hint = resolveProductCardHint({
+    quantity,
+    isFood,
+    foodOpen,
+    hasDeal,
+    hasStrikethroughDeal,
+    openingSoon,
+    used,
+    includeFoodOpen: false,
+  });
   if (!hint) return null;
-  const label =
-    hint.id === 'low_stock'
-      ? t('client.card.onlyLeft', 'Only {{count}} left', { count: hint.count })
-      : hint.id === 'check_availability'
-        ? t('client.card.checkAvailability', 'Check availability')
-        : hint.id === 'food_closed'
-          ? t('client.card.kitchenClosed', 'Kitchen closed')
-          : hint.id === 'food_open'
-            ? t('client.card.orderNow', 'Order now')
-            : hint.id === 'deal'
-              ? t('client.card.deal', 'Deal')
-              : hint.label;
   return (
-    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>
-      {label}
-    </Typography>
+    <Chip
+      size="small"
+      label={productCardHintLabel(hint, t)}
+      sx={{ mt: 0.75, height: 22, fontSize: '0.7rem', fontWeight: 600 }}
+    />
   );
 }
 

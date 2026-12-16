@@ -12,6 +12,13 @@ object_relationships:
     using:
       foreign_key_constraint_on: mobile_payment_phone_id
 array_relationships:
+  - name: tables
+    using:
+      foreign_key_constraint_on:
+        column: business_location_id
+        table:
+          name: business_location_tables
+          schema: public
   - name: pickup_slots
     using:
       foreign_key_constraint_on:
@@ -167,6 +174,8 @@ select_permissions:
         - logo_url
         - created_at
         - updated_at
+        - rental_pickup_window_hours
+        - rental_return_buffer_hours
       filter:
         business:
           user:
@@ -229,6 +238,8 @@ update_permissions:
         - operating_hours
         - logo_url
         - updated_at
+        - rental_pickup_window_hours
+        - rental_return_buffer_hours
       filter:
         business:
           user:

@@ -15,17 +15,21 @@ interface AppStoreBadgesProps {
   direction?: 'row' | 'column';
 }
 
-const AndroidIcon: React.FC<{ size?: number }> = ({ size = 20 }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="currentColor"
-    aria-hidden="true"
-  >
-    <path d="M6.18 15.64a2.18 2.18 0 0 1-2.18-2.18V9.36a2.18 2.18 0 0 1 4.36 0v4.1a2.18 2.18 0 0 1-2.18 2.18m11.64 0a2.18 2.18 0 0 1-2.18-2.18V9.36a2.18 2.18 0 0 1 4.36 0v4.1a2.18 2.18 0 0 1-2.18 2.18M3.18 7.07c0-.43.35-.78.78-.78h16.08c.43 0 .78.35.78.78v9.44c0 .43-.35.78-.78.78H3.96a.78.78 0 0 1-.78-.78zm.44-3.2 1.35 2.33H19.03l1.35-2.33a.44.44 0 0 1 .76.44L19.8 6.29H4.2L2.86 4.31a.44.44 0 0 1 .76-.44M9 18.5a1.5 1.5 0 0 0 3 0v-2H9zm3 0a1.5 1.5 0 0 0 3 0v-2h-3z" />
+/** White Play mark for dark/black badges (matches Apple mark treatment). */
+const GooglePlayIcon: React.FC<{ size?: number; color?: string }> = ({
+  size = 22,
+  color = '#fff',
+}) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+    <path fill={color} d="M8 5.14v13.72L19 12 8 5.14z" />
   </svg>
 );
+
+const labelSx = {
+  display: 'block',
+  color: '#fff !important',
+  WebkitTextFillColor: '#fff',
+} as const;
 
 const AppStoreBadges: React.FC<AppStoreBadgesProps> = ({
   variant = 'default',
@@ -51,93 +55,118 @@ const AppStoreBadges: React.FC<AppStoreBadgesProps> = ({
   };
 
   const buttonSx = {
-    borderRadius: 2,
-    px: isCompact ? 1.5 : 2,
-    py: isCompact ? 0.75 : 1,
+    borderRadius: 999,
+    px: isCompact ? 1.75 : 2.25,
+    py: isCompact ? 1 : 1.25,
+    minHeight: isCompact ? 44 : 52,
     textTransform: 'none' as const,
     fontWeight: 600,
-    fontSize: isCompact ? '0.75rem' : '0.875rem',
-    gap: 0.75,
-    minWidth: isCompact ? 120 : 140,
+    gap: 1,
+    minWidth: isCompact ? 132 : 156,
     justifyContent: 'flex-start',
+    alignItems: 'center',
+    boxShadow: isDark ? 'none' : '0 2px 8px rgba(0,0,0,0.18)',
+    color: '#fff !important',
+    '& *': { color: '#fff !important', WebkitTextFillColor: '#fff' },
+    '& .MuiButton-startIcon': {
+      margin: 0,
+      color: '#fff !important',
+      '& svg': { color: '#fff !important', fill: '#fff' },
+    },
     ...(isDark
       ? {
-          bgcolor: 'rgba(255,255,255,0.1)',
-          color: '#fff',
-          border: '1px solid rgba(255,255,255,0.2)',
-          '&:hover': { bgcolor: 'rgba(255,255,255,0.18)' },
+          bgcolor: 'rgba(255,255,255,0.14)',
+          border: '1.5px solid rgba(255,255,255,0.85)',
+          '&:hover': {
+            bgcolor: 'rgba(255,255,255,0.22)',
+            borderColor: '#fff',
+          },
         }
       : {
-          bgcolor: '#000',
-          color: '#fff',
-          border: '1px solid #000',
-          '&:hover': { bgcolor: '#111' },
+          bgcolor: '#111',
+          border: '1.5px solid #111',
+          '&:hover': { bgcolor: '#000', borderColor: '#000' },
         }),
   };
 
+  const labelBlock = (caption: string, title: string) => (
+    <Box sx={{ textAlign: 'left' }}>
+      {!isCompact && (
+        <Box
+          component="span"
+          sx={{
+            ...labelSx,
+            display: 'block',
+            fontSize: '0.65rem',
+            lineHeight: 1.1,
+            fontWeight: 500,
+            opacity: 0.9,
+          }}
+        >
+          {caption}
+        </Box>
+      )}
+      <Box
+        component="span"
+        sx={{
+          ...labelSx,
+          display: 'block',
+          fontWeight: 700,
+          fontSize: isCompact ? '0.8rem' : '0.95rem',
+          lineHeight: 1.2,
+        }}
+      >
+        {title}
+      </Box>
+    </Box>
+  );
+
   const iosFirst = detectedOS !== 'android';
+  const iconSize = isCompact ? 18 : 22;
 
   const iosButton = (
     <Button
       variant="contained"
+      disableElevation
       onClick={() => handleStoreClick('appStore', APP_STORE_URL)}
-      startIcon={<Apple />}
+      startIcon={<Apple sx={{ fontSize: iconSize, color: '#fff' }} />}
       sx={buttonSx}
       aria-label={t('common.downloadOnAppStore', 'Download on the App Store')}
     >
-      <Box>
-        {!isCompact && (
-          <Typography variant="caption" sx={{ display: 'block', opacity: 0.75, fontSize: '0.65rem', lineHeight: 1 }}>
-            {t('common.downloadOn', 'Download on the')}
-          </Typography>
-        )}
-        <Typography variant="caption" sx={{ display: 'block', fontWeight: 700, fontSize: isCompact ? '0.7rem' : '0.85rem', lineHeight: 1.2 }}>
-          App Store
-        </Typography>
-      </Box>
+      {labelBlock(t('common.downloadOn', 'Download on the'), 'App Store')}
     </Button>
   );
 
   const androidButton = (
     <Button
       variant="contained"
+      disableElevation
       onClick={() => handleStoreClick('playStore', PLAY_STORE_URL)}
-      startIcon={<AndroidIcon size={isCompact ? 16 : 20} />}
+      startIcon={<GooglePlayIcon size={iconSize} color="#fff" />}
       sx={buttonSx}
       aria-label={t('common.getOnGooglePlay', 'Get it on Google Play')}
     >
-      <Box>
-        {!isCompact && (
-          <Typography variant="caption" sx={{ display: 'block', opacity: 0.75, fontSize: '0.65rem', lineHeight: 1 }}>
-            {t('common.getItOn', 'Get it on')}
-          </Typography>
-        )}
-        <Typography variant="caption" sx={{ display: 'block', fontWeight: 700, fontSize: isCompact ? '0.7rem' : '0.85rem', lineHeight: 1.2 }}>
-          Google Play
-        </Typography>
-      </Box>
+      {labelBlock(t('common.getItOn', 'Get it on'), 'Google Play')}
     </Button>
   );
 
-  const resolvedDirection = direction ?? (isCompact ? 'row' : 'row');
+  const resolvedDirection = direction ?? 'row';
 
   return (
-    <Stack direction="row" spacing={2} alignItems="flex-start" flexWrap="wrap">
-      <Stack direction={resolvedDirection} spacing={1.5} flexWrap="wrap">
+    <Stack direction="row" useFlexGap spacing={2} alignItems="center" flexWrap="wrap">
+      <Stack
+        direction={resolvedDirection}
+        spacing={1.5}
+        flexWrap="wrap"
+        useFlexGap
+        alignItems="center"
+      >
         {iosFirst ? iosButton : androidButton}
         {iosFirst ? androidButton : iosButton}
       </Stack>
 
       {showQr && (
-        <Box
-          sx={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: 0.5,
-            ml: 2,
-          }}
-        >
+        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5 }}>
           <Box
             sx={{
               p: 1,
@@ -155,7 +184,14 @@ const AppStoreBadges: React.FC<AppStoreBadgesProps> = ({
               />
             </Suspense>
           </Box>
-          <Typography variant="caption" sx={{ color: isDark ? 'rgba(255,255,255,0.6)' : 'text.secondary', textAlign: 'center', fontSize: '0.65rem' }}>
+          <Typography
+            variant="caption"
+            sx={{
+              color: isDark ? 'rgba(255,255,255,0.75)' : 'text.secondary',
+              textAlign: 'center',
+              fontSize: '0.65rem',
+            }}
+          >
             {t('common.scanToDownload', 'Scan to download')}
           </Typography>
         </Box>

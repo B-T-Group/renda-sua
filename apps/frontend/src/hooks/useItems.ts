@@ -534,6 +534,8 @@ export const useItems = (
         applyDescription?: boolean;
         title?: string;
         description?: string;
+        applyPrice?: boolean;
+        price?: number;
       }
     ) => {
       const { data } = await apiClient.post<{ success: boolean }>(
@@ -592,6 +594,8 @@ export interface BusinessItemAiProposalPayload {
     id: string;
     name: string;
     description: string | null;
+    price?: number | string | null;
+    currency?: string | null;
     moderation_status: string;
     item_images?: Array<{
       id: string;
@@ -604,5 +608,11 @@ export interface BusinessItemAiProposalPayload {
     decision_reason: string | null;
     proposed_title: string | null;
     proposed_description: string | null;
+    /** Present once the backend returns the price review; older servers omit it. */
+    price_review?: {
+      flagged: boolean;
+      message: string | null;
+      suggested_price: number | null;
+    };
   } | null;
 }

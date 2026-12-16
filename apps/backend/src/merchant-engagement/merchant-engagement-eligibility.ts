@@ -7,10 +7,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const CATALOG_TARGET = 10;
 
+/** Approved catalog size for what the business does; `both` counts items and rentals. */
 export function approvedForInterest(c: MerchantEngagementCandidate): number {
-  return c.mainInterest === 'rent_items'
-    ? c.approvedRentalCount
-    : c.approvedItemCount;
+  if (c.mainInterest === 'rent_items') return c.approvedRentalCount;
+  if (c.mainInterest === 'both') {
+    return c.approvedItemCount + c.approvedRentalCount;
+  }
+  return c.approvedItemCount;
 }
 
 export function daysSince(iso: string | null | undefined, now: Date): number | null {

@@ -13,3 +13,11 @@ export function storeWebUrl(storeId: string, apiUrl: string): string {
 export function itemWebUrl(inventoryItemId: string, apiUrl: string): string {
   return `${webOrigin(apiUrl)}/items/${inventoryItemId}/seo`;
 }
+
+/**
+ * Printable store poster on the web. Deliberately outside /store/* so the app's
+ * universal / app links (which claim /store/*) never capture it.
+ */
+export function storePosterWebUrl(storeId: string, apiUrl: string): string {
+  return `${webOrigin(apiUrl)}/store-poster/${encodeURIComponent(storeId)}`;
+}

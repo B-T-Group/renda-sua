@@ -106,6 +106,126 @@ describe('StripeService', () => {
     );
   });
 
+  describe('hosted Checkout with computed tax', () => {
+    const tax = {
+      calculationId: 'taxcalc_1',
+      lines: [
+        { name: 'Shirt', unitAmount: 2000, quantity: 1 },
+        { name: 'Service fee', unitAmount: 99, quantity: 1 },
+      ],
+      taxMinor: 315,
+      taxLabel: 'Taxes',
+      shippingMinor: 0,
+      discountMinor: 0,
+    };
+    const base = {
+      amount: 20.99,
+      currency: 'CAD',
+      description: 'Order',
+      reference: 'ord-tax',
+      customerEmail: 'buyer@example.com',
+      successUrl: 'https://example.com/ok',
+      cancelUrl: 'https://example.com/cancel',
+      metadata: { reference: 'ord-tax', paymentEntity: 'order', entityId: 'ORD-1' },
+    };
+    function stub() {
+      const create = jest.fn().mockResolvedValue({ id: 'cs_tax' });
+      const coupons = { create: jest.fn().mockResolvedValue({ id: 'coup_1' }) };
+      (service as any).client = { checkout: { sessions: { create } }, coupons };
+      return { create, coupons };
+    }
+
+    it('shows buyer-price lines, the service fee and one Taxes line, with automatic tax off', async () => {
+      const { create, coupons } = stub();
+      await service.createCheckoutSession({ ...base, computedTax: tax });
+      const params = create.mock.calls[0][0];
+      expect(params.automatic_tax).toBeUndefined();
+      expect(params.customer).toBeUndefined();
+      expect(params.customer_email).toBe('buyer@example.com');
+      expect(params.payment_intent_data.shipping).toBeUndefined();
+      expect(params.line_items.map((l: any) => [l.price_data.product_data.name, l.price_data.unit_amount, l.quantity])).toEqual([
+        ['Shirt', 2000, 1],
+        ['Service fee', 99, 1],
+        ['Taxes', 315, 1],
+      ]);
+      expect(params.line_items.some((l: any) => /commission/i.test(l.price_data.product_data.name))).toBe(false);
+      expect(params.metadata.stripe_tax_calculation_id).toBe('taxcalc_1');
+      expect(params.payment_intent_data.metadata.stripe_tax_calculation_id).toBe('taxcalc_1');
+      expect(params.payment_intent_data.metadata.entityId).toBe('ORD-1');
+      expect(params.shipping_options).toBeUndefined();
+      expect(params.discounts).toBeUndefined();
+      expect(coupons.create).not.toHaveBeenCalled();
+    });
+
+    it('charges delivery as an untaxed shipping option and the discount as one amount-keyed coupon', async () => {
+      const { create, coupons } = stub();
+      await service.createCheckoutSession({
+        ...base,
+        computedTax: { ...tax, shippingMinor: 440, discountMinor: 700, taxMinor: 209 },
+      });
+      const params = create.mock.calls[0][0];
+      expect(params.shipping_options[0].shipping_rate_data.fixed_amount).toEqual({ amount: 440, currency: 'cad' });
+      expect(params.shipping_options[0].shipping_rate_data.tax_code).toBe('txcd_00000000');
+      expect(coupons.create).toHaveBeenCalledWith(
+        expect.objectContaining({ amount_off: 700, currency: 'cad', duration: 'once' }),
+        { idempotencyKey: 'coupon_ord-tax_cad_700' }
+      );
+      expect(params.discounts).toEqual([{ coupon: 'coup_1' }]);
+    });
+
+    it('FR: shows "Frais de service" and "Livraison", and sets the Checkout locale', async () => {
+      const { create } = stub();
+      await service.createCheckoutSession({
+        ...base,
+        locale: 'fr',
+        computedTax: {
+          ...tax,
+          lines: [tax.lines[0], { name: 'Frais de service', unitAmount: 99, quantity: 1 }],
+          deliveryLabel: 'Livraison',
+          shippingMinor: 500,
+          locale: 'fr',
+        },
+      });
+      const params = create.mock.calls[0][0];
+      expect(params.locale).toBe('fr');
+      expect(params.line_items.map((l: any) => l.price_data.product_data.name)).toEqual(['Shirt', 'Frais de service', 'Taxes']);
+      expect(params.shipping_options[0].shipping_rate_data.display_name).toBe('Livraison');
+    });
+
+    it('omits the Taxes line when tax is 0 and keeps one plain line without computed tax', async () => {
+      const { create } = stub();
+      await service.createCheckoutSession({ ...base, computedTax: { ...tax, taxMinor: 0 } });
+      expect(create.mock.calls[0][0].line_items).toHaveLength(2);
+      await service.createCheckoutSession({ ...base });
+      const plain = create.mock.calls[1][0];
+      expect(plain.line_items).toEqual([
+        expect.objectContaining({ quantity: 1, price_data: expect.objectContaining({ unit_amount: 2099 }) }),
+      ]);
+      expect(plain.metadata.stripe_tax_calculation_id).toBeUndefined();
+    });
+  });
+
+  it('reads every Checkout line item page by page (more than 10 lines)', async () => {
+    const page = (from: number, count: number, hasMore: boolean) => ({
+      data: Array.from({ length: count }, (_, i) => ({ id: `li_${from + i}`, amount_tax: 1 })),
+      has_more: hasMore,
+    });
+    const listLineItems = jest
+      .fn()
+      .mockResolvedValueOnce(page(1, 100, true))
+      .mockResolvedValueOnce(page(101, 12, false));
+    (service as any).client = { checkout: { sessions: { listLineItems } } };
+
+    const lines = await service.listCheckoutSessionLineItems('cs_big');
+
+    expect(lines).toHaveLength(112);
+    expect(listLineItems).toHaveBeenCalledTimes(2);
+    expect(listLineItems.mock.calls[1][1]).toEqual(
+      expect.objectContaining({ limit: 100, starting_after: 'li_100', expand: ['data.price.product'] })
+    );
+  });
+
+
   it('passes a valid receipt_email through to PaymentIntent create', async () => {
     const create = jest.fn().mockResolvedValue({ id: 'pi_123' });
     (service as any).client = { paymentIntents: { create } };

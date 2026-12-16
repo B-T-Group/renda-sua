@@ -28,6 +28,7 @@ import { BottomTabBar, type BottomTabBarProps } from '@react-navigation/bottom-t
 import { useIsFocused } from '@react-navigation/native';
 import { useClientFlags } from '../contexts/ClientFlagsContext';
 import { useTheme } from '../contexts/ThemeContext';
+import { useAgentEarnFlowCovering } from '../utils/agentEarnFlowChrome';
 import {
   FLOATING_PILL_HEIGHT,
   floatingTabBarChrome,
@@ -151,7 +152,8 @@ export function FloatingAnimatedTabBar(props: BottomTabBarProps) {
   const focusedKey = focusedRoute?.key;
   const focusedOptions = focusedKey ? props.descriptors[focusedKey]?.options : undefined;
   const chrome = floatingTabBarChrome(theme, true);
-  const tabBarHidden = isTabBarDisplayNone(focusedOptions?.tabBarStyle);
+  const earnFlowCovering = useAgentEarnFlowCovering();
+  const tabBarHidden = isTabBarDisplayNone(focusedOptions?.tabBarStyle) || earnFlowCovering;
 
   const hideDistance =
     FLOATING_PILL_HEIGHT + geometry.tabBarBottomOffset + 24;

@@ -13,7 +13,7 @@ import { alpha, useTheme } from '@mui/material/styles';
 import { useSnackbar } from 'notistack';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSessionAuth } from '../../contexts/SessionAuthContext';
 import { useIsStripeRail } from '../../hooks/useIsStripeRail';
 import {
@@ -23,16 +23,24 @@ import {
 import ConfirmationModal from '../common/ConfirmationModal';
 import LoadingPage from '../common/LoadingPage';
 import { RentalBookConfirmSummary } from '../rentals/RentalBookConfirmSummary';
+import { ReserveSummaryPanel } from '../rentals/ReserveSummaryPanel';
+import { ReserveStickyFooter } from '../rentals/ReserveStickyFooter';
+import { buildReserveSummary } from '../../utils/rentals/reserveSummary';
+import { isReservedWithNothingDue } from '../../utils/rentals/reserveSuccess';
 import {
   ClientRentalRequestRowCard,
   isProposedContractOpen,
 } from '../rentals/ClientRentalRequestRowCard';
 import SEOHead from '../seo/SEOHead';
+import { hubSegmentFromSearchParam } from '../../utils/myRentalsTodoCount';
 import {
+  preferredClientHub,
   resolveRentalPhase,
   type RentalHubGroup,
 } from '../../utils/rentalPhase';
 import { cardWindowErrorMessage } from '../../utils/rentals/cardWindow';
+import { reserveMode } from '../../utils/rentals/reservationFee';
+import { parseRentalPricingSnapshot, parseRentalSelectionWindows, proposedContractDeadlineIso } from '../../utils/rentalRequestDisplay';
 import {
   isPriceChangeUnseenError,
   PRICE_CHANGE_UNSEEN_KEY,
@@ -56,6 +64,10 @@ const statusFilterFormSx = {
   width: '100%',
 } as const;
 
+function hubLabel(label: string, count: number): string {
+  return count > 0 ? `${label} ${count}` : label;
+}
+
 const hubSegmentSx = {
   whiteSpace: 'nowrap',
   textTransform: 'none',
@@ -64,7 +76,7 @@ const hubSegmentSx = {
 } as const;
 
 const ClientRentalRequestsPage: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = useTheme();
   const navigate = useNavigate();
   const { enqueueSnackbar } = useSnackbar();
@@ -79,7 +91,19 @@ const ClientRentalRequestsPage: React.FC = () => {
   const [cancelModalId, setCancelModalId] = useState<string | null>(null);
   const [cancelSubmitting, setCancelSubmitting] = useState(false);
   const [bookConfirmRequestId, setBookConfirmRequestId] = useState<string | null>(null);
-  const [hubSegment, setHubSegment] = useState<RentalHubGroup>('action_needed');
+  const [searchParams] = useSearchParams();
+  const segmentParam = searchParams.get('segment');
+  const [hubSegment, setHubSegment] = useState<RentalHubGroup>(() =>
+    hubSegmentFromSearchParam(segmentParam)
+  );
+  const segmentPinned = React.useRef(Boolean(segmentParam));
+  const autoApplied = React.useRef(false);
+
+  useEffect(() => {
+    if (!segmentParam) return;
+    segmentPinned.current = true;
+    setHubSegment(hubSegmentFromSearchParam(segmentParam));
+  }, [segmentParam]);
 
   const filteredRows = useMemo(() => {
     return rows.filter((r) => {
@@ -93,6 +117,32 @@ const ClientRentalRequestsPage: React.FC = () => {
       return info.hubGroup === hubSegment;
     });
   }, [rows, hubSegment]);
+
+  const segmentCounts = React.useMemo(() => {
+    const counts: Record<RentalHubGroup, number> = {
+      action_needed: 0,
+      upcoming: 0,
+      active: 0,
+      past: 0,
+    };
+    for (const row of rows) {
+      const info = resolveRentalPhase(
+        { requestStatus: row.status, bookingStatus: row.rental_booking?.status ?? null },
+        'client'
+      );
+      counts[info.hubGroup] += 1;
+    }
+    return counts;
+  }, [rows]);
+
+  React.useEffect(() => {
+    if (segmentPinned.current || autoApplied.current || loading) return;
+    autoApplied.current = true;
+    const filled = (['action_needed', 'active', 'upcoming', 'past'] as const).filter(
+      (group) => segmentCounts[group] > 0
+    );
+    setHubSegment(preferredClientHub(filled));
+  }, [loading, segmentCounts]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -140,6 +190,18 @@ const ClientRentalRequestsPage: React.FC = () => {
       setBookConfirmRequestId(null);
       if (res.checkout_url) {
         window.location.href = res.checkout_url;
+        return;
+      }
+      if (isReservedWithNothingDue(res)) {
+        navigate(`/rentals/bookings/${res.bookingId}/reserved`);
+        return;
+      }
+      if (res.reservation_fee && res.paymentPending && res.payment_rail === 'mobile_money') {
+        enqueueSnackbar(
+          t('rentals.payAtPickup.feeMomoSnack', 'Approve the reservation fee on your phone. Your reservation is confirmed once it’s paid.'),
+          { variant: 'info' }
+        );
+        navigate(`/rentals/bookings/${res.bookingId}`);
         return;
       }
       enqueueSnackbar(
@@ -223,6 +285,23 @@ const ClientRentalRequestsPage: React.FC = () => {
   const bookConfirmRow = bookConfirmRequestId
     ? rows.find((r) => r.id === bookConfirmRequestId)
     : undefined;
+  const bookMode = reserveMode(bookConfirmRow?.rental_booking, isStripeRail);
+  const bookFeeQuote = parseRentalPricingSnapshot(bookConfirmRow?.rental_pricing_snapshot);
+  const bookSummary = bookConfirmRow && bookMode !== 'card_upfront'
+    ? buildReserveSummary({
+        mode: bookMode,
+        windows: parseRentalSelectionWindows(bookConfirmRow.rental_selection_windows),
+        quote: bookFeeQuote,
+        booking: bookConfirmRow.rental_booking,
+        listingZone: bookConfirmRow.listing_timezone,
+        placeName: bookConfirmRow.rental_location_listing?.business_location?.name,
+        deadlineIso: proposedContractDeadlineIso(bookConfirmRow),
+        isStripeRail,
+        language: i18n.language,
+        t,
+      })
+    : null;
+  const bookBusiness = bookConfirmRow?.rental_location_listing?.rental_item?.business?.name || bookConfirmRow?.rental_location_listing?.business_location?.name;
 
   if (!isAuthenticated) {
     return (
@@ -292,18 +371,23 @@ const ClientRentalRequestsPage: React.FC = () => {
               size="small"
               value={hubSegment}
               onChange={(_e, value: RentalHubGroup | null) => {
-                if (value) setHubSegment(value);
+                if (!value) return;
+                segmentPinned.current = true;
+                setHubSegment(value);
               }}
-              sx={{ flexWrap: 'nowrap' }}
+              sx={{ flexWrap: 'wrap' }}
             >
               <ToggleButton value="action_needed" sx={hubSegmentSx}>
-                {t('rentals.hub.toDo', 'To do')}
+                {hubLabel(t('rentals.hub.toDo', 'To do'), segmentCounts.action_needed)}
               </ToggleButton>
               <ToggleButton value="upcoming" sx={hubSegmentSx}>
-                {t('rentals.hub.upcoming', 'Upcoming')}
+                {hubLabel(t('rentals.hub.upcoming', 'Upcoming'), segmentCounts.upcoming)}
+              </ToggleButton>
+              <ToggleButton value="active" sx={hubSegmentSx}>
+                {hubLabel(t('rentals.hub.active', 'Active'), segmentCounts.active)}
               </ToggleButton>
               <ToggleButton value="past" sx={hubSegmentSx}>
-                {t('rentals.hub.past', 'Past')}
+                {hubLabel(t('rentals.hub.past', 'Past'), segmentCounts.past)}
               </ToggleButton>
             </ToggleButtonGroup>
             {rows.length > 0 ? (
@@ -353,7 +437,9 @@ const ClientRentalRequestsPage: React.FC = () => {
                     )
                   : hubSegment === 'upcoming'
                     ? t('rentals.hub.emptyUpcoming', 'No upcoming rentals')
-                    : t('rentals.hub.emptyPast', 'No past rentals yet.')}
+                    : hubSegment === 'active'
+                      ? t('rentals.hub.emptyActive', 'No rentals in progress.')
+                      : t('rentals.hub.emptyPast', 'No past rentals yet.')}
               </Typography>
             </Box>
           ) : null}
@@ -363,12 +449,15 @@ const ClientRentalRequestsPage: React.FC = () => {
       <ConfirmationModal
         open={Boolean(bookConfirmRequestId)}
         maxWidth="md"
+        fullScreenOnMobile
         title={t(
           'rentals.clientRequests.bookConfirmTitle',
           'Review and confirm your reservation'
         )}
         message={
-          isStripeRail
+          bookSummary
+            ? ''
+            : isStripeRail
             ? t(
                 'rentals.clientRequests.bookConfirmMessageStripe',
                 'By continuing, you will be redirected to a secure Stripe Checkout page. The rental total plus the security deposit is held on your card — nothing is charged until the item is returned, and the final charge is at least the rental total. Free cancellation before the rental starts.'
@@ -379,7 +468,13 @@ const ClientRentalRequestsPage: React.FC = () => {
               )
         }
         additionalContent={
-          bookConfirmRow ? (
+          bookConfirmRow && bookSummary ? (
+            <ReserveSummaryPanel
+              summary={bookSummary}
+              itemName={bookConfirmRow.rental_location_listing?.rental_item?.name ?? t('rentals.clientRequests.unknownItem', 'Rental')}
+              business={bookBusiness ? t('rentals.reserve.offerFrom', 'Offer accepted by {{business}}', { business: bookBusiness }) : null}
+            />
+          ) : bookConfirmRow ? (
             <RentalBookConfirmSummary
               row={bookConfirmRow}
               isStripeRail={isStripeRail}
@@ -387,13 +482,17 @@ const ClientRentalRequestsPage: React.FC = () => {
           ) : null
         }
         confirmText={
-          isStripeRail
+          bookSummary
+            ? bookSummary.button
+            : isStripeRail
             ? t(
                 'rentals.clientRequests.bookConfirmButtonStripe',
                 'Continue to payment'
               )
             : t('rentals.clientRequests.bookConfirmButtonReserve', 'Reserve now')
         }
+        actionsSummary={bookSummary ? <ReserveStickyFooter summary={bookSummary} /> : undefined}
+        cancelText={t('common.cancel', 'Cancel')}
         confirmColor="primary"
         loading={Boolean(bookingId && bookingId === bookConfirmRequestId)}
         onConfirm={() => void confirmBook()}

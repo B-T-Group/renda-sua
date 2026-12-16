@@ -159,7 +159,7 @@ export function buildFaqSections(t: TFunction): FaqSectionModel[] {
       q: t('faq.business.failedDeliveries.q', 'How are failed deliveries managed?'),
       a: t(
         'faq.business.failedDeliveries.a',
-        'When a delivery fails, the agent marks it with a failure reason. In your dashboard, go to Failed Deliveries to resolve it. Options: Agent Fault (client refunded; agent hold released to the agent); Item Fault (client and agent refunded, optional inventory restore); Client Fault (both refunded, client charged a failed delivery fee split 50/50 between agent and business).'
+        'When a delivery fails, the agent marks it with a failure reason. In your dashboard, go to Failed Deliveries to pick who was at fault: the agent, the client or the item. The client is refunded right away. If you were already paid for the order, the refund comes from Rendasua, so you are not charged. The agent brings the item back to your store, or to a Rendasua hub that passes it on, and you accept it in the app. If the item was at fault, your earnings for the order are taken back only once the item is back and you accept it. Perishable items are not returned, so for those the earnings are taken back right away when the item was at fault.'
       ),
     },
     {

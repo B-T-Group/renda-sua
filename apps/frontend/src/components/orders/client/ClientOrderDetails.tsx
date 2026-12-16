@@ -15,6 +15,13 @@ import {
 } from '../shared';
 import ClientOrderActions from './ClientOrderActions';
 import { PickupStoreLocator } from './PickupStoreLocator';
+import { OrderReceiptActions } from './OrderReceiptActions';
+import {
+  formatTaxRate,
+  orderTaxLines,
+  orderTaxTotal,
+  orderTotalPaid,
+} from '../../../utils/orderTaxLines';
 
 export interface ClientOrderDetailsProps {
   order: OrderData;
@@ -48,12 +55,17 @@ export const ClientOrderDetails: React.FC<ClientOrderDetailsProps> = ({
   onActionComplete,
   onShowNotification,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // FR house rule: non-breaking space before the colon.
+  const colon = i18n.language?.toLowerCase().startsWith('fr') ? '\u00A0:' : ':';
   const ctx = useOrderViewModelContext();
   const vm = useMemo(
     () => buildClientOrderViewModel(order, ctx),
     [order, ctx]
   );
+  const taxTotal = useMemo(() => orderTaxTotal(order), [order]);
+  const taxLines = useMemo(() => orderTaxLines(order), [order]);
+  const totalShown = orderTotalPaid(order, Number(vm.summary.total) || 0);
 
   return (
     <Box>
@@ -166,10 +178,22 @@ export const ClientOrderDetails: React.FC<ClientOrderDetailsProps> = ({
               />
             </Stack>
           ) : null}
+          {(vm.summary.deliveryFee ?? 0) > 0 ? (
+            <Stack direction="row" spacing={1} alignItems="baseline">
+              <Typography variant="body2" color="text.secondary">
+                {t('orders.deliveryFee', 'Delivery fee')}{colon}
+              </Typography>
+              <MoneyDisplay
+                amount={vm.summary.deliveryFee}
+                currency={vm.summary.currency}
+                variant="body2"
+              />
+            </Stack>
+          ) : null}
           {(vm.summary.serviceFee ?? 0) > 0 ? (
             <Stack direction="row" spacing={1} alignItems="baseline">
               <Typography variant="body2" color="text.secondary">
-                {t('checkout.serviceFee', 'Service fee')}:
+                {t('checkout.serviceFee', 'Service fee')}{colon}
               </Typography>
               <MoneyDisplay
                 amount={vm.summary.serviceFee}
@@ -178,12 +202,32 @@ export const ClientOrderDetails: React.FC<ClientOrderDetailsProps> = ({
               />
             </Stack>
           ) : null}
+          {taxTotal > 0.005 ? (
+            <>
+              <Stack direction="row" spacing={1} alignItems="baseline">
+                <Typography variant="body2" color="text.secondary">
+                  {t('orders.taxesLabel', 'Taxes')}{colon}
+                </Typography>
+                <MoneyDisplay amount={taxTotal} currency={vm.summary.currency} variant="body2" />
+              </Stack>
+              {taxLines.length > 1
+                ? taxLines.map((line) => (
+                    <Stack key={line.key} direction="row" spacing={1} alignItems="baseline">
+                      <Typography variant="caption" color="text.secondary">
+                        {t(`orders.taxLine.${line.key}`, line.key.toUpperCase())} ({formatTaxRate(line.rate, i18n.language)}){colon}
+                      </Typography>
+                      <MoneyDisplay amount={line.amount} currency={vm.summary.currency} variant="caption" />
+                    </Stack>
+                  ))
+                : null}
+            </>
+          ) : null}
           {vm.summary.amountDue != null &&
           vm.summary.depositStatus === 'paid' &&
           order.payment_status !== 'paid' ? (
             <Stack direction="row" spacing={1} alignItems="baseline">
               <Typography variant="subtitle1" fontWeight={700}>
-                {t('deposit.amountDue', 'Amount due')}:
+                {t('deposit.amountDue', 'Amount due')}{colon}
               </Typography>
               <MoneyDisplay
                 amount={vm.summary.amountDue}
@@ -195,16 +239,27 @@ export const ClientOrderDetails: React.FC<ClientOrderDetailsProps> = ({
           ) : (
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
               <Typography variant="subtitle1" fontWeight={700}>
-                {t('orders.total', 'Total')}:
+                {order.payment_status === 'paid'
+                  ? t('orders.totalPaid', 'Total paid')
+                  : t('orders.total', 'Total')}
+                {colon}
               </Typography>
               <MoneyDisplay
-                amount={vm.summary.total}
+                amount={totalShown}
                 currency={vm.summary.currency}
                 variant="h6"
               />
             </Box>
           )}
         </Box>
+        {order.payment_status === 'paid' ? (
+          <OrderReceiptActions
+            orderId={order.id}
+            paymentSource={order.payment_source}
+            stripeReceiptUrl={order.stripe_receipt_url}
+            onError={onShowNotification ? (m) => onShowNotification(m, 'error') : undefined}
+          />
+        ) : null}
         {extras}
       </Stack>
     </Box>

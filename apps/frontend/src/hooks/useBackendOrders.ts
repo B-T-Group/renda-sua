@@ -84,6 +84,10 @@ export interface ConfirmOrderData {
   food_stock_updates?: FoodConfirmationStockUpdate[];
   /** Kitchen has no table. The payment request is unchanged. */
   eat_in_unavailable?: boolean;
+  /** Eat-in only: table given with confirm (optional, max 40 chars). */
+  table_label?: string;
+  /** Eat-in only: one of the location tables; wins over table_label. */
+  table_id?: string;
 }
 
 export interface GetOrderRequest {
@@ -290,6 +294,42 @@ export const useBackendOrders = () => {
         throw wrapped;
       }
     }, 'orders.confirming');
+  };
+
+  /** Eat-in only: assign, change or clear (null) the table. */
+  const assignOrderTable = async (
+    orderId: string,
+    tableLabel: string | null,
+    tableId: string | null = null
+  ): Promise<OrderStatusChangeResponse> => {
+    if (!apiClient) {
+      throw new Error(
+        'API client not available. Please ensure you are authenticated.'
+      );
+    }
+    return callWithoutGlobalOverlay(async () => {
+      try {
+        const response = await apiClient.post<OrderStatusChangeResponse>(
+          op(`/orders/${orderId}/table`),
+          { table_label: tableLabel, ...(tableId ? { table_id: tableId } : {}) }
+        );
+        if (!response.data.success) {
+          throw new Error(response.data.message || 'Failed to save table');
+        }
+        return response.data;
+      } catch (err: any) {
+        const code =
+          typeof err.response?.data?.error === 'string' &&
+          /^[A-Z][A-Z0-9_]+$/.test(err.response.data.error)
+            ? err.response.data.error
+            : undefined;
+        const wrapped = new Error(
+          err.response?.data?.message || err.message || 'Failed to save table'
+        ) as Error & { code?: string };
+        wrapped.code = code;
+        throw wrapped;
+      }
+    });
   };
 
   const completePreparation = async (
@@ -1110,39 +1150,6 @@ export const useBackendOrders = () => {
     });
   };
 
-  const confirmClientPickup = async (
-    orderId: string,
-    pin: string,
-    options?: { useLatestSharedPin?: boolean; pinMessageId?: string }
-  ): Promise<any> => {
-    if (!apiClient) {
-      throw new Error(
-        'API client not available. Please ensure you are authenticated.'
-      );
-    }
-
-    return callWithoutGlobalOverlay(async () => {
-      try {
-        const response = await apiClient.post(
-          op(`/orders/${orderId}/confirm-pickup`),
-          {
-            pin: pin || undefined,
-            useLatestSharedPin: options?.useLatestSharedPin,
-            pinMessageId: options?.pinMessageId,
-          }
-        );
-        return response.data;
-      } catch (err: any) {
-        const errorMessage = getHttpExceptionMessage(
-          err,
-          'Failed to confirm pickup'
-        );
-        setError(errorMessage);
-        throw new Error(errorMessage);
-      }
-    });
-  };
-
   const retryOrderPayment = async (orderId: string): Promise<any> => {
     if (!apiClient) {
       throw new Error(
@@ -1413,6 +1420,7 @@ export const useBackendOrders = () => {
 
     // Business methods
     confirmOrder,
+    assignOrderTable,
     completePreparation,
     completePreparationBatch,
     markOrderAsShipped,
@@ -1446,7 +1454,6 @@ export const useBackendOrders = () => {
     clientCouldNotConfirm,
     initiatePayAtDeliveryPayment,
     initiatePayAtPickupPayment,
-    confirmClientPickup,
     retryOrderPayment,
     markPaidInCashException,
     reconcileCashException,

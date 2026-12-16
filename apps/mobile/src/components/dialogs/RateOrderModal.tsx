@@ -1,22 +1,33 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Button, Text, TextInput } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button, IconButton, Text, TextInput } from 'react-native-paper';
 import { AppModal } from '../common/AppModal';
 import { StarRatingInput } from '../common/StarRatingInput';
+import { QuickCommentChips } from '../rating/QuickCommentChips';
+import { RatingAgentHeader } from '../rating/RatingAgentHeader';
 import { useTheme } from '../../contexts/ThemeContext';
 import { agentApi } from '../../services/agentApi';
+import { spacing } from '../../theme/spacing';
 import type {
   CreateRatingBody,
   OrderRatingEligibility,
 } from '../../types/ratingsApi';
+import {
+  agentQuickCommentsForStars,
+  buildComposedComment,
+  itemQuickCommentsForStars,
+  pruneQuickCommentIds,
+  toggleQuickCommentId,
+} from '../../utils/ratingQuickComments';
 
 export type RateOrderMode = 'agent' | 'item';
 
@@ -33,11 +44,68 @@ export interface RateOrderModalProps {
 interface RatingEntry {
   rating: number;
   comment: string;
+  chipIds: string[];
 }
 
-const EMPTY_ENTRY: RatingEntry = { rating: 0, comment: '' };
+const EMPTY_ENTRY: RatingEntry = { rating: 0, comment: '', chipIds: [] };
 
-/** Client rates the delivery agent (immediately) or the order items (after the unlock delay). */
+type Translate = (key: string, fallback: string) => string;
+
+function agentBodies(
+  orderId: string,
+  agentId: string | undefined,
+  entry: RatingEntry,
+  t: Translate
+): CreateRatingBody[] {
+  if (!agentId || entry.rating < 1) return [];
+  const comment = buildComposedComment(
+    entry.chipIds,
+    agentQuickCommentsForStars(entry.rating),
+    entry.comment,
+    t
+  );
+  return [
+    {
+      orderId,
+      ratingType: 'client_to_agent',
+      ratedEntityType: 'agent',
+      ratedEntityId: agentId,
+      rating: entry.rating,
+      comment: comment || undefined,
+      isPublic: true,
+    },
+  ];
+}
+
+function itemBodies(
+  orderId: string,
+  items: Array<{ id: string }>,
+  entries: Record<string, RatingEntry>,
+  t: Translate
+): CreateRatingBody[] {
+  return items
+    .map((item) => ({ item, entry: entries[item.id] ?? EMPTY_ENTRY }))
+    .filter(({ entry }) => entry.rating > 0)
+    .map(({ item, entry }) => {
+      const comment = buildComposedComment(
+        entry.chipIds,
+        itemQuickCommentsForStars(entry.rating),
+        entry.comment,
+        t
+      );
+      return {
+        orderId,
+        ratingType: 'client_to_item' as const,
+        ratedEntityType: 'item' as const,
+        ratedEntityId: item.id,
+        rating: entry.rating,
+        comment: comment || undefined,
+        isPublic: true,
+      };
+    });
+}
+
+/** Fullscreen flow: client rates the delivery agent (immediately) or the order items (after the unlock delay). */
 export function RateOrderModal({
   visible,
   mode,
@@ -49,12 +117,12 @@ export function RateOrderModal({
 }: RateOrderModalProps) {
   const { t } = useTranslation();
   const { colors, borderRadius } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
   const [agentEntry, setAgentEntry] = useState<RatingEntry>(EMPTY_ENTRY);
   const [itemEntries, setItemEntries] = useState<Record<string, RatingEntry>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  // Items saved during this session so a retry after a partial failure never
-  // resubmits (and never double-rates) already-saved items.
   const [savedItemIds, setSavedItemIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -69,34 +137,49 @@ export function RateOrderModal({
     (i) => !i.rated && !savedItemIds.has(i.id)
   );
 
+  const agentChips = useMemo(
+    () => agentQuickCommentsForStars(agentEntry.rating),
+    [agentEntry.rating]
+  );
+
+  const setAgentRating = (rating: number) => {
+    setAgentEntry((prev) => ({
+      ...prev,
+      rating,
+      chipIds: pruneQuickCommentIds(prev.chipIds, agentQuickCommentsForStars(rating)),
+    }));
+  };
+
+  const setItemEntry = (itemId: string, patch: Partial<RatingEntry>) => {
+    setItemEntries((prev) => ({
+      ...prev,
+      [itemId]: { ...(prev[itemId] ?? EMPTY_ENTRY), ...patch },
+    }));
+  };
+
+  const setItemRating = (itemId: string, rating: number) => {
+    setItemEntries((prev) => {
+      const current = prev[itemId] ?? EMPTY_ENTRY;
+      return {
+        ...prev,
+        [itemId]: {
+          ...current,
+          rating,
+          chipIds: pruneQuickCommentIds(
+            current.chipIds,
+            itemQuickCommentsForStars(rating)
+          ),
+        },
+      };
+    });
+  };
+
   const buildBodies = useCallback((): CreateRatingBody[] => {
     if (mode === 'agent') {
-      if (!eligibility?.agentId || agentEntry.rating < 1) return [];
-      return [
-        {
-          orderId,
-          ratingType: 'client_to_agent',
-          ratedEntityType: 'agent',
-          ratedEntityId: eligibility.agentId,
-          rating: agentEntry.rating,
-          comment: agentEntry.comment.trim() || undefined,
-          isPublic: true,
-        },
-      ];
+      return agentBodies(orderId, eligibility?.agentId, agentEntry, t);
     }
-    return unratedItems
-      .map((item) => ({ item, entry: itemEntries[item.id] ?? EMPTY_ENTRY }))
-      .filter(({ entry }) => entry.rating > 0)
-      .map(({ item, entry }) => ({
-        orderId,
-        ratingType: 'client_to_item' as const,
-        ratedEntityType: 'item' as const,
-        ratedEntityId: item.id,
-        rating: entry.rating,
-        comment: entry.comment.trim() || undefined,
-        isPublic: true,
-      }));
-  }, [agentEntry, eligibility, itemEntries, mode, orderId, unratedItems]);
+    return itemBodies(orderId, unratedItems, itemEntries, t);
+  }, [agentEntry, eligibility?.agentId, itemEntries, mode, orderId, t, unratedItems]);
 
   const canSubmit = buildBodies().length > 0;
 
@@ -109,7 +192,6 @@ export function RateOrderModal({
         const res = await agentApi.ratings.create(body);
         if (res.success) return { ok: true, message: '' };
         const message = res.message ?? '';
-        // Already-saved ratings (e.g. from a previous partial submit) count as done.
         return { ok: isDuplicateRatingError(message), message };
       } catch (e: unknown) {
         const message = e instanceof Error ? e.message : String(e);
@@ -122,9 +204,6 @@ export function RateOrderModal({
   const submit = useCallback(async () => {
     setSubmitting(true);
     setSubmitError(null);
-
-    // Submit every rating independently: one failure must not abort the rest,
-    // and successes are tracked so a retry only resends what actually failed.
     const failures: string[] = [];
     for (const body of buildBodies()) {
       const { ok, message } = await submitOne(body);
@@ -134,7 +213,6 @@ export function RateOrderModal({
       if (!ok) failures.push(message);
     }
     setSubmitting(false);
-
     if (failures.length > 0) {
       setSubmitError(
         failures[0] || t('rating.submitFailed', 'Could not save rating.')
@@ -147,19 +225,10 @@ export function RateOrderModal({
 
   const handleClose = useCallback(() => {
     if (submitting) return;
-    // Some item ratings may have been saved before a partial failure; let the
-    // parent refresh eligibility so the UI reflects them.
     const hadPartialSave = savedItemIds.size > 0;
     onClose();
     if (hadPartialSave) onSubmitted();
   }, [onClose, onSubmitted, savedItemIds, submitting]);
-
-  const setItemEntry = (itemId: string, patch: Partial<RatingEntry>) => {
-    setItemEntries((prev) => ({
-      ...prev,
-      [itemId]: { ...(prev[itemId] ?? EMPTY_ENTRY), ...patch },
-    }));
-  };
 
   const title =
     mode === 'agent'
@@ -167,118 +236,163 @@ export function RateOrderModal({
       : t('rating.rateItemsTitle', 'Rate your items');
 
   return (
-    <AppModal visible={visible} animationType="fade" transparent onRequestClose={handleClose}>
+    <AppModal visible={visible} animationType="slide" onRequestClose={handleClose}>
       <KeyboardAvoidingView
-        style={styles.backdrop}
+        style={[
+          styles.screen,
+          { width, height, backgroundColor: colors.surface, paddingTop: insets.top },
+        ]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <Pressable
-          style={styles.dimTap}
-          onPress={handleClose}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.close', 'Close')}
-        />
-        <View style={styles.sheetWrap} pointerEvents="box-none">
-          <View
-            style={[
-              styles.sheet,
-              {
-                backgroundColor: colors.surface,
-                borderRadius: borderRadius.lg,
-                borderColor: colors.divider,
-              },
-            ]}
-          >
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.scroll}
-            >
-              <Text variant="headlineSmall" style={[styles.title, { color: colors.text.primary }]}>
-                {title}
-              </Text>
-              <Text variant="bodyMedium" style={[styles.subtitle, { color: colors.text.secondary }]}>
-                {t('rating.orderRef', 'Order #{{orderNumber}}', { orderNumber })}
-              </Text>
+        <View style={[styles.header, { borderBottomColor: colors.divider }]}>
+          <IconButton
+            icon="close"
+            onPress={handleClose}
+            disabled={submitting}
+            accessibilityLabel={t('common.close', 'Close')}
+          />
+          <View style={styles.headerText}>
+            <Text variant="titleMedium" style={{ color: colors.text.primary }} numberOfLines={1}>
+              {title}
+            </Text>
+            <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+              {t('rating.orderRef', 'Order #{{orderNumber}}', { orderNumber })}
+            </Text>
+          </View>
+        </View>
 
-              {mode === 'agent' ? (
-                <View style={[styles.block, { borderColor: colors.divider, borderRadius: borderRadius.md }]}>
-                  <Text variant="bodySmall" style={{ color: colors.text.secondary, marginBottom: 12 }}>
-                    {t('rating.rateAgentHint', 'How was your delivery experience?')}
+        <ScrollView
+          style={styles.body}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scroll}
+        >
+          {mode === 'agent' ? (
+            <>
+              <RatingAgentHeader agent={eligibility?.agent} />
+              <Text variant="bodyMedium" style={[styles.hint, { color: colors.text.secondary }]}>
+                {t('rating.rateAgentHint', 'How was your delivery experience?')}
+              </Text>
+              <StarRatingInput
+                value={agentEntry.rating}
+                onChange={setAgentRating}
+                disabled={submitting}
+              />
+              {agentChips.length > 0 ? (
+                <View style={styles.chipsBlock}>
+                  <Text
+                    variant="labelLarge"
+                    style={{ color: colors.text.secondary, marginBottom: spacing.xs }}
+                  >
+                    {t('rating.quickComments.label', 'Quick comments')}
                   </Text>
-                  <StarRatingInput
-                    value={agentEntry.rating}
-                    onChange={(rating) => setAgentEntry((prev) => ({ ...prev, rating }))}
+                  <QuickCommentChips
+                    comments={agentChips}
+                    selectedIds={agentEntry.chipIds}
+                    onToggle={(id) =>
+                      setAgentEntry((prev) => ({
+                        ...prev,
+                        chipIds: toggleQuickCommentId(prev.chipIds, id),
+                      }))
+                    }
                     disabled={submitting}
                   />
+                </View>
+              ) : null}
+              <TextInput
+                mode="outlined"
+                label={t('rating.commentLabel', 'Comment (optional)')}
+                value={agentEntry.comment}
+                onChangeText={(comment) => setAgentEntry((prev) => ({ ...prev, comment }))}
+                multiline
+                numberOfLines={3}
+                disabled={submitting}
+                style={styles.comment}
+              />
+            </>
+          ) : unratedItems.length === 0 ? (
+            <Text variant="bodyMedium" style={{ color: colors.text.secondary, textAlign: 'center' }}>
+              {t('rating.allItemsRated', 'You have already rated all items in this order.')}
+            </Text>
+          ) : (
+            unratedItems.map((item) => {
+              const entry = itemEntries[item.id] ?? EMPTY_ENTRY;
+              const chips = itemQuickCommentsForStars(entry.rating);
+              return (
+                <View
+                  key={item.id}
+                  style={[styles.block, { borderColor: colors.divider, borderRadius: borderRadius.md }]}
+                >
+                  <Text
+                    variant="titleMedium"
+                    style={{ color: colors.text.primary, marginBottom: 8 }}
+                    numberOfLines={2}
+                  >
+                    {item.name}
+                  </Text>
+                  <StarRatingInput
+                    value={entry.rating}
+                    onChange={(rating) => setItemRating(item.id, rating)}
+                    disabled={submitting}
+                    size={30}
+                  />
+                  {chips.length > 0 ? (
+                    <View style={styles.chipsBlock}>
+                      <Text
+                        variant="labelLarge"
+                        style={{ color: colors.text.secondary, marginBottom: spacing.xs }}
+                      >
+                        {t('rating.quickComments.label', 'Quick comments')}
+                      </Text>
+                      <QuickCommentChips
+                        comments={chips}
+                        selectedIds={entry.chipIds}
+                        onToggle={(id) =>
+                          setItemEntry(item.id, {
+                            chipIds: toggleQuickCommentId(entry.chipIds, id),
+                          })
+                        }
+                        disabled={submitting}
+                      />
+                    </View>
+                  ) : null}
                   <TextInput
                     mode="outlined"
                     label={t('rating.commentLabel', 'Comment (optional)')}
-                    value={agentEntry.comment}
-                    onChangeText={(comment) => setAgentEntry((prev) => ({ ...prev, comment }))}
+                    value={entry.comment}
+                    onChangeText={(comment) => setItemEntry(item.id, { comment })}
                     multiline
-                    numberOfLines={3}
+                    numberOfLines={2}
                     disabled={submitting}
-                    style={{ marginTop: 12 }}
+                    style={styles.comment}
                   />
                 </View>
-              ) : unratedItems.length === 0 ? (
-                <Text variant="bodyMedium" style={{ color: colors.text.secondary, textAlign: 'center' }}>
-                  {t('rating.allItemsRated', 'You have already rated all items in this order.')}
-                </Text>
-              ) : (
-                unratedItems.map((item) => {
-                  const entry = itemEntries[item.id] ?? EMPTY_ENTRY;
-                  return (
-                    <View
-                      key={item.id}
-                      style={[styles.block, { borderColor: colors.divider, borderRadius: borderRadius.md }]}
-                    >
-                      <Text variant="titleMedium" style={{ color: colors.text.primary, marginBottom: 8 }} numberOfLines={2}>
-                        {item.name}
-                      </Text>
-                      <StarRatingInput
-                        value={entry.rating}
-                        onChange={(rating) => setItemEntry(item.id, { rating })}
-                        disabled={submitting}
-                        size={30}
-                      />
-                      <TextInput
-                        mode="outlined"
-                        label={t('rating.commentLabel', 'Comment (optional)')}
-                        value={entry.comment}
-                        onChangeText={(comment) => setItemEntry(item.id, { comment })}
-                        multiline
-                        numberOfLines={2}
-                        disabled={submitting}
-                        style={{ marginTop: 12 }}
-                      />
-                    </View>
-                  );
-                })
-              )}
+              );
+            })
+          )}
 
-              {submitError ? (
-                <Text variant="bodySmall" style={{ color: colors.error.main, marginTop: 8 }}>
-                  {submitError}
-                </Text>
-              ) : null}
+          {submitError ? (
+            <Text variant="bodySmall" style={{ color: colors.error.main, marginTop: spacing.xs }}>
+              {submitError}
+            </Text>
+          ) : null}
+        </ScrollView>
 
-              <View style={styles.actions}>
-                <Button mode="text" onPress={handleClose} disabled={submitting}>
-                  {t('common.cancel', 'Cancel')}
-                </Button>
-                <Button
-                  mode="contained"
-                  onPress={() => void submit()}
-                  loading={submitting}
-                  disabled={!canSubmit || submitting}
-                >
-                  {t('rating.submit', 'Submit rating')}
-                </Button>
-              </View>
-            </ScrollView>
-          </View>
+        <View
+          style={[
+            styles.footer,
+            { borderTopColor: colors.divider, paddingBottom: Math.max(insets.bottom, spacing.md) },
+          ]}
+        >
+          <Button
+            mode="contained"
+            onPress={() => void submit()}
+            loading={submitting}
+            disabled={!canSubmit || submitting}
+            contentStyle={styles.submitContent}
+          >
+            {t('rating.submit', 'Submit rating')}
+          </Button>
         </View>
       </KeyboardAvoidingView>
     </AppModal>
@@ -286,35 +400,25 @@ export function RateOrderModal({
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 22,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-  },
-  dimTap: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  sheetWrap: {
-    width: '100%',
-    maxWidth: 420,
-    alignSelf: 'center',
-    zIndex: 2,
-  },
-  sheet: {
-    maxHeight: '88%',
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  scroll: { padding: 22, paddingBottom: 28 },
-  title: { textAlign: 'center', marginTop: 4 },
-  subtitle: { textAlign: 'center', marginTop: 8, marginBottom: 16 },
-  block: { borderWidth: 1, padding: 16, marginBottom: 12 },
-  actions: {
+  screen: { flex: 1 },
+  header: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 8,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  headerText: { flex: 1, minWidth: 0 },
+  body: { flex: 1 },
+  scroll: { padding: spacing.lg, paddingBottom: spacing.xl },
+  hint: { textAlign: 'center', marginBottom: spacing.sm },
+  chipsBlock: { marginTop: spacing.md },
+  comment: { marginTop: spacing.sm },
+  block: { borderWidth: 1, padding: spacing.md, marginBottom: spacing.sm },
+  footer: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  submitContent: { paddingVertical: spacing.xxs },
 });

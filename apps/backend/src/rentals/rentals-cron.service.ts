@@ -21,10 +21,14 @@ import {
   type UnansweredRentalRequest,
 } from './rental-request-expiry';
 import { earliestRequestStartIso, effectiveRespondBy, type RentalRespondWindow } from './rental-respond-by';
+import { RentalBufferNoticesService, graceEndAt, pickupDeadlineNotice } from './rental-buffer-notices.service';
+import { bookingHourlyRate, hasFrozenBuffers, keptReservationFee, lateFeesApply } from './rental-buffers.policy';
+import { rentalNoticeZone } from '../notifications/rental-push.messages';
 import { RentalsService } from './rentals.service';
 import * as Q from './rentals-queries';
 import { isStartDay, listingZoneFor, startOpensAt, wallClockReached } from './simple-start/simple-start.policy';
 import { WALL_CLOCK_MAX_SKEW_MS } from './wall-clock';
+import { bookingReturnDueAt } from './return-due';
 
 function listedRecipients(value: unknown): NoResponseRecipient[] | undefined {
   if (!Array.isArray(value)) return undefined;
@@ -46,7 +50,8 @@ export class RentalsCronService {
     private readonly inspections: RentalInspectionService,
     private readonly rentalsService: RentalsService,
     private readonly renterReturns: RentalRenterReturnService,
-    private readonly declines: RentalPickupDeclineService
+    private readonly declines: RentalPickupDeclineService,
+    private readonly bufferNotices?: RentalBufferNoticesService
   ) {}
 
   @Cron(CronExpression.EVERY_5_MINUTES)
@@ -116,6 +121,19 @@ export class RentalsCronService {
     }
   }
 
+  /** Pickup closing in 30 min, return grace ended. */
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  async handleRentalBufferNotices(): Promise<void> {
+    if (!this.bufferNotices) return;
+    try {
+      const closing = await this.bufferNotices.sendPickupClosing();
+      const pastGrace = await this.bufferNotices.sendPastGrace();
+      if (closing + pastGrace > 0) this.logger.log(`Rental buffer notices: pickup ${closing}, grace ${pastGrace}`);
+    } catch (error: any) {
+      this.logger.error(`rental buffer notices: ${error?.message ?? error}`);
+    }
+  }
+
   @Cron(CronExpression.EVERY_HOUR)
   async handleRentalStartDayReminders(): Promise<void> {
     try {
@@ -138,7 +156,10 @@ export class RentalsCronService {
     }
   }
 
-  /** end_at is listing wall clock: widen the query, then check each booking on its own clock. */
+  /**
+   * Return due (return_due_at, else end_at) is listing wall clock: widen the query,
+   * then check each booking on its own clock.
+   */
   async processEndedActiveBookings(): Promise<number> {
     const clock = new Date();
     const now = clock.toISOString();
@@ -194,7 +215,7 @@ export class RentalsCronService {
       bookingId,
       rentalItemName:
         booking.rental_location_listing?.rental_item?.name ?? 'Rental',
-      endAt: booking.end_at,
+      endAt: bookingReturnDueAt(booking) ?? booking.end_at,
       clientUserId: booking.client.user_id,
       businessUserId: booking.business.user_id,
     });
@@ -243,7 +264,8 @@ export class RentalsCronService {
   /**
    * Release reserved (pay-at-pickup) bookings that were never paid within the
    * grace window after their scheduled start, so the capacity frees up.
-   * An open pickup inspection pauses that clock until the client accepts.
+   * An open pickup inspection pauses that clock until the client accepts, except a
+   * flagged check (correction requested) left unfixed: cancelled and refunded at 23:59.
    */
   async expireReservedRentalBookings(): Promise<number> {
     // start_at is listing wall clock: widen, then unpaidReservationDue rechecks per listing.
@@ -276,7 +298,14 @@ export class RentalsCronService {
   private async expireOneReservedBooking(bookingId: string): Promise<boolean> {
     const booking = await this.fetchBooking(bookingId);
     if (!booking || booking.status !== 'reserved' || booking.actual_start_at) return false;
-    if (!this.rentalsService || !this.rentalsService.unpaidReservationDue(booking)) return false;
+    if (!this.rentalsService) return false;
+    // A flagged check left unfixed at 23:59 on the start day cancels and refunds (mockup 07).
+    const flagged = booking.pickup_inspection_pending ? await this.rentalsService.pickupCheckFlagged(bookingId) : false;
+    if (!this.rentalsService.unpaidReservationDue(booking, new Date(), flagged)) return false;
+    // Late previous renter: wait while the unit is out; refund-cancel once the window is over.
+    const hold = await this.rentalsService.unitHold(booking);
+    if (hold === 'wait') return false;
+    const itemNotReturned = hold === 'unavailable';
     const won = await casUpdateRentalBooking(
       this.hasuraSystemService,
       bookingId,
@@ -288,19 +317,39 @@ export class RentalsCronService {
       }
     );
     if (!won) return false;
-    await this.logHistory(
-      bookingId,
-      'cancelled',
-      'reserved',
-      null,
-      'system',
-      'Reservation expired unpaid after scheduled start'
-    );
-    await this.notifyReservationExpired(booking);
+    const fee = await this.settleExpiredFee(booking, itemNotReturned);
+    if (itemNotReturned) {
+      await this.logHistory(
+        bookingId,
+        'cancelled',
+        'reserved',
+        null,
+        'system',
+        'Reservation cancelled: the item was not returned from the earlier rental before this booking ended (everything refunded)'
+      );
+      await this.rentalsService.notifyItemNotReturned(booking);
+      return true;
+    }
+    await this.logHistory(bookingId, 'cancelled', 'reserved', null, 'system', reservedExpiryNote(booking, fee, flagged));
+    await this.notifyReservationExpired(booking, fee === 'forfeit', !flagged && !!booking.pickup_deadline_at);
     return true;
   }
 
-  private async notifyReservationExpired(booking: any): Promise<void> {
+  /** Unpaid by the end of the start day: the fee is kept, unless a flag was left unresolved. */
+  private async settleExpiredFee(booking: any, itemNotReturned = false): Promise<'refund' | 'forfeit' | 'none'> {
+    if (!this.rentalsService?.settleReservationFeeAfterExpiry) return 'none';
+    try {
+      return await this.rentalsService.settleReservationFeeAfterExpiry(booking, itemNotReturned);
+    } catch (error) {
+      await casUpdateRentalBooking(this.hasuraSystemService, booking.id, ['cancelled'], {
+        status: 'reserved',
+        payment_status: booking.payment_status ?? 'pending',
+      });
+      throw error;
+    }
+  }
+
+  private async notifyReservationExpired(booking: any, feeKept: boolean, pickupMissed: boolean): Promise<void> {
     const rentalItemName =
       booking.rental_location_listing?.rental_item?.name ?? 'Rental';
     const recipients = [
@@ -315,6 +364,8 @@ export class RentalsCronService {
           bookingId: booking.id,
           bookingNumber: booking.booking_number ?? '',
           cancelledBy: 'system',
+          keptFee: feeKept ? keptReservationFee(booking) : null,
+          pickupMissed,
         });
       } catch (error: any) {
         this.logger.warn(`notifyReservationExpired: ${error.message}`);
@@ -353,7 +404,8 @@ export class RentalsCronService {
   ): Promise<boolean> {
     const booking = await this.fetchBooking(bookingId);
     if (!booking || booking.status !== 'active') return false;
-    if (!wallClockReached(new Date(booking.end_at), new Date(nowIso), bookingZone(booking))) return false;
+    const due = new Date(bookingReturnDueAt(booking) ?? NaN);
+    if (!wallClockReached(due, new Date(nowIso), bookingZone(booking))) return false;
     const won = await casUpdateRentalBooking(
       this.hasuraSystemService,
       bookingId,
@@ -373,9 +425,10 @@ export class RentalsCronService {
       bookingId,
       rentalItemName:
         booking.rental_location_listing?.rental_item?.name ?? 'Rental',
-      endAt: booking.end_at,
+      endAt: bookingReturnDueAt(booking) ?? booking.end_at,
       clientUserId: booking.client.user_id,
       businessUserId: booking.business.user_id,
+      ...periodEndedGrace(booking),
     });
     return true;
   }
@@ -449,6 +502,7 @@ export class RentalsCronService {
         rentalItemName: item,
         bookingId: booking.id,
         persona,
+        pickupDeadline: pickupDeadlineNotice(booking),
       });
     } catch (error: any) {
       this.logger.warn(`start day ${booking.id}: ${error?.message ?? error}`);
@@ -664,6 +718,25 @@ export class RentalsCronService {
 
 const ENDING_SOON_MS = 30 * 60 * 1000;
 
+function reservedExpiryNote(booking: any, fee: 'refund' | 'forfeit' | 'none', flagged: boolean): string {
+  if (flagged && fee !== 'forfeit') {
+    return 'Reservation cancelled: pickup check flag not fixed by the end of the start day (reservation fee refunded)';
+  }
+  const base = booking?.pickup_deadline_at
+    ? 'Reservation expired unpaid: not picked up by the pickup deadline'
+    : 'Reservation expired unpaid after scheduled start';
+  return fee === 'forfeit' ? `${base} (reservation fee kept by the business)` : base;
+}
+
+/** Period-ended copy names the grace end when the booking froze a non-zero return buffer. */
+function periodEndedGrace(booking: any): { graceEndsAt?: string; timeZone?: string | null; lateFees?: boolean } {
+  if (!hasFrozenBuffers(booking) || !(Number(booking.return_buffer_hours) > 0)) return {};
+  const end = graceEndAt(booking);
+  if (!end) return {};
+  const country = resolveItemCountry(booking?.rental_location_listing?.business_location?.address?.country);
+  return { graceEndsAt: end.toISOString(), timeZone: rentalNoticeZone(country), lateFees: lateFeesApply(bookingHourlyRate(booking)) };
+}
+
 /**
  * Upper bound for queries that filter wall-clock start_at / end_at with the real
  * clock: the latest wall-clock "now" any market can show. Rows are rechecked per listing.
@@ -676,9 +749,12 @@ function bookingZone(booking: any): string {
   return listingZoneFor(booking?.rental_location_listing?.business_location?.address?.country);
 }
 
-/** end_at (listing wall clock) is after the listing's now and within `windowMs` of it. */
+/**
+ * The return due (return_due_at after an hourly early start, else end_at; listing
+ * wall clock) is after the listing's now and within `windowMs` of it.
+ */
 export function endsWithinOnListingClock(booking: any, now: Date, windowMs: number): boolean {
-  const end = new Date(booking?.end_at);
+  const end = new Date(bookingReturnDueAt(booking) ?? NaN);
   const zone = bookingZone(booking);
   if (wallClockReached(end, now, zone)) return false;
   return wallClockReached(end, new Date(now.getTime() + windowMs), zone);

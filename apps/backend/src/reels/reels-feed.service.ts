@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { listingBuyerPrice } from '../order-pricing/order-pricing.util';
 import { CatalogCacheService } from '../catalog-cache/catalog-cache.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { ItemViewsService } from '../item-views/item-views.service';
@@ -44,7 +45,36 @@ const INVENTORY_FOR_ITEMS_QUERY = `query($itemIds:[uuid!]!, $country:String!){
       }
     }
     order_by:[{quantity:desc},{updated_at:desc}]
-  ){id item_id business_location{business_id}}
+  ){
+    id item_id selling_price commission_bps legacy_client_price legacy_commission_bps
+    business_location{business_id}
+    item{name currency export_available}
+  }
+}`;
+
+const RENTAL_LISTINGS_QUERY = `query($itemIds:[uuid!]!, $country:String!){
+  rental_location_listings(
+    where:{
+      rental_item_id:{_in:$itemIds}
+      is_active:{_eq:true}
+      deleted_at:{_is_null:true}
+      moderation_status:{_eq:approved}
+      business_location:{
+        is_active:{_eq:true}
+        address:{country:{_eq:$country}}
+      }
+    }
+    order_by:[{updated_at:desc}]
+  ){
+    id rental_item_id base_price_per_day
+    business_location{business_id}
+    rental_item{name currency}
+  }
+}`;
+
+const SUBJECT_NAMES_QUERY = `query($itemIds:[uuid!]!, $rentalIds:[uuid!]!){
+  items(where:{id:{_in:$itemIds}}){id name}
+  rental_items(where:{id:{_in:$rentalIds}}){id name}
 }`;
 
 export type FeedReel = {
@@ -66,6 +96,15 @@ export type FeedReel = {
   purchasable?: boolean;
   /** Resolved `business_inventory.id` for checkout when subject is a catalog item. */
   inventoryItemId?: string | null;
+  /** Export-only item: never purchasable (no Buy / cart), in any market. */
+  export_only?: boolean;
+  /** Catalog or rental product name for the overlay. */
+  productName?: string | null;
+  /** Live listing price when inventory (or rental listing) is available in this market. */
+  price?: number | null;
+  currency?: string | null;
+  /** Active rental listing in the shopper market when subject is a rental item. */
+  rentalListingId?: string | null;
 };
 
 type RecordViewParams = {
@@ -86,7 +125,39 @@ type ReelSubject = {
 type InventoryRow = {
   id: string;
   item_id: string;
+  selling_price?: number | string | null;
+  commission_bps?: number | string | null;
+  legacy_client_price?: number | string | null;
+  legacy_commission_bps?: number | string | null;
   business_location: { business_id: string };
+  item?: {
+    name?: string | null;
+    currency?: string | null;
+    export_available?: boolean | null;
+  } | null;
+};
+
+type InventoryRef = {
+  id: string;
+  exportOnly: boolean;
+  productName: string | null;
+  price: number | null;
+  currency: string | null;
+};
+
+type RentalListingRow = {
+  id: string;
+  rental_item_id: string;
+  base_price_per_day?: number | string | null;
+  business_location: { business_id: string };
+  rental_item?: { name?: string | null; currency?: string | null } | null;
+};
+
+type RentalListingRef = {
+  id: string;
+  productName: string | null;
+  price: number | null;
+  currency: string | null;
 };
 
 type FeedPageParams = {
@@ -131,6 +202,20 @@ export class ReelsFeedService {
     });
     const items = await this.hydrateFeedRows(page.ids, country, userId);
     return { items, nextCursor: page.nextCursor };
+  }
+
+  async hasFeedContent(country?: string): Promise<{ hasContent: boolean }> {
+    const code = this.resolveFeedCountry(country);
+    if (!code) return { hasContent: false };
+    const result = await this.hasura.executeQuery<{
+      reels: Array<{ id: string }>;
+    }>(
+      `query($where:reels_bool_exp!){
+        reels(where:$where,limit:1){id}
+      }`,
+      { where: this.candidateWhere([], code) }
+    );
+    return { hasContent: (result.reels?.length ?? 0) > 0 };
   }
 
   async recordView(params: RecordViewParams): Promise<void> {
@@ -202,7 +287,7 @@ export class ReelsFeedService {
       [reel],
       reel.market_country
     );
-    return map.get(`${reel.business_id}:${reel.subject_id}`) ?? null;
+    return map.get(`${reel.business_id}:${reel.subject_id}`)?.id ?? null;
   }
 
   private async insertViewEvent(params: RecordViewParams): Promise<void> {
@@ -444,10 +529,10 @@ export class ReelsFeedService {
     const matched = ids
       .map((id) => byId.get(id))
       .filter((r) => this.isMarketReel(r, country));
-    const withInventory = await this.attachInventoryIds(matched, country);
-    return withInventory.map((r) => ({
+    const withSubjects = await this.attachSubjectCommerce(matched, country);
+    return withSubjects.map((r) => ({
       ...r,
-      purchasable: Boolean(r.inventoryItemId),
+      purchasable: Boolean(r.inventoryItemId) && r.export_only !== true,
     }));
   }
 
@@ -484,43 +569,100 @@ export class ReelsFeedService {
     return items.map((r) => ({ ...r, liked: liked.has(r.id) }));
   }
 
-  private async attachInventoryIds(
+  private async attachSubjectCommerce(
     reels: FeedReel[],
     country: string
   ): Promise<FeedReel[]> {
-    const inventoryByKey = await this.loadInventoryIdsForItemSubjects(
-      reels,
-      country
+    const [inventoryByKey, rentalByKey, namesByKey] = await Promise.all([
+      this.loadInventoryIdsForItemSubjects(reels, country),
+      this.loadRentalListingsForSubjects(reels, country),
+      this.loadSubjectNames(reels),
+    ]);
+    return reels.map((r) =>
+      this.mergeCommerceOntoReel(r, inventoryByKey, rentalByKey, namesByKey)
     );
-    return reels.map((r) => ({
-      ...r,
-      inventoryItemId: this.inventoryIdFor(r, inventoryByKey),
-    }));
   }
 
-  private inventoryIdFor(
+  private mergeCommerceOntoReel(
+    reel: FeedReel,
+    inventoryByKey: Map<string, InventoryRef>,
+    rentalByKey: Map<string, RentalListingRef>,
+    namesByKey: Map<string, string>
+  ): FeedReel {
+    const inv = this.inventoryRefFor(reel, inventoryByKey);
+    const rental = this.rentalRefFor(reel, rentalByKey);
+    const fallbackName =
+      namesByKey.get(`${reel.subject_type}:${reel.subject_id}`) ?? null;
+    return {
+      ...reel,
+      inventoryItemId: inv?.id ?? null,
+      rentalListingId: rental?.id ?? null,
+      productName: inv?.productName ?? rental?.productName ?? fallbackName,
+      price: inv?.price ?? rental?.price ?? null,
+      currency: inv?.currency ?? rental?.currency ?? null,
+      ...(inv?.exportOnly ? { export_only: true } : {}),
+    };
+  }
+
+  private inventoryRefFor(
     reel: ItemSubject,
-    inventoryByKey: Map<string, string>
-  ): string | null {
+    inventoryByKey: Map<string, InventoryRef>
+  ): InventoryRef | null {
     if (reel.subject_type !== 'item') return null;
     return inventoryByKey.get(`${reel.business_id}:${reel.subject_id}`) ?? null;
+  }
+
+  private rentalRefFor(
+    reel: ItemSubject,
+    rentalByKey: Map<string, RentalListingRef>
+  ): RentalListingRef | null {
+    if (reel.subject_type !== 'rental') return null;
+    return rentalByKey.get(`${reel.business_id}:${reel.subject_id}`) ?? null;
   }
 
   private async loadInventoryIdsForItemSubjects(
     reels: ItemSubject[],
     country: string
-  ): Promise<Map<string, string>> {
-    const itemIds = this.itemSubjectIds(reels);
+  ): Promise<Map<string, InventoryRef>> {
+    const itemIds = this.subjectIdsForType(reels, 'item');
     if (!itemIds.length) return new Map();
     const rows = await this.queryInventoryForItems(itemIds, country);
     return this.indexInventoryByBusinessItem(rows);
   }
 
-  private itemSubjectIds(reels: ItemSubject[]): string[] {
+  private async loadRentalListingsForSubjects(
+    reels: ItemSubject[],
+    country: string
+  ): Promise<Map<string, RentalListingRef>> {
+    const itemIds = this.subjectIdsForType(reels, 'rental');
+    if (!itemIds.length) return new Map();
+    const rows = await this.queryRentalListings(itemIds, country);
+    return this.indexRentalListings(rows);
+  }
+
+  private async loadSubjectNames(
+    reels: ItemSubject[]
+  ): Promise<Map<string, string>> {
+    const itemIds = this.subjectIdsForType(reels, 'item');
+    const rentalIds = this.subjectIdsForType(reels, 'rental');
+    if (!itemIds.length && !rentalIds.length) return new Map();
+    const result = await this.hasura.executeQuery<{
+      items: Array<{ id: string; name: string }>;
+      rental_items: Array<{ id: string; name: string }>;
+    }>(SUBJECT_NAMES_QUERY, { itemIds, rentalIds });
+    const map = new Map<string, string>();
+    for (const row of result.items ?? []) map.set(`item:${row.id}`, row.name);
+    for (const row of result.rental_items ?? []) {
+      map.set(`rental:${row.id}`, row.name);
+    }
+    return map;
+  }
+
+  private subjectIdsForType(reels: ItemSubject[], type: string): string[] {
     return [
       ...new Set(
         reels
-          .filter((r) => r.subject_type === 'item')
+          .filter((r) => r.subject_type === type)
           .map((r) => r.subject_id)
           .filter(Boolean)
       ),
@@ -537,13 +679,55 @@ export class ReelsFeedService {
     return result.business_inventory ?? [];
   }
 
-  private indexInventoryByBusinessItem(rows: InventoryRow[]): Map<string, string> {
-    const map = new Map<string, string>();
+  private async queryRentalListings(
+    itemIds: string[],
+    country: string
+  ): Promise<RentalListingRow[]> {
+    const result = await this.hasura.executeQuery<{
+      rental_location_listings: RentalListingRow[];
+    }>(RENTAL_LISTINGS_QUERY, { itemIds, country });
+    return result.rental_location_listings ?? [];
+  }
+
+  private indexInventoryByBusinessItem(
+    rows: InventoryRow[]
+  ): Map<string, InventoryRef> {
+    const map = new Map<string, InventoryRef>();
     for (const row of rows) {
       const key = `${row.business_location.business_id}:${row.item_id}`;
-      if (!map.has(key)) map.set(key, row.id);
+      if (map.has(key)) continue;
+      map.set(key, {
+        id: row.id,
+        exportOnly: row.item?.export_available === true,
+        productName: row.item?.name?.trim() || null,
+        price: this.toNumberOrNull(listingBuyerPrice(row)),
+        currency: row.item?.currency?.trim()?.toUpperCase() || null,
+      });
     }
     return map;
+  }
+
+  private indexRentalListings(
+    rows: RentalListingRow[]
+  ): Map<string, RentalListingRef> {
+    const map = new Map<string, RentalListingRef>();
+    for (const row of rows) {
+      const key = `${row.business_location.business_id}:${row.rental_item_id}`;
+      if (map.has(key)) continue;
+      map.set(key, {
+        id: row.id,
+        productName: row.rental_item?.name?.trim() || null,
+        price: this.toNumberOrNull(row.base_price_per_day),
+        currency: row.rental_item?.currency?.trim()?.toUpperCase() || null,
+      });
+    }
+    return map;
+  }
+
+  private toNumberOrNull(value: number | string | null | undefined): number | null {
+    if (value == null || value === '') return null;
+    const n = typeof value === 'number' ? value : Number(value);
+    return Number.isFinite(n) ? n : null;
   }
 
   private async insertLikeIfNew(userId: string, reelId: string): Promise<void> {

@@ -46,6 +46,26 @@ describe('merchant-engagement-eligibility', () => {
     ).toBe(4);
   });
 
+  it('approvedForInterest counts items and rentals for both', () => {
+    expect(
+      approvedForInterest(
+        base({
+          mainInterest: 'both',
+          approvedItemCount: 6,
+          approvedRentalCount: 4,
+        })
+      )
+    ).toBe(10);
+  });
+
+  it('approvedForInterest uses items for sell_items', () => {
+    expect(
+      approvedForInterest(
+        base({ approvedItemCount: 3, approvedRentalCount: 9 })
+      )
+    ).toBe(3);
+  });
+
   it('resolves catalog stalled when under 10 and idle', () => {
     const id = resolveEngagementPushId(base(), now, new Map());
     expect(id).toBe('push_catalog_stalled');

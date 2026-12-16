@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
-import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Button, Dialog, Portal, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -46,15 +46,16 @@ import {
   formatRentalRequestLocalDateTime,
   isProposedContractOpen,
   rentalPhaseColors,
+  preferredClientHub,
   resolveRentalPhase,
   parseRentalSelectionWindows,
   type RentalHubGroup,
 } from '../../utils/rentals';
 import { listReturnChip } from '../../utils/rentals/renterReturnPhase';
 import { leaveMyRentals } from '../../utils/rentals/leaveMyRentals';
-import { myRentalsEntrySegment } from '../../utils/rentals/myRentalsEntry';
 import { trackRentalsClientTabBrowseTap } from '../../utils/rentals/clientRentalsTabAnalytics';
 import { rentalEditWindowOpen } from '../../utils/rentals/rentalRequestFormat';
+import { isReservedWithNothingDue } from '../../utils/rentals/reserveSuccess';
 
 type HubSegment = RentalHubGroup;
 
@@ -104,7 +105,6 @@ function UpcomingMark() {
 
 export default function ClientMyRentalsScreen({
   asTab = false,
-  todoCount = 0,
 }: {
   asTab?: boolean;
   todoCount?: number;
@@ -127,13 +127,14 @@ export default function ClientMyRentalsScreen({
     navigation.setParams({ notice: undefined });
   }, [navigation, route.params?.notice, t]);
 
-  const todoCountRef = useRef(todoCount);
-  todoCountRef.current = todoCount;
   const segmentTouched = useRef(false);
+  const routePinned = useRef(false);
+  const autoApplied = useRef(false);
 
   useEffect(() => {
     const segment = route.params?.segment;
-    if (segment !== 'action_needed' && segment !== 'upcoming' && segment !== 'past') return;
+    if (segment !== 'action_needed' && segment !== 'upcoming' && segment !== 'active' && segment !== 'past') return;
+    routePinned.current = true;
     setHubSegment(segment);
   }, [route.params?.segment]);
 
@@ -141,19 +142,6 @@ export default function ClientMyRentalsScreen({
     segmentTouched.current = true;
     setHubSegment(next);
   }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (!asTab) return;
-      segmentTouched.current = false;
-      setHubSegment(myRentalsEntrySegment(todoCountRef.current));
-    }, [asTab])
-  );
-
-  useEffect(() => {
-    if (!asTab || segmentTouched.current) return;
-    setHubSegment(myRentalsEntrySegment(todoCount));
-  }, [asTab, todoCount]);
 
   const onBack = useCallback(() => {
     leaveMyRentals(navigation);
@@ -237,7 +225,25 @@ export default function ClientMyRentalsScreen({
     return items.sort((a, b) => b.sortAt - a.sortAt);
   }, [bookings, hubSegment, requests]);
 
-  const toDoCount = useMemo(() => countHub(requests, bookings, 'action_needed'), [bookings, requests]);
+  const segmentCounts = useMemo(
+    () => ({
+      action_needed: countHub(requests, bookings, 'action_needed'),
+      upcoming: countHub(requests, bookings, 'upcoming'),
+      active: countHub(requests, bookings, 'active'),
+      past: countHub(requests, bookings, 'past'),
+    }),
+    [bookings, requests]
+  );
+
+  useEffect(() => {
+    if (routePinned.current || segmentTouched.current || autoApplied.current) return;
+    if (requestsLoading || bookingsLoading) return;
+    autoApplied.current = true;
+    const filled = (['action_needed', 'active', 'upcoming', 'past'] as const).filter(
+      (group) => segmentCounts[group] > 0
+    );
+    setHubSegment(preferredClientHub(filled));
+  }, [bookingsLoading, requestsLoading, segmentCounts]);
 
   const onRefresh = useCallback(async () => {
     setPullRefreshing(true);
@@ -269,12 +275,20 @@ export default function ClientMyRentalsScreen({
         usePaymentSheet ? { stripe_payment_method: 'payment_sheet' } : undefined
       );
       const stripeOutcome = await settleRentalStripePayment(res, payWithSheet);
+      if (isReservedWithNothingDue(res, stripeOutcome)) {
+        setBookRow(null);
+        await Promise.all([refetchRequests(), refetchBookings()]);
+        navigation.navigate('RentalReserved', { bookingId: res.bookingId });
+        return;
+      }
       if (stripeOutcome === 'cancelled') {
         setSnack(
           t('client.rentals.paymentCancelled', 'Payment cancelled. You can retry from the booking.')
         );
       } else if (stripeOutcome === 'failed') {
         setSnack(t('client.rentals.paymentFailed', 'Payment failed. You can retry from the booking.'));
+      } else if (res.reservation_fee && (stripeOutcome === 'success' || stripeOutcome === 'pending')) {
+        setSnack(t('rentals.payAtPickup.feePaidSnack', 'Fee paid. Reserved · pay the rest at pickup.'));
       } else if (stripeOutcome === 'success' || stripeOutcome === 'authorized') {
         setSnack(t('client.rentals.paymentConfirmed', 'Payment confirmed'));
       } else if (stripeOutcome === 'pending') {
@@ -291,6 +305,8 @@ export default function ClientMyRentalsScreen({
             'Complete card payment to confirm your booking.'
           )
         );
+      } else if (res.reservation_fee && res.paymentPending && res.payment_rail === 'mobile_money') {
+        setSnack(t('rentals.payAtPickup.feeMomoSnack', 'Approve the reservation fee on your phone. Your reservation is confirmed once it’s paid.'));
       } else if (res.reserved) {
         setSnack(
           t(
@@ -371,13 +387,16 @@ export default function ClientMyRentalsScreen({
 
   const renderBooking = useCallback(
     ({ item }: { item: ClientRentalBookingRow }) => {
-      const phase = resolveRentalPhase({ bookingStatus: item.status }, 'client');
+      const phase = resolveRentalPhase(
+        { bookingStatus: item.status, returnReportedAt: item.renter_reported_returned_at },
+        'client'
+      );
       const statusColors = rentalPhaseColors(phase.phase, colors);
       const name =
         item.rental_location_listing?.rental_item?.name ??
         t('rentals.clientRequests.unknownItem', 'Rental');
-      const imageUri =
-        item.rental_location_listing?.rental_item?.rental_item_images?.[0]?.image_url;
+      const photo = item.rental_location_listing?.rental_item?.rental_item_images?.[0];
+      const imageUri = photo?.display_url || photo?.thumbnail || photo?.image_url;
       return (
         <Pressable
           onPress={() => navigation.navigate('RentalBookingDetail', { bookingId: item.id })}
@@ -430,7 +449,7 @@ export default function ClientMyRentalsScreen({
                 ? (() => {
                     const chip = listReturnChip({
                       status: item.status,
-                      endAt: item.end_at,
+                      endAt: item.return_due_at || item.end_at,
                       reportedAt: item.renter_reported_returned_at,
                       escalatedAt: item.renter_return_escalated_at,
                     });
@@ -489,9 +508,10 @@ export default function ClientMyRentalsScreen({
           value={hubSegment}
           onChange={chooseSegment}
           tabs={[
-            { value: 'action_needed', label: t('rentals.hub.toDo', 'To do'), count: toDoCount },
-            { value: 'upcoming', label: t('rentals.hub.upcoming', 'Upcoming') },
-            { value: 'past', label: t('rentals.hub.past', 'Past') },
+            { value: 'action_needed', label: t('rentals.hub.toDo', 'To do'), count: segmentCounts.action_needed },
+            { value: 'upcoming', label: t('rentals.hub.upcoming', 'Upcoming'), count: segmentCounts.upcoming },
+            { value: 'active', label: t('rentals.hub.active', 'Active'), count: segmentCounts.active },
+            { value: 'past', label: t('rentals.hub.past', 'Past'), count: segmentCounts.past },
           ]}
         />
         <View style={{ height: spacing.sm }} />
@@ -555,7 +575,9 @@ export default function ClientMyRentalsScreen({
                     )
                   : hubSegment === 'upcoming'
                     ? t('rentals.hub.emptyUpcoming', 'No upcoming rentals')
-                    : t('rentals.hub.emptyPast', 'No past rentals yet.')}
+                    : hubSegment === 'active'
+                      ? t('rentals.hub.emptyActive', 'No rentals in progress.')
+                      : t('rentals.hub.emptyPast', 'No past rentals yet.')}
               </Text>
               {asTab && hubSegment === 'upcoming' ? (
                 <Text

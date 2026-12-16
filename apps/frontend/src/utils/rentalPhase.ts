@@ -13,7 +13,7 @@ export type RentalPhase =
 
 export type RentalPhaseRole = 'client' | 'business';
 
-export type RentalHubGroup = 'action_needed' | 'upcoming' | 'past';
+export type RentalHubGroup = 'action_needed' | 'upcoming' | 'active' | 'past';
 
 export type BusinessActionQueue =
   | 'respond'
@@ -25,6 +25,8 @@ export type BusinessActionQueue =
 export interface RentalPhaseInput {
   requestStatus?: string | null;
   bookingStatus?: string | null;
+  /** renter_reported_returned_at: the renter says the item is back, the business has not confirmed. */
+  returnReportedAt?: string | null;
 }
 
 export interface RentalPhaseInfo {
@@ -34,6 +36,9 @@ export interface RentalPhaseInfo {
   hubGroup: RentalHubGroup;
   businessQueue: BusinessActionQueue | null;
 }
+
+export const RETURN_AWAITING_CONFIRMATION_LABEL = 'rentals.phases.awaitingConfirmation';
+const RETURN_AWAITING_CONFIRMATION_NEXT_STEP = 'rentals.returnReport.waitingTitle';
 
 const PHASE_LABEL: Record<RentalPhase, string> = {
   requested: 'rentals.phases.requested',
@@ -91,19 +96,26 @@ function nextStepKeyFor(
   return null;
 }
 
+/** Client My rentals: To do is only an offer to book. Reserved and pickup sit in Upcoming. */
+export function clientHubGroup(phase: RentalPhase): RentalHubGroup {
+  if (phase === 'done') return 'past';
+  if (phase === 'offer_ready') return 'action_needed';
+  if (phase === 'in_progress') return 'active';
+  return 'upcoming';
+}
+
+/** Opens the first filter that has a rental, most urgent first. */
+export function preferredClientHub(groups: RentalHubGroup[]): RentalHubGroup {
+  if (groups.includes('action_needed')) return 'action_needed';
+  if (groups.includes('active')) return 'active';
+  if (groups.includes('upcoming')) return 'upcoming';
+  if (groups.includes('past')) return 'past';
+  return 'upcoming';
+}
+
 function hubGroupFor(phase: RentalPhase, role: RentalPhaseRole): RentalHubGroup {
   if (phase === 'done') return 'past';
-  if (role === 'client') {
-    if (
-      phase === 'offer_ready' ||
-      phase === 'reserved' ||
-      phase === 'ready_for_pickup' ||
-      phase === 'in_progress'
-    ) {
-      return 'action_needed';
-    }
-    return 'upcoming';
-  }
+  if (role === 'client') return clientHubGroup(phase);
   if (
     phase === 'requested' ||
     phase === 'reserved' ||
@@ -169,10 +181,15 @@ export function resolveRentalPhase(
     phase = 'offer_ready';
   }
 
+  const awaitingConfirmation = phase === 'in_progress' && Boolean(input.returnReportedAt);
+
   return {
     phase,
-    labelKey: PHASE_LABEL[phase],
-    nextStepKey: nextStepKeyFor(phase, role, book),
+    labelKey: awaitingConfirmation ? RETURN_AWAITING_CONFIRMATION_LABEL : PHASE_LABEL[phase],
+    nextStepKey:
+      awaitingConfirmation && role === 'client'
+        ? RETURN_AWAITING_CONFIRMATION_NEXT_STEP
+        : nextStepKeyFor(phase, role, book),
     hubGroup: hubGroupFor(phase, role),
     businessQueue: businessQueueFor(phase, book),
   };
@@ -190,14 +207,43 @@ export function resolveBookingPhase(
  * Active stays "In progress". Awaiting return uses the booking-status label
  * so those two steps are not both "In progress".
  * Lists and hubs keep resolveBookingPhase (both statuses remain in_progress).
+ * Once the renter reports the return, both read "Awaiting confirmation" until the business confirms.
  * Keep in sync with apps/mobile/src/utils/rentals/rentalPhase.ts
  */
 export const REPORT_REVIEW_STEP = 'report_review';
 
-export function bookingDetailStatusLabelKey(status: string): string {
+export function bookingDetailStatusLabelKey(
+  status: string,
+  options?: { returnReportedAt?: string | null }
+): string {
   if (status === REPORT_REVIEW_STEP) return 'rentalInspection.phase.reportReady';
+  if (options?.returnReportedAt && (status === 'active' || status === 'awaiting_return')) {
+    return RETURN_AWAITING_CONFIRMATION_LABEL;
+  }
   if (status === 'awaiting_return') return 'rentals.bookingStatus.awaiting_return';
   return resolveBookingPhase(status).labelKey;
+}
+
+/**
+ * Period and amount headings on the buyer booking detail, by stage.
+ * Offer to pay: request wording. Booked: "Your dates" / "Total". Paid: "Paid".
+ * Keep in sync with apps/mobile/src/utils/rentals/rentalPhase.ts
+ */
+export function bookingDetailFactLabels(
+  status: string,
+  paymentStatus?: string | null
+): { periodKey: string; amountKey: string } {
+  if (status === 'proposed') {
+    return {
+      periodKey: 'rentals.clientRequests.requestedPeriod',
+      amountKey: 'rentals.clientRequests.quotedTotal',
+    };
+  }
+  const paid = paymentStatus === 'paid' || paymentStatus === 'authorized';
+  return {
+    periodKey: 'rentals.bookingDetail.yourDates',
+    amountKey: paid ? 'rentals.bookingDetail.paid' : 'rentals.bookingDetail.total',
+  };
 }
 
 export function bookingDetailStepLabelKey(status: string, role: RentalPhaseRole = 'client'): string {

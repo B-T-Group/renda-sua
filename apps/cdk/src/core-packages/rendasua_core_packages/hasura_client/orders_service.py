@@ -46,6 +46,8 @@ def get_order_with_location(
         per_km_delivery_fee
         tax_amount
         service_fee
+        pricing_version
+        merchant_items_subtotal
         total_amount
         requires_fast_delivery
         business_location {
@@ -177,6 +179,12 @@ def get_order_with_location(
             per_km_delivery_fee=float(order_data.get("per_km_delivery_fee", 0.0)),
             tax_amount=float(order_data.get("tax_amount", 0.0)),
             service_fee=float(order_data.get("service_fee") or 0),
+            pricing_version=int(order_data.get("pricing_version") or 1),
+            merchant_items_subtotal=(
+                float(order_data["merchant_items_subtotal"])
+                if order_data.get("merchant_items_subtotal") is not None
+                else None
+            ),
             total_amount=float(order_data.get("total_amount", 0.0)),
             requires_fast_delivery=bool(order_data.get("requires_fast_delivery", False)),
         )
@@ -222,6 +230,8 @@ def get_complete_order_details(
         delivery_fee_waived
         tax_amount
         service_fee
+        pricing_version
+        merchant_items_subtotal
         currency
         client_id
         business_id
@@ -338,6 +348,12 @@ def get_complete_order_details(
             delivery_fee_waived=order_data.get("delivery_fee_waived"),
             tax_amount=float(order_data.get("tax_amount") or 0),
             service_fee=float(order_data.get("service_fee") or 0),
+            pricing_version=int(order_data.get("pricing_version") or 1),
+            merchant_items_subtotal=(
+                float(order_data["merchant_items_subtotal"])
+                if order_data.get("merchant_items_subtotal") is not None
+                else None
+            ),
             requires_fast_delivery=False,
         )
         

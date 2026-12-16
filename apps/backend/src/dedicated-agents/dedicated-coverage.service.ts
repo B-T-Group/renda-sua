@@ -113,6 +113,8 @@ export interface DedicatedEligibleAgent {
   userId: string | null;
   assignmentId: string;
   isInternal: boolean;
+  /** `agents.dedicated_auto_assign`: take the order directly when the only eligible dedicated agent. */
+  autoAssign: boolean;
   activeOrders: number;
   outstandingDedicatedOffers: number;
   holdAmount: number;
@@ -149,6 +151,7 @@ interface AssignmentRow {
     is_internal: boolean | null;
     status: string | null;
     focus: string | null;
+    dedicated_auto_assign?: boolean | null;
     pref_morning?: boolean | null;
     pref_afternoon?: boolean | null;
     pref_evening?: boolean | null;
@@ -394,6 +397,7 @@ export class DedicatedCoverageService {
       userId: row.agent?.user_id ?? null,
       assignmentId: row.id,
       isInternal: facts.isInternal,
+      autoAssign: row.agent?.dedicated_auto_assign === true,
       activeOrders: facts.activeOrders,
       outstandingDedicatedOffers: facts.outstandingDedicatedOffers,
       holdAmount,

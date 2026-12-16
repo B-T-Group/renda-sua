@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
@@ -9,15 +9,30 @@ import { isNonProdEnv } from '../../config/envSwitch';
 import type { SavedAccount } from '../../types/savedAccount';
 import { agentInitial } from '../../utils/agentProfileDisplay';
 import { formatLastUsed, formatLastUsedCount } from '../../utils/formatLastUsed';
+import {
+  formatSavedAccountDate,
+  maskedSavedAccountIdentifier,
+  savedAccountRole,
+} from '../../utils/savedAccountDisplay';
 
 export interface SavedAccountCardProps {
   account: SavedAccount;
   onPress: () => void;
   disabled?: boolean;
+  /** Shows a spinner in place of the chevron / menu while this account signs in. */
+  busy?: boolean;
+  /** When set, a "⋯" button opens account actions (rename, remove). */
+  onMorePress?: () => void;
 }
 
-export function SavedAccountCard({ account, onPress, disabled }: SavedAccountCardProps) {
-  const { t } = useTranslation();
+export function SavedAccountCard({
+  account,
+  onPress,
+  disabled,
+  busy,
+  onMorePress,
+}: SavedAccountCardProps) {
+  const { t, i18n } = useTranslation();
   const { colors, spacing, borderRadius, shadows } = useTheme();
 
   const displayName = account.label?.trim() || account.displayName;
@@ -57,7 +72,7 @@ export function SavedAccountCard({ account, onPress, disabled }: SavedAccountCar
         });
       default:
         return t('savedAccounts.lastUsed.date', 'Last used {{date}}', {
-          date: new Date(account.lastUsedAt).toLocaleDateString(),
+          date: formatSavedAccountDate(account.lastUsedAt, i18n.language),
         });
     }
   })();
@@ -69,14 +84,37 @@ export function SavedAccountCard({ account, onPress, disabled }: SavedAccountCar
         ? t('savedAccounts.env.local', 'Local')
         : t('savedAccounts.env.development', 'Development');
 
+  const identifier = maskedSavedAccountIdentifier(account);
+  const role = savedAccountRole(account.persona);
+  const roleLabel =
+    role === 'business'
+      ? t('savedAccounts.role.business', 'Business')
+      : role === 'agent'
+        ? t('savedAccounts.role.agent', 'Agent')
+        : role === 'client'
+          ? t('savedAccounts.role.client', 'Client')
+          : null;
+  const roleColors =
+    role === 'business'
+      ? { bg: colors.accent.tint, fg: colors.accent.text }
+      : role === 'agent'
+        ? { bg: colors.cta.soft, fg: colors.cta.dark }
+        : { bg: colors.primaryTint, fg: colors.primary.dark };
+
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={t('savedAccounts.cardA11y', 'Continue as {{name}}', {
-        name: displayName,
-      })}
+      accessibilityLabel={[
+        t('savedAccounts.cardA11y', 'Continue as {{name}}', { name: displayName }),
+        roleLabel,
+        identifier,
+        lastUsedLabel,
+      ]
+        .filter(Boolean)
+        .join(', ')}
+      accessibilityState={{ disabled: !!disabled, busy: !!busy }}
       style={({ pressed }) => [
         styles.card,
         shadows.sm,
@@ -108,15 +146,34 @@ export function SavedAccountCard({ account, onPress, disabled }: SavedAccountCar
           <Text variant="titleMedium" style={{ color: colors.text.primary, fontWeight: '700' }}>
             {displayName}
           </Text>
-          {isNonProdEnv(account.environment) ? (
+          {roleLabel || isNonProdEnv(account.environment) ? (
             <View style={[styles.badges, { gap: spacing.xs, marginTop: spacing.xs }]}>
-              <StatusPill
-                label={envLabel}
-                backgroundColor={colors.warning.main + '18'}
-                textColor={colors.warning.main}
-                compact
-              />
+              {roleLabel ? (
+                <StatusPill
+                  label={roleLabel}
+                  backgroundColor={roleColors.bg}
+                  textColor={roleColors.fg}
+                  compact
+                />
+              ) : null}
+              {isNonProdEnv(account.environment) ? (
+                <StatusPill
+                  label={envLabel}
+                  backgroundColor={colors.warning.main + '18'}
+                  textColor={colors.warning.main}
+                  compact
+                />
+              ) : null}
             </View>
+          ) : null}
+          {identifier ? (
+            <Text
+              variant="bodySmall"
+              numberOfLines={1}
+              style={{ color: colors.text.secondary, marginTop: spacing.xs }}
+            >
+              {identifier}
+            </Text>
           ) : null}
           <Text
             variant="bodySmall"
@@ -135,7 +192,27 @@ export function SavedAccountCard({ account, onPress, disabled }: SavedAccountCar
               accessibilityLabel={t('savedAccounts.biometricEnabled', 'Biometrics enabled')}
             />
           ) : null}
-          <MaterialCommunityIcons name="chevron-right" size={24} color={colors.text.disabled} />
+          {busy ? (
+            <ActivityIndicator size="small" color={colors.primary.main} style={styles.trailingSlot} />
+          ) : onMorePress ? (
+            <Pressable
+              onPress={onMorePress}
+              disabled={disabled}
+              hitSlop={4}
+              accessibilityRole="button"
+              accessibilityLabel={t('savedAccounts.moreA11y', 'More options for {{name}}', {
+                name: displayName,
+              })}
+              style={({ pressed }) => [
+                styles.trailingSlot,
+                { borderRadius: 22, backgroundColor: pressed ? colors.primaryTint : 'transparent' },
+              ]}
+            >
+              <MaterialCommunityIcons name="dots-horizontal" size={24} color={colors.text.secondary} />
+            </Pressable>
+          ) : (
+            <MaterialCommunityIcons name="chevron-right" size={24} color={colors.text.disabled} />
+          )}
         </View>
       </View>
     </Pressable>
@@ -173,6 +250,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
+  },
+  trailingSlot: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   trailing: {
     flexDirection: 'row',

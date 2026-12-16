@@ -9,7 +9,7 @@ import {
   ACCOUNT_TYPE_LOCK_DAYS,
   BusinessAccountType,
   getAccountTypePlansForCountry,
-  getCommissionForBusinessAccountType,
+  getItemCommissionPercent,
 } from '../commissions/business-account-type';
 
 @Injectable()
@@ -181,10 +181,17 @@ export class BusinessAccountTypeService {
       : null;
     return {
       accountType,
-      commissionPercentage: getCommissionForBusinessAccountType(
+      commissionPercentage: getItemCommissionPercent({
         accountType,
-        countryCode
-      ),
+        country: countryCode,
+        fulfillment: 'delivery',
+      }),
+      // Store pickup and eat-in orders (same for every plan and country).
+      pickupCommissionPercentage: getItemCommissionPercent({
+        accountType,
+        country: countryCode,
+        fulfillment: 'pickup',
+      }),
       lockedUntil: business.account_type_locked_until ?? null,
       countryCode,
       plans: getAccountTypePlansForCountry(countryCode),

@@ -40,7 +40,7 @@ describe('DashboardService', () => {
           .fn()
           .mockResolvedValue({ incoming: [], outgoing: [] }),
       } as any,
-      { listPending: jest.fn().mockResolvedValue({ jobs: [], pendingResultCount: 0 }) } as any,
+      { pendingSummary: jest.fn().mockResolvedValue({ count: 0, firstJob: null }) } as any,
       paymentRouting as any,
       stripeConnectService as any,
       ordersService as any
@@ -413,6 +413,85 @@ describe('DashboardService', () => {
       expect(result.actions.map((a) => a.kind)).not.toContain('id_verification');
       expect(result.actions.map((a) => a.kind)).not.toContain('setup_payouts');
     });
+
+    function businessWithTwoOrders() {
+      hasuraUserService.getUser.mockResolvedValue({
+        id: 'u1',
+        user_type_id: 'business',
+        active_persona: 'business',
+        business: { id: 'biz-1' },
+      });
+      hasuraSystemService.executeQuery.mockImplementation(async (query: string) => {
+        if (query.includes('OrdersByStatus')) {
+          return { orders_aggregate: { aggregate: { count: 2 } } };
+        }
+        return {
+          items_aggregate: { aggregate: { count: 0 } },
+          rental_location_listings_aggregate: { aggregate: { count: 0 } },
+          orders_aggregate: { aggregate: { count: 0 } },
+          failed_deliveries_aggregate: { aggregate: { count: 0 } },
+        };
+      });
+    }
+
+    it('shows photo review with the variant name and hides a zero count', async () => {
+      businessWithTwoOrders();
+      const summary = (service as any).aiImageCleanupService.pendingSummary as jest.Mock;
+      summary.mockResolvedValue({
+        count: 3,
+        firstJob: {
+          id: 'job-9',
+          item: { name: 'Shirt' },
+          item_variant: { name: 'Shirt / Blue' },
+        },
+      });
+      const shown = await service.getActionsNeeded();
+      expect(shown.actions).toEqual([
+        expect.objectContaining({ id: 'orders_pending', count: 2 }),
+        expect.objectContaining({
+          id: 'ai_image_cleanup_ready',
+          kind: 'ai_image_cleanup_ready',
+          count: 3,
+          primaryId: 'job-9',
+          primaryLabel: 'Shirt / Blue',
+        }),
+      ]);
+      expect(shown.totalCount).toBe(5);
+
+      summary.mockResolvedValue({
+        count: 0,
+        firstJob: { id: 'job-9', item: { name: 'Shirt' }, item_variant: null },
+      });
+      const hidden = await service.getActionsNeeded();
+      expect(hidden.actions.map((a) => a.kind)).not.toContain('ai_image_cleanup_ready');
+      expect(hidden.totalCount).toBe(2);
+
+      summary.mockResolvedValue({
+        count: 1,
+        firstJob: { id: 'job-2', item: { name: 'Shirt' }, item_variant: null },
+      });
+      const itemName = await service.getActionsNeeded();
+      expect(itemName.actions).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: 'ai_image_cleanup_ready',
+            primaryId: 'job-2',
+            primaryLabel: 'Shirt',
+          }),
+        ])
+      );
+    });
+
+    it('keeps the other actions when the photo-review count fails', async () => {
+      businessWithTwoOrders();
+      const summary = (service as any).aiImageCleanupService.pendingSummary as jest.Mock;
+      summary.mockRejectedValue(new Error('hasura down'));
+      const result = await service.getActionsNeeded();
+      expect(result.actions).toEqual([
+        expect.objectContaining({ id: 'orders_pending', count: 2 }),
+      ]);
+      expect(result.totalCount).toBe(2);
+    });
   });
 
   describe('getAggregates', () => {
@@ -446,9 +525,7 @@ describe('DashboardService', () => {
             .mockResolvedValue({ incoming: [], outgoing: [] }),
         } as any,
         {
-          listPending: jest
-            .fn()
-            .mockResolvedValue({ jobs: [], pendingResultCount: 0 }),
+          pendingSummary: jest.fn().mockResolvedValue({ count: 0, firstJob: null }),
         } as any,
         paymentRouting as any,
         stripeConnectService as any,
@@ -541,7 +618,21 @@ describe('DashboardService', () => {
           if (query.includes('all_reels:')) {
             return {
               all_reels: { aggregate: { count: 2 } },
-              approved_reels: { aggregate: { count: 1 } },
+              approved_reels: {
+                aggregate: {
+                  count: 1,
+                  sum: { view_count: 42, like_count: 7 },
+                },
+              },
+            };
+          }
+          if (query.includes('DashboardToday')) {
+            return {
+              orders_today: {
+                aggregate: { count: 2, sum: { subtotal: 7500 } },
+              },
+              handovers_today: { aggregate: { count: 1 } },
+              returns_today: { aggregate: { count: 0 } },
             };
           }
           if (query.includes('DashboardOrdersByStatus')) {
@@ -583,6 +674,8 @@ describe('DashboardService', () => {
       expect(result.tipsRemindersEnabled).toBe(true);
       expect(result.reelCount).toBe(2);
       expect(result.approvedReelCount).toBe(1);
+      expect(result.reelViewCount).toBe(42);
+      expect(result.reelLikeCount).toBe(7);
       expect(result.topViewedOutOfStockCount).toBe(1);
       const withPackStock = (service as any).mergeTopViewedByItem([
         {
@@ -599,6 +692,11 @@ describe('DashboardService', () => {
       expect(withPackStock[0].availableQty).toBe(8);
       expect(result.ordersByStatus).toEqual({ pending: 1, confirmed: 2 });
       expect(result.ordersTotal).toBe(3);
+      expect(result.salesToday).toBe(7500);
+      expect(result.ordersToday).toBe(2);
+      expect(result.rentalHandoversToday).toBe(1);
+      expect(result.rentalReturnsToday).toBe(0);
+      expect(result.pendingRentalCount).toBe(0);
       expect(
         hasuraSystemService.executeQuery.mock.calls.some((c) =>
           String(c[0]).includes('DashboardTopViewedCandidates')
@@ -612,6 +710,198 @@ describe('DashboardService', () => {
     });
   });
 
+  describe('getTodayStats', () => {
+    it('sums today orders (rentals excluded) and counts hand-overs and returns in the owner zone', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        orders_today: { aggregate: { count: 3, sum: { subtotal: '15000.00' } } },
+        handovers_today: { aggregate: { count: 2 } },
+        returns_today: { aggregate: { count: 1 } },
+      });
+      const now = new Date('2026-12-04T23:30:00.000Z');
+      const result = await (service as any).getTodayStats(
+        'biz-1',
+        'Africa/Douala',
+        now
+      );
+      expect(result).toEqual({
+        salesToday: 15000,
+        ordersToday: 3,
+        rentalHandoversToday: 2,
+        rentalReturnsToday: 1,
+      });
+      const [query, vars] = hasuraSystemService.executeQuery.mock.calls[0];
+      expect(String(query)).toContain('DashboardToday');
+      expect(String(query)).toContain('orders_aggregate');
+      expect(String(query)).not.toContain('rental_requests');
+      // 23:30Z is already Dec 5 in Douala (UTC+1).
+      expect(vars).toMatchObject({
+        businessId: 'biz-1',
+        start: '2026-12-04T23:00:00.000Z',
+        end: '2026-12-05T23:00:00.000Z',
+        nonSale: [
+          'pending_payment',
+          'cancelled',
+          'failed',
+          'refunded',
+          'refund_approved_full',
+        ],
+        handover: ['confirmed', 'reserved'],
+        returns: ['active', 'awaiting_return'],
+      });
+    });
+
+    it('adds net-priced orders at the business price (merchant_items_subtotal), not the buyer subtotal', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        orders_today: { aggregate: { count: 1, sum: { subtotal: '39.20' } } },
+        orders_today_net: {
+          aggregate: { count: 2, sum: { merchant_items_subtotal: '35.50' } },
+        },
+        handovers_today: { aggregate: { count: 0 } },
+        returns_today: { aggregate: { count: 0 } },
+      });
+      const result = await (service as any).getTodayStats(
+        'biz-1',
+        'Africa/Douala',
+        new Date('2026-12-04T10:00:00.000Z')
+      );
+      expect(result.salesToday).toBe(74.7);
+      expect(result.ordersToday).toBe(3);
+      const query = String(hasuraSystemService.executeQuery.mock.calls[0][0]);
+      expect(query).toContain('pricing_version: { _lt: 2 }');
+      expect(query).toContain('pricing_version: { _gte: 2 }');
+      expect(query).not.toContain('total_amount');
+    });
+
+    it('falls back to Douala for a missing or invalid zone and zero for empty aggregates', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({});
+      const now = new Date('2026-12-04T10:00:00.000Z');
+      const result = await (service as any).getTodayStats('biz-1', 'Not/AZone', now);
+      expect(result).toEqual({
+        salesToday: 0,
+        ordersToday: 0,
+        rentalHandoversToday: 0,
+        rentalReturnsToday: 0,
+      });
+      const vars = hasuraSystemService.executeQuery.mock.calls[0][1];
+      expect(vars.start).toBe('2026-12-03T23:00:00.000Z');
+    });
+
+    it('keeps a decimal subtotal and treats a junk count as zero', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        orders_today: {
+          aggregate: { count: '4', sum: { subtotal: '15000.50' } },
+        },
+        handovers_today: { aggregate: { count: 'nope' } },
+        returns_today: { aggregate: { count: null } },
+      });
+      const result = await (service as any).getTodayStats(
+        'biz-1',
+        'Africa/Douala',
+        new Date('2026-12-04T10:00:00.000Z')
+      );
+      expect(result).toEqual({
+        salesToday: 15000.5,
+        ordersToday: 4,
+        rentalHandoversToday: 0,
+        rentalReturnsToday: 0,
+      });
+    });
+  });
+
+  describe('mapCatalogModerationCounts', () => {
+    it('keeps combined pending/rejected totals and exposes rental-only counts', () => {
+      const mapped = (service as any).mapCatalogModerationCounts({
+        pending: { aggregate: { count: 2 } },
+        rejected: { aggregate: { count: 1 } },
+        pending_rentals: { aggregate: { count: 3 } },
+        rejected_rentals: { aggregate: { count: 4 } },
+      });
+      expect(mapped.pendingItemCount).toBe(5);
+      expect(mapped.rejectedItemCount).toBe(5);
+      expect(mapped.pendingRentalCount).toBe(3);
+      expect(mapped.rejectedRentalCount).toBe(4);
+    });
+
+    it('exposes the declined item id only when exactly one sale item is declined', () => {
+      const one = (service as any).mapCatalogModerationCounts({
+        rejected: { aggregate: { count: 1 } },
+        rejected_first: [{ id: 'item-9' }],
+        rejected_rentals: { aggregate: { count: 3 } },
+      });
+      // Rentals do not hide the id: the id is for the sale item the Fix button opens.
+      expect(one.rejectedItemId).toBe('item-9');
+      const two = (service as any).mapCatalogModerationCounts({
+        rejected: { aggregate: { count: 2 } },
+        rejected_first: [{ id: 'item-9' }],
+      });
+      expect(two.rejectedItemId).toBeNull();
+      const none = (service as any).mapCatalogModerationCounts({
+        rejected: { aggregate: { count: 0 } },
+        rejected_first: [],
+      });
+      expect(none.rejectedItemId).toBeNull();
+    });
+
+    it('asks for the first declined item with the same filter as the count', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({});
+      await (service as any).getCatalogModerationCounts('biz-1');
+      const query = String(hasuraSystemService.executeQuery.mock.calls[0][0]);
+      const block = query.slice(
+        query.indexOf('rejected_first: items('),
+        query.indexOf('approved_rentals:')
+      );
+      expect(block).toContain('status: { _eq: active }');
+      expect(block).toContain('moderation_status: { _eq: rejected }');
+      expect(block).toContain('limit: 1');
+    });
+
+    it('counts only active, still-editable sale items and non-deleted rentals', async () => {
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        approved: { aggregate: { count: 0 } },
+        pending: { aggregate: { count: 0 } },
+        rejected: { aggregate: { count: 0 } },
+        approved_rentals: { aggregate: { count: 0 } },
+        pending_rentals: { aggregate: { count: 0 } },
+        rejected_rentals: { aggregate: { count: 0 } },
+        latest_item: [],
+        latest_rental: [],
+      });
+
+      await (service as any).getCatalogModerationCounts('biz-1');
+
+      const call = hasuraSystemService.executeQuery.mock.calls.find(
+        ([query]) => String(query).includes('DashboardCatalogReadiness')
+      );
+      expect(call).toBeDefined();
+      const query = String(call?.[0]);
+      expect(query).toContain('query DashboardCatalogReadiness');
+      // Sale pending + rejected must match GET_ITEMS / the Items list (status=active).
+      const pendingBlock = query.slice(
+        query.indexOf('pending: items_aggregate'),
+        query.indexOf('rejected: items_aggregate')
+      );
+      const rejectedBlock = query.slice(
+        query.indexOf('rejected: items_aggregate'),
+        query.indexOf('approved_rentals:')
+      );
+      expect(pendingBlock).toContain('status: { _eq: active }');
+      expect(rejectedBlock).toContain('status: { _eq: active }');
+      expect(rejectedBlock).toContain('moderation_status: { _eq: rejected }');
+      // Soft-deleted rental items must not keep a declined listing on Home.
+      const pendingRentals = query.slice(
+        query.indexOf('pending_rentals:'),
+        query.indexOf('rejected_rentals:')
+      );
+      const rejectedRentals = query.slice(
+        query.indexOf('rejected_rentals:'),
+        query.indexOf('latest_item:')
+      );
+      expect(pendingRentals).toContain('rental_item: { deleted_at: { _is_null: true } }');
+      expect(rejectedRentals).toContain('rental_item: { deleted_at: { _is_null: true } }');
+      expect(call?.[1]).toEqual({ businessId: 'biz-1' });
+    });
+  });
+
   describe('getReelCounts', () => {
     it('returns zeros when the reel aggregate query throws', async () => {
       hasuraSystemService.executeQuery.mockRejectedValue(new Error('hasura down'));
@@ -619,6 +909,8 @@ describe('DashboardService', () => {
       await expect((service as any).getReelCounts('biz-1')).resolves.toEqual({
         reelCount: 0,
         approvedReelCount: 0,
+        reelViewCount: 0,
+        reelLikeCount: 0,
       });
     });
   });

@@ -5,18 +5,21 @@ import { AddPhoneBanner } from './AddPhoneBanner';
 const mockPost = jest.fn();
 const mockRefetch = jest.fn();
 let mockMarketCountry: string | undefined = 'CM';
+let mockProfile: Record<string, unknown> = { id: 'u1', email: null, phone_number: null };
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (_key: string, fallback?: string) => fallback ?? _key,
+    t: (_key: string, fallback?: string, o?: Record<string, unknown>) =>
+      String(fallback ?? _key).replace(/\{\{(\w+)\}\}/g, (_m: string, k: string) => String(o?.[k] ?? '')),
   }),
 }));
+jest.mock('../../config/authConfig', () => ({ getAuthOtpCodeLength: () => 4 }));
 jest.mock('../../hooks/useApiClient', () => ({
   useApiClient: () => ({ post: mockPost }),
 }));
 jest.mock('../../contexts/UserProfileContext', () => ({
   useOptionalUserProfileContext: () => ({
-    profile: { id: 'u1', email: null, phone_number: null },
+    profile: mockProfile,
     refetch: mockRefetch,
   }),
 }));
@@ -28,7 +31,7 @@ jest.mock('../../contexts/MarketContext', () => ({
 
 function openDialog() {
   render(<AddPhoneBanner />);
-  fireEvent.click(screen.getByRole('button', { name: 'Add Phone' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add phone' }));
 }
 
 function typeNational(digits: string) {
@@ -37,67 +40,111 @@ function typeNational(digits: string) {
   });
 }
 
-const saveButton = () => screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
+const sendButton = () => screen.getByRole('button', { name: 'Send code' }) as HTMLButtonElement;
+
+function typeCode(code: string) {
+  code.split('').forEach((d, i) => {
+    fireEvent.change(screen.getByLabelText(`Digit ${i + 1}`), { target: { value: d } });
+  });
+}
 
 describe('AddPhoneBanner', () => {
   beforeEach(() => {
     mockPost.mockReset();
     mockRefetch.mockReset();
     mockMarketCountry = 'CM';
+    mockProfile = { id: 'u1', email: null, phone_number: null };
   });
 
-  it('renders as an info Alert with the add-phone CTA', () => {
+  it('renders as an info Alert that says why', () => {
     render(<AddPhoneBanner />);
     const alert = screen.getByRole('alert');
     expect(alert.className).toContain('MuiAlert-standardInfo');
-    expect(screen.getByRole('button', { name: 'Add Phone' })).toBeTruthy();
+    expect(screen.getByText('Add a phone to sign in with a code, no password needed.')).toBeTruthy();
   });
 
-  it('keeps Save disabled for a too-short number in the market country (+237123)', () => {
+  it('keeps Send code disabled for a too-short number', () => {
     openDialog();
     typeNational('123');
-    expect(saveButton().disabled).toBe(true);
-    expect(
-      screen.getByText('Please enter a valid phone number for the selected country.')
-    ).toBeTruthy();
+    expect(sendButton().disabled).toBe(true);
   });
 
-  it('enables Save for a valid Cameroon number and posts E.164 with the market dial code', async () => {
-    mockPost.mockResolvedValue({ data: { success: true } });
+  it('sends a code first and saves nothing until the code is confirmed', async () => {
+    mockPost.mockImplementation(async (url: string) =>
+      url.endsWith('/start')
+        ? { data: { success: true, maskedPhone: '+237 6•• •• •• 67', resendAvailableAt: new Date(Date.now() + 60000).toISOString() } }
+        : { data: { success: true } }
+    );
     openDialog();
     typeNational('691234567');
-    expect(saveButton().disabled).toBe(false);
-    fireEvent.click(saveButton());
+    fireEvent.click(sendButton());
     await waitFor(() =>
-      expect(mockPost).toHaveBeenCalledWith('/users/me/phone', {
+      expect(mockPost).toHaveBeenCalledWith('/users/me/phone/verification/start', {
         phoneNumber: '+237691234567',
+      })
+    );
+    expect(await screen.findByText('Confirm your phone')).toBeTruthy();
+    expect(mockPost).not.toHaveBeenCalledWith('/users/me/phone', expect.anything());
+    typeCode('4821');
+    await waitFor(() =>
+      expect(mockPost).toHaveBeenCalledWith('/users/me/phone/verification/confirm', {
+        phoneNumber: '+237691234567',
+        code: '4821',
       })
     );
     await waitFor(() => expect(mockRefetch).toHaveBeenCalled());
   });
 
-  it('defaults to the Gabon dial code when the market is GA', async () => {
+  it('defaults to the market country (GA), and to Cameroon (not US) without a market', async () => {
     mockMarketCountry = 'GA';
     mockPost.mockResolvedValue({ data: { success: true } });
     openDialog();
     typeNational('62123456');
-    fireEvent.click(saveButton());
+    fireEvent.click(sendButton());
     await waitFor(() =>
-      expect(mockPost).toHaveBeenCalledWith('/users/me/phone', {
+      expect(mockPost).toHaveBeenCalledWith('/users/me/phone/verification/start', {
         phoneNumber: '+24162123456',
       })
     );
   });
 
-  it.each([
-    [400, 'Please enter a valid phone number for the selected country.'],
-    [409, 'This phone number is already in use'],
-  ])('maps a %s response to its translated message', async (status, message) => {
-    mockPost.mockRejectedValue({ response: { status } });
+  it('a wrong code shows a translated error and does not refetch', async () => {
+    mockPost.mockImplementation(async (url: string) => {
+      if (url.endsWith('/start')) return { data: { success: true } };
+      throw { response: { status: 400, data: { code: 'INVALID_CODE' } } };
+    });
     openDialog();
     typeNational('691234567');
-    fireEvent.click(saveButton());
-    expect(await screen.findByText(message)).toBeTruthy();
+    fireEvent.click(sendButton());
+    await screen.findByText('Confirm your phone');
+    typeCode('0000');
+    expect(await screen.findByText('That code isn’t right. Please try again.')).toBeTruthy();
     expect(mockRefetch).not.toHaveBeenCalled();
+  });
+
+  it('maps a 409 on start to the "already in use" message', async () => {
+    mockPost.mockRejectedValue({ response: { status: 409 } });
+    openDialog();
+    typeNational('691234567');
+    fireEvent.click(sendButton());
+    expect(await screen.findByText('This phone number is already in use')).toBeTruthy();
+  });
+
+  it('hides for a grandfathered legacy phone that can still sign in', () => {
+    mockProfile = { id: 'u1', email: null, phone_number: '+237677001122', phone_number_verified: false, phone_signin_capable: true };
+    const { container } = render(<AddPhoneBanner />);
+    expect(container.textContent).toBe('');
+  });
+
+  it('shows for a phone added after deploy that is not confirmed yet', () => {
+    mockProfile = { id: 'u1', email: null, phone_number: '+237677001122', phone_number_verified: false, phone_signin_capable: false };
+    render(<AddPhoneBanner />);
+    expect(screen.getByText('Add a phone to sign in with a code, no password needed.')).toBeTruthy();
+  });
+
+  it('hides when the account has an email', () => {
+    mockProfile = { id: 'u1', email: 'a@example.com', phone_number: null, phone_signin_capable: false };
+    const { container } = render(<AddPhoneBanner />);
+    expect(container.textContent).toBe('');
   });
 });

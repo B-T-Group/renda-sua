@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
 } from '@nestjs/common';
+import { shortenProductTitle } from '../common/product-title';
 import { BusinessItemsAccessService } from '../business-items/business-items-access.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { CommerceConnectionService } from './commerce-connection.service';
@@ -395,7 +396,7 @@ export class CommerceImportService {
     }>(mutation, {
       object: {
         business_id: params.businessId,
-        name: params.name,
+        name: shortenProductTitle(params.name),
         description: params.description || params.name,
         price: params.price,
         currency: params.currency,

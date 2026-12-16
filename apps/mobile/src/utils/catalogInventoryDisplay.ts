@@ -8,6 +8,7 @@ import {
   activeCatalogVariants,
   isShopperBaseVariantId,
 } from './shopperVariantSelection';
+import { formatMoney, isFcfaCurrency } from './money';
 
 export type CatalogGalleryImage = {
   id: string;
@@ -17,6 +18,7 @@ export type CatalogGalleryImage = {
 };
 
 export function formatCatalogMoney(amount: number, currency: string): string {
+  if (isFcfaCurrency(currency)) return formatMoney(amount, currency);
   try {
     return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency || 'XAF' }).format(amount);
   } catch {

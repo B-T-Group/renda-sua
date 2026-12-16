@@ -58,6 +58,9 @@ select_permissions:
         - item_name
         - item_description
         - unit_price
+        - merchant_unit_price
+        - commission_amount
+        - commission_tax_amount
         - quantity
         - total_price
         - special_instructions

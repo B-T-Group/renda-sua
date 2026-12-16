@@ -37,6 +37,12 @@ export interface OrderRatingEligibilityItem {
   rated: boolean;
 }
 
+export interface OrderRatingAgentProfile {
+  firstName: string;
+  lastName: string;
+  profilePictureUrl: string | null;
+}
+
 export interface OrderRatingEligibility {
   canRateAgent: boolean;
   canRateItem: boolean;
@@ -44,6 +50,8 @@ export interface OrderRatingEligibility {
   /** When client_to_item ratings unlock; null until the order is completed. */
   itemRatingUnlocksAt: string | null;
   agentId: string | null;
+  /** Assigned agent's public profile; only returned to the order's client. */
+  agent?: OrderRatingAgentProfile | null;
   clientId: string | null;
   items: OrderRatingEligibilityItem[];
 }
@@ -92,4 +100,24 @@ export interface EntityRatingsResponse {
   success: boolean;
   message?: string;
   ratings: EntityRatingApi[];
+}
+
+/** GET /ratings/received?persona= */
+export interface ReceivedRatingApi {
+  id: string;
+  rating: number;
+  comment?: string | null;
+  rating_type: RatingTypeApi;
+  rated_entity_type: RatedEntityTypeApi;
+  rated_entity_id: string;
+  order_id?: string | null;
+  order_number?: string | null;
+  rental_booking_id?: string | null;
+  created_at: string;
+}
+
+export interface ReceivedRatingsResponse {
+  success: boolean;
+  message?: string;
+  ratings: ReceivedRatingApi[];
 }

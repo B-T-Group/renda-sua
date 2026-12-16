@@ -1,10 +1,15 @@
-import { ArrowBack as ArrowBackIcon } from '@mui/icons-material';
+import {
+  ArrowBack as ArrowBackIcon,
+  WarningAmber as WarningAmberIcon,
+} from '@mui/icons-material';
 import {
   Alert,
   Box,
   Button,
+  Chip,
   CircularProgress,
   FormControlLabel,
+  InputAdornment,
   Paper,
   Stack,
   Switch,
@@ -20,12 +25,28 @@ import {
   type BusinessItemAiProposalPayload,
 } from '../../hooks/useItems';
 import { useAiImageCleanup } from '../../hooks/useAiImageCleanup';
+import {
+  parseProposalDraft,
+  proposalChangeCount,
+  proposalDraftKey,
+} from '../../utils/reviewQueue';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
+import {
+  priceCurrencyLabel,
+  priceToInput,
+  resolvePriceChoice,
+} from '../../utils/aiProposalPrice';
+import { pickerMoney } from '../../utils/rentalDayHoursCopy';
 import LoadingPage from '../common/LoadingPage';
 import SEOHead from '../seo/SEOHead';
+import { ProductTitleField } from '../common/ProductTitleField';
+import {
+  PRODUCT_TITLE_MAX_LENGTH,
+  isProductTitleBlocked,
+} from '../../utils/items/productTitle';
 
 const BusinessItemAiProposalPage: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { enqueueSnackbar } = useSnackbar();
   const navigate = useNavigate();
   const { itemId } = useParams<{ itemId: string }>();
@@ -45,7 +66,9 @@ const BusinessItemAiProposalPage: React.FC = () => {
   const [description, setDescription] = useState('');
   const [applyTitle, setApplyTitle] = useState(false);
   const [applyDescription, setApplyDescription] = useState(false);
+  const [priceText, setPriceText] = useState('');
   const [cleanupJobOpen, setCleanupJobOpen] = useState(false);
+  const [waitingOnPhotos, setWaitingOnPhotos] = useState(false);
 
   useEffect(() => {
     if (!itemId) return;
@@ -54,7 +77,9 @@ const BusinessItemAiProposalPage: React.FC = () => {
     setData(null);
     setTitle('');
     setDescription('');
+    setPriceText('');
     setCleanupJobOpen(false);
+    setWaitingOnPhotos(false);
 
     void (async () => {
       try {
@@ -64,17 +89,33 @@ const BusinessItemAiProposalPage: React.FC = () => {
             open: false,
             jobId: null,
             status: null,
+            waiting_on_photo_review: false,
           })),
         ]);
         if (cancelled) return;
         setData(res);
-        setTitle(res.proposal?.proposed_title ?? res.item?.name ?? '');
+        const draft = parseProposalDraft(
+          window.localStorage.getItem(proposalDraftKey(itemId))
+        );
+        setTitle(
+          (
+            draft?.title ??
+            res.proposal?.proposed_title ??
+            res.item?.name ??
+            ''
+          ).slice(0, PRODUCT_TITLE_MAX_LENGTH)
+        );
         setDescription(
-          res.proposal?.proposed_description ?? res.item?.description ?? ''
+          draft?.description ??
+            res.proposal?.proposed_description ??
+            res.item?.description ??
+            ''
         );
         setApplyTitle(!!res.proposal?.proposed_title);
         setApplyDescription(!!res.proposal?.proposed_description);
+        setPriceText(draft?.price ?? priceToInput(res.item?.price));
         setCleanupJobOpen(!!open.open);
+        setWaitingOnPhotos(!!open.waiting_on_photo_review);
       } catch (e: any) {
         if (cancelled) return;
         enqueueSnackbar(
@@ -103,6 +144,49 @@ const BusinessItemAiProposalPage: React.FC = () => {
     navigate('/business/items');
   };
 
+  const original = data?.item;
+  const proposal = data?.proposal;
+  const priceReview = proposal?.price_review;
+  const showPrice = !!priceReview?.flagged && !!original;
+  const currencyCode = original?.currency || 'XAF';
+  const money = (amount: number) =>
+    pickerMoney(
+      amount,
+      currencyCode,
+      (i18n.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en'
+    );
+  const currentPrice = original?.price;
+  const priceChoice = showPrice
+    ? resolvePriceChoice(priceText, currentPrice)
+    : ({ kind: 'keep' } as const);
+  const changeCount = proposalChangeCount({
+    applyTitle,
+    hasTitle: !!proposal?.proposed_title,
+    applyDescription,
+    hasDescription: !!proposal?.proposed_description,
+    priceChanged: priceChoice.kind === 'change',
+  });
+
+  // Keep what was typed if the seller leaves and comes back later.
+  useEffect(() => {
+    if (!itemId || loading || !data) return;
+    const handle = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          proposalDraftKey(itemId),
+          JSON.stringify({ title, description, price: priceText })
+        );
+      } catch {
+        // Storage can be full or blocked; the draft is a convenience only.
+      }
+    }, 400);
+    return () => window.clearTimeout(handle);
+  }, [itemId, loading, data, title, description, priceText]);
+
+  const clearDraft = () => {
+    if (itemId) window.localStorage.removeItem(proposalDraftKey(itemId));
+  };
+
   const onAccept = async (asIs: boolean) => {
     if (!itemId || data?.item?.id !== itemId) return;
     setBusy(true);
@@ -114,9 +198,13 @@ const BusinessItemAiProposalPage: React.FC = () => {
             applyDescription,
             ...(applyTitle ? { title: title.trim() } : {}),
             ...(applyDescription ? { description: description.trim() } : {}),
+            ...(priceChoice.kind === 'change'
+              ? { applyPrice: true, price: priceChoice.price }
+              : {}),
           };
       const ok = await acceptItemAiProposal(itemId, edits);
       if (!ok) throw new Error('Accept failed');
+      clearDraft();
       enqueueSnackbar(
         asIs
           ? t(
@@ -147,6 +235,7 @@ const BusinessItemAiProposalPage: React.FC = () => {
     try {
       const ok = await declineItemAiProposal(itemId);
       if (!ok) throw new Error('Decline failed');
+      clearDraft();
       enqueueSnackbar(
         t(
           'business.items.aiProposal.declineSuccess',
@@ -175,8 +264,6 @@ const BusinessItemAiProposalPage: React.FC = () => {
     );
   }
 
-  const original = data?.item;
-  const proposal = data?.proposal;
   const canAct =
     !!itemId &&
     data?.item?.id === itemId &&
@@ -199,6 +286,17 @@ const BusinessItemAiProposalPage: React.FC = () => {
         <Typography variant="h5" sx={{ fontWeight: 700, mb: 1 }}>
           {t('business.items.aiProposal.title', 'Review AI suggestions')}
         </Typography>
+        {waitingOnPhotos ? (
+          <Chip
+            data-testid="proposal-waiting-chip"
+            size="small"
+            label={t(
+              'business.reviewQueue.waitingChip',
+              'Waiting for your photo review'
+            )}
+            sx={{ mb: 2, bgcolor: '#FBEFD0', color: '#7A5200', fontWeight: 600 }}
+          />
+        ) : null}
         {proposal?.decision_reason ? (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {proposal.decision_reason}
@@ -216,6 +314,101 @@ const BusinessItemAiProposalPage: React.FC = () => {
           </Paper>
         ) : (
           <Stack spacing={2}>
+            {showPrice ? (
+              <Paper
+                sx={{ p: 2, border: 1, borderColor: 'warning.main' }}
+                variant="outlined"
+              >
+                <Stack direction="row" spacing={1} alignItems="center">
+                  <WarningAmberIcon color="warning" fontSize="small" />
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                    {t('business.items.aiProposal.priceTitle', 'Price')}
+                  </Typography>
+                </Stack>
+                <Typography sx={{ mt: 1 }}>
+                  {t(
+                    'business.items.aiProposal.priceCurrent',
+                    'Current price: {{price}}',
+                    {
+                      price:
+                        currentPrice != null ? money(Number(currentPrice)) : '—',
+                    }
+                  )}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {priceReview?.message ||
+                    t(
+                      'business.items.aiProposal.priceConcern',
+                      'The AI thinks this price may be wrong.'
+                    )}
+                </Typography>
+                {priceReview?.suggested_price != null ? (
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    alignItems="center"
+                    justifyContent="space-between"
+                    sx={{ mt: 2 }}
+                  >
+                    <Typography>
+                      {t(
+                        'business.items.aiProposal.priceSuggested',
+                        'AI suggests {{price}}',
+                        { price: money(priceReview.suggested_price) }
+                      )}
+                    </Typography>
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      disabled={busy}
+                      onClick={() =>
+                        setPriceText(priceToInput(priceReview.suggested_price))
+                      }
+                    >
+                      {t(
+                        'business.items.aiProposal.priceUseSuggested',
+                        'Use {{price}}',
+                        { price: money(priceReview.suggested_price) }
+                      )}
+                    </Button>
+                  </Stack>
+                ) : null}
+                <TextField
+                  fullWidth
+                  sx={{ mt: 2 }}
+                  label={t('business.items.aiProposal.priceYours', 'Your price')}
+                  value={priceText}
+                  onChange={(e) => setPriceText(e.target.value)}
+                  disabled={busy}
+                  error={priceChoice.kind === 'invalid'}
+                  inputProps={{ inputMode: 'decimal' }}
+                  InputProps={{
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        {priceCurrencyLabel(currencyCode)}
+                      </InputAdornment>
+                    ),
+                  }}
+                  helperText={
+                    priceChoice.kind === 'invalid'
+                      ? t(
+                          'business.items.aiProposal.priceInvalid',
+                          'Enter a price above 0.'
+                        )
+                      : priceChoice.kind === 'change'
+                        ? t(
+                            'business.items.aiProposal.priceWillChange',
+                            'Your price will change to {{price}}.',
+                            { price: money(priceChoice.price) }
+                          )
+                        : t(
+                            'business.items.aiProposal.priceKeep',
+                            'Leave it as is to keep your current price.'
+                          )
+                  }
+                />
+              </Paper>
+            ) : null}
             <Paper sx={{ p: 2 }}>
               <Typography variant="caption" color="text.secondary">
                 {t('business.items.aiProposal.currentTitle', 'Current title')}
@@ -236,7 +429,7 @@ const BusinessItemAiProposalPage: React.FC = () => {
                       'Use AI suggested title'
                     )}
                   />
-                  <TextField
+                  <ProductTitleField
                     fullWidth
                     sx={{ mt: 1 }}
                     label={t(
@@ -244,7 +437,7 @@ const BusinessItemAiProposalPage: React.FC = () => {
                       'Suggested title'
                     )}
                     value={title}
-                    onChange={(e) => setTitle(e.target.value)}
+                    onChange={setTitle}
                     disabled={busy || !applyTitle}
                   />
                 </>
@@ -305,24 +498,24 @@ const BusinessItemAiProposalPage: React.FC = () => {
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
               <Button
                 variant="contained"
-                disabled={busy || (!applyTitle && !applyDescription)}
-                onClick={() => void onAccept(false)}
+                disabled={
+                  busy ||
+                  priceChoice.kind === 'invalid' ||
+                  (applyTitle && isProductTitleBlocked(title))
+                }
+                onClick={() => void onAccept(changeCount === 0)}
                 startIcon={busy ? <CircularProgress size={16} /> : undefined}
               >
-                {t(
-                  'business.items.aiProposal.applySelected',
-                  'Apply selected & publish'
-                )}
-              </Button>
-              <Button
-                variant="outlined"
-                disabled={busy}
-                onClick={() => void onAccept(true)}
-              >
-                {t(
-                  'business.items.aiProposal.publishAsIs',
-                  'Publish without changes'
-                )}
+                {changeCount > 0
+                  ? t(
+                      'business.reviewQueue.publishWithChanges',
+                      'Publish with {{count}} changes',
+                      { count: changeCount }
+                    )
+                  : t(
+                      'business.items.aiProposal.publishAsIs',
+                      'Publish without changes'
+                    )}
               </Button>
               <Button
                 variant="text"
@@ -331,15 +524,15 @@ const BusinessItemAiProposalPage: React.FC = () => {
                 onClick={() => void onDecline()}
               >
                 {t(
-                  'business.items.aiProposal.decline',
-                  'Decline & resubmit for AI review'
+                  'business.reviewQueue.askNewSuggestion',
+                  'Ask for a new suggestion'
                 )}
               </Button>
             </Stack>
             <Typography variant="caption" color="text.secondary">
               {t(
                 'business.items.aiProposal.actionsHint',
-                '"Publish without changes" publishes the item exactly as you wrote it. Declining sends it back for another AI review.'
+                'Declining sends your item back for another AI review.'
               )}
             </Typography>
           </Stack>

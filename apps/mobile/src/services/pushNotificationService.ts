@@ -15,7 +15,6 @@ function alarmChannel(Notifications: NotificationsModule, name: string) {
   return {
     name,
     importance: Notifications.AndroidImportance.MAX,
-    sound: 'default' as const,
     vibrationPattern: [0, 250, 250, 250],
     enableVibrate: true,
     bypassDnd: false,
@@ -58,7 +57,6 @@ export const PushNotificationService = {
     await Notifications.setNotificationChannelAsync(ORDER_UPDATES_CHANNEL_ID, {
       name: 'Order updates',
       importance: Notifications.AndroidImportance.HIGH,
-      sound: 'default',
       vibrationPattern: [0, 250, 250, 250],
       enableVibrate: true,
       lockscreenVisibility:
@@ -69,7 +67,6 @@ export const PushNotificationService = {
       {
         name: 'Location transfers',
         importance: Notifications.AndroidImportance.HIGH,
-        sound: 'default',
         vibrationPattern: [0, 250, 250, 250],
         enableVibrate: true,
         lockscreenVisibility:
@@ -80,7 +77,6 @@ export const PushNotificationService = {
     await Notifications.setNotificationChannelAsync(RESTOCK_ALERTS_CHANNEL_ID, {
       name: 'Restock alerts',
       importance: Notifications.AndroidImportance.DEFAULT,
-      sound: 'default',
       vibrationPattern: [0, 250, 250, 250],
       enableVibrate: true,
       lockscreenVisibility:

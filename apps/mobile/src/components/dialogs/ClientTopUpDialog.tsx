@@ -16,6 +16,7 @@ import {
   withdrawPhoneFormToE164,
 } from '../../utils/withdrawValidation';
 import PhoneNumberInput from '../PhoneNumberInput';
+import { formatMoney } from '../../utils/money';
 
 export interface ClientTopUpDialogProps {
   visible: boolean;
@@ -119,9 +120,8 @@ export function ClientTopUpDialog({
         <Dialog.ScrollArea style={{ maxHeight: 420 }}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scrollBody}>
             <Text variant="bodySmall" style={{ color: colors.text.secondary, marginBottom: 8 }}>
-              {t('accounts.minTopUpAmount', 'Minimum top-up is {{min}} {{currency}}.', {
-                min: MIN_WITHDRAW_AMOUNT_XAF,
-                currency,
+              {t('accounts.minTopUpAmount', 'Minimum top-up is {{min}}.', {
+                min: formatMoney(MIN_WITHDRAW_AMOUNT_XAF, currency),
               })}
             </Text>
             <Text variant="labelLarge" style={{ color: colors.text.primary, marginBottom: 6 }}>

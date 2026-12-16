@@ -98,6 +98,7 @@ export const LIST_PUBLIC_RENTAL_LISTINGS = `
       offers_hourly
       offers_daily
       security_deposit_amount
+      reservation_fee_enabled
       min_rental_hours
       max_rental_hours
       units_available
@@ -170,6 +171,7 @@ export const GET_PUBLIC_RENTAL_LISTING_BY_PK = `
       offers_hourly
       offers_daily
       security_deposit_amount
+      reservation_fee_enabled
       min_rental_hours
       max_rental_hours
       units_available
@@ -272,6 +274,7 @@ export const GET_RENTAL_REQUEST_FULL = `
         block_min_hours: min_rental_hours
         block_max_hours: max_rental_hours
         security_deposit_amount
+        reservation_fee_enabled
         weekly_availability(order_by: { weekday: asc }) {
           weekday
           is_available
@@ -281,6 +284,7 @@ export const GET_RENTAL_REQUEST_FULL = `
           rental_item {
           id
           business_id
+          rental_category_id
           currency
           is_active
           name
@@ -440,7 +444,10 @@ export const LIST_TAKEN_RENTAL_BOOKING_WINDOWS = `
     ) {
       start_at
       end_at
+      blocked_end_at
       rental_booking {
+        id
+        status
         units_booked
       }
     }
@@ -458,7 +465,7 @@ export const LIST_OVERLAPPING_BOOKING_WINDOWS = `
     rental_booking_windows(
       where: {
         start_at: { _lt: $end }
-        end_at: { _gt: $start }
+        blocked_end_at: { _gt: $start }
         rental_booking: {
           rental_location_listing_id: { _eq: $listingId }
           _or: [
@@ -475,8 +482,10 @@ export const LIST_OVERLAPPING_BOOKING_WINDOWS = `
     ) {
       start_at
       end_at
+      blocked_end_at
       rental_booking {
         id
+        status
         units_booked
       }
     }
@@ -490,7 +499,7 @@ export const LIST_COMMITTED_RENTAL_BOOKING_WINDOWS_FOR_LISTING = `
   ) {
     rental_booking_windows(
       where: {
-        end_at: { _gt: $now }
+        blocked_end_at: { _gt: $now }
         rental_booking: {
           rental_location_listing_id: { _eq: $listingId }
           _or: [
@@ -507,7 +516,10 @@ export const LIST_COMMITTED_RENTAL_BOOKING_WINDOWS_FOR_LISTING = `
     ) {
       start_at
       end_at
+      blocked_end_at
       rental_booking {
+        id
+        status
         units_booked
       }
     }
@@ -589,8 +601,19 @@ export const GET_RENTAL_BOOKING_FULL = `
       reserved_cancel_after
       payment_timing
       payment_status
+      card_pay_at_pickup
+      reservation_fee_amount
+      reservation_fee_status
+      reservation_fee_ref
+      reservation_fee_rail
+      reservation_fee_settled_at
       actual_start_at
+      return_due_at
+      pickup_window_hours
+      pickup_deadline_at
+      return_buffer_hours
       actual_end_at
+      renter_reported_returned_at
       pickup_inspection_pending
       end_reminder_sent_at
       rental_pricing_snapshot
@@ -599,11 +622,19 @@ export const GET_RENTAL_BOOKING_FULL = `
       rental_start_overwrite_code_hash
       rental_start_overwrite_code_used_at
       period_ended_notified_at
+      commission_status
+      commission_campaign_code
+      commission_rate_bps
+      commission_base_amount
+      commission_amount
+      merchant_payout_amount
       client { id user_id user { first_name } }
       business { id user_id name }
       rental_location_listing {
         business_location_id
+        units_available
         base_price_per_hour
+        base_price_per_day
         rental_item { name }
         business_location { address { country } }
       }
@@ -613,7 +644,7 @@ export const GET_RENTAL_BOOKING_FULL = `
 
 /**
  * Viewer-safe booking detail for web app booking page.
- * Uses Hasura RLS (user-scoped) and intentionally omits sensitive hashes.
+ * Omits sensitive hashes. Authorization is enforced in Nest (not JWT Hasura role).
  */
 export const GET_RENTAL_BOOKING_DETAIL_FOR_VIEWER = `
   query GetRentalBookingDetailForViewer($id: uuid!) {
@@ -635,7 +666,16 @@ export const GET_RENTAL_BOOKING_DETAIL_FOR_VIEWER = `
       reserved_cancel_after
       payment_timing
       payment_status
+      card_pay_at_pickup
+      reservation_fee_amount
+      reservation_fee_status
+      reservation_fee_rail
+      reservation_fee_settled_at
       actual_start_at
+      return_due_at
+      pickup_window_hours
+      pickup_deadline_at
+      return_buffer_hours
       actual_end_at
       renter_reported_returned_at
       renter_return_escalated_at
@@ -715,8 +755,18 @@ export const GET_RENTAL_BOOKING_FULL_BY_BOOKING_NUMBER = `
       overtime_amount
       payment_timing
       payment_status
+      card_pay_at_pickup
+      reservation_fee_amount
+      reservation_fee_status
+      reservation_fee_ref
+      reservation_fee_rail
+      reservation_fee_settled_at
       condition_declined_at
       actual_start_at
+      return_due_at
+      pickup_window_hours
+      pickup_deadline_at
+      return_buffer_hours
       actual_end_at
       rental_pricing_snapshot
       rental_start_pin_hash
@@ -1005,7 +1055,8 @@ export const LIST_HELD_WINDOWS_FOR_LISTINGS = `
     ) {
       start_at
       end_at
-      rental_booking { rental_location_listing_id units_booked }
+      blocked_end_at
+      rental_booking { id status rental_location_listing_id units_booked }
     }
   }
 `;
@@ -1035,12 +1086,16 @@ export const LIST_ACTIVE_BOOKINGS_ENDING_SOON = `
     rental_bookings(
       where: {
         status: { _eq: active }
-        end_at: { _gt: $now, _lte: $until }
         end_reminder_sent_at: { _is_null: true }
+        _or: [
+          { end_at: { _gt: $now, _lte: $until } }
+          { return_due_at: { _gt: $now, _lte: $until } }
+        ]
       }
     ) {
       id
       end_at
+      return_due_at
     }
   }
 `;
@@ -1050,12 +1105,13 @@ export const LIST_ACTIVE_BOOKINGS_PAST_END = `
     rental_bookings(
       where: {
         status: { _eq: active }
-        end_at: { _lte: $now }
+        _or: [{ end_at: { _lte: $now } }, { return_due_at: { _lte: $now } }]
         period_ended_notified_at: { _is_null: true }
       }
     ) {
       id
       end_at
+      return_due_at
       period_ended_notified_at
     }
   }
@@ -1091,6 +1147,7 @@ export const GET_BUSINESS_RENTAL_ITEMS = `
         offers_hourly
         offers_daily
         security_deposit_amount
+        reservation_fee_enabled
         is_active
         deleted_at
         moderation_status
@@ -1128,9 +1185,12 @@ export const GET_BUSINESS_RENTAL_ITEM_DETAIL = `
         offers_hourly
         offers_daily
         security_deposit_amount
+        reservation_fee_enabled
         min_rental_hours
         max_rental_hours
         units_available
+        pickup_window_hours
+        return_buffer_hours
         is_active
         deleted_at
         moderation_status
@@ -1258,8 +1318,12 @@ export const GET_RENTAL_LISTING_MIN_MAX = `
 `;
 
 export const GET_CLIENT_RENTAL_REQUESTS = `
-  query GetClientRentalRequests {
-    rental_requests(order_by: { created_at: desc }, limit: 30) {
+  query GetClientRentalRequests($clientId: uuid!) {
+    rental_requests(
+      where: { client_id: { _eq: $clientId } }
+      order_by: { created_at: desc }
+      limit: 30
+    ) {
       id
       status
       rental_selection_windows
@@ -1281,6 +1345,7 @@ export const GET_CLIENT_RENTAL_REQUESTS = `
         base_price_per_hour
         base_price_per_day
         security_deposit_amount
+        reservation_fee_enabled
         business_location {
           name
           address { city country }
@@ -1289,15 +1354,30 @@ export const GET_CLIENT_RENTAL_REQUESTS = `
           name
           currency
           business { name }
+          rental_category { name }
+          rental_item_images(order_by: { display_order: asc }, limit: 1) {
+            id
+            image_url
+            display_url
+            thumbnail
+            alt_text
+          }
         }
       }
       rental_booking {
         id
         status
         end_at
+        return_due_at
+        pickup_window_hours
+        pickup_deadline_at
+        return_buffer_hours
         contract_expires_at
         payment_timing
         payment_status
+        card_pay_at_pickup
+        reservation_fee_amount
+        reservation_fee_status
         renter_reported_returned_at
         renter_return_escalated_at
       }
@@ -1306,13 +1386,21 @@ export const GET_CLIENT_RENTAL_REQUESTS = `
 `;
 
 export const GET_CLIENT_RENTAL_BOOKINGS = `
-  query GetClientRentalBookings {
-    rental_bookings(order_by: { created_at: desc }, limit: 50) {
+  query GetClientRentalBookings($clientId: uuid!) {
+    rental_bookings(
+      where: { client_id: { _eq: $clientId } }
+      order_by: { created_at: desc }
+      limit: 50
+    ) {
       id
       booking_number
       status
       start_at
       end_at
+      return_due_at
+      pickup_window_hours
+      pickup_deadline_at
+      return_buffer_hours
       total_amount
       currency
       units_booked
@@ -1321,6 +1409,9 @@ export const GET_CLIENT_RENTAL_BOOKINGS = `
       overtime_amount
       payment_timing
       payment_status
+      card_pay_at_pickup
+      reservation_fee_amount
+      reservation_fee_status
       renter_reported_returned_at
       renter_return_escalated_at
       created_at
@@ -1390,6 +1481,14 @@ export const EXPIRE_RENTAL_REQUEST_NO_RESPONSE = `
         business_response_note: null
       }
     ) {
+      affected_rows
+    }
+  }
+`;
+
+export const DISMISS_RENTAL_REQUEST_EXPIRY_NOTICE = `
+  mutation DismissRentalRequestExpiryNotice($where: rental_requests_bool_exp!, $dismissedAt: timestamptz!) {
+    update_rental_requests(where: $where, _set: { expiry_notice_dismissed_at: $dismissedAt }) {
       affected_rows
     }
   }
@@ -1472,6 +1571,10 @@ export const GET_BUSINESS_RENTAL_REQUESTS = `
         booking_number
         end_at
         actual_start_at
+        return_due_at
+        pickup_window_hours
+        pickup_deadline_at
+        return_buffer_hours
         payment_timing
         payment_status
         total_amount
@@ -1486,6 +1589,7 @@ export const GET_BUSINESS_RENTAL_REQUESTS = `
         base_price_per_hour
         base_price_per_day
         security_deposit_amount
+        reservation_fee_enabled
         business_location {
           name
           address {
@@ -1541,6 +1645,12 @@ export const GET_BUSINESS_RENTAL_SCHEDULE = `
       status
       start_at
       end_at
+      actual_start_at
+      return_due_at
+      pickup_window_hours
+      pickup_deadline_at
+      return_buffer_hours
+      renter_reported_returned_at
       total_amount
       currency
       rental_location_listing {
@@ -1548,6 +1658,9 @@ export const GET_BUSINESS_RENTAL_SCHEDULE = `
         business_location {
           id
           name
+          address {
+            country
+          }
         }
         rental_item {
           id
@@ -1620,7 +1733,7 @@ export const LIST_RENTAL_NO_SHOWS = `
       where: {
         status: { _eq: confirmed }
         actual_start_at: { _is_null: true }
-        end_at: { _lte: $now }
+        _or: [{ end_at: { _lte: $now } }, { pickup_deadline_at: { _lte: $now } }]
       }
     ) {
       id
@@ -1902,6 +2015,7 @@ export const GET_BUSINESS_RENTAL_ITEM_ACTIVITY_BOOKINGS = `
       start_at
       end_at
       actual_start_at
+      return_due_at
       actual_end_at
       total_amount
       overtime_amount

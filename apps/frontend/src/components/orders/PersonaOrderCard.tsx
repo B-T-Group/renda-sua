@@ -11,6 +11,8 @@ export interface PersonaOrderCardProps {
   /** When set, forces business card (e.g. location delegate) */
   forcePersona?: 'business' | 'client' | 'agent';
   detailBasePath?: string;
+  /** Agent only: pinned active-order look. */
+  prominent?: boolean;
 }
 
 /**
@@ -22,6 +24,7 @@ export const PersonaOrderCard: React.FC<PersonaOrderCardProps> = ({
   onActionComplete,
   forcePersona,
   detailBasePath,
+  prominent,
 }) => {
   const { userType, profile, isDelegationContext } = useUserProfileContext();
   const persona =
@@ -42,7 +45,7 @@ export const PersonaOrderCard: React.FC<PersonaOrderCardProps> = ({
   }
   if (persona === 'agent') {
     return (
-      <DeliveryOrderCard order={order} onActionComplete={onActionComplete} />
+      <DeliveryOrderCard order={order} onActionComplete={onActionComplete} prominent={prominent} />
     );
   }
   return <ClientOrderCard order={order} onActionComplete={onActionComplete} />;

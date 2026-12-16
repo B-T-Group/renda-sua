@@ -7,6 +7,7 @@ import {
 } from '../../utils/orderPhase';
 import { toFiniteNumber } from '../../utils/formatKm';
 import { isStorePickupOrder } from '../../utils/businessOrderListDisplay';
+import { isEatInOrder } from '../../utils/orderTable';
 import type { ContactInfo } from '../../components/orders/shared/ContactCard';
 import type { TimelineEntry } from '../../components/orders/shared/Timeline';
 import type {
@@ -107,12 +108,59 @@ export function formatEta(
   order: OrderLike,
   ctx: OrderViewModelContext
 ): string | null {
+  if (ETA_HIDDEN_STATUSES.has(order.current_status ?? '')) return null;
   const raw = order.estimated_delivery_time || order.preferred_delivery_time;
   if (!raw) return null;
   const date = new Date(raw);
   if (Number.isNaN(date.getTime())) return null;
   return ctx.t('orders.client.etaBy', 'Estimated by {{when}}', {
-    when: date.toLocaleString(ctx.locale),
+    when: formatFriendlyWhen(date, ctx),
+  });
+}
+
+/** ETA is noise once the order has ended. */
+const ETA_HIDDEN_STATUSES = new Set([
+  'delivered',
+  'complete',
+  'completed',
+  'cancelled',
+  'failed',
+  'refunded',
+  'returned',
+]);
+
+function sameDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+/**
+ * Friendly, locale-aware moment with no seconds:
+ * "today, 6:23 PM" / "aujourd’hui, 18:23", "tomorrow, …", else "Wed, Dec 9, 6:23 PM".
+ */
+export function formatFriendlyWhen(
+  date: Date,
+  ctx: Pick<OrderViewModelContext, 't' | 'now' | 'locale'>
+): string {
+  const locale = ctx.locale || undefined;
+  const time = date.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
+  const now = ctx.now ?? new Date();
+  if (sameDay(date, now)) {
+    return ctx.t('orders.client.when.today', 'today, {{time}}', { time });
+  }
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  if (sameDay(date, tomorrow)) {
+    return ctx.t('orders.client.when.tomorrow', 'tomorrow, {{time}}', { time });
+  }
+  return date.toLocaleString(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
   });
 }
 
@@ -236,6 +284,13 @@ export function friendlyStatus(
   ctx: OrderViewModelContext
 ): string {
   const status = order.current_status;
+  if (
+    (role === 'client' || role === 'business') &&
+    status === 'ready_for_pickup' &&
+    isEatInOrder(order as Parameters<typeof isEatInOrder>[0])
+  ) {
+    return ctx.t('orders.client.status.ready_for_pickup_eat_in', 'Ready to serve');
+  }
   if (
     role === 'client' &&
     status === 'ready_for_pickup' &&

@@ -1,3 +1,5 @@
+import { formatMoney } from '../../utils/money';
+import { businessOrderItemsAmount } from '../../utils/businessOrderAmount';
 import { Alert, Box, Button } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -23,14 +25,12 @@ const BusinessOrderAlerts: React.FC<BusinessOrderAlertsProps> = ({
   const { t } = useTranslation();
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: order.order_items[0].item.currency || 'XAF',
-    }).format(amount);
+    return formatMoney(amount, order.order_items[0].item.currency || 'XAF');
   };
 
   const getExpectedRevenue = () => {
-    return order.subtotal || 0;
+    // Business view: item amount only, never the client's service fee or commission.
+    return businessOrderItemsAmount(order);
   };
 
   const getAlertsForStatus = () => {
@@ -242,7 +242,7 @@ const BusinessOrderAlerts: React.FC<BusinessOrderAlertsProps> = ({
               onClick={() => onCancelOrder(order.id)}
               sx={{ ml: 2 }}
             >
-              {t('orders.actions.cancel', 'Cancel Order')}
+              {t('orderActions.cancelShort', 'Cancel')}
             </Button>
           ) : undefined,
         });

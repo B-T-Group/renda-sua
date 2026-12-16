@@ -6,6 +6,7 @@ import {
   HttpStatus,
   UseGuards,
   Request,
+  HttpException,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -15,6 +16,11 @@ import {
 } from '@nestjs/swagger';
 import { TwilioVerifyService } from './twilio-verify.service';
 import { AuthGuard } from '../auth/auth.guard';
+import {
+  DEFAULT_PHONE_VERIFY_CHANNEL,
+  PhoneVerifyChannel,
+  isPhoneVerifyChannel,
+} from './twilio-verify.errors';
 
 const HASURA_JWT_CLAIMS_NAMESPACE = 'https://hasura.io/jwt/claims';
 
@@ -39,9 +45,32 @@ export class TwilioVerifyController {
     }
   }
 
+  private badRequest(code: string, error: string): HttpException {
+    return new HttpException(
+      { success: false, error, code },
+      HttpStatus.BAD_REQUEST
+    );
+  }
+
+  private resolveChannel(channel: unknown): PhoneVerifyChannel {
+    if (channel === undefined || channel === null || channel === '') {
+      return DEFAULT_PHONE_VERIFY_CHANNEL;
+    }
+    if (!isPhoneVerifyChannel(channel)) {
+      throw this.badRequest(
+        'PHONE_VERIFY_INVALID_CHANNEL',
+        'Unsupported channel.'
+      );
+    }
+    return channel;
+  }
+
   @Post('start')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Start phone number verification via SMS or call' })
+  @ApiOperation({
+    summary:
+      'Start phone number verification (WhatsApp first, SMS fallback by default)',
+  })
   @ApiResponse({
     status: 200,
     description: 'Verification started successfully',
@@ -53,7 +82,20 @@ export class TwilioVerifyController {
         status: { type: 'string', example: 'pending' },
         to: { type: 'string' },
         valid: { type: 'boolean' },
-        channel: { type: 'string', enum: ['sms', 'call'] },
+        channel: {
+          type: 'string',
+          enum: ['whatsapp', 'sms', 'call'],
+          description: 'Channel the code was actually sent on',
+        },
+        requested_channel: {
+          type: 'string',
+          enum: ['whatsapp', 'sms', 'call'],
+        },
+        fallback_used: {
+          type: 'boolean',
+          description: 'True when WhatsApp failed and SMS was used instead',
+        },
+        fallback_reason: { type: 'string' },
         date_created: { type: 'string' },
         date_updated: { type: 'string' },
       },
@@ -61,7 +103,13 @@ export class TwilioVerifyController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Bad request - Invalid phone number or channel',
+    description:
+      'Bad request - body has { success: false, error, code, retry_after_seconds? }. code is one of PHONE_VERIFY_INVALID_NUMBER, PHONE_VERIFY_INVALID_CHANNEL',
+  })
+  @ApiResponse({
+    status: 429,
+    description:
+      'Rate limited - code PHONE_VERIFY_MAX_ATTEMPTS or PHONE_VERIFY_RATE_LIMITED, with retry_after_seconds',
   })
   @ApiResponse({
     status: 401,
@@ -71,10 +119,16 @@ export class TwilioVerifyController {
     @Body()
     body: {
       phone_number: string;
-      channel?: 'sms' | 'call';
+      channel?: PhoneVerifyChannel;
     }
   ) {
-    const channel = body.channel || 'sms';
+    const channel = this.resolveChannel(body?.channel);
+    if (!body?.phone_number || typeof body.phone_number !== 'string') {
+      throw this.badRequest(
+        'PHONE_VERIFY_INVALID_NUMBER',
+        'Invalid phone number.'
+      );
+    }
     const result = await this.twilioVerifyService.startVerification(
       body.phone_number,
       channel

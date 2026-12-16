@@ -197,6 +197,27 @@ describe('InventoryItemsService.buildInventoryCatalogWhere', () => {
     expect(built).toHaveProperty('where');
     const json = whereJson(built as { where: Record<string, unknown> });
     expect(json).toContain('"export_markets":{"country_code":{"_eq":"CD"}}');
+    expect(json).toContain(
+      '"business_location":{"address":{"country":{"_neq":"CD"}}}'
+    );
+    expect(hasCountryEq(json, 'CD')).toBe(false);
+    expect(json).not.toContain('is_cooked_food');
+    expect(json).not.toContain(FOOD_CATEGORY_NAME);
+  });
+
+  it('keeps a shop search on local non-food goods', async () => {
+    const { buildWhere, whereJson } = createService();
+    const built = await buildWhere({
+      country_code: 'CA',
+      searchTextQuery: 'phone',
+    });
+
+    expect(built).toHaveProperty('where');
+    const json = whereJson(built as { where: Record<string, unknown> });
+    expect(json).toContain('"export_available":{"_eq":false}');
+    expect(json).toContain('"is_cooked_food":{"_eq":true}');
+    expect(json).toContain(`"name":{"_eq":"${FOOD_CATEGORY_NAME}"}`);
+    expect(json).not.toContain('"export_markets"');
   });
 
   it('searches export listings when the viewer market has no local delivery', async () => {
@@ -214,6 +235,9 @@ describe('InventoryItemsService.buildInventoryCatalogWhere', () => {
     const json = whereJson(built as { where: Record<string, unknown> });
     expect(json).toContain('"export_markets":{"country_code":{"_eq":"CD"}}');
     expect(json).not.toContain('"export_available":{"_eq":false}');
+    expect(json).toContain(
+      '"business_location":{"address":{"country":{"_neq":"CD"}}}'
+    );
   });
 
   it('stays unsupported when local delivery is off and export search was not requested', async () => {
@@ -281,8 +305,72 @@ describe('InventoryItemsService.buildInventoryCatalogWhere', () => {
     const json = whereJson(built as { where: Record<string, unknown> });
     expect(json).toContain('"export_available":{"_eq":true}');
     expect(json).toContain('"export_markets":{"country_code":{"_eq":"CA"}}');
+    // Destination market is never used as an _eq on the seller location
+    // (that would list local sellers). It is used as _neq so local sellers
+    // are excluded. hasCountryEq only matches _eq, so it stays false.
+    expect(json).toContain(
+      '"business_location":{"address":{"country":{"_neq":"CA"}}}'
+    );
     expect(hasCountryEq(json, 'CA')).toBe(false);
     expect(json).not.toContain('"state":{"_eq":"Ontario"}');
+  });
+
+  it('excludes export-only items whose home business location is in the destination market', async () => {
+    const { buildWhere, whereJson } = createService();
+    const built = await buildWhere({
+      export_only: true,
+      country_code: 'GA',
+    });
+
+    expect(built).toHaveProperty('where');
+    const json = whereJson(built as { where: Record<string, unknown> });
+    expect(json).toContain('"export_available":{"_eq":true}');
+    expect(json).toContain('"export_markets":{"country_code":{"_eq":"GA"}}');
+    expect(json).toContain(
+      '"business_location":{"address":{"country":{"_neq":"GA"}}}'
+    );
+    expect(hasCountryEq(json, 'GA')).toBe(false);
+  });
+
+  it('trims and uppercases the destination before excluding local sellers', async () => {
+    const { buildWhere, whereJson } = createService();
+    const built = await buildWhere({
+      export_only: true,
+      country_code: ' ga ',
+    });
+
+    expect(built).toHaveProperty('where');
+    const json = whereJson(built as { where: Record<string, unknown> });
+    expect(json).toContain('"export_markets":{"country_code":{"_eq":"GA"}}');
+    expect(json).toContain(
+      '"business_location":{"address":{"country":{"_neq":"GA"}}}'
+    );
+    expect(json).not.toContain(' ga ');
+    expect(json).not.toContain('"ga"');
+  });
+
+  it('returns unsupported for a blank export destination', async () => {
+    const { buildWhere } = createService();
+    await expect(
+      buildWhere({ export_only: true, country_code: '   ' })
+    ).resolves.toEqual({ unsupported: true });
+  });
+
+  it('trims the destination when local delivery is off', async () => {
+    const { buildWhere, whereJson } = createService({
+      validateLocationSupport: false,
+      exportMarket: true,
+    });
+    const built = await buildWhere({
+      includeExportInSearch: true,
+      country_code: ' cd ',
+    });
+
+    expect(built).toHaveProperty('where');
+    const json = whereJson(built as { where: Record<string, unknown> });
+    expect(json).toContain('"_neq":"CD"');
+    expect(json).toContain('"export_markets":{"country_code":{"_eq":"CD"}}');
+    expect(json).not.toContain(' cd ');
   });
 
   it('includes matching export listings in search without dropping local stock', async () => {
@@ -300,6 +388,148 @@ describe('InventoryItemsService.buildInventoryCatalogWhere', () => {
     expect(json).toContain('"export_available":{"_eq":true}');
     expect(json).toContain('"export_markets":{"country_code":{"_eq":"CA"}}');
     expect(json).toContain('"state":{"_eq":"Ontario"}');
+    // Local stock still scopes _eq to the viewer country; the export branch
+    // of the same _or excludes sellers in that destination.
+    expect(json).toContain('"country":{"_eq":"CA"}');
+    expect(json).toContain(
+      '"business_location":{"address":{"country":{"_neq":"CA"}}}'
+    );
+  });
+
+  it('excludes destination-market sellers from the export branch of combined search', async () => {
+    const { buildWhere, whereJson } = createService();
+    const built = await buildWhere({
+      includeExportInSearch: true,
+      country_code: 'CM',
+    });
+
+    expect(built).toHaveProperty('where');
+    const json = whereJson(built as { where: Record<string, unknown> });
+    expect(json).toContain('"_or"');
+    expect(json).toContain('"export_available":{"_eq":false}');
+    expect(json).toContain('"country":{"_eq":"CM"}');
+    expect(json).toContain('"export_available":{"_eq":true}');
+    expect(json).toContain('"export_markets":{"country_code":{"_eq":"CM"}}');
+    expect(json).toContain(
+      '"business_location":{"address":{"country":{"_neq":"CM"}}}'
+    );
+  });
+
+  describe('origin_country (exports by origin)', () => {
+    it('lists export items from the origin country with any destination, ignoring the viewer market', async () => {
+      const { buildWhere, whereJson, hasura } = createService({ exportMarket: false });
+      const built = await buildWhere({
+        export_only: true,
+        origin_country: 'ca',
+        country_code: 'CM',
+        state: 'Littoral',
+      });
+
+      expect(built).toHaveProperty('where');
+      const json = whereJson(built as { where: Record<string, unknown> });
+      expect(json).toContain('"export_available":{"_eq":true}');
+      expect(json).toContain('"export_markets":{"country_code":{"_is_null":false}}');
+      expect(json).toContain(
+        '"business_location":{"address":{"country":{"_eq":"CA"}}}'
+      );
+      // The viewer market is not a filter in the From view, including no
+      // destination _neq (that belongs only on the Into / country_code path).
+      expect(json).not.toContain('"export_markets":{"country_code":{"_eq":"CM"}}');
+      expect(json).not.toContain('"country":{"_neq":"CM"}');
+      expect(hasCountryEq(json, 'CM')).toBe(false);
+      expect(json).not.toContain('"state":{"_eq":"Littoral"}');
+      expect(json).toContain('"moderation_status":{"_eq":"approved"}');
+      expect(json).toContain('"is_storefront_visible":{"_eq":true}');
+      const calls = hasura.executeQuery.mock.calls.map((c: unknown[]) => String(c[0]));
+      expect(calls.some((q: string) => q.includes('ValidateExportMarket'))).toBe(false);
+    });
+
+    it('works anonymously without a viewer country', async () => {
+      const { buildWhere, whereJson } = createService();
+      const built = await buildWhere({ export_only: true, origin_country: 'CA' });
+      expect(built).toHaveProperty('where');
+      expect(whereJson(built as { where: Record<string, unknown> })).toContain(
+        '"country":{"_eq":"CA"}'
+      );
+    });
+
+    it('returns unsupported for a malformed origin code', async () => {
+      const { buildWhere } = createService();
+      await expect(
+        buildWhere({ export_only: true, origin_country: 'CAN' })
+      ).resolves.toEqual({ unsupported: true });
+      await expect(
+        buildWhere({ export_only: true, origin_country: '1!' })
+      ).resolves.toEqual({ unsupported: true });
+    });
+
+    it('keeps the destination-market where byte-identical when origin_country is absent or blank', async () => {
+      const a = createService();
+      const b = createService();
+      const without = await a.buildWhere({ export_only: true, country_code: 'CA' });
+      const blank = await b.buildWhere({
+        export_only: true,
+        country_code: 'CA',
+        origin_country: '  ',
+      });
+      expect(JSON.stringify(blank)).toEqual(JSON.stringify(without));
+      expect(JSON.stringify(without)).toContain(
+        '"export_markets":{"country_code":{"_eq":"CA"}}'
+      );
+    });
+
+    it('ignores origin_country without export_only (local catalog unchanged)', async () => {
+      const a = createService();
+      const b = createService();
+      const local = await a.buildWhere({ country_code: 'CA' });
+      const withOrigin = await b.buildWhere({ country_code: 'CA', origin_country: 'CM' });
+      expect(JSON.stringify(withOrigin)).toEqual(JSON.stringify(local));
+    });
+
+    it('origin picker scope: every export item with a destination, no origin or viewer filter', async () => {
+      const { buildWhere, whereJson } = createService();
+      const built = await buildWhere({ export_only: true, exportAnyOrigin: true });
+      const json = whereJson(built as { where: Record<string, unknown> });
+      expect(json).toContain('"export_markets":{"country_code":{"_is_null":false}}');
+      expect(json).not.toContain('"address"');
+    });
+
+    it('getExportOrigins summarizes rows from the export scope', async () => {
+      const { service, hasura } = createService();
+      hasura.executeQuery.mockImplementation(async (query: string) => {
+        if (query.includes('ExportOriginRows')) {
+          return {
+            business_inventory: [
+              {
+                item_id: 'i1',
+                business_location: { business_id: 'b1', address: { country: 'CA' } },
+                item: { export_markets: [{ country_code: 'CM' }, { country_code: 'GA' }] },
+              },
+              {
+                item_id: 'i2',
+                business_location: { business_id: 'b2', address: { country: 'CA' } },
+                item: { export_markets: [{ country_code: 'CD' }] },
+              },
+              {
+                item_id: 'i3',
+                business_location: { business_id: 'b3', address: { country: 'CM' } },
+                item: { export_markets: [{ country_code: 'CA' }] },
+              },
+            ],
+          };
+        }
+        return {};
+      });
+      await expect(service.getExportOrigins()).resolves.toEqual([
+        {
+          country_code: 'CA',
+          item_count: 2,
+          business_count: 2,
+          destination_codes: ['CD', 'CM', 'GA'],
+        },
+        { country_code: 'CM', item_count: 1, business_count: 1, destination_codes: ['CA'] },
+      ]);
+    });
   });
 
   it('does not apply the default export exclude on store or wishlist rails', async () => {
@@ -439,16 +669,70 @@ describe('InventoryItemsService food catalog helpers', () => {
       (built as { where: Record<string, unknown> }).where
     );
     expect(json).toContain(`"name":{"_eq":"${FOOD_CATEGORY_NAME}"}`);
+    expect(json).toContain('"export_available":{"_eq":false}');
+    expect(json).not.toContain('"is_cooked_food"');
   });
 
-  it('does not pin cooked food when food_only is off', async () => {
+  it('excludes cooked food from the shop catalog when food_only is off', async () => {
     const { buildWhere } = createService();
     const built = await buildWhere({ food_only: false });
     const json = JSON.stringify(
       (built as { where: Record<string, unknown> }).where
     );
 
-    expect(json).not.toContain(`"name":{"_eq":"${FOOD_CATEGORY_NAME}"}`);
+    expect(json).toContain('"_not"');
+    expect(json).toContain('"is_cooked_food":{"_eq":true}');
+    expect(json).toContain(`"name":{"_eq":"${FOOD_CATEGORY_NAME}"}`);
+    expect(json).toContain('"export_available":{"_eq":false}');
+  });
+
+  it('keeps cooked food and exports off a public store page', async () => {
+    const { buildWhere } = createService();
+    const built = await buildWhere({
+      business_location_id: 'loc-1',
+      country_code: 'CA',
+    });
+    const json = JSON.stringify(
+      (built as { where: Record<string, unknown> }).where
+    );
+
+    expect(json).toContain('"_not"');
+    expect(json).toContain('"export_available":{"_eq":false}');
+    expect(json).not.toContain('"country":{"_eq":"CA"}');
+  });
+
+  it('keeps meals on a public food store and still drops exports', async () => {
+    const { buildWhere } = createService();
+    const built = await buildWhere({
+      business_location_id: 'loc-1',
+      country_code: 'CA',
+      food_only: true,
+    });
+    const json = JSON.stringify(
+      (built as { where: Record<string, unknown> }).where
+    );
+
+    expect(json).toContain('"export_available":{"_eq":false}');
+    expect(json).toContain(`"name":{"_eq":"${FOOD_CATEGORY_NAME}"}`);
+    expect(json).not.toContain('"is_cooked_food"');
+    expect(json).not.toContain('"country":{"_eq":"CA"}');
+  });
+
+  it('leaves meals and exports on an owner preview of their store', async () => {
+    const { buildWhere } = createService();
+    const built = await buildWhere({
+      ownerPreview: true,
+      business_location_id: 'loc-1',
+      country_code: 'CA',
+    });
+    const json = JSON.stringify(
+      (built as { where: Record<string, unknown> }).where
+    );
+
+    expect(json).not.toContain('export_available');
+    expect(json).not.toContain('is_cooked_food');
+    expect(json).not.toContain(FOOD_CATEGORY_NAME);
+    expect(json).not.toContain('"country":{"_eq":"CA"}');
   });
 
   it('attaches availability only to cooked-food rows', () => {
@@ -573,7 +857,7 @@ describe('InventoryItemsService.getInventoryItems export flags', () => {
     expect(buildWhere.mock.calls[1][0]).toEqual(
       expect.objectContaining({
         export_only: false,
-        includeExportInSearch: true,
+        includeExportInSearch: false,
         includeExportListings: false,
         searchTextQuery: 'phone',
       })
@@ -581,16 +865,34 @@ describe('InventoryItemsService.getInventoryItems export flags', () => {
     expect(buildWhere.mock.calls[2][0]).toEqual(
       expect.objectContaining({
         export_only: false,
-        includeExportInSearch: true,
+        includeExportInSearch: false,
         storeNameQuery: 'phone',
       })
     );
     expect(buildWhere.mock.calls[3][0]).toEqual(
       expect.objectContaining({
-        includeExportListings: true,
+        includeExportListings: false,
         export_only: false,
         includeExportInSearch: false,
       })
+    );
+  });
+
+  it('countCatalogMatches keeps the export-only scope and ignores the search export union', async () => {
+    const { service, buildWhere } = createService();
+    await service.countCatalogMatches(
+      { search: 'phone', export_only: true, country_code: 'CD' },
+      { searchTextQuery: 'phone' }
+    );
+    await service.countCatalogMatches(
+      { search: 'phone', country_code: 'CA' },
+      { searchTextQuery: 'phone' }
+    );
+    expect(buildWhere.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ export_only: true, includeExportInSearch: false })
+    );
+    expect(buildWhere.mock.calls[1][0]).toEqual(
+      expect.objectContaining({ export_only: false, includeExportInSearch: false })
     );
   });
 
@@ -830,6 +1132,105 @@ describe('InventoryItemsService.getInventoryItemById', () => {
   });
 });
 
+describe('InventoryItemsService.attachStoreFulfillment (item page)', () => {
+  const locationId = '11111111-1111-4111-8111-111111111111';
+  const momoKey = 'momo_pay_now_delivery_enabled';
+
+  function baseItem(overrides?: Record<string, unknown>, itemOverrides?: Record<string, unknown>) {
+    return {
+      id: 'inv-1',
+      business_location_id: locationId,
+      business_location: { pay_at_confirm: false, address: { country: ' cm ' } },
+      item: { pay_at_pickup_enabled: true, export_available: false, ...itemOverrides },
+      ...overrides,
+    } as any;
+  }
+
+  function setup(options?: {
+    pod?: unknown[];
+    cooked?: unknown[];
+    cookedPickup?: unknown[];
+    pickup?: unknown[];
+    flags?: unknown[];
+    rail?: 'stripe' | 'mobile_money';
+    fail?: boolean;
+  }) {
+    const hasura = {
+      executeQuery: jest.fn(async (query: string) => {
+        if (options?.fail) throw new Error('boom');
+        if (!query.includes('ItemStoreFulfillment')) return {};
+        return {
+          any_item: [{ id: 'a' }],
+          pod_item: options?.pod ?? [],
+          cooked_item: options?.cooked ?? [],
+          pickup_item: options?.pickup ?? [{ id: 'p' }],
+          cooked_pickup_item: options?.cookedPickup ?? [],
+          application_configurations: options?.flags ?? [],
+        };
+      }),
+    };
+    const paymentRouting = {
+      resolveOrderRail: jest.fn(async () => ({ rail: options?.rail ?? 'mobile_money' })),
+    };
+    const service = new InventoryItemsService(
+      hasura as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      undefined,
+      undefined,
+      paymentRouting as any
+    );
+    return { service: service as any, hasura };
+  }
+
+  it('marks a store with only pickup items as not delivering (one query)', async () => {
+    const { service, hasura } = setup();
+    const out = await service.attachStoreFulfillment(baseItem(), false);
+    expect(out.store_fulfillment).toEqual({ delivery: false, pickup: true, eat_in: false });
+    const calls = hasura.executeQuery.mock.calls.filter((c: any[]) =>
+      String(c[0]).includes('ItemStoreFulfillment')
+    );
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1].country).toBe('CM');
+  });
+
+  it('reports delivery when the market flag, card rail, pay on delivery or cooked food allow it', async () => {
+    const flag = [{ config_key: momoKey, country_code: null, boolean_value: true }];
+    expect((await setup({ flags: flag }).service.attachStoreFulfillment(baseItem(), false)).store_fulfillment.delivery).toBe(true);
+    expect((await setup({ rail: 'stripe' }).service.attachStoreFulfillment(baseItem(), false)).store_fulfillment.delivery).toBe(true);
+    expect((await setup({ pod: [{ id: 'x' }] }).service.attachStoreFulfillment(baseItem(), false)).store_fulfillment.delivery).toBe(true);
+    expect((await setup({ cooked: [{ id: 'x' }] }).service.attachStoreFulfillment(baseItem(), false)).store_fulfillment.delivery).toBe(true);
+  });
+
+  it('keeps eat-in when the store has cooked pickup items', async () => {
+    const out = await setup({ cookedPickup: [{ id: 'c' }] }).service.attachStoreFulfillment(baseItem(), false);
+    expect(out.store_fulfillment.eat_in).toBe(true);
+  });
+
+  it('does no lookup when the item does not offer pickup, is an export item, or in owner preview', async () => {
+    for (const [item, preview] of [
+      [baseItem(undefined, { pay_at_pickup_enabled: false }), false],
+      [baseItem(undefined, { export_available: true }), false],
+      [baseItem(), true],
+    ] as const) {
+      const { service, hasura } = setup();
+      const out = await service.attachStoreFulfillment(item, preview);
+      expect(out.store_fulfillment).toBeUndefined();
+      expect(hasura.executeQuery).not.toHaveBeenCalled();
+    }
+  });
+
+  it('leaves the item untouched when the lookup fails', async () => {
+    const item = baseItem();
+    const out = await setup({ fail: true }).service.attachStoreFulfillment(item, false);
+    expect(out).toBe(item);
+    expect(out.store_fulfillment).toBeUndefined();
+  });
+});
+
 describe('InventoryItemsService.getInventoryStoreById', () => {
   const locationId = '11111111-1111-4111-8111-111111111111';
 
@@ -959,6 +1360,153 @@ describe('InventoryItemsService.getInventoryStoreById', () => {
         is_partner: false,
       })
     );
+  });
+
+  it('counts cooked-food inventory when food_only is set', async () => {
+    const { service, hasuraSystemService } = createService();
+    mockStoreDetail(hasuraSystemService, 'biz-kitchen', []);
+    const buildWhere = jest
+      .spyOn(service as any, 'buildInventoryCatalogWhere')
+      .mockResolvedValue({ where: { food_lane: true } });
+    jest
+      .spyOn(service as any, 'countDistinctCatalogItemIds')
+      .mockResolvedValue(5);
+
+    await expect(
+      service.getInventoryStoreById(locationId, { food_only: true })
+    ).resolves.toEqual(
+      expect.objectContaining({
+        business_location_id: locationId,
+        item_count: 5,
+      })
+    );
+
+    expect(buildWhere).toHaveBeenCalledWith(
+      expect.objectContaining({
+        business_location_id: locationId,
+        food_only: true,
+      })
+    );
+  });
+
+  it('adds store header details from one StoreHeaderDetails query', async () => {
+    const hasuraSystemService = { executeQuery: jest.fn() };
+    const hasuraUserService = { getUserId: jest.fn().mockReturnValue('22222222-2222-4222-8222-222222222222') };
+    const paymentRouting = { resolveOrderRail: jest.fn().mockResolvedValue({ rail: 'mobile_money' }) };
+    const deliveryConfig = { getTimezone: jest.fn().mockResolvedValue('Africa/Douala') };
+    const service = new InventoryItemsService(
+      hasuraSystemService as any,
+      hasuraUserService as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      undefined,
+      undefined,
+      paymentRouting as any,
+      deliveryConfig as any
+    );
+    hasuraSystemService.executeQuery.mockImplementation(async (query: string) => {
+      if (query.includes('StoreLocationDetails')) {
+        const loc = storeLocation('biz-kitchen');
+        return { business_locations: [{ ...loc, address: { city: 'Douala', country: 'CM' } }] };
+      }
+      if (query.includes('ActivePartnerBusinessIds')) return { partner_businesses: [] };
+      if (query.includes('DistinctCatalogItemCount')) {
+        return { business_inventory_aggregate: { aggregate: { count: 3 } } };
+      }
+      if (query.includes('StoreHeaderDetails')) {
+        return {
+          business_locations_by_pk: {
+            phone: ' +237670000000 ',
+            email: null,
+            operating_hours: { monday: { open: '08:00', close: '21:00' } },
+            pay_at_confirm: false,
+            address: {
+              address_line_1: 'Rue de la Joie',
+              city: 'Douala',
+              state: 'Littoral',
+              country: 'CM',
+              latitude: '4.05',
+              longitude: 9.7,
+            },
+          },
+          any_item: [{ id: 'a' }],
+          pod_item: [],
+          cooked_item: [{ id: 'c' }],
+          pickup_item: [{ id: 'p' }],
+          cooked_pickup_item: [{ id: 'cp' }],
+          business_follows: [{ id: 'f' }],
+          application_configurations: [],
+        };
+      }
+      return {};
+    });
+    jest
+      .spyOn(service as any, 'buildInventoryCatalogWhere')
+      .mockResolvedValue({ where: { lane: true } });
+
+    const store = await service.getInventoryStoreById(locationId, { food_only: true });
+
+    expect(store).toEqual(
+      expect.objectContaining({
+        phone: '+237670000000',
+        email: null,
+        address: expect.objectContaining({ line: 'Rue de la Joie', city: 'Douala', latitude: 4.05, longitude: 9.7 }),
+        fulfillment: { delivery: true, pickup: true, eat_in: true },
+        following: true,
+        timezone: 'Africa/Douala',
+      })
+    );
+    expect(typeof store?.is_open_now).toBe('boolean');
+    expect(paymentRouting.resolveOrderRail).toHaveBeenCalledWith({ sellerCountry: 'CM', payerCountry: null });
+    const headerCalls = hasuraSystemService.executeQuery.mock.calls.filter(([q]: [string]) =>
+      q.includes('StoreHeaderDetails')
+    );
+    expect(headerCalls).toHaveLength(1);
+    expect(headerCalls[0][1]).toEqual(
+      expect.objectContaining({ withUser: true, country: 'CM', wAny: { lane: true } })
+    );
+  });
+
+  it('returns following false for guests and survives a header detail failure', async () => {
+    const hasuraSystemService = { executeQuery: jest.fn() };
+    const hasuraUserService = { getUserId: jest.fn().mockReturnValue('anonymous') };
+    const service = new InventoryItemsService(
+      hasuraSystemService as any,
+      hasuraUserService as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any
+    );
+    hasuraSystemService.executeQuery.mockImplementation(async (query: string) => {
+      if (query.includes('StoreLocationDetails')) return { business_locations: [storeLocation('biz')] };
+      if (query.includes('ActivePartnerBusinessIds')) return { partner_businesses: [] };
+      if (query.includes('DistinctCatalogItemCount')) {
+        return { business_inventory_aggregate: { aggregate: { count: 1 } } };
+      }
+      if (query.includes('StoreHeaderDetails')) throw new Error('boom');
+      return {};
+    });
+    jest.spyOn(service as any, 'buildInventoryCatalogWhere').mockResolvedValue({ where: {} });
+
+    const store = await service.getInventoryStoreById(locationId);
+    expect(store).toEqual(expect.objectContaining({ business_location_id: locationId, following: false }));
+    expect(store?.phone).toBeUndefined();
+  });
+
+  it('returns null for food kitchens when counted with the shop lane', async () => {
+    const { service, hasuraSystemService } = createService();
+    mockStoreDetail(hasuraSystemService, 'biz-kitchen', []);
+    jest
+      .spyOn(service as any, 'buildInventoryCatalogWhere')
+      .mockResolvedValue({ where: { shop_lane: true } });
+    jest
+      .spyOn(service as any, 'countDistinctCatalogItemIds')
+      .mockResolvedValue(0);
+
+    await expect(service.getInventoryStoreById(locationId)).resolves.toBeNull();
   });
 });
 
@@ -1529,6 +2077,283 @@ describe('InventoryItemsService store distance region', () => {
     );
     expect(byCount.map((row: { id: string }) => row.id)[0]).toBe('abroad');
     expect(distances.every((meters: number | null) => meters == null)).toBe(true);
+  });
+});
+
+describe('InventoryItemsService.storeHeaderDetails', () => {
+  const locationId = '11111111-1111-4111-8111-111111111111';
+  const userId = '22222222-2222-4222-8222-222222222222';
+  const momoKey = 'momo_pay_now_delivery_enabled';
+
+  function headerPayload(overrides?: {
+    loc?: Record<string, unknown>;
+    any?: unknown[];
+    pod?: unknown[];
+    cooked?: unknown[];
+    pickup?: unknown[];
+    cookedPickup?: unknown[];
+    follows?: unknown[];
+    flags?: unknown[];
+    omitLocation?: boolean;
+  }) {
+    return {
+      business_locations_by_pk: overrides?.omitLocation
+        ? null
+        : {
+            phone: '+237670000000',
+            email: 'shop@example.com',
+            operating_hours: null,
+            pay_at_confirm: false,
+            address: {
+              address_line_1: 'Rue',
+              city: 'Douala',
+              state: 'Littoral',
+              country: 'CM',
+              latitude: 4,
+              longitude: 9,
+            },
+            ...overrides?.loc,
+          },
+      any_item: overrides?.any ?? [{ id: 'a' }],
+      pod_item: overrides?.pod ?? [],
+      cooked_item: overrides?.cooked ?? [],
+      pickup_item: overrides?.pickup ?? [],
+      cooked_pickup_item: overrides?.cookedPickup ?? [],
+      business_follows: overrides?.follows ?? [],
+      application_configurations: overrides?.flags ?? [],
+    };
+  }
+
+  function loadHeader(options?: {
+    country?: string | null;
+    where?: Record<string, unknown> | null;
+    userId?: string | 'throw';
+    rail?: 'stripe' | 'mobile_money';
+    railThrows?: boolean;
+    timezoneThrows?: boolean;
+    payload?: ReturnType<typeof headerPayload>;
+  }) {
+    const hasura = { executeQuery: jest.fn().mockResolvedValue(options?.payload ?? headerPayload()) };
+    const paymentRouting = {
+      resolveOrderRail: jest.fn(async () => {
+        if (options?.railThrows) throw new Error('rail down');
+        return { rail: options?.rail ?? 'mobile_money' };
+      }),
+    };
+    const deliveryConfig = {
+      getTimezone: jest.fn(async () => {
+        if (options?.timezoneThrows) throw new Error('zone down');
+        return 'Africa/Libreville';
+      }),
+    };
+    const service = new InventoryItemsService(
+      hasura as any,
+      {
+        getUserId: jest.fn(() => {
+          if (options?.userId === 'throw') throw new Error('no user');
+          return options?.userId === undefined ? userId : options.userId;
+        }),
+      } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      undefined,
+      undefined,
+      paymentRouting as any,
+      deliveryConfig as any
+    );
+    const where = options && 'where' in options ? options.where : { lane: true };
+    const resultPromise = (service as any).storeHeaderDetails({
+      locationId,
+      businessId: '33333333-3333-4333-8333-333333333333',
+      country: options && 'country' in options ? options.country : ' cm ',
+      where,
+    });
+    return { resultPromise, hasura, paymentRouting, deliveryConfig };
+  }
+
+  function flag(key: string, value: unknown, country: string | null) {
+    return { config_key: key, country_code: country, boolean_value: value };
+  }
+
+  it('asks for visible cooked, pickup, and pay-on-delivery items in the store country', async () => {
+    const { resultPromise, hasura, paymentRouting, deliveryConfig } = loadHeader();
+    const header = await resultPromise;
+    const variables = hasura.executeQuery.mock.calls[0][1];
+    const visible = { lane: true };
+    const cooked = {
+      _or: [
+        { item: { is_cooked_food: { _eq: true } } },
+        {
+          item: {
+            item_sub_category: {
+              item_category: { name: { _eq: FOOD_CATEGORY_NAME } },
+            },
+          },
+        },
+      ],
+    };
+    const pickup = { item: { pay_at_pickup_enabled: { _eq: true } } };
+    expect(variables.country).toBe('CM');
+    expect(variables.withUser).toBe(true);
+    expect(variables.userId).toBe(userId);
+    expect(variables.flagKeys).toEqual([momoKey, PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY]);
+    expect(variables.wAny).toEqual(visible);
+    expect(variables.wPod).toEqual({
+      _and: [visible, { item: { pay_on_delivery_enabled: { _eq: true } } }],
+    });
+    expect(variables.wCooked).toEqual({ _and: [visible, cooked] });
+    expect(variables.wPickup).toEqual({ _and: [visible, pickup] });
+    expect(variables.wCookedPickup).toEqual({ _and: [visible, pickup, cooked] });
+    expect(paymentRouting.resolveOrderRail).toHaveBeenCalledWith({
+      sellerCountry: 'CM',
+      payerCountry: null,
+    });
+    expect(deliveryConfig.getTimezone).toHaveBeenCalledWith('CM');
+    expect(header.phone).toBe('+237670000000');
+    expect(header.is_open_now).toBeNull();
+  });
+
+  it('lets a country flag beat the global flag and ignores a string true', async () => {
+    const hidden = await loadHeader({
+      payload: headerPayload({
+        flags: [
+          flag(momoKey, false, 'CM'),
+          flag(momoKey, true, null),
+          flag(momoKey, true, 'GA'),
+        ],
+      }),
+    }).resultPromise;
+    expect(hidden.fulfillment).toEqual({ delivery: false, pickup: false, eat_in: false });
+
+    const stringTrue = await loadHeader({
+      payload: headerPayload({ flags: [flag(momoKey, 'true', 'CM')] }),
+    }).resultPromise;
+    expect(stringTrue.fulfillment.delivery).toBe(false);
+
+    const enabled = await loadHeader({
+      payload: headerPayload({ flags: [flag(momoKey, true, 'CM')] }),
+    }).resultPromise;
+    expect(enabled.fulfillment.delivery).toBe(true);
+  });
+
+  it('offers MoMo delivery via pay-after only when the location and the country flag agree', async () => {
+    const on = await loadHeader({
+      payload: headerPayload({
+        loc: { pay_at_confirm: true },
+        flags: [flag(PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY, true, 'CM')],
+      }),
+    }).resultPromise;
+    expect(on.fulfillment.delivery).toBe(true);
+
+    const flagOff = await loadHeader({
+      payload: headerPayload({
+        loc: { pay_at_confirm: true },
+        flags: [
+          flag(PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY, false, 'CM'),
+          flag(PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY, true, null),
+        ],
+      }),
+    }).resultPromise;
+    expect(flagOff.fulfillment.delivery).toBe(false);
+
+    const confirmOff = await loadHeader({
+      payload: headerPayload({
+        loc: { pay_at_confirm: 'true' },
+        flags: [flag(PAY_AFTER_CONFIRM_LOCATION_FLAG_KEY, true, 'CM')],
+      }),
+    }).resultPromise;
+    expect(confirmOff.fulfillment.delivery).toBe(false);
+  });
+
+  it('offers Stripe delivery only when a visible item exists, and fails closed if the rail lookup throws', async () => {
+    const card = await loadHeader({ rail: 'stripe' }).resultPromise;
+    expect(card.fulfillment.delivery).toBe(true);
+
+    const empty = await loadHeader({
+      rail: 'stripe',
+      payload: headerPayload({ any: [] }),
+    }).resultPromise;
+    expect(empty.fulfillment).toEqual({ delivery: false, pickup: false, eat_in: false });
+
+    const failed = await loadHeader({ railThrows: true }).resultPromise;
+    expect(failed.fulfillment.delivery).toBe(false);
+    expect(failed.phone).toBe('+237670000000');
+  });
+
+  it('offers eat in only from the cooked-pickup intersection', async () => {
+    const split = await loadHeader({
+      payload: headerPayload({
+        cooked: [{ id: 'meal' }],
+        pickup: [{ id: 'retail' }],
+        cookedPickup: [],
+      }),
+    }).resultPromise;
+    expect(split.fulfillment).toEqual({ delivery: true, pickup: true, eat_in: false });
+  });
+
+  it('drops bad coordinates, blank contact fields, and a missing location row', async () => {
+    const messy = await loadHeader({
+      payload: headerPayload({
+        loc: {
+          phone: '   ',
+          email: '  a@b.co  ',
+          address: {
+            address_line_1: '  Rue  ',
+            city: '   ',
+            state: null,
+            country: 'CM',
+            latitude: 'nope',
+            longitude: 0,
+          },
+        },
+      }),
+    }).resultPromise;
+    expect(messy.phone).toBeNull();
+    expect(messy.email).toBe('a@b.co');
+    expect(messy.address).toEqual({
+      line: 'Rue',
+      city: null,
+      state: null,
+      country: 'CM',
+      latitude: null,
+      longitude: 0,
+    });
+
+    const missing = await loadHeader({
+      payload: headerPayload({ omitLocation: true }),
+    }).resultPromise;
+    expect(missing).toEqual({ following: false });
+  });
+
+  it('uses an empty catalog filter for a null where and does not follow a guest', async () => {
+    const unsupported = loadHeader({ where: null, userId: 'anonymous' });
+    const header = await unsupported.resultPromise;
+    expect(unsupported.hasura.executeQuery.mock.calls[0][1].wAny).toEqual({
+      id: { _is_null: true },
+    });
+    expect(unsupported.hasura.executeQuery.mock.calls[0][1].withUser).toBe(false);
+    expect(header.following).toBe(false);
+
+    const thrown = await loadHeader({
+      userId: 'throw',
+      payload: headerPayload({ follows: [{ id: 'f' }] }),
+    }).resultPromise;
+    expect(thrown.following).toBe(false);
+
+    const blankCountry = loadHeader({ country: '  ' });
+    const zoned = await blankCountry.resultPromise;
+    expect(blankCountry.deliveryConfig.getTimezone).not.toHaveBeenCalled();
+    expect(blankCountry.paymentRouting.resolveOrderRail).toHaveBeenCalledWith({
+      sellerCountry: null,
+      payerCountry: null,
+    });
+    expect(zoned.timezone).toBe('Africa/Douala');
+
+    const zoneDown = await loadHeader({ timezoneThrows: true }).resultPromise;
+    expect(zoneDown.timezone).toBe('Africa/Douala');
+    expect(zoneDown.phone).toBe('+237670000000');
   });
 });
 

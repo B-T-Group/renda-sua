@@ -14,14 +14,15 @@ export class AgentSlotPrefsController {
   ) {}
 
   @Get('slot-preferences')
-  @ApiOperation({ summary: 'Preferred delivery slots (morning / afternoon / evening)' })
+  @ApiOperation({ summary: 'Preferred delivery slots (morning / afternoon / evening) and the dedicated auto-assign setting' })
   async get() {
     return { success: true, ...(await this.service.get(this.requireUserId())) };
   }
 
   @Patch('slot-preferences')
   @ApiOperation({
-    summary: 'Set one or more slots. Turning a slot off with active dedicated assignments returns 409 until confirmPause=true',
+    summary:
+      'Set one or more slots and/or autoAssign. Turning a slot off with active dedicated assignments returns 409 until confirmPause=true',
   })
   async update(@Body() body: SlotPrefsUpdateInput) {
     return { success: true, ...(await this.service.update(this.requireUserId(), body ?? {})) };

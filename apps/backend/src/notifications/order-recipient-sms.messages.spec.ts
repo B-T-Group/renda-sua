@@ -2,6 +2,7 @@ import {
   smsRecipientDeliveryPin,
   smsRecipientOrderCancelled,
   smsRecipientOrderPlaced,
+  smsRecipientOrderReady,
 } from './order-recipient-sms.messages';
 
 describe('order recipient SMS copy', () => {
@@ -39,5 +40,25 @@ describe('order recipient SMS copy', () => {
     expect(en).not.toContain('Marie Obame');
     expect(fr).toContain('4821');
     expect(fr).not.toContain('Marie Obame');
+  });
+
+  it('tells a pickup recipient to collect at the store, with no pickup code', () => {
+    const pickup = { ...base, fulfillmentMethod: 'pickup' };
+    expect(smsRecipientOrderReady(pickup)).toBe(
+      'Rendasua: order ORD-99 is ready for pickup at Chez Nkoghe. Collect it at the store.'
+    );
+    expect(smsRecipientOrderReady({ ...pickup, locale: 'fr' })).toBe(
+      'Rendasua: commande ORD-99 prête à retirer chez Chez Nkoghe. Récupérez-la au magasin.'
+    );
+  });
+
+  it('does not mention a pickup code for a delivery order that is ready', () => {
+    const delivery = { ...base, fulfillmentMethod: 'delivery' };
+    expect(smsRecipientOrderReady(delivery)).toBe(
+      'Rendasua: order ORD-99 is ready for pickup at Chez Nkoghe.'
+    );
+    expect(smsRecipientOrderReady({ ...delivery, locale: 'fr' })).not.toMatch(
+      /code de retrait/
+    );
   });
 });

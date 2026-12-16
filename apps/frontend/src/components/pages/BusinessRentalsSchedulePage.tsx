@@ -26,6 +26,7 @@ import {
 import { dateKeyFromIso, formatDateTimeNoTimezone } from '../../utils/businessRentalsFormat';
 import BusinessRentalsStudioShell from '../rentals/BusinessRentalsStudioShell';
 import LoadingPage from '../common/LoadingPage';
+import { ScheduleBufferChips } from '../rentals/ScheduleBufferChips';
 
 const ScheduleCalendar = lazy(() =>
   import(
@@ -266,6 +267,7 @@ const BusinessRentalsSchedulePage: React.FC = () => {
                       {formatDateTimeNoTimezone(row.start_at)} {'->'}{' '}
                       {formatDateTimeNoTimezone(row.end_at)}
                     </Typography>
+                    <ScheduleBufferChips row={row} />
                     <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
                       {t('common.status', 'Status')}: {row.status}
                     </Typography>

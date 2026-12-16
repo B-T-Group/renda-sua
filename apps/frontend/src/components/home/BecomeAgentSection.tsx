@@ -120,7 +120,13 @@ const BecomeAgentSection: React.FC = () => {
                 ))}
               </Grid>
 
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'flex-start', sm: 'center' }} flexWrap="wrap">
+              <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                spacing={1.5}
+                useFlexGap
+                alignItems={{ xs: 'flex-start', sm: 'center' }}
+                flexWrap="wrap"
+              >
                 <AppStoreBadges variant="dark" sourceSection="become_agent" />
                 <Button
                   component={RouterLink}

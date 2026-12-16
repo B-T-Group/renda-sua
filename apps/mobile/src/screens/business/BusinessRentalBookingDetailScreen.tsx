@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Linking, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -17,17 +17,28 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusPill } from '../../components/common/StatusPill';
 import { OrderMessageComposer } from '../../components/messaging/OrderMessageComposer';
 import { BusinessReturnedBanner } from '../../components/rentals/BusinessReturnedBanner';
+import { BusinessReturnConfirmSheet } from '../../components/rentals/BusinessEarlyReturn';
+import { IconActionRow, type IconAction } from '../../components/rentals/EarlyReturnParts';
+import {
+  bookedUntil,
+  earlyReportPending,
+  freedWindow,
+  instantClock,
+} from '../../utils/rentals/earlyReturn';
 import { BusinessDeclineBanner } from '../../components/rentals/DeclinePickupScreens';
 import { RentalPhaseBanner } from '../../components/rentals/RentalPhaseBanner';
+import { MerchantEarningsCard } from '../../components/rentals/MerchantEarningsCard';
 import { useClientFlags } from '../../contexts/ClientFlagsContext';
 import { InspectionTimeline } from '../../components/rentals/inspection/InspectionTimeline';
 import { PickupDayCallout } from '../../components/rentals/inspection/PickupPhotoChrome';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useInspectionSnapshot } from '../../hooks/useInspectionSnapshot';
 import { RentalStartCard } from '../../components/rentals/RentalStartCard';
+import { StickyActionCard } from '../../components/common/StickyActionCard';
 import { RentalJourneyList } from '../../components/rentals/RentalJourneyList';
 import { BusinessPhotoRequest } from '../../components/rentals/inspection/BusinessPhotoRequest';
 import { useRentalBookingMessages } from '../../hooks/useRentalBookingMessages';
+import { useRentalMessagesHeader } from '../../hooks/useRentalMessagesHeader';
 import { rentalsApi } from '../../services/rentalsApi';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import type { RentalBookingDetail } from '../../types/rentals';
@@ -41,15 +52,24 @@ import {
   rentalBookingStatusColors,
   resolveBookingPhase,
 } from '../../utils/rentals';
-import { bookingRequestedPeriodLines, formatListingDue, formatRequestAmount } from '../../utils/rentals/rentalRequestFormat';
+import { bookingDetailPeriodLines, formatListingDue, formatRequestAmount } from '../../utils/rentals/rentalRequestFormat';
 import {
   confirmationTimeZone,
   confirmationZoneDefault,
   formatBookedSpan,
   formatConfirmationMoney,
 } from '../../utils/rentals/confirmationFormat';
+import { reservationFee } from '../../utils/rentals/reservationFee';
+import { pickupDeadlineOf } from '../../utils/rentals/rentalBuffers';
+import { ReportedReturnTimingChip, ReturnGraceNotice } from '../../components/rentals/ReturnGraceNotice';
 import { formatStoredPhone } from '../../utils/phoneLoginUsername';
-import { formatDoualaStamp } from '../../utils/rentals/renterReturnPhase';
+import { formatReturnStamp } from '../../utils/rentals/renterReturnPhase';
+import {
+  clockInputAfterWall,
+  clockInputToInstantIso,
+  listingClockInput,
+  wallIsoInput,
+} from '../../utils/rentals/returnClock';
 import { holdPresentation, type HoldPresentation } from '../../utils/rentals/cardDeposit';
 import {
   businessCanReplaceReport,
@@ -57,10 +77,13 @@ import {
   pickupGate,
   showEnrolledReturn,
   didntReceiveWindowOpen,
+  showBusinessReturnReport,
   showLegacyReturnPicker,
 } from '../../utils/rentals/rentalInspection';
 import { RentalHandoverNotice } from '../../components/rentals/RentalHandoverNotice';
-import { BOOKING_CLOCK, formatZonedDay, formatZonedWhen, pickupClockLabel, pickupPhase, type PickupPhase } from '../../utils/rentals/rentalStartWindow';
+import { BOOKING_CLOCK, formatZonedDay, formatZonedWeekdayDay, formatZonedWhen, pickupClockLabel, pickupPhase, type PickupPhase } from '../../utils/rentals/rentalStartWindow';
+import { bookingReturnDue } from '../../utils/rentals/returnDue';
+import { ReturnDialogTitle, ReturnTimeOptions } from '../../components/rentals/ReturnTimeOptions';
 
 type Route = RouteProp<BusinessRootStackParamList, 'BusinessRentalBookingDetail'>;
 
@@ -82,6 +105,9 @@ export default function BusinessRentalBookingDetailScreen() {
   const [returnDialog, setReturnDialog] = useState(false);
   const [returnDate, setReturnDate] = useState('');
   const [returnTime, setReturnTime] = useState('');
+  const [earlySheet, setEarlySheet] = useState(false);
+  const scrollRef = useRef<ScrollView | null>(null);
+  const messagesY = useRef(0);
   const {
     messages,
     loading: messagesLoading,
@@ -89,7 +115,18 @@ export default function BusinessRentalBookingDetailScreen() {
     sendMessage,
     refetch: refetchMessages,
     mentionableParticipants,
+    markMessagesRead,
+    unreadCount,
   } = useRentalBookingMessages(bookingId);
+  const openMessages = useCallback(() => {
+    scrollRef.current?.scrollTo({ y: messagesY.current, animated: true });
+    if (unreadCount > 0 && messages[0]?.id) void markMessagesRead(messages[0].id);
+  }, [unreadCount, messages, markMessagesRead]);
+  useRentalMessagesHeader({
+    showMessages: Boolean(booking) && booking?.status !== 'cancelled',
+    unreadCount,
+    onOpenMessages: openMessages,
+  });
   const snapshot = useInspectionSnapshot(bookingId, booking);
   const confirmationsOn = !flagsLoading && flags.rentals_inspection_confirmations_enabled;
 
@@ -133,11 +170,15 @@ export default function BusinessRentalBookingDetailScreen() {
     }
   }, []);
 
+  // The return fields are typed on the listing clock, like end_at; the device zone is ignored.
+  const returnZone = booking
+    ? confirmationTimeZone(booking.rental_location_listing?.business_location?.address?.country, booking.currency)
+    : null;
+
   const returnIsOvertime = (() => {
-    if (!booking?.end_at || !returnDate || !returnTime) return false;
-    const iso = combineLocalDateTime(returnDate, returnTime);
-    if (!iso) return false;
-    return new Date(iso).getTime() > new Date(booking.end_at).getTime();
+    const dueAt = bookingReturnDue(booking);
+    if (!dueAt || !returnDate || !returnTime) return false;
+    return clockInputAfterWall(returnDate, returnTime, dueAt);
   })();
 
   const reportNotCollected = useCallback(async () => {
@@ -153,14 +194,14 @@ export default function BusinessRentalBookingDetailScreen() {
   }, [bookingId, t]);
 
   const openReturnDialog = useCallback(() => {
-    const parts = localDateTimeParts(new Date());
+    const parts = listingClockInput(Date.now(), returnZone);
     setReturnDate(parts.date);
     setReturnTime(parts.time);
     setReturnDialog(true);
-  }, []);
+  }, [returnZone]);
 
   const submitReturn = useCallback(async () => {
-    const actualEndAt = combineLocalDateTime(returnDate, returnTime);
+    const actualEndAt = clockInputToInstantIso(returnDate, returnTime, returnZone);
     if (!actualEndAt) {
       setSnack(
         t('rentals.returnAtInvalid', 'Enter a valid return date and time')
@@ -189,7 +230,26 @@ export default function BusinessRentalBookingDetailScreen() {
     } finally {
       setBusy(false);
     }
-  }, [bookingId, load, returnDate, returnTime, t]);
+  }, [bookingId, load, returnDate, returnTime, returnZone, t]);
+
+  /** Early return / Item returned: settle at the chosen listing-clock time (already a real instant). */
+  const submitEarlyReturn = useCallback(async (actualEndAt: string) => {
+    setBusy(true);
+    try {
+      const res = await rentalsApi.confirmReturn(bookingId, { actualEndAt });
+      setEarlySheet(false);
+      setSnack(
+        res.paymentPending || res.overtimeDue
+          ? t('rentals.earlyReturn.overtimePending', 'Return recorded. A payment request for the extra hours was sent to the renter.')
+          : t('rentals.earlyReturn.completed', 'Return confirmed. The rental is complete.')
+      );
+      await load();
+    } catch (e: unknown) {
+      setSnack(e instanceof Error ? e.message : t('business.rentals.returnFailed', 'Could not confirm return'));
+    } finally {
+      setBusy(false);
+    }
+  }, [bookingId, load, t]);
 
   const cancelBooking = useCallback(async () => {
     setBusy(true);
@@ -237,9 +297,12 @@ export default function BusinessRentalBookingDetailScreen() {
     startOpensAt: booking.start_opens_at,
     timeZone: listingZone,
     started: booking.status === 'active' || Boolean(booking.actual_start_at),
+    pickupDeadlineAt: pickupDeadlineOf(booking),
   });
   const pickupDay = formatZonedDay(booking.start_at, BOOKING_CLOCK, i18n.language);
-  const returnWhen = formatZonedWhen(booking.end_at, BOOKING_CLOCK, i18n.language);
+  const feeAmount = reservationFee(booking);
+  const feeLabel = feeAmount > 0 ? formatConfirmationMoney(feeAmount, booking.currency, i18n.language) : undefined;
+  const returnWhen = formatZonedWhen(bookingReturnDue(booking) ?? booking.end_at, BOOKING_CLOCK, i18n.language, listingZone);
   const bookedSpan = formatBookedSpan(
     booking.start_at,
     booking.end_at,
@@ -247,14 +310,13 @@ export default function BusinessRentalBookingDetailScreen() {
     i18n.language,
     confirmationZoneDefault(listingCountry, booking.currency, i18n.language)
   );
-  const periodLines = bookedSpan
-    ? [bookedSpan]
-    : bookingRequestedPeriodLines(
-        parseRentalSelectionWindows(booking.rental_request?.rental_selection_windows),
-        booking,
-        i18n.language,
-        (count) => t('rentals.requestForm.dayCount', '{{count}} day', { count })
-      );
+  const periodLines = bookingDetailPeriodLines(
+    parseRentalSelectionWindows(booking.rental_request?.rental_selection_windows),
+    booking,
+    i18n.language,
+    (count) => t('rentals.requestForm.dayCount', '{{count}} day', { count }),
+    bookedSpan
+  );
   const detailMoney = (amount: number) =>
     (booking.currency || '').toUpperCase() === 'CAD'
       ? formatConfirmationMoney(amount, 'CAD', i18n.language)
@@ -279,10 +341,47 @@ export default function BusinessRentalBookingDetailScreen() {
   });
   const canReturn = showLegacyReturnPicker(snapshot.enrolled, booking.status);
   const showReturnInspection = showEnrolledReturn(snapshot.enrolled, booking.status);
-  const showRenterReport =
-    !flagsLoading &&
-    flags.rentals_renter_return_report_enabled &&
-    Boolean(booking.renter_reported_returned_at);
+  const showRenterReport = showBusinessReturnReport(
+    !flagsLoading && flags.rentals_renter_return_report_enabled === true,
+    booking.status,
+    booking.renter_reported_returned_at
+  );
+  const showPhaseBanner = !(showRenterReport || booking.status === 'reserved' || booking.status === 'confirmed' || booking.status === 'active');
+  const showReturnAction = showPhaseBanner && canReturn;
+  const earlyPending = showRenterReport && earlyReportPending(booking, listingZone);
+  // ↶ Item returned: the business ends an active rental itself (no flag; the endpoint is ungated).
+  const canItemReturned =
+    booking.status === 'active' && Boolean(booking.actual_start_at) && !booking.renter_reported_returned_at;
+  const openEarlyConfirm = () => {
+    if (showReturnInspection) {
+      navigation.navigate('BusinessInspection', { bookingId, stage: 'return' });
+      return;
+    }
+    setEarlySheet(true);
+  };
+  const cardDeposit =
+    booking.currency !== 'XAF' && booking.currency !== 'XOF' && Number(booking.security_deposit_amount) > 0
+      ? detailMoney(Number(booking.security_deposit_amount) || 0)
+      : '';
+  const itemReturnedActions: IconAction[] = [
+    ...(client?.phone_number
+      ? [{ key: 'call', icon: 'phone-outline' as const, label: t('rentals.earlyReturn.call', 'Call'), onPress: () => void Linking.openURL(`tel:${client.phone_number}`) }]
+      : []),
+    {
+      key: 'message',
+      icon: 'message-outline',
+      label: t('rentals.earlyReturn.message', 'Message'),
+      onPress: () => scrollRef.current?.scrollTo({ y: messagesY.current, animated: true }),
+    },
+    {
+      key: 'returned',
+      icon: 'undo-variant',
+      label: t('rentals.earlyReturn.itemReturned', 'Item returned'),
+      onPress: openEarlyConfirm,
+      primary: true,
+      testID: 'business-item-returned',
+    },
+  ];
   const isReserved = booking.status === 'reserved';
   const canCancel =
     (booking.status === 'confirmed' || isReserved) && !booking.actual_start_at;
@@ -295,309 +394,133 @@ export default function BusinessRentalBookingDetailScreen() {
   });
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.pageBackground }}
-      contentContainerStyle={{
-        padding: spacing.md,
-        paddingBottom: insets.bottom + 32,
-      }}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={() => void onRefresh()}
-          colors={[colors.primary.main]}
-          tintColor={colors.primary.main}
-        />
-      }
-    >
-      {booking.condition_declined_at && booking.condition_decline ? (
-        <BusinessDeclineBanner
-          reason={booking.condition_decline.reason}
-          note={booking.condition_decline.reasonText}
-          photos={booking.condition_decline.photos}
-          timeZone={booking.currency === 'XAF' || booking.currency === 'XOF' ? 'Africa/Douala' : 'America/Toronto'}
-          onViewBooking={() => navigation.navigate('BusinessRentalBookingDetail', { bookingId: booking.id })}
-        />
-      ) : null}
-      <View
-        style={[
-          styles.card,
-          shadows.sm,
-          {
-            borderColor: colors.divider,
-            backgroundColor: colors.surface,
-            borderRadius: borderRadius.md,
-            padding: spacing.md,
-          },
-        ]}
-      >
-        <View style={styles.row}>
-          <Text style={[typography.subtitle1, { color: colors.text.primary, flex: 1 }]}>
-            {booking.rental_location_listing?.rental_item?.name ??
-              t('business.rentals.booking', 'Booking')}
-          </Text>
-          <StatusPill
-            compact
-            label={handoverPill(booking.status, photosAsked, startPhase, pickupDay, reviewReady, phaseInfo.labelKey, t)}
-            backgroundColor={reviewReady ? '#B4530918' : phaseTone(startPhase, colors)?.backgroundColor ?? sc.backgroundColor}
-            textColor={reviewReady ? '#B45309' : phaseTone(startPhase, colors)?.textColor ?? sc.textColor}
-            borderColor={reviewReady ? '#B4530944' : phaseTone(startPhase, colors)?.borderColor ?? sc.borderColor}
+    <View style={{ flex: 1, backgroundColor: colors.pageBackground }}>
+      <ScrollView
+        ref={scrollRef}
+        style={{ flex: 1, backgroundColor: colors.pageBackground }}
+        contentContainerStyle={{
+          padding: spacing.md,
+          paddingBottom: showReturnAction ? spacing.lg : insets.bottom + 32,
+        }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void onRefresh()}
+            colors={[colors.primary.main]}
+            tintColor={colors.primary.main}
           />
-        </View>
-        {booking.booking_number ? (
-          <Text style={{ color: colors.text.secondary, marginTop: 4 }}>
-            {booking.booking_number}
-          </Text>
+        }
+      >
+        {booking.condition_declined_at && booking.condition_decline ? (
+          <BusinessDeclineBanner
+            reason={booking.condition_decline.reason}
+            note={booking.condition_decline.reasonText}
+            photos={booking.condition_decline.photos}
+            timeZone={booking.currency === 'XAF' || booking.currency === 'XOF' ? 'Africa/Douala' : 'America/Toronto'}
+            onViewBooking={() => navigation.navigate('BusinessRentalBookingDetail', { bookingId: booking.id })}
+          />
         ) : null}
-        <View style={{ marginTop: 8 }}>
-          {(periodLines.length ? periodLines : ['—']).map((line, index) => (
-            <Text
-              key={`${index}-${line}`}
-              style={{ color: colors.text.secondary, marginTop: index === 0 ? 0 : 2 }}
-            >
-              {line}
-            </Text>
-          ))}
-        </View>
-        <BookingMoney
-          presentation={presentation}
-          total={detailMoney(Number(booking.total_amount) || 0)}
-          deposit={detailMoney(depositAmount)}
-          held={detailMoney(presentation.mode === 'sentence' ? presentation.amount : authorizedAmount)}
-        />
-      </View>
-
-      {reviewReady ? (
-        <View style={{ marginTop: spacing.md, padding: spacing.md, borderRadius: borderRadius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.divider }}>
-          <Text style={[typography.subtitle2, { color: colors.text.primary }]}>{t('rentals.status', 'Status')}</Text>
-          {waitingSteps.map((step, idx) => (
-            <WaitingStep key={step} step={step} idx={idx} current={waitingIndex} />
-          ))}
-        </View>
-      ) : null}
-
-      {showRenterReport || booking.status === 'reserved' || booking.status === 'confirmed' || booking.status === 'active' ? null : (
-      <View style={{ marginTop: spacing.md }}>
-        <RentalPhaseBanner
-          bookingStatus={booking.status}
-          chipLabel={reviewReady ? t('rentalInspection.phase.waitingRenter', 'Waiting for renter') : undefined}
-          role="business"
-          nextStepKey={
-            snapshot.enrolled &&
-            (booking.status === 'reserved' || booking.status === 'confirmed')
-              ? 'rentalInspection.bannerWaiting'
-              : undefined
-          }
-          action={
-            canReturn && !showRenterReport ? (
-              <Button
-                mode="contained"
-                disabled={busy}
-                onPress={openReturnDialog}
-                style={{ marginTop: 4 }}
-              >
-                {t('rentals.actions.confirmReturn', 'Confirm return')}
-              </Button>
-            ) : null
-          }
-        />
-      </View>
-      )}
-
-      {isReserved && !snapshot.enrolled ? (
         <View
           style={[
             styles.card,
+            shadows.sm,
             {
-              borderColor: colors.info.main + '55',
-              backgroundColor: colors.info.main + '14',
+              borderColor: colors.divider,
+              backgroundColor: colors.surface,
               borderRadius: borderRadius.md,
               padding: spacing.md,
-              marginTop: spacing.md,
             },
           ]}
         >
-          <Text style={{ color: colors.text.primary }}>
-            {booking.currency === 'XAF' || booking.currency === 'XOF'
-              ? t(
-                  'rentals.bookingDetail.reservedBusinessMomo',
-                  '{{name}} pays {{amount}} by Mobile Money when they tap Start. You don\'t collect anything.',
-                  { name: clientName || t('rentals.renter', 'The renter'), amount: detailMoney(Number(booking.total_amount) || 0) }
-                )
-              : t(
-                  'rentals.bookingDetail.reservedBusinessHint',
-                  'Reserved without payment. The renter starts this rental on the pickup day and pays then if it is still due.'
-                )}
-          </Text>
-        </View>
-      ) : null}
-
-      <View
-        style={[
-          styles.card,
-          shadows.sm,
-          {
-            borderColor: colors.divider,
-            backgroundColor: colors.surface,
-            borderRadius: borderRadius.md,
-            padding: spacing.md,
-            marginTop: spacing.md,
-          },
-        ]}
-      >
-        <Text style={[typography.subtitle2, { color: colors.text.primary }]}>
-          {t('business.rentals.clientDetails', 'Client details')}
-        </Text>
-        <Text style={{ color: colors.text.secondary, marginTop: 6 }}>
-          {clientName || '—'}
-        </Text>
-        {client?.phone_number ? (
-          <Text style={{ color: colors.text.secondary }}>{formatStoredPhone(client.phone_number)}</Text>
-        ) : null}
-        {client?.email ? (
-          <Text style={{ color: colors.text.secondary }}>{client.email}</Text>
-        ) : null}
-      </View>
-
-      {showRenterReport && booking.renter_reported_returned_at ? (
-        <BusinessReturnedBanner
-          title={t('rentals.returnReport.businessBanner', 'Renter says item returned · {{time}}', {
-            time: formatDoualaStamp(booking.renter_reported_returned_at, i18n.language),
-          })}
-          body={t(
-            'rentals.returnReport.businessBody',
-            'Please check the item, then confirm the return. The {{amount}} deposit is released only after you confirm.',
-            { amount: formatRequestAmount(Number(booking.security_deposit_amount) || 0, booking.currency || 'XAF', i18n.language) }
-          )}
-          onConfirm={() => {
-            if (showReturnInspection) {
-              navigation.navigate('BusinessInspection', { bookingId, stage: 'return' });
-              return;
-            }
-            openReturnDialog();
-          }}
-          onProblem={() => navigation.navigate('BusinessInspection', { bookingId, stage: 'return' })}
-        />
-      ) : null}
-
-      {snapshot.enrolled && !photosAsked ? (
-        <View style={{ marginTop: spacing.md, gap: spacing.sm }}>
-          <BusinessAcceptStartHero
-            booking={booking}
-            submittedUnits={snapshot.pickup?.units.length ?? 0}
-            canUpdate={businessCanReplaceReport(snapshot.pickup)}
-            onUpdate={() => navigation.navigate('BusinessInspection', { bookingId, stage: 'pickup' })}
-          />
-          {gate.mode === 'capture' && (booking.status === 'reserved' || booking.status === 'confirmed') ? (
-            flags.rentals_pickup_photo_rules_enabled ? (
-              <PickupDayCallout
-                bookingId={bookingId}
-                onOpen={() => navigation.navigate('BusinessInspection', { bookingId, stage: 'pickup' })}
-              />
-            ) : (
-              <Button
-                mode="contained"
-                buttonColor={colors.cta.main}
-                style={{ minHeight: 48 }}
-                onPress={() => navigation.navigate('BusinessInspection', { bookingId, stage: 'pickup' })}
-              >
-                {t('rentalInspection.pickupTitle', 'Pickup condition')}
-              </Button>
-            )
-          ) : null}
-          {showReturnInspection && !showRenterReport ? (
-            <Button
-              mode="contained"
-              buttonColor={colors.cta.main}
-              style={{ minHeight: 48 }}
-              onPress={() => navigation.navigate('BusinessInspection', { bookingId, stage: 'return' })}
-            >
-              {t('rentalInspection.returnTitle', 'Return condition')}
-            </Button>
-          ) : null}
-          <InspectionTimeline role="business" booking={booking} pickup={snapshot.pickup} returnView={snapshot.returnView} />
-        </View>
-      ) : null}
-
-      {photosAsked && !showRenterReport ? (
-        <BusinessPhotoRequest
-          bookingId={bookingId}
-          renterName={clientName || t('rentals.renter', 'The renter')}
-          reason={snapshot.pickup?.correctionReason}
-          photos={(snapshot.pickup?.units[0]?.photos ?? []).map((photo) => ({
-            ...photo,
-            unitId: snapshot.pickup?.units[0]?.unitId ?? '',
-          }))}
-          timeZone={listingZone}
-          askedAt={snapshot.pickup?.askedAt || snapshot.pickup?.submittedAt}
-          onSent={() => void load({ soft: true })}
-        />
-      ) : null}
-
-      {(booking.status === 'reserved' || booking.status === 'confirmed' || booking.status === 'active') && !showRenterReport && !photosAsked ? (
-        <View style={{ marginTop: spacing.md, gap: spacing.sm }}>
-          {booking.status === 'active' && didntReceiveWindowOpen(booking.actual_start_at) ? (
-            <RentalHandoverNotice
-              mode="banner"
-              renterName={clientName || t('rentals.renter', 'The renter')}
-              itemName={booking.rental_location_listing?.rental_item?.name ?? ''}
+          <View style={styles.row}>
+            <Text style={[typography.subtitle1, { color: colors.text.primary, flex: 1 }]}>
+              {booking.rental_location_listing?.rental_item?.name ??
+                t('business.rentals.booking', 'Booking')}
+            </Text>
+            <StatusPill
+              compact
+              label={handoverPill(booking.status, photosAsked, startPhase, pickupDay, reviewReady, phaseInfo.labelKey, t)}
+              backgroundColor={reviewReady ? '#B4530918' : phaseTone(startPhase, colors)?.backgroundColor ?? sc.backgroundColor}
+              textColor={reviewReady ? '#B45309' : phaseTone(startPhase, colors)?.textColor ?? sc.textColor}
+              borderColor={reviewReady ? '#B4530944' : phaseTone(startPhase, colors)?.borderColor ?? sc.borderColor}
             />
+          </View>
+          {booking.booking_number ? (
+            <Text style={{ color: colors.text.secondary, marginTop: 4 }}>
+              {booking.booking_number}
+            </Text>
           ) : null}
-          <RentalStartCard
-            booking={booking}
-            timeZone={confirmationTimeZone(listingCountry, booking.currency)}
-            role="business"
-            renterName={clientName || undefined}
-            place={booking.rental_location_listing?.business_location?.name ?? ''}
-            money={detailMoney(Number(booking.total_amount) || 0)}
-            returnLabel={returnWhen}
-            starting={busy}
-            open={false}
-            onOpen={() => undefined}
-            onClose={() => undefined}
-            onConfirm={() => undefined}
-            onNotCollected={booking.status === 'active' ? () => void reportNotCollected() : undefined}
+          <View style={{ marginTop: 8 }}>
+            {(periodLines.length ? periodLines : ['—']).map((line, index) => (
+              <Text
+                key={`${index}-${line}`}
+                style={{ color: colors.text.secondary, marginTop: index === 0 ? 0 : 2 }}
+              >
+                {line}
+              </Text>
+            ))}
+          </View>
+          <BookingMoney
+            presentation={presentation}
+            total={detailMoney(Number(booking.total_amount) || 0)}
+            deposit={detailMoney(depositAmount)}
+            held={detailMoney(presentation.mode === 'sentence' ? presentation.amount : authorizedAmount)}
           />
+        </View>
+
+        {reviewReady ? (
+          <View style={{ marginTop: spacing.md, padding: spacing.md, borderRadius: borderRadius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.divider }}>
+            <Text style={[typography.subtitle2, { color: colors.text.primary }]}>{t('rentals.status', 'Status')}</Text>
+            {waitingSteps.map((step, idx) => (
+              <WaitingStep key={step} step={step} idx={idx} current={waitingIndex} />
+            ))}
+          </View>
+        ) : null}
+
+        {showPhaseBanner ? (
+        <View style={{ marginTop: spacing.md }}>
+          <RentalPhaseBanner
+            bookingStatus={booking.status}
+            chipLabel={reviewReady ? t('rentalInspection.phase.waitingRenter', 'Waiting for renter') : undefined}
+            role="business"
+            nextStepKey={
+              snapshot.enrolled &&
+              (booking.status === 'reserved' || booking.status === 'confirmed')
+                ? 'rentalInspection.bannerWaiting'
+                : undefined
+            }
+          />
+        </View>
+        ) : null}
+
+        {isReserved && !snapshot.enrolled ? (
           <View
             style={[
               styles.card,
-              { borderColor: colors.divider, backgroundColor: colors.surface, borderRadius: borderRadius.md, padding: spacing.md },
+              {
+                borderColor: colors.info.main + '55',
+                backgroundColor: colors.info.main + '14',
+                borderRadius: borderRadius.md,
+                padding: spacing.md,
+                marginTop: spacing.md,
+              },
             ]}
           >
-            <Text style={[typography.subtitle2, { color: colors.text.primary, marginBottom: 8 }]}>
-              {t('rentals.status', 'Status')}
+            <Text style={{ color: colors.text.primary }}>
+              {booking.currency === 'XAF' || booking.currency === 'XOF'
+                ? t(
+                    'rentals.bookingDetail.reservedBusinessMomo',
+                    '{{name}} pays {{amount}} by Mobile Money when they tap Start. You don\'t collect anything.',
+                    { name: clientName || t('rentals.renter', 'The renter'), amount: detailMoney(Number(booking.total_amount) || 0) }
+                  )
+                : t(
+                    'rentals.bookingDetail.reservedBusinessHint',
+                    'Reserved without payment. The renter starts this rental on the pickup day and pays then if it is still due.'
+                  )}
             </Text>
-            <RentalJourneyList
-              hideTitle
-              status={booking.status}
-              payAtPickup={booking.payment_timing === 'pay_at_pickup'}
-              paidAside={
-                (booking.payment_status === 'paid' || booking.payment_status === 'authorized') && (booking.paid_at || booking.created_at)
-                  ? formatZonedDay(booking.paid_at || booking.created_at || '', listingZone, i18n.language)
-                  : undefined
-              }
-              pickupAside={pickupClockLabel(booking.actual_start_at, booking.start_at, listingZone, i18n.language)}
-              paid={booking.payment_status === 'paid' || booking.payment_status === 'authorized'}
-              accent={colors.success.main}
-            />
           </View>
-        </View>
-      ) : null}
+        ) : null}
 
-      {canCancel ? (
-        <Button
-          mode="outlined"
-          icon="close-circle-outline"
-          textColor={colors.error.main}
-          style={{ marginTop: spacing.md }}
-          disabled={busy}
-          onPress={() => setCancelDialog(true)}
-        >
-          {t('rentals.cancelBooking', 'Cancel booking')}
-        </Button>
-      ) : null}
-
-      {booking.status !== 'cancelled' ? (
         <View
           style={[
             styles.card,
@@ -611,148 +534,397 @@ export default function BusinessRentalBookingDetailScreen() {
             },
           ]}
         >
-          <Text style={[typography.subtitle2, { color: colors.text.primary, marginBottom: 8 }]}>
-            {t('rentals.messages.title', 'Messages')}
+          <Text style={[typography.subtitle2, { color: colors.text.primary }]}>
+            {t('business.rentals.clientDetails', 'Client details')}
           </Text>
-          <OrderMessageComposer
-            messages={messages}
-            loading={messagesLoading}
-            error={messagesError}
-            mentionableParticipants={mentionableParticipants}
-            onSend={sendMessage}
-            formatDate={formatMessageDate}
-            onRefresh={() => void refetchMessages()}
-            emptyHint={t(
-              'rentals.messages.emptyHint',
-              'Message the other party about pickup, return, or the rental.'
-            )}
-          />
+          <Text style={{ color: colors.text.secondary, marginTop: 6 }}>
+            {clientName || '—'}
+          </Text>
+          {client?.phone_number ? (
+            <Text style={{ color: colors.text.secondary }}>{formatStoredPhone(client.phone_number)}</Text>
+          ) : null}
+          {client?.email ? (
+            <Text style={{ color: colors.text.secondary }}>{client.email}</Text>
+          ) : null}
         </View>
-      ) : null}
 
-      <Portal>
+        {booking.merchant_earnings ? <MerchantEarningsCard earnings={booking.merchant_earnings} /> : null}
 
-        <Dialog visible={cancelDialog} onDismiss={() => setCancelDialog(false)}>
-          <Dialog.Title>{t('rentals.cancelBooking', 'Cancel booking')}</Dialog.Title>
-          <Dialog.Content>
-            <Text>
-              {t(
-                'rentals.bookingDetail.cancelBeforeStartMessage',
-                'This booking has not started, so cancellation is free. Any card hold or wallet hold is released.'
-              )}
-            </Text>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setCancelDialog(false)}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              loading={busy}
-              textColor={colors.error.main}
-              onPress={() => void cancelBooking()}
-            >
-              {t('rentals.cancelBooking', 'Cancel booking')}
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
+        <ReturnGraceNotice booking={booking} timeZone={listingZone} />
+        {showRenterReport && booking.renter_reported_returned_at ? (
+          <ReportedReturnTimingChip booking={booking} timeZone={listingZone} />
+        ) : null}
 
-        <Dialog
-          visible={returnDialog}
-          onDismiss={() => !busy && setReturnDialog(false)}
-        >
-          <Dialog.Title>{t('rentals.confirmReturn', 'Confirm return')}</Dialog.Title>
-          <Dialog.Content>
-            <Text style={{ marginBottom: 12, color: colors.text.secondary }}>
-              {t(
-                'rentals.returnAtHint',
-                'Select when the item was returned. Early returns still pay the full rental total; time after the booked end is billed as overtime.'
-              )}
-            </Text>
-            <Button
-              mode="outlined"
-              style={{ marginBottom: 10 }}
-              disabled={busy}
-              onPress={() => {
-                const parts = localDateTimeParts(new Date());
-                setReturnDate(parts.date);
-                setReturnTime(parts.time);
+        {earlyPending && booking.renter_reported_returned_at ? (
+          <View>
+            <BusinessReturnedBanner
+              title={t('rentals.earlyReturn.returnedEarly', 'Returned early · {{time}}', {
+                time: instantClock(booking.renter_reported_returned_at, i18n.language, listingZone),
+              })}
+              body={
+                cardDeposit
+                  ? t('rentals.earlyReturn.businessBody', 'Booked until {{end}}. Check the item, then confirm the return. The {{amount}} deposit is released only after you confirm.', {
+                      end: bookedUntil(booking, i18n.language, listingZone),
+                      amount: cardDeposit,
+                    })
+                  : t('rentals.earlyReturn.businessBodyNoDeposit', 'Booked until {{end}}. Check the item, then confirm the return.', {
+                      end: bookedUntil(booking, i18n.language, listingZone),
+                    })
+              }
+              early={{
+                frees: t('rentals.earlyReturn.frees', '{{from}} – {{to}} opens for new bookings once you confirm.', {
+                  from: instantClock(booking.renter_reported_returned_at, i18n.language, listingZone),
+                  to: bookedUntil(booking, i18n.language, listingZone),
+                }),
+                freesWindow: freedWindow(booking, booking.renter_reported_returned_at, i18n.language, listingZone),
+                onMessage: () => scrollRef.current?.scrollTo({ y: messagesY.current, animated: true }),
               }}
+              onConfirm={openEarlyConfirm}
+              onProblem={() => {
+                if (showReturnInspection) {
+                  navigation.navigate('BusinessInspection', { bookingId, stage: 'return' });
+                  return;
+                }
+                navigation.navigate('SupportTickets', {
+                  bookingNumber: booking.booking_number ?? undefined,
+                  rentalBookingId: bookingId,
+                  create: true,
+                });
+              }}
+            />
+            <View
+              style={[
+                styles.card,
+                { borderColor: colors.divider, backgroundColor: colors.surface, borderRadius: borderRadius.md, padding: spacing.md, marginTop: spacing.md },
+              ]}
             >
-              {t('rentals.returnUseNow', 'Use current time')}
-            </Button>
-            {booking.end_at ? (
+              <Text style={[typography.subtitle2, { color: colors.text.primary, marginBottom: 8 }]}>
+                {t('rentals.status', 'Status')}
+              </Text>
+              <RentalJourneyList
+                hideTitle
+                status={booking.status}
+                payAtPickup={booking.payment_timing === 'pay_at_pickup'}
+                paidAside={
+                  (booking.payment_status === 'paid' || booking.payment_status === 'authorized') && (booking.paid_at || booking.created_at)
+                    ? formatZonedDay(booking.paid_at || booking.created_at || '', listingZone, i18n.language)
+                    : undefined
+                }
+                pickupAside={pickupClockLabel(booking.actual_start_at, booking.start_at, listingZone, i18n.language)}
+                paid={booking.payment_status === 'paid' || booking.payment_status === 'authorized'}
+                early={{
+                  aside: instantClock(booking.renter_reported_returned_at, i18n.language, listingZone),
+                  sub: t('rentals.earlyReturn.waitingStepBusiness', 'Waiting for you to confirm'),
+                }}
+              />
+            </View>
+          </View>
+        ) : null}
+        {showRenterReport && booking.renter_reported_returned_at && !earlyPending ? (
+          <BusinessReturnedBanner
+            title={t('rentals.returnReport.businessBanner', 'Renter says item returned · {{time}}', {
+              time: formatReturnStamp(booking.renter_reported_returned_at, i18n.language, listingZone),
+            })}
+            body={t(
+              'rentals.returnReport.businessBody',
+              'Please check the item, then confirm the return. The {{amount}} deposit is released only after you confirm.',
+              { amount: formatRequestAmount(Number(booking.security_deposit_amount) || 0, booking.currency || 'XAF', i18n.language) }
+            )}
+            onConfirm={() => {
+              if (showReturnInspection) {
+                navigation.navigate('BusinessInspection', { bookingId, stage: 'return' });
+                return;
+              }
+              openReturnDialog();
+            }}
+            onProblem={() => {
+              if (showReturnInspection) {
+                navigation.navigate('BusinessInspection', { bookingId, stage: 'return' });
+                return;
+              }
+              navigation.navigate('SupportTickets', {
+                bookingNumber: booking.booking_number ?? undefined,
+                rentalBookingId: bookingId,
+                create: true,
+              });
+            }}
+          />
+        ) : null}
+
+        {snapshot.enrolled && !photosAsked ? (
+          <View style={{ marginTop: spacing.md, gap: spacing.sm }}>
+            <BusinessAcceptStartHero
+              booking={booking}
+              submittedUnits={snapshot.pickup?.units.length ?? 0}
+              canUpdate={businessCanReplaceReport(snapshot.pickup)}
+              onUpdate={() => navigation.navigate('BusinessInspection', { bookingId, stage: 'pickup' })}
+            />
+            {gate.mode === 'capture' && (booking.status === 'reserved' || booking.status === 'confirmed') ? (
+              flags.rentals_pickup_photo_rules_enabled ? (
+                <PickupDayCallout
+                  bookingId={bookingId}
+                  onOpen={() => navigation.navigate('BusinessInspection', { bookingId, stage: 'pickup' })}
+                />
+              ) : (
+                <Button
+                  mode="contained"
+                  buttonColor={colors.cta.main}
+                  style={{ minHeight: 48 }}
+                  onPress={() => navigation.navigate('BusinessInspection', { bookingId, stage: 'pickup' })}
+                >
+                  {t('rentalInspection.pickupTitle', 'Pickup condition')}
+                </Button>
+              )
+            ) : null}
+            {showReturnInspection && !showRenterReport ? (
               <Button
-                mode="outlined"
-                style={{ marginBottom: 10 }}
-                disabled={busy}
-                onPress={() => {
-                  const parts = localDateTimeParts(new Date(booking.end_at));
+                mode="contained"
+                buttonColor={colors.cta.main}
+                style={{ minHeight: 48 }}
+                onPress={() => navigation.navigate('BusinessInspection', { bookingId, stage: 'return' })}
+              >
+                {t('rentalInspection.returnTitle', 'Return condition')}
+              </Button>
+            ) : null}
+            <InspectionTimeline role="business" booking={booking} pickup={snapshot.pickup} returnView={snapshot.returnView} />
+          </View>
+        ) : null}
+
+        {photosAsked && !showRenterReport ? (
+          <BusinessPhotoRequest
+            bookingId={bookingId}
+            renterName={clientName || t('rentals.renter', 'The renter')}
+            reason={snapshot.pickup?.correctionReason}
+            photos={(snapshot.pickup?.units[0]?.photos ?? []).map((photo) => ({
+              ...photo,
+              unitId: snapshot.pickup?.units[0]?.unitId ?? '',
+            }))}
+            timeZone={listingZone}
+            askedAt={snapshot.pickup?.askedAt || snapshot.pickup?.submittedAt}
+            fixDay={formatZonedWeekdayDay(booking.start_at, BOOKING_CLOCK, i18n.language)}
+            fee={feeLabel}
+            onSent={() => void load({ soft: true })}
+          />
+        ) : null}
+
+        {(booking.status === 'reserved' || booking.status === 'confirmed' || booking.status === 'active') && !showRenterReport && !photosAsked ? (
+          <View style={{ marginTop: spacing.md, gap: spacing.sm }}>
+            {booking.status === 'active' && didntReceiveWindowOpen(booking.actual_start_at) ? (
+              <RentalHandoverNotice
+                mode="banner"
+                renterName={clientName || t('rentals.renter', 'The renter')}
+                itemName={booking.rental_location_listing?.rental_item?.name ?? ''}
+              />
+            ) : null}
+            <RentalStartCard
+              booking={booking}
+              timeZone={confirmationTimeZone(listingCountry, booking.currency)}
+              role="business"
+              renterName={clientName || undefined}
+              place={booking.rental_location_listing?.business_location?.name ?? ''}
+              money={detailMoney(Number(booking.total_amount) || 0)}
+              returnLabel={returnWhen}
+              starting={busy}
+              open={false}
+              onOpen={() => undefined}
+              onClose={() => undefined}
+              onConfirm={() => undefined}
+              onNotCollected={booking.status === 'active' ? () => void reportNotCollected() : undefined}
+              actions={canItemReturned ? <IconActionRow actions={itemReturnedActions} /> : undefined}
+            />
+            <View
+              style={[
+                styles.card,
+                { borderColor: colors.divider, backgroundColor: colors.surface, borderRadius: borderRadius.md, padding: spacing.md },
+              ]}
+            >
+              <Text style={[typography.subtitle2, { color: colors.text.primary, marginBottom: 8 }]}>
+                {t('rentals.status', 'Status')}
+              </Text>
+              <RentalJourneyList
+                hideTitle
+                status={booking.status}
+                payAtPickup={booking.payment_timing === 'pay_at_pickup'}
+                paidAside={
+                  (booking.payment_status === 'paid' || booking.payment_status === 'authorized') && (booking.paid_at || booking.created_at)
+                    ? formatZonedDay(booking.paid_at || booking.created_at || '', listingZone, i18n.language)
+                    : undefined
+                }
+                pickupAside={pickupClockLabel(booking.actual_start_at, booking.start_at, listingZone, i18n.language)}
+                paid={booking.payment_status === 'paid' || booking.payment_status === 'authorized'}
+                accent={colors.success.main}
+              />
+            </View>
+          </View>
+        ) : null}
+
+        {canCancel ? (
+          <Button
+            mode="outlined"
+            icon="close-circle-outline"
+            textColor={colors.error.main}
+            style={{ marginTop: spacing.md }}
+            disabled={busy}
+            onPress={() => setCancelDialog(true)}
+          >
+            {t('rentals.cancelBooking', 'Cancel booking')}
+          </Button>
+        ) : null}
+
+        {booking.status !== 'cancelled' ? (
+          <View
+            onLayout={(event) => { messagesY.current = event.nativeEvent.layout.y; }}
+            style={[
+              styles.card,
+              shadows.sm,
+              {
+                borderColor: colors.divider,
+                backgroundColor: colors.surface,
+                borderRadius: borderRadius.md,
+                padding: spacing.md,
+                marginTop: spacing.md,
+              },
+            ]}
+          >
+            <Text style={[typography.subtitle2, { color: colors.text.primary, marginBottom: 8 }]}>
+              {t('rentals.messages.title', 'Messages')}
+            </Text>
+            <OrderMessageComposer
+              messages={messages}
+              loading={messagesLoading}
+              error={messagesError}
+              mentionableParticipants={mentionableParticipants}
+              onSend={sendMessage}
+              formatDate={formatMessageDate}
+              onRefresh={() => void refetchMessages()}
+              emptyHint={t(
+                'rentals.messages.emptyHint',
+                'Message the other party about pickup, return, or the rental.'
+              )}
+            />
+          </View>
+        ) : null}
+
+        <BusinessReturnConfirmSheet
+          open={earlySheet}
+          booking={booking}
+          timeZone={listingZone}
+          zoneLabel={confirmationZoneDefault(listingCountry, booking.currency, i18n.language)}
+          price={detailMoney(Number(booking.total_amount) || 0)}
+          deposit={cardDeposit}
+          busy={busy}
+          onClose={() => setEarlySheet(false)}
+          onConfirm={(iso) => void submitEarlyReturn(iso)}
+        />
+
+        <Portal>
+
+          <Dialog visible={cancelDialog} onDismiss={() => setCancelDialog(false)}>
+            <Dialog.Title>{t('rentals.cancelBooking', 'Cancel booking')}</Dialog.Title>
+            <Dialog.Content>
+              <Text>
+                {t(
+                  'rentals.bookingDetail.cancelBeforeStartMessage',
+                  'This booking has not started, so cancellation is free. Any card hold or wallet hold is released.'
+                )}
+              </Text>
+            </Dialog.Content>
+            <Dialog.Actions>
+              <Button onPress={() => setCancelDialog(false)}>
+                {t('common.cancel', 'Cancel')}
+              </Button>
+              <Button
+                loading={busy}
+                textColor={colors.error.main}
+                onPress={() => void cancelBooking()}
+              >
+                {t('rentals.cancelBooking', 'Cancel booking')}
+              </Button>
+            </Dialog.Actions>
+          </Dialog>
+
+          <Dialog
+            visible={returnDialog}
+            onDismiss={() => !busy && setReturnDialog(false)}
+          >
+            <ReturnDialogTitle />
+            <Dialog.Content>
+              <ReturnTimeOptions
+                dueAt={booking.end_at ? bookingReturnDue(booking) ?? booking.end_at : null}
+                timeZone={listingZone}
+                busy={busy}
+                onUseNow={() => {
+                  const parts = listingClockInput(Date.now(), returnZone);
                   setReturnDate(parts.date);
                   setReturnTime(parts.time);
                 }}
-              >
-                {t('rentals.returnUseBookedEnd', 'Use booked end time')}
-              </Button>
-            ) : null}
-            <Text style={{ marginBottom: 6, color: colors.text.secondary, fontSize: 12 }}>
-              {t(
-                'rentals.returnSelectedAt',
-                'Selected return: {{date}} {{time}}',
-                { date: returnDate || '—', time: returnTime || '—' }
-              )}
-            </Text>
-            <TextInput
-              label={t('rentals.returnDate', 'Return date')}
-              value={returnDate}
-              onChangeText={setReturnDate}
-              placeholder="YYYY-MM-DD"
-              mode="outlined"
-              style={{ marginBottom: 10 }}
-              disabled={busy}
-              keyboardType="numbers-and-punctuation"
-            />
-            <TextInput
-              label={t('rentals.returnTime', 'Return time')}
-              value={returnTime}
-              onChangeText={setReturnTime}
-              placeholder="HH:mm"
-              mode="outlined"
-              disabled={busy}
-              keyboardType="numbers-and-punctuation"
-            />
-            {returnIsOvertime ? (
-              <Text style={{ marginTop: 10, color: colors.warning.dark ?? colors.warning.main }}>
+                onUseDue={(dueAt) => {
+                  const parts = wallIsoInput(dueAt);
+                  if (!parts) return;
+                  setReturnDate(parts.date);
+                  setReturnTime(parts.time);
+                }}
+              />
+              <Text style={{ marginBottom: 6, color: colors.text.secondary, fontSize: 12 }}>
                 {t(
-                  'rentals.returnOvertimeHint',
-                  'This return time is after the booked end — overtime may be charged.'
+                  'rentals.returnSelectedAt',
+                  'Selected return: {{date}} {{time}}',
+                  { date: returnDate || '—', time: returnTime || '—' }
                 )}
               </Text>
-            ) : null}
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setReturnDialog(false)} disabled={busy}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button loading={busy} onPress={() => void submitReturn()}>
-              {t('rentals.confirmReturn', 'Confirm return')}
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
-
+              <TextInput
+                label={t('rentals.returnDate', 'Return date')}
+                value={returnDate}
+                onChangeText={setReturnDate}
+                placeholder="YYYY-MM-DD"
+                mode="outlined"
+                style={{ marginBottom: 10 }}
+                disabled={busy}
+                keyboardType="numbers-and-punctuation"
+              />
+              <TextInput
+                label={t('rentals.returnTime', 'Return time')}
+                value={returnTime}
+                onChangeText={setReturnTime}
+                placeholder="HH:mm"
+                mode="outlined"
+                disabled={busy}
+                keyboardType="numbers-and-punctuation"
+              />
+              {returnIsOvertime ? (
+                <Text style={{ marginTop: 10, color: colors.warning.dark ?? colors.warning.main }}>
+                  {t(
+                    'rentals.returnOvertimeHint',
+                    'This return time is after the booked end — overtime may be charged.'
+                  )}
+                </Text>
+              ) : null}
+            </Dialog.Content>
+            <Dialog.Actions>
+              <Button onPress={() => setReturnDialog(false)} disabled={busy}>
+                {t('common.cancel', 'Cancel')}
+              </Button>
+              <Button loading={busy} onPress={() => void submitReturn()}>
+                {t('rentals.confirmReturn', 'Confirm return')}
+              </Button>
+            </Dialog.Actions>
+          </Dialog>
+        </Portal>
+      </ScrollView>
+      {showReturnAction ? (
+        <StickyActionCard
+          testID="business-rental-return-sticky"
+          tone="success"
+          actionLabel={t('rentals.actions.confirmReturn', 'Confirm return')}
+          disabled={busy}
+          onAction={openReturnDialog}
+        />
+      ) : null}
       <Snackbar visible={!!snack} onDismiss={() => setSnack(null)} duration={4000}>
         {snack}
       </Snackbar>
-    </ScrollView>
+    </View>
   );
-}
-
-function localDateTimeParts(d: Date): { date: string; time: string } {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return {
-    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
-    time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
-  };
 }
 
 function BusinessAcceptStartHero({
@@ -776,7 +948,11 @@ function BusinessAcceptStartHero({
     (booking.status === 'reserved' || booking.status === 'confirmed');
   if (!started && !waiting) return null;
   const name = booking.client?.user?.first_name || t('rentalInspection.renterFallback', 'The renter');
-  const due = formatListingDue(booking.end_at, i18n.language);
+  const due = formatListingDue(
+    bookingReturnDue(booking) ?? booking.end_at,
+    i18n.language,
+    confirmationTimeZone(booking.rental_location_listing?.business_location?.address?.country, booking.currency)
+  );
   const paid =
     (booking.currency || '').toUpperCase() === 'CAD'
       ? formatConfirmationMoney(Number(booking.total_amount) || 0, 'CAD', i18n.language)
@@ -844,32 +1020,6 @@ function WaitingStep({ step, idx, current }: { step: string; idx: number; curren
   );
 }
 
-/** Combine local YYYY-MM-DD + HH:mm into an ISO timestamp, or null if invalid. */
-function combineLocalDateTime(date: string, time: string): string | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim());
-  const tm = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
-  if (!m || !tm) return null;
-  const y = Number(m[1]);
-  const mo = Number(m[2]) - 1;
-  const day = Number(m[3]);
-  const h = Number(tm[1]);
-  const mi = Number(tm[2]);
-  if (
-    mo < 0 ||
-    mo > 11 ||
-    day < 1 ||
-    day > 31 ||
-    h < 0 ||
-    h > 23 ||
-    mi < 0 ||
-    mi > 59
-  ) {
-    return null;
-  }
-  const d = new Date(y, mo, day, h, mi, 0, 0);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toISOString();
-}
 
 function phaseTone(
   phase: PickupPhase,

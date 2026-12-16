@@ -41,11 +41,11 @@ describe('viewer / persona gating', () => {
     expect(assistantViewer(true, null)).toBe('agent');
   });
 
-  it('client, guest, and agent see the character', () => {
+  it('every persona sees the shared Renda character', () => {
     expect(canSeeRendaCharacter('client')).toBe(true);
     expect(canSeeRendaCharacter('guest')).toBe(true);
     expect(canSeeRendaCharacter('agent')).toBe(true);
-    expect(canSeeRendaCharacter('business')).toBe(false);
+    expect(canSeeRendaCharacter('business')).toBe(true);
   });
 });
 
@@ -64,27 +64,44 @@ describe('flag gating + allowlist', () => {
     expect(shouldShowLauncher({ ...visible, viewer: 'business' })).toBe(false);
     expect(shouldShowLauncher({ ...visible, viewer: 'agent', route: 'Dashboard' })).toBe(true);
     expect(shouldShowLauncher({ ...visible, viewer: 'agent', route: 'AssistantChat' })).toBe(false);
+    expect(
+      shouldShowLauncher({ ...visible, viewer: 'agent', route: 'Dashboard', earnFlowCovering: true })
+    ).toBe(false);
   });
 
   it('uses the per-persona allowlist', () => {
-    for (const r of ['ClientBrowse', 'ClientSearch', 'ClientCatalogSearch', 'ClientRentals', 'ClientOrders', 'ClientMenu', 'CategoriesBrowse', 'CollectionDetail', 'StoresList', 'StoreDetail', 'OrderDetail']) {
+    for (const r of [
+      'ClientBrowse',
+      'ClientSearch',
+      'ClientCatalogSearch',
+      'ClientRentals',
+      'ClientOrders',
+      'ClientMenu',
+      'CategoriesBrowse',
+      'CollectionDetail',
+      'StoresList',
+      'StoreDetail',
+    ]) {
       expect(isLauncherRoute('client', r)).toBe(true);
     }
     for (const r of ['GuestHome', 'StoreDetail', 'StoresList']) {
       expect(isLauncherRoute('guest', r)).toBe(true);
     }
-    for (const r of ['Dashboard', 'OpenOrders', 'OrdersList', 'OrderDetail', 'Pay', 'Menu']) {
+    for (const r of ['Dashboard', 'OpenOrders', 'OrdersList', 'Pay', 'Menu']) {
       expect(isLauncherRoute('agent', r)).toBe(true);
     }
     expect(isLauncherRoute('guest', 'ClientBrowse')).toBe(false);
     expect(isLauncherRoute('guest', 'OrderDetail')).toBe(false);
+    expect(isLauncherRoute('client', 'OrderDetail')).toBe(false);
+    expect(isLauncherRoute('agent', 'OrderDetail')).toBe(false);
     expect(isLauncherRoute('agent', 'ClientBrowse')).toBe(false);
   });
 
-  it('is hidden on checkout, auth, chat, item detail and reels', () => {
+  it('is hidden on checkout, auth, chat, item detail, order detail and reels', () => {
     for (const route of [
       'InventoryItemDetail',
       'RentalListingDetail',
+      'OrderDetail',
       'Cart',
       'CartCheckout',
       'PlaceOrder',
@@ -118,6 +135,8 @@ describe('flag gating + allowlist', () => {
     expect(shouldHideHeaderAssistantButton(false, 'client', 'ClientBrowse')).toBe(false);
     expect(shouldHideHeaderAssistantButton(true, 'client', 'ClientBrowse')).toBe(true);
     expect(shouldHideHeaderAssistantButton(true, 'client', 'InventoryItemDetail')).toBe(false);
+    expect(shouldHideHeaderAssistantButton(true, 'client', 'OrderDetail')).toBe(false);
+    expect(shouldHideHeaderAssistantButton(true, 'agent', 'OrderDetail')).toBe(false);
     expect(shouldHideHeaderAssistantButton(true, 'business', 'ClientBrowse')).toBe(false);
   });
 

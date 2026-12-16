@@ -1,6 +1,9 @@
 import { formatSelectionLabel, localDateKey, type SelectionRange } from './rentalRequestScheduleUtils';
 import { formatConfirmationMoney } from './confirmationFormat';
+import { withRateUnit } from './moneyRateUnit';
 import { listingNowMs } from './dayHoursPicker';
+import { pickerLang, uses12h } from './dayHoursCopy';
+import { formatMoney } from '../money';
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -23,7 +26,7 @@ function utcDate(iso: string): Date | null {
 }
 
 /**
- * XAF, XOF, and FCFA use `45 000 FCFA` (non-breaking spaces).
+ * XAF, XOF, and FCFA use the shared money format: `45,000 FCFA` in English, `45 000 FCFA` in French.
  * CAD uses the shared confirmation formatter: `$65.00` / `65,00 $`.
  */
 /** A pending request never shows “the business changed the price”. */
@@ -41,18 +44,18 @@ export function businessChangedThePrice(
 export function formatRequestAmount(amount: number, currency: string, language: string): string {
   const code = currency.toUpperCase();
   if (code === 'XAF' || code === 'XOF' || code === 'FCFA') {
-    return `${groupedDigits(amount, '\u00A0')}\u00A0FCFA`;
+    return formatMoney(amount, code, language);
   }
   return formatConfirmationMoney(amount, code, language).replace(/CA\$/g, '$');
 }
 
-/** Catalog cards: `45 000 FCFA`, `$45.00`, or `45,00 $`. */
+/** Catalog cards: `45,000 FCFA` (EN) / `45 000 FCFA` (FR), `$45.00`, or `45,00 $`. */
 export function formatCatalogMoney(amount: number, currency: string, locale: string): string {
   const code = currency.trim().toUpperCase();
   const value = Number.isFinite(amount) ? amount : 0;
   if (code === 'CAD') return formatCatalogCad(value, locale);
   if (code === 'XAF' || code === 'XOF' || code === 'FCFA') {
-    return `${groupedDigits(value, '\u00A0')}\u00A0FCFA`;
+    return formatMoney(value, code, locale);
   }
   return formatRequestAmount(value, currency, locale);
 }
@@ -68,10 +71,7 @@ export function formatRequestDay(iso: string, locale: string): string {
   const date = utcDate(iso);
   if (!date) return iso;
   const weekday = capitalizeFirst(shortPart(date, locale, 'weekday'));
-  const monthRaw = shortPart(date, locale, 'month');
-  const french = locale.toLowerCase().startsWith('fr');
-  const month = french ? monthRaw : capitalizeFirst(monthRaw);
-  return `${weekday} ${date.getUTCDate()} ${month}`;
+  return `${weekday} ${date.getUTCDate()} ${formatRentalShortMonth(iso, locale)}`;
 }
 
 export function formatRequestChipWeekday(iso: string, locale: string): string {
@@ -169,8 +169,9 @@ function dailyPriceCopy(
   totalAmount: string
 ) {
   const days = input.t('rentals.requestForm.dayCount', '{{count}} days', { count: requestDayCount(input.rows) });
-  const rate = formatRequestAmount(input.dayRate, input.currency, input.language);
-  const line = input.t('rentals.requestForm.dailyBreakdown', '{{days}} × {{rate}} / day', { days, rate });
+  const unit = input.language.toLowerCase().startsWith('fr') ? 'jour' : 'day';
+  const rate = withRateUnit(formatRequestAmount(input.dayRate, input.currency, input.language), unit);
+  const line = input.t('rentals.requestForm.dailyBreakdown', '{{days}} × {{rate}}', { days, rate });
   return { priceLabel: withUnits(line, input.units), priceAmount: totalAmount, totalAmount };
 }
 
@@ -178,8 +179,9 @@ function hourlyPriceCopy(
   input: { hours: number; units: number; hourRate: number; currency: string; language: string; t: Copy },
   totalAmount: string
 ) {
-  const rate = formatRequestAmount(input.hourRate, input.currency, input.language);
-  const line = input.t('rentals.requestForm.hourlyBreakdown', '{{h}} h × {{rate}} / hour', { h: input.hours, rate });
+  const unit = input.language.toLowerCase().startsWith('fr') ? 'heure' : 'hour';
+  const rate = withRateUnit(formatRequestAmount(input.hourRate, input.currency, input.language), unit);
+  const line = input.t('rentals.requestForm.hourlyBreakdown', '{{h}} h × {{rate}}', { h: input.hours, rate });
   return {
     priceLabel: withUnits(line, input.units),
     priceAmount: totalAmount,
@@ -218,12 +220,19 @@ export function rentalEditWindowOpen(
   return Number.isFinite(start) && start > listingNowMs(now, timeZone) + RENTAL_EDIT_LEAD_MS;
 }
 
-function monthLabel(isoDate: string, locale: string): string {
-  const date = utcDate(isoDate);
+const EN_SHORT_MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+const FR_SHORT_MONTH = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'] as const;
+
+/** `Nov` / `nov.` House short months. FR uses typographic abbreviations (period only when truncated). */
+export function formatRentalShortMonth(iso: string, locale: string): string {
+  const date = utcDate(iso.slice(0, 10));
   if (!date) return '';
-  const french = locale.toLowerCase().startsWith('fr');
-  const raw = new Intl.DateTimeFormat(french ? 'fr' : 'en', { month: 'short', timeZone: 'UTC' }).format(date);
-  return french ? raw : capitalizeFirst(raw.replace(/\./g, ''));
+  const months = locale.toLowerCase().startsWith('fr') ? FR_SHORT_MONTH : EN_SHORT_MONTH;
+  return months[date.getUTCMonth()];
+}
+
+function monthLabel(isoDate: string, locale: string): string {
+  return formatRentalShortMonth(isoDate, locale);
 }
 
 function dayNum(isoDate: string): number {
@@ -239,6 +248,39 @@ export function formatRentalDay(iso: string, locale: string): string {
   const day = iso.slice(0, 10);
   if (!ISO_DATE.test(day)) return iso;
   return `${dayNum(day)} ${monthLabel(day, locale)}`;
+}
+
+/** Exclusive-end return morning: `Return 29 Nov` / `Retour le 29\u00A0nov.` */
+export function formatReturnDay(iso: string, locale: string): string {
+  const day = iso.slice(0, 10);
+  if (!ISO_DATE.test(day)) return iso;
+  const label = `${dayNum(day)}\u00A0${monthLabel(day, locale)}`;
+  return locale.toLowerCase().startsWith('fr') ? `Retour le ${label}` : `Return ${label}`;
+}
+
+/** Calendar day after the last booked day (the exclusive end / return morning). */
+export function returnDateAfterBookedDays(booked: string[]): string | undefined {
+  if (!booked.length) return undefined;
+  return addUtcDays(booked[booked.length - 1], 1);
+}
+
+export function appendReturnDay(line: string, returnIso: string | undefined, locale: string): string {
+  if (!returnIso || !line || line === '—' || line === '\u2014') return line;
+  return `${line} · ${formatReturnDay(returnIso, locale)}`;
+}
+
+function periodLineWithReturn(windows: PeriodWindow[], locale: string, line: string): string {
+  const booked = bookedCalendarDates(windows);
+  return appendReturnDay(line, booked ? returnDateAfterBookedDays(booked) : undefined, locale);
+}
+
+/** Daily request/booking summary: booked days, count, and the return morning. Hourly is unchanged. */
+export function formatRequestedPeriod(
+  windows: PeriodWindow[],
+  locale: string,
+  dayCountLabel: (count: number) => string
+): string {
+  return periodLineWithReturn(windows, locale, formatRentalPeriod(windows, locale, dayCountLabel));
 }
 
 /**
@@ -265,6 +307,13 @@ function clock(iso: string): string {
   return match ? `${match[1]}:${match[2]}` : '';
 }
 
+function clock12(iso: string): string {
+  const match = /T(\d{2}):(\d{2})/.exec(iso);
+  if (!match) return '';
+  const hours = Number(match[1]);
+  return `${hours % 12 || 12}:${match[2]}\u00A0${hours < 12 ? 'AM' : 'PM'}`;
+}
+
 function hourlyLine(row: PeriodWindow, locale: string): string {
   const day = row.start_at.slice(0, 10);
   const month = monthLabel(day, locale);
@@ -275,9 +324,10 @@ function hourlyLine(row: PeriodWindow, locale: string): string {
 }
 
 /** Douala wall-clock components stored with a Z suffix: `12 Nov · 21:00`. */
-export function formatListingDue(iso: string, locale: string): string {
+/** "12 Nov · 09:00"; "12 Nov · 9:00 AM" for English when the listing `timeZone` is in the Americas. */
+export function formatListingDue(iso: string, locale: string, timeZone?: string | null): string {
   const day = iso.slice(0, 10);
-  const time = clock(iso);
+  const time = timeZone && uses12h(pickerLang(locale), timeZone) ? clock12(iso) : clock(iso);
   if (!ISO_DATE.test(day) || !time) return iso;
   return `${dayNum(day)}\u00A0${monthLabel(day, locale)}\u00A0·\u00A0${time}`;
 }
@@ -351,7 +401,7 @@ export function clientRequestPeriodLines(
 ): string[] {
   if (!windows.length) return [];
   if (isSingleRequestedPeriod(windows)) {
-    return [formatRentalPeriod(windows, locale, dayCountLabel)];
+    return [formatRequestedPeriod(windows, locale, dayCountLabel)];
   }
   return windows.map((window, index) => numberedPeriodLine(window, index, locale, dayCountLabel));
 }
@@ -362,7 +412,7 @@ function numberedPeriodLine(
   locale: string,
   dayCountLabel: (count: number) => string
 ): string {
-  return `${index + 1}. ${formatRentalPeriod([window], locale, dayCountLabel)}`;
+  return periodLineWithReturn([window], locale, `${index + 1}. ${formatRentalPeriod([window], locale, dayCountLabel)}`);
 }
 
 /** Selection windows when the booking has them; otherwise the booked start–end span. */
@@ -382,6 +432,23 @@ export function bookingRequestedPeriodLines(
   dayCountLabel: (count: number) => string
 ): string[] {
   return clientRequestPeriodLines(bookingPeriodWindows(windows, span), locale, dayCountLabel);
+}
+
+/** Booking detail: keep a cross-day clock span when present, and append the return morning for a daily stay. */
+export function bookingDetailPeriodLines(
+  windows: PeriodWindow[],
+  span: { start_at?: string | null; end_at?: string | null } | null | undefined,
+  locale: string,
+  dayCountLabel: (count: number) => string,
+  bookedSpan?: string | null
+): string[] {
+  if (bookedSpan) {
+    const resolved = bookingPeriodWindows(windows, span);
+    const booked = bookedCalendarDates(resolved);
+    const ret = booked && isContiguous(booked) ? returnDateAfterBookedDays(booked) : undefined;
+    return [appendReturnDay(bookedSpan, ret, locale)];
+  }
+  return bookingRequestedPeriodLines(windows, span, locale, dayCountLabel);
 }
 
 /** `Fri 20 Nov, 10:00` / `ven. 20 nov., 10:00`. Clock is the listing wall time stored on the Z timestamp. */

@@ -12,7 +12,12 @@ export interface OrderTaxSnapshotRow {
   stripe_tax_transaction_id: string | null;
   total_including_tax: number;
   estimated_tax_amount: number;
+  pre_tax_amount: number;
   captured_total_including_tax: number | null;
+  /** Tax-inclusive minor units a switch to pickup took off the order; null = none. */
+  pickup_switch_adjustment_minor: number | null;
+  /** Tax part of pickup_switch_adjustment_minor. */
+  pickup_switch_tax_adjustment_minor: number | null;
 }
 
 export interface OrderTaxContext {
@@ -58,7 +63,10 @@ export class OrderTaxSnapshotRepository {
             stripe_tax_transaction_id
             total_including_tax
             estimated_tax_amount
+            pre_tax_amount
             captured_total_including_tax
+            pickup_switch_adjustment_minor
+            pickup_switch_tax_adjustment_minor
           }
         }
       }
@@ -75,6 +83,15 @@ export class OrderTaxSnapshotRepository {
             ...snap,
             total_including_tax: Number(snap.total_including_tax),
             estimated_tax_amount: Number(snap.estimated_tax_amount ?? 0),
+            pre_tax_amount: Number(snap.pre_tax_amount ?? 0),
+            pickup_switch_adjustment_minor:
+              snap.pickup_switch_adjustment_minor == null
+                ? null
+                : Number(snap.pickup_switch_adjustment_minor),
+            pickup_switch_tax_adjustment_minor:
+              snap.pickup_switch_tax_adjustment_minor == null
+                ? null
+                : Number(snap.pickup_switch_tax_adjustment_minor),
             captured_total_including_tax:
               snap.captured_total_including_tax == null
                 ? null
@@ -326,6 +343,14 @@ export class OrderTaxSnapshotRepository {
                 tax_snapshot: { status: { _eq: "finalized" }, _not: { reversals: {} } }
                 stripe_refunds: { status: { _eq: "succeeded" } }
               }
+              {
+                tax_status: { _eq: "finalized" }
+                tax_snapshot: {
+                  status: { _eq: "finalized" }
+                  pickup_switch_adjustment_minor: { _is_null: false }
+                  _not: { reversals: { stripe_refund_id: { _like: "pickup-switch-%" } } }
+                }
+              }
             ]
           }
           order_by: { updated_at: asc }
@@ -336,6 +361,90 @@ export class OrderTaxSnapshotRepository {
       { limit, cutoff }
     );
     return (res?.orders ?? []).map((o: { order_number: string }) => o.order_number);
+  }
+
+  /**
+   * Record, once per order, what the switch to pickup took off the order (tax-inclusive and
+   * tax part, minor units) and lower the snapshot's tax fields to match:
+   * estimated_tax_amount -= tax, pre_tax_amount -= commission, captured_total_including_tax -= both
+   * (the money went back to the client's wallet, so the receipt's tax = charged - ledger stays right).
+   * total_including_tax is NOT touched: it is the total of the Stripe tax transaction and the cap
+   * for every later reversal. Guarded on NULL, so a replay changes nothing. Returns whether it wrote.
+   */
+  async recordPickupSwitchAdjustment(params: {
+    orderId: string;
+    adjustmentMinor: number;
+    taxAdjustmentMinor: number;
+    taxMajor: number;
+    commissionMajor: number;
+  }): Promise<boolean> {
+    const res = await this.hasura.executeMutation(
+      `
+      mutation RecordPickupSwitchTaxAdjustment(
+        $orderId: uuid!
+        $adjustment: bigint!
+        $taxAdjustment: bigint!
+        $inc: order_tax_snapshots_inc_input!
+        $now: timestamptz!
+      ) {
+        update_order_tax_snapshots(
+          where: { order_id: { _eq: $orderId }, pickup_switch_adjustment_minor: { _is_null: true } }
+          _set: {
+            pickup_switch_adjustment_minor: $adjustment
+            pickup_switch_tax_adjustment_minor: $taxAdjustment
+            updated_at: $now
+          }
+          _inc: $inc
+        ) { affected_rows }
+      }
+    `,
+      {
+        orderId: params.orderId,
+        adjustment: params.adjustmentMinor,
+        taxAdjustment: params.taxAdjustmentMinor,
+        inc: {
+          estimated_tax_amount: -params.taxMajor,
+          pre_tax_amount: -params.commissionMajor,
+          captured_total_including_tax: -(params.taxMajor + params.commissionMajor),
+        },
+        now: new Date().toISOString(),
+      }
+    );
+    return (res?.update_order_tax_snapshots?.affected_rows ?? 0) > 0;
+  }
+
+  /**
+   * A not-yet-finalized snapshot was re-estimated from another Stripe calculation after the
+   * switch: the new estimate carries the old amounts, so take the recorded adjustment off again.
+   */
+  async reapplyPickupSwitchToEstimate(params: {
+    orderId: string;
+    taxMajor: number;
+    commissionMajor: number;
+  }): Promise<void> {
+    await this.hasura.executeMutation(
+      `
+      mutation ReapplyPickupSwitchToEstimate(
+        $orderId: uuid!
+        $inc: order_tax_snapshots_inc_input!
+        $now: timestamptz!
+      ) {
+        update_order_tax_snapshots(
+          where: { order_id: { _eq: $orderId }, status: { _in: ["estimated", "void"] } }
+          _set: { updated_at: $now }
+          _inc: $inc
+        ) { affected_rows }
+      }
+    `,
+      {
+        orderId: params.orderId,
+        inc: {
+          estimated_tax_amount: -params.taxMajor,
+          pre_tax_amount: -params.commissionMajor,
+        },
+        now: new Date().toISOString(),
+      }
+    );
   }
 
   async insertReversal(input: OrderTaxReversalInput): Promise<void> {

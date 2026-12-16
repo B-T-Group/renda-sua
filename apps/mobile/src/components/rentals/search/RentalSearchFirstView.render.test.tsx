@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { StyleSheet } from 'react-native';
 import { act, cleanup, fireEvent } from '@testing-library/react-native';
 import { renderWithProviders } from '@/__tests__/test-utils';
 import { ThemeProvider } from '@/contexts/ThemeContext';
@@ -22,7 +21,7 @@ const canon: RentalSearchCardModel = {
   totalIsEstimate: false,
   dayCount: 3,
   nextAvailableDate: null,
-  rangeLabel: '12–15 Nov',
+  rangeLabel: '12–14 Nov',
 };
 
 const nikon: RentalSearchCardModel = {
@@ -90,35 +89,6 @@ function renderSearch(over: Partial<RentalSearchFirstViewProps> = {}) {
   );
 }
 
-type StyledNode = { props: { style?: unknown }; children: Array<StyledNode | string> };
-
-function firstChild(node: StyledNode): StyledNode | null {
-  const child = node.children.find((item) => typeof item !== 'string');
-  return child ?? null;
-}
-
-function centeredDay(cell: StyledNode): boolean {
-  const cellStyle = StyleSheet.flatten(cell.props.style);
-  const wrap = firstChild(cell);
-  const text = wrap ? firstChild(wrap) : null;
-  const wrapStyle = wrap ? StyleSheet.flatten(wrap.props.style) : null;
-  const textStyle = text ? StyleSheet.flatten(text.props.style) : null;
-  return (
-    cellStyle?.alignItems === 'center' &&
-    cellStyle?.justifyContent === 'center' &&
-    cellStyle?.lineHeight == null &&
-    cellStyle?.paddingTop == null &&
-    wrapStyle?.alignItems === 'center' &&
-    wrapStyle?.justifyContent === 'center' &&
-    textStyle?.textAlign === 'center' &&
-    textStyle?.textAlignVertical === 'center' &&
-    textStyle?.includeFontPadding === false &&
-    textStyle?.lineHeight == null &&
-    textStyle?.padding === 0 &&
-    textStyle?.paddingTop === 0
-  );
-}
-
 describe('search-first rentals', () => {
   beforeEach(async () => {
     await i18n.changeLanguage('en');
@@ -173,7 +143,7 @@ describe('search-first rentals', () => {
     });
     expect(view.getByText('2 matches · available for your dates first')).toBeTruthy();
     expect(view.getByText('Canon EOS R50 kit')).toBeTruthy();
-    expect(view.getByText('Free 12–15 Nov')).toBeTruthy();
+    expect(view.getByText('Available 12–14 Nov')).toBeTruthy();
     expect(view.getByText(/Total ·/)).toBeTruthy();
     expect(view.getByText(/75/)).toBeTruthy();
     expect(view.queryByText(/Est\./)).toBeNull();
@@ -225,9 +195,9 @@ describe('search-first rentals', () => {
       onNotify,
       onNearby,
     });
-    expect(view.getByText('Nothing free for those dates')).toBeTruthy();
+    expect(view.getByText('Nothing available for those dates')).toBeTruthy();
     await act(async () => {
-      fireEvent.press(view.getByText(/16–19/));
+      fireEvent.press(view.getByText(/16–18/));
     });
     expect(onNearby).toHaveBeenCalledWith(nearby[0]);
     await act(async () => {
@@ -270,131 +240,95 @@ describe('search-first rentals', () => {
     expect(view.getByTestId('rental-search-apply-dates')).toBeTruthy();
   });
 
-  it('greys out days before today and opens on the current month', async () => {
-    const onChange = jest.fn();
-    const view = await renderWithProviders(
-      <ThemeProvider>
-        <RentalSearchDateSheet
-          visible
-          now={new Date(2026, 10, 10)}
-          timeZone="Africa/Douala"
-          value={null}
-          onChange={onChange}
-          onApply={() => undefined}
-          onClose={() => undefined}
-        />
-      </ThemeProvider>
-    );
-    expect(view.getByText('November 2026')).toBeTruthy();
-    expect(view.getByTestId('rental-search-day-2026-11-01').props.accessibilityState).toMatchObject({ disabled: true });
-    expect(view.getByTestId('rental-search-day-2026-11-09').props.accessibilityState).toMatchObject({ disabled: true });
-    expect(view.getByTestId('rental-search-cal-prev').props.accessibilityState).toMatchObject({ disabled: true });
-    await act(async () => {
-      fireEvent.press(view.getByTestId('rental-search-day-2026-11-01'));
-    });
-    expect(onChange).not.toHaveBeenCalled();
-    expect(view.getByTestId('rental-search-dates-blank')).toBeTruthy();
-    expect(centeredDay(view.getByTestId('rental-search-day-2026-11-01'))).toBe(true);
-  });
+  const tuesday = new Date(Date.UTC(2026, 10, 10, 10, 20));
 
-  it('centers day numbers for open, in-range, and range-end cells', async () => {
+  function renderSheet(over: { value?: RentalDateRange | null; onChange?: (range: RentalDateRange | null) => void; onApply?: () => void } = {}) {
     function Sheet() {
-      const [value, setValue] = useState<RentalDateRange | null>(null);
+      const [value, setValue] = useState<RentalDateRange | null>(over.value ?? null);
       return (
         <ThemeProvider>
           <RentalSearchDateSheet
             visible
-            now={new Date(2026, 10, 10)}
-            value={value}
-            onChange={setValue}
-            onApply={() => undefined}
-            onClose={() => undefined}
-          />
-        </ThemeProvider>
-      );
-    }
-    const view = await renderWithProviders(<Sheet />);
-    expect(centeredDay(view.getByTestId('rental-search-day-2026-11-20'))).toBe(true);
-    await act(async () => {
-      fireEvent.press(view.getByTestId('rental-search-day-2026-11-11'));
-    });
-    await act(async () => {
-      fireEvent.press(view.getByTestId('rental-search-day-2026-11-19'));
-    });
-    expect(centeredDay(view.getByTestId('rental-search-day-2026-11-11'))).toBe(true);
-    expect(centeredDay(view.getByTestId('rental-search-day-2026-11-15'))).toBe(true);
-    expect(centeredDay(view.getByTestId('rental-search-day-2026-11-19'))).toBe(true);
-    expect(centeredDay(view.getByTestId('rental-search-day-2026-11-01'))).toBe(true);
-  });
-
-  it('explains a range over 30 days in English and does not apply it', async () => {
-    const onApply = jest.fn();
-    const onChange = jest.fn();
-    function Sheet() {
-      const [value, setValue] = useState<RentalDateRange | null>(null);
-      return (
-        <ThemeProvider>
-          <RentalSearchDateSheet
-            visible
-            now={new Date(2026, 10, 10)}
+            now={tuesday}
+            timeZone="UTC"
             value={value}
             onChange={(range) => {
-              onChange(range);
+              over.onChange?.(range);
               setValue(range);
             }}
-            onApply={onApply}
+            onApply={over.onApply ?? (() => undefined)}
             onClose={() => undefined}
           />
         </ThemeProvider>
       );
     }
-    const view = await renderWithProviders(<Sheet />);
+    return renderWithProviders(<Sheet />);
+  }
+
+  it('offers a days-and-hours button instead of a date-only calendar', async () => {
+    const view = await renderSheet();
+    expect(view.getByText('Choose days and hours')).toBeTruthy();
+    expect(view.queryByTestId('rental-search-cal-prev')).toBeNull();
+    expect(view.queryByTestId('rental-search-day-2026-11-10')).toBeNull();
+    expect(view.getByTestId('rental-search-dates-blank')).toBeTruthy();
+  });
+
+  it('sets the shortcut with sensible times and shows them in the summary', async () => {
+    const onChange = jest.fn();
+    const view = await renderSheet({ onChange });
     await act(async () => {
-      fireEvent.press(view.getByTestId('rental-search-day-2026-11-10'));
+      fireEvent.press(view.getByTestId('rental-search-quick-today'));
+    });
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ startDate: '2026-11-10', endDate: '2026-11-11', startTime: '13:00' })
+    );
+    expect(view.getByTestId('rental-search-dates-summary').props.children).toContain('13:00');
+    await act(async () => {
+      fireEvent.press(view.getByTestId('rental-search-quick-weekend'));
+    });
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ startDate: '2026-11-14', endDate: '2026-11-16', startTime: '09:00' })
+    );
+    expect(view.getByText('Change days and hours')).toBeTruthy();
+  });
+
+  it('reopens the existing day-and-hours picker on the chosen window without prices', async () => {
+    const view = await renderSheet({
+      value: { startDate: '2026-11-14', endDate: '2026-11-16', dayCount: 2, startTime: '09:00' },
     });
     await act(async () => {
-      fireEvent.press(view.getByTestId('rental-search-cal-next'));
+      fireEvent.press(view.getByTestId('rental-search-choose-times'));
     });
-    await act(async () => {
-      fireEvent.press(view.getByTestId('rental-search-day-2026-12-11'));
-    });
-    expect(view.getByTestId('rental-search-dates-too-long').props.children).toContain('31 days');
-    expect(view.getByText(/30 days or fewer/)).toBeTruthy();
-    expect(onChange).toHaveBeenLastCalledWith(null);
+    expect(view.getByTestId('day-hours-sheet')).toBeTruthy();
+    expect(view.getByTestId('day-hours-summary').props.children).toContain('2 days');
+    expect(view.queryByTestId('day-hours-total')).toBeNull();
+  });
+
+  it('applies only when a window is chosen', async () => {
+    const onApply = jest.fn();
+    const view = await renderSheet({ onApply });
     await act(async () => {
       fireEvent.press(view.getByTestId('rental-search-apply-dates'));
     });
     expect(onApply).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.press(view.getByTestId('rental-search-quick-week'));
+    });
+    await act(async () => {
+      fireEvent.press(view.getByTestId('rental-search-apply-dates'));
+    });
+    expect(onApply).toHaveBeenCalledTimes(1);
   });
 
-  it('explains the 30-day limit in formal French', async () => {
+  it('labels the shortcuts and the picker button in formal French', async () => {
     await i18n.changeLanguage('fr');
-    function Sheet() {
-      const [value, setValue] = useState<RentalDateRange | null>(null);
-      return (
-        <ThemeProvider>
-          <RentalSearchDateSheet
-            visible
-            now={new Date(2026, 10, 10)}
-            value={value}
-            onChange={setValue}
-            onApply={() => undefined}
-            onClose={() => undefined}
-          />
-        </ThemeProvider>
-      );
-    }
-    const view = await renderWithProviders(<Sheet />);
+    const view = await renderSheet();
+    expect(view.getByText('Choisir les jours et les heures')).toBeTruthy();
+    expect(view.getByText('Choisissez vos jours et vos heures, ou un raccourci.')).toBeTruthy();
     await act(async () => {
-      fireEvent.press(view.getByTestId('rental-search-day-2026-11-10'));
+      fireEvent.press(view.getByTestId('rental-search-quick-today'));
     });
-    await act(async () => {
-      fireEvent.press(view.getByTestId('rental-search-cal-next'));
-    });
-    await act(async () => {
-      fireEvent.press(view.getByTestId('rental-search-day-2026-12-11'));
-    });
-    expect(view.getByText('Cette période compte 31 jours. Choisissez 30 jours ou moins.')).toBeTruthy();
+    expect(view.getByTestId('rental-search-dates-summary').props.children).toContain('dès');
   });
 
   it('labels a daily total as an estimate when the booking quote differs', async () => {
@@ -402,7 +336,7 @@ describe('search-first rentals', () => {
       mode: 'results',
       query: 'scaffold',
       dates: { startDate: '2026-11-14', endDate: '2026-11-16', dayCount: 2 },
-      cards: [{ ...canon, totalForDates: 760, dayCount: 2, totalIsEstimate: true, rangeLabel: '14–16 Nov' }],
+      cards: [{ ...canon, totalForDates: 760, dayCount: 2, totalIsEstimate: true, rangeLabel: '14–15 Nov' }],
     });
     expect(view.getByText(/Est\./)).toBeTruthy();
   });
@@ -500,7 +434,7 @@ describe('search-first rentals', () => {
       dates: { startDate: '2026-11-10', endDate: '2026-11-17', dayCount: 7 },
       cards: [canon, nikon],
     });
-    expect(view.getByText("2 résultats · les dates libres d'abord")).toBeTruthy();
+    expect(view.getByText("2 résultats · disponibles d’abord")).toBeTruthy();
   });
 
   it('shows the My rentals caption, badge, and next card', async () => {
@@ -700,7 +634,21 @@ describe('default rental list', () => {
 
   it('formats XAF with a non-breaking space', async () => {
     const xaf = await renderSearch({ defaultList: true, cards: [sony] });
-    expect(moneyText(xaf.getByText(/FCFA/))).toBe('45\u00A0000\u00A0FCFA');
+    expect(moneyText(xaf.getByText(/FCFA/))).toBe('45,000\u00A0FCFA\u00A0/\u00A0day');
+  });
+
+  it('formats dated search XAF as amount then FCFA in English', async () => {
+    const view = await renderSearch({
+      mode: 'results',
+      dates: { startDate: '2026-11-12', endDate: '2026-11-15', dayCount: 3 },
+      cards: [canon],
+    });
+    expect(moneyText(view.getByTestId('rental-search-price-canon'))).toBe('25,000\u00A0FCFA\u00A0/\u00A0day');
+    expect(view.getByTestId('rental-search-total-canon').props.children).toEqual(
+      expect.stringMatching(/75,000\u00A0FCFA/)
+    );
+    expect(view.queryByText(/FCFA 25/)).toBeNull();
+    expect(view.queryByText(/FCFA 75/)).toBeNull();
   });
 
   it('formats French CAD with a non-breaking space', async () => {
@@ -709,6 +657,6 @@ describe('default rental list', () => {
       defaultList: true,
       cards: [{ ...sony, id: 'jbl', name: 'JBL', pricePerDay: 45, currency: 'CAD', inspection: false, business: 'Parkdale', city: 'Toronto' }],
     });
-    expect(moneyText(cad.getByText(/45,00/))).toBe('45,00\u00A0$');
+    expect(moneyText(cad.getByText(/45,00/))).toBe('45,00\u00A0$\u00A0/\u00A0jour');
   });
 });

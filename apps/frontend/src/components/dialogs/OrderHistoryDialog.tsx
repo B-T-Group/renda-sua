@@ -58,6 +58,11 @@ interface OrderHistoryDialogProps {
   onClose: () => void;
   orderHistory: OrderStatusHistory[];
   orderNumber: string;
+  /**
+   * Who changed the status and their notes are internal. Buyers see status and time only.
+   * Default false.
+   */
+  showInternalDetails?: boolean;
 }
 
 const OrderHistoryDialog: React.FC<OrderHistoryDialogProps> = ({
@@ -65,8 +70,9 @@ const OrderHistoryDialog: React.FC<OrderHistoryDialogProps> = ({
   onClose,
   orderHistory,
   orderNumber,
+  showInternalDetails = false,
 }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -141,11 +147,24 @@ const OrderHistoryDialog: React.FC<OrderHistoryDialogProps> = ({
     if (user?.client) {
       return `${user.client.user.first_name} ${user.client.user.last_name} (Client)`;
     }
-    return 'System';
+    // Buyers get no actor identity from the API, only the actor type.
+    switch (historyItem.changed_by_type) {
+      case 'agent':
+        return 'Agent';
+      case 'business':
+        return 'Business';
+      case 'client':
+        return 'Client';
+      default:
+        return 'System';
+    }
   };
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleString();
+    return new Date(dateString).toLocaleString(i18n.language, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
   };
 
   const sortedHistory = [...orderHistory].sort(
@@ -208,15 +227,17 @@ const OrderHistoryDialog: React.FC<OrderHistoryDialogProps> = ({
                         historyItem.status.replace(/_/g, ' ')
                       )}
                     </Typography>
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{ mt: 0.5 }}
-                    >
-                      {t('orderHistory.changedBy', 'Changed by')}:{' '}
-                      {getUserName(historyItem)}
-                    </Typography>
-                    {historyItem.notes && (
+                    {showInternalDetails ? (
+                      <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{ mt: 0.5 }}
+                      >
+                        {t('orderHistory.changedBy', 'Changed by')}:{' '}
+                        {getUserName(historyItem)}
+                      </Typography>
+                    ) : null}
+                    {showInternalDetails && historyItem.notes && (
                       <Typography
                         variant="body2"
                         sx={{ mt: 1, fontStyle: 'italic' }}

@@ -16,7 +16,8 @@ const GuestBottomNav: React.FC = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
-  if (isAuthenticated || !isMobile) {
+  // /signup already has a log-in link; the bar covers the last chooser cards on short phones.
+  if (isAuthenticated || !isMobile || location.pathname === '/signup') {
     return null;
   }
 

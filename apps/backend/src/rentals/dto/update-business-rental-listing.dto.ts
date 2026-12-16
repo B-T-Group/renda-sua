@@ -12,6 +12,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { RentalListingBufferHoursDto } from './rental-buffer-hours.dto';
 
 export class UpdateRentalWeeklyAvailabilityDto {
   @ApiProperty({ minimum: 0, maximum: 6 })
@@ -35,7 +36,7 @@ export class UpdateRentalWeeklyAvailabilityDto {
   end_time?: string | null;
 }
 
-export class UpdateBusinessRentalListingDto {
+export class UpdateBusinessRentalListingDto extends RentalListingBufferHoursDto {
   @ApiProperty({ required: false })
   @IsOptional()
   @IsString()
@@ -67,6 +68,16 @@ export class UpdateBusinessRentalListingDto {
   @IsNumber()
   @Min(0)
   security_deposit_amount?: number;
+
+  @ApiProperty({
+    required: false,
+    default: false,
+    description:
+      'Charge a reservation fee at Reserve (flat 1.00 on the Stripe rail or 150 FCFA on Mobile Money, capped at the rental, counts toward the total). Off by default.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  reservation_fee_enabled?: boolean;
 
   @ApiProperty({ required: false })
   @IsOptional()

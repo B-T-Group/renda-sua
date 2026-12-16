@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
   HttpException,
@@ -67,6 +68,8 @@ import { ReqContext } from '../auth/req-context.decorator';
 import type { RequestContext } from '../auth/request-context';
 import { isActivePersona } from '../users/persona.util';
 import { requireUuid } from '../common/uuid.util';
+import { parseOrdersListLimit } from './orders-list-limit.util';
+import { parseOrdersPage } from './orders-list-page.util';
 
 export interface UpdateOrderStatusRequest {
   status: string;
@@ -464,10 +467,79 @@ export class OrdersController {
   @ApiOperation({
     summary: 'Confirm an order (business only)',
     description:
-      'Optionally accepts food_stock_updates so a kitchen can say how many portions of a dish are left after this order, or flag it as the last one, which takes the dish off the menu for the rest of the day.',
+      'Optionally accepts food_stock_updates so a kitchen can say how many portions of a dish are left after this order, or flag it as the last one, which takes the dish off the menu for the rest of the day. Eat-in orders may send table_id (one of the location tables, wins) or table_label (free text).',
   })
   async confirmOrder(@Body() request: ConfirmOrderRequest) {
     return this.ordersService.confirmOrder(request);
+  }
+
+  @Post(':id/table')
+  @ApiOperation({
+    summary: 'Assign, change or clear the table on an eat-in order (business only)',
+    description:
+      'Eat-in cooked-food orders only, while confirmed, preparing or ready_for_pickup. Send table_id (one of the location tables) or table_label (free text, max 40 characters); both empty clears it. The client gets a push when the table name is set or changed.',
+  })
+  @ApiParam({ name: 'id', description: 'Order ID' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        table_id: {
+          type: 'string',
+          format: 'uuid',
+          nullable: true,
+          description: 'One of the location tables; wins over table_label',
+        },
+        table_label: { type: 'string', nullable: true, maxLength: 40 },
+      },
+    },
+  })
+  @ApiResponse({ status: 200, description: 'Table saved' })
+  @ApiResponse({ status: 400, description: 'Not an eat-in order, wrong status or invalid table' })
+  async assignTable(
+    @Param('id') orderId: string,
+    @Body() body: { table_label?: string | null; table_id?: string | null }
+  ) {
+    return this.ordersService.assignOrderTable(
+      orderId,
+      body?.table_label ?? null,
+      undefined,
+      body?.table_id ?? null
+    );
+  }
+
+  @Post(':id/arrived')
+  @ApiOperation({
+    summary: "Client says \"I'm here\" on their own eat-in order",
+    description:
+      "Eat-in orders only, while confirmed, preparing or ready_for_pickup. Tells the restaurant (push + in-app notice naming the table) that the client has arrived. A signal only: no location check, and payment is unchanged (Complete order still releases the money). Idempotent: a repeat returns changed:false and sends nothing.",
+  })
+  @ApiParam({ name: 'id', description: 'Order ID' })
+  @ApiResponse({ status: 200, description: '{ success, order_id, client_arrived_at, changed }' })
+  @ApiResponse({
+    status: 400,
+    description: 'ARRIVED_NOT_EAT_IN, ARRIVED_EAT_IN_UNAVAILABLE or ARRIVED_ORDER_NOT_ACTIVE',
+  })
+  @ApiResponse({ status: 403, description: 'Not the order owner' })
+  async markClientArrived(@Param('id') orderId: string) {
+    return this.ordersService.markClientArrived(orderId);
+  }
+
+  @Delete(':id/arrived')
+  @ApiOperation({
+    summary: "Client takes \"I'm here\" back",
+    description:
+      'Same guards as marking arrived. Idempotent and silent: no push, no notice. Returns changed:false when the client had not arrived.',
+  })
+  @ApiParam({ name: 'id', description: 'Order ID' })
+  @ApiResponse({ status: 200, description: '{ success, order_id, client_arrived_at: null, changed }' })
+  @ApiResponse({
+    status: 400,
+    description: 'ARRIVED_NOT_EAT_IN, ARRIVED_EAT_IN_UNAVAILABLE or ARRIVED_ORDER_NOT_ACTIVE',
+  })
+  @ApiResponse({ status: 403, description: 'Not the order owner' })
+  async undoClientArrived(@Param('id') orderId: string) {
+    return this.ordersService.undoClientArrived(orderId);
   }
 
   @Post('complete_preparation')
@@ -782,47 +854,6 @@ export class OrdersController {
       orderId,
       body?.phone_number
     );
-  }
-
-  @Post(':id/confirm-pickup')
-  @ApiOperation({
-    summary: 'Confirm client picked up a store-pickup order (business only)',
-    description:
-      'Legacy PIN confirmation for store pickup. Prefer client Complete order. Delivery still uses PIN.',
-  })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        pin: { type: 'string', description: '4-digit client pickup PIN' },
-        useLatestSharedPin: {
-          type: 'boolean',
-          description: 'Use the latest PIN shared by the client in order chat',
-        },
-        pinMessageId: {
-          type: 'string',
-          description: 'Specific shared PIN message id to consume',
-        },
-      },
-    },
-  })
-  @ApiResponse({ status: 200, description: 'Pickup confirmed; order completed' })
-  @ApiResponse({ status: 400, description: 'Invalid order state or missing PIN' })
-  @ApiResponse({ status: 402, description: 'Order payment is not authorized or paid' })
-  @ApiResponse({ status: 403, description: 'Not authorized or invalid PIN' })
-  async confirmClientPickup(
-    @Param('id') orderId: string,
-    @Body()
-    body: {
-      pin?: string;
-      useLatestSharedPin?: boolean;
-      pinMessageId?: string;
-    }
-  ) {
-    return this.ordersService.confirmClientPickup(orderId, body?.pin ?? '', {
-      useLatestSharedPin: body?.useLatestSharedPin,
-      pinMessageId: body?.pinMessageId,
-    });
   }
 
   @Post(':id/complete-pickup')
@@ -1167,21 +1198,43 @@ export class OrdersController {
     return this.ordersService.refundOrder(request);
   }
 
+  // The business Orders screens refresh this list on every live order event,
+  // so it gets a higher limit than the rest of the controller.
   @Get()
-  async getOrders(@Query('filters') filters?: string) {
+  @Throttle({ short: { limit: 60, ttl: 60000 } })
+  @ApiOperation({
+    summary: 'List orders for the current user',
+    description:
+      'Without paging params this returns the full list (newest first). Send page_size, or before_created_at with before_id, to get one keyset page (default 20, max 50) plus has_more and next_cursor.',
+  })
+  @ApiQuery({ name: 'before_created_at', required: false, type: String })
+  @ApiQuery({ name: 'before_id', required: false, type: String })
+  @ApiQuery({ name: 'page_size', required: false, type: Number })
+  async getOrders(
+    @Query('filters') filters?: string,
+    @Query('limit') limit?: string,
+    @Query('before_created_at') beforeCreatedAt?: string,
+    @Query('before_id') beforeId?: string,
+    @Query('page_size') pageSize?: string
+  ) {
     try {
-      let parsedFilters = undefined;
-      if (filters) {
-        try {
-          parsedFilters = JSON.parse(filters);
-        } catch {
-          throw new HttpException(
-            'Invalid filters JSON',
-            HttpStatus.BAD_REQUEST
-          );
-        }
+      const parsedFilters = this.parseListFilters(filters);
+      const page = parseOrdersPage({
+        before_created_at: beforeCreatedAt,
+        before_id: beforeId,
+        page_size: pageSize,
+      });
+      if (page) {
+        const result = await this.ordersService.getOrdersPage(
+          parsedFilters,
+          page
+        );
+        return { success: true, ...result };
       }
-      const orders = await this.ordersService.getOrders(parsedFilters);
+      const orders = await this.ordersService.getOrders(
+        parsedFilters,
+        parseOrdersListLimit(limit)
+      );
       return { success: true, orders };
     } catch (error: any) {
       if (error instanceof HttpException) {
@@ -1191,6 +1244,31 @@ export class OrdersController {
         { success: false, error: error.message || 'Internal server error' },
         HttpStatus.INTERNAL_SERVER_ERROR
       );
+    }
+  }
+
+  // Registered before the parametric ':id' route.
+  @Get('summary')
+  @Throttle({ short: { limit: 60, ttl: 60000 } })
+  @ApiOperation({
+    summary: 'Counts of active, completed, cancelled and failed orders',
+    description:
+      'Business only. Same business scope and filters as GET /orders (for example one location).',
+  })
+  @ApiQuery({ name: 'filters', required: false, type: String })
+  async getOrdersSummary(@Query('filters') filters?: string) {
+    const summary = await this.ordersService.getOrdersSummary(
+      this.parseListFilters(filters)
+    );
+    return { success: true, summary };
+  }
+
+  private parseListFilters(filters?: string): any {
+    if (!filters) return undefined;
+    try {
+      return JSON.parse(filters);
+    } catch {
+      throw new HttpException('Invalid filters JSON', HttpStatus.BAD_REQUEST);
     }
   }
 
@@ -2647,9 +2725,9 @@ export class OrdersController {
 
   @Post(':orderId/messages/delivery-pin')
   @ApiOperation({
-    summary: 'Share delivery/pickup PIN via order chat',
+    summary: 'Share delivery PIN via order chat',
     description:
-      'Client-only. Creates a structured DELIVERY_PIN message. Delivery orders mention the assigned agent; store pickup orders mention the business. Sends a targeted push notification.',
+      'Client-only. Creates a structured DELIVERY_PIN message that mentions the assigned agent and sends a targeted push notification. Store pickup orders are rejected.',
   })
   @ApiParam({ name: 'orderId', description: 'Order UUID', type: String })
   @ApiResponse({ status: 201, description: 'PIN shared successfully' })
@@ -2675,13 +2753,13 @@ export class OrdersController {
   @Get(':orderId/messages/active-delivery-pin')
   @ApiOperation({
     summary:
-      'Get the latest active PIN shared in order chat (agent or business)',
+      'Get the latest active delivery PIN shared in order chat (assigned agent)',
     description:
-      'Agents receive the PIN for out-for-delivery orders. Businesses receive the PIN for ready store-pickup orders.',
+      'The assigned agent receives the PIN for out-for-delivery orders. Other personas are rejected.',
   })
   @ApiParam({ name: 'orderId', description: 'Order UUID', type: String })
   @ApiResponse({ status: 200, description: 'Active PIN or null' })
-  @ApiResponse({ status: 403, description: 'Agent or business only' })
+  @ApiResponse({ status: 403, description: 'Assigned agent only' })
   async getActiveDeliveryPin(@Param('orderId') orderId: string) {
     try {
       const active =

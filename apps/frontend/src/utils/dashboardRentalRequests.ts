@@ -1,6 +1,6 @@
 import { listingNowMs } from './rentalDayHoursPicker';
 import type { BusinessRentalRequestRow, RentalSelectionWindow } from '../hooks/useRentalApi';
-import { formatRentalDay } from './rentalRequestFormat';
+import { appendReturnDay, formatRentalDay } from './rentalRequestFormat';
 import { formatRequestAmount, parseRentalSelectionWindows } from './rentalRequestDisplay';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -8,6 +8,16 @@ const HOUR_MS = 60 * 60 * 1000;
 
 const CONTRACT_HOUR_CAP = 48;
 export const TOTAL_OVERRIDE_RATIO = 10;
+
+/** Rebate taken off the quote. Empty means no rebate. Returns the new total, or 'invalid'. */
+export function rebateToTotal(raw: string, quote: number): number | null | 'invalid' {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const rebate = Number(trimmed);
+  if (!Number.isFinite(rebate) || rebate <= 0) return 'invalid';
+  const next = Number((quote - rebate).toFixed(2));
+  return next > 0 ? next : 'invalid';
+}
 
 export function totalOverrideTooHigh(quote: number, value: number, ceiling: number | null = null): boolean {
   if (!(value > quote)) return false;
@@ -65,11 +75,14 @@ export function isExpiredRentalRequest(row: {
 export function expiredRequestWindow(row: {
   created_at: string;
   requested_start_at?: string | null;
-  rental_selection_windows?: Array<{ start_at?: string | null }> | null;
+  rental_selection_windows?: unknown;
   respond_window?: 'sla' | 'start' | null;
 }): 'sla' | 'start' {
   if (row.respond_window === 'sla' || row.respond_window === 'start') return row.respond_window;
-  return respondWindow(row.created_at, requestStartIso(row));
+  return respondWindow(
+    row.created_at,
+    requestStartIso({ ...row, rental_selection_windows: row.rental_selection_windows as RentalSelectionWindow[] | null })
+  );
 }
 
 export function requestStartIso(row: {
@@ -116,11 +129,15 @@ export function dashboardPeriodLabel(
 ): string {
   const days = windows.map((row) => row.calendar_date).filter((day): day is string => Boolean(day)).sort();
   if (days.length === 1 && windows.every((row) => row.billing !== 'hourly')) {
-    return `${formatRentalDay(days[0], locale)} · ${allDay}`;
+    return appendReturnDay(`${formatRentalDay(days[0], locale)} · ${allDay}`, addUtcDay(days[0]), locale);
   }
   if (days.length > 1) {
-    const end = addUtcDay(days[days.length - 1]);
-    return `${formatRentalDay(days[0], locale)} – ${formatRentalDay(end, locale)} · ${dayCount(days.length)}`;
+    const last = days[days.length - 1];
+    return appendReturnDay(
+      `${formatRentalDay(days[0], locale)} – ${formatRentalDay(last, locale)} · ${dayCount(days.length)}`,
+      addUtcDay(last),
+      locale
+    );
   }
   return windows[0]?.start_at ? formatRentalDay(windows[0].start_at.slice(0, 10), locale) : '';
 }

@@ -29,8 +29,14 @@ export interface NotificationData {
     quantity: number;
     unitPrice: number;
     totalPrice: number;
+    /** Net pricing: the business's own unit price (order_items.merchant_unit_price). */
+    merchantUnitPrice?: number | null;
   }>;
   subtotal: number;
+  /** Net pricing columns, used only to compute what the business sees. */
+  pricingVersion?: number | null;
+  merchantItemsSubtotal?: number | null;
+  itemTaxAmount?: number | null;
   deliveryFee: number;
   fastDeliveryFee?: number;
   taxAmount: number;
@@ -38,6 +44,8 @@ export interface NotificationData {
   serviceFee?: number;
   totalAmount: number;
   currency: string;
+  /** What the client paid (combined tax, total incl. tax), as on the client receipt. Client order-created email only. */
+  clientTotals?: { taxTotal: number; totalPaid: number };
   deliveryAddress: string;
   estimatedDeliveryTime?: string;
   specialInstructions?: string;
@@ -64,6 +72,10 @@ export interface NotificationData {
   payAfterMerchantConfirm?: boolean | null;
   /** Shown on the unpaid pay-after confirm push: percent of items kept if they cancel after paying. */
   cancellationFeePercent?: number | null;
+  /** Eat-in cooked food: table the kitchen gave at confirm (client push only). */
+  tableLabel?: string | null;
+  /** orders.eat_in: cooked-food pickup the client eats at the restaurant. */
+  eatIn?: boolean | null;
 }
 
 export interface RentalPeriodEndedEmailPayload {
@@ -72,6 +84,11 @@ export interface RentalPeriodEndedEmailPayload {
   endAt: string;
   clientUserId: string;
   businessUserId: string;
+  /** End of the penalty-free return grace (listing wall clock), when the booking has one. */
+  graceEndsAt?: string | null;
+  /** The listing has an hourly rate, so late fees follow the grace. */
+  lateFees?: boolean;
+  timeZone?: string | null;
 }
 
 export interface RentalListingModerationEmailPayload {
@@ -127,6 +144,10 @@ export interface BusinessProductInterestNotificationPayload {
   clientPhone?: string | null;
   clientNote?: string | null;
   inventoryId: string;
+  /** 'public_export_catalog' marks a partner inquiry from the public /exports/{cc} page. */
+  source?: 'in_app' | 'public_export_catalog';
+  /** Browsing market of the sender (ISO-2). */
+  viewerCountryCode?: string | null;
 }
 
 export interface ClientRentalRequestAcceptedEmailPayload {

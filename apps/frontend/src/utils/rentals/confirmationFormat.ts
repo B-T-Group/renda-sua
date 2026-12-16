@@ -1,3 +1,5 @@
+import { formatMoney } from '../money';
+
 function french(language?: string | null): boolean {
   return (language || '').toLowerCase().startsWith('fr');
 }
@@ -24,10 +26,7 @@ export function formatConfirmationMoney(
 }
 
 function formatFcfa(amount: number, fr: boolean): string {
-  const digits = Math.round(amount)
-    .toLocaleString(fr ? 'fr-FR' : 'en-CA')
-    .replace(/[\u00a0\u202f,]/g, '\u00a0');
-  return `${digits}\u00a0FCFA`;
+  return formatMoney(amount, 'XAF', fr ? 'fr' : 'en');
 }
 
 const STRIPE_CURRENCIES = new Set(['CAD', 'USD', 'EUR', 'GBP']);

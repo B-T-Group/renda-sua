@@ -57,9 +57,11 @@ function personaLabel(p: SignupStartPersona, t: Translate, agentFocus?: AgentFoc
 
 function businessRoleLine(name: string, interest: SignupMainInterest, t: Translate): string {
   const focus =
-    interest === 'rent_items'
-      ? t('enrollPersona.business.focusRent', 'Rent & earn')
-      : t('enrollPersona.business.focusSell', 'Sell items');
+    interest === 'both'
+      ? t('enrollPersona.business.focusBoth', 'Both')
+      : interest === 'rent_items'
+        ? t('enrollPersona.business.focusRent', 'Rent & earn')
+        : t('enrollPersona.business.focusSell', 'Sell items');
   return `${personaLabel('business', t)} — ${name} (${focus})`;
 }
 

@@ -182,25 +182,26 @@ export function useInspectionCapture(bookingId: string, stage: InspectionStage) 
       await openInspectionDraft(bookingId, stage);
       const current = await getInspection(bookingId, stage);
       const pickup = stage === 'return' ? await getInspection(bookingId, 'pickup') : null;
-      const floor = current.minPhotos;
-      if (floor == null) {
-        setMinPhotos(null);
-        setError('photo-minimum');
-      } else {
-        setMinPhotos(floor);
-      }
+      // Match backend DEFAULT_MIN_PHOTOS when the payload omits minPhotos.
+      const floor =
+        current.minPhotos != null && Number.isFinite(Number(current.minPhotos))
+          ? Math.max(3, Math.round(Number(current.minPhotos)))
+          : 3;
+      setMinPhotos(floor);
       const withUrls = await hydrateInspectionPhotos(bookingId, current.units);
       const pickupUnits = pickup ? await hydrateInspectionPhotos(bookingId, pickup.units) : [];
       setView({ ...current, units: withUrls });
       setPickupView(pickup ? { ...pickup, units: pickupUnits } : null);
-      if (floor != null) {
-        setUnits(withUrls.map((unit) => fromServer(
-          unit,
-          floor,
-          pickupUnits.find((item) => item.unitId === unit.unitId),
-          nextRules
-        )));
-      }
+      setUnits(
+        withUrls.map((unit) =>
+          fromServer(
+            unit,
+            floor,
+            pickupUnits.find((item) => item.unitId === unit.unitId),
+            nextRules
+          )
+        )
+      );
     } catch (err: unknown) {
       setError(classifyInspectionError(err));
     } finally {

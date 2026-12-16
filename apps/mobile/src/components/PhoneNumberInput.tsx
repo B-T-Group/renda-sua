@@ -37,6 +37,10 @@ export type PhoneNumberInputProps = {
    * platform's supported countries are loaded and used automatically.
    */
   allowedIsos?: CountryCode[];
+  /** Focus the number field on mount (opens the keyboard). */
+  autoFocus?: boolean;
+  /** Called from the keyboard's return key, where the platform shows one. */
+  onSubmitEditing?: () => void;
 };
 
 const MAX_NATIONAL_DIGITS = 15;
@@ -50,6 +54,8 @@ function PhoneNumberInput({
   disabled,
   disableCountryPicker,
   allowedIsos,
+  autoFocus,
+  onSubmitEditing,
 }: PhoneNumberInputProps) {
   const { t, i18n } = useTranslation();
   const { colors, typography, borderRadius } = useTheme();
@@ -179,6 +185,9 @@ function PhoneNumberInput({
           keyboardType="phone-pad"
           textContentType="telephoneNumber"
           autoComplete="tel-national"
+          autoFocus={autoFocus}
+          returnKeyType={onSubmitEditing ? 'go' : undefined}
+          onSubmitEditing={onSubmitEditing}
           editable={!disabled}
           accessibilityLabel={t('auth.phone')}
         />

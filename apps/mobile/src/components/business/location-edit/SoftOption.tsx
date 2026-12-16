@@ -16,7 +16,7 @@ type Props = {
 /** One setting: a picture, a short line, and a help button for the rest. */
 export function SoftOption({ art, title, line, help, children }: Props) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius, shadows } = useTheme();
+  const { colors, spacing, borderRadius, shadows, swiftRadius } = useTheme();
   const [open, setOpen] = useState(false);
   const learnMore = t('business.locations.editPage.learnMore', 'Learn more');
 
@@ -27,7 +27,7 @@ export function SoftOption({ art, title, line, help, children }: Props) {
         shadows.sm,
         {
           backgroundColor: colors.surface,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           padding: spacing.lg,
           gap: spacing.md,
         },

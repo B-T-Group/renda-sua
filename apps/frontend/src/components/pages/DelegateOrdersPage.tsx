@@ -30,7 +30,7 @@ import { DELEGATION_PERMISSIONS } from '../../types/delegation';
 const QUEUE_LABELS: Record<BusinessOrderQueue, [string, string]> = {
   confirm: ['orders.queue.confirm', 'Confirm'],
   prep: ['orders.queue.prep', 'Prep'],
-  pickup: ['orders.queue.pickup', 'Pickup'],
+  pickup: ['orders.queue.pickup', 'Ready'],
   issues: ['orders.queue.issues', 'Issues'],
   all: ['orders.queue.all', 'All'],
 };

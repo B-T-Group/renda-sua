@@ -17,7 +17,12 @@ import {
   formatListingDeadline,
   formatListingDue,
   formatRentalDateRange,
+  formatRentalDay,
   formatRentalPeriod,
+  formatReturnDay,
+  formatRequestedPeriod,
+  appendReturnDay,
+  bookingDetailPeriodLines,
   isSingleRequestedPeriod,
   LISTING_TIME_ZONE,
   modifySaveNeedsConfirm,
@@ -25,6 +30,7 @@ import {
   rentalSelectionFingerprint,
   RENTAL_EDIT_LEAD_MS,
   readPriceConfirmQuote,
+  formatRentalShortMonth,
 } from './rentalRequestFormat';
 
 const NBSP = '\u00A0';
@@ -33,11 +39,26 @@ function joined(text: string): string {
   return text.replace(/ /g, NBSP);
 }
 
+
+describe('formatRentalShortMonth', () => {
+  it('uses typographic French abbreviations, lowercase with a period when truncated', () => {
+    expect(formatRentalShortMonth('2026-11-27', 'en')).toBe('Nov');
+    expect(formatRentalShortMonth('2026-11-27', 'fr')).toBe('nov.');
+    expect(formatRentalShortMonth('2026-11-27', 'fr-FR')).toBe('nov.');
+    expect(formatRentalShortMonth('2026-06-01', 'fr')).toBe('juin');
+    expect(formatRentalDay('2026-11-28', 'fr')).toBe('28 nov.');
+    expect(formatRentalDateRange([
+      { calendar_date: '2026-11-27', start_at: '', end_at: '' },
+      { calendar_date: '2026-11-29', start_at: '', end_at: '' },
+    ], 'fr')).toBe('27\u201329 nov.');
+  });
+});
+
 describe('formatRequestAmount', () => {
   it('puts the amount before FCFA in English and French', () => {
     expect(formatRequestAmount(760, 'XAF', 'en')).toBe(joined('760 FCFA'));
     expect(formatRequestAmount(380, 'FCFA', 'fr')).toBe(joined('380 FCFA'));
-    expect(formatRequestAmount(1140, 'XAF', 'en')).toBe(joined('1 140 FCFA'));
+    expect(formatRequestAmount(1140, 'XAF', 'en')).toBe(joined('1,140 FCFA'));
     expect(formatRequestAmount(1140, 'XAF', 'fr')).toBe(joined('1 140 FCFA'));
   });
 
@@ -54,15 +75,15 @@ describe('formatRequestAmount', () => {
 
   it('keeps a minus and a zero, and treats a fr-CM tag as French', () => {
     expect(formatRequestAmount(0, 'XAF', 'en')).toBe(joined('0 FCFA'));
-    expect(formatRequestAmount(-2500, 'XAF', 'en')).toBe(joined('-2 500 FCFA'));
+    expect(formatRequestAmount(-2500, 'XAF', 'en')).toBe(joined('-2,500 FCFA'));
     expect(formatRequestAmount(-2500, 'xaf', 'fr-CM')).toBe(joined('-2 500 FCFA'));
   });
 
   it('groups XAF and XOF with a non-breaking space and an FCFA suffix, and leaves USD alone', () => {
-    expect(formatRequestAmount(45000, 'XAF', 'en')).toBe(joined('45 000 FCFA'));
-    expect(formatRequestAmount(45000.4, 'XAF', 'en')).toBe(joined('45 000 FCFA'));
+    expect(formatRequestAmount(45000, 'XAF', 'en')).toBe(joined('45,000 FCFA'));
+    expect(formatRequestAmount(45000.4, 'XAF', 'en')).toBe(joined('45,000 FCFA'));
     expect(formatRequestAmount(45000.5, 'xaf', 'fr')).toBe(joined('45 001 FCFA'));
-    expect(formatRequestAmount(1000000, 'FCFA', 'en')).toBe(joined('1 000 000 FCFA'));
+    expect(formatRequestAmount(1000000, 'FCFA', 'en')).toBe(joined('1,000,000 FCFA'));
     expect(formatRequestAmount(55000, 'XOF', 'fr')).toBe(joined('55 000 FCFA'));
     expect(formatRequestAmount(260, 'USD', 'en')).not.toMatch(/FCFA/);
     expect(formatRequestAmount(260, 'USD', 'fr')).not.toMatch(/FCFA/);
@@ -200,7 +221,7 @@ describe('request price copy', () => {
       language: 'en',
       t: copy,
     });
-    expect(one.priceLabel).toBe(`2 days × 380${NBSP}FCFA / day`);
+    expect(one.priceLabel).toBe(`2 days × 380${NBSP}FCFA${NBSP}/${NBSP}day`);
     expect(one.priceAmount).toBe(`760${NBSP}FCFA`);
     expect(one.hoursCaption).toBeUndefined();
 
@@ -215,7 +236,7 @@ describe('request price copy', () => {
       language: 'en',
       t: copy,
     });
-    expect(two.priceLabel).toBe(`1 days × 380${NBSP}FCFA / day × 2`);
+    expect(two.priceLabel).toBe(`1 days × 380${NBSP}FCFA${NBSP}/${NBSP}day × 2`);
   });
 
   it('keeps the hourly caption and a negative total sign', () => {
@@ -230,7 +251,7 @@ describe('request price copy', () => {
       language: 'en',
       t: copy,
     });
-    expect(hourly.priceLabel).toBe(`8 h × 16${NBSP}FCFA / hour × 3`);
+    expect(hourly.priceLabel).toBe(`8 h × 16${NBSP}FCFA${NBSP}/${NBSP}hour × 3`);
     expect(hourly.hoursCaption).toBe('8 billable hours total');
     expect(hourly.totalAmount).toBe(`-128${NBSP}FCFA`);
     expect(hourly.priceLabel?.startsWith('FCFA')).toBe(false);
@@ -454,19 +475,19 @@ const bookedHour = (start: string, end: string) => ({
 describe('clientRequestPeriodLines', () => {
   it('shows a single day once, in English and French, with no times and no number', () => {
     const lines = clientRequestPeriodLines([bookedDay('2026-11-12')], 'en', days);
-    expect(lines).toEqual(['12 Nov · 1 day']);
-    expect(clientRequestPeriodLines([bookedDay('2026-11-12')], 'fr', jours)).toEqual(['12 nov. · 1 jour']);
+    expect(lines).toEqual(['12 Nov · 1 day · Return 13\u00A0Nov']);
+    expect(clientRequestPeriodLines([bookedDay('2026-11-12')], 'fr', jours)).toEqual(['12 nov. · 1 jour · Retour le 13\u00A0nov.']);
     expect(lines.join(' ')).not.toMatch(/^1\.|08:00|18:00/);
     expect(isSingleRequestedPeriod([bookedDay('2026-11-12')])).toBe(true);
   });
 
   it('shows a contiguous stay once, including a cross-month stay', () => {
     const stay = [bookedDay('2026-11-12'), bookedDay('2026-11-13'), bookedDay('2026-11-14')];
-    expect(clientRequestPeriodLines(stay, 'en', days)).toEqual(['12\u201314 Nov · 3 days']);
-    expect(clientRequestPeriodLines(stay, 'fr', jours)).toEqual(['12\u201314 nov. · 3 jours']);
+    expect(clientRequestPeriodLines(stay, 'en', days)).toEqual(['12\u201314 Nov · 3 days · Return 15\u00A0Nov']);
+    expect(clientRequestPeriodLines(stay, 'fr', jours)).toEqual(['12\u201314 nov. · 3 jours · Retour le 15\u00A0nov.']);
     const cross = [bookedDay('2026-11-30'), bookedDay('2026-12-01'), bookedDay('2026-12-02')];
-    expect(clientRequestPeriodLines(cross, 'en', days)).toEqual(['30 Nov \u2013 2 Dec · 3 days']);
-    expect(clientRequestPeriodLines(cross, 'fr', jours)).toEqual(['30 nov. \u2013 2 d\u00e9c. · 3 jours']);
+    expect(clientRequestPeriodLines(cross, 'en', days)).toEqual(['30 Nov \u2013 2 Dec · 3 days · Return 3\u00A0Dec']);
+    expect(clientRequestPeriodLines(cross, 'fr', jours)).toEqual(['30 nov. \u2013 2 d\u00e9c. · 3 jours · Retour le 3\u00A0d\u00e9c.']);
   });
 
   it('shows one hourly window with listing wall-clock times and no number', () => {
@@ -492,7 +513,7 @@ describe('clientRequestPeriodLines', () => {
       '2. 14 nov. · 15:00\u201318:00',
     ]);
     const gaps = [bookedDay('2026-11-12'), bookedDay('2026-11-20')];
-    expect(clientRequestPeriodLines(gaps, 'en', days)).toEqual(['1. 12 Nov · 1 day', '2. 20 Nov · 1 day']);
+    expect(clientRequestPeriodLines(gaps, 'en', days)).toEqual(['1. 12 Nov · 1 day · Return 13\u00A0Nov', '2. 20 Nov · 1 day · Return 21\u00A0Nov']);
     expect(clientRequestPeriodLines([], 'en', days)).toEqual([]);
   });
 });
@@ -503,20 +524,55 @@ describe('bookingRequestedPeriodLines', () => {
     expect(bookingPeriodWindows([], span)).toEqual([
       { start_at: span.start_at, end_at: span.end_at },
     ]);
-    expect(bookingRequestedPeriodLines([], span, 'en', days)).toEqual(['12 Nov · 1 day']);
-    expect(bookingRequestedPeriodLines([], span, 'fr', jours)).toEqual(['12 nov. · 1 jour']);
+    expect(bookingRequestedPeriodLines([], span, 'en', days)).toEqual(['12 Nov · 1 day · Return 13\u00A0Nov']);
+    expect(bookingRequestedPeriodLines([], span, 'fr', jours)).toEqual(['12 nov. · 1 jour · Retour le 13\u00A0nov.']);
   });
 
   it('keeps selection windows and does not add the overall span', () => {
     const windows = [bookedDay('2026-11-12'), bookedDay('2026-11-13'), bookedDay('2026-11-14')];
     const span = { start_at: '2026-11-12T08:00:00.000Z', end_at: '2026-11-15T08:00:00.000Z' };
     expect(bookingPeriodWindows(windows, span)).toBe(windows);
-    expect(bookingRequestedPeriodLines(windows, span, 'en', days)).toEqual(['12\u201314 Nov · 3 days']);
+    expect(bookingRequestedPeriodLines(windows, span, 'en', days)).toEqual(['12\u201314 Nov · 3 days · Return 15\u00A0Nov']);
   });
 
   it('returns nothing when the booking has neither windows nor a span', () => {
     expect(bookingPeriodWindows([], null)).toEqual([]);
     expect(bookingRequestedPeriodLines([], { start_at: '', end_at: '' }, 'en', days)).toEqual([]);
+  });
+});
+
+
+describe('return day', () => {
+  const bookedDay = (date: string) => ({
+    billing: 'all_day' as const,
+    calendar_date: date,
+    start_at: `${date}T08:00:00.000Z`,
+    end_at: `${date}T18:00:00.000Z`,
+  });
+  const days = (count: number) => (count === 1 ? '1 day' : `${count} days`);
+  const jours = (count: number) => (count === 1 ? '1 jour' : `${count} jours`);
+
+  it('labels the exclusive end as Return / Retour le', () => {
+    expect(formatReturnDay('2026-11-29', 'en')).toBe('Return 29\u00A0Nov');
+    expect(formatReturnDay('2026-11-29', 'fr')).toBe('Retour le 29\u00A0nov.');
+    expect(appendReturnDay('27\u201328 Nov · 2 days', '2026-11-29', 'en')).toBe(
+      '27\u201328 Nov · 2 days · Return 29\u00A0Nov'
+    );
+  });
+
+  it('adds the return morning on a daily request summary and leaves formatRentalPeriod unchanged', () => {
+    const stay = [bookedDay('2026-11-27'), bookedDay('2026-11-28')];
+    expect(formatRequestedPeriod(stay, 'en', days)).toBe('27\u201328 Nov · 2 days · Return 29\u00A0Nov');
+    expect(formatRequestedPeriod(stay, 'fr', jours)).toBe('27\u201328 nov. · 2 jours · Retour le 29\u00A0nov.');
+    expect(formatRentalPeriod(stay, 'en', days)).toBe('27\u201328 Nov · 2 days');
+  });
+
+  it('appends the return morning to a cross-day booked span from the last booked day', () => {
+    const stay = [bookedDay('2026-11-27'), bookedDay('2026-11-28')];
+    const span = { start_at: '2026-11-27T08:00:00.000Z', end_at: '2026-11-28T18:00:00.000Z' };
+    expect(bookingDetailPeriodLines(stay, span, 'en', days, '27 Nov 08:00 → 28 Nov 18:00')).toEqual([
+      '27 Nov 08:00 → 28 Nov 18:00 · Return 29\u00A0Nov',
+    ]);
   });
 });
 

@@ -2,7 +2,7 @@
  * Static Renda drawing for the many-on-screen uses (message avatars, the header
  * button, badges): ONE <Svg> of solid fills, no Animated values, listeners or
  * effects. Same geometry as the animated character at rest; colour, accents and
- * eye shape still follow the state (Thinking reads violet with its dots).
+ * eye shape still follow the state (Thinking reads deeper blue with its dots).
  */
 import { memo } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
@@ -45,7 +45,7 @@ function StaticEyes({ shape }: { shape: ReturnType<typeof eyeShapeFor> }) {
 function RendaCharacterStaticImpl({ size, state = 'idle', eyes, style, testID }: RendaCharacterStaticProps) {
   const cfg = resolveRendaConfig(state, { animated: false, reducedMotion: false });
   const eyeShape = eyeShapeFor(eyes ?? eyesForSize(size), cfg);
-  const color = cfg.tint > 0.5 ? T.violet : T.blue;
+  const color = cfg.tint > 0.5 ? T.thinking : T.blue;
   const k = size / VIEWBOX_H;
   const [ox, oy] = cfg.offset;
 

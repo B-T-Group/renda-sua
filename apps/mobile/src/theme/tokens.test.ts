@@ -1,10 +1,11 @@
 import { brandTokens } from '../../../frontend/src/theme/brandTokens';
 import { darkColors, lightColors } from './colors';
 import { motion } from './motion';
-import { borderRadius, spacing } from './spacing';
+import { borderRadius, spacing, swiftRadius } from './spacing';
 import { Platform } from 'react-native';
 import { brandFace } from './fonts';
 import { typography } from './typography';
+import { rendaCharacterTokens } from './rendaCharacterTokens';
 
 const channelLuminance = (channel: number) => {
   const c = channel / 255;
@@ -64,6 +65,40 @@ describe('mobile design tokens', () => {
     expect(contrastRatio(lightColors.text.muted, lightColors.appBackground)).toBeGreaterThanOrEqual(4.5);
   });
 
+  it('keeps gold as a fill with ink text, and gold text readable on cream', () => {
+    expect(contrastRatio(lightColors.accent.ink, lightColors.accent.main)).toBeGreaterThanOrEqual(7);
+    expect(contrastRatio(lightColors.accent.text, lightColors.appBackground)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(lightColors.accent.text, lightColors.accent.tint)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(darkColors.accent.text, darkColors.appBackground)).toBeGreaterThanOrEqual(4.5);
+    // Plain gold on white is for graphics only, never text.
+    expect(contrastRatio(lightColors.accent.main, lightColors.surface)).toBeLessThan(3);
+  });
+
+  it('has no purple in the palette or the assistant character', () => {
+    const isPurple = (hex: string) => {
+      const v = hex.replace('#', '');
+      const [r, g, b] = [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16));
+      return b > g + 40 && r > g + 40;
+    };
+    const all = [...Object.values(lightColors), ...Object.values(darkColors)]
+      .flatMap((v) => (typeof v === 'string' ? [v] : typeof v === 'object' ? Object.values(v) : []))
+      .filter((v): v is string => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v));
+    expect(all.filter(isPurple)).toEqual([]);
+    expect(rendaCharacterTokens.thinking).toBe(lightColors.primary.main);
+  });
+
+  it('leans cards and buttons forward with large top-left and bottom-right corners', () => {
+    expect(swiftRadius.card).toEqual({
+      borderTopLeftRadius: 22,
+      borderTopRightRadius: 8,
+      borderBottomRightRadius: 22,
+      borderBottomLeftRadius: 8,
+    });
+    expect(swiftRadius.button.borderTopLeftRadius).toBeGreaterThan(swiftRadius.button.borderTopRightRadius);
+    expect(swiftRadius.button.borderTopLeftRadius).toBe(swiftRadius.button.borderBottomRightRadius);
+    expect(swiftRadius.button.borderTopRightRadius).toBe(swiftRadius.button.borderBottomLeftRadius);
+  });
+
   it('uses the shared spacing scale, including 20', () => {
     expect([
       spacing.xxs,
@@ -88,8 +123,8 @@ describe('mobile design tokens', () => {
 
   it('gives prices their own tabular role', () => {
     const suffix = Platform.OS === 'web' ? ', sans-serif' : '';
-    expect(typography.display.fontFamily).toBe(`Poppins_700Bold${suffix}`);
-    expect(typography.h2.fontFamily).toBe(`Poppins_600SemiBold${suffix}`);
+    expect(typography.display.fontFamily).toBe(`Sora_700Bold${suffix}`);
+    expect(typography.h2.fontFamily).toBe(`Sora_600SemiBold${suffix}`);
     expect(typography.price.fontFamily).toBe(`Inter_700Bold${suffix}`);
     expect(brandFace('Inter_400Regular', 'ios')).toBe('Inter_400Regular');
     expect(brandFace('Inter_400Regular', 'web')).toBe('Inter_400Regular, sans-serif');

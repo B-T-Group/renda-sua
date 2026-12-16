@@ -17,10 +17,13 @@ import {
   useAiImageCleanup,
   type AiImageCleanupResult,
 } from '../../hooks/useAiImageCleanup';
+import { useClientFlags } from '../../hooks/useClientFlags';
 import SEOHead from '../seo/SEOHead';
 
 const BusinessAiImageCleanupReviewPage: React.FC = () => {
   const { t } = useTranslation();
+  const { flags } = useClientFlags();
+  const backgroundRemovalEnabled = flags.ai_background_removal_enabled === true;
   const { enqueueSnackbar } = useSnackbar();
   const navigate = useNavigate();
   const { jobId } = useParams<{ jobId: string }>();
@@ -30,6 +33,7 @@ const BusinessAiImageCleanupReviewPage: React.FC = () => {
     rejectResult,
     revertResult,
     retryResult,
+    acceptMany,
     cancelJob,
   } = useAiImageCleanup();
 
@@ -119,8 +123,29 @@ const BusinessAiImageCleanupReviewPage: React.FC = () => {
 
   const acceptAllReady = async () => {
     const ready = results.filter((r) => r.status === 'ready');
-    for (const r of ready) {
-      await runAction(r.id, 'accept');
+    if (!ready.length) return;
+    setBusyId(ready[0].id);
+    try {
+      // One request instead of one per photo.
+      const res = await acceptMany(ready.map((r) => r.id).slice(0, 50));
+      await load();
+      enqueueSnackbar(
+        res.failed?.length
+          ? t('business.reviewQueue.bulkPartial', '{{done}} photos updated. {{left}} still need you.', {
+              done: res.accepted?.length ?? 0,
+              left: res.failed.length,
+            })
+          : snackForAction('accept'),
+        { variant: res.failed?.length ? 'warning' : 'success' }
+      );
+    } catch (e: any) {
+      enqueueSnackbar(
+        e?.message ||
+          t('business.images.asyncCleanup.actionFailed', 'Action failed'),
+        { variant: 'error' }
+      );
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -356,19 +381,21 @@ const BusinessAiImageCleanupReviewPage: React.FC = () => {
               ) : null}
               {result.status === 'failed' || result.status === 'rejected' ? (
                 <>
-                  <Button
-                    variant="outlined"
-                    size="small"
-                    disabled={!!busyId || cancelling}
-                    startIcon={
-                      busyId === result.id ? (
-                        <CircularProgress size={14} color="inherit" />
-                      ) : undefined
-                    }
-                    onClick={() => void runAction(result.id, 'retry')}
-                  >
-                    {t('business.images.asyncCleanup.retry', 'Retry')}
-                  </Button>
+                  {result.kind !== 'rembg' || backgroundRemovalEnabled ? (
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      disabled={!!busyId || cancelling}
+                      startIcon={
+                        busyId === result.id ? (
+                          <CircularProgress size={14} color="inherit" />
+                        ) : undefined
+                      }
+                      onClick={() => void runAction(result.id, 'retry')}
+                    >
+                      {t('business.images.asyncCleanup.retry', 'Retry')}
+                    </Button>
+                  ) : null}
                   {result.status === 'failed' ? (
                     <Button
                       color="error"

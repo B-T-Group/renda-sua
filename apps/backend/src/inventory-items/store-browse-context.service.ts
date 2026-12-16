@@ -40,6 +40,9 @@ export interface StoreBrowseContextQuery {
 const INVENTORY_ITEM_SELECTION = `
   id
   selling_price
+  commission_bps
+  legacy_client_price
+  legacy_commission_bps
   computed_available_quantity
   is_active
   business_location_id
@@ -49,6 +52,8 @@ const INVENTORY_ITEM_SELECTION = `
     id
     item_variant_id
     selling_price
+    legacy_client_price
+    legacy_commission_bps
   }
   item {
     id
@@ -112,7 +117,10 @@ export class StoreBrowseContextService {
   ): Promise<StoreBrowseContext | null> {
     const store = await this.inventoryItemsService.getInventoryStoreById(
       idParam,
-      { owner_preview: query.owner_preview === true }
+      {
+        owner_preview: query.owner_preview === true,
+        food_only: query.food_only === true,
+      }
     );
     if (!store) return null;
 
@@ -142,9 +150,12 @@ export class StoreBrowseContextService {
       moderation_status: { _eq: 'approved' },
     };
     if (foodOnly) {
+      itemFilter.export_available = { _eq: false };
       itemFilter.item_sub_category = {
         item_category: { name: { _eq: FOOD_CATEGORY_NAME } },
       };
+    } else {
+      Object.assign(itemFilter, shopItemScope());
     }
     return {
       is_active: { _eq: true },
@@ -472,4 +483,21 @@ export class StoreBrowseContextService {
       };
     });
   }
+}
+
+/** Shop store menu: local goods. Meals and exports stay on their menus. */
+function shopItemScope(): Record<string, unknown> {
+  return {
+    export_available: { _eq: false },
+    _not: {
+      _or: [
+        { is_cooked_food: { _eq: true } },
+        {
+          item_sub_category: {
+            item_category: { name: { _eq: FOOD_CATEGORY_NAME } },
+          },
+        },
+      ],
+    },
+  };
 }

@@ -4,7 +4,9 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Button, Text } from 'react-native-paper';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { rentalCategoryIcon, rentalCategoryLabel } from '../../../utils/rentals/rentalCategoryIcon';
-import { formatRangeDates, formatSearchStay, type RentalDateRange } from '../../../utils/rentals/rentalSearchDates';
+import type { RentalDateRange } from '../../../utils/rentals/rentalSearchDates';
+import { formatSearchWindow, formatSearchWindowLine } from '../../../utils/rentals/rentalSearchWindow';
+import { LaneTitleRow } from '../../client/LaneTitleRow';
 import { MyRentalsHeaderButton } from './MyRentalsHeaderButton';
 import { NextRentalCard } from './NextRentalCard';
 import { RentalSearchDateSheet } from './RentalSearchDateSheet';
@@ -107,7 +109,7 @@ export function RentalSearchFirstView(props: RentalSearchFirstViewProps) {
           ? t('rentals.searchFirst.search', 'Search')
           : t('rentals.browseTitle', 'Rentals');
   const showDates = props.dates
-    ? formatSearchStay(props.dates, i18n.language, (count) =>
+    ? formatSearchWindowLine(props.dates, i18n.language, (count) =>
         t('rentals.searchFirst.dayCount', '{{count}} days', { count })
       )
     : null;
@@ -123,26 +125,33 @@ export function RentalSearchFirstView(props: RentalSearchFirstViewProps) {
           zIndex: 2,
         }}
       >
-        <View style={styles.header}>
-          <View style={[styles.headerSide, props.myRentals?.onPress ? styles.headerSideEntry : null]}>
-            {props.mode === 'landing' || listChrome ? null : (
-              <Pressable onPress={props.onBack} accessibilityRole="button" testID="rental-search-back" style={styles.backHit}>
+        <LaneTitleRow
+          title={title}
+          testID="rental-search-header"
+          left={
+            props.mode === 'landing' || listChrome ? null : (
+              <Pressable
+                onPress={props.onBack}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.back', 'Back')}
+                testID="rental-search-back"
+                style={styles.backHit}
+              >
                 <MaterialCommunityIcons name="arrow-left" size={24} color={colors.text.primary} />
               </Pressable>
-            )}
-          </View>
-          <Text variant="titleLarge" style={[styles.headerTitle, { color: colors.text.primary }]}>{title}</Text>
-          <View style={[styles.headerSide, styles.headerSideEnd, props.myRentals?.onPress ? styles.headerSideEntry : null]}>
-            {props.myRentals?.onPress ? (
+            )
+          }
+          shortcut={
+            props.myRentals?.onPress ? (
               <MyRentalsHeaderButton
                 label={props.myRentals.label}
                 badge={props.myRentals.badge}
                 accessibilityLabel={props.myRentals.accessibilityLabel}
                 onPress={props.myRentals.onPress}
               />
-            ) : null}
-          </View>
-        </View>
+            ) : null
+          }
+        />
         {props.myRentals?.next ? <NextRentalCard {...props.myRentals.next} /> : null}
         <View style={[styles.search, { borderColor: props.mode === 'typing' ? colors.primary.main : colors.divider, backgroundColor: colors.surface, borderRadius: borderRadius.lg }]}>
           <MaterialCommunityIcons name="magnify" size={22} color={colors.text.secondary} />
@@ -218,7 +227,7 @@ function DateRow({ dates, mode, datesSkipped, onOpenDates, onSkipDates, label, d
         </Text>
         <Text style={{ color: colors.text.primary, fontWeight: '700' }}>
           {label ?? (optional
-            ? t('rentals.searchFirst.addToSee', "Add to see what's free")
+            ? t('rentals.searchFirst.addToSee', "Add to see what's available")
             : t('rentals.searchFirst.addDates', 'Add start & end dates'))}
         </Text>
       </View>
@@ -257,7 +266,7 @@ function Landing(props: RentalSearchFirstViewProps) {
         <Text style={{ color: colors.text.primary }}>
           {t(
             'rentals.searchFirst.tip',
-            "Tip: add dates to see what's free for your trip. You can skip and filter later."
+            "Tip: add dates to see what's available for your trip. You can skip and filter later."
           )}
         </Text>
       </View>
@@ -380,18 +389,18 @@ function ResultList(props: RentalSearchFirstViewProps) {
     return (
       <View testID="rental-search-empty">
         <Text variant="titleMedium" style={{ color: colors.text.primary, marginTop: spacing.lg, textAlign: 'center' }}>
-          {t('rentals.searchFirst.nothingFree', 'Nothing free for those dates')}
+          {t('rentals.searchFirst.nothingFree', 'Nothing available for those dates')}
         </Text>
         <Text style={{ color: colors.text.secondary, textAlign: 'center', marginTop: 4 }}>
           {t('rentals.searchFirst.nothingFreeBody', 'No “{{query}}” listings are available {{range}}.', {
             query: props.query,
-            range: props.dates ? formatRangeDates(props.dates, i18n.language) : '',
+            range: props.dates ? formatSearchWindow(props.dates, i18n.language) : '',
           })}
         </Text>
         <Text style={[styles.section, { color: colors.text.secondary }]}>{t('rentals.searchFirst.tryDates', 'TRY NEARBY DATES')}</Text>
         <View style={styles.chips}>
           {props.nearby.map((range) => (
-            <Chip key={`${range.startDate}-${range.endDate}`} label={formatRangeDates(range, i18n.language)} active={false} onPress={() => props.onNearby(range)} />
+            <Chip key={`${range.startDate}-${range.endDate}`} label={formatSearchWindow(range, i18n.language)} active={false} onPress={() => props.onNearby(range)} />
           ))}
         </View>
         <Text style={[styles.section, { color: colors.text.secondary }]}>{t('rentals.searchFirst.similar', 'SIMILAR CATEGORIES')}</Text>
@@ -403,7 +412,7 @@ function ResultList(props: RentalSearchFirstViewProps) {
             </Text>
             <Text style={{ color: colors.text.secondary, marginVertical: 6 }}>
               {t('rentals.searchFirst.notifyBody', "We'll notify you if a matching rental opens for {{range}}.", {
-                range: formatRangeDates(props.dates, i18n.language),
+                range: formatSearchWindow(props.dates, i18n.language),
               })}
             </Text>
             <Button mode="contained" buttonColor={colors.primary.main} onPress={props.onNotify} loading={props.notifyState === 'saving'} testID="rental-search-notify">
@@ -541,7 +550,7 @@ function NoCatalogMatches() {
   const { colors, spacing } = useTheme();
   return (
     <Text style={{ color: colors.text.secondary, textAlign: 'center', marginTop: spacing.lg }}>
-      {t('rentals.searchFirst.nothingFree', 'Nothing free for those dates')}
+      {t('rentals.searchFirst.nothingFree', 'Nothing available for those dates')}
     </Text>
   );
 }
@@ -576,11 +585,6 @@ function CardSkeletons() {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 8 },
-  headerSide: { width: 24, minHeight: 24, justifyContent: 'center' },
-  headerSideEntry: { width: 88 },
-  headerSideEnd: { alignItems: 'flex-end' },
-  headerTitle: { flex: 1, textAlign: 'center', fontWeight: '700' },
   backHit: { minWidth: 44, minHeight: 44, justifyContent: 'center' },
   search: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, paddingHorizontal: 12, minHeight: 48, gap: 8 },
   input: { flex: 1, fontSize: 16, paddingVertical: 10, textAlignVertical: 'center', includeFontPadding: false },

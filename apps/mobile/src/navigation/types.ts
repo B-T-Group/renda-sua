@@ -9,12 +9,15 @@ export type EnrollPersonaParams = { targetPersona: PersonaSlug };
 export type EnrollStackParamList = {
   EnrollPersonaExplain: EnrollPersonaParams;
   EnrollPersonaSetup: EnrollPersonaParams;
+  EnrollPersonaRoleIntro: EnrollPersonaParams;
   EnrollPersonaSuccess: EnrollPersonaParams;
 };
 
 export type SignupParams = {
   /** Preselect a persona from FTUE / hero / nudge CTAs. */
   preselectedPersona?: 'client' | 'agent' | 'business';
+  /** With the business persona: start with "renting out items" as the main interest. */
+  preselectedMainInterest?: 'sell_items' | 'rent_items';
   /** Attribution source for analytics. */
   source?: 'onboarding' | 'hero' | 'nudge' | 'organic';
 };
@@ -33,6 +36,8 @@ export type OtpVerificationParams = {
   availableChannels?: Array<'email' | 'sms'>;
   maskedEmail?: string;
   maskedPhone?: string;
+  /** ISO time from start-otp when the next resend is allowed. */
+  resendAvailableAt?: string;
 };
 
 export type LoginParams = {
@@ -94,6 +99,8 @@ export type CashAdvanceDrawSuccessParams = {
 export type OrderPlacedSuccessParams = {
   /** One or more order numbers (multi-business cart → multiple orders). */
   orderNumbers: string[];
+  /** Ids of the placed orders (same order as orderNumbers), so View order opens the right one without a lookup. */
+  orderIds?: string[];
   paymentTiming: 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
   /** True when payment is already settled (e.g. Stripe automatic capture), so no confirmation is required. */
   paymentCompleted?: boolean;
@@ -153,6 +160,20 @@ export type StoreDetailParams = {
   foodOnly?: boolean;
 };
 
+/** Exports seller directory: the Into / From context the list was opened from. */
+export type ExportSellersParams = {
+  direction: 'into' | 'from';
+  marketCode?: string | null;
+  originCode?: string | null;
+};
+
+/** Export-only seller page (one business location, export items only). */
+export type ExportSellerParams = ExportSellersParams & {
+  businessLocationId: string;
+  /** Shown while the header loads. */
+  name?: string;
+};
+
 export type StoresListParams = {
   partnersOnly?: boolean;
   businessId?: string;
@@ -162,6 +183,8 @@ export type RentalRequestParams = {
   listingId: string;
   startDate?: string;
   endDate?: string;
+  startTime?: string;
+  endTime?: string;
 };
 
 export type GuestRootStackParamList = {
@@ -170,6 +193,8 @@ export type GuestRootStackParamList = {
   CollectionDetail: CollectionDetailParams;
   StoresList: StoresListParams | undefined;
   StoreDetail: StoreDetailParams;
+  ExportSellers: ExportSellersParams;
+  ExportSeller: ExportSellerParams;
   Cart:
     | {
         reorderBanner?: 'business_closed' | 'address_invalid';
@@ -179,6 +204,8 @@ export type GuestRootStackParamList = {
     listingId: string;
     startDate?: string;
     endDate?: string;
+    startTime?: string;
+    endTime?: string;
     openRequest?: boolean;
   };
   RentalRequest: RentalRequestParams;
@@ -209,7 +236,7 @@ export type ClientMainTabParamList = {
     | undefined;
   ClientSearch: undefined;
   ClientReels: undefined;
-  ClientRentals: { segment?: 'action_needed' | 'upcoming' | 'past' } | undefined;
+  ClientRentals: { segment?: 'action_needed' | 'upcoming' | 'active' | 'past' } | undefined;
   ClientOrders: undefined;
   ClientMenu: undefined;
 };
@@ -225,6 +252,8 @@ export type ClientRootStackParamList = {
   CollectionDetail: CollectionDetailParams;
   StoresList: StoresListParams | undefined;
   StoreDetail: StoreDetailParams;
+  ExportSellers: ExportSellersParams;
+  ExportSeller: ExportSellerParams;
   PlaceOrder: PlaceOrderParams;
   Cart:
     | {
@@ -253,11 +282,15 @@ export type ClientRootStackParamList = {
     draftMessage?: string;
   };
   Profile: undefined;
+  MyRatings: undefined;
   ManageRecipients: undefined;
   UserLikes: { filter?: 'all' | 'back_in_stock' } | undefined;
   FollowingStores: undefined;
   ClientProductInterest: undefined;
   ProductInterestSuccess: undefined;
+  ClientExportOrders: undefined;
+  ClientExportOrderDetail: { orderId: string };
+  ExportOrderSubmitted: { orderId: string; bcNumber?: string };
   NotificationPreferences: undefined;
   SavedAccounts: { mode?: 'continue' | 'switch' };
   AccountManagement: undefined;
@@ -268,7 +301,9 @@ export type ClientRootStackParamList = {
   AssistantChat: { context?: AssistantContext; prefill?: string } | undefined;
   Messages: undefined;
   ThreadDetail: { threadId: string };
-  SupportTickets: { bookingNumber?: string } | undefined;
+  SupportTickets:
+    | { bookingNumber?: string; rentalBookingId?: string; create?: boolean }
+    | undefined;
   ClientAccounts: undefined;
   UserPurchaseCredits: undefined;
   UserPaymentPrograms: undefined;
@@ -277,13 +312,16 @@ export type ClientRootStackParamList = {
     listingId: string;
     startDate?: string;
     endDate?: string;
+    startTime?: string;
+    endTime?: string;
     openRequest?: boolean;
   };
   RentalRequest: RentalRequestParams;
   RentalRequestSubmitted: { requestId?: string; inspectionPolicyVersion?: number | null };
+  RentalReserved: { bookingId: string };
   ModifyRentalRequest: { requestId: string };
   ClientMyRentals:
-    | { notice?: 'updated'; segment?: 'action_needed' | 'upcoming' | 'past' }
+    | { notice?: 'updated'; segment?: 'action_needed' | 'upcoming' | 'active' | 'past' }
     | undefined;
   RentalBookingDetail: { bookingId: string };
   ClientInspection: { bookingId: string; stage: 'pickup' | 'return' };
@@ -291,6 +329,7 @@ export type ClientRootStackParamList = {
   NotificationPermission: undefined;
   EnrollPersonaExplain: EnrollPersonaParams;
   EnrollPersonaSetup: EnrollPersonaParams;
+  EnrollPersonaRoleIntro: EnrollPersonaParams;
   EnrollPersonaSuccess: EnrollPersonaParams;
 };
 
@@ -298,16 +337,23 @@ export type ClientAppNavScreen = keyof ClientRootStackParamList | keyof ClientMa
 
 export type BusinessMainTabParamList = {
   BusinessDashboard: undefined;
-  BusinessOrders: { cashReconciliation?: boolean } | undefined;
+  BusinessOrders:
+    | { cashReconciliation?: boolean; locationId?: string; locationName?: string }
+    | undefined;
   BusinessCatalog:
     | {
         locationId?: string;
         moderationStatus?: 'rejected' | 'proposal_pending';
-        /** Rentals studio tab when main_interest is rentals. */
+        /** Rentals studio tab when the catalog shows rentals. */
         tab?: 'catalog' | 'requests' | 'schedule';
+        /** Both focus: which side of the Items | Rentals switch to show. */
+        segment?: 'items' | 'rentals';
       }
     | undefined;
-  BusinessReels: undefined;
+  /** Rent focus: rental requests (and the hand-over schedule). */
+  BusinessRequests: { tab?: 'requests' | 'schedule' } | undefined;
+  /** Locations with per-location stats; opens the detail when there is one. */
+  BusinessLocations: undefined;
   BusinessMenu: undefined;
 };
 
@@ -319,6 +365,12 @@ export type BusinessPickupPaymentAwaitingParams = {
 };
 
 export type BusinessRootStackParamList = {
+  /** Home → attention "See all", Menu → My store → Store readiness. */
+  BusinessTodo: undefined;
+  /** Home → Admin (admins only). */
+  BusinessAdminHub: undefined;
+  /** Menu → Grow → Reels (reels_enabled); was the Reels tab. */
+  BusinessReelsFeed: undefined;
   BusinessMainTabs: NavigatorScreenParams<BusinessMainTabParamList> | undefined;
   NotificationsCenter: undefined;
   BusinessOrdersList:
@@ -337,9 +389,11 @@ export type BusinessRootStackParamList = {
   BusinessLocationsList:
     | { transferRequestId?: string; hoursUpdated?: boolean }
     | undefined;
+  BusinessLocationDetail: { locationId: string };
   BusinessTeam: undefined;
   BusinessLocationForm: { locationId?: string };
   BusinessLocationHours: { locationId: string };
+  BusinessLocationTables: { locationId: string; locationName?: string };
   BusinessLocationDedicatedAgents: { locationId: string };
   DedicatedPostingForm: { locationId: string; slotKey?: SlotKey };
   DedicatedApplicants: { locationId: string; postingId: string };
@@ -347,11 +401,16 @@ export type BusinessRootStackParamList = {
     | { locationId?: string; moderationStatus?: 'rejected' | 'proposal_pending' }
     | undefined;
   BusinessAddItemFromImage: { locationId?: string; returnToDashboard?: boolean } | undefined;
-  BusinessItemDetail: { itemId: string };
-  BusinessItemForm: { itemId: string };
-  BusinessItemFulfillment: { itemId: string };
+  BusinessItemDetail: { itemId: string; savedMessage?: string };
+  BusinessItemEditor: {
+    itemId: string;
+    section: 'photos' | 'basics' | 'price' | 'stock' | 'delivery';
+  };
   BusinessItemAiProposal: { itemId: string };
   BusinessAiImageCleanupReview: { jobId: string };
+  /** focusJobId: open that job's item in the pager once the inbox has loaded. */
+  BusinessReviewQueue: { focusJobId?: string } | undefined;
+  BusinessReviewItem: { itemIds: string[]; index: number };
   BusinessStockAvailabilityConfirm: { messageId: string };
   BusinessRentalsStudio:
     | {
@@ -404,7 +463,8 @@ export type BusinessRootStackParamList = {
         subjectId?: string;
       }
     | undefined;
-  BusinessMyReels: undefined;
+  /** `playReelId` opens that reel's player straight away (dashboard card). */
+  BusinessMyReels: { playReelId?: string } | undefined;
   BusinessReelAiSubmitted: undefined;
   BusinessReelUploadSubmitted: undefined;
   BusinessReelAiTokens: undefined;
@@ -422,6 +482,7 @@ export type BusinessRootStackParamList = {
   StoresList: StoresListParams | undefined;
   StoreDetail: StoreDetailParams;
   Profile: undefined;
+  MyRatings: undefined;
   NotificationPreferences: undefined;
   SavedAccounts: { mode?: 'continue' | 'switch' };
   AccountManagement: undefined;
@@ -432,10 +493,13 @@ export type BusinessRootStackParamList = {
   AssistantChat: { context?: AssistantContext; prefill?: string } | undefined;
   Messages: undefined;
   ThreadDetail: { threadId: string };
-  SupportTickets: { bookingNumber?: string } | undefined;
+  SupportTickets:
+    | { bookingNumber?: string; rentalBookingId?: string; create?: boolean }
+    | undefined;
   NotificationPermission: undefined;
   EnrollPersonaExplain: EnrollPersonaParams;
   EnrollPersonaSetup: EnrollPersonaParams;
+  EnrollPersonaRoleIntro: EnrollPersonaParams;
   EnrollPersonaSuccess: EnrollPersonaParams;
 };
 

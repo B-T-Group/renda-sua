@@ -57,11 +57,12 @@ export interface BrowseCatalogListHeaderProps {
   /** Hide dish filters when browsing every restaurant. */
   showDishTools?: boolean;
   restaurantsSlot?: React.ReactNode;
-  /** Show Exports quick-pick (destination markets with export catalog). */
-  showExportsChip?: boolean;
-  exportOnly?: boolean;
-  onToggleExportOnly?: () => void;
-  onClearExportOnly?: () => void;
+  /**
+   * Exports lane: no marketplace hero (logo, kicker, promo carousel, trust strip, agents
+   * pill, results chip). Only the active-orders strip and this slot (Sellers carousel) stay.
+   */
+  exportsLane?: boolean;
+  exportsSlot?: React.ReactNode;
 }
 
 export const BrowseCatalogListHeader = memo(function BrowseCatalogListHeader({
@@ -95,16 +96,25 @@ export const BrowseCatalogListHeader = memo(function BrowseCatalogListHeader({
   restaurantsCarousel,
   showDishTools = true,
   restaurantsSlot,
-  showExportsChip = false,
-  exportOnly = false,
-  onToggleExportOnly,
-  onClearExportOnly,
+  exportsLane = false,
+  exportsSlot,
 }: BrowseCatalogListHeaderProps) {
   const { t } = useTranslation();
   const { colors, typography, spacing } = theme;
 
   return (
-    <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.md }}>
+    <View style={{ paddingHorizontal: spacing.md, paddingTop: exportsLane ? 0 : spacing.md }}>
+      {homeOrders && homeOrders.length > 0 && onOpenHomeOrder ? (
+        <ClientHomeOrdersStrip
+          orders={homeOrders}
+          totalActive={homeOrdersTotalActive}
+          onOpenOrder={onOpenHomeOrder}
+          onPressCta={onHomeOrderCta}
+          ctaBusyOrderId={homeOrderCtaBusyId}
+          onSeeAll={onSeeAllHomeOrders}
+        />
+      ) : null}
+
       {foodOnly ? (
         <View style={{ marginBottom: spacing.sm }}>
           <FoodsMenuHero />
@@ -113,18 +123,10 @@ export const BrowseCatalogListHeader = memo(function BrowseCatalogListHeader({
               {resultsLabel}
             </Text>
           ) : null}
-          {homeOrders && homeOrders.length > 0 && onOpenHomeOrder ? (
-            <ClientHomeOrdersStrip
-              orders={homeOrders}
-              totalActive={homeOrdersTotalActive}
-              onOpenOrder={onOpenHomeOrder}
-              onPressCta={onHomeOrderCta}
-              ctaBusyOrderId={homeOrderCtaBusyId}
-              onSeeAll={onSeeAllHomeOrders}
-            />
-          ) : null}
           {restaurantsCarousel}
         </View>
+      ) : exportsLane ? (
+        <View testID="exports-compact-header">{exportsSlot}</View>
       ) : (
         <CatalogBrowseHero
           scrollY={scrollY}
@@ -132,18 +134,12 @@ export const BrowseCatalogListHeader = memo(function BrowseCatalogListHeader({
           isWideHero={isWideHero}
           resultsLabel={resultsLabel}
           total={total}
-          homeOrders={homeOrders}
-          homeOrdersTotalActive={homeOrdersTotalActive}
-          onOpenHomeOrder={onOpenHomeOrder}
-          onHomeOrderCta={onHomeOrderCta}
-          homeOrderCtaBusyId={homeOrderCtaBusyId}
-          onSeeAllHomeOrders={onSeeAllHomeOrders}
           nearbyAgentsCount={nearbyAgentsCount}
           onHeroSlidePress={onHeroSlidePress}
         />
       )}
 
-      {nudgeSlot ? (
+      {nudgeSlot && !exportsLane ? (
         <View style={{ marginTop: spacing.md }}>{nudgeSlot}</View>
       ) : null}
 
@@ -159,6 +155,7 @@ export const BrowseCatalogListHeader = memo(function BrowseCatalogListHeader({
               buttonColor={activeFilterCount > 0 ? colors.primary.main : undefined}
               textColor={activeFilterCount > 0 ? colors.primary.contrast : undefined}
               contentStyle={styles.filterBtnContent}
+              labelStyle={styles.filterBtnLabel}
             >
               {activeFilterCount > 0
                 ? `${t('public.items.filters.heading', 'Filters')} (${activeFilterCount})`
@@ -193,18 +190,6 @@ export const BrowseCatalogListHeader = memo(function BrowseCatalogListHeader({
                 {sortSummaryLabel}
               </Chip>
             )}
-            {!foodOnly && showExportsChip && onToggleExportOnly ? (
-              <Chip
-                icon="airplane"
-                mode={exportOnly ? 'flat' : 'outlined'}
-                selected={exportOnly}
-                onPress={onToggleExportOnly}
-                style={styles.sortChip}
-                elevated
-              >
-                {t('exportCatalog.chip', 'Exports')}
-              </Chip>
-            ) : null}
           </View>
 
           {discoveryBanner}
@@ -213,8 +198,6 @@ export const BrowseCatalogListHeader = memo(function BrowseCatalogListHeader({
             values={catalogFilters}
             onClearField={onClearFilterField}
             onClearAll={onClearAllFilters}
-            exportOnly={exportOnly}
-            onClearExportOnly={onClearExportOnly}
           />
 
           <Text
@@ -253,6 +236,13 @@ const styles = StyleSheet.create({
   },
   filterBtnContent: {
     height: 36,
+    alignItems: 'center',
+  },
+  filterBtnLabel: {
+    marginVertical: 0,
+    lineHeight: 20,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
   sortChip: {
     alignSelf: 'center',

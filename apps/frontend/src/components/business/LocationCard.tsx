@@ -3,6 +3,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { BusinessLocation } from '../../hooks/useBusinessLocations';
 import { formatOperatingHoursSummary } from '../../utils/operatingHours';
+import type { LocationAggregate } from '../../utils/businessLocationStats';
+import LocationStatsRow from './location-stats/LocationStatsRow';
 
 interface LocationCardProps {
   location: BusinessLocation;
@@ -10,7 +12,13 @@ interface LocationCardProps {
   railLoading?: boolean;
   onSettings: (location: BusinessLocation) => void;
   onHours: (location: BusinessLocation) => void;
+  onLogo?: (location: BusinessLocation) => void;
   onViewItems?: (location: BusinessLocation) => void;
+  /** Stats row; omitted until the numbers load or when the stats call fails. */
+  stats?: LocationAggregate | null;
+  showStats?: boolean;
+  focus?: unknown;
+  currency?: string;
 }
 
 const LocationCard: React.FC<LocationCardProps> = ({
@@ -19,7 +27,12 @@ const LocationCard: React.FC<LocationCardProps> = ({
   railLoading = false,
   onSettings,
   onHours,
+  onLogo,
   onViewItems,
+  stats = null,
+  showStats = false,
+  focus = 'sell_items',
+  currency = 'XAF',
 }) => {
   const { t } = useTranslation();
   const address = [
@@ -59,6 +72,14 @@ const LocationCard: React.FC<LocationCardProps> = ({
             ? ` · ${t('business.locations.payAfter.label', 'Ask customers to pay after you confirm')}`
             : ''}
         </Typography>
+        {showStats ? (
+          <LocationStatsRow
+            stats={stats}
+            focus={focus}
+            currency={currency}
+            locationId={location.id}
+          />
+        ) : null}
         {warning ? (
           <Typography variant="body2" color="warning.dark">
             {warning}
@@ -71,6 +92,13 @@ const LocationCard: React.FC<LocationCardProps> = ({
           <Button variant="outlined" onClick={() => onHours(location)}>
             {t('business.locations.hours.setNow', 'Set hours')}
           </Button>
+          {onLogo ? (
+            <Button variant="outlined" onClick={() => onLogo(location)}>
+              {location.logo_url
+                ? t('business.locations.overview.changeLogo', 'Change logo')
+                : t('business.locations.overview.addLogo', 'Add logo')}
+            </Button>
+          ) : null}
           {onViewItems ? (
             <Button variant="text" onClick={() => onViewItems(location)}>
               {t('business.locations.manageItems', 'Manage items')}

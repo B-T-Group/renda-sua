@@ -39,12 +39,14 @@ interface UseBusinessDashboardModulesOptions {
   aggregates: DashboardAggregates | null;
   isRentalFocused: boolean;
   itemAppealsPending?: number | null;
+  pendingFailedPickupsCount?: number | null;
 }
 
 export function useBusinessDashboardModules({
   aggregates,
   isRentalFocused,
   itemAppealsPending = null,
+  pendingFailedPickupsCount = null,
 }: UseBusinessDashboardModulesOptions) {
   const { t } = useTranslation();
   const { can, isSuperuser } = usePermissions();
@@ -216,17 +218,22 @@ export function useBusinessDashboardModules({
         color: brandTokens.success.main,
         path: '/business/refunds',
       },
-      {
-        title: t('business.dashboard.failedPickups', 'Failed pickups'),
-        description: t(
-          'business.dashboard.failedPickupsDescription',
-          'Cooked-food pickups marked as failed with partial refunds.'
-        ),
-        icon: <ErrorIcon sx={{ fontSize: 40 }} />,
-        count: null,
-        color: brandTokens.error.main,
-        path: '/business/failed-pickups',
-      },
+      ...((pendingFailedPickupsCount ?? 0) > 0
+        ? [
+            {
+              title: t('business.dashboard.failedPickups', 'Failed pickups'),
+              description: t(
+                'business.dashboard.failedPickupsDescription',
+                'Cooked-food pickups marked as failed with partial refunds.'
+              ),
+              icon: <ErrorIcon sx={{ fontSize: 40 }} />,
+              count: pendingFailedPickupsCount,
+              color: brandTokens.error.main,
+              path: '/business/failed-pickups',
+              showBadge: true,
+            },
+          ]
+        : []),
     ];
 
     const rentalModules: BusinessDashboardModule[] = [
@@ -262,6 +269,17 @@ export function useBusinessDashboardModules({
         count: null,
         color: brandTokens.info.main,
         path: '/business/product-interest',
+      },
+      {
+        title: t('exportOrders.nav.business', 'Export orders'),
+        description: t(
+          'exportOrders.nav.businessDescription',
+          'Export orders placed on your products: confirm when goods are ready to ship.'
+        ),
+        icon: <RentalInboxIcon sx={{ fontSize: 40 }} />,
+        count: null,
+        color: brandTokens.info.dark,
+        path: '/business/export-orders',
       },
       {
         title: t('business.dashboard.rentalScheduleModule', 'Rental schedule'),
@@ -401,6 +419,22 @@ export function useBusinessDashboardModules({
         requiredPermission: PlatformPermissions.ORDERS_CROSS_BUSINESS,
         section: 'operations',
         path: '/admin/orders',
+      },
+      {
+        title: t('exportOrders.nav.admin', 'Export orders'),
+        description: t(
+          'exportOrders.nav.adminDescription',
+          'Review export requests, issue proformas, and record payments'
+        ),
+        icon: <OrdersIcon sx={{ fontSize: 40 }} />,
+        count: null,
+        color: brandTokens.info.main,
+        requiredAnyPermission: [
+          PlatformPermissions.EXPORT_REVIEW,
+          PlatformPermissions.EXPORT_FINANCE,
+        ],
+        section: 'operations',
+        path: '/admin/export-orders',
       },
       {
         title: t('business.dashboard.mapModule', 'Map'),
@@ -781,5 +815,5 @@ export function useBusinessDashboardModules({
       adminHubModule,
       hasAdminAccess: isSuperuser || visibleAdminModules.length > 0,
     };
-  }, [aggregates, can, isRentalFocused, isSuperuser, itemAppealsPending, t]);
+  }, [aggregates, can, isRentalFocused, isSuperuser, itemAppealsPending, pendingFailedPickupsCount, t]);
 }

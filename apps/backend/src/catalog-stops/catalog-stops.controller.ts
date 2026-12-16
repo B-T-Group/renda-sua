@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Query,
   Body,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiOperation,
@@ -15,6 +16,7 @@ import {
   ApiBody,
 } from '@nestjs/swagger';
 import { Public } from '../auth/public.decorator';
+import { ClientPriceInterceptor } from '../inventory-items/client-price.interceptor';
 import {
   buildEssentialsCacheKey,
   ESSENTIALS_TTL_SECONDS,
@@ -49,6 +51,7 @@ interface BagComplementsBody {
 
 @ApiTags('Catalog Stops')
 @Controller('catalog/stops')
+@UseInterceptors(ClientPriceInterceptor)
 export class CatalogStopsController {
   constructor(
     private readonly catalogStopsService: CatalogStopsService,

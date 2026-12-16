@@ -10,6 +10,7 @@ import {
   type BusinessOrderTiming,
 } from '../../utils/businessOrderListDisplay';
 import { formatPreferredDate, formatTimeSlotValue } from '../../utils/deliveryWindowUtils';
+import { isEatInOrder } from '../../utils/orderTable';
 
 type Scheduled = Extract<BusinessOrderTiming, { kind: 'scheduled' }>;
 
@@ -17,15 +18,19 @@ export function BusinessOrderTimingCard({ order, locale = 'en' }: { order?: Orde
   if (!order) return null;
   const timing = resolveBusinessOrderTiming(order);
   if (timing.kind === 'none') return null;
-  if (timing.kind === 'asap') return <AsapTiming pickup={timing.pickup} />;
+  if (timing.kind === 'asap') {
+    return <AsapTiming pickup={timing.pickup} eatIn={timing.pickup && isEatInOrder(order)} />;
+  }
   return <ScheduledTiming pickup={timing.pickup} window={timing.window} locale={locale} />;
 }
 
-function AsapTiming({ pickup }: { pickup: boolean }) {
+function AsapTiming({ pickup, eatIn = false }: { pickup: boolean; eatIn?: boolean }) {
   const { t } = useTranslation();
-  const body = pickup
-    ? t('business.orders.timing.asapPickup', 'The customer will pick this up as soon as it is ready.')
-    : t('business.orders.timing.asapDelivery', 'The customer wants this delivered as soon as possible.');
+  const body = eatIn
+    ? t('business.orders.timing.asapEatIn', 'The customer eats in. Cook it as soon as you can.')
+    : pickup
+      ? t('business.orders.timing.asapPickup', 'The customer will pick this up as soon as it is ready.')
+      : t('business.orders.timing.asapDelivery', 'The customer wants this delivered as soon as possible.');
   return (
     <TimingShell icon="clock-fast" tone="now" title={t('business.orders.timing.fulfillNow', 'Fulfill now')}>
       <Body>{body}</Body>

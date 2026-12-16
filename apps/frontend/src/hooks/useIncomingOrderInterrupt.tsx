@@ -37,7 +37,6 @@ import type {
   OrderStatusChangeResponse,
 } from './useBackendOrders';
 
-const POLL_MS = 15_000;
 const BUSY_SNOOZE_MS = 15 * 60 * 1000;
 
 type InterruptUiState =
@@ -82,7 +81,10 @@ export function IncomingOrderInterruptProvider({
 }) {
   const apiClient = useApiClient();
   const { userType, isDelegationContext } = useUserProfileContext();
-  const { isStripeRail } = useIsStripeRail();
+  const isBusinessPersona = userType === 'business';
+  // Guests and non-business personas must not hit /stripe-connect/status.
+  const { isStripeRail, isKnownMobileMoneyRail } =
+    useIsStripeRail(isBusinessPersona);
   const { confirmOrder, markBusy } = useBackendOrders();
   const [visible, setVisible] = useState(false);
   const [order, setOrder] = useState<OrderData | null>(null);
@@ -97,7 +99,6 @@ export function IncomingOrderInterruptProvider({
   const liveRevision = useBusinessOrdersLiveRevision();
   const seenLiveRevision = useRef(liveRevision);
   const snoozedUntilRef = useRef<Record<string, number>>({});
-  const isBusinessPersona = userType === 'business';
   const interruptEnabled = isBusinessPersona || isDelegationContext;
   const ordersPrefix = isDelegationContext ? '/delegate' : '';
 
@@ -253,10 +254,6 @@ export function IncomingOrderInterruptProvider({
       return;
     }
     void refreshPending();
-    const intervalId = window.setInterval(() => {
-      void refreshPending();
-    }, POLL_MS);
-    return () => window.clearInterval(intervalId);
   }, [clearVisibleState, interruptEnabled, refreshPending]);
 
   useEffect(() => {
@@ -351,8 +348,9 @@ export function IncomingOrderInterruptProvider({
             ? error.response.data.error
             : error?.code;
         if (
-          code === MOBILE_MONEY_PHONE_UNCONFIRMED ||
-          isMmPhoneUnconfirmedError(error)
+          !isStripeRail &&
+          (code === MOBILE_MONEY_PHONE_UNCONFIRMED ||
+            isMmPhoneUnconfirmedError(error))
         ) {
           openMmPhoneConfirm();
           const wrapped = new Error(
@@ -374,6 +372,7 @@ export function IncomingOrderInterruptProvider({
       clearVisibleState,
       confirmOrder,
       isDelegationContext,
+      isStripeRail,
       openMmPhoneConfirm,
       order,
       orderPath,
@@ -382,7 +381,7 @@ export function IncomingOrderInterruptProvider({
 
   const confirm = useCallback(async () => {
     if (!isActionableIncomingOrder(order) || !apiClient) return;
-    if (orderNeedsMmPhoneBeforeConfirm(order, isStripeRail)) {
+    if (orderNeedsMmPhoneBeforeConfirm(order, isStripeRail, isKnownMobileMoneyRail)) {
       openMmPhoneConfirm();
       return;
     }
@@ -407,6 +406,7 @@ export function IncomingOrderInterruptProvider({
     apiClient,
     confirmWithData,
     isStripeRail,
+    isKnownMobileMoneyRail,
     openMmPhoneConfirm,
     order,
   ]);

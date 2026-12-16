@@ -139,6 +139,44 @@ export class OrderQueueService {
   }
 
   /**
+   * Export orders: ask the order-status Lambda to post the admin Slack alert
+   * (same webhook/channel as order alerts) for a new or resubmitted export order.
+   * Dedup per BC version so an API retry never posts the same alert twice.
+   */
+  async sendExportOrderSubmittedMessage(params: {
+    exportOrderId: string;
+    bcNumber: string | null;
+    bcVersion: number;
+    itemName: string;
+    quantity: number;
+    unit?: string | null;
+    buyerCountryCode: string;
+    sellerBusinessName?: string | null;
+    resubmitted: boolean;
+  }): Promise<void> {
+    if (!this.queueUrl) {
+      this.logger.debug('Skipping SQS message - queue URL not configured');
+      return;
+    }
+    const message = {
+      eventType: 'export_order.submitted',
+      orderId: params.exportOrderId,
+      timestamp: new Date().toISOString(),
+      bcNumber: params.bcNumber,
+      itemName: params.itemName,
+      quantity: params.quantity,
+      unit: params.unit ?? null,
+      buyerCountryCode: params.buyerCountryCode,
+      sellerBusinessName: params.sellerBusinessName ?? null,
+      resubmitted: params.resubmitted,
+    };
+    await this.sendMessage(
+      message,
+      `export_order.submitted:${params.exportOrderId}:v${params.bcVersion}`
+    );
+  }
+
+  /**
    * Send message to SQS FIFO queue
    */
   /** `strict`: rethrow a send failure (#627: the admin cancel lists it in failedSteps). */

@@ -20,6 +20,7 @@ const mockLocations = { locations: [{ id: 'loc-1', name: 'Atelier Plateau' }] };
 jest.mock('../../hooks/useClientFlags', () => ({ useClientFlags: () => ({ flags: {} }) }));
 jest.mock('../../hooks/useRentalApi', () => ({ useRentalApi: () => mockApi }));
 jest.mock('../../hooks/useBusinessLocations', () => ({ useBusinessLocations: () => mockLocations }));
+jest.mock('../../hooks/useRentalBufferSettings', () => ({ useRentalBufferSettings: () => ({ settings: null }) }));
 jest.mock('../../contexts/UserProfileContext', () => ({
   useUserProfileContext: () => ({ profile: { business: { id: 'biz-1' } } }),
 }));

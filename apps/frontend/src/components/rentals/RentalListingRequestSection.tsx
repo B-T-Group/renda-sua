@@ -24,6 +24,7 @@ import type { RentalTakenWindow } from '../../hooks/useRentalApi';
 import { useRentalApi } from '../../hooks/useRentalApi';
 import { SITE_EVENT_ASSISTANT_RENTAL_REQUEST_CREATED, useTrackSiteEvent } from '../../hooks/useTrackSiteEvent';
 import { consumeRentalRequestAttribution } from '../../utils/rentalAssistantAttribution';
+import { formatCatalogMoney } from '../../utils/rentalRequestDisplay';
 import { useClientFlags } from '../../hooks/useClientFlags';
 import { CardWindowBanner, CardWindowCalendar } from './CardWindowCalendar';
 import {
@@ -49,33 +50,12 @@ import { RentalDayHoursDialog } from './dayHours/RentalDayHoursDialog';
 import { dayHoursBlockError, dayHoursListingModel } from './dayHours/dayHoursListingModel';
 import { fromSelectionRanges, listingNowMs } from '../../utils/rentalDayHoursPicker';
 import { submitRuleText } from '../../utils/rentalDayHoursCopy';
+import { searchPrefillRanges } from './rentalSearchPrefill';
+import { ListingBufferPolicy } from './ListingBufferPolicy';
+import { bufferedCardEnd, type ListingBuffers } from '../../utils/rentals/rentalBuffers';
+import { swiftRadius } from '../../theme/themeUtils';
 
 export const RENTAL_REQUEST_SECTION_ID = 'rental-request-section';
-
-
-function exclusiveDays(start: string, end: string): string[] {
-  const days: string[] = [];
-  const cursor = new Date(`${start}T00:00:00Z`);
-  const last = new Date(`${end}T00:00:00Z`);
-  while (cursor < last && days.length < 30) {
-    days.push(cursor.toISOString().slice(0, 10));
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-  }
-  return days;
-}
-
-
-function formatMoney(amount: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: currency.length === 3 ? currency : 'XAF',
-      maximumFractionDigits: 0,
-    }).format(amount);
-  } catch {
-    return `${amount} ${currency}`;
-  }
-}
 
 export interface RentalListingRequestSectionProps {
   listingId: string;
@@ -91,6 +71,9 @@ export interface RentalListingRequestSectionProps {
   currency?: string;
   initialStartDate?: string;
   initialEndDate?: string;
+  /** HH:mm on the first and last day, from the browse search. Omitted means whole days. */
+  initialStartTime?: string;
+  initialEndTime?: string;
   cardWindow?: CardWindowFields | null;
   inspectionPolicyVersion?: number | null;
   /** Listing switches; missing means both on. */
@@ -114,6 +97,8 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
   currency = 'XAF',
   initialStartDate,
   initialEndDate,
+  initialStartTime,
+  initialEndTime,
   cardWindow = null,
   inspectionPolicyVersion = null,
   offersDaily,
@@ -130,7 +115,8 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
   const [payingByCard, setPayingByCard] = useState<boolean | null>(null);
   const [cardFallback, setCardFallback] = useState<string | null>(null);
   const cardOn = payingByCard ?? cardWindow?.payment_rail === 'stripe';
-  const latest = guardOn ? effectiveCardEnd(cardWindow, cardOn) : null;
+  const [buffers, setBuffers] = useState<ListingBuffers | null>(null);
+  const latest = guardOn ? bufferedCardEnd(effectiveCardEnd(cardWindow, cardOn), buffers) : null;
   const navigate = useNavigate();
   const { createRequest, fetchListingBookedWindows } = useRentalApi();
   const { trackSiteEvent } = useTrackSiteEvent();
@@ -146,17 +132,17 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
   useEffect(() => {
     if (seededDates.current || !initialStartDate || !initialEndDate || initialEndDate <= initialStartDate) return;
     seededDates.current = true;
-    const ranges = exclusiveDays(initialStartDate, initialEndDate).map((day) => ({
-      id: `prefill-${day}`,
-      startMs: Date.parse(`${day}T08:00:00`),
-      endMs: Date.parse(`${day}T18:00:00`),
-      billing: 'all_day' as const,
-      calendarDate: day,
-    }));
+    const ranges = searchPrefillRanges({
+      startDate: initialStartDate,
+      endDate: initialEndDate,
+      startTime: initialStartTime,
+      endTime: initialEndTime,
+      hourly: basePricePerHour > 0,
+    });
     if (!ranges.length) return;
     setSelections(ranges);
     document.getElementById(RENTAL_REQUEST_SECTION_ID)?.scrollIntoView({ behavior: 'smooth' });
-  }, [initialEndDate, initialStartDate]);
+  }, [basePricePerHour, initialEndDate, initialEndTime, initialStartDate, initialStartTime]);
 
   const stock = Math.max(1, Math.floor(Number(unitsAvailable)) || 1);
   const dayHoursModel = useMemo(
@@ -182,9 +168,12 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
 
   const loadBooked = useCallback(async () => {
     try {
-      setBooked(await fetchListingBookedWindows(listingId));
+      const availability = await fetchListingBookedWindows(listingId);
+      setBooked(availability.windows);
+      setBuffers(availability.buffers);
     } catch {
       setBooked([]);
+      setBuffers(null);
     }
   }, [fetchListingBookedWindows, listingId]);
 
@@ -375,7 +364,7 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
           sx={{
             width: '100%',
             maxWidth: '100%',
-            borderRadius: 3,
+            borderRadius: swiftRadius.card,
             border: 1,
             borderColor: 'divider',
             overflow: 'visible',
@@ -433,6 +422,8 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
                   />
                 ) : null}
 
+                <ListingBufferPolicy buffers={buffers} hourlyLateFees={basePricePerHour > 0} />
+
                 <Button
                   data-testid="day-hours-open"
                   variant={selections.length ? 'outlined' : 'contained'}
@@ -475,7 +466,7 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
                                     ? t('rentals.requestForm.allDayRateLine', 'All day — daily rate')
                                     : t('rentals.requestForm.lineHourly', '{{h}} h × {{rate}}', {
                                         h: rentalBillableHours(r.startMs, r.endMs),
-                                        rate: formatMoney(basePricePerHour, currency),
+                                        rate: formatCatalogMoney(basePricePerHour, currency, i18n.language),
                                       })}
                                 </Typography>
                                 <Typography
@@ -483,7 +474,7 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
                                   variant="caption"
                                   sx={{ ml: 1, fontWeight: 800, color: 'success.dark' }}
                                 >
-                                  {formatMoney(estimateLines[idx]?.subtotal ?? 0, currency)}
+                                  {formatCatalogMoney(estimateLines[idx]?.subtotal ?? 0, currency, i18n.language)}
                                 </Typography>
                               </>
                             }
@@ -511,7 +502,7 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
                     />
                     <Typography variant="body2" color="text.secondary">
                       {t('rentals.requestForm.runningTotal', 'Estimated total')}:{' '}
-                      <strong>{formatMoney(estimatedTotal, currency)}</strong>
+                      <strong>{formatCatalogMoney(estimatedTotal, currency, i18n.language)}</strong>
                       {' · '}
                       {t('rentals.requestForm.totalHoursLineShort', '{{h}} billable hours total', {
                         h: hoursTotal,
@@ -651,10 +642,10 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
                         })
                       : t('rentals.requestForm.lineHourly', '{{h}} h × {{rate}}', {
                           h: line.billableHours,
-                          rate: formatMoney(line.ratePerHour, currency),
+                          rate: formatCatalogMoney(line.ratePerHour, currency, i18n.language),
                         })
                   }
-                  secondary={formatMoney(line.subtotal, currency)}
+                  secondary={formatCatalogMoney(line.subtotal, currency, i18n.language)}
                 />
               </ListItem>
             ))}
@@ -666,7 +657,7 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
             {t('rentals.requestForm.confirmUnits', 'Quantity')}: {unitsRequested}
           </Typography>
           <Typography variant="h6" fontWeight={800} color="primary" sx={{ mt: 1 }}>
-            {t('rentals.requestForm.confirmPrice', 'Estimated price')}: {formatMoney(estimatedTotal, currency)}
+            {t('rentals.requestForm.confirmPrice', 'Estimated price')}: {formatCatalogMoney(estimatedTotal, currency, i18n.language)}
           </Typography>
           <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
             {t(

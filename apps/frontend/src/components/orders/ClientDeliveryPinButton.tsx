@@ -14,8 +14,6 @@ const RESEND_COOLDOWN_MS = 60_000;
 
 export interface ClientDeliveryPinButtonProps {
   orderId: string;
-  /** Who receives the PIN in order chat. */
-  pinAudience?: 'agent' | 'business';
   fullWidth?: boolean;
   size?: 'large' | 'medium' | 'small';
   variant?: 'contained' | 'outlined';
@@ -28,7 +26,6 @@ export interface ClientDeliveryPinButtonProps {
 
 export const ClientDeliveryPinButton: React.FC<ClientDeliveryPinButtonProps> = ({
   orderId,
-  pinAudience = 'agent',
   fullWidth,
   size = 'large',
   variant = 'contained',
@@ -64,15 +61,10 @@ export const ClientDeliveryPinButton: React.FC<ClientDeliveryPinButtonProps> = (
     try {
       await sendDeliveryPin(orderId);
       onShowNotification?.(
-        pinAudience === 'business'
-          ? t(
-              'orders.messaging.deliveryPin.sendSuccessPickup',
-              'Pickup PIN sent to the store in the order chat.'
-            )
-          : t(
-              'orders.messaging.deliveryPin.sendSuccess',
-              'Delivery PIN sent to your agent in the order chat.'
-            ),
+        t(
+          'orders.messaging.deliveryPin.sendSuccess',
+          'Delivery PIN sent to your agent in the order chat.'
+        ),
         'success'
       );
       startCooldown();
@@ -119,33 +111,21 @@ export const ClientDeliveryPinButton: React.FC<ClientDeliveryPinButtonProps> = (
           boxShadow: variant === 'contained' ? 2 : undefined,
         }}
         aria-label={
-          pinAudience === 'business'
-            ? t(
-                'orders.messaging.deliveryPin.sendPickupA11y',
-                'Send pickup PIN to the store'
-              )
-            : t(
-                'orders.messaging.deliveryPin.sendA11y',
-                'Send delivery PIN to assigned agent'
-              )
+          t(
+            'orders.messaging.deliveryPin.sendA11y',
+            'Send delivery PIN to assigned agent'
+          )
         }
         aria-busy={loading}
       >
-        {pinAudience === 'business'
-          ? t('orders.actions.sendPin', 'Send PIN')
-          : t('orders.messaging.deliveryPin.sendPin', 'Send delivery PIN')}
+        {t('orders.messaging.deliveryPin.sendPin', 'Send delivery PIN')}
       </Button>
       {sentAt && !loading ? (
         <Typography variant="caption" color="text.secondary">
-          {pinAudience === 'business'
-            ? t(
-                'orders.messaging.deliveryPin.sentConfirmationPickup',
-                'PIN shared in order chat. The store will be notified.'
-              )
-            : t(
-                'orders.messaging.deliveryPin.sentConfirmation',
-                'PIN shared in order chat. Your agent will be notified.'
-              )}
+          {t(
+            'orders.messaging.deliveryPin.sentConfirmation',
+            'PIN shared in order chat. Your agent will be notified.'
+          )}
         </Typography>
       ) : null}
       {sentAt && cooldownActive ? (

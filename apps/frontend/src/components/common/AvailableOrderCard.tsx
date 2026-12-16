@@ -38,6 +38,7 @@ import type { OrderData } from '../../hooks/useOrderById';
 import ClaimOrderDialog from '../orders/ClaimOrderDialog';
 import ClaimingOrderOverlay from './ClaimingOrderOverlay';
 import ConfirmationModal from './ConfirmationModal';
+import { formatMoney } from '../../utils/money';
 
 interface AvailableOrderCardProps {
   order: Order;
@@ -128,10 +129,7 @@ const AvailableOrderCard: React.FC<AvailableOrderCardProps> = ({
   );
 
   const formatCurrency = (amount: number, currency = 'USD') => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency,
-    }).format(amount);
+    return formatMoney(amount, currency);
   };
 
   // Calculate cost to claim order (hold amount + service charge)
@@ -148,15 +146,6 @@ const AvailableOrderCard: React.FC<AvailableOrderCardProps> = ({
       `/orders/${order.id}/claim-availability`
     );
     return response.data;
-  };
-
-  // Calculate total item quantity
-  const getTotalItemQuantity = () => {
-    if (!order.order_items || order.order_items.length === 0) return 0;
-    return order.order_items.reduce(
-      (sum, item) => sum + (item.quantity || 0),
-      0
-    );
   };
 
   // Aggregate item specs from order_items
@@ -667,20 +656,6 @@ const AvailableOrderCard: React.FC<AvailableOrderCardProps> = ({
                 </Box>
               )}
 
-            {/* Items Count */}
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 0.5,
-                color: 'text.secondary',
-              }}
-            >
-              <Typography variant="caption" sx={{ fontSize: '0.75rem' }}>
-                {order.order_items?.length || 0} {t('orders.items.label', 'items')} •{' '}
-                {getTotalItemQuantity()} {t('orders.totalQuantity', 'qty')}
-              </Typography>
-            </Box>
           </Box>
 
           {/* Item specs: weight, dimensions, fragile, perishable */}

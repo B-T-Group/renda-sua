@@ -10,6 +10,7 @@ export const AGENT_SLOT_PREFS_BY_USER_QUERY = `
       is_verified
       status
       focus
+      dedicated_auto_assign
       pref_morning
       pref_afternoon
       pref_evening
@@ -49,6 +50,7 @@ export function saveSlotPrefsMutation(withPauses: boolean): string {
   ) {
     update_agents_by_pk(pk_columns: { id: $agentId }, _set: $prefs) {
       id
+      dedicated_auto_assign
       pref_morning
       pref_afternoon
       pref_evening

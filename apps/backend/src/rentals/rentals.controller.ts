@@ -38,7 +38,7 @@ import { RetryRentalBookingPaymentDto } from './dto/retry-rental-booking-payment
 import { CreateRentalRequestDto } from './dto/create-rental-request.dto';
 import { UpdateRentalRequestDto } from './dto/update-rental-request.dto';
 import { RespondRentalRequestDto } from './dto/respond-rental-request.dto';
-import { AcceptAndStartRentalDto } from './dto/accept-and-start-rental.dto';
+import { AcceptAndStartRentalDto, StartRentalDto } from './dto/accept-and-start-rental.dto';
 import { VerifyRentalStartPinDto } from './dto/verify-rental-start-pin.dto';
 import { ConfirmRentalReturnDto } from './dto/confirm-rental-return.dto';
 import { RentalBookingMessagingService } from './rental-booking-messaging.service';
@@ -52,6 +52,8 @@ import { DeclineConditionDto, DeclinePhotoPresignDto } from './pickup-decline/pi
 import { RentalConditionPhotosService } from './pickup-decline/rental-condition-photos.service';
 import { RentalPickupDeclineService } from './pickup-decline/rental-pickup-decline.service';
 import { BusinessRentalItemActivityQueryDto } from './dto/business-rental-item-activity.dto';
+import { RentalDefaultBufferHoursDto } from './dto/rental-buffer-hours.dto';
+import { RentalBuffersConfigService } from './rental-buffers-config.service';
 
 @ApiTags('rentals')
 @ApiBearerAuth('access-token')
@@ -66,7 +68,8 @@ export class RentalsController {
     private readonly renterReturns: RentalRenterReturnService,
     private readonly inspectionOptIn: InspectionOptInService,
     private readonly pickupDecline: RentalPickupDeclineService,
-    private readonly conditionPhotos: RentalConditionPhotosService
+    private readonly conditionPhotos: RentalConditionPhotosService,
+    private readonly buffersConfig: RentalBuffersConfigService
   ) {}
 
   @Public()
@@ -232,7 +235,7 @@ export class RentalsController {
   @ApiResponse({
     status: 200,
     description:
-      '{ success: true, data: { windows: Array<{ startAt: string, endAt: string, unitsBooked: number }> } }',
+      '{ success: true, data: { windows: Array<{ startAt, endAt, blockedEndAt, unitsBooked }>, buffers: { pickupWindowHours, returnBufferHours, ongoingUnits } | null } }. Ongoing rentals hold ongoingUnits on every date and are not listed as windows; each window also blocks its return buffer (blockedEndAt).',
   })
   @ApiResponse({ status: 404, description: 'Listing not found or not visible' })
   async listListingBookedWindows(
@@ -247,7 +250,10 @@ export class RentalsController {
     if (availability === null) {
       throw new NotFoundException('Listing not found');
     }
-    return { success: true, data: { windows: availability.windows, ...availability.card } };
+    return {
+      success: true,
+      data: { windows: availability.windows, buffers: availability.buffers, ...availability.card },
+    };
   }
 
   @Public()
@@ -372,6 +378,46 @@ export class RentalsController {
       rentalItemId
     );
     return { success: true, data: { schedule } };
+  }
+
+  @Get('business/return-confirmations')
+  @ApiOperation({
+    summary:
+      'List active or awaiting-return bookings whose renter reported the item returned and the business has not confirmed',
+  })
+  @ApiResponse({ status: 200, description: 'Bookings returned, oldest report first' })
+  @ApiResponse({ status: 403, description: 'Not a business user' })
+  async getBusinessReturnConfirmations() {
+    const bookings = await this.renterReturns.listForBusiness();
+    return { success: true, data: { bookings } };
+  }
+
+  @Get('business/settings')
+  @ApiOperation({
+    summary:
+      'Rental pickup window and return buffer: platform/country defaults, business defaults and each location (with the resolved value and where it comes from)',
+  })
+  @ApiResponse({ status: 200, description: 'Settings returned' })
+  @ApiResponse({ status: 403, description: 'Not a business user' })
+  async getBusinessRentalSettings() {
+    const settings = await this.buffersConfig.getBusinessSettings();
+    return { success: true, data: { settings } };
+  }
+
+  @Patch('business/settings')
+  @HttpCode(HttpStatus.OK)
+  @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
+  @ApiOperation({
+    summary:
+      'Update business-wide rental pickup window and return buffer defaults (null resets to the platform/country default)',
+  })
+  @ApiBody({ type: RentalDefaultBufferHoursDto })
+  @ApiResponse({ status: 200, description: 'Settings updated and returned' })
+  @ApiResponse({ status: 400, description: 'Hours out of range' })
+  @ApiResponse({ status: 403, description: 'Not a business user' })
+  async updateBusinessRentalSettings(@Body() dto: RentalDefaultBufferHoursDto) {
+    const settings = await this.buffersConfig.updateBusinessSettings(dto);
+    return { success: true, data: { settings } };
   }
 
   @Post('business/items')
@@ -663,6 +709,17 @@ export class RentalsController {
     return this.rentalsService.markRentalPriceChangeSeen(requestId);
   }
 
+  @Post('requests/:id/dismiss-expiry-notice')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Dismiss the dashboard "Request expired" notice (business)' })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiResponse({ status: 200, description: 'Notice dismissed; it no longer appears on the dashboard' })
+  @ApiResponse({ status: 403, description: 'Business profile required' })
+  @ApiResponse({ status: 404, description: 'No expired request of this business with that id' })
+  async dismissExpiryNotice(@Param('id') requestId: string) {
+    return this.rentalsService.dismissRentalExpiryNotice(requestId);
+  }
+
   @Post('requests/:id/cancel')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
@@ -726,8 +783,8 @@ export class RentalsController {
   @ApiResponse({ status: 403, description: 'Only the renter' })
   @ApiResponse({ status: 404, description: 'Not the renter of this booking' })
   @ApiResponse({ status: 409, description: 'RENTAL_START_WINDOW or pickup not accepted' })
-  async startRental(@Param('id') bookingId: string) {
-    return this.rentalsService.startRental(bookingId);
+  async startRental(@Param('id') bookingId: string, @Body() body?: StartRentalDto) {
+    return this.rentalsService.startRental(bookingId, body?.stripe_payment_method);
   }
 
   @Post('bookings/:id/accept-and-start')
@@ -748,7 +805,7 @@ export class RentalsController {
     @Param('id') bookingId: string,
     @Body() body: AcceptAndStartRentalDto
   ) {
-    return this.rentalsService.acceptAndStartRental(bookingId, body.versionId);
+    return this.rentalsService.acceptAndStartRental(bookingId, body.versionId, body.stripe_payment_method);
   }
 
   @Post('bookings/:id/item-not-collected')
@@ -986,6 +1043,28 @@ export class RentalsController {
     try {
       const messages = await this.rentalBookingMessaging.getMessages(bookingId);
       return { success: true, messages };
+    } catch (error: any) {
+      if (error instanceof HttpException) throw error;
+      throw new HttpException(
+        { success: false, error: error.message || 'Internal server error' },
+        HttpStatus.INTERNAL_SERVER_ERROR
+      );
+    }
+  }
+
+  @Get('bookings/:id/messages/unread-count')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Count unread messages from the other party on a rental booking',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiResponse({ status: 200, description: '{ success: true, unreadCount: number }' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  @ApiResponse({ status: 404, description: 'Booking not found' })
+  async getBookingUnreadCount(@Param('id') bookingId: string) {
+    try {
+      const unreadCount = await this.rentalBookingMessaging.getUnreadCount(bookingId);
+      return { success: true, unreadCount };
     } catch (error: any) {
       if (error instanceof HttpException) throw error;
       throw new HttpException(

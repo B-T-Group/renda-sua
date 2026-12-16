@@ -14,6 +14,7 @@ import {
   CardContent,
   Chip,
   Container,
+  Divider,
   Grid,
   Stack,
   Typography,
@@ -25,6 +26,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import MissingEmailBanner from '../common/MissingEmailBanner';
 import MissingEmailDialog from '../dialogs/MissingEmailDialog';
+import { formatMoney } from '../../utils/money';
+import { orderTaxTotal, orderTotalPaid } from '../../utils/orderTaxLines';
 
 type PaymentSource =
   | 'wallet'
@@ -42,6 +45,12 @@ interface OrderConfirmationOrder {
   payment_source?: PaymentSource;
   payment_timing?: 'pay_now' | 'pay_at_delivery' | 'pay_at_pickup';
   service_fee?: number;
+  pricing_version?: number | null;
+  client_charged_total?: number | string | null;
+  item_tax_amount?: number | string | null;
+  commission_tax_amount?: number | string | null;
+  service_fee_tax_amount?: number | string | null;
+  tax_amount?: number | string | null;
   pay_after_merchant_confirm?: boolean | null;
   fulfillment_method?: 'delivery' | 'pickup' | 'shipping' | null;
   recipient_name?: string | null;
@@ -70,7 +79,8 @@ interface OrderConfirmationData {
 }
 
 const OrderConfirmationPage: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const colon = i18n.language?.toLowerCase().startsWith('fr') ? ' :' : ':';
   const navigate = useNavigate();
   const location = useLocation();
   const { profile, refetch: refetchProfile } = useUserProfileContext();
@@ -112,10 +122,11 @@ const OrderConfirmationPage: React.FC = () => {
     orderData.multipleOrders ||
     (orderData.orders && orderData.orders.length > 1);
   const orders = orderData.orders || (orderData.order ? [orderData.order] : []);
-  const totalAmount = orders.reduce(
-    (sum, order) => sum + order.total_amount,
-    0
-  );
+  // What the client pays, tax included when the order carries its tax (net pricing).
+  const paidTotal = (order: OrderConfirmationOrder) =>
+    orderTotalPaid(order, Number(order.total_amount) || 0);
+  const totalAmount = orders.reduce((sum, order) => sum + paidTotal(order), 0);
+  const taxTotal = orders.reduce((sum, order) => sum + orderTaxTotal(order), 0);
   const currency = orders[0]?.currency || 'USD';
   const serviceFeeTotal = orders.reduce(
     (sum, order) => sum + (Number(order.service_fee) || 0),
@@ -164,6 +175,10 @@ const OrderConfirmationPage: React.FC = () => {
 
   const handleViewOrders = () => {
     navigate('/orders');
+  };
+
+  const handleViewOrder = (orderId: string) => {
+    navigate(`/orders/${orderId}`);
   };
 
   const showMissingEmailBanner =
@@ -221,13 +236,22 @@ const OrderConfirmationPage: React.FC = () => {
               })}
               <br />
               {t('orders.totalAmount', 'Total Amount')}:{' '}
-              {totalAmount.toLocaleString()} {currency}
+              {formatMoney(totalAmount, currency)}
+              {taxTotal > 0.005 ? (
+                <>
+                  <br />
+                  <Typography variant="caption" color="text.secondary" component="span">
+                    {t('orders.taxesLabel', 'Taxes')}{colon}{' '}
+                    {formatMoney(taxTotal, currency)}
+                  </Typography>
+                </>
+              ) : null}
               {serviceFeeTotal > 0 ? (
                 <>
                   <br />
                   <Typography variant="caption" color="text.secondary" component="span">
                     {t('checkout.serviceFee', 'Service fee')}:{' '}
-                    {serviceFeeTotal.toLocaleString()} {currency}
+                    {formatMoney(serviceFeeTotal, currency)}
                     {' · '}
                     {t('checkout.serviceFeeHint', 'Helps us run secure checkout')}
                   </Typography>
@@ -294,7 +318,7 @@ const OrderConfirmationPage: React.FC = () => {
           ) : (
             <Chip
               icon={<CheckCircle />}
-              label={t('orders.paidFromWalletTitle', 'Order confirmed and paid')}
+              label={t('orders.paymentReceived', 'Payment received')}
               color="success"
               variant="outlined"
             />
@@ -309,10 +333,6 @@ const OrderConfirmationPage: React.FC = () => {
               variant="outlined"
             />
           )}
-          <Chip
-            label={t('orders.trackInMyOrders', 'Track progress in My Orders')}
-            variant="outlined"
-          />
         </Stack>
 
         {recipientName && (
@@ -695,8 +715,7 @@ const OrderConfirmationPage: React.FC = () => {
                             variant="body1"
                             sx={{ fontWeight: 'medium' }}
                           >
-                            {order.total_amount.toLocaleString()}{' '}
-                            {order.currency}
+                            {formatMoney(paidTotal(order), order.currency)}
                           </Typography>
                         </Box>
                       </Grid>
@@ -752,7 +771,7 @@ const OrderConfirmationPage: React.FC = () => {
                       color="primary.main"
                       sx={{ fontWeight: 'bold' }}
                     >
-                      {totalAmount.toLocaleString()} {currency}
+                      {formatMoney(totalAmount, currency)}
                     </Typography>
                   </Box>
                 </CardContent>
@@ -794,13 +813,18 @@ const OrderConfirmationPage: React.FC = () => {
                     color="primary.main"
                     sx={{ fontWeight: 'bold' }}
                   >
-                    {orders[0].total_amount.toLocaleString()}{' '}
-                    {orders[0].currency}
+                    {formatMoney(paidTotal(orders[0]), orders[0].currency)}
                   </Typography>
+                  {orderTaxTotal(orders[0]) > 0.005 ? (
+                    <Typography variant="caption" color="text.secondary" display="block">
+                      {t('orders.taxesLabel', 'Taxes')}{colon}{' '}
+                      {formatMoney(orderTaxTotal(orders[0]), orders[0].currency)}
+                    </Typography>
+                  ) : null}
                   {(Number(orders[0].service_fee) || 0) > 0 ? (
                     <Typography variant="caption" color="text.secondary">
                       {t('checkout.serviceFee', 'Service fee')}:{' '}
-                      {Number(orders[0].service_fee).toLocaleString()} {orders[0].currency}
+                      {formatMoney(Number(orders[0].service_fee), orders[0].currency)}
                       {' · '}
                       {t('checkout.serviceFeeHint', 'Helps us run secure checkout')}
                     </Typography>
@@ -996,6 +1020,42 @@ const OrderConfirmationPage: React.FC = () => {
         </CardContent>
       </Card>
 
+      {isMultipleOrders ? (
+        <Card sx={{ mb: { xs: 3, sm: 4 } }}>
+          <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+            <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1 }}>
+              {t('orders.yourOrders', 'Your orders')}
+            </Typography>
+            <Stack divider={<Divider flexItem />} spacing={1}>
+              {orders.map((order) => (
+                <Box
+                  key={order.id}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 2,
+                    pt: 1,
+                  }}
+                >
+                  <Typography variant="body1">
+                    {t('orders.orderNumber', 'Order Number')}:{' '}
+                    {order.order_number}
+                  </Typography>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    onClick={() => handleViewOrder(order.id)}
+                  >
+                    {t('orders.viewOrder', 'View order')}
+                  </Button>
+                </Box>
+              ))}
+            </Stack>
+          </CardContent>
+        </Card>
+      ) : null}
+
       {/* Action Buttons */}
       <Box
         sx={{
@@ -1006,20 +1066,48 @@ const OrderConfirmationPage: React.FC = () => {
           px: { xs: 1, sm: 0 },
         }}
       >
+        {isMultipleOrders ? (
+          <Button
+            variant="contained"
+            onClick={handleViewOrders}
+            startIcon={<Receipt />}
+            size="large"
+            sx={{
+              maxWidth: { xs: '100%', sm: '240px' },
+              width: { xs: '100%', sm: 'auto' },
+            }}
+          >
+            {t('orders.viewAllOrders', 'View All Orders')}
+          </Button>
+        ) : (
+          <>
+            <Button
+              variant="contained"
+              onClick={() => handleViewOrder(orders[0].id)}
+              startIcon={<Receipt />}
+              size="large"
+              sx={{
+                maxWidth: { xs: '100%', sm: '240px' },
+                width: { xs: '100%', sm: 'auto' },
+              }}
+            >
+              {t('orders.viewOrder', 'View order')}
+            </Button>
+            <Button
+              variant="outlined"
+              onClick={handleViewOrders}
+              size="large"
+              sx={{
+                maxWidth: { xs: '100%', sm: '240px' },
+                width: { xs: '100%', sm: 'auto' },
+              }}
+            >
+              {t('orders.viewAllOrders', 'View All Orders')}
+            </Button>
+          </>
+        )}
         <Button
-          variant="contained"
-          onClick={handleViewOrders}
-          startIcon={<Receipt />}
-          size="large"
-          sx={{
-            maxWidth: { xs: '100%', sm: '200px' },
-            width: { xs: '100%', sm: 'auto' },
-          }}
-        >
-          {t('orders.viewMyOrders', 'View My Orders')}
-        </Button>
-        <Button
-          variant="outlined"
+          variant="text"
           onClick={handleGoToDashboard}
           startIcon={<Home />}
           size="large"

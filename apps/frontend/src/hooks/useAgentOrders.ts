@@ -230,10 +230,30 @@ export interface UseAgentOrdersOptions {
    * the list (e.g. OrdersPage + AgentActions per card).
    */
   skipInitialListFetch?: boolean;
+  /**
+   * When true, asks GET /orders only for orders still in play (not delivered,
+   * complete, cancelled, failed or refunded). Home uses this: it renders the
+   * active carousel only, so it must not download the agent's whole history.
+   */
+  activeOnly?: boolean;
 }
+
+/** Statuses that `categorizeOrders` files under completed / cancelled. */
+export const AGENT_FINISHED_ORDER_STATUSES = [
+  'delivered',
+  'complete',
+  'cancelled',
+  'failed',
+  'refunded',
+] as const;
+
+const ACTIVE_ONLY_FILTERS = JSON.stringify({
+  current_status: { _nin: AGENT_FINISHED_ORDER_STATUSES },
+});
 
 export const useAgentOrders = (options?: UseAgentOrdersOptions) => {
   const skipInitialListFetch = options?.skipInitialListFetch === true;
+  const activeOnly = options?.activeOnly === true;
   const [orders, setOrders] = useState<Order[]>([]);
   const [ordersWithDistance, setOrdersWithDistance] = useState<
     (Order & {
@@ -296,7 +316,11 @@ export const useAgentOrders = (options?: UseAgentOrdersOptions) => {
     setError(null);
 
     try {
-      const response = await apiClient.get<OrdersResponse>('/orders');
+      const response = activeOnly
+        ? await apiClient.get<OrdersResponse>('/orders', {
+            params: { filters: ACTIVE_ONLY_FILTERS },
+          })
+        : await apiClient.get<OrdersResponse>('/orders');
 
       if (response.data.success) {
         const allOrders = response.data.orders;
@@ -332,7 +356,7 @@ export const useAgentOrders = (options?: UseAgentOrdersOptions) => {
     } finally {
       setLoading(false);
     }
-  }, [apiClient]);
+  }, [apiClient, activeOnly]);
 
   useEffect(() => {
     if (skipInitialListFetch) return;

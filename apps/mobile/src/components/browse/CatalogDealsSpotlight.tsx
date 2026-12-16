@@ -7,6 +7,7 @@ import { useImageFallback } from '../../hooks/useImageFallback';
 import type { CatalogInventoryItem } from '../../types/inventoryCatalog';
 import { catalogFromPrice } from '../../utils/buildCartLineFromCatalog';
 import { catalogOrderedImages } from '../../utils/catalogInventoryDisplay';
+import { formatMoney, isFcfaCurrency } from '../../utils/money';
 
 function dealPercent(item: CatalogInventoryItem): number {
   const hasDeal =
@@ -174,6 +175,7 @@ const DealTile = memo(function DealTile({
   const currency = item.item.currency || 'XAF';
   const price = catalogFromPrice(item);
   const priceLabel = (() => {
+    if (isFcfaCurrency(currency)) return formatMoney(price, currency);
     try {
       return new Intl.NumberFormat(undefined, {
         style: 'currency',

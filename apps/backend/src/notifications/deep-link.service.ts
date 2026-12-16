@@ -34,6 +34,14 @@ export class DeepLinkService {
     return this.build(`admin/orders/${orderId}`, `/admin/orders/${orderId}`);
   }
 
+  /** Admin export order review page. */
+  adminExportOrder(orderId: string): DeepLinkPair {
+    return this.build(
+      `admin/export-orders/${orderId}`,
+      `/admin/export-orders/${orderId}`
+    );
+  }
+
   /** WhatsApp support inbox conversation (mobile admin shell). */
   whatsAppInbox(conversationId: string): DeepLinkPair {
     return this.build(
@@ -104,6 +112,11 @@ export class DeepLinkService {
   /** Build links for an arbitrary app-relative path (no leading slash). */
   custom(appRelativePath: string, webPath: string): DeepLinkPair {
     return this.build(appRelativePath.replace(/^\//, ''), webPath);
+  }
+
+  /** Absolute web URL for a relative web path (for links that must open the web admin). */
+  webUrl(path: string): string {
+    return `${this.webOrigin()}${path.startsWith('/') ? path : `/${path}`}`;
   }
 
   private build(appRelative: string, webPath: string): DeepLinkPair {

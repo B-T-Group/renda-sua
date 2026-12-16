@@ -21,10 +21,14 @@ import ReelsFeedScreen from '../screens/shared/ReelsFeedScreen';
 import { ReelsTabIcon } from '../components/reels/ReelsTabIcon';
 import ManageRecipientsScreen from '../screens/client/ManageRecipientsScreen';
 import ProfileScreen from '../screens/shared/ProfileScreen';
+import MyRatingsScreen from '../screens/shared/MyRatingsScreen';
 import UserLikesScreen from '../screens/shared/UserLikesScreen';
 import FollowingStoresScreen from '../screens/client/FollowingStoresScreen';
 import ClientProductInterestScreen from '../screens/client/ClientProductInterestScreen';
 import ProductInterestSuccessScreen from '../screens/client/ProductInterestSuccessScreen';
+import ClientExportOrdersScreen from '../screens/client/ClientExportOrdersScreen';
+import ClientExportOrderDetailScreen from '../screens/client/ClientExportOrderDetailScreen';
+import ExportOrderSubmittedScreen from '../screens/client/ExportOrderSubmittedScreen';
 import SavedAccountsScreen from '../screens/shared/SavedAccountsScreen';
 import DeliveryConfirmScreen from '../screens/client/DeliveryConfirmScreen';
 import AccountManagementScreen from '../screens/shared/AccountManagementScreen';
@@ -50,6 +54,8 @@ import CollectionDetailScreen from '../screens/shared/CollectionDetailScreen';
 import CategoriesBrowseScreen from '../screens/shared/CategoriesBrowseScreen';
 import StoresListScreen from '../screens/shared/StoresListScreen';
 import StoreDetailScreen from '../screens/shared/StoreDetailScreen';
+import ExportSellersScreen from '../screens/shared/ExportSellersScreen';
+import ExportSellerScreen from '../screens/shared/ExportSellerScreen';
 import PlaceOrderScreen from '../screens/client/PlaceOrderScreen';
 import OrderPlacedSuccessScreen from '../screens/client/OrderPlacedSuccessScreen';
 import MobileMoneyAwaitingPaymentScreen from '../screens/client/MobileMoneyAwaitingPaymentScreen';
@@ -65,6 +71,7 @@ import RentalListingDetailScreen from '../screens/shared/RentalListingDetailScre
 import RentalRequestScreen from '../screens/shared/RentalRequestScreen';
 import ModifyRentalRequestScreen from '../screens/client/ModifyRentalRequestScreen';
 import RentalRequestSubmittedScreen from '../screens/client/RentalRequestSubmittedScreen';
+import RentalReservedScreen from '../screens/client/RentalReservedScreen';
 import ClientMyRentalsScreen from '../screens/client/ClientMyRentalsScreen';
 import RentalBookingDetailScreen from '../screens/client/RentalBookingDetailScreen';
 import ClientInspectionScreen from '../screens/client/ClientInspectionScreen';
@@ -72,6 +79,7 @@ import RentalRateBookingScreen from '../screens/client/RentalRateBookingScreen';
 import { EnrollPersonaExplainScreen } from '../screens/shared/enroll/EnrollPersonaExplainScreen';
 import { EnrollPersonaSetupScreen } from '../screens/shared/enroll/EnrollPersonaSetupScreen';
 import { EnrollPersonaSuccessScreen } from '../screens/shared/enroll/EnrollPersonaSuccessScreen';
+import { EnrollPersonaRoleIntroScreen } from '../screens/shared/enroll/EnrollPersonaRoleIntroScreen';
 import { useStore } from '../stores/RootStore';
 import { useMyRentalsTodoCount, useResumePendingMyRentals } from '../hooks/useMyRentalsLandingEntry';
 import { usePersonaAttentionBadge } from '../hooks/usePersonaAttentionBadge';
@@ -116,9 +124,6 @@ function clientTabScreens(input: {
         key="ClientBrowse"
         name="ClientBrowse"
         component={ClientBrowseHomeScreen}
-        listeners={({ navigation }) => ({
-          tabPress: () => navigation.setParams({ segment: 'all' }),
-        })}
         options={{
           tabBarLabel: home,
           tabBarAccessibilityLabel: home,
@@ -406,6 +411,20 @@ export function ClientRootNavigator() {
           }}
         />
         <ClientRootStack.Screen
+          name="ExportSellers"
+          component={ExportSellersScreen as never}
+          options={{
+            title: t('exportSellers.allTitle', 'All sellers'),
+          }}
+        />
+        <ClientRootStack.Screen
+          name="ExportSeller"
+          component={ExportSellerScreen as never}
+          options={{
+            title: t('exportSellers.title', 'Sellers'),
+          }}
+        />
+        <ClientRootStack.Screen
           name="StoreDetail"
           component={StoreDetailScreen}
           options={{
@@ -513,6 +532,15 @@ export function ClientRootNavigator() {
           }}
         />
         <ClientRootStack.Screen
+          name="RentalReserved"
+          component={RentalReservedScreen}
+          options={{
+            title: t('rentals.reserved.pageTitle', 'Reserved'),
+            headerBackVisible: false,
+            gestureEnabled: false,
+          }}
+        />
+        <ClientRootStack.Screen
           name="ClientMyRentals"
           component={ClientMyRentalsScreen}
           options={{
@@ -569,7 +597,12 @@ export function ClientRootNavigator() {
             gestureEnabled: false,
           }}
         />
-        <ClientRootStack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profil' }} />
+        <ClientRootStack.Screen name="Profile" component={ProfileScreen} options={{ title: t('nav.profile', 'Profile') }} />
+        <ClientRootStack.Screen
+          name="MyRatings"
+          component={MyRatingsScreen}
+          options={{ title: t('rating.myRatingsTitle', 'My ratings') }}
+        />
         <ClientRootStack.Screen
           name="ManageRecipients"
           component={ManageRecipientsScreen}
@@ -591,6 +624,21 @@ export function ClientRootNavigator() {
           options={{
             title: t('productInterest.clientTitle', 'My interest requests'),
           }}
+        />
+        <ClientRootStack.Screen
+          name="ClientExportOrders"
+          component={ClientExportOrdersScreen}
+          options={{ title: t('exportOrders.myOrders', 'My export orders') }}
+        />
+        <ClientRootStack.Screen
+          name="ClientExportOrderDetail"
+          component={ClientExportOrderDetailScreen}
+          options={{ title: t('exportOrders.myOrders', 'My export orders') }}
+        />
+        <ClientRootStack.Screen
+          name="ExportOrderSubmitted"
+          component={ExportOrderSubmittedScreen}
+          options={{ title: t('exportOrders.submitted.title', 'Request received') }}
         />
         <ClientRootStack.Screen
           name="ProductInterestSuccess"
@@ -628,6 +676,11 @@ export function ClientRootNavigator() {
           name="EnrollPersonaSetup"
           component={EnrollPersonaSetupScreen}
           options={{ title: t('enrollPersona.setup.navTitle', 'Setup') }}
+        />
+        <ClientRootStack.Screen
+          name="EnrollPersonaRoleIntro"
+          component={EnrollPersonaRoleIntroScreen}
+          options={{ headerShown: false, gestureEnabled: false }}
         />
         <ClientRootStack.Screen
           name="EnrollPersonaSuccess"

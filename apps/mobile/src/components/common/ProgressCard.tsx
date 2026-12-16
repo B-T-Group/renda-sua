@@ -12,7 +12,7 @@ type Props = {
 
 /** Compact progress summary for dashboards / profile. */
 export function ProgressCard({ title, done, total, subtitle }: Props) {
-  const { colors, spacing, borderRadius, shadows } = useTheme();
+  const { colors, spacing, borderRadius, shadows, swiftRadius} = useTheme();
   const pct = total > 0 ? Math.min(1, done / total) : 0;
   return (
     <View
@@ -22,7 +22,7 @@ export function ProgressCard({ title, done, total, subtitle }: Props) {
         {
           backgroundColor: colors.surface,
           borderColor: colors.divider,
-          borderRadius: borderRadius.lg,
+          ...swiftRadius.card,
           padding: spacing.md,
           marginBottom: spacing.md,
         },

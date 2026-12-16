@@ -5,14 +5,14 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import { useBusinessDashboardScreen } from '../../hooks/business/useBusinessDashboardScreen';
 import { BusinessDashboardView } from './BusinessDashboardView';
-import { useNotifications } from '../../hooks/useNotifications';
+import { useUnreadNotificationsCount } from '../../hooks/useNotifications';
 
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
 
 function BusinessDashboardScreenBase() {
   const props = useBusinessDashboardScreen();
   const navigation = useNavigation<Nav>();
-  const { unreadCount } = useNotifications();
+  const { unreadCount } = useUnreadNotificationsCount();
   const onOpenNotifications = useCallback(
     () => navigation.navigate('NotificationsCenter'),
     [navigation]

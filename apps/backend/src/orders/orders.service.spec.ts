@@ -51,6 +51,7 @@ import { OrderReassignmentService } from './order-reassignment.service';
 import { LocationsService } from '../locations/locations.service';
 import { DeliveryAvailabilityService } from '../delivery-availability/delivery-availability.service';
 import { DepositCalculationService } from './deposit-calculation.service';
+import { clientUnitPrice } from '../order-pricing/order-pricing.util';
 
 describe('OrdersService', () => {
   let service: OrdersService;
@@ -296,6 +297,10 @@ describe('OrdersService', () => {
         { provide: CommissionsService, useValue: {
           getCommissionConfigs: jest.fn().mockResolvedValue({}),
           calculateAgentEarningsSync: jest.fn().mockReturnValue({ delivery_commission: 500 }),
+          // Rate 0 keeps these legacy price expectations; net pricing math is in order-pricing.util.spec.
+          resolveCheckoutCommission: jest
+            .fn()
+            .mockResolvedValue({ commissionRateBps: 0, promoApplied: false }),
         } },
         { provide: PdfService, useValue: {} },
         {
@@ -960,6 +965,10 @@ describe('OrdersService', () => {
         percent: 10,
         lines: [{ initialDepositPercent: 10, initialDepositAmount: 500 }],
       });
+      (service as any).commissionsService.resolveCheckoutCommission.mockResolvedValue({
+        commissionRateBps: 1200,
+        promoApplied: false,
+      });
 
       (service as any).mobilePaymentsService = {
         initiatePayment: jest.fn().mockResolvedValue({
@@ -1032,7 +1041,15 @@ describe('OrdersService', () => {
         'mobile_money'
       );
       expect(depositCalcService.calculateItemDeposit).toHaveBeenCalledWith(
-        expect.objectContaining({ currency: 'XAF', orderTotal: 5500 })
+        expect.objectContaining({
+          currency: 'XAF',
+          lines: [
+            expect.objectContaining({
+              unitPrice: clientUnitPrice(5000, 1200, 'XAF'),
+              quantity: 1,
+            }),
+          ],
+        })
       );
       expect(hasuraSystemService.executeMutation).toHaveBeenCalledWith(
         expect.stringContaining('mutation CreateOrderWithItems'),
@@ -1047,6 +1064,131 @@ describe('OrdersService', () => {
           payment_entity: 'order_deposit',
           transaction_id: 'momo-tx-123',
         })
+      );
+    });
+
+    it('rejects pay_at_delivery for Stripe-rail sellers even when the item flag is on', async () => {
+      hasuraUserService.getUser.mockResolvedValue(mockClientUser);
+      hasuraUserService.sessionPersonaContext.mockReturnValue({
+        jwtDefaultRole: 'client',
+        jwtAllowedRoles: ['client'],
+      });
+      hasuraSystemService.getAllUserAddresses.mockResolvedValue([
+        {
+          id: 'address-ca-1',
+          address_line_1: '100 King St',
+          city: 'Toronto',
+          state: 'ON',
+          postal_code: 'M5H 1A1',
+          country: 'CA',
+        },
+      ] as any);
+      hasuraSystemService.getAccount.mockResolvedValue({
+        id: 'account-ca-1',
+        available_balance: 0,
+      } as any);
+
+      const stripePadInventory = {
+        id: 'inventory-stripe-pad',
+        computed_available_quantity: 10,
+        selling_price: 20,
+        is_active: true,
+        business_location_id: 'location-ca',
+        item_variant_id: null,
+        variant_price_overrides: [],
+        item_variant: null,
+        business_location: {
+          business_id: 'business-ca',
+          is_active: true,
+          operating_hours: null,
+          mobile_payment_phone: { is_verified: true },
+          address: {
+            country: 'CA',
+            address_line_1: '100 King St',
+            city: 'Toronto',
+            state: 'ON',
+            postal_code: 'M5H 1A1',
+          },
+          business: {
+            id: 'business-ca',
+            name: 'CA Store',
+            can_accept_orders: true,
+            is_verified: true,
+            user: {
+              id: 'merchant-ca',
+              email: 'ca@example.com',
+              first_name: 'CA',
+              last_name: 'Merchant',
+              country: 'CA',
+            },
+          },
+        },
+        item: {
+          id: 'item-stripe-pad',
+          name: 'Stale PAD flag',
+          description: 'Item still marked pay at delivery',
+          moderation_status: 'approved',
+          pay_on_delivery_enabled: true,
+          pay_at_pickup_enabled: true,
+          shipping_enabled: false,
+          currency: 'CAD',
+          weight: 1,
+          max_order_quantity: null,
+          stripe_tax_code_id: null,
+          item_variants: [],
+          item_sub_category: {
+            item_category: { name: 'Test Category' },
+          },
+        },
+      };
+
+      (service as any).paymentRoutingService = {
+        resolveOrderRail: jest.fn().mockResolvedValue({
+          rail: 'stripe',
+          isDiaspora: false,
+        }),
+        getUserCountryCode: jest.fn().mockResolvedValue('CA'),
+        getBusinessCountryCode: jest.fn().mockResolvedValue('CA'),
+        resolveTrustedPayerCountry: jest.fn().mockResolvedValue('CA'),
+      };
+      jest.spyOn(service as any, 'updateReservedQuantities').mockResolvedValue(undefined);
+      jest.spyOn(service as any, 'isMarketFlagEnabled').mockResolvedValue(true);
+      jest.spyOn(service as any, 'assertDeliveryAvailable').mockResolvedValue(undefined);
+      jest.spyOn(service as any, 'calculateItemDeliveryFee').mockResolvedValue({
+        baseDeliveryFee: 2,
+        perKmDeliveryFee: 0,
+        deliveryFee: 2,
+        method: 'flat_fee',
+        currency: 'CAD',
+        country: 'CA',
+        isFirstOrderClient: false,
+        firstOrderDeliveryFeePromo: false,
+        firstOrderBaseDeliveryDiscountAmount: 0,
+        baseDeliveryFeeBeforeDiscount: 2,
+      });
+
+      hasuraSystemService.executeQuery
+        .mockResolvedValueOnce({ business_inventory: [stripePadInventory] })
+        .mockResolvedValueOnce({ supported_payment_systems: [] })
+        .mockResolvedValueOnce({ item_deals: [] });
+
+      await expect(
+        service.createOrder({
+          fulfillment_method: 'delivery',
+          payment_timing: 'pay_at_delivery',
+          phone_number: '+14165550123',
+          items: [{ business_inventory_id: 'inventory-stripe-pad', quantity: 1 }],
+          delivery_address_id: 'address-ca-1',
+        })
+      ).rejects.toMatchObject({
+        status: HttpStatus.BAD_REQUEST,
+        response: expect.objectContaining({
+          error: 'PAY_AT_DELIVERY_STRIPE_NOT_SUPPORTED',
+        }),
+      });
+      expect(hasuraSystemService.executeMutation).not.toHaveBeenCalledWith(
+        expect.stringContaining('mutation CreateOrderWithItems'),
+        expect.anything()
       );
     });
 
@@ -5628,6 +5770,280 @@ describe('OrdersService', () => {
       ).toBeLessThan(accountsService.registerTransaction.mock.invocationCallOrder[0]);
     });
 
+    describe('pickup commission refund (order-type commissions)', () => {
+      const netOrder = (over: Record<string, unknown> = {}) => ({
+        ...switchOrder,
+        currency: 'XAF',
+        base_delivery_fee: 10,
+        per_km_delivery_fee: 5,
+        subtotal: 3225,
+        total_amount: 3340,
+        pricing_version: 2,
+        commission_rate_bps: 700,
+        commission_amount: 225,
+        commission_promo_applied: false,
+        commission_tax_amount: 0,
+        client_charged_total: 3340,
+        order_items: [
+          {
+            id: 'line-1',
+            quantity: 3,
+            unit_price: 1075,
+            total_price: 3225,
+            merchant_unit_price: 1000,
+            commission_amount: 225,
+            commission_tax_amount: 0,
+          },
+        ],
+        ...over,
+      });
+
+      function wire(order: Record<string, unknown>, opts: { failRelease?: boolean } = {}) {
+        hasuraUserService.getUser.mockResolvedValue(mockClientUser);
+        hasuraUserService.sessionPersonaContext.mockReturnValue({
+          jwtDefaultRole: 'client',
+          jwtAllowedRoles: ['client'],
+        });
+        accountsService.registerTransaction.mockImplementation(async (req: any) =>
+          opts.failRelease && String(req.idempotencyKey).includes('commission-release')
+            ? { success: false, error: 'boom' }
+            : { success: true }
+        );
+        hasuraSystemService.getAccount.mockImplementation(async (userId: string) =>
+          userId === 'hq-user' ? { id: 'acct-hq' } : { id: 'acct-client' }
+        );
+        (hasuraSystemService as any).getRendasuaHQUser = jest
+          .fn()
+          .mockResolvedValue({ id: 'hq-user' });
+        hasuraSystemService.executeQuery.mockImplementation(async (query: string) => {
+          if (query.includes('OrderItemsPickupEligibility')) {
+            return {
+              order_items: [{ business_inventory: { item: { pay_at_pickup_enabled: true } } }],
+            };
+          }
+          if (query.includes('FindOrderHold')) {
+            return {
+              order_holds: [
+                { id: 'hold-1', delivery_fees: 15, client_hold_amount: Number(order.total_amount) - 15 },
+              ],
+            };
+          }
+          if (query.includes('orders_by_pk')) return { orders_by_pk: order };
+          return {};
+        });
+        hasuraSystemService.executeMutation.mockImplementation(async (mutation: string) => {
+          if (mutation.includes('SwitchToPickup')) {
+            return { update_orders: { affected_rows: 1 }, pricing: { affected_rows: 1 } };
+          }
+          return {};
+        });
+      }
+
+      const mutationVars = (name: string) =>
+        hasuraSystemService.executeMutation.mock.calls
+          .filter(([m]) => String(m).includes(name))
+          .map(([, v]) => v as any);
+
+      it('reprices at 6 %, refunds the difference once and keeps the business net', async () => {
+        wire(netOrder());
+        const result = await service.switchToPickup('order-123');
+
+        // 3 x 1,000 XAF net: commission 225 at 7 % -> 192 at 6 %, so 33 XAF back.
+        const [claim] = mutationVars('mutation SwitchToPickup');
+        expect(claim.total).toBe(3340 - 15 - 33);
+        expect(claim.pricing).toEqual({
+          commission_rate_bps: 600,
+          commission_amount: 192,
+          commission_tax_amount: 0,
+          subtotal: 3192,
+          client_charged_total: 3340 - 33,
+        });
+        expect(claim.pricing).not.toHaveProperty('business_net_total');
+        expect(claim.pricing).not.toHaveProperty('merchant_items_subtotal');
+        expect(mutationVars('SwitchRepriceLine')[0].set).toEqual({
+          unit_price: 1064,
+          total_price: 3192,
+          commission_amount: 192,
+          commission_tax_amount: 0,
+        });
+        expect(accountsService.registerTransaction).toHaveBeenCalledWith(
+          expect.objectContaining({
+            accountId: 'acct-client',
+            amount: 33,
+            transactionType: 'release',
+            idempotencyKey: 'pickup-switch:commission-release:order-123',
+          })
+        );
+        const holdVars = mutationVars('UpdateOrderHold')[0];
+        expect(JSON.stringify(holdVars)).toContain('"client_hold_amount":3292');
+        expect(result.commission_refund).toEqual({
+          amount: 33,
+          currency: 'XAF',
+          commission_rate_bps: 600,
+        });
+      });
+
+      it('launch promo: no repricing, no commission refund', async () => {
+        wire(netOrder({ commission_promo_applied: true, commission_rate_bps: 0, commission_amount: 0 }));
+        const result = await service.switchToPickup('order-123');
+        const [claim] = mutationVars('mutation SwitchToPickup');
+        expect(claim.total).toBe(3340 - 15);
+        expect(claim.pricing).toBeUndefined();
+        expect(
+          accountsService.registerTransaction.mock.calls.some(([r]: any[]) =>
+            String(r.idempotencyKey).includes('commission')
+          )
+        ).toBe(false);
+        expect(result.commission_refund).toBeUndefined();
+      });
+
+      it('legacy pricing_version 1 orders are not repriced', async () => {
+        wire(netOrder({ pricing_version: 1 }));
+        await service.switchToPickup('order-123');
+        expect(mutationVars('mutation SwitchToPickup')[0].pricing).toBeUndefined();
+        expect(mutationVars('SwitchRepriceLine')).toHaveLength(0);
+      });
+
+      it('Stripe Tax market: commission tax difference is refunded platform-funded', async () => {
+        wire(
+          netOrder({
+            currency: 'CAD',
+            subtotal: 11.36,
+            total_amount: 12.36 + 15,
+            commission_rate_bps: 1200,
+            commission_amount: 1.36,
+            commission_tax_amount: 0.2,
+            client_charged_total: 27.56,
+            order_items: [
+              {
+                id: 'line-1',
+                quantity: 1,
+                unit_price: 11.36,
+                total_price: 11.36,
+                merchant_unit_price: 10,
+                commission_amount: 1.36,
+                commission_tax_amount: 0.2,
+              },
+            ],
+          })
+        );
+        await service.switchToPickup('order-123');
+        // 10.00 net: 1.36 at 12 % -> 0.64 at 6 % (0.72 back); tax 0.20 -> 0.09 (0.11 back).
+        const [claim] = mutationVars('mutation SwitchToPickup');
+        expect(claim.pricing.commission_amount).toBe(0.64);
+        expect(claim.pricing.commission_tax_amount).toBe(0.09);
+        expect(claim.pricing.client_charged_total).toBe(26.73);
+        const calls = accountsService.registerTransaction.mock.calls.map(([r]: any[]) => [
+          r.accountId,
+          r.transactionType,
+          r.amount,
+          r.idempotencyKey,
+          !!r.allowNegative,
+        ]);
+        expect(calls).toEqual(
+          expect.arrayContaining([
+            ['acct-client', 'release', 0.72, 'pickup-switch:commission-release:order-123', false],
+            ['acct-hq', 'payment', 0.11, 'pickup-switch:commission-tax-funding:order-123', true],
+            ['acct-client', 'refund', 0.11, 'pickup-switch:commission-tax-refund:order-123', false],
+          ])
+        );
+      });
+
+      describe('Stripe Tax reversal of the lower commission', () => {
+        const caOrder = () =>
+          netOrder({
+            currency: 'CAD',
+            order_number: 'ORD-CA-1',
+            subtotal: 11.36,
+            total_amount: 12.36 + 15,
+            commission_rate_bps: 1200,
+            commission_amount: 1.36,
+            commission_tax_amount: 0.2,
+            client_charged_total: 27.56,
+            order_items: [
+              {
+                id: 'line-1',
+                quantity: 1,
+                unit_price: 11.36,
+                total_price: 11.36,
+                merchant_unit_price: 10,
+                commission_amount: 1.36,
+                commission_tax_amount: 0.2,
+              },
+            ],
+          });
+        let taxLifecycle: { recordPickupSwitchTaxAdjustment: jest.Mock };
+        beforeEach(() => {
+          taxLifecycle = {
+            recordPickupSwitchTaxAdjustment: jest.fn().mockResolvedValue('reversed'),
+          };
+          (service as any).orderTaxLifecycle = taxLifecycle;
+        });
+        afterEach(() => {
+          (service as any).orderTaxLifecycle = undefined;
+        });
+
+        it('reports the commission and tax difference to Stripe Tax after the wallet refunds', async () => {
+          wire(caOrder());
+          await service.switchToPickup('order-123');
+          expect(taxLifecycle.recordPickupSwitchTaxAdjustment).toHaveBeenCalledTimes(1);
+          expect(taxLifecycle.recordPickupSwitchTaxAdjustment).toHaveBeenCalledWith({
+            orderNumber: 'ORD-CA-1',
+            commissionRefund: 0.72,
+            taxRefund: 0.11,
+          });
+          const lastMoney = Math.max(...accountsService.registerTransaction.mock.invocationCallOrder);
+          expect(taxLifecycle.recordPickupSwitchTaxAdjustment.mock.invocationCallOrder[0]).toBeGreaterThan(
+            lastMoney
+          );
+        });
+
+        it('a Stripe Tax failure never undoes the client refund or fails the switch', async () => {
+          taxLifecycle.recordPickupSwitchTaxAdjustment.mockRejectedValue(new Error('stripe down'));
+          wire(caOrder());
+          const result = await service.switchToPickup('order-123');
+          expect(result.success).toBe(true);
+          expect(mutationVars('RevertSwitchPricing')).toHaveLength(0);
+          expect(mutationVars('RevertSwitchToPickup')).toHaveLength(0);
+        });
+
+        it('is not called when the commission refund itself fails (rolled back)', async () => {
+          wire(caOrder(), { failRelease: true });
+          await expect(service.switchToPickup('order-123')).rejects.toBeDefined();
+          expect(taxLifecycle.recordPickupSwitchTaxAdjustment).not.toHaveBeenCalled();
+        });
+
+        it('is not called for unpaid orders or when nothing is repriced', async () => {
+          wire({ ...caOrder(), payment_status: 'pending' });
+          await service.switchToPickup('order-123');
+          wire(netOrder({ commission_promo_applied: true, commission_rate_bps: 0, commission_amount: 0 }));
+          await service.switchToPickup('order-123');
+          expect(taxLifecycle.recordPickupSwitchTaxAdjustment).not.toHaveBeenCalled();
+        });
+      });
+
+      it('unpaid orders are repriced (lower amount due) without moving money', async () => {
+        wire(netOrder({ payment_status: 'pending' }));
+        await service.switchToPickup('order-123');
+        expect(mutationVars('mutation SwitchToPickup')[0].total).toBe(3340 - 15 - 33);
+        expect(accountsService.registerTransaction).not.toHaveBeenCalled();
+      });
+
+      it('rolls back the snapshot, lines and hold when the refund fails', async () => {
+        wire(netOrder(), { failRelease: true });
+        await expect(service.switchToPickup('order-123')).rejects.toMatchObject({ status: 409 });
+        expect(mutationVars('RevertSwitchPricing')[0].set).toEqual(
+          expect.objectContaining({ commission_rate_bps: 700, commission_amount: 225, subtotal: 3225 })
+        );
+        const lines = mutationVars('SwitchRepriceLine');
+        expect(lines[lines.length - 1].set).toEqual(
+          expect.objectContaining({ unit_price: 1075, commission_amount: 225 })
+        );
+        const holds = mutationVars('UpdateOrderHold');
+        expect(JSON.stringify(holds[holds.length - 1])).toContain('"client_hold_amount":3325');
+      });
+    });
+
     it('does not release a hold for authorized card orders without prepaid holds', async () => {
       const authorizedOrder = {
         ...switchOrder,
@@ -7841,6 +8257,247 @@ describe('OrdersService', () => {
 
       expect(result.assignment_source).toBe('dedicated_auto');
       expect(result.dedicated_release_until).toBe(until);
+    });
+  });
+
+  describe('buyer-safe status history (client persona)', () => {
+    const staffHistory = [
+      {
+        id: 'h1',
+        order_id: 'order-sh-1',
+        status: 'cancelled',
+        previous_status: 'confirmed',
+        notes: 'QA ready-reminder teardown',
+        changed_by_type: 'business',
+        changed_by_user_id: 'user-123',
+        created_at: '2026-12-08T10:00:00Z',
+        changed_by_user: {
+          id: 'user-123',
+          first_name: 'Samuel',
+          last_name: 'Besong',
+          email: 'staff@example.com',
+        },
+      },
+    ];
+    const orderRow = {
+      id: 'order-sh-1',
+      order_number: '60000001',
+      business_id: 'business-123',
+      client_id: 'client-123',
+      assigned_agent_id: null,
+      current_status: 'cancelled',
+      currency: 'XAF',
+      order_items: [],
+      order_status_history: staffHistory,
+    };
+
+    it('getOrderById strips staff notes and names for the client', async () => {
+      hasuraUserService.getUser.mockResolvedValue(mockClientUser);
+      jest.spyOn(service as any, 'getOrderDetails').mockResolvedValue({
+        ...orderRow,
+        client: { user_id: 'client-456' },
+      });
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        orders_by_pk: orderRow,
+      });
+
+      const result: any = await service.getOrderById('order-sh-1');
+
+      expect(result.order_status_history).toHaveLength(1);
+      expect(result.order_status_history[0].status).toBe('cancelled');
+      const json = JSON.stringify(result.order_status_history);
+      expect(json).not.toContain('Samuel');
+      expect(json).not.toContain('staff@example.com');
+      expect(json).not.toContain('QA ready-reminder');
+    });
+
+    it('getOrderById keeps the full history for the business', async () => {
+      hasuraUserService.getUser.mockResolvedValue(mockUser);
+      jest.spyOn(service as any, 'getOrderDetails').mockResolvedValue({
+        ...orderRow,
+        client: { user_id: 'client-456' },
+      });
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        orders_by_pk: orderRow,
+      });
+
+      const result: any = await service.getOrderById('order-sh-1');
+
+      expect(result.order_status_history[0].notes).toBe(
+        'QA ready-reminder teardown'
+      );
+      expect(result.order_status_history[0].changed_by_user.first_name).toBe(
+        'Samuel'
+      );
+    });
+
+    it('getOrders strips staff notes and names for the client list', async () => {
+      hasuraUserService.getUser.mockResolvedValue(mockClientUser);
+      hasuraUserService.sessionPersonaContext.mockReturnValue({
+        jwtDefaultRole: 'client',
+        jwtAllowedRoles: ['client'],
+      });
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        orders: [orderRow],
+      });
+
+      const result: any = await service.getOrders(undefined, 2);
+
+      const json = JSON.stringify(result[0].order_status_history);
+      expect(json).not.toContain('Samuel');
+      expect(json).not.toContain('QA ready-reminder');
+      expect(result[0].order_status_history[0].status).toBe('cancelled');
+    });
+
+    it('getOrders keeps the full history for the business list', async () => {
+      hasuraUserService.getUser.mockResolvedValue(mockUser);
+      hasuraUserService.sessionPersonaContext.mockReturnValue({
+        jwtDefaultRole: 'business',
+        jwtAllowedRoles: ['business'],
+      });
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        orders: [orderRow],
+      });
+
+      const result: any = await service.getOrders(undefined, 2);
+
+      expect(result[0].order_status_history[0].notes).toBe(
+        'QA ready-reminder teardown'
+      );
+    });
+  });
+
+  describe('order list paging and summary', () => {
+    const businessCtx = () => {
+      hasuraUserService.getUser.mockResolvedValue(mockUser);
+      hasuraUserService.sessionPersonaContext.mockReturnValue({
+        jwtDefaultRole: 'business',
+        jwtAllowedRoles: ['business'],
+      });
+    };
+
+    it('getOrders without a page keeps the legacy query: persona scope only, no limit', async () => {
+      businessCtx();
+      hasuraSystemService.executeQuery.mockResolvedValue({ orders: [] });
+
+      await service.getOrders(undefined);
+
+      const [, variables] = hasuraSystemService.executeQuery.mock.calls[0];
+      expect(variables).toEqual({
+        filters: { business_id: { _eq: 'business-123' } },
+        limit: null,
+      });
+    });
+
+    it('getOrdersPage ANDs the cursor after the persona scope and the filters, and asks for one extra row', async () => {
+      businessCtx();
+      const rows = [1, 2, 3].map((n) => ({
+        id: `o${n}`,
+        created_at: `2026-12-13T10:0${n}:00.000000+00:00`,
+      }));
+      hasuraSystemService.executeQuery.mockResolvedValue({ orders: rows });
+
+      const page = await service.getOrdersPage(
+        { current_status: { _nin: ['delivered'] } },
+        {
+          pageSize: 2,
+          cursor: { createdAt: '2026-12-13T11:00:00.000000+00:00', id: 'o9' },
+        }
+      );
+
+      const [, variables] = hasuraSystemService.executeQuery.mock.calls[0];
+      expect(variables.limit).toBe(3);
+      expect(variables.filters._and[0]).toEqual({
+        _and: [
+          { business_id: { _eq: 'business-123' } },
+          { current_status: { _nin: ['delivered'] } },
+        ],
+      });
+      expect(variables.filters._and[1]).toEqual({
+        _or: [
+          { created_at: { _lt: '2026-12-13T11:00:00.000000+00:00' } },
+          {
+            created_at: { _eq: '2026-12-13T11:00:00.000000+00:00' },
+            id: { _lt: 'o9' },
+          },
+        ],
+      });
+      expect(page.orders.map((o: any) => o.id)).toEqual(['o1', 'o2']);
+      expect(page.has_more).toBe(true);
+      expect(page.next_cursor).toEqual({
+        created_at: '2026-12-13T10:02:00.000000+00:00',
+        id: 'o2',
+      });
+    });
+
+    it('getOrdersPage first page (no cursor) adds no cursor clause and reports no more rows', async () => {
+      businessCtx();
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        orders: [{ id: 'o1', created_at: '2026-12-13T10:00:00+00:00' }],
+      });
+
+      const page = await service.getOrdersPage(undefined, { pageSize: 20 });
+
+      const [, variables] = hasuraSystemService.executeQuery.mock.calls[0];
+      expect(variables.filters).toEqual({
+        business_id: { _eq: 'business-123' },
+      });
+      expect(variables.limit).toBe(21);
+      expect(page.has_more).toBe(false);
+      expect(page.next_cursor).toBeNull();
+    });
+
+    it('getOrdersSummary counts by group inside the business scope', async () => {
+      businessCtx();
+      hasuraSystemService.executeQuery.mockResolvedValue({
+        active: { aggregate: { count: 4 } },
+        completed: { aggregate: { count: 120 } },
+        cancelled: { aggregate: { count: 9 } },
+        failed: { aggregate: { count: 2 } },
+      });
+
+      const summary = await service.getOrdersSummary(undefined);
+
+      expect(summary).toEqual({
+        active: 4,
+        completed: 120,
+        cancelled: 9,
+        failed: 2,
+      });
+      const [query, variables] = hasuraSystemService.executeQuery.mock.calls[0];
+      expect(query).toContain('orders_aggregate');
+      for (const group of ['active', 'completed', 'cancelled', 'failed']) {
+        expect(variables[group]._and[0]).toEqual({
+          business_id: { _eq: 'business-123' },
+        });
+      }
+    });
+
+    it('getOrdersSummary applies the same filters as the list (one location)', async () => {
+      businessCtx();
+      hasuraSystemService.executeQuery.mockResolvedValue({});
+
+      await service.getOrdersSummary({ business_location_id: 'loc-1' });
+
+      const [, variables] = hasuraSystemService.executeQuery.mock.calls[0];
+      expect(variables.active._and[0]).toEqual({
+        _and: [
+          { business_id: { _eq: 'business-123' } },
+          { business_location_id: { _eq: 'loc-1' } },
+        ],
+      });
+    });
+
+    it('getOrdersSummary is business-only', async () => {
+      hasuraUserService.getUser.mockResolvedValue(mockClientUser);
+      hasuraUserService.sessionPersonaContext.mockReturnValue({
+        jwtDefaultRole: 'client',
+        jwtAllowedRoles: ['client'],
+      });
+      await expect(service.getOrdersSummary(undefined)).rejects.toMatchObject({
+        status: 403,
+      });
+      expect(hasuraSystemService.executeQuery).not.toHaveBeenCalled();
     });
   });
 

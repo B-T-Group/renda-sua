@@ -1,4 +1,5 @@
 import {
+  Close,
   RestartAlt,
   Send,
   SmartToy,
@@ -309,7 +310,10 @@ function MessageBubble({
       ) : null}
       {!isUser && !message.rental && message.cards?.some((card) => !card.rental) ? (
         <Box sx={{ maxWidth: { xs: '80%', sm: '560px' }, pl: showOrb ? 5 : 0 }}>
-          <AssistantEntityCards cards={message.cards.filter((card) => !card.rental)} />
+          <AssistantEntityCards
+            cards={message.cards.filter((card) => !card.rental)}
+            listMeta={message.listMeta}
+          />
         </Box>
       ) : null}
     </motion.div>
@@ -367,7 +371,7 @@ function ErrorBanner({
   );
 }
 
-function HandoffCard() {
+function HandoffCard({ onDismiss }: { onDismiss: () => void }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const prefersReducedMotion = useReducedMotion();
@@ -389,13 +393,14 @@ function HandoffCard() {
           display: 'flex',
           gap: 1.5,
           alignItems: 'flex-start',
+          position: 'relative',
         }}
       >
         <SupportAgent
           aria-hidden
           sx={{ color: theme.palette.primary.main, fontSize: 24, mt: 0.25 }}
         />
-        <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Box sx={{ flex: 1, minWidth: 0, pr: 4 }}>
           <Typography
             variant="subtitle2"
             sx={{ color: theme.palette.text.primary, mb: 0.5, fontWeight: 600 }}
@@ -426,6 +431,22 @@ function HandoffCard() {
             {t('assistant.openWhatsApp', 'Open WhatsApp')}
           </Button>
         </Box>
+        <IconButton
+          size="small"
+          onClick={onDismiss}
+          aria-label={t('assistant.handoffDismiss', 'Dismiss')}
+          data-testid="assistant-handoff-dismiss"
+          sx={{
+            position: 'absolute',
+            top: 4,
+            right: 4,
+            color: theme.palette.primary.main,
+            minWidth: 44,
+            minHeight: 44,
+          }}
+        >
+          <Close fontSize="small" />
+        </IconButton>
       </Box>
     </motion.div>
   );
@@ -442,7 +463,7 @@ function AssistantHeader({
   hasMsgs: boolean;
   isThinking: boolean;
   isOffline: boolean;
-  /** Character state for client/guest; null keeps the SmartToy avatar (agent/business). */
+  /** Character state for the shared Renda blob; null keeps the legacy SmartToy avatar. */
   character: RendaState | null;
 }) {
   const { t } = useTranslation();
@@ -603,7 +624,7 @@ function EmptyState({
   context,
 }: {
   onPick: (text: string) => void;
-  /** Character state for client/guest; null keeps the SmartToy orb (agent/business). */
+  /** Character state for the shared Renda blob; null keeps the legacy SmartToy orb. */
   character: RendaState | null;
   context?: AssistantContext;
 }) {
@@ -703,10 +724,15 @@ function EmptyState({
       >
         {chips.map((chip, index) => {
           // Build interpolation variables from context
-          let interpolation = {};
+          let interpolation: Record<string, string> = {};
           if (context?.type === 'item_detail' && context.itemName) {
             interpolation = { name: context.itemName };
-          } else if (context?.type === 'delivery_tracking' && context.orderNumber) {
+          } else if (context?.type === 'rental_listing' && context.listingName) {
+            interpolation = { name: context.listingName };
+          } else if (
+            (context?.type === 'delivery_tracking' || context?.type === 'order_detail') &&
+            context.orderNumber
+          ) {
             interpolation = { orderNumber: context.orderNumber };
           }
           
@@ -912,6 +938,14 @@ const AssistantPage: React.FC = () => {
   const theme = useTheme();
   const chrome = useAppChromeInsets();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [handoffDismissed, setHandoffDismissed] = useState(false);
+  const prevHandoffRef = useRef(false);
+
+  useEffect(() => {
+    if (handoff && !prevHandoffRef.current) setHandoffDismissed(false);
+    if (!handoff) setHandoffDismissed(false);
+    prevHandoffRef.current = handoff;
+  }, [handoff]);
   const showsCharacter = useShowsRendaCharacter();
   const [composerFocused, setComposerFocused] = useState(false);
   const characterState = useRendaChatState({
@@ -1046,7 +1080,9 @@ const AssistantPage: React.FC = () => {
                   onRetry={() => void retry()}
                 />
               )}
-              {handoff && <HandoffCard />}
+              {handoff && !handoffDismissed ? (
+                <HandoffCard onDismiss={() => setHandoffDismissed(true)} />
+              ) : null}
             </Stack>
           )}
         </Box>

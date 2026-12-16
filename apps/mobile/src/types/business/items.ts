@@ -97,6 +97,12 @@ export interface BusinessCatalogItem {
   is_fragile?: boolean;
   is_perishable?: boolean;
   is_used?: boolean;
+  requires_special_handling?: boolean;
+  is_cooked_food?: boolean;
+  initial_deposit_enabled?: boolean;
+  initial_deposit_percent?: number | null;
+  min_order_quantity?: number | null;
+  max_order_quantity?: number | null;
   item_images?: BusinessItemImage[];
   item_variants?: ItemVariant[];
   item_collections?: BusinessItemCollectionLink[];

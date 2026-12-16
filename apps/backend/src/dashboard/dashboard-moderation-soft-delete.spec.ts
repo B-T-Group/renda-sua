@@ -28,9 +28,7 @@ describe('DashboardService moderation soft-delete filters', () => {
           .mockResolvedValue({ incoming: [], outgoing: [] }),
       } as any,
       {
-        listPending: jest
-          .fn()
-          .mockResolvedValue({ jobs: [], pendingResultCount: 0 }),
+        pendingSummary: jest.fn().mockResolvedValue({ count: 0, firstJob: null }),
       } as any,
       { resolveRailForUser: jest.fn().mockResolvedValue('mobile_money') } as any,
       { isPayoutReady: jest.fn().mockResolvedValue(false) } as any,

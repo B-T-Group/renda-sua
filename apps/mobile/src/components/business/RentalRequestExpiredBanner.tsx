@@ -25,7 +25,7 @@ export function RentalRequestExpiredBanner({
   style?: StyleProp<ViewStyle>;
 }) {
   const { t } = useTranslation();
-  const { colors, spacing, typography, borderRadius, shadows } = useTheme();
+  const { colors, spacing, typography, shadows, swiftRadius } = useTheme();
   const reason =
     window === 'start'
       ? t(
@@ -46,7 +46,7 @@ export function RentalRequestExpiredBanner({
         {
           padding: spacing.md,
           paddingLeft: spacing.md + 4,
-          borderRadius: borderRadius.card,
+          ...swiftRadius.card,
           borderColor: colors.divider,
           backgroundColor: colors.surface,
         },

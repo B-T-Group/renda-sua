@@ -1,3 +1,4 @@
+import { applyBuyerPrices } from '../utils/buyerPrices';
 import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios';
 import { useCallback, useMemo } from 'react';
 import { environment } from '../config/environment';
@@ -6,6 +7,7 @@ import {
   activePersonaHeaderForUser,
 } from '../utils/activePersonaStorage';
 import { decodeHasuraUserIdFromAccessToken } from '../utils/jwtHasura';
+import { MARKET_EXPORTS_COUNT_URL_PREFIX } from '../utils/marketCountsRequests';
 import { useLoading } from '../contexts/LoadingContext';
 import { useSessionAuth } from '../contexts/SessionAuthContext';
 import { useTokenRefresh } from '../contexts/TokenRefreshContext';
@@ -68,6 +70,7 @@ function shouldSkipGlobalLoadingForUrl(url: string | undefined): boolean {
     '/auth/phone-availability',
     '/pdf/shipping-labels',
     '/locations/',
+    MARKET_EXPORTS_COUNT_URL_PREFIX,
     '/notifications/',
     '/assistant/chat',
     '/item-likes',
@@ -84,6 +87,7 @@ function shouldSkipGlobalLoadingForUrl(url: string | undefined): boolean {
     '/report-delivery-problem',
     '/client-could-not-confirm',
     '/confirm-receipt',
+    '/arrived',
     '/availability-check',
     '/payment-programs/schedules/focus',
     '/admin/payment-programs/assignments/progress',
@@ -160,6 +164,8 @@ export const useApiClient = (): AxiosInstance => {
         if (hideLoading) {
           hideLoading();
         }
+        // Clients see the buyer price (see utils/buyerPrices.ts).
+        applyBuyerPrices(response.data);
         return response;
       },
       async (error: AxiosError) => {
