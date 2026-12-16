@@ -13,6 +13,7 @@ import { formatOperatingHoursSummary } from '../../utils/operatingHours';
 import { spacing } from '../../theme/spacing';
 import { LocationOptionArt } from './location-edit/LocationOptionArt';
 import { SoftOption } from './location-edit/SoftOption';
+import { RestaurantOption } from './location-edit/RestaurantOption';
 
 type Form = ReturnType<typeof useBusinessLocationForm>;
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList, 'BusinessLocationForm'>;
@@ -37,6 +38,7 @@ export function BusinessLocationEditView({ form, navigation }: { form: Form; nav
   return (
     <View style={[styles.page, { backgroundColor: colors.background.default }]}>
       <LocationHero name={location.name} address={address} />
+      <RestaurantOption locationId={location.id} />
       <SoftOption
         art="people"
         title={t('business.locations.expectations.title', 'What your customers will experience')}

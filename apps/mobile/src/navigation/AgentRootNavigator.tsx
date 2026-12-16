@@ -55,6 +55,7 @@ import UserPurchaseCreditsScreen from '../screens/shared/UserPurchaseCreditsScre
 import CashAdvanceDrawSuccessScreen from '../screens/shared/CashAdvanceDrawSuccessScreen';
 import StoresListScreen from '../screens/shared/StoresListScreen';
 import StoreDetailScreen from '../screens/shared/StoreDetailScreen';
+import RestaurantMenuScreen from '../screens/shared/RestaurantMenuScreen';
 import { EnrollPersonaExplainScreen } from '../screens/shared/enroll/EnrollPersonaExplainScreen';
 import { EnrollPersonaSetupScreen } from '../screens/shared/enroll/EnrollPersonaSetupScreen';
 import { EnrollPersonaSuccessScreen } from '../screens/shared/enroll/EnrollPersonaSuccessScreen';
@@ -132,7 +133,8 @@ export type AgentRootStackParamList = {
     | undefined;
   AgentLocationTracking: undefined;
   StoresList: { partnersOnly?: boolean; businessId?: string } | undefined;
-  StoreDetail: { businessId: string; previewMode?: boolean; foodOnly?: boolean };
+  StoreDetail: { businessId: string; previewMode?: boolean; foodOnly?: boolean; classic?: boolean };
+  RestaurantMenu: { locationId: string };
   EnrollPersonaExplain: EnrollPersonaParams;
   EnrollPersonaSetup: EnrollPersonaParams;
   EnrollPersonaRoleIntro: EnrollPersonaParams;
@@ -423,6 +425,11 @@ function AgentNavigatorChrome() {
             name="StoreDetail"
             component={StoreDetailScreen}
             options={{ title: t('stores.detailTitle', 'Store') }}
+          />
+          <RootStack.Screen
+            name="RestaurantMenu"
+            component={RestaurantMenuScreen}
+            options={{ headerShown: false }}
           />
           <RootStack.Screen
             name="AgentBusinessReferral"

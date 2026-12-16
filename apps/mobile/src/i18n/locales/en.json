@@ -2166,6 +2166,15 @@
     }
   },
   "business": {
+    "restaurantPrompt": {
+      "thisLocation": "this location",
+      "title": "Show {{place}} in Food?",
+      "body": "You added a cooked dish. Mark this location as a restaurant and customers find your menu in Food, grouped under your restaurant. You can change this later in the location settings.",
+      "accept": "Yes, it’s a restaurant",
+      "notNow": "Not now",
+      "done": "{{place}} now shows in Food as a restaurant.",
+      "error": "We couldn’t save this. Only the business owner can change it."
+    },
     "orderEarnings": {
       "title": "Your earnings",
       "itemCost": "Item cost (your price)",
@@ -4373,6 +4382,16 @@
       "refundSummary": "Refund {{refund}} (fee {{fee}})"
     },
     "locations": {
+      "restaurant": {
+        "label": "This location is a restaurant",
+        "help": "Turn this on if you serve cooked meals. Your menu appears in Food, grouped under your restaurant, and customers see a menu-style page.",
+        "shown": "✓ Shown in Food as a restaurant",
+        "cuisineLabel": "Cuisine or style (optional)",
+        "cuisinePlaceholder": "e.g. Cameroonian · Grill",
+        "cuisineHelp": "Shown under your restaurant name.",
+        "saveCuisine": "Save cuisine",
+        "offHint": "Leave this off for a shop. Your items stay in Shop."
+      },
       "orders": {
         "loading": "Checking orders…",
         "accepting": "Accepting orders",
@@ -11539,5 +11558,49 @@
   "deliveryOverdue": {
     "badge": "Running late",
     "line": "Your delivery is late. We’re following up with the agent and the store."
+  },
+  "restaurants": {
+    "open": "Open",
+    "closed": "Closed",
+    "closesAt": "Closes {{time}}",
+    "opensAt": "Opens {{time}}",
+    "opensDayAt": "Opens {{day}} {{time}}",
+    "modes": {
+      "delivery": "Delivery",
+      "pickup": "Pickup",
+      "eatIn": "Eat in"
+    },
+    "dishCount": "{{count}} dish",
+    "dishCount_plural": "{{count}} dishes",
+    "openMenuA11y": "Open the {{name}} menu",
+    "seeFullMenu": "See the full menu",
+    "nearYouTitle": "Restaurants near you",
+    "servingTitle": "Restaurants for “{{q}}”",
+    "loadError": "We couldn’t load restaurants.",
+    "noMatchTitle": "No restaurant serves “{{q}}” yet",
+    "noMatchHint": "Try another dish or restaurant name.",
+    "showMore": "Show more restaurants",
+    "searchPlaceholder": "Search a dish or a restaurant",
+    "menu": {
+      "other": "Other",
+      "addFailed": "We couldn’t add this dish. Try again.",
+      "loadError": "We couldn’t load the menu.",
+      "viewCart": "View cart",
+      "closedToday": "Closed today",
+      "todayHours": "Today {{open}} – {{close}}",
+      "modeHint": {
+        "delivery": "To your door",
+        "eatIn": "At a table",
+        "pickup": "At the counter",
+        "pickupReady": "Ready in ~{{min}} min"
+      },
+      "onlyMode": "{{mode}} only",
+      "deal": "Deal",
+      "notNow": "Not available right now",
+      "addA11y": "Add {{name}} to cart",
+      "hoursTitle": "Opening hours",
+      "share": "Share",
+      "shareMessage": "See the {{name}} menu on Rendasua: {{url}}"
+    }
   }
 }

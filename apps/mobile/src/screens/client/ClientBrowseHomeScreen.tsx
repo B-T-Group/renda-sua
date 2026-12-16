@@ -186,6 +186,13 @@ function ClientBrowseHomeScreenBase() {
     [rootNav]
   );
 
+  const onOpenRestaurant = useCallback(
+    (businessLocationId: string) => {
+      rootNav?.navigate('RestaurantMenu', { locationId: businessLocationId });
+    },
+    [rootNav]
+  );
+
   const onOpenExportSellers = useCallback(
     (ctx: ExportSellersContext) => {
       rootNav?.navigate('ExportSellers', ctx);
@@ -371,7 +378,10 @@ function ClientBrowseHomeScreenBase() {
         </View>
       ) : null}
       <BrowseCatalogScreen
-        onSearchBarPress={flags.rentals_client_tab_enabled ? openCatalogSearch : undefined}
+        onSearchBarPress={
+          // Food searches restaurants in place (a dish shows the restaurants that serve it).
+          flags.rentals_client_tab_enabled && !foodOnly ? openCatalogSearch : undefined
+        }
         foodOnly={foodOnly}
         exportOnly={exportOnly}
         initialSegment={foodOnly ? 'food' : 'all'}
@@ -395,6 +405,7 @@ function ClientBrowseHomeScreenBase() {
         onCollectionPress={onCollectionPress}
         onStorePress={onStorePress}
         onSeeAllStores={onSeeAllStores}
+        onOpenRestaurant={onOpenRestaurant}
         onOpenExportSellers={onOpenExportSellers}
         onOpenExportSeller={onOpenExportSeller}
         discoveryExtra={({ foodOnly: foodSurface, exportOnly: exportSurface }) => (
@@ -413,13 +424,14 @@ function ClientBrowseHomeScreenBase() {
                 foodOnly={foodSurface}
               />
             ) : null}
-            <DiscoveryRails
-              authenticated={isClientAuthenticated}
-              surface={
-                exportSurface ? 'export' : foodSurface ? 'food' : 'all'
-              }
-              onItemPress={onItemPress}
-            />
+            {/* Food lists restaurants only; dish rails stay on Shop and Exports. */}
+            {foodSurface ? null : (
+              <DiscoveryRails
+                authenticated={isClientAuthenticated}
+                surface={exportSurface ? 'export' : 'all'}
+                onItemPress={onItemPress}
+              />
+            )}
           </>
         )}
       />
