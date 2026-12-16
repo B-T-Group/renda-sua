@@ -16,6 +16,7 @@ import type {
   PackageProperty,
 } from './types';
 import { formatKm } from '../../../utils/formatKm';
+import { deliverByDeadlineAt, pickupDeadlineAt } from './deliveryDeadlines';
 
 function doorstepObjective(order: OrderLike, ctx: OrderViewModelContext): string | null {
   const s = order.current_status;
@@ -53,21 +54,22 @@ function urgencyFor(
   order: OrderLike,
   ctx: OrderViewModelContext
 ): DeliveryOrderViewModel['urgency'] {
-  if (order.current_status === 'assigned_to_agent' && order.estimated_delivery_time) {
+  if (order.current_status === 'assigned_to_agent') {
+    const deadlineAt = pickupDeadlineAt(order);
+    if (!deadlineAt) return null;
     return {
-      deadlineAt: order.estimated_delivery_time,
+      deadlineAt,
       label: ctx.t('orders.delivery.urgency.pickupWithin', 'Pickup within'),
-      overdue: isOverdue(order.estimated_delivery_time, ctx.now),
+      overdue: isOverdue(deadlineAt, ctx.now),
     };
   }
-  if (
-    ['picked_up', 'in_transit', 'out_for_delivery'].includes(order.current_status) &&
-    order.estimated_delivery_time
-  ) {
+  if (['picked_up', 'in_transit', 'out_for_delivery'].includes(order.current_status)) {
+    const deadlineAt = deliverByDeadlineAt(order);
+    if (!deadlineAt) return null;
     return {
-      deadlineAt: order.estimated_delivery_time,
+      deadlineAt,
       label: ctx.t('orders.delivery.urgency.deliverBy', 'Deliver by'),
-      overdue: isOverdue(order.estimated_delivery_time, ctx.now),
+      overdue: isOverdue(deadlineAt, ctx.now),
     };
   }
   return null;
