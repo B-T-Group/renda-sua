@@ -41,7 +41,16 @@ describe('boost pricing', () => {
     const pub = publicBoostQuote(quoteBoostPackage(pkg, 'XAF', 20));
     expect(pub).not.toHaveProperty('fee_percent');
     expect(pub).not.toHaveProperty('meta_spend_cad');
-    expect(pub).toMatchObject({ ad_budget_amount: 10000, fee_amount: 2000, total_amount: 12000 });
+    expect(pub).toMatchObject({ ad_budget_amount: 10000, fee_amount: 2000, total_amount: 12000, fee_tax_included: true });
+  });
+
+  it('fee is tax included: exactly 20 % of the budget, total exactly budget + fee, nothing added on top', () => {
+    for (const [currency, price] of [['XAF', 25000], ['CAD', 57]] as const) {
+      const q = quoteBoostPackage({ ...pkg, xaf_price: price, cad_price: price }, currency, 20);
+      expect(q.fee_amount).toBe(currency === 'XAF' ? 5000 : 11.4);
+      expect(q.total_amount).toBe(currency === 'XAF' ? 30000 : 68.4);
+      expect(publicBoostQuote(q).fee_tax_included).toBe(true);
+    }
   });
 
   it('converts CAD to Meta minor units', () => {

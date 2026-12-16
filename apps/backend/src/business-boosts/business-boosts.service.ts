@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { resolveCurrencyFromCountry } from '../country-currency/country-currency.util';
 import { isUuid } from '../common/uuid.util';
+import { BOOST_FEE_TAX_INCLUDED } from './business-boost-pricing';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { PaymentRoutingService } from '../stripe-payments/payment-routing.service';
 import {
@@ -150,7 +151,7 @@ export class BusinessBoostsService {
       INSERT_BOOST_GQL,
       { object }
     );
-    return res.insert_business_boosts_one;
+    return { ...res.insert_business_boosts_one, fee_tax_included: BOOST_FEE_TAX_INCLUDED };
   }
 
   async listForBusiness(businessId: string, limit = 20, offset = 0) {
@@ -159,7 +160,7 @@ export class BusinessBoostsService {
       limit: Math.min(Math.max(1, Math.floor(limit) || 20), MAX_BOOST_LIST),
       offset: Math.max(0, Math.floor(offset) || 0),
     });
-    return res?.business_boosts ?? [];
+    return (res?.business_boosts ?? []).map((b) => ({ ...(b as Record<string, unknown>), fee_tax_included: BOOST_FEE_TAX_INCLUDED }));
   }
 
   async getForBusiness(businessId: string, boostId: string) {
@@ -171,7 +172,7 @@ export class BusinessBoostsService {
     const boost = res?.business_boosts_by_pk;
     if (!boost) throw new NotFoundException('Boost not found');
     if (boost.business_id !== businessId) throw new ForbiddenException('Not your boost');
-    return boost;
+    return { ...boost, fee_tax_included: BOOST_FEE_TAX_INCLUDED };
   }
 
   /**

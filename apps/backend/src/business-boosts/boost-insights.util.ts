@@ -44,7 +44,9 @@ export function isoDate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** [since, until] for a boost: from its start (one day early for timezone slack) to today or end + 1 day. */
+/** Meta reports `date_start` in the AD ACCOUNT timezone (act_1464574301829462: Africa/Douala, UTC+1,
+ *  no DST). Daily snapshots therefore follow Douala days, not the store's or the viewer's local day.
+ *  [since, until] for a boost: from its start (one day early for timezone slack) to today or end + 1 day. */
 export function insightsRange(params: { startsAt?: string | null; activatedAt?: string | null; endsAt?: string | null; now: Date }): { since: string; until: string } | null {
   const startIso = params.startsAt || params.activatedAt;
   if (!startIso) return null;
