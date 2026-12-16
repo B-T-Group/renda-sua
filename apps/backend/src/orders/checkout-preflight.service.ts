@@ -870,7 +870,12 @@ export class CheckoutPreflightService {
             buyerUnitPrice: unitPrice,
             taxCode: stripeTaxCodeForOrderLine(
               inv.item?.stripe_tax_code_id,
-              inv.item?.is_cooked_food === true
+              inv.item?.is_cooked_food === true,
+              {
+                categoryName: inv.item?.item_sub_category?.item_category?.name,
+                subCategoryName: inv.item?.item_sub_category?.name,
+                itemName: inv.item?.name,
+              }
             ),
           });
         } catch (error: any) {
