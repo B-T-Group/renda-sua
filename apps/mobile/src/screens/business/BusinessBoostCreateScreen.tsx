@@ -322,8 +322,8 @@ export default function BusinessBoostCreateScreen() {
   }
 
   const canBoostLocation = locationCanBoost(location);
-  let primary: { label: string; onPress: () => void; disabled?: boolean; testID: string } | null = null;
-  let body: React.ReactNode = null;
+  let primary: { label: string; onPress: () => void; disabled?: boolean; testID: string } | null;
+  let body: React.ReactNode;
 
   if (step === 'package') {
     body = (

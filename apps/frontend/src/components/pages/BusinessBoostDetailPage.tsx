@@ -256,7 +256,8 @@ const BusinessBoostDetailPage: React.FC = () => {
             <Stack direction="row" spacing={1}>
               <BoostStatTile value={n(totals.clicks)} label={t('business.boosts.stats.clicks', 'Clicks')} />
               <BoostStatTile value={num(totals.ctr).toLocaleString(lang, { maximumFractionDigits: 1 }) + (lang.startsWith('fr') ? '\u00A0%' : '%')} label={t('business.boosts.stats.ctr', 'CTR')} />
-              <BoostStatTile value={n(totals.store_visits)} label={t('business.boosts.stats.storeVisits', 'Store visits')} />
+              {/* Store visits stay 0 until the store page records boost UTM tags (backend note); hide until then. */}
+              {num(totals.store_visits) > 0 ? <BoostStatTile value={n(totals.store_visits)} label={t('business.boosts.stats.storeVisits', 'Store visits')} /> : null}
             </Stack>
             <Paper variant="outlined" data-testid="boost-budget-spent" sx={{ p: 2, borderRadius: 3 }}>
               <Stack direction="row" justifyContent="space-between" spacing={2} sx={{ mb: 1 }}>
