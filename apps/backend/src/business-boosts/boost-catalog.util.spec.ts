@@ -1,4 +1,5 @@
 import {
+  absoluteImageUrl,
   boostCatalogMessage,
   boostProductSetFilter,
   boostUrlTags,
@@ -32,6 +33,35 @@ describe('boost catalog helpers', () => {
     expect(boostCatalogMessage('  Chez   X ')).toBe('{{product.name}} · Chez X');
     expect(boostCatalogMessage('')).toBe('{{product.name}}');
     expect(boostUrlTags('b1')).toBe('utm_source=meta&utm_medium=paid&utm_campaign=boost_b1');
+  });
+
+  it('blocks tobacco, vape and ginger beer by name, and only uses https or same-origin photos', () => {
+    expect(isAlcoholInventory(row('t', 'Cigarettes'))).toBe(true);
+    expect(isAlcoholInventory(row('v', 'Vape pen'))).toBe(true);
+    expect(isAlcoholInventory(row('g', 'Ginger beer'))).toBe(true);
+    expect(absoluteImageUrl('http://insecure/x.jpg', 'https://rendasua.com')).toBeNull();
+    expect(absoluteImageUrl('javascript:alert(1)', 'https://rendasua.com')).toBeNull();
+    expect(absoluteImageUrl('https://cdn.example/a.jpg', 'https://rendasua.com')).toBe('https://cdn.example/a.jpg');
+    expect(absoluteImageUrl('/photos/a.jpg', 'https://rendasua.com/')).toBe('https://rendasua.com/photos/a.jpg');
+  });
+
+  it('preview: cooked food with no stock still shows, out of stock is last, http photos are dropped', () => {
+    const rows = [
+      row('cook', 'Ndolé', { is_cooked_food: true }, 0),
+      row('dress', 'Dress', {}, 0),
+      row('bag', 'Bag', {}, 2),
+      row('smoke', 'Cigarettes'),
+      row('http', 'Http only', { item_images: [{ image_url: 'http://insecure/x.jpg' }] }),
+      row('rel', 'Relative', { item_images: [{ display_url: '/photos/rel.jpg', image_url: 'https://ignored.example/x.jpg' }] }),
+      row('blank', '   '),
+    ];
+    expect(pickPreviewProducts(rows, { origin: 'https://rendasua.com/', max: 10 })).toEqual([
+      { inventory_id: 'cook', name: 'Ndolé', image_url: 'https://img/cook.jpg' },
+      { inventory_id: 'bag', name: 'Bag', image_url: 'https://img/bag.jpg' },
+      { inventory_id: 'rel', name: 'Relative', image_url: 'https://rendasua.com/photos/rel.jpg' },
+      { inventory_id: 'dress', name: 'Dress', image_url: 'https://img/dress.jpg' },
+    ]);
+    expect(pickPreviewProducts([row('n', 'A'.repeat(100))], { origin: 'https://rendasua.com' })[0].name).toHaveLength(80);
   });
 
   it('preview: never alcohol, in stock first, needs a photo and a name, capped', () => {

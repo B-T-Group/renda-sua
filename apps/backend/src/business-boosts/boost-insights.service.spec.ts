@@ -1,7 +1,7 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { StubMetaMarketingClient } from '../meta-marketing/stub-meta-marketing.client';
 import { BoostInsightsService } from './boost-insights.service';
-import { budgetUsedPercent, insightsRange, mapInsightsRow } from './boost-insights.util';
+import { BOOST_INSIGHTS_MAX_DAYS, budgetUsedPercent, insightsRange, mapInsightsRow } from './boost-insights.util';
 
 const NOW = new Date('2026-12-20T12:00:00Z');
 const BOOST = '11111111-1111-4111-8111-111111111111';
@@ -24,6 +24,26 @@ describe('boost insights helpers', () => {
     expect(budgetUsedPercent(11.5, 23)).toBe(50);
     expect(budgetUsedPercent(30, 23)).toBe(100);
     expect(budgetUsedPercent(1, 0)).toBe(0);
+    expect(budgetUsedPercent(1, 3)).toBe(33.3);
+    expect(budgetUsedPercent(0, 23)).toBe(0);
+  });
+
+  it('drops negative or non-numeric Meta figures and computes CPC when Meta omits it', () => {
+    expect(mapInsightsRow({ date_start: 'd', date_stop: 'd', impressions: '-5', clicks: 'NaN', ctr: '-1', spend: '-2.5' })).toMatchObject({
+      impressions: 0, clicks: 0, ctr: 0, spend_cad: 0, cpc_cad: null,
+    });
+    expect(mapInsightsRow({ date_start: 'd', date_stop: 'd', clicks: '3', spend: '1' }).cpc_cad).toBe(0.3333);
+    expect(mapInsightsRow({ date_start: 'd', date_stop: 'd', clicks: '4', spend: '2', cpc: '-1' }).cpc_cad).toBe(0);
+  });
+
+  it('uses the activation time, refuses a backwards range, and caps the window at 62 days', () => {
+    expect(insightsRange({ activatedAt: '2026-12-17T10:00:00Z', endsAt: '2026-12-24T10:00:00Z', now: NOW })).toEqual({
+      since: '2026-12-16', until: '2026-12-20',
+    });
+    expect(insightsRange({ startsAt: '2026-12-22T00:00:00Z', now: NOW })).toBeNull();
+    const capped = insightsRange({ startsAt: '2020-01-01T00:00:00Z', now: NOW });
+    const maxStart = new Date(NOW.getTime() - BOOST_INSIGHTS_MAX_DAYS * 24 * 3600 * 1000);
+    expect(capped).toEqual({ since: maxStart.toISOString().slice(0, 10), until: '2026-12-20' });
   });
 });
 
@@ -61,6 +81,73 @@ describe('BoostInsightsService', () => {
     expect(boosts.transition).toHaveBeenCalledWith('b1', 'completed', {}, 'active');
   });
 
+  it('pauses when spend equals the budget and does not pause one cent under', async () => {
+    const total = jest.spyOn(meta, 'getCampaignInsightsTotal');
+    total.mockResolvedValue({ date_start: 'a', date_stop: 'b', spend: '23.00' });
+    await expect(service.syncOne(row, NOW)).resolves.toEqual({ paused: true, completed: true });
+    boostMeta.pause.mockClear();
+    boosts.transition.mockClear();
+    total.mockResolvedValue({ date_start: 'a', date_stop: 'b', spend: '22.99' });
+    await expect(service.syncOne(row, NOW)).resolves.toEqual({ paused: false, completed: false });
+    expect(boostMeta.pause).not.toHaveBeenCalled();
+    expect(boosts.transition).not.toHaveBeenCalled();
+  });
+
+  it('does not pause when the CAD budget is missing, zero, or not a number', async () => {
+    jest.spyOn(meta, 'getCampaignInsightsTotal').mockResolvedValue({ date_start: 'a', date_stop: 'b', spend: '50' });
+    for (const meta_spend_cad of ['0', '', 'abc', null]) {
+      await expect(service.syncOne({ ...row, meta_spend_cad: meta_spend_cad as never }, NOW)).resolves.toEqual({
+        paused: false, completed: false,
+      });
+    }
+    expect(boostMeta.pause).not.toHaveBeenCalled();
+    expect(boosts.transition).not.toHaveBeenCalled();
+  });
+
+  it('does not pause or complete a boost that is not active', async () => {
+    jest.spyOn(meta, 'getCampaignInsightsTotal').mockResolvedValue({ date_start: 'a', date_stop: 'b', spend: '100' });
+    await expect(service.syncOne({ ...row, status: 'in_meta_review', ends_at: '2026-12-01T00:00:00Z' }, NOW)).resolves.toEqual({
+      paused: false, completed: false,
+    });
+    expect(boostMeta.pause).not.toHaveBeenCalled();
+    expect(boosts.transition).not.toHaveBeenCalled();
+    expect(hasura.executeMutation).toHaveBeenCalled();
+  });
+
+  it('sums daily spend when Meta has no lifetime total, and that sum can trip the guard', async () => {
+    jest.spyOn(meta, 'getCampaignInsightsTotal').mockResolvedValue(null);
+    jest.spyOn(meta, 'getCampaignInsightsDaily').mockResolvedValue([
+      { date_start: '2026-12-17', date_stop: '2026-12-17', spend: '12' },
+      { date_start: '2026-12-18', date_stop: '2026-12-18', spend: '11' },
+    ]);
+    await expect(service.syncOne(row, NOW)).resolves.toEqual({ paused: true, completed: true });
+    expect(hasura.executeMutation.mock.calls[0][1].set.meta_spend_to_date_cad).toBe(23);
+  });
+
+  it('does not mark the boost completed when the pause itself fails', async () => {
+    jest.spyOn(meta, 'getCampaignInsightsTotal').mockResolvedValue({ date_start: 'a', date_stop: 'b', spend: '23.01' });
+    boostMeta.pause.mockRejectedValueOnce(new Error('meta down'));
+    await expect(service.syncOne(row, NOW)).rejects.toThrow('meta down');
+    expect(hasura.executeMutation).toHaveBeenCalled();
+    expect(boosts.transition).not.toHaveBeenCalled();
+  });
+
+  it('completes at the exact end time, and not one millisecond early or on a bad timestamp', async () => {
+    await expect(service.syncOne({ ...row, ends_at: NOW.toISOString() }, NOW)).resolves.toEqual({ paused: false, completed: true });
+    boosts.transition.mockClear();
+    const justAfter = new Date(NOW.getTime() + 1).toISOString();
+    await expect(service.syncOne({ ...row, ends_at: justAfter }, NOW)).resolves.toEqual({ paused: false, completed: false });
+    await expect(service.syncOne({ ...row, ends_at: 'not-a-date' }, NOW)).resolves.toEqual({ paused: false, completed: false });
+    expect(boosts.transition).not.toHaveBeenCalled();
+    expect(boostMeta.pause).not.toHaveBeenCalled();
+  });
+
+  it('does nothing when the boost has no Meta campaign', async () => {
+    await expect(service.syncOne({ ...row, meta_campaign_id: null }, NOW)).resolves.toEqual({ paused: false, completed: false });
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+    expect(boostMeta.pause).not.toHaveBeenCalled();
+  });
+
   it('completes a boost whose end time has passed, without pausing', async () => {
     await service.syncOne({ ...row, ends_at: '2026-12-19T00:00:00Z' }, NOW);
     expect(boostMeta.pause).not.toHaveBeenCalled();
@@ -90,5 +177,7 @@ describe('BoostInsightsService', () => {
     expect(stats.boost).toMatchObject({ ad_budget_amount: 10000, fee_amount: 2000, fee_tax_included: true, budget_used_percent: 50 });
     expect(stats.totals).toMatchObject({ impressions: 500, reach: null, clicks: 10 });
     await expect(service.getStatsForBusiness('other', BOOST)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.getStatsForBusiness('biz1', 'not-a-uuid')).rejects.toBeInstanceOf(NotFoundException);
+    expect(hasura.executeQuery).toHaveBeenCalledTimes(2);
   });
 });

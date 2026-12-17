@@ -1,4 +1,4 @@
-import { extendDays, paymentMatchesBoost, unspentBudgetRefund } from './boost-payment.util';
+import { extendDays, minUnspentForChoice, paymentMatchesBoost, unspentBudgetRefund } from './boost-payment.util';
 
 describe('boost payment util', () => {
   it('refunds only the unspent share of the ad budget (fee kept), rounded down', () => {
@@ -23,6 +23,35 @@ describe('boost payment util', () => {
     expect(paymentMatchesBoost({ amount: 12000, currency: 'xaf', total: 12000, boostCurrency: 'XAF' })).toBe(true);
     expect(paymentMatchesBoost({ amount: 11999, currency: 'XAF', total: 12000, boostCurrency: 'XAF' })).toBe(false);
     expect(paymentMatchesBoost({ amount: 27.6, currency: 'CAD', total: 27.6, boostCurrency: 'XAF' })).toBe(false);
+  });
+
+  it('accepts a string amount within 0.004 and rejects a 0.006 gap, a negative amount, and a blank currency', () => {
+    expect(paymentMatchesBoost({ amount: '27.60' as unknown as number, currency: 'CAD', total: 27.6, boostCurrency: 'cad' })).toBe(true);
+    expect(paymentMatchesBoost({ amount: 10.004, currency: 'CAD', total: 10, boostCurrency: 'CAD' })).toBe(true);
+    expect(paymentMatchesBoost({ amount: 10.006, currency: 'CAD', total: 10, boostCurrency: 'CAD' })).toBe(false);
+    expect(paymentMatchesBoost({ amount: -27.6, currency: 'CAD', total: 27.6, boostCurrency: 'CAD' })).toBe(false);
+    expect(paymentMatchesBoost({ amount: Number.NaN, currency: 'CAD', total: 27.6, boostCurrency: 'CAD' })).toBe(false);
+    expect(paymentMatchesBoost({ amount: 27.6, currency: ' ', total: 27.6, boostCurrency: 'CAD' })).toBe(false);
+  });
+
+  it('refunds nothing for a non-positive budget, and floors a sub-unit remainder to zero', () => {
+    expect(unspentBudgetRefund({ adBudget: -50000, currency: 'XAF', metaBudgetCad: 115, metaSpentCad: 0 })).toBe(0);
+    expect(unspentBudgetRefund({ adBudget: Number.NaN, currency: 'CAD', metaBudgetCad: 23, metaSpentCad: 0 })).toBe(0);
+    // 10,000 XAF with 0.01 CAD of 115 left is under one franc, so the refund is 0, not 1.
+    expect(unspentBudgetRefund({ adBudget: 10000, currency: 'XAF', metaBudgetCad: 115, metaSpentCad: 114.99 })).toBe(0);
+    // A one-cent CAD budget that is half spent cannot round back up to that cent.
+    expect(unspentBudgetRefund({ adBudget: 0.01, currency: 'CAD', metaBudgetCad: 23, metaSpentCad: 11.5 })).toBe(0);
+  });
+
+  it('offers the extend/refund choice only above the dust floor', () => {
+    expect(minUnspentForChoice('XAF')).toBe(500);
+    expect(minUnspentForChoice('CAD')).toBe(1);
+  });
+
+  it('never extends by zero or a negative number of days', () => {
+    expect(extendDays(7, 57, 100)).toBe(1);
+    expect(extendDays(7, 0, 0)).toBe(1);
+    expect(extendDays(0, 57, 0)).toBe(1);
   });
 
   describe('exact rounding (no floating-point shortfall)', () => {

@@ -15,10 +15,11 @@ describe('alcohol age confirmation', () => {
     expect(requiresAlcoholAgeConfirmation([row('Boissons', 'Sodas'), row('Beverages', 'Wine')])).toBe(true);
     expect(requiresAlcoholAgeConfirmation([row('Divers', 'Divers', 'txcd_41020001')])).toBe(true);
     expect(requiresAlcoholAgeConfirmation([])).toBe(false);
+    expect(requiresAlcoholAgeConfirmation([null as never, row('Boissons', 'Eau')])).toBe(false);
   });
 
   it('refuses an alcohol order without the confirmation', () => {
-    for (const confirmed of [undefined, false, 'true', 1]) {
+    for (const confirmed of [undefined, null, false, 'true', 1]) {
       try {
         assertAlcoholAgeConfirmed([row('Alcools', 'Whisky')], confirmed);
         throw new Error('expected a refusal');
@@ -35,5 +36,6 @@ describe('alcohol age confirmation', () => {
   it('lets confirmed alcohol orders and orders without alcohol through', () => {
     expect(() => assertAlcoholAgeConfirmed([row('Alcools', 'Whisky')], true)).not.toThrow();
     expect(() => assertAlcoholAgeConfirmed([row('Boissons', 'Jus')], undefined)).not.toThrow();
+    expect(() => assertAlcoholAgeConfirmed([undefined as never], undefined)).not.toThrow();
   });
 });
