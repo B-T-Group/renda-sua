@@ -63,6 +63,14 @@ describe('BoostPaymentService (money)', () => {
       expect(boosts.transition).toHaveBeenCalledWith('b1', 'in_review', {}, 'paid');
     });
 
+    it('types BoostWallet $currency as currency_enum for accounts.currency._eq', async () => {
+      await pay('wallet');
+      const walletCall = hasura.executeQuery.mock.calls.find(([q]) => String(q).includes('BoostWallet'));
+      expect(String(walletCall?.[0])).toContain('$currency: currency_enum!');
+      expect(String(walletCall?.[0])).not.toContain('$currency: String!');
+      expect(walletCall?.[1]).toEqual({ userId: 'u1', currency: 'XAF' });
+    });
+
     it('wallet: insufficient balance puts the boost back to draft', async () => {
       accounts.registerPaymentIfNotExists.mockResolvedValue({ success: false, error: 'Insufficient balance' });
       await expect(pay('wallet')).rejects.toBeInstanceOf(BadRequestException);
