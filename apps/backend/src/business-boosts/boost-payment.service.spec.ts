@@ -35,7 +35,7 @@ describe('BoostPaymentService (money)', () => {
     id: 'b1', status: 'draft', business_id: 'biz1', currency: 'XAF', ad_budget_amount: 10000, fee_amount: 2000,
     total_amount: 12000, meta_spend_cad: 23, meta_spend_to_date_cad: 0, duration_days: 3, payment_reference: null,
     payment_rail: null, updated_at: new Date().toISOString(), meta_campaign_id: null, meta_adset_id: null,
-    meta_ad_ids: null, refund_amount: null, business: { user_id: 'u1', name: 'Chez Ma' },
+    meta_ad_ids: null, refund_amount: null, unspent_choice: null, ends_at: null, business: { user_id: 'u1', name: 'Chez Ma' },
   };
 
   beforeEach(() => {
@@ -44,6 +44,11 @@ describe('BoostPaymentService (money)', () => {
     boosts.transition.mockResolvedValue(true);
     accounts.registerPaymentIfNotExists.mockResolvedValue({ success: true });
     hasura.executeMutation.mockResolvedValue({ update_business_boosts: { affected_rows: 1 } });
+    hasura.executeQuery.mockImplementation(async (q: string) => {
+      if (q.includes('BoostWallet')) return { accounts: [{ id: 'acc1' }] };
+      if (q.includes('StaleRejected')) return { business_boosts: [{ id: 'b1' }] };
+      return { business_boosts_by_pk: row };
+    });
     service = new BoostPaymentService(
       hasura as never, boosts as never, boostMeta as never, meta as never, accounts as never,
       routing as never, stripe as never, momo as never, momoDb as never
@@ -156,17 +161,49 @@ describe('BoostPaymentService (money)', () => {
   });
 
   describe('refunds', () => {
-    it('rejected and not fixed: full refund of budget + fee to the wallet', async () => {
+    it('rejected and not fixed: claims refunded, then credits budget + fee', async () => {
       row = { ...base, status: 'rejected', payment_reference: 'RBO-1' };
       await expect(service.refundRejected('b1', 'biz1')).resolves.toEqual({ refunded: 12000, fee_tax_included: true });
       expect(accounts.registerDepositIfNotExists).toHaveBeenCalledWith(
         expect.objectContaining({ accountId: 'acc1', amount: 12000, referenceId: 'b1', idempotencyKey: 'boost-refund-rejected:b1' })
       );
       expect(boosts.transition).toHaveBeenCalledWith('b1', 'refunded', { refund_amount: 12000 }, 'rejected');
+      expect(boosts.transition.mock.invocationCallOrder[0]).toBeLessThan(
+        accounts.registerDepositIfNotExists.mock.invocationCallOrder[0]
+      );
+    });
+
+    it('rejected refund lost to resubmit: does not credit the wallet', async () => {
+      row = { ...base, status: 'rejected', payment_reference: 'RBO-1' };
+      boosts.transition.mockResolvedValueOnce(false);
+      let loads = 0;
+      hasura.executeQuery.mockImplementation(async (q: string) => {
+        if (q.includes('BoostWallet')) return { accounts: [{ id: 'acc1' }] };
+        loads += 1;
+        return { business_boosts_by_pk: { ...row, status: loads === 1 ? 'rejected' : 'in_review' } };
+      });
+      await expect(service.refundRejected('b1', 'biz1')).rejects.toBeInstanceOf(BadRequestException);
+      expect(boosts.transition).toHaveBeenCalledWith('b1', 'refunded', { refund_amount: 12000 }, 'rejected');
+      expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
+    });
+
+    it('already-refunded retry credits the wallet once (idempotent key)', async () => {
+      row = { ...base, status: 'refunded', refund_amount: 12000, payment_reference: 'RBO-1' };
+      await expect(service.refundRejected('b1', 'biz1')).resolves.toEqual({ refunded: 12000, fee_tax_included: true });
+      expect(boosts.transition).not.toHaveBeenCalled();
+      expect(accounts.registerDepositIfNotExists).toHaveBeenCalledWith(
+        expect.objectContaining({ idempotencyKey: 'boost-refund-rejected:b1', amount: 12000 })
+      );
     });
 
     it('only rejected boosts get the full refund', async () => {
       row = { ...base, status: 'active' };
+      await expect(service.refundRejected('b1', 'biz1')).rejects.toBeInstanceOf(BadRequestException);
+      expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
+    });
+
+    it('unspent-refunded boost cannot take the rejected full refund', async () => {
+      row = { ...base, status: 'refunded', unspent_choice: 'wallet', refund_amount: 5000 };
       await expect(service.refundRejected('b1', 'biz1')).rejects.toBeInstanceOf(BadRequestException);
       expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
     });
@@ -184,19 +221,82 @@ describe('BoostPaymentService (money)', () => {
       expect(boosts.transition).toHaveBeenCalledWith('b1', 'in_review', expect.objectContaining({ meta_ad_ids: null, meta_product_set_id: null, meta_creative_id: null, approved_at: null }), 'rejected');
     });
 
-    it('unspent → wallet: unspent share of the budget, fee kept', async () => {
+    it('unspent → wallet: claims refunded, then credits unspent share (fee kept)', async () => {
       row = { ...base, status: 'completed', meta_spend_to_date_cad: 11.5, meta_campaign_id: 'c1' };
       await expect(service.settleUnspent({ boostId: 'b1', businessId: 'biz1', choice: 'wallet' })).resolves.toMatchObject({ refunded: 5000 });
       expect(accounts.registerDepositIfNotExists).toHaveBeenCalledWith(expect.objectContaining({ amount: 5000, idempotencyKey: 'boost-refund-unspent:b1' }));
       expect(boosts.transition).toHaveBeenCalledWith('b1', 'refunded', { refund_amount: 5000, unspent_choice: 'wallet' }, 'completed');
+      expect(boosts.transition.mock.invocationCallOrder[0]).toBeLessThan(
+        accounts.registerDepositIfNotExists.mock.invocationCallOrder[0]
+      );
     });
 
-    it('unspent → extend: same Meta budget, later end date, reactivated', async () => {
+    it('unspent → extend: claims active, then moves the Meta end date', async () => {
       row = { ...base, status: 'completed', meta_spend_to_date_cad: 11.5, meta_campaign_id: 'c1', meta_adset_id: 's1', meta_ad_ids: ['a1'] };
       await expect(service.settleUnspent({ boostId: 'b1', businessId: 'biz1', choice: 'extend' })).resolves.toMatchObject({ extra_days: 2 });
+      expect(boosts.transition).toHaveBeenCalledWith(
+        'b1',
+        'active',
+        expect.objectContaining({ unspent_choice: 'extend', completed_at: null }),
+        'completed'
+      );
+      expect(boosts.transition.mock.invocationCallOrder[0]).toBeLessThan(meta.updateAdSetSchedule.mock.invocationCallOrder[0]);
       expect(meta.updateAdSetSchedule).toHaveBeenCalledWith('s1', null, expect.any(String));
       expect(meta.activate).toHaveBeenCalledTimes(3);
       expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
+    });
+
+    it('unspent wallet lost to extend: does not credit the wallet or archive', async () => {
+      row = { ...base, status: 'completed', meta_spend_to_date_cad: 11.5, meta_campaign_id: 'c1' };
+      boosts.transition.mockResolvedValueOnce(false);
+      let loads = 0;
+      hasura.executeQuery.mockImplementation(async (q: string) => {
+        if (q.includes('BoostWallet')) return { accounts: [{ id: 'acc1' }] };
+        loads += 1;
+        const status = loads === 1 ? 'completed' : 'active';
+        return { business_boosts_by_pk: { ...row, status, unspent_choice: loads === 1 ? null : 'extend' } };
+      });
+      await expect(service.settleUnspent({ boostId: 'b1', businessId: 'biz1', choice: 'wallet' })).rejects.toBeInstanceOf(
+        BadRequestException
+      );
+      expect(boosts.transition).toHaveBeenCalledWith(
+        'b1',
+        'refunded',
+        expect.objectContaining({ unspent_choice: 'wallet' }),
+        'completed'
+      );
+      expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
+      expect(boostMeta.archive).not.toHaveBeenCalled();
+    });
+
+    it('unspent extend lost to wallet: does not reactivate Meta', async () => {
+      row = {
+        ...base,
+        status: 'completed',
+        meta_spend_to_date_cad: 11.5,
+        meta_campaign_id: 'c1',
+        meta_adset_id: 's1',
+        meta_ad_ids: ['a1'],
+      };
+      boosts.transition.mockResolvedValueOnce(false);
+      let loads = 0;
+      hasura.executeQuery.mockImplementation(async (q: string) => {
+        if (q.includes('BoostWallet')) return { accounts: [{ id: 'acc1' }] };
+        loads += 1;
+        if (loads === 1) return { business_boosts_by_pk: row };
+        return { business_boosts_by_pk: { ...row, status: 'refunded', unspent_choice: 'wallet', refund_amount: 5000 } };
+      });
+      await expect(service.settleUnspent({ boostId: 'b1', businessId: 'biz1', choice: 'extend' })).rejects.toBeInstanceOf(
+        BadRequestException
+      );
+      expect(boosts.transition).toHaveBeenCalledWith(
+        'b1',
+        'active',
+        expect.objectContaining({ unspent_choice: 'extend' }),
+        'completed'
+      );
+      expect(meta.updateAdSetSchedule).not.toHaveBeenCalled();
+      expect(meta.activate).not.toHaveBeenCalled();
     });
 
     it('no choice when the budget is (almost) fully spent', async () => {

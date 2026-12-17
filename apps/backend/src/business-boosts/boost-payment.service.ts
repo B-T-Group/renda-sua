@@ -38,6 +38,8 @@ interface PayBoostRow {
   meta_adset_id: string | null;
   meta_ad_ids: string[] | null;
   refund_amount: number | string | null;
+  unspent_choice: 'extend' | 'wallet' | null;
+  ends_at: string | null;
   business: { user_id: string; name: string } | null;
 }
 
@@ -45,7 +47,8 @@ const PAY_BOOST_GQL = `
   query BoostForPayment($id: uuid!) {
     business_boosts_by_pk(id: $id) {
       id status business_id currency ad_budget_amount fee_amount total_amount meta_spend_cad meta_spend_to_date_cad
-      duration_days payment_reference payment_rail updated_at meta_campaign_id meta_adset_id meta_ad_ids refund_amount
+      duration_days payment_reference payment_rail updated_at meta_campaign_id meta_adset_id meta_ad_ids
+      refund_amount unspent_choice ends_at
       business { user_id name }
     }
   }
@@ -291,13 +294,13 @@ export class BoostPaymentService {
   /** Rejected and not fixed: full refund (budget + fee) to the wallet. */
   async refundRejected(boostId: string, businessId?: string): Promise<{ refunded: number; fee_tax_included: true }> {
     const boost = await this.loadBoost(boostId);
-    if (businessId && boost.business_id !== businessId) throw new HttpException('Not your boost', HttpStatus.FORBIDDEN);
+    this.assertOwnBoost(boost, businessId);
+    if (boost.status === 'refunded' && !boost.unspent_choice) return this.finishRejectedRefund(boost);
     if (boost.status !== 'rejected') throw new BadRequestException('Only rejected boosts get a full refund');
     const amount = Number(boost.total_amount);
-    await this.creditRefund(boost, amount, 'boost-refund-rejected', `Full refund (budget + fee, fee tax included) for rejected boost ${boost.id}`);
-    await this.boosts.transition(boost.id, 'refunded', { refund_amount: amount }, 'rejected');
-    if (boost.meta_campaign_id) await this.boostMeta.archive(boost.id).catch((e) => this.logger.warn(`Archive ${boost.id}: ${e.message}`));
-    return { refunded: amount, fee_tax_included: BOOST_FEE_TAX_INCLUDED };
+    const claimed = await this.boosts.transition(boost.id, 'refunded', { refund_amount: amount }, 'rejected');
+    if (!claimed) return this.refundRejectedAfterLostClaim(boostId);
+    return this.finishRejectedRefund({ ...boost, refund_amount: amount });
   }
 
   /** Daily: rejected boosts not fixed within 7 days are refunded in full. */
@@ -313,7 +316,7 @@ export class BoostPaymentService {
   /** Business fixed a rejected boost (e.g. its products): back to ops review; old Meta ads are archived and rebuilt on approval. */
   async resubmitRejected(boostId: string, businessId: string) {
     const boost = await this.loadBoost(boostId);
-    if (boost.business_id !== businessId) throw new HttpException('Not your boost', HttpStatus.FORBIDDEN);
+    this.assertOwnBoost(boost, businessId);
     if (boost.status !== 'rejected') throw new BadRequestException('Only rejected boosts can be resubmitted');
     if (!boost.payment_reference) throw new BadRequestException('This boost was never paid');
     for (const adId of boost.meta_ad_ids ?? []) {
@@ -337,28 +340,130 @@ export class BoostPaymentService {
    */
   async settleUnspent(params: { boostId: string; businessId: string; choice: 'extend' | 'wallet' }) {
     const boost = await this.loadBoost(params.boostId);
-    if (boost.business_id !== params.businessId) throw new HttpException('Not your boost', HttpStatus.FORBIDDEN);
+    this.assertOwnBoost(boost, params.businessId);
+    const retried = await this.retrySettledUnspent(boost, params.choice);
+    if (retried) return retried;
     if (boost.status !== 'completed') throw new BadRequestException('Only finished boosts have unspent budget');
-    const metaBudget = Number(boost.meta_spend_cad);
-    const spent = Number(boost.meta_spend_to_date_cad);
-    const refund = unspentBudgetRefund({ adBudget: Number(boost.ad_budget_amount), currency: boost.currency, metaBudgetCad: metaBudget, metaSpentCad: spent });
+    const refund = this.unspentRefundOrThrow(boost);
+    if (params.choice === 'wallet') return this.refundUnspentToWallet(boost, refund);
+    return this.extendUnspentRun(boost);
+  }
+
+  private assertOwnBoost(boost: PayBoostRow, businessId?: string) {
+    if (businessId && boost.business_id !== businessId) throw new HttpException('Not your boost', HttpStatus.FORBIDDEN);
+  }
+
+  private async refundRejectedAfterLostClaim(boostId: string) {
+    const again = await this.loadBoost(boostId);
+    if (again.status === 'refunded' && !again.unspent_choice) return this.finishRejectedRefund(again);
+    throw new BadRequestException('Boost is no longer rejected');
+  }
+
+  private async finishRejectedRefund(boost: PayBoostRow) {
+    const amount = Number(boost.refund_amount ?? boost.total_amount);
+    await this.creditRefund(
+      boost,
+      amount,
+      'boost-refund-rejected',
+      `Full refund (budget + fee, fee tax included) for rejected boost ${boost.id}`
+    );
+    await this.archiveBoostCampaign(boost);
+    return { refunded: amount, fee_tax_included: BOOST_FEE_TAX_INCLUDED };
+  }
+
+  private unspentRefundOrThrow(boost: PayBoostRow): number {
+    const refund = unspentBudgetRefund({
+      adBudget: Number(boost.ad_budget_amount),
+      currency: boost.currency,
+      metaBudgetCad: Number(boost.meta_spend_cad),
+      metaSpentCad: Number(boost.meta_spend_to_date_cad),
+    });
     if (refund < minUnspentForChoice(boost.currency)) throw new BadRequestException('No unspent budget left on this boost');
+    return refund;
+  }
 
-    if (params.choice === 'wallet') {
-      await this.creditRefund(boost, refund, 'boost-refund-unspent', `Unspent ad budget refund for boost ${boost.id} (Rendasua fee tax included, kept)`);
-      await this.boosts.transition(boost.id, 'refunded', { refund_amount: refund, unspent_choice: 'wallet' }, 'completed');
-      if (boost.meta_campaign_id) await this.boostMeta.archive(boost.id).catch((e) => this.logger.warn(`Archive ${boost.id}: ${e.message}`));
-      return { choice: 'wallet', refunded: refund, currency: boost.currency, fee_tax_included: BOOST_FEE_TAX_INCLUDED };
+  private async refundUnspentToWallet(boost: PayBoostRow, refund: number) {
+    const claimed = await this.boosts.transition(
+      boost.id,
+      'refunded',
+      { refund_amount: refund, unspent_choice: 'wallet' },
+      'completed'
+    );
+    if (!claimed) return this.unspentAfterLostClaim(boost.id, 'wallet');
+    return this.creditUnspentWallet(boost, refund);
+  }
+
+  private async extendUnspentRun(boost: PayBoostRow) {
+    if (!boost.meta_adset_id || !boost.meta_campaign_id) {
+      throw new BadRequestException('Boost has no Meta ad set to extend');
     }
-
-    if (!boost.meta_adset_id || !boost.meta_campaign_id) throw new BadRequestException('Boost has no Meta ad set to extend');
-    const days = extendDays(boost.duration_days, metaBudget, spent);
+    const days = extendDays(boost.duration_days, Number(boost.meta_spend_cad), Number(boost.meta_spend_to_date_cad));
     const end = new Date(Date.now() + days * 24 * 3600 * 1000).toISOString();
+    const claimed = await this.boosts.transition(
+      boost.id,
+      'active',
+      { unspent_choice: 'extend', ends_at: end, completed_at: null },
+      'completed'
+    );
+    if (!claimed) return this.unspentAfterLostClaim(boost.id, 'extend');
+    await this.applyExtendOnMeta(boost, end);
+    return { choice: 'extend' as const, extra_days: days, ends_at: end };
+  }
+
+  private async unspentAfterLostClaim(boostId: string, choice: 'extend' | 'wallet') {
+    const again = await this.loadBoost(boostId);
+    const retried = await this.retrySettledUnspent(again, choice);
+    if (retried) return retried;
+    const message =
+      choice === 'wallet' ? 'Boost unspent budget was already extended' : 'Boost unspent budget was already refunded';
+    throw new BadRequestException(message);
+  }
+
+  private async retrySettledUnspent(boost: PayBoostRow, choice: 'extend' | 'wallet') {
+    if (choice === 'wallet' && boost.status === 'refunded' && boost.unspent_choice === 'wallet') {
+      return this.creditUnspentWallet(boost, Number(boost.refund_amount ?? 0));
+    }
+    if (choice === 'extend' && boost.status === 'active' && boost.unspent_choice === 'extend') {
+      return this.replayExtendOnMeta(boost);
+    }
+    return null;
+  }
+
+  private async replayExtendOnMeta(boost: PayBoostRow) {
+    if (!boost.ends_at || !boost.meta_adset_id || !boost.meta_campaign_id) {
+      throw new BadRequestException('Boost has no Meta ad set to extend');
+    }
+    await this.applyExtendOnMeta(boost, boost.ends_at);
+    const days = extendDays(boost.duration_days, Number(boost.meta_spend_cad), Number(boost.meta_spend_to_date_cad));
+    return { choice: 'extend' as const, extra_days: days, ends_at: boost.ends_at };
+  }
+
+  private async creditUnspentWallet(boost: PayBoostRow, refund: number) {
+    await this.creditRefund(
+      boost,
+      refund,
+      'boost-refund-unspent',
+      `Unspent ad budget refund for boost ${boost.id} (Rendasua fee tax included, kept)`
+    );
+    await this.archiveBoostCampaign(boost);
+    return {
+      choice: 'wallet' as const,
+      refunded: refund,
+      currency: boost.currency,
+      fee_tax_included: BOOST_FEE_TAX_INCLUDED,
+    };
+  }
+
+  private async applyExtendOnMeta(boost: PayBoostRow, end: string) {
+    if (!boost.meta_adset_id) return;
     // Same lifetime budget on Meta (spend so far counts against it), so only the end date moves.
     await this.meta.updateAdSetSchedule(boost.meta_adset_id, null, end);
     await this.activateObjects(boost);
-    await this.boosts.transition(boost.id, 'active', { unspent_choice: 'extend', ends_at: end, completed_at: null }, 'completed');
-    return { choice: 'extend', extra_days: days, ends_at: end };
+  }
+
+  private async archiveBoostCampaign(boost: PayBoostRow) {
+    if (!boost.meta_campaign_id) return;
+    await this.boostMeta.archive(boost.id).catch((e) => this.logger.warn(`Archive ${boost.id}: ${e.message}`));
   }
 
   private async creditRefund(boost: PayBoostRow, amount: number, keyPrefix: string, memo: string) {
