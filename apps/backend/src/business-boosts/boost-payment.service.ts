@@ -58,8 +58,9 @@ const SET_BOOST_GQL = `
 `;
 
 // accounts (user_id, currency) — one wallet per user and currency.
+// accounts.currency is currency_enum; String! fails Hasura validation (NODE-NESTJS-4Z).
 const ACCOUNT_GQL = `
-  query BoostWallet($userId: uuid!, $currency: String!) {
+  query BoostWallet($userId: uuid!, $currency: currency_enum!) {
     accounts(where: { user_id: { _eq: $userId }, currency: { _eq: $currency } }, limit: 1) { id }
   }
 `;
