@@ -1,0 +1,149 @@
+import { ThemeProvider } from '@mui/material/styles';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { theme } from '../../theme/theme';
+import AdminBoostsReviewPage from './admin/AdminBoostsReviewPage';
+
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    i18n: { language: 'en' },
+    t: (key: string, d?: unknown, o?: Record<string, unknown>) => {
+      const s = typeof d === 'string' ? d : key;
+      const vars = typeof d === 'object' ? d : o;
+      return vars ? s.replace(/\{\{(\w+)\}\}/g, (_: string, k: string) => String(vars[k])) : s;
+    },
+  }),
+}));
+
+const mockClient = { get: jest.fn(), post: jest.fn() };
+jest.mock('../../hooks/useApiClient', () => ({ useApiClient: () => mockClient }));
+let mockAllowed = true;
+jest.mock('../../hooks/usePermissions', () => ({ usePermission: () => mockAllowed }));
+
+const base = {
+  business_id: 'b',
+  business_location_id: 'l',
+  package_id: 'boost_7d',
+  currency: 'CAD',
+  ad_budget_amount: 23,
+  fee_amount: 4.6,
+  total_amount: 27.6,
+  meta_spend_cad: 23,
+  meta_spend_to_date_cad: 0,
+  paid_at: '2026-12-17T20:13:00Z',
+  approved_at: null,
+  submitted_at: null,
+  meta_effective_status: null,
+  rejection_reason: null,
+  ops_notes: null,
+  meta_campaign_id: null,
+  updated_at: '2026-12-17T20:13:00Z',
+  business: { name: 'Aftermath Shop' },
+  business_location: { name: 'Aftermath Shop Downtown' },
+};
+const queue = [
+  { ...base, id: 'r1', status: 'in_review' },
+  { ...base, id: 's1', status: 'submitted', business: { name: 'Blasong' }, meta_campaign_id: '120251', meta_effective_status: 'PAUSED', ops_notes: 'Catalog ok' },
+  { ...base, id: 'm1', status: 'in_meta_review', business: { name: 'Meta Wait' } },
+  { ...base, id: 'a1', status: 'active', business: { name: 'Live Store' }, meta_spend_to_date_cad: 5.75, meta_effective_status: 'ACTIVE' },
+];
+
+function renderPage() {
+  return render(
+    <ThemeProvider theme={theme}>
+      <MemoryRouter>
+        <AdminBoostsReviewPage />
+      </MemoryRouter>
+    </ThemeProvider>
+  );
+}
+
+describe('AdminBoostsReviewPage', () => {
+  beforeEach(() => {
+    mockAllowed = true;
+    mockClient.get.mockReset().mockResolvedValue({ data: { success: true, data: queue, meta_client: 'stub' } });
+    mockClient.post.mockReset().mockResolvedValue({ data: { success: true } });
+  });
+
+  it('loads the queue once and shows statuses, amounts and the Meta client', async () => {
+    renderPage();
+    expect(await screen.findByText('Aftermath Shop')).toBeTruthy();
+    expect(mockClient.get).toHaveBeenCalledTimes(1);
+    expect(mockClient.get).toHaveBeenCalledWith('/admin/business-boosts/queue');
+    expect(screen.getByTestId('meta-client').textContent).toContain('test mode');
+    const card = screen.getByTestId('admin-boost-r1');
+    expect(within(card).getAllByText(/27\.60\sCAD/).length).toBeGreaterThan(0);
+    expect(within(card).getByRole('button', { name: 'Approve' })).toBeTruthy();
+    expect(within(card).getByRole('button', { name: 'Reject' })).toBeTruthy();
+    expect(within(screen.getByTestId('admin-boost-s1')).getByRole('button', { name: 'Activate' })).toBeTruthy();
+    expect(within(screen.getByTestId('admin-boost-s1')).getByText(/Catalog ok/)).toBeTruthy();
+    expect(within(screen.getByTestId('admin-boost-m1')).queryByRole('button', { name: 'Activate' })).toBeNull();
+    expect(within(screen.getByTestId('admin-boost-a1')).getByRole('button', { name: 'Pause' })).toBeTruthy();
+  });
+
+  it('filters by tab', async () => {
+    renderPage();
+    await screen.findByText('Aftermath Shop');
+    fireEvent.click(screen.getByRole('tab', { name: 'Active (1)' }));
+    expect(screen.queryByText('Aftermath Shop')).toBeNull();
+    expect(screen.getByText('Live Store')).toBeTruthy();
+  });
+
+  it('approves with optional notes and reloads the queue', async () => {
+    renderPage();
+    await screen.findByText('Aftermath Shop');
+    fireEvent.click(within(screen.getByTestId('admin-boost-r1')).getByRole('button', { name: 'Approve' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/does not start spending/)).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText('Ops notes (optional)'), { target: { value: 'Looks good' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(mockClient.post).toHaveBeenCalledWith('/admin/business-boosts/r1/approve', { notes: 'Looks good' }));
+    await waitFor(() => expect(mockClient.get).toHaveBeenCalledTimes(2));
+  });
+
+  it('requires a reason of at least 3 characters to reject', async () => {
+    renderPage();
+    await screen.findByText('Aftermath Shop');
+    fireEvent.click(within(screen.getByTestId('admin-boost-r1')).getByRole('button', { name: 'Reject' }));
+    const dialog = await screen.findByRole('dialog');
+    const confirm = within(dialog).getByRole('button', { name: 'Reject' }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: 'Bad photo' } });
+    expect(confirm.disabled).toBe(false);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(mockClient.post).toHaveBeenCalledWith('/admin/business-boosts/r1/reject', { reason: 'Bad photo' }));
+  });
+
+  it('warns about real spend before activating, and pauses an active boost', async () => {
+    renderPage();
+    await screen.findByText('Blasong');
+    fireEvent.click(within(screen.getByTestId('admin-boost-s1')).getByRole('button', { name: 'Activate' }));
+    let dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/starts real ad spend/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Activate' }));
+    await waitFor(() => expect(mockClient.post).toHaveBeenCalledWith('/admin/business-boosts/s1/activate', {}));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(within(screen.getByTestId('admin-boost-a1')).getByRole('button', { name: 'Pause' }));
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Pause' }));
+    await waitFor(() => expect(mockClient.post).toHaveBeenCalledWith('/admin/business-boosts/a1/pause', {}));
+  });
+
+  it('shows the backend error inside the dialog', async () => {
+    mockClient.post.mockRejectedValueOnce({ response: { data: { message: 'Boost is submitted, not in review' } } });
+    renderPage();
+    await screen.findByText('Aftermath Shop');
+    fireEvent.click(within(screen.getByTestId('admin-boost-r1')).getByRole('button', { name: 'Approve' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+    expect(await within(dialog).findByText('Boost is submitted, not in review')).toBeTruthy();
+  });
+
+  it('does not load anything without MANAGE_BUSINESSES', async () => {
+    mockAllowed = false;
+    renderPage();
+    expect(await screen.findByText('Access denied')).toBeTruthy();
+    expect(mockClient.get).not.toHaveBeenCalled();
+  });
+});

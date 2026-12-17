@@ -463,6 +463,19 @@ export function useBusinessDashboardModules({
         path: '/admin/pickup-ops',
       },
       {
+        title: t('business.dashboard.boostReview', 'Boost review'),
+        description: t(
+          'business.dashboard.boostReviewDescription',
+          'Approve paid boost ads, then activate or pause them on Meta'
+        ),
+        icon: <CampaignIcon sx={{ fontSize: 40 }} />,
+        count: null,
+        color: brandTokens.primary.main,
+        requiredPermission: PlatformPermissions.MANAGE_BUSINESSES,
+        section: 'moderation',
+        path: '/admin/boosts',
+      },
+      {
         title: t(
           'business.dashboard.locationTransfers',
           'Location transfers'
