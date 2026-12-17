@@ -27,6 +27,12 @@ export interface ClientHomeOrderCardProps {
     eat_in_unavailable?: boolean | null;
     table_label?: string | null;
   } | null;
+  /** Compact Home card (redesign): status, item and store, a progress track and a slim button. */
+  compact?: boolean;
+  /** Compact only: journey progress, 0-based active step and step count. */
+  progress?: { active: number; steps: number } | null;
+  /** Compact only: small label next to the status, e.g. "In progress · 1". */
+  compactLabel?: string | null;
 }
 
 const THUMB = 52;
@@ -50,6 +56,9 @@ export function ClientHomeOrderCard({
   arrival,
   arrivalReplacesCta = false,
   tableOrder,
+  compact = false,
+  progress = null,
+  compactLabel = null,
 }: ClientHomeOrderCardProps) {
   const { t } = useTranslation();
   const { colors, spacing, borderRadius, shadows } = useTheme();
@@ -72,6 +81,129 @@ export function ClientHomeOrderCard({
     () => Math.max(0, width - spacing.md * 2),
     [width, spacing.md]
   );
+
+  if (compact) {
+    const sub = [itemLine, model.businessName].filter(Boolean).join(' · ');
+    const showCta = !(arrival && arrivalReplacesCta);
+    return (
+      <View
+        testID="client-home-order-card-compact"
+        style={[
+          styles.compactCard,
+          shadows.sm,
+          {
+            width: cardWidth,
+            marginHorizontal: spacing.md,
+            backgroundColor: colors.background.paper,
+          },
+        ]}
+      >
+        <View style={[styles.compactAccent, { backgroundColor: colors.accent.main }]} />
+        <Pressable
+          onPress={onPressCard}
+          accessibilityRole="button"
+          accessibilityLabel={t(
+            'client.home.liveOrders.cardA11y',
+            'Order {{number}}, {{title}}',
+            { number: model.orderNumber, title }
+          )}
+          style={({ pressed }) => [styles.compactTop, { opacity: pressed ? 0.9 : 1 }]}
+        >
+          <View style={[styles.compactThumb, { backgroundColor: colors.divider }]}>
+            {model.heroImageUrl ? (
+              <Image
+                source={{ uri: model.heroImageUrl }}
+                style={styles.compactThumbImg}
+                resizeMode="cover"
+              />
+            ) : (
+              <MaterialCommunityIcons
+                name="package-variant"
+                size={22}
+                color={colors.text.secondary}
+              />
+            )}
+          </View>
+          <View style={styles.compactMid}>
+            <View style={styles.compactStatusRow}>
+              <Text
+                numberOfLines={1}
+                style={[styles.compactStatus, { color: colors.text.primary }]}
+              >
+                {title}
+              </Text>
+              {compactLabel ? (
+                <View style={[styles.compactLabel, { backgroundColor: colors.accent.tint }]}>
+                  <Text style={[styles.compactLabelText, { color: colors.accent.text }]}>
+                    {compactLabel}
+                  </Text>
+                </View>
+              ) : null}
+              {tableChip ? (
+                <StatusPill
+                  label={tableChip}
+                  icon="table-chair"
+                  backgroundColor={colors.accent.tint}
+                  textColor={colors.accent.text}
+                  borderColor={colors.accent.main}
+                  compact
+                />
+              ) : null}
+            </View>
+            {sub ? (
+              <Text numberOfLines={1} style={[styles.compactSub, { color: colors.text.secondary }]}>
+                {sub}
+              </Text>
+            ) : null}
+            {progress && progress.steps > 1 ? (
+              <View
+                style={styles.track}
+                accessibilityRole="progressbar"
+                accessibilityValue={{ min: 1, max: progress.steps, now: progress.active + 1 }}
+              >
+                {Array.from({ length: progress.steps }).map((_, i) => (
+                  <View
+                    key={i}
+                    style={[
+                      styles.trackSeg,
+                      {
+                        backgroundColor:
+                          i < progress.active
+                            ? colors.primary.main
+                            : i === progress.active
+                              ? colors.accent.main
+                              : colors.divider,
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+            ) : null}
+          </View>
+          <View style={[styles.compactChevron, { backgroundColor: colors.primaryTint }]}>
+            <MaterialCommunityIcons name="chevron-right" size={20} color={colors.primary.main} />
+          </View>
+        </Pressable>
+        {arrival ? <View>{arrival}</View> : null}
+        {showCta ? (
+          <Pressable
+            onPress={onPressCta}
+            disabled={ctaLoading}
+            accessibilityRole="button"
+            accessibilityLabel={cta}
+            style={({ pressed }) => [
+              styles.compactCta,
+              { backgroundColor: colors.primary.main, opacity: pressed || ctaLoading ? 0.75 : 1 },
+            ]}
+          >
+            <Text numberOfLines={1} style={[styles.compactCtaText, { color: colors.primary.contrast }]}>
+              {cta}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+    );
+  }
 
   return (
     <View
@@ -198,6 +330,61 @@ export function ClientHomeOrderCard({
 }
 
 const styles = StyleSheet.create({
+  compactCard: {
+    borderTopLeftRadius: 20,
+    borderBottomRightRadius: 20,
+    borderTopRightRadius: 8,
+    borderBottomLeftRadius: 8,
+    borderWidth: 1,
+    borderColor: '#EFE3BF',
+    paddingTop: 10,
+    paddingBottom: 10,
+    paddingLeft: 12,
+    paddingRight: 10,
+    gap: 8,
+    overflow: 'hidden',
+  },
+  compactAccent: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 4 },
+  compactTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  compactThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  compactThumbImg: { width: 44, height: 44 },
+  compactMid: { flex: 1, minWidth: 0, gap: 3 },
+  compactStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  compactStatus: { fontSize: 14.5, fontWeight: '700', flexShrink: 1 },
+  compactLabel: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderTopLeftRadius: 8,
+    borderBottomRightRadius: 8,
+    borderTopRightRadius: 3,
+    borderBottomLeftRadius: 3,
+  },
+  compactLabelText: { fontSize: 11, fontWeight: '700' },
+  compactSub: { fontSize: 12.5 },
+  track: { flexDirection: 'row', gap: 4, marginTop: 4 },
+  trackSeg: { flex: 1, height: 4, borderRadius: 2 },
+  compactChevron: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  compactCta: {
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  compactCtaText: { fontSize: 13.5, fontWeight: '700' },
   card: {
     borderWidth: 1,
     overflow: 'hidden',

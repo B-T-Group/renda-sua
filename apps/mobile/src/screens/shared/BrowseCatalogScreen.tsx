@@ -51,6 +51,7 @@ import type { CatalogFilterState } from '../../types/catalogFilter';
 import type { Order } from '../../types/agent';
 import type { OrderPrimaryActionId } from '../../utils/orderPhase';
 import type { CatalogFeedRow } from '../../hooks/useCatalogFeedComposition';
+
 import { buildCatalogFilterOptions } from '../../utils/catalogFilterOptions';
 import { InventoryCatalogCard } from '../../components/browse/InventoryCatalogCard';
 import { InventoryCatalogGridTile } from '../../components/browse/InventoryCatalogGridTile';
@@ -59,6 +60,7 @@ import { FoodRestaurantsFeed } from '../../components/food/FoodRestaurantsFeed';
 import { CatalogBrowseSearchBar } from '../../components/browse/CatalogBrowseSearchBar';
 import { CatalogBrowseFilterSheet } from '../../components/browse/CatalogBrowseFilterSheet';
 import { CatalogItemSkeleton } from '../../components/browse/CatalogItemSkeleton';
+import { CatalogGridSkeleton } from '../../components/browse/CatalogGridSkeleton';
 import { DiscoverySortSheet } from '../../components/browse/DiscoverySortSheet';
 import {
   DiscoveryCorrectionBanner,
@@ -80,6 +82,12 @@ import { ExportSellersCarousel } from '../../components/exports/ExportSellersCar
 import { EXPORT_SELLERS_CAROUSEL_MAX, type ExportSellersContext } from '../../utils/exportSellers';
 import { trackExportSellerEvent } from '../../utils/exportSellersAnalytics';
 import { CatalogFeedStop } from '../../components/browse/CatalogFeedStop';
+import { CatalogPromoBanner } from '../../components/browse/CatalogPromoBanner';
+type HomeFeedRow =
+  | CatalogFeedRow
+  | { type: 'promo'; id: string }
+  | { type: 'extra'; id: string };
+
 import { CATALOG_SORT_OPTIONS } from '../../constants/catalogSortOptions';
 import { FOOD_CATEGORY_NAME } from '../../utils/foodAvailability';
 import { useCatalogOrigin } from '../../hooks/useCatalogOrigin';
@@ -236,6 +244,14 @@ export interface BrowseCatalogScreenProps {
   /** Exports lane: open the all-sellers list in the current Into / From context. */
   onOpenExportSellers?: (ctx: ExportSellersContext) => void;
   /** Exports lane: open the export-only seller page. */
+  /**
+   * Home redesign (client and guest Shop lane): compact top with category chips, trust line,
+   * Filters inside the search field, sort beside "Available items", and the promo slides as a
+   * slim banner after the first product row. Food and Exports lanes keep their layout.
+   */
+  compactHome?: boolean;
+  /** Controls shown to the right of the search field (My orders shortcut, cart). */
+  searchRowTrailing?: React.ReactNode;
   onOpenExportSeller?: (
     ctx: ExportSellersContext & { businessLocationId: string; name: string }
   ) => void;
@@ -268,6 +284,8 @@ function BrowseCatalogScreenInner({
   categoryRequestId,
   discoveryExtra,
   onSearchBarPress,
+  compactHome = false,
+  searchRowTrailing,
   onOpenExportSellers,
   onOpenExportSeller,
 }: BrowseCatalogScreenProps) {
@@ -290,7 +308,7 @@ function BrowseCatalogScreenInner({
   const tabBarHeight = useBottomTabBarHeight();
   const bottomPad = tabBarHeight + spacing.lg;
   const isWideHero = width >= 640;
-  const listRef = useRef<FlashListRef<CatalogFeedRow>>(null);
+  const listRef = useRef<FlashListRef<HomeFeedRow>>(null);
   const headerScroll = useSharedValue(0);
   /** Header grows after mount (orders/discovery); FlashList can jump down — pin top until user scrolls. */
   const userDraggedListRef = useRef(false);
@@ -449,6 +467,7 @@ function BrowseCatalogScreenInner({
   const stopsEnabled =
     catalogReady && debouncedSearch.length === 0 && !foodOnly && !exportOnly;
 
+  const compact = compactHome && !foodOnly && !exportOnly;
   const discoveryOn = flags.discovery_sort_v1;
   const listSearch = discoveryOn && correction ? correction.corrected : debouncedSearch;
   const discoveryDefaultSort: DiscoverySortMode =
@@ -1123,13 +1142,32 @@ function BrowseCatalogScreenInner({
           sortSummaryLabel={sortSummaryLabel}
           discoverySort={discoverySortControl}
           discoveryBanner={discoveryBanner}
+          compactHome={compact}
+          compactCategories={
+            compact
+              ? {
+                  items: categoryRail.items,
+                  loading: categoryRail.loading,
+                  selected: catalogFilters.category,
+                  onSelect: (name) =>
+                    setCatalogFilters((prev) => ({
+                      ...prev,
+                      category: prev.category === name ? '' : name,
+                      subcategory: '',
+                    })),
+                  onMore: onBrowseCategories,
+                }
+              : undefined
+          }
           error={error}
           itemsLength={items.length}
           onListRefresh={onListRefresh}
         />
-        {typeof discoveryExtra === 'function'
-          ? discoveryExtra({ foodOnly, exportOnly })
-          : discoveryExtra}
+        {compact
+          ? null
+          : typeof discoveryExtra === 'function'
+            ? discoveryExtra({ foodOnly, exportOnly })
+            : discoveryExtra}
       </>
     ),
     [
@@ -1161,6 +1199,9 @@ function BrowseCatalogScreenInner({
       sortSummaryLabel,
       discoverySortControl,
       discoveryBanner,
+      compact,
+      categoryRail.loading,
+      catalogFilters.category,
       error,
       items.length,
       onListRefresh,
@@ -1209,7 +1250,32 @@ function BrowseCatalogScreenInner({
     [homeOrderCtaBusyId, homeOrders, homeOrdersTotalActive, exportSellers, exportSellersTotal]
   );
 
-  const feedRowCount = showAllRestaurants ? 0 : feedRows.length;
+  const displayRows = useMemo<HomeFeedRow[]>(() => {
+    if (!compact) return feedRows;
+    const extra =
+      typeof discoveryExtra === 'function'
+        ? discoveryExtra({ foodOnly, exportOnly })
+        : discoveryExtra;
+    const rows: HomeFeedRow[] = [];
+    let pairs = 0;
+    let inserted = false;
+    const insertAfterFirstRow = () => {
+      rows.push({ type: 'promo', id: 'home-promo' });
+      if (extra) rows.push({ type: 'extra', id: 'home-extra' });
+      inserted = true;
+    };
+    for (const row of feedRows) {
+      rows.push(row);
+      if (row.type === 'product-pair') {
+        pairs += 1;
+        if (pairs === 1) insertAfterFirstRow();
+      }
+    }
+    if (!inserted && !(loading && items.length === 0)) insertAfterFirstRow();
+    return rows;
+  }, [compact, feedRows, discoveryExtra, foodOnly, exportOnly, loading, items.length]);
+
+  const feedRowCount = showAllRestaurants ? 0 : displayRows.length;
   useEffect(() => {
     pinListToTopIfBootstrapping();
     const t1 = setTimeout(pinListToTopIfBootstrapping, 50);
@@ -1221,7 +1287,26 @@ function BrowseCatalogScreenInner({
   }, [feedRowCount, listExtraData.homeOrderSig, pinListToTopIfBootstrapping]);
 
   const renderFeedRow = useCallback(
-    ({ item: row }: { item: CatalogFeedRow }) => {
+    ({ item: row }: { item: HomeFeedRow }) => {
+      if (row.type === 'promo') {
+        return (
+          <View style={{ width: '100%', paddingHorizontal: spacing.md }}>
+            <CatalogPromoBanner
+              width={Math.max(0, width - spacing.md * 2)}
+              onSlidePress={onHeroSlidePress}
+            />
+          </View>
+        );
+      }
+      if (row.type === 'extra') {
+        return (
+          <View style={{ width: '100%', marginTop: spacing.sm }}>
+            {typeof discoveryExtra === 'function'
+              ? discoveryExtra({ foodOnly, exportOnly })
+              : discoveryExtra}
+          </View>
+        );
+      }
       if (row.type === 'stop') {
         return (
           <View style={{ width: '100%', paddingHorizontal: spacing.md }}>
@@ -1262,6 +1347,12 @@ function BrowseCatalogScreenInner({
     [
       spacing.md,
       spacing.xs,
+      spacing.sm,
+      width,
+      onHeroSlidePress,
+      discoveryExtra,
+      foodOnly,
+      exportOnly,
       onItemPress,
       handleItemPress,
       onCollectionPress,
@@ -1271,7 +1362,10 @@ function BrowseCatalogScreenInner({
     ]
   );
 
-  const keyExtractorRow = useCallback((row: CatalogFeedRow, index: number) => {
+  const keyExtractorRow = useCallback((row: HomeFeedRow, index: number) => {
+    if (row.type === 'promo' || row.type === 'extra') {
+      return row.id;
+    }
     if (row.type === 'stop') {
       return row.stop.id;
     }
@@ -1280,7 +1374,7 @@ function BrowseCatalogScreenInner({
 
   const listEmpty = useMemo(() => {
     if (loading && items.length === 0) {
-      return <CatalogItemSkeleton count={6} />;
+      return compact ? <CatalogGridSkeleton /> : <CatalogItemSkeleton count={6} />;
     }
     if (error) return null;
     if (discoveryOn && recoveryLoading) return <CatalogItemSkeleton count={6} />;
@@ -1343,6 +1437,7 @@ function BrowseCatalogScreenInner({
     );
   }, [
     discoveryOn,
+    compact,
     recovery,
     recoveryLoading,
     flags.assistant_shopping_v1,
@@ -1397,6 +1492,21 @@ function BrowseCatalogScreenInner({
               onChangeText={setSearchDraft}
               loading={isSearchFetching}
               onPress={onSearchBarPress}
+              filterButton={
+                compact
+                  ? {
+                      onPress: () => {
+                        setFacetsWanted(true);
+                        setFilterSheetVisible(true);
+                      },
+                      activeCount: activeFilterCount,
+                      accessibilityLabel:
+                        activeFilterCount > 0
+                          ? `${t('public.items.filters.heading', 'Filters')} (${activeFilterCount})`
+                          : t('public.items.filters.heading', 'Filters'),
+                    }
+                  : undefined
+              }
               placeholder={
                 foodOnly
                   ? t('restaurants.searchPlaceholder', 'Search a dish or a restaurant')
@@ -1404,11 +1514,12 @@ function BrowseCatalogScreenInner({
               }
             />
           </View>
+          {searchRowTrailing}
         </View>
       </Reanimated.View>
       <FlashList
         ref={listRef}
-        data={showAllRestaurants ? [] : feedRows}
+        data={showAllRestaurants ? [] : displayRows}
         keyExtractor={keyExtractorRow}
         ListHeaderComponent={listHeaderElement}
         extraData={listExtraData}

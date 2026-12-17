@@ -9,6 +9,7 @@ import type { GuestTabParamList } from '../../navigation/types';
 import type { CatalogInventoryItem } from '../../types/inventoryCatalog';
 import { PublicItemCheckoutSheet } from '../../components/dialogs/PublicItemCheckoutSheet';
 import { BrowseCartFab } from '../../components/browse/BrowseCartFab';
+import { HomeCartButton } from '../../components/client/HomeCartButton';
 import { CatalogVariantPickerDialog } from '../../components/browse/CatalogVariantPickerDialog';
 import { HomeWatchReelsEntry } from '../../components/client/HomeWatchReelsEntry';
 import { catalogItemToCheckoutSummary } from '../../utils/catalogInventoryDisplay';
@@ -185,6 +186,14 @@ export default observer(function GuestBrowseScreen({
   return (
     <View style={{ flex: 1 }}>
       <BrowseCatalogScreen
+        compactHome
+        searchRowTrailing={
+          !foodOnly && !exportOnly ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <HomeCartButton />
+            </View>
+          ) : undefined
+        }
         foodOnly={foodOnly}
         exportOnly={exportOnly}
         initialSegment={foodOnly ? 'food' : 'all'}

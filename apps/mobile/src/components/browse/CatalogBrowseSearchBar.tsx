@@ -14,6 +14,12 @@ export interface CatalogBrowseSearchBarProps {
   placeholder?: string;
   /** When set, the bar opens full search instead of filtering the catalog in place. */
   onPress?: () => void;
+  /** Home redesign: a round Filters button inside the right end of the field. */
+  filterButton?: {
+    onPress: () => void;
+    activeCount: number;
+    accessibilityLabel: string;
+  };
 }
 
 export const CatalogBrowseSearchBar = memo(function CatalogBrowseSearchBar({
@@ -23,6 +29,7 @@ export const CatalogBrowseSearchBar = memo(function CatalogBrowseSearchBar({
   loading = false,
   placeholder,
   onPress,
+  filterButton,
 }: CatalogBrowseSearchBarProps) {
   const { t } = useTranslation();
   const { colors, typography, borderRadius } = theme;
@@ -30,6 +37,65 @@ export const CatalogBrowseSearchBar = memo(function CatalogBrowseSearchBar({
   const placeholderText =
     placeholder ?? t('public.items.searchPlaceholder', 'Search products, stores...');
 
+  const filterControl = filterButton ? (
+    <Pressable
+      onPress={filterButton.onPress}
+      accessibilityRole="button"
+      accessibilityLabel={filterButton.accessibilityLabel}
+      hitSlop={6}
+      testID="catalog-search-filters"
+      style={[
+        styles.filterBtn,
+        {
+          backgroundColor:
+            filterButton.activeCount > 0 ? colors.primary.main : colors.primaryTint,
+        },
+      ]}
+    >
+      <MaterialCommunityIcons
+        name="tune-variant"
+        size={20}
+        color={filterButton.activeCount > 0 ? colors.primary.contrast : colors.primary.main}
+      />
+      {filterButton.activeCount > 0 ? (
+        <View style={[styles.filterCount, { backgroundColor: colors.accent.main }]}>
+          <Text style={[styles.filterCountText, { color: colors.accent.ink }]}>
+            {filterButton.activeCount}
+          </Text>
+        </View>
+      ) : null}
+    </Pressable>
+  ) : null;
+  const pillPad = filterButton ? { paddingRight: 6 } : null;
+  if (onPress && filterButton) {
+    return (
+      <View
+        style={[
+          styles.search,
+          pillPad,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.divider,
+            borderRadius: borderRadius.full,
+          },
+        ]}
+      >
+        <Pressable
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={placeholderText}
+          testID="catalog-search-open"
+          style={styles.openArea}
+        >
+          <MaterialCommunityIcons name="magnify" size={22} color={colors.text.secondary} style={styles.leading} />
+          <Text numberOfLines={1} style={[typography.body1, styles.placeholder, { color: colors.text.secondary }]}>
+            {placeholderText}
+          </Text>
+        </Pressable>
+        {filterControl}
+      </View>
+    );
+  }
   if (onPress) {
     return (
       <Pressable
@@ -63,6 +129,7 @@ export const CatalogBrowseSearchBar = memo(function CatalogBrowseSearchBar({
           borderColor: colors.divider,
           borderRadius: borderRadius.full,
         },
+        pillPad,
       ]}
     >
       <MaterialCommunityIcons
@@ -107,11 +174,32 @@ export const CatalogBrowseSearchBar = memo(function CatalogBrowseSearchBar({
           />
         </Pressable>
       ) : null}
+      {filterControl}
     </View>
   );
 });
-
 const styles = StyleSheet.create({
+  openArea: { flex: 1, flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', minWidth: 0 },
+  filterBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 6,
+  },
+  filterCount: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterCountText: { fontSize: 10, fontWeight: '700' },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
