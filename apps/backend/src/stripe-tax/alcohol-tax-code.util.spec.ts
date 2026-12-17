@@ -13,6 +13,13 @@ describe('alcoholStripeTaxCode', () => {
     [{ categoryName: 'Boissons', subCategoryName: 'Sodas' }, null],
     [{ categoryName: 'Beverages', subCategoryName: 'Ginger beer' }, null],
     [{ categoryName: 'Épicerie', subCategoryName: 'Vinaigres' }, null],
+    [{ categoryName: 'Alcools', subCategoryName: 'Rosé' }, 'txcd_41020003'],
+    [{ categoryName: 'Alcools', subCategoryName: 'Cidre' }, 'txcd_41020001'],
+    [{ categoryName: 'Alcools', subCategoryName: '33 cl' }, 'txcd_41020001'],
+    [{ categoryName: 'Alcools', subCategoryName: '  Bière  ' }, 'txcd_41020001'],
+    [{ categoryName: 'Alcools', subCategoryName: 'Alcools', itemName: 'Merlot 2019' }, 'txcd_41020003'],
+    [{ categoryName: 'Alcools', subCategoryName: 'Wine', itemName: 'Beer nuts gift' }, 'txcd_41020003'],
+    [{ categoryName: 'Boissons', subCategoryName: 'Vin sans alcool' }, null],
   ])('%p -> %p', (input, expected) => {
     expect(alcoholStripeTaxCode(input)).toBe(expected);
   });

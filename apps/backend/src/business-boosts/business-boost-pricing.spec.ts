@@ -33,8 +33,24 @@ describe('boost pricing', () => {
 
   it('rejects bad inputs', () => {
     expect(() => boostFeeAmount(0, 20, 'XAF')).toThrow();
+    expect(() => boostFeeAmount(-1, 20, 'XAF')).toThrow();
+    expect(() => boostFeeAmount(Number.NaN, 20, 'CAD')).toThrow();
+    expect(() => boostFeeAmount(100, -1, 'XAF')).toThrow();
+    expect(() => boostFeeAmount(100, 100.01, 'XAF')).toThrow();
     expect(() => boostFeeAmount(100, 120, 'XAF')).toThrow();
     expect(() => quoteBoostPackage({ ...pkg, cad_ad_spend: 0 }, 'XAF', 20)).toThrow();
+  });
+
+  it('keeps a 0 % fee at zero and a 100 % fee equal to the budget', () => {
+    expect(quoteBoostPackage(pkg, 'XAF', 0)).toMatchObject({ ad_budget_amount: 10000, fee_amount: 0, total_amount: 10000 });
+    expect(quoteBoostPackage(pkg, 'CAD', 100)).toMatchObject({ ad_budget_amount: 23, fee_amount: 23, total_amount: 46 });
+  });
+
+  it('rounds a half-franc string price up before the fee', () => {
+    const q = quoteBoostPackage({ ...pkg, xaf_price: '10000.5', cad_price: '23.50' }, 'XAF', 20);
+    expect(q).toMatchObject({ ad_budget_amount: 10001, fee_amount: 2000, total_amount: 12001 });
+    const cad = quoteBoostPackage({ ...pkg, cad_price: '23.50' }, 'CAD', 20);
+    expect(cad).toMatchObject({ ad_budget_amount: 23.5, fee_amount: 4.7, total_amount: 28.2 });
   });
 
   it('hides fee % and Meta spend from the business-facing quote', () => {
@@ -56,5 +72,7 @@ describe('boost pricing', () => {
   it('converts CAD to Meta minor units', () => {
     expect(cadToMinorUnits(23)).toBe(2300);
     expect(cadToMinorUnits(57.47)).toBe(5747);
+    expect(cadToMinorUnits(139.99)).toBe(13999);
+    expect(cadToMinorUnits(23.005)).toBe(2301);
   });
 });

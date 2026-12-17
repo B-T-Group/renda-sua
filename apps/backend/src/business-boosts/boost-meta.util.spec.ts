@@ -16,10 +16,19 @@ describe('boost Meta helpers', () => {
     expect(radiusGeoTargeting({ latitude: '4.05', longitude: '9.7' }, 500)?.custom_locations?.[0].radius).toBe(80);
     expect(radiusGeoTargeting({ latitude: 0, longitude: 0 }, 10)).toBeNull();
     expect(radiusGeoTargeting({ city: 'Douala' }, 10)).toBeNull();
+    expect(radiusGeoTargeting({ latitude: 4, longitude: 9 }, 0)?.custom_locations?.[0].radius).toBe(10);
+    expect(radiusGeoTargeting({ latitude: 4, longitude: 9 }, Number.NaN)?.custom_locations?.[0].radius).toBe(10);
+    expect(radiusGeoTargeting({ latitude: 4, longitude: 9 }, 0.6)?.custom_locations?.[0].radius).toBe(1);
+    expect(radiusGeoTargeting({ latitude: 91, longitude: 9 }, 10)).toBeNull();
+    expect(radiusGeoTargeting({ latitude: 4, longitude: 181 }, 10)).toBeNull();
+    expect(radiusGeoTargeting({ latitude: '-90', longitude: '180' }, 10)?.custom_locations?.[0]).toMatchObject({
+      latitude: -90, longitude: 180, radius: 10,
+    });
   });
 
   it('uses at least 17 km for city targeting', () => {
     expect(cityGeoTargeting('123', 5).cities?.[0].radius).toBe(17);
+    expect(cityGeoTargeting('123', 0).cities?.[0].radius).toBe(17);
   });
 
   it('copies the template targeting for everyone in the area (no app_install_state, no country)', () => {
@@ -43,6 +52,9 @@ describe('boost Meta helpers', () => {
   it('links to the store page with UTM tags (restaurants on the menu)', () => {
     const link = boostStoreLink({ origin: 'https://rendasua.com/', locationId: 'loc1', boostId: 'b1', isRestaurant: true, content: 'cr1' });
     expect(link).toBe('https://rendasua.com/store/loc1?menu=food&utm_source=meta&utm_medium=paid&utm_campaign=boost_b1&utm_content=cr1');
+    expect(boostStoreLink({ origin: 'https://rendasua.com', locationId: 'loc 1', boostId: 'b1' })).toBe(
+      'https://rendasua.com/store/loc%201?utm_source=meta&utm_medium=paid&utm_campaign=boost_b1'
+    );
   });
 
   it('names Meta objects with the business and its vendor id', () => {
@@ -56,7 +68,16 @@ describe('boost Meta helpers', () => {
     expect(reviewOutcome(['DISAPPROVED', 'ACTIVE'])).toBe('active');
     expect(reviewOutcome(['PENDING_REVIEW'])).toBe('pending');
     expect(reviewOutcome(['PAUSED'])).toBe('unknown');
+    expect(reviewOutcome([])).toBe('unknown');
+    expect(reviewOutcome(['DISAPPROVED', 'PENDING_REVIEW'])).toBe('pending');
+    expect(reviewOutcome(['DISAPPROVED', 'PAUSED'])).toBe('unknown');
+    expect(reviewOutcome(['ACTIVE', 'PENDING_REVIEW'])).toBe('active');
+    expect(reviewOutcome(['IN_PROCESS'])).toBe('pending');
+    expect(reviewOutcome(['PREAPPROVED'])).toBe('pending');
     expect(reviewFeedbackReason({ global: { ALCOHOL: 'Ads may not promote alcohol' } })).toBe('Ads may not promote alcohol');
+    expect(reviewFeedbackReason({ global: { A: '', B: 'one', C: 'two' } })).toBe('one two');
+    expect(reviewFeedbackReason({ global: {} })).toBeNull();
     expect(reviewFeedbackReason(null)).toBeNull();
+    expect(reviewFeedbackReason({ global: { P: 'a'.repeat(1200) } })).toHaveLength(1000);
   });
 });
