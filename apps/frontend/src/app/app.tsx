@@ -571,6 +571,10 @@ function App() {
                 element={<LazyPages.AdminBusinessReliabilityPage />}
               />
               <Route
+                path="/admin/boosts"
+                element={<LazyPages.AdminBoostsReviewPage />}
+              />
+              <Route
                 path="/admin/pickup-ops"
                 element={<LazyPages.AdminPickupOpsPage />}
               />

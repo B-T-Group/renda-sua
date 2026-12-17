@@ -69,6 +69,9 @@ export const AdminManageBusinesses = lazy(() =>
 export const AdminBusinessReliabilityPage = lazy(() =>
   import('../components/pages/AdminBusinessReliabilityPage')
 );
+export const AdminBoostsReviewPage = lazy(() =>
+  import('../components/pages/admin/AdminBoostsReviewPage')
+);
 export const AdminPickupOpsPage = lazy(() =>
   import('../components/pages/AdminPickupOpsPage')
 );
