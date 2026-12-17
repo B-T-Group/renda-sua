@@ -36,7 +36,6 @@ describe('BoostPaymentService (money)', () => {
     total_amount: 12000, meta_spend_cad: 23, meta_spend_to_date_cad: 0, duration_days: 3, payment_reference: null,
     payment_rail: null, updated_at: new Date().toISOString(), meta_campaign_id: null, meta_adset_id: null,
     meta_ad_ids: null, refund_amount: null, business: { user_id: 'u1', name: 'Chez Ma' },
-    creatives_aggregate: { aggregate: { count: 2 } },
   };
 
   beforeEach(() => {
@@ -91,13 +90,11 @@ describe('BoostPaymentService (money)', () => {
       expect(stripe.createCheckout).toHaveBeenCalledWith(expect.objectContaining({ amount: 27.6, currency: 'CAD', paymentEntity: 'business_boost', entityId: 'b1' }));
     });
 
-    it('refuses other businesses, non-drafts, recent pending payments and boosts without an ad', async () => {
+    it('refuses other businesses, non-drafts and recent pending payments', async () => {
       await expect(service.initiatePayment({ businessId: 'other', userId: 'u', boostId: 'b1', method: 'wallet' })).rejects.toBeTruthy();
       row = { ...base, status: 'pending_payment' };
       await expect(pay('wallet')).rejects.toBeInstanceOf(BadRequestException);
       row = { ...base, status: 'active' };
-      await expect(pay('wallet')).rejects.toBeInstanceOf(BadRequestException);
-      row = { ...base, creatives_aggregate: { aggregate: { count: 0 } } };
       await expect(pay('wallet')).rejects.toBeInstanceOf(BadRequestException);
       expect(accounts.registerPaymentIfNotExists).not.toHaveBeenCalled();
     });
@@ -176,7 +173,7 @@ describe('BoostPaymentService (money)', () => {
       row = { ...base, status: 'rejected', payment_reference: 'RBO-1', meta_ad_ids: ['ad1', 'ad2'] };
       await service.resubmitRejected('b1', 'biz1');
       expect(meta.setStatus).toHaveBeenCalledWith('ad1', 'ARCHIVED');
-      expect(boosts.transition).toHaveBeenCalledWith('b1', 'in_review', expect.objectContaining({ meta_ad_ids: null, approved_at: null }), 'rejected');
+      expect(boosts.transition).toHaveBeenCalledWith('b1', 'in_review', expect.objectContaining({ meta_ad_ids: null, meta_product_set_id: null, meta_creative_id: null, approved_at: null }), 'rejected');
     });
 
     it('unspent → wallet: unspent share of the budget, fee kept', async () => {

@@ -5,7 +5,6 @@ import {
   HttpException,
   HttpStatus,
   Param,
-  Patch,
   Post,
   ParseUUIDPipe,
   Query,
@@ -14,11 +13,10 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '../auth/auth.guard';
 import { HasuraUserService } from '../hasura/hasura-user.service';
-import { BoostAiService } from './boost-ai.service';
+import { BoostCatalogService } from './boost-catalog.service';
 import { BoostInsightsService } from './boost-insights.service';
 import { BusinessBoostsService } from './business-boosts.service';
 import { BoostPaymentService } from './boost-payment.service';
-import { UpdateBoostCreativeDto } from './dto/boost-creative.dto';
 import { PayBusinessBoostDto, UnspentBoostChoiceDto } from './dto/boost-payment.dto';
 import { CreateBusinessBoostDto } from './dto/create-business-boost.dto';
 
@@ -35,7 +33,7 @@ import { CreateBusinessBoostDto } from './dto/create-business-boost.dto';
 export class BusinessBoostsController {
   constructor(
     private readonly boosts: BusinessBoostsService,
-    private readonly boostAi: BoostAiService,
+    private readonly boostCatalog: BoostCatalogService,
     private readonly boostInsights: BoostInsightsService,
     private readonly boostPayments: BoostPaymentService,
     private readonly hasuraUserService: HasuraUserService
@@ -46,6 +44,13 @@ export class BusinessBoostsController {
   async packages() {
     const { businessId } = await this.requireBusiness();
     return { success: true, data: await this.boosts.listPackagesForBusiness(businessId) };
+  }
+
+  @Get('catalog-preview')
+  @ApiOperation({ summary: 'Up to 10 of the business products the boost carousel can show (never alcohol); empty means nothing to boost' })
+  async catalogPreview() {
+    const { businessId } = await this.requireBusiness();
+    return { success: true, data: await this.boostCatalog.previewForBusiness(businessId) };
   }
 
   @Post()
@@ -70,27 +75,6 @@ export class BusinessBoostsController {
   async get(@Param('id') id: string) {
     const { businessId } = await this.requireBusiness();
     return { success: true, data: await this.boosts.getForBusiness(businessId, id) };
-  }
-
-  @Post(':id/creatives/generate')
-  @ApiOperation({ summary: 'AI: write FR/EN ad text and pick item photos (never alcohol), with a policy pre-check' })
-  async generateCreatives(@Param('id') id: string) {
-    const { businessId } = await this.requireBusiness();
-    return { success: true, data: await this.boostAi.generateCreatives(businessId, id) };
-  }
-
-  @Get(':id/creatives')
-  @ApiOperation({ summary: 'Creatives of one boost' })
-  async creatives(@Param('id') id: string) {
-    const { businessId } = await this.requireBusiness();
-    return { success: true, data: await this.boostAi.listCreatives(businessId, id) };
-  }
-
-  @Patch(':id/creatives/:creativeId')
-  @ApiOperation({ summary: 'Edit creative text (re-checked) or pick it' })
-  async updateCreative(@Param('id') id: string, @Param('creativeId') creativeId: string, @Body() dto: UpdateBoostCreativeDto) {
-    const { businessId } = await this.requireBusiness();
-    return { success: true, data: await this.boostAi.updateCreative(businessId, id, creativeId, dto) };
   }
 
   @Get(':id/stats')

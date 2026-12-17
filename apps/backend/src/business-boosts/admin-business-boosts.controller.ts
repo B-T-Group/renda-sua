@@ -8,7 +8,7 @@ import { PlatformPermissions } from '../rbac/platform-permissions';
 import { BoostMetaService } from './boost-meta.service';
 import { BoostOpsService } from './boost-ops.service';
 import { BoostPaymentService } from './boost-payment.service';
-import { ApproveBoostDto, RejectBoostDto } from './dto/boost-creative.dto';
+import { ApproveBoostDto, RejectBoostDto } from './dto/boost-ops.dto';
 
 // Partial index idx_business_boosts_live_status (status, updated_at).
 const OPS_QUEUE_GQL = `
@@ -50,10 +50,10 @@ export class AdminBusinessBoostsController {
   }
 
   @Post(':id/approve')
-  @ApiOperation({ summary: 'Ops approval: create the PAUSED Meta campaign/ad set/ads for a paid boost in review' })
+  @ApiOperation({ summary: 'Ops approval: create the PAUSED catalog ad (product set, campaign, ad set, ad) for a paid boost in review' })
   async approve(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: ApproveBoostDto) {
     const admin = await this.users.getUser();
-    const data = await this.boostOps.approve({ boostId: id, adminUserId: admin.id as string, notes: dto.notes, overridePolicy: dto.overridePolicy });
+    const data = await this.boostOps.approve({ boostId: id, adminUserId: admin.id as string, notes: dto.notes });
     return { success: true, data, meta_client: this.boostMeta.clientKind };
   }
 

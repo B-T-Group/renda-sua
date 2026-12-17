@@ -2,65 +2,124 @@ import { BadRequestException } from '@nestjs/common';
 import { StubMetaMarketingClient } from '../meta-marketing/stub-meta-marketing.client';
 import { BoostMetaService } from './boost-meta.service';
 
-jest.mock('axios', () => ({ __esModule: true, default: { get: jest.fn().mockResolvedValue({ data: new Uint8Array([1, 2, 3]).buffer }) } }));
+const META_CONFIG = {
+  instagramUserId: '',
+  catalogId: 'cat1',
+  appId: 'app1',
+  appStoreUrls: ['http://play.google.com/store/apps/details?id=com.rendasua.agent', 'http://itunes.apple.com/app/id6760085423'],
+};
 
 function boostRow(overrides: Record<string, unknown> = {}) {
   return {
     id: 'b1', status: 'in_review', business_id: 'biz1', business_location_id: 'loc1', meta_spend_cad: '23.00',
     duration_days: 3, target_radius_km: 10, approved_at: '2026-12-16T00:00:00Z',
-    meta_campaign_id: null, meta_adset_id: null, meta_ad_ids: null,
+    meta_product_set_id: null, meta_campaign_id: null, meta_adset_id: null, meta_creative_id: null, meta_ad_ids: null,
     business: { name: 'Chez X' },
-    business_location: { id: 'loc1', name: 'Akwa', is_restaurant: false, address: { city: 'Douala', country: 'CM', latitude: 4.05, longitude: 9.7 } },
-    creatives: [
-      { id: 'cr1', format: 'image', language: 'fr', headline: 'Chez X sur Rendasua', primary_text: 'Commandez', description: null, call_to_action: 'ORDER_NOW', media: [{ image_url: 'https://img/1.jpg', item_name: 'Ndolé' }], meta_creative_id: null, meta_ad_id: null },
-    ],
+    business_location: { id: 'loc1', name: 'Akwa', is_restaurant: true, address: { city: 'Douala', country: 'CM', latitude: 4.05, longitude: 9.7 } },
     ...overrides,
   };
 }
 
-describe('BoostMetaService', () => {
+describe('BoostMetaService (catalog ads)', () => {
   let meta: StubMetaMarketingClient;
   const hasura = { executeQuery: jest.fn(), executeMutation: jest.fn().mockResolvedValue({}) };
   const boosts = { transition: jest.fn().mockResolvedValue(true) };
-  const config = { get: jest.fn((k: string) => (k === 'publicWebAppUrl' ? 'https://rendasua.com' : { instagramUserId: '' })) };
+  const catalog = { alcoholRetailerIds: jest.fn().mockResolvedValue(['inv-beer']) };
+  const config = { get: jest.fn((k: string) => (k === 'publicWebAppUrl' ? 'https://rendasua.com' : META_CONFIG)) };
   let service: BoostMetaService;
 
   beforeEach(() => {
     jest.clearAllMocks();
     meta = new StubMetaMarketingClient();
-    service = new BoostMetaService(meta, hasura as never, boosts as never, config as never);
+    service = new BoostMetaService(meta, hasura as never, boosts as never, catalog as never, config as never);
   });
 
-  it('creates PAUSED campaign, ad set, creative and ad, saves each id, then marks submitted', async () => {
+  const input = (method: string) => meta.calls.find((c) => c.method === method)?.input as any;
+
+  it('builds product set → campaign → ad set → catalog creative → ad, all PAUSED, and marks submitted', async () => {
     hasura.executeQuery.mockResolvedValue({ business_boosts_by_pk: boostRow() });
     const out = await service.submitToMeta('b1');
-    expect(meta.calls.map((c) => c.method)).toEqual(['createCampaign', 'createAdSet', 'uploadImage', 'createCreative', 'createAd']);
+    expect(meta.calls.map((c) => c.method)).toEqual([
+      'findCatalogProducts', 'createProductSet', 'createCampaign', 'createAdSet', 'createCatalogCreative', 'createAd',
+    ]);
+    const filter = { and: [{ custom_label_0: { eq: 'biz1' } }, { retailer_id: { is_not_any: ['inv-beer'] } }] };
+    expect(input('findCatalogProducts')).toEqual({ catalogId: 'cat1', filter, limit: 5 });
+    expect(input('createProductSet')).toEqual({ catalogId: 'cat1', filter, name: expect.stringContaining('boost:b1') });
     // 23 CAD is under Meta's campaign spend-cap minimum: the ad set lifetime budget is the cap.
-    expect(meta.calls[0].input).not.toHaveProperty('spendCapMinor');
-    expect((meta.calls[1].input as any).lifetimeBudgetMinor).toBe(2300);
-    expect((meta.calls[1].input as any).targeting.geo_locations.custom_locations[0]).toMatchObject({ latitude: 4.05, radius: 10 });
-    expect((meta.calls[3].input as any).link).toContain('utm_campaign=boost_b1');
+    expect(input('createCampaign')).toEqual({ name: expect.stringContaining('vendor_id:biz1'), productCatalogId: 'cat1' });
+    const adSet = input('createAdSet');
+    expect(adSet.lifetimeBudgetMinor).toBe(2300);
+    expect(new Date(adSet.endTime).getTime() - new Date(adSet.startTime).getTime()).toBe(3 * 24 * 3600 * 1000);
+    expect(adSet.targeting.geo_locations).toEqual({
+      custom_locations: [{ latitude: 4.05, longitude: 9.7, radius: 10, distance_unit: 'kilometer' }],
+      location_types: ['home', 'recent'],
+    });
+    expect(adSet.targeting).not.toHaveProperty('app_install_state');
+    expect(adSet.promotedObject).toEqual({ application_id: 'app1', custom_event_type: 'CONTENT_VIEW', object_store_urls: META_CONFIG.appStoreUrls });
+    expect(input('createCatalogCreative')).toEqual({
+      name: expect.stringContaining('catalog'),
+      productSetId: out.productSetId,
+      link: 'https://rendasua.com/store/loc1?menu=food&utm_source=meta&utm_medium=paid&utm_campaign=boost_b1&utm_content=catalog',
+      message: '{{product.name}} · Chez X',
+      headline: '{{product.name}}',
+      callToAction: 'ORDER_NOW',
+      appId: 'app1',
+      urlTags: 'utm_source=meta&utm_medium=paid&utm_campaign=boost_b1',
+    });
     expect([...meta.statuses.values()].every((s) => s === 'PAUSED')).toBe(true);
+    expect(meta.calls.some((c) => c.method === 'activate')).toBe(false);
     const saved = hasura.executeMutation.mock.calls.map((c) => c[1].set);
-    expect(saved).toEqual(expect.arrayContaining([
+    expect(saved).toEqual([
+      { meta_product_set_id: out.productSetId },
       { meta_campaign_id: out.campaignId },
       expect.objectContaining({ meta_adset_id: out.adSetId }),
       { meta_creative_id: expect.any(String) },
-      { meta_ad_id: out.adIds[0] },
-    ]));
+      { meta_ad_ids: out.adIds },
+    ]);
     expect(boosts.transition).toHaveBeenCalledWith('b1', 'submitted', expect.objectContaining({ meta_ad_ids: out.adIds }), 'in_review');
+  });
+
+  it('sets a campaign spend cap from 140 CAD', async () => {
+    hasura.executeQuery.mockResolvedValue({ business_boosts_by_pk: boostRow({ meta_spend_cad: '140.00' }) });
+    await service.submitToMeta('b1');
+    expect(input('createCampaign').spendCapMinor).toBe(14000);
+    expect(input('createAdSet').lifetimeBudgetMinor).toBe(14000);
+  });
+
+  it('only filters on the business when it has no alcohol', async () => {
+    catalog.alcoholRetailerIds.mockResolvedValueOnce([]);
+    hasura.executeQuery.mockResolvedValue({ business_boosts_by_pk: boostRow() });
+    await service.submitToMeta('b1');
+    expect(input('createProductSet').filter).toEqual({ custom_label_0: { eq: 'biz1' } });
+  });
+
+  it('refuses cleanly, before creating anything on Meta, when the business has no catalog products', async () => {
+    meta.catalogProducts = [];
+    hasura.executeQuery.mockResolvedValue({ business_boosts_by_pk: boostRow() });
+    await expect(service.submitToMeta('b1')).rejects.toThrow(/No products of this business in the Meta catalog cat1/);
+    expect(meta.calls.map((c) => c.method)).toEqual(['findCatalogProducts']);
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+    expect(boosts.transition).not.toHaveBeenCalled();
   });
 
   it('resumes after a partial failure without duplicating Meta objects', async () => {
     hasura.executeQuery.mockResolvedValue({
-      business_boosts_by_pk: boostRow({
-        meta_campaign_id: 'c_old', meta_adset_id: 's_old',
-        creatives: [{ ...boostRow().creatives[0], meta_creative_id: 'cr_old', meta_ad_id: null }],
-      }),
+      business_boosts_by_pk: boostRow({ meta_product_set_id: 'ps_old', meta_campaign_id: 'c_old', meta_adset_id: 's_old', meta_creative_id: 'cr_old' }),
     });
     const out = await service.submitToMeta('b1');
     expect(meta.calls.map((c) => c.method)).toEqual(['createAd']);
-    expect(out.campaignId).toBe('c_old');
+    expect(input('createAd')).toEqual({ name: expect.any(String), adSetId: 's_old', creativeId: 'cr_old' });
+    expect(out).toMatchObject({ productSetId: 'ps_old', campaignId: 'c_old', adSetId: 's_old' });
+    expect(catalog.alcoholRetailerIds).not.toHaveBeenCalled();
+  });
+
+  it('does not create a second ad when only the transition failed', async () => {
+    hasura.executeQuery.mockResolvedValue({
+      business_boosts_by_pk: boostRow({ meta_product_set_id: 'ps', meta_campaign_id: 'c', meta_adset_id: 's', meta_creative_id: 'cr', meta_ad_ids: ['a_old'] }),
+    });
+    const out = await service.submitToMeta('b1');
+    expect(meta.calls).toHaveLength(0);
+    expect(out.adIds).toEqual(['a_old']);
   });
 
   it('only sends ops-approved boosts in review', async () => {
