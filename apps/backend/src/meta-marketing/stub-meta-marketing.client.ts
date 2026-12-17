@@ -3,7 +3,9 @@ import type {
   CreateAdInput,
   CreateAdSetInput,
   CreateCampaignInput,
-  CreateCreativeInput,
+  CreateCatalogCreativeInput,
+  CreateProductSetInput,
+  MetaCatalogProduct,
   MetaAdStatus,
   MetaGeoSearchResult,
   MetaInsightsRow,
@@ -47,13 +49,20 @@ export class StubMetaMarketingClient implements MetaMarketingClient {
     this.record('createAdSet', input);
     return { id: this.nextId('adset') };
   }
-  async uploadImage(input: { bytesBase64: string; name: string }) {
-    this.record('uploadImage', { name: input.name, bytes: input.bytesBase64.length });
+  /** Products findCatalogProducts returns; tests can empty it to simulate a business with none. */
+  catalogProducts: MetaCatalogProduct[] = [{ id: 'stub_product_1', retailer_id: 'stub_inventory_1', name: 'Stub product' }];
+
+  async createProductSet(input: CreateProductSetInput) {
+    this.record('createProductSet', input);
     this.seq += 1;
-    return { hash: `stubhash${this.seq}` };
+    return { id: `stub_product_set_${this.seq}` };
   }
-  async createCreative(input: CreateCreativeInput) {
-    this.record('createCreative', input);
+  async findCatalogProducts(input: { catalogId: string; filter: Record<string, unknown>; limit: number }): Promise<MetaCatalogProduct[]> {
+    this.record('findCatalogProducts', input);
+    return this.catalogProducts.slice(0, input.limit);
+  }
+  async createCatalogCreative(input: CreateCatalogCreativeInput) {
+    this.record('createCatalogCreative', input);
     return { id: this.nextId('creative') };
   }
   async createAd(input: CreateAdInput) {

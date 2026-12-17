@@ -19,15 +19,29 @@ export interface MetaGeoTargeting {
 export interface MetaTargeting {
   geo_locations: MetaGeoTargeting;
   age_min: number;
-  publisher_platforms: Array<'facebook' | 'instagram'>;
-  /** 0: Advantage+ audience off. Location is never widened either way. */
+  age_max: number;
+  /** Same as the template ad set (Advantage+ placements, no publisher_platforms). */
+  brand_safety_content_filter_levels: string[];
+  /**
+   * 1 as in Samuel's template: Advantage+ audience may widen age/interests, but location stays a
+   * hard control in Meta, so the radius around the store is never widened.
+   */
   targeting_automation: { advantage_audience: 0 | 1 };
 }
 
 export interface CreateCampaignInput {
   name: string;
+  /** Catalog the Sales campaign promotes (promoted_object.product_catalog_id). */
+  productCatalogId: string;
   /** Optional hard cap in CAD cents (Meta's minimum applies; see BoostMetaService). */
   spendCapMinor?: number;
+}
+
+/** App the catalog ad optimises for (CONTENT_VIEW app events), as in the template ad set. */
+export interface MetaAppPromotedObject {
+  application_id: string;
+  custom_event_type: 'CONTENT_VIEW';
+  object_store_urls: string[];
 }
 
 export interface CreateAdSetInput {
@@ -37,31 +51,43 @@ export interface CreateAdSetInput {
   startTime: string;
   endTime: string;
   targeting: MetaTargeting;
+  promotedObject: MetaAppPromotedObject;
 }
 
-export interface LinkCard {
-  link: string;
-  imageHash: string;
-  name?: string;
-  description?: string;
-}
-
-export interface CreateCreativeInput {
+export interface CreateProductSetInput {
+  catalogId: string;
   name: string;
-  format: 'image' | 'carousel';
+  /** Meta product set filter rule, e.g. { custom_label_0: { eq: businessId } }. */
+  filter: Record<string, unknown>;
+}
+
+/** Catalog (dynamic carousel) creative copied from the template ad. */
+export interface CreateCatalogCreativeInput {
+  name: string;
+  productSetId: string;
+  /** "See more" / fallback link (the boosted store page). */
   link: string;
+  /** Primary text; may use catalog placeholders such as {{product.name}}. */
   message: string;
+  /** Card headline; may use catalog placeholders. */
   headline: string;
-  description?: string | null;
-  callToAction: 'ORDER_NOW' | 'SHOP_NOW' | 'LEARN_MORE';
-  /** One card for image, 2-10 for carousel. */
-  cards: LinkCard[];
+  callToAction: 'ORDER_NOW';
+  /** Meta app id for the app deep link (template_url_spec.config.app_id). */
+  appId: string;
+  /** Query string appended to every product URL (UTM tags). */
+  urlTags?: string;
 }
 
 export interface CreateAdInput {
   name: string;
   adSetId: string;
   creativeId: string;
+}
+
+export interface MetaCatalogProduct {
+  id: string;
+  retailer_id: string;
+  name?: string;
 }
 
 export interface MetaAdStatus {
@@ -95,8 +121,11 @@ export interface MetaMarketingClient {
   readonly kind: 'stub' | 'graph';
   createCampaign(input: CreateCampaignInput): Promise<{ id: string }>;
   createAdSet(input: CreateAdSetInput): Promise<{ id: string }>;
-  uploadImage(input: { bytesBase64: string; name: string }): Promise<{ hash: string }>;
-  createCreative(input: CreateCreativeInput): Promise<{ id: string }>;
+  /** Catalog product set (no spend). */
+  createProductSet(input: CreateProductSetInput): Promise<{ id: string }>;
+  /** Read only: catalog products matching a product set filter (to refuse empty boosts). */
+  findCatalogProducts(input: { catalogId: string; filter: Record<string, unknown>; limit: number }): Promise<MetaCatalogProduct[]>;
+  createCatalogCreative(input: CreateCatalogCreativeInput): Promise<{ id: string }>;
   createAd(input: CreateAdInput): Promise<{ id: string }>;
   setStatus(objectId: string, status: MetaWritableStatus): Promise<void>;
   /** Starts delivery (spends money). Only for paid, ops-approved boosts. */

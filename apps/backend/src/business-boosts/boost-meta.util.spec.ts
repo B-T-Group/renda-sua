@@ -22,12 +22,22 @@ describe('boost Meta helpers', () => {
     expect(cityGeoTargeting('123', 5).cities?.[0].radius).toBe(17);
   });
 
-  it('keeps Advantage+ audience off and adults only', () => {
-    const t = buildBoostTargeting({ location_types: ['home'] }, { instagram: true });
-    expect(t.targeting_automation.advantage_audience).toBe(0);
-    expect(t.age_min).toBe(18);
-    expect(t.publisher_platforms).toEqual(['facebook', 'instagram']);
-    expect(buildBoostTargeting({ location_types: ['home'] }, { instagram: false }).publisher_platforms).toEqual(['facebook']);
+  it('copies the template targeting for everyone in the area (no app_install_state, no country)', () => {
+    const geo = radiusGeoTargeting({ latitude: 4.05, longitude: 9.7 }, 10)!;
+    expect(buildBoostTargeting(geo)).toEqual({
+      geo_locations: {
+        custom_locations: [{ latitude: 4.05, longitude: 9.7, radius: 10, distance_unit: 'kilometer' }],
+        location_types: ['home', 'recent'],
+      },
+      age_min: 18,
+      age_max: 65,
+      brand_safety_content_filter_levels: ['FACEBOOK_RELAXED', 'AN_RELAXED'],
+      targeting_automation: { advantage_audience: 1 },
+    });
+    const t = buildBoostTargeting(geo) as unknown as Record<string, unknown>;
+    expect(t).not.toHaveProperty('app_install_state');
+    expect(t).not.toHaveProperty('subscriber_universe');
+    expect((t.geo_locations as Record<string, unknown>).countries).toBeUndefined();
   });
 
   it('links to the store page with UTM tags (restaurants on the menu)', () => {

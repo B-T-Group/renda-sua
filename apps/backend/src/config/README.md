@@ -82,6 +82,9 @@ Env vars (also loadable via AWS Secrets Manager in `main.ts`):
 - `META_INSTAGRAM_USER_ID` - boost ads: Rendasua Instagram account id (optional)
 - `META_APP_SECRET` - optional; adds appsecret_proof to Marketing API calls
 - `META_MARKETING_API_VERSION` - default `v23.0`
+- `META_CATALOG_ID` - boost ads: Meta catalog the ads run on (fed by `/api/feeds/facebook-catalog.csv`; default 1862738311080751). The token needs catalog_management on it
+- `META_APP_ID` - boost ads: Meta app id of the Rendasua app, for product deep links (default 2312235419578713)
+- `META_APP_STORE_URLS` - boost ads: comma-separated Play Store and App Store URLs of the app (defaults to com.rendasua.agent and id6760085423)
 
 When enabled, Nest fires ViewContent / AddToCart / InitiateCheckout / Purchase to Meta. Web Pixel remains for browser events; shared `event_id` / `eventID` dedupes Purchase and funnel events.
 
