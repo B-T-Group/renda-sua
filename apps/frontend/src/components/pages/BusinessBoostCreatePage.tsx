@@ -6,6 +6,10 @@ import {
   Chip,
   CircularProgress,
   Container,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Paper,
   Stack,
   Typography,
@@ -25,6 +29,7 @@ import {
 } from '../business/boosts/BoostParts';
 import {
   boostErrorMessage,
+  boostErrorStatus,
   invalidateBoost,
   locationCanBoost,
   storeBoost,
@@ -37,6 +42,8 @@ import {
 import {
   BOOST_DEFAULT_RADIUS_KM,
   BOOST_RADIUS_OPTIONS,
+  boostCanCancel,
+  boostCancelNeedsMomoNote,
   boostFeePercent,
   formatBoostMoney,
 } from '../../utils/businessBoosts';
@@ -77,6 +84,8 @@ const BusinessBoostCreatePage: React.FC = () => {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [payMethod, setPayMethod] = useState<'rail' | 'wallet'>('rail');
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [momoPhone, setMomoPhone] = useState(profile?.phone_number || '');
 
   const rows = useMemo(() => locations.data ?? [], [locations.data]);
@@ -152,18 +161,56 @@ const BusinessBoostCreatePage: React.FC = () => {
   const pay = () =>
     run('pay', async () => {
       if (!api || !boostId) return;
-      const result = await api.pay(boostId, {
-        method: payMethod,
-        phone_number: payMethod === 'rail' && currency === 'XAF' ? momoPhone || undefined : undefined,
-        stripe_payment_method: 'checkout',
-      });
+      // Web keeps Stripe Checkout (same as web orders).
+      let result;
+      try {
+        result = await api.pay(boostId, {
+          method: payMethod,
+          phone_number: payMethod === 'rail' && currency === 'XAF' ? momoPhone || undefined : undefined,
+          stripe_payment_method: 'checkout',
+        });
+      } catch (e) {
+        if (boostErrorStatus(e) === 409) {
+          setError(t('business.boosts.pay.processing', 'Your card payment is still processing. Please wait a moment.'));
+          return;
+        }
+        throw e;
+      }
       invalidateBoost(boostId);
-      if (result?.payment_rail === 'stripe' && result.paymentUrl) {
+      if (result?.payment_rail === 'stripe' && result.paymentUrl && !result.already_paid) {
         window.location.href = result.paymentUrl;
         return;
       }
       navigate('/business/boosts/' + boostId, { replace: true });
     });
+
+  // Drafts are resumed in this flow (My boosts opens a draft here), so cancelling is offered here too.
+  const canCancel = !!boostId && !!boost && boostCanCancel(boost.status) && !fixMode;
+  const doCancel = async () => {
+    if (!api || !boostId) return;
+    setConfirmCancel(false);
+    setError(null);
+    setCancelling(true);
+    try {
+      await api.cancel(boostId);
+      invalidateBoost(boostId);
+      navigate('/business/boosts/' + boostId, { replace: true, state: { cancelled: true } });
+    } catch (e) {
+      const status = boostErrorStatus(e);
+      if (status === 409) {
+        setError(t('business.boosts.pay.processing', 'Your card payment is still processing. Please wait a moment.'));
+      } else if (status === 400) {
+        // Already paid (or no longer cancellable): show where the boost is now.
+        invalidateBoost(boostId);
+        navigate('/business/boosts/' + boostId, { replace: true });
+      } else {
+        setError(boostErrorMessage(e, genericError));
+      }
+    } finally {
+      setCancelling(false);
+    }
+  };
+  const momoCancelNote = boost && boostCancelNeedsMomoNote(boost);
 
   const loading = resumeId ? boostQ.loading : packages.loading || locations.loading;
   const canBoostLocation = locationCanBoost(location);
@@ -343,8 +390,34 @@ const BusinessBoostCreatePage: React.FC = () => {
               {busy && busy !== 'edit' && busy !== 'regen' ? <CircularProgress size={22} color="inherit" /> : primary.label}
             </Button>
           ) : null}
+          {canCancel ? (
+            <Button color="error" data-testid="boost-cancel" disabled={!!busy || cancelling} onClick={() => setConfirmCancel(true)}>
+              {cancelling ? <CircularProgress size={22} color="inherit" /> : t('business.boosts.cancel.action', 'Cancel boost')}
+            </Button>
+          ) : null}
         </Stack>
       )}
+      <Dialog open={confirmCancel} onClose={() => setConfirmCancel(false)} data-testid="boost-cancel-dialog">
+        <DialogTitle>{t('business.boosts.cancel.action', 'Cancel boost')}</DialogTitle>
+        <DialogContent>
+          <Typography>
+            {t('business.boosts.cancel.confirm', "Cancel this boost? You haven't been charged.")}
+            {momoCancelNote
+              ? ' ' +
+                t(
+                  'business.boosts.cancel.momoNote',
+                  'If you already approved the Mobile Money payment, it will be credited to your Rendasua wallet.'
+                )
+              : ''}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmCancel(false)}>{t('business.boosts.cancel.keep', 'Keep boost')}</Button>
+          <Button color="error" variant="contained" data-testid="boost-cancel-confirm" onClick={() => void doCancel()}>
+            {t('business.boosts.cancel.action', 'Cancel boost')}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Container>
   );
 };

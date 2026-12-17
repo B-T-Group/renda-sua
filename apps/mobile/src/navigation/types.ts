@@ -483,7 +483,7 @@ export type BusinessRootStackParamList = {
   BusinessBoostCreate:
     | { locationId?: string; boostId?: string; mode?: 'fix'; step?: 'pay' }
     | undefined;
-  BusinessBoostDetail: { boostId: string };
+  BusinessBoostDetail: { boostId: string; cancelled?: boolean };
   BusinessAccountTypeScreen: undefined;
   BusinessClientCities: undefined;
   BusinessInsights: undefined;

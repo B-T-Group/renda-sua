@@ -27,8 +27,12 @@ import {
   BoostStatusPill,
   BoostTimeline,
 } from '../../components/business/boosts/BoostParts';
+import { BoostCancelDialog } from '../../components/business/boosts/BoostCancelDialog';
+import { boostErrorStatus } from '../../utils/boostPayment';
 import {
   boostAutoRefundDate,
+  boostCanCancel,
+  boostCancelNeedsMomoNote,
   boostCanRetryPayment,
   boostHasStats,
   boostOffersUnspentChoice,
@@ -56,7 +60,7 @@ export default function BusinessBoostDetailScreen() {
   const { colors, spacing, borderRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
-  const { boostId } = useRoute<Route>().params;
+  const { boostId, cancelled: justCancelled } = useRoute<Route>().params;
   const { me } = useProfileMe();
   const boostQ = useBoost(boostId);
   const boost = boostQ.data;
@@ -69,7 +73,11 @@ export default function BusinessBoostDetailScreen() {
   const [choice, setChoice] = useState<'extend' | 'wallet'>('extend');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(
+    justCancelled ? t('business.boosts.cancel.done', 'Boost cancelled') : null
+  );
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const reload = boostQ.reload;
 
   useFocusEffect(
@@ -111,6 +119,34 @@ export default function BusinessBoostDetailScreen() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const doCancel = async () => {
+    setCancelling(true);
+    setError(null);
+    setDone(null);
+    try {
+      await businessBoostsApi.cancel(boost.id);
+      invalidateBoost(boost.id);
+      await reload({ force: true });
+      setDone(t('business.boosts.cancel.done', 'Boost cancelled'));
+    } catch (e) {
+      const status = boostErrorStatus(e);
+      invalidateBoost(boost.id);
+      await reload({ force: true });
+      if (status === 409) {
+        setError(t('business.boosts.pay.processing', 'Your card payment is still processing. Please wait a moment.'));
+      } else if (status !== 400) {
+        setError(e instanceof Error && e.message ? e.message : t('business.boosts.error', 'Something went wrong. Please try again.'));
+      }
+      // 400: already paid (or no longer cancellable); the reload above shows the boost's current state.
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const confirmCancel = () => {
+    setCancelOpen(true);
   };
 
   const refundNow = () => {
@@ -190,16 +226,28 @@ export default function BusinessBoostDetailScreen() {
         ) : null}
       </>
     );
-    footer = stage === 'draft' || canRetry ? (
-      <Button
-        testID="boost-pay-again"
-        mode="contained"
-        buttonColor={colors.primary.main}
-        onPress={() => navigation.navigate('BusinessBoostCreate', { boostId: boost.id, step: 'pay' })}
-      >
-        {stage === 'draft' ? t('business.boosts.create.continue', 'Continue') : t('business.boosts.detail.payAgain', 'Pay again')}
-      </Button>
-    ) : null;
+    const showPay = stage === 'draft' || canRetry;
+    footer =
+      showPay || boostCanCancel(boost.status) ? (
+        <>
+          {showPay ? (
+            <Button
+              testID="boost-pay-again"
+              mode="contained"
+              buttonColor={colors.primary.main}
+              disabled={cancelling}
+              onPress={() => navigation.navigate('BusinessBoostCreate', { boostId: boost.id, step: 'pay' })}
+            >
+              {stage === 'draft' ? t('business.boosts.create.continue', 'Continue') : t('business.boosts.detail.payAgain', 'Pay again')}
+            </Button>
+          ) : null}
+          {boostCanCancel(boost.status) ? (
+            <Button testID="boost-cancel" mode="text" textColor={colors.error.main} loading={cancelling} disabled={cancelling || busy} onPress={confirmCancel}>
+              {t('business.boosts.cancel.action', 'Cancel boost')}
+            </Button>
+          ) : null}
+        </>
+      ) : null;
   } else if (stage === 'rendasua_review' || stage === 'meta_review') {
     body = (
       <>
@@ -383,6 +431,28 @@ export default function BusinessBoostDetailScreen() {
           {footer}
         </View>
       ) : null}
+      <BoostCancelDialog
+        visible={cancelOpen}
+        title={t('business.boosts.cancel.action', 'Cancel boost')}
+        message={
+          t('business.boosts.cancel.confirm', "Cancel this boost? You haven't been charged.") +
+          (boost && boostCancelNeedsMomoNote(boost)
+            ? ' ' +
+              t(
+                'business.boosts.cancel.momoNote',
+                'If you already approved the Mobile Money payment, it will be credited to your Rendasua wallet.'
+              )
+            : '')
+        }
+        keepLabel={t('business.boosts.cancel.keep', 'Keep boost')}
+        confirmLabel={t('business.boosts.cancel.action', 'Cancel boost')}
+        busy={cancelling}
+        onKeep={() => setCancelOpen(false)}
+        onConfirm={() => {
+          setCancelOpen(false);
+          void doCancel();
+        }}
+      />
     </View>
   );
 }

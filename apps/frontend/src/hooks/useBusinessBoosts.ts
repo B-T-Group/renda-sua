@@ -109,7 +109,12 @@ export type BoostPayResult = {
   paymentPending: boolean;
   amount: number;
   currency: string;
+  /** An earlier Stripe attempt was already paid; the boost is settled, nothing to pay. */
+  already_paid?: boolean;
+  status?: string;
 };
+
+export type BoostCancelResult = { status: 'cancelled'; already_cancelled?: boolean; stripe_attempts_closed?: boolean };
 
 
 export type BoostLocation = {
@@ -137,6 +142,8 @@ export function boostApi(client: AxiosInstance) {
       boostId: string,
       body: { method: 'wallet' | 'rail'; phone_number?: string; stripe_payment_method?: 'checkout' | 'payment_sheet' }
     ) => post<BoostPayResult>(id(boostId) + '/pay', body),
+    /** Cancel a draft or awaiting-payment boost (closes open Stripe attempts). */
+    cancel: (boostId: string) => post<BoostCancelResult>(id(boostId) + '/cancel'),
     refund: (boostId: string) => post<{ refunded: number }>(id(boostId) + '/refund'),
     resubmit: (boostId: string) => post<{ status: string }>(id(boostId) + '/resubmit'),
     unspent: (boostId: string, choice: 'extend' | 'wallet') =>
@@ -154,6 +161,12 @@ export type BoostApi = ReturnType<typeof boostApi>;
 export function useBoostApi(): BoostApi | null {
   const client = useApiClient();
   return useMemo(() => (client ? boostApi(client as unknown as AxiosInstance) : null), [client]);
+}
+
+/** HTTP status of an axios error, if any. */
+export function boostErrorStatus(err: unknown): number | undefined {
+  const s = (err as { response?: { status?: unknown } } | undefined)?.response?.status;
+  return typeof s === 'number' ? s : undefined;
 }
 
 /** Server message from an axios error, else the fallback. */

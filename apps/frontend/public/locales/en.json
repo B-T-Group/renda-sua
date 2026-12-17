@@ -3345,6 +3345,16 @@
       "refunded": {
         "body": "{{amount}} went to your Rendasua wallet."
       },
+      "pay": {
+        "processing": "Your card payment is still processing. Please wait a moment."
+      },
+      "cancel": {
+        "action": "Cancel boost",
+        "keep": "Keep boost",
+        "confirm": "Cancel this boost? You haven't been charged.",
+        "momoNote": "If you already approved the Mobile Money payment, it will be credited to your Rendasua wallet.",
+        "done": "Boost cancelled"
+      },
       "cancelled": {
         "body": "This boost was cancelled."
       }
