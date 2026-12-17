@@ -425,6 +425,17 @@ describe('BoostPaymentService (Stripe in-app + cancel)', () => {
     expect(stripe.createPaymentIntent).not.toHaveBeenCalled();
   });
 
+  it('retry / cancel: a delayed payment still processing (Klarna) is neither settled as paid nor closed', async () => {
+    row = { ...base, status: 'pending_payment', payment_rail: 'stripe', payment_reference: 'ST-OLD' };
+    stripeTxs = [openSession];
+    stripeApi.retrieveCheckoutSession.mockResolvedValue({ status: 'complete', payment_status: 'unpaid' });
+    await expect(pay({ stripePaymentMethod: 'payment_sheet' })).rejects.toMatchObject({ status: 409 });
+    await expect(service.cancelUnpaidBoost('b1', 'biz1')).rejects.toMatchObject({ status: 409 });
+    expect(boosts.transition).not.toHaveBeenCalled();
+    expect(stripeDb.updateTransaction).not.toHaveBeenCalled();
+    expect(stripe.createPaymentIntent).not.toHaveBeenCalled();
+  });
+
   it('MoMo pending_payment still waits for the 30-minute retry window', async () => {
     routing.resolveRailForBusiness.mockResolvedValue('mobile_money');
     row = { ...base, currency: 'XAF', status: 'pending_payment', payment_rail: 'mobile_money' };

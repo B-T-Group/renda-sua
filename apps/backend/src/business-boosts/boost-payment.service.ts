@@ -351,6 +351,9 @@ export class BoostPaymentService {
     for (const tx of attempts) {
       if (tx.status !== 'pending') continue;
       const outcome = await this.closeStripeAttempt(tx);
+      if (outcome === 'processing') {
+        throw new HttpException('Your card payment is still processing. Please wait a moment.', HttpStatus.CONFLICT);
+      }
       if (outcome === 'paid') {
         await this.processPaymentSuccess({ id: tx.id, entity_id: boost.id, reference: tx.reference, amount: Number(tx.amount), currency: tx.currency });
         return this.alreadyPaidResponse(boost);
@@ -373,16 +376,19 @@ export class BoostPaymentService {
     };
   }
 
-  /** Returns 'paid' when the attempt was actually paid, 'closed' when it is closed (or already was). */
-  private async closeStripeAttempt(tx: StripePaymentTransaction): Promise<'paid' | 'closed'> {
+  /** Returns 'paid' when the attempt was actually paid, 'processing' for a delayed payment still settling, 'closed' when closed. */
+  private async closeStripeAttempt(tx: StripePaymentTransaction): Promise<'paid' | 'processing' | 'closed'> {
     try {
       if (tx.stripe_session_id) {
         const session = await this.stripeService.retrieveCheckoutSession(tx.stripe_session_id);
-        if (session.payment_status === 'paid' || session.status === 'complete') return 'paid';
+        if (session.payment_status === 'paid') return 'paid';
+        // Completed but unpaid = a delayed method (Checkout offers Klarna) still processing: don't settle or close.
+        if (session.status === 'complete') return 'processing';
         if (session.status === 'open') await this.stripeService.expireCheckoutSession(tx.stripe_session_id);
       } else if (tx.stripe_payment_intent_id) {
         const pi = await this.stripeService.retrievePaymentIntent(tx.stripe_payment_intent_id);
-        if (pi.status === 'succeeded' || pi.status === 'processing') return 'paid';
+        if (pi.status === 'succeeded') return 'paid';
+        if (pi.status === 'processing') return 'processing';
         if (pi.status !== 'canceled') {
           await this.stripeService.cancelPaymentIntent(tx.stripe_payment_intent_id, `boost_cancel_pi_${tx.reference}`);
         }
@@ -423,11 +429,11 @@ export class BoostPaymentService {
   private async stripeAttemptPaidNow(tx: StripePaymentTransaction): Promise<boolean> {
     if (tx.stripe_session_id) {
       const session = await this.stripeService.retrieveCheckoutSession(tx.stripe_session_id);
-      return session.payment_status === 'paid' || session.status === 'complete';
+      return session.payment_status === 'paid';
     }
     if (tx.stripe_payment_intent_id) {
       const pi = await this.stripeService.retrievePaymentIntent(tx.stripe_payment_intent_id);
-      return pi.status === 'succeeded' || pi.status === 'processing';
+      return pi.status === 'succeeded';
     }
     return false;
   }
