@@ -7,6 +7,7 @@ import { RequirePermissions } from '../rbac/permissions.decorator';
 import { PlatformPermissions } from '../rbac/platform-permissions';
 import { BoostMetaService } from './boost-meta.service';
 import { BoostOpsService } from './boost-ops.service';
+import { BoostPaymentService } from './boost-payment.service';
 import { ApproveBoostDto, RejectBoostDto } from './dto/boost-creative.dto';
 
 // Partial index idx_business_boosts_live_status (status, updated_at).
@@ -37,6 +38,7 @@ export class AdminBusinessBoostsController {
     private readonly hasura: HasuraSystemService,
     private readonly boostMeta: BoostMetaService,
     private readonly boostOps: BoostOpsService,
+    private readonly boostPayments: BoostPaymentService,
     private readonly users: HasuraUserService
   ) {}
 
@@ -60,6 +62,13 @@ export class AdminBusinessBoostsController {
   async reject(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: RejectBoostDto) {
     const admin = await this.users.getUser();
     return { success: true, data: await this.boostOps.reject({ boostId: id, adminUserId: admin.id as string, reason: dto.reason }) };
+  }
+
+  /** Starts real ad spend on Meta. Only for paid, ops-approved boosts whose PAUSED objects exist. */
+  @Post(':id/activate')
+  @ApiOperation({ summary: 'Turn a submitted boost ACTIVE on Meta (starts real spend after Meta review)' })
+  async activate(@Param('id', new ParseUUIDPipe()) id: string) {
+    return { success: true, data: await this.boostPayments.activate(id) };
   }
 
   @Post(':id/pause')

@@ -57,7 +57,7 @@ describe('BusinessBoostsService', () => {
   it('lists packages without fee % or Meta spend', async () => {
     jest.spyOn(service, 'resolveBusinessCurrency').mockResolvedValue({ currency: 'XAF', country: 'CM' });
     const list = await service.listPackagesForBusiness(BIZ);
-    expect(list[0]).toEqual({ package_id: 'boost_3d', name_en: 'S', name_fr: 'S', duration_days: 3, currency: 'XAF', ad_budget_amount: 10000, fee_amount: 2000, total_amount: 12000 });
+    expect(list[0]).toEqual({ package_id: 'boost_3d', name_en: 'S', name_fr: 'S', duration_days: 3, currency: 'XAF', ad_budget_amount: 10000, fee_amount: 2000, total_amount: 12000, fee_tax_included: true });
   });
 
   it('only returns the business own boost', async () => {

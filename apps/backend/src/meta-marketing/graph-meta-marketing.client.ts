@@ -133,6 +133,15 @@ export class GraphMetaMarketingClient implements MetaMarketingClient {
     await this.request('post', `/${objectId}`, { status });
   }
 
+  async activate(objectId: string): Promise<void> {
+    this.logger.warn(`Activating Meta object ${objectId} (boost delivery starts, real spend)`);
+    await this.request('post', `/${objectId}`, { status: 'ACTIVE' });
+  }
+
+  async updateAdSetSchedule(adSetId: string, startTime: string | null, endTime: string): Promise<void> {
+    await this.request('post', `/${adSetId}`, { ...(startTime ? { start_time: startTime } : {}), end_time: endTime });
+  }
+
   async getAdStatuses(adIds: string[]): Promise<MetaAdStatus[]> {
     if (adIds.length === 0) return [];
     const res = await this.request<Record<string, MetaAdStatus>>('get', '/', undefined, {

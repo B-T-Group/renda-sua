@@ -4,6 +4,7 @@ import { isUuid } from '../common/uuid.util';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { META_MARKETING_CLIENT, type MetaMarketingClient } from '../meta-marketing/meta-marketing.types';
 import { BoostMetaService } from './boost-meta.service';
+import { BOOST_FEE_TAX_INCLUDED } from './business-boost-pricing';
 import { BusinessBoostsService } from './business-boosts.service';
 import {
   BOOST_ATTRIBUTION_WINDOW_DAYS,
@@ -175,6 +176,7 @@ export class BoostInsightsService {
         currency: b.currency,
         ad_budget_amount: Number(b.ad_budget_amount),
         fee_amount: Number(b.fee_amount),
+        fee_tax_included: BOOST_FEE_TAX_INCLUDED,
         total_amount: Number(b.total_amount),
         meta_budget_cad: Number(b.meta_spend_cad),
         meta_spent_cad: Number(b.meta_spend_to_date_cad),

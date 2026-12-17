@@ -287,7 +287,8 @@ export class StripePaymentCallbackProcessor {
 
     if (
       tx.payment_entity === 'token' ||
-      tx.payment_entity === 'reel_ai_token'
+      tx.payment_entity === 'reel_ai_token' ||
+      tx.payment_entity === 'business_boost'
     ) {
       await this.finalizeTokenPaymentSuccess(tx, paymentIntentId);
       return;
@@ -420,7 +421,8 @@ export class StripePaymentCallbackProcessor {
       !tx.account_id ||
       tx.transaction_type !== 'PAYMENT' ||
       tx.payment_entity === 'token' ||
-      tx.payment_entity === 'reel_ai_token'
+      tx.payment_entity === 'reel_ai_token' ||
+      tx.payment_entity === 'business_boost'
     ) {
       return;
     }

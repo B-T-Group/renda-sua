@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  ParseUUIDPipe,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -16,12 +17,16 @@ import { HasuraUserService } from '../hasura/hasura-user.service';
 import { BoostAiService } from './boost-ai.service';
 import { BoostInsightsService } from './boost-insights.service';
 import { BusinessBoostsService } from './business-boosts.service';
+import { BoostPaymentService } from './boost-payment.service';
 import { UpdateBoostCreativeDto } from './dto/boost-creative.dto';
+import { PayBusinessBoostDto, UnspentBoostChoiceDto } from './dto/boost-payment.dto';
 import { CreateBusinessBoostDto } from './dto/create-business-boost.dto';
 
 /**
  * Boost ads for businesses (backend only for now; no app screen yet).
- * Nothing here talks to Meta or takes money: drafts, quotes and creatives only.
+ * Pay (wallet / Mobile Money / Stripe), refunds and the unspent extend-or-wallet choice are
+ * MONEY endpoints (BoostPaymentService). Nothing here turns an ad ACTIVE except "extend" on a
+ * boost that already ran.
  */
 @ApiTags('business-boosts')
 @Controller('business-boosts')
@@ -32,6 +37,7 @@ export class BusinessBoostsController {
     private readonly boosts: BusinessBoostsService,
     private readonly boostAi: BoostAiService,
     private readonly boostInsights: BoostInsightsService,
+    private readonly boostPayments: BoostPaymentService,
     private readonly hasuraUserService: HasuraUserService
   ) {}
 
@@ -94,11 +100,50 @@ export class BusinessBoostsController {
     return { success: true, data: await this.boostInsights.getStatsForBusiness(businessId, id) };
   }
 
-  private async requireBusiness(): Promise<{ businessId: string; userId: string }> {
+  @Post(':id/pay')
+  @ApiOperation({ summary: 'Pay a boost draft (budget + Rendasua fee) from the wallet or by Mobile Money / Stripe' })
+  async pay(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: PayBusinessBoostDto) {
+    const { businessId, userId, email } = await this.requireBusiness();
+    return {
+      success: true,
+      data: await this.boostPayments.initiatePayment({
+        businessId,
+        userId,
+        boostId: id,
+        method: dto.method,
+        phoneNumber: dto.phone_number,
+        email,
+        stripePaymentMethod: dto.stripe_payment_method,
+      }),
+    };
+  }
+
+  @Post(':id/refund')
+  @ApiOperation({ summary: 'Rejected by Meta and not fixed: full refund (budget + fee) to the wallet' })
+  async refund(@Param('id', new ParseUUIDPipe()) id: string) {
+    const { businessId } = await this.requireBusiness();
+    return { success: true, data: await this.boostPayments.refundRejected(id, businessId) };
+  }
+
+  @Post(':id/resubmit')
+  @ApiOperation({ summary: 'After fixing a rejected boost (edit the ad text), send it back for review' })
+  async resubmit(@Param('id', new ParseUUIDPipe()) id: string) {
+    const { businessId } = await this.requireBusiness();
+    return { success: true, data: await this.boostPayments.resubmitRejected(id, businessId) };
+  }
+
+  @Post(':id/unspent')
+  @ApiOperation({ summary: 'Finished with unspent budget: extend the run or refund the unspent budget to the wallet' })
+  async unspent(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UnspentBoostChoiceDto) {
+    const { businessId } = await this.requireBusiness();
+    return { success: true, data: await this.boostPayments.settleUnspent({ boostId: id, businessId, choice: dto.choice }) };
+  }
+
+  private async requireBusiness(): Promise<{ businessId: string; userId: string; email: string | null }> {
     const user = await this.hasuraUserService.getUser();
     if (!user?.business?.id) {
       throw new HttpException({ success: false, error: 'User has no business' }, HttpStatus.FORBIDDEN);
     }
-    return { businessId: user.business.id as string, userId: user.id as string };
+    return { businessId: user.business.id as string, userId: user.id as string, email: (user.email as string) ?? null };
   }
 }

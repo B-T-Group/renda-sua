@@ -1,8 +1,8 @@
 /**
  * Meta Marketing API client used by boost ads.
  *
- * SPENDING SAFETY: every create call is made with status PAUSED and this interface has no way
- * to set ACTIVE. Turning a boost on is a separate, reviewed step (needs Samuel's OK).
+ * SPENDING SAFETY: every create call is made with status PAUSED. The only way to start delivery
+ * is activate(), called solely by BoostPaymentService.activate (ops endpoint, paid boosts only).
  */
 export const META_MARKETING_CLIENT = Symbol('META_MARKETING_CLIENT');
 
@@ -99,6 +99,10 @@ export interface MetaMarketingClient {
   createCreative(input: CreateCreativeInput): Promise<{ id: string }>;
   createAd(input: CreateAdInput): Promise<{ id: string }>;
   setStatus(objectId: string, status: MetaWritableStatus): Promise<void>;
+  /** Starts delivery (spends money). Only for paid, ops-approved boosts. */
+  activate(objectId: string): Promise<void>;
+  /** Moves an ad set's schedule (activation and extend). */
+  updateAdSetSchedule(adSetId: string, startTime: string | null, endTime: string): Promise<void>;
   getAdStatuses(adIds: string[]): Promise<MetaAdStatus[]>;
   getCampaignInsightsDaily(campaignId: string, since: string, until: string): Promise<MetaInsightsRow[]>;
   /** Lifetime totals (reach is de-duplicated by Meta, so it can't be summed from days). */
