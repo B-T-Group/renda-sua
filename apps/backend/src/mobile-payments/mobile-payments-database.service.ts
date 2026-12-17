@@ -33,6 +33,7 @@ export interface MobilePaymentTransaction {
     | 'order_deposit'
     | 'token'
     | 'reel_ai_token'
+    | 'business_boost'
     | 'phone_verification';
   entity_id?: string;
   created_at: string;
@@ -66,6 +67,7 @@ export interface CreateTransactionData {
     | 'order_deposit'
     | 'token'
     | 'reel_ai_token'
+    | 'business_boost'
     | 'phone_verification';
   entity_id?: string;
   /** Client Idempotency-Key for order payment retries (#545). Unique per entity_id. */

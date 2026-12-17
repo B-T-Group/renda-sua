@@ -2,8 +2,15 @@
  * Boost pricing (Samuel, 2026-12-16): the package price is the AD BUDGET; Rendasua's fee is a
  * percent ON TOP (default 20 %: 10,000 XAF budget + 2,000 XAF fee = 12,000 XAF). Budget and fee
  * are always kept apart. Meta always gets the package's fixed CAD spend (CAD ad account).
+ *
+ * TAX INCLUDED (Samuel, 2026-12-16): Rendasua's fee is a TAX-INCLUDED amount. The fee is exactly
+ * budget x fee % and the total is exactly budget + fee; nothing (no VAT/TPS/TVQ, no Stripe Tax)
+ * is ever added on top of the fee or the ad budget.
  */
 export type BoostCurrency = 'XAF' | 'CAD';
+
+/** The fee is tax included: shown/recorded as such, and never grossed up. */
+export const BOOST_FEE_TAX_INCLUDED = true as const;
 
 export const BOOST_CURRENCIES: readonly BoostCurrency[] = ['XAF', 'CAD'];
 
@@ -88,6 +95,7 @@ export function publicBoostQuote(quote: BoostQuote) {
     ad_budget_amount: quote.ad_budget_amount,
     fee_amount: quote.fee_amount,
     total_amount: quote.total_amount,
+    fee_tax_included: BOOST_FEE_TAX_INCLUDED,
   };
 }
 

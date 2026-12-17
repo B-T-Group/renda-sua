@@ -8,7 +8,8 @@ export type StripePaymentEntity =
   | 'rental_booking'
   | 'order_cash_reconciliation'
   | 'token'
-  | 'reel_ai_token';
+  | 'reel_ai_token'
+  | 'business_boost';
 
 export type StripeTransactionStatus =
   | 'pending'

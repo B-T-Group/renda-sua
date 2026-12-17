@@ -57,6 +57,7 @@ export function useLocationDetailActions(
               params: { tab: 'requests' },
             })
           : navigateBusinessRentals(navigation, interest, { tab: 'requests' }),
+      onBoost: () => navigation.navigate('BusinessBoostCreate', { locationId: location.id }),
       onAddAnother: withAddAnother
         ? () => navigation.navigate('BusinessLocationForm', {})
         : undefined,

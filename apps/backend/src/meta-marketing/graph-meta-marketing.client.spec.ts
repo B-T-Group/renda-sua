@@ -1,5 +1,16 @@
 import { createHmac } from 'crypto';
-import { encodeForm, GraphMetaMarketingClient, normalizeAdAccountId, toMetaError } from './graph-meta-marketing.client';
+import {
+  adPayload,
+  adSetPayload,
+  campaignPayload,
+  catalogCreativePayload,
+  encodeForm,
+  GraphMetaMarketingClient,
+  normalizeAdAccountId,
+  productSetPayload,
+  TEMPLATE_CREATIVE_FEATURES,
+  toMetaError,
+} from './graph-meta-marketing.client';
 import { createMetaMarketingClient, hasMetaMarketingCredentials } from './meta-marketing.module';
 import { MetaApiError } from './meta-marketing.types';
 import { StubMetaMarketingClient } from './stub-meta-marketing.client';
@@ -11,6 +22,31 @@ const config = {
   instagramUserId: 'ig1',
   appSecret: 'shh',
   apiVersion: 'v23.0',
+  catalogId: 'cat1',
+  appId: 'app1',
+  appStoreUrls: ['http://play.google.com/store/apps/details?id=com.rendasua.agent', 'http://itunes.apple.com/app/id6760085423'],
+};
+
+const TARGETING = {
+  geo_locations: {
+    custom_locations: [{ latitude: 4.05, longitude: 9.7, radius: 10, distance_unit: 'kilometer' as const }],
+    location_types: ['home' as const, 'recent' as const],
+  },
+  age_min: 18,
+  age_max: 65,
+  brand_safety_content_filter_levels: ['FACEBOOK_RELAXED', 'AN_RELAXED'],
+  targeting_automation: { advantage_audience: 1 as const },
+};
+const PROMOTED = { application_id: 'app1', custom_event_type: 'CONTENT_VIEW' as const, object_store_urls: config.appStoreUrls };
+const CREATIVE_INPUT = {
+  name: 'cr',
+  productSetId: 'ps1',
+  link: 'https://rendasua.com/store/l1?utm_source=meta',
+  message: '{{product.name}} · Chez X',
+  headline: '{{product.name}}',
+  callToAction: 'ORDER_NOW' as const,
+  appId: 'app1',
+  urlTags: 'utm_source=meta&utm_medium=paid&utm_campaign=boost_b1',
 };
 
 function mockHttp() {
@@ -21,34 +57,115 @@ function mockHttp() {
 }
 
 describe('GraphMetaMarketingClient', () => {
-  it('creates campaign, ad set and ad PAUSED only, on the act_ account', async () => {
+  it('creates campaign, ad set, creative and ad PAUSED only, on the act_ account; product set on the catalog', async () => {
     const http = mockHttp();
     const client = new GraphMetaMarketingClient(config, http as never, async () => undefined);
-    await client.createCampaign({ name: 'c' });
-    await client.createAdSet({
-      name: 's', campaignId: 'c1', lifetimeBudgetMinor: 2300, startTime: 'a', endTime: 'b',
-      targeting: { geo_locations: { location_types: ['home'] }, age_min: 18, publisher_platforms: ['facebook'], targeting_automation: { advantage_audience: 0 } },
-    });
+    await client.createProductSet({ catalogId: 'cat1', name: 'ps', filter: { custom_label_0: { eq: 'biz1' } } });
+    await client.createCampaign({ name: 'c', productCatalogId: 'cat1' });
+    await client.createAdSet({ name: 's', campaignId: 'c1', lifetimeBudgetMinor: 2300, startTime: 'a', endTime: 'b', targeting: TARGETING, promotedObject: PROMOTED });
+    await client.createCatalogCreative(CREATIVE_INPUT);
     await client.createAd({ name: 'a', adSetId: 's1', creativeId: 'cr1' });
     const paths = http.post.mock.calls.map((c) => c[0]);
-    expect(paths).toEqual(['/act_123/campaigns', '/act_123/adsets', '/act_123/ads']);
-    for (const call of http.post.mock.calls) {
-      const form = new URLSearchParams(call[1]);
-      expect(form.get('status')).toBe('PAUSED');
-      expect(String(call[1])).not.toContain('ACTIVE');
-    }
-    const campaign = new URLSearchParams(http.post.mock.calls[0][1]);
-    expect(campaign.get('objective')).toBe('OUTCOME_TRAFFIC');
-    expect(campaign.get('special_ad_categories')).toBe('[]');
-    const adset = new URLSearchParams(http.post.mock.calls[1][1]);
-    expect(adset.get('lifetime_budget')).toBe('2300');
-    expect(JSON.parse(adset.get('targeting') as string).targeting_automation.advantage_audience).toBe(0);
+    expect(paths).toEqual(['/cat1/product_sets', '/act_123/campaigns', '/act_123/adsets', '/act_123/adcreatives', '/act_123/ads']);
+    for (const call of http.post.mock.calls) expect(String(call[1])).not.toContain('ACTIVE');
+    for (const i of [1, 2, 4]) expect(new URLSearchParams(http.post.mock.calls[i][1]).get('status')).toBe('PAUSED');
+    const adset = new URLSearchParams(http.post.mock.calls[2][1]);
+    expect(JSON.parse(adset.get('promoted_object') as string)).toEqual(PROMOTED);
+  });
+
+  it('campaign payload: Sales objective on the catalog (template), budget on the ad set', () => {
+    expect(campaignPayload({ name: 'c', productCatalogId: 'cat1' })).toEqual({
+      name: 'c',
+      objective: 'OUTCOME_SALES',
+      buying_type: 'AUCTION',
+      special_ad_categories: [],
+      promoted_object: { product_catalog_id: 'cat1' },
+      is_adset_budget_sharing_enabled: false,
+      status: 'PAUSED',
+    });
+    expect(campaignPayload({ name: 'c', productCatalogId: 'cat1', spendCapMinor: 14000 }).spend_cap).toBe(14000);
+  });
+
+  it('ad set payload: lifetime budget, template optimisation and app promoted object, area targeting', () => {
+    expect(
+      adSetPayload({ name: 's', campaignId: 'c1', lifetimeBudgetMinor: 5700, startTime: 'a', endTime: 'b', targeting: TARGETING, promotedObject: PROMOTED })
+    ).toEqual({
+      name: 's',
+      campaign_id: 'c1',
+      lifetime_budget: 5700,
+      start_time: 'a',
+      end_time: 'b',
+      billing_event: 'IMPRESSIONS',
+      optimization_goal: 'OFFSITE_CONVERSIONS',
+      bid_strategy: 'LOWEST_COST_WITHOUT_CAP',
+      promoted_object: {
+        application_id: 'app1',
+        custom_event_type: 'CONTENT_VIEW',
+        object_store_urls: ['http://play.google.com/store/apps/details?id=com.rendasua.agent', 'http://itunes.apple.com/app/id6760085423'],
+      },
+      attribution_spec: [
+        { event_type: 'CLICK_THROUGH', window_days: 7 },
+        { event_type: 'VIEW_THROUGH', window_days: 1 },
+      ],
+      targeting: TARGETING,
+      status: 'PAUSED',
+    });
+  });
+
+  it('product set payload: name and filter only', () => {
+    const filter = { and: [{ custom_label_0: { eq: 'biz1' } }, { retailer_id: { is_not_any: ['inv-beer'] } }] };
+    expect(productSetPayload({ catalogId: 'cat1', name: 'ps', filter })).toEqual({ name: 'ps', filter });
+  });
+
+  it('catalog creative payload: the template carousel with app deep links and web fallback', () => {
+    expect(catalogCreativePayload(CREATIVE_INPUT, { pageId: 'page1', instagramUserId: 'ig1' })).toEqual({
+      name: 'cr',
+      object_story_spec: {
+        page_id: 'page1',
+        instagram_user_id: 'ig1',
+        template_data: {
+          link: 'https://rendasua.com/store/l1?utm_source=meta',
+          message: '{{product.name}} · Chez X',
+          name: '{{product.name}}',
+          call_to_action: { type: 'ORDER_NOW' },
+          multi_share_end_card: false,
+          format_option: 'carousel_images_multi_items',
+        },
+      },
+      asset_feed_spec: { ad_formats: ['CAROUSEL', 'COLLECTION'], optimization_type: 'FORMAT_AUTOMATION' },
+      product_set_id: 'ps1',
+      template_url_spec: {
+        android: { url: '{{product.url}}' },
+        ios: { url: '{{product.url}}' },
+        config: { app_id: 'app1' },
+      },
+      applink_treatment: 'deeplink_with_web_fallback',
+      degrees_of_freedom_spec: { creative_features_spec: TEMPLATE_CREATIVE_FEATURES },
+      url_tags: 'utm_source=meta&utm_medium=paid&utm_campaign=boost_b1',
+    });
+    expect(catalogCreativePayload(CREATIVE_INPUT, { pageId: 'page1', instagramUserId: '' }).object_story_spec).not.toHaveProperty('instagram_user_id');
+  });
+
+  it('ad payload', () => {
+    expect(adPayload({ name: 'a', adSetId: 's1', creativeId: 'cr1' })).toEqual({ name: 'a', adset_id: 's1', creative: { creative_id: 'cr1' }, status: 'PAUSED' });
+  });
+
+  it('reads catalog products with the product set filter (read only)', async () => {
+    const http = mockHttp();
+    http.get.mockResolvedValue({ data: { data: [{ id: 'p1', retailer_id: 'inv1' }] } });
+    const client = new GraphMetaMarketingClient(config, http as never, async () => undefined);
+    await expect(client.findCatalogProducts({ catalogId: 'cat1', filter: { custom_label_0: { eq: 'biz1' } }, limit: 5 })).resolves.toEqual([
+      { id: 'p1', retailer_id: 'inv1' },
+    ]);
+    expect(http.get.mock.calls[0][0]).toBe('/cat1/products');
+    expect(http.get.mock.calls[0][1].params).toMatchObject({ filter: '{"custom_label_0":{"eq":"biz1"}}', limit: 5 });
+    expect(http.post).not.toHaveBeenCalled();
   });
 
   it('sends appsecret_proof with the token', async () => {
     const http = mockHttp();
     const client = new GraphMetaMarketingClient(config, http as never, async () => undefined);
-    await client.createCampaign({ name: 'c' });
+    await client.createCampaign({ name: 'c', productCatalogId: 'cat1' });
     const params = http.post.mock.calls[0][2].params;
     expect(params.access_token).toBe('tok');
     expect(params.appsecret_proof).toBe(createHmac('sha256', 'shh').update('tok').digest('hex'));
@@ -66,7 +183,7 @@ describe('GraphMetaMarketingClient', () => {
       .mockResolvedValueOnce({ data: { id: 'c9' } });
     const sleep = jest.fn().mockResolvedValue(undefined);
     const client = new GraphMetaMarketingClient(config, http as never, sleep);
-    await expect(client.createCampaign({ name: 'c' })).resolves.toEqual({ id: 'c9' });
+    await expect(client.createCampaign({ name: 'c', productCatalogId: 'cat1' })).resolves.toEqual({ id: 'c9' });
     expect(sleep).toHaveBeenCalledTimes(1);
   });
 
@@ -74,21 +191,8 @@ describe('GraphMetaMarketingClient', () => {
     const http = mockHttp();
     http.post.mockRejectedValue({ response: { status: 400, data: { error: { message: 'Invalid parameter', code: 100, error_subcode: 1487 } } } });
     const client = new GraphMetaMarketingClient(config, http as never, async () => undefined);
-    await expect(client.createCampaign({ name: 'c' })).rejects.toMatchObject({ code: 100, subcode: 1487 });
+    await expect(client.createCampaign({ name: 'c', productCatalogId: 'cat1' })).rejects.toMatchObject({ code: 100, subcode: 1487 });
     expect(http.post).toHaveBeenCalledTimes(1);
-  });
-
-  it('builds a carousel creative under the Rendasua Page and Instagram', async () => {
-    const http = mockHttp();
-    const client = new GraphMetaMarketingClient(config, http as never, async () => undefined);
-    await client.createCreative({
-      name: 'cr', format: 'carousel', link: 'https://rendasua.com/store/l1', message: 'm', headline: 'h', callToAction: 'ORDER_NOW',
-      cards: [{ link: 'https://rendasua.com/store/l1', imageHash: 'h1' }, { link: 'https://rendasua.com/store/l1', imageHash: 'h2' }],
-    });
-    const spec = JSON.parse(new URLSearchParams(http.post.mock.calls[0][1]).get('object_story_spec') as string);
-    expect(spec.page_id).toBe('page1');
-    expect(spec.instagram_user_id).toBe('ig1');
-    expect(spec.link_data.child_attachments).toHaveLength(2);
   });
 
   it('helpers', () => {

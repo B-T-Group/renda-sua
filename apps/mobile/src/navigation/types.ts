@@ -478,6 +478,12 @@ export type BusinessRootStackParamList = {
   BusinessReelAiSubmitted: undefined;
   BusinessReelUploadSubmitted: undefined;
   BusinessReelAiTokens: undefined;
+  /** Boost ads: My boosts, new boost (or resume a draft / fix a rejected ad), one boost. */
+  BusinessBoosts: undefined;
+  BusinessBoostCreate:
+    | { locationId?: string; boostId?: string; mode?: 'fix'; step?: 'pay' }
+    | undefined;
+  BusinessBoostDetail: { boostId: string };
   BusinessAccountTypeScreen: undefined;
   BusinessClientCities: undefined;
   BusinessInsights: undefined;

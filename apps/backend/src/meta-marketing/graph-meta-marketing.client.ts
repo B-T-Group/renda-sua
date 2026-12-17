@@ -6,7 +6,9 @@ import {
   type CreateAdInput,
   type CreateAdSetInput,
   type CreateCampaignInput,
-  type CreateCreativeInput,
+  type CreateCatalogCreativeInput,
+  type CreateProductSetInput,
+  type MetaCatalogProduct,
   isMetaRateLimitCode,
   MetaAdStatus,
   MetaApiError,
@@ -46,91 +48,50 @@ export class GraphMetaMarketingClient implements MetaMarketingClient {
   }
 
   async createCampaign(input: CreateCampaignInput): Promise<{ id: string }> {
-    return this.post(`/${this.account}/campaigns`, {
-      name: input.name,
-      objective: 'OUTCOME_TRAFFIC',
-      buying_type: 'AUCTION',
-      special_ad_categories: [],
-      // Budgets live on the ad set (lifetime budget per boost).
-      is_adset_budget_sharing_enabled: false,
-      ...(input.spendCapMinor ? { spend_cap: input.spendCapMinor } : {}),
-      status: 'PAUSED',
-    });
+    return this.post(`/${this.account}/campaigns`, campaignPayload(input));
   }
 
   async createAdSet(input: CreateAdSetInput): Promise<{ id: string }> {
-    return this.post(`/${this.account}/adsets`, {
-      name: input.name,
-      campaign_id: input.campaignId,
-      lifetime_budget: input.lifetimeBudgetMinor,
-      start_time: input.startTime,
-      end_time: input.endTime,
-      billing_event: 'IMPRESSIONS',
-      optimization_goal: 'LINK_CLICKS',
-      bid_strategy: 'LOWEST_COST_WITHOUT_CAP',
-      destination_type: 'WEBSITE',
-      targeting: input.targeting,
-      status: 'PAUSED',
-    });
+    return this.post(`/${this.account}/adsets`, adSetPayload(input));
   }
 
-  async uploadImage(input: { bytesBase64: string; name: string }): Promise<{ hash: string }> {
-    const res = await this.request<{ images?: Record<string, { hash: string }> }>('post', `/${this.account}/adimages`, {
-      bytes: input.bytesBase64,
-      name: input.name,
-    });
-    const first = Object.values(res.images ?? {})[0];
-    if (!first?.hash) throw new MetaApiError('Meta adimages returned no hash');
-    return { hash: first.hash };
+  async createProductSet(input: CreateProductSetInput): Promise<{ id: string }> {
+    // Product sets have no status and never spend; post() only guards status when present.
+    return this.post(`/${input.catalogId}/product_sets`, productSetPayload(input));
   }
 
-  async createCreative(input: CreateCreativeInput): Promise<{ id: string }> {
-    const cta = { type: input.callToAction, value: { link: input.link } };
-    const linkData: Record<string, unknown> =
-      input.format === 'carousel'
-        ? {
-            link: input.link,
-            message: input.message,
-            child_attachments: input.cards.map((c) => ({
-              link: c.link,
-              image_hash: c.imageHash,
-              ...(c.name ? { name: c.name } : {}),
-              ...(c.description ? { description: c.description } : {}),
-              call_to_action: { type: input.callToAction, value: { link: c.link } },
-            })),
-            multi_share_optimized: true,
-            multi_share_end_card: false,
-          }
-        : {
-            link: input.link,
-            message: input.message,
-            name: input.headline,
-            ...(input.description ? { description: input.description } : {}),
-            image_hash: input.cards[0]?.imageHash,
-            call_to_action: cta,
-          };
-    return this.post(`/${this.account}/adcreatives`, {
-      name: input.name,
-      object_story_spec: {
-        page_id: this.config.pageId,
-        ...(this.config.instagramUserId ? { instagram_user_id: this.config.instagramUserId } : {}),
-        link_data: linkData,
-      },
+  async findCatalogProducts(input: { catalogId: string; filter: Record<string, unknown>; limit: number }): Promise<MetaCatalogProduct[]> {
+    const res = await this.request<{ data?: MetaCatalogProduct[] }>('get', `/${input.catalogId}/products`, undefined, {
+      fields: 'id,retailer_id,name',
+      filter: JSON.stringify(input.filter),
+      limit: input.limit,
     });
+    return res?.data ?? [];
+  }
+
+  async createCatalogCreative(input: CreateCatalogCreativeInput): Promise<{ id: string }> {
+    return this.post(
+      `/${this.account}/adcreatives`,
+      catalogCreativePayload(input, { pageId: this.config.pageId, instagramUserId: this.config.instagramUserId })
+    );
   }
 
   async createAd(input: CreateAdInput): Promise<{ id: string }> {
-    return this.post(`/${this.account}/ads`, {
-      name: input.name,
-      adset_id: input.adSetId,
-      creative: { creative_id: input.creativeId },
-      status: 'PAUSED',
-    });
+    return this.post(`/${this.account}/ads`, adPayload(input));
   }
 
   async setStatus(objectId: string, status: MetaWritableStatus): Promise<void> {
     if (!WRITABLE.has(status)) throw new Error(`Refusing to set Meta status ${status}`);
     await this.request('post', `/${objectId}`, { status });
+  }
+
+  async activate(objectId: string): Promise<void> {
+    this.logger.warn(`Activating Meta object ${objectId} (boost delivery starts, real spend)`);
+    await this.request('post', `/${objectId}`, { status: 'ACTIVE' });
+  }
+
+  async updateAdSetSchedule(adSetId: string, startTime: string | null, endTime: string): Promise<void> {
+    await this.request('post', `/${adSetId}`, { ...(startTime ? { start_time: startTime } : {}), end_time: endTime });
   }
 
   async getAdStatuses(adIds: string[]): Promise<MetaAdStatus[]> {
@@ -252,4 +213,99 @@ export function toMetaError(error: unknown): MetaApiError {
   }
   const network = !ax?.response;
   return new MetaApiError(ax?.message || String(error), undefined, undefined, network || (status ?? 0) >= 500, false, status);
+}
+
+// ---------- Graph payloads (exact bodies; mirrored from Samuel's "Generic Sales Campaign" template) ----------
+
+/**
+ * Template creative features (ad 120251851154010167) minus nothing: placement crops, CTA and
+ * catalog metadata enhancements on, Advantage+ creative and product browsing off.
+ */
+export const TEMPLATE_CREATIVE_FEATURES = {
+  adapt_to_placement: {
+    enroll_status: 'OPT_IN',
+    customizations: {
+      aspect_ratio_config: { ar_4_5: { adapt: { enroll_status: 'OPT_IN' } }, ar_9_16: { adapt: { enroll_status: 'OPT_IN' } } },
+      image_crop_style: 'AUTO',
+    },
+  },
+  advantage_plus_creative: { enroll_status: 'OPT_OUT' },
+  enhance_cta: { enroll_status: 'OPT_IN' },
+  image_background_gen: { enroll_status: 'OPT_IN' },
+  media_type_automation: { enroll_status: 'OPT_IN' },
+  product_browsing: { enroll_status: 'OPT_OUT' },
+  product_metadata_automation: { enroll_status: 'OPT_IN' },
+} as const;
+
+/** Sales campaign on the catalog; the budget lives on the ad set (lifetime budget per boost). */
+export function campaignPayload(input: CreateCampaignInput): Record<string, unknown> {
+  return {
+    name: input.name,
+    objective: 'OUTCOME_SALES',
+    buying_type: 'AUCTION',
+    special_ad_categories: [],
+    promoted_object: { product_catalog_id: input.productCatalogId },
+    is_adset_budget_sharing_enabled: false,
+    ...(input.spendCapMinor ? { spend_cap: input.spendCapMinor } : {}),
+    status: 'PAUSED',
+  };
+}
+
+export function adSetPayload(input: CreateAdSetInput): Record<string, unknown> {
+  return {
+    name: input.name,
+    campaign_id: input.campaignId,
+    lifetime_budget: input.lifetimeBudgetMinor,
+    start_time: input.startTime,
+    end_time: input.endTime,
+    billing_event: 'IMPRESSIONS',
+    optimization_goal: 'OFFSITE_CONVERSIONS',
+    bid_strategy: 'LOWEST_COST_WITHOUT_CAP',
+    promoted_object: input.promotedObject,
+    attribution_spec: [
+      { event_type: 'CLICK_THROUGH', window_days: 7 },
+      { event_type: 'VIEW_THROUGH', window_days: 1 },
+    ],
+    targeting: input.targeting,
+    status: 'PAUSED',
+  };
+}
+
+export function productSetPayload(input: CreateProductSetInput): Record<string, unknown> {
+  return { name: input.name.slice(0, 200), filter: input.filter };
+}
+
+export function catalogCreativePayload(
+  input: CreateCatalogCreativeInput,
+  page: { pageId: string; instagramUserId?: string | null }
+): Record<string, unknown> {
+  return {
+    name: input.name,
+    object_story_spec: {
+      page_id: page.pageId,
+      ...(page.instagramUserId ? { instagram_user_id: page.instagramUserId } : {}),
+      template_data: {
+        link: input.link,
+        message: input.message,
+        name: input.headline,
+        call_to_action: { type: input.callToAction },
+        multi_share_end_card: false,
+        format_option: 'carousel_images_multi_items',
+      },
+    },
+    asset_feed_spec: { ad_formats: ['CAROUSEL', 'COLLECTION'], optimization_type: 'FORMAT_AUTOMATION' },
+    product_set_id: input.productSetId,
+    template_url_spec: {
+      android: { url: '{{product.url}}' },
+      ios: { url: '{{product.url}}' },
+      config: { app_id: input.appId },
+    },
+    applink_treatment: 'deeplink_with_web_fallback',
+    degrees_of_freedom_spec: { creative_features_spec: TEMPLATE_CREATIVE_FEATURES },
+    ...(input.urlTags ? { url_tags: input.urlTags } : {}),
+  };
+}
+
+export function adPayload(input: CreateAdInput): Record<string, unknown> {
+  return { name: input.name, adset_id: input.adSetId, creative: { creative_id: input.creativeId }, status: 'PAUSED' };
 }

@@ -45,6 +45,7 @@ import { BusinessGoLiveCard } from '../business/home/BusinessGoLiveCard';
 import BusinessDashboardModuleCard from '../business/BusinessDashboardModuleCard';
 import BusinessPreviewStoreCta from '../business/BusinessPreviewStoreCta';
 import { BusinessStoreQrCard } from '../business/BusinessStoreQrCard';
+import { BusinessBoostHomeCard } from '../business/boosts/BusinessBoostHomeCard';
 import BusinessReelsPerformanceCta from '../business/BusinessReelsPerformanceCta';
 import { useShareBusinessStore } from '../../hooks/useShareBusinessStore';
 import {
@@ -484,6 +485,8 @@ const BusinessDashboard: React.FC = () => {
   ) : null;
   const statusNode = <BusinessHomeStatusRow aggregates={aggregates} mainInterest={mainInterest} status={verificationStatus} />;
   const shareNode = showPreviewStoreCta && businessId ? <BusinessStoreQrCard businessId={businessId} /> : null;
+  // Boost ads: shown wherever the store can be shared (it has a live location to promote).
+  const boostNode = showPreviewStoreCta && businessId ? <BusinessBoostHomeCard /> : null;
   const reelsNode = showReelsPerformanceCta ? (
     <BusinessReelsPerformanceCta views={aggregates?.reelViewCount ?? 0} likes={aggregates?.reelLikeCount ?? 0} />
   ) : null;
@@ -492,6 +495,7 @@ const BusinessDashboard: React.FC = () => {
     ? [
         todoNode,
         statusNode,
+        boostNode,
         reelsNode,
         previewNode,
         shareNode,
@@ -643,6 +647,7 @@ const BusinessDashboard: React.FC = () => {
             <>
               {todoNode}
               {statusNode}
+              {boostNode}
               {reelsNode}
               {previewNode}
               {shareNode}

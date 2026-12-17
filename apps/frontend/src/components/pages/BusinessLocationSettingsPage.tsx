@@ -1,3 +1,4 @@
+import CampaignOutlined from '@mui/icons-material/CampaignOutlined';
 import { ArrowBack as ArrowBackIcon } from '@mui/icons-material';
 import {
   Alert,
@@ -158,9 +159,20 @@ const BusinessLocationSettingsPage: React.FC = () => {
             </Typography>
           ) : null}
         </Stack>
-        <Button variant="text" onClick={actions.onManageItems}>
-          {t('business.locations.manageItems', 'Manage items')}
-        </Button>
+        <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+          <Button
+            variant="contained"
+            data-testid="location-action-boost"
+            startIcon={<CampaignOutlined />}
+            onClick={() => navigate('/business/boosts/new?location=' + location.id)}
+            sx={{ bgcolor: '#F5B91E', color: '#1B1300', '&:hover': { bgcolor: '#C9930A' } }}
+          >
+            {t('business.boosts.store.boost', 'Boost this store')}
+          </Button>
+          <Button variant="text" onClick={actions.onManageItems}>
+            {t('business.locations.manageItems', 'Manage items')}
+          </Button>
+        </Stack>
       </Stack>
       <Box sx={{ mb: 2 }}>
         <LocationStatsPanel

@@ -1,0 +1,477 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Button, Text } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { CountryCode } from 'libphonenumber-js';
+import { useTheme } from '../../contexts/ThemeContext';
+import { fontFamily } from '../../theme/fonts';
+import { useProfileMe } from '../../hooks/useProfileMe';
+import PhoneNumberInput from '../../components/PhoneNumberInput';
+import { nationalDigitsToE164, seedPhoneInputFromE164 } from '../../utils/phoneLoginUsername';
+import { pickMobileMoneyDefaultCountry } from '../../utils/placeOrderPhoneValidation';
+import type { BusinessRootStackParamList } from '../../navigation/types';
+import { businessBoostsApi } from '../../services/businessBoostsApi';
+import {
+  invalidateBoost,
+  locationCanBoost,
+  storeBoost,
+  useBoost,
+  useBoostCatalogPreview,
+  useBoostLocations,
+  useBoostPackages,
+} from '../../hooks/business/useBusinessBoosts';
+import {
+  BoostCatalogAdPreview,
+  BoostChoiceCard,
+  BoostPriceRows,
+  BoostRadiusCircle,
+} from '../../components/business/boosts/BoostParts';
+import {
+  BOOST_DEFAULT_RADIUS_KM,
+  BOOST_RADIUS_OPTIONS,
+  boostFeePercent,
+  formatBoostMoney,
+} from '../../utils/businessBoosts';
+
+type Route = RouteProp<BusinessRootStackParamList, 'BusinessBoostCreate'>;
+type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
+type Step = 'package' | 'area' | 'preview' | 'pay';
+const NEW_STEPS: Step[] = ['package', 'area', 'preview', 'pay'];
+/** Ads are written by Meta from the catalog in both languages; the draft keeps both. */
+const BOOST_LANGUAGES = ['fr', 'en'];
+
+function errorText(e: unknown, fallback: string): string {
+  return e instanceof Error && e.message ? e.message : fallback;
+}
+
+function Chip({ label, selected, onPress, testID }: { label: string; selected: boolean; onPress: () => void; testID?: string }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[
+        styles.chip,
+        {
+          borderColor: selected ? colors.primary.main : colors.divider,
+          backgroundColor: selected ? colors.primaryTint : colors.surface,
+          borderWidth: selected ? 2 : 1,
+        },
+      ]}
+    >
+      <Text style={{ color: selected ? colors.primary.main : colors.text.primary, fontFamily: selected ? fontFamily.semibold : fontFamily.regular }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * New boost, in short steps: package → area → preview (the business's products as the ad
+ * carousel) → pay. The draft is created when the business leaves the area step. Opening a draft
+ * resumes at the preview; mode "fix" shows the ad again after a rejection and sends it back for
+ * review instead of paying (the business fixes its products, not ad text).
+ */
+export default function BusinessBoostCreateScreen() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const { colors, spacing, borderRadius } = useTheme();
+  const insets = useSafeAreaInsets();
+  const navigation = useNavigation<Nav>();
+  const route = useRoute<Route>();
+  const resumeId = route.params?.boostId ?? null;
+  const fixMode = route.params?.mode === 'fix';
+  const { me } = useProfileMe();
+
+  const [boostId, setBoostId] = useState<string | null>(resumeId);
+  const [step, setStep] = useState<Step>(resumeId ? (route.params?.step === 'pay' && !fixMode ? 'pay' : 'preview') : 'package');
+  const packages = useBoostPackages();
+  const locations = useBoostLocations();
+  const boostQ = useBoost(boostId);
+  const previewQ = useBoostCatalogPreview(step === 'preview');
+  const boost = boostQ.data;
+
+  const [locationId, setLocationId] = useState<string | null>(route.params?.locationId ?? null);
+  const [packageId, setPackageId] = useState<string | null>(null);
+  const [radius, setRadius] = useState<number>(BOOST_DEFAULT_RADIUS_KM);
+  const [draftKey, setDraftKey] = useState<string | null>(null);
+
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+
+  const [payMethod, setPayMethod] = useState<'rail' | 'wallet'>('rail');
+  const [momoIso, setMomoIso] = useState<CountryCode>(() => pickMobileMoneyDefaultCountry(me?.country));
+  const [momoDigits, setMomoDigits] = useState('');
+
+  useEffect(() => {
+    if (momoDigits || !me?.phone_number) return;
+    const seeded = seedPhoneInputFromE164(me.phone_number, pickMobileMoneyDefaultCountry(me.country));
+    setMomoIso(seeded.countryIso);
+    setMomoDigits(seeded.nationalDigits);
+  }, [me?.phone_number, me?.country, momoDigits]);
+
+  const rows = locations.data ?? [];
+  const location = rows.find((l) => l.id === (boost?.business_location_id ?? locationId)) ?? (rows.length === 1 ? rows[0] : null);
+  useEffect(() => {
+    if (!locationId && rows.length > 0) setLocationId((rows.find((l) => l.is_primary) ?? rows[0]).id);
+  }, [locationId, rows]);
+
+  const pkgs = packages.data ?? [];
+  useEffect(() => {
+    if (!packageId && pkgs.length > 0) setPackageId((pkgs.find((p) => p.package_id === 'boost_7d') ?? pkgs[0]).package_id);
+  }, [packageId, pkgs]);
+  const pkg = pkgs.find((p) => p.package_id === (boost?.package_id ?? packageId)) ?? null;
+  const pkgName = (p: { name_en: string; name_fr: string } | null) => (p ? (lang.startsWith('fr') ? p.name_fr : p.name_en) : '');
+
+  const products = previewQ.data?.products ?? [];
+  const businessName = (me?.business?.name || location?.name || '').trim();
+
+  const currency = boost?.currency ?? pkg?.currency ?? 'XAF';
+  const quote = boost
+    ? { adBudget: boost.ad_budget_amount, fee: boost.fee_amount, total: boost.total_amount }
+    : pkg
+      ? { adBudget: pkg.ad_budget_amount, fee: pkg.fee_amount, total: pkg.total_amount }
+      : null;
+  const money = (v: number | string) => formatBoostMoney(v, currency, lang);
+  const radiusKm = boost?.target_radius_km ?? radius;
+  const momoE164 = nationalDigitsToE164(momoIso, momoDigits);
+
+  const inputKey = useMemo(
+    () => JSON.stringify([locationId, packageId, radius]),
+    [locationId, packageId, radius]
+  );
+
+  const steps = resumeId ? (fixMode ? (['preview'] as Step[]) : (['preview', 'pay'] as Step[])) : NEW_STEPS;
+  const stepIndex = steps.indexOf(step);
+
+  useEffect(() => {
+    navigation.setOptions({
+      title: fixMode ? t('business.boosts.nav.fix', 'Fix your ad') : t('business.boosts.nav.create', 'New boost'),
+    });
+  }, [navigation, fixMode, t]);
+
+  const goBackStep = () => {
+    setError(null);
+    if (stepIndex > 0) setStep(steps[stepIndex - 1]);
+    else navigation.goBack();
+  };
+
+  const createDraft = async () => {
+    if (!location || !packageId) return;
+    setError(null);
+    if (boostId && draftKey === inputKey) {
+      setStep('preview');
+      return;
+    }
+    setBusy('write');
+    try {
+      const created = await businessBoostsApi.create({
+        businessLocationId: location.id,
+        packageId,
+        languages: BOOST_LANGUAGES,
+        targetRadiusKm: radius,
+      });
+      storeBoost(created);
+      setDraftKey(inputKey);
+      setBoostId(created.id);
+      setStep('preview');
+    } catch (e) {
+      setError(errorText(e, t('business.boosts.error', 'Something went wrong. Please try again.')));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const fromPreview = async () => {
+    if (!boostId) return;
+    setError(null);
+    setBusy('next');
+    try {
+      if (fixMode) {
+        await businessBoostsApi.resubmit(boostId);
+        invalidateBoost(boostId);
+        navigation.replace('BusinessBoostDetail', { boostId });
+        return;
+      }
+      setStep('pay');
+    } catch (e) {
+      setError(errorText(e, t('business.boosts.error', 'Something went wrong. Please try again.')));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const pay = async () => {
+    if (!boostId) return;
+    setError(null);
+    setInfo(null);
+    setBusy('pay');
+    try {
+      const result = await businessBoostsApi.pay(boostId, {
+        method: payMethod,
+        phone_number: payMethod === 'rail' && currency === 'XAF' ? momoE164 ?? undefined : undefined,
+        stripe_payment_method: 'checkout',
+      });
+      invalidateBoost(boostId);
+      if (result?.payment_rail === 'stripe' && result.paymentUrl) {
+        await Linking.openURL(result.paymentUrl);
+      }
+      navigation.replace('BusinessBoostDetail', { boostId });
+    } catch (e) {
+      setError(errorText(e, t('business.boosts.error', 'Something went wrong. Please try again.')));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const loading = (!resumeId && (packages.loading || locations.loading)) || (resumeId && boostQ.loading);
+  if (loading) {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.pageBackground }]}>
+        <ActivityIndicator />
+      </View>
+    );
+  }
+
+  const canBoostLocation = locationCanBoost(location);
+  let primary: { label: string; onPress: () => void; disabled?: boolean; testID: string } | null;
+  let body: React.ReactNode;
+
+  if (step === 'package') {
+    body = (
+      <>
+        <Text style={[styles.h1, { color: colors.text.primary }]}>{t('business.boosts.create.package.title', 'Choose a package')}</Text>
+        <Text style={{ color: colors.text.secondary }}>{t('business.boosts.create.package.subtitle', 'Pick how long your ad runs.')}</Text>
+        {rows.length > 1 ? (
+          <View style={{ gap: spacing.xs }}>
+            <Text style={[styles.label, { color: colors.text.secondary }]}>{t('business.boosts.create.store', 'Store to promote')}</Text>
+            <View style={styles.chips}>
+              {rows.map((l) => (
+                <Chip key={l.id} testID={'boost-store-' + l.id} label={l.name} selected={l.id === location?.id} onPress={() => setLocationId(l.id)} />
+              ))}
+            </View>
+          </View>
+        ) : null}
+        {pkgs.map((p) => (
+          <BoostChoiceCard
+            key={p.package_id}
+            testID={'boost-package-' + p.package_id}
+            selected={p.package_id === packageId}
+            title={pkgName(p) + ' · ' + money(p.total_amount)}
+            onPress={() => setPackageId(p.package_id)}
+          >
+            <View style={{ marginTop: 6 }}>
+              <BoostPriceRows
+                compact
+                adBudget={p.ad_budget_amount}
+                fee={p.fee_amount}
+                total={p.total_amount}
+                currency={p.currency}
+                feePercent={boostFeePercent(p.ad_budget_amount, p.fee_amount)}
+              />
+            </View>
+          </BoostChoiceCard>
+        ))}
+        <Text style={[styles.small, { color: colors.text.secondary }]}>
+          {t('business.boosts.price.explain', 'The ad budget pays for showing your ad. The fee covers creating and managing it.')}
+        </Text>
+      </>
+    );
+    primary = { label: t('business.boosts.create.continue', 'Continue'), onPress: () => setStep('area'), disabled: !packageId || !location, testID: 'boost-next' };
+  } else if (step === 'area') {
+    body = (
+      <>
+        <Text style={[styles.h1, { color: colors.text.primary }]}>{t('business.boosts.create.area.title', 'Where your ad shows')}</Text>
+        <BoostRadiusCircle km={radius} label={location?.name ?? ''} />
+        <Text style={{ color: colors.text.primary }}>
+          {t('business.boosts.create.area.around', 'Around {{name}}', { name: location?.address?.city ? location.name + ', ' + location.address.city : location?.name ?? '' })}
+        </Text>
+        <View style={styles.chips}>
+          {BOOST_RADIUS_OPTIONS.map((km) => (
+            <Chip key={km} testID={'boost-radius-' + km} label={km + ' km'} selected={km === radius} onPress={() => setRadius(km)} />
+          ))}
+        </View>
+        <Text style={[styles.small, { color: colors.text.secondary }]}>
+          {t('business.boosts.create.area.hint', 'People within this distance of your store can see your ad.')}
+        </Text>
+        {!canBoostLocation ? (
+          <Text style={{ color: colors.error.main }}>
+            {t('business.boosts.create.area.noAddress', 'Add your store address before boosting it.')}
+          </Text>
+        ) : null}
+        {busy === 'write' ? (
+          <View style={styles.inline}>
+            <ActivityIndicator size="small" />
+            <Text style={{ color: colors.text.secondary }}>{t('business.boosts.create.preparing', 'Preparing your ad…')}</Text>
+          </View>
+        ) : null}
+      </>
+    );
+    primary = {
+      label: t('business.boosts.create.seeAd', 'See my ad'),
+      onPress: () => void createDraft(),
+      disabled: !canBoostLocation || !!busy,
+      testID: 'boost-create-ad',
+    };
+  } else if (step === 'preview') {
+    const empty = !previewQ.loading && !previewQ.error && products.length === 0;
+    body = (
+      <>
+        <Text style={[styles.h1, { color: colors.text.primary }]}>{t('business.boosts.create.preview.title', 'Preview your ad')}</Text>
+        <Text style={{ color: colors.text.primary }}>
+          {t('business.boosts.create.preview.catalogIntro', 'Your ad shows your products in a carousel that people can swipe.')}
+        </Text>
+        {previewQ.loading && products.length === 0 ? (
+          <View style={styles.inline}>
+            <ActivityIndicator size="small" />
+            <Text style={{ color: colors.text.secondary }}>{t('business.boosts.create.preview.loading', 'Loading your products…')}</Text>
+          </View>
+        ) : null}
+        {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
+        {empty ? (
+          <View testID="boost-no-products" style={[styles.box, { borderColor: colors.divider, backgroundColor: colors.surface, borderRadius: borderRadius.lg }]}>
+            <Text style={{ color: colors.text.primary, fontFamily: fontFamily.semibold }}>
+              {t('business.boosts.create.preview.emptyTitle', 'Add products to boost')}
+            </Text>
+            <Text style={{ color: colors.text.secondary, marginTop: 4 }}>
+              {t('business.boosts.create.preview.emptyBody', 'Your ad shows your products. Add at least one product with a photo, then come back.')}
+            </Text>
+          </View>
+        ) : null}
+        {products.length > 0 ? (
+          <Text style={[styles.small, { color: colors.text.secondary }]}>
+            {t('business.boosts.create.preview.catalogHint', 'Facebook and Instagram choose which of your products to show. Tapping one opens it in the Rendasua app, or on rendasua.com.')}
+          </Text>
+        ) : null}
+        {fixMode && boost?.rejection_reason ? (
+          <View testID="boost-fix-reason" style={[styles.box, { borderColor: colors.errorTint, backgroundColor: colors.errorTint, borderRadius: borderRadius.lg }]}>
+            <Text style={{ color: colors.error.main, fontFamily: fontFamily.semibold, fontSize: 12 }}>{t('business.boosts.rejected.reason', 'Reason')}</Text>
+            <Text style={{ color: colors.text.primary, marginTop: 4 }}>{boost.rejection_reason}</Text>
+          </View>
+        ) : null}
+        {fixMode && products.length > 0 ? (
+          <Text style={[styles.small, { color: colors.text.secondary }]}>
+            {t('business.boosts.create.preview.fixHint', 'Fix the products named in the review reason (photos, names, descriptions), then send the ad for review again.')}
+          </Text>
+        ) : null}
+      </>
+    );
+    primary = {
+      label: fixMode ? t('business.boosts.create.resubmit', 'Send for review again') : t('business.boosts.create.continueToPay', 'Continue to payment'),
+      onPress: () => void fromPreview(),
+      disabled: products.length === 0 || !!busy,
+      testID: 'boost-preview-next',
+    };
+  } else {
+    const railLabel = currency === 'XAF' ? t('business.boosts.create.pay.momo', 'Mobile Money') : t('business.boosts.create.pay.card', 'Card');
+    body = (
+      <>
+        <Text style={[styles.h1, { color: colors.text.primary }]}>{t('business.boosts.create.pay.title', 'Review and pay')}</Text>
+        <View style={[styles.box, { borderColor: colors.divider, backgroundColor: colors.surface, borderRadius: borderRadius.lg }]}>
+          <Text style={{ color: colors.text.primary, fontFamily: fontFamily.semibold, marginBottom: 8 }}>
+            {t('business.boosts.create.pay.summary', '{{package}} · {{km}} km around {{name}}', {
+              package: pkgName(pkg),
+              km: radiusKm,
+              name: location?.name ?? '',
+            })}
+          </Text>
+          {quote ? (
+            <BoostPriceRows adBudget={quote.adBudget} fee={quote.fee} total={quote.total} currency={currency} feePercent={boostFeePercent(quote.adBudget, quote.fee)} />
+          ) : null}
+        </View>
+        <Text style={[styles.label, { color: colors.text.secondary }]}>{t('business.boosts.create.pay.with', 'Pay with')}</Text>
+        <BoostChoiceCard
+          testID="boost-pay-rail"
+          selected={payMethod === 'rail'}
+          title={railLabel}
+          hint={currency === 'XAF' ? undefined : t('business.boosts.create.pay.cardHint', 'You’ll pay on a secure Stripe page.')}
+          onPress={() => setPayMethod('rail')}
+        />
+        {payMethod === 'rail' && currency === 'XAF' ? (
+          <View style={{ gap: 4 }}>
+            <Text style={[styles.label, { color: colors.text.secondary }]}>{t('business.boosts.create.pay.momoPhone', 'Mobile Money number')}</Text>
+            <PhoneNumberInput
+              countryIso={momoIso}
+              nationalDigits={momoDigits}
+              onCountryIsoChange={setMomoIso}
+              onNationalDigitsChange={setMomoDigits}
+              allowedIsos={['CM', 'GA']}
+              hasError={momoDigits.length > 0 && !momoE164}
+              disabled={!!busy}
+            />
+          </View>
+        ) : null}
+        <BoostChoiceCard
+          testID="boost-pay-wallet"
+          selected={payMethod === 'wallet'}
+          title={t('business.boosts.create.pay.wallet', 'Rendasua wallet')}
+          hint={t('business.boosts.create.pay.walletHint', 'Paid from your Rendasua balance.')}
+          onPress={() => setPayMethod('wallet')}
+        />
+        {info ? <Text style={{ color: colors.success.main }}>{info}</Text> : null}
+      </>
+    );
+    primary = {
+      label: t('business.boosts.create.pay.payAmount', 'Pay {{amount}}', { amount: quote ? money(quote.total) : '' }),
+      onPress: () => void pay(),
+      disabled: !!busy || (payMethod === 'rail' && currency === 'XAF' && !momoE164),
+      testID: 'boost-pay',
+    };
+  }
+
+  return (
+    <View style={[styles.flex, { backgroundColor: colors.pageBackground }]}>
+      <ScrollView contentContainerStyle={{ padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.xl }} keyboardShouldPersistTaps="handled">
+        {steps.length > 1 ? (
+          <Text testID="boost-step" style={[styles.small, { color: colors.text.secondary }]}>
+            {t('business.boosts.create.stepOf', 'Step {{n}} of {{total}}', { n: stepIndex + 1, total: steps.length })}
+          </Text>
+        ) : null}
+        {body}
+        {error ? (
+          <Text testID="boost-error" style={{ color: colors.error.main }}>
+            {error}
+          </Text>
+        ) : null}
+      </ScrollView>
+      <View style={[styles.footer, { borderTopColor: colors.divider, backgroundColor: colors.surface, paddingBottom: Math.max(insets.bottom, spacing.sm) }]}>
+        {primary ? (
+          <Button
+            testID={primary.testID}
+            mode="contained"
+            buttonColor={colors.primary.main}
+            loading={!!busy}
+            disabled={primary.disabled}
+            onPress={primary.onPress}
+          >
+            {primary.label}
+          </Button>
+        ) : null}
+        {stepIndex > 0 ? (
+          <Button mode="text" onPress={goBackStep} disabled={!!busy}>
+            {t('business.boosts.create.back', 'Back')}
+          </Button>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  h1: { fontFamily: fontFamily.display, fontSize: 20 },
+  label: { fontSize: 13 },
+  small: { fontSize: 12 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  box: { borderWidth: 1, padding: 14 },
+  footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingTop: 10, gap: 2 },
+});

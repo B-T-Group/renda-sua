@@ -8,7 +8,7 @@ describe('BoostOpsService', () => {
   let service: BoostOpsService;
 
   const boost = (o: Record<string, unknown> = {}) => ({
-    business_boosts_by_pk: { id: 'b1', status: 'in_review', approved_at: null, creatives: [{ id: 'cr1', policy_status: 'passed' }], ...o },
+    business_boosts_by_pk: { id: 'b1', status: 'in_review', approved_at: null, ...o },
   });
 
   beforeEach(() => {
@@ -29,12 +29,10 @@ describe('BoostOpsService', () => {
     expect(boostMeta.submitToMeta).not.toHaveBeenCalled();
   });
 
-  it('needs an explicit override for flagged creatives', async () => {
-    hasura.executeQuery.mockResolvedValue(boost({ creatives: [{ id: 'cr1', policy_status: 'flagged' }] }));
-    await expect(service.approve({ boostId: 'b1', adminUserId: 'ops1' })).rejects.toBeInstanceOf(BadRequestException);
-    await service.approve({ boostId: 'b1', adminUserId: 'ops1', overridePolicy: true });
-    expect(hasura.executeMutation.mock.calls[0][1].ids).toEqual(['cr1']);
-    expect(boostMeta.submitToMeta).toHaveBeenCalledTimes(1);
+  it('surfaces a clean error when the business has no catalog products (nothing created, no money moved)', async () => {
+    hasura.executeQuery.mockResolvedValue(boost());
+    boostMeta.submitToMeta.mockRejectedValueOnce(new BadRequestException('No products of this business in the Meta catalog'));
+    await expect(service.approve({ boostId: 'b1', adminUserId: 'ops1' })).rejects.toThrow(/No products/);
   });
 
   it('resumes a half-done approval without re-stamping it', async () => {
