@@ -4,6 +4,7 @@ import {
   buildFacebookCatalogRowsFromInventories,
   combinedProductTagLabels,
   csvEscape,
+  itemAppLinkUrl,
   distributeTagsEvenlyAcrossColumns,
   type FeedInventoryRow,
 } from './facebook-catalog-csv.util';
@@ -63,7 +64,7 @@ describe('facebook-catalog-csv.util', () => {
       ],
       webOrigin: 'https://rendasua.com',
     });
-    expect(headers[headers.length - 1]).toBe('vendor_id');
+    expect(headers).toContain('vendor_id');
     expect(rows[0].vendor_id).toBe('biz-42');
     expect(rows[1].vendor_id).toBe('');
   });
@@ -258,5 +259,163 @@ describe('facebook-catalog-csv.util', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].availability).toBe('out of stock');
     expect(rows[0].quantity_to_sell_on_facebook).toBe('0');
+  });
+  describe('Meta App Links columns', () => {
+    const APP_LINK_HEADERS = [
+      'applink.ios_url',
+      'applink.ios_app_store_id',
+      'applink.ios_app_name',
+      'applink.android_url',
+      'applink.android_package',
+      'applink.android_app_name',
+    ];
+
+    it('adds the app link columns after the existing ones', () => {
+      const { headers } = buildFacebookCatalogRowsFromInventories({
+        inventories: [sampleInventory()],
+        webOrigin: 'https://rendasua.com',
+      });
+      const start = headers.indexOf('applink.ios_url');
+      expect(headers.slice(start, start + APP_LINK_HEADERS.length)).toEqual(APP_LINK_HEADERS);
+      expect(headers[start - 1]).toBe('vendor_id');
+      expect(headers).toContain('link');
+    });
+
+    it('points iOS and Android deep links at the public item URL and keeps link unchanged', () => {
+      const { rows } = buildFacebookCatalogRowsFromInventories({
+        inventories: [sampleInventory()],
+        webOrigin: 'https://rendasua.com/',
+      });
+      expect(rows[0].link).toBe('https://rendasua.com/items/inv-1');
+      expect(rows[0]['applink.ios_url']).toBe('https://rendasua.com/items/inv-1');
+      expect(rows[0]['applink.android_url']).toBe('https://rendasua.com/items/inv-1');
+      expect(rows[0]['applink.ios_app_store_id']).toBe('6760085423');
+      expect(rows[0]['applink.ios_app_name']).toBe('Rendasua');
+      expect(rows[0]['applink.android_package']).toBe('com.rendasua.agent');
+      expect(rows[0]['applink.android_app_name']).toBe('Rendasua');
+    });
+
+    it('uses the DEV web origin when the feed runs on DEV', () => {
+      const { rows } = buildFacebookCatalogRowsFromInventories({
+        inventories: [sampleInventory()],
+        webOrigin: 'https://dev.rendasua.com',
+      });
+      expect(rows[0]['applink.ios_url']).toBe('https://dev.rendasua.com/items/inv-1');
+      expect(rows[0]['applink.android_url']).toBe('https://dev.rendasua.com/items/inv-1');
+    });
+
+    it('URL-encodes the inventory id in deep links', () => {
+      expect(itemAppLinkUrl('https://rendasua.com', 'a b/c?d')).toBe(
+        'https://rendasua.com/items/a%20b%2Fc%3Fd'
+      );
+      const { rows } = buildFacebookCatalogRowsFromInventories({
+        inventories: [sampleInventory({ id: 'x y' })],
+        webOrigin: 'https://rendasua.com',
+      });
+      expect(rows[0]['applink.ios_url']).toBe('https://rendasua.com/items/x%20y');
+    });
+
+    it('returns no deep link for a missing id or origin', () => {
+      expect(itemAppLinkUrl('https://rendasua.com', '')).toBe('');
+      expect(itemAppLinkUrl('https://rendasua.com', '   ')).toBe('');
+      expect(itemAppLinkUrl('https://rendasua.com', null)).toBe('');
+      expect(itemAppLinkUrl('https://rendasua.com', undefined)).toBe('');
+      expect(itemAppLinkUrl('', 'inv-1')).toBe('');
+      expect(itemAppLinkUrl('rendasua.com', 'inv-1')).toBe('');
+    });
+
+    it('leaves app link columns blank (Meta falls back to link) when the origin is missing', () => {
+      const { rows } = buildFacebookCatalogRowsFromInventories({
+        inventories: [sampleInventory()],
+        webOrigin: '',
+      });
+      for (const h of APP_LINK_HEADERS) {
+        expect(rows[0][h as keyof (typeof rows)[0]]).toBe('');
+      }
+    });
+
+    it('skips inventories without an id', () => {
+      const { rows } = buildFacebookCatalogRowsFromInventories({
+        inventories: [sampleInventory({ id: '' }), sampleInventory()],
+        webOrigin: 'https://rendasua.com',
+      });
+      expect(rows).toHaveLength(1);
+      expect(rows[0].id).toBe('inv-1');
+    });
+
+    it('writes the app link columns into the CSV header and row', () => {
+      const { csv } = buildFacebookCatalogCsvFromInventories({
+        inventories: [sampleInventory()],
+        webOrigin: 'https://rendasua.com',
+      });
+      const [header, row] = csv.split('\n');
+      expect(
+        header.includes(
+          ',vendor_id,applink.ios_url,applink.ios_app_store_id,applink.ios_app_name,applink.android_url,applink.android_package,applink.android_app_name,'
+        )
+      ).toBe(true);
+      expect(row.startsWith('inv-1,')).toBe(true);
+      expect(
+        row.includes(
+          ',https://rendasua.com/items/inv-1,6760085423,Rendasua,https://rendasua.com/items/inv-1,com.rendasua.agent,Rendasua'
+        )
+      ).toBe(true);
+    });
+  });
+
+  describe('business custom labels', () => {
+    const withBusiness = (business_id?: string | null, name?: string | null) =>
+      sampleInventory({
+        business_location: {
+          name: 'Douala Store',
+          business_id,
+          business: { name },
+        },
+      });
+
+    it('adds custom_label_0 and custom_label_1 at the end of the header', () => {
+      const { headers } = buildFacebookCatalogRowsFromInventories({
+        inventories: [sampleInventory()],
+        webOrigin: 'https://rendasua.com',
+      });
+      expect(headers.slice(-2)).toEqual(['custom_label_0', 'custom_label_1']);
+    });
+
+    it('puts the business id in custom_label_0 (same as vendor_id) and the business name in custom_label_1', () => {
+      const { rows } = buildFacebookCatalogRowsFromInventories({
+        inventories: [withBusiness('biz-42', '  Acme Co  ')],
+        webOrigin: 'https://rendasua.com',
+      });
+      expect(rows[0].custom_label_0).toBe('biz-42');
+      expect(rows[0].custom_label_0).toBe(rows[0].vendor_id);
+      expect(rows[0].custom_label_1).toBe('Acme Co');
+    });
+
+    it('leaves the labels blank when the business is missing', () => {
+      const { rows } = buildFacebookCatalogRowsFromInventories({
+        inventories: [withBusiness(null, null), sampleInventory({ business_location: null })],
+        webOrigin: 'https://rendasua.com',
+      });
+      for (const row of rows) {
+        expect(row.custom_label_0).toBe('');
+        expect(row.custom_label_1).toBe('');
+      }
+    });
+
+    it('trims the business name to 100 characters', () => {
+      const { rows } = buildFacebookCatalogRowsFromInventories({
+        inventories: [withBusiness('biz-1', 'N'.repeat(150))],
+        webOrigin: 'https://rendasua.com',
+      });
+      expect(rows[0].custom_label_1).toHaveLength(100);
+    });
+
+    it('escapes commas and quotes in the business name', () => {
+      const { csv } = buildFacebookCatalogCsvFromInventories({
+        inventories: [withBusiness('biz-1', 'Chez Awa, "Le" Resto')],
+        webOrigin: 'https://rendasua.com',
+      });
+      expect(csv.split('\n')[1].endsWith(',biz-1,"Chez Awa, ""Le"" Resto"')).toBe(true);
+    });
   });
 });
