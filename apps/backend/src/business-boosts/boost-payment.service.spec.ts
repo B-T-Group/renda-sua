@@ -35,7 +35,7 @@ describe('BoostPaymentService (money)', () => {
     id: 'b1', status: 'draft', business_id: 'biz1', currency: 'XAF', ad_budget_amount: 10000, fee_amount: 2000,
     total_amount: 12000, meta_spend_cad: 23, meta_spend_to_date_cad: 0, duration_days: 3, payment_reference: null,
     payment_rail: null, updated_at: new Date().toISOString(), meta_campaign_id: null, meta_adset_id: null,
-    meta_ad_ids: null, refund_amount: null, business: { user_id: 'u1', name: 'Chez Ma' },
+    meta_ad_ids: null, refund_amount: null, unspent_choice: null, ends_at: null, business: { user_id: 'u1', name: 'Chez Ma' },
   };
 
   beforeEach(() => {
@@ -144,6 +144,23 @@ describe('BoostPaymentService (money)', () => {
       expect(accounts.registerDepositIfNotExists).toHaveBeenCalledWith(expect.objectContaining({ amount: 100 }));
     });
 
+    it('a concurrent callback that already applied this payment is not credited again', async () => {
+      row = { ...base, status: 'pending_payment', payment_rail: 'mobile_money', payment_reference: 'RBO-1' };
+      boosts.transition.mockImplementation(async () => {
+        row = { ...row, status: 'in_review', payment_rail: 'mobile_money', payment_reference: 'RBO-1' };
+        return false;
+      });
+      await service.processPaymentSuccess(tx);
+      expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
+    });
+
+    it('retries instead of crediting when the paid claim loses and the boost is still pending', async () => {
+      row = { ...base, status: 'pending_payment', payment_rail: 'stripe', payment_reference: 'RBO-1' };
+      boosts.transition.mockResolvedValue(false);
+      await expect(service.processPaymentSuccess(tx)).rejects.toThrow(/payment claim lost/);
+      expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
+    });
+
     it('failure for the current attempt returns the boost to draft', async () => {
       row = { ...base, status: 'pending_payment', payment_reference: 'RBO-1' };
       await service.processPaymentFailure(tx, 'declined');
@@ -171,6 +188,24 @@ describe('BoostPaymentService (money)', () => {
       expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
     });
 
+    it('does not refund when resubmit already claimed the rejected boost', async () => {
+      row = { ...base, status: 'rejected', payment_reference: 'RBO-1' };
+      hasura.executeMutation.mockResolvedValueOnce({ update_business_boosts: { affected_rows: 0 } });
+      await expect(service.refundRejected('b1', 'biz1')).rejects.toBeInstanceOf(BadRequestException);
+      expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
+      expect(boosts.transition).not.toHaveBeenCalled();
+    });
+
+    it('finishes a claimed full refund that has not been credited yet', async () => {
+      row = { ...base, status: 'rejected', payment_reference: 'RBO-1', refund_amount: 12000 };
+      await service.refundRejected('b1', 'biz1');
+      expect(hasura.executeMutation).not.toHaveBeenCalled();
+      expect(accounts.registerDepositIfNotExists).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 12000, idempotencyKey: 'boost-refund-rejected:b1' })
+      );
+      expect(boosts.transition).toHaveBeenCalledWith('b1', 'refunded', { refund_amount: 12000 }, 'rejected');
+    });
+
     it('auto-refunds stale rejected boosts', async () => {
       row = { ...base, status: 'rejected' };
       await service.autoRefundStaleRejected();
@@ -181,22 +216,76 @@ describe('BoostPaymentService (money)', () => {
       row = { ...base, status: 'rejected', payment_reference: 'RBO-1', meta_ad_ids: ['ad1', 'ad2'] };
       await service.resubmitRejected('b1', 'biz1');
       expect(meta.setStatus).toHaveBeenCalledWith('ad1', 'ARCHIVED');
-      expect(boosts.transition).toHaveBeenCalledWith('b1', 'in_review', expect.objectContaining({ meta_ad_ids: null, meta_product_set_id: null, meta_creative_id: null, approved_at: null }), 'rejected');
+      const resubmit = hasura.executeMutation.mock.calls.find(([q]) => String(q).includes('ResubmitRejectedBoost'));
+      expect(String(resubmit?.[0])).toContain('refund_amount: { _is_null: true }');
+      expect(resubmit?.[1]).toEqual(expect.objectContaining({
+        id: 'b1',
+        set: expect.objectContaining({ status: 'in_review', meta_ad_ids: null, approved_at: null }),
+      }));
     });
 
-    it('unspent → wallet: unspent share of the budget, fee kept', async () => {
+    it('resubmit refuses a boost already claimed for refund', async () => {
+      row = { ...base, status: 'rejected', payment_reference: 'RBO-1', refund_amount: 12000, meta_ad_ids: ['ad1'] };
+      await expect(service.resubmitRejected('b1', 'biz1')).rejects.toBeInstanceOf(BadRequestException);
+      expect(meta.setStatus).not.toHaveBeenCalled();
+      expect(hasura.executeMutation).not.toHaveBeenCalled();
+    });
+
+    it('resubmit refuses when the refund claim wins during the update', async () => {
+      row = { ...base, status: 'rejected', payment_reference: 'RBO-1' };
+      hasura.executeMutation.mockResolvedValueOnce({ update_business_boosts: { affected_rows: 0 } });
+      await expect(service.resubmitRejected('b1', 'biz1')).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('unspent → wallet: claims the boost before the credit', async () => {
       row = { ...base, status: 'completed', meta_spend_to_date_cad: 11.5, meta_campaign_id: 'c1' };
+      const order: string[] = [];
+      boosts.transition.mockImplementation(async () => {
+        order.push('claim');
+        return true;
+      });
+      accounts.registerDepositIfNotExists.mockImplementation(async () => {
+        order.push('credit');
+        return { success: true };
+      });
       await expect(service.settleUnspent({ boostId: 'b1', businessId: 'biz1', choice: 'wallet' })).resolves.toMatchObject({ refunded: 5000 });
+      expect(order).toEqual(['claim', 'credit']);
       expect(accounts.registerDepositIfNotExists).toHaveBeenCalledWith(expect.objectContaining({ amount: 5000, idempotencyKey: 'boost-refund-unspent:b1' }));
       expect(boosts.transition).toHaveBeenCalledWith('b1', 'refunded', { refund_amount: 5000, unspent_choice: 'wallet' }, 'completed');
     });
 
-    it('unspent → extend: same Meta budget, later end date, reactivated', async () => {
+    it('unspent choice lost to the other option moves no money and does not start spend', async () => {
       row = { ...base, status: 'completed', meta_spend_to_date_cad: 11.5, meta_campaign_id: 'c1', meta_adset_id: 's1', meta_ad_ids: ['a1'] };
-      await expect(service.settleUnspent({ boostId: 'b1', businessId: 'biz1', choice: 'extend' })).resolves.toMatchObject({ extra_days: 2 });
-      expect(meta.updateAdSetSchedule).toHaveBeenCalledWith('s1', null, expect.any(String));
-      expect(meta.activate).toHaveBeenCalledTimes(3);
+      boosts.transition.mockResolvedValue(false);
+      await expect(service.settleUnspent({ boostId: 'b1', businessId: 'biz1', choice: 'wallet' })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.settleUnspent({ boostId: 'b1', businessId: 'biz1', choice: 'extend' })).rejects.toBeInstanceOf(BadRequestException);
       expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
+      expect(meta.activate).not.toHaveBeenCalled();
+      expect(meta.updateAdSetSchedule).not.toHaveBeenCalled();
+    });
+
+    it('unspent → extend: claims the boost before Meta is turned back on', async () => {
+      row = { ...base, status: 'completed', meta_spend_to_date_cad: 11.5, meta_campaign_id: 'c1', meta_adset_id: 's1', meta_ad_ids: ['a1'] };
+      const order: string[] = [];
+      boosts.transition.mockImplementation(async () => {
+        order.push('claim');
+        return true;
+      });
+      meta.activate.mockImplementation(async () => {
+        order.push('activate');
+      });
+      await expect(service.settleUnspent({ boostId: 'b1', businessId: 'biz1', choice: 'extend' })).resolves.toMatchObject({ extra_days: 2 });
+      expect(order[0]).toBe('claim');
+      expect(order.slice(1)).toEqual(['activate', 'activate', 'activate']);
+      expect(meta.updateAdSetSchedule).toHaveBeenCalledWith('s1', null, expect.any(String));
+      expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
+    });
+
+    it('retries the wallet credit after the unspent claim landed', async () => {
+      row = { ...base, status: 'refunded', unspent_choice: 'wallet', refund_amount: 5000, meta_spend_to_date_cad: 11.5 };
+      await expect(service.settleUnspent({ boostId: 'b1', businessId: 'biz1', choice: 'wallet' })).resolves.toMatchObject({ refunded: 5000 });
+      expect(boosts.transition).not.toHaveBeenCalled();
+      expect(accounts.registerDepositIfNotExists).toHaveBeenCalledWith(expect.objectContaining({ amount: 5000, idempotencyKey: 'boost-refund-unspent:b1' }));
     });
 
     it('no choice when the budget is (almost) fully spent', async () => {
