@@ -5,6 +5,8 @@ import {
 } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import { Logger } from 'winston';
+import { META_PERMISSION_MESSAGE } from '../../meta-marketing/meta-http-error';
+import { MetaApiError } from '../../meta-marketing/meta-marketing.types';
 import { AllExceptionsFilter } from './all-exceptions.filter';
 
 jest.mock('@sentry/nestjs', () => ({
@@ -227,6 +229,48 @@ describe('AllExceptionsFilter', () => {
       error: 'Invalid identifier',
     });
     expect(Sentry.captureException).not.toHaveBeenCalled();
+  });
+
+  it('maps Meta (#200) permission errors to 400 and does not report to Sentry', () => {
+    (Sentry.getClient as jest.Mock).mockReturnValue({});
+    const exception = new MetaApiError(
+      '(#200) Permissions error',
+      200,
+      undefined,
+      false,
+      false,
+      403
+    );
+
+    filter.catch(exception, host);
+
+    expect(response.status).toHaveBeenCalledWith(400);
+    expect(response.json).toHaveBeenCalledWith({
+      success: false,
+      statusCode: 400,
+      message: META_PERMISSION_MESSAGE,
+      error: META_PERMISSION_MESSAGE,
+    });
+    expect(logger.warn).toHaveBeenCalled();
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+  });
+
+  it('still reports unexpected Meta API errors to Sentry', () => {
+    (Sentry.getClient as jest.Mock).mockReturnValue({});
+    const exception = new MetaApiError(
+      'Invalid parameter',
+      100,
+      1487,
+      false,
+      false,
+      400
+    );
+
+    filter.catch(exception, host);
+
+    expect(response.status).toHaveBeenCalledWith(500);
+    expect(logger.error).toHaveBeenCalled();
+    expect(Sentry.captureException).toHaveBeenCalledWith(exception);
   });
 
   it('does not report remapped Hasura 503 HttpExceptions to Sentry', () => {
