@@ -1822,6 +1822,77 @@
         "expired": "Expiré"
       }
     },
+    "boosts": {
+      "title": "Vérification des boosts",
+      "subtitle": "Approuvez les boosts payés, puis activez-les sur Meta quand vous le souhaitez.",
+      "filters": {
+        "all": "Tous",
+        "review": "En vérification",
+        "meta": "Soumis / vérification Meta",
+        "active": "Actifs"
+      },
+      "status": {
+        "paid": "Payé",
+        "in_review": "En vérification",
+        "submitted": "Soumis (en pause sur Meta)",
+        "in_meta_review": "Vérification Meta",
+        "active": "Actif"
+      },
+      "actions": {
+        "approve": "Approuver",
+        "reject": "Refuser",
+        "activate": "Activer",
+        "pause": "Mettre en pause"
+      },
+      "metaClient": {
+        "graph": "Meta : en direct",
+        "stub": "Meta : mode test (rien n’est envoyé à Meta)"
+      },
+      "fields": {
+        "adBudget": "Budget publicitaire",
+        "fee": "Frais Rendasua",
+        "total": "Total payé",
+        "metaSpend": "Dépenses Meta",
+        "metaSpendValue": "{{spent}} sur {{budget}}",
+        "paidAt": "Payé",
+        "approvedAt": "Approuvé",
+        "submittedAt": "Soumis à Meta",
+        "metaCampaign": "Campagne Meta",
+        "noCampaign": "Pas encore créée",
+        "opsNotes": "Notes internes",
+        "rejectionReason": "Motif du refus"
+      },
+      "pausedOnMeta": "En pause sur Meta",
+      "unknownBusiness": "Commerce inconnu",
+      "hints": {
+        "paid": "Paiement reçu. Ce boost passe automatiquement en vérification.",
+        "inMetaReview": "Activé. En attente de la fin de la vérification par Meta avant le début de la diffusion.",
+        "paused": "La campagne Meta est en pause : ce boost ne dépense rien."
+      },
+      "dialogs": {
+        "approveTitle": "Approuver ce boost ?",
+        "approveBody": "L’approbation crée la publicité du boost sur Meta, en pause. Elle ne lance aucune dépense : vous l’activez dans une étape distincte.",
+        "notesLabel": "Notes internes (facultatif)",
+        "rejectTitle": "Refuser ce boost ?",
+        "rejectBody": "Le commerce voit ce motif et peut corriger le boost ou demander un remboursement.",
+        "reasonLabel": "Motif",
+        "reasonHelp": "Au moins 3 caractères.",
+        "activateTitle": "Activer ce boost sur Meta ?",
+        "activateBody": "Cette action active la campagne Meta et lance de vraies dépenses publicitaires depuis le compte publicitaire Rendasua, jusqu’au budget Meta du boost.",
+        "pauseTitle": "Mettre ce boost en pause sur Meta ?",
+        "pauseBody": "Cette action met la campagne Meta en pause : le boost cesse de dépenser. Aucun bouton ne permet de la relancer ici."
+      },
+      "done": {
+        "approve": "Boost approuvé. Sa publicité Meta a été créée en pause ; activez-la pour lancer les dépenses.",
+        "reject": "Boost refusé. Le commerce voit votre motif.",
+        "activate": "Boost activé sur Meta. Il sera diffusé après la vérification par Meta.",
+        "pause": "Boost mis en pause sur Meta."
+      },
+      "empty": "Aucun boost en attente de vérification ou en ligne sur Meta.",
+      "emptyFiltered": "Aucun boost dans cette vue.",
+      "loadError": "Impossible de charger la file des boosts.",
+      "actionError": "L’action a échoué. Actualisez la page et réessayez."
+    },
     "pickupOps": {
       "title": "Opérations de collecte",
       "liveAssigned": "Assignées en cours",
@@ -2946,6 +3017,16 @@
       },
       "refunded": {
         "body": "{{amount}} ont été versés sur votre portefeuille Rendasua."
+      },
+      "pay": {
+        "processing": "Votre paiement par carte est toujours en cours de traitement. Veuillez patienter un instant."
+      },
+      "cancel": {
+        "action": "Annuler le boost",
+        "keep": "Garder le boost",
+        "confirm": "Annuler ce boost ? Vous n’avez pas été débité.",
+        "momoNote": "Si vous avez déjà approuvé le paiement Mobile Money, il sera crédité sur votre portefeuille Rendasua.",
+        "done": "Boost annulé"
       },
       "cancelled": {
         "body": "Ce boost a été annulé."
@@ -4215,6 +4296,8 @@
       "orderOperationsDescription": "Intervenir sur les commandes à risque, contacter chaque participant et redispatcher",
       "pickupOps": "Santé des ramassages",
       "pickupOpsDescription": "Tableau SLA en direct des commandes en attente de ramassage",
+      "boostReview": "Vérification des boosts",
+      "boostReviewDescription": "Approuver les boosts payés, puis les activer ou les mettre en pause sur Meta",
       "creditsModule": "Suivis ops",
       "creditsModuleDescription": "Escalades, retours d’appel et progression des suivis",
       "reachability": {

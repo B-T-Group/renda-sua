@@ -15,7 +15,7 @@ import {
 } from '@mui/material';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import SEOHead from '../seo/SEOHead';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import {
@@ -30,6 +30,7 @@ import {
 } from '../business/boosts/BoostParts';
 import {
   boostErrorMessage,
+  boostErrorStatus,
   invalidateBoost,
   useBoost,
   useBoostApi,
@@ -40,6 +41,8 @@ import {
 } from '../../hooks/useBusinessBoosts';
 import {
   boostAutoRefundDate,
+  boostCanCancel,
+  boostCancelNeedsMomoNote,
   boostCanRetryPayment,
   boostHasStats,
   boostOffersUnspentChoice,
@@ -63,6 +66,7 @@ const BusinessBoostDetailPage: React.FC = () => {
   const lang = i18n.language;
   const navigate = useNavigate();
   const { boostId = '' } = useParams<{ boostId: string }>();
+  const justCancelled = !!(useLocation().state as { cancelled?: boolean } | null)?.cancelled;
   const { profile } = useUserProfileContext();
   const api = useBoostApi();
   const boostQ = useBoost(boostId || null);
@@ -76,8 +80,12 @@ const BusinessBoostDetailPage: React.FC = () => {
   const [choice, setChoice] = useState<'extend' | 'wallet'>('extend');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(
+    justCancelled ? t('business.boosts.cancel.done', 'Boost cancelled') : null
+  );
   const [confirmRefund, setConfirmRefund] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const reload = boostQ.reload;
 
   useEffect(() => {
@@ -118,6 +126,32 @@ const BusinessBoostDetailPage: React.FC = () => {
       setError(boostErrorMessage(e, t('business.boosts.error', 'Something went wrong. Please try again.')));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const doCancel = async () => {
+    if (!api) return;
+    setConfirmCancel(false);
+    setCancelling(true);
+    setError(null);
+    setDone(null);
+    try {
+      await api.cancel(boost.id);
+      invalidateBoost(boost.id);
+      await reload({ force: true });
+      setDone(t('business.boosts.cancel.done', 'Boost cancelled'));
+    } catch (e) {
+      const status = boostErrorStatus(e);
+      invalidateBoost(boost.id);
+      await reload({ force: true });
+      if (status === 409) {
+        setError(t('business.boosts.pay.processing', 'Your card payment is still processing. Please wait a moment.'));
+      } else if (status !== 400) {
+        setError(boostErrorMessage(e, t('business.boosts.error', 'Something went wrong. Please try again.')));
+      }
+      // 400: already paid (or no longer cancellable); the reload above shows the boost's current state.
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -166,11 +200,22 @@ const BusinessBoostDetailPage: React.FC = () => {
         ) : null}
       </>
     );
-    actions = stage === 'draft' || canRetry ? (
-      <Button variant="contained" data-testid="boost-pay-again" onClick={() => navigate('/business/boosts/new?boost=' + boost.id + '&step=pay')}>
-        {stage === 'draft' ? t('business.boosts.create.continue', 'Continue') : t('business.boosts.detail.payAgain', 'Pay again')}
-      </Button>
-    ) : null;
+    const showPay = stage === 'draft' || canRetry;
+    actions =
+      showPay || boostCanCancel(boost.status) ? (
+        <>
+          {showPay ? (
+            <Button variant="contained" data-testid="boost-pay-again" disabled={cancelling} onClick={() => navigate('/business/boosts/new?boost=' + boost.id + '&step=pay')}>
+              {stage === 'draft' ? t('business.boosts.create.continue', 'Continue') : t('business.boosts.detail.payAgain', 'Pay again')}
+            </Button>
+          ) : null}
+          {boostCanCancel(boost.status) ? (
+            <Button color="error" data-testid="boost-cancel" disabled={cancelling || busy} onClick={() => setConfirmCancel(true)}>
+              {cancelling ? <CircularProgress size={22} color="inherit" /> : t('business.boosts.cancel.action', 'Cancel boost')}
+            </Button>
+          ) : null}
+        </>
+      ) : null;
   } else if (stage === 'rendasua_review' || stage === 'meta_review') {
     body = (
       <>
@@ -312,6 +357,27 @@ const BusinessBoostDetailPage: React.FC = () => {
         {error ? <Alert severity="error" data-testid="boost-error">{error}</Alert> : null}
         {actions ? <Stack spacing={1}>{actions}</Stack> : null}
       </Stack>
+      <Dialog open={confirmCancel} onClose={() => setConfirmCancel(false)} data-testid="boost-cancel-dialog">
+        <DialogTitle>{t('business.boosts.cancel.action', 'Cancel boost')}</DialogTitle>
+        <DialogContent>
+          <Typography>
+            {t('business.boosts.cancel.confirm', "Cancel this boost? You haven't been charged.")}
+            {boostCancelNeedsMomoNote(boost)
+              ? ' ' +
+                t(
+                  'business.boosts.cancel.momoNote',
+                  'If you already approved the Mobile Money payment, it will be credited to your Rendasua wallet.'
+                )
+              : ''}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmCancel(false)}>{t('business.boosts.cancel.keep', 'Keep boost')}</Button>
+          <Button color="error" variant="contained" data-testid="boost-cancel-confirm" onClick={() => void doCancel()}>
+            {t('business.boosts.cancel.action', 'Cancel boost')}
+          </Button>
+        </DialogActions>
+      </Dialog>
       <Dialog open={confirmRefund} onClose={() => setConfirmRefund(false)}>
         <DialogTitle>{t('business.boosts.rejected.refundNow', 'Refund now')}</DialogTitle>
         <DialogContent>
