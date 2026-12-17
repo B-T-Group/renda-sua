@@ -1,5 +1,5 @@
 import { normalizeCountryCode } from '../country-currency/country-currency.util';
-import type { MetaGeoTargeting, MetaTargeting } from '../meta-marketing/meta-marketing.types';
+import type { MetaAppPromotedObject, MetaGeoTargeting, MetaTargeting } from '../meta-marketing/meta-marketing.types';
 
 /** Meta limits: custom_locations radius 1-80 km; city radius 17-80 km. */
 export const META_MIN_RADIUS_KM = 1;
@@ -74,6 +74,20 @@ export function buildBoostTargeting(geo: MetaGeoTargeting): MetaTargeting {
     age_max: BOOST_AGE_MAX,
     brand_safety_content_filter_levels: [...BOOST_BRAND_SAFETY],
     targeting_automation: { advantage_audience: 1 },
+  };
+}
+
+/** Sales catalog ad set: product set is required; app CONTENT_VIEW matches the template. */
+export function boostAdSetPromotedObject(
+  productSetId: string,
+  appId: string,
+  appStoreUrls: string[]
+): MetaAppPromotedObject {
+  return {
+    product_set_id: productSetId,
+    application_id: appId,
+    custom_event_type: 'CONTENT_VIEW',
+    object_store_urls: appStoreUrls,
   };
 }
 

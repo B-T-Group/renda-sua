@@ -37,8 +37,12 @@ export interface CreateCampaignInput {
   spendCapMinor?: number;
 }
 
-/** App the catalog ad optimises for (CONTENT_VIEW app events), as in the template ad set. */
+/**
+ * Catalog ad set promoted object: the product set (required on a Sales campaign that
+ * already has product_catalog_id) plus the app CONTENT_VIEW conversion, as in the template.
+ */
 export interface MetaAppPromotedObject {
+  product_set_id: string;
   application_id: string;
   custom_event_type: 'CONTENT_VIEW';
   object_store_urls: string[];

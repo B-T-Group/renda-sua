@@ -2089,6 +2089,77 @@
         "expired": "Expired"
       }
     },
+    "boosts": {
+      "title": "Boost review",
+      "subtitle": "Approve paid boosts, then activate them on Meta when you are ready.",
+      "filters": {
+        "all": "All",
+        "review": "In review",
+        "meta": "Submitted / Meta review",
+        "active": "Active"
+      },
+      "status": {
+        "paid": "Paid",
+        "in_review": "In review",
+        "submitted": "Submitted (paused on Meta)",
+        "in_meta_review": "Meta review",
+        "active": "Active"
+      },
+      "actions": {
+        "approve": "Approve",
+        "reject": "Reject",
+        "activate": "Activate",
+        "pause": "Pause"
+      },
+      "metaClient": {
+        "graph": "Meta: live",
+        "stub": "Meta: test mode (nothing is sent to Meta)"
+      },
+      "fields": {
+        "adBudget": "Ad budget",
+        "fee": "Rendasua fee",
+        "total": "Total paid",
+        "metaSpend": "Meta spend",
+        "metaSpendValue": "{{spent}} of {{budget}}",
+        "paidAt": "Paid",
+        "approvedAt": "Approved",
+        "submittedAt": "Submitted to Meta",
+        "metaCampaign": "Meta campaign",
+        "noCampaign": "Not created yet",
+        "opsNotes": "Ops notes",
+        "rejectionReason": "Rejection reason"
+      },
+      "pausedOnMeta": "Paused on Meta",
+      "unknownBusiness": "Unknown business",
+      "hints": {
+        "paid": "Payment received. This boost moves to review automatically.",
+        "inMetaReview": "Activated. Waiting for Meta to finish its review before delivery starts.",
+        "paused": "The Meta campaign is paused, so this boost is not spending."
+      },
+      "dialogs": {
+        "approveTitle": "Approve this boost?",
+        "approveBody": "Approving creates the boost’s ad on Meta in a paused state. It does not start spending. You activate it in a separate step.",
+        "notesLabel": "Ops notes (optional)",
+        "rejectTitle": "Reject this boost?",
+        "rejectBody": "The business sees this reason and can fix the boost or ask for a refund.",
+        "reasonLabel": "Reason",
+        "reasonHelp": "At least 3 characters.",
+        "activateTitle": "Activate this boost on Meta?",
+        "activateBody": "This turns the Meta campaign on and starts real ad spend from the Rendasua ad account, up to the boost’s Meta budget.",
+        "pauseTitle": "Pause this boost on Meta?",
+        "pauseBody": "This pauses the Meta campaign so the boost stops spending. There is no resume button here."
+      },
+      "done": {
+        "approve": "Boost approved. Its Meta ad was created paused; activate it to start spending.",
+        "reject": "Boost rejected. The business sees your reason.",
+        "activate": "Boost activated on Meta. It goes live after Meta review.",
+        "pause": "Boost paused on Meta."
+      },
+      "empty": "No boosts waiting on ops or live on Meta.",
+      "emptyFiltered": "No boosts in this view.",
+      "loadError": "Could not load the boost queue.",
+      "actionError": "The action failed. Refresh and try again."
+    },
     "pickupOps": {
       "title": "Pickup operations",
       "liveAssigned": "Live assigned",
@@ -3273,6 +3344,16 @@
       },
       "refunded": {
         "body": "{{amount}} went to your Rendasua wallet."
+      },
+      "pay": {
+        "processing": "Your card payment is still processing. Please wait a moment."
+      },
+      "cancel": {
+        "action": "Cancel boost",
+        "keep": "Keep boost",
+        "confirm": "Cancel this boost? You haven't been charged.",
+        "momoNote": "If you already approved the Mobile Money payment, it will be credited to your Rendasua wallet.",
+        "done": "Boost cancelled"
       },
       "cancelled": {
         "body": "This boost was cancelled."
@@ -4542,6 +4623,8 @@
       "orderOperationsDescription": "Intervene on at-risk orders, contact every participant, and redispatch",
       "pickupOps": "Pickup health",
       "pickupOpsDescription": "Live pickup SLA board for orders waiting on agent collection",
+      "boostReview": "Boost review",
+      "boostReviewDescription": "Approve paid boost ads, then activate or pause them on Meta",
       "creditsModule": "Ops follow-ups",
       "creditsModuleDescription": "Escalations, call-backs, and follow-up progress",
       "reachability": {

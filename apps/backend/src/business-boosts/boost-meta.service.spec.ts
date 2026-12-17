@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { MetaApiError } from '../meta-marketing/meta-marketing.types';
 import { StubMetaMarketingClient } from '../meta-marketing/stub-meta-marketing.client';
 import { BoostMetaService } from './boost-meta.service';
 
@@ -55,7 +56,12 @@ describe('BoostMetaService (catalog ads)', () => {
       location_types: ['home', 'recent'],
     });
     expect(adSet.targeting).not.toHaveProperty('app_install_state');
-    expect(adSet.promotedObject).toEqual({ application_id: 'app1', custom_event_type: 'CONTENT_VIEW', object_store_urls: META_CONFIG.appStoreUrls });
+    expect(adSet.promotedObject).toEqual({
+      product_set_id: out.productSetId,
+      application_id: 'app1',
+      custom_event_type: 'CONTENT_VIEW',
+      object_store_urls: META_CONFIG.appStoreUrls,
+    });
     expect(input('createCatalogCreative')).toEqual({
       name: expect.stringContaining('catalog'),
       productSetId: out.productSetId,
@@ -121,6 +127,23 @@ describe('BoostMetaService (catalog ads)', () => {
     await expect(service.submitToMeta('b1')).rejects.toThrow(/No products of this business in the Meta catalog cat1/);
     expect(meta.calls.map((c) => c.method)).toEqual(['findCatalogProducts']);
     expect(hasura.executeMutation).not.toHaveBeenCalled();
+    expect(boosts.transition).not.toHaveBeenCalled();
+  });
+
+  it('maps Meta ad set invalid-parameter errors to 400 after the campaign is saved', async () => {
+    jest.spyOn(meta, 'createAdSet').mockRejectedValueOnce(
+      new MetaApiError('Invalid parameter: Your promoted object must include a product set ID.', 100, undefined, false, false, 400)
+    );
+    hasura.executeQuery.mockResolvedValue({ business_boosts_by_pk: boostRow() });
+    await expect(service.submitToMeta('b1')).rejects.toEqual(
+      expect.objectContaining({
+        message: expect.stringMatching(/Meta refused the ad set: Invalid parameter/),
+      })
+    );
+    expect(hasura.executeMutation.mock.calls.map((c) => c[1].set)).toEqual([
+      { meta_product_set_id: expect.any(String) },
+      { meta_campaign_id: expect.any(String) },
+    ]);
     expect(boosts.transition).not.toHaveBeenCalled();
   });
 
