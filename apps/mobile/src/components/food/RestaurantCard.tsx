@@ -1,8 +1,9 @@
-import { memo } from 'react';
+import { memo, useId } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import Svg, { Circle, Defs, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '../../contexts/ThemeContext';
 import { fontFamily } from '../../theme/fonts';
 import { formatMoney } from '../../utils/money';
@@ -23,6 +24,48 @@ const COVERS = [
   require('../../../assets/restaurants/cover-kitchen.jpg'),
 ];
 const DISH_TILE = 104;
+
+/**
+ * Tinted card surface (~8% brand blue over white) so restaurant cards stand apart from the
+ * warm page (#FAF9F7). The meta line uses a darker slate than `text.secondary` (#64748B,
+ * 4.19:1 on this tint) to keep WCAG AA.
+ */
+const CARD_BG = '#EBF1F9';
+const CARD_BORDER = '#D3E0F2';
+const CARD_META = '#475569';
+
+/**
+ * Subtle decoration behind the card body: a faint dot grid and a soft gold glow in the
+ * bottom-right corner. Decorative only; react-native-svg is already a native dependency.
+ */
+function CardDecoration() {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const dots = `rcDots${uid}`;
+  const glow = `rcGlow${uid}`;
+  return (
+    <Svg
+      style={StyleSheet.absoluteFill}
+      width="100%"
+      height="100%"
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      testID="restaurant-card-decoration"
+    >
+      <Defs>
+        <Pattern id={dots} x="0" y="0" width="16" height="16" patternUnits="userSpaceOnUse">
+          <Circle cx="2" cy="2" r="1.1" fill="#0A4FB5" fillOpacity={0.09} />
+        </Pattern>
+        <RadialGradient id={glow} cx="100%" cy="100%" rx="55%" ry="45%">
+          <Stop offset="0" stopColor="#F5B91E" stopOpacity={0.22} />
+          <Stop offset="1" stopColor="#F5B91E" stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${dots})`} />
+      <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${glow})`} />
+    </Svg>
+  );
+}
 
 export interface RestaurantCardProps {
   restaurant: RestaurantRow;
@@ -53,9 +96,10 @@ export const RestaurantCard = memo(function RestaurantCard({
 
   return (
     <View
-      style={[styles.card, shadows.sm, { backgroundColor: colors.surface }]}
+      style={[styles.card, shadows.sm, { backgroundColor: CARD_BG, borderColor: CARD_BORDER }]}
       testID={`restaurant-card-${restaurant.business_location_id}`}
     >
+      <CardDecoration />
       <Pressable
         onPress={() => onOpen(restaurant)}
         accessibilityRole="button"
@@ -79,7 +123,7 @@ export const RestaurantCard = memo(function RestaurantCard({
           <Text style={[styles.name, { color: colors.text.primary }]} numberOfLines={1}>
             {name}
           </Text>
-          <Text style={[styles.meta, { color: colors.text.secondary }]} numberOfLines={2}>
+          <Text style={[styles.meta, { color: CARD_META }]} numberOfLines={2}>
             {meta.join(' · ')}
           </Text>
           <View style={{ marginTop: 8 }}>
@@ -182,7 +226,7 @@ function PreviewDish({
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 18, overflow: 'hidden' },
+  card: { borderRadius: 18, overflow: 'hidden', borderWidth: 1 },
   cover: { height: 128, backgroundColor: '#1c1410' },
   coverImage: { width: '100%', height: '100%' },
   pillSlot: { position: 'absolute', top: 10, right: 10 },
