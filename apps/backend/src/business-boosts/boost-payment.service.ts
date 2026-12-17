@@ -7,6 +7,8 @@ import { MobilePaymentsDatabaseService } from '../mobile-payments/mobile-payment
 import { MobilePaymentsService } from '../mobile-payments/mobile-payments.service';
 import { PaymentRoutingService } from '../stripe-payments/payment-routing.service';
 import { StripeCheckoutService } from '../stripe-payments/stripe-checkout.service';
+import { StripePaymentsDatabaseService, type StripePaymentTransaction } from '../stripe-payments/stripe-payments-database.service';
+import { StripeService } from '../stripe-payments/stripe.service';
 import { BoostMetaService } from './boost-meta.service';
 import {
   extendDays,
@@ -73,6 +75,19 @@ const RESUBMIT_REJECTED_GQL = `
   }
 `;
 
+// Uses idx_stripe_payment_transactions_entity_status (payment_entity, entity_id, status).
+const BOOST_STRIPE_TXS_GQL = `
+  query BoostStripeTransactions($boostId: String!) {
+    stripe_payment_transactions(
+      where: { payment_entity: { _eq: "business_boost" }, entity_id: { _eq: $boostId } }
+      order_by: [{ created_at: desc }]
+      limit: 20
+    ) {
+      id reference amount currency status stripe_session_id stripe_payment_intent_id payment_entity entity_id created_at
+    }
+  }
+`;
+
 const PAY_BOOST_GQL = `
   query BoostForPayment($id: uuid!) {
     business_boosts_by_pk(id: $id) {
@@ -131,6 +146,8 @@ export class BoostPaymentService {
     private readonly accounts: AccountsService,
     private readonly paymentRouting: PaymentRoutingService,
     private readonly stripeCheckout: StripeCheckoutService,
+    private readonly stripeDb: StripePaymentsDatabaseService,
+    private readonly stripeService: StripeService,
     private readonly mobilePayments: MobilePaymentsService,
     private readonly mobilePaymentsDb: MobilePaymentsDatabaseService
   ) {}
@@ -157,9 +174,24 @@ export class BoostPaymentService {
     if (boost.business_id !== params.businessId) throw new HttpException('Not your boost', HttpStatus.FORBIDDEN);
     const retryable =
       boost.status === 'pending_payment' && Date.now() - new Date(boost.updated_at).getTime() > BOOST_PAYMENT_RETRY_AFTER_MS;
-    if (boost.status !== 'draft' && !retryable) throw new BadRequestException(`Boost is ${boost.status}`);
+    // Stripe: a boost still awaiting payment can be paid again right away (e.g. the PaymentSheet
+    // was dismissed, or the app came back from the browser). Earlier open Stripe attempts are
+    // closed first so only one attempt can be paid.
+    const stripeRetry =
+      boost.status === 'pending_payment' &&
+      params.method === 'rail' &&
+      boost.payment_rail === 'stripe' &&
+      (await this.paymentRouting.resolveRailForBusiness(params.businessId)) === 'stripe';
+    if (boost.status !== 'draft' && !retryable && !stripeRetry) throw new BadRequestException(`Boost is ${boost.status}`);
     const total = Number(boost.total_amount);
-    const fromStatuses = retryable ? ['pending_payment'] : ['draft'];
+    const fromStatuses = boost.status === 'pending_payment' ? ['pending_payment'] : ['draft'];
+    // Any earlier Stripe attempt still open is closed before a new attempt (wallet included), so an
+    // old Checkout tab or PaymentSheet can't be paid on top of the new payment. If Stripe says an
+    // earlier attempt was paid (late webhook), the boost is marked paid instead.
+    if (boost.status === 'pending_payment' && boost.payment_rail === 'stripe') {
+      const settled = await this.settleOrCloseStripeAttempts(boost);
+      if (settled) return settled;
+    }
     if (params.method === 'wallet') return this.payFromWallet(boost, total, fromStatuses);
 
     const rail = await this.paymentRouting.resolveRailForBusiness(params.businessId);
@@ -217,7 +249,20 @@ export class BoostPaymentService {
       const intent = await this.stripeCheckout.createPaymentIntent(common);
       if (!intent.clientSecret) throw new HttpException('Failed to create Stripe PaymentIntent', HttpStatus.BAD_GATEWAY);
       await this.setReference(boost.id, intent.reference);
-      return { success: true, payment_rail: 'stripe' as const, payment_method: 'payment_sheet' as const, reference: intent.reference, payment_intent_client_secret: intent.clientSecret, paymentPending: true, amount: total, currency: boost.currency, fee_tax_included: BOOST_FEE_TAX_INCLUDED };
+      return {
+        success: true,
+        payment_rail: 'stripe' as const,
+        payment_method: 'payment_sheet' as const,
+        reference: intent.reference,
+        payment_reference: intent.reference,
+        payment_intent_client_secret: intent.clientSecret,
+        // Same shape as orders, so the app can reuse its PaymentSheet flow.
+        payment_transaction: { success: true, transaction_id: intent.transactionId, message: 'Awaiting Stripe payment', mode: 'stripe' as const },
+        paymentPending: true,
+        amount: total,
+        currency: boost.currency,
+        fee_tax_included: BOOST_FEE_TAX_INCLUDED,
+      };
     }
     const checkout = await this.stripeCheckout.createCheckout(common);
     await this.setReference(boost.id, checkout.reference);
@@ -276,6 +321,169 @@ export class BoostPaymentService {
     );
     if (paid) await this.boosts.transition(boostId, 'in_review', {}, 'paid');
     return paid;
+  }
+
+
+  // ---------- Stripe attempts (PaymentSheet / Checkout) ----------
+
+  private async listStripeAttempts(boostId: string): Promise<StripePaymentTransaction[]> {
+    const res = await this.hasura.executeQuery<{ stripe_payment_transactions: StripePaymentTransaction[] }>(BOOST_STRIPE_TXS_GQL, {
+      boostId,
+    });
+    return res?.stripe_payment_transactions ?? [];
+  }
+
+  /**
+   * Looks at every Stripe attempt of the boost. If one is already paid on Stripe (webhook late or
+   * missed), applies it and returns the "paid" response. Otherwise closes every open attempt
+   * (expires Checkout sessions, cancels PaymentIntents) so an old link or sheet can't be paid after
+   * a new attempt starts or after the boost is cancelled. Throws if Stripe can't confirm the state,
+   * so we never open a second payable attempt next to an unknown one.
+   */
+  private async settleOrCloseStripeAttempts(boost: PayBoostRow): Promise<Record<string, unknown> | null> {
+    const attempts = await this.listStripeAttempts(boost.id);
+    for (const tx of attempts) {
+      if (tx.status === 'success') {
+        await this.processPaymentSuccess({ id: tx.id, entity_id: boost.id, reference: tx.reference, amount: Number(tx.amount), currency: tx.currency });
+        return this.alreadyPaidResponse(boost);
+      }
+    }
+    for (const tx of attempts) {
+      if (tx.status !== 'pending') continue;
+      const outcome = await this.closeStripeAttempt(tx);
+      if (outcome === 'processing') {
+        throw new HttpException('Your card payment is still processing. Please wait a moment.', HttpStatus.CONFLICT);
+      }
+      if (outcome === 'paid') {
+        await this.processPaymentSuccess({ id: tx.id, entity_id: boost.id, reference: tx.reference, amount: Number(tx.amount), currency: tx.currency });
+        return this.alreadyPaidResponse(boost);
+      }
+    }
+    return null;
+  }
+
+  private async alreadyPaidResponse(boost: PayBoostRow) {
+    const fresh = await this.loadBoost(boost.id);
+    return {
+      success: true,
+      payment_rail: 'stripe' as const,
+      paymentPending: false,
+      already_paid: true,
+      status: fresh.status,
+      amount: Number(boost.total_amount),
+      currency: boost.currency,
+      fee_tax_included: BOOST_FEE_TAX_INCLUDED,
+    };
+  }
+
+  /** Returns 'paid' when the attempt was actually paid, 'processing' for a delayed payment still settling, 'closed' when closed. */
+  private async closeStripeAttempt(tx: StripePaymentTransaction): Promise<'paid' | 'processing' | 'closed'> {
+    try {
+      if (tx.stripe_session_id) {
+        const session = await this.stripeService.retrieveCheckoutSession(tx.stripe_session_id);
+        if (session.payment_status === 'paid') return 'paid';
+        // Completed but unpaid = a delayed method (Checkout offers Klarna) still processing: don't settle or close.
+        if (session.status === 'complete') return 'processing';
+        if (session.status === 'open') await this.stripeService.expireCheckoutSession(tx.stripe_session_id);
+      } else if (tx.stripe_payment_intent_id) {
+        const pi = await this.stripeService.retrievePaymentIntent(tx.stripe_payment_intent_id);
+        if (pi.status === 'succeeded') return 'paid';
+        if (pi.status === 'processing') return 'processing';
+        if (pi.status !== 'canceled') {
+          await this.stripeService.cancelPaymentIntent(tx.stripe_payment_intent_id, `boost_cancel_pi_${tx.reference}`);
+        }
+      }
+    } catch (error: unknown) {
+      // Lost a race with the payment: re-read once; if it is paid now, treat it as paid.
+      const paidNow = await this.stripeAttemptPaidNow(tx).catch(() => false);
+      if (paidNow) return 'paid';
+      this.logger.warn(`Could not close Stripe attempt ${tx.reference} for boost ${tx.entity_id}: ${(error as Error)?.message}`);
+      throw new HttpException('Could not close the previous card payment. Please try again.', HttpStatus.BAD_GATEWAY);
+    }
+    await this.stripeDb.updateTransaction(tx.id, { status: 'cancelled', error_message: 'Closed by a new boost payment attempt or boost cancellation' });
+    return 'closed';
+  }
+
+  /**
+   * After cancel: close open attempts. An attempt already paid on Stripe is left alone; its webhook
+   * sees the cancelled boost and credits the business wallet (never re-activates the boost).
+   */
+  private async closeStripeAttemptsAfterCancel(boost: PayBoostRow): Promise<void> {
+    for (const tx of await this.listStripeAttempts(boost.id)) {
+      if (tx.status !== 'pending') continue;
+      if (tx.stripe_session_id) {
+        const session = await this.stripeService.retrieveCheckoutSession(tx.stripe_session_id);
+        if (session.payment_status === 'paid' || session.status === 'complete') continue;
+        if (session.status === 'open') await this.stripeService.expireCheckoutSession(tx.stripe_session_id);
+      } else if (tx.stripe_payment_intent_id) {
+        const pi = await this.stripeService.retrievePaymentIntent(tx.stripe_payment_intent_id);
+        if (pi.status === 'succeeded' || pi.status === 'processing') continue;
+        if (pi.status !== 'canceled') {
+          await this.stripeService.cancelPaymentIntent(tx.stripe_payment_intent_id, `boost_cancel_pi_${tx.reference}`);
+        }
+      }
+      await this.stripeDb.updateTransaction(tx.id, { status: 'cancelled', error_message: 'Boost cancelled by the business' });
+    }
+  }
+
+  private async stripeAttemptPaidNow(tx: StripePaymentTransaction): Promise<boolean> {
+    if (tx.stripe_session_id) {
+      const session = await this.stripeService.retrieveCheckoutSession(tx.stripe_session_id);
+      return session.payment_status === 'paid';
+    }
+    if (tx.stripe_payment_intent_id) {
+      const pi = await this.stripeService.retrievePaymentIntent(tx.stripe_payment_intent_id);
+      return pi.status === 'succeeded';
+    }
+    return false;
+  }
+
+  // ---------- Cancel (draft / awaiting payment) ----------
+
+  /**
+   * Business cancels a boost that is still a draft or awaiting payment. Open Stripe attempts are
+   * closed first; if one turns out to be paid, the boost is marked paid instead of cancelled.
+   * The status change is atomic (draft|pending_payment → cancelled), and a payment that lands
+   * after the cancel is credited to the business wallet by processPaymentSuccess, never applied
+   * to the cancelled boost. Nothing is deleted, so payment history stays auditable.
+   */
+  async cancelUnpaidBoost(boostId: string, businessId: string) {
+    const boost = await this.loadBoost(boostId);
+    if (boost.business_id !== businessId) throw new HttpException('Not your boost', HttpStatus.FORBIDDEN);
+    if (boost.status === 'cancelled') return { status: 'cancelled' as const, already_cancelled: true };
+    if (boost.status !== 'draft' && boost.status !== 'pending_payment') {
+      throw new BadRequestException(`Only draft or awaiting-payment boosts can be cancelled (boost is ${boost.status})`);
+    }
+    if (boost.status === 'pending_payment' && boost.payment_rail === 'stripe') {
+      const settled = await this.settleOrCloseStripeAttempts(boost);
+      if (settled) throw new BadRequestException('This boost has already been paid and can no longer be cancelled');
+    } else if (boost.status === 'draft' && boost.payment_rail === 'stripe') {
+      // A failed card attempt sends the boost back to draft; close anything still open on Stripe.
+      await this.closeStripeAttemptsAfterCancel(boost);
+    }
+    const moved =
+      (await this.boosts.transition(boost.id, 'cancelled', {}, 'draft')) ||
+      (await this.boosts.transition(boost.id, 'cancelled', {}, 'pending_payment'));
+    if (!moved) {
+      const fresh = await this.loadBoost(boost.id);
+      if (fresh.status === 'cancelled') return { status: 'cancelled' as const, already_cancelled: true };
+      throw new BadRequestException(`Only draft or awaiting-payment boosts can be cancelled (boost is ${fresh.status})`);
+    }
+    // Close again after the status change, in case an attempt was created concurrently. Once the
+    // boost is cancelled, /pay can no longer claim it, so no new attempt can start after this.
+    // A payment that still lands (e.g. a Mobile Money prompt approved later) is credited to the
+    // business wallet by processPaymentSuccess, never applied to the cancelled boost.
+    let stripeClosed = true;
+    const fresh = await this.loadBoost(boost.id);
+    if (fresh.payment_rail === 'stripe' || boost.payment_rail === 'stripe') {
+      try {
+        await this.closeStripeAttemptsAfterCancel(fresh);
+      } catch (e: unknown) {
+        stripeClosed = false;
+        this.logger.warn(`Boost ${boost.id} cancelled but closing Stripe attempts failed: ${(e as Error)?.message}`);
+      }
+    }
+    return { status: 'cancelled' as const, stripe_attempts_closed: stripeClosed };
   }
 
   // ---------- Callbacks (MoMo + Stripe, via the payment callback registry) ----------

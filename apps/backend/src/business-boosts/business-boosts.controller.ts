@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpException,
   HttpStatus,
@@ -100,6 +101,20 @@ export class BusinessBoostsController {
         stripePaymentMethod: dto.stripe_payment_method,
       }),
     };
+  }
+
+  @Post(':id/cancel')
+  @ApiOperation({ summary: 'Cancel a boost that is still a draft or awaiting payment (closes any open Stripe Checkout / PaymentIntent)' })
+  async cancel(@Param('id', new ParseUUIDPipe()) id: string) {
+    const { businessId } = await this.requireBusiness();
+    return { success: true, data: await this.boostPayments.cancelUnpaidBoost(id, businessId) };
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete = cancel a draft or awaiting-payment boost (same as POST :id/cancel; the row is kept as cancelled for payment history)' })
+  async remove(@Param('id', new ParseUUIDPipe()) id: string) {
+    const { businessId } = await this.requireBusiness();
+    return { success: true, data: await this.boostPayments.cancelUnpaidBoost(id, businessId) };
   }
 
   @Post(':id/refund')
