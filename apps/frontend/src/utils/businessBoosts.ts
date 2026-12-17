@@ -213,52 +213,6 @@ export function boostRunDay(params: { startsAt?: string | null; activatedAt?: st
   return { day: Math.max(1, Math.min(total, day)), total };
 }
 
-export type BoostCreativeLike = {
-  id: string;
-  language: string;
-  format: string;
-  is_selected?: boolean | null;
-};
-
-/** Ad languages present in the creatives, in the order given (fr, en). */
-export function boostCreativeLanguages<T extends BoostCreativeLike>(creatives: readonly T[]): string[] {
-  const out: string[] = [];
-  for (const c of creatives) if (!out.includes(c.language)) out.push(c.language);
-  return out;
-}
-
-/** The creative to show for a language and format, falling back to the selected one. */
-export function boostCreativeFor<T extends BoostCreativeLike>(creatives: readonly T[], language: string, format?: string): T | undefined {
-  const forLang = creatives.filter((c) => c.language === language);
-  if (format) {
-    const exact = forLang.find((c) => c.format === format);
-    if (exact) return exact;
-  }
-  return forLang.find((c) => c.is_selected) ?? forLang[0];
-}
-
-/** The format currently picked (carousel when the AI found 2+ photos). */
-export function boostSelectedFormat<T extends BoostCreativeLike>(creatives: readonly T[]): 'image' | 'carousel' {
-  const picked = creatives.find((c) => c.is_selected);
-  if (picked?.format === 'carousel' || picked?.format === 'image') return picked.format;
-  return creatives.some((c) => c.format === 'carousel') ? 'carousel' : 'image';
-}
-
-/**
- * PATCHes needed so exactly the creatives of format "format" are selected.
- * Returns [creativeId, isSelected] pairs for the ones that change.
- */
-export function boostSelectionChanges<T extends BoostCreativeLike>(creatives: readonly T[], format: 'image' | 'carousel'): Array<[string, boolean]> {
-  const hasFormat = creatives.some((c) => c.format === format);
-  if (!hasFormat) return [];
-  const out: Array<[string, boolean]> = [];
-  for (const c of creatives) {
-    const want = c.format === format;
-    if (!!c.is_selected !== want) out.push([c.id, want]);
-  }
-  return out;
-}
-
 /** Radius choices (km) offered on the area step; backend accepts 1-80. */
 export const BOOST_RADIUS_OPTIONS = [3, 5, 10, 20, 40] as const;
 export const BOOST_DEFAULT_RADIUS_KM = 10;

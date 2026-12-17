@@ -2,13 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   boostCanRetryPayment,
   boostAutoRefundDate,
-  boostCreativeFor,
   boostFeePercent,
   boostHasStats,
   boostOffersUnspentChoice,
   boostRunDay,
-  boostSelectedFormat,
-  boostSelectionChanges,
   boostSpentAmount,
   boostSpentPercent,
   boostStage,
@@ -101,32 +98,6 @@ describe('dates', () => {
     expect(boostRunDay({ startsAt: '2026-12-16T10:00:00Z', durationDays: 7, now })).toEqual({ day: 4, total: 7 });
     expect(boostRunDay({ startsAt: '2026-11-01T10:00:00Z', durationDays: 7, now })).toEqual({ day: 7, total: 7 });
     expect(boostRunDay({ durationDays: 7, now })).toBeNull();
-  });
-});
-
-describe('creatives', () => {
-  const creatives = [
-    { id: 'fi', language: 'fr', format: 'image', is_selected: false },
-    { id: 'fc', language: 'fr', format: 'carousel', is_selected: true },
-    { id: 'ei', language: 'en', format: 'image', is_selected: false },
-    { id: 'ec', language: 'en', format: 'carousel', is_selected: true },
-  ];
-
-  it('finds the creative for a language and format', () => {
-    expect(boostCreativeFor(creatives, 'fr')?.id).toBe('fc');
-    expect(boostCreativeFor(creatives, 'en', 'image')?.id).toBe('ei');
-    expect(boostSelectedFormat(creatives)).toBe('carousel');
-  });
-
-  it('lists only the selection changes needed', () => {
-    expect(boostSelectionChanges(creatives, 'carousel')).toEqual([]);
-    expect(boostSelectionChanges(creatives, 'image')).toEqual([
-      ['fi', true],
-      ['fc', false],
-      ['ei', true],
-      ['ec', false],
-    ]);
-    expect(boostSelectionChanges(creatives.filter((c) => c.format === 'image'), 'carousel')).toEqual([]);
   });
 });
 

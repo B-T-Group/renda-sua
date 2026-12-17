@@ -50,21 +50,9 @@ export type BusinessBoost = {
   updated_at: string;
 };
 
-export type BoostMedia = { inventory_id?: string; item_name?: string; image_url: string };
-
-export type BoostCreative = {
-  id: string;
-  format: 'image' | 'carousel';
-  language: 'fr' | 'en';
-  headline: string;
-  primary_text: string;
-  description: string | null;
-  call_to_action: 'ORDER_NOW' | 'SHOP_NOW' | 'LEARN_MORE';
-  media: BoostMedia[];
-  source: 'ai' | 'business' | 'ops';
-  is_selected: boolean;
-  policy_status: 'pending' | 'passed' | 'flagged';
-};
+/** One of the business's products the boost carousel can show (never alcohol). */
+export type BoostPreviewProduct = { inventory_id: string; name: string; image_url: string };
+export type BoostCatalogPreview = { products: BoostPreviewProduct[] };
 
 export type BoostDailyStat = {
   snapshot_date: string;
@@ -139,13 +127,7 @@ export const businessBoostsApi = {
   list: (limit = 20) => get<BusinessBoost[]>('/business-boosts?limit=' + limit),
   get: (boostId: string) => get<BusinessBoost>(id(boostId)),
   create: (input: CreateBoostInput) => send<BusinessBoost>('POST', '/business-boosts', input),
-  generateCreatives: (boostId: string) => send<BoostCreative[]>('POST', id(boostId) + '/creatives/generate'),
-  creatives: (boostId: string) => get<BoostCreative[]>(id(boostId) + '/creatives'),
-  updateCreative: (
-    boostId: string,
-    creativeId: string,
-    patch: { headline?: string; primaryText?: string; description?: string; isSelected?: boolean }
-  ) => send<BoostCreative>('PATCH', id(boostId) + '/creatives/' + encodeURIComponent(creativeId), patch),
+  catalogPreview: () => get<BoostCatalogPreview>('/business-boosts/catalog-preview'),
   stats: (boostId: string) => get<BoostStats>(id(boostId) + '/stats'),
   pay: (
     boostId: string,

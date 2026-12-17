@@ -8,7 +8,6 @@ import {
   Container,
   Paper,
   Stack,
-  TextField,
   Typography,
 } from '@mui/material';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -19,46 +18,39 @@ import PhoneInput from '../common/PhoneInput';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { pickMobileMoneyDefaultCountry } from '../../utils/mobileMoneyCountry';
 import {
-  BoostAdPreview,
+  BoostCatalogAdPreview,
   BoostChoiceCard,
   BoostPriceRows,
   BoostRadiusCircle,
-  BOOST_ACCENT,
 } from '../business/boosts/BoostParts';
 import {
   boostErrorMessage,
-  boostKeys,
   invalidateBoost,
   locationCanBoost,
   storeBoost,
   useBoost,
   useBoostApi,
-  useBoostCreatives,
+  useBoostCatalogPreview,
   useBoostLocations,
   useBoostPackages,
-  writeBoostCache,
-  type BoostCreative,
 } from '../../hooks/useBusinessBoosts';
 import {
   BOOST_DEFAULT_RADIUS_KM,
   BOOST_RADIUS_OPTIONS,
-  boostCreativeFor,
-  boostCreativeLanguages,
   boostFeePercent,
-  boostSelectedFormat,
-  boostSelectionChanges,
-  cleanBoostText,
-  cleanBoostWebsite,
   formatBoostMoney,
 } from '../../utils/businessBoosts';
 
-type Step = 'package' | 'details' | 'area' | 'preview' | 'pay';
-const NEW_STEPS: Step[] = ['package', 'details', 'area', 'preview', 'pay'];
+type Step = 'package' | 'area' | 'preview' | 'pay';
+const NEW_STEPS: Step[] = ['package', 'area', 'preview', 'pay'];
+/** Ads are written by Meta from the catalog in both languages; the draft keeps both. */
+const BOOST_LANGUAGES = ['fr', 'en'];
 
 /**
- * New boost, in short steps: package → your ad → area → preview (AI text and photos) → pay.
- * The draft is created when the business asks us to write the ad. ?boost=<id> resumes a draft at
- * the preview (or ?step=pay); &mode=fix edits a rejected ad and sends it back for review.
+ * New boost, in short steps: package → area → preview (the business's products as the ad
+ * carousel) → pay. The draft is created when the business leaves the area step. ?boost=<id>
+ * resumes a draft at the preview (or ?step=pay); &mode=fix shows the ad after a rejection and
+ * sends it back for review (the business fixes its products, not ad text).
  */
 const BusinessBoostCreatePage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -75,24 +67,15 @@ const BusinessBoostCreatePage: React.FC = () => {
   const packages = useBoostPackages();
   const locations = useBoostLocations();
   const boostQ = useBoost(boostId);
-  const creativesQ = useBoostCreatives(boostId);
+  const previewQ = useBoostCatalogPreview(step === 'preview');
   const boost = boostQ.data;
 
   const [locationId, setLocationId] = useState<string | null>(params.get('location'));
   const [packageId, setPackageId] = useState<string | null>(null);
-  const [customText, setCustomText] = useState('');
-  const [website, setWebsite] = useState('');
-  const [contactPhone, setContactPhone] = useState('');
-  const [languages, setLanguages] = useState<string[]>(['fr', 'en']);
   const [radius, setRadius] = useState<number>(BOOST_DEFAULT_RADIUS_KM);
   const [draftKey, setDraftKey] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [previewLang, setPreviewLang] = useState<string | null>(null);
-  const [format, setFormat] = useState<'image' | 'carousel' | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [editHeadline, setEditHeadline] = useState('');
-  const [editText, setEditText] = useState('');
   const [payMethod, setPayMethod] = useState<'rail' | 'wallet'>('rail');
   const [momoPhone, setMomoPhone] = useState(profile?.phone_number || '');
 
@@ -108,12 +91,7 @@ const BusinessBoostCreatePage: React.FC = () => {
   const pkg = pkgs.find((p) => p.package_id === (boost?.package_id ?? packageId)) ?? null;
   const pkgName = (p: { name_en: string; name_fr: string } | null) => (p ? (lang.startsWith('fr') ? p.name_fr : p.name_en) : '');
 
-  const creatives = creativesQ.data ?? [];
-  const creativeLangs = boostCreativeLanguages(creatives);
-  const shownLang = previewLang && creativeLangs.includes(previewLang) ? previewLang : creativeLangs[0] ?? 'fr';
-  const shownFormat = format ?? boostSelectedFormat(creatives);
-  const shown = boostCreativeFor(creatives, shownLang, shownFormat);
-  const hasCarousel = creatives.some((c) => c.format === 'carousel');
+  const products = previewQ.data?.products ?? [];
   const businessName = (profile?.business?.name || location?.name || '').trim();
 
   const currency = boost?.currency ?? pkg?.currency ?? 'XAF';
@@ -127,8 +105,8 @@ const BusinessBoostCreatePage: React.FC = () => {
   const genericError = t('business.boosts.error', 'Something went wrong. Please try again.');
 
   const inputKey = useMemo(
-    () => JSON.stringify([locationId, packageId, customText.trim(), website.trim(), contactPhone, languages, radius]),
-    [locationId, packageId, customText, website, contactPhone, languages, radius]
+    () => JSON.stringify([locationId, packageId, radius]),
+    [locationId, packageId, radius]
   );
   const steps: Step[] = resumeId ? (fixMode ? ['preview'] : ['preview', 'pay']) : NEW_STEPS;
   const stepIndex = steps.indexOf(step);
@@ -145,57 +123,23 @@ const BusinessBoostCreatePage: React.FC = () => {
     }
   };
 
-  const createAndWrite = () =>
+  const createDraft = () =>
     run('write', async () => {
       if (!api || !location || !packageId) return;
       if (boostId && draftKey === inputKey) {
         setStep('preview');
         return;
       }
-      const created = await api.create({
-        businessLocationId: location.id,
-        packageId,
-        languages,
-        customText: cleanBoostText(customText),
-        websiteUrl: cleanBoostWebsite(website),
-        contactPhone: contactPhone || undefined,
-        targetRadiusKm: radius,
-      });
+      const created = await api.create({ businessLocationId: location.id, packageId, languages: BOOST_LANGUAGES, targetRadiusKm: radius });
       storeBoost(created);
-      writeBoostCache(boostKeys.creatives(created.id), await api.generateCreatives(created.id));
       setDraftKey(inputKey);
       setBoostId(created.id);
-      setFormat(null);
       setStep('preview');
-    });
-
-  const regenerate = () =>
-    run('regen', async () => {
-      if (!api || !boostId) return;
-      writeBoostCache(boostKeys.creatives(boostId), await api.generateCreatives(boostId));
-      setFormat(null);
-      setEditing(false);
-    });
-
-  const replaceCreatives = (updated: BoostCreative[]) => {
-    if (!boostId) return;
-    const byId = new Map(updated.map((u) => [u.id, u]));
-    writeBoostCache<BoostCreative[]>(boostKeys.creatives(boostId), creatives.map((c) => byId.get(c.id) ?? c));
-  };
-
-  const saveEdit = () =>
-    run('edit', async () => {
-      if (!api || !boostId || !shown) return;
-      const same = creatives.filter((c) => c.language === shown.language);
-      replaceCreatives(await Promise.all(same.map((c) => api.updateCreative(boostId, c.id, { headline: editHeadline.trim(), primaryText: editText.trim() }))));
-      setEditing(false);
     });
 
   const fromPreview = () =>
     run('next', async () => {
       if (!api || !boostId) return;
-      const changes = boostSelectionChanges(creatives, shownFormat);
-      if (changes.length) replaceCreatives(await Promise.all(changes.map(([id, isSelected]) => api.updateCreative(boostId, id, { isSelected }))));
       if (fixMode) {
         await api.resubmit(boostId);
         invalidateBoost(boostId);
@@ -221,7 +165,7 @@ const BusinessBoostCreatePage: React.FC = () => {
       navigate('/business/boosts/' + boostId, { replace: true });
     });
 
-  const loading = resumeId ? boostQ.loading || creativesQ.loading : packages.loading || locations.loading;
+  const loading = resumeId ? boostQ.loading : packages.loading || locations.loading;
   const canBoostLocation = locationCanBoost(location);
   let primary: { label: string; onClick: () => void; disabled?: boolean; testId: string } | null = null;
   let body: React.ReactNode = null;
@@ -253,61 +197,7 @@ const BusinessBoostCreatePage: React.FC = () => {
         </Typography>
       </>
     );
-    primary = { label: t('business.boosts.create.continue', 'Continue'), onClick: () => setStep('details'), disabled: !packageId || !location, testId: 'boost-next' };
-  } else if (step === 'details') {
-    body = (
-      <>
-        <Typography variant="h5" component="h1">{t('business.boosts.create.details.title', 'Your ad')}</Typography>
-        <TextField
-          data-testid="boost-custom-text"
-          label={t('business.boosts.create.details.customText', 'What should people know? (optional)')}
-          placeholder={t('business.boosts.create.details.customTextPlaceholder', 'e.g. New lunch menu every day')}
-          value={customText}
-          onChange={(e) => setCustomText(e.target.value)}
-          multiline
-          minRows={2}
-          inputProps={{ maxLength: 500 }}
-          fullWidth
-        />
-        <TextField
-          data-testid="boost-website"
-          label={t('business.boosts.create.details.website', 'Website (optional)')}
-          value={website}
-          onChange={(e) => setWebsite(e.target.value)}
-          inputProps={{ maxLength: 500, inputMode: 'url' }}
-          fullWidth
-        />
-        <PhoneInput
-          value={contactPhone}
-          onChange={(v) => setContactPhone(v || '')}
-          label={t('business.boosts.create.details.phone', 'Phone / WhatsApp (optional)')}
-          defaultCountry={pickMobileMoneyDefaultCountry(profile?.country, ['CM', 'GA'])}
-          fullWidth
-        />
-        <Box>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 0.75 }}>{t('business.boosts.create.details.languages', 'Ad languages')}</Typography>
-          <Stack direction="row" spacing={1}>
-            {(['fr', 'en'] as const).map((l) => {
-              const on = languages.includes(l);
-              return (
-                <Chip
-                  key={l}
-                  data-testid={'boost-lang-' + l}
-                  label={(on ? '✓ ' : '') + (l === 'fr' ? 'Français' : 'English')}
-                  color={on ? 'primary' : 'default'}
-                  variant={on ? 'filled' : 'outlined'}
-                  onClick={() => setLanguages((cur) => (on ? (cur.length > 1 ? cur.filter((x) => x !== l) : cur) : (['fr', 'en'] as string[]).filter((x) => x === l || cur.includes(x))))}
-                />
-              );
-            })}
-          </Stack>
-        </Box>
-        <Alert severity="info" icon={false}>
-          {t('business.boosts.create.details.aiNote', 'Next, we write your ad and pick your best photos. You can edit everything.')}
-        </Alert>
-      </>
-    );
-    primary = { label: t('business.boosts.create.continue', 'Continue'), onClick: () => setStep('area'), testId: 'boost-next' };
+    primary = { label: t('business.boosts.create.continue', 'Continue'), onClick: () => setStep('area'), disabled: !packageId || !location, testId: 'boost-next' };
   } else if (step === 'area') {
     body = (
       <>
@@ -328,76 +218,53 @@ const BusinessBoostCreatePage: React.FC = () => {
         {busy === 'write' ? (
           <Stack direction="row" spacing={1} alignItems="center">
             <CircularProgress size={18} />
-            <Typography color="text.secondary">{t('business.boosts.create.writing', 'Writing your ad…')}</Typography>
+            <Typography color="text.secondary">{t('business.boosts.create.preparing', 'Preparing your ad…')}</Typography>
           </Stack>
         ) : null}
       </>
     );
-    primary = { label: t('business.boosts.create.createAd', 'Create my ad'), onClick: () => void createAndWrite(), disabled: !canBoostLocation || !!busy, testId: 'boost-create-ad' };
+    primary = { label: t('business.boosts.create.seeAd', 'See my ad'), onClick: () => void createDraft(), disabled: !canBoostLocation || !!busy, testId: 'boost-create-ad' };
   } else if (step === 'preview') {
+    const empty = !previewQ.loading && !previewQ.error && products.length === 0;
     body = (
       <>
         <Typography variant="h5" component="h1">{t('business.boosts.create.preview.title', 'Preview your ad')}</Typography>
-        <Stack direction="row" spacing={1} alignItems="center" useFlexGap flexWrap="wrap">
-          {creativeLangs.length > 1
-            ? creativeLangs.map((l) => (
-                <Chip key={l} data-testid={'boost-preview-lang-' + l} label={l === 'fr' ? 'Français' : 'English'} color={l === shownLang ? 'primary' : 'default'} variant={l === shownLang ? 'filled' : 'outlined'} onClick={() => setPreviewLang(l)} />
-              ))
-            : null}
-          {shown?.source === 'ai' ? (
-            <Box component="span" sx={{ ml: 'auto', bgcolor: BOOST_ACCENT.tint, color: BOOST_ACCENT.text, borderRadius: 999, px: 1.25, py: 0.25, fontSize: 12, fontWeight: 600 }}>
-              {t('business.boosts.create.preview.ai', 'Written by AI')}
-            </Box>
-          ) : null}
-        </Stack>
-        {hasCarousel ? (
-          <Stack direction="row" spacing={1}>
-            <Chip data-testid="boost-format-image" label={t('business.boosts.create.preview.single', 'Single photo')} color={shownFormat === 'image' ? 'primary' : 'default'} variant={shownFormat === 'image' ? 'filled' : 'outlined'} onClick={() => setFormat('image')} />
-            <Chip data-testid="boost-format-carousel" label={t('business.boosts.create.preview.carousel', 'Carousel')} color={shownFormat === 'carousel' ? 'primary' : 'default'} variant={shownFormat === 'carousel' ? 'filled' : 'outlined'} onClick={() => setFormat('carousel')} />
+        <Typography>{t('business.boosts.create.preview.catalogIntro', 'Your ad shows your products in a carousel that people can swipe.')}</Typography>
+        {previewQ.loading && products.length === 0 ? (
+          <Stack direction="row" spacing={1} alignItems="center">
+            <CircularProgress size={18} />
+            <Typography color="text.secondary">{t('business.boosts.create.preview.loading', 'Loading your products…')}</Typography>
           </Stack>
         ) : null}
-        {shown ? <BoostAdPreview creative={shown} businessName={businessName} /> : null}
-        {shown?.policy_status === 'flagged' ? (
-          <Alert severity="warning" data-testid="boost-flagged">{t('business.boosts.create.preview.flagged', 'This text may not pass review. Please edit it.')}</Alert>
+        {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
+        {empty ? (
+          <Alert severity="info" data-testid="boost-no-products">
+            <Typography fontWeight={600}>{t('business.boosts.create.preview.emptyTitle', 'Add products to boost')}</Typography>
+            {t('business.boosts.create.preview.emptyBody', 'Your ad shows your products. Add at least one product with a photo, then come back.')}
+          </Alert>
         ) : null}
-        {editing ? (
-          <Stack spacing={1.5}>
-            <TextField label={t('business.boosts.create.preview.headline', 'Headline')} value={editHeadline} onChange={(e) => setEditHeadline(e.target.value)} inputProps={{ maxLength: 40 }} fullWidth />
-            <TextField label={t('business.boosts.create.preview.text', 'Ad text')} value={editText} onChange={(e) => setEditText(e.target.value)} inputProps={{ maxLength: 300 }} multiline minRows={3} fullWidth />
-            <Stack direction="row" spacing={1}>
-              <Button variant="outlined" onClick={() => setEditing(false)} disabled={!!busy}>{t('business.boosts.create.preview.cancel', 'Cancel')}</Button>
-              <Button variant="contained" data-testid="boost-edit-save" disabled={!!busy || !editHeadline.trim() || !editText.trim()} onClick={() => void saveEdit()}>
-                {t('business.boosts.create.preview.save', 'Save')}
-              </Button>
-            </Stack>
-          </Stack>
-        ) : (
-          <Stack direction="row" spacing={1}>
-            <Button
-              variant="outlined"
-              data-testid="boost-edit"
-              disabled={!shown || !!busy}
-              onClick={() => {
-                if (!shown) return;
-                setEditHeadline(shown.headline);
-                setEditText(shown.primary_text);
-                setEditing(true);
-              }}
-            >
-              {t('business.boosts.create.preview.edit', 'Edit text')}
-            </Button>
-            <Button variant="outlined" data-testid="boost-regenerate" disabled={!!busy} onClick={() => void regenerate()}>
-              {busy === 'regen' ? <CircularProgress size={18} /> : t('business.boosts.create.preview.regenerate', 'Regenerate')}
-            </Button>
-          </Stack>
-        )}
-        <Typography variant="caption" color="text.secondary">{t('business.boosts.create.preview.opensStore', 'Tapping the ad opens your Rendasua store page.')}</Typography>
+        {products.length > 0 ? (
+          <Typography variant="caption" color="text.secondary">
+            {t('business.boosts.create.preview.catalogHint', 'Facebook and Instagram choose which of your products to show. Tapping one opens it in the Rendasua app, or on rendasua.com.')}
+          </Typography>
+        ) : null}
+        {fixMode && boost?.rejection_reason ? (
+          <Alert severity="error" icon={false} data-testid="boost-fix-reason">
+            <Typography variant="caption" fontWeight={600} display="block">{t('business.boosts.rejected.reason', 'Reason')}</Typography>
+            {boost.rejection_reason}
+          </Alert>
+        ) : null}
+        {fixMode && products.length > 0 ? (
+          <Typography variant="caption" color="text.secondary">
+            {t('business.boosts.create.preview.fixHint', 'Fix the products named in the review reason (photos, names, descriptions), then send the ad for review again.')}
+          </Typography>
+        ) : null}
       </>
     );
     primary = {
       label: fixMode ? t('business.boosts.create.resubmit', 'Send for review again') : t('business.boosts.create.continueToPay', 'Continue to payment'),
       onClick: () => void fromPreview(),
-      disabled: !shown || editing || !!busy,
+      disabled: products.length === 0 || !!busy,
       testId: 'boost-preview-next',
     };
   } else {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   businessBoostsApi,
-  type BoostCreative,
+  type BoostCatalogPreview,
   type BoostPackage,
   type BoostStats,
   type BusinessBoost,
@@ -14,7 +14,7 @@ import type { BusinessLocation } from '../../types/business/locations';
  * Boost data shared across the boost screens: one in-memory cache per session (cleared with the
  * dashboard cache on logout through its generation counter), one in-flight request per key.
  * Each screen asks only for what it renders: the list for My boosts, one boost for its screen,
- * creatives only where the ad is shown, stats only once the ad has run.
+ * the product preview only where the ad is shown, stats only once the ad has run.
  */
 
 type Entry<T> = { value: T; at: number; gen: number };
@@ -27,7 +27,7 @@ export const boostKeys = {
   packages: 'boosts:packages',
   list: 'boosts:list',
   boost: (id: string) => 'boosts:one:' + id,
-  creatives: (id: string) => 'boosts:creatives:' + id,
+  catalogPreview: 'boosts:catalog-preview',
   stats: (id: string) => 'boosts:stats:' + id,
   locations: 'boosts:locations',
 };
@@ -125,8 +125,13 @@ export function useBoost(id: string | null) {
   return useCached<BusinessBoost>(id ? boostKeys.boost(id) : null, id ? () => businessBoostsApi.get(id) : null);
 }
 
-export function useBoostCreatives(id: string | null) {
-  return useCached<BoostCreative[]>(id ? boostKeys.creatives(id) : null, id ? () => businessBoostsApi.creatives(id) : null, 5 * 60_000);
+/** The business's products the ad carousel can show; loaded only when a screen shows the ad. */
+export function useBoostCatalogPreview(enabled: boolean) {
+  return useCached<BoostCatalogPreview>(
+    enabled ? boostKeys.catalogPreview : null,
+    enabled ? () => businessBoostsApi.catalogPreview() : null,
+    5 * 60_000
+  );
 }
 
 /** Stats sync from Meta every 2 hours; refetching more than every few minutes adds nothing. */

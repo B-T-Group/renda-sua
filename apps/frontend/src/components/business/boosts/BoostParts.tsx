@@ -2,7 +2,7 @@ import { Box, LinearProgress, Paper, Radio, Stack, Typography } from '@mui/mater
 import { alpha, useTheme } from '@mui/material/styles';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import type { BoostCreative, BoostDailyStat } from '../../../hooks/useBusinessBoosts';
+import type { BoostDailyStat, BoostPreviewProduct } from '../../../hooks/useBusinessBoosts';
 import {
   BOOST_TIMELINE,
   boostTimelineState,
@@ -105,51 +105,33 @@ export function BoostPriceRows({
   );
 }
 
-function ctaKey(cta: string): [string, string] {
-  if (cta === 'SHOP_NOW') return ['business.boosts.ad.cta.SHOP_NOW', 'Shop now'];
-  if (cta === 'LEARN_MORE') return ['business.boosts.ad.cta.LEARN_MORE', 'Learn more'];
-  return ['business.boosts.ad.cta.ORDER_NOW', 'Order now'];
-}
-
-/** A neutral ad card: how the ad reads, not a copy of Facebook's UI. */
-export function BoostAdPreview({ creative, businessName }: { creative: BoostCreative; businessName: string }) {
+/**
+ * How the catalog ad reads: a neutral card (not a copy of Facebook's UI) with the business's
+ * products as a scrollable carousel. Meta picks which products to show and in what order.
+ */
+export function BoostCatalogAdPreview({ products, businessName }: { products: BoostPreviewProduct[]; businessName: string }) {
   const { t } = useTranslation();
-  const lng = creative.language;
-  const media = creative.media ?? [];
-  const carousel = creative.format === 'carousel' && media.length > 1;
-  const [ctaK, ctaD] = ctaKey(creative.call_to_action);
+  const first = products[0]?.name ?? '';
   return (
     <Paper variant="outlined" data-testid="boost-ad-preview" sx={{ borderRadius: 3, overflow: 'hidden', maxWidth: 420 }}>
       <Stack direction="row" spacing={1} alignItems="center" sx={{ p: 1.25 }}>
         <Box sx={{ width: 32, height: 32, borderRadius: '50%', bgcolor: 'primary.main', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700 }}>R</Box>
         <Box sx={{ minWidth: 0 }}>
-          <Typography variant="body2" fontWeight={600} noWrap>
-            {t('business.boosts.ad.onRendasua', '{{name}} on Rendasua', { name: businessName, lng })}
-          </Typography>
-          <Typography variant="caption" color="text.secondary">{t('business.boosts.ad.sponsored', 'Sponsored', { lng })}</Typography>
+          <Typography variant="body2" fontWeight={600} noWrap>Rendasua</Typography>
+          <Typography variant="caption" color="text.secondary">{t('business.boosts.ad.sponsored', 'Sponsored')}</Typography>
         </Box>
       </Stack>
-      <Typography variant="body2" sx={{ px: 1.25, pb: 1, whiteSpace: 'pre-line' }}>{creative.primary_text}</Typography>
-      {carousel ? (
-        <Stack direction="row" spacing={1} sx={{ px: 1.25, overflowX: 'auto', pb: 0.5 }}>
-          {media.map((m, i) => (
-            <Paper key={(m.inventory_id ?? '') + i} variant="outlined" sx={{ flex: '0 0 180px', borderRadius: 2, overflow: 'hidden' }}>
-              <Box component="img" src={m.image_url} alt={m.item_name ?? ''} sx={{ width: '100%', height: 140, objectFit: 'cover', display: 'block' }} />
-              {m.item_name ? <Typography variant="caption" sx={{ p: 0.75, display: 'block' }} noWrap>{m.item_name}</Typography> : null}
-            </Paper>
-          ))}
-        </Stack>
-      ) : media[0] ? (
-        <Box component="img" src={media[0].image_url} alt={media[0].item_name ?? ''} sx={{ width: '100%', height: 220, objectFit: 'cover', display: 'block' }} />
-      ) : null}
-      <Stack direction="row" alignItems="center" spacing={1} sx={{ p: 1.25, mt: 1, bgcolor: 'action.hover' }}>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography variant="caption" color="text.secondary">RENDASUA.COM</Typography>
-          <Typography variant="body2" fontWeight={600} noWrap>{creative.headline}</Typography>
-        </Box>
-        <Box sx={{ bgcolor: 'primary.main', color: '#fff', borderRadius: 1.5, px: 1.5, py: 0.75, fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>
-          {t(ctaK, ctaD, { lng })}
-        </Box>
+      <Typography variant="body2" sx={{ px: 1.25, pb: 1 }}>{first ? first + ' · ' + businessName : businessName}</Typography>
+      <Stack direction="row" spacing={1} data-testid="boost-ad-carousel" sx={{ px: 1.25, overflowX: 'auto', pb: 1.25 }}>
+        {products.map((p) => (
+          <Paper key={p.inventory_id} variant="outlined" sx={{ flex: '0 0 170px', borderRadius: 2, overflow: 'hidden' }}>
+            <Box component="img" src={p.image_url} alt={p.name} sx={{ width: '100%', height: 170, objectFit: 'cover', display: 'block' }} />
+            <Typography variant="caption" fontWeight={600} sx={{ px: 1, pt: 0.75, display: 'block' }} noWrap>{p.name}</Typography>
+            <Box sx={{ m: 1, border: 1, borderColor: 'primary.main', color: 'primary.main', borderRadius: 1.5, py: 0.5, fontSize: 12, fontWeight: 600, textAlign: 'center' }}>
+              {t('business.boosts.ad.cta.ORDER_NOW', 'Order now')}
+            </Box>
+          </Paper>
+        ))}
       </Stack>
     </Paper>
   );

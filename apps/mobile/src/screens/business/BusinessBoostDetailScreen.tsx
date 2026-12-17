@@ -13,13 +13,13 @@ import { businessBoostsApi } from '../../services/businessBoostsApi';
 import {
   invalidateBoost,
   useBoost,
-  useBoostCreatives,
+  useBoostCatalogPreview,
   useBoostLocations,
   useBoostPackages,
   useBoostStats,
 } from '../../hooks/business/useBusinessBoosts';
 import {
-  BoostAdPreview,
+  BoostCatalogAdPreview,
   BoostChoiceCard,
   BoostDailyBars,
   BoostProgress,
@@ -30,11 +30,9 @@ import {
 import {
   boostAutoRefundDate,
   boostCanRetryPayment,
-  boostCreativeFor,
   boostHasStats,
   boostOffersUnspentChoice,
   boostRunDay,
-  boostSelectedFormat,
   boostSpentAmount,
   boostSpentPercent,
   boostStage,
@@ -64,7 +62,7 @@ export default function BusinessBoostDetailScreen() {
   const boost = boostQ.data;
   const stage = boostStage(boost?.status);
   const showsAd = !!boost && (stage === 'rendasua_review' || stage === 'meta_review' || stage === 'rejected' || stage === 'awaiting_payment');
-  const creativesQ = useBoostCreatives(showsAd ? boostId : null);
+  const previewQ = useBoostCatalogPreview(showsAd);
   const statsQ = useBoostStats(boost && boostHasStats(stage, boost.activated_at) ? boostId : null);
   const locations = useBoostLocations(!!boost);
   const packages = useBoostPackages(!!boost);
@@ -91,8 +89,7 @@ export default function BusinessBoostDetailScreen() {
   const money = (v: unknown) => formatBoostMoney(num(v), boost.currency, lang);
   const location = (locations.data ?? []).find((l) => l.id === boost.business_location_id);
   const pkgName = boostPackageName(boost, packages.data, lang, t('business.boosts.list.daysName', '{{count}} days', { count: boost.duration_days }));
-  const creatives = creativesQ.data ?? [];
-  const creative = boostCreativeFor(creatives, boost.languages?.[0] ?? 'fr', boostSelectedFormat(creatives));
+  const products = previewQ.data?.products ?? [];
   const businessName = (me?.business?.name || location?.name || '').trim();
   const spentPct = boostSpentPercent(boost.meta_spend_to_date_cad, boost.meta_spend_cad);
   const unspent = boostUnspentAmount({
@@ -185,7 +182,7 @@ export default function BusinessBoostDetailScreen() {
             : t('business.boosts.detail.awaitingBody', 'Approve the payment on your phone or finish the card payment. This page updates when it’s received.')
         )}
         {facts}
-        {creative ? <BoostAdPreview creative={creative} businessName={businessName} /> : null}
+        {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
         {stage === 'awaiting_payment' && !canRetry ? (
           <Text style={{ color: colors.text.secondary, textAlign: 'center' }}>
             {t('business.boosts.detail.retryHint', 'You can try another payment 30 minutes after the last attempt.')}
@@ -217,7 +214,7 @@ export default function BusinessBoostDetailScreen() {
             )}
         {card(<BoostTimeline stage={stage} paidLabel={paidLabel} />)}
         {facts}
-        {creative ? <BoostAdPreview creative={creative} businessName={businessName} /> : null}
+        {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
       </>
     );
   } else if (stage === 'rejected') {
@@ -247,7 +244,7 @@ export default function BusinessBoostDetailScreen() {
             </Text>
           </>
         )}
-        {creative ? <BoostAdPreview creative={creative} businessName={businessName} /> : null}
+        {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
       </>
     );
     footer = (
