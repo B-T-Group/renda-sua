@@ -1,4 +1,5 @@
 import {
+  boostAdSetPromotedObject,
   boostMetaName,
   boostStoreLink,
   buildBoostTargeting,
@@ -47,6 +48,15 @@ describe('boost Meta helpers', () => {
     expect(t).not.toHaveProperty('app_install_state');
     expect(t).not.toHaveProperty('subscriber_universe');
     expect((t.geo_locations as Record<string, unknown>).countries).toBeUndefined();
+  });
+
+  it('puts the product set on the ad set promoted object (catalog Sales campaigns require it)', () => {
+    expect(boostAdSetPromotedObject('ps1', 'app1', ['https://play.google.com/store'])).toEqual({
+      product_set_id: 'ps1',
+      application_id: 'app1',
+      custom_event_type: 'CONTENT_VIEW',
+      object_store_urls: ['https://play.google.com/store'],
+    });
   });
 
   it('links to the store page with UTM tags (restaurants on the menu)', () => {

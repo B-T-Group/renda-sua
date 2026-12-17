@@ -195,14 +195,30 @@ export function encodeForm(body: Record<string, unknown>): string {
   return params.toString();
 }
 
+type GraphErrorBody = {
+  message?: string;
+  code?: number;
+  error_subcode?: number;
+  is_transient?: boolean;
+  fbtrace_id?: string;
+  error_user_title?: string;
+  error_user_msg?: string;
+};
+
+export function graphErrorMessage(fb: GraphErrorBody): string {
+  const base = fb.message || 'Meta API error';
+  const detail = [fb.error_user_title, fb.error_user_msg].filter(Boolean).join(' — ');
+  return detail ? `${base}: ${detail}` : base;
+}
+
 export function toMetaError(error: unknown): MetaApiError {
   if (error instanceof MetaApiError) return error;
-  const ax = error as AxiosError<{ error?: { message?: string; code?: number; error_subcode?: number; is_transient?: boolean; fbtrace_id?: string } }>;
+  const ax = error as AxiosError<{ error?: GraphErrorBody }>;
   const fb = ax?.response?.data?.error;
   const status = ax?.response?.status;
   if (fb) {
     return new MetaApiError(
-      fb.message || 'Meta API error',
+      graphErrorMessage(fb),
       fb.code,
       fb.error_subcode,
       fb.is_transient === true || fb.code === 1 || fb.code === 2,
