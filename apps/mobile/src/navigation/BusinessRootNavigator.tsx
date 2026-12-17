@@ -82,6 +82,9 @@ import BusinessInsightsScreen from '../screens/business/BusinessInsightsScreen';
 import BusinessAiTokensScreen from '../screens/business/BusinessAiTokensScreen';
 import BusinessGiftAiTokensScreen from '../screens/business/BusinessGiftAiTokensScreen';
 import BusinessReelAiTokensScreen from '../screens/business/BusinessReelAiTokensScreen';
+import BusinessBoostsScreen from '../screens/business/BusinessBoostsScreen';
+import BusinessBoostCreateScreen from '../screens/business/BusinessBoostCreateScreen';
+import BusinessBoostDetailScreen from '../screens/business/BusinessBoostDetailScreen';
 import BusinessAddReelScreen from '../screens/business/BusinessAddReelScreen';
 import BusinessMyReelsScreen from '../screens/business/BusinessMyReelsScreen';
 import BusinessReelAiSubmittedScreen from '../screens/business/BusinessReelAiSubmittedScreen';
@@ -992,6 +995,21 @@ export function BusinessRootNavigator() {
             title: t('business.tokens.gift.title', 'Gift AI tokens'),
             headerBackTitle: t('business.tokens.navTitle', 'AI tokens'),
           }}
+        />
+        <RootStack.Screen
+          name="BusinessBoosts"
+          component={BusinessBoostsScreen}
+          options={{ title: t('business.boosts.nav.list', 'My boosts') }}
+        />
+        <RootStack.Screen
+          name="BusinessBoostCreate"
+          component={BusinessBoostCreateScreen}
+          options={{ title: t('business.boosts.nav.create', 'New boost') }}
+        />
+        <RootStack.Screen
+          name="BusinessBoostDetail"
+          component={BusinessBoostDetailScreen}
+          options={{ title: t('business.boosts.nav.detail', 'Your boost') }}
         />
         <RootStack.Screen
           name="BusinessReelAiTokens"

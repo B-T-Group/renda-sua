@@ -180,6 +180,15 @@ export const AdminRefundsPage = lazy(() =>
 export const BusinessImagesPage = lazy(() =>
   import('../components/pages/BusinessImagesPage')
 );
+export const BusinessBoostsPage = lazy(() =>
+  import('../components/pages/BusinessBoostsPage')
+);
+export const BusinessBoostCreatePage = lazy(() =>
+  import('../components/pages/BusinessBoostCreatePage')
+);
+export const BusinessBoostDetailPage = lazy(() =>
+  import('../components/pages/BusinessBoostDetailPage')
+);
 export const BusinessAiTokensPage = lazy(() =>
   import('../components/pages/BusinessAiTokensPage')
 );

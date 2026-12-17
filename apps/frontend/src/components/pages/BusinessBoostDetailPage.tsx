@@ -1,0 +1,345 @@
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Container,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Paper,
+  Stack,
+  Typography,
+} from '@mui/material';
+import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate, useParams } from 'react-router-dom';
+import SEOHead from '../seo/SEOHead';
+import { useUserProfileContext } from '../../contexts/UserProfileContext';
+import {
+  BOOST_ACCENT,
+  BoostAdPreview,
+  BoostChoiceCard,
+  BoostDailyBars,
+  BoostProgress,
+  BoostStatTile,
+  BoostStatusPill,
+  BoostTimeline,
+} from '../business/boosts/BoostParts';
+import {
+  boostErrorMessage,
+  invalidateBoost,
+  useBoost,
+  useBoostApi,
+  useBoostCreatives,
+  useBoostLocations,
+  useBoostPackages,
+  useBoostStats,
+} from '../../hooks/useBusinessBoosts';
+import {
+  boostAutoRefundDate,
+  boostCanRetryPayment,
+  boostCreativeFor,
+  boostHasStats,
+  boostOffersUnspentChoice,
+  boostRunDay,
+  boostSelectedFormat,
+  boostSpentAmount,
+  boostSpentPercent,
+  boostStage,
+  boostUnspentAmount,
+  formatBoostMoney,
+} from '../../utils/businessBoosts';
+import { boostPackageName } from './BusinessBoostsPage';
+
+const num = (v: unknown) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+
+/** One boost: where it is (review, live, done, rejected), its stats once it ran, and what to do next. */
+const BusinessBoostDetailPage: React.FC = () => {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const navigate = useNavigate();
+  const { boostId = '' } = useParams<{ boostId: string }>();
+  const { profile } = useUserProfileContext();
+  const api = useBoostApi();
+  const boostQ = useBoost(boostId || null);
+  const boost = boostQ.data;
+  const stage = boostStage(boost?.status);
+  const showsAd = !!boost && (stage === 'rendasua_review' || stage === 'meta_review' || stage === 'rejected' || stage === 'awaiting_payment');
+  const creativesQ = useBoostCreatives(showsAd ? boostId : null);
+  const statsQ = useBoostStats(boost && boostHasStats(stage, boost.activated_at) ? boostId : null);
+  const locations = useBoostLocations(!!boost);
+  const packages = useBoostPackages(!!boost);
+  const [choice, setChoice] = useState<'extend' | 'wallet'>('extend');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [confirmRefund, setConfirmRefund] = useState(false);
+  const reload = boostQ.reload;
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  const back = (
+    <Button startIcon={<ArrowBackIcon />} onClick={() => navigate('/business/boosts')} sx={{ mb: 1 }}>
+      {t('business.boosts.nav.list', 'My boosts')}
+    </Button>
+  );
+
+  if (!boost) {
+    return (
+      <Container maxWidth="sm" sx={{ mt: 3, mb: 4 }}>
+        {back}
+        {boostQ.error ? <Alert severity="error">{t('business.boosts.error', 'Something went wrong. Please try again.')}</Alert> : <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress /></Box>}
+      </Container>
+    );
+  }
+
+  const money = (v: unknown) => formatBoostMoney(num(v), boost.currency, lang);
+  const location = (locations.data ?? []).find((l) => l.id === boost.business_location_id);
+  const pkgName = boostPackageName(boost, packages.data, lang, t('business.boosts.list.daysName', '{{count}} days', { count: boost.duration_days }));
+  const creatives = creativesQ.data ?? [];
+  const creative = boostCreativeFor(creatives, boost.languages?.[0] ?? 'fr', boostSelectedFormat(creatives));
+  const businessName = (profile?.business?.name || location?.name || '').trim();
+  const spentPct = boostSpentPercent(boost.meta_spend_to_date_cad, boost.meta_spend_cad);
+  const unspent = boostUnspentAmount({ adBudget: boost.ad_budget_amount, currency: boost.currency, metaBudgetCad: boost.meta_spend_cad, metaSpentCad: boost.meta_spend_to_date_cad });
+
+  const act = async (fn: () => Promise<string>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      setDone(await fn());
+      invalidateBoost(boost.id);
+      await reload({ force: true });
+    } catch (e) {
+      setError(boostErrorMessage(e, t('business.boosts.error', 'Something went wrong. Please try again.')));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const header = (title: string, body?: string, label?: string) => (
+    <Stack spacing={0.75} alignItems="center" textAlign="center" sx={{ py: 1 }}>
+      <BoostStatusPill stage={stage} label={label} />
+      <Typography variant="h5" component="h1">{title}</Typography>
+      {body ? <Typography color="text.secondary">{body}</Typography> : null}
+    </Stack>
+  );
+  const facts = (
+    <Paper variant="outlined" sx={{ p: 2, borderRadius: 3 }}>
+      <Stack spacing={0.75}>
+        <Stack direction="row" justifyContent="space-between" spacing={2}>
+          <Typography color="text.secondary">{t('business.boosts.detail.package', 'Package')}</Typography>
+          <Typography>{pkgName}</Typography>
+        </Stack>
+        <Stack direction="row" justifyContent="space-between" spacing={2}>
+          <Typography color="text.secondary">{t('business.boosts.detail.area', 'Area')}</Typography>
+          <Typography textAlign="right">{t('business.boosts.detail.areaValue', '{{km}} km around {{name}}', { km: boost.target_radius_km, name: location?.name ?? '' })}</Typography>
+        </Stack>
+      </Stack>
+    </Paper>
+  );
+  const paidLabel = t('business.boosts.detail.paid', 'Paid · {{amount}}', { amount: money(boost.total_amount) });
+
+  let body: React.ReactNode;
+  let actions: React.ReactNode = null;
+
+  if (stage === 'draft' || stage === 'awaiting_payment') {
+    const canRetry = boostCanRetryPayment(boost);
+    body = (
+      <>
+        {header(
+          stage === 'draft' ? t('business.boosts.stage.draft', 'Draft') : t('business.boosts.detail.awaitingTitle', 'Waiting for your payment'),
+          stage === 'draft'
+            ? t('business.boosts.list.draftHint', 'Not paid yet. Tap to continue.')
+            : t('business.boosts.detail.awaitingBody', 'Approve the payment on your phone or finish the card payment. This page updates when it’s received.')
+        )}
+        {facts}
+        {creative ? <BoostAdPreview creative={creative} businessName={businessName} /> : null}
+        {stage === 'awaiting_payment' && !canRetry ? (
+          <Typography variant="body2" color="text.secondary" textAlign="center">
+            {t('business.boosts.detail.retryHint', 'You can try another payment 30 minutes after the last attempt.')}
+          </Typography>
+        ) : null}
+      </>
+    );
+    actions = stage === 'draft' || canRetry ? (
+      <Button variant="contained" data-testid="boost-pay-again" onClick={() => navigate('/business/boosts/new?boost=' + boost.id + '&step=pay')}>
+        {stage === 'draft' ? t('business.boosts.create.continue', 'Continue') : t('business.boosts.detail.payAgain', 'Pay again')}
+      </Button>
+    ) : null;
+  } else if (stage === 'rendasua_review' || stage === 'meta_review') {
+    body = (
+      <>
+        {stage === 'rendasua_review'
+          ? header(t('business.boosts.detail.paymentReceived', 'Payment received'), t('business.boosts.detail.rendasuaReviewBody', 'We’re checking your ad before it goes to Facebook. Usually within 24 hours.'))
+          : header(t('business.boosts.detail.approved', 'Approved by Rendasua'), t('business.boosts.detail.metaReviewBody', 'Facebook is reviewing your ad. We’ll let you know when it goes live.'))}
+        <Paper variant="outlined" sx={{ p: 2, borderRadius: 3 }}><BoostTimeline stage={stage} paidLabel={paidLabel} /></Paper>
+        {facts}
+        {creative ? <BoostAdPreview creative={creative} businessName={businessName} /> : null}
+      </>
+    );
+  } else if (stage === 'rejected') {
+    const auto = boostAutoRefundDate(boost.rejected_at);
+    body = (
+      <>
+        {header(t('business.boosts.rejected.title', 'Your ad couldn’t be approved'))}
+        {boost.rejection_reason ? (
+          <Alert severity="error" icon={false} data-testid="boost-rejection-reason">
+            <Typography variant="caption" fontWeight={600} display="block">{t('business.boosts.rejected.reason', 'Reason')}</Typography>
+            {boost.rejection_reason}
+          </Alert>
+        ) : null}
+        <Paper variant="outlined" sx={{ p: 2, borderRadius: 3 }}>
+          <Typography fontWeight={600}>{t('business.boosts.rejected.refundTitle', 'Full refund: {{amount}}', { amount: money(boost.total_amount) })}</Typography>
+          <Typography variant="body2" color="text.secondary">
+            {t('business.boosts.rejected.refundBody', 'Goes to your Rendasua wallet. If you don’t fix the ad, it’s refunded automatically on {{date}}.', {
+              date: auto ? auto.toLocaleDateString(lang, { day: 'numeric', month: 'long' }) : '',
+            })}
+          </Typography>
+        </Paper>
+        {creative ? <BoostAdPreview creative={creative} businessName={businessName} /> : null}
+      </>
+    );
+    actions = (
+      <>
+        <Button variant="contained" data-testid="boost-fix" disabled={busy} onClick={() => navigate('/business/boosts/new?boost=' + boost.id + '&mode=fix')}>
+          {t('business.boosts.rejected.fix', 'Fix and resubmit')}
+        </Button>
+        <Button variant="text" data-testid="boost-refund-now" disabled={busy} onClick={() => setConfirmRefund(true)}>
+          {t('business.boosts.rejected.refundNow', 'Refund now')}
+        </Button>
+      </>
+    );
+  } else if (stage === 'cancelled') {
+    body = header(t('business.boosts.stage.cancelled', 'Cancelled'), t('business.boosts.cancelled.body', 'This boost was cancelled.'));
+  } else {
+    const stats = statsQ.data;
+    const totals = stats?.totals ?? {};
+    const daily = stats?.daily ?? [];
+    const runDay = stage === 'live' ? boostRunDay({ startsAt: boost.starts_at, activatedAt: boost.activated_at, durationDays: boost.duration_days }) : null;
+    const updated = stats?.boost.updated_at ?? boost.meta_last_synced_at;
+    const n = (v: unknown) => Math.round(num(v)).toLocaleString(lang);
+    const offersChoice = boostOffersUnspentChoice(boost) && !done;
+    body = (
+      <>
+        {stage === 'live'
+          ? header(t('business.boosts.stats.title', 'Boost stats'), pkgName, runDay ? t('business.boosts.detail.live', 'Live · day {{day}} of {{total}}', runDay) : undefined)
+          : stage === 'refunded'
+            ? header(t('business.boosts.stage.refunded', 'Refunded'), t('business.boosts.refunded.body', '{{amount}} went to your Rendasua wallet.', { amount: money(boost.refund_amount ?? 0) }))
+            : header(t('business.boosts.completed.title', 'Your {{count}}-day boost has ended', { count: boost.duration_days }), pkgName)}
+        {offersChoice ? (
+          <>
+            <Paper variant="outlined" data-testid="boost-unspent" sx={{ p: 2, borderRadius: 3, bgcolor: BOOST_ACCENT.tint, borderColor: BOOST_ACCENT.main }}>
+              <Typography variant="caption" sx={{ color: BOOST_ACCENT.text }}>{t('business.boosts.completed.unspent', 'Unspent ad budget')}</Typography>
+              <Typography variant="h5" component="p" fontWeight={700}>{money(unspent)}</Typography>
+            </Paper>
+            <Typography fontWeight={600}>{t('business.boosts.completed.question', 'What would you like to do?')}</Typography>
+            <BoostChoiceCard testId="boost-unspent-extend" selected={choice === 'extend'} title={t('business.boosts.completed.extend', 'Extend my boost')} hint={t('business.boosts.completed.extendHint', 'Keep running with the {{amount}} left', { amount: money(unspent) })} onSelect={() => setChoice('extend')} />
+            <BoostChoiceCard testId="boost-unspent-wallet" selected={choice === 'wallet'} title={t('business.boosts.completed.wallet', 'Refund to my wallet')} hint={t('business.boosts.completed.walletHint', '{{amount}} to your Rendasua wallet. The fee is not refunded.', { amount: money(unspent) })} onSelect={() => setChoice('wallet')} />
+          </>
+        ) : null}
+        {statsQ.loading ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}><CircularProgress size={24} /></Box>
+        ) : (
+          <>
+            <Stack direction="row" spacing={1}>
+              <BoostStatTile testId="boost-stat-reach" value={n(totals.reach)} label={t('business.boosts.stats.reach', 'Reach')} />
+              <BoostStatTile value={n(totals.impressions)} label={t('business.boosts.stats.impressions', 'Impressions')} />
+            </Stack>
+            <Stack direction="row" spacing={1}>
+              <BoostStatTile value={n(totals.clicks)} label={t('business.boosts.stats.clicks', 'Clicks')} />
+              <BoostStatTile value={num(totals.ctr).toLocaleString(lang, { maximumFractionDigits: 1 }) + (lang.startsWith('fr') ? '\u00A0%' : '%')} label={t('business.boosts.stats.ctr', 'CTR')} />
+              {/* Store visits stay 0 until the store page records boost UTM tags (backend note); hide until then. */}
+              {num(totals.store_visits) > 0 ? <BoostStatTile value={n(totals.store_visits)} label={t('business.boosts.stats.storeVisits', 'Store visits')} /> : null}
+            </Stack>
+            <Paper variant="outlined" data-testid="boost-budget-spent" sx={{ p: 2, borderRadius: 3 }}>
+              <Stack direction="row" justifyContent="space-between" spacing={2} sx={{ mb: 1 }}>
+                <Typography color="text.secondary">{t('business.boosts.stats.budgetSpent', 'Ad budget spent')}</Typography>
+                <Typography>{money(boostSpentAmount(boost.ad_budget_amount, boost.currency, spentPct)) + ' / ' + money(boost.ad_budget_amount)}</Typography>
+              </Stack>
+              <BoostProgress percent={spentPct} />
+            </Paper>
+            {daily.length > 0 ? (
+              <Paper variant="outlined" sx={{ p: 2, borderRadius: 3 }}>
+                <Typography variant="caption" color="text.secondary">{t('business.boosts.stats.clicksPerDay', 'Clicks per day')}</Typography>
+                <BoostDailyBars daily={daily} language={lang} />
+              </Paper>
+            ) : (
+              <Typography color="text.secondary" textAlign="center">{t('business.boosts.stats.noData', 'Numbers appear a few hours after your ad goes live.')}</Typography>
+            )}
+            <Typography variant="caption" color="text.secondary" textAlign="center">
+              {updated
+                ? t('business.boosts.stats.updated', 'Updated every 2 hours · last update {{time}}', { time: new Date(updated).toLocaleString(lang, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) })
+                : t('business.boosts.stats.updatedNever', 'Updated every 2 hours')}
+            </Typography>
+          </>
+        )}
+      </>
+    );
+    if (offersChoice) {
+      actions = (
+        <Button
+          variant="contained"
+          data-testid="boost-unspent-confirm"
+          disabled={busy || !api}
+          onClick={() =>
+            void act(async () => {
+              if (!api) return '';
+              const res = await api.unspent(boost.id, choice);
+              return choice === 'wallet'
+                ? t('business.boosts.completed.refundedDone', '{{amount}} refunded to your wallet.', { amount: money(res?.refunded ?? unspent) })
+                : t('business.boosts.completed.extendedDone', 'Your boost is running again.');
+            })
+          }
+        >
+          {t('business.boosts.completed.confirm', 'Confirm')}
+        </Button>
+      );
+    }
+  }
+
+  return (
+    <Container maxWidth="sm" sx={{ mt: 3, mb: 4 }}>
+      <SEOHead title={t('business.boosts.nav.detail', 'Your boost')} description={t('business.boosts.home.body', 'Show your store to more people nearby on Facebook.')} />
+      {back}
+      <Stack spacing={2}>
+        {body}
+        {done ? <Alert severity="success" data-testid="boost-done">{done}</Alert> : null}
+        {error ? <Alert severity="error" data-testid="boost-error">{error}</Alert> : null}
+        {actions ? <Stack spacing={1}>{actions}</Stack> : null}
+      </Stack>
+      <Dialog open={confirmRefund} onClose={() => setConfirmRefund(false)}>
+        <DialogTitle>{t('business.boosts.rejected.refundNow', 'Refund now')}</DialogTitle>
+        <DialogContent>
+          <Typography>{t('business.boosts.rejected.confirmRefund', 'Refund {{amount}} to your wallet? This boost will end.', { amount: money(boost.total_amount) })}</Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmRefund(false)}>{t('business.boosts.create.preview.cancel', 'Cancel')}</Button>
+          <Button
+            variant="contained"
+            data-testid="boost-refund-confirm"
+            onClick={() => {
+              setConfirmRefund(false);
+              void act(async () => {
+                if (!api) return '';
+                await api.refund(boost.id);
+                return t('business.boosts.refunded.body', '{{amount}} went to your Rendasua wallet.', { amount: money(boost.total_amount) });
+              });
+            }}
+          >
+            {t('business.boosts.rejected.refundNow', 'Refund now')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Container>
+  );
+};
+
+export default BusinessBoostDetailPage;

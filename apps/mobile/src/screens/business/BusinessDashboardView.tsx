@@ -53,6 +53,7 @@ import {
   BusinessHomeTodoCard,
 } from '../../components/business/home/BusinessHomeExtras';
 import { BusinessStoreQrCard } from '../../components/business/home/BusinessStoreQrCard';
+import { BusinessBoostHomeCard } from '../../components/business/boosts/BusinessBoostHomeCard';
 import { BusinessAiReviewSection } from '../../components/business/home/BusinessAiReviewSection';
 import { useHomeLayout } from '../../hooks/useHomeLayout';
 import { splitTwoColumns } from '../../utils/tabletLayout';
@@ -486,6 +487,8 @@ export function BusinessDashboardView(props: Props) {
     <BusinessFirstReelCta visible onPress={onCreateFirstReel} onDismiss={onDismissFirstReelCta} />
   ) : null;
   const shareNode = showPreviewStoreCta ? <BusinessStoreQrCard /> : null;
+  // Boost ads: shown wherever the store can be shared (it has a live location to promote).
+  const boostNode = showPreviewStoreCta ? <BusinessBoostHomeCard /> : null;
   const reelsNode = showReelsPerformanceCta ? (
     <View testID="home-reels-performance">
       <BusinessReelsPerformanceCta
@@ -505,6 +508,7 @@ export function BusinessDashboardView(props: Props) {
     <>
       {todoNode}
       {statusNode}
+      {boostNode}
       {firstReelNode}
       {reelsNode}
       {previewNode}
@@ -517,6 +521,7 @@ export function BusinessDashboardView(props: Props) {
       ? [
           todoNode,
           statusNode,
+          boostNode,
           firstReelNode,
           reelsNode,
           previewNode,
