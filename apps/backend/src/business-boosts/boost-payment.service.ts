@@ -39,7 +39,6 @@ interface PayBoostRow {
   meta_ad_ids: string[] | null;
   refund_amount: number | string | null;
   business: { user_id: string; name: string } | null;
-  creatives_aggregate?: { aggregate: { count: number } };
 }
 
 const PAY_BOOST_GQL = `
@@ -48,7 +47,6 @@ const PAY_BOOST_GQL = `
       id status business_id currency ad_budget_amount fee_amount total_amount meta_spend_cad meta_spend_to_date_cad
       duration_days payment_reference payment_rail updated_at meta_campaign_id meta_adset_id meta_ad_ids refund_amount
       business { user_id name }
-      creatives_aggregate(where: { is_selected: { _eq: true } }) { aggregate { count } }
     }
   }
 `;
@@ -56,12 +54,6 @@ const PAY_BOOST_GQL = `
 const SET_BOOST_GQL = `
   mutation SetBoostPayment($id: uuid!, $from: [String!]!, $set: business_boosts_set_input!) {
     update_business_boosts(where: { id: { _eq: $id }, status: { _in: $from } }, _set: $set) { affected_rows }
-  }
-`;
-
-const CLEAR_CREATIVE_META_GQL = `
-  mutation ClearBoostCreativeMeta($boostId: uuid!) {
-    update_business_boost_creatives(where: { boost_id: { _eq: $boostId } }, _set: { meta_creative_id: null, meta_ad_id: null }) { affected_rows }
   }
 `;
 
@@ -132,9 +124,6 @@ export class BoostPaymentService {
     const retryable =
       boost.status === 'pending_payment' && Date.now() - new Date(boost.updated_at).getTime() > BOOST_PAYMENT_RETRY_AFTER_MS;
     if (boost.status !== 'draft' && !retryable) throw new BadRequestException(`Boost is ${boost.status}`);
-    if ((boost.creatives_aggregate?.aggregate.count ?? 0) === 0) {
-      throw new BadRequestException('Generate and pick the ad before paying');
-    }
     const total = Number(boost.total_amount);
     const fromStatuses = retryable ? ['pending_payment'] : ['draft'];
     if (params.method === 'wallet') return this.payFromWallet(boost, total, fromStatuses);
@@ -320,7 +309,7 @@ export class BoostPaymentService {
     }
   }
 
-  /** Business fixed a rejected boost: back to ops review; old Meta ads are archived and rebuilt on approval. */
+  /** Business fixed a rejected boost (e.g. its products): back to ops review; old Meta ads are archived and rebuilt on approval. */
   async resubmitRejected(boostId: string, businessId: string) {
     const boost = await this.loadBoost(boostId);
     if (boost.business_id !== businessId) throw new HttpException('Not your boost', HttpStatus.FORBIDDEN);
@@ -329,8 +318,14 @@ export class BoostPaymentService {
     for (const adId of boost.meta_ad_ids ?? []) {
       await this.meta.setStatus(adId, 'ARCHIVED').catch((e) => this.logger.warn(`Archive ad ${adId}: ${e.message}`));
     }
-    await this.hasura.executeMutation(CLEAR_CREATIVE_META_GQL, { boostId });
-    const ok = await this.boosts.transition(boost.id, 'in_review', { meta_ad_ids: null, approved_at: null, rejection_reason: null }, 'rejected');
+    // The catalog ad is rebuilt on re-approval: fresh product set (current alcohol exclusions),
+    // creative and ad; the campaign and ad set (budget, area) are reused.
+    const ok = await this.boosts.transition(
+      boost.id,
+      'in_review',
+      { meta_ad_ids: null, meta_product_set_id: null, meta_creative_id: null, approved_at: null, rejection_reason: null },
+      'rejected'
+    );
     if (!ok) throw new BadRequestException('Boost is no longer rejected');
     return { status: 'in_review' };
   }

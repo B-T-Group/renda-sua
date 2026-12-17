@@ -57,13 +57,23 @@ export function regionGeoTargeting(regionKey: string): MetaGeoTargeting {
   return { regions: [{ key: regionKey }], location_types: ['home', 'recent'] };
 }
 
-/** Never country-wide, and Advantage+ audience stays off so nothing widens the area. */
-export function buildBoostTargeting(geo: MetaGeoTargeting, opts: { instagram: boolean }): MetaTargeting {
+/** Template ages (Samuel's "Generic Sales Campaign" ad set). */
+export const BOOST_AGE_MAX = 65;
+/** Template brand safety (Facebook and Audience Network, relaxed). */
+export const BOOST_BRAND_SAFETY = ['FACEBOOK_RELAXED', 'AN_RELAXED'];
+
+/**
+ * Template targeting for everyone in the boost area: no app_install_state (people without the
+ * app see the ad too), no WhatsApp subscriber audience, Advantage+ placements. Location is a hard
+ * control in Meta, so Advantage+ audience never widens the area; it is never country-wide.
+ */
+export function buildBoostTargeting(geo: MetaGeoTargeting): MetaTargeting {
   return {
     geo_locations: geo,
     age_min: BOOST_AGE_MIN,
-    publisher_platforms: opts.instagram ? ['facebook', 'instagram'] : ['facebook'],
-    targeting_automation: { advantage_audience: 0 },
+    age_max: BOOST_AGE_MAX,
+    brand_safety_content_filter_levels: [...BOOST_BRAND_SAFETY],
+    targeting_automation: { advantage_audience: 1 },
   };
 }
 
@@ -89,7 +99,7 @@ export function boostStoreLink(params: {
 }
 
 /** Meta object names carry the boost and the business (vendor) id: Developer Policy 10.5 tagging. */
-export function boostMetaName(kind: 'campaign' | 'adset' | 'creative' | 'ad', p: { boostId: string; businessId: string; businessName: string; suffix?: string }): string {
+export function boostMetaName(kind: 'campaign' | 'adset' | 'creative' | 'ad' | 'productset', p: { boostId: string; businessId: string; businessName: string; suffix?: string }): string {
   const name = (p.businessName || 'Business').replace(/\s+/g, ' ').trim().slice(0, 60);
   return [`Rendasua boost ${kind}`, `${name} on Rendasua`, `boost:${p.boostId}`, `vendor_id:${p.businessId}`, p.suffix]
     .filter(Boolean)

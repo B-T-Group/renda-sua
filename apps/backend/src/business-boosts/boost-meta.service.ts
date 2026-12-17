@@ -1,7 +1,6 @@
 import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
-import axios from 'axios';
 import type { Configuration } from '../config/configuration';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import {
@@ -9,6 +8,14 @@ import {
   type MetaGeoTargeting,
   type MetaMarketingClient,
 } from '../meta-marketing/meta-marketing.types';
+import { BoostCatalogService } from './boost-catalog.service';
+import {
+  BOOST_MIN_CATALOG_PROBE,
+  boostCatalogMessage,
+  boostProductSetFilter,
+  boostUrlTags,
+  MAX_EXCLUDED_ALCOHOL_ITEMS,
+} from './boost-catalog.util';
 import { cadToMinorUnits } from './business-boost-pricing';
 import { BUSINESS_BOOST_SYNC_STATUSES } from './business-boost-status';
 import { BusinessBoostsService } from './business-boosts.service';
@@ -26,28 +33,8 @@ import {
   type BoostAddress,
 } from './boost-meta.util';
 
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 /** Placeholder schedule for PAUSED ad sets; activation (separate, reviewed step) resets it. */
 const PAUSED_START_OFFSET_MS = 24 * 60 * 60 * 1000;
-
-interface BoostMedia {
-  inventory_id?: string;
-  item_name?: string;
-  image_url: string;
-}
-
-interface BoostCreativeRow {
-  id: string;
-  format: 'image' | 'carousel';
-  language: string;
-  headline: string;
-  primary_text: string;
-  description: string | null;
-  call_to_action: 'ORDER_NOW' | 'SHOP_NOW' | 'LEARN_MORE';
-  media: BoostMedia[];
-  meta_creative_id: string | null;
-  meta_ad_id: string | null;
-}
 
 export interface BoostForMeta {
   id: string;
@@ -58,27 +45,22 @@ export interface BoostForMeta {
   duration_days: number;
   target_radius_km: number;
   approved_at: string | null;
+  meta_product_set_id: string | null;
   meta_campaign_id: string | null;
   meta_adset_id: string | null;
+  meta_creative_id: string | null;
   meta_ad_ids: string[] | null;
   business: { name: string } | null;
   business_location: { id: string; name: string; is_restaurant: boolean | null; address: BoostAddress | null } | null;
-  creatives: BoostCreativeRow[];
 }
 
 const BOOST_FOR_META_GQL = `
   query BoostForMeta($id: uuid!) {
     business_boosts_by_pk(id: $id) {
       id status business_id business_location_id meta_spend_cad duration_days target_radius_km approved_at
-      meta_campaign_id meta_adset_id meta_ad_ids
+      meta_product_set_id meta_campaign_id meta_adset_id meta_creative_id meta_ad_ids
       business { name }
       business_location { id name is_restaurant address { city state country latitude longitude } }
-      creatives(
-        where: { is_selected: { _eq: true }, policy_status: { _eq: "passed" } }
-        order_by: [{ created_at: asc }]
-      ) {
-        id format language headline primary_text description call_to_action media meta_creative_id meta_ad_id
-      }
     }
   }
 `;
@@ -86,12 +68,6 @@ const BOOST_FOR_META_GQL = `
 const SAVE_BOOST_META_GQL = `
   mutation SaveBoostMeta($id: uuid!, $set: business_boosts_set_input!) {
     update_business_boosts_by_pk(pk_columns: { id: $id }, _set: $set) { id }
-  }
-`;
-
-const SAVE_CREATIVE_META_GQL = `
-  mutation SaveBoostCreativeMeta($id: uuid!, $set: business_boost_creatives_set_input!) {
-    update_business_boost_creatives_by_pk(pk_columns: { id: $id }, _set: $set) { id }
   }
 `;
 
@@ -107,7 +83,8 @@ const SYNC_CANDIDATES_GQL = `
 `;
 
 /**
- * Turns an ops-approved boost into PAUSED Meta objects (campaign → ad set → creatives → ads),
+ * Turns an ops-approved boost into a PAUSED catalog ad copied from Samuel's "Generic Sales
+ * Campaign" template (product set → campaign → ad set → catalog creative → ad),
  * polls Meta review status, and pauses/archives. Idempotent: every Meta id is saved as soon as
  * it exists, so a retry resumes instead of duplicating.
  *
@@ -123,6 +100,7 @@ export class BoostMetaService {
     @Inject(META_MARKETING_CLIENT) private readonly meta: MetaMarketingClient,
     private readonly hasura: HasuraSystemService,
     private readonly boosts: BusinessBoostsService,
+    private readonly catalog: BoostCatalogService,
     private readonly config: ConfigService<Configuration>
   ) {}
 
@@ -155,22 +133,46 @@ export class BoostMetaService {
     throw new BadRequestException('Cannot target this store: no map pin, city or region Meta recognises');
   }
 
-  /** Creates the PAUSED Meta objects for an ops-approved boost and moves it in_review → submitted. */
-  async submitToMeta(boostId: string): Promise<{ campaignId: string; adSetId: string; adIds: string[] }> {
+  /**
+   * Creates the PAUSED Meta objects for an ops-approved boost and moves it in_review → submitted.
+   * Refuses (before any campaign exists) when the business has no non-alcohol catalog products.
+   */
+  async submitToMeta(boostId: string): Promise<{ productSetId: string; campaignId: string; adSetId: string; adIds: string[] }> {
     const boost = await this.loadBoost(boostId);
     if (boost.status !== 'in_review' || !boost.approved_at) {
       throw new BadRequestException('Only ops-approved boosts in review can be sent to Meta');
     }
     if (!boost.business_location) throw new BadRequestException('Boost location missing');
-    if (boost.creatives.length === 0) throw new BadRequestException('No approved creative for this boost');
+    const mm = this.config.get('metaMarketing', { infer: true });
+    if (!mm?.catalogId || !mm.appId) throw new BadRequestException('Meta catalog or app id is not configured');
     const names = { boostId: boost.id, businessId: boost.business_id, businessName: boost.business?.name ?? '' };
     const spendCad = Number(boost.meta_spend_cad);
+
+    let productSetId = boost.meta_product_set_id;
+    if (!productSetId) {
+      const alcohol = await this.catalog.alcoholRetailerIds(boost.business_id);
+      if (alcohol.length > MAX_EXCLUDED_ALCOHOL_ITEMS) {
+        throw new BadRequestException(`This business has ${alcohol.length} alcohol items; too many to exclude from a boost ad. Review it by hand.`);
+      }
+      const filter = boostProductSetFilter(boost.business_id, alcohol);
+      const products = await this.meta.findCatalogProducts({ catalogId: mm.catalogId, filter, limit: BOOST_MIN_CATALOG_PROBE });
+      if (products.length === 0) {
+        throw new BadRequestException(
+          `No products of this business in the Meta catalog ${mm.catalogId} (alcohol excluded). Its items must be active, in stock and in the catalog feed (custom_label_0 = business id) before the boost can be sent to Meta. Nothing was created on Meta and no money moved.`
+        );
+      }
+      productSetId = (
+        await this.meta.createProductSet({ catalogId: mm.catalogId, name: boostMetaName('productset', names), filter })
+      ).id;
+      await this.saveBoost(boost.id, { meta_product_set_id: productSetId });
+    }
 
     let campaignId = boost.meta_campaign_id;
     if (!campaignId) {
       campaignId = (
         await this.meta.createCampaign({
           name: boostMetaName('campaign', names),
+          productCatalogId: mm.catalogId,
           ...(spendCad >= META_MIN_CAMPAIGN_SPEND_CAP_CAD ? { spendCapMinor: cadToMinorUnits(spendCad) } : {}),
         })
       ).id;
@@ -180,7 +182,7 @@ export class BoostMetaService {
     let adSetId = boost.meta_adset_id;
     if (!adSetId) {
       const geo = await this.resolveGeo(boost.business_location.address, boost.target_radius_km);
-      const targeting = buildBoostTargeting(geo, { instagram: Boolean(this.config.get('metaMarketing', { infer: true })?.instagramUserId) });
+      const targeting = buildBoostTargeting(geo);
       const start = new Date(Date.now() + PAUSED_START_OFFSET_MS);
       const end = new Date(start.getTime() + boost.duration_days * 24 * 60 * 60 * 1000);
       adSetId = (
@@ -191,62 +193,42 @@ export class BoostMetaService {
           startTime: start.toISOString(),
           endTime: end.toISOString(),
           targeting,
+          promotedObject: { application_id: mm.appId, custom_event_type: 'CONTENT_VIEW', object_store_urls: mm.appStoreUrls ?? [] },
         })
       ).id;
       await this.saveBoost(boost.id, { meta_adset_id: adSetId, targeting });
     }
 
-    const origin = this.config.get('publicWebAppUrl', { infer: true }) || 'https://rendasua.com';
-    const adIds: string[] = [];
-    for (const creative of boost.creatives) {
-      if (creative.meta_ad_id) {
-        adIds.push(creative.meta_ad_id);
-        continue;
-      }
-      const link = boostStoreLink({
-        origin,
-        locationId: boost.business_location.id,
-        boostId: boost.id,
-        isRestaurant: boost.business_location.is_restaurant,
-        content: creative.id,
-      });
-      let creativeId = creative.meta_creative_id;
-      if (!creativeId) {
-        const media = (creative.media ?? []).slice(0, creative.format === 'carousel' ? 10 : 1);
-        if (media.length === 0 || (creative.format === 'carousel' && media.length < 2)) {
-          throw new BadRequestException(`Creative ${creative.id} has too few photos`);
-        }
-        const cards = [];
-        for (const [i, m] of media.entries()) {
-          const { hash } = await this.meta.uploadImage({
-            bytesBase64: await this.fetchImageBase64(m.image_url),
-            name: `boost_${boost.id}_${creative.id}_${i}`,
-          });
-          cards.push({ link, imageHash: hash, name: m.item_name?.slice(0, 45) });
-        }
-        creativeId = (
-          await this.meta.createCreative({
-            name: boostMetaName('creative', { ...names, suffix: `${creative.format}/${creative.language}` }),
-            format: creative.format,
-            link,
-            message: creative.primary_text,
-            headline: creative.headline,
-            description: creative.description,
-            callToAction: creative.call_to_action,
-            cards,
-          })
-        ).id;
-        await this.saveCreative(creative.id, { meta_creative_id: creativeId });
-      }
-      const adId = (
-        await this.meta.createAd({
-          name: boostMetaName('ad', { ...names, suffix: `${creative.format}/${creative.language}` }),
-          adSetId,
-          creativeId,
+    let creativeId = boost.meta_creative_id;
+    if (!creativeId) {
+      const origin = this.config.get('publicWebAppUrl', { infer: true }) || 'https://rendasua.com';
+      creativeId = (
+        await this.meta.createCatalogCreative({
+          name: boostMetaName('creative', { ...names, suffix: 'catalog' }),
+          productSetId,
+          link: boostStoreLink({
+            origin,
+            locationId: boost.business_location.id,
+            boostId: boost.id,
+            isRestaurant: boost.business_location.is_restaurant,
+            content: 'catalog',
+          }),
+          message: boostCatalogMessage(names.businessName),
+          headline: '{{product.name}}',
+          callToAction: 'ORDER_NOW',
+          appId: mm.appId,
+          urlTags: boostUrlTags(boost.id),
         })
       ).id;
-      await this.saveCreative(creative.id, { meta_ad_id: adId });
-      adIds.push(adId);
+      await this.saveBoost(boost.id, { meta_creative_id: creativeId });
+    }
+
+    let adIds = boost.meta_ad_ids ?? [];
+    if (adIds.length === 0) {
+      const adId = (await this.meta.createAd({ name: boostMetaName('ad', { ...names, suffix: 'catalog' }), adSetId, creativeId })).id;
+      adIds = [adId];
+      // Saved before the transition so a retry never creates a second ad.
+      await this.saveBoost(boost.id, { meta_ad_ids: adIds });
     }
 
     await this.boosts.transition(
@@ -255,8 +237,8 @@ export class BoostMetaService {
       { meta_ad_ids: adIds, meta_effective_status: 'PAUSED', meta_last_synced_at: new Date().toISOString() },
       'in_review'
     );
-    this.logger.log(`Boost ${boost.id}: PAUSED on Meta (${this.meta.kind}) campaign ${campaignId}, ad set ${adSetId}, ${adIds.length} ad(s)`);
-    return { campaignId, adSetId, adIds };
+    this.logger.log(`Boost ${boost.id}: PAUSED catalog ad on Meta (${this.meta.kind}) product set ${productSetId}, campaign ${campaignId}, ad set ${adSetId}, ad ${adIds.join(',')}`);
+    return { productSetId, campaignId, adSetId, adIds };
   }
 
   /** Stops delivery without deleting (ops pause, payment reversal, spend guard). */
@@ -316,17 +298,7 @@ export class BoostMetaService {
     return { checked: rows.length, changed };
   }
 
-  private async fetchImageBase64(url: string): Promise<string> {
-    if (!/^https:\/\//i.test(url)) throw new BadRequestException('Boost images must be https URLs');
-    const res = await axios.get<ArrayBuffer>(url, { responseType: 'arraybuffer', timeout: 20000, maxContentLength: MAX_IMAGE_BYTES });
-    return Buffer.from(res.data).toString('base64');
-  }
-
   private async saveBoost(id: string, set: Record<string, unknown>) {
     await this.hasura.executeMutation(SAVE_BOOST_META_GQL, { id, set });
-  }
-
-  private async saveCreative(id: string, set: Record<string, unknown>) {
-    await this.hasura.executeMutation(SAVE_CREATIVE_META_GQL, { id, set });
   }
 }

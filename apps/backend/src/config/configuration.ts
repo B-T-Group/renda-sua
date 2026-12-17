@@ -646,6 +646,12 @@ export interface MetaMarketingConfig {
   /** When set, every call sends appsecret_proof. */
   appSecret: string;
   apiVersion: string;
+  /** Meta catalog fed by /api/feeds/facebook-catalog.csv; boost ads are catalog ads on it. */
+  catalogId: string;
+  /** Meta app id of the Rendasua app (catalog ad deep links and CONTENT_VIEW optimisation). */
+  appId: string;
+  /** App store URLs Meta knows the app by (ad set promoted_object.object_store_urls). */
+  appStoreUrls: string[];
 }
 
 /** WhatsApp Cloud API (webhook verify + business-initiated messages). */
@@ -1526,6 +1532,16 @@ export default (): Configuration => {
       instagramUserId: process.env.META_INSTAGRAM_USER_ID || '',
       appSecret: process.env.META_APP_SECRET || '',
       apiVersion: process.env.META_MARKETING_API_VERSION || 'v23.0',
+      // Public ids from Samuel's "Generic Sales Campaign" template (2026-12-16), not secrets.
+      catalogId: process.env.META_CATALOG_ID || '1862738311080751',
+      appId: process.env.META_APP_ID || '2312235419578713',
+      appStoreUrls: (
+        process.env.META_APP_STORE_URLS ||
+        'http://play.google.com/store/apps/details?id=com.rendasua.agent,http://itunes.apple.com/app/id6760085423'
+      )
+        .split(',')
+        .map((u) => u.trim())
+        .filter(Boolean),
     },
     whatsapp: {
       webhookVerifyToken: process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN || '',

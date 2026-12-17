@@ -7,7 +7,6 @@ const OPS_BOOST_GQL = `
   query BoostForOps($id: uuid!) {
     business_boosts_by_pk(id: $id) {
       id status approved_at
-      creatives(where: { is_selected: { _eq: true } }) { id policy_status }
     }
   }
 `;
@@ -18,15 +17,10 @@ const APPROVE_GQL = `
   }
 `;
 
-const OVERRIDE_POLICY_GQL = `
-  mutation OverrideBoostCreativePolicy($ids: [uuid!]!, $note: jsonb!) {
-    update_business_boost_creatives(where: { id: { _in: $ids } }, _set: { policy_status: "passed" }, _append: { policy_check: $note }) { affected_rows }
-  }
-`;
-
 /**
- * Ops approval: the human gate between a paid boost and Meta. Approving creates PAUSED Meta
- * objects only (BoostMetaService); it never turns an ad on.
+ * Ops approval: the human gate between a paid boost and Meta. Approving creates the PAUSED
+ * catalog ad only (BoostMetaService); it never turns an ad on and never moves money. A business
+ * with no non-alcohol catalog products fails here with a clear error.
  */
 @Injectable()
 export class BoostOpsService {
@@ -38,24 +32,13 @@ export class BoostOpsService {
     private readonly boostMeta: BoostMetaService
   ) {}
 
-  async approve(params: { boostId: string; adminUserId: string; notes?: string; overridePolicy?: boolean }) {
+  async approve(params: { boostId: string; adminUserId: string; notes?: string }) {
     const res = await this.hasura.executeQuery<{
-      business_boosts_by_pk: { id: string; status: string; approved_at: string | null; creatives: Array<{ id: string; policy_status: string }> } | null;
+      business_boosts_by_pk: { id: string; status: string; approved_at: string | null } | null;
     }>(OPS_BOOST_GQL, { id: params.boostId });
     const boost = res?.business_boosts_by_pk;
     if (!boost) throw new BadRequestException('Boost not found');
     if (boost.status !== 'in_review') throw new BadRequestException(`Boost is ${boost.status}, not in review`);
-    if (boost.creatives.length === 0) throw new BadRequestException('The business has not picked a creative');
-    const flagged = boost.creatives.filter((c) => c.policy_status !== 'passed');
-    if (flagged.length > 0) {
-      if (!params.overridePolicy) {
-        throw new BadRequestException('A selected creative is flagged by the policy check; fix it or approve with overridePolicy');
-      }
-      await this.hasura.executeMutation(OVERRIDE_POLICY_GQL, {
-        ids: flagged.map((c) => c.id),
-        note: { ops_override: { by: params.adminUserId, at: new Date().toISOString() } },
-      });
-    }
     if (!boost.approved_at) {
       await this.hasura.executeMutation(APPROVE_GQL, {
         id: boost.id,
