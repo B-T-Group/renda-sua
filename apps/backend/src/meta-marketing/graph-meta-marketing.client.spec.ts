@@ -5,6 +5,7 @@ import {
   campaignPayload,
   catalogCreativePayload,
   encodeForm,
+  graphErrorMessage,
   GraphMetaMarketingClient,
   normalizeAdAccountId,
   productSetPayload,
@@ -37,7 +38,12 @@ const TARGETING = {
   brand_safety_content_filter_levels: ['FACEBOOK_RELAXED', 'AN_RELAXED'],
   targeting_automation: { advantage_audience: 1 as const },
 };
-const PROMOTED = { application_id: 'app1', custom_event_type: 'CONTENT_VIEW' as const, object_store_urls: config.appStoreUrls };
+const PROMOTED = {
+  product_set_id: 'ps1',
+  application_id: 'app1',
+  custom_event_type: 'CONTENT_VIEW' as const,
+  object_store_urls: config.appStoreUrls,
+};
 const CREATIVE_INPUT = {
   name: 'cr',
   productSetId: 'ps1',
@@ -99,6 +105,7 @@ describe('GraphMetaMarketingClient', () => {
       optimization_goal: 'OFFSITE_CONVERSIONS',
       bid_strategy: 'LOWEST_COST_WITHOUT_CAP',
       promoted_object: {
+        product_set_id: 'ps1',
         application_id: 'app1',
         custom_event_type: 'CONTENT_VIEW',
         object_store_urls: ['http://play.google.com/store/apps/details?id=com.rendasua.agent', 'http://itunes.apple.com/app/id6760085423'],
@@ -202,6 +209,31 @@ describe('GraphMetaMarketingClient', () => {
     expect(toMetaError({ message: 'net' })).toMatchObject({ isTransient: true });
     expect(toMetaError({ response: { status: 400, data: { error: { code: 4, message: 'x' } } } })).toMatchObject({ isRateLimit: true });
     expect(toMetaError(new MetaApiError('m'))).toBeInstanceOf(MetaApiError);
+    expect(
+      graphErrorMessage({
+        message: 'Invalid parameter',
+        error_user_title: 'Invalid Ad Set',
+        error_user_msg: 'Your promoted object must include a product set ID.',
+      })
+    ).toBe('Invalid parameter: Invalid Ad Set — Your promoted object must include a product set ID.');
+    expect(
+      toMetaError({
+        response: {
+          status: 400,
+          data: {
+            error: {
+              message: 'Invalid parameter',
+              code: 100,
+              error_user_msg: 'Your promoted object must include a product set ID.',
+            },
+          },
+        },
+      })
+    ).toMatchObject({
+      code: 100,
+      httpStatus: 400,
+      message: 'Invalid parameter: Your promoted object must include a product set ID.',
+    });
   });
 });
 

@@ -5,8 +5,10 @@ import type { Configuration } from '../config/configuration';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import {
   META_MARKETING_CLIENT,
+  MetaApiError,
   type MetaGeoTargeting,
   type MetaMarketingClient,
+  type MetaTargeting,
 } from '../meta-marketing/meta-marketing.types';
 import { BoostCatalogService } from './boost-catalog.service';
 import {
@@ -20,6 +22,7 @@ import { cadToMinorUnits } from './business-boost-pricing';
 import { BUSINESS_BOOST_SYNC_STATUSES } from './business-boost-status';
 import { BusinessBoostsService } from './business-boosts.service';
 import {
+  boostAdSetPromotedObject,
   boostCountryCode,
   boostMetaName,
   boostStoreLink,
@@ -183,19 +186,16 @@ export class BoostMetaService {
     if (!adSetId) {
       const geo = await this.resolveGeo(boost.business_location.address, boost.target_radius_km);
       const targeting = buildBoostTargeting(geo);
-      const start = new Date(Date.now() + PAUSED_START_OFFSET_MS);
-      const end = new Date(start.getTime() + boost.duration_days * 24 * 60 * 60 * 1000);
-      adSetId = (
-        await this.meta.createAdSet({
-          name: boostMetaName('adset', names),
-          campaignId,
-          lifetimeBudgetMinor: cadToMinorUnits(spendCad),
-          startTime: start.toISOString(),
-          endTime: end.toISOString(),
-          targeting,
-          promotedObject: { application_id: mm.appId, custom_event_type: 'CONTENT_VIEW', object_store_urls: mm.appStoreUrls ?? [] },
-        })
-      ).id;
+      adSetId = await this.createPausedAdSet({
+        names,
+        campaignId,
+        spendCad,
+        durationDays: boost.duration_days,
+        targeting,
+        productSetId,
+        appId: mm.appId,
+        appStoreUrls: mm.appStoreUrls ?? [],
+      });
       await this.saveBoost(boost.id, { meta_adset_id: adSetId, targeting });
     }
 
@@ -301,4 +301,46 @@ export class BoostMetaService {
   private async saveBoost(id: string, set: Record<string, unknown>) {
     await this.hasura.executeMutation(SAVE_BOOST_META_GQL, { id, set });
   }
+
+  private async createPausedAdSet(params: {
+    names: { boostId: string; businessId: string; businessName: string };
+    campaignId: string;
+    spendCad: number;
+    durationDays: number;
+    targeting: MetaTargeting;
+    productSetId: string;
+    appId: string;
+    appStoreUrls: string[];
+  }): Promise<string> {
+    const { startTime, endTime } = pausedAdSetWindow(params.durationDays);
+    try {
+      const created = await this.meta.createAdSet({
+        name: boostMetaName('adset', params.names),
+        campaignId: params.campaignId,
+        lifetimeBudgetMinor: cadToMinorUnits(params.spendCad),
+        startTime,
+        endTime,
+        targeting: params.targeting,
+        promotedObject: boostAdSetPromotedObject(params.productSetId, params.appId, params.appStoreUrls),
+      });
+      return created.id;
+    } catch (error: any) {
+      throw remapAdSetMetaError(error);
+    }
+  }
+}
+
+function pausedAdSetWindow(durationDays: number): { startTime: string; endTime: string } {
+  const start = new Date(Date.now() + PAUSED_START_OFFSET_MS);
+  const end = new Date(start.getTime() + durationDays * 24 * 60 * 60 * 1000);
+  return { startTime: start.toISOString(), endTime: end.toISOString() };
+}
+
+function remapAdSetMetaError(error: unknown): never {
+  if (error instanceof MetaApiError && (error.httpStatus === 400 || error.code === 100)) {
+    throw new BadRequestException(
+      `Meta refused the ad set: ${error.message}. The campaign was saved; retrying approve will resume.`
+    );
+  }
+  throw error;
 }
