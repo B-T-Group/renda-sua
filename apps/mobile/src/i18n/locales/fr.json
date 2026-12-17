@@ -2187,11 +2187,8 @@
       },
       "ad": {
         "sponsored": "Sponsorisé",
-        "onRendasua": "{{name}} sur Rendasua",
         "cta": {
-          "ORDER_NOW": "Commander",
-          "SHOP_NOW": "Acheter",
-          "LEARN_MORE": "En savoir plus"
+          "ORDER_NOW": "Commander"
         }
       },
       "create": {
@@ -2199,22 +2196,11 @@
         "store": "Boutique à promouvoir",
         "continue": "Continuer",
         "back": "Retour",
-        "createAd": "Créer ma publicité",
-        "writing": "Rédaction de votre publicité…",
         "continueToPay": "Continuer vers le paiement",
         "resubmit": "Renvoyer pour vérification",
         "package": {
           "title": "Choisissez une formule",
           "subtitle": "Choisissez la durée de votre publicité."
-        },
-        "details": {
-          "title": "Votre publicité",
-          "customText": "Que doivent savoir les gens ? (facultatif)",
-          "customTextPlaceholder": "ex. Nouveau menu du midi chaque jour",
-          "website": "Site web (facultatif)",
-          "phone": "Téléphone / WhatsApp (facultatif)",
-          "languages": "Langues de la publicité",
-          "aiNote": "Ensuite, nous rédigeons votre publicité et choisissons vos meilleures photos. Vous pouvez tout modifier."
         },
         "area": {
           "title": "Où votre publicité s’affiche",
@@ -2225,17 +2211,12 @@
         },
         "preview": {
           "title": "Aperçu de votre publicité",
-          "ai": "Rédigé par l’IA",
-          "single": "Photo unique",
-          "carousel": "Carrousel",
-          "edit": "Modifier le texte",
-          "regenerate": "Régénérer",
-          "headline": "Titre",
-          "text": "Texte de la publicité",
-          "save": "Enregistrer",
-          "cancel": "Annuler",
-          "flagged": "Ce texte risque de ne pas être accepté. Merci de le modifier.",
-          "opensStore": "Un appui sur la publicité ouvre votre page boutique Rendasua."
+          "catalogIntro": "Votre publicité montre vos produits dans un carrousel que l’on peut faire défiler.",
+          "loading": "Chargement de vos produits…",
+          "emptyTitle": "Ajoutez des produits à promouvoir",
+          "emptyBody": "Votre publicité montre vos produits. Ajoutez au moins un produit avec une photo, puis revenez.",
+          "catalogHint": "Facebook et Instagram choisissent lesquels de vos produits montrer. Un appui sur un produit l’ouvre dans l’application Rendasua ou sur rendasua.com.",
+          "fixHint": "Corrigez les produits cités dans le motif du refus (photos, noms, descriptions), puis renvoyez la publicité pour vérification."
         },
         "pay": {
           "title": "Vérifier et payer",
@@ -2248,7 +2229,9 @@
           "wallet": "Portefeuille Rendasua",
           "walletHint": "Payé avec votre solde Rendasua.",
           "payAmount": "Payer {{amount}}"
-        }
+        },
+        "seeAd": "Voir ma publicité",
+        "preparing": "Préparation de votre publicité…"
       },
       "detail": {
         "package": "Formule",

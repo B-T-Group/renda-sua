@@ -53,21 +53,9 @@ export type BusinessBoost = {
   updated_at: string;
 };
 
-export type BoostMedia = { inventory_id?: string; item_name?: string; image_url: string };
-
-export type BoostCreative = {
-  id: string;
-  format: 'image' | 'carousel';
-  language: 'fr' | 'en';
-  headline: string;
-  primary_text: string;
-  description: string | null;
-  call_to_action: 'ORDER_NOW' | 'SHOP_NOW' | 'LEARN_MORE';
-  media: BoostMedia[];
-  source: 'ai' | 'business' | 'ops';
-  is_selected: boolean;
-  policy_status: 'pending' | 'passed' | 'flagged';
-};
+/** One of the business's products the boost carousel can show (never alcohol). */
+export type BoostPreviewProduct = { inventory_id: string; name: string; image_url: string };
+export type BoostCatalogPreview = { products: BoostPreviewProduct[] };
 
 export type BoostDailyStat = {
   snapshot_date: string;
@@ -138,19 +126,12 @@ export function boostApi(client: AxiosInstance) {
   const id = (boostId: string) => '/business-boosts/' + encodeURIComponent(boostId);
   const get = async <T,>(path: string) => (await client.get<Envelope<T>>(path)).data.data;
   const post = async <T,>(path: string, body: unknown = {}) => (await client.post<Envelope<T>>(path, body)).data.data;
-  const patch = async <T,>(path: string, body: unknown) => (await client.patch<Envelope<T>>(path, body)).data.data;
   return {
     packages: () => get<BoostPackage[]>('/business-boosts/packages'),
     list: (limit = 30) => get<BusinessBoost[]>('/business-boosts?limit=' + limit),
     get: (boostId: string) => get<BusinessBoost>(id(boostId)),
     create: (input: CreateBoostInput) => post<BusinessBoost>('/business-boosts', input),
-    generateCreatives: (boostId: string) => post<BoostCreative[]>(id(boostId) + '/creatives/generate'),
-    creatives: (boostId: string) => get<BoostCreative[]>(id(boostId) + '/creatives'),
-    updateCreative: (
-      boostId: string,
-      creativeId: string,
-      body: { headline?: string; primaryText?: string; description?: string; isSelected?: boolean }
-    ) => patch<BoostCreative>(id(boostId) + '/creatives/' + encodeURIComponent(creativeId), body),
+    catalogPreview: () => get<BoostCatalogPreview>('/business-boosts/catalog-preview'),
     stats: (boostId: string) => get<BoostStats>(id(boostId) + '/stats'),
     pay: (
       boostId: string,
@@ -198,7 +179,7 @@ export const boostKeys = {
   list: 'boosts:list',
   locations: 'boosts:locations',
   boost: (id: string) => 'boosts:one:' + id,
-  creatives: (id: string) => 'boosts:creatives:' + id,
+  catalogPreview: 'boosts:catalog-preview',
   stats: (id: string) => 'boosts:stats:' + id,
 };
 
@@ -291,8 +272,9 @@ export function useBoost(id: string | null) {
   return useCached<BusinessBoost>(id ? boostKeys.boost(id) : null, id ? (a) => a.get(id) : null);
 }
 
-export function useBoostCreatives(id: string | null) {
-  return useCached<BoostCreative[]>(id ? boostKeys.creatives(id) : null, id ? (a) => a.creatives(id) : null, 5 * 60_000);
+/** The business's products the ad carousel can show; loaded only when a page shows the ad. */
+export function useBoostCatalogPreview(enabled: boolean) {
+  return useCached<BoostCatalogPreview>(enabled ? boostKeys.catalogPreview : null, enabled ? (a) => a.catalogPreview() : null, 5 * 60_000);
 }
 
 export function useBoostStats(id: string | null) {

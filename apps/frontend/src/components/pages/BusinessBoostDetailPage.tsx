@@ -20,7 +20,7 @@ import SEOHead from '../seo/SEOHead';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import {
   BOOST_ACCENT,
-  BoostAdPreview,
+  BoostCatalogAdPreview,
   BoostChoiceCard,
   BoostDailyBars,
   BoostProgress,
@@ -33,7 +33,7 @@ import {
   invalidateBoost,
   useBoost,
   useBoostApi,
-  useBoostCreatives,
+  useBoostCatalogPreview,
   useBoostLocations,
   useBoostPackages,
   useBoostStats,
@@ -41,11 +41,9 @@ import {
 import {
   boostAutoRefundDate,
   boostCanRetryPayment,
-  boostCreativeFor,
   boostHasStats,
   boostOffersUnspentChoice,
   boostRunDay,
-  boostSelectedFormat,
   boostSpentAmount,
   boostSpentPercent,
   boostStage,
@@ -71,7 +69,7 @@ const BusinessBoostDetailPage: React.FC = () => {
   const boost = boostQ.data;
   const stage = boostStage(boost?.status);
   const showsAd = !!boost && (stage === 'rendasua_review' || stage === 'meta_review' || stage === 'rejected' || stage === 'awaiting_payment');
-  const creativesQ = useBoostCreatives(showsAd ? boostId : null);
+  const previewQ = useBoostCatalogPreview(showsAd);
   const statsQ = useBoostStats(boost && boostHasStats(stage, boost.activated_at) ? boostId : null);
   const locations = useBoostLocations(!!boost);
   const packages = useBoostPackages(!!boost);
@@ -104,8 +102,7 @@ const BusinessBoostDetailPage: React.FC = () => {
   const money = (v: unknown) => formatBoostMoney(num(v), boost.currency, lang);
   const location = (locations.data ?? []).find((l) => l.id === boost.business_location_id);
   const pkgName = boostPackageName(boost, packages.data, lang, t('business.boosts.list.daysName', '{{count}} days', { count: boost.duration_days }));
-  const creatives = creativesQ.data ?? [];
-  const creative = boostCreativeFor(creatives, boost.languages?.[0] ?? 'fr', boostSelectedFormat(creatives));
+  const products = previewQ.data?.products ?? [];
   const businessName = (profile?.business?.name || location?.name || '').trim();
   const spentPct = boostSpentPercent(boost.meta_spend_to_date_cad, boost.meta_spend_cad);
   const unspent = boostUnspentAmount({ adBudget: boost.ad_budget_amount, currency: boost.currency, metaBudgetCad: boost.meta_spend_cad, metaSpentCad: boost.meta_spend_to_date_cad });
@@ -161,7 +158,7 @@ const BusinessBoostDetailPage: React.FC = () => {
             : t('business.boosts.detail.awaitingBody', 'Approve the payment on your phone or finish the card payment. This page updates when it’s received.')
         )}
         {facts}
-        {creative ? <BoostAdPreview creative={creative} businessName={businessName} /> : null}
+        {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
         {stage === 'awaiting_payment' && !canRetry ? (
           <Typography variant="body2" color="text.secondary" textAlign="center">
             {t('business.boosts.detail.retryHint', 'You can try another payment 30 minutes after the last attempt.')}
@@ -182,7 +179,7 @@ const BusinessBoostDetailPage: React.FC = () => {
           : header(t('business.boosts.detail.approved', 'Approved by Rendasua'), t('business.boosts.detail.metaReviewBody', 'Facebook is reviewing your ad. We’ll let you know when it goes live.'))}
         <Paper variant="outlined" sx={{ p: 2, borderRadius: 3 }}><BoostTimeline stage={stage} paidLabel={paidLabel} /></Paper>
         {facts}
-        {creative ? <BoostAdPreview creative={creative} businessName={businessName} /> : null}
+        {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
       </>
     );
   } else if (stage === 'rejected') {
@@ -204,7 +201,7 @@ const BusinessBoostDetailPage: React.FC = () => {
             })}
           </Typography>
         </Paper>
-        {creative ? <BoostAdPreview creative={creative} businessName={businessName} /> : null}
+        {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
       </>
     );
     actions = (

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, Text, TextInput } from 'react-native-paper';
+import { ActivityIndicator, Button, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -13,20 +13,18 @@ import PhoneNumberInput from '../../components/PhoneNumberInput';
 import { nationalDigitsToE164, seedPhoneInputFromE164 } from '../../utils/phoneLoginUsername';
 import { pickMobileMoneyDefaultCountry } from '../../utils/placeOrderPhoneValidation';
 import type { BusinessRootStackParamList } from '../../navigation/types';
-import { businessBoostsApi, type BoostCreative } from '../../services/businessBoostsApi';
+import { businessBoostsApi } from '../../services/businessBoostsApi';
 import {
-  boostKeys,
   invalidateBoost,
   locationCanBoost,
   storeBoost,
   useBoost,
-  useBoostCreatives,
+  useBoostCatalogPreview,
   useBoostLocations,
   useBoostPackages,
-  writeBoostCache,
 } from '../../hooks/business/useBusinessBoosts';
 import {
-  BoostAdPreview,
+  BoostCatalogAdPreview,
   BoostChoiceCard,
   BoostPriceRows,
   BoostRadiusCircle,
@@ -34,20 +32,16 @@ import {
 import {
   BOOST_DEFAULT_RADIUS_KM,
   BOOST_RADIUS_OPTIONS,
-  boostCreativeFor,
-  boostCreativeLanguages,
   boostFeePercent,
-  boostSelectedFormat,
-  boostSelectionChanges,
-  cleanBoostText,
-  cleanBoostWebsite,
   formatBoostMoney,
 } from '../../utils/businessBoosts';
 
 type Route = RouteProp<BusinessRootStackParamList, 'BusinessBoostCreate'>;
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
-type Step = 'package' | 'details' | 'area' | 'preview' | 'pay';
-const NEW_STEPS: Step[] = ['package', 'details', 'area', 'preview', 'pay'];
+type Step = 'package' | 'area' | 'preview' | 'pay';
+const NEW_STEPS: Step[] = ['package', 'area', 'preview', 'pay'];
+/** Ads are written by Meta from the catalog in both languages; the draft keeps both. */
+const BOOST_LANGUAGES = ['fr', 'en'];
 
 function errorText(e: unknown, fallback: string): string {
   return e instanceof Error && e.message ? e.message : fallback;
@@ -78,10 +72,10 @@ function Chip({ label, selected, onPress, testID }: { label: string; selected: b
 }
 
 /**
- * New boost, in short steps: package → your ad → area → preview (AI text and photos) → pay.
- * The draft is created when the business asks us to write the ad (the backend needs the package,
- * details and radius then). Opening a draft resumes at the preview; mode "fix" edits a rejected ad
- * and sends it back for review instead of paying.
+ * New boost, in short steps: package → area → preview (the business's products as the ad
+ * carousel) → pay. The draft is created when the business leaves the area step. Opening a draft
+ * resumes at the preview; mode "fix" shows the ad again after a rejection and sends it back for
+ * review instead of paying (the business fixes its products, not ad text).
  */
 export default function BusinessBoostCreateScreen() {
   const { t, i18n } = useTranslation();
@@ -99,28 +93,17 @@ export default function BusinessBoostCreateScreen() {
   const packages = useBoostPackages();
   const locations = useBoostLocations();
   const boostQ = useBoost(boostId);
-  const creativesQ = useBoostCreatives(boostId);
+  const previewQ = useBoostCatalogPreview(step === 'preview');
   const boost = boostQ.data;
 
   const [locationId, setLocationId] = useState<string | null>(route.params?.locationId ?? null);
   const [packageId, setPackageId] = useState<string | null>(null);
-  const [customText, setCustomText] = useState('');
-  const [website, setWebsite] = useState('');
-  const [phoneIso, setPhoneIso] = useState<CountryCode>(() => pickMobileMoneyDefaultCountry(me?.country));
-  const [phoneDigits, setPhoneDigits] = useState('');
-  const [languages, setLanguages] = useState<string[]>(['fr', 'en']);
   const [radius, setRadius] = useState<number>(BOOST_DEFAULT_RADIUS_KM);
   const [draftKey, setDraftKey] = useState<string | null>(null);
 
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-
-  const [previewLang, setPreviewLang] = useState<string | null>(null);
-  const [format, setFormat] = useState<'image' | 'carousel' | null>(null);
-  const [editing, setEditing] = useState(false);
-  const [editHeadline, setEditHeadline] = useState('');
-  const [editText, setEditText] = useState('');
 
   const [payMethod, setPayMethod] = useState<'rail' | 'wallet'>('rail');
   const [momoIso, setMomoIso] = useState<CountryCode>(() => pickMobileMoneyDefaultCountry(me?.country));
@@ -146,12 +129,7 @@ export default function BusinessBoostCreateScreen() {
   const pkg = pkgs.find((p) => p.package_id === (boost?.package_id ?? packageId)) ?? null;
   const pkgName = (p: { name_en: string; name_fr: string } | null) => (p ? (lang.startsWith('fr') ? p.name_fr : p.name_en) : '');
 
-  const creatives = creativesQ.data ?? [];
-  const creativeLangs = boostCreativeLanguages(creatives);
-  const shownLang = previewLang && creativeLangs.includes(previewLang) ? previewLang : creativeLangs[0] ?? 'fr';
-  const shownFormat = format ?? boostSelectedFormat(creatives);
-  const shown = boostCreativeFor(creatives, shownLang, shownFormat);
-  const hasCarousel = creatives.some((c) => c.format === 'carousel');
+  const products = previewQ.data?.products ?? [];
   const businessName = (me?.business?.name || location?.name || '').trim();
 
   const currency = boost?.currency ?? pkg?.currency ?? 'XAF';
@@ -162,12 +140,11 @@ export default function BusinessBoostCreateScreen() {
       : null;
   const money = (v: number | string) => formatBoostMoney(v, currency, lang);
   const radiusKm = boost?.target_radius_km ?? radius;
-  const contactE164 = nationalDigitsToE164(phoneIso, phoneDigits);
   const momoE164 = nationalDigitsToE164(momoIso, momoDigits);
 
   const inputKey = useMemo(
-    () => JSON.stringify([locationId, packageId, customText.trim(), website.trim(), contactE164, languages, radius]),
-    [locationId, packageId, customText, website, contactE164, languages, radius]
+    () => JSON.stringify([locationId, packageId, radius]),
+    [locationId, packageId, radius]
   );
 
   const steps = resumeId ? (fixMode ? (['preview'] as Step[]) : (['preview', 'pay'] as Step[])) : NEW_STEPS;
@@ -185,7 +162,7 @@ export default function BusinessBoostCreateScreen() {
     else navigation.goBack();
   };
 
-  const createAndWrite = async () => {
+  const createDraft = async () => {
     if (!location || !packageId) return;
     setError(null);
     if (boostId && draftKey === inputKey) {
@@ -197,18 +174,12 @@ export default function BusinessBoostCreateScreen() {
       const created = await businessBoostsApi.create({
         businessLocationId: location.id,
         packageId,
-        languages,
-        customText: cleanBoostText(customText),
-        websiteUrl: cleanBoostWebsite(website),
-        contactPhone: contactE164 ?? undefined,
+        languages: BOOST_LANGUAGES,
         targetRadiusKm: radius,
       });
       storeBoost(created);
-      const generated = await businessBoostsApi.generateCreatives(created.id);
-      writeBoostCache(boostKeys.creatives(created.id), generated);
       setDraftKey(inputKey);
       setBoostId(created.id);
-      setFormat(null);
       setStep('preview');
     } catch (e) {
       setError(errorText(e, t('business.boosts.error', 'Something went wrong. Please try again.')));
@@ -217,64 +188,11 @@ export default function BusinessBoostCreateScreen() {
     }
   };
 
-  const regenerate = async () => {
-    if (!boostId) return;
-    setError(null);
-    setBusy('regen');
-    try {
-      const generated = await businessBoostsApi.generateCreatives(boostId);
-      writeBoostCache(boostKeys.creatives(boostId), generated);
-      setFormat(null);
-      setEditing(false);
-    } catch (e) {
-      setError(errorText(e, t('business.boosts.error', 'Something went wrong. Please try again.')));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const startEdit = () => {
-    if (!shown) return;
-    setEditHeadline(shown.headline);
-    setEditText(shown.primary_text);
-    setEditing(true);
-  };
-
-  const saveEdit = async () => {
-    if (!boostId || !shown) return;
-    setError(null);
-    setBusy('edit');
-    try {
-      const same = creatives.filter((c) => c.language === shown.language);
-      const updated = await Promise.all(
-        same.map((c) => businessBoostsApi.updateCreative(boostId, c.id, { headline: editHeadline.trim(), primaryText: editText.trim() }))
-      );
-      const byId = new Map(updated.map((u) => [u.id, u]));
-      writeBoostCache<BoostCreative[]>(boostKeys.creatives(boostId), creatives.map((c) => byId.get(c.id) ?? c));
-      setEditing(false);
-    } catch (e) {
-      setError(errorText(e, t('business.boosts.error', 'Something went wrong. Please try again.')));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  /** Saves the picked format (image or carousel) for every language. */
-  const syncFormat = async () => {
-    if (!boostId) return;
-    const changes = boostSelectionChanges(creatives, shownFormat);
-    if (changes.length === 0) return;
-    const updated = await Promise.all(changes.map(([id, isSelected]) => businessBoostsApi.updateCreative(boostId, id, { isSelected })));
-    const byId = new Map(updated.map((u) => [u.id, u]));
-    writeBoostCache<BoostCreative[]>(boostKeys.creatives(boostId), creatives.map((c) => byId.get(c.id) ?? c));
-  };
-
   const fromPreview = async () => {
     if (!boostId) return;
     setError(null);
     setBusy('next');
     try {
-      await syncFormat();
       if (fixMode) {
         await businessBoostsApi.resubmit(boostId);
         invalidateBoost(boostId);
@@ -312,7 +230,7 @@ export default function BusinessBoostCreateScreen() {
     }
   };
 
-  const loading = (!resumeId && (packages.loading || locations.loading)) || (resumeId && (boostQ.loading || creativesQ.loading));
+  const loading = (!resumeId && (packages.loading || locations.loading)) || (resumeId && boostQ.loading);
   if (loading) {
     return (
       <View style={[styles.center, { backgroundColor: colors.pageBackground }]}>
@@ -365,71 +283,7 @@ export default function BusinessBoostCreateScreen() {
         </Text>
       </>
     );
-    primary = { label: t('business.boosts.create.continue', 'Continue'), onPress: () => setStep('details'), disabled: !packageId || !location, testID: 'boost-next' };
-  } else if (step === 'details') {
-    body = (
-      <>
-        <Text style={[styles.h1, { color: colors.text.primary }]}>{t('business.boosts.create.details.title', 'Your ad')}</Text>
-        <TextInput
-          testID="boost-custom-text"
-          mode="outlined"
-          label={t('business.boosts.create.details.customText', 'What should people know? (optional)')}
-          placeholder={t('business.boosts.create.details.customTextPlaceholder', 'e.g. New lunch menu every day')}
-          value={customText}
-          onChangeText={setCustomText}
-          multiline
-          maxLength={500}
-        />
-        <TextInput
-          testID="boost-website"
-          mode="outlined"
-          label={t('business.boosts.create.details.website', 'Website (optional)')}
-          value={website}
-          onChangeText={setWebsite}
-          autoCapitalize="none"
-          keyboardType="url"
-          maxLength={500}
-        />
-        <View style={{ gap: 4 }}>
-          <Text style={[styles.label, { color: colors.text.secondary }]}>{t('business.boosts.create.details.phone', 'Phone / WhatsApp (optional)')}</Text>
-          <PhoneNumberInput
-            countryIso={phoneIso}
-            nationalDigits={phoneDigits}
-            onCountryIsoChange={setPhoneIso}
-            onNationalDigitsChange={setPhoneDigits}
-            hasError={phoneDigits.length > 0 && !contactE164}
-          />
-        </View>
-        <View style={{ gap: 6 }}>
-          <Text style={[styles.label, { color: colors.text.secondary }]}>{t('business.boosts.create.details.languages', 'Ad languages')}</Text>
-          <View style={styles.chips}>
-            {(['fr', 'en'] as const).map((l) => {
-              const on = languages.includes(l);
-              return (
-                <Chip
-                  key={l}
-                  testID={'boost-lang-' + l}
-                  label={(on ? '✓ ' : '') + (l === 'fr' ? 'Français' : 'English')}
-                  selected={on}
-                  onPress={() => setLanguages((cur) => (on ? (cur.length > 1 ? cur.filter((x) => x !== l) : cur) : [...cur, l].sort((a, b) => (a === 'fr' ? -1 : b === 'fr' ? 1 : 0))))}
-                />
-              );
-            })}
-          </View>
-        </View>
-        <View style={[styles.note, { backgroundColor: colors.surfaceInput, borderRadius: borderRadius.md }]}>
-          <Text style={{ color: colors.text.primary }}>
-            {t('business.boosts.create.details.aiNote', 'Next, we write your ad and pick your best photos. You can edit everything.')}
-          </Text>
-        </View>
-      </>
-    );
-    primary = {
-      label: t('business.boosts.create.continue', 'Continue'),
-      onPress: () => setStep('area'),
-      disabled: phoneDigits.length > 0 && !contactE164,
-      testID: 'boost-next',
-    };
+    primary = { label: t('business.boosts.create.continue', 'Continue'), onPress: () => setStep('area'), disabled: !packageId || !location, testID: 'boost-next' };
   } else if (step === 'area') {
     body = (
       <>
@@ -454,87 +308,64 @@ export default function BusinessBoostCreateScreen() {
         {busy === 'write' ? (
           <View style={styles.inline}>
             <ActivityIndicator size="small" />
-            <Text style={{ color: colors.text.secondary }}>{t('business.boosts.create.writing', 'Writing your ad…')}</Text>
+            <Text style={{ color: colors.text.secondary }}>{t('business.boosts.create.preparing', 'Preparing your ad…')}</Text>
           </View>
         ) : null}
       </>
     );
     primary = {
-      label: t('business.boosts.create.createAd', 'Create my ad'),
-      onPress: () => void createAndWrite(),
+      label: t('business.boosts.create.seeAd', 'See my ad'),
+      onPress: () => void createDraft(),
       disabled: !canBoostLocation || !!busy,
       testID: 'boost-create-ad',
     };
   } else if (step === 'preview') {
+    const empty = !previewQ.loading && !previewQ.error && products.length === 0;
     body = (
       <>
         <Text style={[styles.h1, { color: colors.text.primary }]}>{t('business.boosts.create.preview.title', 'Preview your ad')}</Text>
-        <View style={[styles.chips, { alignItems: 'center' }]}>
-          {creativeLangs.length > 1
-            ? creativeLangs.map((l) => (
-                <Chip key={l} testID={'boost-preview-lang-' + l} label={l === 'fr' ? 'Français' : 'English'} selected={l === shownLang} onPress={() => setPreviewLang(l)} />
-              ))
-            : null}
-          {shown?.source === 'ai' ? (
-            <View style={[styles.aiTag, { backgroundColor: colors.accent.tint }]}>
-              <Text style={{ color: colors.accent.text, fontFamily: fontFamily.semibold, fontSize: 12 }}>
-                {t('business.boosts.create.preview.ai', 'Written by AI')}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-        {hasCarousel ? (
-          <View style={styles.chips}>
-            <Chip testID="boost-format-image" label={t('business.boosts.create.preview.single', 'Single photo')} selected={shownFormat === 'image'} onPress={() => setFormat('image')} />
-            <Chip testID="boost-format-carousel" label={t('business.boosts.create.preview.carousel', 'Carousel')} selected={shownFormat === 'carousel'} onPress={() => setFormat('carousel')} />
+        <Text style={{ color: colors.text.primary }}>
+          {t('business.boosts.create.preview.catalogIntro', 'Your ad shows your products in a carousel that people can swipe.')}
+        </Text>
+        {previewQ.loading && products.length === 0 ? (
+          <View style={styles.inline}>
+            <ActivityIndicator size="small" />
+            <Text style={{ color: colors.text.secondary }}>{t('business.boosts.create.preview.loading', 'Loading your products…')}</Text>
           </View>
         ) : null}
-        {shown ? <BoostAdPreview creative={shown} businessName={businessName} /> : null}
-        {shown?.policy_status === 'flagged' ? (
-          <Text testID="boost-flagged" style={{ color: colors.error.main }}>
-            {t('business.boosts.create.preview.flagged', 'This text may not pass review. Please edit it.')}
+        {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
+        {empty ? (
+          <View testID="boost-no-products" style={[styles.box, { borderColor: colors.divider, backgroundColor: colors.surface, borderRadius: borderRadius.lg }]}>
+            <Text style={{ color: colors.text.primary, fontFamily: fontFamily.semibold }}>
+              {t('business.boosts.create.preview.emptyTitle', 'Add products to boost')}
+            </Text>
+            <Text style={{ color: colors.text.secondary, marginTop: 4 }}>
+              {t('business.boosts.create.preview.emptyBody', 'Your ad shows your products. Add at least one product with a photo, then come back.')}
+            </Text>
+          </View>
+        ) : null}
+        {products.length > 0 ? (
+          <Text style={[styles.small, { color: colors.text.secondary }]}>
+            {t('business.boosts.create.preview.catalogHint', 'Facebook and Instagram choose which of your products to show. Tapping one opens it in the Rendasua app, or on rendasua.com.')}
           </Text>
         ) : null}
-        {editing ? (
-          <View style={{ gap: spacing.xs }}>
-            <TextInput testID="boost-edit-headline" mode="outlined" label={t('business.boosts.create.preview.headline', 'Headline')} value={editHeadline} onChangeText={setEditHeadline} maxLength={40} />
-            <TextInput testID="boost-edit-text" mode="outlined" label={t('business.boosts.create.preview.text', 'Ad text')} value={editText} onChangeText={setEditText} multiline maxLength={300} />
-            <View style={styles.btnRow}>
-              <Button mode="outlined" style={styles.half} onPress={() => setEditing(false)} disabled={!!busy}>
-                {t('business.boosts.create.preview.cancel', 'Cancel')}
-              </Button>
-              <Button
-                testID="boost-edit-save"
-                mode="contained"
-                buttonColor={colors.primary.main}
-                style={styles.half}
-                loading={busy === 'edit'}
-                disabled={!!busy || !editHeadline.trim() || !editText.trim()}
-                onPress={() => void saveEdit()}
-              >
-                {t('business.boosts.create.preview.save', 'Save')}
-              </Button>
-            </View>
+        {fixMode && boost?.rejection_reason ? (
+          <View testID="boost-fix-reason" style={[styles.box, { borderColor: colors.errorTint, backgroundColor: colors.errorTint, borderRadius: borderRadius.lg }]}>
+            <Text style={{ color: colors.error.main, fontFamily: fontFamily.semibold, fontSize: 12 }}>{t('business.boosts.rejected.reason', 'Reason')}</Text>
+            <Text style={{ color: colors.text.primary, marginTop: 4 }}>{boost.rejection_reason}</Text>
           </View>
-        ) : (
-          <View style={styles.btnRow}>
-            <Button testID="boost-edit" mode="outlined" style={styles.half} onPress={startEdit} disabled={!shown || !!busy}>
-              {t('business.boosts.create.preview.edit', 'Edit text')}
-            </Button>
-            <Button testID="boost-regenerate" mode="outlined" style={styles.half} onPress={() => void regenerate()} loading={busy === 'regen'} disabled={!!busy}>
-              {t('business.boosts.create.preview.regenerate', 'Regenerate')}
-            </Button>
-          </View>
-        )}
-        <Text style={[styles.small, { color: colors.text.secondary }]}>
-          {t('business.boosts.create.preview.opensStore', 'Tapping the ad opens your Rendasua store page.')}
-        </Text>
+        ) : null}
+        {fixMode && products.length > 0 ? (
+          <Text style={[styles.small, { color: colors.text.secondary }]}>
+            {t('business.boosts.create.preview.fixHint', 'Fix the products named in the review reason (photos, names, descriptions), then send the ad for review again.')}
+          </Text>
+        ) : null}
       </>
     );
     primary = {
       label: fixMode ? t('business.boosts.create.resubmit', 'Send for review again') : t('business.boosts.create.continueToPay', 'Continue to payment'),
       onPress: () => void fromPreview(),
-      disabled: !shown || editing || !!busy,
+      disabled: products.length === 0 || !!busy,
       testID: 'boost-preview-next',
     };
   } else {
@@ -615,7 +446,7 @@ export default function BusinessBoostCreateScreen() {
             testID={primary.testID}
             mode="contained"
             buttonColor={colors.primary.main}
-            loading={!!busy && busy !== 'edit' && busy !== 'regen'}
+            loading={!!busy}
             disabled={primary.disabled}
             onPress={primary.onPress}
           >
@@ -640,11 +471,7 @@ const styles = StyleSheet.create({
   small: { fontSize: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  note: { padding: 12 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  aiTag: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, marginLeft: 'auto' },
-  btnRow: { flexDirection: 'row', gap: 8 },
-  half: { flex: 1 },
   box: { borderWidth: 1, padding: 14 },
   footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingTop: 10, gap: 2 },
 });

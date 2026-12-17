@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { fontFamily } from '../../../theme/fonts';
-import type { BoostCreative, BoostDailyStat } from '../../../services/businessBoostsApi';
+import type { BoostDailyStat, BoostPreviewProduct } from '../../../services/businessBoostsApi';
 import {
   BOOST_TIMELINE,
   boostTimelineState,
@@ -107,19 +107,14 @@ export function BoostPriceRows({
   );
 }
 
-function ctaKey(cta: string): [string, string] {
-  if (cta === 'SHOP_NOW') return ['business.boosts.ad.cta.SHOP_NOW', 'Shop now'];
-  if (cta === 'LEARN_MORE') return ['business.boosts.ad.cta.LEARN_MORE', 'Learn more'];
-  return ['business.boosts.ad.cta.ORDER_NOW', 'Order now'];
-}
-
-/** A neutral ad card: how the ad reads, not a copy of Facebook's UI. */
-export function BoostAdPreview({ creative, businessName }: { creative: BoostCreative; businessName: string }) {
+/**
+ * How the catalog ad reads: a neutral card (not a copy of Facebook's UI) with the business's
+ * products as a swipeable carousel. Meta picks which products to show and in what order.
+ */
+export function BoostCatalogAdPreview({ products, businessName }: { products: BoostPreviewProduct[]; businessName: string }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const media = creative.media ?? [];
-  const carousel = creative.format === 'carousel' && media.length > 1;
-  const adLang = creative.language;
+  const first = products[0]?.name ?? '';
   return (
     <View testID="boost-ad-preview" style={[styles.ad, { borderColor: colors.divider, backgroundColor: colors.surface }]}>
       <View style={styles.adHead}>
@@ -128,43 +123,29 @@ export function BoostAdPreview({ creative, businessName }: { creative: BoostCrea
         </View>
         <View style={styles.flexShrink}>
           <Text style={{ color: colors.text.primary, fontFamily: fontFamily.semibold }} numberOfLines={1}>
-            {t('business.boosts.ad.onRendasua', '{{name}} on Rendasua', { name: businessName, lng: adLang })}
+            Rendasua
           </Text>
-          <Text style={{ color: colors.text.secondary, fontSize: 11 }}>
-            {t('business.boosts.ad.sponsored', 'Sponsored', { lng: adLang })}
-          </Text>
+          <Text style={{ color: colors.text.secondary, fontSize: 11 }}>{t('business.boosts.ad.sponsored', 'Sponsored')}</Text>
         </View>
       </View>
-      <Text style={[styles.adText, { color: colors.text.primary }]}>{creative.primary_text}</Text>
-      {carousel ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel}>
-          {media.map((m, i) => (
-            <View key={(m.inventory_id ?? '') + i} style={[styles.carouselCard, { borderColor: colors.divider }]}>
-              <Image source={{ uri: m.image_url }} style={styles.carouselImg} resizeMode="cover" />
-              {m.item_name ? (
-                <Text numberOfLines={1} style={[styles.carouselName, { color: colors.text.primary }]}>
-                  {m.item_name}
-                </Text>
-              ) : null}
+      <Text style={[styles.adText, { color: colors.text.primary }]} numberOfLines={2}>
+        {first ? first + ' · ' + businessName : businessName}
+      </Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.carousel} testID="boost-ad-carousel">
+        {products.map((p) => (
+          <View key={p.inventory_id} style={[styles.catalogCard, { borderColor: colors.divider }]}>
+            <Image source={{ uri: p.image_url }} style={styles.catalogImg} resizeMode="cover" accessibilityIgnoresInvertColors />
+            <Text numberOfLines={1} style={[styles.carouselName, { color: colors.text.primary, fontFamily: fontFamily.semibold }]}>
+              {p.name}
+            </Text>
+            <View style={[styles.catalogCta, { borderColor: colors.primary.main }]}>
+              <Text style={{ color: colors.primary.main, fontFamily: fontFamily.semibold, fontSize: 12 }}>
+                {t('business.boosts.ad.cta.ORDER_NOW', 'Order now')}
+              </Text>
             </View>
-          ))}
-        </ScrollView>
-      ) : media[0] ? (
-        <Image source={{ uri: media[0].image_url }} style={styles.single} resizeMode="cover" />
-      ) : null}
-      <View style={[styles.adFoot, { backgroundColor: colors.surfaceInput }]}>
-        <View style={styles.flexShrink}>
-          <Text style={{ color: colors.text.secondary, fontSize: 10 }}>RENDASUA.COM</Text>
-          <Text numberOfLines={1} style={{ color: colors.text.primary, fontFamily: fontFamily.semibold }}>
-            {creative.headline}
-          </Text>
-        </View>
-        <View style={[styles.adCta, { backgroundColor: colors.primary.main }]}>
-          <Text style={{ color: '#FFFFFF', fontFamily: fontFamily.semibold, fontSize: 12 }}>
-            {t(ctaKey(creative.call_to_action)[0], ctaKey(creative.call_to_action)[1], { lng: adLang })}
-          </Text>
-        </View>
-      </View>
+          </View>
+        ))}
+      </ScrollView>
     </View>
   );
 }
@@ -338,13 +319,11 @@ const styles = StyleSheet.create({
   adHead: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10 },
   avatar: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   adText: { paddingHorizontal: 10, paddingBottom: 8, fontSize: 13, lineHeight: 18 },
-  carousel: { gap: 8, paddingHorizontal: 10 },
-  carouselCard: { width: 170, borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
-  carouselImg: { width: 170, height: 130 },
-  carouselName: { padding: 6, fontSize: 12 },
-  single: { width: '100%', height: 200 },
-  adFoot: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, marginTop: 8 },
-  adCta: { borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7 },
+  carousel: { gap: 8, paddingHorizontal: 10, paddingBottom: 10 },
+  catalogCard: { width: 160, borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
+  catalogImg: { width: 160, height: 160 },
+  carouselName: { paddingHorizontal: 8, paddingTop: 6, fontSize: 12 },
+  catalogCta: { margin: 8, borderWidth: 1, borderRadius: 8, paddingVertical: 6, alignItems: 'center' },
   map: { borderRadius: 14, overflow: 'hidden' },
   tlRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   tlRail: { alignItems: 'center' },

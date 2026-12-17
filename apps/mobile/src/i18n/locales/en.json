@@ -2221,11 +2221,8 @@
       },
       "ad": {
         "sponsored": "Sponsored",
-        "onRendasua": "{{name}} on Rendasua",
         "cta": {
-          "ORDER_NOW": "Order now",
-          "SHOP_NOW": "Shop now",
-          "LEARN_MORE": "Learn more"
+          "ORDER_NOW": "Order now"
         }
       },
       "create": {
@@ -2233,22 +2230,11 @@
         "store": "Store to promote",
         "continue": "Continue",
         "back": "Back",
-        "createAd": "Create my ad",
-        "writing": "Writing your ad…",
         "continueToPay": "Continue to payment",
         "resubmit": "Send for review again",
         "package": {
           "title": "Choose a package",
           "subtitle": "Pick how long your ad runs."
-        },
-        "details": {
-          "title": "Your ad",
-          "customText": "What should people know? (optional)",
-          "customTextPlaceholder": "e.g. New lunch menu every day",
-          "website": "Website (optional)",
-          "phone": "Phone / WhatsApp (optional)",
-          "languages": "Ad languages",
-          "aiNote": "Next, we write your ad and pick your best photos. You can edit everything."
         },
         "area": {
           "title": "Where your ad shows",
@@ -2259,17 +2245,12 @@
         },
         "preview": {
           "title": "Preview your ad",
-          "ai": "Written by AI",
-          "single": "Single photo",
-          "carousel": "Carousel",
-          "edit": "Edit text",
-          "regenerate": "Regenerate",
-          "headline": "Headline",
-          "text": "Ad text",
-          "save": "Save",
-          "cancel": "Cancel",
-          "flagged": "This text may not pass review. Please edit it.",
-          "opensStore": "Tapping the ad opens your Rendasua store page."
+          "catalogIntro": "Your ad shows your products in a carousel that people can swipe.",
+          "loading": "Loading your products…",
+          "emptyTitle": "Add products to boost",
+          "emptyBody": "Your ad shows your products. Add at least one product with a photo, then come back.",
+          "catalogHint": "Facebook and Instagram choose which of your products to show. Tapping one opens it in the Rendasua app, or on rendasua.com.",
+          "fixHint": "Fix the products named in the review reason (photos, names, descriptions), then send the ad for review again."
         },
         "pay": {
           "title": "Review and pay",
@@ -2282,7 +2263,9 @@
           "wallet": "Rendasua wallet",
           "walletHint": "Paid from your Rendasua balance.",
           "payAmount": "Pay {{amount}}"
-        }
+        },
+        "seeAd": "See my ad",
+        "preparing": "Preparing your ad…"
       },
       "detail": {
         "package": "Package",
