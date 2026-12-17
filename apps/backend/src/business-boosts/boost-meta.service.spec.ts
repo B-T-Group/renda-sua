@@ -86,6 +86,28 @@ describe('BoostMetaService (catalog ads)', () => {
     expect(input('createAdSet').lifetimeBudgetMinor).toBe(14000);
   });
 
+  it('does not send a campaign spend cap one cent under the Meta minimum', async () => {
+    hasura.executeQuery.mockResolvedValue({ business_boosts_by_pk: boostRow({ meta_spend_cad: '139.99' }) });
+    await service.submitToMeta('b1');
+    expect(input('createCampaign')).toEqual({ name: expect.stringContaining('vendor_id:biz1'), productCatalogId: 'cat1' });
+    expect(input('createCampaign').spendCapMinor).toBeUndefined();
+    expect(input('createAdSet').lifetimeBudgetMinor).toBe(13999);
+  });
+
+  it('refuses 1001 alcohol exclusions before creating anything, and still sends 1000', async () => {
+    const ids = (n: number) => Array.from({ length: n }, (_, i) => `alc-${i}`);
+    catalog.alcoholRetailerIds.mockResolvedValueOnce(ids(1001));
+    hasura.executeQuery.mockResolvedValue({ business_boosts_by_pk: boostRow() });
+    await expect(service.submitToMeta('b1')).rejects.toThrow(/1001 alcohol items/);
+    expect(meta.calls).toHaveLength(0);
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+
+    catalog.alcoholRetailerIds.mockResolvedValueOnce(ids(1000));
+    await service.submitToMeta('b1');
+    expect(input('createProductSet').filter.and[1].retailer_id.is_not_any).toHaveLength(1000);
+    expect(meta.calls.some((c) => c.method === 'createCampaign')).toBe(true);
+  });
+
   it('only filters on the business when it has no alcohol', async () => {
     catalog.alcoholRetailerIds.mockResolvedValueOnce([]);
     hasura.executeQuery.mockResolvedValue({ business_boosts_by_pk: boostRow() });
