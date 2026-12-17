@@ -44,7 +44,46 @@ const FACEBOOK_CATALOG_HEADERS = [
   // Developer Policy 10.5: boosts for many businesses share one ad account, so every product
   // carries its business (vendor) id next to brand.
   'vendor_id',
+  // Meta App Links: let catalog ads with the Rendasua app as destination open the item in the app.
+  'applink.ios_url',
+  'applink.ios_app_store_id',
+  'applink.ios_app_name',
+  'applink.android_url',
+  'applink.android_package',
+  'applink.android_app_name',
+  // Business (vendor) id / name as Meta custom labels so a product set can target one business's products
+  // (filter {"custom_label_0":{"eq":"<businessId>"}}). Same business id as `vendor_id`.
+  'custom_label_0',
+  'custom_label_1',
 ] as const;
+
+/** Meta custom labels hold at most 100 characters. */
+export const FACEBOOK_CUSTOM_LABEL_MAX_LENGTH = 100;
+
+/**
+ * Public store identifiers of the single Rendasua app (buyers, businesses, agents).
+ * App Store id 6760085423 from apps/mobile/src/utils/openAppStore.ts; package/bundle com.rendasua.agent
+ * from apps/mobile/app.json.
+ */
+export const RENDASUA_APP_LINKS = {
+  iosAppStoreId: '6760085423',
+  iosAppName: 'Rendasua',
+  androidPackage: 'com.rendasua.agent',
+  androidAppName: 'Rendasua',
+} as const;
+
+/**
+ * Deep link for one catalog item: the public web item URL `https://<origin>/items/<id>`.
+ * The app claims /items/* as a universal link (iOS AASA) and app link (Android intentFilters), and maps
+ * it to the shopper item detail. `rendasua://items/<id>` is NOT used: the app reads that as the
+ * business AI proposal screen. Empty when the origin or id is missing, so Meta falls back to `link`.
+ */
+export function itemAppLinkUrl(origin: string, inventoryId: string | null | undefined): string {
+  const base = (origin ?? '').trim().replace(/\/+$/, '');
+  const id = (inventoryId ?? '').trim();
+  if (!base || !id || !/^https?:\/\//i.test(base)) return '';
+  return `${base}/items/${encodeURIComponent(id)}`;
+}
 
 /** Facebook catalog allows multiple `product_tags[n]` columns; we cap at 10. */
 export const FACEBOOK_PRODUCT_TAG_COLUMN_COUNT = 10;
@@ -333,6 +372,7 @@ function buildRow(
   const currency = currencyCodeForInventory(inv, opts.defaultCurrencyCode);
   const price = `${formatPriceAmount(Number(amount))} ${currency}`.trim();
   const link = `${origin.replace(/\/$/, '')}/items/${inv.id}`;
+  const appLink = itemAppLinkUrl(origin, inv.id);
   const sub = item?.item_sub_category;
 
   return {
@@ -370,6 +410,17 @@ function buildRow(
     ...productTagRowFields(combinedProductTagLabels(inv)),
     'style[0]': '',
     vendor_id: inv.business_location?.business_id?.trim() || '',
+    'applink.ios_url': appLink,
+    'applink.ios_app_store_id': appLink ? RENDASUA_APP_LINKS.iosAppStoreId : '',
+    'applink.ios_app_name': appLink ? RENDASUA_APP_LINKS.iosAppName : '',
+    'applink.android_url': appLink,
+    'applink.android_package': appLink ? RENDASUA_APP_LINKS.androidPackage : '',
+    'applink.android_app_name': appLink ? RENDASUA_APP_LINKS.androidAppName : '',
+    custom_label_0: inv.business_location?.business_id?.trim() || '',
+    custom_label_1: (inv.business_location?.business?.name?.trim() || '').slice(
+      0,
+      FACEBOOK_CUSTOM_LABEL_MAX_LENGTH
+    ),
   };
 }
 
