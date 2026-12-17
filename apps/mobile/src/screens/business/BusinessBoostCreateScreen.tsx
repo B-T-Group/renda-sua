@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -29,9 +29,14 @@ import {
   BoostPriceRows,
   BoostRadiusCircle,
 } from '../../components/business/boosts/BoostParts';
+import { BoostCancelDialog } from '../../components/business/boosts/BoostCancelDialog';
+import { useOrderStripePayment } from '../../hooks/useOrderStripePayment';
+import { boostErrorStatus, pollBoostAfterCardPayment } from '../../utils/boostPayment';
 import {
   BOOST_DEFAULT_RADIUS_KM,
   BOOST_RADIUS_OPTIONS,
+  boostCanCancel,
+  boostCancelNeedsMomoNote,
   boostFeePercent,
   formatBoostMoney,
 } from '../../utils/businessBoosts';
@@ -105,6 +110,9 @@ export default function BusinessBoostCreateScreen() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
+  const { pay: payWithCardSheet } = useOrderStripePayment();
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [payMethod, setPayMethod] = useState<'rail' | 'wallet'>('rail');
   const [momoIso, setMomoIso] = useState<CountryCode>(() => pickMobileMoneyDefaultCountry(me?.country));
   const [momoDigits, setMomoDigits] = useState('');
@@ -207,26 +215,82 @@ export default function BusinessBoostCreateScreen() {
     }
   };
 
+  const goToDetail = () => navigation.replace('BusinessBoostDetail', { boostId: boostId as string });
+
   const pay = async () => {
     if (!boostId) return;
     setError(null);
     setInfo(null);
     setBusy('pay');
     try {
+      const card = payMethod === 'rail' && currency !== 'XAF';
       const result = await businessBoostsApi.pay(boostId, {
         method: payMethod,
         phone_number: payMethod === 'rail' && currency === 'XAF' ? momoE164 ?? undefined : undefined,
-        stripe_payment_method: 'checkout',
+        // Card: pay in the app with the Stripe PaymentSheet (same flow as orders), never the browser.
+        stripe_payment_method: card ? 'payment_sheet' : undefined,
       });
       invalidateBoost(boostId);
-      if (result?.payment_rail === 'stripe' && result.paymentUrl) {
-        await Linking.openURL(result.paymentUrl);
+      if (card && !result?.already_paid) {
+        const clientSecret = result?.payment_intent_client_secret;
+        if (!clientSecret) {
+          setError(t('business.boosts.create.pay.cardStartFailed', 'Card payment could not be started. Please try again.'));
+          return;
+        }
+        // No transactionId: the boost itself is polled below, not the Stripe transaction status.
+        const outcome = await payWithCardSheet({ clientSecret });
+        if (outcome.status === 'cancelled') {
+          // Dismissed: stay on the pay step so the business can tap Pay again right away.
+          setInfo(t('business.boosts.create.pay.cardCancelled', 'Payment not completed. You can try again.'));
+          return;
+        }
+        if (outcome.status === 'failed') {
+          setError(outcome.message || t('business.boosts.create.pay.cardFailed', 'Card payment failed. Please try again.'));
+          return;
+        }
+        setBusy('confirm');
+        const latest = await pollBoostAfterCardPayment(boostId, businessBoostsApi.get);
+        if (latest) storeBoost(latest);
       }
-      navigation.replace('BusinessBoostDetail', { boostId });
+      goToDetail();
     } catch (e) {
-      setError(errorText(e, t('business.boosts.error', 'Something went wrong. Please try again.')));
+      if (boostErrorStatus(e) === 409) {
+        setError(t('business.boosts.pay.processing', 'Your card payment is still processing. Please wait a moment.'));
+      } else {
+        setError(errorText(e, t('business.boosts.error', 'Something went wrong. Please try again.')));
+      }
     } finally {
       setBusy(null);
+    }
+  };
+
+  // Drafts are resumed in this flow (My boosts opens a draft here), so cancelling is offered here too.
+  const canCancel = !!boostId && !!boost && boostCanCancel(boost.status) && !fixMode;
+  const confirmCancel = () => {
+    if (!boostId || !boost) return;
+    setCancelOpen(true);
+  };
+  const doCancel = async () => {
+    if (!boostId) return;
+    setError(null);
+    setCancelling(true);
+    try {
+      await businessBoostsApi.cancel(boostId);
+      invalidateBoost(boostId);
+      navigation.replace('BusinessBoostDetail', { boostId, cancelled: true });
+    } catch (e) {
+      const status = boostErrorStatus(e);
+      if (status === 409) {
+        setError(t('business.boosts.pay.processing', 'Your card payment is still processing. Please wait a moment.'));
+      } else if (status === 400) {
+        // Already paid (or no longer cancellable): show where the boost is now.
+        invalidateBoost(boostId);
+        goToDetail();
+      } else {
+        setError(errorText(e, t('business.boosts.error', 'Something went wrong. Please try again.')));
+      }
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -390,7 +454,7 @@ export default function BusinessBoostCreateScreen() {
           testID="boost-pay-rail"
           selected={payMethod === 'rail'}
           title={railLabel}
-          hint={currency === 'XAF' ? undefined : t('business.boosts.create.pay.cardHint', 'You’ll pay on a secure Stripe page.')}
+          hint={currency === 'XAF' ? undefined : t('business.boosts.create.pay.cardHint', 'Pay securely by card in the app.')}
           onPress={() => setPayMethod('rail')}
         />
         {payMethod === 'rail' && currency === 'XAF' ? (
@@ -447,18 +511,45 @@ export default function BusinessBoostCreateScreen() {
             mode="contained"
             buttonColor={colors.primary.main}
             loading={!!busy}
-            disabled={primary.disabled}
+            disabled={primary.disabled || cancelling}
             onPress={primary.onPress}
           >
             {primary.label}
           </Button>
         ) : null}
         {stepIndex > 0 ? (
-          <Button mode="text" onPress={goBackStep} disabled={!!busy}>
+          <Button mode="text" onPress={goBackStep} disabled={!!busy || cancelling}>
             {t('business.boosts.create.back', 'Back')}
           </Button>
         ) : null}
+        {canCancel ? (
+          <Button testID="boost-cancel" mode="text" textColor={colors.error.main} loading={cancelling} disabled={!!busy || cancelling} onPress={confirmCancel}>
+            {t('business.boosts.cancel.action', 'Cancel boost')}
+          </Button>
+        ) : null}
       </View>
+      <BoostCancelDialog
+        visible={cancelOpen}
+        title={t('business.boosts.cancel.action', 'Cancel boost')}
+        message={
+          t('business.boosts.cancel.confirm', "Cancel this boost? You haven't been charged.") +
+          (boost && boostCancelNeedsMomoNote(boost)
+            ? ' ' +
+              t(
+                'business.boosts.cancel.momoNote',
+                'If you already approved the Mobile Money payment, it will be credited to your Rendasua wallet.'
+              )
+            : '')
+        }
+        keepLabel={t('business.boosts.cancel.keep', 'Keep boost')}
+        confirmLabel={t('business.boosts.cancel.action', 'Cancel boost')}
+        busy={cancelling}
+        onKeep={() => setCancelOpen(false)}
+        onConfirm={() => {
+          setCancelOpen(false);
+          void doCancel();
+        }}
+      />
     </View>
   );
 }

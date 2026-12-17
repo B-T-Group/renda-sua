@@ -2259,7 +2259,10 @@
           "momo": "Mobile Money",
           "momoPhone": "Mobile Money number",
           "card": "Card",
-          "cardHint": "You’ll pay on a secure Stripe page.",
+          "cardHint": "Pay securely by card in the app.",
+          "cardStartFailed": "Card payment could not be started. Please try again.",
+          "cardCancelled": "Payment not completed. You can try again.",
+          "cardFailed": "Card payment failed. Please try again.",
           "wallet": "Rendasua wallet",
           "walletHint": "Paid from your Rendasua balance.",
           "payAmount": "Pay {{amount}}"
@@ -2318,6 +2321,16 @@
       },
       "refunded": {
         "body": "{{amount}} went to your Rendasua wallet."
+      },
+      "pay": {
+        "processing": "Your card payment is still processing. Please wait a moment."
+      },
+      "cancel": {
+        "action": "Cancel boost",
+        "keep": "Keep boost",
+        "confirm": "Cancel this boost? You haven't been charged.",
+        "momoNote": "If you already approved the Mobile Money payment, it will be credited to your Rendasua wallet.",
+        "done": "Boost cancelled"
       },
       "cancelled": {
         "body": "This boost was cancelled."

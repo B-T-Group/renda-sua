@@ -106,7 +106,16 @@ export type BoostPayResult = {
   paymentPending: boolean;
   amount: number;
   currency: string;
+  /** payment_sheet: PaymentIntent secret for the in-app Stripe PaymentSheet (same contract as orders). */
+  payment_intent_client_secret?: string;
+  payment_reference?: string;
+  payment_transaction?: { success: boolean; transaction_id: string; message?: string; mode?: string };
+  /** An earlier Stripe attempt was already paid; the boost is settled, nothing to pay. */
+  already_paid?: boolean;
+  status?: string;
 };
+
+export type BoostCancelResult = { status: 'cancelled'; already_cancelled?: boolean; stripe_attempts_closed?: boolean };
 
 type Envelope<T> = { success?: boolean; data: T };
 
@@ -133,6 +142,8 @@ export const businessBoostsApi = {
     boostId: string,
     body: { method: 'wallet' | 'rail'; phone_number?: string; stripe_payment_method?: 'checkout' | 'payment_sheet' }
   ) => send<BoostPayResult>('POST', id(boostId) + '/pay', body),
+  /** Cancel a draft or awaiting-payment boost (closes open Stripe attempts). */
+  cancel: (boostId: string) => send<BoostCancelResult>('POST', id(boostId) + '/cancel'),
   refund: (boostId: string) => send<{ refunded: number }>('POST', id(boostId) + '/refund'),
   resubmit: (boostId: string) => send<{ status: string }>('POST', id(boostId) + '/resubmit'),
   unspent: (boostId: string, choice: 'extend' | 'wallet') =>

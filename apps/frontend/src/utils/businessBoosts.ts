@@ -228,14 +228,28 @@ export function cleanBoostText(value: string, max = 500): string | undefined {
   return v ? v.slice(0, max) : undefined;
 }
 
-/** Backend lets a pending payment be retried only after 30 minutes (abandoned MoMo prompt / closed checkout). */
+/** Backend lets a pending Mobile Money payment be retried only after 30 minutes (abandoned MoMo prompt). Stripe retries are immediate. */
 export const BOOST_PAYMENT_RETRY_AFTER_MS = 30 * 60 * 1000;
 
 export function boostCanRetryPayment(
-  boost: { status?: string | null; updated_at?: string | null },
+  boost: { status?: string | null; updated_at?: string | null; payment_rail?: string | null },
   now: number = Date.now()
 ): boolean {
-  if (boost.status !== 'pending_payment' || !boost.updated_at) return false;
+  if (boost.status !== 'pending_payment') return false;
+  // Card (Stripe) boosts can be paid again right away: the backend closes the earlier attempt first
+  // (or settles the boost if it turns out to be paid).
+  if (boost.payment_rail === 'stripe') return true;
+  if (!boost.updated_at) return false;
   const at = new Date(boost.updated_at).getTime();
   return Number.isFinite(at) && now - at > BOOST_PAYMENT_RETRY_AFTER_MS;
+}
+
+/** The business can cancel a boost only while it is a draft or awaiting payment (backend cancel rule). */
+export function boostCanCancel(status: string | null | undefined): boolean {
+  return status === 'draft' || status === 'pending_payment';
+}
+
+/** Show the Mobile Money note in the cancel confirmation only when a MoMo prompt may be pending. */
+export function boostCancelNeedsMomoNote(boost: { status?: string | null; payment_rail?: string | null }): boolean {
+  return boost.status === 'pending_payment' && boost.payment_rail === 'mobile_money';
 }
