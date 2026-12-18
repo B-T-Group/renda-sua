@@ -58,8 +58,9 @@ export default ({ config }: { config: Record<string, unknown> }) => {
         {
           photosPermission:
             'Rendasua uses your photo library so you can choose pictures to upload—for example, a profile photo or verification documents (such as an ID) for your client or agent account, and product images for your business catalog.',
+          // Shared with the store QR scanner (expo-camera): this plugin runs last and wins.
           cameraPermission:
-            'Rendasua uses your camera so you can take photos to upload—for example, a profile photo, verification documents, or product images for your business.',
+            'Rendasua uses your camera to scan store QR codes and to take photos to upload—for example, a profile photo, verification documents, or product images for your business.',
           microphonePermission: false,
         },
       ],
@@ -75,6 +76,16 @@ export default ({ config }: { config: Record<string, unknown> }) => {
         },
       ],
       'expo-image',
+      // Store QR scanner. No microphone / audio recording permission needed.
+      [
+        'expo-camera',
+        {
+          cameraPermission:
+            'Rendasua uses your camera to scan store QR codes and to take photos to upload, such as a profile photo, verification documents, or product images.',
+          microphonePermission: false,
+          recordAudioAndroid: false,
+        },
+      ],
       'expo-local-authentication',
       [
         'expo-secure-store',
