@@ -88,7 +88,23 @@ export type BoostStats = {
   daily: BoostDailyStat[];
 };
 
+/** The business a boost is for, with its active stores (GET /business-boosts/target). */
+export type BoostTargetLocation = {
+  id: string;
+  name: string;
+  is_active: boolean;
+  is_primary: boolean;
+  location_type: string | null;
+  city: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  address: { city: string | null; state: string | null; country: string | null; latitude: number | null; longitude: number | null } | null;
+};
+export type BoostTarget = { id: string; name: string; locations: BoostTargetLocation[] };
+
 export type CreateBoostInput = {
+  /** Superuser only: boost this business instead of the caller's own. */
+  businessId?: string;
   businessLocationId: string;
   packageId: string;
   languages?: string[];
@@ -131,12 +147,20 @@ async function send<T>(method: 'POST' | 'PATCH', path: string, body: unknown = {
 
 const id = (boostId: string) => '/business-boosts/' + encodeURIComponent(boostId);
 
+/** Adds ?businessId= (or &businessId=) when a superuser acts for another business. */
+export function withBoostBusiness(path: string, businessId?: string | null): string {
+  const b = (businessId ?? '').trim();
+  if (!b) return path;
+  return path + (path.includes('?') ? '&' : '?') + 'businessId=' + encodeURIComponent(b);
+}
+
 export const businessBoostsApi = {
-  packages: () => get<BoostPackage[]>('/business-boosts/packages'),
-  list: (limit = 20) => get<BusinessBoost[]>('/business-boosts?limit=' + limit),
+  packages: (businessId?: string | null) => get<BoostPackage[]>(withBoostBusiness('/business-boosts/packages', businessId)),
+  list: (limit = 20, businessId?: string | null) => get<BusinessBoost[]>(withBoostBusiness('/business-boosts?limit=' + limit, businessId)),
   get: (boostId: string) => get<BusinessBoost>(id(boostId)),
   create: (input: CreateBoostInput) => send<BusinessBoost>('POST', '/business-boosts', input),
-  catalogPreview: () => get<BoostCatalogPreview>('/business-boosts/catalog-preview'),
+  catalogPreview: (businessId?: string | null) => get<BoostCatalogPreview>(withBoostBusiness('/business-boosts/catalog-preview', businessId)),
+  target: (businessId?: string | null) => get<BoostTarget>(withBoostBusiness('/business-boosts/target', businessId)),
   stats: (boostId: string) => get<BoostStats>(id(boostId) + '/stats'),
   pay: (
     boostId: string,

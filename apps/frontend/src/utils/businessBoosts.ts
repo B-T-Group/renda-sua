@@ -104,14 +104,6 @@ export function formatBoostMoney(amount: number | string | null | undefined, cur
   return (negative ? '-' : '') + body + '\u00A0' + cur;
 }
 
-/** The fee percent (20) from a quote's budget and fee. */
-export function boostFeePercent(adBudget: number | string, fee: number | string): number {
-  const b = Number(adBudget);
-  const f = Number(fee);
-  if (!(b > 0) || !(f >= 0)) return 0;
-  return Math.round((f / b) * 100);
-}
-
 /** Share of the ad budget Meta has spent, 0-100 (CAD spend vs the boost's CAD budget). */
 export function boostSpentPercent(metaSpentCad: number | string | null | undefined, metaBudgetCad: number | string | null | undefined): number {
   const budget = Number(metaBudgetCad);
@@ -252,4 +244,41 @@ export function boostCanCancel(status: string | null | undefined): boolean {
 /** Show the Mobile Money note in the cancel confirmation only when a MoMo prompt may be pending. */
 export function boostCancelNeedsMomoNote(boost: { status?: string | null; payment_rail?: string | null }): boolean {
   return boost.status === 'pending_payment' && boost.payment_rail === 'mobile_money';
+}
+
+/**
+ * Superuser boosting another business: the business id from ?businessId=, or null for the
+ * caller's own business.
+ */
+export function boostScopeBusinessId(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const v = value.trim();
+  return v ? v : null;
+}
+
+/**
+ * Business a superuser acts for on a boost's own page: ?businessId=, else the boost's business
+ * when it is not the caller's own (e.g. returning from Stripe Checkout or a notification link).
+ */
+export function boostOnBehalfBusinessId(
+  routeBusinessId: string | null | undefined,
+  boostBusinessId: string | null | undefined,
+  ownBusinessId: string | null | undefined
+): string | null {
+  const route = boostScopeBusinessId(routeBusinessId);
+  if (route) return route;
+  const owner = boostScopeBusinessId(boostBusinessId);
+  if (!owner) return null;
+  const own = boostScopeBusinessId(ownBusinessId);
+  return own && own.toLowerCase() === owner.toLowerCase() ? null : owner;
+}
+
+/** A boost page path that keeps ?businessId= when a superuser acts for another business. */
+export function boostScopedPath(path: string, businessId: string | null | undefined, extra?: Record<string, string>): string {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(extra ?? {})) params.set(k, v);
+  const b = boostScopeBusinessId(businessId);
+  if (b) params.set('businessId', b);
+  const q = params.toString();
+  return q ? path + '?' + q : path;
 }

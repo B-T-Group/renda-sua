@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   boostCanRetryPayment,
   boostAutoRefundDate,
-  boostFeePercent,
   boostHasStats,
   boostOffersUnspentChoice,
   boostRunDay,
@@ -59,12 +58,6 @@ describe('formatBoostMoney', () => {
 });
 
 describe('money helpers', () => {
-  it('derives the fee percent from the quote', () => {
-    expect(boostFeePercent(10000, 2000)).toBe(20);
-    expect(boostFeePercent(23, 4.6)).toBe(20);
-    expect(boostFeePercent(0, 1)).toBe(0);
-  });
-
   it('computes spend share and amounts', () => {
     expect(boostSpentPercent(11.5, 23)).toBe(50);
     expect(boostSpentPercent(30, 23)).toBe(100);

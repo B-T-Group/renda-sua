@@ -1,3 +1,4 @@
+import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
 import {
   Alert,
   Box,
@@ -21,6 +22,8 @@ import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PlatformPermissions } from '../../../constants/platformPermissions';
 import { useAdminBoosts } from '../../../hooks/useAdminBoosts';
+import { usePermissions } from '../../../hooks/usePermissions';
+import BoostBusinessPickerDialog from './BoostBusinessPickerDialog';
 import { usePermission } from '../../../hooks/usePermissions';
 import { brandTokens } from '../../../theme/brandTokens';
 import {
@@ -83,6 +86,9 @@ const AdminBoostsReviewPage: React.FC = () => {
   const isFr = lang.startsWith('fr');
   const colon = isFr ? NBSP + ':' : ':';
   const allowed = usePermission(PlatformPermissions.MANAGE_BUSINESSES);
+  // Only a superuser can boost another business (backend boost scope).
+  const { isSuperuser } = usePermissions();
+  const [pickerOpen, setPickerOpen] = useState(false);
   const q = useAdminBoosts(allowed);
   const [filter, setFilter] = useState<AdminBoostFilter>('all');
   const [dialog, setDialog] = useState<DialogState>(null);
@@ -352,7 +358,12 @@ const AdminBoostsReviewPage: React.FC = () => {
             {t('admin.boosts.subtitle', 'Approve paid boosts, then activate them on Meta when you are ready.')}
           </Typography>
         </Box>
-        <Stack direction="row" spacing={1} alignItems="center">
+        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+          {isSuperuser ? (
+            <Button variant="contained" startIcon={<CampaignOutlinedIcon />} data-testid="admin-boost-business" onClick={() => setPickerOpen(true)}>
+              {t('admin.boostBusiness.title', 'Boost a business')}
+            </Button>
+          ) : null}
           {q.metaClient ? (
             <Chip
               size="small"
@@ -511,6 +522,7 @@ const AdminBoostsReviewPage: React.FC = () => {
           ) : null}
         </DialogActions>
       </Dialog>
+      {isSuperuser ? <BoostBusinessPickerDialog open={pickerOpen} onClose={() => setPickerOpen(false)} /> : null}
     </Box>
   );
 };

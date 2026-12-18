@@ -91,7 +91,23 @@ export type BoostStats = {
   daily: BoostDailyStat[];
 };
 
+/** The business a boost is for, with its active stores (GET /business-boosts/target). */
+export type BoostTargetLocation = {
+  id: string;
+  name: string;
+  is_active: boolean;
+  is_primary: boolean;
+  location_type: string | null;
+  city: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  address: { city: string | null; state: string | null; country: string | null; latitude: number | null; longitude: number | null } | null;
+};
+export type BoostTarget = { id: string; name: string; locations: BoostTargetLocation[] };
+
 export type CreateBoostInput = {
+  /** Superuser only: boost this business instead of the caller's own. */
+  businessId?: string;
   businessLocationId: string;
   packageId: string;
   languages?: string[];
@@ -132,11 +148,12 @@ export function boostApi(client: AxiosInstance) {
   const get = async <T,>(path: string) => (await client.get<Envelope<T>>(path)).data.data;
   const post = async <T,>(path: string, body: unknown = {}) => (await client.post<Envelope<T>>(path, body)).data.data;
   return {
-    packages: () => get<BoostPackage[]>('/business-boosts/packages'),
-    list: (limit = 30) => get<BusinessBoost[]>('/business-boosts?limit=' + limit),
+    packages: (businessId?: string | null) => get<BoostPackage[]>(withBoostBusiness('/business-boosts/packages', businessId)),
+    list: (limit = 30, businessId?: string | null) => get<BusinessBoost[]>(withBoostBusiness('/business-boosts?limit=' + limit, businessId)),
     get: (boostId: string) => get<BusinessBoost>(id(boostId)),
     create: (input: CreateBoostInput) => post<BusinessBoost>('/business-boosts', input),
-    catalogPreview: () => get<BoostCatalogPreview>('/business-boosts/catalog-preview'),
+    catalogPreview: (businessId?: string | null) => get<BoostCatalogPreview>(withBoostBusiness('/business-boosts/catalog-preview', businessId)),
+    target: (businessId?: string | null) => get<BoostTarget>(withBoostBusiness('/business-boosts/target', businessId)),
     stats: (boostId: string) => get<BoostStats>(id(boostId) + '/stats'),
     pay: (
       boostId: string,
@@ -153,6 +170,13 @@ export function boostApi(client: AxiosInstance) {
       return (res.data?.data?.business_locations ?? []).filter((l) => l.is_active !== false);
     },
   };
+}
+
+/** Adds ?businessId= (or &businessId=) when a superuser acts for another business. */
+export function withBoostBusiness(path: string, businessId?: string | null): string {
+  const b = (businessId ?? '').trim();
+  if (!b) return path;
+  return path + (path.includes('?') ? '&' : '?') + 'businessId=' + encodeURIComponent(b);
 }
 
 export type BoostApi = ReturnType<typeof boostApi>;
@@ -187,6 +211,15 @@ const cache = new Map<string, Entry<unknown>>();
 const listeners = new Set<() => void>();
 export const BOOST_CACHE_FRESH_MS = 30_000;
 
+/**
+ * Scope suffix for business-level data: '' for the caller's own business, ':<businessId>' when a
+ * superuser boosts another business, so businesses never share cached packages, lists or stores.
+ */
+export function boostScopeSuffix(businessId?: string | null): string {
+  const b = (businessId ?? '').trim().toLowerCase();
+  return b ? ':' + b : '';
+}
+
 export const boostKeys = {
   packages: 'boosts:packages',
   list: 'boosts:list',
@@ -194,6 +227,10 @@ export const boostKeys = {
   boost: (id: string) => 'boosts:one:' + id,
   catalogPreview: 'boosts:catalog-preview',
   stats: (id: string) => 'boosts:stats:' + id,
+  packagesFor: (businessId?: string | null) => 'boosts:packages' + boostScopeSuffix(businessId),
+  listFor: (businessId?: string | null) => 'boosts:list' + boostScopeSuffix(businessId),
+  catalogPreviewFor: (businessId?: string | null) => 'boosts:catalog-preview' + boostScopeSuffix(businessId),
+  targetFor: (businessId?: string | null) => 'boosts:target' + boostScopeSuffix(businessId),
 };
 
 export function readBoostCache<T>(key: string): Entry<T> | null {
@@ -207,19 +244,33 @@ export function writeBoostCache<T>(key: string, value: T): void {
   listeners.forEach((l) => l());
 }
 
+function isListKey(key: string): boolean {
+  return key === boostKeys.list || key.startsWith(boostKeys.list + ':');
+}
+
+/**
+ * After a change to one boost: put the fresh row in, keep its business's list in step.
+ * The own-business list ('boosts:list') only takes rows of the business it already holds, so a
+ * superuser boosting another business never adds that business's boosts to their own list.
+ */
 export function storeBoost(boost: BusinessBoost): void {
   writeBoostCache(boostKeys.boost(boost.id), boost);
-  const list = readBoostCache<BusinessBoost[]>(boostKeys.list);
-  if (list) {
+  for (const key of [...cache.keys()]) {
+    if (!isListKey(key)) continue;
+    const list = readBoostCache<BusinessBoost[]>(key);
+    if (!list) continue;
     const has = list.value.some((b) => b.id === boost.id);
-    writeBoostCache(boostKeys.list, has ? list.value.map((b) => (b.id === boost.id ? boost : b)) : [boost, ...list.value]);
+    const scoped = key !== boostKeys.list && key === boostKeys.listFor(boost.business_id);
+    const ownList = key === boostKeys.list && list.value.some((b) => b.business_id === boost.business_id);
+    if (!has && !scoped && !ownList) continue;
+    writeBoostCache(key, has ? list.value.map((b) => (b.id === boost.id ? boost : b)) : [boost, ...list.value]);
   }
 }
 
 export function invalidateBoost(id: string): void {
   cache.delete(boostKeys.boost(id));
   cache.delete(boostKeys.stats(id));
-  cache.delete(boostKeys.list);
+  for (const key of [...cache.keys()]) if (isListKey(key)) cache.delete(key);
   listeners.forEach((l) => l());
 }
 
@@ -269,16 +320,26 @@ function useCached<T>(key: string | null, fetcher: ((api: BoostApi) => Promise<T
   return { data: hit?.value ?? null, loading: (loading || (!!key && !api)) && !hit, refreshing: loading, error, reload: load };
 }
 
-export function useBoostPackages(enabled = true) {
-  return useCached<BoostPackage[]>(enabled ? boostKeys.packages : null, enabled ? (a) => a.packages() : null, 60 * 60_000);
+export function useBoostPackages(enabled = true, businessId?: string | null) {
+  return useCached<BoostPackage[]>(enabled ? boostKeys.packagesFor(businessId) : null, enabled ? (a) => a.packages(businessId) : null, 60 * 60_000);
 }
 
-export function useBoostList() {
-  return useCached<BusinessBoost[]>(boostKeys.list, (a) => a.list(30));
+export function useBoostList(businessId?: string | null) {
+  return useCached<BusinessBoost[]>(boostKeys.listFor(businessId), (a) => a.list(30, businessId));
+}
+
+/** The boost's row in any cached boost list (own business or a business a superuser boosts). */
+function findBoostInLists(id: string): BusinessBoost | null {
+  for (const key of cache.keys()) {
+    if (!isListKey(key)) continue;
+    const row = readBoostCache<BusinessBoost[]>(key)?.value.find((b) => b.id === id);
+    if (row) return row;
+  }
+  return null;
 }
 
 export function useBoost(id: string | null) {
-  const listRow = id ? readBoostCache<BusinessBoost[]>(boostKeys.list)?.value.find((b) => b.id === id) ?? null : null;
+  const listRow = id ? findBoostInLists(id) : null;
   if (id && listRow && !readBoostCache(boostKeys.boost(id))) {
     cache.set(boostKeys.boost(id), { value: listRow, at: 0, gen: getDashboardCacheGeneration() });
   }
@@ -286,8 +347,38 @@ export function useBoost(id: string | null) {
 }
 
 /** The business's products the ad carousel can show; loaded only when a page shows the ad. */
-export function useBoostCatalogPreview(enabled: boolean) {
-  return useCached<BoostCatalogPreview>(enabled ? boostKeys.catalogPreview : null, enabled ? (a) => a.catalogPreview() : null, 5 * 60_000);
+export function useBoostCatalogPreview(enabled: boolean, businessId?: string | null) {
+  return useCached<BoostCatalogPreview>(
+    enabled ? boostKeys.catalogPreviewFor(businessId) : null,
+    enabled ? (a) => a.catalogPreview(businessId) : null,
+    5 * 60_000
+  );
+}
+
+/**
+ * A superuser boosting another business: that business's name and active stores, from
+ * GET /business-boosts/target (business-items/locations only works for the business owner).
+ */
+export function useBoostTarget(businessId: string | null | undefined, enabled = true) {
+  const on = enabled && !!(businessId ?? '').trim();
+  return useCached<BoostTarget>(on ? boostKeys.targetFor(businessId) : null, on ? (a) => a.target(businessId) : null, 5 * 60_000);
+}
+
+/** Target stores in the shape the boost pages read from the owner's locations list. */
+export function boostTargetLocations(target: BoostTarget | null | undefined): BoostLocation[] {
+  return (target?.locations ?? [])
+    .filter((l) => l.is_active !== false)
+    .map((l) => ({
+      id: l.id,
+      name: l.name,
+      is_active: l.is_active !== false,
+      is_primary: l.is_primary === true,
+      address: l.address
+        ? { city: l.address.city ?? l.city, latitude: l.address.latitude ?? l.latitude, longitude: l.address.longitude ?? l.longitude }
+        : l.city || l.latitude != null
+          ? { city: l.city, latitude: l.latitude, longitude: l.longitude }
+          : null,
+    }));
 }
 
 export function useBoostStats(id: string | null) {

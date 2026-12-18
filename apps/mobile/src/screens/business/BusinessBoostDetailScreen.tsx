@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
@@ -11,15 +11,18 @@ import { useProfileMe } from '../../hooks/useProfileMe';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import { businessBoostsApi } from '../../services/businessBoostsApi';
 import {
+  boostTargetLocations,
   invalidateBoost,
   useBoost,
   useBoostCatalogPreview,
   useBoostLocations,
   useBoostPackages,
   useBoostStats,
+  useBoostTarget,
 } from '../../hooks/business/useBusinessBoosts';
 import {
   BoostCatalogAdPreview,
+  BoostOnBehalfBanner,
   BoostChoiceCard,
   BoostDailyBars,
   BoostProgress,
@@ -35,6 +38,7 @@ import {
   boostCancelNeedsMomoNote,
   boostCanRetryPayment,
   boostHasStats,
+  boostOnBehalfBusinessId,
   boostOffersUnspentChoice,
   boostRunDay,
   boostSpentAmount,
@@ -60,16 +64,25 @@ export default function BusinessBoostDetailScreen() {
   const { colors, spacing, borderRadius } = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
-  const { boostId, cancelled: justCancelled } = useRoute<Route>().params;
-  const { me } = useProfileMe();
+  const { boostId, cancelled: justCancelled, businessId: routeBusinessId, businessName: routeBusinessName } = useRoute<Route>().params;
+  const { me, loading: meLoading } = useProfileMe();
   const boostQ = useBoost(boostId);
   const boost = boostQ.data;
+  // Superuser acting for another business: from the route, or (no route scope) when the boost
+  // belongs to a business that is not the caller's own. Unknown until the boost loads.
+  // Without a route scope, wait for the profile so the caller's own business is known.
+  const scopeKnown = !!routeBusinessId || (!!boost && !meLoading);
+  const forBusinessId = scopeKnown ? boostOnBehalfBusinessId(routeBusinessId, boost?.business_id, me?.business?.id) : null;
+  const onBehalf = !!forBusinessId;
+  const scopeParams = forBusinessId ? { businessId: forBusinessId, businessName: routeBusinessName } : {};
   const stage = boostStage(boost?.status);
   const showsAd = !!boost && (stage === 'rendasua_review' || stage === 'meta_review' || stage === 'rejected' || stage === 'awaiting_payment');
-  const previewQ = useBoostCatalogPreview(showsAd);
+  const previewQ = useBoostCatalogPreview(showsAd && scopeKnown, forBusinessId);
   const statsQ = useBoostStats(boost && boostHasStats(stage, boost.activated_at) ? boostId : null);
-  const locations = useBoostLocations(!!boost);
-  const packages = useBoostPackages(!!boost);
+  const ownLocations = useBoostLocations(!!boost && scopeKnown && !onBehalf);
+  const target = useBoostTarget(forBusinessId);
+  const targetRows = useMemo(() => boostTargetLocations(target.data), [target.data]);
+  const packages = useBoostPackages(!!boost && scopeKnown, forBusinessId);
   const [choice, setChoice] = useState<'extend' | 'wallet'>('extend');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,10 +108,10 @@ export default function BusinessBoostDetailScreen() {
   }
 
   const money = (v: unknown) => formatBoostMoney(num(v), boost.currency, lang);
-  const location = (locations.data ?? []).find((l) => l.id === boost.business_location_id);
+  const location = (onBehalf ? targetRows : ownLocations.data ?? []).find((l) => l.id === boost.business_location_id);
   const pkgName = boostPackageName(boost, packages.data, lang, t('business.boosts.list.daysName', '{{count}} days', { count: boost.duration_days }));
   const products = previewQ.data?.products ?? [];
-  const businessName = (me?.business?.name || location?.name || '').trim();
+  const businessName = (onBehalf ? target.data?.name || location?.name || '' : me?.business?.name || location?.name || '').trim();
   const spentPct = boostSpentPercent(boost.meta_spend_to_date_cad, boost.meta_spend_cad);
   const unspent = boostUnspentAmount({
     adBudget: boost.ad_budget_amount,
@@ -236,7 +249,7 @@ export default function BusinessBoostDetailScreen() {
               mode="contained"
               buttonColor={colors.primary.main}
               disabled={cancelling}
-              onPress={() => navigation.navigate('BusinessBoostCreate', { boostId: boost.id, step: 'pay' })}
+              onPress={() => navigation.navigate('BusinessBoostCreate', { boostId: boost.id, step: 'pay', ...scopeParams })}
             >
               {stage === 'draft' ? t('business.boosts.create.continue', 'Continue') : t('business.boosts.detail.payAgain', 'Pay again')}
             </Button>
@@ -297,7 +310,7 @@ export default function BusinessBoostDetailScreen() {
     );
     footer = (
       <>
-        <Button testID="boost-fix" mode="contained" buttonColor={colors.primary.main} disabled={busy} onPress={() => navigation.navigate('BusinessBoostCreate', { boostId: boost.id, mode: 'fix' })}>
+        <Button testID="boost-fix" mode="contained" buttonColor={colors.primary.main} disabled={busy} onPress={() => navigation.navigate('BusinessBoostCreate', { boostId: boost.id, mode: 'fix', ...scopeParams })}>
           {t('business.boosts.rejected.fix', 'Fix and resubmit')}
         </Button>
         <Button testID="boost-refund-now" mode="text" disabled={busy} loading={busy} onPress={refundNow}>
@@ -401,7 +414,7 @@ export default function BusinessBoostDetailScreen() {
                   testID="boost-unspent-wallet"
                   selected={choice === 'wallet'}
                   title={t('business.boosts.completed.wallet', 'Refund to my wallet')}
-                  hint={t('business.boosts.completed.walletHint', '{{amount}} to your Rendasua wallet. The fee is not refunded.', { amount: money(unspent) })}
+                  hint={t('business.boosts.completed.walletHint', '{{amount}} to your Rendasua wallet.', { amount: money(unspent) })}
                   onPress={() => setChoice('wallet')}
                 />
               </>
@@ -422,6 +435,7 @@ export default function BusinessBoostDetailScreen() {
   return (
     <View style={[styles.flex, { backgroundColor: colors.pageBackground }]}>
       <ScrollView contentContainerStyle={{ padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.xl }}>
+        {onBehalf ? <BoostOnBehalfBanner businessName={(target.data?.name || routeBusinessName || '').trim()} /> : null}
         {body}
         {done ? <Text testID="boost-done" style={{ color: colors.success.main, textAlign: 'center' }}>{done}</Text> : null}
         {error ? <Text testID="boost-error" style={{ color: colors.error.main, textAlign: 'center' }}>{error}</Text> : null}

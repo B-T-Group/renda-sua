@@ -15,6 +15,7 @@ import { pickMobileMoneyDefaultCountry } from '../../utils/placeOrderPhoneValida
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import { businessBoostsApi } from '../../services/businessBoostsApi';
 import {
+  boostTargetLocations,
   invalidateBoost,
   locationCanBoost,
   storeBoost,
@@ -22,12 +23,14 @@ import {
   useBoostCatalogPreview,
   useBoostLocations,
   useBoostPackages,
+  useBoostTarget,
 } from '../../hooks/business/useBusinessBoosts';
 import {
   BoostCatalogAdPreview,
   BoostChoiceCard,
-  BoostPriceRows,
+  BoostOnBehalfBanner,
   BoostRadiusCircle,
+  BoostTotalRow,
 } from '../../components/business/boosts/BoostParts';
 import { BoostCancelDialog } from '../../components/business/boosts/BoostCancelDialog';
 import { useOrderStripePayment } from '../../hooks/useOrderStripePayment';
@@ -37,7 +40,8 @@ import {
   BOOST_RADIUS_OPTIONS,
   boostCanCancel,
   boostCancelNeedsMomoNote,
-  boostFeePercent,
+  boostOnBehalfBusinessId,
+  boostScopeBusinessId,
   formatBoostMoney,
 } from '../../utils/businessBoosts';
 
@@ -91,15 +95,26 @@ export default function BusinessBoostCreateScreen() {
   const route = useRoute<Route>();
   const resumeId = route.params?.boostId ?? null;
   const fixMode = route.params?.mode === 'fix';
-  const { me } = useProfileMe();
+  // Set when a superuser boosts another business (Admin hub → Boost a business).
+  const routeBusinessId = boostScopeBusinessId(route.params?.businessId);
+  const routeBusinessName = route.params?.businessName;
+  const { me, loading: meLoading } = useProfileMe();
 
   const [boostId, setBoostId] = useState<string | null>(resumeId);
   const [step, setStep] = useState<Step>(resumeId ? (route.params?.step === 'pay' && !fixMode ? 'pay' : 'preview') : 'package');
-  const packages = useBoostPackages();
-  const locations = useBoostLocations();
   const boostQ = useBoost(boostId);
-  const previewQ = useBoostCatalogPreview(step === 'preview');
   const boost = boostQ.data;
+  // A resumed draft opened without businessId (e.g. a notification) is on behalf when it belongs to
+  // a business that is not the caller's own. Unknown until the boost and profile load.
+  const scopeKnown = !!routeBusinessId || !resumeId || (!!boost && !meLoading);
+  const forBusinessId = routeBusinessId ?? (scopeKnown && resumeId ? boostOnBehalfBusinessId(null, boost?.business_id, me?.business?.id) : null);
+  const onBehalf = !!forBusinessId;
+  const scopeParams = forBusinessId ? { businessId: forBusinessId, businessName: routeBusinessName } : {};
+  const packages = useBoostPackages(scopeKnown, forBusinessId);
+  // Own business: its locations. Another business (superuser): its name and active stores from /target.
+  const ownLocations = useBoostLocations(scopeKnown && !onBehalf);
+  const target = useBoostTarget(forBusinessId);
+  const previewQ = useBoostCatalogPreview(step === 'preview' && scopeKnown, forBusinessId);
 
   const [locationId, setLocationId] = useState<string | null>(route.params?.locationId ?? null);
   const [packageId, setPackageId] = useState<string | null>(null);
@@ -124,7 +139,9 @@ export default function BusinessBoostCreateScreen() {
     setMomoDigits(seeded.nationalDigits);
   }, [me?.phone_number, me?.country, momoDigits]);
 
-  const rows = locations.data ?? [];
+  const targetRows = useMemo(() => boostTargetLocations(target.data), [target.data]);
+  const rows = onBehalf ? targetRows : ownLocations.data ?? [];
+  const locationsLoading = onBehalf ? target.loading : ownLocations.loading;
   const location = rows.find((l) => l.id === (boost?.business_location_id ?? locationId)) ?? (rows.length === 1 ? rows[0] : null);
   useEffect(() => {
     if (!locationId && rows.length > 0) setLocationId((rows.find((l) => l.is_primary) ?? rows[0]).id);
@@ -138,14 +155,11 @@ export default function BusinessBoostCreateScreen() {
   const pkgName = (p: { name_en: string; name_fr: string } | null) => (p ? (lang.startsWith('fr') ? p.name_fr : p.name_en) : '');
 
   const products = previewQ.data?.products ?? [];
-  const businessName = (me?.business?.name || location?.name || '').trim();
+  const businessName = (onBehalf ? target.data?.name || routeBusinessName || location?.name || '' : me?.business?.name || location?.name || '').trim();
+  const bannerName = (target.data?.name || routeBusinessName || '').trim();
 
   const currency = boost?.currency ?? pkg?.currency ?? 'XAF';
-  const quote = boost
-    ? { adBudget: boost.ad_budget_amount, fee: boost.fee_amount, total: boost.total_amount }
-    : pkg
-      ? { adBudget: pkg.ad_budget_amount, fee: pkg.fee_amount, total: pkg.total_amount }
-      : null;
+  const quoteTotal = boost ? boost.total_amount : pkg ? pkg.total_amount : null;
   const money = (v: number | string) => formatBoostMoney(v, currency, lang);
   const radiusKm = boost?.target_radius_km ?? radius;
   const momoE164 = nationalDigitsToE164(momoIso, momoDigits);
@@ -180,6 +194,7 @@ export default function BusinessBoostCreateScreen() {
     setBusy('write');
     try {
       const created = await businessBoostsApi.create({
+        ...(forBusinessId ? { businessId: forBusinessId } : {}),
         businessLocationId: location.id,
         packageId,
         languages: BOOST_LANGUAGES,
@@ -204,7 +219,7 @@ export default function BusinessBoostCreateScreen() {
       if (fixMode) {
         await businessBoostsApi.resubmit(boostId);
         invalidateBoost(boostId);
-        navigation.replace('BusinessBoostDetail', { boostId });
+        navigation.replace('BusinessBoostDetail', { boostId, ...scopeParams });
         return;
       }
       setStep('pay');
@@ -215,7 +230,7 @@ export default function BusinessBoostCreateScreen() {
     }
   };
 
-  const goToDetail = () => navigation.replace('BusinessBoostDetail', { boostId: boostId as string });
+  const goToDetail = () => navigation.replace('BusinessBoostDetail', { boostId: boostId as string, ...scopeParams });
 
   const pay = async () => {
     if (!boostId) return;
@@ -277,7 +292,7 @@ export default function BusinessBoostCreateScreen() {
     try {
       await businessBoostsApi.cancel(boostId);
       invalidateBoost(boostId);
-      navigation.replace('BusinessBoostDetail', { boostId, cancelled: true });
+      navigation.replace('BusinessBoostDetail', { boostId, cancelled: true, ...scopeParams });
     } catch (e) {
       const status = boostErrorStatus(e);
       if (status === 409) {
@@ -294,7 +309,7 @@ export default function BusinessBoostCreateScreen() {
     }
   };
 
-  const loading = (!resumeId && (packages.loading || locations.loading)) || (resumeId && boostQ.loading);
+  const loading = !scopeKnown || (!resumeId && (packages.loading || locationsLoading)) || (resumeId && boostQ.loading) || (onBehalf && target.loading && !target.data);
   if (loading) {
     return (
       <View style={[styles.center, { backgroundColor: colors.pageBackground }]}>
@@ -329,22 +344,8 @@ export default function BusinessBoostCreateScreen() {
             selected={p.package_id === packageId}
             title={pkgName(p) + ' · ' + money(p.total_amount)}
             onPress={() => setPackageId(p.package_id)}
-          >
-            <View style={{ marginTop: 6 }}>
-              <BoostPriceRows
-                compact
-                adBudget={p.ad_budget_amount}
-                fee={p.fee_amount}
-                total={p.total_amount}
-                currency={p.currency}
-                feePercent={boostFeePercent(p.ad_budget_amount, p.fee_amount)}
-              />
-            </View>
-          </BoostChoiceCard>
+          />
         ))}
-        <Text style={[styles.small, { color: colors.text.secondary }]}>
-          {t('business.boosts.price.explain', 'The ad budget pays for showing your ad. The fee covers creating and managing it.')}
-        </Text>
       </>
     );
     primary = { label: t('business.boosts.create.continue', 'Continue'), onPress: () => setStep('area'), disabled: !packageId || !location, testID: 'boost-next' };
@@ -445,9 +446,7 @@ export default function BusinessBoostCreateScreen() {
               name: location?.name ?? '',
             })}
           </Text>
-          {quote ? (
-            <BoostPriceRows adBudget={quote.adBudget} fee={quote.fee} total={quote.total} currency={currency} feePercent={boostFeePercent(quote.adBudget, quote.fee)} />
-          ) : null}
+          {quoteTotal != null ? <BoostTotalRow total={quoteTotal} currency={currency} /> : null}
         </View>
         <Text style={[styles.label, { color: colors.text.secondary }]}>{t('business.boosts.create.pay.with', 'Pay with')}</Text>
         <BoostChoiceCard
@@ -474,15 +473,25 @@ export default function BusinessBoostCreateScreen() {
         <BoostChoiceCard
           testID="boost-pay-wallet"
           selected={payMethod === 'wallet'}
-          title={t('business.boosts.create.pay.wallet', 'Rendasua wallet')}
-          hint={t('business.boosts.create.pay.walletHint', 'Paid from your Rendasua balance.')}
+          title={
+            onBehalf
+              ? t('business.boosts.create.pay.walletBusiness', 'Business Rendasua wallet')
+              : t('business.boosts.create.pay.wallet', 'Rendasua wallet')
+          }
+          hint={
+            onBehalf
+              ? bannerName
+                ? t('business.boosts.create.pay.walletBusinessHint', 'Paid from the Rendasua wallet of {{business}}.', { business: bannerName })
+                : t('business.boosts.create.pay.walletBusinessHintNoName', 'Paid from the business’s Rendasua wallet.')
+              : t('business.boosts.create.pay.walletHint', 'Paid from your Rendasua balance.')
+          }
           onPress={() => setPayMethod('wallet')}
         />
         {info ? <Text style={{ color: colors.success.main }}>{info}</Text> : null}
       </>
     );
     primary = {
-      label: t('business.boosts.create.pay.payAmount', 'Pay {{amount}}', { amount: quote ? money(quote.total) : '' }),
+      label: t('business.boosts.create.pay.payAmount', 'Pay {{amount}}', { amount: quoteTotal != null ? money(quoteTotal) : '' }),
       onPress: () => void pay(),
       disabled: !!busy || (payMethod === 'rail' && currency === 'XAF' && !momoE164),
       testID: 'boost-pay',
@@ -492,6 +501,7 @@ export default function BusinessBoostCreateScreen() {
   return (
     <View style={[styles.flex, { backgroundColor: colors.pageBackground }]}>
       <ScrollView contentContainerStyle={{ padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.xl }} keyboardShouldPersistTaps="handled">
+        {onBehalf ? <BoostOnBehalfBanner businessName={bannerName} /> : null}
         {steps.length > 1 ? (
           <Text testID="boost-step" style={[styles.small, { color: colors.text.secondary }]}>
             {t('business.boosts.create.stepOf', 'Step {{n}} of {{total}}', { n: stepIndex + 1, total: steps.length })}
