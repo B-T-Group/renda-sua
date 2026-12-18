@@ -21,11 +21,12 @@ import SEOHead from '../seo/SEOHead';
 import PhoneInput from '../common/PhoneInput';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { pickMobileMoneyDefaultCountry } from '../../utils/mobileMoneyCountry';
+import { BoostAreaSelector } from '../business/boosts/BoostAreaSelector';
+import { getCountryStateCity } from '../../utils/countryStateCityLoader';
 import {
   BoostCatalogAdPreview,
   BoostChoiceCard,
   BoostOnBehalfBanner,
-  BoostRadiusCircle,
   BoostTotalRow,
 } from '../business/boosts/BoostParts';
 import {
@@ -44,7 +45,11 @@ import {
 } from '../../hooks/useBusinessBoosts';
 import {
   BOOST_DEFAULT_RADIUS_KM,
-  BOOST_RADIUS_OPTIONS,
+  boostIsCityTarget,
+  normalizeBoostCountryCode,
+  normalizeCitySearch,
+  uniqueSortedCityNames,
+  type BoostTargetMode,
   boostCanCancel,
   boostCancelNeedsMomoNote,
   boostOnBehalfBusinessId,
@@ -93,7 +98,11 @@ const BusinessBoostCreatePage: React.FC = () => {
 
   const [locationId, setLocationId] = useState<string | null>(params.get('location'));
   const [packageId, setPackageId] = useState<string | null>(null);
+  const [targetMode, setTargetMode] = useState<BoostTargetMode>('area');
   const [radius, setRadius] = useState<number>(BOOST_DEFAULT_RADIUS_KM);
+  const [selectedCity, setSelectedCity] = useState<string | null>(null);
+  const [countryCities, setCountryCities] = useState<string[]>([]);
+  const [citiesLoading, setCitiesLoading] = useState(false);
   const [draftKey, setDraftKey] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -125,12 +134,53 @@ const BusinessBoostCreatePage: React.FC = () => {
   const currency = boost?.currency ?? pkg?.currency ?? 'XAF';
   const quoteTotal = boost ? boost.total_amount : pkg ? pkg.total_amount : null;
   const money = (v: number | string) => formatBoostMoney(v, currency, lang);
+  const merchantCountry = useMemo(
+    () =>
+      normalizeBoostCountryCode(location?.address?.country) ??
+      normalizeBoostCountryCode(rows.find((l) => l.is_primary)?.address?.country) ??
+      normalizeBoostCountryCode(profile?.addresses?.[0]?.country),
+    [location, rows, profile]
+  );
+
+  useEffect(() => {
+    if (step !== 'area' || targetMode !== 'city' || !merchantCountry) return;
+    let cancelled = false;
+    setCitiesLoading(true);
+    getCountryStateCity()
+      .then((m) => {
+        if (cancelled) return;
+        const list = uniqueSortedCityNames(m.City.getCitiesOfCountry(merchantCountry) ?? []);
+        setCountryCities(list);
+        setSelectedCity((prev) => {
+          if (prev && list.includes(prev)) return prev;
+          const storeCity = location?.address?.city?.trim();
+          if (storeCity) {
+            const key = normalizeCitySearch(storeCity);
+            const match = list.find((c) => normalizeCitySearch(c) === key);
+            if (match) return match;
+          }
+          return null;
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setCountryCities([]);
+      })
+      .finally(() => {
+        if (!cancelled) setCitiesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [step, targetMode, merchantCountry, location?.address?.city]);
+
+  const isCitySummary = boost ? boostIsCityTarget(boost) : targetMode === 'city' && !!selectedCity;
+  const summaryCity = boost?.target_city ?? selectedCity ?? '';
   const radiusKm = boost?.target_radius_km ?? radius;
   const genericError = t('business.boosts.error', 'Something went wrong. Please try again.');
 
   const inputKey = useMemo(
-    () => JSON.stringify([locationId, packageId, radius]),
-    [locationId, packageId, radius]
+    () => JSON.stringify([locationId, packageId, targetMode, targetMode === 'city' ? selectedCity : radius]),
+    [locationId, packageId, targetMode, selectedCity, radius]
   );
   const steps: Step[] = resumeId ? (fixMode ? ['preview'] : ['preview', 'pay']) : NEW_STEPS;
   const stepIndex = steps.indexOf(step);
@@ -154,7 +204,14 @@ const BusinessBoostCreatePage: React.FC = () => {
         setStep('preview');
         return;
       }
-      const created = await api.create({ ...(forBusinessId ? { businessId: forBusinessId } : {}), businessLocationId: location.id, packageId, languages: BOOST_LANGUAGES, targetRadiusKm: radius });
+      const created = await api.create({
+        ...(forBusinessId ? { businessId: forBusinessId } : {}),
+        businessLocationId: location.id,
+        packageId,
+        languages: BOOST_LANGUAGES,
+        targetMode,
+        ...(targetMode === 'city' ? { targetCity: selectedCity ?? undefined } : { targetRadiusKm: radius }),
+      });
       storeBoost(created);
       setDraftKey(inputKey);
       setBoostId(created.id);
@@ -254,22 +311,24 @@ const BusinessBoostCreatePage: React.FC = () => {
     );
     primary = { label: t('business.boosts.create.continue', 'Continue'), onClick: () => setStep('area'), disabled: !packageId || !location, testId: 'boost-next' };
   } else if (step === 'area') {
+    const canContinueArea = targetMode === 'city' ? !!merchantCountry && !!selectedCity : canBoostLocation;
     body = (
       <>
         <Typography variant="h5" component="h1">{t('business.boosts.create.area.title', 'Where your ad shows')}</Typography>
-        <BoostRadiusCircle km={radius} label={location?.name ?? ''} />
-        <Typography>
-          {t('business.boosts.create.area.around', 'Around {{name}}', { name: location?.address?.city ? location.name + ', ' + location.address.city : location?.name ?? '' })}
-        </Typography>
-        <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-          {BOOST_RADIUS_OPTIONS.map((km) => (
-            <Chip key={km} data-testid={'boost-radius-' + km} label={km + ' km'} color={km === radius ? 'primary' : 'default'} variant={km === radius ? 'filled' : 'outlined'} onClick={() => setRadius(km)} />
-          ))}
-        </Stack>
-        <Typography variant="caption" color="text.secondary">
-          {t('business.boosts.create.area.hint', 'People within this distance of your store can see your ad.')}
-        </Typography>
-        {!canBoostLocation ? <Alert severity="warning">{t('business.boosts.create.area.noAddress', 'Add your store address before boosting it.')}</Alert> : null}
+        <BoostAreaSelector
+          mode={targetMode}
+          onModeChange={setTargetMode}
+          locationName={location?.name ?? ''}
+          locationCity={location?.address?.city}
+          radius={radius}
+          onRadiusChange={setRadius}
+          canBoostLocation={canBoostLocation}
+          countryCode={merchantCountry}
+          cities={countryCities}
+          citiesLoading={citiesLoading}
+          selectedCity={selectedCity}
+          onCityChange={setSelectedCity}
+        />
         {busy === 'write' ? (
           <Stack direction="row" spacing={1} alignItems="center">
             <CircularProgress size={18} />
@@ -278,7 +337,7 @@ const BusinessBoostCreatePage: React.FC = () => {
         ) : null}
       </>
     );
-    primary = { label: t('business.boosts.create.seeAd', 'See my ad'), onClick: () => void createDraft(), disabled: !canBoostLocation || !!busy, testId: 'boost-create-ad' };
+    primary = { label: t('business.boosts.create.seeAd', 'See my ad'), onClick: () => void createDraft(), disabled: !canContinueArea || !!busy, testId: 'boost-create-ad' };
   } else if (step === 'preview') {
     const empty = !previewQ.loading && !previewQ.error && products.length === 0;
     body = (
@@ -328,7 +387,9 @@ const BusinessBoostCreatePage: React.FC = () => {
         <Typography variant="h5" component="h1">{t('business.boosts.create.pay.title', 'Review and pay')}</Typography>
         <Paper variant="outlined" sx={{ p: 2, borderRadius: 3 }}>
           <Typography fontWeight={600} sx={{ mb: 1 }}>
-            {t('business.boosts.create.pay.summary', '{{package}} · {{km}} km around {{name}}', { package: pkgName(pkg), km: radiusKm, name: location?.name ?? '' })}
+            {isCitySummary
+              ? t('business.boosts.create.pay.summaryCity', '{{package}} · Whole city ({{city}})', { package: pkgName(pkg), city: summaryCity })
+              : t('business.boosts.create.pay.summary', '{{package}} · {{km}} km around {{name}}', { package: pkgName(pkg), km: radiusKm, name: location?.name ?? '' })}
           </Typography>
           {quoteTotal != null ? <BoostTotalRow total={quoteTotal} currency={currency} /> : null}
         </Paper>

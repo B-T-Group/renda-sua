@@ -2211,7 +2211,17 @@
           "around": "Autour de {{name}}",
           "radius": "Distance",
           "hint": "Les personnes à cette distance de votre boutique peuvent voir votre publicité.",
-          "noAddress": "Ajoutez l’adresse de votre boutique avant de la booster."
+          "noAddress": "Ajoutez l’adresse de votre boutique avant de la booster.",
+          "modeArea": "Autour de votre boutique",
+          "modeCity": "Toute une ville",
+          "wholeCitySelected": "Toute la ville · {{city}}",
+          "cityHint": "Choisissez une ville de votre pays pour diffuser votre publicité dans toute la ville.",
+          "cityHintSelected": "Les personnes dans toute la ville de {{city}} peuvent voir votre publicité.",
+          "cityLabel": "Ville",
+          "cityPlaceholder": "Rechercher une ville",
+          "loadingCities": "Chargement des villes…",
+          "noCityMatch": "Aucune ville trouvée",
+          "noCountry": "Ajoutez le pays de votre boutique avant de choisir une ville."
         },
         "preview": {
           "title": "Aperçu de votre publicité",
@@ -2238,7 +2248,8 @@
           "walletBusiness": "Portefeuille Rendasua de l’entreprise",
           "walletBusinessHint": "Payé avec le portefeuille Rendasua de {{business}}.",
           "walletBusinessHintNoName": "Payé avec le portefeuille Rendasua de l’entreprise.",
-          "payAmount": "Payer {{amount}}"
+          "payAmount": "Payer {{amount}}",
+          "summaryCity": "{{package}} · Toute la ville ({{city}})"
         },
         "seeAd": "Voir ma publicité",
         "preparing": "Préparation de votre publicité…"
@@ -2257,7 +2268,8 @@
         "retryHint": "Vous pourrez réessayer de payer 30 minutes après la dernière tentative.",
         "payAgain": "Payer à nouveau",
         "live": "En ligne · jour {{day}} sur {{total}}",
-        "liveBody": "{{package}} · Tourne jusqu’à épuisement du budget"
+        "liveBody": "{{package}} · Tourne jusqu’à épuisement du budget",
+        "cityValue": "Toute la ville · {{city}}"
       },
       "stats": {
         "title": "Statistiques du boost",

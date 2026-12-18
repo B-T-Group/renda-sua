@@ -3291,7 +3291,17 @@
           "around": "Around {{name}}",
           "radius": "Distance",
           "hint": "People within this distance of your store can see your ad.",
-          "noAddress": "Add your store address before boosting it."
+          "noAddress": "Add your store address before boosting it.",
+          "modeArea": "Around your store",
+          "modeCity": "Whole city",
+          "wholeCitySelected": "Whole city · {{city}}",
+          "cityHint": "Pick any city in your country to show your ad across the whole city.",
+          "cityHintSelected": "People across {{city}} can see your ad.",
+          "cityLabel": "City",
+          "cityPlaceholder": "Search a city",
+          "loadingCities": "Loading cities…",
+          "noCityMatch": "No matching city found",
+          "noCountry": "Add your store country before choosing a city."
         },
         "preview": {
           "title": "Preview your ad",
@@ -3315,7 +3325,8 @@
           "walletBusiness": "Business Rendasua wallet",
           "walletBusinessHint": "Paid from the Rendasua wallet of {{business}}.",
           "walletBusinessHintNoName": "Paid from the business’s Rendasua wallet.",
-          "payAmount": "Pay {{amount}}"
+          "payAmount": "Pay {{amount}}",
+          "summaryCity": "{{package}} · Whole city ({{city}})"
         },
         "seeAd": "See my ad",
         "preparing": "Preparing your ad…"
@@ -3334,7 +3345,8 @@
         "retryHint": "You can try another payment 30 minutes after the last attempt.",
         "payAgain": "Pay again",
         "live": "Live · day {{day}} of {{total}}",
-        "liveBody": "{{package}} · Runs until your ad budget is spent"
+        "liveBody": "{{package}} · Runs until your ad budget is spent",
+        "cityValue": "Whole city · {{city}}"
       },
       "stats": {
         "title": "Boost stats",

@@ -1,5 +1,5 @@
 import { apiRequest } from './apiClient';
-import type { BoostCurrency, BoostStatus } from '../utils/businessBoosts';
+import type { BoostCurrency, BoostStatus, BoostTargetMode } from '../utils/businessBoosts';
 
 /** Business boost ads API (apps/backend/src/business-boosts). */
 
@@ -31,7 +31,10 @@ export type BusinessBoost = {
   custom_text: string | null;
   website_url: string | null;
   contact_phone: string | null;
-  target_radius_km: number;
+  target_mode?: BoostTargetMode;
+  target_city?: string | null;
+  target_country?: string | null;
+  target_radius_km: number | null;
   payment_rail: 'mobile_money' | 'stripe' | 'wallet' | null;
   paid_at: string | null;
   submitted_at: string | null;
@@ -113,7 +116,9 @@ export type CreateBoostInput = {
   customText?: string;
   websiteUrl?: string;
   contactPhone?: string;
+  targetMode?: BoostTargetMode;
   targetRadiusKm?: number;
+  targetCity?: string;
 };
 
 export type BoostPayResult = {
