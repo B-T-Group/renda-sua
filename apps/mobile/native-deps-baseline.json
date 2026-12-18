@@ -61,6 +61,7 @@
   },
   "guardedAllowlist": {
     "@react-native-community/netinfo": "src/utils/safeNetInfo.ts",
-    "react-native-fbsdk-next": "src/utils/safeFacebookSdk.ts"
+    "react-native-fbsdk-next": "src/utils/safeFacebookSdk.ts",
+    "expo-camera": "src/utils/safeCamera.ts"
   }
 }
