@@ -344,4 +344,36 @@ describe('BoostMetaService (catalog ads)', () => {
     await service.syncReviewStatusesCron();
     expect(hasura.executeQuery).not.toHaveBeenCalled();
   });
+
+  it('targets whole city via geo_locations.cities without radius when target_mode is city', async () => {
+    hasura.executeQuery.mockResolvedValue({
+      business_boosts_by_pk: boostRow({
+        target_mode: 'city',
+        target_city: 'Yaoundé',
+        target_country: 'CM',
+        target_radius_km: null,
+      }),
+    });
+    await service.submitToMeta('b1');
+    const geoCall = meta.calls.find((c) => c.method === 'searchGeoLocation');
+    expect(geoCall?.input).toEqual({ q: 'Yaoundé', countryCode: 'CM', type: 'city' });
+    const adSet = input('createAdSet');
+    expect(adSet.targeting.geo_locations).toEqual({
+      cities: [{ key: 'stub_city_yaoundé' }],
+      location_types: ['home', 'recent'],
+    });
+  });
+
+  it('rejects whole-city submitToMeta when Meta returns no matching city in the country', async () => {
+    jest.spyOn(meta, 'searchGeoLocation').mockResolvedValue([]);
+    hasura.executeQuery.mockResolvedValue({
+      business_boosts_by_pk: boostRow({
+        target_mode: 'city',
+        target_city: 'Yaoundé',
+        target_country: 'CM',
+        target_radius_km: null,
+      }),
+    });
+    await expect(service.submitToMeta('b1')).rejects.toBeInstanceOf(BadRequestException);
+  });
 });

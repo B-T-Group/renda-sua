@@ -13,6 +13,8 @@ import {
   Min,
 } from 'class-validator';
 
+export type BoostTargetMode = 'area' | 'city';
+
 export class CreateBusinessBoostDto {
   @ApiPropertyOptional({ description: 'Superuser only: the business to boost on behalf of. Ignored when it is your own business.' })
   @IsOptional()
@@ -53,10 +55,21 @@ export class CreateBusinessBoostDto {
   @MaxLength(40)
   contactPhone?: string;
 
-  @ApiPropertyOptional({ minimum: 1, maximum: 80, default: 10 })
+  @ApiPropertyOptional({ enum: ['area', 'city'], default: 'area', description: 'Target an area around the store or a whole city in the merchant country' })
+  @IsOptional()
+  @IsIn(['area', 'city'])
+  targetMode?: BoostTargetMode;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 80, default: 10, description: 'Radius in km when targetMode is area' })
   @IsOptional()
   @IsInt()
   @Min(1)
   @Max(80)
   targetRadiusKm?: number;
+
+  @ApiPropertyOptional({ maxLength: 120, description: 'City name in the merchant country when targetMode is city' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  targetCity?: string;
 }

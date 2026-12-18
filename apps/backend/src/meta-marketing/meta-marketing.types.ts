@@ -11,7 +11,7 @@ export type MetaWritableStatus = 'PAUSED' | 'ARCHIVED' | 'DELETED';
 
 export interface MetaGeoTargeting {
   custom_locations?: Array<{ latitude: number; longitude: number; radius: number; distance_unit: 'kilometer' }>;
-  cities?: Array<{ key: string; radius: number; distance_unit: 'kilometer' }>;
+  cities?: Array<{ key: string; radius?: number; distance_unit?: 'kilometer' }>;
   regions?: Array<{ key: string }>;
   location_types: Array<'home' | 'recent'>;
 }

@@ -5,7 +5,8 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { resolveCurrencyFromCountry } from '../country-currency/country-currency.util';
+import { normalizeCountryCode, resolveCurrencyFromCountry } from '../country-currency/country-currency.util';
+import { resolveCountryCity } from './boost-city.util';
 import { isUuid } from '../common/uuid.util';
 import { BOOST_FEE_TAX_INCLUDED } from './business-boost-pricing';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
@@ -31,7 +32,7 @@ import type { CreateBusinessBoostDto } from './dto/create-business-boost.dto';
 export const BUSINESS_BOOST_PUBLIC_FIELDS = `
   id business_id business_location_id package_id status currency
   ad_budget_amount fee_amount total_amount meta_spend_cad meta_spend_to_date_cad duration_days
-  languages custom_text website_url contact_phone target_radius_km payment_rail
+  languages custom_text website_url contact_phone target_mode target_city target_country target_radius_km payment_rail
   paid_at submitted_at activated_at paused_at paused_by starts_at ends_at completed_at rejected_at refunded_at cancelled_at
   rejection_reason unspent_choice refund_amount meta_last_synced_at meta_insights_totals created_at updated_at
 `;
@@ -120,10 +121,32 @@ export class BusinessBoostsService {
     if (!location || location.business_id !== businessId) throw new NotFoundException('Location not found');
     if (location.is_active === false) throw new BadRequestException('This location is not active');
     const addr = location.address ?? {};
-    const hasCoords = Number.isFinite(Number(addr.latitude)) && Number.isFinite(Number(addr.longitude))
-      && addr.latitude != null && addr.longitude != null;
-    if (!hasCoords && !addr.city) {
-      throw new BadRequestException('Add your store address before boosting it');
+    const targetMode = dto.targetMode ?? 'area';
+    let targetCity: string | null = null;
+    let targetCountry: string | null = null;
+    let targetRadiusKm: number | null = null;
+    if (targetMode === 'city') {
+      const requestedCity = (dto.targetCity ?? '').trim();
+      if (!requestedCity) {
+        throw new BadRequestException('Select a city to target');
+      }
+      const merchantCountry = normalizeCountryCode(addr.country) ?? normalizeCountryCode(country);
+      if (!merchantCountry) {
+        throw new BadRequestException('Add your store country before targeting a city');
+      }
+      const canonicalCity = resolveCountryCity(merchantCountry, requestedCity);
+      if (!canonicalCity) {
+        throw new BadRequestException('Selected city must be in your store country');
+      }
+      targetCity = canonicalCity;
+      targetCountry = merchantCountry;
+    } else {
+      const hasCoords = Number.isFinite(Number(addr.latitude)) && Number.isFinite(Number(addr.longitude))
+        && addr.latitude != null && addr.longitude != null;
+      if (!hasCoords && !addr.city) {
+        throw new BadRequestException('Add your store address before boosting it');
+      }
+      targetRadiusKm = dto.targetRadiusKm ?? 10;
     }
     if (!pkg) throw new BadRequestException('Invalid boost package');
     const feePercent = await this.settings.getFeePercent(country);
@@ -145,7 +168,10 @@ export class BusinessBoostsService {
       custom_text: trimOrNull(dto.customText, 500),
       website_url: normalizeWebsite(dto.websiteUrl),
       contact_phone: trimOrNull(dto.contactPhone, 40),
-      target_radius_km: dto.targetRadiusKm ?? 10,
+      target_mode: targetMode,
+      target_city: targetCity,
+      target_country: targetCountry,
+      target_radius_km: targetRadiusKm,
     };
     const res = await this.hasura.executeMutation<{ insert_business_boosts_one: Record<string, unknown> }>(
       INSERT_BOOST_GQL,

@@ -46,6 +46,9 @@ select_permissions:
         - custom_text
         - website_url
         - contact_phone
+        - target_mode
+        - target_city
+        - target_country
         - target_radius_km
         - payment_rail
         - paid_at
