@@ -6,8 +6,8 @@ const none = () => false;
 
 describe('business admin hub tiles', () => {
   it('lists the 16 existing admin modules (12 Home cards + 4 Menu-only rows) plus Content reports', () => {
-    expect(BUSINESS_ADMIN_TILE_IDS).toHaveLength(17);
-    expect(new Set(BUSINESS_ADMIN_TILE_IDS).size).toBe(17);
+    expect(BUSINESS_ADMIN_TILE_IDS).toHaveLength(18);
+    expect(new Set(BUSINESS_ADMIN_TILE_IDS).size).toBe(18);
     expect(BUSINESS_ADMIN_TILE_IDS).toContain('content-reports');
   });
 
@@ -16,7 +16,7 @@ describe('business admin hub tiles', () => {
   });
 
   it('shows every tile to superusers when the dedicated agents capability is on', () => {
-    expect(businessAdminTilesFor(none, true, { dedicatedAgents: true })).toHaveLength(17);
+    expect(businessAdminTilesFor(none, true, { dedicatedAgents: true })).toHaveLength(18);
     expect(businessAdminTilesFor(none, true, { dedicatedAgents: false }).map((t) => t.id)).not.toContain(
       'dedicated-agents'
     );
@@ -36,5 +36,15 @@ describe('business admin hub tiles', () => {
     ]);
     expect(ids(PlatformPermissions.MANAGE_BUSINESSES)).toEqual(['users', 'business-verification']);
     expect(ids(PlatformPermissions.RECHARGE_ACCOUNT)).toEqual(['hq-recharge']);
+  });
+});
+
+describe('Boost a business tile (superuser)', () => {
+  it('shows the tile to superusers only', () => {
+    expect(businessAdminTilesFor(none, true, { dedicatedAgents: false }).map((t) => t.id)).toContain('boost-business');
+    const allPerms = () => true;
+    expect(businessAdminTilesFor(allPerms, false, { dedicatedAgents: true }).map((t) => t.id)).not.toContain('boost-business');
+    const tile = businessAdminTilesFor(none, true, { dedicatedAgents: false }).find((t) => t.id === 'boost-business');
+    expect(tile?.screen).toBe('AdminBoostBusinessPicker');
   });
 });

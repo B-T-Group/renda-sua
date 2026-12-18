@@ -63,46 +63,40 @@ export function BoostStatusPill({ stage, label }: { stage: BoostStage; label?: s
   );
 }
 
-export function BoostPriceRows({
-  adBudget,
-  fee,
-  total,
-  currency,
-  feePercent,
-  compact,
-}: {
-  adBudget: number | string;
-  fee: number | string;
-  total: number | string;
-  currency: string;
-  feePercent: number;
-  compact?: boolean;
-}) {
+/**
+ * The price of a boost as the business (or a superuser boosting it) sees it: the total only.
+ * The ad budget / Rendasua fee split is not shown here.
+ */
+export function BoostTotalRow({ total, currency }: { total: number | string; currency: string }) {
   const { t, i18n } = useTranslation();
   const { colors } = useTheme();
-  const money = (v: number | string) => formatBoostMoney(v, currency, i18n.language);
-  const sub = { color: colors.text.secondary, fontSize: compact ? 12 : 14 };
   return (
-    <View style={{ gap: compact ? 2 : 6 }}>
-      <View style={styles.priceRow}>
-        <Text style={sub}>{t('business.boosts.price.adBudget', 'Ad budget')}</Text>
-        <Text style={sub}>{money(adBudget)}</Text>
-      </View>
-      <View style={styles.priceRow}>
-        <Text style={[sub, styles.flexShrink]}>
-          {t('business.boosts.price.fee', 'Rendasua fee ({{percent}}%, tax included)', { percent: feePercent })}
-        </Text>
-        <Text style={sub}>{money(fee)}</Text>
-      </View>
-      {compact ? null : <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.divider }} />}
-      {compact ? null : (
-        <View style={styles.priceRow}>
-          <Text style={{ color: colors.text.primary, fontFamily: fontFamily.bold, fontSize: 16 }}>
-            {t('business.boosts.price.total', 'Total')}
-          </Text>
-          <Text style={{ color: colors.text.primary, fontFamily: fontFamily.bold, fontSize: 16 }}>{money(total)}</Text>
-        </View>
-      )}
+    <View testID="boost-total" style={styles.priceRow}>
+      <Text style={{ color: colors.text.primary, fontFamily: fontFamily.bold, fontSize: 16 }}>
+        {t('business.boosts.price.total', 'Total')}
+      </Text>
+      <Text style={{ color: colors.text.primary, fontFamily: fontFamily.bold, fontSize: 16 }}>
+        {formatBoostMoney(total, currency, i18n.language)}
+      </Text>
+    </View>
+  );
+}
+
+/** Shown on the boost screens when a superuser boosts another business. */
+export function BoostOnBehalfBanner({ businessName }: { businessName: string }) {
+  const { t } = useTranslation();
+  const { colors, borderRadius } = useTheme();
+  return (
+    <View
+      testID="boost-on-behalf"
+      accessibilityRole="text"
+      style={[styles.onBehalf, { backgroundColor: colors.primaryTint, borderRadius: borderRadius.md }]}
+    >
+      <Text style={{ color: colors.primary.main, fontFamily: fontFamily.semibold }} numberOfLines={2}>
+        {businessName
+          ? t('business.boosts.onBehalf.banner', 'Boosting for {{business}}', { business: businessName })
+          : t('business.boosts.onBehalf.bannerNoName', 'Boosting for another business')}
+      </Text>
     </View>
   );
 }
@@ -311,6 +305,7 @@ export function BoostChoiceCard({
 }
 
 const styles = StyleSheet.create({
+  onBehalf: { paddingHorizontal: 12, paddingVertical: 10 },
   flexShrink: { flex: 1, minWidth: 0 },
   pill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' },
   pillText: { fontSize: 12, fontFamily: fontFamily.semibold },

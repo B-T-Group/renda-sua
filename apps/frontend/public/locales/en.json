@@ -707,6 +707,15 @@
     }
   },
   "admin": {
+    "boostBusiness": {
+      "title": "Boost a business",
+      "subtitle": "Create and pay for a boost ad for any business",
+      "pickerHint": "Choose the business you want to boost.",
+      "searchPlaceholder": "Search businesses by name",
+      "empty": "No businesses found.",
+      "dialogTitle": "Boost a business",
+      "backToReview": "Back to boost review"
+    },
     "countryAdmins": {
       "moduleTitle": "Country admins",
       "moduleDescription": "Assign admins for a country or specific states",
@@ -3239,11 +3248,13 @@
         "ranHint": "{{start}} – {{end}}",
         "daysName": "{{count}} days"
       },
+      "onBehalf": {
+        "banner": "Boosting for {{business}}",
+        "bannerNoName": "Boosting for another business",
+        "listTitle": "Boosts"
+      },
       "price": {
-        "adBudget": "Ad budget",
-        "fee": "Rendasua fee ({{percent}}%, tax included)",
-        "total": "Total",
-        "explain": "The ad budget pays for showing your ad. The fee covers creating and managing it."
+        "total": "Total"
       },
       "ad": {
         "sponsored": "Sponsored",
@@ -3288,6 +3299,9 @@
           "cardHint": "You’ll pay on a secure Stripe page.",
           "wallet": "Rendasua wallet",
           "walletHint": "Paid from your Rendasua balance.",
+          "walletBusiness": "Business Rendasua wallet",
+          "walletBusinessHint": "Paid from the Rendasua wallet of {{business}}.",
+          "walletBusinessHintNoName": "Paid from the business\u2019s Rendasua wallet.",
           "payAmount": "Pay {{amount}}"
         },
         "seeAd": "See my ad",
@@ -3328,7 +3342,7 @@
         "extend": "Extend my boost",
         "extendHint": "Keep running with the {{amount}} left",
         "wallet": "Refund to my wallet",
-        "walletHint": "{{amount}} to your Rendasua wallet. The fee is not refunded.",
+        "walletHint": "{{amount}} to your Rendasua wallet.",
         "confirm": "Confirm",
         "extendedDone": "Your boost is running again.",
         "refundedDone": "{{amount}} refunded to your wallet."

@@ -18,7 +18,10 @@ jest.mock('react-i18next', () => ({
 const mockClient = { get: jest.fn(), post: jest.fn() };
 jest.mock('../../hooks/useApiClient', () => ({ useApiClient: () => mockClient }));
 let mockAllowed = true;
-jest.mock('../../hooks/usePermissions', () => ({ usePermission: () => mockAllowed }));
+let mockSuperuser = false;
+jest.mock('../../hooks/usePermissions', () => ({ usePermission: () => mockAllowed, usePermissions: () => ({ isSuperuser: mockSuperuser }) }));
+const mockNavigate = jest.fn();
+jest.mock('react-router-dom', () => ({ ...jest.requireActual('react-router-dom'), useNavigate: () => mockNavigate }));
 
 const base = {
   business_id: 'b',
@@ -61,6 +64,8 @@ function renderPage() {
 describe('AdminBoostsReviewPage', () => {
   beforeEach(() => {
     mockAllowed = true;
+    mockSuperuser = false;
+    mockNavigate.mockReset();
     mockClient.get.mockReset().mockResolvedValue({ data: { success: true, data: queue, meta_client: 'stub' } });
     mockClient.post.mockReset().mockResolvedValue({ data: { success: true } });
   });
@@ -145,5 +150,32 @@ describe('AdminBoostsReviewPage', () => {
     renderPage();
     expect(await screen.findByText('Access denied')).toBeTruthy();
     expect(mockClient.get).not.toHaveBeenCalled();
+  });
+
+  describe('Boost a business (superuser)', () => {
+    it('hides the button from admins who are not superusers', async () => {
+      renderPage();
+      await screen.findByText('Aftermath Shop');
+      expect(screen.queryByTestId('admin-boost-business')).toBeNull();
+    });
+
+    it('lets a superuser pick a business and opens its boosts', async () => {
+      mockSuperuser = true;
+      mockClient.get.mockImplementation(async (url: string) =>
+        url.startsWith('/admin/businesses')
+          ? { data: { success: true, items: [{ id: 'biz-9', name: 'Blasong' }] } }
+          : { data: { success: true, data: queue, meta_client: 'stub' } }
+      );
+      renderPage();
+      await screen.findByText('Aftermath Shop');
+      // The picker loads businesses only once it is opened.
+      expect(mockClient.get.mock.calls.some(([u]) => String(u).startsWith('/admin/businesses'))).toBe(false);
+      fireEvent.click(screen.getByTestId('admin-boost-business'));
+      const dialog = await screen.findByTestId('boost-business-picker');
+      const row = await within(dialog).findByTestId('boost-business-biz-9');
+      expect(mockClient.get).toHaveBeenCalledWith('/admin/businesses?page=1&limit=50');
+      fireEvent.click(row);
+      expect(mockNavigate).toHaveBeenCalledWith('/business/boosts?businessId=biz-9');
+    });
   });
 });

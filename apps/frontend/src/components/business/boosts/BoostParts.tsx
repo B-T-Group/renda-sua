@@ -1,5 +1,6 @@
-import { Box, LinearProgress, Paper, Radio, Stack, Typography } from '@mui/material';
+import { Alert, Box, LinearProgress, Paper, Radio, Stack, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
+import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BoostDailyStat, BoostPreviewProduct } from '../../../hooks/useBusinessBoosts';
@@ -65,43 +66,29 @@ export function BoostStatusPill({ stage, label }: { stage: BoostStage; label?: s
   );
 }
 
-export function BoostPriceRows({
-  adBudget,
-  fee,
-  total,
-  currency,
-  feePercent,
-  compact,
-}: {
-  adBudget: number | string;
-  fee: number | string;
-  total: number | string;
-  currency: string;
-  feePercent: number;
-  compact?: boolean;
-}) {
+/**
+ * The price of a boost as the business (or a superuser boosting it) sees it: the total only.
+ * The ad budget / Rendasua fee split is not shown here.
+ */
+export function BoostTotalRow({ total, currency }: { total: number | string; currency: string }) {
   const { t, i18n } = useTranslation();
-  const money = (v: number | string) => formatBoostMoney(v, currency, i18n.language);
-  const variant = compact ? 'caption' : 'body2';
   return (
-    <Stack spacing={compact ? 0.25 : 0.75}>
-      <Stack direction="row" justifyContent="space-between" spacing={2}>
-        <Typography variant={variant} color="text.secondary">{t('business.boosts.price.adBudget', 'Ad budget')}</Typography>
-        <Typography variant={variant} color="text.secondary">{money(adBudget)}</Typography>
-      </Stack>
-      <Stack direction="row" justifyContent="space-between" spacing={2}>
-        <Typography variant={variant} color="text.secondary">
-          {t('business.boosts.price.fee', 'Rendasua fee ({{percent}}%, tax included)', { percent: feePercent })}
-        </Typography>
-        <Typography variant={variant} color="text.secondary">{money(fee)}</Typography>
-      </Stack>
-      {compact ? null : (
-        <Stack direction="row" justifyContent="space-between" spacing={2} sx={{ borderTop: 1, borderColor: 'divider', pt: 0.75 }}>
-          <Typography fontWeight={700}>{t('business.boosts.price.total', 'Total')}</Typography>
-          <Typography fontWeight={700}>{money(total)}</Typography>
-        </Stack>
-      )}
+    <Stack direction="row" justifyContent="space-between" spacing={2} data-testid="boost-total">
+      <Typography fontWeight={700}>{t('business.boosts.price.total', 'Total')}</Typography>
+      <Typography fontWeight={700}>{formatBoostMoney(total, currency, i18n.language)}</Typography>
     </Stack>
+  );
+}
+
+/** Shown on the boost pages when a superuser boosts another business. */
+export function BoostOnBehalfBanner({ businessName }: { businessName: string }) {
+  const { t } = useTranslation();
+  return (
+    <Alert severity="info" icon={<CampaignOutlinedIcon fontSize="inherit" />} data-testid="boost-on-behalf" sx={{ borderRadius: 2 }}>
+      {businessName
+        ? t('business.boosts.onBehalf.banner', 'Boosting for {{business}}', { business: businessName })
+        : t('business.boosts.onBehalf.bannerNoName', 'Boosting for another business')}
+    </Alert>
   );
 }
 

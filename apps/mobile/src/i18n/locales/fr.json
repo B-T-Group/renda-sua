@@ -2179,11 +2179,12 @@
         "ranHint": "{{start}} – {{end}}",
         "daysName": "{{count}} jours"
       },
+      "onBehalf": {
+        "banner": "Boost pour {{business}}",
+        "bannerNoName": "Boost pour une autre entreprise"
+      },
       "price": {
-        "adBudget": "Budget publicitaire",
-        "fee": "Frais Rendasua ({{percent}} %, taxes incluses)",
-        "total": "Total",
-        "explain": "Le budget publicitaire paie l’affichage de votre publicité. Les frais couvrent sa création et son suivi."
+        "total": "Total"
       },
       "ad": {
         "sponsored": "Sponsorisé",
@@ -2231,6 +2232,9 @@
           "cardFailed": "Le paiement par carte a échoué. Veuillez réessayer.",
           "wallet": "Portefeuille Rendasua",
           "walletHint": "Payé avec votre solde Rendasua.",
+          "walletBusiness": "Portefeuille Rendasua de l\u2019entreprise",
+          "walletBusinessHint": "Pay\u00e9 avec le portefeuille Rendasua de {{business}}.",
+          "walletBusinessHintNoName": "Pay\u00e9 avec le portefeuille Rendasua de l\u2019entreprise.",
           "payAmount": "Payer {{amount}}"
         },
         "seeAd": "Voir ma publicité",
@@ -2271,7 +2275,7 @@
         "extend": "Prolonger mon boost",
         "extendHint": "Continuer avec les {{amount}} restants",
         "wallet": "Rembourser sur mon portefeuille",
-        "walletHint": "{{amount}} sur votre portefeuille Rendasua. Les frais ne sont pas remboursés.",
+        "walletHint": "{{amount}} sur votre portefeuille Rendasua.",
         "confirm": "Confirmer",
         "extendedDone": "Votre boost est relancé.",
         "refundedDone": "{{amount}} remboursés sur votre portefeuille."
@@ -8918,6 +8922,13 @@
     }
   },
   "admin": {
+    "boostBusiness": {
+      "title": "Booster une entreprise",
+      "subtitle": "Cr\u00e9ez et payez une publicit\u00e9 boost pour n\u2019importe quelle entreprise",
+      "pickerHint": "Choisissez l\u2019entreprise que vous voulez booster.",
+      "searchPlaceholder": "Rechercher une entreprise par nom",
+      "empty": "Aucune entreprise trouv\u00e9e."
+    },
     "contentReports": {
       "title": "Signalements de contenu"
     },
