@@ -1,4 +1,5 @@
 import edgeToEdge from 'react-native-edge-to-edge/expo';
+import { buildMetaSdkPluginProps } from './src/config/metaSdkConfig';
 
 /**
  * Config Expo – utilisé au build / au démarrage.
@@ -104,6 +105,9 @@ export default ({ config }: { config: Record<string, unknown> }) => {
         },
       ],
       './plugins/withFirebaseAndroidInit.js',
+      // Meta SDK (AEM / iOS 14.5+ ad deep links). Client token comes from
+      // FACEBOOK_CLIENT_TOKEN / EXPO_PUBLIC_FACEBOOK_CLIENT_TOKEN; safe when unset.
+      ['react-native-fbsdk-next', buildMetaSdkPluginProps()],
     ],
     extra: {
       ...baseExtra,

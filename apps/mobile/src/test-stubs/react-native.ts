@@ -43,3 +43,11 @@ export default {
   Dimensions,
   StyleSheet,
 };
+
+// Native module lookups used by safe native-dependency guards (safeNetInfo, safeFacebookSdk).
+// Tests that need a module present override these with vi.mock('react-native', ...) or mutate them.
+export const NativeModules: Record<string, unknown> = {};
+
+export const TurboModuleRegistry = {
+  get: (_name: string): unknown => null,
+};
