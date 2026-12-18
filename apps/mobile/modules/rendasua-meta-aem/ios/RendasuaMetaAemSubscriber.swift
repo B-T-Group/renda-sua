@@ -17,7 +17,7 @@ public class RendasuaMetaAemSubscriber: ExpoAppDelegateSubscriber {
   public func application(
     _ application: UIApplication,
     continue userActivity: NSUserActivity,
-    restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void
+    restorationHandler: @escaping ([any UIUserActivityRestoring]?) -> Void
   ) -> Bool {
     if userActivity.activityType == NSUserActivityTypeBrowsingWeb, userActivity.webpageURL != nil {
       ApplicationDelegate.shared.application(application, continue: userActivity)
