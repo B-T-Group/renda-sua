@@ -51,6 +51,8 @@ select_permissions:
         - paid_at
         - submitted_at
         - activated_at
+        - paused_at
+        - paused_by
         - starts_at
         - ends_at
         - completed_at

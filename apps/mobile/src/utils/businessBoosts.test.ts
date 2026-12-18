@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   boostCanRetryPayment,
   boostAutoRefundDate,
-  boostFeePercent,
+  boostCanPause,
+  boostCanResume,
   boostHasStats,
+  isBoostBudgetExhausted,
   boostOffersUnspentChoice,
   boostRunDay,
   boostSpentAmount,
@@ -59,12 +61,6 @@ describe('formatBoostMoney', () => {
 });
 
 describe('money helpers', () => {
-  it('derives the fee percent from the quote', () => {
-    expect(boostFeePercent(10000, 2000)).toBe(20);
-    expect(boostFeePercent(23, 4.6)).toBe(20);
-    expect(boostFeePercent(0, 1)).toBe(0);
-  });
-
   it('computes spend share and amounts', () => {
     expect(boostSpentPercent(11.5, 23)).toBe(50);
     expect(boostSpentPercent(30, 23)).toBe(100);
@@ -162,5 +158,27 @@ describe('boostCanRetryPayment', () => {
         }
       }
     });
+  });
+
+  it('supports paused stage and keeps stats visible', () => {
+    expect(boostStage('paused')).toBe('paused');
+    expect(boostHasStats('paused')).toBe(true);
+    expect(boostHasStats('live')).toBe(true);
+    expect(boostHasStats('completed')).toBe(true);
+  });
+
+  it('checks budget exhaustion and pause/resume eligibility like the backend', () => {
+    expect(isBoostBudgetExhausted('23', '23')).toBe(true);
+    expect(isBoostBudgetExhausted('23', '22.99')).toBe(false);
+    expect(isBoostBudgetExhausted('0', '5')).toBe(false);
+
+    expect(boostCanPause({ status: 'active', meta_spend_cad: 23, meta_spend_to_date_cad: 10 })).toBe(true);
+    expect(boostCanPause({ status: 'in_meta_review', meta_spend_cad: 23, meta_spend_to_date_cad: 0 })).toBe(true);
+    expect(boostCanPause({ status: 'active', meta_spend_cad: 23, meta_spend_to_date_cad: 23 })).toBe(false);
+    expect(boostCanPause({ status: 'paused', meta_spend_cad: 23, meta_spend_to_date_cad: 10 })).toBe(false);
+
+    expect(boostCanResume({ status: 'paused', meta_spend_cad: 23, meta_spend_to_date_cad: 10 })).toBe(true);
+    expect(boostCanResume({ status: 'paused', meta_spend_cad: 23, meta_spend_to_date_cad: 23 })).toBe(false);
+    expect(boostCanResume({ status: 'active', meta_spend_cad: 23, meta_spend_to_date_cad: 10 })).toBe(false);
   });
 });

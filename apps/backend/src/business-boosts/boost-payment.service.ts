@@ -200,7 +200,9 @@ export class BoostPaymentService {
       if (rail === 'stripe') {
         return await this.startStripe(boost, total, params.email, params.stripePaymentMethod);
       }
-      return await this.startMobileMoney(boost, total, params.userId, params.phoneNumber, params.email);
+      // The business owner's id sets the default phone country, so a superuser paying on behalf
+      // of a business gets the same Mobile Money behaviour as the business itself.
+      return await this.startMobileMoney(boost, total, boost.business?.user_id ?? params.userId, params.phoneNumber, params.email);
     } catch (error) {
       await this.boosts.transition(boost.id, 'draft', { payment_reference: null }, 'pending_payment');
       throw error;
@@ -682,7 +684,7 @@ export class BoostPaymentService {
     const moved = await this.boosts.transition(
       boost.id,
       'active',
-      { unspent_choice: 'extend', ends_at: end, completed_at: null },
+      { unspent_choice: 'extend', ends_at: end, completed_at: null, meta_effective_status: 'ACTIVE' },
       'completed'
     );
     if (!moved) throw new BadRequestException('Unspent budget already settled');
@@ -747,7 +749,17 @@ export class BoostPaymentService {
     const end = new Date(start.getTime() + boost.duration_days * 24 * 3600 * 1000);
     await this.meta.updateAdSetSchedule(boost.meta_adset_id, start.toISOString(), end.toISOString());
     await this.activateObjects(boost);
-    await this.boosts.transition(boost.id, 'in_meta_review', { starts_at: start.toISOString(), ends_at: end.toISOString() }, 'submitted');
+    await this.boosts.transition(
+      boost.id,
+      'in_meta_review',
+      {
+        starts_at: start.toISOString(),
+        ends_at: end.toISOString(),
+        meta_effective_status: 'PENDING_REVIEW',
+        meta_last_synced_at: new Date().toISOString(),
+      },
+      'submitted'
+    );
     this.logger.warn(`Boost ${boost.id} ACTIVATED on Meta (${this.meta.kind}) until ${end.toISOString()}`);
     return { status: 'in_meta_review', starts_at: start.toISOString(), ends_at: end.toISOString(), meta_client: this.meta.kind };
   }

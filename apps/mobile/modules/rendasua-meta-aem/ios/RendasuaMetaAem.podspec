@@ -1,0 +1,26 @@
+require 'json'
+
+package = JSON.parse(File.read(File.join(__dir__, '..', 'package.json')))
+
+Pod::Spec.new do |s|
+  s.name           = 'RendasuaMetaAem'
+  s.version        = package['version']
+  s.summary        = package['description']
+  s.description    = package['description']
+  s.license        = 'UNLICENSED'
+  s.author         = 'Rendasua'
+  s.homepage       = 'https://rendasua.com'
+  s.platforms      = { :ios => '15.1' }
+  s.source         = { git: '' }
+  s.static_framework = true
+
+  s.dependency 'ExpoModulesCore'
+  # Same FBSDK major as react-native-fbsdk-next 13.4.3.
+  s.dependency 'FBSDKCoreKit', '~> 18.0'
+
+  s.pod_target_xcconfig = {
+    'DEFINES_MODULE' => 'YES'
+  }
+
+  s.source_files = '**/*.{h,m,mm,swift}'
+end

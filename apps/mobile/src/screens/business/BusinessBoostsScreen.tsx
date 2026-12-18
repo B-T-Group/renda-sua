@@ -2,23 +2,25 @@ import React, { useCallback } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
 import { fontFamily } from '../../theme/fonts';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import type { BusinessBoost } from '../../services/businessBoostsApi';
-import { useBoostList, useBoostPackages } from '../../hooks/business/useBusinessBoosts';
+import { useBoostList, useBoostPackages, useBoostTarget } from '../../hooks/business/useBusinessBoosts';
+import { BoostOnBehalfBanner } from '../../components/business/boosts/BoostParts';
 import { BoostProgress, BoostStatusPill } from '../../components/business/boosts/BoostParts';
 import {
   boostOffersUnspentChoice,
-  boostRunDay,
   boostSpentPercent,
+  boostScopeBusinessId,
   boostStage,
   formatBoostMoney,
 } from '../../utils/businessBoosts';
 
+type Route = RouteProp<BusinessRootStackParamList, 'BusinessBoosts'>;
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
 
 export function boostPackageName(
@@ -52,7 +54,7 @@ function BoostRow({ boost, packageName, onPress }: { boost: BusinessBoost; packa
     hint = boostOffersUnspentChoice(boost)
       ? t('business.boosts.list.unspentHint', 'Budget left: choose what to do')
       : t('business.boosts.list.ranHint', '{{start}} – {{end}}', { start: date(boost.starts_at ?? boost.activated_at), end: date(boost.ends_at) });
-  const run = stage === 'live' ? boostRunDay({ startsAt: boost.starts_at, activatedAt: boost.activated_at, durationDays: boost.duration_days }) : null;
+  const showProgress = stage === 'live' || stage === 'paused';
   const spent = boostSpentPercent(boost.meta_spend_to_date_cad, boost.meta_spend_cad);
   return (
     <Pressable
@@ -67,14 +69,13 @@ function BoostRow({ boost, packageName, onPress }: { boost: BusinessBoost; packa
         </Text>
         <BoostStatusPill stage={stage} />
       </View>
-      {run ? (
+      {showProgress ? (
         <>
-          <Text style={{ color: colors.text.secondary, fontSize: 12 }}>
-            {t('business.boosts.list.dayOf', 'Day {{day}} of {{total}}', run)}
-          </Text>
           <BoostProgress percent={spent} />
           <Text style={{ color: colors.text.secondary, fontSize: 12 }}>
-            {t('business.boosts.list.spent', '{{percent}}% of ad budget spent', { percent: spent })}
+            {stage === 'paused'
+              ? t('business.boosts.list.pausedSpent', '{{percent}}% of ad budget spent · Paused', { percent: spent })
+              : t('business.boosts.list.spent', '{{percent}}% of ad budget spent', { percent: spent })}
           </Text>
         </>
       ) : hint ? (
@@ -90,8 +91,14 @@ export default function BusinessBoostsScreen() {
   const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
-  const list = useBoostList();
-  const packages = useBoostPackages();
+  const route = useRoute<Route>();
+  // Set when a superuser opens another business's boosts.
+  const forBusinessId = boostScopeBusinessId(route.params?.businessId);
+  const routeName = route.params?.businessName;
+  const target = useBoostTarget(forBusinessId);
+  const scopeParams = forBusinessId ? { businessId: forBusinessId, businessName: routeName } : {};
+  const list = useBoostList(forBusinessId);
+  const packages = useBoostPackages(true, forBusinessId);
   const reload = list.reload;
 
   useFocusEffect(
@@ -101,8 +108,8 @@ export default function BusinessBoostsScreen() {
   );
 
   const open = (b: BusinessBoost) => {
-    if (b.status === 'draft') navigation.navigate('BusinessBoostCreate', { boostId: b.id });
-    else navigation.navigate('BusinessBoostDetail', { boostId: b.id });
+    if (b.status === 'draft') navigation.navigate('BusinessBoostCreate', { boostId: b.id, ...scopeParams });
+    else navigation.navigate('BusinessBoostDetail', { boostId: b.id, ...scopeParams });
   };
 
   const rows = list.data ?? [];
@@ -111,6 +118,12 @@ export default function BusinessBoostsScreen() {
       {list.loading && rows.length === 0 ? (
         <ActivityIndicator style={{ marginTop: spacing.xl }} />
       ) : (
+        <>
+        {forBusinessId ? (
+          <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.md }}>
+            <BoostOnBehalfBanner businessName={(target.data?.name || routeName || '').trim()} />
+          </View>
+        ) : null}
         <FlatList
           testID="boost-list"
           data={rows}
@@ -137,9 +150,10 @@ export default function BusinessBoostsScreen() {
             />
           )}
         />
+        </>
       )}
       <View style={[styles.footer, { borderTopColor: colors.divider, paddingBottom: Math.max(insets.bottom, spacing.sm), backgroundColor: colors.surface }]}>
-        <Button testID="boost-list-new" mode="contained" buttonColor={colors.primary.main} onPress={() => navigation.navigate('BusinessBoostCreate', undefined)}>
+        <Button testID="boost-list-new" mode="contained" buttonColor={colors.primary.main} onPress={() => navigation.navigate('BusinessBoostCreate', forBusinessId ? scopeParams : undefined)}>
           {t('business.boosts.list.new', 'New boost')}
         </Button>
       </View>

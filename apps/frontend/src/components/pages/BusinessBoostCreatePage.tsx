@@ -24,12 +24,14 @@ import { pickMobileMoneyDefaultCountry } from '../../utils/mobileMoneyCountry';
 import {
   BoostCatalogAdPreview,
   BoostChoiceCard,
-  BoostPriceRows,
+  BoostOnBehalfBanner,
   BoostRadiusCircle,
+  BoostTotalRow,
 } from '../business/boosts/BoostParts';
 import {
   boostErrorMessage,
   boostErrorStatus,
+  boostTargetLocations,
   invalidateBoost,
   locationCanBoost,
   storeBoost,
@@ -38,13 +40,16 @@ import {
   useBoostCatalogPreview,
   useBoostLocations,
   useBoostPackages,
+  useBoostTarget,
 } from '../../hooks/useBusinessBoosts';
 import {
   BOOST_DEFAULT_RADIUS_KM,
   BOOST_RADIUS_OPTIONS,
   boostCanCancel,
   boostCancelNeedsMomoNote,
-  boostFeePercent,
+  boostOnBehalfBusinessId,
+  boostScopeBusinessId,
+  boostScopedPath,
   formatBoostMoney,
 } from '../../utils/businessBoosts';
 
@@ -66,16 +71,25 @@ const BusinessBoostCreatePage: React.FC = () => {
   const [params] = useSearchParams();
   const resumeId = params.get('boost');
   const fixMode = params.get('mode') === 'fix';
-  const { profile } = useUserProfileContext();
+  // Set when a superuser boosts another business (/admin/boosts → Boost a business).
+  const routeBusinessId = boostScopeBusinessId(params.get('businessId'));
+  const { profile, loading: profileLoading } = useUserProfileContext();
   const api = useBoostApi();
 
   const [boostId, setBoostId] = useState<string | null>(resumeId);
   const [step, setStep] = useState<Step>(resumeId ? (params.get('step') === 'pay' && !fixMode ? 'pay' : 'preview') : 'package');
-  const packages = useBoostPackages();
-  const locations = useBoostLocations();
   const boostQ = useBoost(boostId);
-  const previewQ = useBoostCatalogPreview(step === 'preview');
   const boost = boostQ.data;
+  // A resumed draft opened without ?businessId= (e.g. back from Stripe Checkout) is on behalf when it
+  // belongs to a business that is not the caller's own. Unknown until the boost and profile load.
+  const scopeKnown = !!routeBusinessId || !resumeId || (!!boost && !profileLoading);
+  const forBusinessId = routeBusinessId ?? (scopeKnown && resumeId ? boostOnBehalfBusinessId(null, boost?.business_id, profile?.business?.id) : null);
+  const onBehalf = !!forBusinessId;
+  const packages = useBoostPackages(scopeKnown, forBusinessId);
+  // Own business: its locations. Another business (superuser): its name and active stores from /target.
+  const ownLocations = useBoostLocations(scopeKnown && !onBehalf);
+  const target = useBoostTarget(forBusinessId);
+  const previewQ = useBoostCatalogPreview(step === 'preview' && scopeKnown, forBusinessId);
 
   const [locationId, setLocationId] = useState<string | null>(params.get('location'));
   const [packageId, setPackageId] = useState<string | null>(null);
@@ -88,7 +102,10 @@ const BusinessBoostCreatePage: React.FC = () => {
   const [cancelling, setCancelling] = useState(false);
   const [momoPhone, setMomoPhone] = useState(profile?.phone_number || '');
 
-  const rows = useMemo(() => locations.data ?? [], [locations.data]);
+  const targetRows = useMemo(() => boostTargetLocations(target.data), [target.data]);
+  const ownRows = ownLocations.data;
+  const rows = useMemo(() => (onBehalf ? targetRows : ownRows ?? []), [onBehalf, targetRows, ownRows]);
+  const locationsLoading = onBehalf ? target.loading : ownLocations.loading;
   const location = rows.find((l) => l.id === (boost?.business_location_id ?? locationId)) ?? (rows.length === 1 ? rows[0] : null);
   useEffect(() => {
     if (!locationId && rows.length > 0) setLocationId((rows.find((l) => l.is_primary) ?? rows[0]).id);
@@ -101,14 +118,12 @@ const BusinessBoostCreatePage: React.FC = () => {
   const pkgName = (p: { name_en: string; name_fr: string } | null) => (p ? (lang.startsWith('fr') ? p.name_fr : p.name_en) : '');
 
   const products = previewQ.data?.products ?? [];
-  const businessName = (profile?.business?.name || location?.name || '').trim();
+  const businessName = (onBehalf ? target.data?.name || location?.name || '' : profile?.business?.name || location?.name || '').trim();
+  const bannerName = (target.data?.name || '').trim();
+  const detailPath = (id: string) => boostScopedPath('/business/boosts/' + id, forBusinessId);
 
   const currency = boost?.currency ?? pkg?.currency ?? 'XAF';
-  const quote = boost
-    ? { adBudget: boost.ad_budget_amount, fee: boost.fee_amount, total: boost.total_amount }
-    : pkg
-      ? { adBudget: pkg.ad_budget_amount, fee: pkg.fee_amount, total: pkg.total_amount }
-      : null;
+  const quoteTotal = boost ? boost.total_amount : pkg ? pkg.total_amount : null;
   const money = (v: number | string) => formatBoostMoney(v, currency, lang);
   const radiusKm = boost?.target_radius_km ?? radius;
   const genericError = t('business.boosts.error', 'Something went wrong. Please try again.');
@@ -139,7 +154,7 @@ const BusinessBoostCreatePage: React.FC = () => {
         setStep('preview');
         return;
       }
-      const created = await api.create({ businessLocationId: location.id, packageId, languages: BOOST_LANGUAGES, targetRadiusKm: radius });
+      const created = await api.create({ ...(forBusinessId ? { businessId: forBusinessId } : {}), businessLocationId: location.id, packageId, languages: BOOST_LANGUAGES, targetRadiusKm: radius });
       storeBoost(created);
       setDraftKey(inputKey);
       setBoostId(created.id);
@@ -152,7 +167,7 @@ const BusinessBoostCreatePage: React.FC = () => {
       if (fixMode) {
         await api.resubmit(boostId);
         invalidateBoost(boostId);
-        navigate('/business/boosts/' + boostId, { replace: true });
+        navigate(detailPath(boostId), { replace: true });
         return;
       }
       setStep('pay');
@@ -181,7 +196,7 @@ const BusinessBoostCreatePage: React.FC = () => {
         window.location.href = result.paymentUrl;
         return;
       }
-      navigate('/business/boosts/' + boostId, { replace: true });
+      navigate(detailPath(boostId), { replace: true });
     });
 
   // Drafts are resumed in this flow (My boosts opens a draft here), so cancelling is offered here too.
@@ -194,7 +209,7 @@ const BusinessBoostCreatePage: React.FC = () => {
     try {
       await api.cancel(boostId);
       invalidateBoost(boostId);
-      navigate('/business/boosts/' + boostId, { replace: true, state: { cancelled: true } });
+      navigate(detailPath(boostId), { replace: true, state: { cancelled: true } });
     } catch (e) {
       const status = boostErrorStatus(e);
       if (status === 409) {
@@ -202,7 +217,7 @@ const BusinessBoostCreatePage: React.FC = () => {
       } else if (status === 400) {
         // Already paid (or no longer cancellable): show where the boost is now.
         invalidateBoost(boostId);
-        navigate('/business/boosts/' + boostId, { replace: true });
+        navigate(detailPath(boostId), { replace: true });
       } else {
         setError(boostErrorMessage(e, genericError));
       }
@@ -212,7 +227,7 @@ const BusinessBoostCreatePage: React.FC = () => {
   };
   const momoCancelNote = boost && boostCancelNeedsMomoNote(boost);
 
-  const loading = resumeId ? boostQ.loading : packages.loading || locations.loading;
+  const loading = !scopeKnown || (resumeId ? boostQ.loading : packages.loading || locationsLoading) || (onBehalf && target.loading && !target.data);
   const canBoostLocation = locationCanBoost(location);
   let primary: { label: string; onClick: () => void; disabled?: boolean; testId: string } | null = null;
   let body: React.ReactNode = null;
@@ -221,7 +236,7 @@ const BusinessBoostCreatePage: React.FC = () => {
     body = (
       <>
         <Typography variant="h5" component="h1">{t('business.boosts.create.package.title', 'Choose a package')}</Typography>
-        <Typography color="text.secondary">{t('business.boosts.create.package.subtitle', 'Pick how long your ad runs.')}</Typography>
+        <Typography color="text.secondary">{t('business.boosts.create.package.subtitle', 'Pick a budget package. Your ad runs until its budget is spent.')}</Typography>
         {rows.length > 1 ? (
           <Box>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 0.75 }}>{t('business.boosts.create.store', 'Store to promote')}</Typography>
@@ -233,15 +248,8 @@ const BusinessBoostCreatePage: React.FC = () => {
           </Box>
         ) : null}
         {pkgs.map((p) => (
-          <BoostChoiceCard key={p.package_id} testId={'boost-package-' + p.package_id} selected={p.package_id === packageId} title={pkgName(p) + ' · ' + money(p.total_amount)} onSelect={() => setPackageId(p.package_id)}>
-            <Box sx={{ mt: 0.5 }}>
-              <BoostPriceRows compact adBudget={p.ad_budget_amount} fee={p.fee_amount} total={p.total_amount} currency={p.currency} feePercent={boostFeePercent(p.ad_budget_amount, p.fee_amount)} />
-            </Box>
-          </BoostChoiceCard>
+          <BoostChoiceCard key={p.package_id} testId={'boost-package-' + p.package_id} selected={p.package_id === packageId} title={pkgName(p) + ' · ' + money(p.total_amount)} hint={t('business.boosts.create.package.paceHint', 'Est. {{count}} days · Runs until budget is spent', { count: p.duration_days })} onSelect={() => setPackageId(p.package_id)} />
         ))}
-        <Typography variant="caption" color="text.secondary">
-          {t('business.boosts.price.explain', 'The ad budget pays for showing your ad. The fee covers creating and managing it.')}
-        </Typography>
       </>
     );
     primary = { label: t('business.boosts.create.continue', 'Continue'), onClick: () => setStep('area'), disabled: !packageId || !location, testId: 'boost-next' };
@@ -322,7 +330,7 @@ const BusinessBoostCreatePage: React.FC = () => {
           <Typography fontWeight={600} sx={{ mb: 1 }}>
             {t('business.boosts.create.pay.summary', '{{package}} · {{km}} km around {{name}}', { package: pkgName(pkg), km: radiusKm, name: location?.name ?? '' })}
           </Typography>
-          {quote ? <BoostPriceRows adBudget={quote.adBudget} fee={quote.fee} total={quote.total} currency={currency} feePercent={boostFeePercent(quote.adBudget, quote.fee)} /> : null}
+          {quoteTotal != null ? <BoostTotalRow total={quoteTotal} currency={currency} /> : null}
         </Paper>
         <Typography variant="body2" color="text.secondary">{t('business.boosts.create.pay.with', 'Pay with')}</Typography>
         <BoostChoiceCard
@@ -345,14 +353,24 @@ const BusinessBoostCreatePage: React.FC = () => {
         <BoostChoiceCard
           testId="boost-pay-wallet"
           selected={payMethod === 'wallet'}
-          title={t('business.boosts.create.pay.wallet', 'Rendasua wallet')}
-          hint={t('business.boosts.create.pay.walletHint', 'Paid from your Rendasua balance.')}
+          title={
+            onBehalf
+              ? t('business.boosts.create.pay.walletBusiness', 'Business Rendasua wallet')
+              : t('business.boosts.create.pay.wallet', 'Rendasua wallet')
+          }
+          hint={
+            onBehalf
+              ? bannerName
+                ? t('business.boosts.create.pay.walletBusinessHint', 'Paid from the Rendasua wallet of {{business}}.', { business: bannerName })
+                : t('business.boosts.create.pay.walletBusinessHintNoName', 'Paid from the business’s Rendasua wallet.')
+              : t('business.boosts.create.pay.walletHint', 'Paid from your Rendasua balance.')
+          }
           onSelect={() => setPayMethod('wallet')}
         />
       </>
     );
     primary = {
-      label: t('business.boosts.create.pay.payAmount', 'Pay {{amount}}', { amount: quote ? money(quote.total) : '' }),
+      label: t('business.boosts.create.pay.payAmount', 'Pay {{amount}}', { amount: quoteTotal != null ? money(quoteTotal) : '' }),
       onClick: () => void pay(),
       disabled: !!busy || (payMethod === 'rail' && currency === 'XAF' && !momoPhone),
       testId: 'boost-pay',
@@ -378,6 +396,7 @@ const BusinessBoostCreatePage: React.FC = () => {
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress /></Box>
       ) : (
         <Stack spacing={2}>
+          {onBehalf ? <BoostOnBehalfBanner businessName={bannerName} /> : null}
           {steps.length > 1 ? (
             <Typography variant="caption" color="text.secondary" data-testid="boost-step">
               {t('business.boosts.create.stepOf', 'Step {{n}} of {{total}}', { n: stepIndex + 1, total: steps.length })}

@@ -11,6 +11,7 @@ export type BoostStatus =
   | 'submitted'
   | 'in_meta_review'
   | 'active'
+  | 'paused'
   | 'completed'
   | 'rejected'
   | 'refunded'
@@ -25,6 +26,7 @@ export type BoostStage =
   | 'rendasua_review'
   | 'meta_review'
   | 'live'
+  | 'paused'
   | 'completed'
   | 'rejected'
   | 'refunded'
@@ -42,6 +44,8 @@ export function boostStage(status: string | null | undefined): BoostStage {
       return 'meta_review';
     case 'active':
       return 'live';
+    case 'paused':
+      return 'paused';
     case 'completed':
       return 'completed';
     case 'rejected':
@@ -62,7 +66,7 @@ export type BoostTimelineState = 'done' | 'now' | 'todo';
 
 export function boostTimelineState(current: BoostStage, step: BoostStage): BoostTimelineState {
   const order = BOOST_TIMELINE as BoostStage[];
-  const at = order.indexOf(current === 'refunded' ? 'completed' : current);
+  const at = order.indexOf(current === 'refunded' ? 'completed' : current === 'paused' ? 'live' : current);
   const idx = order.indexOf(step);
   if (at < 0) return 'todo';
   if (idx < at) return 'done';
@@ -72,7 +76,7 @@ export function boostTimelineState(current: BoostStage, step: BoostStage): Boost
 
 /** Stages that have delivery numbers worth showing. */
 export function boostHasStats(stage: BoostStage, activatedAt?: string | null): boolean {
-  if (stage === 'live' || stage === 'completed') return true;
+  if (stage === 'live' || stage === 'paused' || stage === 'completed') return true;
   return stage === 'refunded' && !!activatedAt;
 }
 
@@ -102,14 +106,6 @@ export function formatBoostMoney(amount: number | string | null | undefined, cur
   const sep = language.startsWith('fr') ? ',' : '.';
   const body = dec ? grouped + sep + dec : grouped;
   return (negative ? '-' : '') + body + '\u00A0' + cur;
-}
-
-/** The fee percent (20) from a quote's budget and fee. */
-export function boostFeePercent(adBudget: number | string, fee: number | string): number {
-  const b = Number(adBudget);
-  const f = Number(fee);
-  if (!(b > 0) || !(f >= 0)) return 0;
-  return Math.round((f / b) * 100);
 }
 
 /** Share of the ad budget Meta has spent, 0-100 (CAD spend vs the boost's CAD budget). */
@@ -249,7 +245,69 @@ export function boostCanCancel(status: string | null | undefined): boolean {
   return status === 'draft' || status === 'pending_payment';
 }
 
+/** True once Meta has spent the whole CAD budget of the boost (mirrors backend). */
+export function isBoostBudgetExhausted(
+  metaBudgetCad: number | string | null | undefined,
+  metaSpentCad: number | string | null | undefined
+): boolean {
+  const budget = Number(metaBudgetCad);
+  const spent = Number(metaSpentCad);
+  return budget > 0 && Number.isFinite(spent) && spent >= budget;
+}
+
+/** A boost can be paused while under Meta review or live and budget remains (mirrors backend). */
+export function boostCanPause(boost: {
+  status?: string | null;
+  meta_spend_cad?: number | string | null;
+  meta_spend_to_date_cad?: number | string | null;
+}): boolean {
+  return (
+    (boost.status === 'active' || boost.status === 'in_meta_review') &&
+    !isBoostBudgetExhausted(boost.meta_spend_cad, boost.meta_spend_to_date_cad)
+  );
+}
+
+/** A paused boost can be resumed while budget remains (mirrors backend). */
+export function boostCanResume(boost: {
+  status?: string | null;
+  meta_spend_cad?: number | string | null;
+  meta_spend_to_date_cad?: number | string | null;
+}): boolean {
+  return (
+    boost.status === 'paused' &&
+    !isBoostBudgetExhausted(boost.meta_spend_cad, boost.meta_spend_to_date_cad)
+  );
+}
+
+
 /** Show the Mobile Money note in the cancel confirmation only when a MoMo prompt may be pending. */
 export function boostCancelNeedsMomoNote(boost: { status?: string | null; payment_rail?: string | null }): boolean {
   return boost.status === 'pending_payment' && boost.payment_rail === 'mobile_money';
+}
+
+/**
+ * Superuser boosting another business: the business id a boost screen was opened with, or null
+ * for the caller's own business.
+ */
+export function boostScopeBusinessId(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const v = value.trim();
+  return v ? v : null;
+}
+
+/**
+ * Business a superuser acts for on a boost's own screen: the route's businessId, else the boost's
+ * business when it is not the caller's own (e.g. opened from a notification).
+ */
+export function boostOnBehalfBusinessId(
+  routeBusinessId: string | null | undefined,
+  boostBusinessId: string | null | undefined,
+  ownBusinessId: string | null | undefined
+): string | null {
+  const route = boostScopeBusinessId(routeBusinessId);
+  if (route) return route;
+  const owner = boostScopeBusinessId(boostBusinessId);
+  if (!owner) return null;
+  const own = boostScopeBusinessId(ownBusinessId);
+  return own && own.toLowerCase() === owner.toLowerCase() ? null : owner;
 }
