@@ -1,6 +1,7 @@
 import {
   Alert,
   Box,
+  Button,
   CircularProgress,
   Container,
   Divider,
@@ -9,8 +10,10 @@ import {
   Switch,
   Typography,
 } from '@mui/material';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
+import { markOrderAlertsTodoCompleted } from '../../utils/orderAlertsTodoStorage';
 import {
   useNotificationPreferences,
   type NotificationPreferencesPatch,
@@ -27,6 +30,20 @@ import {
 
 const NotificationPreferencesPage: React.FC = () => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    markOrderAlertsTodoCompleted();
+  }, []);
+
+  const handleDone = useCallback(() => {
+    markOrderAlertsTodoCompleted();
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate('/dashboard');
+    }
+  }, [navigate]);
   const { prefs, loading, saving, error, update } = useNotificationPreferences();
   const { enabled: restockEnabled } = useRestockAlertsEnabled();
   const { getPreferences, patchPreferences } = useRestockAlertsApi();
@@ -296,6 +313,20 @@ const NotificationPreferencesPage: React.FC = () => {
           }
           label={t('notifications.preferences.marketing', 'Marketing')}
         />
+
+        <Box sx={{ pt: 2 }}>
+          <Button
+            data-testid="notification-preferences-done-button"
+            variant="contained"
+            color="primary"
+            disableElevation
+            disabled={saving}
+            onClick={handleDone}
+            fullWidth
+          >
+            {t('common.done', 'Done')}
+          </Button>
+        </Box>
       </Stack>
     </Container>
   );

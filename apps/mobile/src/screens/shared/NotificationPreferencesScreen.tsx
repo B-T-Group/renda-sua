@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
-import { Banner, Divider, List, Switch, Text } from 'react-native-paper';
+import { Banner, Button, Divider, List, Switch, Text } from 'react-native-paper';
+import { useNavigation } from '@react-navigation/native';
+import { notifyActionsNeededRefresh } from '../../utils/actionsNeededSync';
+import { markOrderAlertsTodoCompleted } from '../../utils/orderAlertsTodoStorage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useClientFlags } from '../../contexts/ClientFlagsContext';
@@ -15,6 +18,22 @@ export default function NotificationPreferencesScreen() {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
+
+  useEffect(() => {
+    void markOrderAlertsTodoCompleted().then(() => {
+      notifyActionsNeededRefresh();
+    });
+  }, []);
+
+  const onDone = useCallback(() => {
+    void markOrderAlertsTodoCompleted().then(() => {
+      notifyActionsNeededRefresh();
+    });
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    }
+  }, [navigation]);
   const { flags } = useClientFlags();
   const { prefs, loading, saving, error, refresh, update } =
     useNotificationPreferences();
@@ -224,6 +243,17 @@ export default function NotificationPreferencesScreen() {
           ) : null}
         </>
       ) : null}
+
+      <View style={{ marginTop: spacing.lg }}>
+        <Button
+          testID="notification-preferences-done-button"
+          mode="contained"
+          onPress={onDone}
+          disabled={saving}
+        >
+          {t('common.done', 'Done')}
+        </Button>
+      </View>
     </ScrollView>
   );
 }

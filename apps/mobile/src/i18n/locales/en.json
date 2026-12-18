@@ -5788,6 +5788,30 @@
       "added_plural": "Added {{count}} tables.",
       "listHint": "{{count}} table. It shows up when you confirm an eat-in order.",
       "listHint_plural": "{{count}} tables. They show up when you confirm an eat-in order."
+    },
+    "dashboardSetup": {
+      "title": "Finish setting up your business",
+      "subtitle": "Complete these 2 steps to accept orders and get paid.",
+      "subtitleSingle": "Complete this step to activate your store.",
+      "progress": "{{done}} of {{total}} done",
+      "statusRequired": "Required",
+      "statusInProgress": "In progress",
+      "statusActionNeeded": "Action needed",
+      "statusDone": "Completed",
+      "contractTitle": "Merchant contract",
+      "contractDesc": "Review and sign the Rendasua agreement so your store can accept orders.",
+      "contractInProgressDesc": "Your contract has been sent. Open and finish signing to activate your store.",
+      "contractErrorDesc": "Your previous contract could not be completed. Review and sign again to activate your store.",
+      "contractCta": "Sign contract",
+      "contractCtaContinue": "Finish signing",
+      "payoutsTitle": "Payout account",
+      "payoutsMmTitle": "Mobile Money payouts",
+      "payoutsStripeDesc": "Connect your payout account with Stripe so we can transfer your earnings.",
+      "payoutsStripeInProgressDesc": "Finish your Stripe verification details so we can send your earnings.",
+      "payoutsMmDesc": "Confirm your Mobile Money number so we can send your earnings.",
+      "payoutsCta": "Set up payouts",
+      "payoutsCtaFinish": "Finish payout setup",
+      "payoutsMmCta": "Verify payout number"
     }
   },
   "client": {

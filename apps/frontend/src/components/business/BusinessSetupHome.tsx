@@ -19,6 +19,7 @@ import {
   isStorePreviewDone,
   markStorePreviewDone,
 } from '../../utils/businessSetup';
+import { isOrderAlertsTodoCompleted } from '../../utils/orderAlertsTodoStorage';
 import {
   SetupAgreementIllustration,
   SetupCatalogIllustration,
@@ -349,9 +350,10 @@ function buildReachabilityStep(params: BuildParams): SetupStep | null {
   if (!reachability) return null;
   const locationMissing = reachability.locationAlertPhoneSet === false;
   const done =
-    reachability.hasPush &&
-    reachability.whatsappReady &&
-    reachability.locationAlertPhoneSet !== false;
+    isOrderAlertsTodoCompleted() ||
+    (reachability.hasPush &&
+      reachability.whatsappReady &&
+      reachability.locationAlertPhoneSet !== false);
   let description = params.t(
     'business.setup.stepReachabilityDesc',
     'Keep at least one fast alert channel on so your kitchen notices new orders.'

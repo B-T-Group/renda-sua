@@ -88,7 +88,7 @@ export interface BusinessVerificationStatus {
       totalActiveLocations?: number;
     };
     /** Present on the stripe rail. */
-    stripeConnect?: { complete: boolean };
+    stripeConnect?: { complete: boolean; status?: string; connected?: boolean };
     /** Catalog inventory snapshot (MM + Stripe) for UI signals such as phone reminder. */
     catalog?: {
       complete: boolean;
