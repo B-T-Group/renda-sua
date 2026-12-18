@@ -11823,5 +11823,20 @@
       "share": "Partager",
       "shareMessage": "Découvrez le menu de {{name}} sur Rendasua : {{url}}"
     }
+  },
+  "storeQrScanner": {
+    "open": "Scanner le code QR d’une boutique",
+    "title": "Scanner un code QR de boutique",
+    "instruction": "Pointez votre caméra vers le code QR d’une boutique Rendasua",
+    "close": "Fermer",
+    "permissionTitle": "Autoriser l’accès à la caméra",
+    "permissionBody": "Rendasua utilise votre caméra uniquement pour scanner les codes QR des boutiques.",
+    "allow": "Autoriser la caméra",
+    "deniedTitle": "L’accès à la caméra est désactivé",
+    "deniedBody": "Pour scanner les codes QR des boutiques, autorisez l’accès à la caméra pour Rendasua dans les réglages de votre appareil.",
+    "openSettings": "Ouvrir les réglages",
+    "invalid": "Ce n’est pas un code QR de boutique Rendasua",
+    "scanAgain": "Scanner à nouveau",
+    "unavailable": "Le scan de codes QR n’est pas disponible dans cette version de l’application. Mettez Rendasua à jour depuis la boutique d’applications pour scanner les codes QR des boutiques."
   }
 }

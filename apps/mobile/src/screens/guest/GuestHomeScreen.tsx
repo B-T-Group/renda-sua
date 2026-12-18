@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { observer } from 'mobx-react-lite';
 import { useStore } from '../../stores/RootStore';
 import { HomeLaneHeader } from '../../components/client/HomeLaneHeader';
+import { StoreQrScanButton } from '../../components/client/StoreQrScanButton';
+import { isCameraAvailable } from '../../utils/safeCamera';
 import { LaneTitleRow } from '../../components/client/LaneTitleRow';
 import { laneTitle } from '../../components/client/laneTitle';
 import type { HomeLane } from '../../components/client/HomeLaneSwitcher';
@@ -60,7 +62,7 @@ export default observer(function GuestHomeScreen() {
 
   return (
     <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: colors.pageBackground }}>
-      <HomeLaneHeader value={lane} onChange={onLaneChange} />
+      <HomeLaneHeader value={lane} onChange={onLaneChange} besideMarket={isCameraAvailable() ? <StoreQrScanButton /> : undefined} />
       {lane === 'rentals' || lane === 'shop' ? null : (
         <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }} testID="guest-lane-title">
           <LaneTitleRow title={laneTitle(t, lane)} bottomGap={0} />

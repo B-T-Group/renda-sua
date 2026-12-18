@@ -11804,5 +11804,20 @@
       "share": "Share",
       "shareMessage": "See the {{name}} menu on Rendasua: {{url}}"
     }
+  },
+  "storeQrScanner": {
+    "open": "Scan a store QR code",
+    "title": "Scan store QR",
+    "instruction": "Point your camera at a Rendasua store QR code",
+    "close": "Close",
+    "permissionTitle": "Allow camera access",
+    "permissionBody": "Rendasua uses your camera only to scan store QR codes.",
+    "allow": "Allow camera",
+    "deniedTitle": "Camera access is off",
+    "deniedBody": "To scan store QR codes, allow camera access for Rendasua in your device settings.",
+    "openSettings": "Open Settings",
+    "invalid": "This isn’t a Rendasua store QR code",
+    "scanAgain": "Scan again",
+    "unavailable": "QR scanning isn’t available in this version of the app. Update Rendasua from the app store to scan store QR codes."
   }
 }

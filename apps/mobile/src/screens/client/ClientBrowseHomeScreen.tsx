@@ -29,6 +29,7 @@ import { BuyAgainCard, buyAgainLines } from '../../components/client/BuyAgainCar
 import { selectBuyAgainOrder } from '../../utils/selectBuyAgainOrder';
 import { DiscoveryRails } from '../../components/client/DiscoveryRails';
 import { HomeLaneHeader } from '../../components/client/HomeLaneHeader';
+import { StoreQrScanButton } from '../../components/client/StoreQrScanButton';
 import { HomeCartButton } from '../../components/client/HomeCartButton';
 import { LaneTitleRow } from '../../components/client/LaneTitleRow';
 import { laneTitle } from '../../components/client/laneTitle';
@@ -310,7 +311,12 @@ function ClientBrowseHomeScreenBase() {
     <HomeLaneHeader
       value={lane}
       onChange={onLaneChange}
-      besideMarket={notificationBell}
+      besideMarket={
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <StoreQrScanButton />
+          {notificationBell}
+        </View>
+      }
       trailing={
         hideAssistantHeaderButton ? undefined : (
           <AssistantIconButton
