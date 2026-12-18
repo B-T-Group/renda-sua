@@ -238,6 +238,77 @@ describe('StripePaymentCallbackProcessor', () => {
     );
   });
 
+  it('still finalizes a cancelled business_boost PaymentIntent so the capture is not dropped', async () => {
+    databaseService.getTransactionByReference.mockResolvedValue(
+      makeTransaction({
+        status: 'cancelled',
+        payment_entity: 'business_boost',
+        entity_id: 'boost-1',
+        capture_method: 'automatic',
+        stripe_session_id: undefined,
+      })
+    );
+    callbackHandler.supportsPaymentEntity.mockImplementation(
+      (entity: string) => entity === 'business_boost'
+    );
+
+    await processor.onPaymentIntentSucceeded(
+      { id: 'pi_123', metadata: { reference: 'stripe-ref-123' } } as never,
+      req
+    );
+
+    expect(callbackHandler.onPaymentSuccess).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'tx-123', payment_entity: 'business_boost', entity_id: 'boost-1' })
+    );
+    expect(databaseService.updateTransaction).toHaveBeenCalledWith('tx-123', {
+      status: 'success',
+      stripe_payment_intent_id: 'pi_123',
+      captured_at: now.toISOString(),
+    });
+  });
+
+  it('still skips a cancelled order PaymentIntent', async () => {
+    databaseService.getTransactionByReference.mockResolvedValue(
+      makeTransaction({ status: 'cancelled', capture_method: 'automatic', stripe_session_id: undefined })
+    );
+
+    await processor.onPaymentIntentSucceeded(
+      { id: 'pi_123', metadata: { reference: 'stripe-ref-123' } } as never,
+      req
+    );
+
+    expect(callbackHandler.onPaymentSuccess).not.toHaveBeenCalled();
+    expect(databaseService.updateTransaction).not.toHaveBeenCalled();
+  });
+
+  it('still finalizes a paid Checkout session for a cancelled business_boost', async () => {
+    databaseService.getTransactionByReference.mockResolvedValue(
+      makeTransaction({
+        status: 'cancelled',
+        payment_entity: 'business_boost',
+        entity_id: 'boost-1',
+        capture_method: 'automatic',
+      })
+    );
+    callbackHandler.supportsPaymentEntity.mockImplementation(
+      (entity: string) => entity === 'business_boost'
+    );
+
+    await processor.onCheckoutSessionCompleted(
+      {
+        id: 'cs_123',
+        client_reference_id: 'stripe-ref-123',
+        payment_status: 'paid',
+        payment_intent: 'pi_123',
+      } as never,
+      req
+    );
+
+    expect(callbackHandler.onPaymentSuccess).toHaveBeenCalledWith(
+      expect.objectContaining({ payment_entity: 'business_boost', entity_id: 'boost-1' })
+    );
+  });
+
   it('finalizes authorized manual payments when the PaymentIntent succeeds', async () => {
     databaseService.getTransactionByReference.mockResolvedValue(
       makeTransaction({ status: 'authorized' })

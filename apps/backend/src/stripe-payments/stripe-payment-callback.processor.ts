@@ -39,6 +39,14 @@ export class StripePaymentCallbackProcessor {
     return tx.capture_method === 'manual';
   }
 
+  /**
+   * Boost retry/cancel can mark a row cancelled while Stripe still captures it.
+   * Boost success is idempotent (apply the boost, or credit the wallet).
+   */
+  private isCancelledBoostCapture(tx: StripePaymentTransaction): boolean {
+    return tx.payment_entity === 'business_boost' && tx.status === 'cancelled' && !this.isManualCapture(tx);
+  }
+
   private resolveHandlers(): PaymentCallbackHandler[] {
     return this.paymentCallbackRegistry.getHandlers();
   }
@@ -94,7 +102,8 @@ export class StripePaymentCallbackProcessor {
       typeof session.payment_intent === 'string'
         ? session.payment_intent
         : session.payment_intent?.id;
-    if (tx.status !== 'pending' && tx.status !== 'authorized') {
+    const lateBoostCapture = this.isCancelledBoostCapture(tx) && session.payment_status === 'paid';
+    if (tx.status !== 'pending' && tx.status !== 'authorized' && !lateBoostCapture) {
       this.logger.log(
         `Stripe checkout skipped (already ${tx.status}): ${tx.id}`
       );
@@ -168,7 +177,7 @@ export class StripePaymentCallbackProcessor {
         );
         return;
       }
-    } else if (tx.status !== 'pending') {
+    } else if (tx.status !== 'pending' && !this.isCancelledBoostCapture(tx)) {
       this.logger.log(
         `Stripe PaymentIntent skipped (already ${tx.status}): ${tx.id}`
       );

@@ -37,6 +37,21 @@ describe('parseStoreQrPayload', () => {
     expect(parseStoreQrPayload(`rendasua://orders/${ID}`)).toBeNull();
   });
 
+  it('rejects path tricks, look-alike userinfo, and overlong ids', () => {
+    expect(parseStoreQrPayload(`https://RENDASUA.COM/store/${ID}`)).toBe(ID);
+    expect(parseStoreQrPayload(`https://user:pass@rendasua.com/store/${ID}`)).toBe(ID);
+    expect(parseStoreQrPayload(`https://rendasua.com/store/${'a'.repeat(128)}`)).toBe('a'.repeat(128));
+    expect(parseStoreQrPayload(`https://rendasua.com/store/${'a'.repeat(129)}`)).toBeNull();
+    expect(parseStoreQrPayload(`https://rendasua.com/store/${ID}.`)).toBeNull();
+    expect(parseStoreQrPayload('https://rendasua.com/store/%2e%2e')).toBeNull();
+    expect(parseStoreQrPayload(`https://rendasua.com/store/${ID}%2Fsecret`)).toBeNull();
+    expect(parseStoreQrPayload(`https://rendasua.com/store/${ID}%2e%2e`)).toBeNull();
+    expect(parseStoreQrPayload(`https://rendasua.com/store/${ID}%00`)).toBeNull();
+    expect(parseStoreQrPayload(`https://rendasua.com/Store/${ID}`)).toBeNull();
+    expect(parseStoreQrPayload(`https://rendasua.com@evil.com/store/${ID}`)).toBeNull();
+    expect(parseStoreQrPayload(`https://evil.com@rendasua.com/store/${ID}`)).toBe(ID);
+  });
+
   it('rejects non-URL payloads and other schemes', () => {
     expect(parseStoreQrPayload('hello world')).toBeNull();
     expect(parseStoreQrPayload('')).toBeNull();

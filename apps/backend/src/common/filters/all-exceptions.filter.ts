@@ -21,6 +21,7 @@ import {
   isWrappedTransientHasuraHttpException,
   remapHasuraDataException,
 } from '../../hasura/hasura-request.util';
+import { httpExceptionFromMetaError } from '../../meta-marketing/meta-http-error';
 import { getRequestLogContext } from '../request-context-log.util';
 import { redactSensitivePath } from '../redact-sensitive-path.util';
 
@@ -54,6 +55,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (dataException) {
       return dataException.getStatus();
     }
+    const metaException = httpExceptionFromMetaError(exception);
+    if (metaException) {
+      return metaException.getStatus();
+    }
     if (isTransientHasuraNetworkError(exception)) {
       return HttpStatus.SERVICE_UNAVAILABLE;
     }
@@ -72,6 +77,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const dataException = remapHasuraDataException(exception);
     if (dataException) {
       return dataException.getResponse() as object;
+    }
+    const metaException = httpExceptionFromMetaError(exception);
+    if (metaException) {
+      return metaException.getResponse() as object;
     }
     return this.fallbackBody(exception, status);
   }

@@ -139,6 +139,7 @@ describe('BoostInsightsService', () => {
     expect(schedule).toHaveBeenCalledWith('s1', null, rolled);
     const extend = hasura.executeMutation.mock.calls.find((c) => String(c[0]).includes('ExtendBoostEnd'));
     expect(extend?.[1]).toEqual({ id: 'b1', end: rolled });
+    expect(String(extend?.[0])).toContain('status: { _eq: "active" }');
     expect(boosts.transition).not.toHaveBeenCalled();
     expect(boostMeta.pause).not.toHaveBeenCalled();
   });
@@ -187,6 +188,30 @@ describe('BoostInsightsService', () => {
     expect(boostMeta.pause).not.toHaveBeenCalled();
     expect(boosts.transition).not.toHaveBeenCalled();
     expect(schedule).toHaveBeenCalledWith('s1', null, new Date(NOW.getTime() + 7 * 24 * 3600 * 1000).toISOString());
+  });
+
+  it('does not move the ad set end when duration is not positive, the ad set is missing, or ends_at is missing', async () => {
+    const schedule = jest.spyOn(meta, 'updateAdSetSchedule');
+    for (const extra of [{ duration_days: 0 }, { duration_days: -3 }, { meta_adset_id: null }, { ends_at: null }]) {
+      await service.syncOne({ ...row, ends_at: NOW.toISOString(), ...extra }, NOW);
+    }
+    expect(schedule).not.toHaveBeenCalled();
+    expect(hasura.executeMutation.mock.calls.some((c) => String(c[0]).includes('ExtendBoostEnd'))).toBe(false);
+    expect(boosts.transition).not.toHaveBeenCalled();
+  });
+
+  it('does not write a new end when Meta refuses the schedule change', async () => {
+    jest.spyOn(meta, 'updateAdSetSchedule').mockRejectedValueOnce(new Error('meta down'));
+    await expect(service.syncOne({ ...row, ends_at: NOW.toISOString() }, NOW)).rejects.toThrow('meta down');
+    expect(hasura.executeMutation.mock.calls.some((c) => String(c[0]).includes('ExtendBoostEnd'))).toBe(false);
+    expect(boosts.transition).not.toHaveBeenCalled();
+  });
+
+  it('reports the completion as lost when the status write loses the race, after Meta is paused', async () => {
+    jest.spyOn(meta, 'getCampaignInsightsTotal').mockResolvedValue({ date_start: 'a', date_stop: 'b', spend: '23' });
+    boosts.transition.mockResolvedValueOnce(false);
+    await expect(service.syncOne(row, NOW)).resolves.toEqual({ paused: true, completed: false });
+    expect(boostMeta.pause).toHaveBeenCalledWith('b1');
   });
 
   it('completes an active boost that spent its budget even when its end is near (no extension)', async () => {

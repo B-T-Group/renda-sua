@@ -66,6 +66,30 @@ describe('BoostLifecycleService (pause / resume)', () => {
     it('refuses to pause once the budget is spent', async () => {
       row = base({ meta_spend_to_date_cad: '57.00' });
       await expect(service.pause({ boostId: U, businessId: BIZ, by: 'business' })).rejects.toThrow(/spent its budget/);
+      expect(boostMeta.pause).not.toHaveBeenCalled();
+      expect(boosts.transition).not.toHaveBeenCalled();
+    });
+
+    it('refuses to pause a boost that has no Meta campaign, and does not call Meta', async () => {
+      row = base({ meta_campaign_id: null });
+      await expect(service.pause({ boostId: U, businessId: BIZ, by: 'business' })).rejects.toThrow(/no Meta campaign/);
+      expect(boostMeta.pause).not.toHaveBeenCalled();
+      expect(boosts.transition).not.toHaveBeenCalled();
+    });
+
+    it('treats a concurrent pause that already landed as unchanged', async () => {
+      boosts.transition.mockImplementationOnce(async () => {
+        row = { ...row, status: 'paused', paused_by: 'superuser', paused_at: '2026-12-18T01:00:00Z' };
+        return false;
+      });
+      const out = await service.pause({ boostId: U, businessId: BIZ, by: 'business' });
+      expect(out).toMatchObject({ status: 'paused', changed: false, paused_by: 'superuser' });
+    });
+
+    it('does not query Hasura for a non-uuid id', async () => {
+      await expect(service.pause({ boostId: 'not-a-uuid', businessId: BIZ, by: 'business' })).rejects.toBeInstanceOf(NotFoundException);
+      expect(hasura.executeQuery).not.toHaveBeenCalled();
+      expect(boostMeta.pause).not.toHaveBeenCalled();
     });
 
     it('does not touch another business boost', async () => {
@@ -108,6 +132,24 @@ describe('BoostLifecycleService (pause / resume)', () => {
       row = base({ status: 'paused', meta_spend_to_date_cad: '57.00' });
       await expect(service.resume({ boostId: U, businessId: BIZ })).rejects.toBeInstanceOf(BadRequestException);
       expect(boosts.transition).not.toHaveBeenCalled();
+    });
+
+    it('refuses before any Meta call when the ad set is missing', async () => {
+      const schedule = jest.spyOn(meta, 'updateAdSetSchedule');
+      const activate = jest.spyOn(meta, 'activate');
+      row = base({ status: 'paused', meta_adset_id: null });
+      await expect(service.resume({ boostId: U, businessId: BIZ })).rejects.toThrow(/no Meta ad set/);
+      expect(schedule).not.toHaveBeenCalled();
+      expect(activate).not.toHaveBeenCalled();
+      expect(boosts.transition).not.toHaveBeenCalled();
+    });
+
+    it('keeps the original activated_at and skips a null ad list', async () => {
+      const activate = jest.spyOn(meta, 'activate');
+      row = base({ status: 'paused', meta_ad_ids: null, activated_at: '2026-12-01T00:00:00.000Z' });
+      await service.resume({ boostId: U, businessId: BIZ });
+      expect(activate.mock.calls.map((c) => c[0])).toEqual(['s1', 'c1']);
+      expect(boosts.transition.mock.calls[0][2].activated_at).toBe('2026-12-01T00:00:00.000Z');
     });
 
     it('is idempotent on a running boost (active or in_meta_review): nothing changes on Meta', async () => {
@@ -171,11 +213,34 @@ describe('BoostLifecycleService (pause / resume)', () => {
       expect(boostMeta.pause).toHaveBeenCalledWith(U);
       expect(boosts.transition).not.toHaveBeenCalled();
     });
+
+    it('does not transition an already paused boost again', async () => {
+      row = base({ status: 'paused', paused_by: 'business', paused_at: '2026-12-18T00:00:00Z' });
+      const out = await service.adminPause(U);
+      expect(boosts.transition).not.toHaveBeenCalled();
+      expect(boostMeta.pause).toHaveBeenCalledWith(U);
+      expect(out).toMatchObject({ status: 'paused', changed: false, paused_by: 'business' });
+    });
+
+    it('stops Meta without moving status when the budget is spent or there is no campaign', async () => {
+      row = base({ meta_spend_to_date_cad: '57.00' });
+      await expect(service.adminPause(U)).resolves.toMatchObject({ status: 'active', changed: false, meta_paused: true });
+      expect(boostMeta.pause).toHaveBeenCalledWith(U);
+      expect(boosts.transition).not.toHaveBeenCalled();
+      boostMeta.pause.mockClear();
+      row = base({ meta_campaign_id: null });
+      await expect(service.adminPause(U)).resolves.toMatchObject({ status: 'active', changed: false, meta_paused: true });
+      expect(boosts.transition).not.toHaveBeenCalled();
+    });
   });
 
   it('budget exhausted means spent >= budget, and never for a missing budget', () => {
     expect(isBoostBudgetExhausted('23', '23')).toBe(true);
+    expect(isBoostBudgetExhausted('23.00', '23')).toBe(true);
+    expect(isBoostBudgetExhausted('23', '23.01')).toBe(true);
     expect(isBoostBudgetExhausted('23', '22.99')).toBe(false);
     expect(isBoostBudgetExhausted('0', '5')).toBe(false);
+    expect(isBoostBudgetExhausted('-1', '5')).toBe(false);
+    expect(isBoostBudgetExhausted('23', 'NaN')).toBe(false);
   });
 });
