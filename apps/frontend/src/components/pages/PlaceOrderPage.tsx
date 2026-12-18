@@ -1321,6 +1321,14 @@ const PlaceOrderPage: React.FC = () => {
       preflightRefreshKey
     );
 
+  // Eat in / take out: cooked-food item, or any item sold by a restaurant location
+  // (server eat_in_eligible from preflight). Falls back to the item flag while
+  // preflight has not answered or on an older backend.
+  const preflightEatIn = checkoutPreflight?.groups?.[0]?.eat_in_eligible;
+  const eatInAvailable =
+    isPickupEligible &&
+    (typeof preflightEatIn === 'boolean' ? preflightEatIn : cookedFoodAsapOnly);
+
   // #594: ASAP out but a dedicated agent covers some slots → scheduled-only delivery.
   const deliveryCoverage = useMemo(
     () => resolveDeliveryCoverage(checkoutPreflight?.delivery_availability),
@@ -1678,7 +1686,7 @@ const PlaceOrderPage: React.FC = () => {
               ...(isPickupOrder
           ? {
               fulfillment_method: 'pickup' as const,
-              ...(eatIn ? { eat_in: true } : {}),
+              ...(eatIn && eatInAvailable ? { eat_in: true } : {}),
               payment_timing: (itemCountrySupportsStripe
                 ? 'pay_now'
                 : 'pay_at_pickup') as const,
@@ -3438,7 +3446,7 @@ const PlaceOrderPage: React.FC = () => {
               pickupPayAtCheckout={isStripeStorePickup}
               pickupSelected={pickupAtStore}
               onPickupChange={handlePickupChange}
-              eatInAvailable={cookedFoodAsapOnly && isPickupEligible}
+              eatInAvailable={eatInAvailable}
               eatInSelected={eatIn}
               onFoodServiceChange={(value) => {
                 if (value === 'delivery') {
@@ -4303,7 +4311,7 @@ const PlaceOrderPage: React.FC = () => {
               pickupPayAtCheckout={isStripeStorePickup}
               pickupSelected={pickupAtStore}
               onPickupChange={handlePickupChange}
-              eatInAvailable={cookedFoodAsapOnly && isPickupEligible}
+              eatInAvailable={eatInAvailable}
               eatInSelected={eatIn}
               onFoodServiceChange={(value) => {
                 if (value === 'delivery') {

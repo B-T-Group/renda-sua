@@ -4,6 +4,7 @@ import {
   resolveCreatedPayAfter,
 } from '../../utils/payAfterConfirm';
 import { computeSellerOrderTotal } from '../../utils/checkoutOrderTotal';
+import { preflightGroupsAllowEatIn } from '../../utils/eatInEligibility';
 import { PayAfterConfirmExplainer } from '../checkout/PayAfterConfirmExplainer';
 import { FoodServiceChoice } from '../orders/FoodServiceChoice';
 import {
@@ -894,9 +895,10 @@ const CheckoutPage: React.FC = () => {
   const pickupEligible =
     preflightGroups.length > 0 &&
     preflightGroups.every((g) => g.pickup_eligible === true);
+  // Eat in / take out: every group is pickup-eligible and its lines are all cooked
+  // food or all from a restaurant location (server eat_in_eligible).
   const eatInAvailable =
-    pickupEligible &&
-    preflightGroups.every((g) => g.all_cooked_food === true);
+    pickupEligible && preflightGroupsAllowEatIn(preflightGroups);
 
   const depositBreakdown = useMemo(() => {
     if (cookedFoodMoMoPayAfterConfirm || cookedFoodAsapOnly) return null;
@@ -1289,7 +1291,7 @@ const CheckoutPage: React.FC = () => {
           recipient: recipientPayload,
         },
         paymentPhoneId,
-        eatIn && isPickup,
+        eatIn && isPickup && eatInAvailable,
         ageConfirmationRequired && ageConfirmed
       );
 
