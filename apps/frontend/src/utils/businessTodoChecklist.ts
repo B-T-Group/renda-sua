@@ -1,6 +1,7 @@
 import type { DashboardAggregates } from '../hooks/useDashboardAggregates';
 import type { BusinessVerificationStatus } from '../hooks/useBusinessVerification';
 import { CATALOG_TARGET, approvedForInterest } from './catalogHealth';
+import { isOrderAlertsTodoCompleted } from './orderAlertsTodoStorage';
 
 /**
  * To-do is a short checklist (things only the merchant can do) plus a few
@@ -27,6 +28,7 @@ export function todoActionItems<T extends { kind?: string; count?: number }>(
     const kind = item.kind ?? '';
     if (!kind || HOME_OWNED_KINDS.has(kind) || seen.has(kind)) continue;
     if (opts.aiCoversCleanup && kind === 'ai_image_cleanup_ready') continue;
+    if (kind === 'order_alerts' && isOrderAlertsTodoCompleted()) continue;
     if ((item.count ?? 1) <= 0) continue;
     seen.add(kind);
     out.push(item);

@@ -42,6 +42,8 @@ import { hasAnyItemForFocus, mobileMoneyBlockers } from '../../utils/businessTod
 import { brandTokens } from '../../theme/brandTokens';
 import { BusinessDashboardRentalRequests } from '../business/BusinessDashboardRentalRequests';
 import { BusinessGoLiveCard } from '../business/home/BusinessGoLiveCard';
+import { BusinessOperationalSetupCard } from '../business/home/BusinessOperationalSetupCard';
+import { resolveDashboardSetupState } from '../../utils/businessDashboardSetup';
 import BusinessDashboardModuleCard from '../business/BusinessDashboardModuleCard';
 import BusinessPreviewStoreCta from '../business/BusinessPreviewStoreCta';
 import { BusinessStoreQrCard } from '../business/BusinessStoreQrCard';
@@ -604,7 +606,9 @@ const BusinessDashboard: React.FC = () => {
         </Alert>
       ) : null}
 
-      {!firstLoad && businessId ? (
+      <BusinessOperationalSetupCard status={verificationStatus} />
+
+      {!firstLoad && businessId && !resolveDashboardSetupState(verificationStatus).suppressStripePayoutBanner ? (
         <StripePayoutBanner status={verificationStatus} />
       ) : null}
 
