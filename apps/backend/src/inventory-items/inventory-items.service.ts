@@ -2220,6 +2220,7 @@ export class InventoryItemsService {
           email
           operating_hours
           pay_at_confirm
+          is_restaurant
           address {
             address_line_1
             city
@@ -2304,6 +2305,7 @@ export class InventoryItemsService {
         anyCookedFoodItem: has('cooked_item'),
         anyPickupItem: has('pickup_item'),
         anyCookedFoodPickupItem: has('cooked_pickup_item'),
+        locationIsRestaurant: loc.is_restaurant === true,
       });
       const opening = storeOpeningStatus(loc.operating_hours, timezone);
       const num = (v: unknown): number | null =>
@@ -3805,6 +3807,7 @@ export class InventoryItemsService {
             logo_url
             mobile_payment_phone_id
             pay_at_confirm
+            is_restaurant
             mobile_payment_phone {
               is_verified
             }
@@ -4050,6 +4053,7 @@ export class InventoryItemsService {
         anyCookedFoodItem: has('cooked_item'),
         anyPickupItem: has('pickup_item'),
         anyCookedFoodPickupItem: has('cooked_pickup_item'),
+        locationIsRestaurant: location?.is_restaurant === true,
       });
       return { ...item, store_fulfillment };
     } catch (error) {

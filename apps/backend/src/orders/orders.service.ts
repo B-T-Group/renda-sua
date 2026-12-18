@@ -16239,6 +16239,7 @@ export class OrdersService {
             id
             business_id
             is_active
+            is_restaurant
             pay_at_confirm
             operating_hours
             mobile_payment_phone {
@@ -16579,6 +16580,12 @@ export class OrdersService {
     const itemCookedFlags = businessInventories.map((inv: any) => ({
       is_cooked_food: inv.item?.is_cooked_food,
       item_sub_category: inv.item?.item_sub_category,
+    }));
+    // Eat-in also covers non-cooked lines sold by a restaurant location (drinks,
+    // desserts kept in shop categories). Read from the location row already loaded.
+    const eatInLines = businessInventories.map((inv: any, i: number) => ({
+      ...itemCookedFlags[i],
+      location_is_restaurant: inv.business_location?.is_restaurant === true,
     }));
     const cookedFoodFulfillment = isCookedFoodFulfillmentOrder({
       fulfillmentMethod,
@@ -17114,13 +17121,14 @@ export class OrdersService {
       !eatInRequestAllowed({
         requested: orderData.eat_in,
         fulfillmentMethod,
-        itemFlags: itemCookedFlags,
+        itemFlags: eatInLines,
       })
     ) {
       throw new HttpException(
         {
           success: false,
-          message: 'Eat in is only available for cooked-food pickup orders',
+          message:
+            'Eat in is only available for pickup orders of cooked food or from a restaurant',
           error: 'EAT_IN_NOT_AVAILABLE',
         },
         HttpStatus.BAD_REQUEST
