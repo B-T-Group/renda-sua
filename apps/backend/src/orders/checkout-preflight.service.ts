@@ -90,6 +90,7 @@ import {
   anyLineIsCookedFood,
   isCookedFoodFulfillmentOrder,
   lineIsCookedFood,
+  linesAllowEatIn,
 } from '../food/cooked-food-flag.util';
 import type { DepositLineInput } from './deposit-calculation.service';
 import { resolveItemCountry } from '../mobile-payments/item-country.util';
@@ -126,6 +127,7 @@ const BUSINESS_INVENTORY_PREFLIGHT_QUERY = `
         id
         business_id
         is_active
+        is_restaurant
         pay_at_confirm
         operating_hours
         mobile_payment_phone {
@@ -1086,6 +1088,17 @@ export class CheckoutPreflightService {
         schedule_allowed: !groupHasCookedFood && !groupIsCookedFoodPayAfter,
         pay_after_merchant_confirm_eligible: groupIsCookedFoodPayAfter,
         all_cooked_food: groupIsCookedFood,
+        // Eat in / take out choice: pickup-eligible group whose lines are all
+        // cooked food or all sold by a restaurant location (same rule as createOrder).
+        eat_in_eligible:
+          allPayAtPickup &&
+          linesAllowEatIn(
+            group.inventoryRows.map((row: any) => ({
+              ...row.item,
+              location_is_restaurant:
+                row.business_location?.is_restaurant === true,
+            }))
+          ),
       });
     }
 

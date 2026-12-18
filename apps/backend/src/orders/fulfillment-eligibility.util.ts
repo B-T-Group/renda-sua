@@ -1,4 +1,4 @@
-import { isCookedFoodPickupOrder, type CookedFoodLine } from '../food/cooked-food-flag.util';
+import { linesAllowEatIn, type EatInLine } from '../food/cooked-food-flag.util';
 
 /**
  * Shared fulfilment-eligibility rules. Checkout preflight evaluates them per
@@ -16,14 +16,12 @@ export function linesPickupEligible(lines: PickupLine[]): boolean {
   return lines.every((line) => line?.pay_at_pickup_enabled === true);
 }
 
-/** Eat in = a pickup-eligible order where every line is cooked food (eatInRequestAllowed). */
+/** Eat in = a pickup-eligible order whose lines allow eat-in (eatInRequestAllowed). */
 export function linesEatInEligible(
-  lines: Array<PickupLine & CookedFoodLine>
+  lines: Array<PickupLine & EatInLine>
 ): boolean {
   return (
-    lines.length > 0 &&
-    linesPickupEligible(lines) &&
-    isCookedFoodPickupOrder({ fulfillmentMethod: 'pickup', itemFlags: lines })
+    lines.length > 0 && linesPickupEligible(lines) && linesAllowEatIn(lines)
   );
 }
 
@@ -67,6 +65,8 @@ export function storeFulfillmentSummary(params: {
   anyCookedFoodItem: boolean;
   anyPickupItem: boolean;
   anyCookedFoodPickupItem: boolean;
+  /** business_locations.is_restaurant of the store. */
+  locationIsRestaurant?: boolean | null;
 }): StoreFulfillmentSummary {
   if (!params.hasItems) return { delivery: false, pickup: false, eat_in: false };
   return {
@@ -78,6 +78,9 @@ export function storeFulfillmentSummary(params: {
       cookedFoodOrPayAfter: params.anyCookedFoodItem,
     }),
     pickup: params.anyPickupItem,
-    eat_in: params.anyPickupItem && params.anyCookedFoodPickupItem,
+    // Restaurant locations offer eat-in on any pickup item (drinks included).
+    eat_in:
+      params.anyPickupItem &&
+      (params.anyCookedFoodPickupItem || params.locationIsRestaurant === true),
   };
 }

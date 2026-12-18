@@ -38,6 +38,31 @@ describe('fulfillment eligibility', () => {
     expect(linesEatInEligible([])).toBe(false);
   });
 
+  it('eat in also allows pickup items sold by a restaurant location', () => {
+    expect(
+      linesEatInEligible([
+        { pay_at_pickup_enabled: true, is_cooked_food: false, location_is_restaurant: true },
+      ])
+    ).toBe(true);
+    expect(
+      linesEatInEligible([
+        { pay_at_pickup_enabled: false, is_cooked_food: false, location_is_restaurant: true },
+      ])
+    ).toBe(false);
+  });
+
+  it('store summary offers eat-in at a restaurant with any pickup item', () => {
+    expect(
+      storeFulfillmentSummary({ ...base, anyPickupItem: true, locationIsRestaurant: true }).eat_in
+    ).toBe(true);
+    expect(
+      storeFulfillmentSummary({ ...base, anyPickupItem: false, locationIsRestaurant: true }).eat_in
+    ).toBe(false);
+    expect(
+      storeFulfillmentSummary({ ...base, anyPickupItem: true, locationIsRestaurant: false }).eat_in
+    ).toBe(false);
+  });
+
   it('delivery is payable with card, MoMo flag, pay-after location, pay on delivery or cooked food', () => {
     const none = {
       rail: 'mobile_money' as const,
