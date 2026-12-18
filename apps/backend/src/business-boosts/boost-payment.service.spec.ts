@@ -425,6 +425,46 @@ describe('BoostPaymentService (Stripe in-app + cancel)', () => {
     expect(stripe.createPaymentIntent).not.toHaveBeenCalled();
   });
 
+  it('retry does not cancel a PaymentIntent row that has no Stripe id yet', async () => {
+    row = { ...base, status: 'pending_payment', payment_rail: 'stripe' };
+    stripeTxs = [{
+      id: 'stx-inflight', reference: 'ST-INFLIGHT', amount: 27.6, currency: 'CAD', status: 'pending',
+      stripe_session_id: null, stripe_payment_intent_id: null, entity_id: 'b1', created_at: new Date().toISOString(),
+    }];
+    await expect(pay({ stripePaymentMethod: 'payment_sheet' })).rejects.toMatchObject({ status: 409 });
+    expect(stripeDb.updateTransaction).not.toHaveBeenCalled();
+    expect(stripe.createPaymentIntent).not.toHaveBeenCalled();
+    expect(stripeApi.cancelPaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it('retry closes an old Stripe row that never received an id, then opens a new attempt', async () => {
+    row = { ...base, status: 'pending_payment', payment_rail: 'stripe' };
+    stripeTxs = [{
+      id: 'stx-orphan', reference: 'ST-ORPHAN', amount: 27.6, currency: 'CAD', status: 'pending',
+      stripe_session_id: null, stripe_payment_intent_id: null, entity_id: 'b1',
+      created_at: new Date(Date.now() - 120_000).toISOString(),
+    }];
+    await expect(pay({ stripePaymentMethod: 'payment_sheet' })).resolves.toMatchObject({ payment_intent_client_secret: 'pi_secret' });
+    expect(stripeDb.updateTransaction).toHaveBeenCalledWith('stx-orphan', expect.objectContaining({ status: 'cancelled' }));
+    expect(stripe.createPaymentIntent).toHaveBeenCalled();
+  });
+
+  it('retry treats a PaymentIntent that succeeds while it is being cancelled as already paid', async () => {
+    row = { ...base, status: 'pending_payment', payment_rail: 'stripe', payment_reference: 'ST-PIOLD' };
+    stripeTxs = [openIntent];
+    stripeApi.retrievePaymentIntent
+      .mockResolvedValueOnce({ status: 'requires_payment_method' })
+      .mockResolvedValueOnce({ status: 'succeeded' });
+    boosts.transition.mockImplementation(async (_id: string, to: string) => {
+      if (to === 'paid') row = { ...row, status: 'in_review', payment_reference: 'ST-PIOLD' };
+      return true;
+    });
+    await expect(pay({ stripePaymentMethod: 'payment_sheet' })).resolves.toMatchObject({ already_paid: true, paymentPending: false });
+    expect(stripeDb.updateTransaction).not.toHaveBeenCalled();
+    expect(stripe.createPaymentIntent).not.toHaveBeenCalled();
+    expect(boosts.transition).toHaveBeenCalledWith('b1', 'paid', expect.objectContaining({ payment_reference: 'ST-PIOLD' }), 'pending_payment');
+  });
+
   it('retry / cancel: a delayed payment still processing (Klarna) is neither settled as paid nor closed', async () => {
     row = { ...base, status: 'pending_payment', payment_rail: 'stripe', payment_reference: 'ST-OLD' };
     stripeTxs = [openSession];
