@@ -1,7 +1,9 @@
 /**
  * Boost lifecycle (Samuel, 2026-12-16):
- * draft → pending_payment → paid → in_review (ops) → submitted (PAUSED objects on Meta)
- * → in_meta_review → active → completed, or rejected / refunded / cancelled.
+ * draft → pending_payment → paid → in_review (ops) → in_meta_review (objects ACTIVE on Meta,
+ * Meta reviews then starts delivery by itself) → active ⇄ paused → completed, or
+ * rejected / refunded / cancelled. "submitted" is legacy (PAUSED objects waiting for the old ops
+ * Activate step); only POST /admin/business-boosts/:id/activate still moves it on.
  *
  * Every status change goes through {@link assertBoostTransition} and an atomic
  * "update where status in (allowed from)" so two workers can't both move one boost.
@@ -14,6 +16,7 @@ export const BUSINESS_BOOST_STATUSES = [
   'submitted',
   'in_meta_review',
   'active',
+  'paused',
   'completed',
   'rejected',
   'refunded',
@@ -30,11 +33,15 @@ export const BUSINESS_BOOST_TRANSITIONS: Readonly<
   pending_payment: ['paid', 'draft', 'cancelled'],
   // Paid boosts always get an ops look before anything goes to Meta.
   paid: ['in_review', 'refunded'],
-  // Ops approve (→ submitted once Meta objects exist, PAUSED) or reject (→ rejected, then refunded).
-  in_review: ['submitted', 'rejected'],
+  // Ops approve creates the Meta objects and starts them (→ in_meta_review) or rejects (→ rejected, then refunded).
+  // → submitted is legacy and no longer written.
+  in_review: ['submitted', 'in_meta_review', 'rejected'],
   submitted: ['in_meta_review', 'rejected', 'in_review'],
-  in_meta_review: ['active', 'rejected'],
-  active: ['completed', 'rejected'],
+  // Business / superuser may pause while Meta is still reviewing.
+  in_meta_review: ['active', 'paused', 'rejected'],
+  active: ['paused', 'completed', 'rejected'],
+  // Paused by the business or a superuser; ends only when the budget is spent, or Meta disapproves.
+  paused: ['active', 'completed', 'rejected'],
   // Unspent budget: refund to wallet, or extend the run (back to active).
   completed: ['refunded', 'active'],
   rejected: ['refunded', 'in_review'],
@@ -53,7 +60,17 @@ export const BUSINESS_BOOST_LIVE_STATUSES: readonly BusinessBoostStatus[] = [
 export const BUSINESS_BOOST_SYNC_STATUSES: readonly BusinessBoostStatus[] = [
   'in_meta_review',
   'active',
+  'paused',
 ];
+
+/** Statuses a boost can be paused from (business, superuser on its behalf, or ops). */
+export const BUSINESS_BOOST_PAUSABLE_STATUSES: readonly BusinessBoostStatus[] = [
+  'in_meta_review',
+  'active',
+];
+
+export const BUSINESS_BOOST_PAUSED_BY = ['business', 'superuser', 'system'] as const;
+export type BusinessBoostPausedBy = (typeof BUSINESS_BOOST_PAUSED_BY)[number];
 
 export function isBusinessBoostStatus(value: unknown): value is BusinessBoostStatus {
   return typeof value === 'string' && (BUSINESS_BOOST_STATUSES as readonly string[]).includes(value);

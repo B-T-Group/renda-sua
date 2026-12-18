@@ -1,6 +1,7 @@
 import {
   assertBoostTransition,
   BUSINESS_BOOST_STATUSES,
+  BUSINESS_BOOST_SYNC_STATUSES,
   BUSINESS_BOOST_TRANSITIONS,
   boostStatusesThatCanReach,
   canTransitionBoost,
@@ -38,6 +39,24 @@ describe('business boost status machine', () => {
     expect(canTransitionBoost('rejected', 'refunded')).toBe(true);
     expect(canTransitionBoost('completed', 'active')).toBe(true);
     expect(canTransitionBoost('completed', 'refunded')).toBe(true);
+  });
+
+  it('lets ops approval go straight to in_meta_review (auto-start)', () => {
+    expect(canTransitionBoost('in_review', 'in_meta_review')).toBe(true);
+    expect(canTransitionBoost('paid', 'in_meta_review')).toBe(false);
+  });
+
+  it('allows pause from running or under-review boosts, and resume / end / rejection from paused', () => {
+    expect(canTransitionBoost('active', 'paused')).toBe(true);
+    expect(canTransitionBoost('in_meta_review', 'paused')).toBe(true);
+    expect(canTransitionBoost('paused', 'active')).toBe(true);
+    expect(canTransitionBoost('paused', 'completed')).toBe(true);
+    expect(canTransitionBoost('paused', 'rejected')).toBe(true);
+    expect(canTransitionBoost('submitted', 'paused')).toBe(false);
+    expect(canTransitionBoost('completed', 'paused')).toBe(false);
+    expect(canTransitionBoost('paused', 'refunded')).toBe(false);
+    expect(BUSINESS_BOOST_STATUSES).toContain('paused');
+    expect(BUSINESS_BOOST_SYNC_STATUSES).toContain('paused');
   });
 
   it('throws on an invalid transition', () => {
