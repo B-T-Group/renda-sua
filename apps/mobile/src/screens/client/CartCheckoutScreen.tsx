@@ -27,6 +27,7 @@ import {
 import { useTheme } from '../../contexts/ThemeContext';
 import { useStore } from '../../stores/RootStore';
 import { checkoutPrefillFromHint } from '../../utils/checkoutModeHint';
+import { preflightGroupsAllowEatIn } from '../../utils/eatInEligibility';
 import type { ClientRootStackParamList } from '../../navigation/types';
 import type { ClientDeliveryWindowPayload } from '../../types/deliveryWindow';
 import { agentApi } from '../../services/agentApi';
@@ -271,6 +272,10 @@ export default observer(function CartCheckoutScreen() {
     const groups = preflightConfig?.groups ?? [];
     return groups.length > 0 && groups.every((g) => g.pickup_eligible === true);
   }, [preflightConfig]);
+  // Eat in / take out: every group is pickup-eligible and its lines are all cooked
+  // food or all from a restaurant location (server eat_in_eligible).
+  const eatInAvailable =
+    pickupEligible && preflightGroupsAllowEatIn(preflightConfig?.groups);
 
   const { eligible: shippingEligible, partial: shippingPartial } = useMemo(
     () => cartShippingAvailability(preflightConfig?.groups ?? []),
@@ -873,9 +878,7 @@ export default observer(function CartCheckoutScreen() {
       )}
       pickupAvailable={pickupEligible}
       eatInAvailable={
-        pickupEligible &&
-        (preflightConfig?.groups ?? []).every((g) => g.all_cooked_food === true) &&
-        (preflightConfig?.groups ?? []).length > 0
+        pickupEligible && preflightGroupsAllowEatIn(preflightConfig?.groups)
       }
       eatIn={eatIn}
       onEatInChange={setEatIn}
@@ -1188,10 +1191,6 @@ export default observer(function CartCheckoutScreen() {
   }, [checkoutStep, goToReceiveStep, navigation]);
 
   const fulfillmentMethodLabel = useMemo(() => {
-    const eatInAvailable =
-      pickupEligible &&
-      (preflightConfig?.groups ?? []).every((g) => g.all_cooked_food === true) &&
-      (preflightConfig?.groups ?? []).length > 0;
     if (fulfillment === 'pickup') {
       if (eatInAvailable && eatIn) return t('orders.eatIn.eatIn', 'Eat in');
       if (eatInAvailable) return t('orders.eatIn.takeOut', 'Take out');
@@ -1201,7 +1200,7 @@ export default observer(function CartCheckoutScreen() {
       return t('client.placeOrder.shipping', 'Ship to me');
     }
     return t('client.placeOrder.delivery', 'Get it delivered');
-  }, [eatIn, fulfillment, pickupEligible, preflightConfig?.groups, t]);
+  }, [eatIn, eatInAvailable, fulfillment, t]);
 
   const choiceSummaryRows = useMemo(() => {
     const rows: { key: string; label: string; value: string }[] = [
@@ -1245,7 +1244,7 @@ export default observer(function CartCheckoutScreen() {
     
     const common = {
       fulfillment_method: fulfillment,
-      ...(isPickup && eatIn ? { eat_in: true } : {}),
+      ...(isPickup && eatIn && eatInAvailable ? { eat_in: true } : {}),
       ...(isPickup ? {} : { delivery_address_id: deliveryAddressId }),
       ...(fulfillmentNeedsWindow(fulfillment) && deliveryWindow
         ? { delivery_window: deliveryWindow }
@@ -1387,6 +1386,7 @@ export default observer(function CartCheckoutScreen() {
     discountCode.appliedCode,
     fulfillment,
     eatIn,
+    eatInAvailable,
     instructions,
     resolvedIsStripeRail,
     meUser?.phone_number,

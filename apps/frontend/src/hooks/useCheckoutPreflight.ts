@@ -64,6 +64,8 @@ export interface CheckoutPreflightGroup {
   momo_pay_now_delivery_enabled?: boolean;
   /** True when every line is cooked food (kitchen wording); false for flagged-location goods. */
   all_cooked_food?: boolean;
+  /** Eat in / take out can be offered: pickup-eligible and all cooked food or all from a restaurant location. */
+  eat_in_eligible?: boolean;
   pay_after_merchant_confirm_eligible?: boolean;
 }
 

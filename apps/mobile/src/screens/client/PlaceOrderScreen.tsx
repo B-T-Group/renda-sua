@@ -864,6 +864,15 @@ export default function PlaceOrderScreen() {
   // Deposit UI only when the server quotes a deposit. Cooked-food orders never
   // take a reservation deposit.
   const isCookedFoodOrder = item != null && isFoodCatalogItem(item);
+  // Eat in / take out: cooked-food item, or any item sold by a restaurant location
+  // (server eat_in_eligible from preflight). Falls back to the item flag while
+  // preflight has not answered or on an older backend.
+  const preflightEatIn = preflightConfig?.groups?.[0]?.eat_in_eligible;
+  const eatInAvailable =
+    pickupEnabled &&
+    (typeof preflightEatIn === 'boolean'
+      ? preflightEatIn
+      : Boolean(item && isFoodCatalogItem(item)));
 
   const isDepositPath = useMemo(() => {
     return isMoMoDepositCheckoutPath({
@@ -1099,7 +1108,7 @@ export default function PlaceOrderScreen() {
         'Delivery is currently unavailable.'
       )}
       pickupAvailable={pickupEnabled}
-      eatInAvailable={pickupEnabled && Boolean(item && isFoodCatalogItem(item))}
+      eatInAvailable={eatInAvailable}
       eatIn={eatIn}
       onEatInChange={setEatIn}
       shippingAvailable={shippingEnabled}
@@ -1390,7 +1399,6 @@ export default function PlaceOrderScreen() {
   }, [checkoutStep, goToReceiveStep, navigation]);
 
   const fulfillmentMethodLabel = useMemo(() => {
-    const eatInAvailable = pickupEnabled && Boolean(item && isFoodCatalogItem(item));
     if (fulfillment === 'pickup') {
       if (eatInAvailable && eatIn) {
         return t('orders.eatIn.eatIn', 'Eat in');
@@ -1404,7 +1412,7 @@ export default function PlaceOrderScreen() {
       return t('client.placeOrder.shipping', 'Ship to me');
     }
     return t('client.placeOrder.delivery', 'Get it delivered');
-  }, [eatIn, fulfillment, item, pickupEnabled, t]);
+  }, [eatIn, eatInAvailable, fulfillment, t]);
 
   const choiceSummaryRows = useMemo(() => {
     const rows: { key: string; label: string; value: string }[] = [
@@ -1460,7 +1468,7 @@ export default function PlaceOrderScreen() {
     const body: CreateOrderPayload = {
       items: [line],
       fulfillment_method: fulfillment,
-      ...(fulfillment === 'pickup' && eatIn ? { eat_in: true } : {}),
+      ...(fulfillment === 'pickup' && eatIn && eatInAvailable ? { eat_in: true } : {}),
       ...(fulfillmentNeedsAddress(fulfillment) ? { delivery_address_id: deliveryAddressId } : {}),
       ...(fulfillmentNeedsWindow(fulfillment) && deliveryWindow
         ? { delivery_window: deliveryWindow }
@@ -1606,6 +1614,7 @@ export default function PlaceOrderScreen() {
     deliveryWindow,
     fulfillment,
     eatIn,
+    eatInAvailable,
     instructions,
     resolvedIsStripeRail,
     item,
