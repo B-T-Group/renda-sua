@@ -1,4 +1,7 @@
 import {
+  boostAdSetPromotedObject,
+  boostFacebookOnly,
+  facebookOnlyResumeTargeting,
   boostMetaName,
   boostStoreLink,
   buildBoostTargeting,
@@ -49,6 +52,15 @@ describe('boost Meta helpers', () => {
     expect((t.geo_locations as Record<string, unknown>).countries).toBeUndefined();
   });
 
+  it('puts the product set on the ad set promoted object (catalog Sales campaigns require it)', () => {
+    expect(boostAdSetPromotedObject('ps1', 'app1', ['https://play.google.com/store'])).toEqual({
+      product_set_id: 'ps1',
+      application_id: 'app1',
+      custom_event_type: 'CONTENT_VIEW',
+      object_store_urls: ['https://play.google.com/store'],
+    });
+  });
+
   it('links to the store page with UTM tags (restaurants on the menu)', () => {
     const link = boostStoreLink({ origin: 'https://rendasua.com/', locationId: 'loc1', boostId: 'b1', isRestaurant: true, content: 'cr1' });
     expect(link).toBe('https://rendasua.com/store/loc1?menu=food&utm_source=meta&utm_medium=paid&utm_campaign=boost_b1&utm_content=cr1');
@@ -79,5 +91,31 @@ describe('boost Meta helpers', () => {
     expect(reviewFeedbackReason({ global: {} })).toBeNull();
     expect(reviewFeedbackReason(null)).toBeNull();
     expect(reviewFeedbackReason({ global: { P: 'a'.repeat(1200) } })).toHaveLength(1000);
+  });
+
+  it('falls back to Facebook-only placements when no Instagram account is configured, keeping the area and ages', () => {
+    const geo = radiusGeoTargeting({ latitude: 4.05, longitude: 9.7 }, 10)!;
+    expect(buildBoostTargeting(geo, { facebookOnly: true })).toEqual({
+      ...buildBoostTargeting(geo),
+      publisher_platforms: ['facebook'],
+    });
+    expect(buildBoostTargeting(geo, { facebookOnly: false })).not.toHaveProperty('publisher_platforms');
+    expect(buildBoostTargeting(geo)).not.toHaveProperty('publisher_platforms');
+  });
+
+  it('treats an empty or blank Instagram account id as not configured', () => {
+    expect(boostFacebookOnly(undefined)).toBe(true);
+    expect(boostFacebookOnly(null)).toBe(true);
+    expect(boostFacebookOnly('')).toBe(true);
+    expect(boostFacebookOnly('  ')).toBe(true);
+    expect(boostFacebookOnly('17841400000000000')).toBe(false);
+  });
+
+  it('adds Facebook-only placements to stored targeting on resume only when needed', () => {
+    const stored = buildBoostTargeting(radiusGeoTargeting({ latitude: 4.05, longitude: 9.7 }, 10)!);
+    expect(facebookOnlyResumeTargeting(stored, true)).toEqual({ ...stored, publisher_platforms: ['facebook'] });
+    expect(facebookOnlyResumeTargeting({ ...stored, publisher_platforms: ['facebook'] }, true)).toBeNull();
+    expect(facebookOnlyResumeTargeting(stored, false)).toBeNull();
+    expect(facebookOnlyResumeTargeting(null, true)).toBeNull();
   });
 });

@@ -2,13 +2,14 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { Alert, Box, Button, CircularProgress, Container, Paper, Stack, Typography } from '@mui/material';
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import SEOHead from '../seo/SEOHead';
-import { BoostProgress, BoostStatusPill } from '../business/boosts/BoostParts';
-import { useBoostList, useBoostPackages, type BusinessBoost } from '../../hooks/useBusinessBoosts';
+import { BoostOnBehalfBanner, BoostProgress, BoostStatusPill } from '../business/boosts/BoostParts';
+import { useBoostList, useBoostPackages, useBoostTarget, type BusinessBoost } from '../../hooks/useBusinessBoosts';
 import {
   boostOffersUnspentChoice,
-  boostRunDay,
+  boostScopeBusinessId,
+  boostScopedPath,
   boostSpentPercent,
   boostStage,
   formatBoostMoney,
@@ -43,7 +44,7 @@ const BoostRow: React.FC<{ boost: BusinessBoost; packageName: string; onOpen: ()
     hint = boostOffersUnspentChoice(boost)
       ? t('business.boosts.list.unspentHint', 'Budget left: choose what to do')
       : t('business.boosts.list.ranHint', '{{start}} – {{end}}', { start: date(boost.starts_at ?? boost.activated_at), end: date(boost.ends_at) });
-  const run = stage === 'live' ? boostRunDay({ startsAt: boost.starts_at, activatedAt: boost.activated_at, durationDays: boost.duration_days }) : null;
+  const showProgress = stage === 'live' || stage === 'paused';
   const spent = boostSpentPercent(boost.meta_spend_to_date_cad, boost.meta_spend_cad);
   return (
     <Paper
@@ -61,11 +62,14 @@ const BoostRow: React.FC<{ boost: BusinessBoost; packageName: string; onOpen: ()
         <Typography fontWeight={600} noWrap>{packageName}</Typography>
         <BoostStatusPill stage={stage} />
       </Stack>
-      {run ? (
+      {showProgress ? (
         <Stack spacing={0.75} sx={{ mt: 0.75 }}>
-          <Typography variant="body2" color="text.secondary">{t('business.boosts.list.dayOf', 'Day {{day}} of {{total}}', run)}</Typography>
           <BoostProgress percent={spent} />
-          <Typography variant="body2" color="text.secondary">{t('business.boosts.list.spent', '{{percent}}% of ad budget spent', { percent: spent })}</Typography>
+          <Typography variant="body2" color="text.secondary">
+            {stage === 'paused'
+              ? t('business.boosts.list.pausedSpent', '{{percent}}% of ad budget spent · Paused', { percent: spent })
+              : t('business.boosts.list.spent', '{{percent}}% of ad budget spent', { percent: spent })}
+          </Typography>
         </Stack>
       ) : hint ? (
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{hint}</Typography>
@@ -78,8 +82,12 @@ const BoostRow: React.FC<{ boost: BusinessBoost; packageName: string; onOpen: ()
 const BusinessBoostsPage: React.FC = () => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const list = useBoostList();
-  const packages = useBoostPackages();
+  const [params] = useSearchParams();
+  // Set when a superuser opens another business's boosts.
+  const forBusinessId = boostScopeBusinessId(params.get('businessId'));
+  const target = useBoostTarget(forBusinessId);
+  const list = useBoostList(forBusinessId);
+  const packages = useBoostPackages(true, forBusinessId);
   const reload = list.reload;
 
   useEffect(() => {
@@ -90,12 +98,21 @@ const BusinessBoostsPage: React.FC = () => {
   return (
     <Container maxWidth="sm" sx={{ mt: 3, mb: 4 }}>
       <SEOHead title={t('business.boosts.nav.list', 'My boosts')} description={t('business.boosts.home.body', 'Show your store to more people nearby on Facebook.')} />
-      <Button startIcon={<ArrowBackIcon />} onClick={() => navigate('/dashboard')} sx={{ mb: 1 }}>
-        {t('business.dashboard.backToDashboard', 'Back to dashboard')}
+      <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(forBusinessId ? '/admin/boosts' : '/dashboard')} sx={{ mb: 1 }}>
+        {forBusinessId
+          ? t('admin.boostBusiness.backToReview', 'Back to boost review')
+          : t('business.dashboard.backToDashboard', 'Back to dashboard')}
       </Button>
+      {forBusinessId ? (
+        <Box sx={{ mb: 2 }}>
+          <BoostOnBehalfBanner businessName={(target.data?.name || '').trim()} />
+        </Box>
+      ) : null}
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
-        <Typography variant="h4" component="h1">{t('business.boosts.nav.list', 'My boosts')}</Typography>
-        <Button variant="contained" data-testid="boost-list-new" onClick={() => navigate('/business/boosts/new')}>
+        <Typography variant="h4" component="h1">
+          {forBusinessId ? t('business.boosts.onBehalf.listTitle', 'Boosts') : t('business.boosts.nav.list', 'My boosts')}
+        </Typography>
+        <Button variant="contained" data-testid="boost-list-new" onClick={() => navigate(boostScopedPath('/business/boosts/new', forBusinessId))}>
           {t('business.boosts.list.new', 'New boost')}
         </Button>
       </Stack>
@@ -112,7 +129,13 @@ const BusinessBoostsPage: React.FC = () => {
               key={b.id}
               boost={b}
               packageName={boostPackageName(b, packages.data, i18n.language, t('business.boosts.list.daysName', '{{count}} days', { count: b.duration_days }))}
-              onOpen={() => navigate(b.status === 'draft' ? '/business/boosts/new?boost=' + b.id : '/business/boosts/' + b.id)}
+              onOpen={() =>
+                navigate(
+                  b.status === 'draft'
+                    ? boostScopedPath('/business/boosts/new', forBusinessId, { boost: b.id })
+                    : boostScopedPath('/business/boosts/' + b.id, forBusinessId)
+                )
+              }
             />
           ))}
         </Stack>

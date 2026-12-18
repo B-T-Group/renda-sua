@@ -27,6 +27,11 @@ export interface MetaTargeting {
    * hard control in Meta, so the radius around the store is never widened.
    */
   targeting_automation: { advantage_audience: 0 | 1 };
+  /**
+   * Omitted: Advantage+ placements (Facebook, Instagram, ...). ['facebook'] when no Instagram
+   * account is configured, because Meta refuses ads on Instagram placements without one.
+   */
+  publisher_platforms?: Array<'facebook'>;
 }
 
 export interface CreateCampaignInput {
@@ -37,8 +42,12 @@ export interface CreateCampaignInput {
   spendCapMinor?: number;
 }
 
-/** App the catalog ad optimises for (CONTENT_VIEW app events), as in the template ad set. */
+/**
+ * Catalog ad set promoted object: the product set (required on a Sales campaign that
+ * already has product_catalog_id) plus the app CONTENT_VIEW conversion, as in the template.
+ */
 export interface MetaAppPromotedObject {
+  product_set_id: string;
   application_id: string;
   custom_event_type: 'CONTENT_VIEW';
   object_store_urls: string[];
@@ -130,6 +139,8 @@ export interface MetaMarketingClient {
   setStatus(objectId: string, status: MetaWritableStatus): Promise<void>;
   /** Starts delivery (spends money). Only for paid, ops-approved boosts. */
   activate(objectId: string): Promise<void>;
+  /** Replaces an ad set's targeting (resume: Facebook-only placements when no Instagram account). */
+  updateAdSetTargeting(adSetId: string, targeting: MetaTargeting): Promise<void>;
   /** Moves an ad set's schedule (activation and extend). */
   updateAdSetSchedule(adSetId: string, startTime: string | null, endTime: string): Promise<void>;
   getAdStatuses(adIds: string[]): Promise<MetaAdStatus[]>;

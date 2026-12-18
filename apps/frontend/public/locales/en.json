@@ -707,6 +707,15 @@
     }
   },
   "admin": {
+    "boostBusiness": {
+      "title": "Boost a business",
+      "subtitle": "Create and pay for a boost ad for any business",
+      "pickerHint": "Choose the business you want to boost.",
+      "searchPlaceholder": "Search businesses by name",
+      "empty": "No businesses found.",
+      "dialogTitle": "Boost a business",
+      "backToReview": "Back to boost review"
+    },
     "countryAdmins": {
       "moduleTitle": "Country admins",
       "moduleDescription": "Assign admins for a country or specific states",
@@ -2091,25 +2100,31 @@
     },
     "boosts": {
       "title": "Boost review",
-      "subtitle": "Approve paid boosts, then activate them on Meta when you are ready.",
+      "subtitle": "Approve paid boosts to start them on Meta automatically, and pause or resume live campaigns.",
       "filters": {
         "all": "All",
         "review": "In review",
-        "meta": "Submitted / Meta review",
-        "active": "Active"
+        "meta": "Meta review",
+        "active": "Active",
+        "paused": "Paused",
+        "completed": "Completed"
       },
       "status": {
         "paid": "Paid",
         "in_review": "In review",
         "submitted": "Submitted (paused on Meta)",
         "in_meta_review": "Meta review",
-        "active": "Active"
+        "active": "Active",
+        "paused": "Paused",
+        "completed": "Completed"
       },
       "actions": {
         "approve": "Approve",
         "reject": "Reject",
         "activate": "Activate",
-        "pause": "Pause"
+        "pause": "Pause",
+        "resume": "Resume",
+        "viewStats": "View stats"
       },
       "metaClient": {
         "graph": "Meta: live",
@@ -2133,12 +2148,13 @@
       "unknownBusiness": "Unknown business",
       "hints": {
         "paid": "Payment received. This boost moves to review automatically.",
-        "inMetaReview": "Activated. Waiting for Meta to finish its review before delivery starts.",
-        "paused": "The Meta campaign is paused, so this boost is not spending."
+        "inMetaReview": "Started on Meta. Waiting for Meta to finish its review before delivery begins.",
+        "paused": "The Meta campaign is paused, so this boost is not spending.",
+        "pausedStatus": "Paused and not spending. Can be resumed while budget remains."
       },
       "dialogs": {
         "approveTitle": "Approve this boost?",
-        "approveBody": "Approving creates the boost’s ad on Meta in a paused state. It does not start spending. You activate it in a separate step.",
+        "approveBody": "Approving creates the boost’s ad on Meta and starts it automatically once Meta review passes, spending up to the boost’s Meta budget.",
         "notesLabel": "Ops notes (optional)",
         "rejectTitle": "Reject this boost?",
         "rejectBody": "The business sees this reason and can fix the boost or ask for a refund.",
@@ -2147,13 +2163,16 @@
         "activateTitle": "Activate this boost on Meta?",
         "activateBody": "This turns the Meta campaign on and starts real ad spend from the Rendasua ad account, up to the boost’s Meta budget.",
         "pauseTitle": "Pause this boost on Meta?",
-        "pauseBody": "This pauses the Meta campaign so the boost stops spending. There is no resume button here."
+        "pauseBody": "This pauses the Meta campaign so the boost stops spending. You or the business can resume it while budget remains.",
+        "resumeTitle": "Resume this boost on Meta?",
+        "resumeBody": "This resumes the Meta campaign so delivery continues until the remaining ad budget is spent."
       },
       "done": {
-        "approve": "Boost approved. Its Meta ad was created paused; activate it to start spending.",
+        "approve": "Boost approved and sent to Meta for review. Delivery starts automatically once Meta approves it.",
         "reject": "Boost rejected. The business sees your reason.",
         "activate": "Boost activated on Meta. It goes live after Meta review.",
-        "pause": "Boost paused on Meta."
+        "pause": "Boost paused on Meta.",
+        "resume": "Boost resumed on Meta."
       },
       "empty": "No boosts waiting on ops or live on Meta.",
       "emptyFiltered": "No boosts in this view.",
@@ -3223,7 +3242,8 @@
         "completed": "Completed",
         "rejected": "Rejected",
         "refunded": "Refunded",
-        "cancelled": "Cancelled"
+        "cancelled": "Cancelled",
+        "paused": "Paused"
       },
       "list": {
         "empty": "No boosts yet. A boost shows your store in a Facebook ad to people nearby.",
@@ -3237,13 +3257,16 @@
         "refundedHint": "{{amount}} refunded to your wallet",
         "unspentHint": "Budget left: choose what to do",
         "ranHint": "{{start}} – {{end}}",
-        "daysName": "{{count}} days"
+        "daysName": "{{count}} days",
+        "pausedSpent": "{{percent}}% of ad budget spent · Paused"
+      },
+      "onBehalf": {
+        "banner": "Boosting for {{business}}",
+        "bannerNoName": "Boosting for another business",
+        "listTitle": "Boosts"
       },
       "price": {
-        "adBudget": "Ad budget",
-        "fee": "Rendasua fee ({{percent}}%, tax included)",
-        "total": "Total",
-        "explain": "The ad budget pays for showing your ad. The fee covers creating and managing it."
+        "total": "Total"
       },
       "ad": {
         "sponsored": "Sponsored",
@@ -3260,7 +3283,8 @@
         "resubmit": "Send for review again",
         "package": {
           "title": "Choose a package",
-          "subtitle": "Pick how long your ad runs."
+          "subtitle": "Pick a budget package. Your ad runs until its budget is spent.",
+          "paceHint": "Est. {{count}} days · Runs until budget is spent"
         },
         "area": {
           "title": "Where your ad shows",
@@ -3288,6 +3312,9 @@
           "cardHint": "You’ll pay on a secure Stripe page.",
           "wallet": "Rendasua wallet",
           "walletHint": "Paid from your Rendasua balance.",
+          "walletBusiness": "Business Rendasua wallet",
+          "walletBusinessHint": "Paid from the Rendasua wallet of {{business}}.",
+          "walletBusinessHintNoName": "Paid from the business’s Rendasua wallet.",
           "payAmount": "Pay {{amount}}"
         },
         "seeAd": "See my ad",
@@ -3306,7 +3333,8 @@
         "awaitingBody": "Approve the payment on your phone or finish the card payment. This page updates when it’s received.",
         "retryHint": "You can try another payment 30 minutes after the last attempt.",
         "payAgain": "Pay again",
-        "live": "Live · day {{day}} of {{total}}"
+        "live": "Live · day {{day}} of {{total}}",
+        "liveBody": "{{package}} · Runs until your ad budget is spent"
       },
       "stats": {
         "title": "Boost stats",
@@ -3328,10 +3356,11 @@
         "extend": "Extend my boost",
         "extendHint": "Keep running with the {{amount}} left",
         "wallet": "Refund to my wallet",
-        "walletHint": "{{amount}} to your Rendasua wallet. The fee is not refunded.",
+        "walletHint": "{{amount}} to your Rendasua wallet.",
         "confirm": "Confirm",
         "extendedDone": "Your boost is running again.",
-        "refundedDone": "{{amount}} refunded to your wallet."
+        "refundedDone": "{{amount}} refunded to your wallet.",
+        "endedTitle": "Your boost has ended"
       },
       "rejected": {
         "title": "Your ad couldn’t be approved",
@@ -3345,8 +3374,33 @@
       "refunded": {
         "body": "{{amount}} went to your Rendasua wallet."
       },
+      "pay": {
+        "processing": "Your card payment is still processing. Please wait a moment."
+      },
+      "cancel": {
+        "action": "Cancel boost",
+        "keep": "Keep boost",
+        "confirm": "Cancel this boost? You haven't been charged.",
+        "momoNote": "If you already approved the Mobile Money payment, it will be credited to your Rendasua wallet.",
+        "done": "Boost cancelled"
+      },
       "cancelled": {
         "body": "This boost was cancelled."
+      },
+      "paused": {
+        "title": "Boost paused",
+        "body": "Your ad is paused and not spending. Resume it anytime while budget remains."
+      },
+      "pause": {
+        "action": "Pause boost",
+        "title": "Pause this boost?",
+        "confirm": "Your ad will stop showing and stop spending on Facebook. You can resume it anytime while budget remains.",
+        "keep": "Keep running",
+        "done": "Boost paused."
+      },
+      "resume": {
+        "action": "Resume boost",
+        "done": "Boost resumed."
       }
     },
     "orderEarnings": {
@@ -6368,19 +6422,19 @@
         "helpOff": "Leave this off for a shop. Your items stay in Shop.",
         "shownInFood": "Shown in Food as a restaurant",
         "cuisine": "Cuisine or style (optional)",
-        "cuisinePlaceholder": "Cameroonian \u00b7 Grill",
+        "cuisinePlaceholder": "Cameroonian · Grill",
         "cuisineHelp": "Shown under your restaurant name.",
         "cuisineTooLong": "Use {{max}} characters or fewer.",
         "saved": "Restaurant setting saved",
-        "saveFailed": "Couldn\u2019t save the restaurant setting. Please try again.",
-        "loadFailed": "Couldn\u2019t load the restaurant setting.",
+        "saveFailed": "Couldn’t save the restaurant setting. Please try again.",
+        "loadFailed": "Couldn’t load the restaurant setting.",
         "promptTitle": "Is this location a restaurant?",
         "promptBody": "You added a cooked dish to this location. Mark it as a restaurant so customers find your menu in Food, grouped under your restaurant.",
         "promptBodyNamed": "You added a cooked dish to {{name}}. Mark it as a restaurant so customers find your menu in Food, grouped under your restaurant.",
         "promptLater": "You can change this anytime in Location settings.",
         "promptYes": "Mark as restaurant",
         "promptNo": "Not now",
-        "promptFailed": "Couldn\u2019t mark this location as a restaurant. You can do it later in Location settings."
+        "promptFailed": "Couldn’t mark this location as a restaurant. You can do it later in Location settings."
       }
     },
     "orders": {
@@ -7243,7 +7297,12 @@
     },
     "taxesLabel": "Taxes",
     "totalPaid": "Total paid",
-    "taxLine": { "gst": "GST", "qst": "QST", "hst": "HST", "pst": "PST" },
+    "taxLine": {
+      "gst": "GST",
+      "qst": "QST",
+      "hst": "HST",
+      "pst": "PST"
+    },
     "receipt": {
       "download": "Download receipt",
       "viewStripe": "View Stripe receipt",
@@ -7349,7 +7408,12 @@
       "saving": "Saving...",
       "saveFailed": "Could not save your email. Please try again."
     },
-    "completeOrder": "Complete Order",
+    "completeOrder": {
+      "confirmTitle": "Complete this order?",
+      "confirmBody": "Only complete it once you have your order in hand.",
+      "confirmYes": "Yes, complete order",
+      "confirmNo": "Not yet"
+    },
     "orderImages": "Order Images",
     "anonDeliveryAddressPrompt": "Where do you want this item delivered?",
     "phoneNumberPlaceholder": "e.g. 6XXXXXXXX",
@@ -7772,12 +7836,6 @@
       "resolvingPin": "Looking for shared delivery PIN…",
       "usingSharedPin": "Using the delivery PIN shared by the client in order chat.",
       "enterManually": "Enter PIN manually instead"
-    },
-    "completeOrder": {
-      "confirmTitle": "Complete this order?",
-      "confirmBody": "Only complete it once you have your order in hand.",
-      "confirmYes": "Yes, complete order",
-      "confirmNo": "Not yet"
     },
     "clientConfirm": {
       "push": {
@@ -11548,7 +11606,7 @@
       "foods": "Food",
       "appStore": "App Store",
       "playStore": "Google Play",
-      "openUrl": "Open {{label}} \u2014 {{url}}"
+      "openUrl": "Open {{label}} — {{url}}"
     }
   },
   "deposit": {
@@ -12525,7 +12583,7 @@
   "restaurants": {
     "searchPlaceholder": "Search a dish or a restaurant",
     "nearYou": "Restaurants near you",
-    "resultsFor": "Restaurants for \u201c{{q}}\u201d",
+    "resultsFor": "Restaurants for “{{q}}”",
     "count_one": "{{count}} restaurant",
     "count_other": "{{count}} restaurants",
     "clearSearch": "Show all restaurants",
@@ -12538,9 +12596,9 @@
     "closesAt": "Closes {{time}}",
     "opensAt": "Opens {{time}}",
     "opensDayAt": "Opens {{day}} {{time}}",
-    "seeFullMenuCount_one": "See full menu \u00b7 {{count}} dish",
-    "seeFullMenuCount_other": "See full menu \u00b7 {{count}} dishes",
-    "seeFullMenuOrderFor": "See full menu \u00b7 Order for {{time}}",
+    "seeFullMenuCount_one": "See full menu · {{count}} dish",
+    "seeFullMenuCount_other": "See full menu · {{count}} dishes",
+    "seeFullMenuOrderFor": "See full menu · Order for {{time}}",
     "filter": {
       "label": "Filter restaurants",
       "all": "All",
@@ -12553,7 +12611,7 @@
     },
     "backToRestaurants": "Food / Restaurants",
     "backToFood": "Back to Food",
-    "howToGetOrder": "How you\u2019ll get your order",
+    "howToGetOrder": "How you’ll get your order",
     "readyIn": "Ready in ~{{min}} min",
     "eatInHint": "Eat at the restaurant",
     "closedNow": "Closed now. You can still browse the menu.",
@@ -12565,14 +12623,14 @@
     "addOne": "Add one {{name}}",
     "removeOne": "Remove one {{name}}",
     "yourOrder": "Your order",
-    "yourOrderMode": "Your order \u00b7 {{mode}}",
+    "yourOrderMode": "Your order · {{mode}}",
     "orderEmpty": "Tap + next to a dish to start your order.",
     "feesAtCheckout": "Service fee, taxes and delivery are shown at checkout.",
     "goToCheckout": "Go to checkout",
     "signInToCheckout": "Sign in to check out",
     "viewOrder": "View your order",
     "hours": "Hours",
-    "loadError": "We couldn\u2019t load this restaurant. Please try again.",
-    "notFound": "This restaurant isn\u2019t available right now."
+    "loadError": "We couldn’t load this restaurant. Please try again.",
+    "notFound": "This restaurant isn’t available right now."
   }
 }

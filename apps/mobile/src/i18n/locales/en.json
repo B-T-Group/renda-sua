@@ -1,25 +1,25 @@
 {
   "confirmPhone": {
     "title": "Confirm your phone number",
-    "enterBody": "We\u2019ll text you a code to confirm this number. Once confirmed, you can use it to sign in.",
+    "enterBody": "We’ll text you a code to confirm this number. Once confirmed, you can use it to sign in.",
     "sendCode": "Send code",
     "saveWithoutConfirming": "Save without confirming",
     "skipHint": "You can also save it without confirming. It will still work for orders and payments, but not to sign in.",
-    "skipHintReplace": "If you save without confirming, this number won\u2019t be used to sign in, and your current number will stop working for sign-in.",
+    "skipHintReplace": "If you save without confirming, this number won’t be used to sign in, and your current number will stop working for sign-in.",
     "codeHint": "This number is saved only after you enter the code.",
     "sendNewCode": "Send a new code",
     "successTitle": "Phone number confirmed",
     "successBody": "You can now use {{phone}} to sign in.",
-    "savedUnverifiedSnack": "Number saved. It won\u2019t be used to sign in until you confirm it.",
+    "savedUnverifiedSnack": "Number saved. It won’t be used to sign in until you confirm it.",
     "confirmAction": "Confirm phone number",
-    "notConfirmedHint": "Not confirmed yet, so it isn\u2019t used to sign in. Confirm it with a code.",
-    "editHelper": "We\u2019ll text you a code to confirm a new number. Until it\u2019s confirmed, it won\u2019t be used to sign in.",
+    "notConfirmedHint": "Not confirmed yet, so it isn’t used to sign in. Confirm it with a code.",
+    "editHelper": "We’ll text you a code to confirm a new number. Until it’s confirmed, it won’t be used to sign in.",
     "errorTaken": "This number is already used by another account. Use a different number.",
-    "errorPhoneLocked": "Your current phone number is confirmed and can\u2019t be changed here.",
+    "errorPhoneLocked": "Your current phone number is confirmed and can’t be changed here.",
     "errorExpired": "This code has expired. Send a new code.",
     "errorCooldown": "Please wait a moment before asking for another code.",
     "errorRateLimited": "Too many codes requested. Try again later.",
-    "errorSend": "We couldn\u2019t send the code. Try again.",
+    "errorSend": "We couldn’t send the code. Try again.",
     "errorGeneric": "Something went wrong. Try again."
   },
   "roleIntro": {
@@ -2197,7 +2197,8 @@
         "completed": "Completed",
         "rejected": "Rejected",
         "refunded": "Refunded",
-        "cancelled": "Cancelled"
+        "cancelled": "Cancelled",
+        "paused": "Paused"
       },
       "list": {
         "empty": "No boosts yet. A boost shows your store in a Facebook ad to people nearby.",
@@ -2211,13 +2212,15 @@
         "refundedHint": "{{amount}} refunded to your wallet",
         "unspentHint": "Budget left: choose what to do",
         "ranHint": "{{start}} – {{end}}",
-        "daysName": "{{count}} days"
+        "daysName": "{{count}} days",
+        "pausedSpent": "{{percent}}% of ad budget spent · Paused"
+      },
+      "onBehalf": {
+        "banner": "Boosting for {{business}}",
+        "bannerNoName": "Boosting for another business"
       },
       "price": {
-        "adBudget": "Ad budget",
-        "fee": "Rendasua fee ({{percent}}%, tax included)",
-        "total": "Total",
-        "explain": "The ad budget pays for showing your ad. The fee covers creating and managing it."
+        "total": "Total"
       },
       "ad": {
         "sponsored": "Sponsored",
@@ -2234,7 +2237,8 @@
         "resubmit": "Send for review again",
         "package": {
           "title": "Choose a package",
-          "subtitle": "Pick how long your ad runs."
+          "subtitle": "Pick a budget package. Your ad runs until its budget is spent.",
+          "paceHint": "Est. {{count}} days · Runs until budget is spent"
         },
         "area": {
           "title": "Where your ad shows",
@@ -2259,9 +2263,15 @@
           "momo": "Mobile Money",
           "momoPhone": "Mobile Money number",
           "card": "Card",
-          "cardHint": "You’ll pay on a secure Stripe page.",
+          "cardHint": "Pay securely by card in the app.",
+          "cardStartFailed": "Card payment could not be started. Please try again.",
+          "cardCancelled": "Payment not completed. You can try again.",
+          "cardFailed": "Card payment failed. Please try again.",
           "wallet": "Rendasua wallet",
           "walletHint": "Paid from your Rendasua balance.",
+          "walletBusiness": "Business Rendasua wallet",
+          "walletBusinessHint": "Paid from the Rendasua wallet of {{business}}.",
+          "walletBusinessHintNoName": "Paid from the business’s Rendasua wallet.",
           "payAmount": "Pay {{amount}}"
         },
         "seeAd": "See my ad",
@@ -2280,7 +2290,8 @@
         "awaitingBody": "Approve the payment on your phone or finish the card payment. This page updates when it’s received.",
         "retryHint": "You can try another payment 30 minutes after the last attempt.",
         "payAgain": "Pay again",
-        "live": "Live · day {{day}} of {{total}}"
+        "live": "Live · day {{day}} of {{total}}",
+        "liveBody": "{{package}} · Runs until your ad budget is spent"
       },
       "stats": {
         "title": "Boost stats",
@@ -2302,10 +2313,11 @@
         "extend": "Extend my boost",
         "extendHint": "Keep running with the {{amount}} left",
         "wallet": "Refund to my wallet",
-        "walletHint": "{{amount}} to your Rendasua wallet. The fee is not refunded.",
+        "walletHint": "{{amount}} to your Rendasua wallet.",
         "confirm": "Confirm",
         "extendedDone": "Your boost is running again.",
-        "refundedDone": "{{amount}} refunded to your wallet."
+        "refundedDone": "{{amount}} refunded to your wallet.",
+        "endedTitle": "Your boost has ended"
       },
       "rejected": {
         "title": "Your ad couldn’t be approved",
@@ -2319,8 +2331,33 @@
       "refunded": {
         "body": "{{amount}} went to your Rendasua wallet."
       },
+      "pay": {
+        "processing": "Your card payment is still processing. Please wait a moment."
+      },
+      "cancel": {
+        "action": "Cancel boost",
+        "keep": "Keep boost",
+        "confirm": "Cancel this boost? You haven't been charged.",
+        "momoNote": "If you already approved the Mobile Money payment, it will be credited to your Rendasua wallet.",
+        "done": "Boost cancelled"
+      },
       "cancelled": {
         "body": "This boost was cancelled."
+      },
+      "paused": {
+        "title": "Boost paused",
+        "body": "Your ad is paused and not spending. Resume it anytime while budget remains."
+      },
+      "pause": {
+        "action": "Pause boost",
+        "title": "Pause this boost?",
+        "confirm": "Your ad will stop showing and stop spending on Facebook. You can resume it anytime while budget remains.",
+        "keep": "Keep running",
+        "done": "Boost paused."
+      },
+      "resume": {
+        "action": "Resume boost",
+        "done": "Boost resumed."
       }
     },
     "restaurantPrompt": {
@@ -8896,6 +8933,13 @@
     }
   },
   "admin": {
+    "boostBusiness": {
+      "title": "Boost a business",
+      "subtitle": "Create and pay for a boost ad for any business",
+      "pickerHint": "Choose the business you want to boost.",
+      "searchPlaceholder": "Search businesses by name",
+      "empty": "No businesses found."
+    },
     "contentReports": {
       "title": "Content reports"
     },
@@ -10625,7 +10669,7 @@
       "foods": "Food",
       "appStore": "App Store",
       "playStore": "Google Play",
-      "openUrl": "Open {{label}} \u2014 {{url}}"
+      "openUrl": "Open {{label}} — {{url}}"
     }
   },
   "diaspora": {
@@ -11760,5 +11804,20 @@
       "share": "Share",
       "shareMessage": "See the {{name}} menu on Rendasua: {{url}}"
     }
+  },
+  "storeQrScanner": {
+    "open": "Scan a store QR code",
+    "title": "Scan store QR",
+    "instruction": "Point your camera at a Rendasua store QR code",
+    "close": "Close",
+    "permissionTitle": "Allow camera access",
+    "permissionBody": "Rendasua uses your camera only to scan store QR codes.",
+    "allow": "Allow camera",
+    "deniedTitle": "Camera access is off",
+    "deniedBody": "To scan store QR codes, allow camera access for Rendasua in your device settings.",
+    "openSettings": "Open Settings",
+    "invalid": "This isn’t a Rendasua store QR code",
+    "scanAgain": "Scan again",
+    "unavailable": "QR scanning isn’t available in this version of the app. Update Rendasua from the app store to scan store QR codes."
   }
 }

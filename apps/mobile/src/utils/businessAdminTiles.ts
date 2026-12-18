@@ -20,7 +20,7 @@ export interface BusinessAdminTile {
 type Can = (permission: string) => boolean;
 
 interface TileDef extends BusinessAdminTile {
-  visible: (can: Can, extra: { dedicatedAgents: boolean }) => boolean;
+  visible: (can: Can, extra: { dedicatedAgents: boolean; superuser: boolean }) => boolean;
 }
 
 const P = PlatformPermissions;
@@ -65,6 +65,13 @@ const TILES: TileDef[] = [
     titleKey: 'admin.whatsappInbox.title', titleDefault: 'WhatsApp inbox',
     subtitleKey: 'admin.whatsappInbox.menuSubtitle', subtitleDefault: 'Reply to customer support chats',
     visible: anyOf(P.OPS_WHATSAPP_INBOX),
+  },
+  {
+    // Superusers only: the boost API lets only a superuser act for another business.
+    id: 'boost-business', group: 'moderation', icon: 'bullhorn-outline', screen: 'AdminBoostBusinessPicker',
+    titleKey: 'admin.boostBusiness.title', titleDefault: 'Boost a business',
+    subtitleKey: 'admin.boostBusiness.subtitle', subtitleDefault: 'Create and pay for a boost ad for any business',
+    visible: (_can, extra) => extra.superuser,
   },
   {
     id: 'item-moderation', group: 'moderation', icon: 'clipboard-text-outline', screen: 'AdminItemModeration',
@@ -144,7 +151,7 @@ export function businessAdminTilesFor(
   extra: { dedicatedAgents: boolean }
 ): BusinessAdminTile[] {
   const allowed: Can = (p) => isSuperuser || can(p);
-  return TILES.filter((tile) => tile.visible(allowed, extra)).map(
+  return TILES.filter((tile) => tile.visible(allowed, { ...extra, superuser: isSuperuser })).map(
     ({ visible: _visible, ...tile }) => tile
   );
 }

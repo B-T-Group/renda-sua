@@ -5,6 +5,7 @@ import {
   campaignPayload,
   catalogCreativePayload,
   encodeForm,
+  graphErrorMessage,
   GraphMetaMarketingClient,
   normalizeAdAccountId,
   productSetPayload,
@@ -37,7 +38,12 @@ const TARGETING = {
   brand_safety_content_filter_levels: ['FACEBOOK_RELAXED', 'AN_RELAXED'],
   targeting_automation: { advantage_audience: 1 as const },
 };
-const PROMOTED = { application_id: 'app1', custom_event_type: 'CONTENT_VIEW' as const, object_store_urls: config.appStoreUrls };
+const PROMOTED = {
+  product_set_id: 'ps1',
+  application_id: 'app1',
+  custom_event_type: 'CONTENT_VIEW' as const,
+  object_store_urls: config.appStoreUrls,
+};
 const CREATIVE_INPUT = {
   name: 'cr',
   productSetId: 'ps1',
@@ -99,6 +105,7 @@ describe('GraphMetaMarketingClient', () => {
       optimization_goal: 'OFFSITE_CONVERSIONS',
       bid_strategy: 'LOWEST_COST_WITHOUT_CAP',
       promoted_object: {
+        product_set_id: 'ps1',
         application_id: 'app1',
         custom_event_type: 'CONTENT_VIEW',
         object_store_urls: ['http://play.google.com/store/apps/details?id=com.rendasua.agent', 'http://itunes.apple.com/app/id6760085423'],
@@ -207,6 +214,64 @@ describe('GraphMetaMarketingClient', () => {
     expect(http.post).toHaveBeenCalledTimes(1);
   });
 
+  describe('getAdStatuses', () => {
+    const adError = (message: string) => ({ response: { status: 400, data: { error: { message, code: 100 } } } });
+
+    it('returns [] and makes no request for empty input', async () => {
+      const http = mockHttp();
+      const client = new GraphMetaMarketingClient(config, http as never, async () => undefined);
+      await expect(client.getAdStatuses([])).resolves.toEqual([]);
+      expect(http.get).not.toHaveBeenCalled();
+    });
+
+    it('reads each ad individually via GET /{ad-id} and never uses the deprecated ?ids= batch', async () => {
+      const http = mockHttp();
+      http.get.mockImplementation(async (path: string) => ({
+        data: { id: path.slice(1), effective_status: path === '/a1' ? 'ACTIVE' : 'PENDING_REVIEW', ad_review_feedback: null },
+      }));
+      const client = new GraphMetaMarketingClient(config, http as never, async () => undefined);
+      await expect(client.getAdStatuses(['a1', 'a2'])).resolves.toEqual([
+        { id: 'a1', effective_status: 'ACTIVE', ad_review_feedback: null },
+        { id: 'a2', effective_status: 'PENDING_REVIEW', ad_review_feedback: null },
+      ]);
+      expect(http.get.mock.calls.map((c) => c[0])).toEqual(['/a1', '/a2']);
+      for (const call of http.get.mock.calls) {
+        expect(call[1].params).toMatchObject({ fields: 'id,effective_status,ad_review_feedback', access_token: 'tok' });
+        expect(call[1].params.ids).toBeUndefined();
+      }
+    });
+
+    it('deduplicates ids and reads at most 50', async () => {
+      const http = mockHttp();
+      http.get.mockImplementation(async (path: string) => ({ data: { id: path.slice(1), effective_status: 'ACTIVE' } }));
+      const client = new GraphMetaMarketingClient(config, http as never, async () => undefined);
+      const many = Array.from({ length: 60 }, (_, i) => 'ad' + i);
+      const out = await client.getAdStatuses(['ad0', ...many]);
+      expect(out).toHaveLength(50);
+      expect(http.get).toHaveBeenCalledTimes(50);
+    });
+
+    it('skips an ad that fails to read and still returns the others', async () => {
+      const http = mockHttp();
+      http.get.mockImplementation(async (path: string) => {
+        if (path === '/gone') throw adError('Unsupported get request. Object does not exist');
+        return { data: { id: path.slice(1), effective_status: 'ACTIVE', ad_review_feedback: null } };
+      });
+      const client = new GraphMetaMarketingClient(config, http as never, async () => undefined);
+      await expect(client.getAdStatuses(['a1', 'gone', 'a2'])).resolves.toEqual([
+        { id: 'a1', effective_status: 'ACTIVE', ad_review_feedback: null },
+        { id: 'a2', effective_status: 'ACTIVE', ad_review_feedback: null },
+      ]);
+    });
+
+    it('rethrows when every requested ad fails, so the sync does not record empty statuses', async () => {
+      const http = mockHttp();
+      http.get.mockRejectedValue(adError('The ids query parameter is deprecated'));
+      const client = new GraphMetaMarketingClient(config, http as never, async () => undefined);
+      await expect(client.getAdStatuses(['a1', 'a2'])).rejects.toMatchObject({ code: 100 });
+    });
+  });
+
   it('helpers', () => {
     expect(normalizeAdAccountId('act_5')).toBe('act_5');
     expect(normalizeAdAccountId('5')).toBe('act_5');
@@ -214,6 +279,31 @@ describe('GraphMetaMarketingClient', () => {
     expect(toMetaError({ message: 'net' })).toMatchObject({ isTransient: true });
     expect(toMetaError({ response: { status: 400, data: { error: { code: 4, message: 'x' } } } })).toMatchObject({ isRateLimit: true });
     expect(toMetaError(new MetaApiError('m'))).toBeInstanceOf(MetaApiError);
+    expect(
+      graphErrorMessage({
+        message: 'Invalid parameter',
+        error_user_title: 'Invalid Ad Set',
+        error_user_msg: 'Your promoted object must include a product set ID.',
+      })
+    ).toBe('Invalid parameter: Invalid Ad Set — Your promoted object must include a product set ID.');
+    expect(
+      toMetaError({
+        response: {
+          status: 400,
+          data: {
+            error: {
+              message: 'Invalid parameter',
+              code: 100,
+              error_user_msg: 'Your promoted object must include a product set ID.',
+            },
+          },
+        },
+      })
+    ).toMatchObject({
+      code: 100,
+      httpStatus: 400,
+      message: 'Invalid parameter: Your promoted object must include a product set ID.',
+    });
   });
 });
 

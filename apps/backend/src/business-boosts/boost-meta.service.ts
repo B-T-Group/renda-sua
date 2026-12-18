@@ -9,8 +9,10 @@ import {
 } from '../meta-marketing/meta-http-error';
 import {
   META_MARKETING_CLIENT,
+  MetaApiError,
   type MetaGeoTargeting,
   type MetaMarketingClient,
+  type MetaTargeting,
 } from '../meta-marketing/meta-marketing.types';
 import { BoostCatalogService } from './boost-catalog.service';
 import {
@@ -24,10 +26,13 @@ import { cadToMinorUnits } from './business-boost-pricing';
 import { BUSINESS_BOOST_SYNC_STATUSES } from './business-boost-status';
 import { BusinessBoostsService } from './business-boosts.service';
 import {
+  boostAdSetPromotedObject,
   boostCountryCode,
+  boostFacebookOnly,
   boostMetaName,
   boostStoreLink,
   buildBoostTargeting,
+  facebookOnlyResumeTargeting,
   cityGeoTargeting,
   META_MIN_CAMPAIGN_SPEND_CAP_CAD,
   radiusGeoTargeting,
@@ -37,8 +42,17 @@ import {
   type BoostAddress,
 } from './boost-meta.util';
 
-/** Placeholder schedule for PAUSED ad sets; activation (separate, reviewed step) resets it. */
+/** Placeholder schedule while the objects are still PAUSED during creation; ops approval resets it. */
 const PAUSED_START_OFFSET_MS = 24 * 60 * 60 * 1000;
+/** Real schedule set on ops approval: delivery window starts 5 minutes after approval. */
+export const BOOST_START_DELAY_MS = 5 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Delivery window for a boost starting now: now + 5 min … + duration_days. */
+export function boostDeliveryWindow(durationDays: number, now = Date.now()): { start: Date; end: Date } {
+  const start = new Date(now + BOOST_START_DELAY_MS);
+  return { start, end: new Date(start.getTime() + durationDays * DAY_MS) };
+}
 
 export interface BoostForMeta {
   id: string;
@@ -54,6 +68,8 @@ export interface BoostForMeta {
   meta_adset_id: string | null;
   meta_creative_id: string | null;
   meta_ad_ids: string[] | null;
+  /** Targeting saved when the ad set was created (resume keeps its area). */
+  targeting: MetaTargeting | null;
   business: { name: string } | null;
   business_location: { id: string; name: string; is_restaurant: boolean | null; address: BoostAddress | null } | null;
 }
@@ -62,10 +78,16 @@ const BOOST_FOR_META_GQL = `
   query BoostForMeta($id: uuid!) {
     business_boosts_by_pk(id: $id) {
       id status business_id business_location_id meta_spend_cad duration_days target_radius_km approved_at
-      meta_product_set_id meta_campaign_id meta_adset_id meta_creative_id meta_ad_ids
+      meta_product_set_id meta_campaign_id meta_adset_id meta_creative_id meta_ad_ids targeting
       business { name }
       business_location { id name is_restaurant address { city state country latitude longitude } }
     }
+  }
+`;
+
+const BOOST_STATE_GQL = `
+  query BoostState($id: uuid!) {
+    business_boosts_by_pk(id: $id) { id status }
   }
 `;
 
@@ -87,13 +109,16 @@ const SYNC_CANDIDATES_GQL = `
 `;
 
 /**
- * Turns an ops-approved boost into a PAUSED catalog ad copied from Samuel's "Generic Sales
+ * Turns an ops-approved boost into a catalog ad copied from Samuel's "Generic Sales
  * Campaign" template (product set → campaign → ad set → catalog creative → ad),
  * polls Meta review status, and pauses/archives. Idempotent: every Meta id is saved as soon as
  * it exists, so a retry resumes instead of duplicating.
  *
- * SPENDING SAFETY: nothing here activates an ad. Objects are created PAUSED and only a later,
- * reviewed activation step (payment PR, needs Samuel's OK) can turn them on.
+ * Since 2026-12-17 (Samuel) ops approval also starts the boost: objects are still created PAUSED
+ * (so a half-finished approval never spends), then the real schedule is set and the ads, ad set
+ * and campaign are turned ACTIVE, and the boost goes straight to in_meta_review. Meta holds
+ * delivery while it reviews (PENDING_REVIEW) and starts by itself once the ad is approved.
+ * The ad set lifetime_budget is the hard spend cap.
  */
 @Injectable()
 export class BoostMetaService {
@@ -138,10 +163,19 @@ export class BoostMetaService {
   }
 
   /**
-   * Creates the PAUSED Meta objects for an ops-approved boost and moves it in_review → submitted.
-   * Refuses (before any campaign exists) when the business has no non-alcohol catalog products.
+   * Creates the Meta objects for an ops-approved boost, starts them (schedule + ACTIVE) and moves
+   * it in_review → in_meta_review. Refuses (before any campaign exists) when the business has no
+   * non-alcohol catalog products. Retry-safe: a retry resumes from the saved Meta ids.
    */
-  async submitToMeta(boostId: string): Promise<{ productSetId: string; campaignId: string; adSetId: string; adIds: string[] }> {
+  async submitToMeta(boostId: string): Promise<{
+    productSetId: string;
+    campaignId: string;
+    adSetId: string;
+    adIds: string[];
+    status: string;
+    starts_at: string;
+    ends_at: string;
+  }> {
     const boost = await this.loadBoost(boostId);
     if (boost.status !== 'in_review' || !boost.approved_at) {
       throw new BadRequestException('Only ops-approved boosts in review can be sent to Meta');
@@ -151,6 +185,9 @@ export class BoostMetaService {
     if (!mm?.catalogId || !mm.appId) throw new BadRequestException('Meta catalog or app id is not configured');
     const names = { boostId: boost.id, businessId: boost.business_id, businessName: boost.business?.name ?? '' };
     const spendCad = Number(boost.meta_spend_cad);
+    // No Rendasua Instagram account: Facebook-only placements, else Meta refuses the ad
+    // (code 100 / 1772103 "Instagram Account Is Missing").
+    const facebookOnly = boostFacebookOnly(mm.instagramUserId);
 
     let productSetId = boost.meta_product_set_id;
     if (!productSetId) {
@@ -188,35 +225,42 @@ export class BoostMetaService {
     let adSetId = boost.meta_adset_id;
     if (!adSetId) {
       const geo = await this.resolveGeo(boost.business_location.address, boost.target_radius_km);
-      const targeting = buildBoostTargeting(geo);
-      const start = new Date(Date.now() + PAUSED_START_OFFSET_MS);
-      const end = new Date(start.getTime() + boost.duration_days * 24 * 60 * 60 * 1000);
-      adSetId = (
-        await this.meta.createAdSet({
-          name: boostMetaName('adset', names),
-          campaignId,
-          lifetimeBudgetMinor: cadToMinorUnits(spendCad),
-          startTime: start.toISOString(),
-          endTime: end.toISOString(),
-          targeting,
-          promotedObject: { application_id: mm.appId, custom_event_type: 'CONTENT_VIEW', object_store_urls: mm.appStoreUrls ?? [] },
-        })
-      ).id;
+      const targeting = buildBoostTargeting(geo, { facebookOnly });
+      adSetId = await this.createPausedAdSet({
+        names,
+        campaignId,
+        spendCad,
+        durationDays: boost.duration_days,
+        targeting,
+        productSetId,
+        appId: mm.appId,
+        appStoreUrls: mm.appStoreUrls ?? [],
+      });
       await this.saveBoost(boost.id, { meta_adset_id: adSetId, targeting });
+    } else if ((boost.meta_ad_ids ?? []).length === 0) {
+      // Resume of an ad set created with Advantage+ placements before the Instagram account was
+      // removed/unset: switch it to Facebook-only before creating the ad. Meta accepts this edit.
+      const stored = boost.targeting ?? (await this.rebuildTargeting(boost));
+      const resumeTargeting = facebookOnlyResumeTargeting(stored, facebookOnly);
+      if (resumeTargeting) {
+        await this.meta.updateAdSetTargeting(adSetId, resumeTargeting);
+        await this.saveBoost(boost.id, { targeting: resumeTargeting });
+      }
     }
 
     let creativeId = boost.meta_creative_id;
     if (!creativeId) {
       const origin = this.config.get('publicWebAppUrl', { infer: true }) || 'https://rendasua.com';
+      const location = boost.business_location;
       creativeId = (
-        await this.meta.createCatalogCreative({
+        await this.metaCall('creative', () => this.meta.createCatalogCreative({
           name: boostMetaName('creative', { ...names, suffix: 'catalog' }),
           productSetId,
           link: boostStoreLink({
             origin,
-            locationId: boost.business_location.id,
+            locationId: location.id,
             boostId: boost.id,
-            isRestaurant: boost.business_location.is_restaurant,
+            isRestaurant: location.is_restaurant,
             content: 'catalog',
           }),
           message: boostCatalogMessage(names.businessName),
@@ -224,27 +268,61 @@ export class BoostMetaService {
           callToAction: 'ORDER_NOW',
           appId: mm.appId,
           urlTags: boostUrlTags(boost.id),
-        })
+        }))
       ).id;
       await this.saveBoost(boost.id, { meta_creative_id: creativeId });
     }
 
     let adIds = boost.meta_ad_ids ?? [];
     if (adIds.length === 0) {
-      const adId = (await this.meta.createAd({ name: boostMetaName('ad', { ...names, suffix: 'catalog' }), adSetId, creativeId })).id;
+      const adId = (
+        await this.metaCall('ad', () =>
+          this.meta.createAd({ name: boostMetaName('ad', { ...names, suffix: 'catalog' }), adSetId, creativeId })
+        )
+      ).id;
       adIds = [adId];
       // Saved before the transition so a retry never creates a second ad.
       await this.saveBoost(boost.id, { meta_ad_ids: adIds });
     }
 
-    await this.boosts.transition(
+    // Real schedule, then ACTIVE: Meta reviews first and starts delivery on its own once approved.
+    const { start, end } = boostDeliveryWindow(boost.duration_days);
+    await this.meta.updateAdSetSchedule(adSetId, start.toISOString(), end.toISOString());
+    for (const adId of adIds) await this.meta.activate(adId);
+    await this.meta.activate(adSetId);
+    await this.meta.activate(campaignId);
+    const moved = await this.boosts.transition(
       boost.id,
-      'submitted',
-      { meta_ad_ids: adIds, meta_effective_status: 'PAUSED', meta_last_synced_at: new Date().toISOString() },
+      'in_meta_review',
+      {
+        meta_ad_ids: adIds,
+        meta_effective_status: 'PENDING_REVIEW',
+        meta_last_synced_at: new Date().toISOString(),
+        submitted_at: new Date().toISOString(),
+        starts_at: start.toISOString(),
+        ends_at: end.toISOString(),
+      },
       'in_review'
     );
-    this.logger.log(`Boost ${boost.id}: PAUSED catalog ad on Meta (${this.meta.kind}) product set ${productSetId}, campaign ${campaignId}, ad set ${adSetId}, ad ${adIds.join(',')}`);
-    return { productSetId, campaignId, adSetId, adIds };
+    if (!moved) {
+      // Lost a race (e.g. ops rejected meanwhile): never leave a rejected / refunded boost delivering.
+      const state = await this.hasura.executeQuery<{ business_boosts_by_pk: { status: string } | null }>(BOOST_STATE_GQL, { id: boost.id });
+      const status = state?.business_boosts_by_pk?.status ?? 'unknown';
+      if (!['in_meta_review', 'active', 'submitted'].includes(status)) {
+        await this.meta.setStatus(campaignId, 'PAUSED');
+        throw new BadRequestException(`Boost is ${status}; its Meta campaign was paused again`);
+      }
+    }
+    this.logger.warn(`Boost ${boost.id}: catalog ad ACTIVE on Meta (${this.meta.kind}), in Meta review, until ${end.toISOString()}; product set ${productSetId}, campaign ${campaignId}, ad set ${adSetId}, ad ${adIds.join(',')}`);
+    return {
+      productSetId,
+      campaignId,
+      adSetId,
+      adIds,
+      status: 'in_meta_review',
+      starts_at: start.toISOString(),
+      ends_at: end.toISOString(),
+    };
   }
 
   /** Stops delivery without deleting (ops pause, payment reversal, spend guard). */
@@ -296,6 +374,7 @@ export class BoostMetaService {
       if (outcome === 'rejected') {
         if (await this.boosts.transition(row.id, 'rejected', { ...base, rejection_reason: reviewFeedbackReason(feedback) ?? 'Rejected by Meta review' })) changed++;
       } else if (outcome === 'active' && row.status === 'in_meta_review') {
+        // Only in_meta_review → active. A paused boost stays paused even when Meta shows the ad approved.
         if (await this.boosts.transition(row.id, 'active', base, 'in_meta_review')) changed++;
       } else {
         await this.saveBoost(row.id, base);
@@ -322,4 +401,69 @@ export class BoostMetaService {
       throw error;
     }
   }
+
+  /** Stored targeting if present; otherwise rebuild it from the store address (no placements set). */
+  private async rebuildTargeting(boost: BoostForMeta): Promise<MetaTargeting | null> {
+    if (!boost.business_location) return null;
+    try {
+      return buildBoostTargeting(await this.resolveGeo(boost.business_location.address, boost.target_radius_km));
+    } catch {
+      return null;
+    }
+  }
+
+  /** Meta HTTP 400 / #100 on creative or ad creation → HTTP 400 with Meta's message (retry resumes). */
+  private async metaCall<T>(what: 'creative' | 'ad', fn: () => Promise<T>): Promise<T> {
+    try {
+      return await fn();
+    } catch (error) {
+      throw remapMetaWriteError(error, what);
+    }
+  }
+
+  private async createPausedAdSet(params: {
+    names: { boostId: string; businessId: string; businessName: string };
+    campaignId: string;
+    spendCad: number;
+    durationDays: number;
+    targeting: MetaTargeting;
+    productSetId: string;
+    appId: string;
+    appStoreUrls: string[];
+  }): Promise<string> {
+    const { startTime, endTime } = pausedAdSetWindow(params.durationDays);
+    try {
+      const created = await this.meta.createAdSet({
+        name: boostMetaName('adset', params.names),
+        campaignId: params.campaignId,
+        lifetimeBudgetMinor: cadToMinorUnits(params.spendCad),
+        startTime,
+        endTime,
+        targeting: params.targeting,
+        promotedObject: boostAdSetPromotedObject(params.productSetId, params.appId, params.appStoreUrls),
+      });
+      return created.id;
+    } catch (error: any) {
+      throw remapAdSetMetaError(error);
+    }
+  }
+}
+
+function pausedAdSetWindow(durationDays: number): { startTime: string; endTime: string } {
+  const start = new Date(Date.now() + PAUSED_START_OFFSET_MS);
+  const end = new Date(start.getTime() + durationDays * 24 * 60 * 60 * 1000);
+  return { startTime: start.toISOString(), endTime: end.toISOString() };
+}
+
+function remapMetaWriteError(error: unknown, what: 'ad set' | 'creative' | 'ad'): never {
+  if (error instanceof MetaApiError && (error.httpStatus === 400 || error.code === 100)) {
+    throw new BadRequestException(
+      `Meta refused the ${what}: ${error.message}. Earlier Meta objects were saved; retrying approve will resume.`
+    );
+  }
+  throw error;
+}
+
+function remapAdSetMetaError(error: unknown): never {
+  return remapMetaWriteError(error, 'ad set');
 }

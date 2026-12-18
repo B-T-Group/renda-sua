@@ -53,7 +53,7 @@ describe('BoostInsightsService', () => {
   const boosts = { transition: jest.fn().mockResolvedValue(true) };
   const boostMeta = { pause: jest.fn().mockResolvedValue(undefined) };
   let service: BoostInsightsService;
-  const row = { id: 'b1', status: 'active', meta_campaign_id: 'c1', meta_spend_cad: '23.00', starts_at: '2026-12-17T10:00:00Z', activated_at: null, ends_at: '2026-12-24T10:00:00Z' };
+  const row = { id: 'b1', status: 'active', meta_campaign_id: 'c1', meta_adset_id: 's1', duration_days: 7, meta_spend_cad: '23.00', starts_at: '2026-12-17T10:00:00Z', activated_at: null, ends_at: '2026-12-24T10:00:00Z' };
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -132,14 +132,48 @@ describe('BoostInsightsService', () => {
     expect(boosts.transition).not.toHaveBeenCalled();
   });
 
-  it('completes at the exact end time, and not one millisecond early or on a bad timestamp', async () => {
-    await expect(service.syncOne({ ...row, ends_at: NOW.toISOString() }, NOW)).resolves.toEqual({ paused: false, completed: true });
-    boosts.transition.mockClear();
-    const justAfter = new Date(NOW.getTime() + 1).toISOString();
-    await expect(service.syncOne({ ...row, ends_at: justAfter }, NOW)).resolves.toEqual({ paused: false, completed: false });
-    await expect(service.syncOne({ ...row, ends_at: 'not-a-date' }, NOW)).resolves.toEqual({ paused: false, completed: false });
+  it('does not complete at the end time: the ad set end rolls forward to now + duration_days instead', async () => {
+    const schedule = jest.spyOn(meta, 'updateAdSetSchedule');
+    await expect(service.syncOne({ ...row, ends_at: NOW.toISOString() }, NOW)).resolves.toEqual({ paused: false, completed: false });
+    const rolled = new Date(NOW.getTime() + 7 * 24 * 3600 * 1000).toISOString();
+    expect(schedule).toHaveBeenCalledWith('s1', null, rolled);
+    const extend = hasura.executeMutation.mock.calls.find((c) => String(c[0]).includes('ExtendBoostEnd'));
+    expect(extend?.[1]).toEqual({ id: 'b1', end: rolled });
+    expect(String(extend?.[0])).toContain('status: { _eq: "active" }');
     expect(boosts.transition).not.toHaveBeenCalled();
     expect(boostMeta.pause).not.toHaveBeenCalled();
+  });
+
+  it('rolls the end forward within 12 h of ends_at (boundary), but not earlier, and never on a bad timestamp', async () => {
+    const schedule = jest.spyOn(meta, 'updateAdSetSchedule');
+    const h = 3600 * 1000;
+    await service.syncOne({ ...row, ends_at: new Date(NOW.getTime() + 12 * h).toISOString() }, NOW);
+    expect(schedule).toHaveBeenCalledTimes(1);
+    await service.syncOne({ ...row, ends_at: new Date(NOW.getTime() + 12 * h + 1).toISOString() }, NOW);
+    expect(schedule).toHaveBeenCalledTimes(1);
+    await service.syncOne({ ...row, ends_at: 'not-a-date' }, NOW);
+    expect(schedule).toHaveBeenCalledTimes(1);
+    expect(boosts.transition).not.toHaveBeenCalled();
+  });
+
+  it('paused boost: spend is synced, budget spent completes it (paused → completed), time never completes or extends it', async () => {
+    const schedule = jest.spyOn(meta, 'updateAdSetSchedule');
+    const total = jest.spyOn(meta, 'getCampaignInsightsTotal');
+    total.mockResolvedValue({ date_start: 'a', date_stop: 'b', spend: '10' });
+    await expect(service.syncOne({ ...row, status: 'paused', ends_at: '2026-12-01T00:00:00Z' }, NOW)).resolves.toEqual({ paused: false, completed: false });
+    expect(hasura.executeMutation.mock.calls[0][1].set.meta_spend_to_date_cad).toBe(10);
+    expect(schedule).not.toHaveBeenCalled();
+    expect(boosts.transition).not.toHaveBeenCalled();
+    total.mockResolvedValue({ date_start: 'a', date_stop: 'b', spend: '23' });
+    await expect(service.syncOne({ ...row, status: 'paused' }, NOW)).resolves.toEqual({ paused: true, completed: true });
+    expect(boostMeta.pause).toHaveBeenCalledWith('b1');
+    expect(boosts.transition).toHaveBeenCalledWith('b1', 'completed', { paused_at: null, paused_by: null }, 'paused');
+  });
+
+  it('syncs active and paused boosts (plus recently completed)', async () => {
+    hasura.executeQuery.mockResolvedValue({ live: [], recent: [] });
+    await service.syncAll(NOW);
+    expect(hasura.executeQuery.mock.calls[0][0]).toContain('status: { _in: ["active", "paused"] }');
   });
 
   it('does nothing when the boost has no Meta campaign', async () => {
@@ -148,10 +182,43 @@ describe('BoostInsightsService', () => {
     expect(boostMeta.pause).not.toHaveBeenCalled();
   });
 
-  it('completes a boost whose end time has passed, without pausing', async () => {
-    await service.syncOne({ ...row, ends_at: '2026-12-19T00:00:00Z' }, NOW);
+  it('does not complete a boost whose end time has passed while budget is left; rolls the end forward', async () => {
+    const schedule = jest.spyOn(meta, 'updateAdSetSchedule');
+    await expect(service.syncOne({ ...row, ends_at: '2026-12-19T00:00:00Z' }, NOW)).resolves.toEqual({ paused: false, completed: false });
     expect(boostMeta.pause).not.toHaveBeenCalled();
-    expect(boosts.transition).toHaveBeenCalledWith('b1', 'completed', {}, 'active');
+    expect(boosts.transition).not.toHaveBeenCalled();
+    expect(schedule).toHaveBeenCalledWith('s1', null, new Date(NOW.getTime() + 7 * 24 * 3600 * 1000).toISOString());
+  });
+
+  it('does not move the ad set end when duration is not positive, the ad set is missing, or ends_at is missing', async () => {
+    const schedule = jest.spyOn(meta, 'updateAdSetSchedule');
+    for (const extra of [{ duration_days: 0 }, { duration_days: -3 }, { meta_adset_id: null }, { ends_at: null }]) {
+      await service.syncOne({ ...row, ends_at: NOW.toISOString(), ...extra }, NOW);
+    }
+    expect(schedule).not.toHaveBeenCalled();
+    expect(hasura.executeMutation.mock.calls.some((c) => String(c[0]).includes('ExtendBoostEnd'))).toBe(false);
+    expect(boosts.transition).not.toHaveBeenCalled();
+  });
+
+  it('does not write a new end when Meta refuses the schedule change', async () => {
+    jest.spyOn(meta, 'updateAdSetSchedule').mockRejectedValueOnce(new Error('meta down'));
+    await expect(service.syncOne({ ...row, ends_at: NOW.toISOString() }, NOW)).rejects.toThrow('meta down');
+    expect(hasura.executeMutation.mock.calls.some((c) => String(c[0]).includes('ExtendBoostEnd'))).toBe(false);
+    expect(boosts.transition).not.toHaveBeenCalled();
+  });
+
+  it('reports the completion as lost when the status write loses the race, after Meta is paused', async () => {
+    jest.spyOn(meta, 'getCampaignInsightsTotal').mockResolvedValue({ date_start: 'a', date_stop: 'b', spend: '23' });
+    boosts.transition.mockResolvedValueOnce(false);
+    await expect(service.syncOne(row, NOW)).resolves.toEqual({ paused: true, completed: false });
+    expect(boostMeta.pause).toHaveBeenCalledWith('b1');
+  });
+
+  it('completes an active boost that spent its budget even when its end is near (no extension)', async () => {
+    const schedule = jest.spyOn(meta, 'updateAdSetSchedule');
+    jest.spyOn(meta, 'getCampaignInsightsTotal').mockResolvedValue({ date_start: 'a', date_stop: 'b', spend: '23' });
+    await expect(service.syncOne({ ...row, ends_at: NOW.toISOString() }, NOW)).resolves.toEqual({ paused: true, completed: true });
+    expect(schedule).not.toHaveBeenCalled();
   });
 
   it('keeps syncing completed boosts during the attribution window but never re-completes them', async () => {

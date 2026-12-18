@@ -1,5 +1,5 @@
 import { normalizeCountryCode } from '../country-currency/country-currency.util';
-import type { MetaGeoTargeting, MetaTargeting } from '../meta-marketing/meta-marketing.types';
+import type { MetaAppPromotedObject, MetaGeoTargeting, MetaTargeting } from '../meta-marketing/meta-marketing.types';
 
 /** Meta limits: custom_locations radius 1-80 km; city radius 17-80 km. */
 export const META_MIN_RADIUS_KM = 1;
@@ -67,13 +67,46 @@ export const BOOST_BRAND_SAFETY = ['FACEBOOK_RELAXED', 'AN_RELAXED'];
  * app see the ad too), no WhatsApp subscriber audience, Advantage+ placements. Location is a hard
  * control in Meta, so Advantage+ audience never widens the area; it is never country-wide.
  */
-export function buildBoostTargeting(geo: MetaGeoTargeting): MetaTargeting {
+export function buildBoostTargeting(geo: MetaGeoTargeting, options: { facebookOnly?: boolean } = {}): MetaTargeting {
   return {
     geo_locations: geo,
     age_min: BOOST_AGE_MIN,
     age_max: BOOST_AGE_MAX,
     brand_safety_content_filter_levels: [...BOOST_BRAND_SAFETY],
     targeting_automation: { advantage_audience: 1 },
+    ...(options.facebookOnly ? { publisher_platforms: ['facebook' as const] } : {}),
+  };
+}
+
+/** True when no Rendasua Instagram account is configured (META_INSTAGRAM_USER_ID empty). */
+export function boostFacebookOnly(instagramUserId?: string | null): boolean {
+  return !instagramUserId || !instagramUserId.trim();
+}
+
+/**
+ * Targeting for an ad set created earlier: keep its stored area/ages and add Facebook-only
+ * placements. Returns null when nothing needs to change (not Facebook-only, or already so).
+ */
+export function facebookOnlyResumeTargeting(
+  stored: MetaTargeting | null | undefined,
+  facebookOnly: boolean
+): MetaTargeting | null {
+  if (!facebookOnly || !stored?.geo_locations) return null;
+  if (stored.publisher_platforms?.length === 1 && stored.publisher_platforms[0] === 'facebook') return null;
+  return { ...stored, publisher_platforms: ['facebook'] };
+}
+
+/** Sales catalog ad set: product set is required; app CONTENT_VIEW matches the template. */
+export function boostAdSetPromotedObject(
+  productSetId: string,
+  appId: string,
+  appStoreUrls: string[]
+): MetaAppPromotedObject {
+  return {
+    product_set_id: productSetId,
+    application_id: appId,
+    custom_event_type: 'CONTENT_VIEW',
+    object_store_urls: appStoreUrls,
   };
 }
 

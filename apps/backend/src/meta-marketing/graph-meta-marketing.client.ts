@@ -15,10 +15,12 @@ import {
   MetaGeoSearchResult,
   MetaInsightsRow,
   type MetaMarketingClient,
+  type MetaTargeting,
   type MetaWritableStatus,
 } from './meta-marketing.types';
 
 const MAX_ATTEMPTS = 3;
+const AD_STATUS_CONCURRENCY = 5;
 const WRITABLE: ReadonlySet<string> = new Set(['PAUSED', 'ARCHIVED', 'DELETED']);
 
 export function normalizeAdAccountId(id: string): string {
@@ -90,17 +92,47 @@ export class GraphMetaMarketingClient implements MetaMarketingClient {
     await this.request('post', `/${objectId}`, { status: 'ACTIVE' });
   }
 
+  async updateAdSetTargeting(adSetId: string, targeting: MetaTargeting): Promise<void> {
+    await this.request('post', `/${adSetId}`, { targeting });
+  }
+
   async updateAdSetSchedule(adSetId: string, startTime: string | null, endTime: string): Promise<void> {
     await this.request('post', `/${adSetId}`, { ...(startTime ? { start_time: startTime } : {}), end_time: endTime });
   }
 
+  /**
+   * Reads each ad on its own (GET /{ad-id}). The batch form (GET /?ids=...) is rejected by Meta
+   * ("The ids query parameter is deprecated in v26.0+"), which broke the review sync in prod.
+   * A single ad that cannot be read is logged and skipped; if every requested ad fails, the
+   * error is rethrown so the caller does not treat the boost as having no statuses.
+   */
   async getAdStatuses(adIds: string[]): Promise<MetaAdStatus[]> {
-    if (adIds.length === 0) return [];
-    const res = await this.request<Record<string, MetaAdStatus>>('get', '/', undefined, {
-      ids: adIds.slice(0, 50).join(','),
-      fields: 'id,effective_status,ad_review_feedback',
-    });
-    return Object.values(res ?? {});
+    const ids = [...new Set(adIds.filter(Boolean))].slice(0, 50);
+    if (ids.length === 0) return [];
+    const out: MetaAdStatus[] = [];
+    let failures = 0;
+    let lastError: unknown;
+    for (let i = 0; i < ids.length; i += AD_STATUS_CONCURRENCY) {
+      const chunk = ids.slice(i, i + AD_STATUS_CONCURRENCY);
+      const results = await Promise.allSettled(
+        chunk.map((id) =>
+          this.request<MetaAdStatus>('get', '/' + encodeURIComponent(id), undefined, {
+            fields: 'id,effective_status,ad_review_feedback',
+          })
+        )
+      );
+      results.forEach((result, j) => {
+        if (result.status === 'fulfilled') {
+          if (result.value) out.push({ ...result.value, id: result.value.id ?? chunk[j] });
+          return;
+        }
+        failures++;
+        lastError = result.reason;
+        this.logger.warn('Meta ad status read failed for ad ' + chunk[j] + ': ' + ((result.reason as Error)?.message ?? result.reason));
+      });
+    }
+    if (out.length === 0 && failures > 0) throw lastError;
+    return out;
   }
 
   async getCampaignInsightsDaily(campaignId: string, since: string, until: string): Promise<MetaInsightsRow[]> {
@@ -195,14 +227,30 @@ export function encodeForm(body: Record<string, unknown>): string {
   return params.toString();
 }
 
+type GraphErrorBody = {
+  message?: string;
+  code?: number;
+  error_subcode?: number;
+  is_transient?: boolean;
+  fbtrace_id?: string;
+  error_user_title?: string;
+  error_user_msg?: string;
+};
+
+export function graphErrorMessage(fb: GraphErrorBody): string {
+  const base = fb.message || 'Meta API error';
+  const detail = [fb.error_user_title, fb.error_user_msg].filter(Boolean).join(' — ');
+  return detail ? `${base}: ${detail}` : base;
+}
+
 export function toMetaError(error: unknown): MetaApiError {
   if (error instanceof MetaApiError) return error;
-  const ax = error as AxiosError<{ error?: { message?: string; code?: number; error_subcode?: number; is_transient?: boolean; fbtrace_id?: string } }>;
+  const ax = error as AxiosError<{ error?: GraphErrorBody }>;
   const fb = ax?.response?.data?.error;
   const status = ax?.response?.status;
   if (fb) {
     return new MetaApiError(
-      fb.message || 'Meta API error',
+      graphErrorMessage(fb),
       fb.code,
       fb.error_subcode,
       fb.is_transient === true || fb.code === 1 || fb.code === 2,

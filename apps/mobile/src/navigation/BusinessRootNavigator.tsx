@@ -59,6 +59,7 @@ import AdminItemAiReviewsScreen from '../screens/business/AdminItemAiReviewsScre
 import AdminItemsBrowserScreen from '../screens/business/AdminItemsBrowserScreen';
 import AdminItemDetailScreen from '../screens/business/AdminItemDetailScreen';
 import AdminBusinessesListScreen from '../screens/business/AdminBusinessesListScreen';
+import AdminBoostBusinessPickerScreen from '../screens/business/AdminBoostBusinessPickerScreen';
 import AdminBusinessVerificationScreen from '../screens/business/AdminBusinessVerificationScreen';
 import AdminPerformanceScreen from '../screens/business/AdminPerformanceScreen';
 import BusinessReferralReviewScreen from '../screens/business/BusinessReferralReviewScreen';
@@ -995,6 +996,11 @@ export function BusinessRootNavigator() {
             title: t('business.tokens.gift.title', 'Gift AI tokens'),
             headerBackTitle: t('business.tokens.navTitle', 'AI tokens'),
           }}
+        />
+        <RootStack.Screen
+          name="AdminBoostBusinessPicker"
+          component={AdminBoostBusinessPickerScreen}
+          options={{ title: t('admin.boostBusiness.title', 'Boost a business') }}
         />
         <RootStack.Screen
           name="BusinessBoosts"

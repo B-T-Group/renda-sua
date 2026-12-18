@@ -1,10 +1,13 @@
 import { Module } from '@nestjs/common';
 import { AdminAuthModule } from '../admin/admin-auth.module';
+import { RbacModule } from '../rbac/rbac.module';
+import { BoostScopeService } from './boost-scope.service';
 import { MetaMarketingModule } from '../meta-marketing/meta-marketing.module';
 import { StripePaymentsModule } from '../stripe-payments/stripe-payments.module';
 import { AdminBusinessBoostsController } from './admin-business-boosts.controller';
 import { BoostCatalogService } from './boost-catalog.service';
 import { BoostInsightsService } from './boost-insights.service';
+import { BoostLifecycleService } from './boost-lifecycle.service';
 import { BoostMetaService } from './boost-meta.service';
 import { BoostPaymentService } from './boost-payment.service';
 import { BusinessBoostPaymentCallbackHandler } from './business-boost-payment-callback.handler';
@@ -15,9 +18,9 @@ import { BusinessBoostsService } from './business-boosts.service';
 
 /** Boost ads (paid Meta ads for a store). Backend only; see docs/platform-capabilities.md. */
 @Module({
-  imports: [StripePaymentsModule, MetaMarketingModule, AdminAuthModule],
+  imports: [StripePaymentsModule, MetaMarketingModule, AdminAuthModule, RbacModule],
   controllers: [BusinessBoostsController, AdminBusinessBoostsController],
-  providers: [BusinessBoostsService, BusinessBoostsSettingsService, BoostMetaService, BoostCatalogService, BoostOpsService, BoostInsightsService, BoostPaymentService, BusinessBoostPaymentCallbackHandler],
+  providers: [BoostScopeService, BusinessBoostsService, BusinessBoostsSettingsService, BoostMetaService, BoostCatalogService, BoostOpsService, BoostInsightsService, BoostLifecycleService, BoostPaymentService, BusinessBoostPaymentCallbackHandler],
   exports: [BusinessBoostsService, BusinessBoostsSettingsService, BoostMetaService, BusinessBoostPaymentCallbackHandler],
 })
 export class BusinessBoostsModule {}

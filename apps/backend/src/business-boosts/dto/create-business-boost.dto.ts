@@ -14,6 +14,11 @@ import {
 } from 'class-validator';
 
 export class CreateBusinessBoostDto {
+  @ApiPropertyOptional({ description: 'Superuser only: the business to boost on behalf of. Ignored when it is your own business.' })
+  @IsOptional()
+  @IsUUID()
+  businessId?: string;
+
   @ApiProperty({ description: 'Store location to promote' })
   @IsUUID()
   businessLocationId!: string;

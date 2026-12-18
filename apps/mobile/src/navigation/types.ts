@@ -479,11 +479,14 @@ export type BusinessRootStackParamList = {
   BusinessReelUploadSubmitted: undefined;
   BusinessReelAiTokens: undefined;
   /** Boost ads: My boosts, new boost (or resume a draft / fix a rejected ad), one boost. */
-  BusinessBoosts: undefined;
+  /** businessId: set when a superuser boosts another business (businessName is only for the banner). */
+  BusinessBoosts: { businessId?: string; businessName?: string } | undefined;
   BusinessBoostCreate:
-    | { locationId?: string; boostId?: string; mode?: 'fix'; step?: 'pay' }
+    | { locationId?: string; boostId?: string; mode?: 'fix'; step?: 'pay'; businessId?: string; businessName?: string }
     | undefined;
-  BusinessBoostDetail: { boostId: string };
+  BusinessBoostDetail: { boostId: string; cancelled?: boolean; businessId?: string; businessName?: string };
+  /** Superuser: pick a business to boost. */
+  AdminBoostBusinessPicker: undefined;
   BusinessAccountTypeScreen: undefined;
   BusinessClientCities: undefined;
   BusinessInsights: undefined;

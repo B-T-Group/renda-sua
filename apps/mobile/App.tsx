@@ -57,6 +57,7 @@ import { ReferralRejectionOverlay } from './src/components/agent/ReferralRejecti
 import { PickupReminderOverlay } from './src/components/agent/PickupReminderOverlay';
 import { StorePickupReminderOverlay } from './src/components/client/StorePickupReminderOverlay';
 import { rootNavigationRef } from './src/navigation/rootNavigationRef';
+import { initializeFacebookSdk } from './src/utils/safeFacebookSdk';
 
 const rootStore = new RootStore();
 
@@ -99,6 +100,11 @@ function AppContentBase() {
   usePickupReminderNotifications(navReady);
   useStorePickupReminderNotifications(navReady);
   useAppDeepLinkNavigation(navReady);
+
+  useEffect(() => {
+    // Meta SDK (AEM). No-op when the native module is absent (older binaries, Expo Go, web).
+    initializeFacebookSdk();
+  }, []);
 
   useEffect(() => {
     if (MAINTENANCE_MODE) return;

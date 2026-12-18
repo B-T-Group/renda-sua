@@ -18,7 +18,10 @@ jest.mock('react-i18next', () => ({
 const mockClient = { get: jest.fn(), post: jest.fn() };
 jest.mock('../../hooks/useApiClient', () => ({ useApiClient: () => mockClient }));
 let mockAllowed = true;
-jest.mock('../../hooks/usePermissions', () => ({ usePermission: () => mockAllowed }));
+let mockSuperuser = false;
+jest.mock('../../hooks/usePermissions', () => ({ usePermission: () => mockAllowed, usePermissions: () => ({ isSuperuser: mockSuperuser }) }));
+const mockNavigate = jest.fn();
+jest.mock('react-router-dom', () => ({ ...jest.requireActual('react-router-dom'), useNavigate: () => mockNavigate }));
 
 const base = {
   business_id: 'b',
@@ -46,6 +49,7 @@ const queue = [
   { ...base, id: 's1', status: 'submitted', business: { name: 'Blasong' }, meta_campaign_id: '120251', meta_effective_status: 'PAUSED', ops_notes: 'Catalog ok' },
   { ...base, id: 'm1', status: 'in_meta_review', business: { name: 'Meta Wait' } },
   { ...base, id: 'a1', status: 'active', business: { name: 'Live Store' }, meta_spend_to_date_cad: 5.75, meta_effective_status: 'ACTIVE' },
+  { ...base, id: 'p1', status: 'paused', business: { name: 'Paused Store' }, meta_spend_to_date_cad: 10, meta_effective_status: 'PAUSED' },
 ];
 
 function renderPage() {
@@ -61,6 +65,8 @@ function renderPage() {
 describe('AdminBoostsReviewPage', () => {
   beforeEach(() => {
     mockAllowed = true;
+    mockSuperuser = false;
+    mockNavigate.mockReset();
     mockClient.get.mockReset().mockResolvedValue({ data: { success: true, data: queue, meta_client: 'stub' } });
     mockClient.post.mockReset().mockResolvedValue({ data: { success: true } });
   });
@@ -94,7 +100,7 @@ describe('AdminBoostsReviewPage', () => {
     await screen.findByText('Aftermath Shop');
     fireEvent.click(within(screen.getByTestId('admin-boost-r1')).getByRole('button', { name: 'Approve' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/does not start spending/)).toBeTruthy();
+    expect(within(dialog).getByText(/starts it automatically once Meta review passes/)).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText('Ops notes (optional)'), { target: { value: 'Looks good' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
     await waitFor(() => expect(mockClient.post).toHaveBeenCalledWith('/admin/business-boosts/r1/approve', { notes: 'Looks good' }));
@@ -128,6 +134,50 @@ describe('AdminBoostsReviewPage', () => {
     dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Pause' }));
     await waitFor(() => expect(mockClient.post).toHaveBeenCalledWith('/admin/business-boosts/a1/pause', {}));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(within(screen.getByTestId('admin-boost-p1')).getByRole('button', { name: 'Resume' }));
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Resume' }));
+    await waitFor(() => expect(mockClient.post).toHaveBeenCalledWith('/admin/business-boosts/p1/resume', {}));
+  });
+
+  it('filters paused boosts and loads completed boosts on demand', async () => {
+    mockClient.get.mockImplementation(async (url: string) =>
+      url === '/admin/business-boosts/queue?status=completed'
+        ? {
+            data: {
+              success: true,
+              data: [{ ...base, id: 'c1', status: 'completed', business: { name: 'Finished Store' }, meta_spend_to_date_cad: 23 }],
+              meta_client: 'stub',
+            },
+          }
+        : { data: { success: true, data: queue, meta_client: 'stub' } }
+    );
+    renderPage();
+    await screen.findByText('Aftermath Shop');
+    // Completed boosts are not fetched until the Completed tab is selected.
+    expect(mockClient.get).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Paused (1)' }));
+    expect(screen.getByText('Paused Store')).toBeTruthy();
+    expect(screen.queryByText('Live Store')).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Completed' }));
+    expect(await screen.findByText('Finished Store')).toBeTruthy();
+    expect(mockClient.get).toHaveBeenCalledWith('/admin/business-boosts/queue?status=completed');
+  });
+
+  it('shows View stats links to superusers for submitted, live, paused, and completed boosts', async () => {
+    mockSuperuser = true;
+    renderPage();
+    await screen.findByText('Aftermath Shop');
+    expect(within(screen.getByTestId('admin-boost-r1')).queryByTestId('admin-boost-stats-r1')).toBeNull();
+    const link = within(screen.getByTestId('admin-boost-a1')).getByTestId('admin-boost-stats-a1') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/business/boosts/a1?businessId=b');
+    expect(within(screen.getByTestId('admin-boost-p1')).getByTestId('admin-boost-stats-p1').getAttribute('href')).toBe(
+      '/business/boosts/p1?businessId=b'
+    );
   });
 
   it('shows the backend error inside the dialog', async () => {
@@ -145,5 +195,32 @@ describe('AdminBoostsReviewPage', () => {
     renderPage();
     expect(await screen.findByText('Access denied')).toBeTruthy();
     expect(mockClient.get).not.toHaveBeenCalled();
+  });
+
+  describe('Boost a business (superuser)', () => {
+    it('hides the button from admins who are not superusers', async () => {
+      renderPage();
+      await screen.findByText('Aftermath Shop');
+      expect(screen.queryByTestId('admin-boost-business')).toBeNull();
+    });
+
+    it('lets a superuser pick a business and opens its boosts', async () => {
+      mockSuperuser = true;
+      mockClient.get.mockImplementation(async (url: string) =>
+        url.startsWith('/admin/businesses')
+          ? { data: { success: true, items: [{ id: 'biz-9', name: 'Blasong' }] } }
+          : { data: { success: true, data: queue, meta_client: 'stub' } }
+      );
+      renderPage();
+      await screen.findByText('Aftermath Shop');
+      // The picker loads businesses only once it is opened.
+      expect(mockClient.get.mock.calls.some(([u]) => String(u).startsWith('/admin/businesses'))).toBe(false);
+      fireEvent.click(screen.getByTestId('admin-boost-business'));
+      const dialog = await screen.findByTestId('boost-business-picker');
+      const row = await within(dialog).findByTestId('boost-business-biz-9');
+      expect(mockClient.get).toHaveBeenCalledWith('/admin/businesses?page=1&limit=50');
+      fireEvent.click(row);
+      expect(mockNavigate).toHaveBeenCalledWith('/business/boosts?businessId=biz-9');
+    });
   });
 });

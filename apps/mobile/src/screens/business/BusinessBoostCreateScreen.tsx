@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -15,6 +15,7 @@ import { pickMobileMoneyDefaultCountry } from '../../utils/placeOrderPhoneValida
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import { businessBoostsApi } from '../../services/businessBoostsApi';
 import {
+  boostTargetLocations,
   invalidateBoost,
   locationCanBoost,
   storeBoost,
@@ -22,17 +23,25 @@ import {
   useBoostCatalogPreview,
   useBoostLocations,
   useBoostPackages,
+  useBoostTarget,
 } from '../../hooks/business/useBusinessBoosts';
 import {
   BoostCatalogAdPreview,
   BoostChoiceCard,
-  BoostPriceRows,
+  BoostOnBehalfBanner,
   BoostRadiusCircle,
+  BoostTotalRow,
 } from '../../components/business/boosts/BoostParts';
+import { BoostCancelDialog } from '../../components/business/boosts/BoostCancelDialog';
+import { useOrderStripePayment } from '../../hooks/useOrderStripePayment';
+import { boostErrorStatus, pollBoostAfterCardPayment } from '../../utils/boostPayment';
 import {
   BOOST_DEFAULT_RADIUS_KM,
   BOOST_RADIUS_OPTIONS,
-  boostFeePercent,
+  boostCanCancel,
+  boostCancelNeedsMomoNote,
+  boostOnBehalfBusinessId,
+  boostScopeBusinessId,
   formatBoostMoney,
 } from '../../utils/businessBoosts';
 
@@ -86,15 +95,26 @@ export default function BusinessBoostCreateScreen() {
   const route = useRoute<Route>();
   const resumeId = route.params?.boostId ?? null;
   const fixMode = route.params?.mode === 'fix';
-  const { me } = useProfileMe();
+  // Set when a superuser boosts another business (Admin hub → Boost a business).
+  const routeBusinessId = boostScopeBusinessId(route.params?.businessId);
+  const routeBusinessName = route.params?.businessName;
+  const { me, loading: meLoading } = useProfileMe();
 
   const [boostId, setBoostId] = useState<string | null>(resumeId);
   const [step, setStep] = useState<Step>(resumeId ? (route.params?.step === 'pay' && !fixMode ? 'pay' : 'preview') : 'package');
-  const packages = useBoostPackages();
-  const locations = useBoostLocations();
   const boostQ = useBoost(boostId);
-  const previewQ = useBoostCatalogPreview(step === 'preview');
   const boost = boostQ.data;
+  // A resumed draft opened without businessId (e.g. a notification) is on behalf when it belongs to
+  // a business that is not the caller's own. Unknown until the boost and profile load.
+  const scopeKnown = !!routeBusinessId || !resumeId || (!!boost && !meLoading);
+  const forBusinessId = routeBusinessId ?? (scopeKnown && resumeId ? boostOnBehalfBusinessId(null, boost?.business_id, me?.business?.id) : null);
+  const onBehalf = !!forBusinessId;
+  const scopeParams = forBusinessId ? { businessId: forBusinessId, businessName: routeBusinessName } : {};
+  const packages = useBoostPackages(scopeKnown, forBusinessId);
+  // Own business: its locations. Another business (superuser): its name and active stores from /target.
+  const ownLocations = useBoostLocations(scopeKnown && !onBehalf);
+  const target = useBoostTarget(forBusinessId);
+  const previewQ = useBoostCatalogPreview(step === 'preview' && scopeKnown, forBusinessId);
 
   const [locationId, setLocationId] = useState<string | null>(route.params?.locationId ?? null);
   const [packageId, setPackageId] = useState<string | null>(null);
@@ -105,6 +125,9 @@ export default function BusinessBoostCreateScreen() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
+  const { pay: payWithCardSheet } = useOrderStripePayment();
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [payMethod, setPayMethod] = useState<'rail' | 'wallet'>('rail');
   const [momoIso, setMomoIso] = useState<CountryCode>(() => pickMobileMoneyDefaultCountry(me?.country));
   const [momoDigits, setMomoDigits] = useState('');
@@ -116,7 +139,9 @@ export default function BusinessBoostCreateScreen() {
     setMomoDigits(seeded.nationalDigits);
   }, [me?.phone_number, me?.country, momoDigits]);
 
-  const rows = locations.data ?? [];
+  const targetRows = useMemo(() => boostTargetLocations(target.data), [target.data]);
+  const rows = onBehalf ? targetRows : ownLocations.data ?? [];
+  const locationsLoading = onBehalf ? target.loading : ownLocations.loading;
   const location = rows.find((l) => l.id === (boost?.business_location_id ?? locationId)) ?? (rows.length === 1 ? rows[0] : null);
   useEffect(() => {
     if (!locationId && rows.length > 0) setLocationId((rows.find((l) => l.is_primary) ?? rows[0]).id);
@@ -130,14 +155,11 @@ export default function BusinessBoostCreateScreen() {
   const pkgName = (p: { name_en: string; name_fr: string } | null) => (p ? (lang.startsWith('fr') ? p.name_fr : p.name_en) : '');
 
   const products = previewQ.data?.products ?? [];
-  const businessName = (me?.business?.name || location?.name || '').trim();
+  const businessName = (onBehalf ? target.data?.name || routeBusinessName || location?.name || '' : me?.business?.name || location?.name || '').trim();
+  const bannerName = (target.data?.name || routeBusinessName || '').trim();
 
   const currency = boost?.currency ?? pkg?.currency ?? 'XAF';
-  const quote = boost
-    ? { adBudget: boost.ad_budget_amount, fee: boost.fee_amount, total: boost.total_amount }
-    : pkg
-      ? { adBudget: pkg.ad_budget_amount, fee: pkg.fee_amount, total: pkg.total_amount }
-      : null;
+  const quoteTotal = boost ? boost.total_amount : pkg ? pkg.total_amount : null;
   const money = (v: number | string) => formatBoostMoney(v, currency, lang);
   const radiusKm = boost?.target_radius_km ?? radius;
   const momoE164 = nationalDigitsToE164(momoIso, momoDigits);
@@ -172,6 +194,7 @@ export default function BusinessBoostCreateScreen() {
     setBusy('write');
     try {
       const created = await businessBoostsApi.create({
+        ...(forBusinessId ? { businessId: forBusinessId } : {}),
         businessLocationId: location.id,
         packageId,
         languages: BOOST_LANGUAGES,
@@ -196,7 +219,7 @@ export default function BusinessBoostCreateScreen() {
       if (fixMode) {
         await businessBoostsApi.resubmit(boostId);
         invalidateBoost(boostId);
-        navigation.replace('BusinessBoostDetail', { boostId });
+        navigation.replace('BusinessBoostDetail', { boostId, ...scopeParams });
         return;
       }
       setStep('pay');
@@ -207,30 +230,86 @@ export default function BusinessBoostCreateScreen() {
     }
   };
 
+  const goToDetail = () => navigation.replace('BusinessBoostDetail', { boostId: boostId as string, ...scopeParams });
+
   const pay = async () => {
     if (!boostId) return;
     setError(null);
     setInfo(null);
     setBusy('pay');
     try {
+      const card = payMethod === 'rail' && currency !== 'XAF';
       const result = await businessBoostsApi.pay(boostId, {
         method: payMethod,
         phone_number: payMethod === 'rail' && currency === 'XAF' ? momoE164 ?? undefined : undefined,
-        stripe_payment_method: 'checkout',
+        // Card: pay in the app with the Stripe PaymentSheet (same flow as orders), never the browser.
+        stripe_payment_method: card ? 'payment_sheet' : undefined,
       });
       invalidateBoost(boostId);
-      if (result?.payment_rail === 'stripe' && result.paymentUrl) {
-        await Linking.openURL(result.paymentUrl);
+      if (card && !result?.already_paid) {
+        const clientSecret = result?.payment_intent_client_secret;
+        if (!clientSecret) {
+          setError(t('business.boosts.create.pay.cardStartFailed', 'Card payment could not be started. Please try again.'));
+          return;
+        }
+        // No transactionId: the boost itself is polled below, not the Stripe transaction status.
+        const outcome = await payWithCardSheet({ clientSecret });
+        if (outcome.status === 'cancelled') {
+          // Dismissed: stay on the pay step so the business can tap Pay again right away.
+          setInfo(t('business.boosts.create.pay.cardCancelled', 'Payment not completed. You can try again.'));
+          return;
+        }
+        if (outcome.status === 'failed') {
+          setError(outcome.message || t('business.boosts.create.pay.cardFailed', 'Card payment failed. Please try again.'));
+          return;
+        }
+        setBusy('confirm');
+        const latest = await pollBoostAfterCardPayment(boostId, businessBoostsApi.get);
+        if (latest) storeBoost(latest);
       }
-      navigation.replace('BusinessBoostDetail', { boostId });
+      goToDetail();
     } catch (e) {
-      setError(errorText(e, t('business.boosts.error', 'Something went wrong. Please try again.')));
+      if (boostErrorStatus(e) === 409) {
+        setError(t('business.boosts.pay.processing', 'Your card payment is still processing. Please wait a moment.'));
+      } else {
+        setError(errorText(e, t('business.boosts.error', 'Something went wrong. Please try again.')));
+      }
     } finally {
       setBusy(null);
     }
   };
 
-  const loading = (!resumeId && (packages.loading || locations.loading)) || (resumeId && boostQ.loading);
+  // Drafts are resumed in this flow (My boosts opens a draft here), so cancelling is offered here too.
+  const canCancel = !!boostId && !!boost && boostCanCancel(boost.status) && !fixMode;
+  const confirmCancel = () => {
+    if (!boostId || !boost) return;
+    setCancelOpen(true);
+  };
+  const doCancel = async () => {
+    if (!boostId) return;
+    setError(null);
+    setCancelling(true);
+    try {
+      await businessBoostsApi.cancel(boostId);
+      invalidateBoost(boostId);
+      navigation.replace('BusinessBoostDetail', { boostId, cancelled: true, ...scopeParams });
+    } catch (e) {
+      const status = boostErrorStatus(e);
+      if (status === 409) {
+        setError(t('business.boosts.pay.processing', 'Your card payment is still processing. Please wait a moment.'));
+      } else if (status === 400) {
+        // Already paid (or no longer cancellable): show where the boost is now.
+        invalidateBoost(boostId);
+        goToDetail();
+      } else {
+        setError(errorText(e, t('business.boosts.error', 'Something went wrong. Please try again.')));
+      }
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const loading = !scopeKnown || (!resumeId && (packages.loading || locationsLoading)) || (resumeId && boostQ.loading) || (onBehalf && target.loading && !target.data);
   if (loading) {
     return (
       <View style={[styles.center, { backgroundColor: colors.pageBackground }]}>
@@ -247,7 +326,7 @@ export default function BusinessBoostCreateScreen() {
     body = (
       <>
         <Text style={[styles.h1, { color: colors.text.primary }]}>{t('business.boosts.create.package.title', 'Choose a package')}</Text>
-        <Text style={{ color: colors.text.secondary }}>{t('business.boosts.create.package.subtitle', 'Pick how long your ad runs.')}</Text>
+        <Text style={{ color: colors.text.secondary }}>{t('business.boosts.create.package.subtitle', 'Pick a budget package. Your ad runs until its budget is spent.')}</Text>
         {rows.length > 1 ? (
           <View style={{ gap: spacing.xs }}>
             <Text style={[styles.label, { color: colors.text.secondary }]}>{t('business.boosts.create.store', 'Store to promote')}</Text>
@@ -264,23 +343,10 @@ export default function BusinessBoostCreateScreen() {
             testID={'boost-package-' + p.package_id}
             selected={p.package_id === packageId}
             title={pkgName(p) + ' · ' + money(p.total_amount)}
+            hint={t('business.boosts.create.package.paceHint', 'Est. {{count}} days · Runs until budget is spent', { count: p.duration_days })}
             onPress={() => setPackageId(p.package_id)}
-          >
-            <View style={{ marginTop: 6 }}>
-              <BoostPriceRows
-                compact
-                adBudget={p.ad_budget_amount}
-                fee={p.fee_amount}
-                total={p.total_amount}
-                currency={p.currency}
-                feePercent={boostFeePercent(p.ad_budget_amount, p.fee_amount)}
-              />
-            </View>
-          </BoostChoiceCard>
+          />
         ))}
-        <Text style={[styles.small, { color: colors.text.secondary }]}>
-          {t('business.boosts.price.explain', 'The ad budget pays for showing your ad. The fee covers creating and managing it.')}
-        </Text>
       </>
     );
     primary = { label: t('business.boosts.create.continue', 'Continue'), onPress: () => setStep('area'), disabled: !packageId || !location, testID: 'boost-next' };
@@ -381,16 +447,14 @@ export default function BusinessBoostCreateScreen() {
               name: location?.name ?? '',
             })}
           </Text>
-          {quote ? (
-            <BoostPriceRows adBudget={quote.adBudget} fee={quote.fee} total={quote.total} currency={currency} feePercent={boostFeePercent(quote.adBudget, quote.fee)} />
-          ) : null}
+          {quoteTotal != null ? <BoostTotalRow total={quoteTotal} currency={currency} /> : null}
         </View>
         <Text style={[styles.label, { color: colors.text.secondary }]}>{t('business.boosts.create.pay.with', 'Pay with')}</Text>
         <BoostChoiceCard
           testID="boost-pay-rail"
           selected={payMethod === 'rail'}
           title={railLabel}
-          hint={currency === 'XAF' ? undefined : t('business.boosts.create.pay.cardHint', 'You’ll pay on a secure Stripe page.')}
+          hint={currency === 'XAF' ? undefined : t('business.boosts.create.pay.cardHint', 'Pay securely by card in the app.')}
           onPress={() => setPayMethod('rail')}
         />
         {payMethod === 'rail' && currency === 'XAF' ? (
@@ -410,15 +474,25 @@ export default function BusinessBoostCreateScreen() {
         <BoostChoiceCard
           testID="boost-pay-wallet"
           selected={payMethod === 'wallet'}
-          title={t('business.boosts.create.pay.wallet', 'Rendasua wallet')}
-          hint={t('business.boosts.create.pay.walletHint', 'Paid from your Rendasua balance.')}
+          title={
+            onBehalf
+              ? t('business.boosts.create.pay.walletBusiness', 'Business Rendasua wallet')
+              : t('business.boosts.create.pay.wallet', 'Rendasua wallet')
+          }
+          hint={
+            onBehalf
+              ? bannerName
+                ? t('business.boosts.create.pay.walletBusinessHint', 'Paid from the Rendasua wallet of {{business}}.', { business: bannerName })
+                : t('business.boosts.create.pay.walletBusinessHintNoName', 'Paid from the business’s Rendasua wallet.')
+              : t('business.boosts.create.pay.walletHint', 'Paid from your Rendasua balance.')
+          }
           onPress={() => setPayMethod('wallet')}
         />
         {info ? <Text style={{ color: colors.success.main }}>{info}</Text> : null}
       </>
     );
     primary = {
-      label: t('business.boosts.create.pay.payAmount', 'Pay {{amount}}', { amount: quote ? money(quote.total) : '' }),
+      label: t('business.boosts.create.pay.payAmount', 'Pay {{amount}}', { amount: quoteTotal != null ? money(quoteTotal) : '' }),
       onPress: () => void pay(),
       disabled: !!busy || (payMethod === 'rail' && currency === 'XAF' && !momoE164),
       testID: 'boost-pay',
@@ -428,6 +502,7 @@ export default function BusinessBoostCreateScreen() {
   return (
     <View style={[styles.flex, { backgroundColor: colors.pageBackground }]}>
       <ScrollView contentContainerStyle={{ padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.xl }} keyboardShouldPersistTaps="handled">
+        {onBehalf ? <BoostOnBehalfBanner businessName={bannerName} /> : null}
         {steps.length > 1 ? (
           <Text testID="boost-step" style={[styles.small, { color: colors.text.secondary }]}>
             {t('business.boosts.create.stepOf', 'Step {{n}} of {{total}}', { n: stepIndex + 1, total: steps.length })}
@@ -447,18 +522,45 @@ export default function BusinessBoostCreateScreen() {
             mode="contained"
             buttonColor={colors.primary.main}
             loading={!!busy}
-            disabled={primary.disabled}
+            disabled={primary.disabled || cancelling}
             onPress={primary.onPress}
           >
             {primary.label}
           </Button>
         ) : null}
         {stepIndex > 0 ? (
-          <Button mode="text" onPress={goBackStep} disabled={!!busy}>
+          <Button mode="text" onPress={goBackStep} disabled={!!busy || cancelling}>
             {t('business.boosts.create.back', 'Back')}
           </Button>
         ) : null}
+        {canCancel ? (
+          <Button testID="boost-cancel" mode="text" textColor={colors.error.main} loading={cancelling} disabled={!!busy || cancelling} onPress={confirmCancel}>
+            {t('business.boosts.cancel.action', 'Cancel boost')}
+          </Button>
+        ) : null}
       </View>
+      <BoostCancelDialog
+        visible={cancelOpen}
+        title={t('business.boosts.cancel.action', 'Cancel boost')}
+        message={
+          t('business.boosts.cancel.confirm', "Cancel this boost? You haven't been charged.") +
+          (boost && boostCancelNeedsMomoNote(boost)
+            ? ' ' +
+              t(
+                'business.boosts.cancel.momoNote',
+                'If you already approved the Mobile Money payment, it will be credited to your Rendasua wallet.'
+              )
+            : '')
+        }
+        keepLabel={t('business.boosts.cancel.keep', 'Keep boost')}
+        confirmLabel={t('business.boosts.cancel.action', 'Cancel boost')}
+        busy={cancelling}
+        onKeep={() => setCancelOpen(false)}
+        onConfirm={() => {
+          setCancelOpen(false);
+          void doCancel();
+        }}
+      />
     </View>
   );
 }
