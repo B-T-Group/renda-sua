@@ -1,0 +1,6 @@
+{
+  "name": "rendasua-meta-aem",
+  "version": "1.0.0",
+  "description": "Local Expo module: forwards iOS universal links to the Meta SDK for Aggregated Event Measurement.",
+  "private": true
+}
