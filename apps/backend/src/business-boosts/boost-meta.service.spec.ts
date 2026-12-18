@@ -15,6 +15,7 @@ function boostRow(overrides: Record<string, unknown> = {}) {
     id: 'b1', status: 'in_review', business_id: 'biz1', business_location_id: 'loc1', meta_spend_cad: '23.00',
     duration_days: 3, target_radius_km: 10, approved_at: '2026-12-16T00:00:00Z',
     meta_product_set_id: null, meta_campaign_id: null, meta_adset_id: null, meta_creative_id: null, meta_ad_ids: null,
+    targeting: null,
     business: { name: 'Chez X' },
     business_location: { id: 'loc1', name: 'Akwa', is_restaurant: true, address: { city: 'Douala', country: 'CM', latitude: 4.05, longitude: 9.7 } },
     ...overrides,
@@ -31,6 +32,7 @@ describe('BoostMetaService (catalog ads)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    config.get.mockImplementation((k: string) => (k === 'publicWebAppUrl' ? 'https://rendasua.com' : META_CONFIG));
     meta = new StubMetaMarketingClient();
     service = new BoostMetaService(meta, hasura as never, boosts as never, catalog as never, config as never);
   });
@@ -56,6 +58,8 @@ describe('BoostMetaService (catalog ads)', () => {
       location_types: ['home', 'recent'],
     });
     expect(adSet.targeting).not.toHaveProperty('app_install_state');
+    // META_CONFIG has no Instagram account: Facebook-only placements.
+    expect(adSet.targeting.publisher_platforms).toEqual(['facebook']);
     expect(adSet.promotedObject).toEqual({
       product_set_id: out.productSetId,
       application_id: 'app1',
@@ -83,6 +87,89 @@ describe('BoostMetaService (catalog ads)', () => {
       { meta_ad_ids: out.adIds },
     ]);
     expect(boosts.transition).toHaveBeenCalledWith('b1', 'submitted', expect.objectContaining({ meta_ad_ids: out.adIds }), 'in_review');
+  });
+
+  const withInstagram = () =>
+    config.get.mockImplementation((k: string) =>
+      k === 'publicWebAppUrl' ? 'https://rendasua.com' : { ...META_CONFIG, instagramUserId: 'ig1' }
+    );
+
+  it('keeps the default Facebook + Instagram (Advantage+) placements when an Instagram account is configured', async () => {
+    withInstagram();
+    hasura.executeQuery.mockResolvedValue({ business_boosts_by_pk: boostRow() });
+    await service.submitToMeta('b1');
+    expect(input('createAdSet').targeting).not.toHaveProperty('publisher_platforms');
+  });
+
+  it('on resume, switches an existing ad set to Facebook-only placements before creating the ad when no Instagram account', async () => {
+    const stored = {
+      geo_locations: { custom_locations: [{ latitude: 46.02, longitude: -73.44, radius: 3, distance_unit: 'kilometer' }], location_types: ['home', 'recent'] },
+      age_min: 18, age_max: 65, brand_safety_content_filter_levels: ['FACEBOOK_RELAXED', 'AN_RELAXED'], targeting_automation: { advantage_audience: 1 },
+    };
+    hasura.executeQuery.mockResolvedValue({
+      business_boosts_by_pk: boostRow({ meta_product_set_id: 'ps', meta_campaign_id: 'c', meta_adset_id: 's_old', meta_creative_id: 'cr', targeting: stored }),
+    });
+    await service.submitToMeta('b1');
+    expect(meta.calls.map((c) => c.method)).toEqual(['updateAdSetTargeting', 'createAd']);
+    expect(input('updateAdSetTargeting')).toEqual({ adSetId: 's_old', targeting: { ...stored, publisher_platforms: ['facebook'] } });
+    expect(hasura.executeMutation.mock.calls[0][1].set).toEqual({ targeting: { ...stored, publisher_platforms: ['facebook'] } });
+  });
+
+  it('on resume, rebuilds the area from the store address when no targeting was stored', async () => {
+    hasura.executeQuery.mockResolvedValue({
+      business_boosts_by_pk: boostRow({ meta_product_set_id: 'ps', meta_campaign_id: 'c', meta_adset_id: 's_old', meta_creative_id: 'cr' }),
+    });
+    await service.submitToMeta('b1');
+    expect(input('updateAdSetTargeting')).toEqual({
+      adSetId: 's_old',
+      targeting: expect.objectContaining({
+        geo_locations: expect.objectContaining({ custom_locations: [expect.objectContaining({ latitude: 4.05, longitude: 9.7 })] }),
+        publisher_platforms: ['facebook'],
+      }),
+    });
+  });
+
+  it('on resume, leaves an ad set that is already Facebook-only alone, and never edits placements when Instagram is configured', async () => {
+    const fb = { geo_locations: { regions: [{ key: '1' }], location_types: ['home', 'recent'] }, age_min: 18, age_max: 65, brand_safety_content_filter_levels: [], targeting_automation: { advantage_audience: 1 }, publisher_platforms: ['facebook'] };
+    hasura.executeQuery.mockResolvedValue({
+      business_boosts_by_pk: boostRow({ meta_product_set_id: 'ps', meta_campaign_id: 'c', meta_adset_id: 's', meta_creative_id: 'cr', targeting: fb }),
+    });
+    await service.submitToMeta('b1');
+    expect(meta.calls.map((c) => c.method)).toEqual(['createAd']);
+
+    meta = new StubMetaMarketingClient();
+    service = new BoostMetaService(meta, hasura as never, boosts as never, catalog as never, config as never);
+    withInstagram();
+    hasura.executeQuery.mockResolvedValue({
+      business_boosts_by_pk: boostRow({ meta_product_set_id: 'ps', meta_campaign_id: 'c', meta_adset_id: 's', meta_creative_id: 'cr', targeting: { ...fb, publisher_platforms: undefined } }),
+    });
+    await service.submitToMeta('b1');
+    expect(meta.calls.map((c) => c.method)).toEqual(['createAd']);
+  });
+
+  it('maps Meta ad creation invalid-parameter errors (e.g. Instagram account missing) to 400', async () => {
+    jest.spyOn(meta, 'createAd').mockRejectedValueOnce(
+      new MetaApiError('Invalid parameter: Instagram Account Is Missing — Select an Instagram account or a Facebook Page to represent your business on Instagram.', 100, 1772103, false, false, 400)
+    );
+    hasura.executeQuery.mockResolvedValue({
+      business_boosts_by_pk: boostRow({ meta_product_set_id: 'ps', meta_campaign_id: 'c', meta_adset_id: 's', meta_creative_id: 'cr' }),
+    });
+    const err = await service.submitToMeta('b1').catch((e) => e);
+    expect(err).toBeInstanceOf(BadRequestException);
+    expect(err.message).toMatch(/Meta refused the ad: Invalid parameter: Instagram Account Is Missing/);
+    expect(boosts.transition).not.toHaveBeenCalled();
+  });
+
+  it('maps Meta creative creation invalid-parameter errors to 400, and leaves other Meta errors alone', async () => {
+    hasura.executeQuery.mockResolvedValue({
+      business_boosts_by_pk: boostRow({ meta_product_set_id: 'ps', meta_campaign_id: 'c', meta_adset_id: 's', targeting: { geo_locations: {}, publisher_platforms: ['facebook'] } }),
+    });
+    jest.spyOn(meta, 'createCatalogCreative').mockRejectedValueOnce(new MetaApiError('Invalid parameter', 100, undefined, false, false, 400));
+    await expect(service.submitToMeta('b1')).rejects.toBeInstanceOf(BadRequestException);
+    const serverErr = new MetaApiError('Service unavailable', 2, undefined, true, false, 503);
+    jest.spyOn(meta, 'createCatalogCreative').mockRejectedValueOnce(serverErr);
+    await expect(service.submitToMeta('b1')).rejects.toBe(serverErr);
+    expect(boosts.transition).not.toHaveBeenCalled();
   });
 
   it('sets a campaign spend cap from 140 CAD', async () => {
@@ -152,7 +239,8 @@ describe('BoostMetaService (catalog ads)', () => {
       business_boosts_by_pk: boostRow({ meta_product_set_id: 'ps_old', meta_campaign_id: 'c_old', meta_adset_id: 's_old', meta_creative_id: 'cr_old' }),
     });
     const out = await service.submitToMeta('b1');
-    expect(meta.calls.map((c) => c.method)).toEqual(['createAd']);
+    // No Instagram account configured: the resumed ad set is moved to Facebook-only placements first.
+    expect(meta.calls.map((c) => c.method)).toEqual(['updateAdSetTargeting', 'createAd']);
     expect(input('createAd')).toEqual({ name: expect.any(String), adSetId: 's_old', creativeId: 'cr_old' });
     expect(out).toMatchObject({ productSetId: 'ps_old', campaignId: 'c_old', adSetId: 's_old' });
     expect(catalog.alcoholRetailerIds).not.toHaveBeenCalled();

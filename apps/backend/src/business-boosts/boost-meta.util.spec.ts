@@ -1,5 +1,7 @@
 import {
   boostAdSetPromotedObject,
+  boostFacebookOnly,
+  facebookOnlyResumeTargeting,
   boostMetaName,
   boostStoreLink,
   buildBoostTargeting,
@@ -89,5 +91,31 @@ describe('boost Meta helpers', () => {
     expect(reviewFeedbackReason({ global: {} })).toBeNull();
     expect(reviewFeedbackReason(null)).toBeNull();
     expect(reviewFeedbackReason({ global: { P: 'a'.repeat(1200) } })).toHaveLength(1000);
+  });
+
+  it('falls back to Facebook-only placements when no Instagram account is configured, keeping the area and ages', () => {
+    const geo = radiusGeoTargeting({ latitude: 4.05, longitude: 9.7 }, 10)!;
+    expect(buildBoostTargeting(geo, { facebookOnly: true })).toEqual({
+      ...buildBoostTargeting(geo),
+      publisher_platforms: ['facebook'],
+    });
+    expect(buildBoostTargeting(geo, { facebookOnly: false })).not.toHaveProperty('publisher_platforms');
+    expect(buildBoostTargeting(geo)).not.toHaveProperty('publisher_platforms');
+  });
+
+  it('treats an empty or blank Instagram account id as not configured', () => {
+    expect(boostFacebookOnly(undefined)).toBe(true);
+    expect(boostFacebookOnly(null)).toBe(true);
+    expect(boostFacebookOnly('')).toBe(true);
+    expect(boostFacebookOnly('  ')).toBe(true);
+    expect(boostFacebookOnly('17841400000000000')).toBe(false);
+  });
+
+  it('adds Facebook-only placements to stored targeting on resume only when needed', () => {
+    const stored = buildBoostTargeting(radiusGeoTargeting({ latitude: 4.05, longitude: 9.7 }, 10)!);
+    expect(facebookOnlyResumeTargeting(stored, true)).toEqual({ ...stored, publisher_platforms: ['facebook'] });
+    expect(facebookOnlyResumeTargeting({ ...stored, publisher_platforms: ['facebook'] }, true)).toBeNull();
+    expect(facebookOnlyResumeTargeting(stored, false)).toBeNull();
+    expect(facebookOnlyResumeTargeting(null, true)).toBeNull();
   });
 });
