@@ -94,7 +94,7 @@ describe('BoostLifecycleService (pause / resume)', () => {
       const out = await service.resume({ boostId: U, businessId: BIZ });
       const call = boosts.transition.mock.calls[0];
       expect(call.slice(0, 2)).toEqual([U, 'active']);
-      expect(call[2]).toEqual({ ends_at: expect.any(String), paused_at: null, paused_by: null, activated_at: expect.any(String) });
+      expect(call[2]).toEqual({ ends_at: expect.any(String), paused_at: null, paused_by: null, activated_at: expect.any(String), meta_effective_status: 'ACTIVE', meta_last_synced_at: expect.any(String) });
       expect(call[3]).toBe('paused');
       const end = new Date(call[2].ends_at).getTime();
       expect(end).toBeGreaterThanOrEqual(before + 7 * 24 * 3600 * 1000 - 1000);
@@ -125,13 +125,28 @@ describe('BoostLifecycleService (pause / resume)', () => {
       await expect(service.resume({ boostId: U, businessId: BIZ })).rejects.toBeInstanceOf(BadRequestException);
     });
 
-    it('puts the boost back to paused if Meta fails, so the caller can retry', async () => {
+    it('stays paused (no status change) if Meta fails, so the caller can retry', async () => {
       jest.spyOn(meta, 'updateAdSetSchedule').mockRejectedValueOnce(new Error('meta down'));
       await expect(service.resume({ boostId: U, businessId: BIZ })).rejects.toThrow('meta down');
-      expect(boosts.transition).toHaveBeenLastCalledWith(
-        U, 'paused', { paused_at: '2026-12-18T00:00:00Z', paused_by: 'business', ends_at: '2026-12-24T10:00:00Z' }, 'active'
-      );
+      expect(boosts.transition).not.toHaveBeenCalled();
     });
+
+    it('does not change the boost if activating on Meta fails midway', async () => {
+      jest.spyOn(meta, 'activate').mockRejectedValueOnce(new Error('meta down'));
+      await expect(service.resume({ boostId: U, businessId: BIZ })).rejects.toThrow('meta down');
+      expect(boosts.transition).not.toHaveBeenCalled();
+    });
+
+    it('pauses the campaign again if the boost ended while Meta was being resumed', async () => {
+      const setStatus = jest.spyOn(meta, 'setStatus');
+      boosts.transition.mockImplementationOnce(async () => {
+        row = { ...row, status: 'completed' };
+        return false;
+      });
+      await expect(service.resume({ boostId: U, businessId: BIZ })).rejects.toThrow(/completed/);
+      expect(setStatus).toHaveBeenCalledWith('c1', 'PAUSED');
+    });
+
 
     it('concurrent resume: the loser sees the boost already active and returns unchanged', async () => {
       boosts.transition.mockImplementationOnce(async () => {

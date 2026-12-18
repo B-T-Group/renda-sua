@@ -166,34 +166,32 @@ export class BoostLifecycleService {
     }
     if (!boost.meta_campaign_id || !boost.meta_adset_id) throw new BadRequestException('Boost has no Meta ad set to resume');
     const end = new Date(Date.now() + boost.duration_days * DAY_MS).toISOString();
-    // Claim the resume first so two concurrent resumes only restart Meta once.
+    // Meta first, while the row is still `paused`: if anything fails (or the process dies) the boost
+    // stays paused and a retry redoes the Meta calls, which are idempotent.
+    await this.meta.updateAdSetSchedule(boost.meta_adset_id, null, end);
+    for (const adId of boost.meta_ad_ids ?? []) await this.meta.activate(adId);
+    await this.meta.activate(boost.meta_adset_id);
+    await this.meta.activate(boost.meta_campaign_id);
     const moved = await this.boosts.transition(
       boost.id,
       'active',
-      { ends_at: end, paused_at: null, paused_by: null, activated_at: boost.activated_at ?? new Date().toISOString() },
+      {
+        ends_at: end,
+        paused_at: null,
+        paused_by: null,
+        activated_at: boost.activated_at ?? new Date().toISOString(),
+        meta_effective_status: 'ACTIVE',
+        meta_last_synced_at: new Date().toISOString(),
+      },
       'paused'
     );
     if (!moved) {
       const now = await this.load(boost.id);
       if (RUNNING_STATUSES.includes(now.status)) return this.result(boost.id, false);
+      // Ended or rejected meanwhile: never leave it delivering.
+      await this.meta.setStatus(boost.meta_campaign_id, 'PAUSED');
       throw new BadRequestException(`Boost is ${now.status} and can no longer be resumed`);
     }
-    try {
-      await this.meta.updateAdSetSchedule(boost.meta_adset_id, null, end);
-      for (const adId of boost.meta_ad_ids ?? []) await this.meta.activate(adId);
-      await this.meta.activate(boost.meta_adset_id);
-      await this.meta.activate(boost.meta_campaign_id);
-    } catch (error) {
-      // Put it back to paused so the caller can retry; the campaign is still paused on Meta.
-      await this.boosts
-        .transition(boost.id, 'paused', { paused_at: boost.paused_at, paused_by: boost.paused_by, ends_at: boost.ends_at }, 'active')
-        .catch(() => false);
-      throw error;
-    }
-    await this.hasura.executeMutation(
-      `mutation BoostResumed($id: uuid!, $set: business_boosts_set_input!) { update_business_boosts_by_pk(pk_columns: { id: $id }, _set: $set) { id } }`,
-      { id: boost.id, set: { meta_effective_status: 'ACTIVE', meta_last_synced_at: new Date().toISOString() } }
-    );
     this.logger.warn(`Boost ${boost.id} RESUMED on Meta (${this.meta.kind}) until ${end}`);
     return this.result(boost.id, true);
   }
