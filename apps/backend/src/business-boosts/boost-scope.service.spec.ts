@@ -88,6 +88,12 @@ describe('BoostScopeService', () => {
     it('superuser passing a malformed businessId -> 400', async () => {
       await expect(svc.resolveBoostScope(superNoBiz, 'nope')).rejects.toBeInstanceOf(BadRequestException);
     });
+
+    it('treats a blank businessId as the caller own business', async () => {
+      await expect(svc.resolveBoostScope(owner, '   ')).resolves.toMatchObject({ businessId: OWN, isOnBehalf: false });
+      expect(rbac.getEffectiveAccess).not.toHaveBeenCalled();
+      expect(await status(svc.resolveBoostScope(superNoBiz, '  '))).toBe(403);
+    });
   });
 
   describe('resolveBoostBusinessForId', () => {
@@ -144,6 +150,28 @@ describe('BoostScopeService', () => {
 
     it('unknown business -> 404', async () => {
       await expect(svc.getTarget(MISSING)).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('drops unusable coordinates and keeps an explicit inactive flag', async () => {
+      hasura.executeQuery.mockImplementation(async (q: string, v: { businessId: string }) => {
+        if (q.includes('BoostTargetLocations')) {
+          return {
+            business_locations: [
+              { id: LOC, name: 'Bad pin', is_active: false, is_primary: null, location_type: null, address: { city: 'Douala', state: null, country: 'CM', latitude: 'nope', longitude: '' } },
+            ],
+          };
+        }
+        if (q.includes('BoostTargetBusiness')) return { businesses_by_pk: { id: v.businessId, name: 'Blasong' } };
+        return {};
+      });
+      const out = await svc.getTarget(OTHER);
+      expect(out.locations).toEqual([
+        {
+          id: LOC, name: 'Bad pin', is_active: false, is_primary: false, location_type: null,
+          city: 'Douala', latitude: null, longitude: null,
+          address: { city: 'Douala', state: null, country: 'CM', latitude: null, longitude: null },
+        },
+      ]);
     });
   });
 });
