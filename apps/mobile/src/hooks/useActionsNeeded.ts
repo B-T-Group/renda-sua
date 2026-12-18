@@ -26,6 +26,7 @@ import {
   notifyActionsNeededRefresh,
   subscribeActionsNeededRefresh,
 } from '../utils/actionsNeededSync';
+import { isOrderAlertsTodoCompleted } from '../utils/orderAlertsTodoStorage';
 import {
   navigateBusinessOrdersTab,
   navigateBusinessRentals,
@@ -635,15 +636,18 @@ export function useActionsNeeded(persona: Persona | null): UseActionsNeededResul
       let built: ActionNeededItemProps[] = [];
       if (persona === 'business') {
         built = buildBusinessItems(railVisible, navigation, t, mainInterest);
-        const reachabilityItem = buildBusinessReachabilityItem({
-          canAcceptOrders: reachability.canAcceptOrders,
-          hasPush: reachability.hasPush,
-          whatsappReady: reachability.whatsappReady,
-          pushDenied: reachability.pushDenied,
-          pushMissingToken: reachability.pushMissingToken,
-          navigation,
-          t,
-        });
+        const orderAlertsDone = await isOrderAlertsTodoCompleted();
+        const reachabilityItem = orderAlertsDone
+          ? null
+          : buildBusinessReachabilityItem({
+              canAcceptOrders: reachability.canAcceptOrders,
+              hasPush: reachability.hasPush,
+              whatsappReady: reachability.whatsappReady,
+              pushDenied: reachability.pushDenied,
+              pushMissingToken: reachability.pushMissingToken,
+              navigation,
+              t,
+            });
         if (reachabilityItem) {
           built = [reachabilityItem, ...built];
         }

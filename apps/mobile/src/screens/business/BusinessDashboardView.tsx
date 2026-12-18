@@ -26,6 +26,8 @@ import { SkeletonBone } from '../../components/common/SkeletonBone';
 import { DashboardRentalRequests } from '../../components/business/DashboardRentalRequests';
 import { ActiveOrderCtaHost } from '../../components/business/ActiveOrderCtaHost';
 import { BusinessGoLiveCard } from '../../components/business/home/BusinessGoLiveCard';
+import { BusinessOperationalSetupCard } from '../../components/business/home/BusinessOperationalSetupCard';
+import { resolveDashboardSetupState } from '../../utils/businessDashboardSetup';
 import { BusinessStripePayoutBanner } from '../../components/payments/BusinessStripePayoutBanner';
 import { MobilePaymentPhoneChooserSheet } from '../../components/dialogs/MobilePaymentPhoneChooserSheet';
 import { MobilePaymentPhoneVerifyModal } from '../../components/dialogs/MobilePaymentPhoneVerifyModal';
@@ -701,7 +703,14 @@ export function BusinessDashboardView(props: Props) {
           </View>
         ) : null}
 
-        {!firstLoad ? (
+        <BusinessOperationalSetupCard
+          status={verificationStatus}
+          onSignContract={props.onSetupSignAgreement}
+          onSetupStripePayouts={props.onSetupPayouts}
+          onSetupMobileMoneyPayouts={props.onOpenMobilePaymentPhoneVerify}
+        />
+
+        {!firstLoad && !resolveDashboardSetupState(verificationStatus).suppressStripePayoutBanner ? (
           <BusinessStripePayoutBanner
             status={verificationStatus}
             onRefreshStatus={props.onRefreshVerification}
