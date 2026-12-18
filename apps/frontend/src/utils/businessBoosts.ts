@@ -321,3 +321,43 @@ export function boostScopedPath(path: string, businessId: string | null | undefi
   const q = params.toString();
   return q ? path + '?' + q : path;
 }
+
+export type BoostTargetMode = 'area' | 'city';
+
+/** Normalizes a country value to an ISO-2 uppercase code, or null when missing. */
+export function normalizeBoostCountryCode(country: string | null | undefined): string | null {
+  if (!country?.trim()) return null;
+  const code = country.trim().toUpperCase().slice(0, 2);
+  return code.length === 2 ? code : null;
+}
+
+/** Accent- and case-insensitive key for matching and filtering city names. */
+export function normalizeCitySearch(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+/** Deduplicated, alphabetically sorted city names for a country. */
+export function uniqueSortedCityNames(cities: ReadonlyArray<{ name: string }>): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const c of cities) {
+    const name = c.name.trim();
+    const key = normalizeCitySearch(name);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
+  }
+  return out.sort((a, b) => a.localeCompare(b));
+}
+
+/** True when a boost targets a whole city rather than a radius around a store. */
+export function boostIsCityTarget(
+  boost: { target_mode?: string | null; target_city?: string | null } | null | undefined
+): boolean {
+  return boost?.target_mode === 'city' && !!boost.target_city?.trim();
+}

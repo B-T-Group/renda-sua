@@ -13,7 +13,11 @@ import {
   boostStage,
   boostTimelineState,
   boostUnspentAmount,
+  boostIsCityTarget,
   formatBoostMoney,
+  normalizeBoostCountryCode,
+  normalizeCitySearch,
+  uniqueSortedCityNames,
   isBoostEditable,
 } from './businessBoosts';
 
@@ -180,5 +184,26 @@ describe('boostCanRetryPayment', () => {
     expect(boostCanResume({ status: 'paused', meta_spend_cad: 23, meta_spend_to_date_cad: 10 })).toBe(true);
     expect(boostCanResume({ status: 'paused', meta_spend_cad: 23, meta_spend_to_date_cad: 23 })).toBe(false);
     expect(boostCanResume({ status: 'active', meta_spend_cad: 23, meta_spend_to_date_cad: 10 })).toBe(false);
+  });
+});
+
+describe('boost city targeting helpers', () => {
+  it('normalizes country codes and city search strings', () => {
+    expect(normalizeBoostCountryCode(' cm ')).toBe('CM');
+    expect(normalizeBoostCountryCode('')).toBeNull();
+    expect(normalizeCitySearch('  Montréal  ')).toBe('montreal');
+    expect(normalizeCitySearch('Yaoundé')).toBe('yaounde');
+  });
+
+  it('deduplicates and sorts city names', () => {
+    expect(
+      uniqueSortedCityNames([{ name: 'Yaoundé' }, { name: 'Douala' }, { name: 'yaounde' }, { name: '  ' }])
+    ).toEqual(['Douala', 'Yaoundé']);
+  });
+
+  it('identifies whole-city targeted boosts', () => {
+    expect(boostIsCityTarget({ target_mode: 'city', target_city: 'Douala' })).toBe(true);
+    expect(boostIsCityTarget({ target_mode: 'city', target_city: null })).toBe(false);
+    expect(boostIsCityTarget({ target_mode: 'area', target_city: 'Douala' })).toBe(false);
   });
 });

@@ -35,6 +35,7 @@ import { boostErrorStatus } from '../../utils/boostPayment';
 import {
   boostAutoRefundDate,
   boostCanCancel,
+  boostIsCityTarget,
   boostCanPause,
   boostCanResume,
   boostCancelNeedsMomoNote,
@@ -238,7 +239,9 @@ export default function BusinessBoostDetailScreen() {
       <View style={styles.between}>
         <Text style={{ color: colors.text.secondary }}>{t('business.boosts.detail.area', 'Area')}</Text>
         <Text style={{ color: colors.text.primary, flexShrink: 1, textAlign: 'right' }}>
-          {t('business.boosts.detail.areaValue', '{{km}} km around {{name}}', { km: boost.target_radius_km, name: location?.name ?? '' })}
+          {boostIsCityTarget(boost)
+            ? t('business.boosts.detail.cityValue', 'Whole city · {{city}}', { city: boost.target_city ?? '' })
+            : t('business.boosts.detail.areaValue', '{{km}} km around {{name}}', { km: boost.target_radius_km ?? 10, name: location?.name ?? '' })}
         </Text>
       </View>
     </>
