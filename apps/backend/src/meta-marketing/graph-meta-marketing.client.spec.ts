@@ -202,6 +202,18 @@ describe('GraphMetaMarketingClient', () => {
     expect(http.post).toHaveBeenCalledTimes(1);
   });
 
+  it('does not retry catalog permission errors', async () => {
+    const http = mockHttp();
+    http.post.mockRejectedValue({
+      response: { status: 403, data: { error: { message: '(#200) Permissions error', code: 200 } } },
+    });
+    const client = new GraphMetaMarketingClient(config, http as never, async () => undefined);
+    await expect(
+      client.createProductSet({ catalogId: 'cat1', name: 'ps', filter: { custom_label_0: { eq: 'biz1' } } })
+    ).rejects.toMatchObject({ code: 200, httpStatus: 403 });
+    expect(http.post).toHaveBeenCalledTimes(1);
+  });
+
   describe('getAdStatuses', () => {
     const adError = (message: string) => ({ response: { status: 400, data: { error: { message, code: 100 } } } });
 

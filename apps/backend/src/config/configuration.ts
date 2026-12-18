@@ -633,7 +633,10 @@ export interface FacebookCatalogFeedConfig {
  * uses the stub client (no Meta calls). The real client only ever creates PAUSED objects.
  */
 export interface MetaMarketingConfig {
-  /** System-user token with ads_management, ads_read, pages_manage_ads (Secrets Manager). */
+  /**
+   * System-user token with ads_management, ads_read, pages_manage_ads, catalog_management
+   * (Secrets Manager). The system user must have catalog MANAGE (not only ADVERTISE) on META_CATALOG_ID.
+   */
   accessToken: string;
   /** CAD ad account id, digits only or act_<id>. */
   adAccountId: string;

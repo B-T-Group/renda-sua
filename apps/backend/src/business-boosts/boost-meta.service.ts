@@ -4,6 +4,10 @@ import { Cron } from '@nestjs/schedule';
 import type { Configuration } from '../config/configuration';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import {
+  isMetaPermissionError,
+  META_PRODUCT_SET_PERMISSION_MESSAGE,
+} from '../meta-marketing/meta-http-error';
+import {
   META_MARKETING_CLIENT,
   MetaApiError,
   type MetaGeoTargeting,
@@ -198,9 +202,11 @@ export class BoostMetaService {
           `No products of this business in the Meta catalog ${mm.catalogId} (alcohol excluded). Its items must be active, in stock and in the catalog feed (custom_label_0 = business id) before the boost can be sent to Meta. Nothing was created on Meta and no money moved.`
         );
       }
-      productSetId = (
-        await this.meta.createProductSet({ catalogId: mm.catalogId, name: boostMetaName('productset', names), filter })
-      ).id;
+      productSetId = await this.createCatalogProductSet({
+        catalogId: mm.catalogId,
+        name: boostMetaName('productset', names),
+        filter,
+      });
       await this.saveBoost(boost.id, { meta_product_set_id: productSetId });
     }
 
@@ -379,6 +385,21 @@ export class BoostMetaService {
 
   private async saveBoost(id: string, set: Record<string, unknown>) {
     await this.hasura.executeMutation(SAVE_BOOST_META_GQL, { id, set });
+  }
+
+  private async createCatalogProductSet(input: {
+    catalogId: string;
+    name: string;
+    filter: Record<string, unknown>;
+  }): Promise<string> {
+    try {
+      return (await this.meta.createProductSet(input)).id;
+    } catch (error: any) {
+      if (isMetaPermissionError(error)) {
+        throw new BadRequestException(META_PRODUCT_SET_PERMISSION_MESSAGE);
+      }
+      throw error;
+    }
   }
 
   /** Stored targeting if present; otherwise rebuild it from the store address (no placements set). */

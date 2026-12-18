@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { META_PRODUCT_SET_PERMISSION_MESSAGE } from '../meta-marketing/meta-http-error';
 import { MetaApiError } from '../meta-marketing/meta-marketing.types';
 import { StubMetaMarketingClient } from '../meta-marketing/stub-meta-marketing.client';
 import { BoostMetaService } from './boost-meta.service';
@@ -224,6 +225,19 @@ describe('BoostMetaService (catalog ads)', () => {
     expect(meta.calls.map((c) => c.method)).toEqual(['findCatalogProducts']);
     expect(hasura.executeMutation).not.toHaveBeenCalled();
     expect(boosts.transition).not.toHaveBeenCalled();
+  });
+
+  it('maps Meta catalog permission errors to 400 before creating a campaign', async () => {
+    jest.spyOn(meta, 'createProductSet').mockRejectedValueOnce(
+      new MetaApiError('(#200) Permissions error', 200, undefined, false, false, 403)
+    );
+    hasura.executeQuery.mockResolvedValue({ business_boosts_by_pk: boostRow() });
+    await expect(service.submitToMeta('b1')).rejects.toEqual(
+      expect.objectContaining({ message: META_PRODUCT_SET_PERMISSION_MESSAGE })
+    );
+    expect(hasura.executeMutation).not.toHaveBeenCalled();
+    expect(boosts.transition).not.toHaveBeenCalled();
+    expect(meta.calls.map((c) => c.method)).toEqual(['findCatalogProducts']);
   });
 
   it('maps Meta ad set invalid-parameter errors to 400 after the campaign is saved', async () => {
