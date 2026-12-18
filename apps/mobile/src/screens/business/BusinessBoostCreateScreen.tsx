@@ -326,7 +326,7 @@ export default function BusinessBoostCreateScreen() {
     body = (
       <>
         <Text style={[styles.h1, { color: colors.text.primary }]}>{t('business.boosts.create.package.title', 'Choose a package')}</Text>
-        <Text style={{ color: colors.text.secondary }}>{t('business.boosts.create.package.subtitle', 'Pick how long your ad runs.')}</Text>
+        <Text style={{ color: colors.text.secondary }}>{t('business.boosts.create.package.subtitle', 'Pick a budget package. Your ad runs until its budget is spent.')}</Text>
         {rows.length > 1 ? (
           <View style={{ gap: spacing.xs }}>
             <Text style={[styles.label, { color: colors.text.secondary }]}>{t('business.boosts.create.store', 'Store to promote')}</Text>
@@ -343,6 +343,7 @@ export default function BusinessBoostCreateScreen() {
             testID={'boost-package-' + p.package_id}
             selected={p.package_id === packageId}
             title={pkgName(p) + ' · ' + money(p.total_amount)}
+            hint={t('business.boosts.create.package.paceHint', 'Est. {{count}} days · Runs until budget is spent', { count: p.duration_days })}
             onPress={() => setPackageId(p.package_id)}
           />
         ))}

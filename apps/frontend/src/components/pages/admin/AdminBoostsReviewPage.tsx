@@ -1,3 +1,4 @@
+import BarChartOutlinedIcon from '@mui/icons-material/BarChartOutlined';
 import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
 import {
   Alert,
@@ -20,17 +21,17 @@ import {
 import { alpha } from '@mui/material/styles';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link as RouterLink } from 'react-router-dom';
 import { PlatformPermissions } from '../../../constants/platformPermissions';
 import { useAdminBoosts } from '../../../hooks/useAdminBoosts';
-import { usePermissions } from '../../../hooks/usePermissions';
-import BoostBusinessPickerDialog from './BoostBusinessPickerDialog';
-import { usePermission } from '../../../hooks/usePermissions';
+import { usePermission, usePermissions } from '../../../hooks/usePermissions';
 import { brandTokens } from '../../../theme/brandTokens';
 import {
   ADMIN_BOOST_FILTERS,
   APPROVE_NOTES_MAX,
   REJECT_REASON_MAX,
   adminBoostActions,
+  adminBoostCanViewStats,
   adminBoostFilterCounts,
   adminBoostMatchesFilter,
   adminBoostPackageName,
@@ -42,7 +43,8 @@ import {
   type AdminBoostFilter,
   type AdminBoostQueueItem,
 } from '../../../utils/adminBoosts';
-import { formatBoostMoney } from '../../../utils/businessBoosts';
+import { boostScopedPath, formatBoostMoney } from '../../../utils/businessBoosts';
+import BoostBusinessPickerDialog from './BoostBusinessPickerDialog';
 
 type DialogState = { action: AdminBoostAction; item: AdminBoostQueueItem } | null;
 
@@ -52,6 +54,7 @@ function statusTone(status: string): { bg: string; fg: string } {
   switch (status) {
     case 'paid':
     case 'in_review':
+    case 'paused':
       return { bg: brandTokens.accent.tint, fg: brandTokens.accent.text };
     case 'submitted':
     case 'in_meta_review':
@@ -86,7 +89,7 @@ const AdminBoostsReviewPage: React.FC = () => {
   const isFr = lang.startsWith('fr');
   const colon = isFr ? NBSP + ':' : ':';
   const allowed = usePermission(PlatformPermissions.MANAGE_BUSINESSES);
-  // Only a superuser can boost another business (backend boost scope).
+  // Only a superuser can boost another business or open another business’s boost stats (backend boost scope).
   const { isSuperuser } = usePermissions();
   const [pickerOpen, setPickerOpen] = useState(false);
   const q = useAdminBoosts(allowed);
@@ -96,8 +99,28 @@ const AdminBoostsReviewPage: React.FC = () => {
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const counts = useMemo(() => adminBoostFilterCounts(q.items), [q.items]);
-  const visible = useMemo(() => q.items.filter((i) => adminBoostMatchesFilter(i.status, filter)), [q.items, filter]);
+  const counts = useMemo(
+    () => adminBoostFilterCounts(q.items, q.completedItems ? q.completedItems.length : null),
+    [q.items, q.completedItems]
+  );
+  const visible = useMemo(() => {
+    if (filter === 'completed') return q.completedItems ?? [];
+    return q.items.filter((i) => adminBoostMatchesFilter(i.status, filter));
+  }, [q.items, q.completedItems, filter]);
+
+  const selectFilter = (f: AdminBoostFilter) => {
+    setFilter(f);
+    if (f === 'completed' && q.completedItems === null && !q.completedLoading) {
+      void q.loadCompleted();
+    }
+  };
+
+  const handleRefresh = () => {
+    void q.refresh();
+    if (filter === 'completed' || q.completedItems !== null) {
+      void q.loadCompleted();
+    }
+  };
 
   const statusLabel = (s: string) => {
     switch (s) {
@@ -111,6 +134,10 @@ const AdminBoostsReviewPage: React.FC = () => {
         return t('admin.boosts.status.in_meta_review', 'Meta review');
       case 'active':
         return t('admin.boosts.status.active', 'Active');
+      case 'paused':
+        return t('admin.boosts.status.paused', 'Paused');
+      case 'completed':
+        return t('admin.boosts.status.completed', 'Completed');
       default:
         return s;
     }
@@ -120,9 +147,13 @@ const AdminBoostsReviewPage: React.FC = () => {
       case 'review':
         return t('admin.boosts.filters.review', 'In review');
       case 'meta':
-        return t('admin.boosts.filters.meta', 'Submitted / Meta review');
+        return t('admin.boosts.filters.meta', 'Meta review');
       case 'active':
         return t('admin.boosts.filters.active', 'Active');
+      case 'paused':
+        return t('admin.boosts.filters.paused', 'Paused');
+      case 'completed':
+        return t('admin.boosts.filters.completed', 'Completed');
       default:
         return t('admin.boosts.filters.all', 'All');
     }
@@ -135,6 +166,8 @@ const AdminBoostsReviewPage: React.FC = () => {
         return t('admin.boosts.actions.reject', 'Reject');
       case 'activate':
         return t('admin.boosts.actions.activate', 'Activate');
+      case 'resume':
+        return t('admin.boosts.actions.resume', 'Resume');
       default:
         return t('admin.boosts.actions.pause', 'Pause');
     }
@@ -162,17 +195,21 @@ const AdminBoostsReviewPage: React.FC = () => {
           ? await q.reject(item.id, text)
           : action === 'activate'
             ? await q.activate(item.id)
-            : await q.pause(item.id);
+            : action === 'resume'
+              ? await q.resume(item.id)
+              : await q.pause(item.id);
     if (res.ok) {
       setDialog(null);
       setNotice(
         action === 'approve'
-          ? t('admin.boosts.done.approve', 'Boost approved. Its Meta ad was created paused; activate it to start spending.')
+          ? t('admin.boosts.done.approve', 'Boost approved and sent to Meta for review. Delivery starts automatically once Meta approves it.')
           : action === 'reject'
             ? t('admin.boosts.done.reject', 'Boost rejected. The business sees your reason.')
             : action === 'activate'
               ? t('admin.boosts.done.activate', 'Boost activated on Meta. It goes live after Meta review.')
-              : t('admin.boosts.done.pause', 'Boost paused on Meta.')
+              : action === 'resume'
+                ? t('admin.boosts.done.resume', 'Boost resumed on Meta.')
+                : t('admin.boosts.done.pause', 'Boost paused on Meta.')
       );
     } else {
       setDialogError(
@@ -196,11 +233,13 @@ const AdminBoostsReviewPage: React.FC = () => {
 
   const renderCard = (item: AdminBoostQueueItem) => {
     const actions = adminBoostActions(item);
+    const showViewStats = isSuperuser && adminBoostCanViewStats(item.status);
     const tone = statusTone(item.status);
     const spendPct = adminBoostSpendPercent(item.meta_spend_to_date_cad, item.meta_spend_cad);
     const businessName = item.business?.name || t('admin.boosts.unknownBusiness', 'Unknown business');
     const locationName = item.business_location?.name;
-    const paused = isMetaPaused(item.meta_effective_status);
+    const pausedOnMeta = item.status === 'active' && isMetaPaused(item.meta_effective_status);
+    const statsHref = boostScopedPath('/business/boosts/' + encodeURIComponent(item.id), item.business_id);
     return (
       <Card key={item.id} variant="outlined" data-testid={'admin-boost-' + item.id} sx={{ borderRadius: 2 }}>
         <CardContent sx={{ '&:last-child': { pb: 2 } }}>
@@ -224,7 +263,7 @@ const AdminBoostsReviewPage: React.FC = () => {
                 label={statusLabel(item.status)}
                 sx={{ bgcolor: tone.bg, color: tone.fg, fontWeight: 700 }}
               />
-              {item.status === 'active' && paused ? (
+              {pausedOnMeta ? (
                 <Chip size="small" variant="outlined" label={t('admin.boosts.pausedOnMeta', 'Paused on Meta')} />
               ) : null}
             </Stack>
@@ -303,19 +342,36 @@ const AdminBoostsReviewPage: React.FC = () => {
           ) : null}
           {item.status === 'in_meta_review' ? (
             <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-              {t('admin.boosts.hints.inMetaReview', 'Activated. Waiting for Meta to finish its review before delivery starts.')}
+              {t('admin.boosts.hints.inMetaReview', 'Started on Meta. Waiting for Meta to finish its review before delivery begins.')}
             </Typography>
           ) : null}
-          {item.status === 'active' && paused ? (
+          {item.status === 'paused' ? (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+              {t('admin.boosts.hints.pausedStatus', 'Paused and not spending. Can be resumed while budget remains.')}
+            </Typography>
+          ) : null}
+          {pausedOnMeta ? (
             <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
               {t('admin.boosts.hints.paused', 'The Meta campaign is paused, so this boost is not spending.')}
             </Typography>
           ) : null}
 
-          {actions.length ? (
+          {actions.length > 0 || showViewStats ? (
             <>
               <Divider sx={{ my: 2 }} />
               <Stack direction="row" spacing={1} justifyContent="flex-end" flexWrap="wrap" useFlexGap>
+                {showViewStats ? (
+                  <Button
+                    component={RouterLink}
+                    to={statsHref}
+                    variant="outlined"
+                    startIcon={<BarChartOutlinedIcon />}
+                    data-testid={'admin-boost-stats-' + item.id}
+                    sx={{ mr: 'auto' }}
+                  >
+                    {t('admin.boosts.actions.viewStats', 'View stats')}
+                  </Button>
+                ) : null}
                 {actions.map((a) => (
                   <Button
                     key={a}
@@ -345,7 +401,11 @@ const AdminBoostsReviewPage: React.FC = () => {
         ? t('admin.boosts.dialogs.rejectTitle', 'Reject this boost?')
         : d.action === 'activate'
           ? t('admin.boosts.dialogs.activateTitle', 'Activate this boost on Meta?')
-          : t('admin.boosts.dialogs.pauseTitle', 'Pause this boost on Meta?');
+          : d.action === 'resume'
+            ? t('admin.boosts.dialogs.resumeTitle', 'Resume this boost on Meta?')
+            : t('admin.boosts.dialogs.pauseTitle', 'Pause this boost on Meta?');
+
+  const isLoadingList = filter === 'completed' ? q.completedLoading && q.completedItems === null : q.loading && q.items.length === 0;
 
   return (
     <Box sx={{ py: { xs: 1, md: 2 } }}>
@@ -355,7 +415,10 @@ const AdminBoostsReviewPage: React.FC = () => {
             {t('admin.boosts.title', 'Boost review')}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {t('admin.boosts.subtitle', 'Approve paid boosts, then activate them on Meta when you are ready.')}
+            {t(
+              'admin.boosts.subtitle',
+              'Approve paid boosts to start them on Meta automatically, and pause or resume live campaigns.'
+            )}
           </Typography>
         </Box>
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
@@ -381,7 +444,7 @@ const AdminBoostsReviewPage: React.FC = () => {
               }
             />
           ) : null}
-          <Button variant="outlined" onClick={() => void q.refresh()} disabled={q.loading || busy}>
+          <Button variant="outlined" onClick={handleRefresh} disabled={q.loading || q.completedLoading || busy}>
             {t('common.refresh', 'Refresh')}
           </Button>
         </Stack>
@@ -390,14 +453,15 @@ const AdminBoostsReviewPage: React.FC = () => {
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap role="tablist" sx={{ my: 2 }}>
         {ADMIN_BOOST_FILTERS.map((f) => {
           const selected = filter === f;
+          const count = counts[f];
           return (
             <Chip
               key={f}
               role="tab"
               aria-selected={selected}
               clickable
-              onClick={() => setFilter(f)}
-              label={filterLabel(f) + ' (' + counts[f] + ')'}
+              onClick={() => selectFilter(f)}
+              label={count === null ? filterLabel(f) : filterLabel(f) + ' (' + count + ')'}
               sx={{
                 fontWeight: 600,
                 bgcolor: selected ? brandTokens.primary.main : 'transparent',
@@ -417,12 +481,12 @@ const AdminBoostsReviewPage: React.FC = () => {
         </Alert>
       ) : null}
       {q.error ? (
-        <Alert severity="error" sx={{ mb: 2 }} action={<Button onClick={() => void q.refresh()}>{t('common.refresh', 'Refresh')}</Button>}>
+        <Alert severity="error" sx={{ mb: 2 }} action={<Button onClick={handleRefresh}>{t('common.refresh', 'Refresh')}</Button>}>
           {q.error === 'load' ? t('admin.boosts.loadError', 'Could not load the boost queue.') : q.error}
         </Alert>
       ) : null}
 
-      {q.loading && q.items.length === 0 ? (
+      {isLoadingList ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
           <CircularProgress />
         </Box>
@@ -453,7 +517,7 @@ const AdminBoostsReviewPage: React.FC = () => {
               <Alert severity="info" sx={{ mb: 2 }}>
                 {t(
                   'admin.boosts.dialogs.approveBody',
-                  'Approving creates the boost’s ad on Meta in a paused state. It does not start spending. You activate it in a separate step.'
+                  'Approving creates the boost’s ad on Meta and starts it automatically once Meta review passes, spending up to the boost’s Meta budget.'
                 )}
               </Alert>
               <TextField
@@ -497,7 +561,18 @@ const AdminBoostsReviewPage: React.FC = () => {
           ) : null}
           {d?.action === 'pause' ? (
             <Alert severity="info">
-              {t('admin.boosts.dialogs.pauseBody', 'This pauses the Meta campaign so the boost stops spending. There is no resume button here.')}
+              {t(
+                'admin.boosts.dialogs.pauseBody',
+                'This pauses the Meta campaign so the boost stops spending. You or the business can resume it while budget remains.'
+              )}
+            </Alert>
+          ) : null}
+          {d?.action === 'resume' ? (
+            <Alert severity="info">
+              {t(
+                'admin.boosts.dialogs.resumeBody',
+                'This resumes the Meta campaign so delivery continues until the remaining ad budget is spent.'
+              )}
             </Alert>
           ) : null}
           {dialogError ? (

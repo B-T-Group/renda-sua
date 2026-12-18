@@ -236,7 +236,7 @@ const BusinessBoostCreatePage: React.FC = () => {
     body = (
       <>
         <Typography variant="h5" component="h1">{t('business.boosts.create.package.title', 'Choose a package')}</Typography>
-        <Typography color="text.secondary">{t('business.boosts.create.package.subtitle', 'Pick how long your ad runs.')}</Typography>
+        <Typography color="text.secondary">{t('business.boosts.create.package.subtitle', 'Pick a budget package. Your ad runs until its budget is spent.')}</Typography>
         {rows.length > 1 ? (
           <Box>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 0.75 }}>{t('business.boosts.create.store', 'Store to promote')}</Typography>
@@ -248,7 +248,7 @@ const BusinessBoostCreatePage: React.FC = () => {
           </Box>
         ) : null}
         {pkgs.map((p) => (
-          <BoostChoiceCard key={p.package_id} testId={'boost-package-' + p.package_id} selected={p.package_id === packageId} title={pkgName(p) + ' · ' + money(p.total_amount)} onSelect={() => setPackageId(p.package_id)} />
+          <BoostChoiceCard key={p.package_id} testId={'boost-package-' + p.package_id} selected={p.package_id === packageId} title={pkgName(p) + ' · ' + money(p.total_amount)} hint={t('business.boosts.create.package.paceHint', 'Est. {{count}} days · Runs until budget is spent', { count: p.duration_days })} onSelect={() => setPackageId(p.package_id)} />
         ))}
       </>
     );

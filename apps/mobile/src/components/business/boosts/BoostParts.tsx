@@ -27,6 +27,8 @@ export function useBoostStageCopy() {
         return t('business.boosts.stage.meta_review', 'Meta review');
       case 'live':
         return t('business.boosts.stage.live', 'Live');
+      case 'paused':
+        return t('business.boosts.stage.paused', 'Paused');
       case 'completed':
         return t('business.boosts.stage.completed', 'Completed');
       case 'rejected':
@@ -51,7 +53,7 @@ export function BoostStatusPill({ stage, label }: { stage: BoostStage; label?: s
         ? { bg: colors.errorTint, fg: colors.error.main }
         : stage === 'rendasua_review' || stage === 'meta_review' || stage === 'awaiting_payment'
           ? { bg: colors.primaryTint, fg: colors.primary.main }
-          : stage === 'draft'
+          : stage === 'draft' || stage === 'paused'
             ? { bg: colors.accent.tint, fg: colors.accent.text }
             : { bg: colors.surfaceInput, fg: colors.text.secondary };
   return (

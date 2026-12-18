@@ -35,12 +35,13 @@ import { boostErrorStatus } from '../../utils/boostPayment';
 import {
   boostAutoRefundDate,
   boostCanCancel,
+  boostCanPause,
+  boostCanResume,
   boostCancelNeedsMomoNote,
   boostCanRetryPayment,
   boostHasStats,
   boostOnBehalfBusinessId,
   boostOffersUnspentChoice,
-  boostRunDay,
   boostSpentAmount,
   boostSpentPercent,
   boostStage,
@@ -181,6 +182,33 @@ export default function BusinessBoostDetailScreen() {
     );
   };
 
+  const confirmPause = () => {
+    Alert.alert(
+      t('business.boosts.pause.title', 'Pause this boost?'),
+      t(
+        'business.boosts.pause.confirm',
+        'Your ad will stop showing and stop spending on Facebook. You can resume it anytime while budget remains.'
+      ),
+      [
+        { text: t('business.boosts.pause.keep', 'Keep running'), style: 'cancel' },
+        {
+          text: t('business.boosts.pause.action', 'Pause boost'),
+          onPress: () =>
+            void act(async () => {
+              await businessBoostsApi.pause(boost.id, forBusinessId);
+              return t('business.boosts.pause.done', 'Boost paused.');
+            }),
+        },
+      ]
+    );
+  };
+
+  const resumeBoost = () =>
+    void act(async () => {
+      await businessBoostsApi.resume(boost.id, forBusinessId);
+      return t('business.boosts.resume.done', 'Boost resumed.');
+    });
+
   const settle = () =>
     void act(async () => {
       const res = await businessBoostsApi.unspent(boost.id, choice);
@@ -278,6 +306,13 @@ export default function BusinessBoostDetailScreen() {
         {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
       </>
     );
+    if (stage === 'meta_review' && boostCanPause(boost)) {
+      footer = (
+        <Button testID="boost-pause" mode="outlined" textColor={colors.primary.main} loading={busy} disabled={busy} onPress={confirmPause}>
+          {t('business.boosts.pause.action', 'Pause boost')}
+        </Button>
+      );
+    }
   } else if (stage === 'rejected') {
     const auto = boostAutoRefundDate(boost.rejected_at);
     body = (
@@ -324,7 +359,6 @@ export default function BusinessBoostDetailScreen() {
     const stats = statsQ.data;
     const totals = stats?.totals ?? {};
     const daily = stats?.daily ?? [];
-    const run = stage === 'live' ? boostRunDay({ startsAt: boost.starts_at, activatedAt: boost.activated_at, durationDays: boost.duration_days }) : null;
     const updated = stats?.boost.updated_at ?? boost.meta_last_synced_at;
     const n = (v: unknown) => Math.round(num(v)).toLocaleString(lang);
     const offersChoice = boostOffersUnspentChoice(boost);
@@ -380,15 +414,19 @@ export default function BusinessBoostDetailScreen() {
         {stage === 'live'
           ? header(
               t('business.boosts.stats.title', 'Boost stats'),
-              pkgName,
-              run ? t('business.boosts.detail.live', 'Live · day {{day}} of {{total}}', run) : undefined
+              t('business.boosts.detail.liveBody', '{{package}} · Runs until your ad budget is spent', { package: pkgName })
             )
-          : stage === 'refunded'
+          : stage === 'paused'
             ? header(
-                t('business.boosts.stage.refunded', 'Refunded'),
-                t('business.boosts.refunded.body', '{{amount}} went to your Rendasua wallet.', { amount: money(boost.refund_amount ?? 0) })
+                t('business.boosts.paused.title', 'Boost paused'),
+                t('business.boosts.paused.body', 'Your ad is paused and not spending. Resume it anytime while budget remains.')
               )
-            : header(t('business.boosts.completed.title', 'Your {{count}}-day boost has ended', { count: boost.duration_days }), pkgName)}
+            : stage === 'refunded'
+              ? header(
+                  t('business.boosts.stage.refunded', 'Refunded'),
+                  t('business.boosts.refunded.body', '{{amount}} went to your Rendasua wallet.', { amount: money(boost.refund_amount ?? 0) })
+                )
+              : header(t('business.boosts.completed.endedTitle', 'Your boost has ended'), pkgName)}
         {offersChoice && !done
           ? (
               <>
@@ -427,6 +465,18 @@ export default function BusinessBoostDetailScreen() {
       footer = (
         <Button testID="boost-unspent-confirm" mode="contained" buttonColor={colors.primary.main} loading={busy} disabled={busy} onPress={settle}>
           {t('business.boosts.completed.confirm', 'Confirm')}
+        </Button>
+      );
+    } else if (boostCanPause(boost)) {
+      footer = (
+        <Button testID="boost-pause" mode="outlined" textColor={colors.primary.main} loading={busy} disabled={busy} onPress={confirmPause}>
+          {t('business.boosts.pause.action', 'Pause boost')}
+        </Button>
+      );
+    } else if (boostCanResume(boost)) {
+      footer = (
+        <Button testID="boost-resume" mode="contained" buttonColor={colors.primary.main} loading={busy} disabled={busy} onPress={resumeBoost}>
+          {t('business.boosts.resume.action', 'Resume boost')}
         </Button>
       );
     }

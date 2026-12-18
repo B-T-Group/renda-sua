@@ -38,6 +38,8 @@ export type BusinessBoost = {
   activated_at: string | null;
   starts_at: string | null;
   ends_at: string | null;
+  paused_at?: string | null;
+  paused_by?: 'business' | 'superuser' | 'system' | null;
   completed_at: string | null;
   rejected_at: string | null;
   refunded_at: string | null;
@@ -133,6 +135,19 @@ export type BoostPayResult = {
 
 export type BoostCancelResult = { status: 'cancelled'; already_cancelled?: boolean; stripe_attempts_closed?: boolean };
 
+export type BoostLifecycleResult = {
+  id: string;
+  status: BoostStatus;
+  changed: boolean;
+  paused_at: string | null;
+  paused_by: 'business' | 'superuser' | 'system' | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  meta_budget_cad: number;
+  meta_spent_cad: number;
+  boost: BusinessBoost | null;
+};
+
 type Envelope<T> = { success?: boolean; data: T };
 
 async function get<T>(path: string): Promise<T> {
@@ -172,4 +187,8 @@ export const businessBoostsApi = {
   resubmit: (boostId: string) => send<{ status: string }>('POST', id(boostId) + '/resubmit'),
   unspent: (boostId: string, choice: 'extend' | 'wallet') =>
     send<{ choice: string; refunded?: number; extra_days?: number }>('POST', id(boostId) + '/unspent', { choice }),
+  pause: (boostId: string, businessId?: string | null) =>
+    send<BoostLifecycleResult>('POST', withBoostBusiness(id(boostId) + '/pause', businessId)),
+  resume: (boostId: string, businessId?: string | null) =>
+    send<BoostLifecycleResult>('POST', withBoostBusiness(id(boostId) + '/resume', businessId)),
 };
