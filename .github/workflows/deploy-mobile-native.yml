@@ -22,6 +22,15 @@ on:
         description: User-facing semver (e.g. 1.0.7). Leave empty to keep current version.
         type: string
         required: false
+      submit_only:
+        description: Skip build and submit an existing EAS build
+        type: boolean
+        default: false
+      build_id:
+        description: Optional EAS build ID to submit when submit_only is true (defaults to --latest)
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -44,9 +53,11 @@ jobs:
           cache-dependency-path: apps/mobile/yarn.lock
 
       - name: Install dependencies
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.submit_only) }}
         run: yarn install --frozen-lockfile
 
       - name: Run tests
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.submit_only) }}
         run: yarn test
 
   android:
@@ -71,6 +82,7 @@ jobs:
         run: yarn install --frozen-lockfile
 
       - name: Set user-facing app version
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.submit_only) }}
         env:
           APP_VERSION_INPUT: ${{ github.event.inputs.app_version }}
         run: bash ${{ github.workspace }}/.github/scripts/set-app-version.sh
@@ -83,12 +95,15 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Build Android (production-aab)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.submit_only) }}
         run: eas build --platform android --profile production-aab --non-interactive --wait
 
       - name: Submit Android to Google Play
-        if: github.event_name == 'push' || github.event.inputs.submit == 'true'
+        if: github.event_name == 'push' || github.event.inputs.submit == 'true' || inputs.submit_only == true
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          BUILD_ID: ${{ inputs.build_id }}
+          SUBMIT_ONLY: ${{ inputs.submit_only }}
         run: |
           if [ -z "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" ]; then
             echo "::error::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON repository secret is missing."
@@ -97,7 +112,19 @@ jobs:
             exit 1
           fi
           printf '%s' "$GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" > google-service-account.json
-          eas submit --platform android --profile production --latest --non-interactive
+          if [ -n "$BUILD_ID" ] && [ "$SUBMIT_ONLY" != "true" ]; then
+            echo "::error::build_id is only used when submit_only is true."
+            exit 1
+          fi
+          if [ -n "$BUILD_ID" ] && ! printf '%s' "$BUILD_ID" | grep -Eq '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'; then
+            echo "::error::build_id must be an EAS build UUID."
+            exit 1
+          fi
+          if [ -n "$BUILD_ID" ]; then
+            eas submit --platform android --profile production --id "$BUILD_ID" --non-interactive
+          else
+            eas submit --platform android --profile production --latest --non-interactive
+          fi
           rm -f google-service-account.json
 
   ios:
@@ -122,6 +149,7 @@ jobs:
         run: yarn install --frozen-lockfile
 
       - name: Set user-facing app version
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.submit_only) }}
         env:
           APP_VERSION_INPUT: ${{ github.event.inputs.app_version }}
         run: bash ${{ github.workspace }}/.github/scripts/set-app-version.sh
@@ -134,8 +162,25 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Build iOS (production)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.submit_only) }}
         run: eas build --platform ios --profile production --non-interactive --wait
 
       - name: Submit iOS to App Store Connect
-        if: github.event_name == 'push' || github.event.inputs.submit == 'true'
-        run: eas submit --platform ios --profile production --latest --non-interactive
+        if: github.event_name == 'push' || github.event.inputs.submit == 'true' || inputs.submit_only == true
+        env:
+          BUILD_ID: ${{ inputs.build_id }}
+          SUBMIT_ONLY: ${{ inputs.submit_only }}
+        run: |
+          if [ -n "$BUILD_ID" ] && [ "$SUBMIT_ONLY" != "true" ]; then
+            echo "::error::build_id is only used when submit_only is true."
+            exit 1
+          fi
+          if [ -n "$BUILD_ID" ] && ! printf '%s' "$BUILD_ID" | grep -Eq '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'; then
+            echo "::error::build_id must be an EAS build UUID."
+            exit 1
+          fi
+          if [ -n "$BUILD_ID" ]; then
+            eas submit --platform ios --profile production --id "$BUILD_ID" --non-interactive
+          else
+            eas submit --platform ios --profile production --latest --non-interactive
+          fi
