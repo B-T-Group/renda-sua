@@ -35,8 +35,34 @@ describe('BusinessBoostsService', () => {
     const row: any = await service.createDraft({ businessId: BIZ, userId: 'u1', dto: { businessLocationId: LOC, packageId: 'boost_3d' } });
     expect(row).toMatchObject({
       status: 'draft', currency: 'XAF', ad_budget_amount: 10000, fee_amount: 2000, total_amount: 12000,
-      fee_percent: 20, meta_spend_cad: 23, duration_days: 3, languages: ['fr', 'en'], target_radius_km: 10,
+      fee_percent: 20, meta_spend_cad: 23, duration_days: 3, languages: ['fr', 'en'],
+      target_mode: 'area', target_city: null, target_country: null, target_radius_km: 10,
     });
+  });
+
+  it('creates a whole-city draft validated against the merchant country with null radius', async () => {
+    jest.spyOn(service, 'resolveBusinessCurrency').mockResolvedValue({ currency: 'XAF', country: 'CM' });
+    const row: any = await service.createDraft({
+      businessId: BIZ,
+      userId: 'u1',
+      dto: { businessLocationId: LOC, packageId: 'boost_3d', targetMode: 'city', targetCity: 'Yaounde', targetRadiusKm: 25 },
+    });
+    expect(row).toMatchObject({
+      target_mode: 'city',
+      target_city: 'Yaoundé',
+      target_country: 'CM',
+      target_radius_km: null,
+    });
+  });
+
+  it('rejects whole-city draft when city is missing or outside the merchant country', async () => {
+    jest.spyOn(service, 'resolveBusinessCurrency').mockResolvedValue({ currency: 'XAF', country: 'CM' });
+    await expect(
+      service.createDraft({ businessId: BIZ, userId: 'u1', dto: { businessLocationId: LOC, packageId: 'boost_3d', targetMode: 'city' } })
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      service.createDraft({ businessId: BIZ, userId: 'u1', dto: { businessLocationId: LOC, packageId: 'boost_3d', targetMode: 'city', targetCity: 'Toronto' } })
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('refuses a location of another business', async () => {

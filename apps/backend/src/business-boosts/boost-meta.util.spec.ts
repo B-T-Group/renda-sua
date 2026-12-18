@@ -6,6 +6,7 @@ import {
   boostStoreLink,
   buildBoostTargeting,
   cityGeoTargeting,
+  wholeCityGeoTargeting,
   radiusGeoTargeting,
   reviewFeedbackReason,
   reviewOutcome,
@@ -32,6 +33,13 @@ describe('boost Meta helpers', () => {
   it('uses at least 17 km for city targeting', () => {
     expect(cityGeoTargeting('123', 5).cities?.[0].radius).toBe(17);
     expect(cityGeoTargeting('123', 0).cities?.[0].radius).toBe(17);
+  });
+
+  it('targets a whole city without radius or distance_unit', () => {
+    expect(wholeCityGeoTargeting('2430536')).toEqual({
+      cities: [{ key: '2430536' }],
+      location_types: ['home', 'recent'],
+    });
   });
 
   it('copies the template targeting for everyone in the area (no app_install_state, no country)', () => {
