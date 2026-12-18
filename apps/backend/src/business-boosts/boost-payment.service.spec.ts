@@ -6,6 +6,7 @@ describe('BoostPaymentService (money)', () => {
   const hasura = {
     executeQuery: jest.fn(async (q: string) => {
       if (q.includes('BoostStripeTransactions')) return { stripe_payment_transactions: stripeTxs };
+      if (q.includes('BoostMobileMoneyTransactions')) return { mobile_payment_transactions: momoTxs };
       if (q.includes('BoostWallet')) return { accounts: [{ id: 'acc1' }] };
       if (q.includes('StaleRejected')) return { business_boosts: [{ id: 'b1' }] };
       return { business_boosts_by_pk: row };
@@ -18,6 +19,7 @@ describe('BoostPaymentService (money)', () => {
   const accounts = {
     registerPaymentIfNotExists: jest.fn().mockResolvedValue({ success: true }),
     registerDepositIfNotExists: jest.fn().mockResolvedValue({ success: true }),
+    registerTransaction: jest.fn().mockResolvedValue({ success: true }),
   };
   const routing = { resolveRailForBusiness: jest.fn().mockResolvedValue('mobile_money') };
   const stripe = {
@@ -39,6 +41,7 @@ describe('BoostPaymentService (money)', () => {
   const momoDb = { createTransaction: jest.fn().mockResolvedValue({ id: 't1' }), updateTransaction: jest.fn() };
   let service: BoostPaymentService;
   let stripeTxs: Array<Record<string, unknown>>;
+  let momoTxs: Array<Record<string, unknown>>;
 
   const base = {
     id: 'b1', status: 'draft', business_id: 'biz1', currency: 'XAF', ad_budget_amount: 10000, fee_amount: 2000,
@@ -51,9 +54,11 @@ describe('BoostPaymentService (money)', () => {
     jest.clearAllMocks();
     row = { ...base };
     stripeTxs = [];
+    momoTxs = [];
     routing.resolveRailForBusiness.mockResolvedValue('mobile_money');
     boosts.transition.mockResolvedValue(true);
     accounts.registerPaymentIfNotExists.mockResolvedValue({ success: true });
+    accounts.registerTransaction.mockResolvedValue({ success: true });
     hasura.executeMutation.mockResolvedValue({ update_business_boosts: { affected_rows: 1 } });
     service = new BoostPaymentService(
       hasura as never, boosts as never, boostMeta as never, meta as never, accounts as never,
@@ -122,6 +127,87 @@ describe('BoostPaymentService (money)', () => {
       row = { ...base, status: 'pending_payment', updated_at: new Date(Date.now() - 3600_000).toISOString() };
       await pay('wallet');
       expect(hasura.executeMutation.mock.calls[0][1].from).toEqual(['pending_payment']);
+    });
+
+    it('retry after 30 min: a Mobile Money row already success is applied, wallet is not debited', async () => {
+      row = {
+        ...base,
+        status: 'pending_payment',
+        payment_rail: 'mobile_money',
+        payment_reference: 'RBO-1',
+        updated_at: new Date(Date.now() - 3600_000).toISOString(),
+      };
+      momoTxs = [{ id: 'm1', reference: 'RBO-1', amount: 12000, currency: 'XAF', status: 'success', entity_id: 'b1' }];
+      boosts.transition.mockImplementation(async (_id: string, to: string) => {
+        if (to === 'paid') row = { ...row, status: 'in_review', payment_rail: 'mobile_money', payment_reference: 'RBO-1' };
+        return true;
+      });
+      await expect(pay('wallet')).resolves.toMatchObject({ already_paid: true, payment_rail: 'mobile_money', paymentPending: false });
+      expect(accounts.registerPaymentIfNotExists).not.toHaveBeenCalled();
+      expect(boosts.transition).toHaveBeenCalledWith('b1', 'paid', expect.objectContaining({ payment_rail: 'mobile_money' }), 'pending_payment');
+    });
+
+    it('retry after 30 min: if Mobile Money wins paid after the wallet debit, the wallet is refunded', async () => {
+      row = {
+        ...base,
+        status: 'pending_payment',
+        payment_rail: 'mobile_money',
+        payment_reference: 'RBO-1',
+        updated_at: new Date(Date.now() - 3600_000).toISOString(),
+      };
+      momoTxs = [{ id: 'm1', reference: 'RBO-1', amount: 12000, currency: 'XAF', status: 'pending', entity_id: 'b1' }];
+      boosts.transition.mockImplementation(async (_id: string, to: string) => {
+        if (to === 'paid') {
+          row = { ...row, status: 'in_review', payment_rail: 'mobile_money', payment_reference: 'RBO-1' };
+          return false;
+        }
+        return true;
+      });
+      await expect(pay('wallet')).resolves.toMatchObject({ already_paid: true, payment_rail: 'mobile_money' });
+      expect(accounts.registerPaymentIfNotExists).toHaveBeenCalledWith(expect.objectContaining({ idempotencyKey: 'boost-wallet-pay:b1' }));
+      expect(accounts.registerTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          amount: 12000,
+          transactionType: 'refund',
+          idempotencyKey: 'boost-wallet-pay-reverse:b1',
+          skipCashAdvanceRepayment: true,
+        })
+      );
+    });
+
+    it('retry after 30 min with rail: a successful MoMo attempt is applied, no second prompt', async () => {
+      row = {
+        ...base,
+        status: 'pending_payment',
+        payment_rail: 'mobile_money',
+        payment_reference: 'RBO-1',
+        updated_at: new Date(Date.now() - 3600_000).toISOString(),
+      };
+      momoTxs = [{ id: 'm1', reference: 'RBO-1', amount: 12000, currency: 'XAF', status: 'success', entity_id: 'b1' }];
+      boosts.transition.mockImplementation(async (_id: string, to: string) => {
+        if (to === 'paid') row = { ...row, status: 'in_review', payment_rail: 'mobile_money', payment_reference: 'RBO-1' };
+        return true;
+      });
+      await expect(pay('rail', { phoneNumber: '+237670000000' })).resolves.toMatchObject({ already_paid: true, payment_rail: 'mobile_money' });
+      expect(momoDb.createTransaction).not.toHaveBeenCalled();
+    });
+
+    it('retry after 30 min: a lost wallet claim that another wallet pay already won is not reversed', async () => {
+      row = {
+        ...base,
+        status: 'pending_payment',
+        payment_rail: 'mobile_money',
+        updated_at: new Date(Date.now() - 3600_000).toISOString(),
+      };
+      boosts.transition.mockImplementation(async (_id: string, to: string) => {
+        if (to === 'paid') {
+          row = { ...row, status: 'in_review', payment_rail: 'wallet', payment_reference: 'wallet:b1' };
+          return false;
+        }
+        return true;
+      });
+      await expect(pay('wallet')).resolves.toMatchObject({ already_paid: true, payment_rail: 'wallet' });
+      expect(accounts.registerTransaction).not.toHaveBeenCalled();
     });
   });
 
