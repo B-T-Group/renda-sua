@@ -200,7 +200,9 @@ export class BoostPaymentService {
       if (rail === 'stripe') {
         return await this.startStripe(boost, total, params.email, params.stripePaymentMethod);
       }
-      return await this.startMobileMoney(boost, total, params.userId, params.phoneNumber, params.email);
+      // The business owner's id sets the default phone country, so a superuser paying on behalf
+      // of a business gets the same Mobile Money behaviour as the business itself.
+      return await this.startMobileMoney(boost, total, boost.business?.user_id ?? params.userId, params.phoneNumber, params.email);
     } catch (error) {
       await this.boosts.transition(boost.id, 'draft', { payment_reference: null }, 'pending_payment');
       throw error;
