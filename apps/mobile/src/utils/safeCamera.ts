@@ -52,12 +52,63 @@ export function hasNativeCameraModule(): boolean {
   }
 }
 
-type CameraLoader = () => ExpoCameraModule;
+type PermissionGetter = () => Promise<CameraPermissionState>;
+
+/**
+ * Shape of the `expo-camera` package as loaded via `require`. In
+ * expo-camera 55 the permission helpers are NOT top-level exports: they live
+ * on the `Camera` object (`Camera.getCameraPermissionsAsync`). Older shapes
+ * exported them at the top level, so we accept both.
+ */
+interface ExpoCameraPackage {
+  CameraView?: ComponentType<SafeCameraViewProps>;
+  Camera?: {
+    getCameraPermissionsAsync?: PermissionGetter;
+    requestCameraPermissionsAsync?: PermissionGetter;
+  };
+  getCameraPermissionsAsync?: PermissionGetter;
+  requestCameraPermissionsAsync?: PermissionGetter;
+}
+
+type CameraLoader = () => ExpoCameraPackage | null | undefined;
 
 /** Kept behind a function so tests can swap it. */
 let loadPackage: CameraLoader = () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('expo-camera');
+
+function pickPermissionFn(
+  fromCamera: PermissionGetter | undefined,
+  topLevel: PermissionGetter | undefined
+): PermissionGetter | null {
+  if (typeof fromCamera === 'function') return fromCamera;
+  if (typeof topLevel === 'function') return topLevel;
+  return null;
+}
+
+/**
+ * Normalizes the loaded package into `ExpoCameraModule`, or null when the
+ * required exports are missing.
+ */
+export function normalizeCameraModule(
+  mod: ExpoCameraPackage | null | undefined
+): ExpoCameraModule | null {
+  if (!mod || !mod.CameraView) return null;
+  const getCameraPermissionsAsync = pickPermissionFn(
+    mod.Camera?.getCameraPermissionsAsync,
+    mod.getCameraPermissionsAsync
+  );
+  const requestCameraPermissionsAsync = pickPermissionFn(
+    mod.Camera?.requestCameraPermissionsAsync,
+    mod.requestCameraPermissionsAsync
+  );
+  if (!getCameraPermissionsAsync || !requestCameraPermissionsAsync) return null;
+  return {
+    CameraView: mod.CameraView,
+    getCameraPermissionsAsync,
+    requestCameraPermissionsAsync,
+  };
+}
 
 let cached: ExpoCameraModule | null | undefined;
 let forcedAvailability: boolean | null = null;
@@ -69,11 +120,7 @@ function loadCamera(): ExpoCameraModule | null {
     return cached;
   }
   try {
-    const mod = loadPackage();
-    cached =
-      mod && mod.CameraView && typeof mod.getCameraPermissionsAsync === 'function'
-        ? mod
-        : null;
+    cached = normalizeCameraModule(loadPackage());
   } catch {
     cached = null;
   }
