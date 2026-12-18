@@ -27,6 +27,11 @@ export interface MetaTargeting {
    * hard control in Meta, so the radius around the store is never widened.
    */
   targeting_automation: { advantage_audience: 0 | 1 };
+  /**
+   * Omitted: Advantage+ placements (Facebook, Instagram, ...). ['facebook'] when no Instagram
+   * account is configured, because Meta refuses ads on Instagram placements without one.
+   */
+  publisher_platforms?: Array<'facebook'>;
 }
 
 export interface CreateCampaignInput {
@@ -134,6 +139,8 @@ export interface MetaMarketingClient {
   setStatus(objectId: string, status: MetaWritableStatus): Promise<void>;
   /** Starts delivery (spends money). Only for paid, ops-approved boosts. */
   activate(objectId: string): Promise<void>;
+  /** Replaces an ad set's targeting (resume: Facebook-only placements when no Instagram account). */
+  updateAdSetTargeting(adSetId: string, targeting: MetaTargeting): Promise<void>;
   /** Moves an ad set's schedule (activation and extend). */
   updateAdSetSchedule(adSetId: string, startTime: string | null, endTime: string): Promise<void>;
   getAdStatuses(adIds: string[]): Promise<MetaAdStatus[]>;

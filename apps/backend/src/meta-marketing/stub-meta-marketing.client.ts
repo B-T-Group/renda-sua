@@ -9,6 +9,7 @@ import type {
   MetaAdStatus,
   MetaGeoSearchResult,
   MetaInsightsRow,
+  MetaTargeting,
   MetaMarketingClient,
   MetaWritableStatus,
 } from './meta-marketing.types';
@@ -76,6 +77,9 @@ export class StubMetaMarketingClient implements MetaMarketingClient {
   async activate(objectId: string) {
     this.record('activate', { objectId });
     this.statuses.set(objectId, 'ACTIVE');
+  }
+  async updateAdSetTargeting(adSetId: string, targeting: MetaTargeting) {
+    this.record('updateAdSetTargeting', { adSetId, targeting });
   }
   async updateAdSetSchedule(adSetId: string, startTime: string | null, endTime: string) {
     this.record('updateAdSetSchedule', { adSetId, startTime, endTime });
