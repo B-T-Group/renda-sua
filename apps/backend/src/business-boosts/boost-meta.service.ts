@@ -38,8 +38,17 @@ import {
   type BoostAddress,
 } from './boost-meta.util';
 
-/** Placeholder schedule for PAUSED ad sets; activation (separate, reviewed step) resets it. */
+/** Placeholder schedule while the objects are still PAUSED during creation; ops approval resets it. */
 const PAUSED_START_OFFSET_MS = 24 * 60 * 60 * 1000;
+/** Real schedule set on ops approval: delivery window starts 5 minutes after approval. */
+export const BOOST_START_DELAY_MS = 5 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Delivery window for a boost starting now: now + 5 min … + duration_days. */
+export function boostDeliveryWindow(durationDays: number, now = Date.now()): { start: Date; end: Date } {
+  const start = new Date(now + BOOST_START_DELAY_MS);
+  return { start, end: new Date(start.getTime() + durationDays * DAY_MS) };
+}
 
 export interface BoostForMeta {
   id: string;
@@ -72,6 +81,12 @@ const BOOST_FOR_META_GQL = `
   }
 `;
 
+const BOOST_STATE_GQL = `
+  query BoostState($id: uuid!) {
+    business_boosts_by_pk(id: $id) { id status }
+  }
+`;
+
 const SAVE_BOOST_META_GQL = `
   mutation SaveBoostMeta($id: uuid!, $set: business_boosts_set_input!) {
     update_business_boosts_by_pk(pk_columns: { id: $id }, _set: $set) { id }
@@ -90,13 +105,16 @@ const SYNC_CANDIDATES_GQL = `
 `;
 
 /**
- * Turns an ops-approved boost into a PAUSED catalog ad copied from Samuel's "Generic Sales
+ * Turns an ops-approved boost into a catalog ad copied from Samuel's "Generic Sales
  * Campaign" template (product set → campaign → ad set → catalog creative → ad),
  * polls Meta review status, and pauses/archives. Idempotent: every Meta id is saved as soon as
  * it exists, so a retry resumes instead of duplicating.
  *
- * SPENDING SAFETY: nothing here activates an ad. Objects are created PAUSED and only a later,
- * reviewed activation step (payment PR, needs Samuel's OK) can turn them on.
+ * Since 2026-12-17 (Samuel) ops approval also starts the boost: objects are still created PAUSED
+ * (so a half-finished approval never spends), then the real schedule is set and the ads, ad set
+ * and campaign are turned ACTIVE, and the boost goes straight to in_meta_review. Meta holds
+ * delivery while it reviews (PENDING_REVIEW) and starts by itself once the ad is approved.
+ * The ad set lifetime_budget is the hard spend cap.
  */
 @Injectable()
 export class BoostMetaService {
@@ -141,10 +159,19 @@ export class BoostMetaService {
   }
 
   /**
-   * Creates the PAUSED Meta objects for an ops-approved boost and moves it in_review → submitted.
-   * Refuses (before any campaign exists) when the business has no non-alcohol catalog products.
+   * Creates the Meta objects for an ops-approved boost, starts them (schedule + ACTIVE) and moves
+   * it in_review → in_meta_review. Refuses (before any campaign exists) when the business has no
+   * non-alcohol catalog products. Retry-safe: a retry resumes from the saved Meta ids.
    */
-  async submitToMeta(boostId: string): Promise<{ productSetId: string; campaignId: string; adSetId: string; adIds: string[] }> {
+  async submitToMeta(boostId: string): Promise<{
+    productSetId: string;
+    campaignId: string;
+    adSetId: string;
+    adIds: string[];
+    status: string;
+    starts_at: string;
+    ends_at: string;
+  }> {
     const boost = await this.loadBoost(boostId);
     if (boost.status !== 'in_review' || !boost.approved_at) {
       throw new BadRequestException('Only ops-approved boosts in review can be sent to Meta');
@@ -252,14 +279,44 @@ export class BoostMetaService {
       await this.saveBoost(boost.id, { meta_ad_ids: adIds });
     }
 
-    await this.boosts.transition(
+    // Real schedule, then ACTIVE: Meta reviews first and starts delivery on its own once approved.
+    const { start, end } = boostDeliveryWindow(boost.duration_days);
+    await this.meta.updateAdSetSchedule(adSetId, start.toISOString(), end.toISOString());
+    for (const adId of adIds) await this.meta.activate(adId);
+    await this.meta.activate(adSetId);
+    await this.meta.activate(campaignId);
+    const moved = await this.boosts.transition(
       boost.id,
-      'submitted',
-      { meta_ad_ids: adIds, meta_effective_status: 'PAUSED', meta_last_synced_at: new Date().toISOString() },
+      'in_meta_review',
+      {
+        meta_ad_ids: adIds,
+        meta_effective_status: 'PENDING_REVIEW',
+        meta_last_synced_at: new Date().toISOString(),
+        submitted_at: new Date().toISOString(),
+        starts_at: start.toISOString(),
+        ends_at: end.toISOString(),
+      },
       'in_review'
     );
-    this.logger.log(`Boost ${boost.id}: PAUSED catalog ad on Meta (${this.meta.kind}) product set ${productSetId}, campaign ${campaignId}, ad set ${adSetId}, ad ${adIds.join(',')}`);
-    return { productSetId, campaignId, adSetId, adIds };
+    if (!moved) {
+      // Lost a race (e.g. ops rejected meanwhile): never leave a rejected / refunded boost delivering.
+      const state = await this.hasura.executeQuery<{ business_boosts_by_pk: { status: string } | null }>(BOOST_STATE_GQL, { id: boost.id });
+      const status = state?.business_boosts_by_pk?.status ?? 'unknown';
+      if (!['in_meta_review', 'active', 'submitted'].includes(status)) {
+        await this.meta.setStatus(campaignId, 'PAUSED');
+        throw new BadRequestException(`Boost is ${status}; its Meta campaign was paused again`);
+      }
+    }
+    this.logger.warn(`Boost ${boost.id}: catalog ad ACTIVE on Meta (${this.meta.kind}), in Meta review, until ${end.toISOString()}; product set ${productSetId}, campaign ${campaignId}, ad set ${adSetId}, ad ${adIds.join(',')}`);
+    return {
+      productSetId,
+      campaignId,
+      adSetId,
+      adIds,
+      status: 'in_meta_review',
+      starts_at: start.toISOString(),
+      ends_at: end.toISOString(),
+    };
   }
 
   /** Stops delivery without deleting (ops pause, payment reversal, spend guard). */
@@ -311,6 +368,7 @@ export class BoostMetaService {
       if (outcome === 'rejected') {
         if (await this.boosts.transition(row.id, 'rejected', { ...base, rejection_reason: reviewFeedbackReason(feedback) ?? 'Rejected by Meta review' })) changed++;
       } else if (outcome === 'active' && row.status === 'in_meta_review') {
+        // Only in_meta_review → active. A paused boost stays paused even when Meta shows the ad approved.
         if (await this.boosts.transition(row.id, 'active', base, 'in_meta_review')) changed++;
       } else {
         await this.saveBoost(row.id, base);

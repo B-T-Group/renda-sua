@@ -34,6 +34,10 @@ describe('BusinessBoostsController (superuser on behalf of a business)', () => {
     resubmitRejected: jest.fn(async (id: string, b: string) => ({ id, business_id: b })),
     settleUnspent: jest.fn(async (p: any) => p),
   };
+  const lifecycle = {
+    pause: jest.fn(async (p: any) => p),
+    resume: jest.fn(async (p: any) => p),
+  };
   const users = { getUser: jest.fn() };
   const hasura = { executeQuery: jest.fn() };
   const rbac = { getEffectiveAccess: jest.fn() };
@@ -58,7 +62,7 @@ describe('BusinessBoostsController (superuser on behalf of a business)', () => {
     });
     const scope = new BoostScopeService(hasura as never, rbac as never);
     controller = new BusinessBoostsController(
-      boosts as never, catalog as never, insights as never, payments as never, users as never, scope
+      boosts as never, catalog as never, insights as never, payments as never, users as never, scope, lifecycle as never
     );
   });
 
@@ -209,6 +213,42 @@ describe('BusinessBoostsController (superuser on behalf of a business)', () => {
     it('unknown boost -> 404', async () => {
       boostBusiness = null;
       await expect(controller.get(BOOST)).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe('pause / resume (owner or superuser on behalf)', () => {
+    it('owner pause records paused_by business; owner resume uses the owner business', async () => {
+      asOwner();
+      boostBusiness = OWN;
+      await controller.pause(BOOST);
+      await controller.resume(BOOST);
+      expect(lifecycle.pause).toHaveBeenCalledWith({ boostId: BOOST, businessId: OWN, by: 'business' });
+      expect(lifecycle.resume).toHaveBeenCalledWith({ boostId: BOOST, businessId: OWN });
+    });
+
+    it('superuser pausing another business boost records paused_by superuser and uses that business', async () => {
+      asSuperuser();
+      boostBusiness = OTHER;
+      await controller.pause(BOOST);
+      await controller.resume(BOOST);
+      expect(lifecycle.pause).toHaveBeenCalledWith({ boostId: BOOST, businessId: OTHER, by: 'superuser' });
+      expect(lifecycle.resume).toHaveBeenCalledWith({ boostId: BOOST, businessId: OTHER });
+    });
+
+    it('superuser pausing their own business boost records paused_by business', async () => {
+      users.getUser.mockResolvedValue({ id: 'super-user', email: 's@x', business: { id: OWN } });
+      boostBusiness = OWN;
+      await controller.pause(BOOST);
+      expect(lifecycle.pause).toHaveBeenCalledWith({ boostId: BOOST, businessId: OWN, by: 'business' });
+    });
+
+    it('another business user cannot pause or resume (403)', async () => {
+      asOwner();
+      boostBusiness = OTHER;
+      expect(await status(controller.pause(BOOST))).toBe(403);
+      expect(await status(controller.resume(BOOST))).toBe(403);
+      expect(lifecycle.pause).not.toHaveBeenCalled();
+      expect(lifecycle.resume).not.toHaveBeenCalled();
     });
   });
 });

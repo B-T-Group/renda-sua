@@ -17,19 +17,25 @@ interface SyncRow {
   id: string;
   status: string;
   meta_campaign_id: string | null;
+  meta_adset_id: string | null;
   meta_spend_cad: number | string;
+  duration_days: number;
   starts_at: string | null;
   activated_at: string | null;
   ends_at: string | null;
 }
 
-const SYNC_FIELDS = 'id status meta_campaign_id meta_spend_cad starts_at activated_at ends_at';
+const SYNC_FIELDS = 'id status meta_campaign_id meta_adset_id meta_spend_cad duration_days starts_at activated_at ends_at';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Rolling window: an active boost this close to (or past) ends_at with budget left gets a new end date. */
+export const BOOST_ROLLING_EXTENSION_LEAD_MS = 12 * 60 * 60 * 1000;
 
 // Live: partial idx_business_boosts_live_status; recent: partial idx_business_boosts_recently_completed.
 const SYNC_CANDIDATES_GQL = `
   query BoostsForInsights($since: timestamptz!, $limit: Int!) {
     live: business_boosts(
-      where: { status: { _eq: "active" }, meta_campaign_id: { _is_null: false } }
+      where: { status: { _in: ["active", "paused"] }, meta_campaign_id: { _is_null: false } }
       order_by: [{ updated_at: asc }]
       limit: $limit
     ) { ${SYNC_FIELDS} }
@@ -38,6 +44,15 @@ const SYNC_CANDIDATES_GQL = `
       order_by: [{ completed_at: asc }]
       limit: $limit
     ) { ${SYNC_FIELDS} }
+  }
+`;
+
+// Only while still active: a concurrent pause / completion is not overwritten.
+const EXTEND_ENDS_AT_GQL = `
+  mutation ExtendBoostEnd($id: uuid!, $end: timestamptz!) {
+    update_business_boosts(where: { id: { _eq: $id }, status: { _eq: "active" } }, _set: { ends_at: $end }) {
+      affected_rows
+    }
   }
 `;
 
@@ -68,9 +83,11 @@ const STATS_GQL = `
 `;
 
 /**
- * Pulls Meta insights for running boosts (and for 3 days after they end, for Meta's late
+ * Pulls Meta insights for running and paused boosts (and for 3 days after they end, for Meta's late
  * restatements) into our own tables, so the business stats screen never calls Meta live.
- * Also the spend guard: a campaign that reaches its CAD budget is paused.
+ * Also the spend guard and the end rule (Samuel, 2026-12-17): a boost ends only when its CAD budget
+ * is spent (ad set lifetime_budget is the hard cap). An active boost close to ends_at with budget
+ * left gets its ad set end_time rolled forward by duration_days instead of being completed.
  */
 @Injectable()
 export class BoostInsightsService {
@@ -139,18 +156,40 @@ export class BoostInsightsService {
 
     let paused = false;
     let completed = false;
-    if (row.status === 'active') {
+    if (row.status === 'active' || row.status === 'paused') {
+      const from = row.status as 'active' | 'paused';
       const budget = Number(row.meta_spend_cad);
       if (budget > 0 && spent >= budget) {
-        // Spend guard: never let Meta spend past what the business paid for.
+        // Spend guard: never let Meta spend past what the business paid for. The budget is the only end.
         await this.boostMeta.pause(row.id);
         paused = true;
-      }
-      if (paused || (row.ends_at && new Date(row.ends_at) <= now)) {
-        completed = await this.boosts.transition(row.id, 'completed', {}, 'active');
+        completed = await this.boosts.transition(
+          row.id,
+          'completed',
+          from === 'paused' ? { paused_at: null, paused_by: null } : {},
+          from
+        );
+      } else if (from === 'active' && this.needsRollingExtension(row, now)) {
+        await this.extendRollingWindow(row, now);
       }
     }
     return { paused, completed };
+  }
+
+  /** Active, budget left, and within 12 h of (or past) ends_at. */
+  private needsRollingExtension(row: SyncRow, now: Date): boolean {
+    if (!row.ends_at || !(row.duration_days > 0) || !row.meta_adset_id) return false;
+    const endsAt = new Date(row.ends_at).getTime();
+    if (!Number.isFinite(endsAt)) return false;
+    return endsAt - now.getTime() <= BOOST_ROLLING_EXTENSION_LEAD_MS;
+  }
+
+  /** Same lifetime budget (spend so far still counts); only the end date moves to now + duration_days. */
+  private async extendRollingWindow(row: SyncRow, now: Date): Promise<void> {
+    const end = new Date(now.getTime() + row.duration_days * DAY_MS).toISOString();
+    await this.meta.updateAdSetSchedule(row.meta_adset_id as string, null, end);
+    await this.hasura.executeMutation(EXTEND_ENDS_AT_GQL, { id: row.id, end });
+    this.logger.log(`Boost ${row.id}: budget not spent yet, end moved to ${end}`);
   }
 
   /** Business stats screen: budget, spend, Meta totals and the daily series from our DB. */
