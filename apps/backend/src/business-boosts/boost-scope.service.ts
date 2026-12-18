@@ -124,6 +124,19 @@ export class BoostScopeService {
     throw new ForbiddenException('Not your boost');
   }
 
+  /**
+   * Like {@link resolveBoostBusinessForId}, plus who is acting: `pausedBy` is 'superuser' when a
+   * superuser acts on a business that is not their own, else 'business'.
+   */
+  async resolveBoostActorForId(
+    caller: BoostCaller,
+    boostId: string
+  ): Promise<{ businessId: string; pausedBy: 'business' | 'superuser' }> {
+    const businessId = await this.resolveBoostBusinessForId(caller, boostId);
+    const onBehalf = !(caller.ownBusinessId && businessId === caller.ownBusinessId);
+    return { businessId, pausedBy: onBehalf ? 'superuser' : 'business' };
+  }
+
   /** The business and its active stores, so the boost create screen works when acting for another business. */
   async getTarget(businessId: string) {
     const [business, locations] = await Promise.all([

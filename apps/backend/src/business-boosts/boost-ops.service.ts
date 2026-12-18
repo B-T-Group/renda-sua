@@ -51,7 +51,7 @@ export class BoostOpsService {
     }
     // Retry-safe: submitToMeta resumes from saved Meta ids.
     const meta = await this.boostMeta.submitToMeta(boost.id);
-    this.logger.log(`Boost ${boost.id} approved by ${params.adminUserId}; PAUSED on Meta`);
+    this.logger.log(`Boost ${boost.id} approved by ${params.adminUserId}; ACTIVE on Meta, in Meta review`);
     return meta;
   }
 

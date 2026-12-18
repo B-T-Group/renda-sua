@@ -39,11 +39,11 @@ describe('BoostMetaService (catalog ads)', () => {
 
   const input = (method: string) => meta.calls.find((c) => c.method === method)?.input as any;
 
-  it('builds product set → campaign → ad set → catalog creative → ad, all PAUSED, and marks submitted', async () => {
+  it('builds product set → campaign → ad set → catalog creative → ad (created PAUSED), starts them ACTIVE and moves straight to in_meta_review', async () => {
     hasura.executeQuery.mockResolvedValue({ business_boosts_by_pk: boostRow() });
     const out = await service.submitToMeta('b1');
     expect(meta.calls.map((c) => c.method)).toEqual([
-      'findCatalogProducts', 'createProductSet', 'createCampaign', 'createAdSet', 'createCatalogCreative', 'createAd',
+      'findCatalogProducts', 'createProductSet', 'createCampaign', 'createAdSet', 'createCatalogCreative', 'createAd', 'updateAdSetSchedule', 'activate', 'activate', 'activate',
     ]);
     const filter = { and: [{ custom_label_0: { eq: 'biz1' } }, { retailer_id: { is_not_any: ['inv-beer'] } }] };
     expect(input('findCatalogProducts')).toEqual({ catalogId: 'cat1', filter, limit: 5 });
@@ -76,8 +76,16 @@ describe('BoostMetaService (catalog ads)', () => {
       appId: 'app1',
       urlTags: 'utm_source=meta&utm_medium=paid&utm_campaign=boost_b1',
     });
-    expect([...meta.statuses.values()].every((s) => s === 'PAUSED')).toBe(true);
-    expect(meta.calls.some((c) => c.method === 'activate')).toBe(false);
+    // Objects are created PAUSED, then approval starts them: schedule, ads, ad set, campaign ACTIVE.
+    const methods = meta.calls.map((c) => c.method);
+    expect(methods.slice(-4)).toEqual(['updateAdSetSchedule', 'activate', 'activate', 'activate']);
+    const sched = input('updateAdSetSchedule');
+    expect(sched.adSetId).toBe(out.adSetId);
+    expect(new Date(sched.startTime).getTime()).toBeGreaterThan(Date.now() + 3 * 60 * 1000);
+    expect(new Date(sched.endTime).getTime() - new Date(sched.startTime).getTime()).toBe(3 * 24 * 3600 * 1000);
+    expect(meta.calls.filter((c) => c.method === 'activate').map((c) => (c.input as any).objectId)).toEqual([...out.adIds, out.adSetId, out.campaignId]);
+    expect([out.campaignId, out.adSetId, ...out.adIds].map((id) => meta.statuses.get(id))).toEqual(['ACTIVE', 'ACTIVE', 'ACTIVE']);
+    expect(out).toMatchObject({ status: 'in_meta_review', starts_at: sched.startTime, ends_at: sched.endTime });
     const saved = hasura.executeMutation.mock.calls.map((c) => c[1].set);
     expect(saved).toEqual([
       { meta_product_set_id: out.productSetId },
@@ -86,7 +94,8 @@ describe('BoostMetaService (catalog ads)', () => {
       { meta_creative_id: expect.any(String) },
       { meta_ad_ids: out.adIds },
     ]);
-    expect(boosts.transition).toHaveBeenCalledWith('b1', 'submitted', expect.objectContaining({ meta_ad_ids: out.adIds }), 'in_review');
+    expect(boosts.transition).toHaveBeenCalledWith('b1', 'in_meta_review', expect.objectContaining({ meta_ad_ids: out.adIds, starts_at: sched.startTime, ends_at: sched.endTime }), 'in_review');
+    expect(boosts.transition).not.toHaveBeenCalledWith('b1', 'submitted', expect.anything(), expect.anything());
   });
 
   const withInstagram = () =>
@@ -110,7 +119,7 @@ describe('BoostMetaService (catalog ads)', () => {
       business_boosts_by_pk: boostRow({ meta_product_set_id: 'ps', meta_campaign_id: 'c', meta_adset_id: 's_old', meta_creative_id: 'cr', targeting: stored }),
     });
     await service.submitToMeta('b1');
-    expect(meta.calls.map((c) => c.method)).toEqual(['updateAdSetTargeting', 'createAd']);
+    expect(meta.calls.map((c) => c.method)).toEqual(['updateAdSetTargeting', 'createAd', 'updateAdSetSchedule', 'activate', 'activate', 'activate']);
     expect(input('updateAdSetTargeting')).toEqual({ adSetId: 's_old', targeting: { ...stored, publisher_platforms: ['facebook'] } });
     expect(hasura.executeMutation.mock.calls[0][1].set).toEqual({ targeting: { ...stored, publisher_platforms: ['facebook'] } });
   });
@@ -135,7 +144,7 @@ describe('BoostMetaService (catalog ads)', () => {
       business_boosts_by_pk: boostRow({ meta_product_set_id: 'ps', meta_campaign_id: 'c', meta_adset_id: 's', meta_creative_id: 'cr', targeting: fb }),
     });
     await service.submitToMeta('b1');
-    expect(meta.calls.map((c) => c.method)).toEqual(['createAd']);
+    expect(meta.calls.map((c) => c.method)).toEqual(['createAd', 'updateAdSetSchedule', 'activate', 'activate', 'activate']);
 
     meta = new StubMetaMarketingClient();
     service = new BoostMetaService(meta, hasura as never, boosts as never, catalog as never, config as never);
@@ -144,7 +153,7 @@ describe('BoostMetaService (catalog ads)', () => {
       business_boosts_by_pk: boostRow({ meta_product_set_id: 'ps', meta_campaign_id: 'c', meta_adset_id: 's', meta_creative_id: 'cr', targeting: { ...fb, publisher_platforms: undefined } }),
     });
     await service.submitToMeta('b1');
-    expect(meta.calls.map((c) => c.method)).toEqual(['createAd']);
+    expect(meta.calls.map((c) => c.method)).toEqual(['createAd', 'updateAdSetSchedule', 'activate', 'activate', 'activate']);
   });
 
   it('maps Meta ad creation invalid-parameter errors (e.g. Instagram account missing) to 400', async () => {
@@ -240,7 +249,7 @@ describe('BoostMetaService (catalog ads)', () => {
     });
     const out = await service.submitToMeta('b1');
     // No Instagram account configured: the resumed ad set is moved to Facebook-only placements first.
-    expect(meta.calls.map((c) => c.method)).toEqual(['updateAdSetTargeting', 'createAd']);
+    expect(meta.calls.map((c) => c.method)).toEqual(['updateAdSetTargeting', 'createAd', 'updateAdSetSchedule', 'activate', 'activate', 'activate']);
     expect(input('createAd')).toEqual({ name: expect.any(String), adSetId: 's_old', creativeId: 'cr_old' });
     expect(out).toMatchObject({ productSetId: 'ps_old', campaignId: 'c_old', adSetId: 's_old' });
     expect(catalog.alcoholRetailerIds).not.toHaveBeenCalled();
@@ -251,8 +260,10 @@ describe('BoostMetaService (catalog ads)', () => {
       business_boosts_by_pk: boostRow({ meta_product_set_id: 'ps', meta_campaign_id: 'c', meta_adset_id: 's', meta_creative_id: 'cr', meta_ad_ids: ['a_old'] }),
     });
     const out = await service.submitToMeta('b1');
-    expect(meta.calls).toHaveLength(0);
+    // No Meta object is created twice; the retry only re-applies the schedule and ACTIVE (idempotent on Meta).
+    expect(meta.calls.map((c) => c.method)).toEqual(['updateAdSetSchedule', 'activate', 'activate', 'activate']);
     expect(out.adIds).toEqual(['a_old']);
+    expect(boosts.transition).toHaveBeenCalledWith('b1', 'in_meta_review', expect.anything(), 'in_review');
   });
 
   it('only sends ops-approved boosts in review', async () => {
@@ -276,6 +287,43 @@ describe('BoostMetaService (catalog ads)', () => {
     hasura.executeQuery.mockResolvedValue({ business_boosts: [{ id: 'b1', status: 'in_meta_review', meta_ad_ids: ['a1'] }] });
     await expect(service.syncReviewStatuses()).resolves.toEqual({ checked: 1, changed: 1 });
     expect(boosts.transition).toHaveBeenCalledWith('b1', 'rejected', expect.objectContaining({ rejection_reason: 'Misleading claim' }));
+  });
+
+  it('polls paused boosts too, so a Meta disapproval during a pause is caught', async () => {
+    hasura.executeQuery.mockResolvedValue({ business_boosts: [] });
+    await service.syncReviewStatuses();
+    expect(hasura.executeQuery.mock.calls[0][1].statuses).toEqual(['in_meta_review', 'active', 'paused']);
+  });
+
+  it('rejects a paused boost that Meta disapproves', async () => {
+    jest.spyOn(meta, 'getAdStatuses').mockResolvedValue([{ id: 'a1', effective_status: 'DISAPPROVED', ad_review_feedback: null }]);
+    hasura.executeQuery.mockResolvedValue({ business_boosts: [{ id: 'b1', status: 'paused', meta_ad_ids: ['a1'] }] });
+    await expect(service.syncReviewStatuses()).resolves.toEqual({ checked: 1, changed: 1 });
+    expect(boosts.transition).toHaveBeenCalledWith('b1', 'rejected', expect.anything());
+  });
+
+  it('never flips a paused boost back to active, even when Meta reports the ad ACTIVE', async () => {
+    jest.spyOn(meta, 'getAdStatuses').mockResolvedValue([{ id: 'a1', effective_status: 'ACTIVE', ad_review_feedback: null }]);
+    hasura.executeQuery.mockResolvedValue({ business_boosts: [{ id: 'b1', status: 'paused', meta_ad_ids: ['a1'] }] });
+    await expect(service.syncReviewStatuses()).resolves.toEqual({ checked: 1, changed: 0 });
+    expect(boosts.transition).not.toHaveBeenCalled();
+    expect(hasura.executeMutation.mock.calls[0][1].set).toMatchObject({ meta_effective_status: 'ACTIVE' });
+  });
+
+  it('moves a paused boost to rejected only on disapproval; CAMPAIGN_PAUSED leaves it paused', async () => {
+    jest.spyOn(meta, 'getAdStatuses').mockResolvedValue([{ id: 'a1', effective_status: 'CAMPAIGN_PAUSED', ad_review_feedback: null }]);
+    hasura.executeQuery.mockResolvedValue({ business_boosts: [{ id: 'b1', status: 'paused', meta_ad_ids: ['a1'] }] });
+    await expect(service.syncReviewStatuses()).resolves.toEqual({ checked: 1, changed: 0 });
+    expect(boosts.transition).not.toHaveBeenCalled();
+  });
+
+  it('pauses the campaign again if the boost left review before the transition (e.g. ops rejected meanwhile)', async () => {
+    boosts.transition.mockResolvedValueOnce(false);
+    hasura.executeQuery
+      .mockResolvedValueOnce({ business_boosts_by_pk: boostRow() })
+      .mockResolvedValueOnce({ business_boosts_by_pk: { status: 'rejected' } });
+    await expect(service.submitToMeta('b1')).rejects.toBeInstanceOf(BadRequestException);
+    expect(meta.calls.at(-1)).toMatchObject({ method: 'setStatus', input: { status: 'PAUSED' } });
   });
 
   it('skips the review cron with the stub client', async () => {

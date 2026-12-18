@@ -16,6 +16,7 @@ import { AuthGuard } from '../auth/auth.guard';
 import { HasuraUserService } from '../hasura/hasura-user.service';
 import { BoostCatalogService } from './boost-catalog.service';
 import { BoostInsightsService } from './boost-insights.service';
+import { BoostLifecycleService } from './boost-lifecycle.service';
 import { BusinessBoostsService } from './business-boosts.service';
 import { BoostPaymentService } from './boost-payment.service';
 import { BoostScopeService, type BoostCaller } from './boost-scope.service';
@@ -25,8 +26,8 @@ import { CreateBusinessBoostDto } from './dto/create-business-boost.dto';
 /**
  * Boost ads for businesses (backend only for now; no app screen yet).
  * Pay (wallet / Mobile Money / Stripe), refunds and the unspent extend-or-wallet choice are
- * MONEY endpoints (BoostPaymentService). Nothing here turns an ad ACTIVE except "extend" on a
- * boost that already ran.
+ * MONEY endpoints (BoostPaymentService). Apart from "extend" on a boost that already ran, only
+ * resume turns a paused ad ACTIVE again.
  */
 @ApiTags('business-boosts')
 @Controller('business-boosts')
@@ -39,7 +40,8 @@ export class BusinessBoostsController {
     private readonly boostInsights: BoostInsightsService,
     private readonly boostPayments: BoostPaymentService,
     private readonly hasuraUserService: HasuraUserService,
-    private readonly boostScope: BoostScopeService
+    private readonly boostScope: BoostScopeService,
+    private readonly boostLifecycle: BoostLifecycleService
   ) {}
 
   @Get('packages')
@@ -147,6 +149,20 @@ export class BusinessBoostsController {
   async unspent(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UnspentBoostChoiceDto) {
     const businessId = await this.boostScope.resolveBoostBusinessForId(await this.caller(), id);
     return { success: true, data: await this.boostPayments.settleUnspent({ boostId: id, businessId, choice: dto.choice }) };
+  }
+
+  @Post(':id/pause')
+  @ApiOperation({ summary: 'Pause a boost under Meta review or running while its budget is not spent (idempotent; owner or superuser)' })
+  async pause(@Param('id', new ParseUUIDPipe()) id: string) {
+    const { businessId, pausedBy } = await this.boostScope.resolveBoostActorForId(await this.caller(), id);
+    return { success: true, data: await this.boostLifecycle.pause({ boostId: id, businessId, by: pausedBy }) };
+  }
+
+  @Post(':id/resume')
+  @ApiOperation({ summary: 'Resume a paused boost while its budget is not spent: end = now + duration, ACTIVE on Meta (idempotent; 400 once the budget is spent)' })
+  async resume(@Param('id', new ParseUUIDPipe()) id: string) {
+    const businessId = await this.boostScope.resolveBoostBusinessForId(await this.caller(), id);
+    return { success: true, data: await this.boostLifecycle.resume({ boostId: id, businessId }) };
   }
 
   /** The signed-in user and the business they own (null for e.g. a superuser with no business). */

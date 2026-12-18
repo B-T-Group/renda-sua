@@ -32,7 +32,7 @@ export const BUSINESS_BOOST_PUBLIC_FIELDS = `
   id business_id business_location_id package_id status currency
   ad_budget_amount fee_amount total_amount meta_spend_cad meta_spend_to_date_cad duration_days
   languages custom_text website_url contact_phone target_radius_km payment_rail
-  paid_at submitted_at activated_at starts_at ends_at completed_at rejected_at refunded_at cancelled_at
+  paid_at submitted_at activated_at paused_at paused_by starts_at ends_at completed_at rejected_at refunded_at cancelled_at
   rejection_reason unspent_choice refund_amount meta_last_synced_at meta_insights_totals created_at updated_at
 `;
 
@@ -200,6 +200,13 @@ export class BusinessBoostsService {
       return true;
     }
     return false;
+  }
+
+  /** Business-safe boost row, or null. */
+  async getPublicBoost(boostId: string): Promise<Record<string, unknown> | null> {
+    if (!isUuid(boostId)) return null;
+    const res = await this.hasura.executeQuery<{ business_boosts_by_pk: Record<string, unknown> | null }>(GET_GQL, { id: boostId });
+    return res?.business_boosts_by_pk ?? null;
   }
 
   private async loadLocation(id: string) {
