@@ -15,6 +15,7 @@ import {
   MetaGeoSearchResult,
   MetaInsightsRow,
   type MetaMarketingClient,
+  type MetaTargeting,
   type MetaWritableStatus,
 } from './meta-marketing.types';
 
@@ -88,6 +89,10 @@ export class GraphMetaMarketingClient implements MetaMarketingClient {
   async activate(objectId: string): Promise<void> {
     this.logger.warn(`Activating Meta object ${objectId} (boost delivery starts, real spend)`);
     await this.request('post', `/${objectId}`, { status: 'ACTIVE' });
+  }
+
+  async updateAdSetTargeting(adSetId: string, targeting: MetaTargeting): Promise<void> {
+    await this.request('post', `/${adSetId}`, { targeting });
   }
 
   async updateAdSetSchedule(adSetId: string, startTime: string | null, endTime: string): Promise<void> {

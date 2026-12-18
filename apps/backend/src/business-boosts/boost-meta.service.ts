@@ -24,9 +24,11 @@ import { BusinessBoostsService } from './business-boosts.service';
 import {
   boostAdSetPromotedObject,
   boostCountryCode,
+  boostFacebookOnly,
   boostMetaName,
   boostStoreLink,
   buildBoostTargeting,
+  facebookOnlyResumeTargeting,
   cityGeoTargeting,
   META_MIN_CAMPAIGN_SPEND_CAP_CAD,
   radiusGeoTargeting,
@@ -53,6 +55,8 @@ export interface BoostForMeta {
   meta_adset_id: string | null;
   meta_creative_id: string | null;
   meta_ad_ids: string[] | null;
+  /** Targeting saved when the ad set was created (resume keeps its area). */
+  targeting: MetaTargeting | null;
   business: { name: string } | null;
   business_location: { id: string; name: string; is_restaurant: boolean | null; address: BoostAddress | null } | null;
 }
@@ -61,7 +65,7 @@ const BOOST_FOR_META_GQL = `
   query BoostForMeta($id: uuid!) {
     business_boosts_by_pk(id: $id) {
       id status business_id business_location_id meta_spend_cad duration_days target_radius_km approved_at
-      meta_product_set_id meta_campaign_id meta_adset_id meta_creative_id meta_ad_ids
+      meta_product_set_id meta_campaign_id meta_adset_id meta_creative_id meta_ad_ids targeting
       business { name }
       business_location { id name is_restaurant address { city state country latitude longitude } }
     }
@@ -150,6 +154,9 @@ export class BoostMetaService {
     if (!mm?.catalogId || !mm.appId) throw new BadRequestException('Meta catalog or app id is not configured');
     const names = { boostId: boost.id, businessId: boost.business_id, businessName: boost.business?.name ?? '' };
     const spendCad = Number(boost.meta_spend_cad);
+    // No Rendasua Instagram account: Facebook-only placements, else Meta refuses the ad
+    // (code 100 / 1772103 "Instagram Account Is Missing").
+    const facebookOnly = boostFacebookOnly(mm.instagramUserId);
 
     let productSetId = boost.meta_product_set_id;
     if (!productSetId) {
@@ -185,7 +192,7 @@ export class BoostMetaService {
     let adSetId = boost.meta_adset_id;
     if (!adSetId) {
       const geo = await this.resolveGeo(boost.business_location.address, boost.target_radius_km);
-      const targeting = buildBoostTargeting(geo);
+      const targeting = buildBoostTargeting(geo, { facebookOnly });
       adSetId = await this.createPausedAdSet({
         names,
         campaignId,
@@ -197,20 +204,30 @@ export class BoostMetaService {
         appStoreUrls: mm.appStoreUrls ?? [],
       });
       await this.saveBoost(boost.id, { meta_adset_id: adSetId, targeting });
+    } else if ((boost.meta_ad_ids ?? []).length === 0) {
+      // Resume of an ad set created with Advantage+ placements before the Instagram account was
+      // removed/unset: switch it to Facebook-only before creating the ad. Meta accepts this edit.
+      const stored = boost.targeting ?? (await this.rebuildTargeting(boost));
+      const resumeTargeting = facebookOnlyResumeTargeting(stored, facebookOnly);
+      if (resumeTargeting) {
+        await this.meta.updateAdSetTargeting(adSetId, resumeTargeting);
+        await this.saveBoost(boost.id, { targeting: resumeTargeting });
+      }
     }
 
     let creativeId = boost.meta_creative_id;
     if (!creativeId) {
       const origin = this.config.get('publicWebAppUrl', { infer: true }) || 'https://rendasua.com';
+      const location = boost.business_location;
       creativeId = (
-        await this.meta.createCatalogCreative({
+        await this.metaCall('creative', () => this.meta.createCatalogCreative({
           name: boostMetaName('creative', { ...names, suffix: 'catalog' }),
           productSetId,
           link: boostStoreLink({
             origin,
-            locationId: boost.business_location.id,
+            locationId: location.id,
             boostId: boost.id,
-            isRestaurant: boost.business_location.is_restaurant,
+            isRestaurant: location.is_restaurant,
             content: 'catalog',
           }),
           message: boostCatalogMessage(names.businessName),
@@ -218,14 +235,18 @@ export class BoostMetaService {
           callToAction: 'ORDER_NOW',
           appId: mm.appId,
           urlTags: boostUrlTags(boost.id),
-        })
+        }))
       ).id;
       await this.saveBoost(boost.id, { meta_creative_id: creativeId });
     }
 
     let adIds = boost.meta_ad_ids ?? [];
     if (adIds.length === 0) {
-      const adId = (await this.meta.createAd({ name: boostMetaName('ad', { ...names, suffix: 'catalog' }), adSetId, creativeId })).id;
+      const adId = (
+        await this.metaCall('ad', () =>
+          this.meta.createAd({ name: boostMetaName('ad', { ...names, suffix: 'catalog' }), adSetId, creativeId })
+        )
+      ).id;
       adIds = [adId];
       // Saved before the transition so a retry never creates a second ad.
       await this.saveBoost(boost.id, { meta_ad_ids: adIds });
@@ -302,6 +323,25 @@ export class BoostMetaService {
     await this.hasura.executeMutation(SAVE_BOOST_META_GQL, { id, set });
   }
 
+  /** Stored targeting if present; otherwise rebuild it from the store address (no placements set). */
+  private async rebuildTargeting(boost: BoostForMeta): Promise<MetaTargeting | null> {
+    if (!boost.business_location) return null;
+    try {
+      return buildBoostTargeting(await this.resolveGeo(boost.business_location.address, boost.target_radius_km));
+    } catch {
+      return null;
+    }
+  }
+
+  /** Meta HTTP 400 / #100 on creative or ad creation → HTTP 400 with Meta's message (retry resumes). */
+  private async metaCall<T>(what: 'creative' | 'ad', fn: () => Promise<T>): Promise<T> {
+    try {
+      return await fn();
+    } catch (error) {
+      throw remapMetaWriteError(error, what);
+    }
+  }
+
   private async createPausedAdSet(params: {
     names: { boostId: string; businessId: string; businessName: string };
     campaignId: string;
@@ -336,11 +376,15 @@ function pausedAdSetWindow(durationDays: number): { startTime: string; endTime: 
   return { startTime: start.toISOString(), endTime: end.toISOString() };
 }
 
-function remapAdSetMetaError(error: unknown): never {
+function remapMetaWriteError(error: unknown, what: 'ad set' | 'creative' | 'ad'): never {
   if (error instanceof MetaApiError && (error.httpStatus === 400 || error.code === 100)) {
     throw new BadRequestException(
-      `Meta refused the ad set: ${error.message}. The campaign was saved; retrying approve will resume.`
+      `Meta refused the ${what}: ${error.message}. Earlier Meta objects were saved; retrying approve will resume.`
     );
   }
   throw error;
+}
+
+function remapAdSetMetaError(error: unknown): never {
+  return remapMetaWriteError(error, 'ad set');
 }
