@@ -45,6 +45,8 @@ import {
 import {
   boostAutoRefundDate,
   boostCanCancel,
+  boostCanPause,
+  boostCanResume,
   boostCancelNeedsMomoNote,
   boostCanRetryPayment,
   boostHasStats,
@@ -52,7 +54,6 @@ import {
   boostScopeBusinessId,
   boostScopedPath,
   boostOffersUnspentChoice,
-  boostRunDay,
   boostSpentAmount,
   boostSpentPercent,
   boostStage,
@@ -100,6 +101,7 @@ const BusinessBoostDetailPage: React.FC = () => {
   );
   const [confirmRefund, setConfirmRefund] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [confirmPause, setConfirmPause] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const reload = boostQ.reload;
 
@@ -242,6 +244,13 @@ const BusinessBoostDetailPage: React.FC = () => {
         {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
       </>
     );
+    if (stage === 'meta_review' && boostCanPause(boost)) {
+      actions = (
+        <Button variant="outlined" data-testid="boost-pause" disabled={busy} onClick={() => setConfirmPause(true)}>
+          {busy ? <CircularProgress size={22} /> : t('business.boosts.pause.action', 'Pause boost')}
+        </Button>
+      );
+    }
   } else if (stage === 'rejected') {
     const auto = boostAutoRefundDate(boost.rejected_at);
     body = (
@@ -280,17 +289,27 @@ const BusinessBoostDetailPage: React.FC = () => {
     const stats = statsQ.data;
     const totals = stats?.totals ?? {};
     const daily = stats?.daily ?? [];
-    const runDay = stage === 'live' ? boostRunDay({ startsAt: boost.starts_at, activatedAt: boost.activated_at, durationDays: boost.duration_days }) : null;
     const updated = stats?.boost.updated_at ?? boost.meta_last_synced_at;
     const n = (v: unknown) => Math.round(num(v)).toLocaleString(lang);
     const offersChoice = boostOffersUnspentChoice(boost) && !done;
     body = (
       <>
         {stage === 'live'
-          ? header(t('business.boosts.stats.title', 'Boost stats'), pkgName, runDay ? t('business.boosts.detail.live', 'Live · day {{day}} of {{total}}', runDay) : undefined)
-          : stage === 'refunded'
-            ? header(t('business.boosts.stage.refunded', 'Refunded'), t('business.boosts.refunded.body', '{{amount}} went to your Rendasua wallet.', { amount: money(boost.refund_amount ?? 0) }))
-            : header(t('business.boosts.completed.title', 'Your {{count}}-day boost has ended', { count: boost.duration_days }), pkgName)}
+          ? header(
+              t('business.boosts.stats.title', 'Boost stats'),
+              t('business.boosts.detail.liveBody', '{{package}} · Runs until your ad budget is spent', { package: pkgName })
+            )
+          : stage === 'paused'
+            ? header(
+                t('business.boosts.paused.title', 'Boost paused'),
+                t('business.boosts.paused.body', 'Your ad is paused and not spending. Resume it anytime while budget remains.')
+              )
+            : stage === 'refunded'
+              ? header(
+                  t('business.boosts.stage.refunded', 'Refunded'),
+                  t('business.boosts.refunded.body', '{{amount}} went to your Rendasua wallet.', { amount: money(boost.refund_amount ?? 0) })
+                )
+              : header(t('business.boosts.completed.endedTitle', 'Your boost has ended'), pkgName)}
         {offersChoice ? (
           <>
             <Paper variant="outlined" data-testid="boost-unspent" sx={{ p: 2, borderRadius: 3, bgcolor: BOOST_ACCENT.tint, borderColor: BOOST_ACCENT.main }}>
@@ -359,6 +378,29 @@ const BusinessBoostDetailPage: React.FC = () => {
           {t('business.boosts.completed.confirm', 'Confirm')}
         </Button>
       );
+    } else if (boostCanPause(boost)) {
+      actions = (
+        <Button variant="outlined" data-testid="boost-pause" disabled={busy || !api} onClick={() => setConfirmPause(true)}>
+          {busy ? <CircularProgress size={22} /> : t('business.boosts.pause.action', 'Pause boost')}
+        </Button>
+      );
+    } else if (boostCanResume(boost)) {
+      actions = (
+        <Button
+          variant="contained"
+          data-testid="boost-resume"
+          disabled={busy || !api}
+          onClick={() =>
+            void act(async () => {
+              if (!api) return '';
+              await api.resume(boost.id, forBusinessId);
+              return t('business.boosts.resume.done', 'Boost resumed.');
+            })
+          }
+        >
+          {busy ? <CircularProgress size={22} color="inherit" /> : t('business.boosts.resume.action', 'Resume boost')}
+        </Button>
+      );
     }
   }
 
@@ -391,6 +433,34 @@ const BusinessBoostDetailPage: React.FC = () => {
           <Button onClick={() => setConfirmCancel(false)}>{t('business.boosts.cancel.keep', 'Keep boost')}</Button>
           <Button color="error" variant="contained" data-testid="boost-cancel-confirm" onClick={() => void doCancel()}>
             {t('business.boosts.cancel.action', 'Cancel boost')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+      <Dialog open={confirmPause} onClose={() => setConfirmPause(false)}>
+        <DialogTitle>{t('business.boosts.pause.title', 'Pause this boost?')}</DialogTitle>
+        <DialogContent>
+          <Typography>
+            {t(
+              'business.boosts.pause.confirm',
+              'Your ad will stop showing and stop spending on Facebook. You can resume it anytime while budget remains.'
+            )}
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmPause(false)}>{t('business.boosts.pause.keep', 'Keep running')}</Button>
+          <Button
+            variant="contained"
+            data-testid="boost-pause-confirm"
+            onClick={() => {
+              setConfirmPause(false);
+              void act(async () => {
+                if (!api) return '';
+                await api.pause(boost.id, forBusinessId);
+                return t('business.boosts.pause.done', 'Boost paused.');
+              });
+            }}
+          >
+            {t('business.boosts.pause.action', 'Pause boost')}
           </Button>
         </DialogActions>
       </Dialog>

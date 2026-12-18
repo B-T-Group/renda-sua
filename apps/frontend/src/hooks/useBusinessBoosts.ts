@@ -41,6 +41,8 @@ export type BusinessBoost = {
   activated_at: string | null;
   starts_at: string | null;
   ends_at: string | null;
+  paused_at?: string | null;
+  paused_by?: 'business' | 'superuser' | 'system' | null;
   completed_at: string | null;
   rejected_at: string | null;
   refunded_at: string | null;
@@ -132,6 +134,19 @@ export type BoostPayResult = {
 
 export type BoostCancelResult = { status: 'cancelled'; already_cancelled?: boolean; stripe_attempts_closed?: boolean };
 
+export type BoostLifecycleResult = {
+  id: string;
+  status: BoostStatus;
+  changed: boolean;
+  paused_at: string | null;
+  paused_by: 'business' | 'superuser' | 'system' | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  meta_budget_cad: number;
+  meta_spent_cad: number;
+  boost: BusinessBoost | null;
+};
+
 
 export type BoostLocation = {
   id: string;
@@ -165,6 +180,10 @@ export function boostApi(client: AxiosInstance) {
     resubmit: (boostId: string) => post<{ status: string }>(id(boostId) + '/resubmit'),
     unspent: (boostId: string, choice: 'extend' | 'wallet') =>
       post<{ choice: string; refunded?: number; extra_days?: number }>(id(boostId) + '/unspent', { choice }),
+    pause: (boostId: string, businessId?: string | null) =>
+      post<BoostLifecycleResult>(withBoostBusiness(id(boostId) + '/pause', businessId)),
+    resume: (boostId: string, businessId?: string | null) =>
+      post<BoostLifecycleResult>(withBoostBusiness(id(boostId) + '/resume', businessId)),
     locations: async () => {
       const res = await client.get<{ success: boolean; data?: { business_locations?: BoostLocation[] } }>('/business-items/locations');
       return (res.data?.data?.business_locations ?? []).filter((l) => l.is_active !== false);

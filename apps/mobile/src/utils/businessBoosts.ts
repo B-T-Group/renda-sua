@@ -11,6 +11,7 @@ export type BoostStatus =
   | 'submitted'
   | 'in_meta_review'
   | 'active'
+  | 'paused'
   | 'completed'
   | 'rejected'
   | 'refunded'
@@ -25,6 +26,7 @@ export type BoostStage =
   | 'rendasua_review'
   | 'meta_review'
   | 'live'
+  | 'paused'
   | 'completed'
   | 'rejected'
   | 'refunded'
@@ -42,6 +44,8 @@ export function boostStage(status: string | null | undefined): BoostStage {
       return 'meta_review';
     case 'active':
       return 'live';
+    case 'paused':
+      return 'paused';
     case 'completed':
       return 'completed';
     case 'rejected':
@@ -62,7 +66,7 @@ export type BoostTimelineState = 'done' | 'now' | 'todo';
 
 export function boostTimelineState(current: BoostStage, step: BoostStage): BoostTimelineState {
   const order = BOOST_TIMELINE as BoostStage[];
-  const at = order.indexOf(current === 'refunded' ? 'completed' : current);
+  const at = order.indexOf(current === 'refunded' ? 'completed' : current === 'paused' ? 'live' : current);
   const idx = order.indexOf(step);
   if (at < 0) return 'todo';
   if (idx < at) return 'done';
@@ -72,7 +76,7 @@ export function boostTimelineState(current: BoostStage, step: BoostStage): Boost
 
 /** Stages that have delivery numbers worth showing. */
 export function boostHasStats(stage: BoostStage, activatedAt?: string | null): boolean {
-  if (stage === 'live' || stage === 'completed') return true;
+  if (stage === 'live' || stage === 'paused' || stage === 'completed') return true;
   return stage === 'refunded' && !!activatedAt;
 }
 
@@ -240,6 +244,41 @@ export function boostCanRetryPayment(
 export function boostCanCancel(status: string | null | undefined): boolean {
   return status === 'draft' || status === 'pending_payment';
 }
+
+/** True once Meta has spent the whole CAD budget of the boost (mirrors backend). */
+export function isBoostBudgetExhausted(
+  metaBudgetCad: number | string | null | undefined,
+  metaSpentCad: number | string | null | undefined
+): boolean {
+  const budget = Number(metaBudgetCad);
+  const spent = Number(metaSpentCad);
+  return budget > 0 && Number.isFinite(spent) && spent >= budget;
+}
+
+/** A boost can be paused while under Meta review or live and budget remains (mirrors backend). */
+export function boostCanPause(boost: {
+  status?: string | null;
+  meta_spend_cad?: number | string | null;
+  meta_spend_to_date_cad?: number | string | null;
+}): boolean {
+  return (
+    (boost.status === 'active' || boost.status === 'in_meta_review') &&
+    !isBoostBudgetExhausted(boost.meta_spend_cad, boost.meta_spend_to_date_cad)
+  );
+}
+
+/** A paused boost can be resumed while budget remains (mirrors backend). */
+export function boostCanResume(boost: {
+  status?: string | null;
+  meta_spend_cad?: number | string | null;
+  meta_spend_to_date_cad?: number | string | null;
+}): boolean {
+  return (
+    boost.status === 'paused' &&
+    !isBoostBudgetExhausted(boost.meta_spend_cad, boost.meta_spend_to_date_cad)
+  );
+}
+
 
 /** Show the Mobile Money note in the cancel confirmation only when a MoMo prompt may be pending. */
 export function boostCancelNeedsMomoNote(boost: { status?: string | null; payment_rail?: string | null }): boolean {

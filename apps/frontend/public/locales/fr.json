@@ -65,7 +65,7 @@
       "cta": "Commencer",
       "channels": {
         "title": "Vendez. Louez. Exportez.",
-        "body": "Vos produits, vos locations et vos exportations, dans une seule app. Commissions à partir de 7\u00a0%, selon votre région."
+        "body": "Vos produits, vos locations et vos exportations, dans une seule app. Commissions à partir de 7 %, selon votre région."
       },
       "fulfil": {
         "title": "Livrez à votre façon",
@@ -93,7 +93,7 @@
     }
   },
   "signupIntent": {
-    "title": "Que souhaitez-vous faire aujourd’hui\u00a0?",
+    "title": "Que souhaitez-vous faire aujourd’hui ?",
     "subtitle": "Choisissez pour voir comment Rendasua fonctionne pour vous.",
     "buy": "Acheter ou louer",
     "buySubtitle": "Achetez ou louez des articles près de chez vous",
@@ -452,12 +452,12 @@
   "admin": {
     "boostBusiness": {
       "title": "Booster une entreprise",
-      "subtitle": "Cr\u00e9ez et payez une publicit\u00e9 boost pour n\u2019importe quelle entreprise",
-      "pickerHint": "Choisissez l\u2019entreprise que vous voulez booster.",
+      "subtitle": "Créez et payez une publicité boost pour n’importe quelle entreprise",
+      "pickerHint": "Choisissez l’entreprise que vous voulez booster.",
       "searchPlaceholder": "Rechercher une entreprise par nom",
-      "empty": "Aucune entreprise trouv\u00e9e.",
+      "empty": "Aucune entreprise trouvée.",
       "dialogTitle": "Booster une entreprise",
-      "backToReview": "Retour \u00e0 la revue des boosts"
+      "backToReview": "Retour à la revue des boosts"
     },
     "countryAdmins": {
       "moduleTitle": "Administrateurs pays",
@@ -1833,25 +1833,31 @@
     },
     "boosts": {
       "title": "Vérification des boosts",
-      "subtitle": "Approuvez les boosts payés, puis activez-les sur Meta quand vous le souhaitez.",
+      "subtitle": "Approuvez les boosts payés pour les lancer automatiquement sur Meta, et mettez en pause ou relancez les campagnes actives.",
       "filters": {
         "all": "Tous",
         "review": "En vérification",
-        "meta": "Soumis / vérification Meta",
-        "active": "Actifs"
+        "meta": "Vérification Meta",
+        "active": "Actifs",
+        "paused": "En pause",
+        "completed": "Terminés"
       },
       "status": {
         "paid": "Payé",
         "in_review": "En vérification",
         "submitted": "Soumis (en pause sur Meta)",
         "in_meta_review": "Vérification Meta",
-        "active": "Actif"
+        "active": "Actif",
+        "paused": "En pause",
+        "completed": "Terminé"
       },
       "actions": {
         "approve": "Approuver",
         "reject": "Refuser",
         "activate": "Activer",
-        "pause": "Mettre en pause"
+        "pause": "Mettre en pause",
+        "resume": "Relancer",
+        "viewStats": "Voir les statistiques"
       },
       "metaClient": {
         "graph": "Meta : en direct",
@@ -1875,12 +1881,13 @@
       "unknownBusiness": "Commerce inconnu",
       "hints": {
         "paid": "Paiement reçu. Ce boost passe automatiquement en vérification.",
-        "inMetaReview": "Activé. En attente de la fin de la vérification par Meta avant le début de la diffusion.",
-        "paused": "La campagne Meta est en pause : ce boost ne dépense rien."
+        "inMetaReview": "Lancé sur Meta. En attente de la fin de la vérification par Meta avant le début de la diffusion.",
+        "paused": "La campagne Meta est en pause : ce boost ne dépense rien.",
+        "pausedStatus": "En pause et sans dépense. Peut être relancé tant qu’il reste du budget."
       },
       "dialogs": {
         "approveTitle": "Approuver ce boost ?",
-        "approveBody": "L’approbation crée la publicité du boost sur Meta, en pause. Elle ne lance aucune dépense : vous l’activez dans une étape distincte.",
+        "approveBody": "L’approbation crée la publicité du boost sur Meta et la lance automatiquement dès la validation par Meta, jusqu’au budget Meta du boost.",
         "notesLabel": "Notes internes (facultatif)",
         "rejectTitle": "Refuser ce boost ?",
         "rejectBody": "Le commerce voit ce motif et peut corriger le boost ou demander un remboursement.",
@@ -1889,13 +1896,16 @@
         "activateTitle": "Activer ce boost sur Meta ?",
         "activateBody": "Cette action active la campagne Meta et lance de vraies dépenses publicitaires depuis le compte publicitaire Rendasua, jusqu’au budget Meta du boost.",
         "pauseTitle": "Mettre ce boost en pause sur Meta ?",
-        "pauseBody": "Cette action met la campagne Meta en pause : le boost cesse de dépenser. Aucun bouton ne permet de la relancer ici."
+        "pauseBody": "Cette action met la campagne Meta en pause : le boost cesse de dépenser. Vous ou le commerce pouvez le relancer tant qu’il reste du budget.",
+        "resumeTitle": "Relancer ce boost sur Meta ?",
+        "resumeBody": "Cette action relance la campagne Meta pour poursuivre la diffusion jusqu’à épuisement du budget publicitaire restant."
       },
       "done": {
-        "approve": "Boost approuvé. Sa publicité Meta a été créée en pause ; activez-la pour lancer les dépenses.",
+        "approve": "Boost approuvé et envoyé à Meta pour vérification. La diffusion démarre automatiquement dès son approbation.",
         "reject": "Boost refusé. Le commerce voit votre motif.",
         "activate": "Boost activé sur Meta. Il sera diffusé après la vérification par Meta.",
-        "pause": "Boost mis en pause sur Meta."
+        "pause": "Boost mis en pause sur Meta.",
+        "resume": "Boost relancé sur Meta."
       },
       "empty": "Aucun boost en attente de vérification ou en ligne sur Meta.",
       "emptyFiltered": "Aucun boost dans cette vue.",
@@ -2905,7 +2915,8 @@
         "completed": "Terminé",
         "rejected": "Refusé",
         "refunded": "Remboursé",
-        "cancelled": "Annulé"
+        "cancelled": "Annulé",
+        "paused": "En pause"
       },
       "list": {
         "empty": "Aucun boost pour l’instant. Un boost montre votre boutique dans une publicité Facebook aux personnes proches.",
@@ -2919,7 +2930,8 @@
         "refundedHint": "{{amount}} remboursés sur votre portefeuille",
         "unspentHint": "Budget restant : choisissez quoi en faire",
         "ranHint": "{{start}} – {{end}}",
-        "daysName": "{{count}} jours"
+        "daysName": "{{count}} jours",
+        "pausedSpent": "{{percent}} % du budget publicitaire dépensé · En pause"
       },
       "onBehalf": {
         "banner": "Boost pour {{business}}",
@@ -2944,7 +2956,8 @@
         "resubmit": "Renvoyer pour vérification",
         "package": {
           "title": "Choisissez une formule",
-          "subtitle": "Choisissez la durée de votre publicité."
+          "subtitle": "Choisissez un forfait. Votre publicité tourne jusqu’à épuisement du budget.",
+          "paceHint": "Env. {{count}} jours · Tourne jusqu’à épuisement du budget"
         },
         "area": {
           "title": "Où votre publicité s’affiche",
@@ -2972,9 +2985,9 @@
           "cardHint": "Vous payerez sur une page Stripe sécurisée.",
           "wallet": "Portefeuille Rendasua",
           "walletHint": "Payé avec votre solde Rendasua.",
-          "walletBusiness": "Portefeuille Rendasua de l\u2019entreprise",
-          "walletBusinessHint": "Pay\u00e9 avec le portefeuille Rendasua de {{business}}.",
-          "walletBusinessHintNoName": "Pay\u00e9 avec le portefeuille Rendasua de l\u2019entreprise.",
+          "walletBusiness": "Portefeuille Rendasua de l’entreprise",
+          "walletBusinessHint": "Payé avec le portefeuille Rendasua de {{business}}.",
+          "walletBusinessHintNoName": "Payé avec le portefeuille Rendasua de l’entreprise.",
           "payAmount": "Payer {{amount}}"
         },
         "seeAd": "Voir ma publicité",
@@ -2993,7 +3006,8 @@
         "awaitingBody": "Validez le paiement sur votre téléphone ou terminez le paiement par carte. Cette page se met à jour dès sa réception.",
         "retryHint": "Vous pourrez réessayer de payer 30 minutes après la dernière tentative.",
         "payAgain": "Payer à nouveau",
-        "live": "En ligne · jour {{day}} sur {{total}}"
+        "live": "En ligne · jour {{day}} sur {{total}}",
+        "liveBody": "{{package}} · Tourne jusqu’à épuisement du budget"
       },
       "stats": {
         "title": "Statistiques du boost",
@@ -3018,7 +3032,8 @@
         "walletHint": "{{amount}} sur votre portefeuille Rendasua.",
         "confirm": "Confirmer",
         "extendedDone": "Votre boost est relancé.",
-        "refundedDone": "{{amount}} remboursés sur votre portefeuille."
+        "refundedDone": "{{amount}} remboursés sur votre portefeuille.",
+        "endedTitle": "Votre boost est terminé"
       },
       "rejected": {
         "title": "Votre publicité n’a pas pu être approuvée",
@@ -3044,6 +3059,21 @@
       },
       "cancelled": {
         "body": "Ce boost a été annulé."
+      },
+      "paused": {
+        "title": "Boost en pause",
+        "body": "Votre publicité est en pause et ne dépense rien. Relancez-la à tout moment tant qu’il reste du budget."
+      },
+      "pause": {
+        "action": "Mettre en pause",
+        "title": "Mettre ce boost en pause ?",
+        "confirm": "Votre publicité cessera d’être diffusée et de dépenser sur Facebook. Vous pourrez la relancer à tout moment tant qu’il reste du budget.",
+        "keep": "Laisser actif",
+        "done": "Boost mis en pause."
+      },
+      "resume": {
+        "action": "Relancer le boost",
+        "done": "Boost relancé."
       }
     },
     "orderEarnings": {
@@ -3103,7 +3133,7 @@
         "after": "Après",
         "keepOriginals": "Garder mes photos d’origine",
         "dragHint": "Faites glisser la ligne pour comparer. Même produit, fond plus propre.",
-        "worthALook": "À regarder\u00a0: vérifiez que c’est bien votre produit.",
+        "worthALook": "À regarder : vérifiez que c’est bien votre produit.",
         "stripLabel": "Cliquez sur une photo pour la comparer. Cliquez-y encore pour garder l’originale.",
         "cleaned": "Nettoyée",
         "original": "Originale",
@@ -6032,23 +6062,23 @@
       "restaurant": {
         "section": "Restaurant",
         "label": "Ce lieu est un restaurant",
-        "helpOn": "Activez cette option si vous servez des plats cuisin\u00e9s. Votre menu appara\u00eet dans Restauration, regroup\u00e9 sous votre restaurant, et les clients voient une page de type menu.",
-        "helpOff": "Laissez cette option d\u00e9sactiv\u00e9e pour une boutique. Vos articles restent dans Boutique.",
-        "shownInFood": "Affich\u00e9 dans Restauration comme restaurant",
+        "helpOn": "Activez cette option si vous servez des plats cuisinés. Votre menu apparaît dans Restauration, regroupé sous votre restaurant, et les clients voient une page de type menu.",
+        "helpOff": "Laissez cette option désactivée pour une boutique. Vos articles restent dans Boutique.",
+        "shownInFood": "Affiché dans Restauration comme restaurant",
         "cuisine": "Cuisine ou style (facultatif)",
-        "cuisinePlaceholder": "Camerounais \u00b7 Grillades",
-        "cuisineHelp": "Affich\u00e9 sous le nom de votre restaurant.",
-        "cuisineTooLong": "Utilisez {{max}} caract\u00e8res au maximum.",
-        "saved": "Param\u00e8tre restaurant enregistr\u00e9",
-        "saveFailed": "Impossible d\u2019enregistrer le param\u00e8tre restaurant. Veuillez r\u00e9essayer.",
-        "loadFailed": "Impossible de charger le param\u00e8tre restaurant.",
-        "promptTitle": "Ce lieu est-il un restaurant\u00a0?",
-        "promptBody": "Vous avez ajout\u00e9 un plat cuisin\u00e9 \u00e0 ce lieu. Marquez-le comme restaurant pour que les clients trouvent votre menu dans Restauration, regroup\u00e9 sous votre restaurant.",
-        "promptBodyNamed": "Vous avez ajout\u00e9 un plat cuisin\u00e9 \u00e0 {{name}}. Marquez-le comme restaurant pour que les clients trouvent votre menu dans Restauration, regroup\u00e9 sous votre restaurant.",
-        "promptLater": "Vous pouvez modifier ce choix \u00e0 tout moment dans les param\u00e8tres du lieu.",
+        "cuisinePlaceholder": "Camerounais · Grillades",
+        "cuisineHelp": "Affiché sous le nom de votre restaurant.",
+        "cuisineTooLong": "Utilisez {{max}} caractères au maximum.",
+        "saved": "Paramètre restaurant enregistré",
+        "saveFailed": "Impossible d’enregistrer le paramètre restaurant. Veuillez réessayer.",
+        "loadFailed": "Impossible de charger le paramètre restaurant.",
+        "promptTitle": "Ce lieu est-il un restaurant ?",
+        "promptBody": "Vous avez ajouté un plat cuisiné à ce lieu. Marquez-le comme restaurant pour que les clients trouvent votre menu dans Restauration, regroupé sous votre restaurant.",
+        "promptBodyNamed": "Vous avez ajouté un plat cuisiné à {{name}}. Marquez-le comme restaurant pour que les clients trouvent votre menu dans Restauration, regroupé sous votre restaurant.",
+        "promptLater": "Vous pouvez modifier ce choix à tout moment dans les paramètres du lieu.",
         "promptYes": "Marquer comme restaurant",
         "promptNo": "Pas maintenant",
-        "promptFailed": "Impossible de marquer ce lieu comme restaurant. Vous pourrez le faire plus tard dans les param\u00e8tres du lieu."
+        "promptFailed": "Impossible de marquer ce lieu comme restaurant. Vous pourrez le faire plus tard dans les paramètres du lieu."
       }
     },
     "orders": {
@@ -6200,7 +6230,7 @@
       "done": "Terminé",
       "reorder": "Réorganiser",
       "orderSaved": "Ordre enregistré.",
-      "addedSkipped": "Ajoutées\u00a0: {{count}}. Déjà présentes\u00a0: {{names}}.",
+      "addedSkipped": "Ajoutées : {{count}}. Déjà présentes : {{names}}.",
       "deleted": "{{name}} supprimée.",
       "loadFailed": "Impossible de charger vos tables.",
       "reorderHint": "Utilisez les flèches pour déplacer les tables. Touchez Terminé pour enregistrer.",
@@ -6220,7 +6250,7 @@
         "nameTaken": "Vous avez déjà une table avec ce nom.",
         "zoneInvalid": "30 caractères maximum pour une zone.",
         "seatsInvalid": "De 1 à 50 places.",
-        "range": "Vérifiez les numéros\u00a0: «\u00a0De\u00a0» ne peut pas dépasser «\u00a0À\u00a0».",
+        "range": "Vérifiez les numéros : « De » ne peut pas dépasser « À ».",
         "tooMany": "Ajoutez au plus 100 tables à la fois.",
         "limit": "Un emplacement peut avoir jusqu’à 200 tables.",
         "notFound": "Cette table a été supprimée. Actualisez la page.",
@@ -6239,7 +6269,7 @@
       "seatsColumn": "Places",
       "status": "Statut",
       "free": "Libre",
-      "deleteConfirmShort": "Supprimer\u00a0?"
+      "deleteConfirmShort": "Supprimer ?"
     }
   },
   "client": {
@@ -6270,7 +6300,7 @@
       "agentAssigned": "🚚 Excellent! An agent has claimed your order and will pick it up shortly. Your delivery is now in progress!",
       "assignedToAgentNotice": "An agent has been assigned to your order and will pick it up soon.",
       "cancelledNotice": "❌ Votre commande a été annulée. Tout paiement de {{orderTotal}} est remboursé immédiatement sur votre compte Rendasua. Appuyez sur votre solde dans l’en-tête, puis Retrait, pour y accéder. Contactez le support si vous avez des questions.",
-      "completeNotice": "✅ Commande terminée\u00a0! Nous espérons que votre achat vous a plu. Pensez à laisser un avis pour aider les autres clients\u00a0!",
+      "completeNotice": "✅ Commande terminée ! Nous espérons que votre achat vous a plu. Pensez à laisser un avis pour aider les autres clients !",
       "confirmation": {
         "continueShopping": "Continuer les Achats",
         "step1": {
@@ -6940,7 +6970,12 @@
     },
     "taxesLabel": "Taxes",
     "totalPaid": "Total payé",
-    "taxLine": { "gst": "TPS", "qst": "TVQ", "hst": "TVH", "pst": "TVP" },
+    "taxLine": {
+      "gst": "TPS",
+      "qst": "TVQ",
+      "hst": "TVH",
+      "pst": "TVP"
+    },
     "receipt": {
       "download": "Télécharger le reçu",
       "viewStripe": "Voir le reçu Stripe",
@@ -6964,11 +6999,11 @@
     "eatInTable": {
       "title": "Table",
       "clientTitle": "Votre table",
-      "value": "Table\u00a0: {{table}}",
+      "value": "Table : {{table}}",
       "none": "Pas encore de table",
       "assign": "Attribuer une table",
       "change": "Changer de table",
-      "sheetTitle": "Quelle table\u00a0?",
+      "sheetTitle": "Quelle table ?",
       "inputLabel": "Table",
       "optionalLabel": "Table (facultatif)",
       "placeholder": "ex. 4 ou Terrasse",
@@ -6998,7 +7033,7 @@
       "confirmWithTable": "Confirmer · Table {{table}} · {{m}} min",
       "confirmPickTable": "Ajoutez une table pour confirmer",
       "confirmWithout": "Confirmer sans table",
-      "customerGets": "Le client reçoit\u00a0: «\u00a0La table {{table}} vous est réservée.\u00a0»",
+      "customerGets": "Le client reçoit : « La table {{table}} vous est réservée. »",
       "confirmHintTop": "Le client a choisi de manger sur place. Indiquez-lui où s’asseoir. Vous pouvez aussi l’ajouter plus tard.",
       "readyInTitle": "Prête dans",
       "readyInHint": "Le client paie après votre confirmation. Commencez à cuisiner quand le paiement arrive."
@@ -7046,7 +7081,12 @@
       "saving": "Enregistrement...",
       "saveFailed": "Impossible d’enregistrer votre email. Veuillez réessayer."
     },
-    "completeOrder": "Terminer la Commande",
+    "completeOrder": {
+      "confirmTitle": "Terminer cette commande ?",
+      "confirmBody": "Ne la terminez qu’une fois votre commande entre vos mains.",
+      "confirmYes": "Oui, terminer la commande",
+      "confirmNo": "Pas encore"
+    },
     "orderImages": "Images de la commande",
     "anonDeliveryAddressPrompt": "Où souhaitez-vous être livré pour cet article ?",
     "phoneNumberPlaceholder": "ex. 6XXXXXXXX",
@@ -7467,12 +7507,6 @@
       "enterPinOrOverwrite": "Saisissez le PIN à 4 chiffres du client ou le code de contournement de l’entreprise.",
       "enterOneOnly": "Saisissez le PIN ou le code de contournement, pas les deux.",
       "submit": "Finaliser la livraison"
-    },
-    "completeOrder": {
-      "confirmTitle": "Terminer cette commande\u00a0?",
-      "confirmBody": "Ne la terminez qu’une fois votre commande entre vos mains.",
-      "confirmYes": "Oui, terminer la commande",
-      "confirmNo": "Pas encore"
     },
     "clientConfirm": {
       "push": {
@@ -8281,7 +8315,7 @@
       "knows": "Le restaurant sait que vous êtes là",
       "since": "Le restaurant sait que vous êtes là. Depuis {{time}}",
       "undo": "Retirer",
-      "undoA11y": "Retirer\u00a0: dire au restaurant que vous n’êtes pas encore là",
+      "undoA11y": "Retirer : dire au restaurant que vous n’êtes pas encore là",
       "badge": "Arrivée",
       "badgeAt": "Arrivée · {{time}}",
       "bannerName": "{{name}} est là",
@@ -11466,12 +11500,12 @@
       "itemDeliveryNamed": "Comment {{name}} est-il livré ?",
       "similarItems": "Montrer des articles similaires",
       "similarItemsNamed": "Montrer des articles similaires à {{name}}",
-      "rentalAvailability": "Cette location est-elle disponible\u00a0?",
-      "rentalAvailabilityNamed": "{{name}} est-il disponible à la location\u00a0?",
-      "rentalPrice": "Quel est le prix de location\u00a0?",
-      "rentalPriceNamed": "Quel est le prix de location de {{name}}\u00a0?",
-      "rentalHowToRequest": "Comment demander cette location\u00a0?",
-      "rentalHowToRequestNamed": "Comment demander {{name}}\u00a0?",
+      "rentalAvailability": "Cette location est-elle disponible ?",
+      "rentalAvailabilityNamed": "{{name}} est-il disponible à la location ?",
+      "rentalPrice": "Quel est le prix de location ?",
+      "rentalPriceNamed": "Quel est le prix de location de {{name}} ?",
+      "rentalHowToRequest": "Comment demander cette location ?",
+      "rentalHowToRequestNamed": "Comment demander {{name}} ?",
       "similarRentals": "Montrer des locations similaires",
       "similarRentalsNamed": "Montrer des locations similaires à {{name}}",
       "reorder": "Repasser une ancienne commande",
@@ -11556,7 +11590,7 @@
       "foods": "Restauration",
       "appStore": "App Store",
       "playStore": "Google Play",
-      "openUrl": "Ouvrir {{label}} \u2014 {{url}}"
+      "openUrl": "Ouvrir {{label}} — {{url}}"
     }
   },
   "deposit": {
@@ -11594,7 +11628,7 @@
     "loadError": "Impossible de charger le contrat.",
     "checkTitle": "Vérification de la signature du document",
     "checkBody": "Nous attendons que BoldSign confirme votre signature. Cela peut prendre jusqu’à une minute.",
-    "checkResult": "Votre document n’est pas encore signé. Statut actuel\u00a0: {{status}}.",
+    "checkResult": "Votre document n’est pas encore signé. Statut actuel : {{status}}.",
     "checkAgain": "Vérifier à nouveau",
     "resume": "Reprendre la signature",
     "resumeHint": "Ouvrez le courriel BoldSign pour terminer la signature, ou nous pouvons vous renvoyer le lien.",
@@ -12523,23 +12557,23 @@
   },
   "restaurants": {
     "searchPlaceholder": "Rechercher un plat ou un restaurant",
-    "nearYou": "Restaurants pr\u00e8s de vous",
-    "resultsFor": "Restaurants pour \u00ab {{q}} \u00bb",
+    "nearYou": "Restaurants près de vous",
+    "resultsFor": "Restaurants pour « {{q}} »",
     "count_one": "{{count}} restaurant",
     "count_other": "{{count}} restaurants",
     "clearSearch": "Afficher tous les restaurants",
-    "noMatches": "Aucun restaurant ne correspond \u00e0 votre recherche",
-    "noFilterMatches": "Aucun restaurant ne correspond \u00e0 ce filtre",
+    "noMatches": "Aucun restaurant ne correspond à votre recherche",
+    "noFilterMatches": "Aucun restaurant ne correspond à ce filtre",
     "tryAgain": "Essayez un autre plat ou un autre nom de restaurant.",
     "showMore": "Afficher plus de restaurants",
     "open": "Ouvert",
-    "closed": "Ferm\u00e9",
-    "closesAt": "Ferme \u00e0 {{time}}",
-    "opensAt": "Ouvre \u00e0 {{time}}",
-    "opensDayAt": "Ouvre {{day}} \u00e0 {{time}}",
-    "seeFullMenuCount_one": "Voir tout le menu \u00b7 {{count}} plat",
-    "seeFullMenuCount_other": "Voir tout le menu \u00b7 {{count}} plats",
-    "seeFullMenuOrderFor": "Voir tout le menu \u00b7 Commander pour {{time}}",
+    "closed": "Fermé",
+    "closesAt": "Ferme à {{time}}",
+    "opensAt": "Ouvre à {{time}}",
+    "opensDayAt": "Ouvre {{day}} à {{time}}",
+    "seeFullMenuCount_one": "Voir tout le menu · {{count}} plat",
+    "seeFullMenuCount_other": "Voir tout le menu · {{count}} plats",
+    "seeFullMenuOrderFor": "Voir tout le menu · Commander pour {{time}}",
     "filter": {
       "label": "Filtrer les restaurants",
       "all": "Tous",
@@ -12547,31 +12581,31 @@
     },
     "mode": {
       "delivery": "Livraison",
-      "pickup": "\u00c0 emporter",
+      "pickup": "À emporter",
       "eatIn": "Sur place"
     },
     "backToRestaurants": "Restauration / Restaurants",
-    "backToFood": "Retour \u00e0 Restauration",
+    "backToFood": "Retour à Restauration",
     "howToGetOrder": "Comment vous recevrez votre commande",
-    "readyIn": "Pr\u00eat dans ~{{min}} min",
-    "eatInHint": "\u00c0 d\u00e9guster au restaurant",
-    "closedNow": "Ferm\u00e9 pour le moment. Vous pouvez quand m\u00eame consulter le menu.",
-    "closedNowDetail": "Ferm\u00e9 pour le moment. {{detail}}. Vous pouvez quand m\u00eame consulter le menu.",
+    "readyIn": "Prêt dans ~{{min}} min",
+    "eatInHint": "À déguster au restaurant",
+    "closedNow": "Fermé pour le moment. Vous pouvez quand même consulter le menu.",
+    "closedNowDetail": "Fermé pour le moment. {{detail}}. Vous pouvez quand même consulter le menu.",
     "menuSections": "Sections du menu",
     "menu": "Menu",
     "otherSection": "Autres",
-    "addDish": "Ajouter {{name}} \u00e0 votre commande",
+    "addDish": "Ajouter {{name}} à votre commande",
     "addOne": "Ajouter un {{name}}",
     "removeOne": "Retirer un {{name}}",
     "yourOrder": "Votre commande",
-    "yourOrderMode": "Votre commande \u00b7 {{mode}}",
-    "orderEmpty": "Touchez + \u00e0 c\u00f4t\u00e9 d\u2019un plat pour commencer votre commande.",
-    "feesAtCheckout": "Les frais de service, les taxes et la livraison sont affich\u00e9s au paiement.",
+    "yourOrderMode": "Votre commande · {{mode}}",
+    "orderEmpty": "Touchez + à côté d’un plat pour commencer votre commande.",
+    "feesAtCheckout": "Les frais de service, les taxes et la livraison sont affichés au paiement.",
     "goToCheckout": "Passer au paiement",
     "signInToCheckout": "Connectez-vous pour payer",
     "viewOrder": "Voir votre commande",
     "hours": "Horaires",
-    "loadError": "Impossible de charger ce restaurant. Veuillez r\u00e9essayer.",
-    "notFound": "Ce restaurant n\u2019est pas disponible pour le moment."
+    "loadError": "Impossible de charger ce restaurant. Veuillez réessayer.",
+    "notFound": "Ce restaurant n’est pas disponible pour le moment."
   }
 }

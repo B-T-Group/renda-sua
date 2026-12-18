@@ -8,7 +8,6 @@ import { BoostOnBehalfBanner, BoostProgress, BoostStatusPill } from '../business
 import { useBoostList, useBoostPackages, useBoostTarget, type BusinessBoost } from '../../hooks/useBusinessBoosts';
 import {
   boostOffersUnspentChoice,
-  boostRunDay,
   boostScopeBusinessId,
   boostScopedPath,
   boostSpentPercent,
@@ -45,7 +44,7 @@ const BoostRow: React.FC<{ boost: BusinessBoost; packageName: string; onOpen: ()
     hint = boostOffersUnspentChoice(boost)
       ? t('business.boosts.list.unspentHint', 'Budget left: choose what to do')
       : t('business.boosts.list.ranHint', '{{start}} – {{end}}', { start: date(boost.starts_at ?? boost.activated_at), end: date(boost.ends_at) });
-  const run = stage === 'live' ? boostRunDay({ startsAt: boost.starts_at, activatedAt: boost.activated_at, durationDays: boost.duration_days }) : null;
+  const showProgress = stage === 'live' || stage === 'paused';
   const spent = boostSpentPercent(boost.meta_spend_to_date_cad, boost.meta_spend_cad);
   return (
     <Paper
@@ -63,11 +62,14 @@ const BoostRow: React.FC<{ boost: BusinessBoost; packageName: string; onOpen: ()
         <Typography fontWeight={600} noWrap>{packageName}</Typography>
         <BoostStatusPill stage={stage} />
       </Stack>
-      {run ? (
+      {showProgress ? (
         <Stack spacing={0.75} sx={{ mt: 0.75 }}>
-          <Typography variant="body2" color="text.secondary">{t('business.boosts.list.dayOf', 'Day {{day}} of {{total}}', run)}</Typography>
           <BoostProgress percent={spent} />
-          <Typography variant="body2" color="text.secondary">{t('business.boosts.list.spent', '{{percent}}% of ad budget spent', { percent: spent })}</Typography>
+          <Typography variant="body2" color="text.secondary">
+            {stage === 'paused'
+              ? t('business.boosts.list.pausedSpent', '{{percent}}% of ad budget spent · Paused', { percent: spent })
+              : t('business.boosts.list.spent', '{{percent}}% of ad budget spent', { percent: spent })}
+          </Typography>
         </Stack>
       ) : hint ? (
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{hint}</Typography>

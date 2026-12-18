@@ -14,7 +14,6 @@ import { BoostOnBehalfBanner } from '../../components/business/boosts/BoostParts
 import { BoostProgress, BoostStatusPill } from '../../components/business/boosts/BoostParts';
 import {
   boostOffersUnspentChoice,
-  boostRunDay,
   boostSpentPercent,
   boostScopeBusinessId,
   boostStage,
@@ -55,7 +54,7 @@ function BoostRow({ boost, packageName, onPress }: { boost: BusinessBoost; packa
     hint = boostOffersUnspentChoice(boost)
       ? t('business.boosts.list.unspentHint', 'Budget left: choose what to do')
       : t('business.boosts.list.ranHint', '{{start}} – {{end}}', { start: date(boost.starts_at ?? boost.activated_at), end: date(boost.ends_at) });
-  const run = stage === 'live' ? boostRunDay({ startsAt: boost.starts_at, activatedAt: boost.activated_at, durationDays: boost.duration_days }) : null;
+  const showProgress = stage === 'live' || stage === 'paused';
   const spent = boostSpentPercent(boost.meta_spend_to_date_cad, boost.meta_spend_cad);
   return (
     <Pressable
@@ -70,14 +69,13 @@ function BoostRow({ boost, packageName, onPress }: { boost: BusinessBoost; packa
         </Text>
         <BoostStatusPill stage={stage} />
       </View>
-      {run ? (
+      {showProgress ? (
         <>
-          <Text style={{ color: colors.text.secondary, fontSize: 12 }}>
-            {t('business.boosts.list.dayOf', 'Day {{day}} of {{total}}', run)}
-          </Text>
           <BoostProgress percent={spent} />
           <Text style={{ color: colors.text.secondary, fontSize: 12 }}>
-            {t('business.boosts.list.spent', '{{percent}}% of ad budget spent', { percent: spent })}
+            {stage === 'paused'
+              ? t('business.boosts.list.pausedSpent', '{{percent}}% of ad budget spent · Paused', { percent: spent })
+              : t('business.boosts.list.spent', '{{percent}}% of ad budget spent', { percent: spent })}
           </Text>
         </>
       ) : hint ? (
