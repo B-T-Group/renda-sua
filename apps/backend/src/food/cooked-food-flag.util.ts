@@ -72,14 +72,42 @@ export function isCookedFoodPickupOrder(params: {
   return everyLineIsCookedFood(params.itemFlags);
 }
 
-/** True when a requested eat-in flag is allowed to be stored. */
+/** A checkout line plus the restaurant setting of the location that sells it. */
+export type EatInLine =
+  | CookedFoodLine
+  | (NonNullable<CookedFoodLine> & {
+      location_is_restaurant?: boolean | null;
+    });
+
+/**
+ * Eat-in lines: every line is cooked food, or every line is sold by a location
+ * marked as a restaurant (business_locations.is_restaurant). Restaurant menus
+ * also sell shop-lane drinks and alcohol, which are not cooked food but are
+ * ordered to a table together with the dishes. Empty list is false.
+ */
+export function linesAllowEatIn(lines: Array<EatInLine>): boolean {
+  if (!lines.length) return false;
+  if (everyLineIsCookedFood(lines as CookedFoodLine[])) return true;
+  return lines.every(
+    (line) =>
+      !!line &&
+      (line as { location_is_restaurant?: boolean | null })
+        .location_is_restaurant === true
+  );
+}
+
+/**
+ * True when a requested eat-in flag is allowed to be stored: pickup, and the
+ * lines are cooked food or all come from restaurant locations.
+ */
 export function eatInRequestAllowed(params: {
   requested?: boolean | null;
   fulfillmentMethod?: string | null;
-  itemFlags: Array<CookedFoodLine>;
+  itemFlags: Array<EatInLine>;
 }): boolean {
   if (params.requested !== true) return true;
-  return isCookedFoodPickupOrder(params);
+  if (params.fulfillmentMethod !== 'pickup') return false;
+  return linesAllowEatIn(params.itemFlags);
 }
 
 /** Kitchen refused a table and the customer has not paid yet. */

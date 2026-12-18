@@ -2431,6 +2431,65 @@ describe('CheckoutPreflightService', () => {
     });
   });
 
+  describe('eat_in_eligible (restaurant locations)', () => {
+    function row(opts: { cooked: boolean; restaurant: boolean; pickup?: boolean }) {
+      const r = makeInventoryRow({
+        id: 'inv-1',
+        sellerCountry: 'CM',
+        currency: 'XAF',
+        price: 1000,
+        payOnDelivery: false,
+        payAtPickup: opts.pickup !== false,
+      });
+      (r.item as any).is_cooked_food = opts.cooked;
+      (r.business_location as any).is_restaurant = opts.restaurant;
+      return r;
+    }
+    function mockRows(rows: any[]) {
+      (hasuraSystemService.executeQuery as jest.Mock).mockImplementation(
+        (query: string) => {
+          if (query.includes('GetInventoryForPreflight')) {
+            return Promise.resolve({ business_inventory: rows });
+          }
+          if (query.includes('StripeCountries')) {
+            return Promise.resolve({ supported_payment_systems: [] });
+          }
+          return Promise.resolve({});
+        }
+      );
+    }
+    const dto: CheckoutPreflightDto = {
+      items: [{ business_inventory_id: 'inv-1', quantity: 1 }],
+      provisional_country: 'CM',
+      fulfillment_method: 'pickup',
+    };
+
+    it('is true for a non-cooked item (drink) sold by a restaurant location', async () => {
+      mockRows([row({ cooked: false, restaurant: true })]);
+      const result = await service.resolve(dto, false);
+      expect(result.groups[0].all_cooked_food).toBe(false);
+      expect(result.groups[0].eat_in_eligible).toBe(true);
+    });
+
+    it('is true for cooked food from a non-restaurant location', async () => {
+      mockRows([row({ cooked: true, restaurant: false })]);
+      const result = await service.resolve(dto, false);
+      expect(result.groups[0].eat_in_eligible).toBe(true);
+    });
+
+    it('is false for a non-cooked item from a non-restaurant store', async () => {
+      mockRows([row({ cooked: false, restaurant: false })]);
+      const result = await service.resolve(dto, false);
+      expect(result.groups[0].eat_in_eligible).toBe(false);
+    });
+
+    it('is false when a restaurant item cannot be picked up', async () => {
+      mockRows([row({ cooked: false, restaurant: true, pickup: false })]);
+      const result = await service.resolve(dto, false);
+      expect(result.groups[0].eat_in_eligible).toBe(false);
+    });
+  });
+
   describe('delivery is not offered when pay_at_pickup is the only payable method', () => {
     const NO_AGENT = {
       available: false,

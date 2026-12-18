@@ -566,6 +566,12 @@ export class CheckoutGroupDto {
       'True when every line in this group is cooked food. Clients use it to pick kitchen vs store wording for pay-after copy.',
   })
   all_cooked_food?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'True when the group can be ordered to eat in: every line allows pickup and the lines are all cooked food or all sold by a restaurant location (business_locations.is_restaurant). Same rule as the eat_in check on order create.',
+  })
+  eat_in_eligible?: boolean;
 }
 
 export class PayerChargeEstimateDto {
