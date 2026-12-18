@@ -6270,6 +6270,30 @@
       "status": "Statut",
       "free": "Libre",
       "deleteConfirmShort": "Supprimer ?"
+    },
+    "dashboardSetup": {
+      "title": "Finalisez la configuration de votre entreprise",
+      "subtitle": "Complétez ces 2 étapes pour accepter des commandes et recevoir vos paiements.",
+      "subtitleSingle": "Complétez cette étape pour activer votre boutique.",
+      "progress": "{{done}} sur {{total}} terminé",
+      "statusRequired": "Requis",
+      "statusInProgress": "En cours",
+      "statusActionNeeded": "Action requise",
+      "statusDone": "Terminé",
+      "contractTitle": "Contrat marchand",
+      "contractDesc": "Consultez et signez le contrat Rendasua afin que votre boutique puisse accepter des commandes.",
+      "contractInProgressDesc": "Votre contrat a été envoyé. Ouvrez-le et terminez la signature pour activer votre boutique.",
+      "contractErrorDesc": "Votre contrat précédent n'a pas pu être finalisé. Consultez-le et signez à nouveau pour activer votre boutique.",
+      "contractCta": "Signer le contrat",
+      "contractCtaContinue": "Terminer la signature",
+      "payoutsTitle": "Compte de paiement",
+      "payoutsMmTitle": "Paiements Mobile Money",
+      "payoutsStripeDesc": "Connectez votre compte Stripe afin que nous puissions vous verser vos revenus.",
+      "payoutsStripeInProgressDesc": "Finalisez vos informations Stripe afin que nous puissions vous verser vos revenus.",
+      "payoutsMmDesc": "Confirmez votre numéro Mobile Money afin que nous puissions vous verser vos revenus.",
+      "payoutsCta": "Configurer les paiements",
+      "payoutsCtaFinish": "Finaliser les paiements",
+      "payoutsMmCta": "Vérifier le numéro"
     }
   },
   "client": {
