@@ -5798,7 +5798,7 @@
       "productsCta": "Ajouter des produits"
     },
     "firstOrderMomo": {
-      "title": "Votre première commande est payée !",
+      "title": "Votre première commande est payée !",
       "youEarned": "Vous avez gagné",
       "orderMeta": "Commande n° {{orderNumber}} · payée par Mobile Money",
       "subtitle": "Indiquez-nous où envoyer ce paiement et vos prochains versements.",
@@ -5808,7 +5808,7 @@
       "confirmTitle": "Confirmez votre numéro Mobile Money",
       "confirmSubtitle": "C’est là que ce paiement et tous vos prochains versements seront envoyés.",
       "phoneLabel": "Numéro de téléphone Mobile Money",
-      "question": "Ce numéro peut-il recevoir des paiements Mobile Money ?",
+      "question": "Ce numéro peut-il recevoir des paiements Mobile Money ?",
       "yesReceives": "Oui, il reçoit le Mobile Money",
       "useAnother": "Non, utiliser un autre numéro",
       "invalidPhone": "Saisissez un numéro Mobile Money valide.",
