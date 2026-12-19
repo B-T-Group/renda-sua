@@ -22,7 +22,6 @@ import {
 } from '../../hooks/business/useBusinessBoosts';
 import {
   BoostBudgetCard,
-  BoostCatalogAdPreview,
   BoostKpiCard,
   BoostOnBehalfBanner,
   BoostStatsHero,
@@ -33,6 +32,7 @@ import {
   BoostDailyBars,
   BoostStatusPill,
   BoostTimeline,
+  BoostYourAdSection,
 } from '../../components/business/boosts/BoostParts';
 import { BoostCancelDialog } from '../../components/business/boosts/BoostCancelDialog';
 import { boostErrorStatus } from '../../utils/boostPayment';
@@ -45,6 +45,8 @@ import {
   boostCanResume,
   boostCancelNeedsMomoNote,
   boostCanRetryPayment,
+  boostHasMetaAd,
+  boostShowsAd,
   boostHasStats,
   boostOnBehalfBusinessId,
   boostOffersUnspentChoice,
@@ -82,7 +84,8 @@ export default function BusinessBoostDetailScreen() {
   const onBehalf = !!forBusinessId;
   const scopeParams = forBusinessId ? { businessId: forBusinessId, businessName: routeBusinessName } : {};
   const stage = boostStage(boost?.status);
-  const showsAd = !!boost && (stage === 'rendasua_review' || stage === 'meta_review' || stage === 'rejected' || stage === 'awaiting_payment');
+  // Every stage except cancelled shows the "Your ad" preview (products load alongside the boost, never blocking stats).
+  const showsAd = !!boost && boostShowsAd(stage);
   const previewQ = useBoostCatalogPreview(showsAd && scopeKnown, forBusinessId);
   const statsQ = useBoostStats(boost && boostHasStats(stage, boost.activated_at) ? boostId : null);
   const ownLocations = useBoostLocations(!!boost && scopeKnown && !onBehalf);
@@ -266,7 +269,12 @@ export default function BusinessBoostDetailScreen() {
             : t('business.boosts.detail.awaitingBody', 'Approve the payment on your phone or finish the card payment. This page updates when it’s received.')
         )}
         {facts}
-        {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
+        <BoostYourAdSection
+          products={products}
+          businessName={businessName}
+          showMetaLink={boostHasMetaAd(stage)}
+          loadMetaPreview={() => businessBoostsApi.adPreview(boost.id)}
+        />
         {stage === 'awaiting_payment' && !canRetry ? (
           <Text style={{ color: colors.text.secondary, textAlign: 'center' }}>
             {t('business.boosts.detail.retryHint', 'You can try another payment 30 minutes after the last attempt.')}
@@ -310,7 +318,12 @@ export default function BusinessBoostDetailScreen() {
             )}
         {card(<BoostTimeline stage={stage} paidLabel={paidLabel} />)}
         {facts}
-        {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
+        <BoostYourAdSection
+          products={products}
+          businessName={businessName}
+          showMetaLink={boostHasMetaAd(stage)}
+          loadMetaPreview={() => businessBoostsApi.adPreview(boost.id)}
+        />
       </>
     );
     if (stage === 'meta_review' && boostCanPause(boost)) {
@@ -347,7 +360,12 @@ export default function BusinessBoostDetailScreen() {
             </Text>
           </>
         )}
-        {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
+        <BoostYourAdSection
+          products={products}
+          businessName={businessName}
+          showMetaLink={boostHasMetaAd(stage)}
+          loadMetaPreview={() => businessBoostsApi.adPreview(boost.id)}
+        />
       </>
     );
     footer = (
@@ -484,6 +502,12 @@ export default function BusinessBoostDetailScreen() {
             )
           : null}
         {statsBlock}
+        <BoostYourAdSection
+          products={products}
+          businessName={businessName}
+          showMetaLink={boostHasMetaAd(stage)}
+          loadMetaPreview={() => businessBoostsApi.adPreview(boost.id)}
+        />
       </>
     );
     if (offersChoice && !done) {

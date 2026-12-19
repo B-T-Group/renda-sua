@@ -1,4 +1,5 @@
-import { Alert, Box, LinearProgress, Paper, Radio, Skeleton, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, CircularProgress, LinearProgress, Paper, Radio, Skeleton, Stack, Typography } from '@mui/material';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
@@ -10,7 +11,7 @@ import { alpha, useTheme } from '@mui/material/styles';
 import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { BoostDailyStat, BoostPreviewProduct } from '../../../hooks/useBusinessBoosts';
+import type { BoostAdPreviewLink, BoostDailyStat, BoostPreviewProduct } from '../../../hooks/useBusinessBoosts';
 import {
   BOOST_TIMELINE,
   boostTimelineState,
@@ -443,6 +444,83 @@ export function BoostStatsSkeleton() {
       </Stack>
       <Skeleton variant="rounded" height={120} sx={{ borderRadius: 3 }} />
       <Skeleton variant="rounded" height={200} sx={{ borderRadius: 3 }} />
+    </Stack>
+  );
+}
+
+/**
+ * "Your ad" section: the in-app catalog ad preview, a hint, and (once the ad is on Meta) an
+ * on-demand button that opens Meta's live preview link. The Meta link is only requested on tap.
+ */
+export function BoostYourAdSection({
+  products,
+  businessName,
+  showMetaLink,
+  loadMetaPreview,
+}: {
+  products: BoostPreviewProduct[];
+  businessName: string;
+  showMetaLink: boolean;
+  loadMetaPreview: () => Promise<BoostAdPreviewLink>;
+}) {
+  const { t } = useTranslation();
+  const [loading, setLoading] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+  if (products.length === 0) return null;
+
+  const openMetaPreview = async () => {
+    if (loading) return;
+    // Open the tab synchronously on tap so popup blockers allow it, then point it at the link.
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
+    setLoading(true);
+    setUnavailable(false);
+    try {
+      const res = await loadMetaPreview();
+      const url = (res?.preview_url ?? '').trim();
+      if (res?.available && /^https:\/\//i.test(url)) {
+        if (tab) tab.location.href = url;
+        else window.open(url, '_blank', 'noopener,noreferrer');
+      } else {
+        tab?.close();
+        setUnavailable(true);
+      }
+    } catch {
+      tab?.close();
+      setUnavailable(true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Stack spacing={1} data-testid="boost-your-ad" sx={{ mt: 1 }}>
+      <Typography variant="subtitle1" component="h2" fontWeight={700}>
+        {t('business.boosts.ad.yourAd', 'Your ad')}
+      </Typography>
+      <BoostCatalogAdPreview products={products} businessName={businessName} />
+      <Typography variant="caption" color="text.secondary">
+        {t('business.boosts.ad.productsHint', 'Facebook and Instagram choose which of your products to show.')}
+      </Typography>
+      {showMetaLink ? (
+        <Box>
+          <Button
+            size="small"
+            variant="text"
+            data-testid="boost-meta-preview"
+            startIcon={loading ? <CircularProgress size={14} /> : <OpenInNewIcon fontSize="small" />}
+            disabled={loading}
+            onClick={() => void openMetaPreview()}
+          >
+            {t('business.boosts.ad.viewOnMeta', 'View live ad on Meta')}
+          </Button>
+        </Box>
+      ) : null}
+      {showMetaLink && unavailable ? (
+        <Typography variant="caption" color="text.secondary" data-testid="boost-meta-preview-unavailable">
+          {t('business.boosts.ad.metaUnavailable', 'Live preview isn’t available right now — see the preview above.')}
+        </Typography>
+      ) : null}
     </Stack>
   );
 }

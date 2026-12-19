@@ -2227,7 +2227,11 @@
         "sponsored": "Sponsored",
         "cta": {
           "ORDER_NOW": "Order now"
-        }
+        },
+        "yourAd": "Your ad",
+        "productsHint": "Facebook and Instagram choose which of your products to show.",
+        "viewOnMeta": "View live ad on Meta",
+        "metaUnavailable": "Live preview isn’t available right now — see the preview above."
       },
       "create": {
         "stepOf": "Step {{n}} of {{total}}",
