@@ -126,6 +126,40 @@ describe('BusinessVerificationService onboarding status (businessCreatedAt & fir
     expect(hasuraSystem.executeQuery).toHaveBeenCalledTimes(1);
   });
 
+  it('falls back to subtotal and the location phone when merchant_items_subtotal is missing', async () => {
+    const { service } = makeService({
+      firstPaidOrderRows: [
+        {
+          id: 'ord-2',
+          order_number: 'ORD-1043',
+          merchant_items_subtotal: null,
+          subtotal: 15000,
+          currency: 'XAF',
+          created_at: '2026-12-11T12:00:00Z',
+          business_location_id: 'loc-1',
+          business_location: {
+            phone: '+237600000000',
+            mobile_payment_phone_id: null,
+            mobile_payment_phone: null,
+          },
+        },
+      ],
+    });
+    const status = await service.getStatus();
+    expect(status.firstPaidOrder).toMatchObject({
+      amount: 15000,
+      locationPhone: '+237600000000',
+      mobilePaymentPhoneId: null,
+    });
+  });
+
+  it('returns firstPaidOrder null when the paid-order query throws', async () => {
+    const { service, hasuraSystem } = makeService();
+    hasuraSystem.executeQuery.mockRejectedValue(new Error('hasura down'));
+    const status = await service.getStatus();
+    expect(status.firstPaidOrder).toBeNull();
+  });
+
   it('skips querying firstPaidOrder once MoMo phone is confirmed', async () => {
     const { service, hasuraSystem } = makeService({
       rail: 'mobile_money',

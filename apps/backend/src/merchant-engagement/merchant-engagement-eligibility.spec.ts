@@ -169,4 +169,31 @@ describe('merchant-engagement-eligibility', () => {
       )
     ).not.toBe('push_optional_id_verify');
   });
+
+  it('sends push_optional_id_verify on exactly day 7 and skips it when the store cannot accept orders', () => {
+    const day7 = new Date(now.getTime() - 7 * 86400000).toISOString();
+    expect(
+      resolveEngagementPushId(
+        base({
+          businessCreatedAt: day7,
+          isVerified: false,
+          hasPendingOrApprovedIdDoc: false,
+        }),
+        now,
+        new Map()
+      )
+    ).toBe('push_optional_id_verify');
+    expect(
+      resolveEngagementPushId(
+        base({
+          businessCreatedAt: day7,
+          isVerified: false,
+          hasPendingOrApprovedIdDoc: false,
+          canAcceptOrders: false,
+        }),
+        now,
+        new Map()
+      )
+    ).toBeNull();
+  });
 });

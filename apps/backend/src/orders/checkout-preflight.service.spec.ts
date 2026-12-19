@@ -2488,6 +2488,44 @@ describe('CheckoutPreflightService', () => {
       const result = await service.resolve(dto, false);
       expect(result.groups[0].eat_in_eligible).toBe(false);
     });
+
+    it('is false when a restaurant drink shares a cart with a non-restaurant shop item', async () => {
+      const drink = row({ cooked: false, restaurant: true });
+      const shop = row({ cooked: false, restaurant: false });
+      shop.id = 'inv-2';
+      mockRows([drink, shop]);
+      const result = await service.resolve(
+        {
+          items: [
+            { business_inventory_id: 'inv-1', quantity: 1 },
+            { business_inventory_id: 'inv-2', quantity: 1 },
+          ],
+          provisional_country: 'CM',
+          fulfillment_method: 'pickup',
+        },
+        false
+      );
+      expect(result.groups[0].eat_in_eligible).toBe(false);
+    });
+
+    it('is true when every pickup line is from the same restaurant', async () => {
+      const drink = row({ cooked: false, restaurant: true });
+      const dessert = row({ cooked: false, restaurant: true });
+      dessert.id = 'inv-2';
+      mockRows([drink, dessert]);
+      const result = await service.resolve(
+        {
+          items: [
+            { business_inventory_id: 'inv-1', quantity: 1 },
+            { business_inventory_id: 'inv-2', quantity: 1 },
+          ],
+          provisional_country: 'CM',
+          fulfillment_method: 'pickup',
+        },
+        false
+      );
+      expect(result.groups[0].eat_in_eligible).toBe(true);
+    });
   });
 
   describe('delivery is not offered when pay_at_pickup is the only payable method', () => {

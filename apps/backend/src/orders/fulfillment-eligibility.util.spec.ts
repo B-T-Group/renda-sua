@@ -49,6 +49,18 @@ describe('fulfillment eligibility', () => {
         { pay_at_pickup_enabled: false, is_cooked_food: false, location_is_restaurant: true },
       ])
     ).toBe(false);
+    expect(
+      linesEatInEligible([
+        { pay_at_pickup_enabled: true, is_cooked_food: false, location_is_restaurant: true },
+        { pay_at_pickup_enabled: true, is_cooked_food: false, location_is_restaurant: true },
+      ])
+    ).toBe(true);
+    expect(
+      linesEatInEligible([
+        { pay_at_pickup_enabled: true, is_cooked_food: false, location_is_restaurant: true },
+        { pay_at_pickup_enabled: true, is_cooked_food: false, location_is_restaurant: false },
+      ])
+    ).toBe(false);
   });
 
   it('store summary offers eat-in at a restaurant with any pickup item', () => {
