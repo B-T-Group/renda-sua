@@ -92,5 +92,22 @@ describe('resolveDashboardSetupState (mobile)', () => {
         now
       )
     ).toBe(false);
+    expect(
+      isFirstPaidOrderMomoPromptVisible(
+        makeStatus({
+          lifecycle_status: 'suspended',
+          firstPaidOrder: {
+            id: 'ord-1',
+            orderNumber: '1042',
+            amount: 12500,
+            currency: 'XAF',
+            paidAt: '2026-12-10T00:00:00Z',
+            businessLocationId: 'loc-1',
+            locationPhone: '+237677123456',
+            mobilePaymentPhoneId: 'phone-1',
+          },
+        })
+      )
+    ).toBe(false);
   });
 });

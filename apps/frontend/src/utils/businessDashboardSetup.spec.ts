@@ -72,6 +72,34 @@ describe('resolveDashboardSetupState (PE-195 simplified non-Stripe onboarding)',
     expect(state.totalCount).toBe(2);
   });
 
+  it('counts a pending first product as the catalog step done', () => {
+    const state = resolveDashboardSetupState(
+      makeStatus({
+        lifecycle_status: 'active',
+        contract: {
+          complete: true,
+          status: 'signed',
+          version: 'v2',
+          acceptedAt: '2026-12-01T00:00:00Z',
+          contractId: null,
+          canDownload: true,
+          boldSignEnabled: false,
+        },
+        steps: {
+          agreement: { complete: true },
+          catalog: {
+            complete: false,
+            hasApprovedItem: false,
+            hasPendingItem: true,
+          },
+          mobilePaymentPhone: { complete: false, status: 'unverified' },
+        },
+      })
+    );
+    expect(state.products.done).toBe(true);
+    expect(state.visible).toBe(false);
+  });
+
   it('keeps Stripe-rail merchants on contract + Stripe payout setup unchanged', () => {
     const state = resolveDashboardSetupState(
       makeStatus({
@@ -133,6 +161,14 @@ describe('isFirstPaidOrderMomoPromptVisible', () => {
     expect(
       isFirstPaidOrderMomoPromptVisible(
         makeStatus({ paymentRail: 'stripe', firstPaidOrder: paidOrder })
+      )
+    ).toBe(false);
+    expect(
+      isFirstPaidOrderMomoPromptVisible(
+        makeStatus({
+          lifecycle_status: 'suspended',
+          firstPaidOrder: paidOrder,
+        })
       )
     ).toBe(false);
   });

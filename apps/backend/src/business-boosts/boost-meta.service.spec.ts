@@ -364,6 +364,53 @@ describe('BoostMetaService (catalog ads)', () => {
     });
   });
 
+  it('prefers an exact city name match over the first in-country Meta result', async () => {
+    jest.spyOn(meta, 'searchGeoLocation').mockResolvedValue([
+      { key: 'wrong', name: 'Yaounde Suburb', type: 'city', country_code: 'CM' },
+      { key: 'good', name: 'Yaoundé', type: 'city', country_code: 'CM' },
+    ]);
+    hasura.executeQuery.mockResolvedValue({
+      business_boosts_by_pk: boostRow({
+        target_mode: 'city',
+        target_city: 'Yaoundé',
+        target_country: 'CM',
+        target_radius_km: null,
+      }),
+    });
+    await service.submitToMeta('b1');
+    expect(input('createAdSet').targeting.geo_locations.cities).toEqual([{ key: 'good' }]);
+  });
+
+  it('ignores Meta city results from another country', async () => {
+    jest.spyOn(meta, 'searchGeoLocation').mockResolvedValue([
+      { key: 'toronto', name: 'Yaoundé', type: 'city', country_code: 'CA' },
+      { key: 'yaounde', name: 'Yaoundé', type: 'city', country_code: 'CM' },
+    ]);
+    hasura.executeQuery.mockResolvedValue({
+      business_boosts_by_pk: boostRow({
+        target_mode: 'city',
+        target_city: 'Yaoundé',
+        target_country: 'CM',
+        target_radius_km: null,
+      }),
+    });
+    await service.submitToMeta('b1');
+    expect(input('createAdSet').targeting.geo_locations.cities).toEqual([{ key: 'yaounde' }]);
+  });
+
+  it('rejects whole-city targeting when the city or country is missing', async () => {
+    hasura.executeQuery.mockResolvedValue({
+      business_boosts_by_pk: boostRow({
+        target_mode: 'city',
+        target_city: '  ',
+        target_country: 'CM',
+        target_radius_km: null,
+      }),
+    });
+    await expect(service.submitToMeta('b1')).rejects.toBeInstanceOf(BadRequestException);
+    expect(meta.calls.find((c) => c.method === 'searchGeoLocation')).toBeUndefined();
+  });
+
   it('rejects whole-city submitToMeta when Meta returns no matching city in the country', async () => {
     jest.spyOn(meta, 'searchGeoLocation').mockResolvedValue([]);
     hasura.executeQuery.mockResolvedValue({

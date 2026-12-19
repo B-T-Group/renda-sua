@@ -24,6 +24,12 @@ describe('httpExceptionFromMetaError', () => {
     expect(httpExceptionFromMetaError(error)?.getStatus()).toBe(HttpStatus.BAD_REQUEST);
   });
 
+  it('maps a bare HTTP 403 with no Graph code to HTTP 400', () => {
+    const error = new MetaApiError('Forbidden', undefined, undefined, false, false, 403);
+    expect(isMetaPermissionError(error)).toBe(true);
+    expect(httpExceptionFromMetaError(error)?.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+  });
+
   it('does not remap invalid-parameter or token errors (those stay 500 / Sentry)', () => {
     expect(httpExceptionFromMetaError(new MetaApiError('Invalid parameter', 100, 1487, false, false, 400))).toBeNull();
     expect(httpExceptionFromMetaError(new MetaApiError('Invalid OAuth access token', 190, undefined, false, false, 401))).toBeNull();
