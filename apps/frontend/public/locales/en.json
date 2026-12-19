@@ -3283,7 +3283,10 @@
         "yourAd": "Your ad",
         "productsHint": "Facebook and Instagram choose which of your products to show.",
         "viewOnMeta": "View live ad on Meta",
-        "metaUnavailable": "Live preview isn’t available right now — see the preview above."
+        "metaUnavailable": "Live preview isn’t available right now — see the preview above.",
+        "livePreviewTitle": "Live ad on Meta",
+        "openInBrowser": "Open in browser",
+        "openInNewTab": "Open in new tab"
       },
       "create": {
         "stepOf": "Step {{n}} of {{total}}",

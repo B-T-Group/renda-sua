@@ -1,16 +1,24 @@
 import { ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { isUuid } from '../common/uuid.util';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
-import { META_MARKETING_CLIENT, type MetaMarketingClient } from '../meta-marketing/meta-marketing.types';
+import {
+  META_MARKETING_CLIENT,
+  type MetaAdPreviewIframe,
+  type MetaMarketingClient,
+} from '../meta-marketing/meta-marketing.types';
 
 export interface BoostAdPreview {
   available: boolean;
+  /** Signed Meta preview iframe URL (https, *.facebook.com); renders without a Facebook login. */
   preview_url: string | null;
+  width: number | null;
+  height: number | null;
 }
 
-const UNAVAILABLE: BoostAdPreview = { available: false, preview_url: null };
+const UNAVAILABLE: BoostAdPreview = { available: false, preview_url: null, width: null, height: null };
 
-export const AD_PREVIEW_TTL_MS = 24 * 60 * 60 * 1000;
+/** Meta's signed preview iframe tokens expire well before a day, so a link is reused for 20 minutes only. */
+export const AD_PREVIEW_TTL_MS = 20 * 60 * 1000;
 /** Short negative cache so a Meta hiccup or a not-yet-previewable ad is not re-asked on every tap. */
 export const AD_PREVIEW_MISS_TTL_MS = 5 * 60 * 1000;
 export const AD_PREVIEW_CACHE_MAX = 500;
@@ -30,8 +38,9 @@ interface CacheEntry {
 
 /**
  * On-demand Meta preview link for a boost's ad (GET /business-boosts/:id/ad-preview).
- * Never part of GET /:id or GET /:id/stats. Returns only { available, preview_url }: no Meta ids,
- * tokens or Meta error text. Cached in memory per boost (bounded LRU).
+ * Never part of GET /:id or GET /:id/stats. Returns only { available, preview_url, width, height }: no Meta ids,
+ * tokens or Meta error text. preview_url is the signed preview iframe URL from GET /{adId}/previews
+ * (MOBILE_FEED_STANDARD), which renders the ad without a Facebook login. Cached in memory per boost (bounded LRU).
  */
 @Injectable()
 export class BoostAdPreviewService {
@@ -74,13 +83,15 @@ export class BoostAdPreviewService {
   }
 
   private async loadFromMeta(boostId: string, adId: string): Promise<BoostAdPreview> {
-    let link: string | null = null;
+    let iframe: MetaAdPreviewIframe | null = null;
     try {
-      link = await this.meta.getAdPreviewShareableLink(adId);
+      iframe = await this.meta.getAdPreviewIframe(adId, 'MOBILE_FEED_STANDARD');
     } catch (error) {
-      this.logger.warn(`Boost ${boostId}: ad preview link lookup failed: ${(error as Error).message}`);
+      this.logger.warn(`Boost ${boostId}: ad preview iframe lookup failed: ${(error as Error).message}`);
     }
-    return link ? { available: true, preview_url: link } : { ...UNAVAILABLE };
+    return iframe?.url
+      ? { available: true, preview_url: iframe.url, width: iframe.width ?? null, height: iframe.height ?? null }
+      : { ...UNAVAILABLE };
   }
 
   private readCache(boostId: string, now: number): BoostAdPreview | null {

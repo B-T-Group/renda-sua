@@ -99,7 +99,7 @@ export class BusinessBoostsController {
   }
 
   @Get(':id/ad-preview')
-  @ApiOperation({ summary: 'On-demand Meta preview link for the boost ad (own boosts): { available, preview_url }; available=false before the ad exists on Meta' })
+  @ApiOperation({ summary: 'On-demand Meta preview link for the boost ad (own boosts): { available, preview_url, width, height }; available=false before the ad exists on Meta' })
   async adPreview(@Param('id') id: string) {
     const businessId = await this.boostScope.resolveBoostBusinessForId(await this.caller(), id);
     return { success: true, data: await this.boostAdPreview.getForBusiness(businessId, id) };

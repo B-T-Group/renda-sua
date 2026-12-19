@@ -165,3 +165,15 @@ jest.mock('@expo/vector-icons', () => {
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock')
 );
+
+// react-native-webview needs the native RNCWebViewModule, which jest cannot load.
+// BoostParts renders the Meta ad preview viewer, so any suite importing it needs this stub.
+jest.mock('react-native-webview', () => {
+  const ReactMock = require('react');
+  const { View } = require('react-native');
+  return {
+    __esModule: true,
+    WebView: (props: Record<string, unknown>) => ReactMock.createElement(View, props),
+    default: (props: Record<string, unknown>) => ReactMock.createElement(View, props),
+  };
+});

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Linking } from 'react-native';
+
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { renderWithProviders } from '../../../__tests__/test-utils';
 import { ThemeProvider } from '../../../contexts/ThemeContext';
@@ -52,20 +53,41 @@ describe('BoostYourAdSection (mobile)', () => {
     expect(load).not.toHaveBeenCalled();
   });
 
-  it('loads the Meta preview only on tap and opens the https link', async () => {
-    const load = jest.fn().mockResolvedValue({ available: true, preview_url: 'https://fb.me/abc123' });
+  it('loads the Meta preview only on tap and shows the signed iframe in an in-app modal', async () => {
+    const url = 'https://business.facebook.com/ads/api/preview_iframe.php?d=abc&t=xyz';
+    const load = jest.fn().mockResolvedValue({ available: true, preview_url: url, width: 320, height: 580 });
     await wrap(<BoostYourAdSection products={PRODUCTS} businessName="Chez Awa" showMetaLink loadMetaPreview={load} />);
     expect(load).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('boost-meta-preview-modal')).toBeNull();
     fireEvent.press(screen.getByTestId('boost-meta-preview'));
-    await waitFor(() => expect(openURL).toHaveBeenCalledWith('https://fb.me/abc123'));
+    await waitFor(() => expect(screen.getByTestId('boost-meta-preview-modal')).toBeTruthy());
     expect(load).toHaveBeenCalledTimes(1);
+    const webview = screen.getByTestId('boost-meta-preview-webview');
+    expect(webview.props.source).toEqual({ uri: url });
+    expect(webview.props.originWhitelist).toEqual(['https://*']);
+    expect(openURL).not.toHaveBeenCalled();
     expect(screen.queryByTestId('boost-meta-preview-unavailable')).toBeNull();
+
+    // Tapping the ad cannot navigate the modal away from Meta.
+    const allow = webview.props.onShouldStartLoadWithRequest;
+    expect(allow({ url: 'https://www.facebook.com/ads/x' })).toBe(true);
+    expect(allow({ url: 'https://scontent.xx.fbcdn.net/img.jpg' })).toBe(true);
+    expect(allow({ url: 'https://evil.example.com/' })).toBe(false);
+    expect(allow({ url: 'fb://profile/1' })).toBe(false);
+
+    fireEvent.press(screen.getByTestId('boost-meta-preview-browser'));
+    await waitFor(() => expect(openURL).toHaveBeenCalledWith(url));
+    fireEvent.press(screen.getByTestId('boost-meta-preview-close'));
+    await waitFor(() => expect(screen.queryByTestId('boost-meta-preview-webview')).toBeNull());
+    expect(screen.getByTestId('boost-your-ad')).toBeTruthy();
   });
 
-  it('shows a quiet note when the live preview is unavailable, not https, or the call fails', async () => {
+  it('shows a quiet note and no modal when the live preview is unavailable, not a Meta https link, or the call fails', async () => {
     const cases = [
       jest.fn().mockResolvedValue({ available: false, preview_url: null }),
-      jest.fn().mockResolvedValue({ available: true, preview_url: 'http://fb.me/abc' }),
+      jest.fn().mockResolvedValue({ available: true, preview_url: 'http://business.facebook.com/ads/x' }),
+      jest.fn().mockResolvedValue({ available: true, preview_url: 'https://evil.example.com/preview' }),
+      jest.fn().mockResolvedValue({ available: true, preview_url: 'https://facebook.com.evil.example/preview' }),
       jest.fn().mockRejectedValue(new Error('timeout')),
     ];
     for (const load of cases) {
@@ -73,6 +95,7 @@ describe('BoostYourAdSection (mobile)', () => {
       fireEvent.press(screen.getByTestId('boost-meta-preview'));
       await waitFor(() => expect(screen.getByTestId('boost-meta-preview-unavailable')).toBeTruthy());
       expect(screen.getByText('Live preview isn’t available right now — see the preview above.')).toBeTruthy();
+      expect(screen.queryByTestId('boost-meta-preview-modal')).toBeNull();
       await view.unmount();
     }
     expect(openURL).not.toHaveBeenCalled();
@@ -88,5 +111,15 @@ describe('BoostYourAdSection (mobile)', () => {
     await waitFor(() =>
       expect(screen.getByText('L’aperçu en direct n’est pas disponible pour le moment — consultez l’aperçu ci-dessus.')).toBeTruthy()
     );
+  });
+
+  it('renders the French viewer copy', async () => {
+    await i18n.changeLanguage('fr');
+    const load = jest.fn().mockResolvedValue({ available: true, preview_url: 'https://business.facebook.com/ads/api/preview_iframe.php?d=abc' });
+    await wrap(<BoostYourAdSection products={PRODUCTS} businessName="Chez Awa" showMetaLink loadMetaPreview={load} />);
+    fireEvent.press(screen.getByTestId('boost-meta-preview'));
+    await waitFor(() => expect(screen.getByText('Publicité en direct sur Meta')).toBeTruthy());
+    expect(screen.getByText('Ouvrir dans le navigateur')).toBeTruthy();
+    expect(screen.getByTestId('boost-meta-preview-close').props.accessibilityLabel).toBe('Fermer');
   });
 });

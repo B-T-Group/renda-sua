@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, View, type DimensionValue } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View, type DimensionValue } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
@@ -13,6 +13,8 @@ import {
 import { useTheme } from '../../../contexts/ThemeContext';
 import { fontFamily } from '../../../theme/fonts';
 import type { BoostAdPreviewLink, BoostDailyStat, BoostPreviewProduct } from '../../../services/businessBoostsApi';
+import { isSafeMetaPreviewUrl } from '../../../utils/metaAdPreview';
+import { BoostMetaAdPreviewModal } from './BoostMetaAdPreviewModal';
 import {
   BOOST_TIMELINE,
   boostTimelineState,
@@ -699,6 +701,7 @@ export function BoostYourAdSection({
   const { colors } = useTheme();
   const [loading, setLoading] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+  const [metaPreviewUrl, setMetaPreviewUrl] = useState<string | null>(null);
   if (products.length === 0) return null;
 
   const openMetaPreview = async () => {
@@ -708,8 +711,8 @@ export function BoostYourAdSection({
     try {
       const res = await loadMetaPreview();
       const url = (res?.preview_url ?? '').trim();
-      if (res?.available && /^https:\/\//i.test(url)) {
-        await Linking.openURL(url);
+      if (res?.available && isSafeMetaPreviewUrl(url)) {
+        setMetaPreviewUrl(url);
       } else {
         setUnavailable(true);
       }
@@ -744,6 +747,11 @@ export function BoostYourAdSection({
           {t('business.boosts.ad.viewOnMeta', 'View live ad on Meta')}
         </Button>
       ) : null}
+      <BoostMetaAdPreviewModal
+        visible={metaPreviewUrl !== null}
+        url={metaPreviewUrl}
+        onClose={() => setMetaPreviewUrl(null)}
+      />
       {showMetaLink && unavailable ? (
         <Text testID="boost-meta-preview-unavailable" style={[styles.yourAdHint, { color: colors.text.secondary }]}>
           {t('business.boosts.ad.metaUnavailable', 'Live preview isn’t available right now — see the preview above.')}
