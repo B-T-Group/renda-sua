@@ -12,6 +12,7 @@ export type MerchantEngagementPushId =
   | 'push_share_store'
   | 'push_payment_setup_nudge'
   | 'push_first_reel'
+  | 'push_optional_id_verify'
   | 'email_weekly_digest';
 
 export type MerchantEngagementChannel = 'push' | 'email';
@@ -49,6 +50,9 @@ export interface MerchantEngagementCandidate {
   totalProductViews: number;
   ordersTotal: number;
   liveSince: string | null;
+  businessCreatedAt?: string | null;
+  isVerified?: boolean;
+  hasPendingOrApprovedIdDoc?: boolean;
   approvedReelCount: number;
   reelsEnabledAllowlist: boolean;
 }

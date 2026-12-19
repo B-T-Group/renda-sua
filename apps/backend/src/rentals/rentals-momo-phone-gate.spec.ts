@@ -4,13 +4,13 @@ jest.mock('../notifications/notifications.service', () => ({
 import { HttpException } from '@nestjs/common';
 import {
   fetchStripeEnabledCountries,
-  isLocationPaymentsEnabled,
+  isLocationPurchaseEnabled,
 } from '../inventory-items/inventory-catalog-eligibility.util';
 import { RentalsService } from './rentals.service';
 
 jest.mock('../inventory-items/inventory-catalog-eligibility.util', () => ({
   fetchStripeEnabledCountries: jest.fn(),
-  isLocationPaymentsEnabled: jest.fn(),
+  isLocationPurchaseEnabled: jest.fn(),
 }));
 
 type RentalsPhoneGateHarness = {
@@ -21,12 +21,12 @@ type RentalsPhoneGateHarness = {
   hasuraSystemService: unknown;
 };
 
-describe('RentalsService MoMo location phone gate', () => {
+describe('RentalsService location eligibility (no upfront MoMo phone gate)', () => {
   const fetchStripe = fetchStripeEnabledCountries as jest.MockedFunction<
     typeof fetchStripeEnabledCountries
   >;
-  const paymentsEnabled = isLocationPaymentsEnabled as jest.MockedFunction<
-    typeof isLocationPaymentsEnabled
+  const purchaseEnabled = isLocationPurchaseEnabled as jest.MockedFunction<
+    typeof isLocationPurchaseEnabled
   >;
 
   beforeEach(() => {
@@ -42,9 +42,9 @@ describe('RentalsService MoMo location phone gate', () => {
     return service;
   }
 
-  it('blocks booking when MoMo location payments are not enabled', async () => {
+  it('allows booking when MoMo location has a country even if payout phone is unconfirmed', async () => {
     const service = harness();
-    paymentsEnabled.mockReturnValue(false);
+    purchaseEnabled.mockReturnValue(true);
     await expect(
       service.assertListingLocationPaymentsEnabled({
         business_location: {
@@ -52,8 +52,8 @@ describe('RentalsService MoMo location phone gate', () => {
           mobile_payment_phone: { is_verified: false },
         },
       })
-    ).rejects.toBeInstanceOf(HttpException);
-    expect(paymentsEnabled).toHaveBeenCalledWith(
+    ).resolves.toBeUndefined();
+    expect(purchaseEnabled).toHaveBeenCalledWith(
       {
         address: { country: 'CM' },
         mobile_payment_phone: { is_verified: false },
@@ -62,50 +62,50 @@ describe('RentalsService MoMo location phone gate', () => {
     );
   });
 
-  it('allows booking when location payments are enabled', async () => {
+  it('blocks booking when location lacks country eligibility', async () => {
     const service = harness();
-    paymentsEnabled.mockReturnValue(true);
+    purchaseEnabled.mockReturnValue(false);
     await expect(
       service.assertListingLocationPaymentsEnabled({
         business_location: {
-          address: { country: 'CM' },
-          mobile_payment_phone: { is_verified: true },
+          address: { country: null },
+          mobile_payment_phone: null,
         },
       })
-    ).resolves.toBeUndefined();
+    ).rejects.toBeInstanceOf(HttpException);
   });
 
-  it('filters public listings that lack MoMo phone readiness', async () => {
+  it('keeps public listings with unconfirmed MoMo phones and filters out listings without a country', async () => {
     const service = harness();
-    paymentsEnabled.mockImplementation((location) => {
-      return location?.mobile_payment_phone?.is_verified === true;
+    purchaseEnabled.mockImplementation((location) => {
+      return Boolean(location?.address?.country?.trim());
     });
     const rows = [
       {
-        id: 'ok',
+        id: 'momo-unconfirmed',
         business_location: {
-          mobile_payment_phone: { is_verified: true },
+          mobile_payment_phone: { is_verified: false },
           address: { country: 'CM' },
         },
       },
       {
-        id: 'blocked',
+        id: 'no-country',
         business_location: {
-          mobile_payment_phone: { is_verified: false },
-          address: { country: 'CM' },
+          mobile_payment_phone: null,
+          address: { country: '' },
         },
       },
     ];
     const filtered = (await service.filterListingsByPaymentsEnabled(
       rows
     )) as Array<{ id: string }>;
-    expect(filtered.map((r) => r.id)).toEqual(['ok']);
+    expect(filtered.map((r) => r.id)).toEqual(['momo-unconfirmed']);
   });
 
-  it('assertListingBookable requires payments after active checks', async () => {
+  it('assertListingBookable checks location eligibility after active checks', async () => {
     const service = harness();
     service.assertListingActiveAndApproved = jest.fn();
-    paymentsEnabled.mockReturnValue(false);
+    purchaseEnabled.mockReturnValue(false);
     await expect(
       service.assertListingBookable({
         is_active: true,
@@ -116,7 +116,7 @@ describe('RentalsService MoMo location phone gate', () => {
         },
         business_location: {
           is_active: true,
-          address: { country: 'CM' },
+          address: { country: null },
           mobile_payment_phone: null,
         },
       })

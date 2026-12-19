@@ -23,6 +23,7 @@ import type { RequestContext } from '../auth/request-context';
 import { HasuraUserService } from '../hasura/hasura-user.service';
 import {
   AttachAgentMobilePaymentPhoneDto,
+  ConfirmMobilePaymentPhoneDto,
   CreateMobilePaymentPhoneDto,
   UpdateMobilePaymentPhoneDto,
 } from './mobile-payment-phones.dto';
@@ -179,11 +180,16 @@ export class MobilePaymentPhonesController {
     status: 400,
     description: 'Question method disabled or phone already verified',
   })
-  async confirm(@ReqContext() ctx: RequestContext, @Param('id') id: string) {
+  async confirm(
+    @ReqContext() ctx: RequestContext,
+    @Param('id') id: string,
+    @Body() body?: ConfirmMobilePaymentPhoneDto
+  ) {
     const userId = this.hasuraUserService.getUserId(ctx);
     const phone = await this.mobilePaymentPhonesService.confirmVerification(
       userId,
-      id
+      id,
+      body?.businessLocationId
     );
     return { success: true, data: { phone } };
   }
