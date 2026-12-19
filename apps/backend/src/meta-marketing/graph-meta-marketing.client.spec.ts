@@ -314,3 +314,34 @@ describe('createMetaMarketingClient', () => {
     expect(createMetaMarketingClient(config)).toBeInstanceOf(StubMetaMarketingClient);
   });
 });
+
+describe('GraphMetaMarketingClient.getAdPreviewShareableLink', () => {
+  const client = (http: ReturnType<typeof mockHttp>) =>
+    new GraphMetaMarketingClient(config, http as never, async () => undefined);
+
+  it('reads preview_shareable_link for the ad and returns the https link', async () => {
+    const http = mockHttp();
+    http.get.mockResolvedValue({ data: { preview_shareable_link: 'https://fb.me/abc123' } });
+    expect(await client(http).getAdPreviewShareableLink('120200000000001')).toBe('https://fb.me/abc123');
+    expect(http.get).toHaveBeenCalledWith('/120200000000001', expect.objectContaining({ params: expect.objectContaining({ fields: 'preview_shareable_link' }) }));
+  });
+
+  it('returns null for a missing or non-https link', async () => {
+    const http = mockHttp();
+    http.get.mockResolvedValueOnce({ data: {} });
+    expect(await client(http).getAdPreviewShareableLink('123')).toBeNull();
+    http.get.mockResolvedValueOnce({ data: { preview_shareable_link: 'http://fb.me/abc' } });
+    expect(await client(http).getAdPreviewShareableLink('123')).toBeNull();
+    http.get.mockResolvedValueOnce({ data: { preview_shareable_link: 'javascript:alert(1)' } });
+    expect(await client(http).getAdPreviewShareableLink('123')).toBeNull();
+  });
+
+  it('returns null (never throws) on a Meta error, and skips non-numeric ids', async () => {
+    const http = mockHttp();
+    http.get.mockRejectedValue(new Error('boom'));
+    expect(await client(http).getAdPreviewShareableLink('123')).toBeNull();
+    http.get.mockClear();
+    expect(await client(http).getAdPreviewShareableLink('../me')).toBeNull();
+    expect(http.get).not.toHaveBeenCalled();
+  });
+});
