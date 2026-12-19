@@ -2197,7 +2197,10 @@
         "yourAd": "Votre publicité",
         "productsHint": "Facebook et Instagram choisissent lesquels de vos produits montrer.",
         "viewOnMeta": "Voir l’aperçu en direct sur Meta",
-        "metaUnavailable": "L’aperçu en direct n’est pas disponible pour le moment — consultez l’aperçu ci-dessus."
+        "metaUnavailable": "L’aperçu en direct n’est pas disponible pour le moment — consultez l’aperçu ci-dessus.",
+        "livePreviewTitle": "Publicité en direct sur Meta",
+        "openInBrowser": "Ouvrir dans le navigateur",
+        "openInNewTab": "Ouvrir dans un nouvel onglet"
       },
       "create": {
         "stepOf": "Étape {{n}} sur {{total}}",

@@ -12,6 +12,8 @@ import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BoostAdPreviewLink, BoostDailyStat, BoostPreviewProduct } from '../../../hooks/useBusinessBoosts';
+import { isSafeMetaPreviewUrl } from '../../../utils/metaAdPreview';
+import { BoostMetaAdPreviewDialog } from './BoostMetaAdPreviewDialog';
 import {
   BOOST_TIMELINE,
   boostTimelineState,
@@ -466,27 +468,22 @@ export function BoostYourAdSection({
   const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
+  const [metaPreview, setMetaPreview] = useState<{ url: string; width?: number | null; height?: number | null } | null>(null);
   if (products.length === 0) return null;
 
   const openMetaPreview = async () => {
     if (loading) return;
-    // Open the tab synchronously on tap so popup blockers allow it, then point it at the link.
-    const tab = window.open('', '_blank');
-    if (tab) tab.opener = null;
     setLoading(true);
     setUnavailable(false);
     try {
       const res = await loadMetaPreview();
       const url = (res?.preview_url ?? '').trim();
-      if (res?.available && /^https:\/\//i.test(url)) {
-        if (tab) tab.location.href = url;
-        else window.open(url, '_blank', 'noopener,noreferrer');
+      if (res?.available && isSafeMetaPreviewUrl(url)) {
+        setMetaPreview({ url, width: res.width, height: res.height });
       } else {
-        tab?.close();
         setUnavailable(true);
       }
     } catch {
-      tab?.close();
       setUnavailable(true);
     } finally {
       setLoading(false);
@@ -516,6 +513,13 @@ export function BoostYourAdSection({
           </Button>
         </Box>
       ) : null}
+      <BoostMetaAdPreviewDialog
+        open={metaPreview !== null}
+        url={metaPreview?.url ?? null}
+        width={metaPreview?.width}
+        height={metaPreview?.height}
+        onClose={() => setMetaPreview(null)}
+      />
       {showMetaLink && unavailable ? (
         <Typography variant="caption" color="text.secondary" data-testid="boost-meta-preview-unavailable">
           {t('business.boosts.ad.metaUnavailable', 'Live preview isn’t available right now — see the preview above.')}
