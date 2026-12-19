@@ -134,7 +134,7 @@ describe('ReelsFeedService', () => {
         [{ ...inventoryRow('inv-1', 'item-1', 'biz-1', { selling_price: 1000 }), commission_bps: 1200 }]
       );
       const page = await service.getFeed({ country: 'cm' });
-      expect(page.items[0].price).toBe(1136);
+      expect(page.items[0].price).toBe(1120);
     });
 
     it('never marks an export-only item purchasable, even in its origin market', async () => {

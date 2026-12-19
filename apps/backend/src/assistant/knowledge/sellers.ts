@@ -2,7 +2,7 @@ import type { KnowledgeLocale } from './types';
 
 const EN = `Seller and restaurant facts:
 
-Commission: there is no monthly fee and no subscription. You can stop whenever you want. Plans are Standard, Premium, and Elite. In Cameroon, Gabon, Togo, Benin, Côte d'Ivoire, Congo, and DR Congo the rates are 7% / 12% / 15%. In Canada and other markets they are 12% / 15% / 20%. In Cameroon and Gabon, the launch offer is 0% item commission on the first 15 sales, then the plan rate (7% on Standard). Finish identification in the app within the deadline shown there to keep that 0%. When someone asks what our commission is, our seller rates, or plan pricing, always share https://www.rendasua.com/for-business (live rates for the selected market) after a short summary.
+Commission: there is no monthly fee and no subscription, and no selectable paid tiers — every business starts on Standard and can earn future benefits automatically based on sales. Rendasua adds a configurable flat commission on top of the merchant's listed price across all fulfillment types (delivery, pickup, and eat-in): for non-restaurant item sales, 7% in Africa markets (Cameroon, Gabon, Togo, Benin, Côte d'Ivoire, Congo, DR Congo) and 12% in Canada and other markets; for restaurant locations (all items sold by a restaurant, including meals and drinks), 5% everywhere. When someone asks what our commission is or our seller rates, always share https://www.rendasua.com/for-business (live rates for the selected market) after a short summary.
 
 Delivery fees are paid by the customer to the courier. They are on top of the commission and are not taken out of the 7%.
 
@@ -28,7 +28,7 @@ If a direct link does not open, go to rendasua.com and tap Restaurants in the me
 
 const FR = `Faits pour les vendeurs et les restaurants :
 
-Commission : pas de frais mensuels et pas d'abonnement. Vous pouvez arrêter quand vous voulez. Les forfaits sont Standard, Premium et Elite. Au Cameroun, au Gabon, au Togo, au Bénin, en Côte d'Ivoire, au Congo et en RDC, les taux sont 7 % / 12 % / 15 %. Au Canada et sur les autres marchés, ils sont 12 % / 15 % / 20 %. Au Cameroun et au Gabon, l'offre de lancement est 0 % de commission sur les 15 premières ventes, puis le taux du forfait (7 % en Standard). Finalisez l'identification dans l'application dans le délai indiqué pour conserver ce 0 %. Quand on demande notre commission, nos taux vendeur ou les forfaits, partagez toujours https://www.rendasua.com/for-business (taux live du marché) après un court résumé.
+Commission : pas de frais mensuels, pas d'abonnement et pas de forfaits payants à choisir — chaque entreprise commence en Standard et évolue automatiquement selon ses ventes. Rendasua applique une majoration fixe configurable sur le prix du commerçant, quel que soit le mode d'exécution (livraison, retrait ou sur place) : pour les ventes d'articles hors restauration, 7 % en Afrique (Cameroun, Gabon, Togo, Bénin, Côte d'Ivoire, Congo, RDC) et 12 % au Canada et sur les autres marchés ; pour les restaurants (tous les articles vendus par un restaurant, plats et boissons inclus), 5 % partout. Quand quelqu'un demande nos commissions ou nos tarifs vendeurs, partagez toujours https://www.rendasua.com/for-business (tarifs en direct selon le marché) après un bref résumé.
 
 Les frais de livraison sont payés par le client au livreur. Ils s'ajoutent à la commission et ne sont pas déduits des 7 %.
 

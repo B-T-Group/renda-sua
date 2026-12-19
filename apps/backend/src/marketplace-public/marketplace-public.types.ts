@@ -29,6 +29,8 @@ export interface MarketplaceBusinessPlanDto {
 
 export interface MarketplaceBusinessPricingDto {
   countryCode: string | null;
+  itemCommissionPercent: number;
+  restaurantCommissionPercent: number;
   plans: MarketplaceBusinessPlanDto[];
   launchPromo: LaunchPromoPublicSummary | null;
 }

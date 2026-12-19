@@ -1,25 +1,28 @@
-import { MERCHANT_AGREEMENT_VERSION } from './merchant-agreement.constants';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import {
+  MERCHANT_AGREEMENT_TEMPLATE,
+  MERCHANT_AGREEMENT_VERSION,
+} from './merchant-agreement.constants';
 
-describe('merchant agreement version', () => {
-  it('is bumped for auto-sponsored reels', () => {
-    expect(MERCHANT_AGREEMENT_VERSION).toBe('2026-09-2');
+describe('merchant agreement version and EN/FR templates', () => {
+  it('is bumped to 2026-12-1 for configurable item/restaurant commissions and no selectable tiers', () => {
+    expect(MERCHANT_AGREEMENT_VERSION).toBe('2026-12-1');
   });
 
-  it('documents platform auto-generated reels in en and fr', () => {
-    const dir = __dirname;
-    const en = readFileSync(
-      join(dir, 'merchant-partnership-agreement-v2.en.html'),
-      'utf8'
-    );
-    const fr = readFileSync(
-      join(dir, 'merchant-partnership-agreement-v2.fr.html'),
-      'utf8'
-    );
-    expect(en).toContain('automatically generate promotional reels');
-    expect(en).toContain('do not consume the Merchant');
-    expect(fr).toContain('générer automatiquement des reels promotionnels');
-    expect(fr).toContain('ne consomment pas les jetons');
-  });
+  it.each(['en', 'fr'])(
+    '%s template uses dynamic itemCommission & restaurantCommission and removes Premium/Elite tiers',
+    (locale) => {
+      const html = readFileSync(
+        join(__dirname, `${MERCHANT_AGREEMENT_TEMPLATE}.${locale}.html`),
+        'utf8'
+      );
+      expect(html).toContain('{{itemCommission}}');
+      expect(html).toContain('{{restaurantCommission}}');
+      expect(html).not.toContain('{{premiumCommission}}');
+      expect(html).not.toContain('{{eliteCommission}}');
+      expect(html).not.toContain('{{standardCommission}}');
+      expect(html).not.toMatch(/Premium|Élite|Elite/);
+    }
+  );
 });

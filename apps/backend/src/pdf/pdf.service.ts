@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger , Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';
 import * as fs from 'fs';
@@ -8,7 +8,11 @@ import {
   MERCHANT_AGREEMENT_TEMPLATE,
   MERCHANT_AGREEMENT_VERSION,
 } from '../agreements/merchant-agreement.constants';
-import { getCommissionMapForCountry } from '../commissions/business-account-type';
+import {
+  getDefaultItemCommissionPercent,
+  getDefaultRestaurantCommissionPercent,
+} from '../commissions/business-account-type';
+import { CommissionConfigService } from '../commissions/commission-config.service';
 import { Configuration } from '../config/configuration';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import {
@@ -44,7 +48,8 @@ export class PdfService {
   constructor(
     private readonly configService: ConfigService<Configuration>,
     private readonly hasuraSystemService: HasuraSystemService,
-    private readonly uploadService: UploadService
+    private readonly uploadService: UploadService,
+    @Optional() private readonly commissionConfigService?: CommissionConfigService
   ) {}
 
   /**
@@ -434,14 +439,18 @@ export class PdfService {
         ? raw
         : `data:image/png;base64,${raw}`;
     }
-    const commissionMap = getCommissionMapForCountry(params.countryCode);
+    const rates = this.commissionConfigService
+      ? await this.commissionConfigService.getRatesForCountry(params.countryCode)
+      : {
+          itemPercent: getDefaultItemCommissionPercent(params.countryCode),
+          restaurantPercent: getDefaultRestaurantCommissionPercent(),
+        };
     const html = Mustache.render(template, {
       ...params,
       agreementVersion: params.agreementVersion || MERCHANT_AGREEMENT_VERSION,
       signatureImageUrl,
-      standardCommission: commissionMap.STANDARD,
-      premiumCommission: commissionMap.PREMIUM,
-      eliteCommission: commissionMap.ELITE,
+      itemCommission: rates.itemPercent,
+      restaurantCommission: rates.restaurantPercent,
     });
     const pdfBuffer = await this.convertHtmlToPdf(html);
     const docTypeId = await this.getDocumentTypeId('rendasua_contract_agreement');

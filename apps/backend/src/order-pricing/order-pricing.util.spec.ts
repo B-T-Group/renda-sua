@@ -14,6 +14,7 @@ describe('order-pricing.util', () => {
   it('converts percent to bps', () => {
     expect(commissionPercentToBps(12)).toBe(1200);
     expect(commissionPercentToBps(7)).toBe(700);
+    expect(commissionPercentToBps(5)).toBe(500);
     expect(commissionPercentToBps(null)).toBe(0);
     expect(commissionPercentToBps(150)).toBe(10000);
   });
@@ -22,20 +23,22 @@ describe('order-pricing.util', () => {
     expect(commissionMinorFor(1000, 1200, 'flat')).toBe(120);
     expect(commissionMinorFor(999, 1200, 'flat')).toBe(120); // 119.88
     expect(commissionMinorFor(2333, 700, 'flat')).toBe(163); // 163.31
+    expect(commissionMinorFor(2500, 500, 'flat')).toBe(125); // 2500 * 5% = 125
     expect(commissionMinorFor(8800, 1200, 'gross_up')).toBe(1200); // 88 -> 100 CAD
     expect(commissionMinorFor(2325, 700, 'gross_up')).toBe(175); // 2325 -> 2500 XAF
-    expect(commissionMinorFor(1000, 0, 'gross_up')).toBe(0);
+    expect(commissionMinorFor(1000, 0, 'flat')).toBe(0);
   });
 
-  it('adds commission with the active formula (gross-up keeps today\'s buyer price)', () => {
-    expect(COMMISSION_FORMULA).toBe('gross_up');
-    expect(clientUnitPrice(88, 1200, 'CAD')).toBe(100);
-    expect(clientUnitPrice(2325, 700, 'XAF')).toBe(2500);
+  it('adds commission with the active flat formula (business_price * (1 + r))', () => {
+    expect(COMMISSION_FORMULA).toBe('flat');
+    expect(clientUnitPrice(100, 1200, 'CAD')).toBe(112);
+    expect(clientUnitPrice(2500, 500, 'XAF')).toBe(2625);
+    expect(clientUnitPrice(1000, 700, 'XAF')).toBe(1070);
     expect(clientUnitPrice(10, 0, 'CAD')).toBe(10);
     expect(clientUnitPrice(null, 1200, 'CAD')).toBe(0);
   });
 
-  it('builds order totals from lines', () => {
+  it('builds order totals from lines under flat markup', () => {
     const p = buildNetPricing({
       lines: [
         { merchantUnitPrice: 9.99, quantity: 2 },
@@ -45,15 +48,15 @@ describe('order-pricing.util', () => {
       promoApplied: false,
       currency: 'CAD',
     });
-    // gross-up 12%: 9.99 -> +1.36 (136.23), 5 -> +0.68 (68.18)
+    // flat 12%: 9.99 -> +1.20 (119.88 cents), 5.00 -> +0.60 (60 cents)
     expect(p.merchantItemsSubtotal).toBe(24.98);
-    expect(p.commissionAmount).toBe(3.4);
-    expect(p.clientItemsSubtotal).toBe(28.38);
-    expect(p.lines[0]).toMatchObject({ clientUnitPrice: 11.35, commissionAmount: 2.72 });
-    expect(p.lines.reduce((s, l) => s + l.clientLineTotal, 0)).toBeCloseTo(28.38, 2);
+    expect(p.commissionAmount).toBe(3);
+    expect(p.clientItemsSubtotal).toBe(27.98);
+    expect(p.lines[0]).toMatchObject({ clientUnitPrice: 11.19, commissionAmount: 2.4 });
+    expect(p.lines.reduce((s, l) => s + l.clientLineTotal, 0)).toBeCloseTo(27.98, 2);
   });
 
-  it('launch promo means zero commission and buyer pays the merchant price', () => {
+  it('promoApplied=true yields zero commission and buyer pays merchant price', () => {
     const p = buildNetPricing({
       lines: [{ merchantUnitPrice: 3000, quantity: 2 }],
       commissionRateBps: 700,
@@ -83,11 +86,10 @@ describe('order-pricing.util', () => {
     expect(prorate(-10, 5, 10, 'CAD')).toBe(0);
   });
 
-  it('ignores a legacy anchor that would move the buyer price by more than 1 minor unit', () => {
-    const honest = { legacy_client_price: '100.00', legacy_commission_bps: '1200' };
-    expect(clientUnitPrice(88, 1200, 'CAD', honest)).toBe(100);
-    expect(clientUnitPrice(88, 1200, 'CAD', { legacy_client_price: 500, legacy_commission_bps: 1200 })).toBe(100);
-    expect(clientUnitPrice(88, 1200, 'CAD', { legacy_client_price: '', legacy_commission_bps: 1200 })).toBe(100);
+  it('ignores legacy anchors under flat formula so flat markup always applies', () => {
+    expect(
+      clientUnitPrice(88, 1200, 'CAD', { legacy_client_price: '100.00', legacy_commission_bps: '1200' })
+    ).toBe(98.56);
     expect(
       listingBuyerPrice({
         selling_price: 1000,
@@ -96,13 +98,13 @@ describe('order-pricing.util', () => {
         legacy_commission_bps: 1200,
         item: { currency: 'XAF' },
       })
-    ).toBe(1136);
+    ).toBe(1120);
     expect(listingBuyerPrice({ selling_price: '', commission_bps: 1200 })).toBeNull();
   });
 
   it('a 100% rate stays finite, and a negative rate does not discount', () => {
-    expect(clientUnitPrice(10, 10000, 'CAD')).toBe(100000);
     expect(Number.isFinite(clientUnitPrice(10, 10000, 'CAD'))).toBe(true);
+    expect(clientUnitPrice(10, 10000, 'CAD')).toBe(20);
     expect(clientUnitPrice(10, -1200, 'CAD')).toBe(10);
     expect(clientUnitPrice(-4, 1200, 'CAD')).toBe(0);
   });
@@ -120,8 +122,8 @@ describe('order-pricing.util', () => {
     });
     expect(p.lines.map((l) => l.quantity)).toEqual([2, 0, 1]);
     expect(p.merchantItemsSubtotal).toBe(20);
-    expect(p.commissionAmount).toBe(2.72);
-    expect(p.clientItemsSubtotal).toBe(22.72);
+    expect(p.commissionAmount).toBe(2.4);
+    expect(p.clientItemsSubtotal).toBe(22.4);
   });
 
   it('a negative item tax does not reduce what the business is paid', () => {

@@ -16,6 +16,7 @@ import { MerchantLifecycleModule } from '../merchant-lifecycle/merchant-lifecycl
 import { StripePaymentsModule } from '../stripe-payments/stripe-payments.module';
 import { StripeTaxModule } from '../stripe-tax/stripe-tax.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { CommissionConfigModule } from '../commissions/commission-config.module';
 import { BusinessAccountTypeService } from './business-account-type.service';
 import { FoodModule } from '../food/food.module';
 import { CategoriesModule } from '../categories/categories.module';
@@ -25,6 +26,7 @@ import { CollectionsModule } from '../collections/collections.module';
   imports: [
     ItemRejectionsModule,
     AuthModule,
+    CommissionConfigModule,
     FoodModule,
     CategoriesModule,
     CollectionsModule,

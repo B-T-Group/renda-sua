@@ -1,5 +1,4 @@
 import { fromMinor, toMinor } from '../commissions/money-rounding';
-import { getItemCommissionBps } from '../commissions/business-account-type';
 import {
   COMMISSION_FORMULA,
   commissionMinorFor,
@@ -63,14 +62,16 @@ const num = (v: unknown): number => {
 
 /** Null when nothing is owed: legacy pricing, launch promo, rate not above pickup, or 0 difference. */
 export function computePickupSwitchRepricing(
-  order: PickupSwitchOrder
+  order: PickupSwitchOrder,
+  targetRateBps?: number | null
 ): PickupSwitchRepricing | null {
   const currency = order.currency;
   if (num(order.pricing_version) < PRICING_VERSION_NET) return null;
   if (order.commission_promo_applied) return null;
   if (order.commission_rate_bps == null || order.commission_rate_bps === '') return null;
   const oldRateBps = num(order.commission_rate_bps);
-  const newRateBps = getItemCommissionBps({ fulfillment: 'pickup' });
+  // All fulfillment types share the same commission rate; no automatic refund unless a lower targetRateBps is explicitly supplied.
+  const newRateBps = targetRateBps != null && Number.isFinite(targetRateBps) ? targetRateBps : oldRateBps;
   if (!(oldRateBps > newRateBps)) return null;
   if (!order.order_items?.length) return null;
   if (order.order_items.some((l) => l.merchant_unit_price == null || l.total_price == null)) {

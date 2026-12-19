@@ -2,6 +2,7 @@ import { Module, forwardRef } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { AwsModule } from '../aws/aws.module';
 import { BusinessContractsModule } from '../business-contracts/business-contracts.module';
+import { CommissionConfigModule } from '../commissions/commission-config.module';
 import { HasuraModule } from '../hasura/hasura.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PdfModule } from '../pdf/pdf.module';
@@ -16,6 +17,7 @@ import { BusinessVerificationService } from './business-verification.service';
   imports: [
     AuthModule,
     AwsModule,
+    CommissionConfigModule,
     HasuraModule,
     PdfModule,
     NotificationsModule,

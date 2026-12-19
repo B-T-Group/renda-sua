@@ -1,10 +1,12 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import {
   getAccountTypePlansForCountry,
+  getDefaultItemCommissionPercent,
+  getDefaultRestaurantCommissionPercent,
   normalizeBusinessCountryCode,
 } from '../commissions/business-account-type';
+import { CommissionConfigService } from '../commissions/commission-config.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
-import { LaunchPromoService } from '../launch-promo/launch-promo.service';
 import { buildAgentEarningsMarketing } from './marketplace-agent-earnings';
 import type {
   MarketplaceAgentEarningsDto,
@@ -48,19 +50,25 @@ export class MarketplacePublicService {
 
   constructor(
     private readonly hasura: HasuraSystemService,
-    private readonly launchPromoService: LaunchPromoService
+    @Optional() private readonly commissionConfigService?: CommissionConfigService
   ) {}
 
   async getBusinessPricing(
     countryCode?: string | null
   ): Promise<MarketplaceBusinessPricingDto> {
     const normalized = normalizeBusinessCountryCode(countryCode);
-    const launchPromo =
-      await this.launchPromoService.getPublicSummaryForCountry(normalized);
+    const rates = this.commissionConfigService
+      ? await this.commissionConfigService.getRatesForCountry(normalized)
+      : {
+          itemPercent: getDefaultItemCommissionPercent(normalized),
+          restaurantPercent: getDefaultRestaurantCommissionPercent(),
+        };
     return {
       countryCode: normalized,
-      plans: getAccountTypePlansForCountry(normalized),
-      launchPromo,
+      itemCommissionPercent: rates.itemPercent,
+      restaurantCommissionPercent: rates.restaurantPercent,
+      plans: getAccountTypePlansForCountry(normalized, rates.itemPercent),
+      launchPromo: null,
     };
   }
 

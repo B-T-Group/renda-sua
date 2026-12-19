@@ -114,19 +114,15 @@ describe('assistant intents', () => {
     const en = getKnowledgeSection({ topic: 'seller_faq', locale: 'en' });
     const fr = getKnowledgeSection({ topic: 'seller_faq', locale: 'fr' });
     expect(en).toMatch(/no monthly fee/);
-    expect(en).toMatch(/Cameroon and Gabon/);
-    expect(en).toMatch(
-      /0% item commission on the first 15 sales, then the plan rate \(7% on Standard\)/
-    );
+    expect(en).toMatch(/Cameroon, Gabon/);
+    expect(en).toMatch(/7% in Africa markets.*12% in Canada.*5% everywhere/);
     expect(en).toMatch(/not taken out of the 7%/);
     expect(en).toMatch(/paid when the courier picks up the order/);
     expect(en).toMatch(/paid when the customer confirms collection/);
     expect(en).toMatch(/Mobile Money/);
     expect(fr).toMatch(/pas de frais mensuels/);
-    expect(fr).toMatch(/Au Cameroun et au Gabon/);
-    expect(fr).toMatch(
-      /0 % de commission sur les 15 premières ventes, puis le taux du forfait \(7 % en Standard\)/
-    );
+    expect(fr).toMatch(/Cameroun, Gabon/);
+    expect(fr).toMatch(/7 % en Afrique.*12 % au Canada.*5 % partout/);
     expect(fr).toMatch(/ne sont pas déduits des 7 %/);
     expect(fr).toMatch(/payé dès que le livreur récupère/);
     expect(fr).toMatch(/payé dès que le client confirme le retrait/);
