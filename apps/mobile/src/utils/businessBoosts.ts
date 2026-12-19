@@ -351,3 +351,13 @@ export function boostIsCityTarget(
 ): boolean {
   return boost?.target_mode === 'city' && !!boost.target_city?.trim();
 }
+
+/** Stages whose detail screen shows the "Your ad" preview (everything except cancelled). */
+export function boostShowsAd(stage: BoostStage): boolean {
+  return stage !== 'cancelled';
+}
+
+/** Stages where the ad exists on Meta, so the on-demand "View live ad on Meta" link makes sense. */
+export function boostHasMetaAd(stage: BoostStage): boolean {
+  return stage === 'meta_review' || stage === 'live' || stage === 'paused' || stage === 'completed' || stage === 'refunded';
+}

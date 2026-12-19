@@ -62,6 +62,11 @@ export type BusinessBoost = {
 export type BoostPreviewProduct = { inventory_id: string; name: string; image_url: string };
 export type BoostCatalogPreview = { products: BoostPreviewProduct[] };
 
+/** Meta's public preview link for the boost ad (GET /business-boosts/:id/ad-preview), fetched only on tap. */
+export type BoostAdPreviewLink = { available: boolean; preview_url: string | null };
+
+export const BOOST_AD_PREVIEW_TIMEOUT_MS = 10_000;
+
 export type BoostDailyStat = {
   snapshot_date: string;
   impressions: number | string;
@@ -180,6 +185,8 @@ type Envelope<T> = { success?: boolean; data: T };
 export function boostApi(client: AxiosInstance) {
   const id = (boostId: string) => '/business-boosts/' + encodeURIComponent(boostId);
   const get = async <T,>(path: string) => (await client.get<Envelope<T>>(path)).data.data;
+  const getWithTimeout = async <T,>(path: string, timeout: number) =>
+    (await client.get<Envelope<T>>(path, { timeout })).data.data;
   const post = async <T,>(path: string, body: unknown = {}) => (await client.post<Envelope<T>>(path, body)).data.data;
   return {
     packages: (businessId?: string | null) => get<BoostPackage[]>(withBoostBusiness('/business-boosts/packages', businessId)),
@@ -189,6 +196,8 @@ export function boostApi(client: AxiosInstance) {
     catalogPreview: (businessId?: string | null) => get<BoostCatalogPreview>(withBoostBusiness('/business-boosts/catalog-preview', businessId)),
     target: (businessId?: string | null) => get<BoostTarget>(withBoostBusiness('/business-boosts/target', businessId)),
     stats: (boostId: string) => get<BoostStats>(id(boostId) + '/stats'),
+    /** On demand only (never on page mount). 10 s timeout so slow Meta retries never hang the button. */
+    adPreview: (boostId: string) => getWithTimeout<BoostAdPreviewLink>(id(boostId) + '/ad-preview', BOOST_AD_PREVIEW_TIMEOUT_MS),
     pay: (
       boostId: string,
       body: { method: 'wallet' | 'rail'; phone_number?: string; stripe_payment_method?: 'checkout' | 'payment_sheet' }

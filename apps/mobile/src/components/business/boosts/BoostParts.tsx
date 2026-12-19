@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View, type DimensionValue } from 'react-native';
-import { Text } from 'react-native-paper';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, View, type DimensionValue } from 'react-native';
+import { Button, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -12,7 +12,7 @@ import {
 } from '../../../utils/boostStatsView';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { fontFamily } from '../../../theme/fonts';
-import type { BoostDailyStat, BoostPreviewProduct } from '../../../services/businessBoostsApi';
+import type { BoostAdPreviewLink, BoostDailyStat, BoostPreviewProduct } from '../../../services/businessBoostsApi';
 import {
   BOOST_TIMELINE,
   boostTimelineState,
@@ -282,6 +282,10 @@ export function BoostChoiceCard({
 }
 
 const styles = StyleSheet.create({
+  yourAd: { gap: 8, marginTop: 4 },
+  yourAdTitle: { fontFamily: fontFamily.display, fontSize: 16 },
+  yourAdHint: { fontSize: 12 },
+  yourAdButton: { alignSelf: 'flex-start' },
   onBehalf: { paddingHorizontal: 12, paddingVertical: 10 },
   flexShrink: { flex: 1, minWidth: 0 },
   pill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' },
@@ -675,3 +679,76 @@ const statsStyles = StyleSheet.create({
   barLabel: { fontSize: 10 },
   syncNote: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
 });
+
+/**
+ * "Your ad" section: the in-app catalog ad preview, a hint, and (once the ad is on Meta) an
+ * on-demand button that opens Meta's live preview link. The Meta link is only requested on tap.
+ */
+export function BoostYourAdSection({
+  products,
+  businessName,
+  showMetaLink,
+  loadMetaPreview,
+}: {
+  products: BoostPreviewProduct[];
+  businessName: string;
+  showMetaLink: boolean;
+  loadMetaPreview: () => Promise<BoostAdPreviewLink>;
+}) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const [loading, setLoading] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+  if (products.length === 0) return null;
+
+  const openMetaPreview = async () => {
+    if (loading) return;
+    setLoading(true);
+    setUnavailable(false);
+    try {
+      const res = await loadMetaPreview();
+      const url = (res?.preview_url ?? '').trim();
+      if (res?.available && /^https:\/\//i.test(url)) {
+        await Linking.openURL(url);
+      } else {
+        setUnavailable(true);
+      }
+    } catch {
+      setUnavailable(true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <View testID="boost-your-ad" style={styles.yourAd}>
+      <Text accessibilityRole="header" style={[styles.yourAdTitle, { color: colors.text.primary }]}>
+        {t('business.boosts.ad.yourAd', 'Your ad')}
+      </Text>
+      <BoostCatalogAdPreview products={products} businessName={businessName} />
+      <Text style={[styles.yourAdHint, { color: colors.text.secondary }]}>
+        {t('business.boosts.ad.productsHint', 'Facebook and Instagram choose which of your products to show.')}
+      </Text>
+      {showMetaLink ? (
+        <Button
+          testID="boost-meta-preview"
+          mode="text"
+          icon="open-in-new"
+          compact
+          textColor={colors.primary.main}
+          loading={loading}
+          disabled={loading}
+          onPress={() => void openMetaPreview()}
+          style={styles.yourAdButton}
+        >
+          {t('business.boosts.ad.viewOnMeta', 'View live ad on Meta')}
+        </Button>
+      ) : null}
+      {showMetaLink && unavailable ? (
+        <Text testID="boost-meta-preview-unavailable" style={[styles.yourAdHint, { color: colors.text.secondary }]}>
+          {t('business.boosts.ad.metaUnavailable', 'Live preview isn’t available right now — see the preview above.')}
+        </Text>
+      ) : null}
+    </View>
+  );
+}

@@ -26,12 +26,12 @@ import {
   BoostStatsSkeleton,
   BoostStoreViewsCard,
   BoostSyncNote,
-  BoostCatalogAdPreview,
   BoostChoiceCard,
   BoostOnBehalfBanner,
   BoostDailyBars,
   BoostStatusPill,
   BoostTimeline,
+  BoostYourAdSection,
 } from '../business/boosts/BoostParts';
 import {
   boostErrorMessage,
@@ -54,6 +54,8 @@ import {
   boostCanResume,
   boostCancelNeedsMomoNote,
   boostCanRetryPayment,
+  boostHasMetaAd,
+  boostShowsAd,
   boostHasStats,
   boostOnBehalfBusinessId,
   boostScopeBusinessId,
@@ -91,7 +93,8 @@ const BusinessBoostDetailPage: React.FC = () => {
   const forBusinessId = scopeKnown ? boostOnBehalfBusinessId(routeBusinessId, boost?.business_id, profile?.business?.id) : null;
   const onBehalf = !!forBusinessId;
   const stage = boostStage(boost?.status);
-  const showsAd = !!boost && (stage === 'rendasua_review' || stage === 'meta_review' || stage === 'rejected' || stage === 'awaiting_payment');
+  // Every stage except cancelled shows the "Your ad" preview (products load alongside the boost, never blocking stats).
+  const showsAd = !!boost && boostShowsAd(stage);
   const previewQ = useBoostCatalogPreview(showsAd && scopeKnown, forBusinessId);
   const statsQ = useBoostStats(boost && boostHasStats(stage, boost.activated_at) ? boostId : null);
   const ownLocations = useBoostLocations(!!boost && scopeKnown && !onBehalf);
@@ -214,7 +217,12 @@ const BusinessBoostDetailPage: React.FC = () => {
             : t('business.boosts.detail.awaitingBody', 'Approve the payment on your phone or finish the card payment. This page updates when it’s received.')
         )}
         {facts}
-        {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
+        <BoostYourAdSection
+          products={products}
+          businessName={businessName}
+          showMetaLink={boostHasMetaAd(stage)}
+          loadMetaPreview={async () => (api ? api.adPreview(boost.id) : { available: false, preview_url: null })}
+        />
         {stage === 'awaiting_payment' && !canRetry ? (
           <Typography variant="body2" color="text.secondary" textAlign="center">
             {t('business.boosts.detail.retryHint', 'You can try another payment 30 minutes after the last attempt.')}
@@ -246,7 +254,12 @@ const BusinessBoostDetailPage: React.FC = () => {
           : header(t('business.boosts.detail.approved', 'Approved by Rendasua'), t('business.boosts.detail.metaReviewBody', 'Facebook is reviewing your ad. We’ll let you know when it goes live.'))}
         <Paper variant="outlined" sx={{ p: 2, borderRadius: 3 }}><BoostTimeline stage={stage} paidLabel={paidLabel} /></Paper>
         {facts}
-        {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
+        <BoostYourAdSection
+          products={products}
+          businessName={businessName}
+          showMetaLink={boostHasMetaAd(stage)}
+          loadMetaPreview={async () => (api ? api.adPreview(boost.id) : { available: false, preview_url: null })}
+        />
       </>
     );
     if (stage === 'meta_review' && boostCanPause(boost)) {
@@ -275,7 +288,12 @@ const BusinessBoostDetailPage: React.FC = () => {
             })}
           </Typography>
         </Paper>
-        {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
+        <BoostYourAdSection
+          products={products}
+          businessName={businessName}
+          showMetaLink={boostHasMetaAd(stage)}
+          loadMetaPreview={async () => (api ? api.adPreview(boost.id) : { available: false, preview_url: null })}
+        />
       </>
     );
     actions = (
@@ -383,6 +401,12 @@ const BusinessBoostDetailPage: React.FC = () => {
             />
           </>
         )}
+        <BoostYourAdSection
+          products={products}
+          businessName={businessName}
+          showMetaLink={boostHasMetaAd(stage)}
+          loadMetaPreview={async () => (api ? api.adPreview(boost.id) : { available: false, preview_url: null })}
+        />
       </>
     );
     if (offersChoice) {
