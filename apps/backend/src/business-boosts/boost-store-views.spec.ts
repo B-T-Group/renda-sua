@@ -28,13 +28,23 @@ describe('BoostInsightsService store views', () => {
     ...over,
   });
 
+  // item_view_events: one row per item + viewer, last_viewed_at = latest view.
   const viewsResult = {
-    all: { aggregate: { count: 3 } },
-    app: { aggregate: { count: 2 } },
-    rows: [
-      { created_at: '2026-12-18T12:30:00Z', metadata: { platform: 'ios' } },
-      { created_at: '2026-12-18T23:30:00Z', metadata: { platform: 'web' } },
-      { created_at: '2026-12-19T08:00:00Z', metadata: { platform: 'android' } },
+    business_inventory: [
+      {
+        id: 'inv1',
+        views: { aggregate: { count: 2 } },
+        item_view_events: [
+          { last_viewed_at: '2026-12-18T12:30:00Z' },
+          { last_viewed_at: '2026-12-19T08:00:00Z' },
+        ],
+      },
+      {
+        id: 'inv2-sold-out',
+        views: { aggregate: { count: 1 } },
+        item_view_events: [{ last_viewed_at: '2026-12-18T23:30:00Z' }],
+      },
+      { id: 'inv3-never-viewed', views: { aggregate: { count: 0 } }, item_view_events: [] },
     ],
   };
 
@@ -57,7 +67,7 @@ describe('BoostInsightsService store views', () => {
     );
   }
 
-  it('counts store views from activated_at to now for a running boost', async () => {
+  it('counts accumulated item views of the store from activated_at to now for a running boost', async () => {
     mockQueries(boostRow());
     const stats = await service.getStatsForBusiness('biz1', BOOST);
     const call = hasura.executeQuery.mock.calls.find((c) => String(c[0]).includes('BoostStoreViews'));
@@ -66,16 +76,25 @@ describe('BoostInsightsService store views', () => {
       since: '2026-12-18T12:00:00.000Z',
       until: '2026-12-19T18:00:00.000Z',
     });
-    expect(String(call?.[0])).toContain('site_events_aggregate');
+    const gql = String(call?.[0]);
+    expect(gql).toContain('business_inventory(where: { business_location_id: { _eq: $locationId } })');
+    expect(gql).toContain('item_view_events_aggregate');
+    expect(gql).toContain('last_viewed_at: { _gte: $since, _lte: $until }');
+    expect(gql).not.toContain('site_events');
+    // Sold-out / inactive items still count.
+    expect(gql).not.toContain('is_active');
+    expect(call?.[1]).toMatchObject({ limit: 5000 });
     expect(stats).toMatchObject({
       store_views_since_start: 3,
-      store_app_views_since_start: 2,
+      // No platform on item views: app views equal total views.
+      store_app_views_since_start: 3,
       store_views_since: '2026-12-18T12:00:00.000Z',
       store_views_until: null,
       store_views_daily_truncated: false,
       store_views_daily: [
         { date: '2026-12-18', store_views: 1, store_app_views: 1 },
-        { date: '2026-12-19', store_views: 2, store_app_views: 1 },
+        // 23:30Z on Dec 18 is Dec 19 in Douala (UTC+1).
+        { date: '2026-12-19', store_views: 2, store_app_views: 2 },
       ],
     });
     // Existing fields are unchanged.
@@ -123,6 +142,28 @@ describe('BoostInsightsService store views', () => {
     const stats = await service.getStatsForBusiness('biz1', BOOST);
     expect(stats.totals).toMatchObject({ clicks: 6 });
     expect(stats.store_views_since_start).toBe(0);
+  });
+
+  it('flags the daily series as truncated when more rows exist than the cap', async () => {
+    const many = Array.from({ length: 5000 }, (_, i) => ({
+      last_viewed_at: new Date(Date.UTC(2026, 11, 18, 12, 0, 0) + i * 1000).toISOString(),
+    }));
+    mockQueries(boostRow(), {
+      business_inventory: [{ id: 'inv1', views: { aggregate: { count: 6000 } }, item_view_events: many }],
+    });
+    const stats = await service.getStatsForBusiness('biz1', BOOST);
+    expect(stats.store_views_since_start).toBe(6000);
+    expect(stats.store_views_daily_truncated).toBe(true);
+  });
+
+  it('returns zeros when the location has no inventory rows', async () => {
+    mockQueries(boostRow(), { business_inventory: [] });
+    const stats = await service.getStatsForBusiness('biz1', BOOST);
+    expect(stats).toMatchObject({
+      store_views_since_start: 0,
+      store_app_views_since_start: 0,
+      store_views_daily: [],
+    });
   });
 
   it('buckets days by Douala time (UTC+1)', () => {
