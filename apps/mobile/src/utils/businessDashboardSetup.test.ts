@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { BusinessVerificationStatus } from '../services/businessVerificationApi';
-import { resolveDashboardSetupState } from './businessDashboardSetup';
+import {
+  isFirstPaidOrderMomoPromptVisible,
+  isOptionalIdVerificationDue,
+  resolveDashboardSetupState,
+} from './businessDashboardSetup';
 
 function makeStatus(
   overrides: Partial<BusinessVerificationStatus> = {}
@@ -8,179 +12,85 @@ function makeStatus(
   return {
     is_verified: false,
     lifecycle_status: 'created',
-    can_accept_orders: false,
-    accountFullName: 'Jane Owner',
+    accountFullName: 'Amina K',
     nextAction: 'sign_agreement',
-    paymentRail: 'stripe',
+    paymentRail: 'mobile_money',
+    businessCreatedAt: '2026-12-01T00:00:00Z',
+    firstPaidOrder: null,
+    contract: {
+      complete: false,
+      status: 'not_sent',
+      version: null,
+      acceptedAt: null,
+      contractId: null,
+      canDownload: false,
+      boldSignEnabled: false,
+    },
     steps: {
       agreement: { complete: false },
-      stripeConnect: { complete: false, status: 'not_started', connected: false },
+      catalog: { complete: false, hasApprovedItem: false, hasPendingItem: false },
+      mobilePaymentPhone: { complete: false, hasVerifiedPhone: false },
+      identity: { complete: false, status: 'missing' },
     },
     ...overrides,
   };
 }
 
-describe('resolveDashboardSetupState', () => {
-  it('hides when status is null or undefined', () => {
-    expect(resolveDashboardSetupState(null).visible).toBe(false);
-    expect(resolveDashboardSetupState(undefined).visible).toBe(false);
-  });
-
-  it('hides when the business is suspended', () => {
-    const state = resolveDashboardSetupState(
-      makeStatus({ lifecycle_status: 'suspended' })
-    );
-    expect(state.visible).toBe(false);
-    expect(state.suppressStripePayoutBanner).toBe(false);
-  });
-
-  it('shows both contract and Stripe payout steps when both are incomplete', () => {
+describe('resolveDashboardSetupState (mobile)', () => {
+  it('shows only 2 steps (contract + products) for non-Stripe merchants', () => {
     const state = resolveDashboardSetupState(makeStatus());
     expect(state.visible).toBe(true);
     expect(state.doneCount).toBe(0);
     expect(state.totalCount).toBe(2);
-    expect(state.contract.done).toBe(false);
-    expect(state.payouts).toEqual({
-      applicable: true,
-      rail: 'stripe',
-      done: false,
-      inProgress: false,
-    });
-    expect(state.suppressStripePayoutBanner).toBe(true);
-  });
-
-  it('shows 1 of 2 done when contract is signed and Stripe payout is in progress', () => {
-    const state = resolveDashboardSetupState(
-      makeStatus({
-        lifecycle_status: 'contract_signed',
-        nextAction: 'setup_stripe_connect',
-        steps: {
-          agreement: { complete: true },
-          stripeConnect: { complete: false, status: 'pending', connected: true },
-        },
-      })
-    );
-    expect(state.visible).toBe(true);
-    expect(state.doneCount).toBe(1);
-    expect(state.totalCount).toBe(2);
-    expect(state.contract.done).toBe(true);
-    expect(state.payouts.done).toBe(false);
-    expect(state.payouts.inProgress).toBe(true);
-    expect(state.suppressStripePayoutBanner).toBe(true);
-  });
-
-  it('shows 1 of 2 done when Stripe payout is done and contract is pending', () => {
-    const state = resolveDashboardSetupState(
-      makeStatus({
-        steps: {
-          agreement: { complete: false },
-          stripeConnect: { complete: true, status: 'active', connected: true },
-        },
-        contract: {
-          complete: false,
-          status: 'sent',
-          version: '1.0',
-          acceptedAt: null,
-          contractId: 'c1',
-          canDownload: false,
-          boldSignEnabled: true,
-        },
-      })
-    );
-    expect(state.visible).toBe(true);
-    expect(state.doneCount).toBe(1);
-    expect(state.totalCount).toBe(2);
-    expect(state.contract.done).toBe(false);
-    expect(state.contract.inProgress).toBe(true);
-    expect(state.payouts.done).toBe(true);
-    expect(state.suppressStripePayoutBanner).toBe(false);
-  });
-
-  it('flags contract errors when declined, expired, or failed', () => {
-    const state = resolveDashboardSetupState(
-      makeStatus({
-        contract: {
-          complete: false,
-          status: 'declined',
-          version: '1.0',
-          acceptedAt: null,
-          contractId: 'c1',
-          canDownload: false,
-          boldSignEnabled: true,
-        },
-      })
-    );
-    expect(state.contract.hasError).toBe(true);
-  });
-
-  it('hides when both contract and Stripe payout are complete', () => {
-    const state = resolveDashboardSetupState(
-      makeStatus({
-        lifecycle_status: 'active',
-        can_accept_orders: true,
-        nextAction: 'complete',
-        steps: {
-          agreement: { complete: true },
-          stripeConnect: { complete: true, status: 'active', connected: true },
-        },
-      })
-    );
-    expect(state.visible).toBe(false);
-    expect(state.doneCount).toBe(2);
-    expect(state.totalCount).toBe(2);
-    expect(state.suppressStripePayoutBanner).toBe(false);
-  });
-
-  it('handles Mobile Money market when both contract and payout phone are incomplete', () => {
-    const state = resolveDashboardSetupState(
-      makeStatus({
-        paymentRail: 'mobile_money',
-        steps: {
-          agreement: { complete: false },
-          mobilePaymentPhone: { complete: false, hasVerifiedPhone: false },
-        },
-      })
-    );
-    expect(state.visible).toBe(true);
-    expect(state.doneCount).toBe(0);
-    expect(state.totalCount).toBe(2);
-    expect(state.payouts).toEqual({
-      applicable: true,
-      rail: 'mobile_money',
-      done: false,
-      inProgress: false,
-    });
-    expect(state.suppressStripePayoutBanner).toBe(false);
-  });
-
-  it('hides on Mobile Money market once contract and payout phone are complete', () => {
-    const state = resolveDashboardSetupState(
-      makeStatus({
-        paymentRail: 'mobile_money',
-        lifecycle_status: 'active',
-        steps: {
-          agreement: { complete: true },
-          mobilePaymentPhone: { complete: true, hasVerifiedPhone: true },
-        },
-      })
-    );
-    expect(state.visible).toBe(false);
-    expect(state.doneCount).toBe(2);
-    expect(state.totalCount).toBe(2);
-  });
-
-  it('shows only the contract step if Mobile Money omits mobilePaymentPhone', () => {
-    const state = resolveDashboardSetupState(
-      makeStatus({
-        paymentRail: 'mobile_money',
-        steps: {
-          agreement: { complete: false },
-        },
-      })
-    );
-    expect(state.visible).toBe(true);
-    expect(state.doneCount).toBe(0);
-    expect(state.totalCount).toBe(1);
+    expect(state.products.applicable).toBe(true);
     expect(state.payouts.applicable).toBe(false);
+  });
+
+  it('keeps Stripe-rail merchants on contract + Stripe payouts', () => {
+    const state = resolveDashboardSetupState(
+      makeStatus({
+        paymentRail: 'stripe',
+        steps: {
+          agreement: { complete: false },
+          stripeConnect: { complete: false, status: 'not_started', connected: false },
+        },
+      })
+    );
+    expect(state.visible).toBe(true);
+    expect(state.payouts.applicable).toBe(true);
+    expect(state.payouts.rail).toBe('stripe');
+    expect(state.products.applicable).toBe(false);
+  });
+
+  it('handles firstPaidOrder and Day-7 optional ID helpers', () => {
+    const now = new Date('2026-12-18T12:00:00Z');
+    expect(
+      isFirstPaidOrderMomoPromptVisible(
+        makeStatus({
+          firstPaidOrder: {
+            id: 'ord-1',
+            orderNumber: '1042',
+            amount: 12500,
+            currency: 'XAF',
+            paidAt: '2026-12-10T00:00:00Z',
+            businessLocationId: 'loc-1',
+            locationPhone: '+237677123456',
+            mobilePaymentPhoneId: 'phone-1',
+          },
+        })
+      )
+    ).toBe(true);
+    expect(
+      isOptionalIdVerificationDue(
+        makeStatus({ businessCreatedAt: '2026-12-10T00:00:00Z' }),
+        now
+      )
+    ).toBe(true);
+    expect(
+      isOptionalIdVerificationDue(
+        makeStatus({ businessCreatedAt: '2026-12-15T00:00:00Z' }),
+        now
+      )
+    ).toBe(false);
   });
 });

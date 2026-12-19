@@ -1076,7 +1076,7 @@ const CompleteProfile: React.FC = () => {
               <Typography variant="body2" color="text.secondary">
                 {t(
                   'completeProfile.idDocumentRequiredNote',
-                  'Required for your account to become active. You can skip now and add it later from your Documents.'
+                  'Optional — uploading your ID earns the Verified badge on your store and builds customer trust. You can skip now and add it anytime from your Documents.'
                 )}
               </Typography>
               <FormControl fullWidth size="small">
