@@ -61,7 +61,7 @@ export const WizardChrome: React.FC<WizardChromeProps> = ({
     ((activeIndex + 1) / Math.max(steps.length, 1)) * 100;
 
   return (
-    <Stack spacing={2}>
+    <Stack spacing={2} sx={{ flex: 1 }}>
       {!hideProgress && (
         <Box>
           <Stack
@@ -115,7 +115,29 @@ export const WizardChrome: React.FC<WizardChromeProps> = ({
         </Box>
       )}
 
-      <Box>
+      {/* Centre the white step card between the progress bar and the CTA. */}
+      <Box
+        sx={{
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'center',
+          py: { xs: 1, sm: 2 },
+        }}
+      >
+      <Box
+        data-testid="signup-step-card"
+        sx={{
+          bgcolor: '#FFFFFF',
+          borderRadius: '20px',
+          border: '1px solid #E3E8F0',
+          boxShadow: '0 8px 28px rgba(11, 46, 111, 0.08)',
+          px: { xs: 2.25, sm: 3.5 },
+          pt: { xs: 2.25, sm: 3 },
+          pb: { xs: 2.5, sm: 3 },
+        }}
+      >
+      <Box sx={{ mb: 2 }}>
         <Typography
           variant="h6"
           component="h1"
@@ -135,6 +157,8 @@ export const WizardChrome: React.FC<WizardChromeProps> = ({
       </Box>
 
       {children}
+      </Box>
+      </Box>
 
       <Box
         sx={{
@@ -148,13 +172,7 @@ export const WizardChrome: React.FC<WizardChromeProps> = ({
             sm: 0,
           },
           px: { xs: 2, sm: 0 },
-          bgcolor: {
-            xs: alpha(theme.palette.background.paper, 0.94),
-            sm: 'transparent',
-          },
-          backdropFilter: { xs: 'saturate(180%) blur(12px)', sm: 'none' },
-          borderTop: { xs: 1, sm: 0 },
-          borderColor: 'divider',
+          bgcolor: 'transparent',
         }}
       >
         <Stack direction="row" spacing={1.5} alignItems="center">
@@ -170,7 +188,7 @@ export const WizardChrome: React.FC<WizardChromeProps> = ({
                   <CircularProgress size={20} color="inherit" />
                 ) : undefined
               }
-              sx={{ py: 1.25, borderRadius: 0, fontWeight: 700 }}
+              sx={{ py: 1.25, borderRadius: '12px', fontWeight: 700 }}
             >
               {primaryOnly.label}
             </Button>
@@ -186,7 +204,7 @@ export const WizardChrome: React.FC<WizardChromeProps> = ({
                     minWidth: { xs: 96, sm: 112 },
                     flexShrink: 0,
                     py: 1.15,
-                    borderRadius: 0,
+                    borderRadius: '12px',
                   }}
                 >
                   {t('signupPage.back', 'Back')}
@@ -201,7 +219,7 @@ export const WizardChrome: React.FC<WizardChromeProps> = ({
                   disabled={nextDisabled || saving}
                   sx={{
                     py: 1.15,
-                    borderRadius: 0,
+                    borderRadius: '12px',
                     fontWeight: 700,
                     '&.Mui-disabled': { boxShadow: 'none' },
                   }}
@@ -220,7 +238,7 @@ export const WizardChrome: React.FC<WizardChromeProps> = ({
                       <CircularProgress size={20} color="inherit" />
                     ) : undefined
                   }
-                  sx={{ py: 1.15, borderRadius: 0, fontWeight: 700 }}
+                  sx={{ py: 1.15, borderRadius: '12px', fontWeight: 700 }}
                 >
                   {saving
                     ? t('signupPage.creating', 'Creating...')

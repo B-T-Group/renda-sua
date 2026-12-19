@@ -12,6 +12,7 @@ import type { CountryCode } from 'libphonenumber-js';
 import { isValidPhoneNumber } from 'libphonenumber-js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActivityIndicator, Button, IconButton, Text } from 'react-native-paper';
+import { SignupBackdrop } from '../../components/signup/SignupBackdrop';
 import { ContactStep } from '../../components/signup/steps/ContactStep';
 import { PersonasStep } from '../../components/signup/steps/PersonasStep';
 import { AgentFocusStep } from '../../components/signup/steps/AgentFocusStep';
@@ -512,14 +513,15 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
   }, [navigation]);
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.pageBackground }]}>
+    <View style={[styles.container, { backgroundColor: SIGNUP_CANVAS }]}>
+      <SignupBackdrop />
       <View
         style={[
           styles.topBar,
           {
             paddingTop: insets.top,
-            backgroundColor: colors.pageBackground,
-            borderBottomColor: colors.divider,
+            backgroundColor: 'transparent',
+            borderBottomColor: 'transparent',
           },
         ]}
       >
@@ -566,10 +568,12 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
           automaticallyAdjustKeyboardInsets={false}
           contentContainerStyle={[
             styles.scroll,
+            styles.scrollCentered,
             { paddingBottom: spacing.md },
           ]}
           showsVerticalScrollIndicator={false}
         >
+          <View style={styles.card}>
           <Text
             variant="titleLarge"
             style={[styles.stepTitle, { color: colors.text.primary }]}
@@ -665,6 +669,7 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
               ) : null}
             </>
           )}
+          </View>
         </ScrollView>
 
         {bootstrapReady ? (
@@ -675,8 +680,8 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
                 paddingBottom: footerPad,
                 paddingHorizontal: spacing.lg,
                 paddingTop: spacing.sm,
-                backgroundColor: colors.pageBackground,
-                borderTopColor: colors.divider,
+                backgroundColor: 'transparent',
+                borderTopColor: 'transparent',
               },
             ]}
           >
@@ -746,6 +751,9 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
   );
 }
 
+/** Soft Rendasua-tinted canvas behind the white step card. */
+const SIGNUP_CANVAS = '#F2F6FC';
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
   flex: { flex: 1 },
@@ -768,11 +776,31 @@ const styles = StyleSheet.create({
     width: 48,
   },
   scroll: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 14,
     maxWidth: 480,
     alignSelf: 'center',
     width: '100%',
+  },
+  // Centre the card between the progress bar and the CTA; when content is
+  // taller than the viewport (keyboard open, small screens) it simply scrolls.
+  scrollCentered: {
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: '#E3E8F0',
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 20,
+    shadowColor: '#0B2E6F',
+    shadowOpacity: 0.08,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 3,
   },
   stepTitle: {
     fontWeight: '700',
