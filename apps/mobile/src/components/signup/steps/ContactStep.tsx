@@ -239,13 +239,12 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   countryFlag: { fontSize: 18 },
+  // First and last name each get their own full-width line.
   nameRow: {
-    flexDirection: 'row',
     gap: 10,
   },
   nameField: {
-    flex: 1,
-    minWidth: 0,
+    width: '100%',
   },
   field: { marginBottom: 0 },
   phoneSection: { gap: 4 },
