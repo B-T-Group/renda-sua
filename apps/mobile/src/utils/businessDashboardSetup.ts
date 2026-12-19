@@ -2,10 +2,14 @@ import type { BusinessVerificationStatus } from '../services/businessVerificatio
 
 export type DashboardSetupPayoutRail = 'stripe' | 'mobile_money';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+export const OPTIONAL_ID_NUDGE_DAYS = 7;
+
 export interface DashboardSetupState {
   visible: boolean;
   doneCount: number;
   totalCount: number;
+  rail: DashboardSetupPayoutRail | null;
   contract: {
     done: boolean;
     status: string | null;
@@ -13,6 +17,12 @@ export interface DashboardSetupState {
     hasError: boolean;
     inProgress: boolean;
   };
+  /** Step 2 for non-Stripe merchants: add your first products. */
+  products: {
+    applicable: boolean;
+    done: boolean;
+  };
+  /** Step 2 for Stripe-rail merchants: connect Stripe payouts. */
   payouts: {
     applicable: boolean;
     rail: DashboardSetupPayoutRail | null;
@@ -27,12 +37,17 @@ const HIDDEN_STATE: DashboardSetupState = {
   visible: false,
   doneCount: 0,
   totalCount: 0,
+  rail: null,
   contract: {
     done: true,
     status: null,
     boldSignEnabled: false,
     hasError: false,
     inProgress: false,
+  },
+  products: {
+    applicable: false,
+    done: true,
   },
   payouts: {
     applicable: false,
@@ -44,9 +59,9 @@ const HIDDEN_STATE: DashboardSetupState = {
 };
 
 /**
- * Pure state resolver for the prominent Business Dashboard operational setup card
- * (Sign contract + Set up payouts). Uses only `verificationStatus` already loaded
- * by the dashboard — no additional network requests.
+ * Pure state resolver for the prominent Business Dashboard setup card.
+ * - Non-Stripe (Mobile Money): 2 steps only — Sign your contract + Add your first products.
+ * - Stripe-rail: Sign your contract + Set up Stripe payouts (unchanged).
  */
 export function resolveDashboardSetupState(
   status: BusinessVerificationStatus | null | undefined
@@ -71,11 +86,6 @@ export function resolveDashboardSetupState(
     boldSignEnabled &&
     (contractStatus === 'sent' || contractStatus === 'viewed');
 
-  let payoutsApplicable = false;
-  let payoutsRail: DashboardSetupPayoutRail | null = null;
-  let payoutsDone = true;
-  let payoutsInProgress = false;
-
   const isStripe =
     status.paymentRail === 'stripe' ||
     (status.paymentRail == null && status.steps?.stripeConnect != null);
@@ -83,6 +93,14 @@ export function resolveDashboardSetupState(
     !isStripe &&
     (status.paymentRail === 'mobile_money' ||
       (status.paymentRail == null && status.steps?.mobilePaymentPhone != null));
+
+  let payoutsApplicable = false;
+  let payoutsRail: DashboardSetupPayoutRail | null = null;
+  let payoutsDone = true;
+  let payoutsInProgress = false;
+
+  let productsApplicable = false;
+  let productsDone = true;
 
   if (isStripe) {
     payoutsApplicable = true;
@@ -93,28 +111,39 @@ export function resolveDashboardSetupState(
       !payoutsDone &&
       (sc?.connected === true ||
         (sc?.status != null && sc.status !== 'not_started'));
-  } else if (isMobileMoney && status.steps?.mobilePaymentPhone != null) {
-    payoutsApplicable = true;
-    payoutsRail = 'mobile_money';
-    payoutsDone = status.steps.mobilePaymentPhone.complete === true;
-    payoutsInProgress = false;
+  } else if (isMobileMoney) {
+    productsApplicable = true;
+    const cat = status.steps?.catalog;
+    productsDone =
+      cat?.complete === true ||
+      cat?.hasApprovedItem === true ||
+      cat?.hasPendingItem === true ||
+      cat?.hasApprovedRental === true ||
+      cat?.hasPendingRental === true;
   }
 
-  const totalCount = 1 + (payoutsApplicable ? 1 : 0);
+  const secondStepApplicable = payoutsApplicable || productsApplicable;
+  const secondStepDone = payoutsApplicable ? payoutsDone : productsDone;
+  const totalCount = 1 + (secondStepApplicable ? 1 : 0);
   const doneCount =
-    (contractDone ? 1 : 0) + (payoutsApplicable && payoutsDone ? 1 : 0);
+    (contractDone ? 1 : 0) + (secondStepApplicable && secondStepDone ? 1 : 0);
   const visible = doneCount < totalCount;
 
   return {
     visible,
     doneCount,
     totalCount,
+    rail: isStripe ? 'stripe' : isMobileMoney ? 'mobile_money' : null,
     contract: {
       done: contractDone,
       status: contractStatus,
       boldSignEnabled,
       hasError: contractHasError,
       inProgress: contractInProgress,
+    },
+    products: {
+      applicable: productsApplicable,
+      done: productsDone,
     },
     payouts: {
       applicable: payoutsApplicable,
@@ -125,4 +154,27 @@ export function resolveDashboardSetupState(
     suppressStripePayoutBanner:
       visible && payoutsApplicable && payoutsRail === 'stripe' && !payoutsDone,
   };
+}
+
+export function isFirstPaidOrderMomoPromptVisible(
+  status: BusinessVerificationStatus | null | undefined
+): boolean {
+  if (!status || status.lifecycle_status === 'suspended') return false;
+  if (status.paymentRail !== 'mobile_money') return false;
+  if (status.steps?.mobilePaymentPhone?.complete === true) return false;
+  return status.firstPaidOrder != null;
+}
+
+export function isOptionalIdVerificationDue(
+  status: BusinessVerificationStatus | null | undefined,
+  now: Date = new Date()
+): boolean {
+  if (!status || status.lifecycle_status === 'suspended') return false;
+  if (status.is_verified === true) return false;
+  const idStatus = status.steps?.identity?.status;
+  if (idStatus === 'pending' || idStatus === 'approved') return false;
+  if (!status.businessCreatedAt) return false;
+  const createdMs = Date.parse(status.businessCreatedAt);
+  if (Number.isNaN(createdMs)) return false;
+  return now.getTime() - createdMs >= OPTIONAL_ID_NUDGE_DAYS * DAY_MS;
 }

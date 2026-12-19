@@ -43,6 +43,8 @@ import { brandTokens } from '../../theme/brandTokens';
 import { BusinessDashboardRentalRequests } from '../business/BusinessDashboardRentalRequests';
 import { BusinessGoLiveCard } from '../business/home/BusinessGoLiveCard';
 import { BusinessOperationalSetupCard } from '../business/home/BusinessOperationalSetupCard';
+import { FirstPaidOrderMomoCard } from '../business/home/FirstPaidOrderMomoCard';
+import { OptionalIdVerificationCard } from '../business/home/OptionalIdVerificationCard';
 import { resolveDashboardSetupState } from '../../utils/businessDashboardSetup';
 import BusinessDashboardModuleCard from '../business/BusinessDashboardModuleCard';
 import BusinessPreviewStoreCta from '../business/BusinessPreviewStoreCta';
@@ -607,6 +609,11 @@ const BusinessDashboard: React.FC = () => {
       ) : null}
 
       <BusinessOperationalSetupCard status={verificationStatus} />
+      <FirstPaidOrderMomoCard
+        status={verificationStatus}
+        onConfirmed={() => void refreshVerification()}
+      />
+      <OptionalIdVerificationCard status={verificationStatus} />
 
       {!firstLoad && businessId && !resolveDashboardSetupState(verificationStatus).suppressStripePayoutBanner ? (
         <StripePayoutBanner status={verificationStatus} />

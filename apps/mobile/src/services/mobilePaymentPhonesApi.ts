@@ -53,9 +53,10 @@ export const mobilePaymentPhonesApi = {
       `/mobile-payment-phones/${id}/verify`
     ),
 
-  confirm: (id: string) =>
+  confirm: (id: string, businessLocationId?: string | null) =>
     api.post<{ success: boolean; data: { phone: MobilePaymentPhone } }>(
-      `/mobile-payment-phones/${id}/confirm`
+      `/mobile-payment-phones/${id}/confirm`,
+      businessLocationId ? { businessLocationId } : undefined
     ),
 
   getStatus: (id: string) =>

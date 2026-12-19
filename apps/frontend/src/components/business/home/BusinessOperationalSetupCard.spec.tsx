@@ -1,5 +1,5 @@
 import { ThemeProvider } from '@mui/material/styles';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import i18n from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { MemoryRouter } from 'react-router-dom';
@@ -39,13 +39,22 @@ function makeStatus(
   return {
     is_verified: false,
     lifecycle_status: 'created',
-    can_accept_orders: false,
-    accountFullName: 'Jane Owner',
+    accountFullName: 'Amina K',
     nextAction: 'sign_agreement',
-    paymentRail: 'stripe',
+    paymentRail: 'mobile_money',
+    contract: {
+      complete: false,
+      status: 'not_sent',
+      version: null,
+      acceptedAt: null,
+      contractId: null,
+      canDownload: false,
+      boldSignEnabled: false,
+    },
     steps: {
       agreement: { complete: false },
-      stripeConnect: { complete: false, status: 'not_started', connected: false },
+      catalog: { complete: false, hasApprovedItem: false },
+      mobilePaymentPhone: { complete: false, status: 'missing' },
     },
     ...overrides,
   };
@@ -63,62 +72,40 @@ function renderCard(status: BusinessVerificationStatus | null) {
   );
 }
 
-describe('BusinessOperationalSetupCard (web)', () => {
-  beforeEach(() => {
-    mockNavigate.mockClear();
-    mockStartOnboarding.mockClear();
-  });
-
+describe('BusinessOperationalSetupCard', () => {
   afterEach(async () => {
     cleanup();
     await i18n.changeLanguage('en');
   });
 
-  it('renders both steps and navigates to contract & starts Stripe onboarding', () => {
+  it('renders only Sign your contract and Add your first products for non-Stripe merchants', () => {
     renderCard(makeStatus());
-    expect(screen.getByTestId('dashboard-operational-setup-card')).toBeTruthy();
-    expect(screen.getByText('0 of 2 done')).toBeTruthy();
-
-    fireEvent.click(screen.getByTestId('dashboard-setup-cta-contract'));
-    expect(mockNavigate).toHaveBeenCalledWith('/business/merchant-agreement');
-
-    fireEvent.click(screen.getByTestId('dashboard-setup-cta-payouts'));
-    expect(mockStartOnboarding).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('business-setup-step-contract')).toBeTruthy();
+    expect(screen.getByTestId('business-setup-step-products')).toBeTruthy();
+    expect(screen.queryByTestId('business-setup-step-payouts')).toBeNull();
+    expect(screen.getByTestId('business-setup-progress-chip').textContent).toContain('0 of 2 done');
   });
 
-  it('routes Mobile Money payout CTA to /business/locations', () => {
+  it('renders Stripe payout step for Stripe-rail merchants', () => {
     renderCard(
       makeStatus({
-        paymentRail: 'mobile_money',
+        paymentRail: 'stripe',
         steps: {
-          agreement: { complete: true },
-          mobilePaymentPhone: { complete: false },
+          agreement: { complete: false },
+          stripeConnect: { complete: false, status: 'not_started', connected: false },
         },
       })
     );
-    expect(screen.getByText('1 of 2 done')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('dashboard-setup-cta-payouts'));
-    expect(mockNavigate).toHaveBeenCalledWith('/business/locations');
-  });
-
-  it('hides when both steps are complete', () => {
-    renderCard(
-      makeStatus({
-        lifecycle_status: 'active',
-        steps: {
-          agreement: { complete: true },
-          stripeConnect: { complete: true, status: 'active', connected: true },
-        },
-      })
-    );
-    expect(screen.queryByTestId('dashboard-operational-setup-card')).toBeNull();
+    expect(screen.getByTestId('business-setup-step-contract')).toBeTruthy();
+    expect(screen.getByTestId('business-setup-step-payouts')).toBeTruthy();
+    expect(screen.queryByTestId('business-setup-step-products')).toBeNull();
   });
 
   it('renders French copy cleanly', async () => {
     await i18n.changeLanguage('fr');
     renderCard(makeStatus());
-    expect(screen.getByText('Finalisez la configuration de votre entreprise')).toBeTruthy();
+    expect(screen.getByText('Finalisez la configuration de votre boutique')).toBeTruthy();
     expect(screen.getByText('Signer le contrat')).toBeTruthy();
-    expect(screen.getByText('Configurer les paiements')).toBeTruthy();
+    expect(screen.getByText('Ajouter des produits')).toBeTruthy();
   });
 });

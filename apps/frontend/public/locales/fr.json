@@ -2811,7 +2811,7 @@
     "completeButton": "Compléter le Profil",
     "creating": "Création en cours...",
     "firstNameHelper": "Entrez comme indiqué sur votre pièce d’identité.",
-    "idDocumentRequiredNote": "Requis pour activer votre compte. Vous pouvez passer cette étape et l’ajouter plus tard depuis vos Documents.",
+    "idDocumentRequiredNote": "Facultatif — téléverser votre pièce d’identité ajoute le badge Vérifié à votre boutique et renforce la confiance des clients. Vous pouvez passer cette étape et l’ajouter plus tard dans Documents.",
     "idDocumentSelectFile": "Sélectionner un fichier",
     "idDocumentSkip": "Passer pour l’instant",
     "idDocumentStepTitle": "Document d’identité (facultatif)",
@@ -6284,7 +6284,7 @@
       "deleteConfirmShort": "Supprimer ?"
     },
     "dashboardSetup": {
-      "title": "Finalisez la configuration de votre entreprise",
+      "title": "Finalisez la configuration de votre boutique",
       "subtitle": "Complétez ces 2 étapes pour accepter des commandes et recevoir vos paiements.",
       "subtitleSingle": "Complétez cette étape pour activer votre boutique.",
       "progress": "{{done}} sur {{total}} terminé",
@@ -6305,7 +6305,38 @@
       "payoutsMmDesc": "Confirmez votre numéro Mobile Money afin que nous puissions vous verser vos revenus.",
       "payoutsCta": "Configurer les paiements",
       "payoutsCtaFinish": "Finaliser les paiements",
-      "payoutsMmCta": "Vérifier le numéro"
+      "payoutsMmCta": "Vérifier le numéro",
+      "subtitleTwoSteps": "Seulement 2 étapes pour ouvrir votre boutique.",
+      "required": "Requis",
+      "next": "Suivant",
+      "productsTitle": "Ajoutez vos premiers produits",
+      "productsDesc": "Prenez une photo, vérifiez le nom et le prix, puis publiez.",
+      "productsCta": "Ajouter des produits"
+    },
+    "firstOrderMomo": {
+      "title": "Votre première commande est payée !",
+      "youEarned": "Vous avez gagné",
+      "orderMeta": "Commande n° {{orderNumber}} · payée par Mobile Money",
+      "subtitle": "Indiquez-nous où envoyer ce paiement et vos prochains versements.",
+      "bannerBody": "Vous avez gagné {{amount}} sur la commande n° {{orderNumber}}. Confirmez votre numéro Mobile Money pour recevoir ce paiement et vos prochains versements.",
+      "cta": "Confirmer votre numéro Mobile Money",
+      "later": "Plus tard",
+      "confirmTitle": "Confirmez votre numéro Mobile Money",
+      "confirmSubtitle": "C’est là que ce paiement et tous vos prochains versements seront envoyés.",
+      "phoneLabel": "Numéro de téléphone Mobile Money",
+      "question": "Ce numéro peut-il recevoir des paiements Mobile Money ?",
+      "yesReceives": "Oui, il reçoit le Mobile Money",
+      "useAnother": "Non, utiliser un autre numéro",
+      "invalidPhone": "Saisissez un numéro Mobile Money valide.",
+      "confirmFailed": "Impossible de confirmer votre numéro Mobile Money. Réessayez."
+    },
+    "optionalId": {
+      "title": "Vérifiez votre pièce d’identité",
+      "badge": "Facultatif",
+      "description": "Téléversez votre pièce d’identité pour obtenir le badge Vérifié sur votre boutique.",
+      "trustHint": "Les boutiques vérifiées inspirent plus confiance aux clients.",
+      "cta": "Téléverser",
+      "later": "Plus tard"
     }
   },
   "client": {
