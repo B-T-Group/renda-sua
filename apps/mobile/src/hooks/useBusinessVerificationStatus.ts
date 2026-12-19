@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import {
   businessVerificationApi,
   type BusinessVerificationStatus,
@@ -8,7 +8,11 @@ import {
   getDashboardCacheGeneration,
   getVerificationStatusCache,
   setVerificationStatusCache,
+  getVerificationStatusEpoch,
+  isVerificationStatusOutdated,
   shareInflight,
+  settleVerificationStatusOutdated,
+  subscribeVerificationStatusOutdated,
 } from '../utils/dashboardDataCache';
 
 export function useBusinessVerificationStatus(enabled = true) {
@@ -21,7 +25,7 @@ export function useBusinessVerificationStatus(enabled = true) {
   const [loading, setLoading] = useState(enabled && !cached);
   const [error, setError] = useState<string | null>(null);
 
-  const refetch = useCallback(async (options?: { silent?: boolean }) => {
+  const refetch = useCallback(async function refetchStatus(options?: { silent?: boolean }): Promise<void> {
     if (!enabled) return;
     const silent = options?.silent || !!getVerificationStatusCache();
     if (!silent) {
@@ -29,11 +33,20 @@ export function useBusinessVerificationStatus(enabled = true) {
       setError(null);
     }
     const gen = getDashboardCacheGeneration();
+    const outdatedAtStart = isVerificationStatusOutdated();
+    const epoch = getVerificationStatusEpoch();
+    let superseded = false;
     try {
       const res = await shareInflight(DASHBOARD_CACHE_KEYS.verification, () =>
         businessVerificationApi.getStatus()
       );
       if (getDashboardCacheGeneration() !== gen) return;
+      // The contract changed while this request was in flight: drop its
+      // (possibly older) answer. The follow-up request settles the flag.
+      if (getVerificationStatusEpoch() !== epoch) {
+        superseded = true;
+        return;
+      }
       if (res.success) {
         setVerificationStatusCache(res.data);
         setStatus(res.data);
@@ -44,6 +57,11 @@ export function useBusinessVerificationStatus(enabled = true) {
       if (!silent) setStatus(null);
     } finally {
       if (!silent) setLoading(false);
+      // Success or failure: never leave the setup card skeleton stuck.
+      if (!superseded) settleVerificationStatusOutdated(outdatedAtStart);
+    }
+    if (superseded && getDashboardCacheGeneration() === gen) {
+      await refetchStatus({ silent: true });
     }
   }, [enabled]);
 
@@ -51,5 +69,12 @@ export function useBusinessVerificationStatus(enabled = true) {
     void refetch();
   }, [refetch]);
 
-  return { status, loading, error, refetch };
+  const outdated = useSyncExternalStore(
+    subscribeVerificationStatusOutdated,
+    isVerificationStatusOutdated,
+    isVerificationStatusOutdated
+  );
+
+
+  return { status, loading, error, refetch, outdated };
 }

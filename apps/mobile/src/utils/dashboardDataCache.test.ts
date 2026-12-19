@@ -9,6 +9,10 @@ import {
   setDashboardAggregatesCache,
   setProfileMeCache,
   setVerificationStatusCache,
+  getVerificationStatusEpoch,
+  isVerificationStatusOutdated,
+  markVerificationStatusOutdated,
+  settleVerificationStatusOutdated,
   shareInflight,
   type ProfileMeCache,
 } from './dashboardDataCache';
@@ -118,5 +122,31 @@ describe('dashboardDataCache', () => {
     resolveFirst('first');
     expect(await second).toBe('second');
     expect(await first).toBe('first');
+  });
+
+  it('marking verification outdated keeps the value but makes it stale, and only a later request settles it', () => {
+    expect(isVerificationStatusOutdated()).toBe(false);
+    setVerificationStatusCache(verification);
+    const epochBefore = getVerificationStatusEpoch();
+
+    markVerificationStatusOutdated();
+    expect(isVerificationStatusOutdated()).toBe(true);
+    expect(getVerificationStatusCache()?.value).toBe(verification);
+    expect(getVerificationStatusCache()?.updatedAt).toBe(0);
+    expect(getVerificationStatusEpoch()).toBe(epochBefore + 1);
+
+    // A request that started before the mark cannot clear it.
+    settleVerificationStatusOutdated(false);
+    expect(isVerificationStatusOutdated()).toBe(true);
+
+    // A request that started after the mark clears it, success or failure.
+    settleVerificationStatusOutdated(true);
+    expect(isVerificationStatusOutdated()).toBe(false);
+  });
+
+  it('logout clears the outdated flag', () => {
+    markVerificationStatusOutdated();
+    clearDashboardDataCache();
+    expect(isVerificationStatusOutdated()).toBe(false);
   });
 });

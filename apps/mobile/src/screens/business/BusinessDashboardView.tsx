@@ -132,6 +132,7 @@ export function BusinessDashboardView(props: Props) {
     homeOrdersLoaded,
     actionsNeededLoaded,
     verificationLoading,
+    verificationOutdated,
     onOpenActiveOrder,
     onActiveOrderCta,
     activeOrderCtaOrder,
@@ -707,6 +708,10 @@ export function BusinessDashboardView(props: Props) {
 
         <BusinessOperationalSetupCard
           status={verificationStatus}
+          loading={
+            (!verificationStatus && verificationLoading) ||
+            !!verificationOutdated
+          }
           onSignContract={props.onSetupSignAgreement}
           onSetupStripePayouts={props.onSetupPayouts}
           onAddProducts={onStartFirstItem}

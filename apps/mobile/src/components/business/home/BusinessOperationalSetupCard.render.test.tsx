@@ -98,4 +98,74 @@ describe('BusinessOperationalSetupCard', () => {
     expect(getByText('Signer le contrat')).toBeTruthy();
     expect(getByText('Ajouter des produits')).toBeTruthy();
   });
+
+  it('shows a skeleton instead of stale pending steps while the status is loading or refreshing', async () => {
+    const { getByTestId, getAllByTestId, queryByTestId, queryByText } =
+      await renderWithProviders(
+        <ThemeProvider>
+          <BusinessOperationalSetupCard
+            status={makeStatus()}
+            loading
+            onSignContract={jest.fn()}
+            onSetupStripePayouts={jest.fn()}
+          />
+        </ThemeProvider>
+      );
+
+    expect(getByTestId('business-operational-setup-card-skeleton')).toBeTruthy();
+    expect(getAllByTestId('business-setup-step-skeleton')).toHaveLength(2);
+    expect(queryByTestId('business-operational-setup-card')).toBeNull();
+    expect(queryByTestId('business-setup-contract-cta')).toBeNull();
+    expect(queryByText('Sign contract')).toBeNull();
+  });
+
+  it('shows the skeleton on first load before any status is known', async () => {
+    const { getByTestId } = await renderWithProviders(
+      <ThemeProvider>
+        <BusinessOperationalSetupCard
+          status={null}
+          loading
+          onSignContract={jest.fn()}
+          onSetupStripePayouts={jest.fn()}
+        />
+      </ThemeProvider>
+    );
+    expect(getByTestId('business-operational-setup-card-skeleton')).toBeTruthy();
+  });
+
+  it('renders the loaded steps once refreshing has finished', async () => {
+    const { getByTestId, queryByTestId } = await renderWithProviders(
+      <ThemeProvider>
+        <BusinessOperationalSetupCard
+          status={makeStatus()}
+          loading={false}
+          onSignContract={jest.fn()}
+          onSetupStripePayouts={jest.fn()}
+        />
+      </ThemeProvider>
+    );
+    expect(queryByTestId('business-operational-setup-card-skeleton')).toBeNull();
+    expect(getByTestId('business-setup-step-contract')).toBeTruthy();
+  });
+
+  it('stays hidden while refreshing when setup is already complete', async () => {
+    const { queryByTestId } = await renderWithProviders(
+      <ThemeProvider>
+        <BusinessOperationalSetupCard
+          status={makeStatus({
+            lifecycle_status: 'active',
+            steps: {
+              agreement: { complete: true },
+              catalog: { complete: true, hasApprovedItem: true },
+            },
+          })}
+          loading
+          onSignContract={jest.fn()}
+          onSetupStripePayouts={jest.fn()}
+        />
+      </ThemeProvider>
+    );
+    expect(queryByTestId('business-operational-setup-card-skeleton')).toBeNull();
+    expect(queryByTestId('business-operational-setup-card')).toBeNull();
+  });
 });

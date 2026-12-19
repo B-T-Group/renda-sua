@@ -2,7 +2,7 @@ import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlin
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
-import { Box, Button, Card, CardContent, Chip, Stack, Typography } from '@mui/material';
+import { Box, Button, Card, CardContent, Chip, Skeleton, Stack, Typography } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -16,6 +16,12 @@ export interface BusinessOperationalSetupCardProps {
   onSignContract?: () => void;
   onSetupStripePayouts?: () => void;
   onAddProducts?: () => void;
+  /**
+   * True while the verification status is loading for the first time or is
+   * being refreshed after the contract may have changed (e.g. returning from
+   * signing). Shows a skeleton instead of possibly stale pending steps.
+   */
+  loading?: boolean;
 }
 
 /**
@@ -29,10 +35,17 @@ export const BusinessOperationalSetupCard: React.FC<BusinessOperationalSetupCard
   onSignContract,
   onSetupStripePayouts,
   onAddProducts,
+  loading = false,
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const state = resolveDashboardSetupState(status);
+
+  if (loading) {
+    // Known to be fully set up already: nothing to refresh into view.
+    if (status && !state.visible) return null;
+    return <BusinessOperationalSetupCardSkeleton />;
+  }
 
   if (!state.visible) return null;
 
@@ -68,7 +81,7 @@ export const BusinessOperationalSetupCard: React.FC<BusinessOperationalSetupCard
       onSignContract();
       return;
     }
-    navigate('/business/onboarding');
+    navigate('/business/merchant-agreement');
   };
 
   const handleAddProducts = () => {
@@ -234,6 +247,73 @@ export const BusinessOperationalSetupCard: React.FC<BusinessOperationalSetupCard
               }
             />
           ) : null}
+        </Stack>
+      </CardContent>
+    </Card>
+  );
+};
+
+/**
+ * Loading placeholder matching the setup card frame: title + progress chip,
+ * then two step rows (number circle, title/badge line, description, CTA).
+ */
+const BusinessOperationalSetupCardSkeleton: React.FC = () => {
+  const { t } = useTranslation();
+  return (
+    <Card
+      variant="outlined"
+      data-testid="business-operational-setup-card-skeleton"
+      role="status"
+      aria-busy="true"
+      aria-label={t('common.loading', 'Loading…')}
+      sx={{
+        mb: 2.5,
+        borderColor: 'primary.light',
+        borderWidth: 1.5,
+        borderRadius: 2.5,
+        bgcolor: 'background.paper',
+      }}
+    >
+      <CardContent sx={{ p: { xs: 2, sm: 2.5 }, '&:last-child': { pb: { xs: 2, sm: 2.5 } } }}>
+        <Stack
+          direction="row"
+          alignItems="flex-start"
+          justifyContent="space-between"
+          spacing={1.5}
+          sx={{ mb: 1.75 }}
+        >
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Skeleton width="70%" height={24} />
+            <Skeleton width="50%" height={18} />
+          </Box>
+          <Skeleton variant="rounded" width={84} height={24} sx={{ borderRadius: 4, flexShrink: 0 }} />
+        </Stack>
+        <Stack spacing={1.25}>
+          {[0, 1].map((i) => (
+            <Box
+              key={i}
+              data-testid="business-setup-step-skeleton"
+              sx={{
+                p: 1.5,
+                borderRadius: 2,
+                border: 1,
+                borderColor: 'divider',
+                bgcolor: 'background.default',
+              }}
+            >
+              <Stack direction="row" spacing={1.25} alignItems="flex-start">
+                <Skeleton variant="circular" width={28} height={28} sx={{ flexShrink: 0 }} />
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+                    <Skeleton width="55%" height={20} />
+                    <Skeleton width={52} height={16} />
+                  </Stack>
+                  <Skeleton width="85%" height={16} />
+                  <Skeleton variant="rounded" width={120} height={31} sx={{ mt: 1 }} />
+                </Box>
+              </Stack>
+            </Box>
+          ))}
         </Stack>
       </CardContent>
     </Card>
