@@ -14,6 +14,8 @@ import {
   MetaApiError,
   MetaGeoSearchResult,
   MetaInsightsRow,
+  type MetaAdPreviewFormat,
+  type MetaAdPreviewIframe,
   type MetaMarketingClient,
   type MetaTargeting,
   type MetaWritableStatus,
@@ -135,24 +137,23 @@ export class GraphMetaMarketingClient implements MetaMarketingClient {
     return out;
   }
 
-  /** Read only. Optional preview link: any error or a non-https value gives null (logged), never throws. */
-  async getAdPreviewShareableLink(adId: string): Promise<string | null> {
+  /** Read only. Optional preview iframe: any error or an invalid iframe gives null (logged), never throws. */
+  async getAdPreviewIframe(
+    adId: string,
+    adFormat: MetaAdPreviewFormat = 'MOBILE_FEED_STANDARD'
+  ): Promise<MetaAdPreviewIframe | null> {
     const id = (adId || '').trim();
     if (!/^\d{1,40}$/.test(id)) return null;
     try {
-      const res = await this.request<{ preview_shareable_link?: unknown }>('get', '/' + id, undefined, {
-        fields: 'preview_shareable_link',
+      const res = await this.request<{ data?: Array<{ body?: unknown }> }>('get', '/' + id + '/previews', undefined, {
+        ad_format: adFormat,
       });
-      const link = typeof res?.preview_shareable_link === 'string' ? res.preview_shareable_link.trim() : '';
-      if (!link) return null;
-      try {
-        if (new URL(link).protocol !== 'https:') return null;
-      } catch {
-        return null;
-      }
-      return link;
+      const body = res?.data?.[0]?.body;
+      const iframe = typeof body === 'string' ? parseAdPreviewIframe(body) : null;
+      if (!iframe) this.logger.warn(`Meta ad preview iframe missing or invalid for ad ${id}`);
+      return iframe;
     } catch (error) {
-      this.logger.warn(`Meta ad preview link unavailable for ad ${id}: ${(error as Error).message}`);
+      this.logger.warn(`Meta ad preview iframe unavailable for ad ${id}: ${(error as Error).message}`);
       return null;
     }
   }
@@ -378,4 +379,57 @@ export function catalogCreativePayload(
 
 export function adPayload(input: CreateAdInput): Record<string, unknown> {
   return { name: input.name, adset_id: input.adSetId, creative: { creative_id: input.creativeId }, status: 'PAUSED' };
+}
+
+/** Decodes the HTML entities Meta puts in the iframe src (&amp; first-class, plus numeric entities). */
+export function decodeHtmlEntities(value: string): string {
+  return value
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => safeCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => safeCodePoint(parseInt(dec, 10)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+function safeCodePoint(code: number): string {
+  try {
+    return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
+  } catch {
+    return '';
+  }
+}
+
+function iframeAttr(tag: string, name: string): string | null {
+  const m = new RegExp('\\s' + name + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s>]+))', 'i').exec(tag);
+  if (!m) return null;
+  return m[1] ?? m[2] ?? m[3] ?? null;
+}
+
+function positiveInt(value: string | null): number | null {
+  if (!value || !/^\d{1,5}$/.test(value.trim())) return null;
+  const n = Number(value.trim());
+  return n > 0 ? n : null;
+}
+
+/**
+ * Parses Meta's preview HTML (<iframe src="https://business.facebook.com/..." width=".." height="..">).
+ * Returns null unless src is an https URL on facebook.com or a subdomain of it.
+ */
+export function parseAdPreviewIframe(html: string): MetaAdPreviewIframe | null {
+  const tag = /<iframe\b[^>]*>/i.exec(html || '')?.[0];
+  if (!tag) return null;
+  const rawSrc = iframeAttr(tag, 'src');
+  if (!rawSrc) return null;
+  const src = decodeHtmlEntities(rawSrc).trim();
+  let url: URL;
+  try {
+    url = new URL(src);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  if (url.protocol !== 'https:' || !(host === 'facebook.com' || host.endsWith('.facebook.com'))) return null;
+  return { url: src, width: positiveInt(iframeAttr(tag, 'width')), height: positiveInt(iframeAttr(tag, 'height')) };
 }

@@ -148,8 +148,18 @@ export interface MetaMarketingClient {
   /** Lifetime totals (reach is de-duplicated by Meta, so it can't be summed from days). */
   getCampaignInsightsTotal(campaignId: string): Promise<MetaInsightsRow | null>;
   searchGeoLocation(input: { q: string; countryCode: string; type: 'city' | 'region' }): Promise<MetaGeoSearchResult[]>;
-  /** Read only: the ad's public Meta preview link (preview_shareable_link), or null when missing / not https / Meta error. Never throws. */
-  getAdPreviewShareableLink(adId: string): Promise<string | null>;
+  /** Read only: signed Meta preview iframe (GET /{adId}/previews), no Facebook login needed; null when missing / invalid / Meta error. Never throws. */
+  getAdPreviewIframe(adId: string, adFormat?: MetaAdPreviewFormat): Promise<MetaAdPreviewIframe | null>;
+}
+
+/** Ad preview placements supported by GET /{adId}/previews that we use. */
+export type MetaAdPreviewFormat = 'MOBILE_FEED_STANDARD' | 'DESKTOP_FEED_STANDARD' | 'INSTAGRAM_STANDARD';
+
+/** Signed preview iframe URL (https, *.facebook.com) plus the iframe size Meta suggests. */
+export interface MetaAdPreviewIframe {
+  url: string;
+  width: number | null;
+  height: number | null;
 }
 
 export class MetaApiError extends Error {

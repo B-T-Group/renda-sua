@@ -315,33 +315,65 @@ describe('createMetaMarketingClient', () => {
   });
 });
 
-describe('GraphMetaMarketingClient.getAdPreviewShareableLink', () => {
+describe('GraphMetaMarketingClient.getAdPreviewIframe', () => {
   const client = (http: ReturnType<typeof mockHttp>) =>
     new GraphMetaMarketingClient(config, http as never, async () => undefined);
+  const body = (src: string, size = ' width="320" height="580"') =>
+    '<iframe src="' + src + '"' + size + ' scrolling="yes" style="border: none;"></iframe>';
 
-  it('reads preview_shareable_link for the ad and returns the https link', async () => {
+  it('reads GET /{adId}/previews?ad_format=MOBILE_FEED_STANDARD, parses the iframe and unescapes &amp;', async () => {
     const http = mockHttp();
-    http.get.mockResolvedValue({ data: { preview_shareable_link: 'https://fb.me/abc123' } });
-    expect(await client(http).getAdPreviewShareableLink('120200000000001')).toBe('https://fb.me/abc123');
-    expect(http.get).toHaveBeenCalledWith('/120200000000001', expect.objectContaining({ params: expect.objectContaining({ fields: 'preview_shareable_link' }) }));
+    http.get.mockResolvedValue({
+      data: { data: [{ body: body('https://business.facebook.com/ads/api/preview_iframe.php?d=abc&amp;t=xyz&amp;locale=fr_FR') }]},
+    });
+    expect(await client(http).getAdPreviewIframe('120251865105830167')).toEqual({
+      url: 'https://business.facebook.com/ads/api/preview_iframe.php?d=abc&t=xyz&locale=fr_FR',
+      width: 320,
+      height: 580,
+    });
+    expect(http.get).toHaveBeenCalledWith(
+      '/120251865105830167/previews',
+      expect.objectContaining({ params: expect.objectContaining({ ad_format: 'MOBILE_FEED_STANDARD' }) })
+    );
   });
 
-  it('returns null for a missing or non-https link', async () => {
+  it('accepts facebook.com and its subdomains, and returns null sizes when width/height are missing', async () => {
     const http = mockHttp();
-    http.get.mockResolvedValueOnce({ data: {} });
-    expect(await client(http).getAdPreviewShareableLink('123')).toBeNull();
-    http.get.mockResolvedValueOnce({ data: { preview_shareable_link: 'http://fb.me/abc' } });
-    expect(await client(http).getAdPreviewShareableLink('123')).toBeNull();
-    http.get.mockResolvedValueOnce({ data: { preview_shareable_link: 'javascript:alert(1)' } });
-    expect(await client(http).getAdPreviewShareableLink('123')).toBeNull();
+    http.get.mockResolvedValueOnce({ data: { data: [{ body: body('https://www.facebook.com/ads/preview?x=1', '') }] } });
+    expect(await client(http).getAdPreviewIframe('123')).toEqual({ url: 'https://www.facebook.com/ads/preview?x=1', width: null, height: null });
+    http.get.mockResolvedValueOnce({ data: { data: [{ body: body('https://facebook.com/ads/preview?x=1', " width='335' height='450'") }] } });
+    expect(await client(http).getAdPreviewIframe('123')).toEqual({ url: 'https://facebook.com/ads/preview?x=1', width: 335, height: 450 });
+  });
+
+  it('rejects non-https URLs and hosts outside *.facebook.com', async () => {
+    const http = mockHttp();
+    for (const src of [
+      'http://business.facebook.com/ads/api/preview_iframe.php?d=abc',
+      'https://evil.example.com/preview',
+      'https://facebook.com.evil.example/preview',
+      'https://notfacebook.com/preview',
+      'javascript:alert(1)',
+      'not a url',
+    ]) {
+      http.get.mockResolvedValueOnce({ data: { data: [{ body: body(src) }] } });
+      expect(await client(http).getAdPreviewIframe('123')).toBeNull();
+    }
+  });
+
+  it('returns null when Meta sends no preview body or no iframe', async () => {
+    const http = mockHttp();
+    http.get.mockResolvedValueOnce({ data: [] });
+    expect(await client(http).getAdPreviewIframe('123')).toBeNull();
+    http.get.mockResolvedValueOnce({ data: { data: [{ body: '<div>no iframe</div>' }] } });
+    expect(await client(http).getAdPreviewIframe('123')).toBeNull();
   });
 
   it('returns null (never throws) on a Meta error, and skips non-numeric ids', async () => {
     const http = mockHttp();
     http.get.mockRejectedValue(new Error('boom'));
-    expect(await client(http).getAdPreviewShareableLink('123')).toBeNull();
+    expect(await client(http).getAdPreviewIframe('123')).toBeNull();
     http.get.mockClear();
-    expect(await client(http).getAdPreviewShareableLink('../me')).toBeNull();
+    expect(await client(http).getAdPreviewIframe('../me')).toBeNull();
     expect(http.get).not.toHaveBeenCalled();
   });
 });
