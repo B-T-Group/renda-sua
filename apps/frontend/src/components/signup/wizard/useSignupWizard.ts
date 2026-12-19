@@ -21,6 +21,13 @@ function isValidEmailFormat(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(s);
 }
 
+const VALID_STEP_IDS: ReadonlySet<string> = new Set<WizardStepId>([
+  'contact',
+  'personas',
+  'agentFocus',
+  'storeLocation',
+]);
+
 export interface UseSignupWizardOptions {
   intentParam: string | null;
   countries: CountryOnboardingUi[];
@@ -65,6 +72,10 @@ export function useSignupWizard({
         business: {
           ...DEFAULT_SIGNUP_VALUES.business,
           ...draft.values.business,
+          mainInterest:
+            signupIntent === 'business_rent'
+              ? 'rent_items'
+              : draft.values.business?.mainInterest || 'sell_items',
         },
         storeLocation: {
           ...DEFAULT_SIGNUP_VALUES.storeLocation,
@@ -87,10 +98,11 @@ export function useSignupWizard({
   }, [draft, signupIntent]);
 
   const [activeStepId, setActiveStepId] = useState<WizardStepId>(() => {
-    const restored = draft?.activeStepId ?? 'country';
-    const countryVal = (draft?.values?.country || '').trim();
-    if (!countryVal) return 'country';
-    return restored;
+    const restored = draft?.activeStepId;
+    if (restored && VALID_STEP_IDS.has(restored)) {
+      return restored as WizardStepId;
+    }
+    return 'contact';
   });
 
   const [postalCodeRequired, setPostalCodeRequired] = useState(false);
@@ -117,6 +129,19 @@ export function useSignupWizard({
     useWatch({ control: form.control, name: 'country' }) ??
     defaultValues.country;
 
+  const signupCountries = useMemo(
+    () => countries.filter((c) => c.signupEnabled),
+    [countries]
+  );
+
+  useEffect(() => {
+    if (!signupCountries.length) return;
+    if (country && signupCountries.some((c) => c.code.toUpperCase() === country.toUpperCase())) {
+      return;
+    }
+    form.setValue('country', signupCountries[0].code, { shouldDirty: false });
+  }, [country, form, signupCountries]);
+
   const countryConfig = useMemo(() => {
     const code = (country || '').toUpperCase();
     return countries.find((c) => c.code.toUpperCase() === code) ?? null;
@@ -138,7 +163,7 @@ export function useSignupWizard({
 
   useEffect(() => {
     if (!steps.some((s) => s.id === activeStepId)) {
-      const idx = Math.max(0, steps.length - 2);
+      const idx = Math.max(0, steps.length - 1);
       setActiveStepId(steps[idx]?.id ?? 'contact');
     }
   }, [steps, activeStepId]);
@@ -166,11 +191,7 @@ export function useSignupWizard({
         return false;
       }
     } else if (step.id === 'personas' && personas.includes('business')) {
-      const ok = await form.trigger([
-        'personas',
-        'business.name',
-        'business.mainInterest',
-      ]);
+      const ok = await form.trigger(['personas', 'business.name']);
       if (!ok) return false;
     } else if (step.id === 'storeLocation') {
       const fields: Array<

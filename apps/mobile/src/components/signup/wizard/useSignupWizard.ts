@@ -19,7 +19,7 @@ export function useSignupWizard(values: SignupWizardValues) {
   }, [steps.length]);
 
   const currentStep: WizardStepMeta = steps[stepIndex] ?? steps[steps.length - 1];
-  const activeStepId: WizardStepId = currentStep?.id ?? 'review';
+  const activeStepId: WizardStepId = currentStep?.id ?? 'contact';
   const totalSteps = steps.length;
   const isFirst = stepIndex <= 0;
   const isLast = stepIndex >= totalSteps - 1;

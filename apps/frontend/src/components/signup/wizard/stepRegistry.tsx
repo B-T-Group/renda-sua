@@ -2,9 +2,7 @@ import type { ComponentType } from 'react';
 import { ContactStep } from '../steps/ContactStep';
 import { PersonasStep } from '../steps/PersonasStep';
 import { AgentFocusStep } from '../steps/AgentFocusStep';
-import { CountryStep } from '../steps/CountryStep';
 import { StoreLocationStep } from '../steps/StoreLocationStep';
-import { ReviewStep } from '../steps/ReviewStep';
 import { WIZARD_STEP_META, type WizardStepMeta } from './buildSteps';
 import type { WizardStepId } from './types';
 
@@ -19,9 +17,7 @@ const STEP_COMPONENTS: Record<WizardStepId, ComponentType> = {
   contact: ContactStep,
   personas: PersonasStep,
   agentFocus: AgentFocusStep,
-  country: CountryStep,
   storeLocation: StoreLocationStep,
-  review: ReviewStep,
 };
 
 export const WIZARD_STEP_REGISTRY: WizardStepDefinition[] =

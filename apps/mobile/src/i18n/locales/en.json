@@ -430,7 +430,8 @@
     "notAvailable": "Not available",
     "all": "All",
     "city": "City",
-    "required": "Required"
+    "required": "Required",
+    "change": "Change"
   },
   "home": {
     "watchReels": {
@@ -6592,7 +6593,15 @@
       "trustContact": "We'll only use this to verify your account and send order updates.",
       "showBenefits": "What you get",
       "hideBenefits": "Hide details",
-      "browseHome": "Browse items"
+      "browseHome": "Browse items",
+      "stepYourDetails": "Your details",
+      "stepHowStart": "How do you want to start?",
+      "stepWhereStore": "Where is your store?",
+      "phoneOptionalShort": "Optional — used for order updates.",
+      "phonePaymentsShort": "Used for payments and payouts.",
+      "haveReferralCode": "Have a referral code?",
+      "referralCodeShort": "Referral code (optional)",
+      "searchStoreAddress": "Search your store address"
     },
     "signupWelcome": {
       "title": "You're in!",

@@ -1,15 +1,27 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Button, HelperText, Text, TextInput } from 'react-native-paper';
+import { Button, Text, TextInput } from 'react-native-paper';
 import type { CountryCode } from 'libphonenumber-js';
 import { isValidPhoneNumber } from 'libphonenumber-js';
 import PhoneNumberInput from '../../PhoneNumberInput';
+import {
+  SearchablePickerModal,
+  type PickerRow,
+} from '../../forms/SearchablePickerModal';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { spacing } from '../../../theme';
+import { isoToFlagEmoji } from '../../../utils/countryFlagEmoji';
 import { nationalDigitsToE164 } from '../../../utils/phoneLoginUsername';
 
 export interface ContactStepProps {
+  country: string;
+  countryLabel: string;
+  countryRows: PickerRow[];
+  countryPickerOpen: boolean;
+  onOpenCountryPicker: () => void;
+  onCloseCountryPicker: () => void;
+  onSelectCountry: (code: string) => void;
   firstName: string;
   lastName: string;
   email: string;
@@ -32,6 +44,13 @@ export interface ContactStepProps {
 }
 
 export function ContactStep({
+  country,
+  countryLabel,
+  countryRows,
+  countryPickerOpen,
+  onOpenCountryPicker,
+  onCloseCountryPicker,
+  onSelectCountry,
   firstName,
   lastName,
   email,
@@ -51,31 +70,70 @@ export function ContactStep({
   loginInsteadBusy = false,
 }: ContactStepProps) {
   const { t } = useTranslation();
-  const { colors } = useTheme();
+  const { colors, borderRadius } = useTheme();
   const phoneE164 = nationalDigitsToE164(phoneCountry, phoneNationalDigits);
   const phoneValid = Boolean(phoneE164 && isValidPhoneNumber(phoneE164));
   const phoneEntered = phoneNationalDigits.trim().length > 0;
 
   return (
-    <View>
-      <TextInput
-        mode="outlined"
-        label={t('auth.firstName', 'First name')}
-        value={firstName}
-        onChangeText={onChangeFirstName}
+    <View style={styles.wrap}>
+      <Pressable
+        onPress={onOpenCountryPicker}
         disabled={disabled}
-        style={styles.field}
-      />
+        accessibilityRole="button"
+        accessibilityLabel={t('addresses.pickCountry', 'Select country')}
+        style={({ pressed }) => [
+          styles.countryRow,
+          {
+            borderRadius: borderRadius.md,
+            borderColor: colors.divider,
+            backgroundColor: colors.surface,
+            opacity: pressed ? 0.85 : disabled ? 0.6 : 1,
+          },
+        ]}
+      >
+        <View style={styles.countryLeft}>
+          <Text style={styles.countryFlag}>{isoToFlagEmoji(country)}</Text>
+          <Text
+            variant="bodyMedium"
+            style={{ color: colors.text.primary, fontWeight: '600' }}
+            numberOfLines={1}
+          >
+            {countryLabel}
+          </Text>
+        </View>
+        <Text
+          variant="labelLarge"
+          style={{ color: colors.primary.main, fontWeight: '600' }}
+        >
+          {t('common.change', 'Change')}
+        </Text>
+      </Pressable>
+
+      <View style={styles.nameRow}>
+        <TextInput
+          mode="outlined"
+          dense
+          label={t('auth.firstName', 'First name')}
+          value={firstName}
+          onChangeText={onChangeFirstName}
+          disabled={disabled}
+          style={styles.nameField}
+        />
+        <TextInput
+          mode="outlined"
+          dense
+          label={t('auth.lastName', 'Last name')}
+          value={lastName}
+          onChangeText={onChangeLastName}
+          disabled={disabled}
+          style={styles.nameField}
+        />
+      </View>
+
       <TextInput
         mode="outlined"
-        label={t('auth.lastName', 'Last name')}
-        value={lastName}
-        onChangeText={onChangeLastName}
-        disabled={disabled}
-        style={styles.field}
-      />
-      <TextInput
-        mode="outlined"
+        dense
         label={t('auth.email', 'Email')}
         value={email}
         onChangeText={onChangeEmail}
@@ -85,6 +143,7 @@ export function ContactStep({
         error={emailTaken}
         style={styles.field}
       />
+
       {emailTaken ? (
         <View style={styles.emailTakenRow}>
           <Text
@@ -107,64 +166,100 @@ export function ContactStep({
           ) : null}
         </View>
       ) : null}
-      <HelperText type="info" visible={checkingEmail && !emailTaken}>
-        {t('auth.signupFlow.checkingEmail', 'Checking email availability…')}
-      </HelperText>
-      <View style={styles.phoneLabelRow}>
-        <Text variant="labelLarge" style={{ color: colors.text.secondary }}>
-          {t('auth.phone', 'Phone number')}
+
+      {checkingEmail && !emailTaken ? (
+        <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+          {t('auth.signupFlow.checkingEmail', 'Checking email availability…')}
         </Text>
-        {phoneOptional ? (
-          <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
-            {t('auth.signupFlow.phoneOptional', '(optional)')}
+      ) : null}
+
+      <View style={styles.phoneSection}>
+        <View style={styles.phoneLabelRow}>
+          <Text variant="labelLarge" style={{ color: colors.text.secondary }}>
+            {t('auth.phone', 'Phone number')}
           </Text>
-        ) : null}
+          {phoneOptional ? (
+            <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+              {t('auth.signupFlow.phoneOptional', '(optional)')}
+            </Text>
+          ) : null}
+        </View>
+        <PhoneNumberInput
+          countryIso={phoneCountry}
+          nationalDigits={phoneNationalDigits}
+          onCountryIsoChange={onChangePhoneCountry}
+          onNationalDigitsChange={onChangePhoneNationalDigits}
+          disabled={disabled}
+          disableCountryPicker={disableCountryPicker}
+          hasError={phoneEntered && !phoneValid}
+        />
+        <Text
+          variant="bodySmall"
+          style={[styles.phoneHint, { color: colors.text.secondary }]}
+        >
+          {phoneOptional
+            ? t(
+                'auth.signupFlow.phoneOptionalShort',
+                'Optional — used for order updates.'
+              )
+            : t(
+                'auth.signupFlow.phonePaymentsShort',
+                'Used for payments and payouts.'
+              )}
+        </Text>
       </View>
-      <PhoneNumberInput
-        countryIso={phoneCountry}
-        nationalDigits={phoneNationalDigits}
-        onCountryIsoChange={onChangePhoneCountry}
-        onNationalDigitsChange={onChangePhoneNationalDigits}
-        disabled={disabled}
-        disableCountryPicker={disableCountryPicker}
-        hasError={phoneEntered && !phoneValid}
+
+      <SearchablePickerModal
+        visible={countryPickerOpen}
+        title={t('addresses.pickCountry', 'Select country')}
+        rows={countryRows}
+        searchPlaceholder={t('addresses.pickerSearch', 'Search…')}
+        onDismiss={onCloseCountryPicker}
+        onSelect={(row) => onSelectCountry(row.id)}
       />
-      <HelperText type="info" visible style={styles.phoneNote}>
-        {phoneOptional
-          ? t(
-              'auth.signupFlow.phoneOptionalNote',
-              'Adding your phone number makes it easy for us to reach you.'
-            )
-          : t(
-              'auth.signupFlow.phonePaymentsNote',
-              'Payments and payouts for your account will be sent to this phone number.'
-            )}
-      </HelperText>
-      <HelperText type="info" visible>
-        {t(
-          'auth.signupFlow.trustContact',
-          "We'll only use this to verify your account and send order updates."
-        )}
-      </HelperText>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  field: { marginBottom: 8 },
+  wrap: { gap: 10 },
+  countryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    minHeight: 44,
+  },
+  countryLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+    minWidth: 0,
+  },
+  countryFlag: { fontSize: 18 },
+  nameRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  nameField: {
+    flex: 1,
+    minWidth: 0,
+  },
+  field: { marginBottom: 0 },
+  phoneSection: { gap: 4 },
   phoneLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
   },
-  phoneNote: { marginTop: 0, marginBottom: 8 },
+  phoneHint: { marginTop: 2 },
   emailTakenRow: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: spacing.xxs,
-    marginBottom: spacing.xxs,
     minWidth: 0,
   },
   emailTakenText: { flexShrink: 1, minWidth: 0 },

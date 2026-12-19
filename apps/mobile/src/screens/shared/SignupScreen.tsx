@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -13,12 +12,9 @@ import type { CountryCode } from 'libphonenumber-js';
 import { isValidPhoneNumber } from 'libphonenumber-js';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActivityIndicator, Button, IconButton, Text } from 'react-native-paper';
-import Logo from '../../components/Logo';
 import { ContactStep } from '../../components/signup/steps/ContactStep';
-import { CountryStep } from '../../components/signup/steps/CountryStep';
 import { PersonasStep } from '../../components/signup/steps/PersonasStep';
 import { AgentFocusStep } from '../../components/signup/steps/AgentFocusStep';
-import { ReviewStep } from '../../components/signup/steps/ReviewStep';
 import { StoreLocationStep } from '../../components/signup/steps/StoreLocationStep';
 import { applySignupPreselection } from '../../components/signup/wizard/applyPreselection';
 import { buildSignupPayload } from '../../components/signup/wizard/buildSignupPayload';
@@ -121,7 +117,6 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     isLast,
     goNext,
     goBack,
-    goToStepId,
     setStepIndex,
   } = useSignupWizard(values);
 
@@ -130,7 +125,6 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     void Promise.all([loadSignupDraft(), loadFtueSignupPrefill()]).then(([draft, prefill]) => {
       if (!active) return;
       if (draft?.values) {
-        // A saved draft already chose a country: only fill still-empty name fields.
         setValues(
           applyFtueSignupPrefill(
             applySignupPreselection(draft.values, { preselectedPersona, preselectedMainInterest }),
@@ -253,11 +247,6 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     setOtpChannel(isAfricanMarketCountry(values.country) ? 'sms' : 'email');
   }, [phoneE164, values.country]);
 
-  const handleOtpChannelChange = useCallback((channel: 'email' | 'sms') => {
-    otpChannelTouchedRef.current = true;
-    setOtpChannel(channel);
-  }, []);
-
   const phoneValid = Boolean(phoneE164 && isValidPhoneNumber(phoneE164));
   const phoneEntered = values.contact.phoneNationalDigits.trim().length > 0;
   const phoneOkOnContact = supportsStripe ? !phoneEntered || phoneValid : phoneValid;
@@ -269,10 +258,11 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
   }, [countriesLoading, values.country, countryRows]);
 
   const canAdvanceFromContact = useMemo(() => {
+    if (!canAdvanceFromCountry) return false;
     if (!values.contact.firstName.trim() || !values.contact.lastName.trim()) return false;
     if (!isValidEmailFormat(values.contact.email) || emailTaken || checkingEmail) return false;
     return phoneOkOnContact;
-  }, [values.contact, emailTaken, checkingEmail, phoneOkOnContact]);
+  }, [canAdvanceFromCountry, values.contact, emailTaken, checkingEmail, phoneOkOnContact]);
 
   const canAdvanceFromPersonas = useMemo(() => {
     if (values.personas.length === 0) return false;
@@ -296,7 +286,6 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
 
   const togglePersona = useCallback((p: SignupStartPersona) => {
     setValues((prev) => {
-      // Signup allows exactly one persona; additional roles can be enrolled later.
       if (prev.personas.length === 1 && prev.personas[0] === p) return prev;
       return { ...prev, personas: [p] };
     });
@@ -315,11 +304,6 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
 
   const handleNext = useCallback(async () => {
     setLocalError(null);
-    if (activeStepId === 'country') {
-      if (!canAdvanceFromCountry) return;
-      goNext();
-      return;
-    }
     if (activeStepId === 'contact') {
       if (!canAdvanceFromContact) {
         if (!supportsStripe && !phoneValid) {
@@ -379,7 +363,6 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     canAdvanceFromContact,
     canAdvanceFromPersonas,
     canAdvanceFromAgentFocus,
-    canAdvanceFromCountry,
     canAdvanceFromStore,
     phoneE164,
     phoneValid,
@@ -392,6 +375,7 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
   const handleCreateAccount = useCallback(async () => {
     if (!canAdvanceFromContact || !canAdvanceFromPersonas || !canAdvanceFromCountry) return;
     if (values.personas.includes('business') && !canAdvanceFromStore) return;
+    if (values.personas.includes('agent') && !canAdvanceFromAgentFocus) return;
     if (!phoneE164 && !supportsStripe) return;
 
     setSubmitting(true);
@@ -401,7 +385,8 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     const trimmedReferral = values.business.referralAgentCode.trim();
     const needsReferralValidation =
       values.personas.includes('business') ||
-      values.personas.includes('agent');
+      values.personas.includes('agent') ||
+      trimmedReferral.length > 0;
     if (needsReferralValidation && trimmedReferral.length > 0) {
       if (trimmedReferral.length !== 6) {
         setSubmitting(false);
@@ -487,13 +472,13 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     canAdvanceFromPersonas,
     canAdvanceFromCountry,
     canAdvanceFromStore,
+    canAdvanceFromAgentFocus,
     values,
     phoneE164,
     otpChannel,
     supportsStripe,
     signupSource,
     auth,
-    referralLookup,
     referralLookupLoading,
     referralLookupError,
     effectiveReferralLookup,
@@ -501,31 +486,28 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     t,
   ]);
 
-
   const stepTitle = currentStep
     ? t(currentStep.labelKey, currentStep.labelDefault)
     : '';
-  const stepSubtitle = currentStep
-    ? t(currentStep.subtitleKey, currentStep.subtitleDefault)
-    : '';
+  const stepSubtitle =
+    currentStep && currentStep.subtitleDefault
+      ? t(currentStep.subtitleKey, currentStep.subtitleDefault)
+      : '';
 
   const nextDisabled =
     submitting ||
     (activeStepId === 'contact' && !canAdvanceFromContact) ||
     (activeStepId === 'personas' && !canAdvanceFromPersonas) ||
     (activeStepId === 'agentFocus' && !canAdvanceFromAgentFocus) ||
-    (activeStepId === 'country' && !canAdvanceFromCountry) ||
     (activeStepId === 'storeLocation' && !canAdvanceFromStore);
 
-  const footerPad = Math.max(insets.bottom, spacing.sm) + spacing.sm;
-  const scrollContentPad = spacing.xl + 120;
+  const footerPad = Math.max(insets.bottom, spacing.sm) + spacing.xs;
 
   const goHome = useCallback(() => {
     navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
     const tabNav = navigation.getParent();
     if (tabNav) {
-      tabNav.navigate('GuestHome' as never);
-      return;
+      tabNav.navigate('HomeTab' as never);
     }
   }, [navigation]);
 
@@ -544,9 +526,34 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
         <IconButton
           icon="close"
           mode="contained-tonal"
+          size={20}
           onPress={goHome}
           accessibilityLabel={t('auth.signupFlow.browseHome', 'Browse items')}
         />
+        <View style={styles.topBarCenter}>
+          <ProgressTrail
+            steps={totalSteps}
+            current={stepIndex}
+            accessibilityLabel={t(
+              'auth.signupFlow.stepProgress',
+              'Step {{current}} of {{total}}',
+              { current: stepIndex + 1, total: totalSteps }
+            )}
+          />
+        </View>
+        {isFirst ? (
+          <Button
+            mode="text"
+            compact
+            onPress={() => navigation.replace('Login')}
+            disabled={submitting}
+            style={styles.topLoginBtn}
+          >
+            {t('auth.login', 'Log in')}
+          </Button>
+        ) : (
+          <View style={styles.topBarSpacer} />
+        )}
       </View>
 
       <KeyboardAvoidingView
@@ -559,78 +566,38 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
           automaticallyAdjustKeyboardInsets={false}
           contentContainerStyle={[
             styles.scroll,
-            {
-              paddingBottom: scrollContentPad + footerPad,
-              paddingTop: spacing.lg,
-            },
+            { paddingBottom: spacing.md },
           ]}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.brandRow}>
-            <Logo variant="compact" />
-          </View>
-          <Text variant="headlineSmall" style={[styles.title, { color: colors.text.primary }]}>
-            {t('auth.signup', 'Sign up')}
-          </Text>
-          <Text variant="bodyMedium" style={[styles.subtitle, { color: colors.text.secondary }]}>
-            {t('auth.signupFlow.heroSubtitle', 'Create your account in a few steps')}
-          </Text>
-
-          <Pressable
-            onPress={() => navigation.replace('Login')}
-            disabled={submitting}
-            style={styles.loginLink}
-            accessibilityRole="button"
+          <Text
+            variant="titleLarge"
+            style={[styles.stepTitle, { color: colors.text.primary }]}
           >
-            <Text variant="bodyMedium" style={{ color: colors.primary.main }}>
-              {t('auth.hasAccount', 'Already have an account?')}{' '}
-              <Text variant="bodyMedium" style={{ color: colors.primary.main, fontWeight: '700' }}>
-                {t('auth.login', 'Log in')}
-              </Text>
-            </Text>
-          </Pressable>
-
-          <Text variant="labelLarge" style={{ color: colors.primary.main, marginBottom: spacing.xs }}>
-            {t('auth.signupFlow.stepProgress', 'Step {{current}} of {{total}}', {
-              current: stepIndex + 1,
-              total: totalSteps,
-            })}
-          </Text>
-          <ProgressTrail
-            steps={totalSteps}
-            current={stepIndex}
-            accessibilityLabel={t('auth.signupFlow.stepProgress', 'Step {{current}} of {{total}}', {
-              current: stepIndex + 1,
-              total: totalSteps,
-            })}
-            style={{ marginBottom: spacing.md }}
-          />
-          <Text variant="titleMedium" style={{ color: colors.text.primary, marginBottom: spacing.xs }}>
             {stepTitle}
           </Text>
-          <Text variant="bodyMedium" style={{ color: colors.text.secondary, marginBottom: spacing.lg }}>
-            {stepSubtitle}
-          </Text>
+          {stepSubtitle ? (
+            <Text
+              variant="bodyMedium"
+              style={[styles.stepSubtitle, { color: colors.text.secondary }]}
+            >
+              {stepSubtitle}
+            </Text>
+          ) : null}
 
           {!bootstrapReady ? (
             <ActivityIndicator style={{ marginVertical: spacing.xl }} />
           ) : (
             <>
-              {activeStepId === 'country' ? (
-                <CountryStep
+              {activeStepId === 'contact' ? (
+                <ContactStep
                   country={values.country}
                   countryLabel={countryLabel}
                   countryRows={countryRows}
-                  pickerOpen={countryPickerOpen}
-                  disabled={submitting}
-                  onOpenPicker={() => setCountryPickerOpen(true)}
-                  onClosePicker={() => setCountryPickerOpen(false)}
+                  countryPickerOpen={countryPickerOpen}
+                  onOpenCountryPicker={() => setCountryPickerOpen(true)}
+                  onCloseCountryPicker={() => setCountryPickerOpen(false)}
                   onSelectCountry={applyCountry}
-                />
-              ) : null}
-
-              {activeStepId === 'contact' ? (
-                <ContactStep
                   firstName={values.contact.firstName}
                   lastName={values.contact.lastName}
                   email={values.contact.email}
@@ -655,18 +622,11 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
                 <PersonasStep
                   personas={values.personas}
                   businessName={values.business.name}
-                  mainInterest={values.business.mainInterest}
                   referralAgentCode={values.business.referralAgentCode}
                   disabled={submitting}
                   onTogglePersona={togglePersona}
                   onChangeBusinessName={(name) =>
                     setValues((prev) => ({ ...prev, business: { ...prev.business, name } }))
-                  }
-                  onChangeMainInterest={(mainInterest) =>
-                    setValues((prev) => ({
-                      ...prev,
-                      business: { ...prev.business, mainInterest },
-                    }))
                   }
                   onChangeReferralAgentCode={(referralAgentCode) =>
                     setValues((prev) => ({
@@ -697,27 +657,6 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
                 />
               ) : null}
 
-              {activeStepId === 'review' ? (
-                <ReviewStep
-                  personas={values.personas}
-                  agentFocus={values.agentFocus}
-                  businessName={values.business.name}
-                  mainInterest={values.business.mainInterest}
-                  referralAgentCode={values.business.referralAgentCode}
-                  referralLookup={effectiveReferralLookup}
-                  firstName={values.contact.firstName}
-                  lastName={values.contact.lastName}
-                  email={values.contact.email}
-                  phoneE164={phoneE164}
-                  countryLabel={countryLabel}
-                  countryCode={values.country}
-                  storeLocation={values.storeLocation}
-                  onEditStep={goToStepId}
-                  otpChannel={otpChannel}
-                  onOtpChannelChange={handleOtpChannelChange}
-                />
-              ) : null}
-
               {localError ? (
                 <Text style={[styles.err, { color: colors.error.main }]}>{localError}</Text>
               ) : null}
@@ -741,16 +680,13 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
               },
             ]}
           >
-            <View style={[styles.navRow, isLast ? styles.navRowStacked : null]}>
+            <View style={styles.navRow}>
               {!isFirst ? (
                 <Button
                   mode="outlined"
                   onPress={handleBack}
                   disabled={submitting}
-                  style={[
-                    styles.navBtn,
-                    isLast ? styles.navBtnFull : styles.navBtnHalf,
-                  ]}
+                  style={[styles.navBtn, isLast ? styles.navBtnBack : styles.navBtnHalf]}
                   contentStyle={styles.navBtnContent}
                 >
                   {t('common.back', 'Back')}
@@ -773,8 +709,8 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
                 <Button
                   mode="contained"
                   onPress={() => void handleCreateAccount()}
-                  disabled={submitting}
-                  style={[styles.navBtn, styles.navBtnFull]}
+                  disabled={nextDisabled}
+                  style={[styles.navBtn, styles.navBtnCreate]}
                   contentStyle={styles.navBtnContent}
                   labelStyle={styles.createAccountLabel}
                 >
@@ -814,24 +750,39 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   flex: { flex: 1 },
   topBar: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 4,
-    minHeight: 48,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-  },
-  scroll: { padding: 24, maxWidth: 480, alignSelf: 'center', width: '100%' },
-  brandRow: { alignItems: 'center', marginBottom: 12 },
-  title: { textAlign: 'center', fontWeight: '800' },
-  subtitle: { textAlign: 'center', marginBottom: 8 },
-  loginLink: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    marginBottom: 16,
-    minHeight: 44,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 8,
+    minHeight: 48,
+    gap: 8,
+  },
+  topBarCenter: {
+    flex: 1,
     justifyContent: 'center',
   },
-  err: { marginTop: 12 },
+  topLoginBtn: {
+    minWidth: 56,
+  },
+  topBarSpacer: {
+    width: 48,
+  },
+  scroll: {
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    maxWidth: 480,
+    alignSelf: 'center',
+    width: '100%',
+  },
+  stepTitle: {
+    fontWeight: '700',
+    marginBottom: 12,
+  },
+  stepSubtitle: {
+    marginTop: -6,
+    marginBottom: 12,
+  },
+  err: { marginTop: 10 },
   footer: {
     borderTopWidth: StyleSheet.hairlineWidth,
     maxWidth: 480,
@@ -841,24 +792,18 @@ const styles = StyleSheet.create({
   navRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
-  /** Full-width stack so long create-account copy (e.g. FR) is not truncated. */
-  navRowStacked: {
-    flexDirection: 'column',
-    alignItems: 'stretch',
-  },
-  // Use height (not minHeight) so Paper's iOS Surface inner layer flexes to
-  // fill the outer layer. minHeight + content width 100% paints two rectangles.
   navBtn: { height: 48 },
   navBtnHalf: { flex: 1 },
-  navBtnFull: { alignSelf: 'stretch' },
+  navBtnBack: { flex: 1 },
+  navBtnCreate: { flex: 2 },
+  navBtnFull: { flex: 1 },
   navBtnContent: { height: 48 },
   createAccountLabel: {
     fontSize: 15,
     marginVertical: 0,
   },
 });
-
 
 export default observer(SignupScreen);

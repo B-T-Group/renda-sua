@@ -1,30 +1,21 @@
 import type { StepContext, WizardStepMeta } from './types';
 
-/** Ordered registry — add future steps via new entries + isEnabled. */
+/** Ordered registry — Country is merged into Contact and Review is dropped. */
 export const WIZARD_STEP_META: WizardStepMeta[] = [
   {
-    id: 'country',
-    labelKey: 'auth.signupFlow.stepCountry',
-    labelDefault: 'Country',
-    subtitleKey: 'auth.signupFlow.subCountry',
-    subtitleDefault:
-      'Your country determines payments, verification, and local options.',
-    isEnabled: () => true,
-  },
-  {
     id: 'contact',
-    labelKey: 'auth.signupFlow.stepContact',
-    labelDefault: 'Contact',
+    labelKey: 'auth.signupFlow.stepYourDetails',
+    labelDefault: 'Your details',
     subtitleKey: 'auth.signupFlow.subContact',
-    subtitleDefault: 'Enter your name and how we can reach you.',
+    subtitleDefault: '',
     isEnabled: () => true,
   },
   {
     id: 'personas',
-    labelKey: 'auth.signupFlow.stepPersonas',
-    labelDefault: 'Personas',
+    labelKey: 'auth.signupFlow.stepHowStart',
+    labelDefault: 'How do you want to start?',
     subtitleKey: 'auth.signupFlow.subPersonas',
-    subtitleDefault: 'Choose how you want to start. You can add other modes later.',
+    subtitleDefault: '',
     isEnabled: () => true,
   },
   {
@@ -37,20 +28,11 @@ export const WIZARD_STEP_META: WizardStepMeta[] = [
   },
   {
     id: 'storeLocation',
-    labelKey: 'auth.signupFlow.stepStoreLocation',
-    labelDefault: 'Store location',
+    labelKey: 'auth.signupFlow.stepWhereStore',
+    labelDefault: 'Where is your store?',
     subtitleKey: 'auth.signupFlow.subStoreLocation',
-    subtitleDefault:
-      'This becomes your first business location. You can add more locations later.',
+    subtitleDefault: '',
     isEnabled: (ctx) => ctx.personas.includes('business'),
-  },
-  {
-    id: 'review',
-    labelKey: 'auth.signupFlow.stepReview',
-    labelDefault: 'Review',
-    subtitleKey: 'auth.signupFlow.subReview',
-    subtitleDefault: 'Check everything looks correct, then create your account.',
-    isEnabled: () => true,
   },
 ];
 
