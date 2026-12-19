@@ -432,7 +432,8 @@
     "notAvailable": "Non disponible",
     "all": "Tous",
     "city": "Ville",
-    "required": "Obligatoire"
+    "required": "Obligatoire",
+    "change": "Modifier"
   },
   "home": {
     "watchReels": {
@@ -6558,7 +6559,15 @@
       "trustContact": "Nous l’utiliserons uniquement pour vérifier votre compte et envoyer les mises à jour de commande.",
       "showBenefits": "Ce que vous obtenez",
       "hideBenefits": "Masquer les détails",
-      "browseHome": "Parcourir les articles"
+      "browseHome": "Parcourir les articles",
+      "stepYourDetails": "Vos coordonnées",
+      "stepHowStart": "Comment souhaitez-vous commencer ?",
+      "stepWhereStore": "Où se trouve votre boutique ?",
+      "phoneOptionalShort": "Facultatif — utilisé pour les mises à jour de commande.",
+      "phonePaymentsShort": "Utilisé pour les paiements et versements.",
+      "haveReferralCode": "Vous avez un code de parrainage ?",
+      "referralCodeShort": "Code de parrainage (facultatif)",
+      "searchStoreAddress": "Rechercher l’adresse de votre boutique"
     },
     "signupWelcome": {
       "title": "C’est parti !",

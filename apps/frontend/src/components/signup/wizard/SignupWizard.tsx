@@ -1,11 +1,9 @@
 import {
   Alert,
-  Box,
   Button,
   Container,
   Paper,
   Stack,
-  Typography,
   useMediaQuery,
   useTheme,
 } from '@mui/material';
@@ -23,7 +21,6 @@ import {
 } from '../../../constants/marketCountries';
 import { getMetaBrowserContext } from '../../../utils/metaBrowserIds';
 import LoginMethodDialog from '../../auth/LoginMethodDialog';
-import Logo from '../../common/Logo';
 import { buildSignupPayload } from './buildSignupPayload';
 import { SignupWizardUiProvider } from './SignupWizardUiContext';
 import { StepHost } from './StepHost';
@@ -149,8 +146,6 @@ export const SignupWizard: React.FC = () => {
     try {
       const values = wizard.form.getValues();
       const hasBusiness = values.personas.includes('business');
-      const needsReferralValidation =
-        hasBusiness || values.personas.includes('agent');
       const trimmedReferral = values.business.referralAgentCode.trim();
 
       if (hasBusiness && wizard.postalCodeRequired) {
@@ -164,11 +159,7 @@ export const SignupWizard: React.FC = () => {
         }
       }
 
-      if (
-        needsReferralValidation &&
-        trimmedReferral.length > 0 &&
-        trimmedReferral.length !== 6
-      ) {
+      if (trimmedReferral.length > 0 && trimmedReferral.length !== 6) {
         setError(
           t(
             'referrals.invalidCodeLength',
@@ -178,7 +169,7 @@ export const SignupWizard: React.FC = () => {
         setSaving(false);
         return;
       }
-      if (needsReferralValidation && trimmedReferral.length === 6) {
+      if (trimmedReferral.length === 6) {
         if (referralLookupLoading) {
           setError(
             t(
@@ -245,16 +236,17 @@ export const SignupWizard: React.FC = () => {
         maskedPhone: data.maskedPhone,
       });
       navigate('/auth/otp?flow=signup');
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const resp = (err as { response?: { status?: number; data?: { error?: string; message?: string } } })?.response;
       const apiError =
-        err?.response?.data?.error ||
-        err?.response?.data?.message ||
+        resp?.data?.error ||
+        resp?.data?.message ||
         t(
           'signupPage.createAccountError',
           'Unable to start verification at this time.'
         );
       if (
-        err?.response?.status === 409 ||
+        resp?.status === 409 ||
         String(apiError).toLowerCase().includes('already taken')
       ) {
         setEmailTakenConflict(true);
@@ -272,21 +264,16 @@ export const SignupWizard: React.FC = () => {
     }
   };
 
-  const subtitle = t(
-    wizard.activeStep.subtitleKey,
-    wizard.activeStep.subtitleDefault
-  );
-
   return (
     <>
       <Container
         maxWidth="sm"
-        sx={{ py: { xs: 2, sm: 5 }, px: { xs: 2, sm: 3 } }}
+        sx={{ py: { xs: 1.5, sm: 4 }, px: { xs: 1.5, sm: 3 } }}
       >
         <Paper
           elevation={isNarrow ? 0 : 1}
           sx={{
-            p: { xs: 2, sm: 4 },
+            p: { xs: 2, sm: 3.5 },
             borderRadius: 0,
             border: { xs: `1px solid ${theme.palette.divider}`, sm: 'none' },
             overflow: 'visible',
@@ -296,32 +283,7 @@ export const SignupWizard: React.FC = () => {
             '& .MuiAlert-root': { borderRadius: 0 },
           }}
         >
-          <Stack spacing={{ xs: 2, sm: 2.5 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'center', pt: { xs: 0.5, sm: 0 } }}>
-              <Logo variant="default" size={isNarrow ? 'small' : 'medium'} />
-            </Box>
-
-            <Typography
-              variant={isNarrow ? 'h5' : 'h4'}
-              component="h1"
-              sx={{ fontWeight: 700, lineHeight: 1.25, textAlign: 'center' }}
-            >
-              {t('signupPage.title', 'Create your account')}
-            </Typography>
-            {subtitle && (
-              <Typography
-                color="text.secondary"
-                variant="body2"
-                sx={{
-                  lineHeight: 1.5,
-                  fontSize: { xs: '0.9375rem', sm: '1rem' },
-                  textAlign: 'center',
-                }}
-              >
-                {subtitle}
-              </Typography>
-            )}
-
+          <Stack spacing={2}>
             {error && (
               <Alert
                 severity="error"
@@ -365,27 +327,12 @@ export const SignupWizard: React.FC = () => {
                   onBack={wizard.goBack}
                   onNext={() => void handleWizardNext()}
                   onCreate={() => void handleCreate()}
+                  onLoginClick={() => setLoginDialogOpen(true)}
                 >
                   <StepHost step={wizard.activeStep} />
                 </WizardChrome>
               </FormProvider>
             </SignupWizardUiProvider>
-
-            <Button
-              color="inherit"
-              onClick={() => setLoginDialogOpen(true)}
-              disabled={saving}
-              sx={{
-                alignSelf: { xs: 'center', sm: 'flex-start' },
-                textTransform: 'none',
-                fontWeight: 600,
-              }}
-            >
-              {t(
-                'signupPage.alreadyHaveAccount',
-                'Already have an account? Log in'
-              )}
-            </Button>
           </Stack>
         </Paper>
       </Container>

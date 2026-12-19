@@ -2623,7 +2623,10 @@
       "personas": "Personas",
       "agentFocus": "Orientation agent",
       "country": "Pays",
-      "storeLocation": "Emplacement du magasin"
+      "storeLocation": "Emplacement du magasin",
+      "yourDetails": "Vos coordonnées",
+      "howStart": "Comment souhaitez-vous commencer ?",
+      "whereStore": "Où se trouve votre boutique ?"
     },
     "next": "Suivant",
     "back": "Retour",
@@ -2722,7 +2725,11 @@
       "business": {
         "title": "Entreprise"
       }
-    }
+    },
+    "phoneHelperShort": "Utilisé pour la vérification et le suivi des commandes.",
+    "haveReferralCode": "Vous avez un code de parrainage ?",
+    "searchStoreAddress": "Rechercher l’adresse de votre boutique",
+    "enterAddressManually": "Saisir l’adresse manuellement"
   },
   "signup": {
     "benefits": {

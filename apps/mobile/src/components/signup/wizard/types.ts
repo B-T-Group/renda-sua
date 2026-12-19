@@ -7,9 +7,7 @@ export type WizardStepId =
   | 'contact'
   | 'personas'
   | 'agentFocus'
-  | 'country'
-  | 'storeLocation'
-  | 'review';
+  | 'storeLocation';
 
 export interface SignupContactState {
   firstName: string;

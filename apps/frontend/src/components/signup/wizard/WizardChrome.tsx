@@ -4,10 +4,7 @@ import {
   CircularProgress,
   LinearProgress,
   Stack,
-  Step,
-  StepLabel,
-  Stepper,
-  useMediaQuery,
+  Typography,
   useTheme,
 } from '@mui/material';
 import { alpha } from '@mui/material/styles';
@@ -25,6 +22,7 @@ export interface WizardChromeProps {
   onBack: () => void;
   onNext: () => void;
   onCreate: () => void;
+  onLoginClick?: () => void;
   children: React.ReactNode;
   hideProgress?: boolean;
   primaryOnly?: {
@@ -44,79 +42,97 @@ export const WizardChrome: React.FC<WizardChromeProps> = ({
   onBack,
   onNext,
   onCreate,
+  onLoginClick,
   children,
   hideProgress,
   primaryOnly,
 }) => {
   const theme = useTheme();
-  const isNarrow = useMediaQuery(theme.breakpoints.down('sm'));
   const { t } = useTranslation();
-  const labels = steps.map((s) => t(s.labelKey, s.labelDefault));
+  const activeStep = steps[activeIndex];
+  const stepTitle = activeStep
+    ? t(activeStep.labelKey, activeStep.labelDefault)
+    : '';
+  const stepSubtitle =
+    activeStep && activeStep.subtitleDefault
+      ? t(activeStep.subtitleKey, activeStep.subtitleDefault)
+      : '';
   const stepProgressPercent =
     ((activeIndex + 1) / Math.max(steps.length, 1)) * 100;
 
   return (
-    <Stack spacing={{ xs: 2, sm: 2.5 }}>
-      {!hideProgress &&
-        (isNarrow ? (
-          <Box sx={{ mt: 0.5 }}>
-            <Stack
-              direction="row"
-              justifyContent="space-between"
-              alignItems="baseline"
-              spacing={1}
-              sx={{ mb: 1 }}
-            >
-              <Box
-                component="span"
-                sx={{
-                  typography: 'caption',
-                  color: 'text.secondary',
-                  fontWeight: 700,
-                }}
-              >
-                {t('signupPage.stepProgress', 'Step {{current}} of {{total}}', {
-                  current: activeIndex + 1,
-                  total: steps.length,
-                })}
-              </Box>
-              <Box
-                component="span"
-                sx={{
-                  typography: 'caption',
-                  color: 'primary.main',
-                  fontWeight: 700,
-                  textAlign: 'right',
-                  maxWidth: '58%',
-                }}
-              >
-                {labels[activeIndex]}
-              </Box>
-            </Stack>
-            <LinearProgress
-              variant="determinate"
-              value={stepProgressPercent}
+    <Stack spacing={2}>
+      {!hideProgress && (
+        <Box>
+          <Stack
+            direction="row"
+            justifyContent="space-between"
+            alignItems="center"
+            spacing={1}
+            sx={{ mb: 1 }}
+          >
+            <Box
+              component="span"
               sx={{
-                height: 8,
-                borderRadius: 0,
-                bgcolor: alpha(theme.palette.primary.main, 0.12),
-                '& .MuiLinearProgress-bar': { borderRadius: 0 },
+                typography: 'caption',
+                color: 'text.secondary',
+                fontWeight: 700,
               }}
-            />
-          </Box>
-        ) : (
-          <Stepper activeStep={activeIndex} alternativeLabel sx={{ py: 1.5 }}>
-            {labels.map((label) => (
-              <Step key={label}>
-                <StepLabel
-                  sx={{ '& .MuiStepLabel-label': { fontSize: '0.75rem' } }}
-                >
-                  {label}
-                </StepLabel>
-              </Step>
-            ))}
-          </Stepper>
-        ))}
+            >
+              {t('signupPage.stepProgress', 'Step {{current}} of {{total}}', {
+                current: activeIndex + 1,
+                total: steps.length,
+              })}
+            </Box>
+            {isFirst && onLoginClick ? (
+              <Button
+                size="small"
+                color="primary"
+                onClick={onLoginClick}
+                disabled={saving}
+                sx={{
+                  textTransform: 'none',
+                  fontWeight: 700,
+                  minHeight: 28,
+                  py: 0,
+                  px: 0.5,
+                }}
+              >
+                {t('signupPage.logIn', 'Log in')}
+              </Button>
+            ) : null}
+          </Stack>
+          <LinearProgress
+            variant="determinate"
+            value={stepProgressPercent}
+            sx={{
+              height: 5,
+              borderRadius: 0,
+              bgcolor: alpha(theme.palette.primary.main, 0.12),
+              '& .MuiLinearProgress-bar': { borderRadius: 0 },
+            }}
+          />
+        </Box>
+      )}
+
+      <Box>
+        <Typography
+          variant="h6"
+          component="h1"
+          sx={{ fontWeight: 700, lineHeight: 1.25 }}
+        >
+          {stepTitle}
+        </Typography>
+        {stepSubtitle ? (
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ mt: 0.5, lineHeight: 1.4 }}
+          >
+            {stepSubtitle}
+          </Typography>
+        ) : null}
+      </Box>
 
       {children}
 
@@ -126,15 +142,14 @@ export const WizardChrome: React.FC<WizardChromeProps> = ({
           bottom: 0,
           zIndex: 8,
           mx: { xs: -2, sm: 0 },
-          mt: { xs: 1, sm: 0 },
-          pt: { xs: 2, sm: 0 },
+          pt: { xs: 1.5, sm: 0.5 },
           pb: {
-            xs: 'max(12px, env(safe-area-inset-bottom, 0px))',
+            xs: 'max(10px, env(safe-area-inset-bottom, 0px))',
             sm: 0,
           },
           px: { xs: 2, sm: 0 },
           bgcolor: {
-            xs: alpha(theme.palette.background.paper, 0.92),
+            xs: alpha(theme.palette.background.paper, 0.94),
             sm: 'transparent',
           },
           backdropFilter: { xs: 'saturate(180%) blur(12px)', sm: 'none' },
@@ -161,20 +176,22 @@ export const WizardChrome: React.FC<WizardChromeProps> = ({
             </Button>
           ) : (
             <>
-              <Button
-                variant="outlined"
-                size="large"
-                onClick={onBack}
-                disabled={isFirst || saving}
-                sx={{
-                  minWidth: { xs: 96, sm: 'auto' },
-                  flexShrink: 0,
-                  py: 1.25,
-                  borderRadius: 0,
-                }}
-              >
-                {t('signupPage.back', 'Back')}
-              </Button>
+              {!isFirst && (
+                <Button
+                  variant="outlined"
+                  size="large"
+                  onClick={onBack}
+                  disabled={saving}
+                  sx={{
+                    minWidth: { xs: 96, sm: 112 },
+                    flexShrink: 0,
+                    py: 1.15,
+                    borderRadius: 0,
+                  }}
+                >
+                  {t('signupPage.back', 'Back')}
+                </Button>
+              )}
               {!isLast ? (
                 <Button
                   variant="contained"
@@ -183,7 +200,7 @@ export const WizardChrome: React.FC<WizardChromeProps> = ({
                   onClick={onNext}
                   disabled={nextDisabled || saving}
                   sx={{
-                    py: 1.25,
+                    py: 1.15,
                     borderRadius: 0,
                     fontWeight: 700,
                     '&.Mui-disabled': { boxShadow: 'none' },
@@ -203,7 +220,7 @@ export const WizardChrome: React.FC<WizardChromeProps> = ({
                       <CircularProgress size={20} color="inherit" />
                     ) : undefined
                   }
-                  sx={{ py: 1.25, borderRadius: 0, fontWeight: 700 }}
+                  sx={{ py: 1.15, borderRadius: 0, fontWeight: 700 }}
                 >
                   {saving
                     ? t('signupPage.creating', 'Creating...')

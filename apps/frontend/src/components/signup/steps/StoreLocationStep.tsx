@@ -1,8 +1,6 @@
 import {
-  HomeOutlined as HomeOutlinedIcon,
-  LocationCity as LocationCityIcon,
-  Map as MapIcon,
   MyLocation as MyLocationIcon,
+  Search as SearchIcon,
 } from '@mui/icons-material';
 import {
   Alert,
@@ -14,27 +12,26 @@ import {
   Stack,
   TextField,
   Typography,
-  useMediaQuery,
-  useTheme,
 } from '@mui/material';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { environment } from '../../../config/environment';
+import { isAfricanMarketCountry } from '../../../constants/marketCountries';
 import { useCountryStateCity } from '../../../hooks/useCountryStateCity';
 import { useCurrentLocation } from '../../../hooks/useCurrentLocation';
+import { useGooglePlacesAutocomplete } from '../../../hooks/useGooglePlacesAutocomplete';
 import { getCountryStateCity } from '../../../utils/countryStateCityLoader';
 import {
   findCountryCodeFromGeocodeName,
   findMatchedCityName,
   findMatchedStateNameForCountry,
 } from '../../../utils/locationAddressMatch';
-import { StorefrontPinIllustration } from '../illustrations/StorefrontPinIllustration';
+import { parseGooglePlaceAddress } from '../../../utils/parseGooglePlaceAddress';
 import { useSignupWizardUi } from '../wizard/SignupWizardUiContext';
 import type { SignupFormValues } from '../wizard/types';
 
 export const StoreLocationStep: React.FC = () => {
-  const theme = useTheme();
-  const isNarrow = useMediaQuery(theme.breakpoints.down('sm'));
   const { t } = useTranslation();
   const { postalCodeRequired, signupCountryCodes } = useSignupWizardUi();
   const { module: countryStateCity } = useCountryStateCity();
@@ -43,14 +40,24 @@ export const StoreLocationStep: React.FC = () => {
     setValue,
     formState: { errors },
   } = useFormContext<SignupFormValues>();
+
   const country = useWatch({ control, name: 'country' }) || '';
+  const street = useWatch({ control, name: 'storeLocation.street' }) || '';
   const region = useWatch({ control, name: 'storeLocation.region' }) || '';
+  const city = useWatch({ control, name: 'storeLocation.city' }) || '';
+  const postalCode = useWatch({ control, name: 'storeLocation.postalCode' }) || '';
+
   const {
     getCurrentLocation,
     loading: locationLoading,
     error: locationHookError,
   } = useCurrentLocation();
   const [locationBanner, setLocationBanner] = useState<string | null>(null);
+  const [manualMode, setManualMode] = useState(false);
+  const [streetInputEl, setStreetInputEl] = useState<HTMLInputElement | null>(null);
+
+  const hidePostal = isAfricanMarketCountry(country);
+  const hasFilledAddress = Boolean(street.trim() && city.trim() && region.trim());
 
   const addressStates = useMemo(
     () =>
@@ -69,6 +76,52 @@ export const StoreLocationStep: React.FC = () => {
     if (!countryStateCity || !country || !selectedStateCode) return [];
     return countryStateCity.City.getCitiesOfState(country, selectedStateCode);
   }, [countryStateCity, country, selectedStateCode]);
+
+  const placesApiKey = environment.googleMapsBrowserApiKey;
+
+  useGooglePlacesAutocomplete(streetInputEl, {
+    apiKey: placesApiKey,
+    countryRestriction: country || null,
+    enabled: Boolean(placesApiKey),
+    onPlaceSelected: (place) => {
+      void (async () => {
+        const parsed = parseGooglePlaceAddress(place);
+        const targetCountry = country || parsed.country || '';
+        const stateName = targetCountry
+          ? await findMatchedStateNameForCountry(parsed.state, targetCountry)
+          : parsed.state;
+        const { State } = await getCountryStateCity();
+        const stateIso =
+          targetCountry && stateName
+            ? State.getStatesOfCountry(targetCountry).find(
+                (s) => s.name === stateName
+              )?.isoCode || ''
+            : '';
+        const cityName =
+          targetCountry && stateIso
+            ? await findMatchedCityName(parsed.city, targetCountry, stateIso)
+            : (parsed.city || '').trim();
+
+        setValue('storeLocation.street', parsed.address_line_1 || '', {
+          shouldDirty: true,
+        });
+        setValue('storeLocation.region', stateName || '', { shouldDirty: true });
+        setValue('storeLocation.city', cityName || '', { shouldDirty: true });
+        if (parsed.postal_code) {
+          setValue('storeLocation.postalCode', parsed.postal_code, {
+            shouldDirty: true,
+          });
+        }
+        if (parsed.latitude != null) {
+          setValue('storeLocation.latitude', parsed.latitude);
+        }
+        if (parsed.longitude != null) {
+          setValue('storeLocation.longitude', parsed.longitude);
+        }
+        setManualMode(false);
+      })();
+    },
+  });
 
   const handleUseCurrentLocation = useCallback(async () => {
     setLocationBanner(null);
@@ -94,7 +147,7 @@ export const StoreLocationStep: React.FC = () => {
         setLocationBanner(
           t(
             'signupPage.countryNotSupported',
-            'We could not match your country to a supported region. Please choose country and address manually.'
+            'We could not match your country to a supported region. Please enter your address manually.'
           )
         );
         return;
@@ -115,9 +168,10 @@ export const StoreLocationStep: React.FC = () => {
       setValue('storeLocation.city', cityName || '', { shouldDirty: true });
       if (loc.latitude != null) setValue('storeLocation.latitude', loc.latitude);
       if (loc.longitude != null) setValue('storeLocation.longitude', loc.longitude);
-    } catch (e: any) {
+      setManualMode(false);
+    } catch (e: unknown) {
       setLocationBanner(
-        e?.message ||
+        (e instanceof Error ? e.message : '') ||
           t(
             'signupPage.locationFailed',
             'Unable to get your location. Check permissions and try again.'
@@ -127,23 +181,7 @@ export const StoreLocationStep: React.FC = () => {
   }, [country, getCurrentLocation, setValue, signupCountryCodes, t]);
 
   return (
-    <Stack spacing={{ xs: 2, sm: 2.5 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-        <StorefrontPinIllustration />
-      </Box>
-      <Typography variant="subtitle1" sx={{ fontWeight: 700, textAlign: 'center' }}>
-        {t('signupPage.storeLocationTitle', 'Your first store location')}
-      </Typography>
-      <Typography
-        variant="body2"
-        color="text.secondary"
-        sx={{ lineHeight: 1.5, textAlign: 'center' }}
-      >
-        {t(
-          'signupPage.storeLocationHint',
-          'This becomes your first business location. You can add more locations later.'
-        )}
-      </Typography>
+    <Stack spacing={1.5}>
       {locationHookError && (
         <Alert severity="warning" sx={{ py: 0.5, borderRadius: 0 }}>
           {locationHookError}
@@ -158,14 +196,39 @@ export const StoreLocationStep: React.FC = () => {
           {locationBanner}
         </Alert>
       )}
+
+      <Controller
+        name="storeLocation.street"
+        control={control}
+        render={({ field }) => (
+          <TextField
+            {...field}
+            inputRef={setStreetInputEl}
+            fullWidth
+            size="small"
+            label={t('signupPage.searchStoreAddress', 'Search your store address')}
+            required
+            error={Boolean(errors.storeLocation?.street)}
+            helperText={errors.storeLocation?.street?.message}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" color="action" />
+                </InputAdornment>
+              ),
+            }}
+          />
+        )}
+      />
+
       <Button
-        fullWidth={isNarrow}
+        fullWidth
         variant="outlined"
-        size="large"
-        sx={{ py: 1.25, borderRadius: 0 }}
+        size="medium"
+        sx={{ py: 1, borderRadius: 0 }}
         startIcon={
           locationLoading ? (
-            <CircularProgress size={20} color="inherit" />
+            <CircularProgress size={18} color="inherit" />
           ) : (
             <MyLocationIcon />
           )
@@ -175,115 +238,142 @@ export const StoreLocationStep: React.FC = () => {
       >
         {t('signupPage.useCurrentLocation', 'Use current location')}
       </Button>
-      <Controller
-        name="storeLocation.street"
-        control={control}
-        render={({ field }) => (
-          <TextField
-            {...field}
-            fullWidth
-            label={t('completeProfile.addressLine1', 'Address Line 1')}
-            required
-            error={Boolean(errors.storeLocation?.street)}
-            helperText={errors.storeLocation?.street?.message || ' '}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <HomeOutlinedIcon fontSize="small" color="action" />
-                </InputAdornment>
-              ),
-            }}
-          />
-        )}
-      />
-      <Controller
-        name="storeLocation.region"
-        control={control}
-        render={({ field }) => (
-          <Autocomplete
-            fullWidth
-            options={addressStates.map((s) => s.name)}
-            value={field.value || null}
-            onChange={(_, value) => {
-              field.onChange(value ?? '');
-              setValue('storeLocation.city', '');
-            }}
-            disabled={!country}
-            isOptionEqualToValue={(a, b) => a === b}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label={t('completeProfile.state', 'State / Region')}
-                required
-                error={Boolean(errors.storeLocation?.region)}
-                helperText={errors.storeLocation?.region?.message || ' '}
-                InputProps={{
-                  ...params.InputProps,
-                  startAdornment: (
-                    <>
-                      <InputAdornment position="start">
-                        <MapIcon fontSize="small" color="action" />
-                      </InputAdornment>
-                      {params.InputProps.startAdornment}
-                    </>
-                  ),
-                }}
-              />
-            )}
-          />
-        )}
-      />
-      <Controller
-        name="storeLocation.city"
-        control={control}
-        render={({ field }) => (
-          <Autocomplete
-            fullWidth
-            freeSolo
-            options={addressCities.map((c) => c.name)}
-            value={field.value}
-            onInputChange={(_, value) => field.onChange(value ?? '')}
-            onChange={(_, value) =>
-              field.onChange(typeof value === 'string' ? value : value ?? '')
-            }
-            disabled={!country || !region}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label={t('completeProfile.city', 'City')}
-                required
-                error={Boolean(errors.storeLocation?.city)}
-                helperText={errors.storeLocation?.city?.message || ' '}
-                InputProps={{
-                  ...params.InputProps,
-                  startAdornment: (
-                    <>
-                      <InputAdornment position="start">
-                        <LocationCityIcon fontSize="small" color="action" />
-                      </InputAdornment>
-                      {params.InputProps.startAdornment}
-                    </>
-                  ),
-                }}
-              />
-            )}
-          />
-        )}
-      />
-      <Controller
-        name="storeLocation.postalCode"
-        control={control}
-        render={({ field }) => (
-          <TextField
-            {...field}
-            fullWidth
-            label={t('completeProfile.postalCode', 'Postal code')}
-            required={postalCodeRequired}
-            error={Boolean(errors.storeLocation?.postalCode)}
-            helperText={errors.storeLocation?.postalCode?.message || ' '}
-          />
-        )}
-      />
+
+      {hasFilledAddress && !manualMode ? (
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 1,
+            p: 1.5,
+            border: 1,
+            borderColor: 'divider',
+          }}
+        >
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="body2" fontWeight={600}>
+              {street}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              {[city, region, postalCode].filter(Boolean).join(', ')}
+            </Typography>
+          </Box>
+          <Button
+            type="button"
+            size="small"
+            onClick={() => setManualMode(true)}
+            sx={{ textTransform: 'none', fontWeight: 600, flexShrink: 0 }}
+          >
+            {t('common.edit', 'Edit')}
+          </Button>
+        </Box>
+      ) : null}
+
+      {!manualMode && !hasFilledAddress ? (
+        <Box>
+          <Button
+            type="button"
+            size="small"
+            onClick={() => setManualMode(true)}
+            sx={{ textTransform: 'none', fontWeight: 600, px: 0 }}
+          >
+            {t('signupPage.enterAddressManually', 'Enter address manually')}
+          </Button>
+        </Box>
+      ) : null}
+
+      {manualMode ? (
+        <Stack spacing={1.5}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
+            <Controller
+              name="storeLocation.region"
+              control={control}
+              render={({ field }) => (
+                <Autocomplete
+                  freeSolo
+                  options={addressStates.map((s) => s.name)}
+                  value={field.value || ''}
+                  onInputChange={(_, value) => field.onChange(value)}
+                  onChange={(_, value) => {
+                    field.onChange(value || '');
+                    setValue('storeLocation.city', '');
+                  }}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      size="small"
+                      label={t('completeProfile.state', 'State / Region')}
+                      required
+                      error={Boolean(errors.storeLocation?.region)}
+                      helperText={errors.storeLocation?.region?.message}
+                    />
+                  )}
+                />
+              )}
+            />
+            <Controller
+              name="storeLocation.city"
+              control={control}
+              render={({ field }) => (
+                <Autocomplete
+                  freeSolo
+                  options={addressCities.map((c) => c.name)}
+                  value={field.value || ''}
+                  onInputChange={(_, value) => field.onChange(value)}
+                  onChange={(_, value) => field.onChange(value || '')}
+                  renderInput={(params) => (
+                    <TextField
+                      {...params}
+                      size="small"
+                      label={t('completeProfile.city', 'City')}
+                      required
+                      error={Boolean(errors.storeLocation?.city)}
+                      helperText={errors.storeLocation?.city?.message}
+                    />
+                  )}
+                />
+              )}
+            />
+          </Box>
+
+          {!hidePostal ? (
+            <Controller
+              name="storeLocation.postalCode"
+              control={control}
+              render={({ field }) => (
+                <TextField
+                  {...field}
+                  fullWidth
+                  size="small"
+                  label={t('completeProfile.postalCode', 'Postal code')}
+                  required={postalCodeRequired}
+                  error={Boolean(errors.storeLocation?.postalCode)}
+                  helperText={errors.storeLocation?.postalCode?.message}
+                />
+              )}
+            />
+          ) : null}
+        </Stack>
+      ) : null}
+
+      {postalCodeRequired && hasFilledAddress && !postalCode.trim() && !manualMode ? (
+        <Controller
+          name="storeLocation.postalCode"
+          control={control}
+          render={({ field }) => (
+            <TextField
+              {...field}
+              fullWidth
+              size="small"
+              label={t('completeProfile.postalCode', 'Postal code')}
+              required
+              error={Boolean(errors.storeLocation?.postalCode)}
+              helperText={errors.storeLocation?.postalCode?.message}
+            />
+          )}
+        />
+      ) : null}
     </Stack>
   );
 };

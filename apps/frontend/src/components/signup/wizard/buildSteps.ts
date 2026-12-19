@@ -11,25 +11,16 @@ export interface WizardStepMeta {
   isEnabled: (ctx: StepContext) => boolean;
 }
 
-/** Ordered registry metadata — add future steps via new entries + isEnabled. */
+/** Ordered registry — Country is merged into Contact and Review is dropped. */
 export const WIZARD_STEP_META: WizardStepMeta[] = [
   {
-    id: 'country',
-    labelKey: 'signupPage.steps.country',
-    labelDefault: 'Country',
-    subtitleKey: 'signupPage.countrySubtitle',
-    subtitleDefault:
-      'Your country determines payments, verification, and local options.',
-    fields: ['country'],
-    isEnabled: () => true,
-  },
-  {
     id: 'contact',
-    labelKey: 'signupPage.steps.contact',
-    labelDefault: 'Contact',
+    labelKey: 'signupPage.steps.yourDetails',
+    labelDefault: 'Your details',
     subtitleKey: 'signupPage.contactSubtitle',
-    subtitleDefault: 'Enter your name and how we can reach you.',
+    subtitleDefault: '',
     fields: [
+      'country',
       'contact.firstName',
       'contact.lastName',
       'contact.email',
@@ -39,15 +30,13 @@ export const WIZARD_STEP_META: WizardStepMeta[] = [
   },
   {
     id: 'personas',
-    labelKey: 'signupPage.steps.personas',
-    labelDefault: 'Personas',
+    labelKey: 'signupPage.steps.howStart',
+    labelDefault: 'How do you want to start?',
     subtitleKey: 'signupPage.personasSubtitle',
-    subtitleDefault:
-      'Choose how you want to start. You can add other modes later.',
+    subtitleDefault: '',
     fields: [
       'personas',
       'business.name',
-      'business.mainInterest',
       'business.referralAgentCode',
     ],
     isEnabled: () => true,
@@ -63,11 +52,10 @@ export const WIZARD_STEP_META: WizardStepMeta[] = [
   },
   {
     id: 'storeLocation',
-    labelKey: 'signupPage.steps.storeLocation',
-    labelDefault: 'Store location',
+    labelKey: 'signupPage.steps.whereStore',
+    labelDefault: 'Where is your store?',
     subtitleKey: 'signupPage.storeLocationSubtitle',
-    subtitleDefault:
-      'This becomes your first business location. You can add more locations later.',
+    subtitleDefault: '',
     fields: [
       'storeLocation.street',
       'storeLocation.city',
@@ -75,15 +63,6 @@ export const WIZARD_STEP_META: WizardStepMeta[] = [
       'storeLocation.postalCode',
     ],
     isEnabled: (ctx) => ctx.personas.includes('business'),
-  },
-  {
-    id: 'review',
-    labelKey: 'signupPage.steps.review',
-    labelDefault: 'Review',
-    subtitleKey: 'signupPage.reviewSubtitle',
-    subtitleDefault: 'Check everything looks correct, then create your account.',
-    fields: [],
-    isEnabled: () => true,
   },
 ];
 
