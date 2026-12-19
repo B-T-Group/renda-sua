@@ -83,48 +83,38 @@ const STATS_GQL = `
 `;
 
 /**
- * Store page views (site_events 'store.page_viewed', subject business_location) for the boosted
- * location inside the boost window. Both counts are filtered by (subject_type, subject_id,
- * created_at), served by site_events_subject_created_at_idx. Rows are read (created_at + platform
- * only, capped) to bucket views per Douala day, matching the Meta daily snapshots.
+ * Store views for the boosted location = accumulated item views (item_view_events) across every
+ * inventory row of that location inside the boost window (Samuel, 2026-12-19). item_view_events keeps
+ * one row per item + viewer and moves last_viewed_at forward on repeat views, so a count is
+ * "distinct viewer-item views whose latest view falls in the window".
+ *
+ * Read from business_inventory by business_location_id (idx_business_inventory_location) and, per
+ * inventory row, through the item_view_events array relationship, which Postgres serves with an
+ * Index Only Scan on item_view_events_inventory_item_id_last_viewed_at_idx (inventory_item_id,
+ * last_viewed_at). The flat item_view_events_aggregate filtered through business_inventory instead
+ * seq-scans item_view_events. Inactive (e.g. sold-out) inventory rows are included on purpose: views
+ * earned during the boost still count. item_view_events has no platform, so app views = total views.
+ * Rows are read (last_viewed_at only, capped per inventory row) to bucket views per Douala day,
+ * matching the Meta daily snapshots.
  */
 const STORE_VIEWS_GQL = `
   query BoostStoreViews($locationId: uuid!, $since: timestamptz!, $until: timestamptz!, $limit: Int!) {
-    all: site_events_aggregate(
-      where: {
-        subject_type: { _eq: "business_location" }
-        subject_id: { _eq: $locationId }
-        created_at: { _gte: $since, _lte: $until }
-        event_type: { _eq: "store.page_viewed" }
-      }
-    ) { aggregate { count } }
-    app: site_events_aggregate(
-      where: {
-        subject_type: { _eq: "business_location" }
-        subject_id: { _eq: $locationId }
-        created_at: { _gte: $since, _lte: $until }
-        event_type: { _eq: "store.page_viewed" }
-        _or: [
-          { metadata: { _contains: { platform: "ios" } } }
-          { metadata: { _contains: { platform: "android" } } }
-        ]
-      }
-    ) { aggregate { count } }
-    rows: site_events(
-      where: {
-        subject_type: { _eq: "business_location" }
-        subject_id: { _eq: $locationId }
-        created_at: { _gte: $since, _lte: $until }
-        event_type: { _eq: "store.page_viewed" }
-      }
-      order_by: [{ created_at: asc }]
-      limit: $limit
-    ) { created_at metadata }
+    business_inventory(where: { business_location_id: { _eq: $locationId } }) {
+      id
+      views: item_view_events_aggregate(
+        where: { last_viewed_at: { _gte: $since, _lte: $until } }
+      ) { aggregate { count } }
+      item_view_events(
+        where: { last_viewed_at: { _gte: $since, _lte: $until } }
+        order_by: [{ last_viewed_at: asc }]
+        limit: $limit
+      ) { last_viewed_at }
+    }
   }
 `;
 
 /** Upper bound on rows read for the daily store-view breakdown; totals stay exact from aggregates. */
-export const STORE_VIEWS_DAILY_ROW_LIMIT = 20000;
+export const STORE_VIEWS_DAILY_ROW_LIMIT = 5000;
 
 const DOUALA_OFFSET_MS = 60 * 60 * 1000;
 
@@ -158,11 +148,6 @@ const EMPTY_STORE_VIEWS: BoostStoreViews = {
   store_views_daily: [],
   store_views_daily_truncated: false,
 };
-
-function isAppPlatform(metadata: unknown): boolean {
-  const p = (metadata as { platform?: unknown } | null)?.platform;
-  return p === 'ios' || p === 'android';
-}
 
 /**
  * Pulls Meta insights for running and paused boosts (and for 3 days after they end, for Meta's late
@@ -275,7 +260,7 @@ export class BoostInsightsService {
   }
 
   /**
-   * Store views of the boosted location from the boost start (activated_at, else starts_at, else
+   * Store views (accumulated item views) of the boosted location from the boost start (activated_at, else starts_at, else
    * created_at) until completed_at, or now while it runs. Best-effort: a failure returns zeros so
    * the Meta stats still load.
    */
@@ -298,32 +283,49 @@ export class BoostInsightsService {
         : new Date().toISOString();
     try {
       const res = await this.hasura.executeQuery<{
-        all?: { aggregate?: { count?: number | null } | null } | null;
-        app?: { aggregate?: { count?: number | null } | null } | null;
-        rows?: Array<{ created_at: string; metadata: unknown }> | null;
+        business_inventory?: Array<{
+          id: string;
+          views?: { aggregate?: { count?: number | null } | null } | null;
+          item_view_events?: Array<{ last_viewed_at: string }> | null;
+        }> | null;
       }>(STORE_VIEWS_GQL, {
         locationId,
         since: sinceIso,
         until: untilIso,
         limit: STORE_VIEWS_DAILY_ROW_LIMIT,
       });
-      const rows = res?.rows ?? [];
+      const inventory = res?.business_inventory ?? [];
+      let total = 0;
+      let truncated = false;
+      const stamps: string[] = [];
+      for (const inv of inventory) {
+        total += Number(inv?.views?.aggregate?.count ?? 0) || 0;
+        const rows = inv?.item_view_events ?? [];
+        if (rows.length >= STORE_VIEWS_DAILY_ROW_LIMIT) truncated = true;
+        for (const r of rows) stamps.push(r.last_viewed_at);
+      }
+      if (stamps.length > STORE_VIEWS_DAILY_ROW_LIMIT) {
+        stamps.sort((x, y) => new Date(x).getTime() - new Date(y).getTime());
+        stamps.length = STORE_VIEWS_DAILY_ROW_LIMIT;
+        truncated = true;
+      }
       const byDay = new Map<string, BoostStoreViewsDaily>();
-      for (const r of rows) {
-        const day = doualaDay(r.created_at);
+      for (const iso of stamps) {
+        const day = doualaDay(iso);
         if (!day) continue;
         const d = byDay.get(day) ?? { date: day, store_views: 0, store_app_views: 0 };
         d.store_views += 1;
-        if (isAppPlatform(r.metadata)) d.store_app_views += 1;
+        d.store_app_views += 1;
         byDay.set(day, d);
       }
       return {
-        store_views_since_start: Number(res?.all?.aggregate?.count ?? 0) || 0,
-        store_app_views_since_start: Number(res?.app?.aggregate?.count ?? 0) || 0,
+        store_views_since_start: total,
+        // item_view_events does not record the platform, so app views equal total views.
+        store_app_views_since_start: total,
         store_views_since: sinceIso,
         store_views_until: b.completed_at ? untilIso : null,
         store_views_daily: [...byDay.values()].sort((x, y) => x.date.localeCompare(y.date)),
-        store_views_daily_truncated: rows.length >= STORE_VIEWS_DAILY_ROW_LIMIT,
+        store_views_daily_truncated: truncated,
       };
     } catch (error) {
       this.logger.warn(
