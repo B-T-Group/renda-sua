@@ -642,7 +642,7 @@ export class AuthStore {
   async completeSignupWithOtp(
     attemptId: string,
     otp: string
-  ): Promise<{ ok: boolean; launchPromo: SignupLaunchPromo | null }> {
+  ): Promise<{ ok: boolean; launchPromo: unknown | null }> {
     runInAction(() => {
       this.isLoading = true;
       this.error = null;
@@ -658,7 +658,7 @@ export class AuthStore {
           expiresAt: Date.now() + result.tokens.expires_in * 1000,
         };
         if (result.launchPromo) {
-          this.setSignupLaunchPromo(result.launchPromo);
+          this.setunknown(result.launchPromo);
         }
         await this.finalizeSuccessfulLogin(user, tokens);
         return { ok: true, launchPromo: result.launchPromo };
