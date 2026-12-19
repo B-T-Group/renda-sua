@@ -2895,7 +2895,10 @@
       "personas": "Personas",
       "agentFocus": "Agent focus",
       "country": "Country",
-      "storeLocation": "Store location"
+      "storeLocation": "Store location",
+      "yourDetails": "Your details",
+      "howStart": "How do you want to start?",
+      "whereStore": "Where is your store?"
     },
     "next": "Next",
     "back": "Back",
@@ -2994,7 +2997,11 @@
       "business": {
         "title": "Business"
       }
-    }
+    },
+    "phoneHelperShort": "Used for verification and order updates.",
+    "haveReferralCode": "Have a referral code?",
+    "searchStoreAddress": "Search your store address",
+    "enterAddressManually": "Enter address manually"
   },
   "signup": {
     "benefits": {

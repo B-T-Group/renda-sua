@@ -1,18 +1,19 @@
 import {
   EmailOutlined as EmailOutlinedIcon,
-  Person as PersonIcon,
-  PersonOutline as PersonOutlineIcon,
   PhoneOutlined as PhoneOutlinedIcon,
+  Public as PublicIcon,
 } from '@mui/icons-material';
 import {
   Box,
   Button,
+  CircularProgress,
   InputAdornment,
+  MenuItem,
   Stack,
   TextField,
   Typography,
 } from '@mui/material';
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../../hooks/useApiClient';
@@ -41,7 +42,6 @@ function EmailTakenHelper({ onLoginInstead }: { onLoginInstead: () => void }) {
         alignItems: 'center',
         flexWrap: 'wrap',
         gap: 0.5,
-        mt: 0.25,
       }}
     >
       <Box component="span">
@@ -51,7 +51,7 @@ function EmailTakenHelper({ onLoginInstead }: { onLoginInstead: () => void }) {
         type="button"
         size="small"
         onClick={onLoginInstead}
-        sx={{ minHeight: 32, py: 0, px: 0.5, textTransform: 'none', fontWeight: 700 }}
+        sx={{ minHeight: 28, py: 0, px: 0.5, textTransform: 'none', fontWeight: 700 }}
       >
         {t('signupPage.logInInstead', 'Log in instead')}
       </Button>
@@ -62,11 +62,18 @@ function EmailTakenHelper({ onLoginInstead }: { onLoginInstead: () => void }) {
 export const ContactStep: React.FC = () => {
   const { t } = useTranslation();
   const apiClient = useApiClient();
-  const { onLoginInstead, emailTaken, setEmailTaken, ownSignupEmail } =
-    useSignupWizardUi();
+  const {
+    countries,
+    countriesLoading,
+    onLoginInstead,
+    emailTaken,
+    setEmailTaken,
+    ownSignupEmail,
+  } = useSignupWizardUi();
   const {
     control,
     watch,
+    setValue,
     setError,
     clearErrors,
     formState: { errors },
@@ -74,6 +81,29 @@ export const ContactStep: React.FC = () => {
 
   const email = watch('contact.email');
   const selectedCountry = (watch('country') || 'US').toUpperCase();
+  const prevCountry = useRef(selectedCountry);
+  const [editingCountry, setEditingCountry] = useState(false);
+
+  const signupCountries = countries.filter((c) => c.signupEnabled);
+  const countryMatch = signupCountries.find(
+    (c) => c.code.toUpperCase() === selectedCountry
+  );
+  const countryLabel =
+    countryMatch?.name ||
+    t(`completeProfile.countries.${selectedCountry}`, selectedCountry);
+
+  useEffect(() => {
+    if (prevCountry.current && selectedCountry && prevCountry.current !== selectedCountry) {
+      setValue('contact.phone', '');
+      setValue('storeLocation.street', '');
+      setValue('storeLocation.city', '');
+      setValue('storeLocation.region', '');
+      setValue('storeLocation.postalCode', '');
+      setValue('storeLocation.latitude', undefined);
+      setValue('storeLocation.longitude', undefined);
+    }
+    prevCountry.current = selectedCountry;
+  }, [selectedCountry, setValue]);
 
   useEffect(() => {
     if (!isValidEmailFormat(email || '')) {
@@ -113,51 +143,115 @@ export const ContactStep: React.FC = () => {
   }, [apiClient, clearErrors, email, ownSignupEmail, setEmailTaken, setError, t]);
 
   return (
-    <Stack spacing={{ xs: 2, sm: 2.5 }}>
-      <Controller
-        name="contact.firstName"
-        control={control}
-        render={({ field }) => (
-          <TextField
-            {...field}
-            fullWidth
-            label={t('signupPage.firstName', 'First name')}
-            required
-            autoComplete="given-name"
-            error={Boolean(errors.contact?.firstName)}
-            helperText={errors.contact?.firstName?.message || ' '}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <PersonOutlineIcon fontSize="small" color="action" />
-                </InputAdornment>
-              ),
-            }}
-          />
-        )}
-      />
-      <Controller
-        name="contact.lastName"
-        control={control}
-        render={({ field }) => (
-          <TextField
-            {...field}
-            fullWidth
-            label={t('signupPage.lastName', 'Last name')}
-            required
-            autoComplete="family-name"
-            error={Boolean(errors.contact?.lastName)}
-            helperText={errors.contact?.lastName?.message || ' '}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <PersonIcon fontSize="small" color="action" />
-                </InputAdornment>
-              ),
-            }}
-          />
-        )}
-      />
+    <Stack spacing={1.75}>
+      {countriesLoading ? (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5 }}>
+          <CircularProgress size={18} />
+        </Box>
+      ) : editingCountry ? (
+        <Controller
+          name="country"
+          control={control}
+          render={({ field }) => (
+            <TextField
+              {...field}
+              select
+              fullWidth
+              size="small"
+              required
+              label={t('completeProfile.country', 'Country')}
+              error={Boolean(errors.country)}
+              helperText={errors.country?.message}
+              onChange={(e) => {
+                field.onChange(e);
+                setEditingCountry(false);
+              }}
+              SelectProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <PublicIcon fontSize="small" color="action" />
+                  </InputAdornment>
+                ),
+              }}
+            >
+              {signupCountries.map((c) => (
+                <MenuItem key={c.code} value={c.code}>
+                  {c.name || t(`completeProfile.countries.${c.code}`, c.code)}
+                </MenuItem>
+              ))}
+            </TextField>
+          )}
+        />
+      ) : (
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            px: 1.5,
+            py: 0.75,
+            border: 1,
+            borderColor: 'divider',
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+            <PublicIcon fontSize="small" color="action" />
+            <Typography variant="body2" fontWeight={600} noWrap>
+              {countryLabel}
+            </Typography>
+          </Box>
+          <Button
+            type="button"
+            size="small"
+            onClick={() => setEditingCountry(true)}
+            sx={{ textTransform: 'none', fontWeight: 600, py: 0, minHeight: 28 }}
+          >
+            {t('common.change', 'Change')}
+          </Button>
+        </Box>
+      )}
+
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gap: 1.5,
+        }}
+      >
+        <Controller
+          name="contact.firstName"
+          control={control}
+          render={({ field }) => (
+            <TextField
+              {...field}
+              fullWidth
+              size="small"
+              label={t('signupPage.firstName', 'First name')}
+              required
+              autoComplete="given-name"
+              error={Boolean(errors.contact?.firstName)}
+              helperText={errors.contact?.firstName?.message}
+            />
+          )}
+        />
+        <Controller
+          name="contact.lastName"
+          control={control}
+          render={({ field }) => (
+            <TextField
+              {...field}
+              fullWidth
+              size="small"
+              label={t('signupPage.lastName', 'Last name')}
+              required
+              autoComplete="family-name"
+              error={Boolean(errors.contact?.lastName)}
+              helperText={errors.contact?.lastName?.message}
+            />
+          )}
+        />
+      </Box>
+
       <Controller
         name="contact.email"
         control={control}
@@ -165,6 +259,7 @@ export const ContactStep: React.FC = () => {
           <TextField
             {...field}
             fullWidth
+            size="small"
             label={t('signupPage.email', 'Email')}
             type="email"
             required
@@ -174,8 +269,7 @@ export const ContactStep: React.FC = () => {
               emailTaken ? (
                 <EmailTakenHelper onLoginInstead={onLoginInstead} />
               ) : (
-                errors.contact?.email?.message ||
-                t('signupPage.checkingEmailHint', ' ')
+                errors.contact?.email?.message
               )
             }
             InputProps={{
@@ -188,6 +282,7 @@ export const ContactStep: React.FC = () => {
           />
         )}
       />
+
       <Controller
         name="contact.phone"
         control={control}
@@ -195,13 +290,14 @@ export const ContactStep: React.FC = () => {
           <PhoneInput
             value={field.value}
             onChange={(value) => field.onChange(value || '')}
-            squareEdges
+            borderRadius="10px"
+            size="small"
             label={t('signupPage.phoneNumber', 'Phone number')}
             helperText={
               errors.contact?.phone?.message ||
               t(
-                'signupPage.phoneHelper',
-                'Use the mobile number linked to your payment account.'
+                'signupPage.phoneHelperShort',
+                'Used for verification and order updates.'
               )
             }
             error={Boolean(errors.contact?.phone)}
@@ -218,12 +314,6 @@ export const ContactStep: React.FC = () => {
           />
         )}
       />
-      <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.45 }}>
-        {t(
-          'signupPage.trustContact',
-          "We'll only use this to verify your account and send order updates."
-        )}
-      </Typography>
     </Stack>
   );
 };
