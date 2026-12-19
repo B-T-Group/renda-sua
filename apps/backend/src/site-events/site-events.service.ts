@@ -7,6 +7,8 @@ import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { TrackViewerIdentity } from '../tracking/resolve-track-viewer';
 import { TrackSiteEventDto } from './dto/track-site-event.dto';
 import {
+  SITE_EVENT_STORE_PAGE_VIEWED,
+  SITE_EVENT_SUBJECT_BUSINESS_LOCATION,
   SITE_EVENT_SUBJECT_INVENTORY_ITEM,
   SITE_EVENT_TYPES_V1,
 } from './site-event-types';
@@ -37,6 +39,11 @@ export interface AdminSiteEventsListParams {
 }
 
 const EXPORT_MAX_ROWS = 25_000;
+
+/** Same viewer + event + subject within this window is dropped as a duplicate. */
+const DEFAULT_DEDUPE_MS = 12 * 60 * 60 * 1000;
+/** Store views: short window so re-renders don't inflate views but repeat visits still count. */
+export const STORE_PAGE_VIEW_DEDUPE_MS = 30 * 60 * 1000;
 
 const LIST_SITE_EVENTS = `
   query AdminListSiteEvents(
@@ -268,6 +275,18 @@ export class SiteEventsService {
 
   private assertV1Subject(body: TrackSiteEventDto): void {
     if (this.allowsRentalBookingSubject(body)) return;
+    // Store page views must name the store location they are about.
+    if (body.eventType === SITE_EVENT_STORE_PAGE_VIEWED) {
+      if (
+        body.subjectType !== SITE_EVENT_SUBJECT_BUSINESS_LOCATION ||
+        !body.subjectId
+      ) {
+        throw new BadRequestException(
+          'subjectType must be business_location and subjectId required'
+        );
+      }
+      return;
+    }
     // Item-scoped inventory events require an inventory_item subject.
     // Funnel / FTUE / market / discovery events may omit subject entirely.
     if (this.requiresInventorySubject(body.eventType)) {
@@ -335,7 +354,11 @@ export class SiteEventsService {
     // This dedupe rule only makes sense for subject-scoped events.
     if (!input.subjectType || !input.subjectId) return false;
 
-    const since = new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString();
+    const windowMs =
+      input.eventType === SITE_EVENT_STORE_PAGE_VIEWED
+        ? STORE_PAGE_VIEW_DEDUPE_MS
+        : DEFAULT_DEDUPE_MS;
+    const since = new Date(Date.now() - windowMs).toISOString();
     try {
       const res = await this.hasuraSystemService.executeQuery<{
         site_events: Array<{ id: string }>;

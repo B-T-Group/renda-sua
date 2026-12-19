@@ -1,0 +1,133 @@
+import { StubMetaMarketingClient } from '../meta-marketing/stub-meta-marketing.client';
+import { BoostInsightsService, doualaDay } from './boost-insights.service';
+
+const BOOST = '11111111-1111-4111-8111-111111111111';
+const LOC = '44444444-4444-4444-8444-444444444444';
+
+describe('BoostInsightsService store views', () => {
+  const hasura = { executeQuery: jest.fn(), executeMutation: jest.fn() };
+  let service: BoostInsightsService;
+
+  const boostRow = (over: Record<string, unknown> = {}) => ({
+    id: BOOST,
+    business_id: 'biz1',
+    business_location_id: LOC,
+    status: 'active',
+    currency: 'CAD',
+    ad_budget_amount: '23',
+    fee_amount: '4.6',
+    total_amount: '27.6',
+    meta_spend_cad: '23',
+    meta_spend_to_date_cad: '3.91',
+    meta_insights_totals: { impressions: 570, reach: 391, clicks: 6 },
+    starts_at: '2026-12-18T10:00:00Z',
+    activated_at: '2026-12-18T12:00:00Z',
+    created_at: '2026-12-17T09:00:00Z',
+    completed_at: null,
+    stats_snapshots: [],
+    ...over,
+  });
+
+  const viewsResult = {
+    all: { aggregate: { count: 3 } },
+    app: { aggregate: { count: 2 } },
+    rows: [
+      { created_at: '2026-12-18T12:30:00Z', metadata: { platform: 'ios' } },
+      { created_at: '2026-12-18T23:30:00Z', metadata: { platform: 'web' } },
+      { created_at: '2026-12-19T08:00:00Z', metadata: { platform: 'android' } },
+    ],
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-19T18:00:00Z'));
+    service = new BoostInsightsService(
+      new StubMetaMarketingClient(),
+      hasura as never,
+      {} as never,
+      {} as never
+    );
+  });
+
+  afterEach(() => jest.useRealTimers());
+
+  function mockQueries(boost: Record<string, unknown>, views: unknown = viewsResult) {
+    hasura.executeQuery.mockImplementation(async (q: string) =>
+      q.includes('BoostStoreViews') ? views : { business_boosts_by_pk: boost }
+    );
+  }
+
+  it('counts store views from activated_at to now for a running boost', async () => {
+    mockQueries(boostRow());
+    const stats = await service.getStatsForBusiness('biz1', BOOST);
+    const call = hasura.executeQuery.mock.calls.find((c) => String(c[0]).includes('BoostStoreViews'));
+    expect(call?.[1]).toMatchObject({
+      locationId: LOC,
+      since: '2026-12-18T12:00:00.000Z',
+      until: '2026-12-19T18:00:00.000Z',
+    });
+    expect(String(call?.[0])).toContain('site_events_aggregate');
+    expect(stats).toMatchObject({
+      store_views_since_start: 3,
+      store_app_views_since_start: 2,
+      store_views_since: '2026-12-18T12:00:00.000Z',
+      store_views_until: null,
+      store_views_daily_truncated: false,
+      store_views_daily: [
+        { date: '2026-12-18', store_views: 1, store_app_views: 1 },
+        { date: '2026-12-19', store_views: 2, store_app_views: 1 },
+      ],
+    });
+    // Existing fields are unchanged.
+    expect(stats.totals).toMatchObject({ impressions: 570, reach: 391, clicks: 6 });
+    expect(stats.boost).toMatchObject({ budget_used_percent: 17 });
+  });
+
+  it('ends the window at completed_at for a finished boost', async () => {
+    mockQueries(boostRow({ status: 'completed', completed_at: '2026-12-19T10:00:00Z' }));
+    const stats = await service.getStatsForBusiness('biz1', BOOST);
+    const call = hasura.executeQuery.mock.calls.find((c) => String(c[0]).includes('BoostStoreViews'));
+    expect(call?.[1]).toMatchObject({ until: '2026-12-19T10:00:00.000Z' });
+    expect(stats.store_views_until).toBe('2026-12-19T10:00:00.000Z');
+  });
+
+  it('falls back to starts_at, then created_at, when activated_at is missing', async () => {
+    mockQueries(boostRow({ activated_at: null }));
+    await service.getStatsForBusiness('biz1', BOOST);
+    let call = hasura.executeQuery.mock.calls.find((c) => String(c[0]).includes('BoostStoreViews'));
+    expect(call?.[1]).toMatchObject({ since: '2026-12-18T10:00:00.000Z' });
+
+    hasura.executeQuery.mockClear();
+    mockQueries(boostRow({ activated_at: null, starts_at: null }));
+    await service.getStatsForBusiness('biz1', BOOST);
+    call = hasura.executeQuery.mock.calls.find((c) => String(c[0]).includes('BoostStoreViews'));
+    expect(call?.[1]).toMatchObject({ since: '2026-12-17T09:00:00.000Z' });
+  });
+
+  it('returns 0 without querying when business_location_id is absent', async () => {
+    mockQueries(boostRow({ business_location_id: null }));
+    const stats = await service.getStatsForBusiness('biz1', BOOST);
+    expect(hasura.executeQuery.mock.calls.some((c) => String(c[0]).includes('BoostStoreViews'))).toBe(false);
+    expect(stats).toMatchObject({
+      store_views_since_start: 0,
+      store_app_views_since_start: 0,
+      store_views_daily: [],
+    });
+  });
+
+  it('still returns Meta stats when the store views lookup fails', async () => {
+    hasura.executeQuery.mockImplementation(async (q: string) => {
+      if (q.includes('BoostStoreViews')) throw new Error('db down');
+      return { business_boosts_by_pk: boostRow() };
+    });
+    const stats = await service.getStatsForBusiness('biz1', BOOST);
+    expect(stats.totals).toMatchObject({ clicks: 6 });
+    expect(stats.store_views_since_start).toBe(0);
+  });
+
+  it('buckets days by Douala time (UTC+1)', () => {
+    expect(doualaDay('2026-12-18T23:30:00Z')).toBe('2026-12-19');
+    expect(doualaDay('2026-12-18T22:30:00Z')).toBe('2026-12-18');
+    expect(doualaDay('nope')).toBeNull();
+  });
+});

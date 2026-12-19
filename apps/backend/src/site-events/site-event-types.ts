@@ -201,6 +201,8 @@ export const SITE_EVENT_TYPES_V1 = [
   'rental_renter_reported_returned',
   // Exports by seller (mobile + web): carousel, all-sellers list, seller page
   ...EXPORT_SELLER_SITE_EVENT_TYPES,
+  // Store page views (mobile app + web), counted for boost stats
+  'store.page_viewed',
 ] as const;
 
 // Server-only events (Phase 0 #453) - not allowed in public /track-site-event
@@ -284,3 +286,5 @@ export type SiteEventTypeV1 = (typeof SITE_EVENT_TYPES_V1)[number] | (typeof SER
 export type ServerSiteEventType = (typeof SERVER_SITE_EVENT_TYPES)[number];
 
 export const SITE_EVENT_SUBJECT_INVENTORY_ITEM = 'inventory_item';
+export const SITE_EVENT_SUBJECT_BUSINESS_LOCATION = 'business_location';
+export const SITE_EVENT_STORE_PAGE_VIEWED = 'store.page_viewed';

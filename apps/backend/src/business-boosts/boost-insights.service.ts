@@ -73,14 +73,96 @@ const UPSERT_SNAPSHOTS_GQL = `
 const STATS_GQL = `
   query BoostStats($id: uuid!) {
     business_boosts_by_pk(id: $id) {
-      id business_id status currency ad_budget_amount fee_amount total_amount meta_spend_cad meta_spend_to_date_cad
-      starts_at ends_at activated_at completed_at meta_last_synced_at meta_insights_totals
+      id business_id business_location_id status currency ad_budget_amount fee_amount total_amount meta_spend_cad meta_spend_to_date_cad
+      starts_at ends_at activated_at completed_at created_at meta_last_synced_at meta_insights_totals
       stats_snapshots(order_by: [{ snapshot_date: asc }], limit: 62) {
         snapshot_date impressions reach clicks link_clicks ctr spend_cad cpc_cad store_visits attributed_orders
       }
     }
   }
 `;
+
+/**
+ * Store page views (site_events 'store.page_viewed', subject business_location) for the boosted
+ * location inside the boost window. Both counts are filtered by (subject_type, subject_id,
+ * created_at), served by site_events_subject_created_at_idx. Rows are read (created_at + platform
+ * only, capped) to bucket views per Douala day, matching the Meta daily snapshots.
+ */
+const STORE_VIEWS_GQL = `
+  query BoostStoreViews($locationId: uuid!, $since: timestamptz!, $until: timestamptz!, $limit: Int!) {
+    all: site_events_aggregate(
+      where: {
+        subject_type: { _eq: "business_location" }
+        subject_id: { _eq: $locationId }
+        created_at: { _gte: $since, _lte: $until }
+        event_type: { _eq: "store.page_viewed" }
+      }
+    ) { aggregate { count } }
+    app: site_events_aggregate(
+      where: {
+        subject_type: { _eq: "business_location" }
+        subject_id: { _eq: $locationId }
+        created_at: { _gte: $since, _lte: $until }
+        event_type: { _eq: "store.page_viewed" }
+        _or: [
+          { metadata: { _contains: { platform: "ios" } } }
+          { metadata: { _contains: { platform: "android" } } }
+        ]
+      }
+    ) { aggregate { count } }
+    rows: site_events(
+      where: {
+        subject_type: { _eq: "business_location" }
+        subject_id: { _eq: $locationId }
+        created_at: { _gte: $since, _lte: $until }
+        event_type: { _eq: "store.page_viewed" }
+      }
+      order_by: [{ created_at: asc }]
+      limit: $limit
+    ) { created_at metadata }
+  }
+`;
+
+/** Upper bound on rows read for the daily store-view breakdown; totals stay exact from aggregates. */
+export const STORE_VIEWS_DAILY_ROW_LIMIT = 20000;
+
+const DOUALA_OFFSET_MS = 60 * 60 * 1000;
+
+/** Douala (UTC+1, no DST) calendar day of a timestamp, same day convention as Meta snapshots. */
+export function doualaDay(iso: string): string | null {
+  const t = new Date(iso).getTime();
+  if (!Number.isFinite(t)) return null;
+  return new Date(t + DOUALA_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+export interface BoostStoreViewsDaily {
+  date: string;
+  store_views: number;
+  store_app_views: number;
+}
+
+export interface BoostStoreViews {
+  store_views_since_start: number;
+  store_app_views_since_start: number;
+  store_views_since: string | null;
+  store_views_until: string | null;
+  store_views_daily: BoostStoreViewsDaily[];
+  store_views_daily_truncated: boolean;
+}
+
+const EMPTY_STORE_VIEWS: BoostStoreViews = {
+  store_views_since_start: 0,
+  store_app_views_since_start: 0,
+  store_views_since: null,
+  store_views_until: null,
+  store_views_daily: [],
+  store_views_daily_truncated: false,
+};
+
+function isAppPlatform(metadata: unknown): boolean {
+  const p = (metadata as { platform?: unknown } | null)?.platform;
+  return p === 'ios' || p === 'android';
+}
 
 /**
  * Pulls Meta insights for running and paused boosts (and for 3 days after they end, for Meta's late
@@ -192,6 +274,65 @@ export class BoostInsightsService {
     this.logger.log(`Boost ${row.id}: budget not spent yet, end moved to ${end}`);
   }
 
+  /**
+   * Store views of the boosted location from the boost start (activated_at, else starts_at, else
+   * created_at) until completed_at, or now while it runs. Best-effort: a failure returns zeros so
+   * the Meta stats still load.
+   */
+  private async getStoreViews(b: {
+    business_location_id?: string | null;
+    activated_at?: string | null;
+    starts_at?: string | null;
+    created_at?: string | null;
+    completed_at?: string | null;
+  }): Promise<BoostStoreViews> {
+    const locationId = b.business_location_id;
+    const since = b.activated_at || b.starts_at || b.created_at || null;
+    if (!locationId || !isUuid(locationId) || !since || !Number.isFinite(new Date(since).getTime())) {
+      return { ...EMPTY_STORE_VIEWS };
+    }
+    const sinceIso = new Date(since).toISOString();
+    const untilIso =
+      b.completed_at && Number.isFinite(new Date(b.completed_at).getTime())
+        ? new Date(b.completed_at).toISOString()
+        : new Date().toISOString();
+    try {
+      const res = await this.hasura.executeQuery<{
+        all?: { aggregate?: { count?: number | null } | null } | null;
+        app?: { aggregate?: { count?: number | null } | null } | null;
+        rows?: Array<{ created_at: string; metadata: unknown }> | null;
+      }>(STORE_VIEWS_GQL, {
+        locationId,
+        since: sinceIso,
+        until: untilIso,
+        limit: STORE_VIEWS_DAILY_ROW_LIMIT,
+      });
+      const rows = res?.rows ?? [];
+      const byDay = new Map<string, BoostStoreViewsDaily>();
+      for (const r of rows) {
+        const day = doualaDay(r.created_at);
+        if (!day) continue;
+        const d = byDay.get(day) ?? { date: day, store_views: 0, store_app_views: 0 };
+        d.store_views += 1;
+        if (isAppPlatform(r.metadata)) d.store_app_views += 1;
+        byDay.set(day, d);
+      }
+      return {
+        store_views_since_start: Number(res?.all?.aggregate?.count ?? 0) || 0,
+        store_app_views_since_start: Number(res?.app?.aggregate?.count ?? 0) || 0,
+        store_views_since: sinceIso,
+        store_views_until: b.completed_at ? untilIso : null,
+        store_views_daily: [...byDay.values()].sort((x, y) => x.date.localeCompare(y.date)),
+        store_views_daily_truncated: rows.length >= STORE_VIEWS_DAILY_ROW_LIMIT,
+      };
+    } catch (error) {
+      this.logger.warn(
+        'Boost store views lookup failed for location ' + locationId + ': ' + ((error as Error)?.message ?? String(error))
+      );
+      return { ...EMPTY_STORE_VIEWS, store_views_since: sinceIso };
+    }
+  }
+
   /** Business stats screen: budget, spend, Meta totals and the daily series from our DB. */
   async getStatsForBusiness(businessId: string, boostId: string) {
     if (!isUuid(boostId)) throw new NotFoundException('Boost not found');
@@ -208,6 +349,7 @@ export class BoostInsightsService {
       link_clicks: sum('link_clicks'),
       spend_cad: Math.round(sum('spend_cad') * 100) / 100,
     };
+    const storeViews = await this.getStoreViews(b);
     return {
       boost: {
         id: b.id,
@@ -231,6 +373,7 @@ export class BoostInsightsService {
         attributed_orders: sum('attributed_orders'),
       },
       daily,
+      ...storeViews,
     };
   }
 }
