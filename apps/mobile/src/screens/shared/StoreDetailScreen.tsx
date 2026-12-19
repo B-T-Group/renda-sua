@@ -33,6 +33,7 @@ import type { CatalogFeedRow } from '../../hooks/useCatalogFeedComposition';
 import { formatDistanceKm } from '../../utils/formatDistanceKm';
 import { useGuestCatalogCountry } from '../../hooks/useGuestCatalogCountry';
 import { useTrackItemView } from '../../hooks/useTrackItemView';
+import { useTrackStorePageView } from '../../hooks/useTrackStorePageView';
 import { BrowseCartFab } from '../../components/browse/BrowseCartFab';
 import { SaveFavoritesSheet } from '../../components/dialogs/SaveFavoritesSheet';
 import { FulfillmentChips, StoreHeaderCard } from '../../components/store/StoreHeaderCard';
@@ -145,6 +146,13 @@ function StoreDetailScreen({ route, navigation }: Props) {
     Boolean(store) &&
     (store?.business_location_id === locationOrBusinessId ||
       store?.business_id === locationOrBusinessId);
+  // Boost stats: count this store open (fire-and-forget, once per mount, not for owner/staff).
+  useTrackStorePageView({
+    locationId: storeMatchesRoute ? store?.business_location_id : null,
+    businessId: storeMatchesRoute ? store?.business_id : null,
+    ready: storeMatchesRoute,
+    previewMode: !!previewMode,
+  });
 
   const catalog = useInventoryCatalog({
     search: debouncedSearch,

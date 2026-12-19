@@ -3366,7 +3366,14 @@
         "clicksPerDay": "Clicks per day",
         "updated": "Updated every 2 hours · last update {{time}}",
         "updatedNever": "Updated every 2 hours",
-        "noData": "Numbers appear a few hours after your ad goes live."
+        "noData": "Numbers appear a few hours after your ad goes live.",
+        "storeAppViews": "Store views in the app",
+        "sinceStart": "Since boost started",
+        "totalOnRendasua": "{{count}} total on Rendasua",
+        "remaining": "{{amount}} remaining",
+        "runsUntilSpent": "Runs until budget is spent",
+        "storeViewsTab": "Store views",
+        "startedOn": "Started {{date}}"
       },
       "completed": {
         "title": "Your {{count}}-day boost has ended",

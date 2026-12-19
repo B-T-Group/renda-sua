@@ -91,6 +91,20 @@ export type BoostStats = {
     store_visits?: number | null;
   };
   daily: BoostDailyStat[];
+  /** Store opens of the boosted location since the boost started (app + web). */
+  store_views_since_start?: number | null;
+  /** Same, mobile app only (ios / android). */
+  store_app_views_since_start?: number | null;
+  store_views_since?: string | null;
+  store_views_until?: string | null;
+  store_views_daily?: BoostStoreViewsDaily[];
+  store_views_daily_truncated?: boolean;
+};
+
+export type BoostStoreViewsDaily = {
+  date: string;
+  store_views: number | string;
+  store_app_views: number | string;
 };
 
 /** The business a boost is for, with its active stores (GET /business-boosts/target). */

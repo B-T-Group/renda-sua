@@ -47,6 +47,7 @@ import { useCatalogStore } from '../../hooks/useCatalogStores';
 import { useStoreBrowseContext } from '../../hooks/useStoreBrowseContext';
 import { usePublicBrowserGeo } from '../../hooks/usePublicBrowserGeo';
 import { useTrackItemView } from '../../hooks/useTrackItemView';
+import { useTrackStorePageView } from '../../hooks/useTrackStorePageView';
 import { useMetaAddToCartTrack } from '../../hooks/useMetaAddToCartTrack';
 import { useLoginMethodDialog } from '../../hooks/useLoginMethodDialog';
 import { useCatalogVariantFlow } from '../../hooks/useCatalogVariantFlow';
@@ -169,6 +170,14 @@ const StorePage: React.FC = () => {
     Boolean(store) &&
     (store?.business_location_id === locationOrBusinessId ||
       store?.business_id === locationOrBusinessId);
+
+  // Boost stats: count this store open (fire-and-forget, once per mount, not for owner/staff).
+  useTrackStorePageView({
+    locationId: storeMatchesRoute ? store?.business_location_id : null,
+    businessId: storeMatchesRoute ? store?.business_id : null,
+    ready: storeMatchesRoute,
+    previewMode,
+  });
 
   const {
     context: browseContext,

@@ -1,8 +1,15 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View, type DimensionValue } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { SkeletonBone } from '../../common/SkeletonBone';
+import {
+  buildBoostChartSlots,
+  formatBoostChartDay,
+  type BoostChartMetric as BoostChartMetricType,
+} from '../../../utils/boostStatsView';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { fontFamily } from '../../../theme/fonts';
 import type { BoostDailyStat, BoostPreviewProduct } from '../../../services/businessBoostsApi';
@@ -231,38 +238,6 @@ export function BoostStatTile({ value, label, testID }: { value: string; label: 
   );
 }
 
-/** Clicks per day: one bar per synced day. */
-export function BoostDailyBars({ daily, language }: { daily: BoostDailyStat[]; language: string }) {
-  const { colors } = useTheme();
-  const rows = daily.slice(-14);
-  const max = Math.max(1, ...rows.map((d) => Number(d.clicks) || 0));
-  return (
-    <View style={styles.bars} testID="boost-daily-bars">
-      {rows.map((d, i) => {
-        const v = Number(d.clicks) || 0;
-        const day = new Date(d.snapshot_date + 'T12:00:00Z');
-        return (
-          <View key={d.snapshot_date} style={styles.barCol}>
-            <Text style={{ fontSize: 9, color: colors.text.secondary }}>{v}</Text>
-            <View
-              style={{
-                width: '70%',
-                height: Math.max(3, (v / max) * 70),
-                borderRadius: 4,
-                backgroundColor: i === rows.length - 1 ? colors.primary.main : colors.primary.light,
-                opacity: i === rows.length - 1 ? 1 : 0.55,
-              }}
-            />
-            <Text style={{ fontSize: 9, color: colors.text.secondary }}>
-              {day.toLocaleDateString(language, { day: 'numeric', timeZone: 'UTC' })}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
 export function BoostChoiceCard({
   selected,
   title,
@@ -335,4 +310,368 @@ const styles = StyleSheet.create({
   choice: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', borderRadius: 14, padding: 14 },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   radioDot: { width: 10, height: 10, borderRadius: 5 },
+});
+
+export const BOOST_BAR_MAX_WIDTH = 32;
+
+export type BoostChartMetric = BoostChartMetricType;
+
+/** Status pill with a subtle live dot while the boost is running. */
+export function BoostLiveStatusPill({ stage, label }: { stage: BoostStage; label?: string }) {
+  const { colors } = useTheme();
+  const copy = useBoostStageCopy();
+  const live = stage === 'live';
+  const tone =
+    live
+      ? { bg: colors.successTint, fg: colors.success.dark }
+      : stage === 'paused'
+        ? { bg: colors.accent.tint, fg: colors.accent.text }
+        : { bg: colors.surfaceInput, fg: colors.text.secondary };
+  return (
+    <View testID={'boost-pill-' + stage} style={[statsStyles.pill, { backgroundColor: tone.bg }]}>
+      {live ? <View testID="boost-live-dot" style={[statsStyles.liveDot, { backgroundColor: colors.success.main }]} /> : null}
+      <Text style={[statsStyles.pillText, { color: tone.fg }]} numberOfLines={1}>
+        {label ?? copy(stage)}
+      </Text>
+    </View>
+  );
+}
+
+/** Tinted hero: status, title, package, store and start date. */
+export function BoostStatsHero({
+  stage,
+  title,
+  subtitle,
+  meta,
+}: {
+  stage: BoostStage;
+  title: string;
+  subtitle?: string | null;
+  meta?: string | null;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View testID="boost-stats-hero" style={[statsStyles.hero, { backgroundColor: colors.primaryTint }]}>
+      <BoostLiveStatusPill stage={stage} />
+      <Text style={[statsStyles.heroTitle, { color: colors.text.primary }]}>{title}</Text>
+      {subtitle ? (
+        <Text style={[statsStyles.heroSub, { color: colors.text.primary }]} numberOfLines={2}>
+          {subtitle}
+        </Text>
+      ) : null}
+      {meta ? <Text style={[statsStyles.heroMeta, { color: colors.text.secondary }]}>{meta}</Text> : null}
+    </View>
+  );
+}
+
+/** Highlighted "store views in the app since the boost started" card. */
+export function BoostStoreViewsCard({
+  appViews,
+  totalViews,
+  language,
+}: {
+  appViews: number;
+  totalViews: number;
+  language: string;
+}) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const webViews = Math.max(0, totalViews - appViews);
+  return (
+    <View testID="boost-store-views" style={[statsStyles.storeCard, { backgroundColor: colors.surface, borderColor: colors.divider }]}>
+      <View style={[statsStyles.iconChipLg, { backgroundColor: colors.primaryTint }]}>
+        <MaterialCommunityIcons name="storefront-outline" size={26} color={colors.primary.main} />
+      </View>
+      <View style={statsStyles.flexShrink}>
+        <Text style={[statsStyles.storeValue, { color: colors.text.primary }]}>
+          {Math.round(appViews).toLocaleString(language)}
+        </Text>
+        <Text style={{ color: colors.text.primary, fontFamily: fontFamily.semibold }}>
+          {t('business.boosts.stats.storeAppViews', 'Store views in the app')}
+        </Text>
+        <Text style={[statsStyles.small, { color: colors.text.secondary }]}>
+          {t('business.boosts.stats.sinceStart', 'Since boost started')}
+          {webViews > 0
+            ? ' · ' +
+              t('business.boosts.stats.totalOnRendasua', '{{count}} total on Rendasua', {
+                count: Math.round(totalViews),
+              })
+            : ''}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+
+/** KPI card: tinted icon chip, bold figure, muted label. */
+export function BoostKpiCard({
+  icon,
+  value,
+  label,
+  testID,
+}: {
+  icon: IconName;
+  value: string;
+  label: string;
+  testID?: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View testID={testID} style={[statsStyles.kpi, { backgroundColor: colors.surface, borderColor: colors.divider }]}>
+      <View style={[statsStyles.iconChip, { backgroundColor: colors.primaryTint }]}>
+        <MaterialCommunityIcons name={icon} size={16} color={colors.primary.main} />
+      </View>
+      <Text style={[statsStyles.kpiValue, { color: colors.text.primary }]} numberOfLines={1}>
+        {value}
+      </Text>
+      <Text style={[statsStyles.small, { color: colors.text.secondary }]} numberOfLines={1}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+/** Budget pacing: spent / total, percent, remaining, rounded bar. */
+export function BoostBudgetCard({
+  spent,
+  budget,
+  remaining,
+  percent,
+  money,
+  language,
+  running,
+}: {
+  spent: number;
+  budget: number;
+  remaining: number;
+  percent: number;
+  money: (v: unknown) => string;
+  language: string;
+  running: boolean;
+}) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const pctLabel = percent.toLocaleString(language) + (language.startsWith('fr') ? '\u00A0%' : '%');
+  return (
+    <View testID="boost-budget-spent" style={[statsStyles.card, { backgroundColor: colors.surface, borderColor: colors.divider }]}>
+      <View style={statsStyles.between}>
+        <Text style={{ color: colors.text.secondary }}>{t('business.boosts.stats.budgetSpent', 'Ad budget spent')}</Text>
+        <Text testID="boost-budget-percent" style={{ color: colors.primary.main, fontFamily: fontFamily.bold }}>
+          {pctLabel}
+        </Text>
+      </View>
+      <View style={statsStyles.budgetRow}>
+        <Text style={[statsStyles.budgetSpent, { color: colors.text.primary }]}>{money(spent)}</Text>
+        <Text style={{ color: colors.text.secondary }}>{' / ' + money(budget)}</Text>
+      </View>
+      <View style={[statsStyles.track, { backgroundColor: colors.surfaceInput }]}>
+        <View
+          style={[
+            statsStyles.fill,
+            { width: ((Math.max(0, Math.min(100, percent)) + '%') as DimensionValue), backgroundColor: colors.primary.main },
+          ]}
+        />
+      </View>
+      <View style={statsStyles.between}>
+        <Text style={[statsStyles.small, { color: colors.text.secondary }]}>
+          {t('business.boosts.stats.remaining', '{{amount}} remaining', { amount: money(remaining) })}
+        </Text>
+        {running ? (
+          <Text style={[statsStyles.small, { color: colors.text.secondary, flexShrink: 1, textAlign: 'right' }]}>
+            {t('business.boosts.stats.runsUntilSpent', 'Runs until budget is spent')}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function BoostMetricSwitch({
+  metric,
+  onChange,
+}: {
+  metric: BoostChartMetric;
+  onChange: (m: BoostChartMetric) => void;
+}) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const options: Array<{ key: BoostChartMetric; label: string }> = [
+    { key: 'clicks', label: t('business.boosts.stats.clicks', 'Clicks') },
+    { key: 'impressions', label: t('business.boosts.stats.impressions', 'Impressions') },
+    { key: 'store_views', label: t('business.boosts.stats.storeViewsTab', 'Store views') },
+  ];
+  return (
+    <View style={[statsStyles.segment, { backgroundColor: colors.surfaceInput }]} accessibilityRole="tablist">
+      {options.map((o) => {
+        const on = o.key === metric;
+        return (
+          <Pressable
+            key={o.key}
+            testID={'boost-chart-tab-' + o.key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(o.key)}
+            style={[statsStyles.segmentItem, on ? { backgroundColor: colors.surface } : null]}
+          >
+            <Text
+              numberOfLines={1}
+              style={{
+                fontSize: 12,
+                color: on ? colors.primary.main : colors.text.secondary,
+                fontFamily: on ? fontFamily.semibold : fontFamily.regular,
+              }}
+            >
+              {o.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const CHART_HEIGHT = 96;
+
+/**
+ * Daily bars over the campaign days. Bars are capped at BOOST_BAR_MAX_WIDTH and centered,
+ * so one day of data never stretches into a block. Days without data are faint placeholders.
+ */
+export function BoostDailyBars({
+  daily,
+  language,
+  storeViewsDaily,
+  startIso,
+  durationDays,
+  endIso,
+}: {
+  daily: BoostDailyStat[];
+  language: string;
+  storeViewsDaily?: Array<{ date: string; store_views?: number | string; store_app_views?: number | string }> | null;
+  startIso?: string | null;
+  durationDays?: number | null;
+  endIso?: string | null;
+}) {
+  const { colors } = useTheme();
+  const [metric, setMetric] = useState<BoostChartMetric>('clicks');
+  const slots = useMemo(
+    () =>
+      buildBoostChartSlots({
+        metric,
+        daily: daily as unknown as Array<Record<string, unknown>>,
+        storeViewsDaily,
+        startIso,
+        durationDays,
+        endIso,
+      }),
+    [metric, daily, storeViewsDaily, startIso, durationDays, endIso]
+  );
+  const max = Math.max(1, ...slots.map((s) => s.value));
+  const dense = slots.length > 10;
+  return (
+    <View testID="boost-daily-chart">
+      <BoostMetricSwitch metric={metric} onChange={setMetric} />
+      <View style={statsStyles.bars} testID="boost-daily-bars">
+        {slots.map((s) => {
+          const h = s.placeholder && s.value === 0 ? 4 : Math.max(4, (s.value / max) * CHART_HEIGHT);
+          return (
+            <View key={s.date} style={statsStyles.barCol} testID={'boost-bar-' + s.date}>
+              <Text style={[statsStyles.barValue, { color: colors.text.secondary }]} numberOfLines={1}>
+                {s.value > 0 ? s.value.toLocaleString(language) : ' '}
+              </Text>
+              <View
+                testID={'boost-bar-fill-' + s.date}
+                style={{
+                  width: '64%',
+                  maxWidth: BOOST_BAR_MAX_WIDTH,
+                  height: h,
+                  borderTopLeftRadius: 6,
+                  borderTopRightRadius: 6,
+                  borderBottomLeftRadius: 2,
+                  borderBottomRightRadius: 2,
+                  backgroundColor: s.value > 0 ? colors.primary.main : colors.border,
+                  opacity: s.value > 0 ? 1 : 0.6,
+                }}
+              />
+            </View>
+          );
+        })}
+      </View>
+      <View style={[statsStyles.baseline, { backgroundColor: colors.divider }]} />
+      <View style={statsStyles.labels}>
+        {slots.map((s, i) => (
+          <View key={s.date} style={statsStyles.barCol}>
+            <Text style={[statsStyles.barLabel, { color: colors.text.secondary }]} numberOfLines={1}>
+              {!dense || i % 2 === 0 || i === slots.length - 1 ? formatBoostChartDay(s.date, language) : ' '}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Quiet "updated every 2 hours" line with a small clock icon. */
+export function BoostSyncNote({ text }: { text: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={statsStyles.syncNote}>
+      <MaterialCommunityIcons name="clock-outline" size={13} color={colors.text.muted ?? colors.text.secondary} />
+      <Text style={[statsStyles.small, { color: colors.text.secondary, textAlign: 'center', flexShrink: 1 }]}>{text}</Text>
+    </View>
+  );
+}
+
+/** Skeleton matching the stats layout while stats load. */
+export function BoostStatsSkeleton() {
+  return (
+    <View testID="boost-stats-skeleton" style={{ gap: 12 }}>
+      <SkeletonBone height={92} borderRadius={18} />
+      <View style={statsStyles.row}>
+        <View style={statsStyles.flexShrink}><SkeletonBone height={96} borderRadius={16} /></View>
+        <View style={statsStyles.flexShrink}><SkeletonBone height={96} borderRadius={16} /></View>
+      </View>
+      <View style={statsStyles.row}>
+        <View style={statsStyles.flexShrink}><SkeletonBone height={96} borderRadius={16} /></View>
+        <View style={statsStyles.flexShrink}><SkeletonBone height={96} borderRadius={16} /></View>
+      </View>
+      <SkeletonBone height={110} borderRadius={16} />
+      <SkeletonBone height={190} borderRadius={16} />
+    </View>
+  );
+}
+
+const statsStyles = StyleSheet.create({
+  flexShrink: { flex: 1, minWidth: 0 },
+  row: { flexDirection: 'row', gap: 10 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'flex-start' },
+  pillText: { fontSize: 12, fontFamily: fontFamily.semibold },
+  liveDot: { width: 7, height: 7, borderRadius: 4 },
+  hero: { borderRadius: 20, padding: 16, gap: 6 },
+  heroTitle: { fontFamily: fontFamily.display, fontSize: 22, marginTop: 4 },
+  heroSub: { fontFamily: fontFamily.semibold, fontSize: 14 },
+  heroMeta: { fontSize: 13 },
+  storeCard: { flexDirection: 'row', alignItems: 'center', gap: 14, borderWidth: StyleSheet.hairlineWidth, borderRadius: 18, padding: 16 },
+  iconChipLg: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  iconChip: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  storeValue: { fontFamily: fontFamily.bold, fontSize: 30, lineHeight: 36, fontVariant: ['tabular-nums'] },
+  kpi: { flex: 1, minWidth: 0, borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, padding: 12 },
+  kpiValue: { fontFamily: fontFamily.bold, fontSize: 22, fontVariant: ['tabular-nums'] },
+  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 16, padding: 14, gap: 8 },
+  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  budgetRow: { flexDirection: 'row', alignItems: 'baseline' },
+  budgetSpent: { fontFamily: fontFamily.bold, fontSize: 22, fontVariant: ['tabular-nums'] },
+  track: { height: 10, borderRadius: 999, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 999 },
+  small: { fontSize: 12 },
+  segment: { flexDirection: 'row', borderRadius: 999, padding: 3, gap: 2, marginBottom: 10 },
+  segmentItem: { flex: 1, alignItems: 'center', paddingVertical: 6, paddingHorizontal: 6, borderRadius: 999 },
+  bars: { flexDirection: 'row', alignItems: 'flex-end', height: CHART_HEIGHT + 18, gap: 4 },
+  barCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 3, minWidth: 0 },
+  barValue: { fontSize: 10, fontVariant: ['tabular-nums'] },
+  baseline: { height: StyleSheet.hairlineWidth, marginTop: 0 },
+  labels: { flexDirection: 'row', gap: 4, marginTop: 4 },
+  barLabel: { fontSize: 10 },
+  syncNote: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
 });

@@ -20,12 +20,16 @@ import SEOHead from '../seo/SEOHead';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import {
   BOOST_ACCENT,
+  BoostBudgetCard,
+  BoostKpiCard,
+  BoostStatsHero,
+  BoostStatsSkeleton,
+  BoostStoreViewsCard,
+  BoostSyncNote,
   BoostCatalogAdPreview,
   BoostChoiceCard,
   BoostOnBehalfBanner,
   BoostDailyBars,
-  BoostProgress,
-  BoostStatTile,
   BoostStatusPill,
   BoostTimeline,
 } from '../business/boosts/BoostParts';
@@ -55,12 +59,12 @@ import {
   boostScopeBusinessId,
   boostScopedPath,
   boostOffersUnspentChoice,
-  boostSpentAmount,
   boostSpentPercent,
   boostStage,
   boostUnspentAmount,
   formatBoostMoney,
 } from '../../utils/businessBoosts';
+import { boostBudgetParts, formatBoostStartDate } from '../../utils/boostStatsView';
 import { boostPackageName } from './BusinessBoostsPage';
 
 const num = (v: unknown) => {
@@ -293,24 +297,36 @@ const BusinessBoostDetailPage: React.FC = () => {
     const updated = stats?.boost.updated_at ?? boost.meta_last_synced_at;
     const n = (v: unknown) => Math.round(num(v)).toLocaleString(lang);
     const offersChoice = boostOffersUnspentChoice(boost) && !done;
+    const startLabel = formatBoostStartDate(boost.activated_at ?? boost.starts_at, lang);
+    const storeName = (location?.name || businessName || '').trim();
+    const heroMeta = [
+      storeName,
+      startLabel ? t('business.boosts.stats.startedOn', 'Started {{date}}', { date: startLabel }) : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
     body = (
       <>
-        {stage === 'live'
-          ? header(
-              t('business.boosts.stats.title', 'Boost stats'),
-              t('business.boosts.detail.liveBody', '{{package}} · Runs until your ad budget is spent', { package: pkgName })
-            )
-          : stage === 'paused'
-            ? header(
-                t('business.boosts.paused.title', 'Boost paused'),
-                t('business.boosts.paused.body', 'Your ad is paused and not spending. Resume it anytime while budget remains.')
-              )
-            : stage === 'refunded'
-              ? header(
-                  t('business.boosts.stage.refunded', 'Refunded'),
-                  t('business.boosts.refunded.body', '{{amount}} went to your Rendasua wallet.', { amount: money(boost.refund_amount ?? 0) })
-                )
-              : header(t('business.boosts.completed.endedTitle', 'Your boost has ended'), pkgName)}
+        <BoostStatsHero
+          stage={stage}
+          title={
+            stage === 'live'
+              ? t('business.boosts.stats.title', 'Boost stats')
+              : stage === 'paused'
+                ? t('business.boosts.paused.title', 'Boost paused')
+                : stage === 'refunded'
+                  ? t('business.boosts.stage.refunded', 'Refunded')
+                  : t('business.boosts.completed.endedTitle', 'Your boost has ended')
+          }
+          subtitle={
+            stage === 'paused'
+              ? t('business.boosts.paused.body', 'Your ad is paused and not spending. Resume it anytime while budget remains.')
+              : stage === 'refunded'
+                ? t('business.boosts.refunded.body', '{{amount}} went to your Rendasua wallet.', { amount: money(boost.refund_amount ?? 0) })
+                : pkgName
+          }
+          meta={heroMeta}
+        />
         {offersChoice ? (
           <>
             <Paper variant="outlined" data-testid="boost-unspent" sx={{ p: 2, borderRadius: 3, bgcolor: BOOST_ACCENT.tint, borderColor: BOOST_ACCENT.main }}>
@@ -322,40 +338,49 @@ const BusinessBoostDetailPage: React.FC = () => {
             <BoostChoiceCard testId="boost-unspent-wallet" selected={choice === 'wallet'} title={t('business.boosts.completed.wallet', 'Refund to my wallet')} hint={t('business.boosts.completed.walletHint', '{{amount}} to your Rendasua wallet.', { amount: money(unspent) })} onSelect={() => setChoice('wallet')} />
           </>
         ) : null}
-        {statsQ.loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 2 }}><CircularProgress size={24} /></Box>
+        {statsQ.loading && !statsQ.data ? (
+          <BoostStatsSkeleton />
         ) : (
           <>
-            <Stack direction="row" spacing={1}>
-              <BoostStatTile testId="boost-stat-reach" value={n(totals.reach)} label={t('business.boosts.stats.reach', 'Reach')} />
-              <BoostStatTile value={n(totals.impressions)} label={t('business.boosts.stats.impressions', 'Impressions')} />
+            <BoostStoreViewsCard appViews={num(statsQ.data?.store_app_views_since_start)} totalViews={num(statsQ.data?.store_views_since_start)} language={lang} />
+            <Stack direction="row" spacing={1.25}>
+              <BoostKpiCard testId="boost-stat-reach" icon="reach" value={n(totals.reach)} label={t('business.boosts.stats.reach', 'Reach')} />
+              <BoostKpiCard icon="impressions" value={n(totals.impressions)} label={t('business.boosts.stats.impressions', 'Impressions')} />
             </Stack>
-            <Stack direction="row" spacing={1}>
-              <BoostStatTile value={n(totals.clicks)} label={t('business.boosts.stats.clicks', 'Clicks')} />
-              <BoostStatTile value={num(totals.ctr).toLocaleString(lang, { maximumFractionDigits: 1 }) + (lang.startsWith('fr') ? '\u00A0%' : '%')} label={t('business.boosts.stats.ctr', 'CTR')} />
-              {/* Store visits stay 0 until the store page records boost UTM tags (backend note); hide until then. */}
-              {num(totals.store_visits) > 0 ? <BoostStatTile value={n(totals.store_visits)} label={t('business.boosts.stats.storeVisits', 'Store visits')} /> : null}
+            <Stack direction="row" spacing={1.25}>
+              <BoostKpiCard icon="clicks" value={n(totals.clicks)} label={t('business.boosts.stats.clicks', 'Clicks')} />
+              <BoostKpiCard icon="ctr" value={num(totals.ctr).toLocaleString(lang, { maximumFractionDigits: 1 }) + (lang.startsWith('fr') ? ' %' : '%')} label={t('business.boosts.stats.ctr', 'CTR')} />
             </Stack>
-            <Paper variant="outlined" data-testid="boost-budget-spent" sx={{ p: 2, borderRadius: 3 }}>
-              <Stack direction="row" justifyContent="space-between" spacing={2} sx={{ mb: 1 }}>
-                <Typography color="text.secondary">{t('business.boosts.stats.budgetSpent', 'Ad budget spent')}</Typography>
-                <Typography>{money(boostSpentAmount(boost.ad_budget_amount, boost.currency, spentPct)) + ' / ' + money(boost.ad_budget_amount)}</Typography>
-              </Stack>
-              <BoostProgress percent={spentPct} />
-            </Paper>
-            {daily.length > 0 ? (
+            <BoostBudgetCard
+              spent={boostBudgetParts(boost.ad_budget_amount, boost.currency, spentPct).spent}
+              budget={num(boost.ad_budget_amount)}
+              remaining={boostBudgetParts(boost.ad_budget_amount, boost.currency, spentPct).remaining}
+              percent={boostBudgetParts(boost.ad_budget_amount, boost.currency, spentPct).percent}
+              money={money}
+              language={lang}
+              running={stage === 'live' || stage === 'paused'}
+            />
+            {daily.length > 0 || (statsQ.data?.store_views_daily?.length ?? 0) > 0 ? (
               <Paper variant="outlined" sx={{ p: 2, borderRadius: 3 }}>
-                <Typography variant="caption" color="text.secondary">{t('business.boosts.stats.clicksPerDay', 'Clicks per day')}</Typography>
-                <BoostDailyBars daily={daily} language={lang} />
+                <BoostDailyBars
+                  daily={daily}
+                  language={lang}
+                  storeViewsDaily={statsQ.data?.store_views_daily}
+                  startIso={boost.activated_at ?? boost.starts_at}
+                  durationDays={boost.duration_days}
+                  endIso={boost.completed_at}
+                />
               </Paper>
             ) : (
               <Typography color="text.secondary" textAlign="center">{t('business.boosts.stats.noData', 'Numbers appear a few hours after your ad goes live.')}</Typography>
             )}
-            <Typography variant="caption" color="text.secondary" textAlign="center">
-              {updated
-                ? t('business.boosts.stats.updated', 'Updated every 2 hours · last update {{time}}', { time: new Date(updated).toLocaleString(lang, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) })
-                : t('business.boosts.stats.updatedNever', 'Updated every 2 hours')}
-            </Typography>
+            <BoostSyncNote
+              text={
+                updated
+                  ? t('business.boosts.stats.updated', 'Updated every 2 hours · last update {{time}}', { time: new Date(updated).toLocaleString(lang, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) })
+                  : t('business.boosts.stats.updatedNever', 'Updated every 2 hours')
+              }
+            />
           </>
         )}
       </>
