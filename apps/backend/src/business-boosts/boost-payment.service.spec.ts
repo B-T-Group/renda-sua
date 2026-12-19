@@ -87,6 +87,14 @@ describe('BoostPaymentService (money)', () => {
       expect(walletCall?.[1]).toEqual({ userId: 'u1', currency: 'XAF' });
     });
 
+    it('BoostWallet selects the personal wallet, not a location earnings account', async () => {
+      await pay('wallet');
+      const q = String(hasura.executeQuery.mock.calls.find(([query]) => String(query).includes('BoostWallet'))?.[0]);
+      expect(q).toContain('business_location_id: { _is_null: true }');
+      expect(q).toContain('is_active: { _eq: true }');
+      expect(q).toContain('order_by: { created_at: asc }');
+    });
+
     it('wallet: insufficient balance puts the boost back to draft', async () => {
       accounts.registerPaymentIfNotExists.mockResolvedValue({ success: false, error: 'Insufficient balance' });
       await expect(pay('wallet')).rejects.toBeInstanceOf(BadRequestException);
