@@ -11,6 +11,8 @@ import type {
   MetaInsightsRow,
   MetaTargeting,
   MetaMarketingClient,
+  MetaAdPreviewFormat,
+  MetaAdPreviewIframe,
   MetaWritableStatus,
 } from './meta-marketing.types';
 
@@ -88,9 +90,9 @@ export class StubMetaMarketingClient implements MetaMarketingClient {
     this.record('getAdStatuses', adIds);
     return adIds.map((id) => ({ id, effective_status: this.statuses.get(id) ?? 'PAUSED', ad_review_feedback: null }));
   }
-  /** Stub: no Meta call, no preview link. */
-  async getAdPreviewShareableLink(adId: string): Promise<string | null> {
-    this.record('getAdPreviewShareableLink', { adId });
+  /** Stub: no Meta call, no preview iframe. */
+  async getAdPreviewIframe(adId: string, adFormat: MetaAdPreviewFormat = 'MOBILE_FEED_STANDARD'): Promise<MetaAdPreviewIframe | null> {
+    this.record('getAdPreviewIframe', { adId, adFormat });
     return null;
   }
   async getCampaignInsightsDaily(campaignId: string, since: string, until: string): Promise<MetaInsightsRow[]> {
