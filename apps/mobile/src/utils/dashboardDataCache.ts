@@ -78,7 +78,66 @@ export function isCoreDashboardCacheFresh(maxAgeMs: number): boolean {
   return Date.now() - oldest < maxAgeMs;
 }
 
+/**
+ * Contract status may have changed on the merchant agreement screen (the
+ * business signed, or refreshed a BoldSign status). The cached verification
+ * status is kept so screens can still paint, but it is marked as possibly
+ * outdated: Home refetches it on its next focus (even inside the return-fresh
+ * window) and shows the setup card skeleton until that refetch settles.
+ */
+let verificationOutdated = false;
+let verificationEpoch = 0;
+const verificationOutdatedListeners = new Set<() => void>();
+
+function notifyVerificationOutdated(): void {
+  verificationOutdatedListeners.forEach((listener) => listener());
+}
+
+export function markVerificationStatusOutdated(): void {
+  verificationOutdated = true;
+  verificationEpoch += 1;
+  // A request already in flight may predate the change: don't share it.
+  inflight.delete(DASHBOARD_CACHE_KEYS.verification);
+  if (verificationCache) {
+    verificationCache = { ...verificationCache, updatedAt: 0 };
+  }
+  notifyVerificationOutdated();
+}
+
+/** Bumped each time the status is marked outdated. */
+export function getVerificationStatusEpoch(): number {
+  return verificationEpoch;
+}
+
+export function isVerificationStatusOutdated(): boolean {
+  return verificationOutdated;
+}
+
+/**
+ * Called when a verification status request settles (success or failure).
+ * Only a request that started after the mark may clear it, so an older
+ * in-flight response can never hide a newer change.
+ */
+export function settleVerificationStatusOutdated(outdatedAtStart: boolean): void {
+  if (outdatedAtStart) clearVerificationStatusOutdated();
+}
+
+
+export function clearVerificationStatusOutdated(): void {
+  if (!verificationOutdated) return;
+  verificationOutdated = false;
+  notifyVerificationOutdated();
+}
+
+export function subscribeVerificationStatusOutdated(listener: () => void): () => void {
+  verificationOutdatedListeners.add(listener);
+  return () => {
+    verificationOutdatedListeners.delete(listener);
+  };
+}
+
 export function clearDashboardDataCache(): void {
+  verificationOutdated = false;
   generation += 1;
   aggregatesCache = null;
   profileCache = null;

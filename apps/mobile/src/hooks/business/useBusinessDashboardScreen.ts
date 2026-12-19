@@ -1264,6 +1264,7 @@ export function useBusinessDashboardScreen(
     retry: refresh,
     verificationStatus: verification.status,
     verificationLoading: verification.loading,
+    verificationOutdated: verification.outdated,
     onRefreshVerification: verification.refetch,
     businessId,
     me,

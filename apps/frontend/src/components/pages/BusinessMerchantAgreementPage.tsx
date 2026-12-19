@@ -17,6 +17,7 @@ import {
   renderMerchantAgreementHtml,
 } from '../../utils/renderMerchantAgreementHtml';
 import { resolveSignedPdfUrl } from '../../utils/signedContractPdf';
+import { markVerificationStatusOutdated } from '../../utils/dashboardDataCache';
 import type { MerchantContractStatus } from '../../hooks/useBusinessVerification';
 
 const SCROLL_END_THRESHOLD_PX = 24;
@@ -160,6 +161,16 @@ export const BusinessMerchantAgreementPage: React.FC = () => {
   useEffect(() => {
     void loadStatus();
   }, [loadStatus]);
+
+  useEffect(
+    () => () => {
+      // The business may have signed (or refreshed a BoldSign status) here:
+      // the dashboard must refetch the verification status and show the setup
+      // card skeleton meanwhile, instead of the stale "Sign contract" step.
+      markVerificationStatusOutdated();
+    },
+    []
+  );
 
   useEffect(() => {
     if (!contract?.boldSignEnabled && !agreementComplete) {

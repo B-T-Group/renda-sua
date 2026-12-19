@@ -1,5 +1,5 @@
 import { ThemeProvider } from '@mui/material/styles';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import i18n from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { MemoryRouter } from 'react-router-dom';
@@ -107,5 +107,77 @@ describe('BusinessOperationalSetupCard', () => {
     expect(screen.getByText('Finalisez la configuration de votre boutique')).toBeTruthy();
     expect(screen.getByText('Signer le contrat')).toBeTruthy();
     expect(screen.getByText('Ajouter des produits')).toBeTruthy();
+  });
+
+  it('shows a skeleton instead of stale pending steps while the status is loading or refreshing', () => {
+    render(
+      <MemoryRouter>
+        <I18nextProvider i18n={i18n}>
+          <ThemeProvider theme={theme}>
+            <BusinessOperationalSetupCard status={makeStatus()} loading />
+          </ThemeProvider>
+        </I18nextProvider>
+      </MemoryRouter>
+    );
+    expect(screen.getByTestId('business-operational-setup-card-skeleton')).toBeTruthy();
+    expect(screen.getAllByTestId('business-setup-step-skeleton')).toHaveLength(2);
+    expect(screen.queryByTestId('business-operational-setup-card')).toBeNull();
+    expect(screen.queryByTestId('business-setup-contract-cta')).toBeNull();
+    expect(screen.queryByText('Sign contract')).toBeNull();
+  });
+
+  it('shows the skeleton on first load before any status is known', () => {
+    render(
+      <MemoryRouter>
+        <I18nextProvider i18n={i18n}>
+          <ThemeProvider theme={theme}>
+            <BusinessOperationalSetupCard status={null} loading />
+          </ThemeProvider>
+        </I18nextProvider>
+      </MemoryRouter>
+    );
+    expect(screen.getByTestId('business-operational-setup-card-skeleton')).toBeTruthy();
+  });
+
+  it('renders the loaded steps once refreshing has finished', () => {
+    render(
+      <MemoryRouter>
+        <I18nextProvider i18n={i18n}>
+          <ThemeProvider theme={theme}>
+            <BusinessOperationalSetupCard status={makeStatus()} loading={false} />
+          </ThemeProvider>
+        </I18nextProvider>
+      </MemoryRouter>
+    );
+    expect(screen.queryByTestId('business-operational-setup-card-skeleton')).toBeNull();
+    expect(screen.getByTestId('business-setup-step-contract')).toBeTruthy();
+  });
+
+  it('stays hidden while refreshing when setup is already complete', () => {
+    renderCard(
+      makeStatus({
+        lifecycle_status: 'active',
+        contract: {
+          complete: true,
+          status: 'signed',
+          version: '1',
+          acceptedAt: '2026-12-01T00:00:00Z',
+          contractId: 'c1',
+          canDownload: true,
+          boldSignEnabled: false,
+        },
+        steps: {
+          agreement: { complete: true },
+          catalog: { complete: true, hasApprovedItem: true },
+        },
+      })
+    );
+    expect(screen.queryByTestId('business-operational-setup-card')).toBeNull();
+  });
+
+  it('opens the merchant agreement from Sign contract', () => {
+    renderCard(makeStatus());
+    fireEvent.click(screen.getByTestId('business-setup-contract-cta'));
+    expect(mockNavigate).toHaveBeenCalledWith('/business/merchant-agreement');
   });
 });

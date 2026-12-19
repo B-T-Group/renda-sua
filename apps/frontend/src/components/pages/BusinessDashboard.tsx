@@ -94,6 +94,7 @@ const BusinessDashboard: React.FC = () => {
   const {
     status: verificationStatus,
     loaded: verificationLoaded,
+    outdated: verificationOutdated,
     refresh: refreshVerification,
   } = useBusinessVerification(!!businessId);
   const shareStore = useShareBusinessStore();
@@ -608,7 +609,13 @@ const BusinessDashboard: React.FC = () => {
         </Alert>
       ) : null}
 
-      <BusinessOperationalSetupCard status={verificationStatus} />
+      <BusinessOperationalSetupCard
+        status={verificationStatus}
+        loading={
+          (!!businessId && !verificationLoaded && !verificationStatus) ||
+          verificationOutdated
+        }
+      />
       <FirstPaidOrderMomoCard
         status={verificationStatus}
         onConfirmed={() => void refreshVerification()}

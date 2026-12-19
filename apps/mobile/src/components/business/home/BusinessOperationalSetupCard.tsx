@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../../contexts/ThemeContext';
 import type { BusinessVerificationStatus } from '../../../services/businessVerificationApi';
 import { resolveDashboardSetupState } from '../../../utils/businessDashboardSetup';
+import { SkeletonBone } from '../../common/SkeletonBone';
 
 export interface BusinessOperationalSetupCardProps {
   status: BusinessVerificationStatus | null | undefined;
@@ -13,6 +14,12 @@ export interface BusinessOperationalSetupCardProps {
   onAddProducts?: () => void;
   /** @deprecated Kept for call-site compatibility; non-Stripe onboarding no longer asks for MoMo upfront. */
   onSetupMobileMoneyPayouts?: () => void;
+  /**
+   * True while the verification status is loading for the first time or is
+   * being refreshed after the contract may have changed (e.g. returning from
+   * signing). Shows a skeleton instead of possibly stale pending steps.
+   */
+  loading?: boolean;
 }
 
 /**
@@ -25,10 +32,17 @@ export function BusinessOperationalSetupCard({
   onSignContract,
   onSetupStripePayouts,
   onAddProducts,
+  loading = false,
 }: BusinessOperationalSetupCardProps) {
   const { t } = useTranslation();
   const { colors, typography, spacing, borderRadius } = useTheme();
   const state = resolveDashboardSetupState(status);
+
+  if (loading) {
+    // Known to be fully set up already: nothing to refresh into view.
+    if (status && !state.visible) return null;
+    return <BusinessOperationalSetupCardSkeleton />;
+  }
 
   if (!state.visible) return null;
 
@@ -223,6 +237,75 @@ export function BusinessOperationalSetupCard({
             onPress={!state.payouts.done ? onSetupStripePayouts : undefined}
           />
         ) : null}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Loading placeholder matching the setup card frame: title + progress pill,
+ * then two step rows (number circle, title/badge line, description, CTA).
+ */
+function BusinessOperationalSetupCardSkeleton() {
+  const { t } = useTranslation();
+  const { colors, spacing, borderRadius } = useTheme();
+  return (
+    <View
+      testID="business-operational-setup-card-skeleton"
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={t('common.loading', 'Loading')}
+      accessibilityState={{ busy: true }}
+      style={[
+        styles.card,
+        {
+          backgroundColor: colors.background.paper,
+          borderColor: colors.primary.light,
+          borderRadius: borderRadius.lg,
+          padding: spacing.md,
+          marginBottom: spacing.md,
+        },
+      ]}
+    >
+      <View style={styles.headerRow}>
+        <View style={styles.headerText}>
+          <SkeletonBone height={18} width="70%" />
+          <SkeletonBone height={13} width="50%" style={{ marginTop: 8 }} />
+        </View>
+        <SkeletonBone height={26} width={84} borderRadius={999} />
+      </View>
+      <View style={styles.stepsStack}>
+        {[0, 1].map((i) => (
+          <View
+            key={i}
+            testID="business-setup-step-skeleton"
+            style={[
+              styles.stepCard,
+              {
+                borderColor: colors.border,
+                borderRadius: borderRadius.md,
+                backgroundColor: colors.background.default,
+              },
+            ]}
+          >
+            <View style={styles.stepTopRow}>
+              <SkeletonBone height={26} width={26} borderRadius={13} />
+              <View style={styles.stepTextCol}>
+                <View style={styles.stepTitleRow}>
+                  <SkeletonBone height={14} width="55%" />
+                  <SkeletonBone height={12} width={52} />
+                </View>
+                <SkeletonBone height={12} width="85%" style={{ marginTop: 8 }} />
+                <SkeletonBone
+                  height={32}
+                  width={120}
+                  borderRadius={8}
+                  style={{ marginTop: 10 }}
+                />
+              </View>
+            </View>
+          </View>
+        ))}
       </View>
     </View>
   );
