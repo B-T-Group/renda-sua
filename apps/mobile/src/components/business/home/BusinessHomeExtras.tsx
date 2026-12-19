@@ -135,35 +135,12 @@ export function BusinessHomePendingStatus({
   );
 }
 
-/** "N free orders left" is status, so it is a chip rather than a banner. */
-export function BusinessHomePromoChip({ verificationStatus }: Pick<DashboardProps, 'verificationStatus'>) {
-  const { t } = useTranslation();
-  const { colors } = useTheme();
-  const promo = verificationStatus?.launchPromo;
-  if (!promo || promo.status === 'released' || promo.ordersRemaining <= 0) return null;
-  return (
-    <View
-      testID="home-promo-chip"
-      accessibilityRole="text"
-      style={[styles.chip, { backgroundColor: colors.successTint }]}
-    >
-      <MaterialCommunityIcons name="tag-outline" size={14} color={colors.success.main} />
-      <Text style={{ color: colors.success.main, fontWeight: '700', fontSize: 12 }}>
-        {t('business.home.promoChip', '{{count}} free order left', { count: promo.ordersRemaining })}
-      </Text>
-    </View>
-  );
-}
-
-/** Quiet status line: pending approval and the promo chip, only when either applies. */
-export function BusinessHomeStatusRow(props: Pick<DashboardProps, 'aggregates' | 'mainInterest' | 'verificationStatus'>) {
+/** Quiet status line: listings waiting for approval, only when any apply. */
+export function BusinessHomeStatusRow(props: Pick<DashboardProps, 'aggregates' | 'mainInterest'> & { verificationStatus?: unknown }) {
   const pending = pendingApprovalCount(props.aggregates, props.mainInterest).total;
-  const promo = props.verificationStatus?.launchPromo;
-  const hasPromo = !!promo && promo.status !== 'released' && promo.ordersRemaining > 0;
-  if (pending <= 0 && !hasPromo) return null;
+  if (pending <= 0) return null;
   return (
     <View style={styles.statusWrap}>
-      <BusinessHomePromoChip verificationStatus={props.verificationStatus} />
       <BusinessHomePendingStatus aggregates={props.aggregates} mainInterest={props.mainInterest} />
     </View>
   );

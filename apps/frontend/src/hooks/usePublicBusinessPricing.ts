@@ -1,22 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useApiClient } from './useApiClient';
 
-export type BusinessPricingPlanId = 'STANDARD' | 'PREMIUM' | 'ELITE';
-
 export interface PublicBusinessPlanRate {
-  id: BusinessPricingPlanId;
+  id: 'STANDARD';
   commissionPercent: number;
-}
-
-export interface PublicLaunchPromo {
-  zeroCommissionOrders: number;
-  identificationWindowDays: number;
 }
 
 export interface PublicBusinessPricing {
   countryCode: string | null;
+  itemCommissionPercent: number;
+  restaurantCommissionPercent: number;
   plans: PublicBusinessPlanRate[];
-  launchPromo: PublicLaunchPromo | null;
+  launchPromo: null;
 }
 
 type PricingApi = {

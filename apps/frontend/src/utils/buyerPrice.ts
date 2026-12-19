@@ -1,9 +1,9 @@
 /**
  * What a buyer pays for an item whose business price (without Rendasua's commission) is
- * `merchantPrice`. Mirrors the backend gross-up rule (apps/backend/src/order-pricing/
- * order-pricing.util.ts, COMMISSION_FORMULA = 'gross_up'): commission = price × r / (1 − r),
- * rounded to the currency's minor unit (whole units for XAF/XOF). Display only; the server
- * decides the real price at checkout.
+ * `merchantPrice`. Mirrors the backend flat-markup rule (apps/backend/src/order-pricing/
+ * order-pricing.util.ts, COMMISSION_FORMULA = 'flat'): commission = price × r,
+ * buyer_price = price × (1 + r), rounded to the currency's minor unit (whole units for XAF/XOF).
+ * Display only; the server decides the real price at checkout.
  */
 const ZERO_DECIMAL = new Set(['XAF', 'XOF']);
 
@@ -21,6 +21,6 @@ export function buyerPriceFromMerchant(
   const factor = currencyMinorFactor(currency);
   const bps = Math.min(Math.max(Math.round(commissionPercent * 100), 0), 9999);
   const merchantMinor = Math.round(merchantPrice * factor);
-  const commissionMinor = Math.round((merchantMinor * bps) / (10000 - bps));
+  const commissionMinor = Math.round((merchantMinor * bps) / 10000);
   return (merchantMinor + commissionMinor) / factor;
 }

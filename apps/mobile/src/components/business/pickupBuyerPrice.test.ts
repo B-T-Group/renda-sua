@@ -7,22 +7,23 @@ vi.mock('../../contexts/ThemeContext', () => ({ useTheme: () => ({}) }));
 vi.mock('../../hooks/business/useSellerCommissionRate', () => ({
   parsePriceInput: (v: unknown) => Number(v),
   useSellerCommissionRate: () => 7,
-  useSellerPickupCommissionRate: () => 6,
+  useSellerPickupCommissionRate: () => 7,
 }));
 vi.mock('../../utils/agentHomeMode', () => ({ earnMoney: (n: number) => String(n) }));
 
 import { pickupBuyerPrice } from './BuyerPriceHint';
 
-describe('pickupBuyerPrice (price-entry hint)', () => {
-  it('net 1,000 XAF: 1,064 for pickup next to 1,075 for delivery', () => {
-    expect(pickupBuyerPrice(1000, 6, 1075, 'XAF')).toBe(1064);
+describe('pickupBuyerPrice (price-entry hint, flat markup)', () => {
+  it('returns null when pickup rate equals delivery rate (all fulfillment types share the same rate)', () => {
+    expect(pickupBuyerPrice(1000, 7, 1070, 'XAF')).toBeNull();
+    expect(pickupBuyerPrice(10, 12, 11.2, 'CAD')).toBeNull();
   });
-  it('CAD 10.00 at 6 %: 10.64', () => {
-    expect(pickupBuyerPrice(10, 6, 11.36, 'CAD')).toBe(10.64);
+  it('shows pickup price only if pickup rate is strictly lower than delivery', () => {
+    expect(pickupBuyerPrice(1000, 5, 1070, 'XAF')).toBe(1050);
+    expect(pickupBuyerPrice(10, 5, 11.2, 'CAD')).toBe(10.5);
   });
-  it('hidden during the launch promo (0 %: same as delivery) or while unknown', () => {
-    expect(pickupBuyerPrice(1000, 0, 1000, 'XAF')).toBeNull();
-    expect(pickupBuyerPrice(1000, null, 1075, 'XAF')).toBeNull();
-    expect(pickupBuyerPrice(null, 6, 1075, 'XAF')).toBeNull();
+  it('hidden while unknown or invalid', () => {
+    expect(pickupBuyerPrice(1000, null, 1070, 'XAF')).toBeNull();
+    expect(pickupBuyerPrice(null, 5, 1070, 'XAF')).toBeNull();
   });
 });

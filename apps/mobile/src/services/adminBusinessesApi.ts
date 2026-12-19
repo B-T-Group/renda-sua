@@ -116,31 +116,6 @@ export async function rejectUpload(
   return !!res.success;
 }
 
-export async function adminChangeBusinessAccountType(
-  businessId: string,
-  accountType: string,
-  reason?: string
-): Promise<{ accountType: string; commissionPercentage: number; lockedUntil: string | null }> {
-  const res = await apiRequest<{
-    success: boolean;
-    accountType?: string;
-    commissionPercentage?: number;
-    lockedUntil?: string | null;
-    error?: string;
-  }>(`/admin/businesses/${encodeURIComponent(businessId)}/account-type`, {
-    method: 'PATCH',
-    body: JSON.stringify({ accountType, reason }),
-  });
-  if (!res.success || res.accountType == null) {
-    throw new Error(res.error || 'Failed to change account type');
-  }
-  return {
-    accountType: res.accountType,
-    commissionPercentage: res.commissionPercentage ?? 12,
-    lockedUntil: res.lockedUntil ?? null,
-  };
-}
-
 export async function suspendBusiness(
   businessId: string,
   reason: string
@@ -186,7 +161,6 @@ export const adminBusinessesApi = {
   fetchUploadViewUrl,
   approveUpload,
   rejectUpload,
-  adminChangeBusinessAccountType,
   suspendBusiness,
   reinstateBusiness,
   applyAdminBusinessReferral,

@@ -97,7 +97,6 @@ import { ordersNeedingAction } from '../components/business/home/BusinessHomeBlo
 import { useBusinessFocus } from '../hooks/business/useBusinessFocus';
 import { businessTabsFor } from '../utils/businessHomeMode';
 import { useBusinessRentalRequestCount } from '../utils/businessRentalRequestCount';
-import BusinessAccountTypeScreen from '../screens/business/BusinessAccountTypeScreen';
 import UserAccountsScreen from '../screens/shared/UserAccountsScreen';
 import UserPaymentProgramsScreen from '../screens/shared/UserPaymentProgramsScreen';
 import UserPurchaseCreditsScreen from '../screens/shared/UserPurchaseCreditsScreen';
@@ -1059,14 +1058,6 @@ export function BusinessRootNavigator() {
             headerBackVisible: false,
             headerLeft: () => null,
             gestureEnabled: false,
-          }}
-        />
-        <RootStack.Screen
-          name="BusinessAccountTypeScreen"
-          component={BusinessAccountTypeScreen}
-          options={{
-            title: t('business.accountType.pageTitle', 'Account & Plan'),
-            headerBackTitle: t('business.tabs.dashboard', 'Dashboard'),
           }}
         />
         <RootStack.Screen

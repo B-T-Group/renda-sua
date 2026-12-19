@@ -83,7 +83,6 @@ function persistSignupAttemptSession(input: {
     sessionStorage.setItem('pendingSignupMaskedPhone', input.maskedPhone);
   }
   sessionStorage.removeItem('pendingSignupUserId');
-  sessionStorage.removeItem('pendingSignupLaunchPromo');
 }
 
 export const SignupWizard: React.FC = () => {

@@ -3548,14 +3548,6 @@
       "followUpIntro": "Partagez votre code, puis relancez les commerces que vous avez parrainés.",
       "menuSubtitle": "Votre code et les commerces que vous avez parrainés"
     },
-    "launchPromo": {
-      "congratsTitle": "Vous faites partie de nos {{limit}} premiers commerces !",
-      "congratsBody": "Dans le cadre de notre lancement, vous bénéficiez de 0 % de commission sur vos {{orders}} premières commandes. Finalisez votre identification sous {{days}} jours pour conserver cet avantage.",
-      "referralNudge": "Astuce : partagez votre code de parrainage avec d’autres commerçants — lorsqu’ils sont identifiés et ajoutent des articles approuvés, vous pouvez gagner un bonus.",
-      "bannerTitle": "Promo lancement : 0 % de commission",
-      "bannerBody": "Il vous reste {{remaining}} sur {{total}} commandes avec 0 % de commission article.",
-      "identifyReminder": "Finalisez votre identification sous {{days}} jours pour conserver cette promo."
-    },
     "tabs": {
       "catalog": "Catalogue",
       "requests": "Demandes",

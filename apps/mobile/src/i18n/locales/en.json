@@ -3582,14 +3582,6 @@
       "followUpIntro": "Share your code, then follow up with businesses you referred.",
       "menuSubtitle": "Your code and businesses you referred"
     },
-    "launchPromo": {
-      "congratsTitle": "You're one of our first {{limit}} businesses!",
-      "congratsBody": "As part of our launch, you get 0% commission on your first {{orders}} orders. Complete identification within {{days}} days to keep this benefit.",
-      "referralNudge": "Tip: share your business referral code with other merchants — when they get identified and add approved items, you can earn a cash bonus on the side.",
-      "bannerTitle": "0% commission launch promo",
-      "bannerBody": "You still have {{remaining}} of {{total}} orders with 0% item commission.",
-      "identifyReminder": "Complete identification within {{days}} days to keep this promo."
-    },
     "tabs": {
       "catalog": "Catalog",
       "requests": "Requests",

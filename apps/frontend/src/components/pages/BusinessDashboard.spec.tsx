@@ -325,12 +325,6 @@ describe('business Home', () => {
     expect(screen.queryByTestId('home-attention-catalog')).not.toBeInTheDocument();
   });
 
-  it('shows the free-orders promo as a small chip', () => {
-    mockState.verification = { steps: {}, launchPromo: { status: 'claimed', ordersRemaining: 3 } };
-    renderHome();
-    expect(screen.getByTestId('home-promo-chip').textContent).toContain('3 free orders left');
-  });
-
   it('shows the store QR card in place of the plain share link', () => {
     renderHome();
     expect(screen.getByTestId('home-store-qr')).toBeInTheDocument();

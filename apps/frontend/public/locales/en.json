@@ -4278,15 +4278,6 @@
       "share": "Share",
       "shareText": "Join Rendasua with my business code {{code}} and grow with us!"
     },
-    "launchPromo": {
-      "illustrationLabel": "Launch promo celebration",
-      "congratsTitle": "You're one of our first {{limit}} businesses!",
-      "congratsBody": "As part of our launch, you get 0% commission on your first {{orders}} orders. Complete identification within {{days}} days to keep this benefit.",
-      "referralNudge": "Tip: share your business referral code with other merchants — when they get identified and add approved items, you can earn a cash bonus on the side.",
-      "bannerTitle": "0% commission launch promo",
-      "bannerBody": "You still have {{remaining}} of {{total}} orders with 0% item commission.",
-      "identifyReminder": "Complete identification within {{days}} days to keep this promo."
-    },
     "goLive": {
       "title": "Your store is live",
       "body": "Customers can discover your products and place orders.",
@@ -6351,7 +6342,7 @@
         "autoNeedsNumber": "Add a Mobile Money number for automatic payouts to work.",
         "feeLabel": "Rendasua fee",
         "feeValue": "{{pct}}% of item sales, set by your business plan.",
-        "seePlans": "See plans"
+        "feeValueSimple": "{{pct}}% commission on item sales."
       },
       "payAfter": {
         "section": "How customers pay",
@@ -10932,17 +10923,25 @@
       }
     },
     "plans": {
-      "title": "Simple, transparent pricing",
-      "subtitle": "Every business starts on Standard for free and can upgrade anytime as it grows. No subscriptions — you only pay a commission when you make a sale.",
-      "subtitleForMarket": "Rates for {{market}}. Every business starts on Standard for free and can upgrade anytime as it grows. No subscriptions — you only pay a commission when you make a sale.",
-      "launchPromo": "Launch offer: 0% item commission on your first {{orders}} sales, then your plan rate. Confirm identity in the app within {{days}} days to keep the offer.",
-      "popular": "Popular",
-      "commission": "commission per sale",
-      "note": "All plans start free. Commission is only charged when you make a sale. You can change your plan anytime from your dashboard.",
-      "badge": {
-        "noSub": "No subscription",
-        "payOnSale": "You only pay when you make a sale",
-        "noHidden": "No hidden fees"
+      "title": "Simple, transparent commission",
+      "subtitle": "Every business starts on Standard for free and grows automatically based on sales — no paid tiers or subscriptions.",
+      "subtitleForMarket": "Rates for {{market}}. Every business starts on Standard for free and grows automatically based on sales — no paid tiers or subscriptions.",
+      "standardBadge": "Standard",
+      "perSale": "commission per sale",
+      "cta": "Create your store for free",
+      "items": {
+        "title": "Shops & Retail Items",
+        "description": "Flat commission added to your listed item price across delivery, pickup, and in-store orders.",
+        "bullet1": "No monthly subscription or setup fees",
+        "bullet2": "You keep 100% of your listed business price",
+        "bullet3": "Every business starts on Standard and grows automatically with sales"
+      },
+      "restaurants": {
+        "title": "Restaurants & Food",
+        "description": "One low flat rate on every menu item sold from a restaurant location — delivery, pickup, or eat-in.",
+        "bullet1": "Applies to all menu items including drinks and sides",
+        "bullet2": "Same rate for delivery, pickup, and table orders",
+        "bullet3": "Automatic payouts and instant order notifications"
       }
     },
     "security": {
@@ -10974,8 +10973,8 @@
       "subtitle": "Straight answers before you create your store.",
       "cost": {
         "q": "How much does it cost?",
-        "a": "There is no subscription. You start free on Standard and only pay a commission when you make a sale.",
-        "aWithRate": "There is no subscription. You start free on Standard at {{percent}}% commission for {{market}} and only pay when you make a sale. Premium and Elite raise visibility with higher rates shown above."
+        "a": "There is no subscription and no paid tiers. Every business starts free on Standard and only pays a commission when a sale is made.",
+        "aWithRates": "There is no subscription and no paid tiers. Every business starts free on Standard and only pays a commission on sales: {{itemPercent}}% on item sales in {{market}} and {{restaurantPercent}}% for restaurants across delivery, pickup, and eat-in."
       },
       "payouts": {
         "q": "How do I receive payments?",

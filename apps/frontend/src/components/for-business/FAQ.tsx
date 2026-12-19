@@ -5,7 +5,7 @@ import {
   AccordionSummary,
   Typography,
 } from '@mui/material';
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMarket } from '../../hooks/useMarket';
 import { usePublicBusinessPricing } from '../../hooks/usePublicBusinessPricing';
@@ -25,11 +25,11 @@ const FAQ_KEYS = [
 const FAQ_DEFAULTS: Record<(typeof FAQ_KEYS)[number], { q: string; a: string }> = {
   cost: {
     q: 'How much does it cost?',
-    a: 'There is no subscription. You start free on Standard and only pay a commission when you make a sale.',
+    a: 'There is no subscription and no paid tiers. Every business starts free on Standard and only pays a commission when a sale is made.',
   },
   payouts: {
     q: 'How do I receive payments?',
-    a: 'Customer payments are processed securely and settled to you according to your payout method and plan.',
+    a: 'Customer payments are processed securely and settled to you according to your payout method.',
   },
   momo: {
     q: 'Can I use Mobile Money?',
@@ -49,7 +49,7 @@ const FAQ_DEFAULTS: Record<(typeof FAQ_KEYS)[number], { q: string; a: string }> 
   },
   employees: {
     q: 'Can multiple employees use the account?',
-    a: 'You can collaborate from a shared business account. Ask support about team access options for your plan.',
+    a: 'You can collaborate from a shared business account and assign location managers as your team grows.',
   },
   ai: {
     q: 'How does AI help me?',
@@ -65,22 +65,24 @@ const FAQ: React.FC = () => {
     hydrated ? selectedMarket?.countryCode ?? null : null
   );
 
-  const standardPercent = useMemo(() => {
-    const standard = pricing?.plans.find((p) => p.id === 'STANDARD');
-    return standard?.commissionPercent ?? null;
-  }, [pricing?.plans]);
+  const itemPercent =
+    pricing?.itemCommissionPercent ??
+    pricing?.plans.find((p) => p.id === 'STANDARD')?.commissionPercent ??
+    null;
+  const restaurantPercent = pricing?.restaurantCommissionPercent ?? 5;
 
   const costAnswer =
-    standardPercent != null
+    itemPercent != null
       ? t(
-          'forBusiness.faq.cost.aWithRate',
-          'There is no subscription. You start free on Standard at {{percent}}% commission for {{market}} and only pay when you make a sale. Premium and Elite raise visibility with higher rates shown above.',
+          'forBusiness.faq.cost.aWithRates',
+          'There is no subscription and no paid tiers. Every business starts free on Standard and only pays a commission on sales: {{itemPercent}}% on item sales in {{market}} and {{restaurantPercent}}% for restaurants across delivery, pickup, and eat-in.',
           {
-            percent: standardPercent,
+            itemPercent,
+            restaurantPercent,
             market: selectedMarket?.name ?? selectedMarket?.countryCode ?? '',
           }
         )
-      : t(`forBusiness.faq.cost.a`, FAQ_DEFAULTS.cost.a);
+      : t('forBusiness.faq.cost.a', FAQ_DEFAULTS.cost.a);
 
   return (
     <SectionShell
@@ -116,16 +118,16 @@ const FAQ: React.FC = () => {
           >
             <AccordionSummary
               expandIcon={<ExpandMore />}
-              aria-controls={`fb-faq-${i}-content`}
-              id={`fb-faq-${i}-header`}
-              sx={{ px: 3, py: 1.5 }}
+              aria-controls={`faq-content-${i}`}
+              id={`faq-header-${i}`}
+              sx={{ px: 2.5, py: 0.75 }}
             >
-              <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+              <Typography fontWeight={600}>
                 {t(`forBusiness.faq.${key}.q`, FAQ_DEFAULTS[key].q)}
               </Typography>
             </AccordionSummary>
-            <AccordionDetails sx={{ px: 3, pb: 2.5 }}>
-              <Typography variant="body2" sx={{ color: 'text.secondary', lineHeight: 1.7 }}>
+            <AccordionDetails sx={{ px: 2.5, pb: 2.5, pt: 0 }}>
+              <Typography variant="body2" color="text.secondary" lineHeight={1.65}>
                 {answer}
               </Typography>
             </AccordionDetails>

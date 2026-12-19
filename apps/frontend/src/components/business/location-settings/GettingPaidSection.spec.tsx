@@ -18,8 +18,8 @@ jest.mock('notistack', () => ({
   useSnackbar: () => ({ enqueueSnackbar: mockEnqueueSnackbar }),
 }));
 
-jest.mock('../../../hooks/useBusinessAccountType', () => ({
-  useBusinessAccountType: () => ({ plan: { commissionPercent: 5 } }),
+jest.mock('../../../hooks/useCommissionPercent', () => ({
+  useCommissionPercent: () => 5,
 }));
 
 jest.mock('../../dialogs/MobilePaymentPhoneVerifyModal', () => ({

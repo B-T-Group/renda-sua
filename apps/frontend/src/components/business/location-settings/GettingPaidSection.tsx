@@ -1,6 +1,5 @@
 import {
   Button,
-  Link as MuiLink,
   MenuItem,
   Select,
   Skeleton,
@@ -10,8 +9,7 @@ import {
 import { useSnackbar } from 'notistack';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link as RouterLink } from 'react-router-dom';
-import { useBusinessAccountType } from '../../../hooks/useBusinessAccountType';
+import { useCommissionPercent } from '../../../hooks/useCommissionPercent';
 import {
   MobilePaymentPhone,
   useMobilePaymentPhones,
@@ -186,16 +184,14 @@ function AutoPayout({
 
 function FeeLine() {
   const { t } = useTranslation();
-  const { plan } = useBusinessAccountType();
+  const commissionPercent = useCommissionPercent();
+  if (commissionPercent == null) return null;
   return (
     <Typography variant="body2" color="text.secondary">
       {t('business.locations.gettingPaid.feeLabel', 'Rendasua fee')}{' '}
-      {t('business.locations.gettingPaid.feeValue', '{{pct}}% of item sales, set by your business plan.', {
-        pct: plan.commissionPercent,
-      })}{' '}
-      <MuiLink component={RouterLink} to="/business/account-type">
-        {t('business.locations.gettingPaid.seePlans', 'See plans')}
-      </MuiLink>
+      {t('business.locations.gettingPaid.feeValueSimple', '{{pct}}% commission on item sales.', {
+        pct: commissionPercent,
+      })}
     </Typography>
   );
 }

@@ -60,7 +60,6 @@ import { useVehicleTypes } from '../../hooks/useVehicleTypes';
 import AccountManager, { AccountManagerRef } from '../common/AccountManager';
 import { BusinessNameCard } from '../profile/BusinessNameCard';
 import { BusinessTaxProfileCard } from '../profile/BusinessTaxProfileCard';
-import { BusinessAccountCard } from '../business/BusinessAccountCard';
 import AddressManager from '../common/AddressManager';
 import AgentReferralCodeCard from '../common/AgentReferralCodeCard';
 import LateReferralCodeCard from '../common/LateReferralCodeCard';
@@ -1173,25 +1172,6 @@ const Profile: React.FC = () => {
             compactView={false}
             emptyStateMessage={t('profile.noAccountsMessage')}
           />
-        </Box>
-      )}
-
-      {/* Business Account & Plan section */}
-      {profile?.business && (
-        <Box sx={{ mt: 4 }}>
-          <Typography
-            variant="subtitle2"
-            color="text.secondary"
-            sx={{
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              mb: 2,
-              display: 'block',
-            }}
-          >
-            {t('business.accountType.sectionTitle', 'Account & Plan')}
-          </Typography>
-          <BusinessAccountCard />
         </Box>
       )}
 
