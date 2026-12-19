@@ -1,91 +1,70 @@
 import { attachClientPrices } from '../inventory-items/client-price.interceptor';
-import { buildNetPricing, clientUnitPrice, merchantNetFromLegacyPrice } from './order-pricing.util';
+import { buildNetPricing, clientUnitPrice } from './order-pricing.util';
 
-/**
- * Decision 2026-12-12: deals behave exactly as before net pricing for buyers. The deal is
- * applied to the buyer price (client_price) as today; merchant net and commission come from
- * the discounted buyer price. Buyer discount and total drift by 0 minor units.
- */
 const pct = (base: number, value: number) => Math.max(0, base - (base * value) / 100);
 const fixed = (base: number, value: number) => Math.max(0, base - value);
-/** What checkout charged before net pricing: unrounded sum, rounded once. */
-const todayTotal = (lines: Array<{ unit: number; qty: number }>, factor: number) =>
-  Math.round(lines.reduce((s, l) => s + l.unit * l.qty, 0) * factor) / factor;
 
-function price(lines: Array<{ old: number; qty: number; deal: (b: number) => number }>, bps: number, currency: string) {
-  return buildNetPricing({
-    lines: lines.map((l) => {
-      const net = merchantNetFromLegacyPrice(l.old, bps, currency);
-      const anchor = { legacy_client_price: l.old, legacy_commission_bps: bps };
-      return {
-        merchantUnitPrice: net,
-        quantity: l.qty,
-        anchor,
-        buyerUnitPrice: l.deal(clientUnitPrice(net, bps, currency, anchor)),
-      };
-    }),
-    commissionRateBps: bps,
-    promoApplied: false,
-    currency,
-  });
-}
-
-describe('deals on net-priced orders', () => {
-  it('percentage deal: same buyer total as today, net + commission add up', () => {
-    const p = price([{ old: 9.99, qty: 3, deal: (b) => pct(b, 10) }], 1200, 'CAD');
-    expect(p.clientItemsSubtotal).toBe(todayTotal([{ unit: pct(9.99, 10), qty: 3 }], 100)); // 26.97
-    expect(p.clientItemsSubtotal).toBe(26.97);
-    expect(Math.round((p.merchantItemsSubtotal + p.commissionAmount) * 100)).toBe(2697);
-    expect(p.merchantItemsSubtotal).toBe(23.73); // 26.97 x 0.88
+describe('deals on net-priced orders (flat markup)', () => {
+  it('percentage deal: net + commission add up to discounted buyer total', () => {
+    const baseBuyer = clientUnitPrice(10, 1200, 'CAD'); // 11.20
+    const p = buildNetPricing({
+      lines: [{ merchantUnitPrice: 10, quantity: 3, buyerUnitPrice: pct(baseBuyer, 10) }],
+      commissionRateBps: 1200,
+      promoApplied: false,
+      currency: 'CAD',
+    });
+    // 11.20 * 0.9 = 10.08 * 3 = 30.24
+    expect(p.clientItemsSubtotal).toBe(30.24);
+    expect(Math.round((p.merchantItemsSubtotal + p.commissionAmount) * 100)).toBe(3024);
+    expect(p.merchantItemsSubtotal).toBe(27); // 30.24 / 1.12 = 27.00
+    expect(p.commissionAmount).toBe(3.24);
   });
 
-  it('fixed deal in XAF: buyer gets exactly the same discount as today', () => {
-    const p = price([{ old: 2500, qty: 2, deal: (b) => fixed(b, 300) }], 700, 'XAF');
-    expect(p.clientItemsSubtotal).toBe(4400);
-    expect(p.merchantItemsSubtotal).toBe(4092); // 4400 x 0.93
-    expect(p.commissionAmount).toBe(308);
-  });
-
-  it('per-line rounding never moves the buyer total; the cent is Rendasua\'s', () => {
-    const lines = [
-      { old: 0.15, qty: 1, deal: (b: number) => pct(b, 10) },
-      { old: 0.15, qty: 1, deal: (b: number) => pct(b, 10) },
-    ];
-    const p = price(lines, 1200, 'CAD');
-    expect(p.clientItemsSubtotal).toBe(0.27); // today: 0.135 + 0.135 = 0.27
-    expect(Math.round((p.merchantItemsSubtotal + p.commissionAmount) * 100)).toBe(27);
+  it('fixed deal in XAF: net + commission add up to discounted buyer total', () => {
+    const baseBuyer = clientUnitPrice(2000, 700, 'XAF'); // 2140
+    const p = buildNetPricing({
+      lines: [{ merchantUnitPrice: 2000, quantity: 2, buyerUnitPrice: fixed(baseBuyer, 300) }],
+      commissionRateBps: 700,
+      promoApplied: false,
+      currency: 'XAF',
+    });
+    // (2140 - 300) * 2 = 3680
+    expect(p.clientItemsSubtotal).toBe(3680);
+    expect(p.merchantItemsSubtotal + p.commissionAmount).toBe(3680);
   });
 
   it('a deal line mixed with a regular line', () => {
-    const p = price(
-      [
-        { old: 19.99, qty: 1, deal: (b) => b },
-        { old: 12.5, qty: 2, deal: (b) => pct(b, 15) },
+    const baseBuyer = clientUnitPrice(10, 1200, 'CAD'); // 11.20
+    const p = buildNetPricing({
+      lines: [
+        { merchantUnitPrice: 20, quantity: 1 }, // 22.40
+        { merchantUnitPrice: 10, quantity: 2, buyerUnitPrice: pct(baseBuyer, 10) }, // 20.16
       ],
-      1500,
-      'CAD'
-    );
-    expect(p.clientItemsSubtotal).toBe(todayTotal([{ unit: 19.99, qty: 1 }, { unit: pct(12.5, 15), qty: 2 }], 100));
+      commissionRateBps: 1200,
+      promoApplied: false,
+      currency: 'CAD',
+    });
+    expect(p.clientItemsSubtotal).toBe(42.56);
+    expect(Math.round((p.merchantItemsSubtotal + p.commissionAmount) * 100)).toBe(4256);
   });
 
-  it('inventory API: client_discounted_price is the deal applied to the buyer price', () => {
-    const net = merchantNetFromLegacyPrice(25, 1200, 'CAD');
+  it('inventory API: client_discounted_price is the deal applied to the flat buyer price', () => {
     const row: Record<string, unknown> = {
-      selling_price: net,
+      selling_price: 25,
       commission_bps: 1200,
-      legacy_client_price: 25,
-      legacy_commission_bps: 1200,
-      original_price: net,
-      discounted_price: net - 5,
+      original_price: 25,
+      discounted_price: 20,
       deal_discount_type: 'fixed',
       deal_discount_value: 5,
       item: { currency: 'CAD' },
     };
     attachClientPrices(row);
-    expect(row.client_price).toBe(25);
-    expect(row.client_discounted_price).toBe(20);
+    // 25 * 1.12 = 28.00; fixed -5 = 23.00
+    expect(row.client_price).toBe(28);
+    expect(row.client_discounted_price).toBe(23);
     const pctRow: Record<string, unknown> = { ...row, deal_discount_type: 'percentage', deal_discount_value: 10 };
     attachClientPrices(pctRow);
-    expect(pctRow.client_discounted_price).toBe(22.5);
+    // 28 * 0.9 = 25.20
+    expect(pctRow.client_discounted_price).toBe(25.2);
   });
 });

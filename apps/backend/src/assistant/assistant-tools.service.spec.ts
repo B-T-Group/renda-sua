@@ -371,8 +371,8 @@ describe('AssistantToolsService', () => {
       locale: 'fr',
     });
     expect(en.handoff).toBeFalsy();
-    expect(en.content).toMatch(/0% item commission on the first 15 sales, then 7%/);
-    expect(fr.content).toMatch(/0 % de commission sur les 15 premières ventes, puis 7 %/);
+    expect(en.content).toMatch(/7% in Africa markets.*12% in Canada.*5% everywhere/);
+    expect(fr.content).toMatch(/7 % en Afrique.*12 % au Canada.*5 % partout/);
     expect(fr.content).not.toEqual(en.content);
   });
 

@@ -7,11 +7,13 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { StripePaymentsModule } from '../stripe-payments/stripe-payments.module';
 import { RepresentativeCommissionModule } from '../representative-commission/representative-commission.module';
 import { StripeAutoPayoutModule } from '../stripe-auto-payout/stripe-auto-payout.module';
+import { CommissionConfigModule } from './commission-config.module';
 import { CommissionsService } from './commissions.service';
 
 @Module({
   imports: [
     AccountsModule,
+    CommissionConfigModule,
     HasuraModule,
     LaunchPromoModule,
     MobilePaymentsPayoutModule,
@@ -21,6 +23,6 @@ import { CommissionsService } from './commissions.service';
     StripeAutoPayoutModule,
   ],
   providers: [CommissionsService],
-  exports: [CommissionsService],
+  exports: [CommissionConfigModule, CommissionsService],
 })
 export class CommissionsModule {}

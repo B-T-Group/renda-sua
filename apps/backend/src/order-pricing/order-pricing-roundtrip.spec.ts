@@ -2,88 +2,44 @@ import {
   buildNetPricing,
   clientUnitPrice,
   COMMISSION_FORMULA,
-  merchantNetFromLegacyPrice,
+  merchantMinorFromBuyerMinor,
 } from './order-pricing.util';
-import { itemSubtotalAfterDiscounts } from '../orders/fee-percent.util';
 
-/**
- * Samuel 2026-12-12: gross-up. After the price migration (old -> net = old x (1 - r)) the
- * buyer price must come back to exactly the old price, not even 1 minor unit off.
- */
-describe('net price migration round trip (gross-up)', () => {
-  const cases: Array<{ currency: string; bps: number[]; minor: number; max: number }> = [
-    { currency: 'XAF', bps: [700, 1200, 1500], minor: 1, max: 60000 },
-    { currency: 'CAD', bps: [1200, 1500, 2000], minor: 0.01, max: 300 },
-  ];
-
-  it('uses the gross-up formula', () => {
-    expect(COMMISSION_FORMULA).toBe('gross_up');
+describe('flat markup net pricing (business_price * (1 + r))', () => {
+  it('uses the flat formula', () => {
+    expect(COMMISSION_FORMULA).toBe('flat');
   });
 
-  for (const { currency, bps: rates, minor, max } of cases) {
-    for (const bps of rates) {
-      it(`${currency} at ${bps / 100}%: every old price round-trips exactly`, () => {
-        let drifted = 0;
-        let mismatches = 0;
-        const steps = Math.round(max / minor);
-        for (let i = 1; i <= steps; i += 1) {
-          const old = Number((i * minor).toFixed(currency === 'XAF' ? 0 : 2));
-          const net = merchantNetFromLegacyPrice(old, bps, currency);
-          const anchored = clientUnitPrice(net, bps, currency, {
-            legacy_client_price: old,
-            legacy_commission_bps: bps,
-          });
-          if (anchored !== old) mismatches += 1;
-          const plain = clientUnitPrice(net, bps, currency);
-          const diffMinor = Math.round(Math.abs(plain - old) / minor);
-          expect(diffMinor).toBeLessThanOrEqual(1);
-          if (diffMinor) drifted += 1;
-        }
-        expect(mismatches).toBe(0);
-        // The formula alone drifts on some prices; that is why the anchor exists.
-        expect(drifted).toBeGreaterThan(0);
-      });
-    }
-  }
+  it.each([
+    { label: 'XAF restaurant 5%', currency: 'XAF', bps: 500, net: 2500, expected: 2625 },
+    { label: 'XAF item 7%', currency: 'XAF', bps: 700, net: 2500, expected: 2675 },
+    { label: 'CAD item 12%', currency: 'CAD', bps: 1200, net: 25, expected: 28 },
+    { label: 'CAD restaurant 5%', currency: 'CAD', bps: 500, net: 19.99, expected: 20.99 },
+  ])('$label computes exact flat buyer price', ({ currency, bps, net, expected }) => {
+    expect(clientUnitPrice(net, bps, currency)).toBe(expected);
+  });
 
-  it('a basket total is unchanged to the minor unit; the fee base is the merchant price', () => {
-    const olds = [1999, 2501, 750]; // XAF
-    const bps = 1200;
-    const pricing = buildNetPricing({
-      lines: olds.map((old, i) => ({
-        merchantUnitPrice: merchantNetFromLegacyPrice(old, bps, 'XAF'),
-        quantity: i + 1,
-        anchor: { legacy_client_price: old, legacy_commission_bps: bps },
-      })),
-      commissionRateBps: bps,
+  it('derives merchant share cleanly from discounted buyer price using buyer / (1 + r)', () => {
+    // 112.00 CAD buyer price at 12% flat -> 100.00 CAD merchant net
+    expect(merchantMinorFromBuyerMinor(11200, 1200)).toBe(10000);
+    // 2625 XAF buyer price at 5% flat -> 2500 XAF merchant net
+    expect(merchantMinorFromBuyerMinor(2625, 500)).toBe(2500);
+    // 1070 XAF buyer price at 7% flat -> 1000 XAF merchant net
+    expect(merchantMinorFromBuyerMinor(1070, 700)).toBe(1000);
+  });
+
+  it('basket totals sum merchant subtotal + flat commission cleanly', () => {
+    const p = buildNetPricing({
+      lines: [
+        { merchantUnitPrice: 2500, quantity: 2 },
+        { merchantUnitPrice: 1000, quantity: 1 },
+      ],
+      commissionRateBps: 500,
       promoApplied: false,
       currency: 'XAF',
     });
-    expect(pricing.clientItemsSubtotal).toBe(1999 + 2501 * 2 + 750 * 3);
-    expect(pricing.clientItemsSubtotal).toBe(
-      pricing.merchantItemsSubtotal + pricing.commissionAmount
-    );
-    // 30% cancellation / failed-delivery fee base = merchant price (D4).
-    expect(
-      itemSubtotalAfterDiscounts({
-        subtotal: pricing.clientItemsSubtotal,
-        pricing_version: 2,
-        merchant_items_subtotal: pricing.merchantItemsSubtotal,
-      } as never)
-    ).toBe(pricing.merchantItemsSubtotal);
-  });
-
-  it('the anchor is dropped when the rate changes, under a launch promo, or for CAD cents', () => {
-    const anchor = { legacy_client_price: 10.01, legacy_commission_bps: 1200 };
-    const net = merchantNetFromLegacyPrice(10.01, 1200, 'CAD');
-    expect(clientUnitPrice(net, 1200, 'CAD', anchor)).toBe(10.01);
-    expect(clientUnitPrice(net, 1500, 'CAD', anchor)).toBe(clientUnitPrice(net, 1500, 'CAD'));
-    const promo = buildNetPricing({
-      lines: [{ merchantUnitPrice: net, quantity: 1, anchor }],
-      commissionRateBps: 1200,
-      promoApplied: true,
-      currency: 'CAD',
-    });
-    expect(promo.clientItemsSubtotal).toBe(net);
+    expect(p.merchantItemsSubtotal).toBe(6000);
+    expect(p.commissionAmount).toBe(300);
+    expect(p.clientItemsSubtotal).toBe(6300);
   });
 });

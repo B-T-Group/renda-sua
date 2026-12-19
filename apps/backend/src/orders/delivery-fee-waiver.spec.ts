@@ -35,9 +35,9 @@ function feeInfo(overrides: Partial<FeeInfo> = {}): FeeInfo {
   };
 }
 
-function createHarness(accountType: string | null = 'ELITE') {
+function createHarness(isRestaurant = false) {
   const executeQuery = jest.fn().mockResolvedValue({
-    businesses_by_pk: accountType ? { account_type: accountType } : null,
+    businesses_by_pk: { business_locations: [{ is_restaurant: isRestaurant }] },
   });
   const deliveryConfigService = {
     getFreeDeliveryCommissionThreshold: jest.fn().mockResolvedValue(10000),
@@ -71,17 +71,17 @@ describe('applyDeliveryWaiver', () => {
     expect(deliveryConfigService.getMaxDeliveryFee).not.toHaveBeenCalled();
   });
 
-  it('charges 0 inside the range when the store plan meets the threshold', async () => {
-    const { service, executeQuery, deliveryConfigService } = createHarness('ELITE');
+  it('charges 0 inside the range when commission meets the threshold', async () => {
+    const { service, executeQuery, deliveryConfigService } = createHarness(false);
     const result = await service.applyDeliveryWaiver(
       feeInfo({ country: 'Gabon' }),
       'biz-1',
-      80000
+      150000
     );
 
     expect(deliveryConfigService.getMaxDeliveryFee).toHaveBeenCalledWith('GA');
     expect(executeQuery).toHaveBeenCalledWith(
-      expect.stringContaining('BusinessAccountType'),
+      expect.stringContaining('BusinessPrimaryLocationRestaurant'),
       { id: 'biz-1' }
     );
     expect(result).toMatchObject({
@@ -95,7 +95,7 @@ describe('applyDeliveryWaiver', () => {
   });
 
   it('keeps the fee when a lower plan misses the threshold', async () => {
-    const { service } = createHarness('STANDARD');
+    const { service } = createHarness(true);
     const result = await service.applyDeliveryWaiver(feeInfo(), 'biz-1', 80000);
 
     expect(result.deliveryFeeWaived).toBe(false);
@@ -104,7 +104,7 @@ describe('applyDeliveryWaiver', () => {
   });
 
   it('keeps the fee beyond the deduced distance even when commission is high', async () => {
-    const { service } = createHarness('ELITE');
+    const { service } = createHarness(false);
     const result = await service.applyDeliveryWaiver(
       feeInfo({ distance: 6 }),
       'biz-1',

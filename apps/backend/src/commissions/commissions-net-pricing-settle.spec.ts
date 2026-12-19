@@ -96,7 +96,7 @@ describe('CommissionsService net pricing settlement (pricing_version 2)', () => 
       business_net_total: 100,
     });
     await service.distributeItemCommissions(order);
-    expect(launchPromo.consumePromoOrder).toHaveBeenCalledWith('biz-1', 'order-1');
+    expect(launchPromo.consumePromoOrder).not.toHaveBeenCalled();
     expect(paid(pay)).toEqual([
       ['business', 'order_subtotal', 100],
       ['rendasua', 'service_fee', 0.99],

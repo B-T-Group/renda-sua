@@ -14,6 +14,7 @@ import { StripeAutoPayoutService } from '../stripe-auto-payout/stripe-auto-payou
 import { Partners } from './generated-types';
 import { CommissionBreakdown, CommissionConfig } from './types';
 import { getItemCommissionPercent } from './business-account-type';
+import { CommissionConfigService } from './commission-config.service';
 import { RepresentativeCommissionService } from '../representative-commission/representative-commission.service';
 import { fromMinor, percentOfMinor, roundToMinor, toMinor } from './money-rounding';
 import { commissionPercentToBps, PRICING_VERSION_NET } from '../order-pricing/order-pricing.util';
@@ -31,7 +32,8 @@ export class CommissionsService {
     private readonly stripePayoutService: StripePayoutService,
     private readonly launchPromoService: LaunchPromoService,
     @Optional() private readonly portfolio?: RepresentativeCommissionService,
-    @Optional() private readonly autoPayout?: StripeAutoPayoutService
+    @Optional() private readonly autoPayout?: StripeAutoPayoutService,
+    @Optional() private readonly commissionConfigService?: CommissionConfigService
   ) {}
 
   /**
@@ -253,25 +255,7 @@ export class CommissionsService {
       await this.settleNetPricedItems({ ...order, ...netPricing });
       return;
     }
-    const businessId = await this.resolveOrderBusinessId(order);
-    const orderId = order?.id as string | undefined;
-    const promoApplied =
-      businessId && orderId
-        ? await this.launchPromoService.consumePromoOrder(businessId, orderId)
-        : false;
-    if (promoApplied) {
-      this.logger.log(
-        `Launch promo 0% item commission applied for order ${order.order_number}`
-      );
-    }
-    try {
-      await this.settleItemCommissions(order, promoApplied);
-    } catch (error: any) {
-      if (promoApplied && businessId && orderId) {
-        await this.launchPromoService.restorePromoOrder(businessId, orderId);
-      }
-      throw error;
-    }
+    await this.settleItemCommissions(order, false);
   }
 
   /**
@@ -291,10 +275,8 @@ export class CommissionsService {
     const commissionRateBps = commissionPercentToBps(
       config.rendasuaItemCommissionPercentage
     );
-    const promoApplied = params.businessId
-      ? await this.launchPromoService.promoAvailableForBusiness(params.businessId)
-      : false;
-    return { commissionRateBps, promoApplied };
+    // 0% launch promo ended for all businesses (Samuel, 2026-12-19).
+    return { commissionRateBps, promoApplied: false };
   }
 
   /** Saved checkout pricing for an order; null when the columns are unreadable. */
@@ -334,11 +316,7 @@ export class CommissionsService {
    */
   private async settleNetPricedItems(order: any): Promise<void> {
     const currency = order.currency || 'XAF';
-    const businessId = await this.resolveOrderBusinessId(order);
-    if (order.commission_promo_applied && businessId && order.id) {
-      // Counts the promo order; the commission is already 0 on the order either way.
-      await this.launchPromoService.consumePromoOrder(businessId, order.id);
-    }
+
     const rendasuaHQUser = await this.getRendasuaHQUser();
     if (!rendasuaHQUser) {
       throw new Error('RendaSua HQ user not found');
@@ -990,18 +968,23 @@ export class CommissionsService {
       return acc;
     }, {});
 
-    // Resolve item commission from business account type + business primary country
-    // (same source as GET /business-items/business/account-type) so UI rates and
-    // order commissions stay aligned for multi-location merchants.
-    let rendasuaItemCommissionPercentage = getItemCommissionPercent({ fulfillment });
+    // Resolve configurable commission from location restaurant flag + country
+    // (all fulfillment types share the same item or restaurant rate).
+    let rendasuaItemCommissionPercentage = this.commissionConfigService
+      ? await this.commissionConfigService.getCommissionPercentForLocation({
+          countryCode: null,
+          isRestaurant: false,
+        })
+      : getItemCommissionPercent({ fulfillment });
 
     if (businessLocationId) {
       const locQuery = `
-        query GetBusinessLocationAccountType($id: uuid!) {
+        query GetBusinessLocationCommissionContext($id: uuid!) {
           business_locations_by_pk(id: $id) {
+            is_restaurant
+            address { country }
             business {
               id
-              account_type
               business_locations(
                 where: { is_active: { _eq: true } }
                 order_by: { is_primary: desc }
@@ -1018,13 +1001,16 @@ export class CommissionsService {
       const locResponse = await this.hasuraSystemService.executeQuery(locQuery, {
         id: businessLocationId,
       });
-      const business = locResponse.business_locations_by_pk?.business;
-      const accountType = business?.account_type;
-      let countryCode: string | null = null;
-      for (const loc of business?.business_locations ?? []) {
-        if (loc?.address?.country) {
-          countryCode = loc.address.country;
-          break;
+      const location = locResponse.business_locations_by_pk;
+      const isRestaurant = location?.is_restaurant === true;
+      const business = location?.business;
+      let countryCode: string | null = location?.address?.country ?? null;
+      if (!countryCode) {
+        for (const loc of business?.business_locations ?? []) {
+          if (loc?.address?.country) {
+            countryCode = loc.address.country;
+            break;
+          }
         }
       }
       if (!countryCode) {
@@ -1035,11 +1021,16 @@ export class CommissionsService {
           }
         }
       }
-      rendasuaItemCommissionPercentage = getItemCommissionPercent({
-        accountType,
-        country: countryCode,
-        fulfillment,
-      });
+      rendasuaItemCommissionPercentage = this.commissionConfigService
+        ? await this.commissionConfigService.getCommissionPercentForLocation({
+            countryCode,
+            isRestaurant,
+          })
+        : getItemCommissionPercent({
+            country: countryCode,
+            isRestaurant,
+            fulfillment,
+          });
     }
 
     return {
@@ -1787,27 +1778,6 @@ export class CommissionsService {
       auto_withdraw_commissions: Boolean(row.auto_withdraw_commissions),
       phone: registryPhone ?? row.user?.phone_number,
     };
-  }
-
-  private async resolveOrderBusinessId(order: any): Promise<string | null> {
-    if (order?.business_id) return String(order.business_id);
-    const locationId =
-      order?.business_location_id ?? order?.business_location?.id ?? null;
-    if (!locationId) return null;
-    try {
-      const result = await this.hasuraSystemService.executeQuery(
-        `query OrderBusinessId($id: uuid!) {
-          business_locations_by_pk(id: $id) { business_id }
-        }`,
-        { id: locationId }
-      );
-      return result?.business_locations_by_pk?.business_id ?? null;
-    } catch (error: any) {
-      this.logger.warn(
-        `Failed to resolve business for location ${locationId}: ${error?.message}`
-      );
-      return null;
-    }
   }
 
   /**

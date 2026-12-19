@@ -327,7 +327,7 @@ describe('BusinessVerificationService Stripe Connect next action', () => {
 });
 
 describe('BusinessVerificationService.acceptAgreement PDF decoupling', () => {
-  const VERSION = '2026-09-2';
+  const VERSION = '2026-12-1';
   let service: BusinessVerificationService;
   let hasuraUser: { getUser: jest.Mock };
   let hasuraSystem: { executeMutation: jest.Mock; executeQuery: jest.Mock };
@@ -530,7 +530,7 @@ describe('BusinessVerificationService.acceptAgreement PDF decoupling', () => {
 });
 
 describe('BusinessVerificationService merchant agreement PDF retry', () => {
-  const VERSION = '2026-09-2';
+  const VERSION = '2026-12-1';
   let service: BusinessVerificationService;
   let hasuraUser: { getUser: jest.Mock };
   let hasuraSystem: { executeMutation: jest.Mock; executeQuery: jest.Mock };
