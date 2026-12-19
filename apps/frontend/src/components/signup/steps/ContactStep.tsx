@@ -290,7 +290,7 @@ export const ContactStep: React.FC = () => {
           <PhoneInput
             value={field.value}
             onChange={(value) => field.onChange(value || '')}
-            squareEdges
+            borderRadius="10px"
             size="small"
             label={t('signupPage.phoneNumber', 'Phone number')}
             helperText={
