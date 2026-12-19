@@ -642,7 +642,7 @@ export class AuthStore {
   async completeSignupWithOtp(
     attemptId: string,
     otp: string
-  ): Promise<{ ok: boolean; launchPromo: unknown | null }> {
+  ): Promise<{ ok: boolean }> {
     runInAction(() => {
       this.isLoading = true;
       this.error = null;
@@ -657,11 +657,8 @@ export class AuthStore {
           refreshToken: result.tokens.refresh_token,
           expiresAt: Date.now() + result.tokens.expires_in * 1000,
         };
-        if (result.launchPromo) {
-          this.setunknown(result.launchPromo);
-        }
         await this.finalizeSuccessfulLogin(user, tokens);
-        return { ok: true, launchPromo: result.launchPromo };
+        return { ok: true };
       }
 
       runInAction(() => {
@@ -669,13 +666,13 @@ export class AuthStore {
           result.type === 'error' ? result.error : "Authentication error";
         this.isLoading = false;
       });
-      return { ok: false, launchPromo: null };
+      return { ok: false };
     } catch (e) {
       runInAction(() => {
         this.error = e instanceof Error ? e.message : 'Connection error';
         this.isLoading = false;
       });
-      return { ok: false, launchPromo: null };
+      return { ok: false };
     }
   }
 
