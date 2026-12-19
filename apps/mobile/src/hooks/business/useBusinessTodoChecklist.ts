@@ -9,7 +9,6 @@ import type { BusinessRootStackParamList } from '../../navigation/types';
 import { purchaseCreditShopTarget } from '../../utils/purchaseCredits';
 import {
   daysUntil,
-  promoIdentificationDays,
   resolveTodoTips,
   resolveTodoVerificationStep,
   todoActionItems,
@@ -98,7 +97,6 @@ export function useBusinessTodoChecklist(
         showIdReview: showIdReviewCard,
         showMmPhoneConfirm: showMobilePaymentPhoneCta,
       });
-  const promoDays = setupMode ? null : promoIdentificationDays(verificationStatus);
 
   const events = todoActionItems(actionsNeededItems, { aiCoversCleanup: aiReady.coversCleanupRow });
   const alerts = events.filter((item) => item.kind === 'order_alerts');
@@ -163,22 +161,6 @@ export function useBusinessTodoChecklist(
     }
   })();
 
-  const promoRow: ActionNeededItemProps | null =
-    promoDays == null
-      ? null
-      : {
-          kind: 'todo_promo_identification',
-          icon: 'tag-check-outline',
-          priority: 'high',
-          title: t('business.todo.promoId.title', 'Complete identification'),
-          subtitle: t(
-            'business.launchPromo.identifyReminder',
-            'Complete identification within {{days}} days to keep this promo.',
-            { days: promoDays }
-          ),
-          onPress: onSetupUploadId,
-        };
-
   const firstListingRow: ActionNeededItemProps | null =
     setupMode || hasAnyItem
       ? null
@@ -194,14 +176,13 @@ export function useBusinessTodoChecklist(
   const rows: ActionNeededItemProps[] = [
     ...alerts,
     ...(verificationRow ? [verificationRow] : []),
-    ...(promoRow ? [promoRow] : []),
     ...(firstListingRow ? [firstListingRow] : []),
     ...work,
   ];
 
   const progress = todoProgress(
     [alerts.length === 0, verificationRow == null, setupMode || hasAnyItem],
-    (promoRow ? 1 : 0) + work.length + (aiReadyOpen ? 1 : 0)
+    work.length + (aiReadyOpen ? 1 : 0)
   );
 
   // —— Tips ——

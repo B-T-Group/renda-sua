@@ -5,7 +5,6 @@ import type { BusinessVerificationStatus } from './useBusinessVerification';
 import type { DashboardAggregates } from './useDashboardAggregates';
 import {
   loadTipState,
-  promoIdentificationDays,
   resolveTodoTips,
   resolveTodoVerificationStep,
   isTipEligible,
@@ -165,7 +164,6 @@ export function useBusinessTodoChecklist(input: BusinessTodoChecklistInput): Bus
         showIdReview: input.showIdReview,
         showMmPhoneConfirm: input.showMmPhoneConfirm,
       });
-  const promoDays = setupMode ? null : promoIdentificationDays(verificationStatus);
   const events = todoActionItems(input.actionItems, { aiCoversCleanup: input.aiReadyCardCount > 0 });
 
   const verificationRow = ((): TodoRowModel | null => {
@@ -225,22 +223,6 @@ export function useBusinessTodoChecklist(input: BusinessTodoChecklistInput): Bus
     };
   })();
 
-  const promoRow: TodoRowModel | null =
-    promoDays == null
-      ? null
-      : {
-          kind: 'todo_promo_identification',
-          icon: 'promo',
-          priority: 'high',
-          title: t('business.todo.promoId.title', 'Complete identification'),
-          subtitle: t(
-            'business.launchPromo.identifyReminder',
-            'Complete identification within {{days}} days to keep this promo.',
-            { days: promoDays }
-          ),
-          onClick: () => navigate('/business/documents'),
-        };
-
   const addPath = rental ? '/business/onboarding/add-rental-item' : '/business/onboarding/first-sale-item';
   const firstListingRow: TodoRowModel | null =
     setupMode || hasAnyItem
@@ -272,7 +254,6 @@ export function useBusinessTodoChecklist(input: BusinessTodoChecklistInput): Bus
 
   const rows: TodoRowModel[] = [
     ...(verificationRow ? [verificationRow] : []),
-    ...(promoRow ? [promoRow] : []),
     ...(firstListingRow ? [firstListingRow] : []),
     ...workRows,
   ];

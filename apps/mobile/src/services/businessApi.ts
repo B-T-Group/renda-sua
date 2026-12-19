@@ -1135,17 +1135,6 @@ export const businessApi = {
           plans: Array<{ id: string; commissionPercent: number }>;
         };
       }>('/business-items/business/account-type'),
-    change: (accountType: string) =>
-      api.patch<{
-        success: boolean;
-        data: {
-          accountType: string;
-          commissionPercentage: number;
-          lockedUntil: string | null;
-          countryCode: string | null;
-          plans: Array<{ id: string; commissionPercent: number }>;
-        };
-      }>('/business-items/business/account-type', { accountType }),
   },
 
   tokens: {

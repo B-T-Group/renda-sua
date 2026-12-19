@@ -6,8 +6,8 @@ const read = (p: string) => readFileSync(join(__dirname, p), 'utf8');
 
 describe('seller price entry shows what buyers will see (web)', () => {
   it('uses the client_price formula and rounding', () => {
-    expect(buyerPriceFromMerchant(88, 12, 'CAD')).toBe(100);
-    expect(buyerPriceFromMerchant(1000, 12, 'XAF')).toBe(1136);
+    expect(buyerPriceFromMerchant(100, 12, 'CAD')).toBe(112);
+    expect(buyerPriceFromMerchant(1000, 12, 'XAF')).toBe(1120);
   });
 
   it('the old "price customers will see" hint is gone', () => {

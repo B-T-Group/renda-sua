@@ -59,136 +59,91 @@ function nextStepsFor(persona: WelcomePersona, t: TFunction): WelcomeNextStep[] 
   ];
 }
 
-function welcomeCopy(
-  t: TFunction,
-  showLaunchPromo: boolean,
-  persona: WelcomePersona,
-  promo: { businessLimit?: number | null; zeroCommissionOrders?: number | null; identificationWindowDays?: number | null } | null
-): { title: string; body: string } {
-  if (!showLaunchPromo) {
-    return {
-      title: t('auth.signupWelcome.title', "You're in!"),
-      body: personaBody(persona, t),
-    };
-  }
-  return {
-    title: t('business.launchPromo.congratsTitle', {
-      defaultValue: "You're one of our first {{limit}} businesses!",
-      limit: promo?.businessLimit ?? 150,
-    }),
-    body: t('business.launchPromo.congratsBody', {
-      defaultValue:
-        'As part of our launch, you get 0% commission on your first {{orders}} orders. Complete identification within {{days}} days to keep this benefit.',
-      orders: promo?.zeroCommissionOrders ?? 15,
-      days: promo?.identificationWindowDays ?? 30,
-    }),
-  };
-}
-
-function WelcomeHero({
-  persona,
-  showLaunchPromo,
-  title,
-  body,
-}: {
-  persona: WelcomePersona;
-  showLaunchPromo: boolean;
-  title: string;
-  body: string;
-}) {
-  const { t } = useTranslation();
-  const { colors, spacing } = useTheme();
-  return (
-    <View style={[styles.hero, { gap: spacing.md }]}>
-      <SignupSuccessIllustration
-        persona={persona}
-        promo={showLaunchPromo}
-        accessibilityLabel={t(
-          'auth.signupWelcome.illustrationLabel',
-          'Your account is ready'
-        )}
-      />
-      <StatusPill
-        label={t('auth.signupWelcome.progressPill', 'Account created')}
-        backgroundColor={colors.successTint}
-        textColor={colors.success.dark}
-        icon="check-circle"
-        compact
-        style={{ alignSelf: 'center' }}
-      />
-      <Text variant="headlineSmall" style={[styles.title, { color: colors.text.primary }]}>
-        {title}
-      </Text>
-      <Text
-        variant="bodyMedium"
-        style={[styles.body, { color: colors.text.secondary, paddingHorizontal: spacing.xs }]}
-      >
-        {body}
-      </Text>
-    </View>
-  );
-}
-
-function SignupSuccessScreenBase() {
+function SignupSuccessScreen() {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
-  const { auth } = useStore();
-  const persona = auth.signupWelcomePersona ?? 'client';
-  const promo = auth.signupLaunchPromo;
-  const showLaunchPromo = Boolean(promo);
+  const { authStore, userStore } = useStore();
+
+  const persona: WelcomePersona = useMemo(() => {
+    const chosen = authStore.signupWelcomePersona;
+    if (chosen === 'client' || chosen === 'agent' || chosen === 'business') return chosen;
+    const raw = userStore.user?.user_type_id;
+    if (raw === 'agent') return 'agent';
+    if (raw === 'business') return 'business';
+    return 'client';
+  }, [authStore.signupWelcomePersona, userStore.user?.user_type_id]);
+
+  const title = t('auth.signupWelcome.title', "You're in!");
+  const body = personaBody(persona, t);
   const steps = useMemo(() => nextStepsFor(persona, t), [persona, t]);
-  const { title, body } = welcomeCopy(t, showLaunchPromo, persona, promo);
+
+  const handleContinue = () => {
+    authStore.dismissSignupWelcome();
+    if (persona === 'agent') {
+      openAgentDashboard();
+    }
+  };
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.pageBackground }]}>
-      <View style={[styles.brand, { paddingTop: insets.top + spacing.sm }]}>
-        <Logo variant="compact" />
+    <View
+      style={[
+        styles.root,
+        {
+          backgroundColor: colors.background,
+          paddingTop: insets.top + spacing.lg,
+          paddingBottom: Math.max(insets.bottom, spacing.lg),
+        },
+      ]}
+    >
+      <View style={[styles.header, { paddingHorizontal: spacing.lg }]}>
+        <Logo size="small" />
       </View>
+
       <ScrollView
         contentContainerStyle={[
-          styles.scroll,
-          { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
+          styles.scrollContent,
+          { paddingHorizontal: spacing.lg, gap: spacing.lg },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <WelcomeHero
-          persona={persona}
-          showLaunchPromo={showLaunchPromo}
-          title={title}
-          body={body}
-        />
-        <SignupWelcomeNextSteps steps={steps} />
-        {showLaunchPromo ? (
-          <Text variant="bodySmall" style={[styles.nudge, { color: colors.text.secondary }]}>
-            {t(
-              'business.launchPromo.referralNudge',
-              'Tip: share your business referral code with other merchants — when they get identified and add approved items, you can earn a cash bonus on the side.'
+        <View style={[styles.hero, { gap: spacing.md }]}>
+          <SignupSuccessIllustration
+            persona={persona}
+            promo={false}
+            accessibilityLabel={t(
+              'auth.signupWelcome.illustrationAlt',
+              'Welcome to Rendasua'
             )}
+          />
+          <StatusPill
+            label={t('auth.signupWelcome.badge', 'Account ready')}
+            tone="success"
+          />
+          <Text
+            variant="headlineMedium"
+            style={[styles.title, { color: colors.onBackground }]}
+          >
+            {title}
           </Text>
-        ) : null}
+          <Text
+            variant="bodyMedium"
+            style={[styles.body, { color: colors.onSurfaceVariant }]}
+          >
+            {body}
+          </Text>
+        </View>
+
+        <SignupWelcomeNextSteps steps={steps} />
         {persona === 'agent' ? <AgentSignupQuickTips /> : null}
       </ScrollView>
-      <View
-        style={[
-          styles.footer,
-          {
-            paddingHorizontal: spacing.lg,
-            paddingTop: spacing.sm,
-            paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.sm,
-          },
-        ]}
-      >
+
+      <View style={[styles.footer, { paddingHorizontal: spacing.lg }]}>
         <Button
           mode="contained"
-          onPress={() =>
-            persona === 'agent'
-              ? openAgentDashboard(() => auth.dismissSignupWelcome())
-              : auth.dismissSignupWelcome()
-          }
-          style={styles.cta}
+          onPress={handleContinue}
           contentStyle={styles.ctaContent}
-          labelStyle={styles.ctaLabel}
+          testID="signup-success-continue"
         >
           {personaCta(persona, t)}
         </Button>
@@ -197,30 +152,36 @@ function SignupSuccessScreenBase() {
   );
 }
 
-export default observer(SignupSuccessScreenBase);
-
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  brand: { alignItems: 'center' },
-  scroll: {
+  root: {
+    flex: 1,
+  },
+  header: {
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
+    paddingVertical: 16,
+  },
+  hero: {
     alignItems: 'center',
-    maxWidth: 440,
-    width: '100%',
-    alignSelf: 'center',
   },
-  hero: { width: '100%', alignItems: 'center' },
-  title: { fontWeight: '800', textAlign: 'center' },
-  body: { textAlign: 'center' },
-  nudge: { textAlign: 'center' },
+  title: {
+    textAlign: 'center',
+    fontWeight: '700',
+  },
+  body: {
+    textAlign: 'center',
+    lineHeight: 22,
+  },
   footer: {
-    width: '100%',
-    maxWidth: 440,
-    alignSelf: 'center',
+    paddingTop: 12,
   },
-  // height (not minHeight) so Paper's iOS inner layer fills and centers the label.
-  cta: { height: 48, alignSelf: 'stretch' },
-  ctaContent: { height: 48 },
-  ctaLabel: { marginVertical: 0, fontSize: 16, textAlign: 'center' },
+  ctaContent: {
+    height: 48,
+  },
 });
+
+export default observer(SignupSuccessScreen);

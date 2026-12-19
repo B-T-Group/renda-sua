@@ -93,14 +93,6 @@ export function mobileMoneyBlockers(status: BusinessVerificationStatus | null | 
   };
 }
 
-/** Promo claimed but identification not finished: a time-limited to-do. */
-export function promoIdentificationDays(
-  status: BusinessVerificationStatus | null | undefined
-): number | null {
-  const promo = status?.launchPromo;
-  if (!promo || promo.status !== 'claimed' || promo.ordersRemaining <= 0) return null;
-  return promo.identificationWindowDays ?? 30;
-}
 
 export type TodoProgress = { done: number; total: number; left: number };
 

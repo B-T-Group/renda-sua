@@ -165,9 +165,6 @@ export const BusinessDashboardAdminPage = lazy(() =>
 export const AdminToolsLayout = lazy(() =>
   import('../components/admin/AdminToolsLayout')
 );
-export const BusinessAccountTypePage = lazy(() =>
-  import('../components/pages/BusinessAccountTypePage')
-);
 export const BusinessRefundRequestsPage = lazy(() =>
   import('../components/pages/BusinessRefundRequestsPage')
 );

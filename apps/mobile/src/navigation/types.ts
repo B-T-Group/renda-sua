@@ -487,7 +487,6 @@ export type BusinessRootStackParamList = {
   BusinessBoostDetail: { boostId: string; cancelled?: boolean; businessId?: string; businessName?: string };
   /** Superuser: pick a business to boost. */
   AdminBoostBusinessPicker: undefined;
-  BusinessAccountTypeScreen: undefined;
   BusinessClientCities: undefined;
   BusinessInsights: undefined;
   BusinessMerchantAgreement: undefined;

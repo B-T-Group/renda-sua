@@ -1,20 +1,12 @@
-import { useBusinessVerification } from './useBusinessVerification';
 import { useCommissionPercent } from './useCommissionPercent';
 
 /**
  * The commission rate (percent) that applies to what buyers pay for this business's items:
- * the account-type rate, or 0 while the business's launch promo still has zero-commission
- * orders left. null until the rate is known (forms then hide the buyer price). Both requests
- * are shared/cached with the rest of the business area.
+ * the configured flat-markup rate for the business's country and location type (item vs restaurant).
+ * null until the rate is known (forms then hide the buyer price).
  */
 export function useSellerCommissionRate(): number | null {
-  const percent = useCommissionPercent();
-  const { status } = useBusinessVerification();
-  if (percent == null) return null;
-  const promo = status?.launchPromo;
-  const promoActive =
-    !!promo && (promo.status === 'claimed' || promo.status === 'confirmed') && promo.ordersRemaining > 0;
-  return promoActive ? 0 : percent;
+  return useCommissionPercent();
 }
 
 /** Parses a typed amount ("17,60") into a number, or null when empty or invalid. */
