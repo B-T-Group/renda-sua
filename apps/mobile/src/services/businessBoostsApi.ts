@@ -60,7 +60,13 @@ export type BoostPreviewProduct = { inventory_id: string; name: string; image_ur
 export type BoostCatalogPreview = { products: BoostPreviewProduct[] };
 
 /** Meta's public preview link for the boost ad (GET /business-boosts/:id/ad-preview), fetched only on tap. */
-export type BoostAdPreviewLink = { available: boolean; preview_url: string | null };
+export type BoostAdPreviewLink = {
+  available: boolean;
+  /** Signed Meta preview iframe URL (https, *.facebook.com); renders without a Facebook login. */
+  preview_url: string | null;
+  width?: number | null;
+  height?: number | null;
+};
 
 export const BOOST_AD_PREVIEW_TIMEOUT_MS = 10_000;
 
