@@ -31,6 +31,7 @@ const BUSINESS_FIELDS = `
   can_accept_orders
   is_storefront_visible
   is_verified
+  created_at
   merchant_agreement_version
   merchant_agreement_accepted_at
   user { id email first_name last_name }

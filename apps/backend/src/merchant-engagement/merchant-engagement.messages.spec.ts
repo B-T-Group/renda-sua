@@ -38,4 +38,14 @@ describe('merchant-engagement.messages', () => {
     );
     expect(digest.html).not.toContain('<script>');
   });
+
+  it('builds EN and FR copy for push_optional_id_verify', () => {
+    const en = buildEngagementPushMessage('push_optional_id_verify', 'en');
+    expect(en.title).toContain('Verified badge');
+    expect(en.data.type).toBe('business_documents');
+
+    const fr = buildEngagementPushMessage('push_optional_id_verify', 'fr-CM');
+    expect(fr.title).toContain('badge Vérifié');
+    expect(fr.data.type).toBe('business_documents');
+  });
 });

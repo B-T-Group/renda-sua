@@ -42,6 +42,7 @@ export interface BusinessLifecycleSnapshot {
   can_accept_orders: boolean;
   is_verified: boolean;
   name: string;
+  created_at?: string | null;
   merchant_agreement_version?: string | null;
   merchant_agreement_accepted_at?: string | null;
   user?: { id: string; email?: string | null; first_name?: string | null; last_name?: string | null };

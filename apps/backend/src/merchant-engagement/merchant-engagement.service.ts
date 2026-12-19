@@ -1,3 +1,4 @@
+import { parseIdRejectionReason } from '../services/upload.service';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { isDefaultOperatingHours } from '../common/operating-hours.util';
@@ -343,6 +344,7 @@ export class MerchantEngagementService {
           tips_reminders_enabled
           can_accept_orders
           lifecycle_status
+          is_verified
           created_at
           user_id
           user {
@@ -454,6 +456,7 @@ export class MerchantEngagementService {
       'push_catalog_10_congrats',
       'push_views_10',
       'push_share_store',
+      'push_optional_id_verify',
       'email_weekly_digest',
     ];
     const query = `
@@ -558,6 +561,16 @@ export class MerchantEngagementService {
             email
             preferred_language
             mobile_push_tokens_aggregate { aggregate { count } }
+            user_uploads(
+              where: {
+                document_type: { name: { _in: ["id_card", "passport", "driver_license"] } }
+              }
+              order_by: { created_at: desc }
+              limit: 5
+            ) {
+              is_approved
+              note
+            }
           }
           business_locations(where: { is_active: { _eq: true } }) {
             logo_url
@@ -598,6 +611,12 @@ export class MerchantEngagementService {
         (l) => !isDefaultOperatingHours(l.operating_hours)
       ),
       liveSince: signals.activatedAt ?? b.created_at ?? null,
+      businessCreatedAt: b.created_at ?? null,
+      isVerified: b.is_verified === true,
+      hasPendingOrApprovedIdDoc: ((b.user?.user_uploads ?? []) as Array<{
+        is_approved?: boolean;
+        note?: string | null;
+      }>).some((u) => u.is_approved === true || !parseIdRejectionReason(u.note)),
       approvedItemCount: signals.approvedItemCount,
       approvedRentalCount: signals.approvedRentalCount,
       pendingItemCount: signals.pendingItemCount,

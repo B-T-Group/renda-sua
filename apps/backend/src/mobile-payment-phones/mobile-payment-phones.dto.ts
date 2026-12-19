@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator';
+import { IsBoolean, IsNotEmpty, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
 
 export class CreateMobilePaymentPhoneDto {
   @ApiProperty({ example: '237', description: 'Country calling code without +' })
@@ -39,4 +39,14 @@ export class AttachAgentMobilePaymentPhoneDto {
   @IsString()
   @IsNotEmpty()
   mobilePaymentPhoneId!: string;
+}
+
+export class ConfirmMobilePaymentPhoneDto {
+  @ApiPropertyOptional({
+    description:
+      'Optional business location id to link this confirmed payout phone to and release any held payouts',
+  })
+  @IsOptional()
+  @IsUUID()
+  businessLocationId?: string;
 }

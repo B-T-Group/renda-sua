@@ -1,6 +1,8 @@
+import { roundToMinor } from '../commissions/money-rounding';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -97,7 +99,8 @@ export class MobilePaymentPhonesService {
 
   async confirmVerification(
     userId: string,
-    phoneId: string
+    phoneId: string,
+    businessLocationId?: string
   ): Promise<UserMobilePaymentPhoneRow> {
     const method = await this.getVerificationMethod();
     if (method !== 'question') {
@@ -110,9 +113,20 @@ export class MobilePaymentPhonesService {
       throw new BadRequestException('Phone number is already verified');
     }
     await this.assertMobileMoneyRail(userId);
+    if (businessLocationId) {
+      await this.assertBusinessLocationOwnership(userId, businessLocationId);
+    }
     await this.markVerified(phoneId, null);
+    const verifiedPhone: UserMobilePaymentPhoneRow = {
+      ...phone,
+      is_verified: true,
+    };
+    if (businessLocationId) {
+      await this.linkPhoneToLocation(businessLocationId, verifiedPhone);
+    }
     try {
       await this.activateAfterVerification(userId);
+      await this.releaseHeldLocationPayoutsForUser(userId, verifiedPhone);
     } catch (error: any) {
       this.logger.error(
         `confirmVerification activateAfterVerification: ${error?.message ?? String(error)}`
@@ -722,6 +736,7 @@ export class MobilePaymentPhonesService {
     }
     try {
       await this.activateAfterVerification(phone.user_id);
+      await this.releaseHeldLocationPayoutsForUser(phone.user_id, phone);
     } catch (error: any) {
       failures.push(`activation: ${error?.message || error}`);
     }
@@ -736,10 +751,127 @@ export class MobilePaymentPhonesService {
     const businessId =
       await this.merchantLifecycleService.getBusinessIdForUser(userId);
     if (businessId) {
-      // Business active = agreement + approved ID. Phone only enables location orders.
+      // Business active = signed agreement. Phone confirmation releases held payouts.
       return;
     }
     await this.maybeVerifyAgent(userId);
+  }
+
+  private async releaseHeldLocationPayoutsForUser(
+    userId: string,
+    phone: UserMobilePaymentPhoneRow
+  ): Promise<void> {
+    const businessId =
+      await this.merchantLifecycleService.getBusinessIdForUser(userId);
+    if (!businessId) return;
+    await this.releaseHeldLocationPayouts(userId, businessId, phone);
+  }
+
+  private async assertBusinessLocationOwnership(
+    userId: string,
+    locationId: string
+  ): Promise<void> {
+    const businessId =
+      await this.merchantLifecycleService.getBusinessIdForUser(userId);
+    if (!businessId) {
+      throw new ForbiddenException('Business location not owned by user');
+    }
+    const res = await this.hasuraSystemService.executeQuery<{
+      business_locations_by_pk?: { id: string; business_id: string } | null;
+    }>(
+      `query AssertLocOwner($id: uuid!) {
+        business_locations_by_pk(id: $id) { id business_id }
+      }`,
+      { id: locationId }
+    );
+    if (res.business_locations_by_pk?.business_id !== businessId) {
+      throw new ForbiddenException('Business location not owned by user');
+    }
+  }
+
+  /**
+   * Release earnings held in location wallets while the Mobile Money payout phone
+   * was unconfirmed. Best-effort per account; any provider error leaves funds safe
+   * in the wallet.
+   */
+  private async releaseHeldLocationPayouts(
+    userId: string,
+    businessId: string,
+    phone: UserMobilePaymentPhoneRow
+  ): Promise<void> {
+    const locRes = await this.hasuraSystemService.executeQuery<{
+      business_locations?: Array<{
+        id: string;
+        auto_withdraw_commissions?: boolean | null;
+      }>;
+    }>(
+      `query VerifiedPhoneLocations($businessId: uuid!, $phoneId: uuid!) {
+        business_locations(
+          where: {
+            business_id: { _eq: $businessId }
+            is_active: { _eq: true }
+            mobile_payment_phone_id: { _eq: $phoneId }
+          }
+        ) {
+          id
+          auto_withdraw_commissions
+        }
+      }`,
+      { businessId, phoneId: phone.id }
+    );
+    const locations = (locRes.business_locations ?? []).filter(
+      (loc) => loc.auto_withdraw_commissions !== false
+    );
+    if (locations.length === 0) return;
+
+    const locationIds = locations.map((l) => l.id);
+    const acctRes = await this.hasuraSystemService.executeQuery<{
+      accounts?: Array<{
+        id: string;
+        currency: string;
+        available_balance: number | string;
+        business_location_id: string | null;
+      }>;
+    }>(
+      `query HeldLocationAccounts($userId: uuid!, $locationIds: [uuid!]!) {
+        accounts(
+          where: {
+            user_id: { _eq: $userId }
+            business_location_id: { _in: $locationIds }
+            available_balance: { _gt: 0 }
+          }
+        ) {
+          id
+          currency
+          available_balance
+          business_location_id
+        }
+      }`,
+      { userId, locationIds }
+    );
+
+    for (const acct of acctRes.accounts ?? []) {
+      const amount = roundToMinor(Number(acct.available_balance), acct.currency);
+      if (!(amount > 0)) continue;
+      try {
+        await this.giveChangePayoutService.executeGiveChangePayout(
+          {
+            amount,
+            currency: acct.currency,
+            description: 'Payout release after Mobile Money confirmation',
+            customerPhone: phone.phone_e164,
+            accountId: acct.id,
+            mtnUserId: userId,
+            withdrawalMemoPrefix: 'Auto payout',
+          },
+          { throwOnWithdrawalFailure: false }
+        );
+      } catch (error: any) {
+        this.logger.warn(
+          `releaseHeldLocationPayouts account=${acct.id}: ${error?.message ?? String(error)}`
+        );
+      }
+    }
   }
 
   async onVerificationLost(userId: string): Promise<void> {

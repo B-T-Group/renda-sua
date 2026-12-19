@@ -169,6 +169,18 @@ const COPY: Record<
       type: 'business_payment_setup',
     },
   },
+  push_optional_id_verify: {
+    en: {
+      title: 'Verify your ID to earn the Verified badge',
+      body: 'Builds customer trust. Optional — upload anytime under Documents.',
+      type: 'business_documents',
+    },
+    fr: {
+      title: 'Vérifiez votre pièce d’identité pour obtenir le badge Vérifié',
+      body: 'Renforce la confiance des clients. Facultatif — téléversez-la dans Documents.',
+      type: 'business_documents',
+    },
+  },
   email_weekly_digest: {
     en: {
       title: 'Your weekly store update',
