@@ -29,15 +29,20 @@ import {
   BoostCatalogAdPreview,
   BoostChoiceCard,
   BoostOnBehalfBanner,
-  BoostRadiusCircle,
   BoostTotalRow,
 } from '../../components/business/boosts/BoostParts';
+import { BoostAreaSelector } from '../../components/business/boosts/BoostAreaSelector';
 import { BoostCancelDialog } from '../../components/business/boosts/BoostCancelDialog';
+import { getCountryStateCity } from '../../utils/countryStateCityLoader';
 import { useOrderStripePayment } from '../../hooks/useOrderStripePayment';
 import { boostErrorStatus, pollBoostAfterCardPayment } from '../../utils/boostPayment';
 import {
   BOOST_DEFAULT_RADIUS_KM,
-  BOOST_RADIUS_OPTIONS,
+  boostIsCityTarget,
+  normalizeBoostCountryCode,
+  normalizeCitySearch,
+  uniqueSortedCityNames,
+  type BoostTargetMode,
   boostCanCancel,
   boostCancelNeedsMomoNote,
   boostOnBehalfBusinessId,
@@ -118,7 +123,11 @@ export default function BusinessBoostCreateScreen() {
 
   const [locationId, setLocationId] = useState<string | null>(route.params?.locationId ?? null);
   const [packageId, setPackageId] = useState<string | null>(null);
+  const [targetMode, setTargetMode] = useState<BoostTargetMode>('area');
   const [radius, setRadius] = useState<number>(BOOST_DEFAULT_RADIUS_KM);
+  const [selectedCity, setSelectedCity] = useState<string | null>(null);
+  const [countryCities, setCountryCities] = useState<string[]>([]);
+  const [citiesLoading, setCitiesLoading] = useState(false);
   const [draftKey, setDraftKey] = useState<string | null>(null);
 
   const [busy, setBusy] = useState<string | null>(null);
@@ -161,12 +170,53 @@ export default function BusinessBoostCreateScreen() {
   const currency = boost?.currency ?? pkg?.currency ?? 'XAF';
   const quoteTotal = boost ? boost.total_amount : pkg ? pkg.total_amount : null;
   const money = (v: number | string) => formatBoostMoney(v, currency, lang);
+  const merchantCountry = useMemo(
+    () =>
+      normalizeBoostCountryCode(location?.address?.country) ??
+      normalizeBoostCountryCode(rows.find((l) => l.is_primary)?.address?.country) ??
+      normalizeBoostCountryCode(me?.country),
+    [location, rows, me?.country]
+  );
+
+  useEffect(() => {
+    if (step !== 'area' || targetMode !== 'city' || !merchantCountry) return;
+    let cancelled = false;
+    setCitiesLoading(true);
+    getCountryStateCity()
+      .then((m) => {
+        if (cancelled) return;
+        const list = uniqueSortedCityNames(m.City.getCitiesOfCountry(merchantCountry) ?? []);
+        setCountryCities(list);
+        setSelectedCity((prev) => {
+          if (prev && list.includes(prev)) return prev;
+          const storeCity = location?.address?.city?.trim();
+          if (storeCity) {
+            const key = normalizeCitySearch(storeCity);
+            const match = list.find((c) => normalizeCitySearch(c) === key);
+            if (match) return match;
+          }
+          return null;
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setCountryCities([]);
+      })
+      .finally(() => {
+        if (!cancelled) setCitiesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [step, targetMode, merchantCountry, location?.address?.city]);
+
+  const isCitySummary = boost ? boostIsCityTarget(boost) : targetMode === 'city' && !!selectedCity;
+  const summaryCity = boost?.target_city ?? selectedCity ?? '';
   const radiusKm = boost?.target_radius_km ?? radius;
   const momoE164 = nationalDigitsToE164(momoIso, momoDigits);
 
   const inputKey = useMemo(
-    () => JSON.stringify([locationId, packageId, radius]),
-    [locationId, packageId, radius]
+    () => JSON.stringify([locationId, packageId, targetMode, targetMode === 'city' ? selectedCity : radius]),
+    [locationId, packageId, targetMode, selectedCity, radius]
   );
 
   const steps = resumeId ? (fixMode ? (['preview'] as Step[]) : (['preview', 'pay'] as Step[])) : NEW_STEPS;
@@ -198,7 +248,8 @@ export default function BusinessBoostCreateScreen() {
         businessLocationId: location.id,
         packageId,
         languages: BOOST_LANGUAGES,
-        targetRadiusKm: radius,
+        targetMode,
+        ...(targetMode === 'city' ? { targetCity: selectedCity ?? undefined } : { targetRadiusKm: radius }),
       });
       storeBoost(created);
       setDraftKey(inputKey);
@@ -351,26 +402,24 @@ export default function BusinessBoostCreateScreen() {
     );
     primary = { label: t('business.boosts.create.continue', 'Continue'), onPress: () => setStep('area'), disabled: !packageId || !location, testID: 'boost-next' };
   } else if (step === 'area') {
+    const canContinueArea = targetMode === 'city' ? !!merchantCountry && !!selectedCity : canBoostLocation;
     body = (
       <>
         <Text style={[styles.h1, { color: colors.text.primary }]}>{t('business.boosts.create.area.title', 'Where your ad shows')}</Text>
-        <BoostRadiusCircle km={radius} label={location?.name ?? ''} />
-        <Text style={{ color: colors.text.primary }}>
-          {t('business.boosts.create.area.around', 'Around {{name}}', { name: location?.address?.city ? location.name + ', ' + location.address.city : location?.name ?? '' })}
-        </Text>
-        <View style={styles.chips}>
-          {BOOST_RADIUS_OPTIONS.map((km) => (
-            <Chip key={km} testID={'boost-radius-' + km} label={km + ' km'} selected={km === radius} onPress={() => setRadius(km)} />
-          ))}
-        </View>
-        <Text style={[styles.small, { color: colors.text.secondary }]}>
-          {t('business.boosts.create.area.hint', 'People within this distance of your store can see your ad.')}
-        </Text>
-        {!canBoostLocation ? (
-          <Text style={{ color: colors.error.main }}>
-            {t('business.boosts.create.area.noAddress', 'Add your store address before boosting it.')}
-          </Text>
-        ) : null}
+        <BoostAreaSelector
+          mode={targetMode}
+          onModeChange={setTargetMode}
+          locationName={location?.name ?? ''}
+          locationCity={location?.address?.city}
+          radius={radius}
+          onRadiusChange={setRadius}
+          canBoostLocation={canBoostLocation}
+          countryCode={merchantCountry}
+          cities={countryCities}
+          citiesLoading={citiesLoading}
+          selectedCity={selectedCity}
+          onCityChange={setSelectedCity}
+        />
         {busy === 'write' ? (
           <View style={styles.inline}>
             <ActivityIndicator size="small" />
@@ -382,7 +431,7 @@ export default function BusinessBoostCreateScreen() {
     primary = {
       label: t('business.boosts.create.seeAd', 'See my ad'),
       onPress: () => void createDraft(),
-      disabled: !canBoostLocation || !!busy,
+      disabled: !canContinueArea || !!busy,
       testID: 'boost-create-ad',
     };
   } else if (step === 'preview') {
@@ -441,11 +490,16 @@ export default function BusinessBoostCreateScreen() {
         <Text style={[styles.h1, { color: colors.text.primary }]}>{t('business.boosts.create.pay.title', 'Review and pay')}</Text>
         <View style={[styles.box, { borderColor: colors.divider, backgroundColor: colors.surface, borderRadius: borderRadius.lg }]}>
           <Text style={{ color: colors.text.primary, fontFamily: fontFamily.semibold, marginBottom: 8 }}>
-            {t('business.boosts.create.pay.summary', '{{package}} · {{km}} km around {{name}}', {
-              package: pkgName(pkg),
-              km: radiusKm,
-              name: location?.name ?? '',
-            })}
+            {isCitySummary
+              ? t('business.boosts.create.pay.summaryCity', '{{package}} · Whole city ({{city}})', {
+                  package: pkgName(pkg),
+                  city: summaryCity,
+                })
+              : t('business.boosts.create.pay.summary', '{{package}} · {{km}} km around {{name}}', {
+                  package: pkgName(pkg),
+                  km: radiusKm,
+                  name: location?.name ?? '',
+                })}
           </Text>
           {quoteTotal != null ? <BoostTotalRow total={quoteTotal} currency={currency} /> : null}
         </View>

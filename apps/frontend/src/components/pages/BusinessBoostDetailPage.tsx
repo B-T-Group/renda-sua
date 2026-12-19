@@ -45,6 +45,7 @@ import {
 import {
   boostAutoRefundDate,
   boostCanCancel,
+  boostIsCityTarget,
   boostCanPause,
   boostCanResume,
   boostCancelNeedsMomoNote,
@@ -188,7 +189,7 @@ const BusinessBoostDetailPage: React.FC = () => {
         </Stack>
         <Stack direction="row" justifyContent="space-between" spacing={2}>
           <Typography color="text.secondary">{t('business.boosts.detail.area', 'Area')}</Typography>
-          <Typography textAlign="right">{t('business.boosts.detail.areaValue', '{{km}} km around {{name}}', { km: boost.target_radius_km, name: location?.name ?? '' })}</Typography>
+          <Typography textAlign="right">{boostIsCityTarget(boost) ? t('business.boosts.detail.cityValue', 'Whole city · {{city}}', { city: boost.target_city ?? '' }) : t('business.boosts.detail.areaValue', '{{km}} km around {{name}}', { km: boost.target_radius_km ?? 10, name: location?.name ?? '' })}</Typography>
         </Stack>
       </Stack>
     </Paper>

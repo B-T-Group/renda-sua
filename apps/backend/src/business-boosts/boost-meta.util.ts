@@ -53,6 +53,14 @@ export function cityGeoTargeting(cityKey: string, radiusKm: number): MetaGeoTarg
   };
 }
 
+/** Whole-city targeting ("current city only" in Meta: omit radius and distance_unit). */
+export function wholeCityGeoTargeting(cityKey: string): MetaGeoTargeting {
+  return {
+    cities: [{ key: cityKey }],
+    location_types: ['home', 'recent'],
+  };
+}
+
 export function regionGeoTargeting(regionKey: string): MetaGeoTargeting {
   return { regions: [{ key: regionKey }], location_types: ['home', 'recent'] };
 }

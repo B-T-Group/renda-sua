@@ -24,6 +24,8 @@ import {
 } from './boost-catalog.util';
 import { cadToMinorUnits } from './business-boost-pricing';
 import { BUSINESS_BOOST_SYNC_STATUSES } from './business-boost-status';
+import { normalizeCountryCode } from '../country-currency/country-currency.util';
+import { normalizeCityMatchKey } from './boost-city.util';
 import { BusinessBoostsService } from './business-boosts.service';
 import {
   boostAdSetPromotedObject,
@@ -34,6 +36,7 @@ import {
   buildBoostTargeting,
   facebookOnlyResumeTargeting,
   cityGeoTargeting,
+  wholeCityGeoTargeting,
   META_MIN_CAMPAIGN_SPEND_CAP_CAD,
   radiusGeoTargeting,
   regionGeoTargeting,
@@ -61,7 +64,10 @@ export interface BoostForMeta {
   business_location_id: string;
   meta_spend_cad: number | string;
   duration_days: number;
-  target_radius_km: number;
+  target_mode?: 'area' | 'city' | null;
+  target_city?: string | null;
+  target_country?: string | null;
+  target_radius_km: number | null;
   approved_at: string | null;
   meta_product_set_id: string | null;
   meta_campaign_id: string | null;
@@ -77,7 +83,7 @@ export interface BoostForMeta {
 const BOOST_FOR_META_GQL = `
   query BoostForMeta($id: uuid!) {
     business_boosts_by_pk(id: $id) {
-      id status business_id business_location_id meta_spend_cad duration_days target_radius_km approved_at
+      id status business_id business_location_id meta_spend_cad duration_days target_mode target_city target_country target_radius_km approved_at
       meta_product_set_id meta_campaign_id meta_adset_id meta_creative_id meta_ad_ids targeting
       business { name }
       business_location { id name is_restaurant address { city state country latitude longitude } }
@@ -142,6 +148,26 @@ export class BoostMetaService {
     const boost = res?.business_boosts_by_pk;
     if (!boost) throw new BadRequestException('Boost not found');
     return boost;
+  }
+
+  /** Whole city (no radius) when target_mode = 'city', else area around the store. */
+  async resolveBoostGeo(boost: Pick<BoostForMeta, 'target_mode' | 'target_city' | 'target_country' | 'target_radius_km' | 'business_location'>): Promise<MetaGeoTargeting> {
+    if (boost.target_mode === 'city') {
+      const cityName = boost.target_city?.trim();
+      const country = normalizeCountryCode(boost.target_country) ?? boostCountryCode(boost.business_location?.address);
+      if (!cityName || !country) {
+        throw new BadRequestException('Cannot target this boost: missing target city or country');
+      }
+      const cities = await this.meta.searchGeoLocation({ q: cityName, countryCode: country, type: 'city' });
+      const inCountry = cities.filter((c) => !c.country_code || c.country_code.toUpperCase() === country);
+      const want = normalizeCityMatchKey(cityName);
+      const match = inCountry.find((c) => normalizeCityMatchKey(c.name) === want) ?? inCountry[0];
+      if (!match) {
+        throw new BadRequestException(`Cannot target city "${cityName}" in ${country}: Meta did not recognise this city`);
+      }
+      return wholeCityGeoTargeting(match.key);
+    }
+    return this.resolveGeo(boost.business_location?.address, boost.target_radius_km ?? 10);
   }
 
   /** Radius around the pin, else the city, else the region. Never country-wide. */
@@ -224,7 +250,7 @@ export class BoostMetaService {
 
     let adSetId = boost.meta_adset_id;
     if (!adSetId) {
-      const geo = await this.resolveGeo(boost.business_location.address, boost.target_radius_km);
+      const geo = await this.resolveBoostGeo(boost);
       const targeting = buildBoostTargeting(geo, { facebookOnly });
       adSetId = await this.createPausedAdSet({
         names,
@@ -406,7 +432,7 @@ export class BoostMetaService {
   private async rebuildTargeting(boost: BoostForMeta): Promise<MetaTargeting | null> {
     if (!boost.business_location) return null;
     try {
-      return buildBoostTargeting(await this.resolveGeo(boost.business_location.address, boost.target_radius_km));
+      return buildBoostTargeting(await this.resolveBoostGeo(boost));
     } catch {
       return null;
     }
