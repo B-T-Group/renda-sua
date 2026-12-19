@@ -2283,7 +2283,14 @@
         "clicksPerDay": "Clics par jour",
         "updated": "Mis à jour toutes les 2 heures · dernière mise à jour {{time}}",
         "updatedNever": "Mis à jour toutes les 2 heures",
-        "noData": "Les chiffres apparaissent quelques heures après la mise en ligne de votre publicité."
+        "noData": "Les chiffres apparaissent quelques heures après la mise en ligne de votre publicité.",
+        "storeAppViews": "Vues de votre boutique dans l’app",
+        "sinceStart": "Depuis le début du boost",
+        "totalOnRendasua": "{{count}} au total sur Rendasua",
+        "remaining": "{{amount}} restants",
+        "runsUntilSpent": "Tourne jusqu’à épuisement du budget",
+        "storeViewsTab": "Vues boutique",
+        "startedOn": "Démarré le {{date}}"
       },
       "completed": {
         "title": "Votre boost de {{count}} jours est terminé",

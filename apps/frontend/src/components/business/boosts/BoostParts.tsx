@@ -1,7 +1,14 @@
-import { Alert, Box, LinearProgress, Paper, Radio, Stack, Typography } from '@mui/material';
+import { Alert, Box, LinearProgress, Paper, Radio, Skeleton, Stack, Typography } from '@mui/material';
+import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined';
+import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import AdsClickIcon from '@mui/icons-material/AdsClick';
+import PercentIcon from '@mui/icons-material/Percent';
+import ScheduleIcon from '@mui/icons-material/Schedule';
+import { buildBoostChartSlots, formatBoostChartDay, type BoostChartMetric } from '../../../utils/boostStatsView';
 import { alpha, useTheme } from '@mui/material/styles';
 import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BoostDailyStat, BoostPreviewProduct } from '../../../hooks/useBusinessBoosts';
 import {
@@ -189,27 +196,6 @@ export function BoostStatTile({ value, label, testId }: { value: string; label: 
   );
 }
 
-export function BoostDailyBars({ daily, language }: { daily: BoostDailyStat[]; language: string }) {
-  const rows = daily.slice(-14);
-  const max = Math.max(1, ...rows.map((d) => Number(d.clicks) || 0));
-  return (
-    <Stack direction="row" alignItems="flex-end" spacing={0.5} sx={{ height: 120, pt: 0.5 }} data-testid="boost-daily-bars">
-      {rows.map((d, i) => {
-        const v = Number(d.clicks) || 0;
-        return (
-          <Stack key={d.snapshot_date} alignItems="center" justifyContent="flex-end" spacing={0.25} sx={{ flex: 1, height: '100%' }}>
-            <Typography variant="caption" color="text.secondary" sx={{ fontSize: 10 }}>{v}</Typography>
-            <Box sx={{ width: '70%', height: Math.max(3, (v / max) * 76), borderRadius: 1, bgcolor: 'primary.main', opacity: i === rows.length - 1 ? 1 : 0.5 }} />
-            <Typography variant="caption" color="text.secondary" sx={{ fontSize: 10 }}>
-              {new Date(d.snapshot_date + 'T12:00:00Z').toLocaleDateString(language, { day: 'numeric', timeZone: 'UTC' })}
-            </Typography>
-          </Stack>
-        );
-      })}
-    </Stack>
-  );
-}
-
 export function BoostChoiceCard({
   selected,
   title,
@@ -258,5 +244,205 @@ export function BoostChoiceCard({
         {children}
       </Box>
     </Paper>
+  );
+}
+
+export const BOOST_BAR_MAX_WIDTH = 32;
+
+const tabular = { fontVariantNumeric: 'tabular-nums' } as const;
+
+/** Status pill with a subtle live dot while the boost is running. */
+export function BoostLiveStatusPill({ stage, label }: { stage: BoostStage; label?: string }) {
+  const theme = useTheme();
+  const copy = useBoostStageCopy();
+  const live = stage === 'live';
+  const bg = live ? alpha(theme.palette.success.main, 0.12) : stage === 'paused' ? BOOST_ACCENT.tint : theme.palette.action.hover;
+  const fg = live ? theme.palette.success.dark : stage === 'paused' ? BOOST_ACCENT.text : theme.palette.text.secondary;
+  return (
+    <Box data-testid={'boost-pill-' + stage} sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.4, borderRadius: 999, bgcolor: bg, color: fg, alignSelf: 'flex-start' }}>
+      {live ? <Box data-testid="boost-live-dot" sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: 'success.main' }} /> : null}
+      <Typography variant="caption" sx={{ fontWeight: 600, color: 'inherit' }}>{label ?? copy(stage)}</Typography>
+    </Box>
+  );
+}
+
+/** Tinted hero: status, title, package, store and start date. */
+export function BoostStatsHero({ stage, title, subtitle, meta }: { stage: BoostStage; title: string; subtitle?: string | null; meta?: string | null }) {
+  return (
+    <Box data-testid="boost-stats-hero" sx={{ borderRadius: 4, p: 2.5, bgcolor: (th) => alpha(th.palette.primary.main, 0.07), display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+      <BoostLiveStatusPill stage={stage} />
+      <Typography variant="h5" component="h1" sx={{ fontWeight: 700, mt: 0.5 }}>{title}</Typography>
+      {subtitle ? <Typography sx={{ fontWeight: 600 }}>{subtitle}</Typography> : null}
+      {meta ? <Typography variant="body2" color="text.secondary">{meta}</Typography> : null}
+    </Box>
+  );
+}
+
+/** Highlighted "store views in the app since the boost started" card. */
+export function BoostStoreViewsCard({ appViews, totalViews, language }: { appViews: number; totalViews: number; language: string }) {
+  const { t } = useTranslation();
+  const webViews = Math.max(0, totalViews - appViews);
+  return (
+    <Paper variant="outlined" data-testid="boost-store-views" sx={{ p: 2, borderRadius: 3, display: 'flex', alignItems: 'center', gap: 2 }}>
+      <Box sx={{ width: 52, height: 52, borderRadius: 2.5, display: 'grid', placeItems: 'center', bgcolor: (th) => alpha(th.palette.primary.main, 0.08), color: 'primary.main', flexShrink: 0 }}>
+        <StorefrontOutlinedIcon />
+      </Box>
+      <Box sx={{ minWidth: 0 }}>
+        <Typography component="p" sx={{ fontWeight: 700, fontSize: 30, lineHeight: 1.15, ...tabular }}>{Math.round(appViews).toLocaleString(language)}</Typography>
+        <Typography sx={{ fontWeight: 600 }}>{t('business.boosts.stats.storeAppViews', 'Store views in the app')}</Typography>
+        <Typography variant="caption" color="text.secondary">
+          {t('business.boosts.stats.sinceStart', 'Since boost started')}
+          {webViews > 0 ? ' · ' + t('business.boosts.stats.totalOnRendasua', '{{count}} total on Rendasua', { count: Math.round(totalViews) }) : ''}
+        </Typography>
+      </Box>
+    </Paper>
+  );
+}
+
+/** KPI card: tinted icon chip, bold figure, muted label. */
+export function BoostKpiCard({ icon, value, label, testId }: { icon: 'reach' | 'impressions' | 'clicks' | 'ctr'; value: string; label: string; testId?: string }) {
+  const Icon = icon === 'reach' ? GroupsOutlinedIcon : icon === 'impressions' ? VisibilityOutlinedIcon : icon === 'clicks' ? AdsClickIcon : PercentIcon;
+  return (
+    <Paper variant="outlined" data-testid={testId} sx={{ flex: 1, minWidth: 0, p: 1.5, borderRadius: 3 }}>
+      <Box sx={{ width: 28, height: 28, borderRadius: 1.5, display: 'grid', placeItems: 'center', bgcolor: (th) => alpha(th.palette.primary.main, 0.08), color: 'primary.main', mb: 0.75 }}>
+        <Icon sx={{ fontSize: 17 }} />
+      </Box>
+      <Typography component="p" noWrap sx={{ fontWeight: 700, fontSize: 22, lineHeight: 1.2, ...tabular }}>{value}</Typography>
+      <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block' }}>{label}</Typography>
+    </Paper>
+  );
+}
+
+/** Budget pacing: spent / total, percent, remaining, rounded bar. */
+export function BoostBudgetCard({ spent, budget, remaining, percent, money, language, running }: {
+  spent: number; budget: number; remaining: number; percent: number; money: (v: unknown) => string; language: string; running: boolean;
+}) {
+  const { t } = useTranslation();
+  const pctLabel = percent.toLocaleString(language) + (language.startsWith('fr') ? '\u00A0%' : '%');
+  return (
+    <Paper variant="outlined" data-testid="boost-budget-spent" sx={{ p: 2, borderRadius: 3, display: 'flex', flexDirection: 'column', gap: 1 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2}>
+        <Typography color="text.secondary">{t('business.boosts.stats.budgetSpent', 'Ad budget spent')}</Typography>
+        <Typography data-testid="boost-budget-percent" sx={{ fontWeight: 700, color: 'primary.main' }}>{pctLabel}</Typography>
+      </Stack>
+      <Stack direction="row" alignItems="baseline" spacing={0.5}>
+        <Typography component="p" sx={{ fontWeight: 700, fontSize: 22, ...tabular }}>{money(spent)}</Typography>
+        <Typography color="text.secondary">{'/ ' + money(budget)}</Typography>
+      </Stack>
+      <LinearProgress variant="determinate" value={Math.max(0, Math.min(100, percent))} sx={{ height: 10, borderRadius: 999 }} />
+      <Stack direction="row" justifyContent="space-between" spacing={2}>
+        <Typography variant="caption" color="text.secondary">{t('business.boosts.stats.remaining', '{{amount}} remaining', { amount: money(remaining) })}</Typography>
+        {running ? <Typography variant="caption" color="text.secondary" textAlign="right">{t('business.boosts.stats.runsUntilSpent', 'Runs until budget is spent')}</Typography> : null}
+      </Stack>
+    </Paper>
+  );
+}
+
+const CHART_HEIGHT = 110;
+
+/**
+ * Daily bars over the campaign days. Bars are capped at BOOST_BAR_MAX_WIDTH and centered,
+ * so one day of data never stretches into a block. Days without data are faint placeholders.
+ */
+export function BoostDailyBars({ daily, language, storeViewsDaily, startIso, durationDays, endIso }: {
+  daily: BoostDailyStat[];
+  language: string;
+  storeViewsDaily?: Array<{ date: string; store_views?: number | string; store_app_views?: number | string }> | null;
+  startIso?: string | null;
+  durationDays?: number | null;
+  endIso?: string | null;
+}) {
+  const { t } = useTranslation();
+  const [metric, setMetric] = useState<BoostChartMetric>(('clicks'));
+  const slots = useMemo(
+    () => buildBoostChartSlots({ metric, daily: daily as unknown as Array<Record<string, unknown>>, storeViewsDaily, startIso, durationDays, endIso }),
+    [metric, daily, storeViewsDaily, startIso, durationDays, endIso]
+  );
+  const max = Math.max(1, ...slots.map((s) => s.value));
+  const dense = slots.length > 10;
+  const options: Array<{ key: BoostChartMetric; label: string }> = [
+    { key: 'clicks', label: t('business.boosts.stats.clicks', 'Clicks') },
+    { key: 'impressions', label: t('business.boosts.stats.impressions', 'Impressions') },
+    { key: 'store_views', label: t('business.boosts.stats.storeViewsTab', 'Store views') },
+  ];
+  return (
+    <Box data-testid="boost-daily-chart">
+      <Box role="tablist" sx={{ display: 'flex', gap: 0.25, p: 0.4, borderRadius: 999, bgcolor: 'action.hover', mb: 1.5 }}>
+        {options.map((o) => {
+          const on = o.key === metric;
+          return (
+            <Box
+              key={o.key}
+              component="button"
+              type="button"
+              role="tab"
+              aria-selected={on}
+              data-testid={'boost-chart-tab-' + o.key}
+              onClick={() => setMetric(o.key)}
+              sx={{
+                flex: 1, border: 0, cursor: 'pointer', borderRadius: 999, py: 0.75, px: 0.75, font: 'inherit', fontSize: 12,
+                fontWeight: on ? 600 : 400, bgcolor: on ? 'background.paper' : 'transparent', color: on ? 'primary.main' : 'text.secondary',
+                boxShadow: on ? '0 1px 2px rgba(15,23,42,0.08)' : 'none',
+              }}
+            >
+              {o.label}
+            </Box>
+          );
+        })}
+      </Box>
+      <Stack direction="row" alignItems="flex-end" spacing={0.5} sx={{ height: CHART_HEIGHT + 20 }} data-testid="boost-daily-bars">
+        {slots.map((s) => (
+          <Stack key={s.date} alignItems="center" justifyContent="flex-end" spacing={0.25} sx={{ flex: 1, minWidth: 0 }} data-testid={'boost-bar-' + s.date}>
+            <Typography variant="caption" color="text.secondary" sx={{ fontSize: 10, ...tabular }}>{s.value > 0 ? s.value.toLocaleString(language) : '\u00A0'}</Typography>
+            <Box
+              data-testid={'boost-bar-fill-' + s.date}
+              sx={{
+                width: '64%', maxWidth: BOOST_BAR_MAX_WIDTH,
+                height: s.placeholder && s.value === 0 ? 4 : Math.max(4, (s.value / max) * CHART_HEIGHT),
+                borderRadius: '6px 6px 2px 2px',
+                bgcolor: s.value > 0 ? 'primary.main' : 'divider',
+              }}
+            />
+          </Stack>
+        ))}
+      </Stack>
+      <Box sx={{ height: '1px', bgcolor: 'divider' }} />
+      <Stack direction="row" spacing={0.5} sx={{ mt: 0.5 }}>
+        {slots.map((s, i) => (
+          <Typography key={s.date} variant="caption" color="text.secondary" align="center" noWrap sx={{ flex: 1, minWidth: 0, fontSize: 10 }}>
+            {!dense || i % 2 === 0 || i === slots.length - 1 ? formatBoostChartDay(s.date, language) : '\u00A0'}
+          </Typography>
+        ))}
+      </Stack>
+    </Box>
+  );
+}
+
+/** Quiet "updated every 2 hours" line with a small clock icon. */
+export function BoostSyncNote({ text }: { text: string }) {
+  return (
+    <Stack direction="row" spacing={0.5} alignItems="center" justifyContent="center">
+      <ScheduleIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
+      <Typography variant="caption" color="text.secondary" textAlign="center">{text}</Typography>
+    </Stack>
+  );
+}
+
+/** Skeleton matching the stats layout while stats load. */
+export function BoostStatsSkeleton() {
+  return (
+    <Stack spacing={1.5} data-testid="boost-stats-skeleton">
+      <Skeleton variant="rounded" height={110} sx={{ borderRadius: 3 }} />
+      <Stack direction="row" spacing={1.25}>
+        <Skeleton variant="rounded" height={96} sx={{ flex: 1, borderRadius: 3 }} />
+        <Skeleton variant="rounded" height={96} sx={{ flex: 1, borderRadius: 3 }} />
+      </Stack>
+      <Stack direction="row" spacing={1.25}>
+        <Skeleton variant="rounded" height={96} sx={{ flex: 1, borderRadius: 3 }} />
+        <Skeleton variant="rounded" height={96} sx={{ flex: 1, borderRadius: 3 }} />
+      </Stack>
+      <Skeleton variant="rounded" height={120} sx={{ borderRadius: 3 }} />
+      <Skeleton variant="rounded" height={200} sx={{ borderRadius: 3 }} />
+    </Stack>
   );
 }
