@@ -102,4 +102,71 @@ describe('merchant-engagement-eligibility', () => {
     );
     expect(id).toBe('push_buy_tokens');
   });
+
+  it('sends push_optional_id_verify once on or after day 7 when unverified with no pending/approved ID', () => {
+    const day8 = new Date(now.getTime() - 8 * 86400000).toISOString();
+    const day3 = new Date(now.getTime() - 3 * 86400000).toISOString();
+
+    expect(
+      resolveEngagementPushId(
+        base({
+          businessCreatedAt: day3,
+          isVerified: false,
+          hasPendingOrApprovedIdDoc: false,
+        }),
+        now,
+        new Map()
+      )
+    ).not.toBe('push_optional_id_verify');
+
+    expect(
+      resolveEngagementPushId(
+        base({
+          businessCreatedAt: day8,
+          isVerified: false,
+          hasPendingOrApprovedIdDoc: false,
+        }),
+        now,
+        new Map()
+      )
+    ).toBe('push_optional_id_verify');
+
+    // Idempotent: once sent, never sent again
+    expect(
+      resolveEngagementPushId(
+        base({
+          businessCreatedAt: day8,
+          isVerified: false,
+          hasPendingOrApprovedIdDoc: false,
+        }),
+        now,
+        new Map([['push_optional_id_verify', now]])
+      )
+    ).not.toBe('push_optional_id_verify');
+
+    // Skipped if already verified or ID doc pending/approved
+    expect(
+      resolveEngagementPushId(
+        base({
+          businessCreatedAt: day8,
+          isVerified: true,
+          hasPendingOrApprovedIdDoc: false,
+        }),
+        now,
+        new Map()
+      )
+    ).not.toBe('push_optional_id_verify');
+
+    expect(
+      resolveEngagementPushId(
+        base({
+          businessCreatedAt: day8,
+          isVerified: false,
+          hasPendingOrApprovedIdDoc: true,
+        }),
+        now,
+        new Map()
+      )
+    ).not.toBe('push_optional_id_verify');
+  });
 });

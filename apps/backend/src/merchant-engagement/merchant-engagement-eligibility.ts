@@ -68,6 +68,17 @@ export function resolveEngagementPushId(
         recentMilestone(c, now) &&
         once(c.totalProductViews >= 10, 'push_views_10', lastSentByPushId),
     ],
+    [
+      'push_optional_id_verify',
+      () =>
+        once(
+          c.isVerified === false &&
+            c.hasPendingOrApprovedIdDoc !== true &&
+            (daysSince(c.businessCreatedAt, now) ?? 0) >= 7,
+          'push_optional_id_verify',
+          lastSentByPushId
+        ),
+    ],
     ['push_catalog_stalled', () => catalogStalled(c, now, lastSentByPushId, 7, 14)],
     ['push_rejected_item', () => cooldown(c.rejectedItemCount > 0 && (daysSince(c.lastCatalogItemAt, now) ?? 99) >= 2, 'push_rejected_item', 14, lastSentByPushId, now)],
     ['push_restock_top_viewed', () => cooldown(c.topViewedOutOfStockCount > 0, 'push_restock_top_viewed', 14, lastSentByPushId, now)],

@@ -130,7 +130,7 @@ import { bookingReturnDueAt, bookingReturnDueInstantMs } from './return-due';
 import { ItemActivationValidationService } from '../image-validation/item-activation-validation.service';
 import {
   fetchStripeEnabledCountries,
-  isLocationPaymentsEnabled,
+  isLocationPurchaseEnabled,
 } from '../inventory-items/inventory-catalog-eligibility.util';
 import { InventoryItemsService } from '../inventory-items/inventory-items.service';
 import { RentalListingAiReviewService } from '../rental-listing-ai-review/rental-listing-ai-review.service';
@@ -5877,7 +5877,7 @@ export class RentalsService {
     const stripeCountries = await fetchStripeEnabledCountries(
       this.hasuraSystemService
     );
-    return isLocationPaymentsEnabled(
+    return isLocationPurchaseEnabled(
       listing.business_location,
       stripeCountries
     );
@@ -5890,7 +5890,7 @@ export class RentalsService {
       this.hasuraSystemService
     );
     return rows.filter((row) =>
-      isLocationPaymentsEnabled(row.business_location, stripeCountries)
+      isLocationPurchaseEnabled(row.business_location, stripeCountries)
     );
   }
 

@@ -26,7 +26,7 @@ describe('resolvePaymentSetupNudge', () => {
     ).toEqual({ needsPaymentSetupNudge: false, paymentSetupViewCount: 0 });
   });
 
-  it('nudges MoMo only for viewed locations without a confirmed phone', () => {
+  it('skips MoMo merchants even when viewed locations have unconfirmed phones', () => {
     expect(
       resolvePaymentSetupNudge({
         isStripeRail: false,
@@ -37,7 +37,7 @@ describe('resolvePaymentSetupNudge', () => {
           { id: 'l3', viewCount: 0, phoneVerified: false },
         ],
       })
-    ).toEqual({ needsPaymentSetupNudge: true, paymentSetupViewCount: 5 });
+    ).toEqual({ needsPaymentSetupNudge: false, paymentSetupViewCount: 0 });
   });
 
   it('skips MoMo when every viewed location has a confirmed phone', () => {

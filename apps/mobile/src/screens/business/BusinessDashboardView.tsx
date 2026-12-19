@@ -27,6 +27,8 @@ import { DashboardRentalRequests } from '../../components/business/DashboardRent
 import { ActiveOrderCtaHost } from '../../components/business/ActiveOrderCtaHost';
 import { BusinessGoLiveCard } from '../../components/business/home/BusinessGoLiveCard';
 import { BusinessOperationalSetupCard } from '../../components/business/home/BusinessOperationalSetupCard';
+import { FirstPaidOrderMomoCard } from '../../components/business/home/FirstPaidOrderMomoCard';
+import { OptionalIdVerificationCard } from '../../components/business/home/OptionalIdVerificationCard';
 import { resolveDashboardSetupState } from '../../utils/businessDashboardSetup';
 import { BusinessStripePayoutBanner } from '../../components/payments/BusinessStripePayoutBanner';
 import { MobilePaymentPhoneChooserSheet } from '../../components/dialogs/MobilePaymentPhoneChooserSheet';
@@ -707,7 +709,19 @@ export function BusinessDashboardView(props: Props) {
           status={verificationStatus}
           onSignContract={props.onSetupSignAgreement}
           onSetupStripePayouts={props.onSetupPayouts}
-          onSetupMobileMoneyPayouts={props.onOpenMobilePaymentPhoneVerify}
+          onAddProducts={onStartFirstItem}
+        />
+
+        <FirstPaidOrderMomoCard
+          status={verificationStatus}
+          onConfirmed={() => void props.onRefreshVerification()}
+        />
+
+        <OptionalIdVerificationCard
+          status={verificationStatus}
+          onUploadId={() =>
+            navigation.navigate('Documents', { returnToDashboard: true })
+          }
         />
 
         {!firstLoad && !resolveDashboardSetupState(verificationStatus).suppressStripePayoutBanner ? (

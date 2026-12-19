@@ -5823,7 +5823,38 @@
       "payoutsMmDesc": "Confirm your Mobile Money number so we can send your earnings.",
       "payoutsCta": "Set up payouts",
       "payoutsCtaFinish": "Finish payout setup",
-      "payoutsMmCta": "Verify payout number"
+      "payoutsMmCta": "Verify payout number",
+      "subtitleTwoSteps": "Just 2 steps to open your store.",
+      "required": "Required",
+      "next": "Next",
+      "productsTitle": "Add your first products",
+      "productsDesc": "Take a photo, check the name and price, then publish.",
+      "productsCta": "Add products"
+    },
+    "firstOrderMomo": {
+      "title": "Your first order is paid!",
+      "youEarned": "You earned",
+      "orderMeta": "Order #{{orderNumber}} · paid with Mobile Money",
+      "subtitle": "Tell us where to send this payment and your future payouts.",
+      "bannerBody": "You earned {{amount}} on Order #{{orderNumber}}. Confirm your Mobile Money number so we can send this payment and your future payouts.",
+      "cta": "Confirm Mobile Money number",
+      "later": "Later",
+      "confirmTitle": "Confirm your Mobile Money number",
+      "confirmSubtitle": "This is where this payment and all future payouts will be sent.",
+      "phoneLabel": "Mobile Money phone number",
+      "question": "Can this number receive Mobile Money payments?",
+      "yesReceives": "Yes, it receives Mobile Money",
+      "useAnother": "No, use another number",
+      "invalidPhone": "Enter a valid Mobile Money phone number.",
+      "confirmFailed": "Could not confirm your Mobile Money number. Please try again."
+    },
+    "optionalId": {
+      "title": "Verify your ID",
+      "badge": "Optional",
+      "description": "Upload your ID card to earn the Verified badge on your store.",
+      "trustHint": "Verified stores get more customer trust.",
+      "cta": "Upload ID",
+      "later": "Later"
     }
   },
   "client": {

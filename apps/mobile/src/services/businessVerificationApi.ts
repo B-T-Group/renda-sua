@@ -46,8 +46,21 @@ export type MerchantContractStatus = {
   boldSignEnabled: boolean;
 };
 
+export interface FirstPaidOrderSummary {
+  id: string;
+  orderNumber: string;
+  amount: number;
+  currency: string;
+  paidAt: string;
+  businessLocationId: string | null;
+  locationPhone: string | null;
+  mobilePaymentPhoneId: string | null;
+}
+
 export interface BusinessVerificationStatus {
   is_verified: boolean;
+  businessCreatedAt?: string | null;
+  firstPaidOrder?: FirstPaidOrderSummary | null;
   lifecycle_status?: MerchantLifecycleStatus | string;
   is_storefront_visible?: boolean;
   can_accept_orders?: boolean;

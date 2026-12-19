@@ -1754,9 +1754,11 @@ export class CommissionsService {
       row.mobile_payment_phone?.is_verified === true
         ? row.mobile_payment_phone.phone_e164
         : null;
+    // Hold earnings safely in the location wallet until a Mobile Money payout
+    // phone is confirmed — never auto-withdraw to an unconfirmed location phone.
     return {
       auto_withdraw_commissions: row.auto_withdraw_commissions,
-      phone: registryPhone ?? row.phone,
+      phone: registryPhone,
     };
   }
 

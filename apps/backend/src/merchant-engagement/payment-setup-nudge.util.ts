@@ -30,12 +30,7 @@ export function resolvePaymentSetupNudge(signal: PaymentSetupSignal): {
     };
   }
 
-  const incomplete = signal.locations.filter(
-    (l) => l.viewCount > 0 && !l.phoneVerified
-  );
-  const views = incomplete.reduce((sum, l) => sum + l.viewCount, 0);
-  return {
-    needsPaymentSetupNudge: views > 0,
-    paymentSetupViewCount: views,
-  };
+  // Non-Stripe (Mobile Money) merchants can take orders without upfront phone
+  // confirmation; we prompt them after their first paid order instead.
+  return { needsPaymentSetupNudge: false, paymentSetupViewCount: 0 };
 }

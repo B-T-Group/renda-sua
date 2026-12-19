@@ -198,12 +198,15 @@ export function useMobilePaymentPhones(autoFetch = true) {
   );
 
   const confirmVerification = useCallback(
-    async (id: string) => {
+    async (id: string, businessLocationId?: string | null) => {
       if (!apiClient) throw new Error('API client not available');
       const res = await apiClient.post<{
         success: boolean;
         data: { phone: MobilePaymentPhone };
-      }>(`/mobile-payment-phones/${id}/confirm`);
+      }>(
+        `/mobile-payment-phones/${id}/confirm`,
+        businessLocationId ? { businessLocationId } : undefined
+      );
       const phone = res.data.data.phone;
       setPhones((prev) => prev.map((p) => (p.id === id ? phone : p)));
       return phone;

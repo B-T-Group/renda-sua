@@ -93,18 +93,28 @@ export class BusinessVerificationService {
     const canAcceptOrders = lifecycle?.can_accept_orders ?? false;
     const storefrontVisible = lifecycle?.is_storefront_visible ?? false;
     const isVerified = lifecycle?.is_verified ?? false;
-    const launchPromo = await this.launchPromoService.getSlotForBusiness(
-      businessId
-    );
+    const needsFirstPaidOrderPrompt =
+      base.paymentRail === 'mobile_money' &&
+      'mobilePaymentPhone' in base.steps &&
+      base.steps.mobilePaymentPhone?.complete !== true;
+    const [launchPromo, firstPaidOrder, contract] = await Promise.all([
+      this.launchPromoService.getSlotForBusiness(businessId),
+      needsFirstPaidOrderPrompt
+        ? this.getFirstPaidOrderForBusiness(businessId)
+        : Promise.resolve(null),
+      this.businessContractsService.getContractStatus(businessId),
+    ]);
     return {
       ...base,
       is_verified: isVerified,
+      businessCreatedAt: lifecycle?.created_at ?? null,
+      firstPaidOrder,
       lifecycle_status: lifecycleStatus,
       is_storefront_visible: storefrontVisible,
       can_accept_orders: canAcceptOrders,
       isOnboarding: this.resolveIsOnboarding(lifecycleStatus, base),
       suspension,
-      contract: await this.businessContractsService.getContractStatus(businessId),
+      contract,
       launchPromo: launchPromo
         ? {
             status: launchPromo.status,
@@ -578,6 +588,88 @@ export class BusinessVerificationService {
       uploadId: latest.id,
       rejectionReason: null,
     };
+  }
+
+  /**
+   * Fetch the merchant's earliest paid order when their MoMo payout phone is
+   * still unconfirmed. Uses idx_orders_business_paid_created_at and exposes
+   * merchant_items_subtotal (never client service fee).
+   */
+  private async getFirstPaidOrderForBusiness(businessId: string): Promise<{
+    id: string;
+    orderNumber: string;
+    amount: number;
+    currency: string;
+    paidAt: string;
+    businessLocationId: string | null;
+    locationPhone: string | null;
+    mobilePaymentPhoneId: string | null;
+  } | null> {
+    try {
+      const res = await this.hasuraSystemService.executeQuery<{
+        orders?: Array<{
+          id: string;
+          order_number: string;
+          merchant_items_subtotal?: number | string | null;
+          subtotal?: number | string | null;
+          currency: string;
+          created_at: string;
+          business_location_id?: string | null;
+          business_location?: {
+            phone?: string | null;
+            mobile_payment_phone_id?: string | null;
+            mobile_payment_phone?: { phone_e164?: string | null } | null;
+          } | null;
+        }>;
+      }>(
+        `query FirstPaidOrderForBusiness($businessId: uuid!) {
+          orders(
+            where: {
+              business_id: { _eq: $businessId }
+              payment_status: { _eq: "paid" }
+            }
+            order_by: { created_at: asc }
+            limit: 1
+          ) {
+            id
+            order_number
+            merchant_items_subtotal
+            subtotal
+            currency
+            created_at
+            business_location_id
+            business_location {
+              phone
+              mobile_payment_phone_id
+              mobile_payment_phone { phone_e164 }
+            }
+          }
+        }`,
+        { businessId }
+      );
+      const row = res?.orders?.[0];
+      if (!row) return null;
+      const rawAmount = row.merchant_items_subtotal ?? row.subtotal ?? 0;
+      return {
+        id: row.id,
+        orderNumber: row.order_number,
+        amount: Number(rawAmount),
+        currency: row.currency,
+        paidAt: row.created_at,
+        businessLocationId: row.business_location_id ?? null,
+        locationPhone:
+          row.business_location?.mobile_payment_phone?.phone_e164 ??
+          row.business_location?.phone ??
+          null,
+        mobilePaymentPhoneId:
+          row.business_location?.mobile_payment_phone_id ?? null,
+      };
+    } catch (error: any) {
+      this.logger.warn(
+        `getFirstPaidOrderForBusiness(${businessId}): ${error?.message ?? String(error)}`
+      );
+      return null;
+    }
   }
 
   private resolveNextAction(agreement: {

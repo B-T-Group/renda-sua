@@ -1,7 +1,7 @@
 import AccountBalanceOutlinedIcon from '@mui/icons-material/AccountBalanceOutlined';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
-import PhoneAndroidOutlinedIcon from '@mui/icons-material/PhoneAndroidOutlined';
+import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import { Box, Button, Card, CardContent, Chip, Stack, Typography } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,19 +15,20 @@ export interface BusinessOperationalSetupCardProps {
   /** Optional overrides (useful in tests or custom hosts). */
   onSignContract?: () => void;
   onSetupStripePayouts?: () => void;
-  onSetupMobileMoneyPayouts?: () => void;
+  onAddProducts?: () => void;
 }
 
 /**
- * Prominent Business Dashboard card for the two essential operational setup steps:
- * signing the merchant contract and setting up payouts (Stripe Connect or Mobile Money).
+ * Prominent Business Dashboard setup card:
+ * - Non-Stripe (Mobile Money): 2 steps only — Sign your contract + Add your first products.
+ * - Stripe-rail: Sign your contract + Set up Stripe payouts.
  * Automatically hides once all applicable steps are complete.
  */
 export const BusinessOperationalSetupCard: React.FC<BusinessOperationalSetupCardProps> = ({
   status,
   onSignContract,
   onSetupStripePayouts,
-  onSetupMobileMoneyPayouts,
+  onAddProducts,
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -36,7 +37,10 @@ export const BusinessOperationalSetupCard: React.FC<BusinessOperationalSetupCard
   if (!state.visible) return null;
 
   const contractPrimary = !state.contract.done;
-  const payoutsPrimary = state.contract.done && !state.payouts.done;
+  const secondStepDone = state.payouts.applicable
+    ? state.payouts.done
+    : state.products.done;
+  const secondStepPrimary = state.contract.done && !secondStepDone;
 
   const contractDescription = state.contract.hasError
     ? t(
@@ -50,64 +54,40 @@ export const BusinessOperationalSetupCard: React.FC<BusinessOperationalSetupCard
         )
       : t(
           'business.dashboardSetup.contractDesc',
-          'Review and sign the Rendasua agreement so your store can accept orders.'
+          'Review and sign the Rendasua agreement so your store can go live.'
         );
 
   const contractCta = state.contract.inProgress
     ? t('business.dashboardSetup.contractCtaContinue', 'Finish signing')
     : t('business.dashboardSetup.contractCta', 'Sign contract');
 
-  const isStripe = state.payouts.rail === 'stripe';
-  const payoutTitle = isStripe
-    ? t('business.dashboardSetup.payoutsTitle', 'Payout account')
-    : t('business.dashboardSetup.payoutsMmTitle', 'Mobile Money payouts');
+  const isStripe = state.payouts.applicable && state.payouts.rail === 'stripe';
 
-  const payoutDescription = isStripe
-    ? state.payouts.inProgress
-      ? t(
-          'business.dashboardSetup.payoutsStripeInProgressDesc',
-          'Finish your Stripe verification details so we can send your earnings.'
-        )
-      : t(
-          'business.dashboardSetup.payoutsStripeDesc',
-          'Connect your payout account with Stripe so we can transfer your earnings.'
-        )
-    : t(
-        'business.dashboardSetup.payoutsMmDesc',
-        'Confirm your Mobile Money number so we can send your earnings.'
-      );
-
-  const payoutCta = isStripe
-    ? state.payouts.inProgress
-      ? t('business.dashboardSetup.payoutsCtaFinish', 'Finish payout setup')
-      : t('business.dashboardSetup.payoutsCta', 'Set up payouts')
-    : t('business.dashboardSetup.payoutsMmCta', 'Verify payout number');
-
-  const handleSignContract = () => {
+  const handleContract = () => {
     if (onSignContract) {
       onSignContract();
       return;
     }
-    navigate('/business/merchant-agreement');
+    navigate('/business/onboarding');
   };
 
-  const handleMobileMoneyPayouts = () => {
-    if (onSetupMobileMoneyPayouts) {
-      onSetupMobileMoneyPayouts();
+  const handleAddProducts = () => {
+    if (onAddProducts) {
+      onAddProducts();
       return;
     }
-    navigate('/business/locations');
+    navigate('/business/items/add');
   };
 
   return (
     <Card
       variant="outlined"
-      data-testid="dashboard-operational-setup-card"
+      data-testid="business-operational-setup-card"
       sx={{
-        mb: 2,
-        borderRadius: 3,
+        mb: 2.5,
+        borderColor: 'primary.light',
         borderWidth: 1.5,
-        borderColor: 'primary.main',
+        borderRadius: 2.5,
         bgcolor: 'background.paper',
       }}
     >
@@ -117,21 +97,21 @@ export const BusinessOperationalSetupCard: React.FC<BusinessOperationalSetupCard
           alignItems="flex-start"
           justifyContent="space-between"
           spacing={1.5}
-          sx={{ mb: 2 }}
+          sx={{ mb: 1.75 }}
         >
-          <Box sx={{ minWidth: 0, flex: 1 }}>
-            <Typography variant="h6" fontWeight={700} color="text.primary">
+          <Box>
+            <Typography variant="subtitle1" fontWeight={700} sx={{ lineHeight: 1.25 }}>
               {t('business.dashboardSetup.title', 'Finish setting up your business')}
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-              {state.totalCount === 2
+              {state.products.applicable
                 ? t(
-                    'business.dashboardSetup.subtitle',
-                    'Complete these 2 steps to accept orders and get paid.'
+                    'business.dashboardSetup.subtitleTwoSteps',
+                    'Just 2 steps to open your store.'
                   )
                 : t(
-                    'business.dashboardSetup.subtitleSingle',
-                    'Complete this step to activate your store.'
+                    'business.dashboardSetup.subtitle',
+                    'Complete these steps to activate your store and receive payouts.'
                   )}
             </Typography>
           </Box>
@@ -139,87 +119,118 @@ export const BusinessOperationalSetupCard: React.FC<BusinessOperationalSetupCard
             size="small"
             color="primary"
             variant="outlined"
-            data-testid="dashboard-setup-progress-badge"
+            data-testid="business-setup-progress-chip"
             label={t('business.dashboardSetup.progress', '{{done}} of {{total}} done', {
               done: state.doneCount,
               total: state.totalCount,
             })}
-            sx={{ fontWeight: 700, flexShrink: 0 }}
+            sx={{ fontWeight: 600, flexShrink: 0 }}
           />
         </Stack>
 
         <Stack spacing={1.25}>
+          {/* Step 1: Sign your contract */}
           <SetupStepRow
-            testId="dashboard-setup-step-contract"
-            title={t('business.dashboardSetup.contractTitle', 'Merchant contract')}
-            description={contractDescription}
+            testId="business-setup-step-contract"
+            stepNumber={1}
             done={state.contract.done}
-            statusLabel={
-              state.contract.done
-                ? t('business.dashboardSetup.statusDone', 'Completed')
-                : state.contract.hasError
-                  ? t('business.dashboardSetup.statusActionNeeded', 'Action needed')
-                  : state.contract.inProgress
-                    ? t('business.dashboardSetup.statusInProgress', 'In progress')
-                    : t('business.dashboardSetup.statusRequired', 'Required')
-            }
             primary={contractPrimary}
-            isError={state.contract.hasError}
+            hasError={state.contract.hasError}
+            badgeLabel={
+              state.contract.done
+                ? t('business.dashboardSetup.done', 'Done')
+                : t('business.dashboardSetup.required', 'Required')
+            }
+            badgeTone={state.contract.done ? 'success' : 'warning'}
             icon={<DescriptionOutlinedIcon fontSize="small" />}
-            action={
-              <Button
-                data-testid="dashboard-setup-cta-contract"
-                variant={contractPrimary ? 'contained' : 'outlined'}
-                color={state.contract.hasError ? 'error' : 'primary'}
-                disableElevation
-                onClick={handleSignContract}
-                sx={{ flexShrink: 0, alignSelf: { xs: 'flex-start', sm: 'center' } }}
-              >
-                {contractCta}
-              </Button>
+            title={t('business.dashboardSetup.contractTitle', 'Sign your contract')}
+            description={contractDescription}
+            cta={
+              !state.contract.done ? (
+                <Button
+                  size="small"
+                  variant={contractPrimary ? 'contained' : 'outlined'}
+                  onClick={handleContract}
+                  data-testid="business-setup-contract-cta"
+                  sx={{ textTransform: 'none', fontWeight: 600, whiteSpace: 'nowrap' }}
+                >
+                  {contractCta}
+                </Button>
+              ) : null
             }
           />
 
-          {state.payouts.applicable ? (
+          {/* Step 2 (Non-Stripe): Add your first products */}
+          {state.products.applicable ? (
             <SetupStepRow
-              testId="dashboard-setup-step-payouts"
-              title={payoutTitle}
-              description={payoutDescription}
+              testId="business-setup-step-products"
+              stepNumber={2}
+              done={state.products.done}
+              primary={secondStepPrimary}
+              hasError={false}
+              badgeLabel={
+                state.products.done
+                  ? t('business.dashboardSetup.done', 'Done')
+                  : t('business.dashboardSetup.next', 'Next')
+              }
+              badgeTone={state.products.done ? 'success' : 'neutral'}
+              icon={<Inventory2OutlinedIcon fontSize="small" />}
+              title={t('business.dashboardSetup.productsTitle', 'Add your first products')}
+              description={t(
+                'business.dashboardSetup.productsDesc',
+                'Take a photo, check the name and price, then publish.'
+              )}
+              cta={
+                !state.products.done ? (
+                  <Button
+                    size="small"
+                    variant={secondStepPrimary ? 'contained' : 'outlined'}
+                    onClick={handleAddProducts}
+                    data-testid="business-setup-products-cta"
+                    sx={{ textTransform: 'none', fontWeight: 600, whiteSpace: 'nowrap' }}
+                  >
+                    {t('business.dashboardSetup.productsCta', 'Add products')}
+                  </Button>
+                ) : null
+              }
+            />
+          ) : null}
+
+          {/* Step 2 (Stripe-rail): Connect Stripe payouts (unchanged) */}
+          {isStripe ? (
+            <SetupStepRow
+              testId="business-setup-step-payouts"
+              stepNumber={2}
               done={state.payouts.done}
-              statusLabel={
+              primary={secondStepPrimary}
+              hasError={false}
+              badgeLabel={
                 state.payouts.done
-                  ? t('business.dashboardSetup.statusDone', 'Completed')
-                  : state.payouts.inProgress
-                    ? t('business.dashboardSetup.statusInProgress', 'In progress')
-                    : t('business.dashboardSetup.statusRequired', 'Required')
+                  ? t('business.dashboardSetup.done', 'Done')
+                  : t('business.dashboardSetup.required', 'Required')
               }
-              primary={payoutsPrimary}
-              icon={
-                isStripe ? (
-                  <AccountBalanceOutlinedIcon fontSize="small" />
-                ) : (
-                  <PhoneAndroidOutlinedIcon fontSize="small" />
-                )
+              badgeTone={state.payouts.done ? 'success' : 'warning'}
+              icon={<AccountBalanceOutlinedIcon fontSize="small" />}
+              title={t('business.dashboardSetup.payoutsTitle', 'Payout account')}
+              description={
+                state.payouts.inProgress
+                  ? t(
+                      'business.dashboardSetup.payoutsStripeInProgressDesc',
+                      'Finish your Stripe verification details so we can send your earnings.'
+                    )
+                  : t(
+                      'business.dashboardSetup.payoutsStripeDesc',
+                      'Connect your payout account with Stripe so we can transfer your earnings.'
+                    )
               }
-              action={
-                isStripe ? (
-                  <StripePayoutCtaButton
-                    label={payoutCta}
-                    primary={payoutsPrimary}
+              cta={
+                !state.payouts.done ? (
+                  <StripePayoutStepButton
+                    primary={secondStepPrimary}
+                    inProgress={state.payouts.inProgress}
                     onOverride={onSetupStripePayouts}
                   />
-                ) : (
-                  <Button
-                    data-testid="dashboard-setup-cta-payouts"
-                    variant={payoutsPrimary ? 'contained' : 'outlined'}
-                    color="primary"
-                    disableElevation
-                    onClick={handleMobileMoneyPayouts}
-                    sx={{ flexShrink: 0, alignSelf: { xs: 'flex-start', sm: 'center' } }}
-                  >
-                    {payoutCta}
-                  </Button>
-                )
+                ) : null
               }
             />
           ) : null}
@@ -229,19 +240,28 @@ export const BusinessOperationalSetupCard: React.FC<BusinessOperationalSetupCard
   );
 };
 
-/** Only mounts useStripeConnect(false) when an incomplete Stripe payout CTA is actually rendered. */
-const StripePayoutCtaButton: React.FC<{
-  label: string;
+interface StripePayoutStepButtonProps {
   primary: boolean;
+  inProgress: boolean;
   onOverride?: () => void;
-}> = ({ label, primary, onOverride }) => {
-  const { startOnboarding, loading } = useStripeConnect(false);
+}
+
+const StripePayoutStepButton: React.FC<StripePayoutStepButtonProps> = ({
+  primary,
+  inProgress,
+  onOverride,
+}) => {
+  const { t } = useTranslation();
+  const { loading, startOnboarding } = useStripeConnect();
+
+  const label = inProgress
+    ? t('business.dashboardSetup.payoutsCtaContinue', 'Continue setup')
+    : t('business.dashboardSetup.payoutsCta', 'Set up payouts');
+
   return (
     <Button
-      data-testid="dashboard-setup-cta-payouts"
+      size="small"
       variant={primary ? 'contained' : 'outlined'}
-      color="primary"
-      disableElevation
       disabled={loading}
       onClick={() => {
         if (onOverride) {
@@ -250,7 +270,8 @@ const StripePayoutCtaButton: React.FC<{
         }
         void startOnboarding();
       }}
-      sx={{ flexShrink: 0, alignSelf: { xs: 'flex-start', sm: 'center' } }}
+      data-testid="business-setup-payouts-cta"
+      sx={{ textTransform: 'none', fontWeight: 600, whiteSpace: 'nowrap' }}
     >
       {label}
     </Button>
@@ -259,119 +280,112 @@ const StripePayoutCtaButton: React.FC<{
 
 interface SetupStepRowProps {
   testId: string;
+  stepNumber: number;
+  done: boolean;
+  primary: boolean;
+  hasError: boolean;
+  badgeLabel: string;
+  badgeTone: 'success' | 'warning' | 'neutral';
+  icon: React.ReactNode;
   title: string;
   description: string;
-  done: boolean;
-  statusLabel: string;
-  primary: boolean;
-  isError?: boolean;
-  icon: React.ReactNode;
-  action: React.ReactNode;
+  cta: React.ReactNode;
 }
 
 const SetupStepRow: React.FC<SetupStepRowProps> = ({
   testId,
+  stepNumber,
+  done,
+  primary,
+  hasError,
+  badgeLabel,
+  badgeTone,
+  icon,
   title,
   description,
-  done,
-  statusLabel,
-  primary,
-  isError = false,
-  icon,
-  action,
+  cta,
 }) => {
-  if (done) {
-    return (
-      <Stack
-        direction="row"
-        alignItems="center"
-        spacing={1.25}
-        data-testid={testId}
-        sx={{
-          px: 1.5,
-          py: 1.25,
-          borderRadius: 2,
-          border: 1,
-          borderColor: 'success.main',
-          bgcolor: 'rgba(22, 163, 74, 0.06)',
-        }}
-      >
-        <CheckCircleIcon color="success" fontSize="small" />
-        <Typography
-          variant="subtitle2"
-          color="text.secondary"
-          sx={{ flex: 1, textDecoration: 'line-through', fontWeight: 600 }}
-        >
-          {title}
-        </Typography>
-        <Typography variant="caption" color="success.main" fontWeight={700}>
-          {statusLabel}
-        </Typography>
-      </Stack>
-    );
-  }
+  const badgeColor =
+    badgeTone === 'success'
+      ? 'success.main'
+      : badgeTone === 'warning'
+        ? 'warning.dark'
+        : 'text.secondary';
 
   return (
     <Box
       data-testid={testId}
       sx={{
-        p: 1.75,
+        p: 1.5,
         borderRadius: 2,
         border: 1,
-        borderColor: isError
-          ? 'error.main'
-          : primary
-            ? 'primary.main'
-            : 'divider',
-        bgcolor: 'rgba(10, 79, 181, 0.04)',
+        borderColor: done
+          ? 'success.light'
+          : hasError
+            ? 'error.light'
+            : primary
+              ? 'primary.main'
+              : 'divider',
+        bgcolor: done ? 'action.hover' : 'background.default',
+        opacity: done ? 0.88 : 1,
       }}
     >
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
+        spacing={1.25}
         alignItems={{ xs: 'stretch', sm: 'center' }}
         justifyContent="space-between"
-        spacing={1.5}
       >
-        <Stack direction="row" alignItems="flex-start" spacing={1.5} sx={{ flex: 1, minWidth: 0 }}>
+        <Stack direction="row" spacing={1.25} alignItems="flex-start" sx={{ minWidth: 0, flex: 1 }}>
           <Box
             sx={{
-              width: 36,
-              height: 36,
+              width: 28,
+              height: 28,
               borderRadius: '50%',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
-              bgcolor: isError ? 'error.main' : 'primary.main',
-              color: 'primary.contrastText',
-              mt: 0.25,
+              mt: 0.15,
+              bgcolor: done
+                ? 'success.main'
+                : primary
+                  ? 'primary.main'
+                  : 'action.selected',
+              color: done || primary ? 'common.white' : 'text.secondary',
+              fontSize: 13,
+              fontWeight: 700,
             }}
           >
-            {icon}
+            {done ? <CheckCircleIcon sx={{ fontSize: 18 }} /> : stepNumber}
           </Box>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap">
-              <Typography variant="subtitle2" fontWeight={700} color="text.primary">
-                {title}
-              </Typography>
+          <Box sx={{ minWidth: 0, flex: 1 }}>
+            <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+              <Stack direction="row" alignItems="center" spacing={0.75} sx={{ minWidth: 0 }}>
+                <Box sx={{ color: done ? 'success.main' : 'text.secondary', display: 'flex' }}>
+                  {icon}
+                </Box>
+                <Typography variant="body2" fontWeight={700} noWrap>
+                  {title}
+                </Typography>
+              </Stack>
               <Typography
                 variant="caption"
-                fontWeight={700}
-                color={isError ? 'error.main' : 'warning.dark'}
+                fontWeight={600}
+                sx={{ color: badgeColor, flexShrink: 0 }}
               >
-                {statusLabel}
+                {badgeLabel}
               </Typography>
             </Stack>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-              {description}
-            </Typography>
+            {!done ? (
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.35 }}>
+                {description}
+              </Typography>
+            ) : null}
           </Box>
         </Stack>
-
-        {action}
+        {cta ? <Box sx={{ flexShrink: 0, alignSelf: { xs: 'flex-start', sm: 'center' } }}>{cta}</Box> : null}
       </Stack>
     </Box>
   );
 };
-
-export default BusinessOperationalSetupCard;

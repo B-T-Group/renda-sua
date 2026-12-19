@@ -1,10 +1,8 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Button, Text } from 'react-native-paper';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../../contexts/ThemeContext';
-import { shadows } from '../../../theme';
 import type { BusinessVerificationStatus } from '../../../services/businessVerificationApi';
 import { resolveDashboardSetupState } from '../../../utils/businessDashboardSetup';
 
@@ -12,28 +10,33 @@ export interface BusinessOperationalSetupCardProps {
   status: BusinessVerificationStatus | null | undefined;
   onSignContract: () => void;
   onSetupStripePayouts: () => void;
-  onSetupMobileMoneyPayouts: () => void;
+  onAddProducts?: () => void;
+  /** @deprecated Kept for call-site compatibility; non-Stripe onboarding no longer asks for MoMo upfront. */
+  onSetupMobileMoneyPayouts?: () => void;
 }
 
 /**
- * Prominent Business Dashboard card for the two essential operational setup steps:
- * signing the merchant contract and setting up payouts (Stripe Connect or Mobile Money).
- * Automatically hides once all applicable steps are complete.
+ * Prominent Business Home setup card:
+ * - Non-Stripe (Mobile Money): 2 steps only — Sign your contract + Add your first products.
+ * - Stripe-rail: Sign your contract + Set up Stripe payouts (unchanged).
  */
 export function BusinessOperationalSetupCard({
   status,
   onSignContract,
   onSetupStripePayouts,
-  onSetupMobileMoneyPayouts,
+  onAddProducts,
 }: BusinessOperationalSetupCardProps) {
   const { t } = useTranslation();
-  const { colors, spacing, borderRadius, isDark } = useTheme();
+  const { colors, typography, spacing, borderRadius } = useTheme();
   const state = resolveDashboardSetupState(status);
 
   if (!state.visible) return null;
 
   const contractPrimary = !state.contract.done;
-  const payoutsPrimary = state.contract.done && !state.payouts.done;
+  const secondStepDone = state.payouts.applicable
+    ? state.payouts.done
+    : state.products.done;
+  const secondStepPrimary = state.contract.done && !secondStepDone;
 
   const contractDescription = state.contract.hasError
     ? t(
@@ -47,54 +50,29 @@ export function BusinessOperationalSetupCard({
         )
       : t(
           'business.dashboardSetup.contractDesc',
-          'Review and sign the Rendasua agreement so your store can accept orders.'
+          'Review and sign the Rendasua agreement so your store can go live.'
         );
 
   const contractCta = state.contract.inProgress
     ? t('business.dashboardSetup.contractCtaContinue', 'Finish signing')
     : t('business.dashboardSetup.contractCta', 'Sign contract');
 
-  const isStripe = state.payouts.rail === 'stripe';
-  const payoutTitle = isStripe
-    ? t('business.dashboardSetup.payoutsTitle', 'Payout account')
-    : t('business.dashboardSetup.payoutsMmTitle', 'Mobile Money payouts');
+  const isStripe = state.payouts.applicable && state.payouts.rail === 'stripe';
 
-  const payoutDescription = isStripe
-    ? state.payouts.inProgress
-      ? t(
-          'business.dashboardSetup.payoutsStripeInProgressDesc',
-          'Finish your Stripe verification details so we can send your earnings.'
-        )
-      : t(
-          'business.dashboardSetup.payoutsStripeDesc',
-          'Connect your payout account with Stripe so we can transfer your earnings.'
-        )
-    : t(
-        'business.dashboardSetup.payoutsMmDesc',
-        'Confirm your Mobile Money number so we can send your earnings.'
-      );
-
-  const payoutCta = isStripe
-    ? state.payouts.inProgress
-      ? t('business.dashboardSetup.payoutsCtaFinish', 'Finish payout setup')
-      : t('business.dashboardSetup.payoutsCta', 'Set up payouts')
-    : t('business.dashboardSetup.payoutsMmCta', 'Verify payout number');
-
-  const onSetupPayouts = isStripe ? onSetupStripePayouts : onSetupMobileMoneyPayouts;
-
-  const badgeBg = isDark ? 'rgba(59, 130, 246, 0.2)' : 'rgba(10, 79, 181, 0.1)';
-  const doneRowBg = isDark ? 'rgba(34, 197, 94, 0.1)' : 'rgba(22, 163, 74, 0.06)';
-  const activeRowBg = isDark ? 'rgba(59, 130, 246, 0.08)' : 'rgba(10, 79, 181, 0.04)';
+  const progressText = t(
+    'business.dashboardSetup.progress',
+    '{{done}} of {{total}} done',
+    { done: state.doneCount, total: state.totalCount }
+  );
 
   return (
     <View
-      testID="dashboard-operational-setup-card"
+      testID="business-operational-setup-card"
       style={[
         styles.card,
-        shadows.sm,
         {
-          backgroundColor: colors.surface,
-          borderColor: colors.primary.main,
+          backgroundColor: colors.background.paper,
+          borderColor: colors.primary.light,
           borderRadius: borderRadius.lg,
           padding: spacing.md,
           marginBottom: spacing.md,
@@ -102,95 +80,147 @@ export function BusinessOperationalSetupCard({
       ]}
     >
       <View style={styles.headerRow}>
-        <View style={styles.headerTextWrap}>
+        <View style={styles.headerText}>
           <Text
-            variant="titleMedium"
-            style={[styles.title, { color: colors.text.primary }]}
+            style={[
+              typography.subtitle1,
+              styles.title,
+              { color: colors.text.primary },
+            ]}
           >
-            {t(
-              'business.dashboardSetup.title',
-              'Finish setting up your business'
-            )}
+            {t('business.dashboardSetup.title', 'Finish setting up your business')}
           </Text>
           <Text
-            variant="bodySmall"
-            style={{ color: colors.text.secondary, marginTop: 2 }}
+            style={[
+              typography.body2,
+              styles.subtitle,
+              { color: colors.text.secondary },
+            ]}
           >
-            {state.totalCount === 2
+            {state.products.applicable
               ? t(
-                  'business.dashboardSetup.subtitle',
-                  'Complete these 2 steps to accept orders and get paid.'
+                  'business.dashboardSetup.subtitleTwoSteps',
+                  'Just 2 steps to open your store.'
                 )
               : t(
-                  'business.dashboardSetup.subtitleSingle',
-                  'Complete this step to activate your store.'
+                  'business.dashboardSetup.subtitle',
+                  'Complete these steps to activate your store and receive payouts.'
                 )}
           </Text>
         </View>
         <View
-          testID="dashboard-setup-progress-badge"
+          testID="business-setup-progress-chip"
           style={[
-            styles.progressBadge,
-            { backgroundColor: badgeBg, borderRadius: borderRadius.full ?? 999 },
+            styles.progressPill,
+            {
+              borderColor: colors.primary.main,
+              backgroundColor: colors.background.default,
+            },
           ]}
         >
-          <Text
-            variant="labelSmall"
-            style={[styles.progressText, { color: colors.primary.main }]}
-          >
-            {t('business.dashboardSetup.progress', '{{done}} of {{total}} done', {
-              done: state.doneCount,
-              total: state.totalCount,
-            })}
+          <Text style={[styles.progressText, { color: colors.primary.main }]}>
+            {progressText}
           </Text>
         </View>
       </View>
 
-      <View style={[styles.stepsList, { gap: spacing.sm, marginTop: spacing.md }]}>
-        <SetupStepRow
-          testID="dashboard-setup-step-contract"
-          ctaTestID="dashboard-setup-cta-contract"
-          title={t('business.dashboardSetup.contractTitle', 'Merchant contract')}
-          description={contractDescription}
+      <View style={styles.stepsStack}>
+        {/* Step 1: Sign your contract */}
+        <SetupStepCard
+          testID="business-setup-step-contract"
+          stepNumber={1}
           done={state.contract.done}
-          statusLabel={
-            state.contract.done
-              ? t('business.dashboardSetup.statusDone', 'Completed')
-              : state.contract.hasError
-                ? t('business.dashboardSetup.statusActionNeeded', 'Action needed')
-                : state.contract.inProgress
-                  ? t('business.dashboardSetup.statusInProgress', 'In progress')
-                  : t('business.dashboardSetup.statusRequired', 'Required')
-          }
-          ctaLabel={contractCta}
           primary={contractPrimary}
-          isError={state.contract.hasError}
-          icon="file-sign"
-          onPress={onSignContract}
-          doneRowBg={doneRowBg}
-          activeRowBg={activeRowBg}
+          hasError={state.contract.hasError}
+          badgeLabel={
+            state.contract.done
+              ? t('business.dashboardSetup.done', 'Done')
+              : t('business.dashboardSetup.required', 'Required')
+          }
+          badgeColor={
+            state.contract.done ? colors.success.main : colors.warning.main
+          }
+          iconName="file-document-edit-outline"
+          title={t('business.dashboardSetup.contractTitle', 'Sign your contract')}
+          description={contractDescription}
+          ctaLabel={!state.contract.done ? contractCta : undefined}
+          ctaTestID="business-setup-contract-cta"
+          onPress={!state.contract.done ? onSignContract : undefined}
         />
 
-        {state.payouts.applicable ? (
-          <SetupStepRow
-            testID="dashboard-setup-step-payouts"
-            ctaTestID="dashboard-setup-cta-payouts"
-            title={payoutTitle}
-            description={payoutDescription}
-            done={state.payouts.done}
-            statusLabel={
-              state.payouts.done
-                ? t('business.dashboardSetup.statusDone', 'Completed')
-                : state.payouts.inProgress
-                  ? t('business.dashboardSetup.statusInProgress', 'In progress')
-                  : t('business.dashboardSetup.statusRequired', 'Required')
+        {/* Step 2 (Non-Stripe): Add your first products */}
+        {state.products.applicable ? (
+          <SetupStepCard
+            testID="business-setup-step-products"
+            stepNumber={2}
+            done={state.products.done}
+            primary={secondStepPrimary}
+            hasError={false}
+            badgeLabel={
+              state.products.done
+                ? t('business.dashboardSetup.done', 'Done')
+                : t('business.dashboardSetup.next', 'Next')
             }
-            ctaLabel={payoutCta}
-            primary={payoutsPrimary}
-            icon={isStripe ? 'bank-outline' : 'cellphone-check'}
-            onPress={onSetupPayouts}
-            doneRowBg={doneRowBg}
-            activeRowBg={activeRowBg}
+            badgeColor={
+              state.products.done ? colors.success.main : colors.text.secondary
+            }
+            iconName="package-variant-plus"
+            title={t(
+              'business.dashboardSetup.productsTitle',
+              'Add your first products'
+            )}
+            description={t(
+              'business.dashboardSetup.productsDesc',
+              'Take a photo, check the name and price, then publish.'
+            )}
+            ctaLabel={
+              !state.products.done
+                ? t('business.dashboardSetup.productsCta', 'Add products')
+                : undefined
+            }
+            ctaTestID="business-setup-products-cta"
+            onPress={!state.products.done ? onAddProducts : undefined}
+          />
+        ) : null}
+
+        {/* Step 2 (Stripe-rail): Set up Stripe payouts */}
+        {isStripe ? (
+          <SetupStepCard
+            testID="business-setup-step-payouts"
+            stepNumber={2}
+            done={state.payouts.done}
+            primary={secondStepPrimary}
+            hasError={false}
+            badgeLabel={
+              state.payouts.done
+                ? t('business.dashboardSetup.done', 'Done')
+                : t('business.dashboardSetup.required', 'Required')
+            }
+            badgeColor={
+              state.payouts.done ? colors.success.main : colors.warning.main
+            }
+            iconName="bank-outline"
+            title={t('business.dashboardSetup.payoutsTitle', 'Payout account')}
+            description={
+              state.payouts.inProgress
+                ? t(
+                    'business.dashboardSetup.payoutsStripeInProgressDesc',
+                    'Finish your Stripe verification details so we can send your earnings.'
+                  )
+                : t(
+                    'business.dashboardSetup.payoutsStripeDesc',
+                    'Connect your payout account with Stripe so we can transfer your earnings.'
+                  )
+            }
+            ctaLabel={
+              !state.payouts.done
+                ? state.payouts.inProgress
+                  ? t('business.dashboardSetup.payoutsCtaContinue', 'Continue setup')
+                  : t('business.dashboardSetup.payoutsCta', 'Set up payouts')
+                : undefined
+            }
+            ctaTestID="business-setup-payouts-cta"
+            onPress={!state.payouts.done ? onSetupStripePayouts : undefined}
           />
         ) : null}
       </View>
@@ -198,146 +228,155 @@ export function BusinessOperationalSetupCard({
   );
 }
 
-interface SetupStepRowProps {
+interface SetupStepCardProps {
   testID: string;
-  ctaTestID: string;
+  stepNumber: number;
+  done: boolean;
+  primary: boolean;
+  hasError: boolean;
+  badgeLabel: string;
+  badgeColor: string;
+  iconName: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
   title: string;
   description: string;
-  done: boolean;
-  statusLabel: string;
-  ctaLabel: string;
-  primary: boolean;
-  isError?: boolean;
-  icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
-  onPress: () => void;
-  doneRowBg: string;
-  activeRowBg: string;
+  ctaLabel?: string;
+  ctaTestID: string;
+  onPress?: () => void;
 }
 
-function SetupStepRow({
+function SetupStepCard({
   testID,
-  ctaTestID,
+  stepNumber,
+  done,
+  primary,
+  hasError,
+  badgeLabel,
+  badgeColor,
+  iconName,
   title,
   description,
-  done,
-  statusLabel,
   ctaLabel,
-  primary,
-  isError = false,
-  icon,
+  ctaTestID,
   onPress,
-  doneRowBg,
-  activeRowBg,
-}: SetupStepRowProps) {
-  const { colors, borderRadius } = useTheme();
-  const statusColor = done
+}: SetupStepCardProps) {
+  const { colors, typography, borderRadius } = useTheme();
+  const borderColor = done
     ? colors.success.main
-    : isError
+    : hasError
       ? colors.error.main
-      : colors.warning.main;
-
-  if (done) {
-    return (
-      <View
-        testID={testID}
-        style={[
-          styles.stepRowCompact,
-          {
-            backgroundColor: doneRowBg,
-            borderColor: colors.success.main,
-            borderRadius: borderRadius.md,
-          },
-        ]}
-      >
-        <MaterialCommunityIcons
-          name="check-circle"
-          size={20}
-          color={colors.success.main}
-        />
-        <Text
-          variant="titleSmall"
-          style={[
-            styles.stepTitleDone,
-            { color: colors.text.secondary },
-          ]}
-        >
-          {title}
-        </Text>
-        <Text
-          variant="labelSmall"
-          style={{ color: colors.success.main, fontWeight: '700' }}
-        >
-          {statusLabel}
-        </Text>
-      </View>
-    );
-  }
+      : primary
+        ? colors.primary.main
+        : colors.border;
 
   return (
     <View
       testID={testID}
       style={[
-        styles.stepRow,
+        styles.stepCard,
         {
-          backgroundColor: activeRowBg,
-          borderColor: isError
-            ? colors.error.main
-            : primary
-              ? colors.primary.main
-              : colors.divider,
+          borderColor,
           borderRadius: borderRadius.md,
+          backgroundColor: colors.background.default,
+          opacity: done ? 0.85 : 1,
         },
       ]}
     >
-      <View style={styles.stepTop}>
+      <View style={styles.stepTopRow}>
         <View
           style={[
-            styles.iconCircle,
+            styles.stepBadge,
             {
-              backgroundColor: isError
-                ? colors.error.main
-                : colors.primary.main,
+              backgroundColor: done
+                ? colors.success.main
+                : primary
+                  ? colors.primary.main
+                  : colors.border,
             },
           ]}
         >
-          <MaterialCommunityIcons
-            name={icon}
-            size={18}
-            color={colors.primary.contrast}
-          />
-        </View>
-        <View style={styles.stepContent}>
-          <View style={styles.stepTitleLine}>
+          {done ? (
+            <MaterialCommunityIcons
+              name="check"
+              size={16}
+              color={colors.primary.contrast}
+            />
+          ) : (
             <Text
-              variant="titleSmall"
-              style={[styles.stepTitle, { color: colors.text.primary }]}
+              style={[
+                styles.stepBadgeText,
+                {
+                  color: primary ? colors.primary.contrast : colors.text.secondary,
+                },
+              ]}
             >
-              {title}
+              {stepNumber}
             </Text>
-            <Text
-              variant="labelSmall"
-              style={{ color: statusColor, fontWeight: '700' }}
-            >
-              {statusLabel}
+          )}
+        </View>
+        <View style={styles.stepTextCol}>
+          <View style={styles.stepTitleRow}>
+            <View style={styles.stepTitleLeft}>
+              <MaterialCommunityIcons
+                name={iconName}
+                size={16}
+                color={done ? colors.success.main : colors.text.secondary}
+              />
+              <Text
+                style={[
+                  typography.body2,
+                  styles.stepTitle,
+                  { color: colors.text.primary },
+                ]}
+              >
+                {title}
+              </Text>
+            </View>
+            <Text style={[styles.doneTag, { color: badgeColor }]}>
+              {badgeLabel}
             </Text>
           </View>
-          <Text
-            variant="bodySmall"
-            style={{ color: colors.text.secondary, marginTop: 3 }}
-          >
-            {description}
-          </Text>
+          {!done ? (
+            <Text
+              style={[
+                typography.caption,
+                styles.stepDesc,
+                { color: colors.text.secondary },
+              ]}
+            >
+              {description}
+            </Text>
+          ) : null}
         </View>
       </View>
-      <Button
-        testID={ctaTestID}
-        mode={primary ? 'contained' : 'outlined'}
-        onPress={onPress}
-        compact={false}
-        style={styles.ctaButton}
-      >
-        {ctaLabel}
-      </Button>
+      {ctaLabel && onPress ? (
+        <TouchableOpacity
+          testID={ctaTestID}
+          accessibilityRole="button"
+          activeOpacity={0.8}
+          onPress={onPress}
+          style={[
+            styles.ctaButton,
+            primary
+              ? { backgroundColor: colors.primary.main }
+              : {
+                  backgroundColor: 'transparent',
+                  borderWidth: 1,
+                  borderColor: colors.primary.main,
+                },
+          ]}
+        >
+          <Text
+            style={[
+              styles.ctaText,
+              {
+                color: primary ? colors.primary.contrast : colors.primary.main,
+              },
+            ]}
+          >
+            {ctaLabel}
+          </Text>
+        </TouchableOpacity>
+      ) : null}
     </View>
   );
 }
@@ -350,73 +389,88 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 12,
+    marginBottom: 14,
   },
-  headerTextWrap: {
+  headerText: {
     flex: 1,
-    minWidth: 0,
   },
   title: {
     fontWeight: '700',
   },
-  progressBadge: {
+  subtitle: {
+    marginTop: 2,
+  },
+  progressPill: {
+    borderWidth: 1,
+    borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    flexShrink: 0,
   },
   progressText: {
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '600',
   },
-  stepsList: {
-    flexDirection: 'column',
+  stepsStack: {
+    gap: 10,
   },
-  stepRow: {
+  stepCard: {
     borderWidth: 1,
     padding: 12,
     gap: 10,
   },
-  stepRowCompact: {
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepTop: {
+  stepTopRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
   },
-  iconCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+  stepBadge: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2,
+    marginTop: 1,
   },
-  stepContent: {
+  stepBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  stepTextCol: {
     flex: 1,
-    minWidth: 0,
   },
-  stepTitleLine: {
+  stepTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
+  stepTitleLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
   stepTitle: {
     fontWeight: '700',
-    flex: 1,
-    minWidth: 0,
+    flexShrink: 1,
   },
-  stepTitleDone: {
-    flex: 1,
+  doneTag: {
+    fontSize: 12,
     fontWeight: '600',
-    textDecorationLine: 'line-through',
+  },
+  stepDesc: {
+    marginTop: 3,
+    lineHeight: 17,
   },
   ctaButton: {
     alignSelf: 'flex-start',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  ctaText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
 });

@@ -13,12 +13,13 @@ function makeStatus(
     is_verified: false,
     lifecycle_status: 'created',
     can_accept_orders: false,
-    accountFullName: 'Jane Owner',
+    accountFullName: 'Amina K',
     nextAction: 'sign_agreement',
-    paymentRail: 'stripe',
+    paymentRail: 'mobile_money',
     steps: {
       agreement: { complete: false },
-      stripeConnect: { complete: false, status: 'not_started', connected: false },
+      catalog: { complete: false, hasApprovedItem: false },
+      mobilePaymentPhone: { complete: false, hasVerifiedPhone: false },
     },
     ...overrides,
   };
@@ -30,80 +31,57 @@ describe('BusinessOperationalSetupCard', () => {
     await i18n.changeLanguage('en');
   });
 
-  it('renders both steps and wires contract + Stripe payout CTAs', async () => {
+  it('renders only 2 steps (contract + products) for non-Stripe merchants', async () => {
     const onSignContract = jest.fn();
     const onSetupStripePayouts = jest.fn();
-    const onSetupMobileMoneyPayouts = jest.fn();
+    const onAddProducts = jest.fn();
 
-    const { getByTestId, getByText } = await renderWithProviders(
+    const { getByTestId, queryByTestId, getByText } = await renderWithProviders(
       <ThemeProvider>
         <BusinessOperationalSetupCard
           status={makeStatus()}
           onSignContract={onSignContract}
           onSetupStripePayouts={onSetupStripePayouts}
-          onSetupMobileMoneyPayouts={onSetupMobileMoneyPayouts}
+          onAddProducts={onAddProducts}
         />
       </ThemeProvider>
     );
 
-    expect(getByTestId('dashboard-operational-setup-card')).toBeTruthy();
+    expect(getByTestId('business-operational-setup-card')).toBeTruthy();
+    expect(getByTestId('business-setup-step-contract')).toBeTruthy();
+    expect(getByTestId('business-setup-step-products')).toBeTruthy();
+    expect(queryByTestId('business-setup-step-payouts')).toBeNull();
     expect(getByText('0 of 2 done')).toBeTruthy();
-    await fireEvent.press(getByTestId('dashboard-setup-cta-contract'));
-    await fireEvent.press(getByTestId('dashboard-setup-cta-payouts'));
 
+    await fireEvent.press(getByTestId('business-setup-contract-cta'));
+    await fireEvent.press(getByTestId('business-setup-products-cta'));
     expect(onSignContract).toHaveBeenCalledTimes(1);
-    expect(onSetupStripePayouts).toHaveBeenCalledTimes(1);
-    expect(onSetupMobileMoneyPayouts).not.toHaveBeenCalled();
+    expect(onAddProducts).toHaveBeenCalledTimes(1);
   });
 
-  it('routes Mobile Money payout CTA to onSetupMobileMoneyPayouts', async () => {
-    const onSetupMobileMoneyPayouts = jest.fn();
-    const { getByTestId, getByText } = await renderWithProviders(
+  it('renders Stripe payout step for Stripe-rail merchants', async () => {
+    const { getByTestId, queryByTestId } = await renderWithProviders(
       <ThemeProvider>
         <BusinessOperationalSetupCard
           status={makeStatus({
-            paymentRail: 'mobile_money',
+            paymentRail: 'stripe',
             steps: {
-              agreement: { complete: true },
-              mobilePaymentPhone: { complete: false, hasVerifiedPhone: false },
+              agreement: { complete: false },
+              stripeConnect: { complete: false, status: 'not_started', connected: false },
             },
           })}
           onSignContract={jest.fn()}
           onSetupStripePayouts={jest.fn()}
-          onSetupMobileMoneyPayouts={onSetupMobileMoneyPayouts}
         />
       </ThemeProvider>
     );
 
-    expect(getByText('1 of 2 done')).toBeTruthy();
-    await fireEvent.press(getByTestId('dashboard-setup-cta-payouts'));
-    expect(onSetupMobileMoneyPayouts).toHaveBeenCalledTimes(1);
+    expect(getByTestId('business-setup-step-contract')).toBeTruthy();
+    expect(getByTestId('business-setup-step-payouts')).toBeTruthy();
+    expect(queryByTestId('business-setup-step-products')).toBeNull();
   });
 
-  it('hides completely once both steps are done', async () => {
-    const { queryByTestId } = await renderWithProviders(
-      <ThemeProvider>
-        <BusinessOperationalSetupCard
-          status={makeStatus({
-            lifecycle_status: 'active',
-            can_accept_orders: true,
-            nextAction: 'complete',
-            steps: {
-              agreement: { complete: true },
-              stripeConnect: { complete: true, status: 'active', connected: true },
-            },
-          })}
-          onSignContract={jest.fn()}
-          onSetupStripePayouts={jest.fn()}
-          onSetupMobileMoneyPayouts={jest.fn()}
-        />
-      </ThemeProvider>
-    );
-
-    expect(queryByTestId('dashboard-operational-setup-card')).toBeNull();
-  });
-
-  it('renders natural French copy', async () => {
+  it('renders French copy cleanly', async () => {
     await i18n.changeLanguage('fr');
     const { getByText } = await renderWithProviders(
       <ThemeProvider>
@@ -111,13 +89,13 @@ describe('BusinessOperationalSetupCard', () => {
           status={makeStatus()}
           onSignContract={jest.fn()}
           onSetupStripePayouts={jest.fn()}
-          onSetupMobileMoneyPayouts={jest.fn()}
+          onAddProducts={jest.fn()}
         />
       </ThemeProvider>
     );
 
-    expect(getByText('Finalisez la configuration de votre entreprise')).toBeTruthy();
+    expect(getByText('Finalisez la configuration de votre boutique')).toBeTruthy();
     expect(getByText('Signer le contrat')).toBeTruthy();
-    expect(getByText('Configurer les paiements')).toBeTruthy();
+    expect(getByText('Ajouter des produits')).toBeTruthy();
   });
 });
