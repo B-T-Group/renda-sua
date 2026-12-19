@@ -135,6 +135,28 @@ export class GraphMetaMarketingClient implements MetaMarketingClient {
     return out;
   }
 
+  /** Read only. Optional preview link: any error or a non-https value gives null (logged), never throws. */
+  async getAdPreviewShareableLink(adId: string): Promise<string | null> {
+    const id = (adId || '').trim();
+    if (!/^\d{1,40}$/.test(id)) return null;
+    try {
+      const res = await this.request<{ preview_shareable_link?: unknown }>('get', '/' + id, undefined, {
+        fields: 'preview_shareable_link',
+      });
+      const link = typeof res?.preview_shareable_link === 'string' ? res.preview_shareable_link.trim() : '';
+      if (!link) return null;
+      try {
+        if (new URL(link).protocol !== 'https:') return null;
+      } catch {
+        return null;
+      }
+      return link;
+    } catch (error) {
+      this.logger.warn(`Meta ad preview link unavailable for ad ${id}: ${(error as Error).message}`);
+      return null;
+    }
+  }
+
   async getCampaignInsightsDaily(campaignId: string, since: string, until: string): Promise<MetaInsightsRow[]> {
     const res = await this.request<{ data?: MetaInsightsRow[] }>('get', `/${campaignId}/insights`, undefined, {
       fields: 'impressions,reach,clicks,inline_link_clicks,ctr,spend,cpc',

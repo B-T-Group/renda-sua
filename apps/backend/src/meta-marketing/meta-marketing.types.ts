@@ -148,6 +148,8 @@ export interface MetaMarketingClient {
   /** Lifetime totals (reach is de-duplicated by Meta, so it can't be summed from days). */
   getCampaignInsightsTotal(campaignId: string): Promise<MetaInsightsRow | null>;
   searchGeoLocation(input: { q: string; countryCode: string; type: 'city' | 'region' }): Promise<MetaGeoSearchResult[]>;
+  /** Read only: the ad's public Meta preview link (preview_shareable_link), or null when missing / not https / Meta error. Never throws. */
+  getAdPreviewShareableLink(adId: string): Promise<string | null>;
 }
 
 export class MetaApiError extends Error {

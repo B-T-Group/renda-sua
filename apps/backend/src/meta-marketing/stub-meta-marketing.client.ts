@@ -88,6 +88,11 @@ export class StubMetaMarketingClient implements MetaMarketingClient {
     this.record('getAdStatuses', adIds);
     return adIds.map((id) => ({ id, effective_status: this.statuses.get(id) ?? 'PAUSED', ad_review_feedback: null }));
   }
+  /** Stub: no Meta call, no preview link. */
+  async getAdPreviewShareableLink(adId: string): Promise<string | null> {
+    this.record('getAdPreviewShareableLink', { adId });
+    return null;
+  }
   async getCampaignInsightsDaily(campaignId: string, since: string, until: string): Promise<MetaInsightsRow[]> {
     this.record('getCampaignInsightsDaily', { campaignId, since, until });
     return [];
