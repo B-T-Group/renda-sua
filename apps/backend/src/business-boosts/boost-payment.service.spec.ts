@@ -58,6 +58,7 @@ describe('BoostPaymentService (money)', () => {
     routing.resolveRailForBusiness.mockResolvedValue('mobile_money');
     boosts.transition.mockResolvedValue(true);
     accounts.registerPaymentIfNotExists.mockResolvedValue({ success: true });
+    accounts.registerDepositIfNotExists.mockResolvedValue({ success: true });
     accounts.registerTransaction.mockResolvedValue({ success: true });
     hasura.executeMutation.mockResolvedValue({ update_business_boosts: { affected_rows: 1 } });
     service = new BoostPaymentService(
@@ -85,6 +86,14 @@ describe('BoostPaymentService (money)', () => {
       expect(String(walletCall?.[0])).toContain('$currency: currency_enum!');
       expect(String(walletCall?.[0])).not.toContain('$currency: String!');
       expect(walletCall?.[1]).toEqual({ userId: 'u1', currency: 'XAF' });
+    });
+
+    it('BoostWallet selects the personal wallet, not a location earnings account', async () => {
+      await pay('wallet');
+      const q = String(hasura.executeQuery.mock.calls.find(([query]) => String(query).includes('BoostWallet'))?.[0]);
+      expect(q).toContain('business_location_id: { _is_null: true }');
+      expect(q).toContain('is_active: { _eq: true }');
+      expect(q).toContain('order_by: { created_at: asc }');
     });
 
     it('wallet: insufficient balance puts the boost back to draft', async () => {
@@ -280,6 +289,64 @@ describe('BoostPaymentService (money)', () => {
         expect.objectContaining({ idempotencyKey: 'boost-wallet-pay-reverse:b1' })
       );
     });
+
+    it('lost wallet claim to a late Stripe payment reverses the debit and reports Stripe as paid', async () => {
+      boosts.transition.mockImplementation(async (_id: string, to: string) => {
+        if (to === 'paid') {
+          row = { ...row, status: 'in_review', payment_rail: 'stripe', payment_reference: 'ST-OLD' };
+          return false;
+        }
+        return true;
+      });
+      await expect(pay('wallet')).resolves.toMatchObject({ already_paid: true, payment_rail: 'stripe' });
+      expect(accounts.registerTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({ idempotencyKey: 'boost-wallet-pay-reverse:b1', transactionType: 'refund' })
+      );
+    });
+
+    it('retries instead of reversing when the wallet paid claim loses and the boost is still pending', async () => {
+      boosts.transition.mockImplementation(async (_id: string, to: string) => {
+        if (to === 'paid') {
+          row = { ...row, status: 'pending_payment', payment_rail: 'wallet', payment_reference: 'wallet:b1' };
+          return false;
+        }
+        return true;
+      });
+      await expect(pay('wallet')).rejects.toThrow(/wallet paid claim lost/);
+      expect(accounts.registerTransaction).not.toHaveBeenCalled();
+    });
+
+    it('throws when reversing an orphan wallet debit fails', async () => {
+      boosts.transition.mockImplementation(async (_id: string, to: string) => {
+        if (to === 'paid') {
+          row = { ...row, status: 'in_review', payment_rail: 'mobile_money', payment_reference: 'RBO-1' };
+          return false;
+        }
+        return true;
+      });
+      accounts.registerTransaction.mockResolvedValue({ success: false, error: 'ledger down' });
+      await expect(pay('wallet')).rejects.toThrow(/Could not reverse wallet debit/);
+    });
+
+    it('refuses wallet pay when the business has no owner or no matching wallet', async () => {
+      row = { ...base, business: { user_id: null, name: 'Chez Ma' } };
+      await expect(pay('wallet')).rejects.toBeInstanceOf(BadRequestException);
+      expect(accounts.registerPaymentIfNotExists).not.toHaveBeenCalled();
+      row = { ...base };
+      hasura.executeQuery.mockImplementation(async (q: string) => {
+        if (q.includes('BoostWallet')) return { accounts: [] };
+        return { business_boosts_by_pk: row };
+      });
+      await expect(pay('wallet')).rejects.toBeInstanceOf(BadRequestException);
+      expect(accounts.registerPaymentIfNotExists).not.toHaveBeenCalled();
+      hasura.executeQuery.mockImplementation(async (q: string) => {
+        if (q.includes('BoostStripeTransactions')) return { stripe_payment_transactions: stripeTxs };
+        if (q.includes('BoostMobileMoneyTransactions')) return { mobile_payment_transactions: momoTxs };
+        if (q.includes('BoostWallet')) return { accounts: [{ id: 'acc1' }] };
+        if (q.includes('StaleRejected')) return { business_boosts: [{ id: 'b1' }] };
+        return { business_boosts_by_pk: row };
+      });
+    });
   });
 
   describe('callbacks', () => {
@@ -327,6 +394,21 @@ describe('BoostPaymentService (money)', () => {
       boosts.transition.mockResolvedValue(false);
       await expect(service.processPaymentSuccess(tx)).rejects.toThrow(/payment claim lost/);
       expect(accounts.registerDepositIfNotExists).not.toHaveBeenCalled();
+    });
+
+    it('credits a late Mobile Money payment on a cancelled boost to the wallet', async () => {
+      row = { ...base, status: 'cancelled', payment_rail: 'mobile_money', payment_reference: 'RBO-1' };
+      await service.processPaymentSuccess(tx);
+      expect(boosts.transition).not.toHaveBeenCalled();
+      expect(accounts.registerDepositIfNotExists).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 12000, idempotencyKey: 'boost-unapplied:tx1' })
+      );
+    });
+
+    it('throws when crediting an unapplied boost payment fails', async () => {
+      row = { ...base, status: 'in_review', payment_reference: 'RBO-OTHER' };
+      accounts.registerDepositIfNotExists.mockResolvedValue({ success: false, error: 'ledger down' });
+      await expect(service.processPaymentSuccess(tx)).rejects.toThrow(/Could not credit unapplied boost payment/);
     });
 
     it('failure for the current attempt returns the boost to draft', async () => {
@@ -604,6 +686,45 @@ describe('BoostPaymentService (Stripe in-app + cancel)', () => {
     await expect(pay({ stripePaymentMethod: 'payment_sheet' })).resolves.toMatchObject({ payment_intent_client_secret: 'pi_secret' });
     expect(stripeDb.updateTransaction).toHaveBeenCalledWith('stx-orphan', expect.objectContaining({ status: 'cancelled' }));
     expect(stripe.createPaymentIntent).toHaveBeenCalled();
+  });
+
+  it('retry applies a Stripe row already marked success and opens nothing new', async () => {
+    row = { ...base, status: 'pending_payment', payment_rail: 'stripe', payment_reference: 'ST-OLD' };
+    stripeTxs = [{ ...openSession, status: 'success' }];
+    boosts.transition.mockImplementation(async (_id: string, to: string) => {
+      if (to === 'paid') row = { ...row, status: 'in_review', payment_rail: 'stripe', payment_reference: 'ST-OLD' };
+      return true;
+    });
+    await expect(pay({ stripePaymentMethod: 'payment_sheet' })).resolves.toMatchObject({
+      already_paid: true,
+      payment_rail: 'stripe',
+      paymentPending: false,
+    });
+    expect(stripe.createPaymentIntent).not.toHaveBeenCalled();
+    expect(stripeApi.expireCheckoutSession).not.toHaveBeenCalled();
+    expect(accounts.registerPaymentIfNotExists).not.toHaveBeenCalled();
+  });
+
+  it('retry does not mark a Stripe row cancelled when the paid re-read fails', async () => {
+    row = { ...base, status: 'pending_payment', payment_rail: 'stripe', payment_reference: 'ST-OLD' };
+    stripeTxs = [openSession];
+    stripeApi.retrieveCheckoutSession
+      .mockResolvedValueOnce({ status: 'open', payment_status: 'unpaid' })
+      .mockRejectedValueOnce(new Error('stripe down'));
+    await expect(pay({ stripePaymentMethod: 'payment_sheet' })).rejects.toMatchObject({ status: 502 });
+    expect(stripeApi.expireCheckoutSession).toHaveBeenCalledWith('cs_old');
+    expect(stripeDb.updateTransaction).not.toHaveBeenCalled();
+    expect(stripe.createPaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it('retry refuses a processing PaymentIntent and does not open a new attempt', async () => {
+    row = { ...base, status: 'pending_payment', payment_rail: 'stripe', payment_reference: 'ST-PIOLD' };
+    stripeTxs = [openIntent];
+    stripeApi.retrievePaymentIntent.mockResolvedValue({ status: 'processing' });
+    await expect(pay({ stripePaymentMethod: 'payment_sheet' })).rejects.toMatchObject({ status: 409 });
+    expect(stripeApi.cancelPaymentIntent).not.toHaveBeenCalled();
+    expect(stripeDb.updateTransaction).not.toHaveBeenCalled();
+    expect(stripe.createPaymentIntent).not.toHaveBeenCalled();
   });
 
   it('retry treats a PaymentIntent that succeeds while it is being cancelled as already paid', async () => {

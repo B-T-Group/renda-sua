@@ -118,11 +118,22 @@ const SET_BOOST_GQL = `
   }
 `;
 
-// accounts (user_id, currency) — one wallet per user and currency.
-// accounts.currency is currency_enum; String! fails Hasura validation (NODE-NESTJS-4Z).
+// Personal Rendasua wallet only (business_location_id IS NULL). Merchants also have
+// one earnings account per location; LIMIT 1 without that filter can debit/credit
+// store earnings. Same filters as GET_USER_ACCOUNT. currency is currency_enum
+// (NODE-NESTJS-4Z: String! fails Hasura validation).
 const ACCOUNT_GQL = `
   query BoostWallet($userId: uuid!, $currency: currency_enum!) {
-    accounts(where: { user_id: { _eq: $userId }, currency: { _eq: $currency } }, limit: 1) { id }
+    accounts(
+      where: {
+        user_id: { _eq: $userId }
+        currency: { _eq: $currency }
+        business_location_id: { _is_null: true }
+        is_active: { _eq: true }
+      }
+      order_by: { created_at: asc }
+      limit: 1
+    ) { id }
   }
 `;
 
