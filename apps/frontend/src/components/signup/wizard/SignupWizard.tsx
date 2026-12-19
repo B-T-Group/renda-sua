@@ -1,11 +1,9 @@
 import {
   Alert,
+  Box,
   Button,
   Container,
-  Paper,
   Stack,
-  useMediaQuery,
-  useTheme,
 } from '@mui/material';
 import { isValidPhoneNumber } from 'libphonenumber-js';
 import React, { useMemo, useState } from 'react';
@@ -21,12 +19,18 @@ import {
 } from '../../../constants/marketCountries';
 import { getMetaBrowserContext } from '../../../utils/metaBrowserIds';
 import LoginMethodDialog from '../../auth/LoginMethodDialog';
+import SignupBackdrop from '../illustrations/SignupBackdrop';
 import { buildSignupPayload } from './buildSignupPayload';
 import { SignupWizardUiProvider } from './SignupWizardUiContext';
 import { StepHost } from './StepHost';
 import type { CountryOnboardingUi } from './types';
 import { useSignupWizard } from './useSignupWizard';
 import { WizardChrome } from './WizardChrome';
+
+/** Soft Rendasua-tinted canvas behind the white step card. */
+const SIGNUP_CANVAS = '#F2F6FC';
+/** Site header height (Toolbar minHeight + vertical padding) above the signup canvas. */
+const HEADER_HEIGHT = { xs: 64, sm: 68 };
 
 interface SignupAttemptStartResponse {
   success: boolean;
@@ -83,8 +87,6 @@ function persistSignupAttemptSession(input: {
 }
 
 export const SignupWizard: React.FC = () => {
-  const theme = useTheme();
-  const isNarrow = useMediaQuery(theme.breakpoints.down('sm'));
   const { t } = useTranslation();
   const [search] = useSearchParams();
   const navigate = useNavigate();
@@ -266,24 +268,34 @@ export const SignupWizard: React.FC = () => {
 
   return (
     <>
+      <Box
+        sx={{
+          position: 'relative',
+          overflow: 'hidden',
+          bgcolor: SIGNUP_CANVAS,
+          // Fill the viewport below the site header so the card can centre.
+          minHeight: {
+            xs: `calc(100dvh - ${HEADER_HEIGHT.xs}px)`,
+            sm: `calc(100dvh - ${HEADER_HEIGHT.sm}px)`,
+          },
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+      <SignupBackdrop />
       <Container
         maxWidth="sm"
-        sx={{ py: { xs: 1.5, sm: 4 }, px: { xs: 1.5, sm: 3 } }}
+        sx={{
+          position: 'relative',
+          zIndex: 1,
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          py: { xs: 1.5, sm: 3 },
+          px: { xs: 2, sm: 3 },
+        }}
       >
-        <Paper
-          elevation={isNarrow ? 0 : 1}
-          sx={{
-            p: { xs: 2, sm: 3.5 },
-            borderRadius: 0,
-            border: { xs: `1px solid ${theme.palette.divider}`, sm: 'none' },
-            overflow: 'visible',
-            '& .MuiOutlinedInput-root': { borderRadius: 0 },
-            '& .MuiButton-root': { borderRadius: 0 },
-            '& .MuiCard-root': { borderRadius: 0 },
-            '& .MuiAlert-root': { borderRadius: 0 },
-          }}
-        >
-          <Stack spacing={2}>
+        <Stack spacing={2} sx={{ flex: 1 }}>
             {error && (
               <Alert
                 severity="error"
@@ -333,9 +345,9 @@ export const SignupWizard: React.FC = () => {
                 </WizardChrome>
               </FormProvider>
             </SignupWizardUiProvider>
-          </Stack>
-        </Paper>
+        </Stack>
       </Container>
+      </Box>
       <LoginMethodDialog
         open={loginDialogOpen}
         onClose={() => setLoginDialogOpen(false)}
