@@ -1,18 +1,12 @@
 """
-Business Account Type — single source of truth for plan tier and item commission.
+Business Account Type & Commission Defaults — single source of truth for default
+item and restaurant commission rates (mirrors apps/backend/src/commissions/business-account-type.ts).
 
-Default / CA commissions:
-  STANDARD → 12 %
-  PREMIUM  → 15 %
-  ELITE    → 20 %
-
-CM / GA commissions:
-  STANDARD → 7 %
-  PREMIUM  → 12 %
-  ELITE    → 15 %
-
-Every commission calculation in the system MUST use
-get_commission_for_business_account_type(). Do not hardcode percentages elsewhere.
+Selectable tiers (PREMIUM / ELITE) are retired: every business starts as STANDARD.
+Default configurable rates (flat markup on business price, all fulfillment types):
+  - Non-restaurant items: 12 % in Canada (CA) / default; 7 % in Africa markets
+    (CM, GA, TG, BJ, CI, CG, CD).
+  - Restaurant locations (all items sold by a restaurant): 5 % everywhere.
 """
 
 from typing import Optional
@@ -23,24 +17,14 @@ ELITE = "ELITE"
 
 BUSINESS_ACCOUNT_TYPES = (STANDARD, PREMIUM, ELITE)
 
-ACCOUNT_TYPE_LOCK_DAYS = 30
+ITEM_COMMISSION_CONFIG_KEY = "item_commission_percentage"
+RESTAURANT_COMMISSION_CONFIG_KEY = "restaurant_commission_percentage"
 
-_DEFAULT_COMMISSION_MAP: dict = {
-    STANDARD: 12.0,
-    PREMIUM: 15.0,
-    ELITE: 20.0,
-}
+DEFAULT_ITEM_COMMISSION_PERCENT = 12.0
+AFRICA_ITEM_COMMISSION_PERCENT = 7.0
+DEFAULT_RESTAURANT_COMMISSION_PERCENT = 5.0
 
-_AFRICA_COMMISSION_MAP: dict = {
-    STANDARD: 7.0,
-    PREMIUM: 12.0,
-    ELITE: 15.0,
-}
-
-_COUNTRY_COMMISSION_MAPS: dict = {
-    "CM": _AFRICA_COMMISSION_MAP,
-    "GA": _AFRICA_COMMISSION_MAP,
-}
+AFRICA_COMMISSION_COUNTRIES = {"CM", "GA", "TG", "BJ", "CI", "CG", "CD"}
 
 
 def _normalize_country(country_code: Optional[str] = None) -> Optional[str]:
@@ -52,25 +36,51 @@ def _normalize_country(country_code: Optional[str] = None) -> Optional[str]:
     aliases = {
         "CAMEROON": "CM",
         "GABON": "GA",
+        "TOGO": "TG",
+        "BENIN": "BJ",
+        "COTE D'IVOIRE": "CI",
+        "COTE D'IVOIRE (IVORY COAST)": "CI",
+        "IVORY COAST": "CI",
+        "CONGO": "CG",
+        "REPUBLIC OF THE CONGO": "CG",
+        "REPUBLIC OF CONGO": "CG",
+        "CONGO-BRAZZAVILLE": "CG",
+        "DEMOCRATIC REPUBLIC OF THE CONGO": "CD",
+        "DEMOCRATIC REPUBLIC OF CONGO": "CD",
+        "DR CONGO": "CD",
+        "DRC": "CD",
+        "RDC": "CD",
+        "RDC CONGO": "CD",
         "CANADA": "CA",
     }
     return aliases.get(raw, raw)
 
 
-def get_commission_map_for_country(country_code: Optional[str] = None) -> dict:
+def get_default_item_commission_percent(country_code: Optional[str] = None) -> float:
     code = _normalize_country(country_code)
-    if code and code in _COUNTRY_COMMISSION_MAPS:
-        return _COUNTRY_COMMISSION_MAPS[code]
-    return _DEFAULT_COMMISSION_MAP
+    if code and code in AFRICA_COMMISSION_COUNTRIES:
+        return AFRICA_ITEM_COMMISSION_PERCENT
+    return DEFAULT_ITEM_COMMISSION_PERCENT
+
+
+def get_commission_map_for_country(country_code: Optional[str] = None) -> dict:
+    rate = get_default_item_commission_percent(country_code)
+    return {
+        STANDARD: rate,
+        PREMIUM: rate,
+        ELITE: rate,
+    }
 
 
 def get_commission_for_business_account_type(
     account_type: Optional[str] = None,
     country_code: Optional[str] = None,
+    is_restaurant: bool = False,
 ) -> float:
-    """Return the item commission percentage for a business account type and country.
-
-    Falls back to STANDARD rate for any unknown or missing value.
     """
-    commission_map = get_commission_map_for_country(country_code)
-    return commission_map.get(account_type or STANDARD, commission_map[STANDARD])
+    Returns the default commission percentage for a location's restaurant flag and country.
+    Account tier no longer affects commission.
+    """
+    if is_restaurant:
+        return DEFAULT_RESTAURANT_COMMISSION_PERCENT
+    return get_default_item_commission_percent(country_code)

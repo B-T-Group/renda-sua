@@ -270,7 +270,7 @@ describe('OrderReorderService', () => {
     expect(result.fulfillment.business_accepting_orders).toBe(true);
   });
 
-  it('prices reorder lines at the buyer price (1000 XAF net at 12% is 1136)', async () => {
+  it('prices reorder lines at the buyer price (1000 XAF net at 12% flat is 1120)', async () => {
     mockOrderAndInventory(baseOrder, [
       {
         ...baseInventory,
@@ -279,7 +279,7 @@ describe('OrderReorderService', () => {
       },
     ]);
     const result = await service.reorder('order-1');
-    expect(result.lines[0].item_data.price).toBe(1136);
+    expect(result.lines[0].item_data.price).toBe(1120);
   });
 
   it('partially skips unavailable lines and hints cart', async () => {

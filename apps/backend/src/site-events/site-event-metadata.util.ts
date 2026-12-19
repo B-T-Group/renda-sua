@@ -318,12 +318,40 @@ export function stripPiiFromMetadata(
   return out;
 }
 
+const STORE_PAGE_VIEW_PLATFORMS = new Set(['ios', 'android', 'web']);
+const STORE_PAGE_VIEW_SOURCE = /^[a-z0-9_.-]{1,40}$/i;
+
+/**
+ * store.page_viewed: keep only platform (ios | android | web) and a short
+ * token source (e.g. qr, share, boost). Anything else is dropped.
+ */
+export function filterStorePageViewMetadata(
+  metadata: Record<string, unknown>
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const platform =
+    typeof metadata.platform === 'string'
+      ? metadata.platform.trim().toLowerCase()
+      : '';
+  if (STORE_PAGE_VIEW_PLATFORMS.has(platform)) out.platform = platform;
+  const source =
+    typeof metadata.source === 'string' ? metadata.source.trim() : '';
+  if (STORE_PAGE_VIEW_SOURCE.test(source)) out.source = source;
+  return out;
+}
+
 export function normalizeSiteEventMetadata(
   eventType: string,
   metadata: Record<string, unknown> | undefined,
   viewerType: string
 ): Record<string, unknown> {
   if (!metadata || typeof metadata !== 'object') return {};
+  if (eventType === 'store.page_viewed') {
+    return stripPiiFromMetadata(
+      filterStorePageViewMetadata(metadata),
+      viewerType === 'server'
+    );
+  }
   const isServerEvent = viewerType === 'server';
   const isAssistantEvent = isAssistantSiteEventType(eventType);
   let base: Record<string, unknown>;

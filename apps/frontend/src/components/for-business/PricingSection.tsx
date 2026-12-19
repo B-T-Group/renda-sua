@@ -1,271 +1,165 @@
-import { CheckCircle, Star } from '@mui/icons-material';
+import { CheckCircleOutline, RestaurantOutlined, StorefrontOutlined } from '@mui/icons-material';
 import {
   Box,
   Button,
   Card,
   CardContent,
   Chip,
-  Divider,
   Grid,
-  List,
-  ListItem,
-  ListItemIcon,
-  ListItemText,
   Skeleton,
   Stack,
   Typography,
-  alpha,
 } from '@mui/material';
-import React, { useMemo } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link as RouterLink } from 'react-router-dom';
-import {
-  BUSINESS_ACCOUNT_TYPE_PLANS,
-  getPlanById,
-  mergePlansWithCommissionRates,
-  type BusinessAccountTypePlan,
-} from '../../constants/businessAccountTypes';
+import { useNavigate } from 'react-router-dom';
 import { useMarket } from '../../hooks/useMarket';
 import { usePublicBusinessPricing } from '../../hooks/usePublicBusinessPricing';
-import SectionCTA from './SectionCTA';
 import SectionShell from './SectionShell';
-import { SIGNUP_SELL } from './forBusinessTheme';
 
 const PricingSection: React.FC = () => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { selectedMarket, hydrated } = useMarket();
-  const countryCode = selectedMarket?.countryCode ?? null;
-  const marketName = selectedMarket?.name;
   const { pricing, loading } = usePublicBusinessPricing(
-    hydrated ? countryCode : null
+    hydrated ? selectedMarket?.countryCode ?? null : null
   );
 
-  const plans = useMemo(
-    () => mergePlansWithCommissionRates(pricing?.plans),
-    [pricing?.plans]
-  );
+  const marketLabel = selectedMarket?.name || selectedMarket?.countryCode || '';
+  const itemPercent =
+    pricing?.itemCommissionPercent ??
+    pricing?.plans.find((p) => p.id === 'STANDARD')?.commissionPercent ??
+    null;
+  const restaurantPercent = pricing?.restaurantCommissionPercent ?? 5;
 
-  const waitingForRates = !hydrated || (loading && !pricing);
-  const subtitle = marketName
-    ? t(
-        'forBusiness.plans.subtitleForMarket',
-        'Rates for {{market}}. Every business starts on Standard for free and can upgrade anytime as it grows. No subscriptions — you only pay a commission when you make a sale.',
-        { market: marketName }
-      )
-    : t(
-        'forBusiness.plans.subtitle',
-        'Every business starts on Standard for free and can upgrade anytime as it grows. No subscriptions — you only pay a commission when you make a sale.'
-      );
+  const cards = [
+    {
+      id: 'items',
+      icon: <StorefrontOutlined sx={{ fontSize: 28, color: 'primary.main' }} />,
+      title: t('forBusiness.plans.items.title', 'Shops & Retail Items'),
+      rate: itemPercent,
+      accent: 'primary.main',
+      description: t(
+        'forBusiness.plans.items.description',
+        'Flat commission added to your listed item price across delivery, pickup, and in-store orders.'
+      ),
+      bullets: [
+        t('forBusiness.plans.items.bullet1', 'No monthly subscription or setup fees'),
+        t('forBusiness.plans.items.bullet2', 'You keep 100% of your listed business price'),
+        t('forBusiness.plans.items.bullet3', 'Every business starts on Standard and grows automatically with sales'),
+      ],
+    },
+    {
+      id: 'restaurants',
+      icon: <RestaurantOutlined sx={{ fontSize: 28, color: 'success.main' }} />,
+      title: t('forBusiness.plans.restaurants.title', 'Restaurants & Food'),
+      rate: restaurantPercent,
+      accent: 'success.main',
+      description: t(
+        'forBusiness.plans.restaurants.description',
+        'One low flat rate on every menu item sold from a restaurant location — delivery, pickup, or eat-in.'
+      ),
+      bullets: [
+        t('forBusiness.plans.restaurants.bullet1', 'Applies to all menu items including drinks and sides'),
+        t('forBusiness.plans.restaurants.bullet2', 'Same rate for delivery, pickup, and table orders'),
+        t('forBusiness.plans.restaurants.bullet3', 'Automatic payouts and instant order notifications'),
+      ],
+    },
+  ];
 
   return (
     <SectionShell
       id="pricing"
-      title={t('forBusiness.plans.title', 'Simple, transparent pricing')}
-      subtitle={subtitle}
+      title={t('forBusiness.plans.title', 'Simple, transparent commission')}
+      subtitle={
+        marketLabel
+          ? t(
+              'forBusiness.plans.subtitleForMarket',
+              'Rates for {{market}}. Every business starts on Standard for free and grows automatically based on sales — no paid tiers or subscriptions.',
+              { market: marketLabel }
+            )
+          : t(
+              'forBusiness.plans.subtitle',
+              'Every business starts on Standard for free and grows automatically based on sales — no paid tiers or subscriptions.'
+            )
+      }
+      maxWidth="md"
     >
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={1}
-        justifyContent="center"
-        sx={{ mb: 4 }}
-        useFlexGap
-        flexWrap="wrap"
-      >
-        {[
-          t('forBusiness.plans.badge.noSub', 'No subscription'),
-          t('forBusiness.plans.badge.payOnSale', 'You only pay when you make a sale'),
-          t('forBusiness.plans.badge.noHidden', 'No hidden fees'),
-        ].map((label) => (
-          <Chip
-            key={label}
-            label={label}
-            color="success"
-            variant="outlined"
-            sx={{ fontWeight: 700 }}
-          />
+      <Grid container spacing={3} justifyContent="center">
+        {cards.map((card) => (
+          <Grid size={{ xs: 12, sm: 6 }} key={card.id}>
+            <Card
+              elevation={0}
+              sx={{
+                height: '100%',
+                borderRadius: 3,
+                border: '1.5px solid',
+                borderColor: 'divider',
+                display: 'flex',
+                flexDirection: 'column',
+              }}
+            >
+              <CardContent sx={{ p: 3, flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <Stack direction="row" alignItems="center" justifyContent="space-between">
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+                    {card.icon}
+                    <Typography variant="h6" fontWeight={700}>
+                      {card.title}
+                    </Typography>
+                  </Box>
+                  <Chip
+                    size="small"
+                    label={t('forBusiness.plans.standardBadge', 'Standard')}
+                    color="primary"
+                    variant="outlined"
+                  />
+                </Stack>
+
+                <Box>
+                  {loading && card.rate == null ? (
+                    <Skeleton width={120} height={48} />
+                  ) : (
+                    <Stack direction="row" alignItems="baseline" spacing={1}>
+                      <Typography variant="h3" fontWeight={800} sx={{ color: card.accent }}>
+                        {card.rate != null ? `${card.rate}%` : '—'}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {t('forBusiness.plans.perSale', 'commission per sale')}
+                      </Typography>
+                    </Stack>
+                  )}
+                </Box>
+
+                <Typography variant="body2" color="text.secondary">
+                  {card.description}
+                </Typography>
+
+                <Stack spacing={1} sx={{ mt: 'auto', pt: 1 }}>
+                  {card.bullets.map((bullet, idx) => (
+                    <Stack key={idx} direction="row" spacing={1} alignItems="flex-start">
+                      <CheckCircleOutline sx={{ fontSize: 18, color: card.accent, mt: 0.25 }} />
+                      <Typography variant="body2">{bullet}</Typography>
+                    </Stack>
+                  ))}
+                </Stack>
+              </CardContent>
+            </Card>
+          </Grid>
         ))}
-      </Stack>
-
-      {pricing?.launchPromo ? (
-        <Typography
-          variant="body2"
-          color="text.secondary"
-          textAlign="center"
-          sx={{ mb: 3, maxWidth: 720, mx: 'auto' }}
-        >
-          {t(
-            'forBusiness.plans.launchPromo',
-            'Launch offer: 0% item commission on your first {{orders}} sales, then your plan rate. Confirm identity in the app within {{days}} days to keep the offer.',
-            {
-              orders: pricing.launchPromo.zeroCommissionOrders,
-              days: pricing.launchPromo.identificationWindowDays,
-            }
-          )}
-        </Typography>
-      ) : null}
-
-      <Grid container spacing={3}>
-        {waitingForRates
-          ? BUSINESS_ACCOUNT_TYPE_PLANS.map((plan) => (
-              <Grid key={plan.id} size={{ xs: 12, md: 4 }}>
-                <PlanCardSkeleton color={plan.color} softColor={plan.softColor} />
-              </Grid>
-            ))
-          : plans.map((plan) => (
-              <Grid key={plan.id} size={{ xs: 12, md: 4 }}>
-                <PlanCard plan={plan} />
-              </Grid>
-            ))}
       </Grid>
 
-      <Typography variant="body2" color="text.secondary" textAlign="center" mt={4}>
-        {t(
-          'forBusiness.plans.note',
-          'All plans start free. Commission is only charged when you make a sale. You can change your plan anytime from your dashboard.'
-        )}
-      </Typography>
-
-      <SectionCTA
-        primaryLabel={t('forBusiness.cta.primary', 'Create my store for free')}
-      />
+      <Box sx={{ textAlign: 'center', mt: 4 }}>
+        <Button
+          variant="contained"
+          size="large"
+          onClick={() => navigate('/signup?persona=business')}
+          sx={{ fontWeight: 700, px: 4 }}
+        >
+          {t('forBusiness.plans.cta', 'Create your store for free')}
+        </Button>
+      </Box>
     </SectionShell>
   );
 };
-
-function PlanCard({ plan }: { plan: BusinessAccountTypePlan }) {
-  const { t } = useTranslation();
-
-  return (
-    <Card
-      elevation={plan.id === 'PREMIUM' ? 6 : 2}
-      sx={{
-        height: '100%',
-        borderRadius: 3,
-        borderTop: `4px solid ${plan.color}`,
-        bgcolor: plan.softColor,
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
-      <CardContent sx={{ flex: 1, p: 3 }}>
-        <Box display="flex" alignItems="center" gap={1} mb={1}>
-          {Array.from({ length: plan.stars }).map((_, si) => (
-            <Star key={si} sx={{ color: plan.color, fontSize: 18 }} />
-          ))}
-          {plan.id === 'PREMIUM' && (
-            <Chip
-              label={t('forBusiness.plans.popular', 'Popular')}
-              size="small"
-              sx={{
-                bgcolor: plan.color,
-                color: '#fff',
-                fontWeight: 700,
-                fontSize: 10,
-              }}
-            />
-          )}
-        </Box>
-
-        <Typography variant="h6" fontWeight={800} sx={{ color: plan.color }}>
-          {t(plan.labelKey, plan.defaultLabel)}
-        </Typography>
-
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-          {t(plan.taglineKey, plan.defaultTagline)}
-        </Typography>
-
-        <Box display="flex" alignItems="baseline" gap={0.5} mt={1} mb={2}>
-          <Typography variant="h3" fontWeight={900}>
-            {plan.commissionPercent}%
-          </Typography>
-          <Typography variant="body2" color="text.secondary" fontWeight={600}>
-            {t('forBusiness.plans.commission', 'commission per sale')}
-          </Typography>
-        </Box>
-
-        <Divider sx={{ mb: 2 }} />
-
-        {plan.includesFromId ? (
-          <Typography
-            variant="subtitle2"
-            fontWeight={700}
-            sx={{ color: plan.color, mb: 1 }}
-          >
-            {t('business.accountType.everythingIn', 'Everything in {{plan}}, plus:', {
-              plan: t(
-                getPlanById(plan.includesFromId).labelKey,
-                getPlanById(plan.includesFromId).defaultLabel
-              ),
-            })}
-          </Typography>
-        ) : null}
-
-        <List dense disablePadding>
-          {plan.defaultBenefits.map((benefit, bi) => (
-            <ListItem key={bi} disableGutters sx={{ py: 0.3 }}>
-              <ListItemIcon sx={{ minWidth: 28 }}>
-                <CheckCircle sx={{ color: plan.color, fontSize: 16 }} />
-              </ListItemIcon>
-              <ListItemText
-                primary={
-                  <Typography variant="body2">
-                    {t(plan.benefitKeys[bi] ?? benefit, benefit)}
-                  </Typography>
-                }
-              />
-            </ListItem>
-          ))}
-        </List>
-      </CardContent>
-
-      <Box px={3} pb={3}>
-        <Button
-          component={RouterLink}
-          to={SIGNUP_SELL}
-          variant={plan.id === 'PREMIUM' ? 'contained' : 'outlined'}
-          fullWidth
-          sx={{
-            borderColor: plan.color,
-            color: plan.id === 'PREMIUM' ? '#fff' : plan.color,
-            bgcolor: plan.id === 'PREMIUM' ? plan.color : 'transparent',
-            fontWeight: 700,
-            '&:hover': { bgcolor: alpha(plan.color, 0.08) },
-          }}
-        >
-          {t('forBusiness.cta.primary', 'Create my store for free')}
-        </Button>
-      </Box>
-    </Card>
-  );
-}
-
-function PlanCardSkeleton({
-  color,
-  softColor,
-}: {
-  color: string;
-  softColor: string;
-}) {
-  return (
-    <Card
-      elevation={2}
-      sx={{
-        height: '100%',
-        borderRadius: 3,
-        borderTop: `4px solid ${color}`,
-        bgcolor: softColor,
-        p: 3,
-      }}
-    >
-      <Skeleton width="40%" height={24} />
-      <Skeleton width="55%" height={28} sx={{ mt: 1 }} />
-      <Skeleton width="70%" height={48} sx={{ mt: 2, mb: 2 }} />
-      <Skeleton width="100%" height={16} />
-      <Skeleton width="90%" height={16} sx={{ mt: 1 }} />
-      <Skeleton width="95%" height={16} sx={{ mt: 1 }} />
-      <Skeleton width="100%" height={40} sx={{ mt: 3 }} />
-    </Card>
-  );
-}
 
 export default PricingSection;

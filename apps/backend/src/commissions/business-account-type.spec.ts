@@ -1,140 +1,80 @@
 import {
-  ACCOUNT_TYPE_LOCK_DAYS,
+  AFRICA_ITEM_COMMISSION_PERCENT,
   BusinessAccountType,
+  DEFAULT_ITEM_COMMISSION_PERCENT,
+  DEFAULT_RESTAURANT_COMMISSION_PERCENT,
   getAccountTypePlansForCountry,
   getCommissionForBusinessAccountType,
   getCommissionMapForCountry,
+  getDefaultItemCommissionPercent,
+  getDefaultRestaurantCommissionPercent,
+  getItemCommissionBps,
+  getItemCommissionPercent,
+  listingCommissionBpsFor,
+  normalizeBusinessCountryCode,
 } from './business-account-type';
 
-describe('getCommissionForBusinessAccountType', () => {
-  it('returns default CA commissions for each account tier', () => {
-    expect(
-      getCommissionForBusinessAccountType(BusinessAccountType.STANDARD)
-    ).toBe(12);
-    expect(
-      getCommissionForBusinessAccountType(BusinessAccountType.PREMIUM)
-    ).toBe(15);
-    expect(getCommissionForBusinessAccountType(BusinessAccountType.ELITE)).toBe(
-      20
-    );
-    expect(
-      getCommissionForBusinessAccountType(BusinessAccountType.STANDARD, 'CA')
-    ).toBe(12);
+describe('business-account-type commission defaults', () => {
+  it('returns 12% default for Canada and non-Africa markets', () => {
+    expect(getDefaultItemCommissionPercent('CA')).toBe(DEFAULT_ITEM_COMMISSION_PERCENT);
+    expect(getDefaultItemCommissionPercent('Canada')).toBe(12);
+    expect(getDefaultItemCommissionPercent('US')).toBe(12);
+    expect(getDefaultItemCommissionPercent(null)).toBe(12);
   });
 
-  it('returns African CFA market commissions for each account tier', () => {
-    expect(
-      getCommissionForBusinessAccountType(BusinessAccountType.STANDARD, 'CM')
-    ).toBe(7);
-    expect(
-      getCommissionForBusinessAccountType(BusinessAccountType.PREMIUM, 'CM')
-    ).toBe(12);
-    expect(
-      getCommissionForBusinessAccountType(BusinessAccountType.ELITE, 'GA')
-    ).toBe(15);
-    expect(
-      getCommissionForBusinessAccountType(BusinessAccountType.STANDARD, 'Cameroon')
-    ).toBe(7);
-    expect(
-      getCommissionForBusinessAccountType(BusinessAccountType.STANDARD, 'TG')
-    ).toBe(7);
-    expect(
-      getCommissionForBusinessAccountType(BusinessAccountType.PREMIUM, 'BJ')
-    ).toBe(12);
-    expect(
-      getCommissionForBusinessAccountType(BusinessAccountType.ELITE, 'CI')
-    ).toBe(15);
-    expect(
-      getCommissionForBusinessAccountType(BusinessAccountType.STANDARD, 'CG')
-    ).toBe(7);
-    expect(
-      getCommissionForBusinessAccountType(BusinessAccountType.STANDARD, 'CD')
-    ).toBe(7);
-    expect(
-      getCommissionForBusinessAccountType(BusinessAccountType.STANDARD, 'RDC')
-    ).toBe(7);
+  it('returns 7% default for all Africa markets', () => {
+    for (const country of ['CM', 'GA', 'TG', 'BJ', 'CI', 'CG', 'CD']) {
+      expect(getDefaultItemCommissionPercent(country)).toBe(AFRICA_ITEM_COMMISSION_PERCENT);
+      expect(getCommissionForBusinessAccountType('STANDARD', country)).toBe(7);
+      expect(getCommissionForBusinessAccountType('PREMIUM', country)).toBe(7);
+      expect(getCommissionForBusinessAccountType('ELITE', country)).toBe(7);
+    }
   });
 
-  it('maps CFA country names to African commission rates', () => {
-    expect(
-      getCommissionForBusinessAccountType(BusinessAccountType.STANDARD, 'Togo')
-    ).toBe(7);
-    expect(
-      getCommissionForBusinessAccountType(BusinessAccountType.PREMIUM, ' Benin ')
-    ).toBe(12);
-    expect(
-      getCommissionForBusinessAccountType(
-        BusinessAccountType.ELITE,
-        "Cote d'Ivoire"
-      )
-    ).toBe(15);
-    expect(
-      getCommissionForBusinessAccountType(
-        BusinessAccountType.STANDARD,
-        "Cote d'Ivoire (Ivory Coast)"
-      )
-    ).toBe(7);
-    expect(
-      getCommissionForBusinessAccountType(
-        BusinessAccountType.PREMIUM,
-        'Ivory Coast'
-      )
-    ).toBe(12);
-    expect(
-      getCommissionForBusinessAccountType(
-        BusinessAccountType.STANDARD,
-        'Republic of the Congo'
-      )
-    ).toBe(7);
-    expect(
-      getCommissionForBusinessAccountType(
-        BusinessAccountType.STANDARD,
-        'Congo-Brazzaville'
-      )
-    ).toBe(7);
-    expect(
-      getCommissionForBusinessAccountType(BusinessAccountType.ELITE, 'Congo')
-    ).toBe(15);
-    expect(
-      getCommissionForBusinessAccountType(BusinessAccountType.ELITE, 'DR Congo')
-    ).toBe(15);
-    expect(
-      getCommissionForBusinessAccountType(BusinessAccountType.PREMIUM, 'CD')
-    ).toBe(12);
-    expect(
-      getCommissionForBusinessAccountType(
-        BusinessAccountType.STANDARD,
-        'RDC Congo'
-      )
-    ).toBe(7);
-    expect(
-      getCommissionForBusinessAccountType(
-        BusinessAccountType.STANDARD,
-        'Democratic Republic of Congo'
-      )
-    ).toBe(7);
-    expect(
-      getCommissionForBusinessAccountType(BusinessAccountType.ELITE, 'Canada')
-    ).toBe(20);
+  it('normalizes country names to ISO alpha-2 codes', () => {
+    expect(normalizeBusinessCountryCode('Cameroon')).toBe('CM');
+    expect(normalizeBusinessCountryCode('Gabon')).toBe('GA');
+    expect(normalizeBusinessCountryCode('Ivory Coast')).toBe('CI');
+    expect(normalizeBusinessCountryCode('DR Congo')).toBe('CD');
+    expect(normalizeBusinessCountryCode('Canada')).toBe('CA');
   });
 
-  it('falls back to STANDARD commission for missing or unknown types', () => {
-    expect(getCommissionForBusinessAccountType(undefined)).toBe(12);
-    expect(getCommissionForBusinessAccountType(null)).toBe(12);
-    expect(getCommissionForBusinessAccountType('GOLD')).toBe(12);
-    expect(getCommissionForBusinessAccountType(undefined, 'CM')).toBe(7);
+  it('returns 5% for restaurant locations everywhere across all fulfillment types', () => {
+    expect(getDefaultRestaurantCommissionPercent()).toBe(DEFAULT_RESTAURANT_COMMISSION_PERCENT);
+    for (const country of ['CA', 'CM', 'GA', 'US', null]) {
+      for (const fulfillment of ['delivery', 'pickup', 'eat_in', 'shipping'] as const) {
+        expect(getItemCommissionPercent({ country, isRestaurant: true, fulfillment })).toBe(5);
+        expect(getItemCommissionBps({ country, isRestaurant: true, fulfillment })).toBe(500);
+      }
+    }
   });
 
-  it('exposes plans for a country', () => {
+  it('applies the same item rate across all fulfillment types for non-restaurant stores', () => {
+    for (const fulfillment of ['delivery', 'pickup', 'eat_in', 'shipping'] as const) {
+      expect(getItemCommissionPercent({ country: 'CM', isRestaurant: false, fulfillment })).toBe(7);
+      expect(getItemCommissionPercent({ country: 'CA', isRestaurant: false, fulfillment })).toBe(12);
+    }
+  });
+
+  it('exposes only STANDARD in plans for a country and keeps map uniform', () => {
     expect(getAccountTypePlansForCountry('CM')).toEqual([
-      { id: 'STANDARD', commissionPercent: 7 },
-      { id: 'PREMIUM', commissionPercent: 12 },
-      { id: 'ELITE', commissionPercent: 15 },
+      { id: BusinessAccountType.STANDARD, commissionPercent: 7 },
     ]);
-    expect(getCommissionMapForCountry(null).STANDARD).toBe(12);
+    expect(getAccountTypePlansForCountry('CA')).toEqual([
+      { id: BusinessAccountType.STANDARD, commissionPercent: 12 },
+    ]);
+    expect(getCommissionMapForCountry('CM')).toEqual({
+      STANDARD: 7,
+      PREMIUM: 7,
+      ELITE: 7,
+    });
   });
 
-  it('exposes a 30-day plan lock window', () => {
-    expect(ACCOUNT_TYPE_LOCK_DAYS).toBe(30);
+  it('listingCommissionBpsFor keeps the row bps across all fulfillment types', () => {
+    expect(listingCommissionBpsFor(700, 'delivery')).toBe(700);
+    expect(listingCommissionBpsFor(700, 'pickup')).toBe(700);
+    expect(listingCommissionBpsFor(500, 'eat_in')).toBe(500);
+    expect(listingCommissionBpsFor(1200, 'shipping')).toBe(1200);
+    expect(listingCommissionBpsFor(null, 'delivery')).toBe(0);
   });
 });

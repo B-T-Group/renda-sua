@@ -94,6 +94,8 @@ export class MarketplacePublicController {
           type: 'object',
           properties: {
             countryCode: { type: 'string', nullable: true, example: 'CM' },
+            itemCommissionPercent: { type: 'number', example: 7 },
+            restaurantCommissionPercent: { type: 'number', example: 5 },
             plans: {
               type: 'array',
               items: {
@@ -101,7 +103,7 @@ export class MarketplacePublicController {
                 properties: {
                   id: {
                     type: 'string',
-                    enum: ['STANDARD', 'PREMIUM', 'ELITE'],
+                    enum: ['STANDARD'],
                   },
                   commissionPercent: { type: 'number', example: 7 },
                 },

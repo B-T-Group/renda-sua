@@ -8,15 +8,15 @@ const read = (p: string) => readFileSync(join(__dirname, '../..', p), 'utf8');
 
 describe('seller price entry shows what buyers will see', () => {
   it('uses the client_price formula and rounding (CAD cents, XAF whole units)', () => {
-    expect(buyerPriceFromMerchant(88, 12, 'CAD')).toBe(100);
-    expect(buyerPriceFromMerchant(1000, 12, 'XAF')).toBe(1136);
-    expect(buyerPriceFromMerchant(17.6, 12, 'CAD')).toBe(20);
+    expect(buyerPriceFromMerchant(100, 12, 'CAD')).toBe(112);
+    expect(buyerPriceFromMerchant(1000, 12, 'XAF')).toBe(1120);
+    expect(buyerPriceFromMerchant(1000, 7, 'XAF')).toBe(1070);
+    expect(buyerPriceFromMerchant(1000, 5, 'XAF')).toBe(1050);
   });
 
   it('parses comma decimals and rejects junk (parsePriceInput)', () => {
     const src = read('hooks/business/useSellerCommissionRate.ts');
     expect(src).toContain("replace(',', '.')");
-    expect(src).toContain('ordersRemaining > 0');
   });
 
   it('the old hint is gone from the pre-step and the locale files', () => {
@@ -35,8 +35,8 @@ describe('seller price entry shows what buyers will see', () => {
     expect(read('components/business/item-edit/ItemPriceEditor.tsx').match(/buyerLine=/g)?.length).toBe(3);
   });
 
-  it('uses the promo-aware rate on the price editor', () => {
+  it('uses the configured flat commission rate on the price editor', () => {
     expect(read('components/business/item-edit/ItemPriceEditor.tsx')).toContain('useSellerCommissionRate()');
-    expect(read('hooks/business/useSellerCommissionRate.ts')).toContain('ordersRemaining > 0');
+    expect(read('hooks/business/useSellerCommissionRate.ts')).not.toContain('ordersRemaining');
   });
 });

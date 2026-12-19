@@ -73,14 +73,6 @@ export interface SignupCreatedUser {
   email_verified: boolean;
 }
 
-export interface SignupLaunchPromo {
-  status: string;
-  ordersRemaining: number;
-  businessLimit: number | null;
-  zeroCommissionOrders: number | null;
-  identificationWindowDays: number | null;
-}
-
 export interface SignupAttemptStartResponse {
   success: boolean;
   attemptId: string;
@@ -97,7 +89,6 @@ export interface SignupVerifyOtpResponse {
   verified: boolean;
   attemptId: string;
   user: SignupCreatedUser;
-  launchPromo?: SignupLaunchPromo | null;
   access_token: string;
   id_token?: string;
   refresh_token?: string;

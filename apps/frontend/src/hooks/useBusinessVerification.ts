@@ -1,11 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useApiClient } from './useApiClient';
 import {
   dashboardCacheKeys,
   getDashboardCacheGeneration,
   isDashboardCacheFresh,
   readDashboardCache,
+  getVerificationStatusEpoch,
+  isVerificationStatusOutdated,
+  settleVerificationStatusOutdated,
   shareInflight,
+  subscribeVerificationStatusOutdated,
   writeDashboardCache,
 } from '../utils/dashboardDataCache';
 
@@ -102,15 +106,6 @@ export interface BusinessVerificationStatus {
       totalActiveLocations?: number;
     };
   };
-  launchPromo?: {
-    status: 'claimed' | 'confirmed' | 'released';
-    ordersRemaining: number;
-    businessLimit: number | null;
-    zeroCommissionOrders: number | null;
-    identificationWindowDays: number | null;
-    claimedAt: string;
-    confirmedAt: string | null;
-  } | null;
 }
 
 type VerificationResponse = { success: boolean; data: BusinessVerificationStatus };
@@ -131,17 +126,26 @@ export function useBusinessVerification(enabled = true) {
   const [loaded, setLoaded] = useState(() => (enabled ? !!readDashboardCache(key) : false));
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async function loadStatus(): Promise<void> {
     if (!apiClient || !enabled) return;
     const hit = readDashboardCache<BusinessVerificationStatus>(key);
     if (!hit) setLoading(true);
     setError(null);
     const gen = getDashboardCacheGeneration();
+    const outdatedAtStart = isVerificationStatusOutdated();
+    const epoch = getVerificationStatusEpoch();
+    let superseded = false;
     try {
       const res = await shareInflight(key, () =>
         apiClient.get<VerificationResponse>('/business-verification/status')
       );
       if (gen !== getDashboardCacheGeneration()) return;
+      // The contract changed while this request was in flight: drop its
+      // (possibly older) answer and fetch again.
+      if (getVerificationStatusEpoch() !== epoch) {
+        superseded = true;
+        return;
+      }
       if (res.data.success) {
         writeDashboardCache(key, res.data.data, gen);
         setStatus(res.data.data);
@@ -151,6 +155,11 @@ export function useBusinessVerification(enabled = true) {
     } finally {
       setLoading(false);
       setLoaded(true);
+      // Success or failure: never leave the setup card skeleton stuck.
+      if (!superseded) settleVerificationStatusOutdated(outdatedAtStart);
+    }
+    if (superseded && gen === getDashboardCacheGeneration()) {
+      await loadStatus();
     }
   }, [apiClient, enabled, key]);
 
@@ -165,5 +174,11 @@ export function useBusinessVerification(enabled = true) {
     void load();
   }, [enabled, key, load]);
 
-  return { status, loading, loaded, error, refresh: load };
+  const outdated = useSyncExternalStore(
+    subscribeVerificationStatusOutdated,
+    isVerificationStatusOutdated,
+    isVerificationStatusOutdated
+  );
+
+  return { status, loading, loaded, error, refresh: load, outdated };
 }

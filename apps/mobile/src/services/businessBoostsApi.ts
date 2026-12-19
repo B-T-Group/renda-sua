@@ -59,6 +59,11 @@ export type BusinessBoost = {
 export type BoostPreviewProduct = { inventory_id: string; name: string; image_url: string };
 export type BoostCatalogPreview = { products: BoostPreviewProduct[] };
 
+/** Meta's public preview link for the boost ad (GET /business-boosts/:id/ad-preview), fetched only on tap. */
+export type BoostAdPreviewLink = { available: boolean; preview_url: string | null };
+
+export const BOOST_AD_PREVIEW_TIMEOUT_MS = 10_000;
+
 export type BoostDailyStat = {
   snapshot_date: string;
   impressions: number | string;
@@ -91,6 +96,20 @@ export type BoostStats = {
     store_visits?: number | null;
   };
   daily: BoostDailyStat[];
+  /** Store opens of the boosted location since the boost started (app + web). */
+  store_views_since_start?: number | null;
+  /** Same, mobile app only (ios / android). */
+  store_app_views_since_start?: number | null;
+  store_views_since?: string | null;
+  store_views_until?: string | null;
+  store_views_daily?: BoostStoreViewsDaily[];
+  store_views_daily_truncated?: boolean;
+};
+
+export type BoostStoreViewsDaily = {
+  date: string;
+  store_views: number | string;
+  store_app_views: number | string;
 };
 
 /** The business a boost is for, with its active stores (GET /business-boosts/target). */
@@ -182,6 +201,20 @@ export const businessBoostsApi = {
   catalogPreview: (businessId?: string | null) => get<BoostCatalogPreview>(withBoostBusiness('/business-boosts/catalog-preview', businessId)),
   target: (businessId?: string | null) => get<BoostTarget>(withBoostBusiness('/business-boosts/target', businessId)),
   stats: (boostId: string) => get<BoostStats>(id(boostId) + '/stats'),
+  /** On demand only (never on screen mount). Aborts after 10 s so slow Meta retries never hang the button. */
+  adPreview: async (boostId: string): Promise<BoostAdPreviewLink> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), BOOST_AD_PREVIEW_TIMEOUT_MS);
+    try {
+      const res = await apiRequest<Envelope<BoostAdPreviewLink>>(id(boostId) + '/ad-preview', {
+        method: 'GET',
+        signal: controller.signal,
+      });
+      return res.data;
+    } finally {
+      clearTimeout(timer);
+    }
+  },
   pay: (
     boostId: string,
     body: { method: 'wallet' | 'rail'; phone_number?: string; stripe_payment_method?: 'checkout' | 'payment_sheet' }

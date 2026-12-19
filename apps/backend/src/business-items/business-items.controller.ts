@@ -53,7 +53,6 @@ import {
 import { ReqContext } from '../auth/req-context.decorator';
 import type { RequestContext } from '../auth/request-context';
 import { BusinessAccountTypeService } from './business-account-type.service';
-import { ChangeAccountTypeDto } from './dto/change-account-type.dto';
 import { FoodService } from '../food/food.service';
 import { UpdateFoodSettingsDto } from '../food/dto/update-food-settings.dto';
 import { SetFoodAvailabilityDto } from '../food/dto/set-food-availability.dto';
@@ -85,24 +84,6 @@ export class BusinessItemsController {
   async getAccountType(@ReqContext() ctx: RequestContext) {
     const userId = this.hasuraUserService.getUserId(ctx);
     const result = await this.businessAccountTypeService.getCurrentForUser(userId);
-    return { success: true, data: result };
-  }
-
-  @Patch('business/account-type')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Change the account type for the calling merchant (self-serve, 30-day lock-in)' })
-  @ApiResponse({ status: 200, description: 'Account type updated successfully' })
-  @ApiResponse({ status: 409, description: 'Plan change locked — current plan was changed less than 30 days ago' })
-  @ApiResponse({ status: 404, description: 'Business not found' })
-  async changeAccountType(
-    @ReqContext() ctx: RequestContext,
-    @Body() body: ChangeAccountTypeDto
-  ) {
-    const userId = this.hasuraUserService.getUserId(ctx);
-    const result = await this.businessAccountTypeService.selfServeChange(
-      userId,
-      body.accountType
-    );
     return { success: true, data: result };
   }
 

@@ -21,17 +21,22 @@ import {
   useBoostTarget,
 } from '../../hooks/business/useBusinessBoosts';
 import {
-  BoostCatalogAdPreview,
+  BoostBudgetCard,
+  BoostKpiCard,
   BoostOnBehalfBanner,
+  BoostStatsHero,
+  BoostStatsSkeleton,
+  BoostStoreViewsCard,
+  BoostSyncNote,
   BoostChoiceCard,
   BoostDailyBars,
-  BoostProgress,
-  BoostStatTile,
   BoostStatusPill,
   BoostTimeline,
+  BoostYourAdSection,
 } from '../../components/business/boosts/BoostParts';
 import { BoostCancelDialog } from '../../components/business/boosts/BoostCancelDialog';
 import { boostErrorStatus } from '../../utils/boostPayment';
+import { boostBudgetParts, formatBoostStartDate } from '../../utils/boostStatsView';
 import {
   boostAutoRefundDate,
   boostCanCancel,
@@ -40,10 +45,11 @@ import {
   boostCanResume,
   boostCancelNeedsMomoNote,
   boostCanRetryPayment,
+  boostHasMetaAd,
+  boostShowsAd,
   boostHasStats,
   boostOnBehalfBusinessId,
   boostOffersUnspentChoice,
-  boostSpentAmount,
   boostSpentPercent,
   boostStage,
   boostUnspentAmount,
@@ -78,7 +84,8 @@ export default function BusinessBoostDetailScreen() {
   const onBehalf = !!forBusinessId;
   const scopeParams = forBusinessId ? { businessId: forBusinessId, businessName: routeBusinessName } : {};
   const stage = boostStage(boost?.status);
-  const showsAd = !!boost && (stage === 'rendasua_review' || stage === 'meta_review' || stage === 'rejected' || stage === 'awaiting_payment');
+  // Every stage except cancelled shows the "Your ad" preview (products load alongside the boost, never blocking stats).
+  const showsAd = !!boost && boostShowsAd(stage);
   const previewQ = useBoostCatalogPreview(showsAd && scopeKnown, forBusinessId);
   const statsQ = useBoostStats(boost && boostHasStats(stage, boost.activated_at) ? boostId : null);
   const ownLocations = useBoostLocations(!!boost && scopeKnown && !onBehalf);
@@ -262,7 +269,12 @@ export default function BusinessBoostDetailScreen() {
             : t('business.boosts.detail.awaitingBody', 'Approve the payment on your phone or finish the card payment. This page updates when it’s received.')
         )}
         {facts}
-        {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
+        <BoostYourAdSection
+          products={products}
+          businessName={businessName}
+          showMetaLink={boostHasMetaAd(stage)}
+          loadMetaPreview={() => businessBoostsApi.adPreview(boost.id)}
+        />
         {stage === 'awaiting_payment' && !canRetry ? (
           <Text style={{ color: colors.text.secondary, textAlign: 'center' }}>
             {t('business.boosts.detail.retryHint', 'You can try another payment 30 minutes after the last attempt.')}
@@ -306,7 +318,12 @@ export default function BusinessBoostDetailScreen() {
             )}
         {card(<BoostTimeline stage={stage} paidLabel={paidLabel} />)}
         {facts}
-        {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
+        <BoostYourAdSection
+          products={products}
+          businessName={businessName}
+          showMetaLink={boostHasMetaAd(stage)}
+          loadMetaPreview={() => businessBoostsApi.adPreview(boost.id)}
+        />
       </>
     );
     if (stage === 'meta_review' && boostCanPause(boost)) {
@@ -343,7 +360,12 @@ export default function BusinessBoostDetailScreen() {
             </Text>
           </>
         )}
-        {products.length > 0 ? <BoostCatalogAdPreview products={products} businessName={businessName} /> : null}
+        <BoostYourAdSection
+          products={products}
+          businessName={businessName}
+          showMetaLink={boostHasMetaAd(stage)}
+          loadMetaPreview={() => businessBoostsApi.adPreview(boost.id)}
+        />
       </>
     );
     footer = (
@@ -365,71 +387,89 @@ export default function BusinessBoostDetailScreen() {
     const updated = stats?.boost.updated_at ?? boost.meta_last_synced_at;
     const n = (v: unknown) => Math.round(num(v)).toLocaleString(lang);
     const offersChoice = boostOffersUnspentChoice(boost);
-    const statsBlock = statsQ.loading ? (
-      <ActivityIndicator />
+    const storeViewsDaily = stats?.store_views_daily ?? [];
+    const appViews = num(stats?.store_app_views_since_start);
+    const totalViews = num(stats?.store_views_since_start);
+    const budget = boostBudgetParts(boost.ad_budget_amount, boost.currency, spentPct);
+    const statsBlock = statsQ.loading && !stats ? (
+      <BoostStatsSkeleton />
     ) : (
       <>
+        <BoostStoreViewsCard appViews={appViews} totalViews={totalViews} language={lang} />
         <View style={styles.tiles}>
-          <BoostStatTile testID="boost-stat-reach" value={n(totals.reach)} label={t('business.boosts.stats.reach', 'Reach')} />
-          <BoostStatTile value={n(totals.impressions)} label={t('business.boosts.stats.impressions', 'Impressions')} />
+          <BoostKpiCard testID="boost-stat-reach" icon="account-multiple-outline" value={n(totals.reach)} label={t('business.boosts.stats.reach', 'Reach')} />
+          <BoostKpiCard icon="eye-outline" value={n(totals.impressions)} label={t('business.boosts.stats.impressions', 'Impressions')} />
         </View>
         <View style={styles.tiles}>
-          <BoostStatTile value={n(totals.clicks)} label={t('business.boosts.stats.clicks', 'Clicks')} />
-          <BoostStatTile value={num(totals.ctr).toLocaleString(lang, { maximumFractionDigits: 1 }) + (lang.startsWith('fr') ? '\u00A0%' : '%')} label={t('business.boosts.stats.ctr', 'CTR')} />
-          {/* Store visits stay 0 until the store page records boost UTM tags (backend note); hide until then. */}
-          {num(totals.store_visits) > 0 ? <BoostStatTile value={n(totals.store_visits)} label={t('business.boosts.stats.storeVisits', 'Store visits')} /> : null}
+          <BoostKpiCard icon="cursor-default-click-outline" value={n(totals.clicks)} label={t('business.boosts.stats.clicks', 'Clicks')} />
+          <BoostKpiCard icon="percent-outline" value={num(totals.ctr).toLocaleString(lang, { maximumFractionDigits: 1 }) + (lang.startsWith('fr') ? ' %' : '%')} label={t('business.boosts.stats.ctr', 'CTR')} />
         </View>
-        {card(
-          <>
-            <View style={styles.between}>
-              <Text style={{ color: colors.text.secondary }}>{t('business.boosts.stats.budgetSpent', 'Ad budget spent')}</Text>
-              <Text style={{ color: colors.text.primary }}>
-                {money(boostSpentAmount(boost.ad_budget_amount, boost.currency, spentPct)) + ' / ' + money(boost.ad_budget_amount)}
-              </Text>
-            </View>
-            <BoostProgress percent={spentPct} />
-          </>,
-          'boost-budget-spent'
-        )}
-        {daily.length > 0
+        <BoostBudgetCard
+          spent={budget.spent}
+          budget={budget.budget}
+          remaining={budget.remaining}
+          percent={budget.percent}
+          money={money}
+          language={lang}
+          running={stage === 'live' || stage === 'paused'}
+        />
+        {daily.length > 0 || storeViewsDaily.length > 0
           ? card(
-              <>
-                <Text style={{ color: colors.text.secondary, fontSize: 12 }}>{t('business.boosts.stats.clicksPerDay', 'Clicks per day')}</Text>
-                <BoostDailyBars daily={daily} language={lang} />
-              </>
+              <BoostDailyBars
+                daily={daily}
+                language={lang}
+                storeViewsDaily={storeViewsDaily}
+                startIso={boost.activated_at ?? boost.starts_at}
+                durationDays={boost.duration_days}
+                endIso={boost.completed_at}
+              />
             )
           : (
               <Text style={{ color: colors.text.secondary, textAlign: 'center' }}>
                 {t('business.boosts.stats.noData', 'Numbers appear a few hours after your ad goes live.')}
               </Text>
             )}
-        <Text style={[styles.small, { color: colors.text.secondary, textAlign: 'center' }]}>
-          {updated
-            ? t('business.boosts.stats.updated', 'Updated every 2 hours · last update {{time}}', {
-                time: new Date(updated).toLocaleString(lang, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }),
-              })
-            : t('business.boosts.stats.updatedNever', 'Updated every 2 hours')}
-        </Text>
+        <BoostSyncNote
+          text={
+            updated
+              ? t('business.boosts.stats.updated', 'Updated every 2 hours · last update {{time}}', {
+                  time: new Date(updated).toLocaleString(lang, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }),
+                })
+              : t('business.boosts.stats.updatedNever', 'Updated every 2 hours')
+          }
+        />
       </>
     );
+    const startLabel = formatBoostStartDate(boost.activated_at ?? boost.starts_at, lang);
+    const storeName = (location?.name || businessName || '').trim();
+    const heroMeta = [
+      storeName,
+      startLabel ? t('business.boosts.stats.startedOn', 'Started {{date}}', { date: startLabel }) : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
     body = (
       <>
-        {stage === 'live'
-          ? header(
-              t('business.boosts.stats.title', 'Boost stats'),
-              t('business.boosts.detail.liveBody', '{{package}} · Runs until your ad budget is spent', { package: pkgName })
-            )
-          : stage === 'paused'
-            ? header(
-                t('business.boosts.paused.title', 'Boost paused'),
-                t('business.boosts.paused.body', 'Your ad is paused and not spending. Resume it anytime while budget remains.')
-              )
-            : stage === 'refunded'
-              ? header(
-                  t('business.boosts.stage.refunded', 'Refunded'),
-                  t('business.boosts.refunded.body', '{{amount}} went to your Rendasua wallet.', { amount: money(boost.refund_amount ?? 0) })
-                )
-              : header(t('business.boosts.completed.endedTitle', 'Your boost has ended'), pkgName)}
+        <BoostStatsHero
+          stage={stage}
+          title={
+            stage === 'live'
+              ? t('business.boosts.stats.title', 'Boost stats')
+              : stage === 'paused'
+                ? t('business.boosts.paused.title', 'Boost paused')
+                : stage === 'refunded'
+                  ? t('business.boosts.stage.refunded', 'Refunded')
+                  : t('business.boosts.completed.endedTitle', 'Your boost has ended')
+          }
+          subtitle={
+            stage === 'paused'
+              ? t('business.boosts.paused.body', 'Your ad is paused and not spending. Resume it anytime while budget remains.')
+              : stage === 'refunded'
+                ? t('business.boosts.refunded.body', '{{amount}} went to your Rendasua wallet.', { amount: money(boost.refund_amount ?? 0) })
+                : pkgName
+          }
+          meta={heroMeta}
+        />
         {offersChoice && !done
           ? (
               <>
@@ -462,6 +502,12 @@ export default function BusinessBoostDetailScreen() {
             )
           : null}
         {statsBlock}
+        <BoostYourAdSection
+          products={products}
+          businessName={businessName}
+          showMetaLink={boostHasMetaAd(stage)}
+          loadMetaPreview={() => businessBoostsApi.adPreview(boost.id)}
+        />
       </>
     );
     if (offersChoice && !done) {

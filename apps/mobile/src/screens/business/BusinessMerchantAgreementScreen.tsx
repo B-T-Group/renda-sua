@@ -22,6 +22,7 @@ import {
   type MerchantContractStatus,
 } from '../../services/businessVerificationApi';
 import { buildMerchantAgreementDeviceInfo } from '../../utils/merchantAgreementDeviceInfo';
+import { markVerificationStatusOutdated } from '../../utils/dashboardDataCache';
 import {
   merchantAgreementPreviewVars,
   renderMerchantAgreementHtml,
@@ -111,6 +112,10 @@ export default function BusinessMerchantAgreementScreen() {
       void loadStatus();
       return () => {
         leftScreenRef.current = true;
+        // The business may have signed (or refreshed a BoldSign status) here:
+        // Home must refetch the verification status and show the setup card
+        // skeleton meanwhile, instead of the stale "Sign contract" step.
+        markVerificationStatusOutdated();
       };
     }, [loadStatus])
   );

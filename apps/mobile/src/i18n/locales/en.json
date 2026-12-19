@@ -2227,7 +2227,11 @@
         "sponsored": "Sponsored",
         "cta": {
           "ORDER_NOW": "Order now"
-        }
+        },
+        "yourAd": "Your ad",
+        "productsHint": "Facebook and Instagram choose which of your products to show.",
+        "viewOnMeta": "View live ad on Meta",
+        "metaUnavailable": "Live preview isn’t available right now — see the preview above."
       },
       "create": {
         "stepOf": "Step {{n}} of {{total}}",
@@ -2317,7 +2321,14 @@
         "clicksPerDay": "Clicks per day",
         "updated": "Updated every 2 hours · last update {{time}}",
         "updatedNever": "Updated every 2 hours",
-        "noData": "Numbers appear a few hours after your ad goes live."
+        "noData": "Numbers appear a few hours after your ad goes live.",
+        "storeAppViews": "Store views in the app",
+        "sinceStart": "Since boost started",
+        "totalOnRendasua": "{{count}} total on Rendasua",
+        "remaining": "{{amount}} remaining",
+        "runsUntilSpent": "Runs until budget is spent",
+        "storeViewsTab": "Store views",
+        "startedOn": "Started {{date}}"
       },
       "completed": {
         "title": "Your {{count}}-day boost has ended",
@@ -3581,14 +3592,6 @@
       "shareText": "Join Rendasua with my referral code {{code}} and grow with us!",
       "followUpIntro": "Share your code, then follow up with businesses you referred.",
       "menuSubtitle": "Your code and businesses you referred"
-    },
-    "launchPromo": {
-      "congratsTitle": "You're one of our first {{limit}} businesses!",
-      "congratsBody": "As part of our launch, you get 0% commission on your first {{orders}} orders. Complete identification within {{days}} days to keep this benefit.",
-      "referralNudge": "Tip: share your business referral code with other merchants — when they get identified and add approved items, you can earn a cash bonus on the side.",
-      "bannerTitle": "0% commission launch promo",
-      "bannerBody": "You still have {{remaining}} of {{total}} orders with 0% item commission.",
-      "identifyReminder": "Complete identification within {{days}} days to keep this promo."
     },
     "tabs": {
       "catalog": "Catalog",

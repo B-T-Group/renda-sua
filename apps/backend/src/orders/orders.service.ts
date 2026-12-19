@@ -21111,15 +21111,24 @@ export class OrdersService {
   ): Promise<number> {
     if (!businessId || subtotal <= 0) return 0;
     const result = await this.hasuraSystemService.executeQuery(
-      `query BusinessAccountType($id: uuid!) {
-        businesses_by_pk(id: $id) { account_type }
+      `query BusinessPrimaryLocationRestaurant($id: uuid!) {
+        businesses_by_pk(id: $id) {
+          business_locations(
+            where: { is_active: { _eq: true } }
+            order_by: { is_primary: desc }
+            limit: 1
+          ) {
+            is_restaurant
+          }
+        }
       }`,
       { id: businessId }
     );
-    // Free-delivery threshold: only delivery orders get here, so the delivery rate applies.
+    const isRestaurant =
+      result?.businesses_by_pk?.business_locations?.[0]?.is_restaurant === true;
     const percent = getItemCommissionPercent({
-      accountType: result?.businesses_by_pk?.account_type,
       country: countryCode,
+      isRestaurant,
       fulfillment: 'delivery',
     });
     return (subtotal * percent) / 100;

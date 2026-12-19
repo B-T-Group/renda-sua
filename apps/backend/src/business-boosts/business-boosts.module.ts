@@ -5,6 +5,7 @@ import { BoostScopeService } from './boost-scope.service';
 import { MetaMarketingModule } from '../meta-marketing/meta-marketing.module';
 import { StripePaymentsModule } from '../stripe-payments/stripe-payments.module';
 import { AdminBusinessBoostsController } from './admin-business-boosts.controller';
+import { BoostAdPreviewService } from './boost-ad-preview.service';
 import { BoostCatalogService } from './boost-catalog.service';
 import { BoostInsightsService } from './boost-insights.service';
 import { BoostLifecycleService } from './boost-lifecycle.service';
@@ -20,7 +21,7 @@ import { BusinessBoostsService } from './business-boosts.service';
 @Module({
   imports: [StripePaymentsModule, MetaMarketingModule, AdminAuthModule, RbacModule],
   controllers: [BusinessBoostsController, AdminBusinessBoostsController],
-  providers: [BoostScopeService, BusinessBoostsService, BusinessBoostsSettingsService, BoostMetaService, BoostCatalogService, BoostOpsService, BoostInsightsService, BoostLifecycleService, BoostPaymentService, BusinessBoostPaymentCallbackHandler],
+  providers: [BoostScopeService, BoostAdPreviewService, BusinessBoostsService, BusinessBoostsSettingsService, BoostMetaService, BoostCatalogService, BoostOpsService, BoostInsightsService, BoostLifecycleService, BoostPaymentService, BusinessBoostPaymentCallbackHandler],
   exports: [BusinessBoostsService, BusinessBoostsSettingsService, BoostMetaService, BusinessBoostPaymentCallbackHandler],
 })
 export class BusinessBoostsModule {}

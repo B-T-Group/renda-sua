@@ -17,6 +17,7 @@ import { useSessionAuth } from '../../contexts/SessionAuthContext';
 import { useLoginMethodDialog } from '../../hooks/useLoginMethodDialog';
 import { usePublicBrowserGeo } from '../../hooks/usePublicBrowserGeo';
 import { useRestaurantMenu } from '../../hooks/useRestaurants';
+import { useTrackStorePageView } from '../../hooks/useTrackStorePageView';
 import {
   dishBuyerPrice,
   offeredModes,
@@ -70,6 +71,12 @@ const RestaurantPage: React.FC<Props> = ({ initialMenu }) => {
   const { cartItems, addToCart, updateQuantity, removeFromCart } = useCart();
 
   const restaurant = menu?.restaurant;
+  // Boost stats: count this restaurant page open (fire-and-forget, once per mount, not for owner/staff).
+  useTrackStorePageView({
+    locationId: restaurant?.business_location_id ?? null,
+    businessId: restaurant?.business_id ?? null,
+    ready: Boolean(restaurant?.business_location_id),
+  });
   const modes = useMemo(() => offeredModes(restaurant?.order_modes), [restaurant?.order_modes]);
   const [modeChoice, setModeChoice] = useState<RestaurantOrderMode | null>(null);
   const mode: RestaurantOrderMode = modeChoice && modes.includes(modeChoice) ? modeChoice : modes[0] ?? 'delivery';

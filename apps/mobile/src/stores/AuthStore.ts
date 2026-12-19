@@ -18,7 +18,6 @@ import {
   verifyLoginOtpSms,
 } from '../services/rendasuaLoginOtpService';
 import { verifySignupOtp } from '../services/rendasuaSignupOtpService';
-import type { SignupLaunchPromo } from '../services/publicAuthApi';
 import { syncExpoPushTokenWithBackend } from '../services/notificationRegistrationService';
 import SessionService from '../services/session/SessionService';
 import SavedAccountService from '../services/savedAccount/SavedAccountService';
@@ -91,13 +90,6 @@ export class AuthStore {
   /** Shown once after signup OTP; not persisted. */
   signupWelcomePending = false;
   signupWelcomePersona: 'client' | 'agent' | 'business' | null = null;
-  signupLaunchPromo: {
-    status: string;
-    ordersRemaining: number;
-    businessLimit: number | null;
-    zeroCommissionOrders: number | null;
-    identificationWindowDays: number | null;
-  } | null = null;
   /** After welcome: show campaign credit screens when grants exist. */
   signupCreditsPending = false;
   /** After credit reveal "Shop", navigate once persona home mounts. */
@@ -126,8 +118,7 @@ export class AuthStore {
   private persistSignupWelcome(): void {
     const hasWelcome =
       this.signupWelcomePending ||
-      this.signupWelcomePersona != null ||
-      this.signupLaunchPromo != null;
+      this.signupWelcomePersona != null;
     if (!hasWelcome) {
       void StorageService.remove(APP_STORAGE_KEYS.pendingSignupWelcome);
       return;
@@ -135,7 +126,6 @@ export class AuthStore {
     void StorageService.setObject(APP_STORAGE_KEYS.pendingSignupWelcome, {
       pending: this.signupWelcomePending,
       persona: this.signupWelcomePersona,
-      launchPromo: this.signupLaunchPromo,
     });
   }
 
@@ -149,17 +139,9 @@ export class AuthStore {
     this.persistSignupWelcome();
   }
 
-  setSignupLaunchPromo(
-    promo: AuthStore['signupLaunchPromo']
-  ): void {
-    this.signupLaunchPromo = promo;
-    this.persistSignupWelcome();
-  }
-
   dismissSignupWelcome(): void {
     this.signupWelcomePending = false;
     this.signupWelcomePersona = null;
-    this.signupLaunchPromo = null;
     this.signupCreditsPending = true;
     void StorageService.remove(APP_STORAGE_KEYS.pendingSignupWelcome);
     void StorageService.setObject(APP_STORAGE_KEYS.pendingSignupCredits, {
@@ -474,8 +456,7 @@ export class AuthStore {
       this.postAuthResumeFollowBusinessId = null;
       this.signupWelcomePending = false;
       this.signupWelcomePersona = null;
-      this.signupLaunchPromo = null;
-      this.signupCreditsPending = false;
+        this.signupCreditsPending = false;
       this.postSignupCreditShop = null;
       this.biometricPromptPending = false;
     });
@@ -661,7 +642,7 @@ export class AuthStore {
   async completeSignupWithOtp(
     attemptId: string,
     otp: string
-  ): Promise<{ ok: boolean; launchPromo: SignupLaunchPromo | null }> {
+  ): Promise<{ ok: boolean }> {
     runInAction(() => {
       this.isLoading = true;
       this.error = null;
@@ -676,11 +657,8 @@ export class AuthStore {
           refreshToken: result.tokens.refresh_token,
           expiresAt: Date.now() + result.tokens.expires_in * 1000,
         };
-        if (result.launchPromo) {
-          this.setSignupLaunchPromo(result.launchPromo);
-        }
         await this.finalizeSuccessfulLogin(user, tokens);
-        return { ok: true, launchPromo: result.launchPromo };
+        return { ok: true };
       }
 
       runInAction(() => {
@@ -688,13 +666,13 @@ export class AuthStore {
           result.type === 'error' ? result.error : "Authentication error";
         this.isLoading = false;
       });
-      return { ok: false, launchPromo: null };
+      return { ok: false };
     } catch (e) {
       runInAction(() => {
         this.error = e instanceof Error ? e.message : 'Connection error';
         this.isLoading = false;
       });
-      return { ok: false, launchPromo: null };
+      return { ok: false };
     }
   }
 
@@ -984,7 +962,6 @@ export class AuthStore {
     this.postAuthResumeFollowBusinessId = null;
     this.signupWelcomePending = false;
     this.signupWelcomePersona = null;
-    this.signupLaunchPromo = null;
     this.signupCreditsPending = false;
     this.postSignupCreditShop = null;
     void StorageService.remove(APP_STORAGE_KEYS.pendingSignupWelcome);

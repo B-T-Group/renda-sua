@@ -9,7 +9,6 @@ import {
   withTipConverted,
   withTipDismissed,
   pendingApprovalCount,
-  promoIdentificationDays,
   resolveHomeCelebration,
   resolveTodoTips,
   resolveTodoVerificationStep,
@@ -113,27 +112,6 @@ describe('resolveTodoVerificationStep', () => {
   });
 });
 
-describe('promoIdentificationDays', () => {
-  const promo = (over = {}) =>
-    status({
-      launchPromo: {
-        status: 'claimed',
-        ordersRemaining: 3,
-        identificationWindowDays: 14,
-        claimedAt: '2026-12-01T00:00:00Z',
-        ...over,
-      },
-    });
-  it('returns the window while claimed with orders left', () => {
-    expect(promoIdentificationDays(promo())).toBe(14);
-    expect(promoIdentificationDays(promo({ identificationWindowDays: null }))).toBe(30);
-  });
-  it('is null once confirmed, released or used up', () => {
-    expect(promoIdentificationDays(promo({ status: 'confirmed' }))).toBeNull();
-    expect(promoIdentificationDays(promo({ ordersRemaining: 0 }))).toBeNull();
-    expect(promoIdentificationDays(status())).toBeNull();
-  });
-});
 
 describe('todoProgress', () => {
   it('counts done steps and open rows', () => {

@@ -295,12 +295,6 @@ function BusinessMenuTabScreenBase() {
             subtitle={t('business.tokens.menuSubtitle', 'Buy credits for image cleanup')}
             onPress={() => goTo('BusinessAiTokens')}
           />
-          <UserMenuRow
-            icon="star-outline"
-            label={t('business.accountType.sectionTitle', 'Account & Plan')}
-            subtitle={t('business.accountType.cardDescription', 'Your current plan — commission applies to every order.')}
-            onPress={() => goTo('BusinessAccountTypeScreen')}
-          />
           {isStripeRail ? (
             <UserMenuRow
               icon="credit-card-outline"

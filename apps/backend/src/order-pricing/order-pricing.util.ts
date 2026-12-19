@@ -22,7 +22,7 @@ export const PRICING_VERSION_NET = 2;
  * the two differ.
  */
 export type CommissionFormula = 'gross_up' | 'flat';
-export const COMMISSION_FORMULA: CommissionFormula = 'gross_up';
+export const COMMISSION_FORMULA: CommissionFormula = 'flat';
 
 /** Whole-percent commission (12) to basis points (1200). */
 export function commissionPercentToBps(percent: number | string | null | undefined): number {

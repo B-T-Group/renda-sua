@@ -14,6 +14,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthGuard } from '../auth/auth.guard';
 import { HasuraUserService } from '../hasura/hasura-user.service';
+import { BoostAdPreviewService } from './boost-ad-preview.service';
 import { BoostCatalogService } from './boost-catalog.service';
 import { BoostInsightsService } from './boost-insights.service';
 import { BoostLifecycleService } from './boost-lifecycle.service';
@@ -38,6 +39,7 @@ export class BusinessBoostsController {
     private readonly boosts: BusinessBoostsService,
     private readonly boostCatalog: BoostCatalogService,
     private readonly boostInsights: BoostInsightsService,
+    private readonly boostAdPreview: BoostAdPreviewService,
     private readonly boostPayments: BoostPaymentService,
     private readonly hasuraUserService: HasuraUserService,
     private readonly boostScope: BoostScopeService,
@@ -94,6 +96,13 @@ export class BusinessBoostsController {
   async stats(@Param('id') id: string) {
     const businessId = await this.boostScope.resolveBoostBusinessForId(await this.caller(), id);
     return { success: true, data: await this.boostInsights.getStatsForBusiness(businessId, id) };
+  }
+
+  @Get(':id/ad-preview')
+  @ApiOperation({ summary: 'On-demand Meta preview link for the boost ad (own boosts): { available, preview_url }; available=false before the ad exists on Meta' })
+  async adPreview(@Param('id') id: string) {
+    const businessId = await this.boostScope.resolveBoostBusinessForId(await this.caller(), id);
+    return { success: true, data: await this.boostAdPreview.getForBusiness(businessId, id) };
   }
 
   @Post(':id/pay')

@@ -1,34 +1,20 @@
-import { useBusinessVerificationStatus } from '../useBusinessVerificationStatus';
 import { useCommissionPercent, usePickupCommissionPercent } from './useCommissionPercent';
 
 /**
- * The commission rate (percent) that applies to what buyers pay for this business's items.
- * It is the account-type rate, or 0 while the business's launch promo still has
- * zero-commission orders left. null until the rate is known (screens hide the buyer price).
- * The rate is shared per session; the promo status reuses the cached verification status.
+ * The commission rate (percent) that applies to what buyers pay for this business's items:
+ * the configured flat-markup rate for the business's country and location type (item vs restaurant).
+ * null until the rate is known (screens hide the buyer price).
  */
 export function useSellerCommissionRate(): number | null {
-  const percent = useCommissionPercent();
-  const { status } = useBusinessVerificationStatus();
-  if (percent == null) return null;
-  const promo = status?.launchPromo;
-  const promoActive =
-    !!promo && (promo.status === 'claimed' || promo.status === 'confirmed') && promo.ordersRemaining > 0;
-  return promoActive ? 0 : percent;
+  return useCommissionPercent();
 }
 
 /**
- * The commission rate for store pickup / eat-in orders (lower than delivery), or 0 while the
- * launch promo has orders left (the promo wins over every rate). null until known.
+ * The commission rate for store pickup / eat-in orders (same flat rate as delivery).
+ * null until known.
  */
 export function useSellerPickupCommissionRate(): number | null {
-  const percent = usePickupCommissionPercent();
-  const { status } = useBusinessVerificationStatus();
-  if (percent == null) return null;
-  const promo = status?.launchPromo;
-  const promoActive =
-    !!promo && (promo.status === 'claimed' || promo.status === 'confirmed') && promo.ordersRemaining > 0;
-  return promoActive ? 0 : percent;
+  return usePickupCommissionPercent() ?? useCommissionPercent();
 }
 
 /** Parses a typed amount ("17,60", "1 200") into a number, or null when empty or invalid. */

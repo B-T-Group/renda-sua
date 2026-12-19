@@ -1,9 +1,8 @@
-import { Close, LocalOfferOutlined, ScheduleOutlined } from '@mui/icons-material';
-import { Box, Button, ButtonBase, Card, Chip, IconButton, Stack, Typography } from '@mui/material';
+import { Close, ScheduleOutlined } from '@mui/icons-material';
+import { Box, Button, ButtonBase, Card, IconButton, Stack, Typography } from '@mui/material';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import type { BusinessVerificationStatus } from '../../../hooks/useBusinessVerification';
 import type { DashboardAggregates } from '../../../hooks/useDashboardAggregates';
 import {
   useBusinessTodoChecklist,
@@ -175,45 +174,15 @@ export const BusinessHomePendingStatus: React.FC<{
   );
 };
 
-const hasActivePromo = (status: BusinessVerificationStatus | null | undefined) => {
-  const promo = status?.launchPromo;
-  return !!promo && promo.status !== 'released' && promo.ordersRemaining > 0;
-};
-
-/** "N free orders left" is status, so it is a chip rather than a banner. */
-export const BusinessHomePromoChip: React.FC<{ status: BusinessVerificationStatus | null | undefined }> = ({
-  status,
-}) => {
-  const { t } = useTranslation();
-  if (!hasActivePromo(status)) return null;
-  return (
-    <Chip
-      data-testid="home-promo-chip"
-      size="small"
-      icon={<LocalOfferOutlined />}
-      label={t('business.home.promoChip', '{{count}} free orders left', {
-        count: status?.launchPromo?.ordersRemaining ?? 0,
-      })}
-      sx={{
-        bgcolor: 'rgba(15,118,110,0.10)',
-        color: 'success.main',
-        fontWeight: 700,
-        '& .MuiChip-icon': { color: 'success.main' },
-      }}
-    />
-  );
-};
-
-/** Quiet status line: pending approval and the promo chip, only when either applies. */
+/** Quiet status line: listings waiting for approval, only when any apply. */
 export const BusinessHomeStatusRow: React.FC<{
   aggregates: DashboardAggregates | null | undefined;
   mainInterest: string;
-  status: BusinessVerificationStatus | null | undefined;
-}> = ({ aggregates, mainInterest, status }) => {
-  if (pendingApprovalCount(aggregates, mainInterest).total <= 0 && !hasActivePromo(status)) return null;
+  status?: unknown;
+}> = ({ aggregates, mainInterest }) => {
+  if (pendingApprovalCount(aggregates, mainInterest).total <= 0) return null;
   return (
     <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
-      <BusinessHomePromoChip status={status} />
       <BusinessHomePendingStatus aggregates={aggregates} mainInterest={mainInterest} />
     </Box>
   );

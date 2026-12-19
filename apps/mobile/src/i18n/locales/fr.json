@@ -2193,7 +2193,11 @@
         "sponsored": "Sponsorisé",
         "cta": {
           "ORDER_NOW": "Commander"
-        }
+        },
+        "yourAd": "Votre publicité",
+        "productsHint": "Facebook et Instagram choisissent lesquels de vos produits montrer.",
+        "viewOnMeta": "Voir l’aperçu en direct sur Meta",
+        "metaUnavailable": "L’aperçu en direct n’est pas disponible pour le moment — consultez l’aperçu ci-dessus."
       },
       "create": {
         "stepOf": "Étape {{n}} sur {{total}}",
@@ -2283,7 +2287,14 @@
         "clicksPerDay": "Clics par jour",
         "updated": "Mis à jour toutes les 2 heures · dernière mise à jour {{time}}",
         "updatedNever": "Mis à jour toutes les 2 heures",
-        "noData": "Les chiffres apparaissent quelques heures après la mise en ligne de votre publicité."
+        "noData": "Les chiffres apparaissent quelques heures après la mise en ligne de votre publicité.",
+        "storeAppViews": "Vues de votre boutique dans l’app",
+        "sinceStart": "Depuis le début du boost",
+        "totalOnRendasua": "{{count}} au total sur Rendasua",
+        "remaining": "{{amount}} restants",
+        "runsUntilSpent": "Tourne jusqu’à épuisement du budget",
+        "storeViewsTab": "Vues boutique",
+        "startedOn": "Démarré le {{date}}"
       },
       "completed": {
         "title": "Votre boost de {{count}} jours est terminé",
@@ -3547,14 +3558,6 @@
       "shareText": "Rejoignez Rendasua avec mon code de parrainage {{code}} et grandissez avec nous !",
       "followUpIntro": "Partagez votre code, puis relancez les commerces que vous avez parrainés.",
       "menuSubtitle": "Votre code et les commerces que vous avez parrainés"
-    },
-    "launchPromo": {
-      "congratsTitle": "Vous faites partie de nos {{limit}} premiers commerces !",
-      "congratsBody": "Dans le cadre de notre lancement, vous bénéficiez de 0 % de commission sur vos {{orders}} premières commandes. Finalisez votre identification sous {{days}} jours pour conserver cet avantage.",
-      "referralNudge": "Astuce : partagez votre code de parrainage avec d’autres commerçants — lorsqu’ils sont identifiés et ajoutent des articles approuvés, vous pouvez gagner un bonus.",
-      "bannerTitle": "Promo lancement : 0 % de commission",
-      "bannerBody": "Il vous reste {{remaining}} sur {{total}} commandes avec 0 % de commission article.",
-      "identifyReminder": "Finalisez votre identification sous {{days}} jours pour conserver cette promo."
     },
     "tabs": {
       "catalog": "Catalogue",

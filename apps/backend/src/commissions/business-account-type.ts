@@ -1,23 +1,37 @@
 /**
- * Business Account Type — single source of truth for plan tier and item commission.
+ * Business Account Type & Commission Defaults — single source of truth for default
+ * item and restaurant commission rates.
  *
- * Default / CA commissions:
- *   STANDARD → 12 %
- *   PREMIUM  → 15 %
- *   ELITE    → 20 %
+ * Selectable business tiers (PREMIUM / ELITE) are retired: every business starts as
+ * STANDARD and climbs automatically based on sales (future).
  *
- * CM / GA / TG / BJ / CI / CG / CD commissions:
- *   STANDARD → 7 %
- *   PREMIUM  → 12 %
- *   ELITE    → 15 %
+ * Default configurable commission rates (flat markup on business price, all fulfillment types):
+ *   - Non-restaurant items: 12 % in Canada (CA) / default; 7 % in Africa markets
+ *     (CM, GA, TG, BJ, CI, CG, CD).
+ *   - Restaurant locations (all items sold by a restaurant, incl. drinks): 5 % everywhere.
  *
- * Those are the DELIVERY (and carrier shipping) rates. Store pickup and eat-in orders pay
- * PICKUP_COMMISSION_PERCENT (6 %) for every tier and country (Samuel 2026-12-13).
- *
- * Every order commission calculation in the system MUST go through
- * getItemCommissionPercent({ accountType, country, fulfillment }). Do not hardcode
- * percentages elsewhere. The 0 % launch promo is applied on top by the caller and wins.
+ * Runtime rates are read from application_configurations (item_commission_percentage /
+ * restaurant_commission_percentage) via CommissionConfigService (and mirrored in SQL
+ * public.rendasua_commission_bps_for). These defaults are the fallback when no DB row
+ * is present or in pure unit calculations.
  */
+
+export const ITEM_COMMISSION_CONFIG_KEY = 'item_commission_percentage';
+export const RESTAURANT_COMMISSION_CONFIG_KEY = 'restaurant_commission_percentage';
+
+export const DEFAULT_ITEM_COMMISSION_PERCENT = 12;
+export const AFRICA_ITEM_COMMISSION_PERCENT = 7;
+export const DEFAULT_RESTAURANT_COMMISSION_PERCENT = 5;
+
+export const AFRICA_COMMISSION_COUNTRIES = new Set([
+  'CM',
+  'GA',
+  'TG',
+  'BJ',
+  'CI',
+  'CG',
+  'CD',
+]);
 
 export const BusinessAccountType = {
   STANDARD: 'STANDARD',
@@ -32,35 +46,7 @@ export const BUSINESS_ACCOUNT_TYPE_VALUES = Object.values(
   BusinessAccountType
 ) as BusinessAccountType[];
 
-/** Number of days a plan selection is locked after a self-serve change. */
-export const ACCOUNT_TYPE_LOCK_DAYS = 30;
-
-const DEFAULT_COMMISSION_MAP: Record<BusinessAccountType, number> = {
-  STANDARD: 12,
-  PREMIUM: 15,
-  ELITE: 20,
-};
-
-const AFRICA_COMMISSION_MAP: Record<BusinessAccountType, number> = {
-  STANDARD: 7,
-  PREMIUM: 12,
-  ELITE: 15,
-};
-
-const COUNTRY_COMMISSION_MAPS: Record<
-  string,
-  Record<BusinessAccountType, number>
-> = {
-  CM: AFRICA_COMMISSION_MAP,
-  GA: AFRICA_COMMISSION_MAP,
-  TG: AFRICA_COMMISSION_MAP,
-  BJ: AFRICA_COMMISSION_MAP,
-  CI: AFRICA_COMMISSION_MAP,
-  CG: AFRICA_COMMISSION_MAP,
-  CD: AFRICA_COMMISSION_MAP,
-};
-
-/** Normalize free-text or ISO country codes used for commission maps. */
+/** Normalize free-text or ISO country codes used for commission lookups. */
 export function normalizeBusinessCountryCode(
   countryCode?: string | null
 ): string | null {
@@ -100,103 +86,113 @@ export function normalizeBusinessCountryCode(
   return raw;
 }
 
-/**
- * Returns the commission map for a country (defaults to CA/global rates).
- */
-export function getCommissionMapForCountry(
-  countryCode?: string | null
-): Record<BusinessAccountType, number> {
-  const code = normalizeBusinessCountryCode(countryCode);
-  if (code && COUNTRY_COMMISSION_MAPS[code]) {
-    return COUNTRY_COMMISSION_MAPS[code];
-  }
-  return DEFAULT_COMMISSION_MAP;
-}
-
-/**
- * Returns plan definitions with commission percentages for a country.
- */
-export function getAccountTypePlansForCountry(
-  countryCode?: string | null
-): Array<{ id: BusinessAccountType; commissionPercent: number }> {
-  const map = getCommissionMapForCountry(countryCode);
-  return BUSINESS_ACCOUNT_TYPE_VALUES.map((id) => ({
-    id,
-    commissionPercent: map[id],
-  }));
-}
-
-/**
- * Returns the item commission percentage for a given business account type
- * and country. Falls back to STANDARD rate for any unknown or missing value.
- */
-export function getCommissionForBusinessAccountType(
-  accountType?: string | null,
+/** Default item commission percent for a country (7% Africa markets, 12% CA/default). */
+export function getDefaultItemCommissionPercent(
   countryCode?: string | null
 ): number {
-  const map = getCommissionMapForCountry(countryCode);
-  return (
-    map[accountType as BusinessAccountType] ?? map[BusinessAccountType.STANDARD]
-  );
+  const code = normalizeBusinessCountryCode(countryCode);
+  if (code && AFRICA_COMMISSION_COUNTRIES.has(code)) {
+    return AFRICA_ITEM_COMMISSION_PERCENT;
+  }
+  return DEFAULT_ITEM_COMMISSION_PERCENT;
+}
+
+/** Default restaurant commission percent (5% everywhere). */
+export function getDefaultRestaurantCommissionPercent(): number {
+  return DEFAULT_RESTAURANT_COMMISSION_PERCENT;
 }
 
 /**
- * Item commission for store pickup and eat-in orders, in whole percent, for every account
- * tier and country (Samuel 2026-12-13). A code constant on purpose: no DB setting, no flag.
- * SQL mirror: public.rendasua_pickup_commission_bps() (migration
- * 20261214015000_business_inventory_client_pickup_price), checked by
- * order-pricing-sql-parity.spec.ts.
+ * Legacy compatibility map — every tier resolves to the country's Standard item rate.
  */
-export const PICKUP_COMMISSION_PERCENT = 6;
+export function getCommissionMapForCountry(
+  countryCode?: string | null,
+  itemRateOverride?: number | null
+): Record<BusinessAccountType, number> {
+  const rate =
+    itemRateOverride != null && Number.isFinite(itemRateOverride)
+      ? itemRateOverride
+      : getDefaultItemCommissionPercent(countryCode);
+  return {
+    STANDARD: rate,
+    PREMIUM: rate,
+    ELITE: rate,
+  };
+}
 
-/** How an order is fulfilled, as far as the item commission is concerned. */
+/**
+ * Returns the single Standard plan definition for backward-compatible API payloads.
+ */
+export function getAccountTypePlansForCountry(
+  countryCode?: string | null,
+  itemRateOverride?: number | null
+): Array<{ id: BusinessAccountType; commissionPercent: number }> {
+  const rate =
+    itemRateOverride != null && Number.isFinite(itemRateOverride)
+      ? itemRateOverride
+      : getDefaultItemCommissionPercent(countryCode);
+  return [{ id: BusinessAccountType.STANDARD, commissionPercent: rate }];
+}
+
+/**
+ * Legacy compatibility wrapper — account tier no longer affects commission.
+ */
+export function getCommissionForBusinessAccountType(
+  _accountType?: string | null,
+  countryCode?: string | null
+): number {
+  return getDefaultItemCommissionPercent(countryCode);
+}
+
+/** How an order is fulfilled. All fulfillment types share the same item/restaurant rate. */
 export type CommissionFulfillment = 'delivery' | 'shipping' | 'pickup' | 'eat_in';
 
 /**
- * True when an order type pays the pickup commission: store pickup, and eat-in (which is a
- * pickup order with orders.eat_in = true). Delivery, shipping and unknown values pay the
- * plan rate.
- */
-export function usesPickupCommission(fulfillment?: string | null): boolean {
-  return fulfillment === 'pickup' || fulfillment === 'eat_in';
-}
-
-/**
- * THE item commission resolver. Delivery and shipping (and a missing fulfillment) keep the
- * plan x country rate of getCommissionForBusinessAccountType; pickup and eat-in pay
- * PICKUP_COMMISSION_PERCENT whatever the plan or country. The launch promo (0 %) is not
- * decided here: callers zero the commission when it applies, so it wins over both rates.
+ * Pure default item commission resolver (all fulfillment types, all tiers = Standard).
+ * Restaurant locations pay the restaurant rate (default 5%); non-restaurant stores pay
+ * the country item rate (default 7% Africa, 12% CA/other).
  */
 export function getItemCommissionPercent(params: {
   accountType?: string | null;
   country?: string | null;
   fulfillment?: string | null;
+  isRestaurant?: boolean | null;
+  itemRateOverride?: number | null;
+  restaurantRateOverride?: number | null;
 }): number {
-  if (usesPickupCommission(params.fulfillment)) return PICKUP_COMMISSION_PERCENT;
-  return getCommissionForBusinessAccountType(params.accountType, params.country);
+  if (params.isRestaurant) {
+    return params.restaurantRateOverride != null &&
+      Number.isFinite(params.restaurantRateOverride)
+      ? params.restaurantRateOverride
+      : DEFAULT_RESTAURANT_COMMISSION_PERCENT;
+  }
+  return params.itemRateOverride != null &&
+    Number.isFinite(params.itemRateOverride)
+    ? params.itemRateOverride
+    : getDefaultItemCommissionPercent(params.country);
 }
 
-/** getItemCommissionPercent in basis points (6 -> 600). */
+/** getItemCommissionPercent in basis points (7 -> 700, 5 -> 500, 12 -> 1200). */
 export function getItemCommissionBps(params: {
   accountType?: string | null;
   country?: string | null;
   fulfillment?: string | null;
+  isRestaurant?: boolean | null;
+  itemRateOverride?: number | null;
+  restaurantRateOverride?: number | null;
 }): number {
   return Math.round(getItemCommissionPercent(params) * 100);
 }
 
 /**
- * Commission (bps) for a listing row that already carries its plan rate (the Hasura
- * computed field commission_bps, i.e. the delivery rate from rendasua_item_commission_bps):
- * pickup and eat-in get the pickup rate through getItemCommissionPercent, anything else keeps
- * the row's rate. Preflight and the inventory API use this so they price pickup exactly as
- * order creation does.
+ * Commission (bps) for a listing row that already carries its Hasura computed field
+ * commission_bps (location-aware item or restaurant rate). All fulfillment types share
+ * the same rate.
  */
 export function listingCommissionBpsFor(
   deliveryBps: number | string | null | undefined,
-  fulfillment?: string | null
+  _fulfillment?: string | null
 ): number {
-  if (usesPickupCommission(fulfillment)) return getItemCommissionBps({ fulfillment });
   const n = Number(deliveryBps);
   return Number.isFinite(n) ? n : 0;
 }

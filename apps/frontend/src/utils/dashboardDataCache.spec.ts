@@ -1,6 +1,9 @@
 import {
   DASHBOARD_CACHE_FRESH_MS,
   clearDashboardDataCache,
+  isVerificationStatusOutdated,
+  markVerificationStatusOutdated,
+  settleVerificationStatusOutdated,
   dashboardCacheKeys,
   getDashboardCacheGeneration,
   isDashboardCacheFresh,
@@ -92,5 +95,27 @@ describe('dashboardDataCache', () => {
 
     expect(await second).toBe('after-logout');
     expect(await first).toBe('before-logout');
+  });
+
+  it('marking verification outdated keeps the value but makes it stale, and only a later request settles it', () => {
+    const key = dashboardCacheKeys.verification;
+    writeDashboardCache(key, { contract: 'pending' });
+    expect(isDashboardCacheFresh(key)).toBe(true);
+
+    markVerificationStatusOutdated();
+    expect(isVerificationStatusOutdated()).toBe(true);
+    expect(readDashboardCache(key)?.value).toEqual({ contract: 'pending' });
+    expect(isDashboardCacheFresh(key)).toBe(false);
+
+    settleVerificationStatusOutdated(false);
+    expect(isVerificationStatusOutdated()).toBe(true);
+    settleVerificationStatusOutdated(true);
+    expect(isVerificationStatusOutdated()).toBe(false);
+  });
+
+  it('logout clears the outdated flag', () => {
+    markVerificationStatusOutdated();
+    clearDashboardDataCache();
+    expect(isVerificationStatusOutdated()).toBe(false);
   });
 });

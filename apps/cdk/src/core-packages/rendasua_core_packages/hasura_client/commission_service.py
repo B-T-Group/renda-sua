@@ -43,15 +43,19 @@ def get_commission_configs(
     query GetDeliveryCommissionConfigs {
       application_configurations(
         where: {
+          status: { _eq: "active" }
           config_key: { _in: [
             "unverified_agent_base_delivery_commission",
             "verified_agent_base_delivery_commission",
             "unverified_agent_per_km_delivery_commission",
-            "verified_agent_per_km_delivery_commission"
+            "verified_agent_per_km_delivery_commission",
+            "item_commission_percentage",
+            "restaurant_commission_percentage"
           ]}
         }
       ) {
         config_key
+        country_code
         number_value
       }
     }
@@ -67,17 +71,35 @@ def get_commission_configs(
         for config in configs_data:
             config_map[config["config_key"]] = config["number_value"]
 
-        # Resolve item commission from business account type + business primary country
-        # (aligned with account-type API / Nest commissions.service)
-        rendasua_item_commission_percentage = get_commission_for_business_account_type()
+        def _resolve_rate(key: str, country: Optional[str], fallback: float) -> float:
+            norm = country.strip().upper() if country else None
+            if norm:
+                for cfg in configs_data:
+                    if cfg.get("config_key") == key and (cfg.get("country_code") or "").strip().upper() == norm:
+                        val = cfg.get("number_value")
+                        if val is not None:
+                            return float(val)
+            for cfg in configs_data:
+                if cfg.get("config_key") == key and not cfg.get("country_code"):
+                    val = cfg.get("number_value")
+                    if val is not None:
+                        return float(val)
+            return fallback
+
+        rendasua_item_commission_percentage = _resolve_rate(
+            "item_commission_percentage",
+            None,
+            get_commission_for_business_account_type(),
+        )
 
         if business_location_id:
             loc_query = """
-            query GetBusinessLocationAccountType($id: uuid!) {
+            query GetBusinessLocationCommissionContext($id: uuid!) {
               business_locations_by_pk(id: $id) {
+                is_restaurant
+                address { country }
                 business {
                   id
-                  account_type
                   business_locations(
                     where: { is_active: { _eq: true } }
                     order_by: { is_primary: desc }
@@ -92,24 +114,32 @@ def get_commission_configs(
             }
             """
             loc_data = client.execute(loc_query, {"id": business_location_id})
-            business = (loc_data.get("business_locations_by_pk") or {}).get(
-                "business"
-            ) or {}
-            account_type = business.get("account_type")
-            country_code = None
-            for loc in business.get("business_locations") or []:
-                country = (loc.get("address") or {}).get("country")
-                if country:
-                    country_code = country
-                    break
+            location = loc_data.get("business_locations_by_pk") or {}
+            is_restaurant = bool(location.get("is_restaurant"))
+            business = location.get("business") or {}
+            country_code = (location.get("address") or {}).get("country")
+            if not country_code:
+                for loc in business.get("business_locations") or []:
+                    country = (loc.get("address") or {}).get("country")
+                    if country:
+                        country_code = country
+                        break
             if not country_code:
                 for row in business.get("business_addresses") or []:
                     country = (row.get("address") or {}).get("country")
                     if country:
                         country_code = country
                         break
-            rendasua_item_commission_percentage = (
-                get_commission_for_business_account_type(account_type, country_code)
+            cfg_key = (
+                "restaurant_commission_percentage"
+                if is_restaurant
+                else "item_commission_percentage"
+            )
+            fallback = get_commission_for_business_account_type(
+                country_code=country_code, is_restaurant=is_restaurant
+            )
+            rendasua_item_commission_percentage = _resolve_rate(
+                cfg_key, country_code, fallback
             )
 
         return CommissionConfig(

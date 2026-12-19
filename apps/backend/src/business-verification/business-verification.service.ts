@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
 import * as fs from 'fs';
@@ -16,7 +17,11 @@ import {
 import { AwsService } from '../aws/aws.service';
 import { BusinessContractsService } from '../business-contracts/business-contracts.service';
 import { MerchantAgreementProviderService } from '../business-contracts/merchant-agreement-provider.service';
-import { getCommissionMapForCountry } from '../commissions/business-account-type';
+import {
+  getDefaultItemCommissionPercent,
+  getDefaultRestaurantCommissionPercent,
+} from '../commissions/business-account-type';
+import { CommissionConfigService } from '../commissions/commission-config.service';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { HasuraUserService } from '../hasura/hasura-user.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -69,7 +74,8 @@ export class BusinessVerificationService {
     private readonly mobilePaymentPhonesService: MobilePaymentPhonesService,
     private readonly agreementProvider: MerchantAgreementProviderService,
     private readonly launchPromoService: LaunchPromoService,
-    private readonly awsService: AwsService
+    private readonly awsService: AwsService,
+    @Optional() private readonly commissionConfigService?: CommissionConfigService
   ) {}
 
   async getStatus() {
@@ -135,7 +141,12 @@ export class BusinessVerificationService {
     const countryCode = await this.agreementProvider.getBusinessCountryCode(
       user.business!.id
     );
-    const commissionMap = getCommissionMapForCountry(countryCode);
+    const rates = this.commissionConfigService
+      ? await this.commissionConfigService.getRatesForCountry(countryCode)
+      : {
+          itemPercent: getDefaultItemCommissionPercent(countryCode),
+          restaurantPercent: getDefaultRestaurantCommissionPercent(),
+        };
     const html = this.renderAgreementTemplate(lang, {
       businessName: user.business?.name ?? '',
       signerLegalName: `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim(),
@@ -143,9 +154,8 @@ export class BusinessVerificationService {
       acceptedAt:
         lang === 'fr' ? 'À la signature électronique' : 'Upon electronic acceptance',
       agreementVersion: MERCHANT_AGREEMENT_VERSION,
-      standardCommission: commissionMap.STANDARD,
-      premiumCommission: commissionMap.PREMIUM,
-      eliteCommission: commissionMap.ELITE,
+      itemCommission: rates.itemPercent,
+      restaurantCommission: rates.restaurantPercent,
     });
     return {
       version: MERCHANT_AGREEMENT_VERSION,
@@ -414,9 +424,8 @@ export class BusinessVerificationService {
       acceptedAt: string;
       agreementVersion: string;
       signatureImageUrl?: string;
-      standardCommission: number;
-      premiumCommission: number;
-      eliteCommission: number;
+      itemCommission: number;
+      restaurantCommission: number;
     }
   ): string {
     const template = this.loadAgreementTemplate(lang);

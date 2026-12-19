@@ -22,6 +22,7 @@ import { fontFamily } from '../../theme/fonts';
 import { useStore } from '../../stores/RootStore';
 import { useCatalogOrigin } from '../../hooks/useCatalogOrigin';
 import { useRestaurantMenu } from '../../hooks/useRestaurantMenu';
+import { useTrackStorePageView } from '../../hooks/useTrackStorePageView';
 import {
   placeOrderParamsFromCatalog,
   useCatalogVariantFlow,
@@ -96,6 +97,14 @@ function RestaurantMenuScreen() {
   const [busyDish, setBusyDish] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const listRef = useRef<FlatList<MenuRow>>(null);
+  // Boost stats: count this restaurant page open (fire-and-forget, once per mount, not for owner/staff).
+  const restaurantLoaded =
+    !!menu && !notFound && menu.restaurant.is_restaurant !== false;
+  useTrackStorePageView({
+    locationId: restaurantLoaded ? menu?.restaurant.business_location_id : null,
+    businessId: restaurantLoaded ? menu?.restaurant.business_id : null,
+    ready: restaurantLoaded,
+  });
 
   const modes = offeredModes(header?.order_modes);
   const mode: RestaurantOrderMode =

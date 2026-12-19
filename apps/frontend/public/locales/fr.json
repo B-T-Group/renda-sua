@@ -2952,7 +2952,11 @@
         "sponsored": "Sponsorisé",
         "cta": {
           "ORDER_NOW": "Commander"
-        }
+        },
+        "yourAd": "Votre publicité",
+        "productsHint": "Facebook et Instagram choisissent lesquels de vos produits montrer.",
+        "viewOnMeta": "Voir l’aperçu en direct sur Meta",
+        "metaUnavailable": "L’aperçu en direct n’est pas disponible pour le moment — consultez l’aperçu ci-dessus."
       },
       "create": {
         "stepOf": "Étape {{n}} sur {{total}}",
@@ -3039,7 +3043,14 @@
         "clicksPerDay": "Clics par jour",
         "updated": "Mis à jour toutes les 2 heures · dernière mise à jour {{time}}",
         "updatedNever": "Mis à jour toutes les 2 heures",
-        "noData": "Les chiffres apparaissent quelques heures après la mise en ligne de votre publicité."
+        "noData": "Les chiffres apparaissent quelques heures après la mise en ligne de votre publicité.",
+        "storeAppViews": "Vues de votre boutique dans l’app",
+        "sinceStart": "Depuis le début du boost",
+        "totalOnRendasua": "{{count}} au total sur Rendasua",
+        "remaining": "{{amount}} restants",
+        "runsUntilSpent": "Tourne jusqu’à épuisement du budget",
+        "storeViewsTab": "Vues boutique",
+        "startedOn": "Démarré le {{date}}"
       },
       "completed": {
         "title": "Votre boost de {{count}} jours est terminé",
@@ -3950,15 +3961,6 @@
       "copied": "Copié !",
       "share": "Partager",
       "shareText": "Rejoignez Rendasua avec mon code commerce {{code}} et grandissez avec nous !"
-    },
-    "launchPromo": {
-      "illustrationLabel": "Célébration de la promo de lancement",
-      "congratsTitle": "Vous faites partie de nos {{limit}} premiers commerces !",
-      "congratsBody": "Dans le cadre de notre lancement, vous bénéficiez de 0 % de commission sur vos {{orders}} premières commandes. Finalisez votre identification sous {{days}} jours pour conserver cet avantage.",
-      "referralNudge": "Astuce : partagez votre code de parrainage avec d’autres commerçants — lorsqu’ils sont identifiés et ajoutent des articles approuvés, vous pouvez gagner un bonus.",
-      "bannerTitle": "Promo lancement : 0 % de commission",
-      "bannerBody": "Il vous reste {{remaining}} sur {{total}} commandes avec 0 % de commission article.",
-      "identifyReminder": "Finalisez votre identification sous {{days}} jours pour conserver cette promo."
     },
     "goLive": {
       "title": "Votre boutique est en ligne",
@@ -5995,7 +5997,7 @@
         "autoNeedsNumber": "Ajoutez un numéro Mobile Money pour que les versements automatiques fonctionnent.",
         "feeLabel": "Frais Rendasua",
         "feeValue": "{{pct}} % des ventes d’articles, fixé par votre formule.",
-        "seePlans": "Voir les formules"
+        "feeValueSimple": "{{pct}} % de commission sur les ventes d'articles."
       },
       "payAfter": {
         "section": "Comment les clients paient",
@@ -10821,17 +10823,25 @@
       }
     },
     "plans": {
-      "title": "Des tarifs simples et transparents",
-      "subtitle": "Chaque entreprise commence gratuitement sur Standard et peut évoluer à tout moment. Pas d’abonnement — vous ne payez une commission que lorsque vous réalisez une vente.",
-      "subtitleForMarket": "Tarifs pour {{market}}. Chaque entreprise commence gratuitement sur Standard et peut évoluer à tout moment. Pas d’abonnement — vous ne payez une commission que lorsque vous réalisez une vente.",
-      "launchPromo": "Offre de lancement : 0 % de commission sur vos {{orders}} premières ventes, puis le taux de votre forfait. Confirmez votre identité dans l’application sous {{days}} jours pour conserver l’offre.",
-      "popular": "Populaire",
-      "commission": "de commission par vente",
-      "note": "Tous les forfaits démarrent gratuitement. La commission n’est facturée que lorsque vous réalisez une vente. Vous pouvez changer de forfait à tout moment depuis votre tableau de bord.",
-      "badge": {
-        "noSub": "Pas d’abonnement",
-        "payOnSale": "Vous ne payez que lorsque vous vendez",
-        "noHidden": "Aucun frais caché"
+      "title": "Une commission simple et transparente",
+      "subtitle": "Chaque entreprise démarre gratuitement en Standard et évolue automatiquement selon ses ventes — sans forfait payant ni abonnement.",
+      "subtitleForMarket": "Tarifs pour {{market}}. Chaque entreprise démarre gratuitement en Standard et évolue automatiquement selon ses ventes — sans forfait payant ni abonnement.",
+      "standardBadge": "Standard",
+      "perSale": "de commission par vente",
+      "cta": "Créer votre boutique gratuitement",
+      "items": {
+        "title": "Boutiques & Articles",
+        "description": "Commission fixe ajoutée à votre prix affiché, que ce soit en livraison, en retrait ou sur place.",
+        "bullet1": "Aucun abonnement mensuel ni frais de mise en service",
+        "bullet2": "Vous conservez 100 % de votre prix marchand",
+        "bullet3": "Chaque entreprise démarre en Standard et progresse automatiquement avec ses ventes"
+      },
+      "restaurants": {
+        "title": "Restaurants & Restauration",
+        "description": "Un taux fixe réduit sur chaque article vendu depuis un restaurant — livraison, retrait ou sur place.",
+        "bullet1": "S'applique à toute la carte, boissons et accompagnements inclus",
+        "bullet2": "Même taux pour la livraison, le retrait et les commandes à table",
+        "bullet3": "Versements automatiques et notifications de commande instantanées"
       }
     },
     "security": {
@@ -10863,8 +10873,8 @@
       "subtitle": "Des réponses claires avant de créer votre boutique.",
       "cost": {
         "q": "Combien ça coûte ?",
-        "a": "Il n’y a pas d’abonnement. Vous commencez gratuitement sur Standard et ne payez une commission que lorsque vous réalisez une vente.",
-        "aWithRate": "Il n’y a pas d’abonnement. Vous commencez gratuitement sur Standard à {{percent}} % de commission pour {{market}} et ne payez que lorsque vous réalisez une vente. Premium et Elite offrent plus de visibilité avec les taux affichés ci-dessus."
+        "a": "Il n'y a ni abonnement ni forfait payant. Chaque entreprise démarre gratuitement en Standard et ne paie une commission que lorsqu'elle réalise une vente.",
+        "aWithRates": "Il n'y a ni abonnement ni forfait payant. Chaque entreprise démarre gratuitement en Standard et paie uniquement une commission sur ses ventes : {{itemPercent}} % sur les articles ({{market}}) et {{restaurantPercent}} % pour les restaurants, en livraison, en retrait ou sur place."
       },
       "payouts": {
         "q": "Comment je reçois les paiements ?",

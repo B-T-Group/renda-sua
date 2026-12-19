@@ -2,47 +2,36 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { COMMISSION_FORMULA } from './order-pricing.util';
 import {
-  getCommissionForBusinessAccountType,
-  getItemCommissionBps,
-  PICKUP_COMMISSION_PERCENT,
+  AFRICA_ITEM_COMMISSION_PERCENT,
+  DEFAULT_ITEM_COMMISSION_PERCENT,
+  DEFAULT_RESTAURANT_COMMISSION_PERCENT,
+  ITEM_COMMISSION_CONFIG_KEY,
+  RESTAURANT_COMMISSION_CONFIG_KEY,
 } from '../commissions/business-account-type';
 
 const MIGRATIONS = join(__dirname, '../../../hasura/migrations/Rendasua');
-const sql = readFileSync(
-  join(MIGRATIONS, '20261212213000_order_net_pricing_columns/up.sql'),
+const latestSql = readFileSync(
+  join(MIGRATIONS, '20261219140000_configurable_commissions_remove_promo_tiers/up.sql'),
   'utf8'
 );
 
 describe('net pricing SQL parity', () => {
-  it('SQL commission formula matches COMMISSION_FORMULA', () => {
-    expect(sql).toContain(`SELECT '${COMMISSION_FORMULA}'::text`);
+  it('SQL commission formula matches COMMISSION_FORMULA (flat)', () => {
+    expect(COMMISSION_FORMULA).toBe('flat');
+    expect(latestSql).toContain(`SELECT '${COMMISSION_FORMULA}'::text`);
   });
 
-  it('SQL commission rates match getCommissionForBusinessAccountType', () => {
-    const africa = ['STANDARD', 'PREMIUM', 'ELITE'].map(
-      (t) => getCommissionForBusinessAccountType(t as never, 'CM') * 100
-    );
-    const rest = ['STANDARD', 'PREMIUM', 'ELITE'].map(
-      (t) => getCommissionForBusinessAccountType(t as never, 'CA') * 100
-    );
-    expect(sql).toContain(
-      `CASE account_type WHEN 'PREMIUM' THEN ${africa[1]} WHEN 'ELITE' THEN ${africa[2]} ELSE ${africa[0]} END`
-    );
-    expect(sql).toContain(
-      `CASE account_type WHEN 'PREMIUM' THEN ${rest[1]} WHEN 'ELITE' THEN ${rest[2]} ELSE ${rest[0]} END`
-    );
-    expect(sql).toContain("WHEN country IN ('CM', 'GA', 'TG', 'BJ', 'CI', 'CG', 'CD')");
+  it('SQL configurable commission keys and defaults match backend constants', () => {
+    expect(latestSql).toContain(`'${ITEM_COMMISSION_CONFIG_KEY}'`);
+    expect(latestSql).toContain(`'${RESTAURANT_COMMISSION_CONFIG_KEY}'`);
+    expect(latestSql).toContain(`WHEN norm.is_restaurant THEN ${DEFAULT_RESTAURANT_COMMISSION_PERCENT}.00`);
+    expect(latestSql).toContain(`WHEN norm.country IN ('CM', 'GA', 'TG', 'BJ', 'CI', 'CG', 'CD') THEN ${AFRICA_ITEM_COMMISSION_PERCENT}.00`);
+    expect(latestSql).toContain(`ELSE ${DEFAULT_ITEM_COMMISSION_PERCENT}.00`);
   });
 
-  it('SQL pickup commission matches PICKUP_COMMISSION_PERCENT', () => {
-    const pickup = readFileSync(
-      join(MIGRATIONS, '20261214015000_business_inventory_client_pickup_price/up.sql'),
-      'utf8'
-    );
-    expect(getItemCommissionBps({ fulfillment: 'pickup' })).toBe(PICKUP_COMMISSION_PERCENT * 100);
-    expect(pickup).toContain(`AS $$ SELECT ${PICKUP_COMMISSION_PERCENT * 100} $$;`);
-    expect(pickup).toContain('public.rendasua_client_price(');
-    expect(pickup).toContain('public.rendasua_pickup_commission_bps()');
+  it('SQL pickup price uses the exact same rate as delivery (no separate 6% pickup rate)', () => {
+    expect(latestSql).toContain('public.business_inventory_client_pickup_price(');
+    expect(latestSql).toContain('SELECT public.business_inventory_client_price(business_inventory_row);');
   });
 
   it('price migration is snapshot-first and convert-once', () => {

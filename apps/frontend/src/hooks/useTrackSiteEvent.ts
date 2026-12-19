@@ -259,7 +259,9 @@ export type SiteEventTypeV1 =
   | 'exports_sellers_list_viewed'
   | 'exports_sellers_search_submitted'
   | 'exports_seller_page_viewed'
-  | 'exports_seller_page_search_submitted';
+  | 'exports_seller_page_search_submitted'
+  // Store page views for boost stats (PR 1 #1304)
+  | 'store.page_viewed';
 
 export type TrackInventoryCtaSiteEventInput = {
   eventType: SiteEventTypeV1;

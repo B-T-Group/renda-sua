@@ -27,6 +27,7 @@ describe('BusinessBoostsController (superuser on behalf of a business)', () => {
   };
   const catalog = { previewForBusiness: jest.fn(async (b: string) => ({ products: [], businessId: b })) };
   const insights = { getStatsForBusiness: jest.fn(async (b: string, id: string) => ({ business_id: b, id })) };
+  const adPreview = { getForBusiness: jest.fn(async (b: string, id: string) => ({ business_id: b, id })) };
   const payments = {
     initiatePayment: jest.fn(async (p: any) => p),
     cancelUnpaidBoost: jest.fn(async (id: string, b: string) => ({ id, business_id: b, status: 'cancelled' })),
@@ -62,7 +63,7 @@ describe('BusinessBoostsController (superuser on behalf of a business)', () => {
     });
     const scope = new BoostScopeService(hasura as never, rbac as never);
     controller = new BusinessBoostsController(
-      boosts as never, catalog as never, insights as never, payments as never, users as never, scope, lifecycle as never
+      boosts as never, catalog as never, insights as never, adPreview as never, payments as never, users as never, scope, lifecycle as never
     );
   });
 
@@ -249,6 +250,36 @@ describe('BusinessBoostsController (superuser on behalf of a business)', () => {
       expect(await status(controller.resume(BOOST))).toBe(403);
       expect(lifecycle.pause).not.toHaveBeenCalled();
       expect(lifecycle.resume).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('GET :id/ad-preview', () => {
+    it('owner gets the preview for their own boost', async () => {
+      asOwner();
+      boostBusiness = OWN;
+      expect(await controller.adPreview(BOOST)).toEqual({ success: true, data: { business_id: OWN, id: BOOST } });
+      expect(adPreview.getForBusiness).toHaveBeenCalledWith(OWN, BOOST);
+    });
+
+    it('superuser on behalf resolves the boost business', async () => {
+      asSuperuser();
+      boostBusiness = OTHER;
+      await controller.adPreview(BOOST);
+      expect(adPreview.getForBusiness).toHaveBeenCalledWith(OTHER, BOOST);
+    });
+
+    it('another business user is rejected (403) and Meta is never asked', async () => {
+      asOwner();
+      boostBusiness = OTHER;
+      expect(await status(controller.adPreview(BOOST))).toBe(403);
+      expect(adPreview.getForBusiness).not.toHaveBeenCalled();
+    });
+
+    it('a user with no business is rejected', async () => {
+      asClient();
+      boostBusiness = OTHER;
+      expect(await status(controller.adPreview(BOOST))).toBeGreaterThanOrEqual(400);
+      expect(adPreview.getForBusiness).not.toHaveBeenCalled();
     });
   });
 });

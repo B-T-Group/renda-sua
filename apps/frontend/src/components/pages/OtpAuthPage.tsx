@@ -22,9 +22,6 @@ import { useAuthFunnelTracking } from '../../hooks/useAuthFunnelTracking';
 import { useClientFlags } from '../../hooks/useClientFlags';
 import { validateReturnTo } from '../../utils/returnToValidator';
 import { activePersonaAuthField } from '../../utils/activePersonaStorage';
-import LaunchPromoCongrats, {
-  LaunchPromoCongratsData,
-} from '../business/LaunchPromoCongrats';
 import { clearSignupDraft, loadSignupDraft } from '../signup/wizard/useSignupDraft';
 import { legacyUserTypeFromPersonas } from '../signup/wizard/types';
 import { queueRoleIntro } from '../../utils/roleIntroStorage';
@@ -178,8 +175,6 @@ const OtpAuthPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resendBusy, setResendBusy] = useState(false);
-  const [launchPromo, setLaunchPromo] =
-    useState<LaunchPromoCongratsData | null>(null);
   const [remainingMs, setRemainingMs] = useState<number>(() => {
     const key = isSignup
       ? 'pendingSignupOtpExpiresAtMs'
@@ -296,29 +291,11 @@ const OtpAuthPage: React.FC = () => {
     }
   };
 
-  const goToApp = () => {
-    sessionStorage.removeItem('pendingSignupLaunchPromo');
-    navigate('/app', { replace: true });
-  };
-
-  const showSignupPromo = (promo: LaunchPromoCongratsData) => {
-    setLaunchPromo(promo);
-    try {
-      sessionStorage.setItem(
-        'pendingSignupLaunchPromo',
-        JSON.stringify(promo)
-      );
-    } catch {
-      // ignore
-    }
-  };
-
   const completeSignupVerify = (data: {
     access_token: string;
     id_token?: string;
     token_type: string;
     expires_in: number;
-    launchPromo?: LaunchPromoCongratsData | null;
   }) => {
     setPasswordlessSession(data);
     // Brand-new account from the signup wizard: show its role intro once in the app.
@@ -328,10 +305,6 @@ const OtpAuthPage: React.FC = () => {
     }
     clearSignupDraft();
     clearSignupSessionKeys();
-    if (data.launchPromo) {
-      showSignupPromo(data.launchPromo);
-      return;
-    }
     navigate('/app', { replace: true });
   };
 
@@ -468,25 +441,6 @@ const OtpAuthPage: React.FC = () => {
     channel === 'sms'
       ? maskedPhone || signupPhone || loginPhone
       : maskedEmail || signupEmail || loginEmail;
-
-  if (launchPromo) {
-    return (
-      <Container maxWidth="sm" sx={{ py: 5 }}>
-        <Paper sx={{ p: 4, borderRadius: 3 }}>
-          <Stack spacing={2.5}>
-            <Logo variant="default" size="medium" />
-            <Typography variant="h4">
-              {t('auth.otpSignup.successTitle', 'Account verified')}
-            </Typography>
-            <LaunchPromoCongrats promo={launchPromo} />
-            <Button variant="contained" size="large" onClick={goToApp}>
-              {t('common.continue', 'Continue')}
-            </Button>
-          </Stack>
-        </Paper>
-      </Container>
-    );
-  }
 
   const resendCooldownSec = Math.ceil(resendCooldownMs / 1000);
 
