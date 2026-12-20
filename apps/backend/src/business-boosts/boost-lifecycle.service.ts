@@ -3,6 +3,7 @@ import { isUuid } from '../common/uuid.util';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { META_MARKETING_CLIENT, type MetaMarketingClient } from '../meta-marketing/meta-marketing.types';
 import { BoostMetaService } from './boost-meta.service';
+import { BoostMerchantNotifyService } from '../notifications/boost-merchant-notify.service';
 import {
   BUSINESS_BOOST_PAUSABLE_STATUSES,
   type BusinessBoostPausedBy,
@@ -74,7 +75,8 @@ export class BoostLifecycleService {
     @Inject(META_MARKETING_CLIENT) private readonly meta: MetaMarketingClient,
     private readonly hasura: HasuraSystemService,
     private readonly boosts: BusinessBoostsService,
-    private readonly boostMeta: BoostMetaService
+    private readonly boostMeta: BoostMetaService,
+    private readonly boostNotify: BoostMerchantNotifyService
   ) {}
 
   private async load(boostId: string, businessId?: string): Promise<LifecycleRow> {
@@ -193,6 +195,8 @@ export class BoostLifecycleService {
       throw new BadRequestException(`Boost is ${now.status} and can no longer be resumed`);
     }
     this.logger.warn(`Boost ${boost.id} RESUMED on Meta (${this.meta.kind}) until ${end}`);
+    // Paused while still under Meta review and approved meanwhile: this is its first activation.
+    if (!boost.activated_at) await this.boostNotify.notifyApproved(boost.id).catch(() => undefined);
     return this.result(boost.id, true);
   }
 }

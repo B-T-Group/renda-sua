@@ -19,7 +19,9 @@ describe('BoostLifecycleService (pause / resume)', () => {
     ends_at: '2026-12-24T10:00:00Z', paused_at: null, paused_by: null, ...o,
   });
 
+  let boostNotify: { notifyApproved: jest.Mock };
   beforeEach(() => {
+    boostNotify = { notifyApproved: jest.fn().mockResolvedValue(undefined) };
     jest.clearAllMocks();
     meta = new StubMetaMarketingClient();
     row = base();
@@ -29,7 +31,7 @@ describe('BoostLifecycleService (pause / resume)', () => {
       row = { ...row, status: to, ...extra };
       return true;
     });
-    service = new BoostLifecycleService(meta, hasura as never, boosts as never, boostMeta as never);
+    service = new BoostLifecycleService(meta, hasura as never, boosts as never, boostMeta as never, boostNotify as never);
   });
 
   describe('pause', () => {
@@ -243,4 +245,26 @@ describe('BoostLifecycleService (pause / resume)', () => {
     expect(isBoostBudgetExhausted('-1', '5')).toBe(false);
     expect(isBoostBudgetExhausted('23', 'NaN')).toBe(false);
   });
+
+  describe('approval notification on resume', () => {
+    it('notifies the business when a boost paused under Meta review is resumed for the first time (activated_at null)', async () => {
+      row = base({ status: 'paused', activated_at: null });
+      await service.resume({ boostId: U, businessId: BIZ });
+      expect(boostNotify.notifyApproved).toHaveBeenCalledWith(U);
+    });
+
+    it('does not notify when resuming a boost that was already active before the pause', async () => {
+      row = base({ status: 'paused', activated_at: '2026-12-18T00:00:00Z' });
+      await service.resume({ boostId: U, businessId: BIZ });
+      expect(boostNotify.notifyApproved).not.toHaveBeenCalled();
+    });
+
+    it('does not notify when the resume transition lost the race', async () => {
+      row = base({ status: 'paused', activated_at: null });
+      boosts.transition.mockResolvedValueOnce(false);
+      await service.resume({ boostId: U, businessId: BIZ }).catch(() => undefined);
+      expect(boostNotify.notifyApproved).not.toHaveBeenCalled();
+    });
+  });
+
 });

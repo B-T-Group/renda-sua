@@ -1006,6 +1006,25 @@ export class NotificationsService {
     }
   }
 
+  /** Boost ads: push to the business owner (boost approved / boost gifted by Rendasua). Never throws. */
+  async sendBoostMerchantPush(params: {
+    userId: string;
+    title: string;
+    body: string;
+    data: Record<string, unknown>;
+  }): Promise<void> {
+    const userId = params.userId?.trim();
+    if (!userId) return;
+    if (!this.configService.get<Configuration['push']>('push')?.enabled) return;
+    try {
+      await this.sendPushNotificationByUserId(userId, params.title, params.body, params.data);
+    } catch (error: unknown) {
+      this.logger.warn(
+        'sendBoostMerchantPush failed: ' + (error instanceof Error ? error.message : String(error))
+      );
+    }
+  }
+
   /** One digest push after daily pending_payment cleanup (client or business). */
   async sendPendingPaymentCleanupDigestPush(params: {
     userId?: string | null;

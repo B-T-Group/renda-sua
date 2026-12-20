@@ -23,6 +23,7 @@ import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
 import { OrderRecipientNotificationsService } from './order-recipient-notifications.service';
 import { ReelMerchantNotifyService } from './reel-merchant-notify.service';
+import { BoostMerchantNotifyService } from './boost-merchant-notify.service';
 
 @Module({
   imports: [
@@ -53,12 +54,14 @@ import { ReelMerchantNotifyService } from './reel-merchant-notify.service';
     WhatsAppInboundService,
     OrderRecipientNotificationsService,
     ReelMerchantNotifyService,
+    BoostMerchantNotifyService,
   ],
   controllers: [NotificationsController],
   exports: [
     NotificationsService,
     OrderRecipientNotificationsService,
     ReelMerchantNotifyService,
+    BoostMerchantNotifyService,
     DeepLinkService,
     NotificationOrchestrator,
     NotificationPreferenceService,
