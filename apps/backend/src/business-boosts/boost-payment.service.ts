@@ -19,6 +19,7 @@ import {
 import type { BoostCurrency } from './business-boost-pricing';
 import { BOOST_FEE_TAX_INCLUDED } from './business-boost-pricing';
 import { BusinessBoostsService } from './business-boosts.service';
+import { BoostMerchantNotifyService } from '../notifications/boost-merchant-notify.service';
 
 export type BoostPayMethod = 'wallet' | 'rail';
 
@@ -178,7 +179,8 @@ export class BoostPaymentService {
     private readonly stripeDb: StripePaymentsDatabaseService,
     private readonly stripeService: StripeService,
     private readonly mobilePayments: MobilePaymentsService,
-    private readonly mobilePaymentsDb: MobilePaymentsDatabaseService
+    private readonly mobilePaymentsDb: MobilePaymentsDatabaseService,
+    private readonly boostNotify: BoostMerchantNotifyService
   ) {}
 
   async loadBoost(boostId: string): Promise<PayBoostRow> {
@@ -351,7 +353,11 @@ export class BoostPaymentService {
       { payment_rail: rail, ...(reference ? { payment_reference: reference } : {}) },
       'pending_payment'
     );
-    if (paid) await this.boosts.transition(boostId, 'in_review', {}, 'paid');
+    if (paid) {
+      await this.boosts.transition(boostId, 'in_review', {}, 'paid');
+      // Superuser-created boost for another business: tell the business it is a gift (never throws).
+      await this.boostNotify.notifyGiftedIfCreatedBySuperuser(boostId).catch(() => undefined);
+    }
     return paid;
   }
 

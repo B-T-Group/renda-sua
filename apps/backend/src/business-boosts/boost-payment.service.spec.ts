@@ -50,7 +50,9 @@ describe('BoostPaymentService (money)', () => {
     meta_ad_ids: null, refund_amount: null, unspent_choice: null, ends_at: null, business: { user_id: 'u1', name: 'Chez Ma' },
   };
 
+  let boostNotify: { notifyGiftedIfCreatedBySuperuser: jest.Mock };
   beforeEach(() => {
+    boostNotify = { notifyGiftedIfCreatedBySuperuser: jest.fn().mockResolvedValue(undefined) };
     jest.clearAllMocks();
     row = { ...base };
     stripeTxs = [];
@@ -63,7 +65,7 @@ describe('BoostPaymentService (money)', () => {
     hasura.executeMutation.mockResolvedValue({ update_business_boosts: { affected_rows: 1 } });
     service = new BoostPaymentService(
       hasura as never, boosts as never, boostMeta as never, meta as never, accounts as never,
-      routing as never, stripe as never, stripeDb as never, stripeApi as never, momo as never, momoDb as never
+      routing as never, stripe as never, stripeDb as never, stripeApi as never, momo as never, momoDb as never, boostNotify as never
     );
   });
 
@@ -619,7 +621,9 @@ describe('BoostPaymentService (Stripe in-app + cancel)', () => {
   const openSession = { id: 'stx1', reference: 'ST-OLD', amount: 27.6, currency: 'CAD', status: 'pending', stripe_session_id: 'cs_old', stripe_payment_intent_id: null, entity_id: 'b1' };
   const openIntent = { id: 'stx2', reference: 'ST-PIOLD', amount: 27.6, currency: 'CAD', status: 'pending', stripe_session_id: null, stripe_payment_intent_id: 'pi_old', entity_id: 'b1' };
 
+  let boostNotify: { notifyGiftedIfCreatedBySuperuser: jest.Mock };
   beforeEach(() => {
+    boostNotify = { notifyGiftedIfCreatedBySuperuser: jest.fn().mockResolvedValue(undefined) };
     jest.clearAllMocks();
     row = { ...base };
     stripeTxs = [];
@@ -628,7 +632,7 @@ describe('BoostPaymentService (Stripe in-app + cancel)', () => {
     hasura.executeMutation.mockResolvedValue({ update_business_boosts: { affected_rows: 1 } });
     service = new BoostPaymentService(
       hasura as never, boosts as never, {} as never, {} as never, accounts as never,
-      routing as never, stripe as never, stripeDb as never, stripeApi as never, momo as never, momoDb as never
+      routing as never, stripe as never, stripeDb as never, stripeApi as never, momo as never, momoDb as never, boostNotify as never
     );
   });
 
@@ -920,5 +924,56 @@ describe('BoostPaymentService (Stripe in-app + cancel)', () => {
     await service.processPaymentSuccess({ id: 'stx1', entity_id: 'b1', reference: 'ST-OLD', amount: 27.6, currency: 'CAD' });
     expect(boosts.transition).not.toHaveBeenCalled();
     expect(accounts.registerDepositIfNotExists).toHaveBeenCalledWith(expect.objectContaining({ idempotencyKey: 'boost-unapplied:stx1' }));
+  });
+});
+
+describe('BoostPaymentService (gift notification when paid)', () => {
+  const hasura = { executeQuery: jest.fn(), executeMutation: jest.fn().mockResolvedValue({ update_business_boosts: { affected_rows: 1 } }) };
+  const boosts = { transition: jest.fn() };
+  const accounts = { registerPaymentIfNotExists: jest.fn().mockResolvedValue({ success: true }) };
+  let boostNotify: { notifyGiftedIfCreatedBySuperuser: jest.Mock };
+  let service: BoostPaymentService;
+  let row: Record<string, unknown>;
+  const base = {
+    id: 'b1', status: 'pending_payment', business_id: 'biz1', currency: 'XAF', ad_budget_amount: 10000, fee_amount: 2000,
+    total_amount: 12000, meta_spend_cad: 23, meta_spend_to_date_cad: 0, duration_days: 3, payment_reference: 'RBO-1',
+    payment_rail: 'mobile_money', updated_at: new Date().toISOString(), meta_campaign_id: null, meta_adset_id: null,
+    meta_ad_ids: null, refund_amount: null, unspent_choice: null, ends_at: null, business: { user_id: 'u1', name: 'Shop' },
+  };
+  const tx = { id: 'tx1', entity_id: 'b1', reference: 'RBO-1', amount: 12000, currency: 'XAF' };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    boostNotify = { notifyGiftedIfCreatedBySuperuser: jest.fn().mockResolvedValue(undefined) };
+    row = { ...base };
+    hasura.executeQuery.mockImplementation(async () => ({ business_boosts_by_pk: { ...row } }));
+    boosts.transition.mockResolvedValue(true);
+    service = new BoostPaymentService(
+      hasura as never, boosts as never, {} as never, {} as never, accounts as never,
+      {} as never, {} as never, {} as never, {} as never, {} as never, {} as never, boostNotify as never
+    );
+  });
+
+  it('checks for a superuser gift once the payment marks the boost paid', async () => {
+    await service.processPaymentSuccess(tx);
+    expect(boostNotify.notifyGiftedIfCreatedBySuperuser).toHaveBeenCalledTimes(1);
+    expect(boostNotify.notifyGiftedIfCreatedBySuperuser).toHaveBeenCalledWith('b1');
+  });
+
+  it('does not check again on a replayed callback (payment already counted)', async () => {
+    row = { ...base, status: 'in_review' };
+    await service.processPaymentSuccess(tx);
+    expect(boostNotify.notifyGiftedIfCreatedBySuperuser).not.toHaveBeenCalled();
+  });
+
+  it('does not check when the paid transition lost the race to another worker', async () => {
+    boosts.transition.mockResolvedValue(false);
+    await service.processPaymentSuccess(tx).catch(() => undefined);
+    expect(boostNotify.notifyGiftedIfCreatedBySuperuser).not.toHaveBeenCalled();
+  });
+
+  it('payment still succeeds if the notification rejects unexpectedly', async () => {
+    boostNotify.notifyGiftedIfCreatedBySuperuser.mockRejectedValueOnce(new Error('notify down'));
+    await expect(service.processPaymentSuccess(tx)).resolves.toBeUndefined();
   });
 });

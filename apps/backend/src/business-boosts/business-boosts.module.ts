@@ -1,4 +1,5 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { AdminAuthModule } from '../admin/admin-auth.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { BoostScopeService } from './boost-scope.service';
@@ -19,7 +20,7 @@ import { BusinessBoostsService } from './business-boosts.service';
 
 /** Boost ads (paid Meta ads for a store). Backend only; see docs/platform-capabilities.md. */
 @Module({
-  imports: [StripePaymentsModule, MetaMarketingModule, AdminAuthModule, RbacModule],
+  imports: [forwardRef(() => NotificationsModule), StripePaymentsModule, MetaMarketingModule, AdminAuthModule, RbacModule],
   controllers: [BusinessBoostsController, AdminBusinessBoostsController],
   providers: [BoostScopeService, BoostAdPreviewService, BusinessBoostsService, BusinessBoostsSettingsService, BoostMetaService, BoostCatalogService, BoostOpsService, BoostInsightsService, BoostLifecycleService, BoostPaymentService, BusinessBoostPaymentCallbackHandler],
   exports: [BusinessBoostsService, BusinessBoostsSettingsService, BoostMetaService, BusinessBoostPaymentCallbackHandler],
