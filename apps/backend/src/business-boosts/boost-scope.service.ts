@@ -2,6 +2,11 @@ import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Inj
 import { isUuid } from '../common/uuid.util';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { RbacService } from '../rbac/rbac.service';
+import {
+  activeInventoryCount,
+  BOOST_ACTIVE_INVENTORY_WHERE,
+  pickDefaultBoostLocation,
+} from './boost-location-inventory.util';
 
 export interface BoostScope {
   /** The business whose boosts are read or changed. */
@@ -29,15 +34,17 @@ const BUSINESS_GQL = `
   }
 `;
 
-// business_locations(business_id) via idx_business_locations_business.
+// business_locations(business_id) via idx_business_locations_business; active inventory count per
+// location through business_locations.business_inventory (idx_business_inventory_location).
 const TARGET_LOCATIONS_GQL = `
-  query BoostTargetLocations($businessId: uuid!) {
+  query BoostTargetLocations($businessId: uuid!, $activeWhere: business_inventory_bool_exp!) {
     business_locations(
       where: { business_id: { _eq: $businessId }, is_active: { _eq: true } }
       order_by: [{ is_primary: desc }, { name: asc }]
     ) {
       id name is_active is_primary location_type
       address { city state country latitude longitude }
+      active_inventory: business_inventory_aggregate(where: $activeWhere) { aggregate { count } }
     }
   }
 `;
@@ -48,6 +55,7 @@ interface TargetLocationRow {
   is_active: boolean | null;
   is_primary: boolean | null;
   location_type: string | null;
+  active_inventory?: { aggregate?: { count?: number | null } | null } | null;
   address: { city?: string | null; state?: string | null; country?: string | null; latitude?: number | string | null; longitude?: number | string | null } | null;
 }
 
@@ -141,13 +149,18 @@ export class BoostScopeService {
   async getTarget(businessId: string) {
     const [business, locations] = await Promise.all([
       this.loadBusiness(businessId),
-      this.hasura.executeQuery<{ business_locations: TargetLocationRow[] }>(TARGET_LOCATIONS_GQL, { businessId }),
+      this.hasura.executeQuery<{ business_locations: TargetLocationRow[] }>(TARGET_LOCATIONS_GQL, { businessId, activeWhere: BOOST_ACTIVE_INVENTORY_WHERE }),
     ]);
     if (!business) throw new NotFoundException('Business not found');
+    const rows = locations?.business_locations ?? [];
     return {
       id: business.id,
       name: business.name,
-      locations: (locations?.business_locations ?? []).map((l) => {
+      // Location a new boost should default to: primary if it has active items, else the first that
+      // has some, else null (nothing to advertise).
+      default_location_id: pickDefaultBoostLocation(rows)?.id ?? null,
+      locations: rows.map((l) => {
+        const activeCount = activeInventoryCount(l);
         const a = l.address ?? null;
         const lat = num(a?.latitude);
         const lng = num(a?.longitude);
@@ -157,6 +170,8 @@ export class BoostScopeService {
           is_active: l.is_active !== false,
           is_primary: l.is_primary === true,
           location_type: l.location_type ?? null,
+          active_inventory_count: activeCount,
+          has_active_inventory: activeCount > 0,
           city: a?.city ?? null,
           latitude: lat,
           longitude: lng,
