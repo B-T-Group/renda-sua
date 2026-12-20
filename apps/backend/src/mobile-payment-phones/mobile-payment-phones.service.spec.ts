@@ -323,15 +323,28 @@ describe('MobilePaymentPhonesService', () => {
       ).rejects.toThrow(/Question-based verification is not enabled/);
     });
 
-    it('rejects when phone is already verified', async () => {
+    it('links and releases held payouts when the phone is already verified', async () => {
       jest.spyOn(service, 'getVerificationMethod').mockResolvedValue('question');
       jest.spyOn(service, 'getByIdForUser').mockResolvedValue({
         ...phoneRow,
         is_verified: true,
       });
-      await expect(
-        service.confirmVerification('user-1', 'phone-1')
-      ).rejects.toThrow(/already verified/);
+      jest.spyOn(service as any, 'assertMobileMoneyRail').mockResolvedValue(undefined);
+      jest.spyOn(service as any, 'markVerified').mockResolvedValue(undefined);
+      jest.spyOn(service as any, 'activateAfterVerification').mockResolvedValue(undefined);
+      jest
+        .spyOn(service as any, 'releaseHeldLocationPayoutsForUser')
+        .mockResolvedValue(undefined);
+
+      const result = await service.confirmVerification('user-1', 'phone-1');
+
+      expect(service['markVerified']).not.toHaveBeenCalled();
+      expect(service['activateAfterVerification']).not.toHaveBeenCalled();
+      expect(service['releaseHeldLocationPayoutsForUser']).toHaveBeenCalledWith(
+        'user-1',
+        expect.objectContaining({ id: 'phone-1', is_verified: true })
+      );
+      expect(result.is_verified).toBe(true);
     });
   });
 

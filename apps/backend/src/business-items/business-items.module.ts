@@ -1,5 +1,5 @@
 import { ItemRejectionsModule } from '../item-appeals/item-rejections.module';
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { BusinessContractsModule } from '../business-contracts/business-contracts.module';
 import { BusinessItemsController } from './business-items.controller';
@@ -21,6 +21,7 @@ import { BusinessAccountTypeService } from './business-account-type.service';
 import { FoodModule } from '../food/food.module';
 import { CategoriesModule } from '../categories/categories.module';
 import { CollectionsModule } from '../collections/collections.module';
+import { MobilePaymentPhonesModule } from '../mobile-payment-phones/mobile-payment-phones.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { CollectionsModule } from '../collections/collections.module';
     StripeTaxModule,
     MerchantLifecycleModule,
     NotificationsModule,
+    forwardRef(() => MobilePaymentPhonesModule),
   ],
   controllers: [BusinessItemsController],
   providers: [
