@@ -31,11 +31,13 @@ describe('BoostMetaService (catalog ads)', () => {
   const config = { get: jest.fn((k: string) => (k === 'publicWebAppUrl' ? 'https://rendasua.com' : META_CONFIG)) };
   let service: BoostMetaService;
 
+  let boostNotify: { notifyApproved: jest.Mock };
   beforeEach(() => {
+    boostNotify = { notifyApproved: jest.fn().mockResolvedValue(undefined) };
     jest.clearAllMocks();
     config.get.mockImplementation((k: string) => (k === 'publicWebAppUrl' ? 'https://rendasua.com' : META_CONFIG));
     meta = new StubMetaMarketingClient();
-    service = new BoostMetaService(meta, hasura as never, boosts as never, catalog as never, config as never);
+    service = new BoostMetaService(meta, hasura as never, boosts as never, catalog as never, config as never, boostNotify as never);
   });
 
   const input = (method: string) => meta.calls.find((c) => c.method === method)?.input as any;
@@ -148,7 +150,7 @@ describe('BoostMetaService (catalog ads)', () => {
     expect(meta.calls.map((c) => c.method)).toEqual(['createAd', 'updateAdSetSchedule', 'activate', 'activate', 'activate']);
 
     meta = new StubMetaMarketingClient();
-    service = new BoostMetaService(meta, hasura as never, boosts as never, catalog as never, config as never);
+    service = new BoostMetaService(meta, hasura as never, boosts as never, catalog as never, config as never, boostNotify as never);
     withInstagram();
     hasura.executeQuery.mockResolvedValue({
       business_boosts_by_pk: boostRow({ meta_product_set_id: 'ps', meta_campaign_id: 'c', meta_adset_id: 's', meta_creative_id: 'cr', targeting: { ...fb, publisher_platforms: undefined } }),
@@ -423,4 +425,45 @@ describe('BoostMetaService (catalog ads)', () => {
     });
     await expect(service.submitToMeta('b1')).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  describe('approval notification (review sync)', () => {
+    it('notifies the business once when Meta review moves in_meta_review → active', async () => {
+      jest.spyOn(meta, 'getAdStatuses').mockResolvedValue([{ id: 'a1', effective_status: 'ACTIVE', ad_review_feedback: null }]);
+      hasura.executeQuery.mockResolvedValue({ business_boosts: [{ id: 'b1', status: 'in_meta_review', meta_ad_ids: ['a1'] }] });
+      boosts.transition.mockResolvedValue(true);
+      await expect(service.syncReviewStatuses()).resolves.toEqual({ checked: 1, changed: 1 });
+      expect(boostNotify.notifyApproved).toHaveBeenCalledTimes(1);
+      expect(boostNotify.notifyApproved).toHaveBeenCalledWith('b1');
+    });
+
+    it('does not notify when another worker already moved the boost (transition returned false)', async () => {
+      jest.spyOn(meta, 'getAdStatuses').mockResolvedValue([{ id: 'a1', effective_status: 'ACTIVE', ad_review_feedback: null }]);
+      hasura.executeQuery.mockResolvedValue({ business_boosts: [{ id: 'b1', status: 'in_meta_review', meta_ad_ids: ['a1'] }] });
+      boosts.transition.mockResolvedValue(false);
+      await service.syncReviewStatuses();
+      expect(boostNotify.notifyApproved).not.toHaveBeenCalled();
+    });
+
+    it('does not notify for boosts already active, paused, or rejected by Meta', async () => {
+      jest.spyOn(meta, 'getAdStatuses').mockResolvedValue([{ id: 'a1', effective_status: 'ACTIVE', ad_review_feedback: null }]);
+      hasura.executeQuery.mockResolvedValue({ business_boosts: [{ id: 'b1', status: 'active', meta_ad_ids: ['a1'] }] });
+      await service.syncReviewStatuses();
+      hasura.executeQuery.mockResolvedValue({ business_boosts: [{ id: 'b2', status: 'paused', meta_ad_ids: ['a1'] }] });
+      await service.syncReviewStatuses();
+      jest.spyOn(meta, 'getAdStatuses').mockResolvedValue([{ id: 'a1', effective_status: 'DISAPPROVED', ad_review_feedback: null }]);
+      hasura.executeQuery.mockResolvedValue({ business_boosts: [{ id: 'b3', status: 'in_meta_review', meta_ad_ids: ['a1'] }] });
+      boosts.transition.mockResolvedValue(true);
+      await service.syncReviewStatuses();
+      expect(boostNotify.notifyApproved).not.toHaveBeenCalled();
+    });
+
+    it('still reports the status change when the notification rejects unexpectedly', async () => {
+      jest.spyOn(meta, 'getAdStatuses').mockResolvedValue([{ id: 'a1', effective_status: 'ACTIVE', ad_review_feedback: null }]);
+      hasura.executeQuery.mockResolvedValue({ business_boosts: [{ id: 'b1', status: 'in_meta_review', meta_ad_ids: ['a1'] }] });
+      boosts.transition.mockResolvedValue(true);
+      boostNotify.notifyApproved.mockRejectedValueOnce(new Error('notify down'));
+      await expect(service.syncReviewStatuses()).resolves.toEqual({ checked: 1, changed: 1 });
+    });
+  });
+
 });

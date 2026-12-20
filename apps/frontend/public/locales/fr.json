@@ -6977,7 +6977,8 @@
     "send": "Envoyer",
     "sending": "Envoi en cours...",
     "title": "Messages",
-    "viewAll": "Voir Tous les Messages"
+    "viewAll": "Voir Tous les Messages",
+    "viewBoost": "Voir le boost"
   },
   "nav": {
     "rentals": "Locations",

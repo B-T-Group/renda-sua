@@ -15,6 +15,7 @@ import {
   type MetaTargeting,
 } from '../meta-marketing/meta-marketing.types';
 import { BoostCatalogService } from './boost-catalog.service';
+import { BoostMerchantNotifyService } from '../notifications/boost-merchant-notify.service';
 import {
   BOOST_MIN_CATALOG_PROBE,
   boostCatalogMessage,
@@ -136,7 +137,8 @@ export class BoostMetaService {
     private readonly hasura: HasuraSystemService,
     private readonly boosts: BusinessBoostsService,
     private readonly catalog: BoostCatalogService,
-    private readonly config: ConfigService<Configuration>
+    private readonly config: ConfigService<Configuration>,
+    private readonly boostNotify: BoostMerchantNotifyService
   ) {}
 
   get clientKind(): 'stub' | 'graph' {
@@ -401,7 +403,11 @@ export class BoostMetaService {
         if (await this.boosts.transition(row.id, 'rejected', { ...base, rejection_reason: reviewFeedbackReason(feedback) ?? 'Rejected by Meta review' })) changed++;
       } else if (outcome === 'active' && row.status === 'in_meta_review') {
         // Only in_meta_review → active. A paused boost stays paused even when Meta shows the ad approved.
-        if (await this.boosts.transition(row.id, 'active', base, 'in_meta_review')) changed++;
+        if (await this.boosts.transition(row.id, 'active', base, 'in_meta_review')) {
+          changed++;
+          // Meta approved the ad and it is delivering: tell the business once (never throws).
+          await this.boostNotify.notifyApproved(row.id).catch(() => undefined);
+        }
       } else {
         await this.saveBoost(row.id, base);
       }

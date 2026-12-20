@@ -14,6 +14,9 @@ export interface UserMessage {
   entity_type: string;
   entity_id: string;
   message: string;
+  message_type?: string | null;
+  message_payload?: Record<string, unknown> | null;
+  read_at?: string | null;
   created_at: string;
   updated_at: string;
   user?: {
