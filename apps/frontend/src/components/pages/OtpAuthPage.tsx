@@ -7,6 +7,7 @@ import {
   Paper,
   Stack,
   Typography,
+  Divider,
 } from '@mui/material';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PinCodeFields } from '../common/PinCodeFields';
@@ -27,6 +28,52 @@ import { legacyUserTypeFromPersonas } from '../signup/wizard/types';
 import { queueRoleIntro } from '../../utils/roleIntroStorage';
 import Logo from '../common/Logo';
 import type { OtpChannelChoice } from '../auth/OtpChannelPicker';
+
+/** Placeholder swapped for the destination so it can be rendered in bold. */
+const DESTINATION_SLOT = '\u0000';
+
+const primaryButtonSx = {
+  mt: 2.5,
+  py: 1.4,
+  fontSize: '1rem',
+  fontWeight: 600,
+} as const;
+
+const linkButtonSx = {
+  alignSelf: 'center',
+  px: 1.5,
+  py: 0.75,
+  textTransform: 'none',
+} as const;
+
+/**
+ * Renders the "We sent a code to <destination>" sentence with the masked
+ * email/phone emphasised, wherever the locale places it in the sentence.
+ */
+const DestinationSentence: React.FC<{ template: string; destination: string }> = ({
+  template,
+  destination,
+}) => {
+  const [before, ...rest] = template.split(DESTINATION_SLOT);
+  if (!rest.length) return <>{template}</>;
+  return (
+    <>
+      {before}
+      <Box
+        component="span"
+        sx={{
+          color: 'text.primary',
+          fontWeight: 600,
+          // Keep the masked email/phone on one line instead of breaking mid-address.
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {destination}
+      </Box>
+      {rest.join(DESTINATION_SLOT)}
+    </>
+  );
+};
 
 const OTP_LENGTH = getAuthOtpCodeLength();
 
@@ -445,30 +492,48 @@ const OtpAuthPage: React.FC = () => {
   const resendCooldownSec = Math.ceil(resendCooldownMs / 1000);
 
   return (
-    <Container maxWidth="sm" sx={{ py: 5 }}>
-      <Paper sx={{ p: 4, borderRadius: 3 }}>
-        <Stack spacing={2.5}>
+    <Container maxWidth="sm" sx={{ py: { xs: 3, sm: 5 } }}>
+      <Paper
+        sx={{
+          p: { xs: 3, sm: 4.5 },
+          borderRadius: 3,
+        }}
+      >
+        <Stack spacing={0}>
           <Logo variant="default" size="medium" />
-          <Typography variant="h4">
+          <Typography
+            variant="h4"
+            component="h1"
+            sx={{ mt: { xs: 2.5, sm: 3 }, fontWeight: 700 }}
+          >
             {t('auth.otp.verificationTitle', 'Enter verification code')}
           </Typography>
-          <Typography color="text.secondary">
-            {channel === 'sms'
-              ? t('auth.otp.loginCodeSms', 'We sent a {{count}}-digit code to {{phone}}.', {
-                  phone: displayDestination,
-                  count: OTP_LENGTH,
-                })
-              : t(
-                  'auth.otp.loginCodeEmail',
-                  'We sent a {{count}}-digit code to {{email}}.',
-                  { email: displayDestination, count: OTP_LENGTH }
-                )}
+          <Typography color="text.secondary" sx={{ mt: 1 }}>
+            <DestinationSentence
+              template={
+                channel === 'sms'
+                  ? t(
+                      'auth.otp.loginCodeSms',
+                      'We sent a {{count}}-digit code to {{phone}}.',
+                      {
+                        phone: DESTINATION_SLOT,
+                        count: OTP_LENGTH,
+                      }
+                    )
+                  : t(
+                      'auth.otp.loginCodeEmail',
+                      'We sent a {{count}}-digit code to {{email}}.',
+                      { email: DESTINATION_SLOT, count: OTP_LENGTH }
+                    )
+              }
+              destination={displayDestination}
+            />
           </Typography>
           {channel === 'sms' && (
             <Typography
               variant="body2"
               color="text.secondary"
-              sx={{ fontStyle: 'italic' }}
+              sx={{ mt: 0.5 }}
             >
               {t(
                 'auth.otp.smsMayTake',
@@ -476,49 +541,59 @@ const OtpAuthPage: React.FC = () => {
               )}
             </Typography>
           )}
-          <Box
+
+          <Box sx={{ mt: { xs: 3, sm: 3.5 } }}>
+            <PinCodeFields
+              value={otp}
+              onChange={handleOtpChange}
+              length={OTP_LENGTH}
+              disabled={loading || isExpired}
+              error={wrongCode && !isExpired}
+              focusFirstToken={focusToken}
+              boxHeight={64}
+              square
+              autoFocus
+              autoCompleteOneTimeCode
+            />
+          </Box>
+          <Typography
+            variant="body2"
+            role="timer"
+            aria-live="off"
+            textAlign="center"
+            color={isExpired ? 'error.main' : 'text.secondary'}
             sx={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 1.5,
-              bgcolor: 'action.hover',
-              px: 2,
-              py: 0.75,
-              borderRadius: 2,
-              alignSelf: 'center',
+              mt: 1.5,
+              fontVariantNumeric: 'tabular-nums',
+              fontWeight: isExpired ? 600 : 400,
             }}
           >
-            <Typography
-              variant="body2"
-              color={isExpired ? 'error.main' : 'text.secondary'}
-            >
-              {isExpired
-                ? t('auth.otp.expired', 'Code expired')
-                : `${t('auth.otp.expiresIn', 'Expires in')} ${timerLabel}`}
-            </Typography>
-          </Box>
-          <PinCodeFields
-            value={otp}
-            onChange={handleOtpChange}
-            length={OTP_LENGTH}
-            disabled={loading || isExpired}
-            error={wrongCode && !isExpired}
-            focusFirstToken={focusToken}
-            boxHeight={64}
-            autoFocus
-            autoCompleteOneTimeCode
-          />
+            {isExpired ? (
+              t('auth.otp.expired', 'Code expired')
+            ) : (
+              <>
+                {t('auth.otp.expiresIn', 'Expires in')}{' '}
+                <Box component="span" sx={{ fontWeight: 600, color: 'text.primary' }}>
+                  {timerLabel}
+                </Box>
+              </>
+            )}
+          </Typography>
+
           {error && !isExpired && (
-            <Alert severity="error" role="alert">
+            <Alert severity="error" role="alert" sx={{ mt: 2 }}>
               {error}
             </Alert>
           )}
+
           {isExpired ? (
             <Button
               variant="contained"
               size="large"
+              fullWidth
               disabled={resendBusy}
               onClick={() => void handleResend()}
+              sx={primaryButtonSx}
             >
               {resendBusy
                 ? t('common.loading', 'Loading…')
@@ -529,8 +604,10 @@ const OtpAuthPage: React.FC = () => {
               <Button
                 variant="contained"
                 size="large"
+                fullWidth
                 disabled={loading || otp.length < OTP_LENGTH}
                 onClick={() => void handleVerify()}
+                sx={primaryButtonSx}
               >
                 {loading ? (
                   <CircularProgress size={22} color="inherit" />
@@ -539,9 +616,10 @@ const OtpAuthPage: React.FC = () => {
                 )}
               </Button>
               <Button
-                color="inherit"
+                color="primary"
                 disabled={resendBusy || resendCooldownMs > 0}
                 onClick={() => void handleResend()}
+                sx={{ ...linkButtonSx, mt: 2, fontWeight: 600 }}
               >
                 {resendBusy
                   ? t('common.loading', 'Loading…')
@@ -558,6 +636,7 @@ const OtpAuthPage: React.FC = () => {
               color="primary"
               disabled={resendBusy || isExpired}
               onClick={() => void handleResend(alternateChannel)}
+              sx={{ ...linkButtonSx, mt: isExpired ? 2 : 0.25 }}
             >
               {alternateChannel === 'email'
                 ? t(
@@ -570,6 +649,7 @@ const OtpAuthPage: React.FC = () => {
                   )}
             </Button>
           ) : null}
+          <Divider sx={{ mt: 2, mb: 1 }} />
           <Button
             color="inherit"
             onClick={() => {
@@ -578,10 +658,9 @@ const OtpAuthPage: React.FC = () => {
               );
               navigate(isSignup ? '/signup' : '/');
             }}
+            sx={{ ...linkButtonSx, color: 'text.secondary' }}
           >
-            {isSignup
-              ? t('auth.otp.changeContact', 'Use a different email or phone')
-              : t('auth.otp.changeContact', 'Use a different email or phone')}
+            {t('auth.otp.changeContact', 'Use a different email or phone')}
           </Button>
         </Stack>
       </Paper>

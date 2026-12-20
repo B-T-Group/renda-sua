@@ -340,12 +340,124 @@ export function filterStorePageViewMetadata(
   return out;
 }
 
+const FOR_BUSINESS_EVENT_TYPES: ReadonlySet<string> = new Set([
+  'for_business.page_viewed',
+  'for_business.cta_clicked',
+]);
+
+/** Max stored length per /for-business metadata key. Longer values are truncated. */
+const FOR_BUSINESS_MAX_LENGTHS: Record<string, number> = {
+  utm_source: 100,
+  utm_medium: 100,
+  utm_campaign: 150,
+  utm_content: 150,
+  utm_term: 150,
+  fbclid: 255,
+  referrer: 255,
+  locale: 10,
+  market: 2,
+  cta_location: 40,
+  target_intent: 40,
+};
+const FOR_BUSINESS_CTA_ONLY_KEYS: ReadonlySet<string> = new Set([
+  'cta_location',
+  'target_intent',
+]);
+const FOR_BUSINESS_TOKEN = /^[a-z0-9_.:-]+$/;
+const FOR_BUSINESS_LOCALE = /^[a-z]{2}(-[a-z]{2})?$/;
+
+export function isForBusinessSiteEventType(eventType: string): boolean {
+  return FOR_BUSINESS_EVENT_TYPES.has(eventType);
+}
+
+function cleanForBusinessString(value: unknown, max: number): string | null {
+  if (typeof value !== 'string') return null;
+  // Drop control characters, collapse whitespace, trim.
+  const cleaned = value
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return null;
+  return cleaned.slice(0, max);
+}
+
+/** Referrer: keep only origin + path (no query or fragment, which may carry PII). */
+function cleanForBusinessReferrer(value: unknown): string | null {
+  const raw = cleanForBusinessString(value, 2048);
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return (url.origin + url.pathname).slice(0, FOR_BUSINESS_MAX_LENGTHS.referrer);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * /for-business events: keep only the allowlisted attribution keys, each a
+ * bounded string. cta_location and target_intent are kept only on
+ * for_business.cta_clicked. Emails, phone-like values and unknown keys are dropped.
+ */
+export function filterForBusinessEventMetadata(
+  eventType: string,
+  metadata: Record<string, unknown>
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const isCta = eventType === 'for_business.cta_clicked';
+  for (const [key, max] of Object.entries(FOR_BUSINESS_MAX_LENGTHS)) {
+    if (!(key in metadata)) continue;
+    if (FOR_BUSINESS_CTA_ONLY_KEYS.has(key) && !isCta) continue;
+    if (key === 'referrer') {
+      const ref = cleanForBusinessReferrer(metadata.referrer);
+      if (ref) out.referrer = ref;
+      continue;
+    }
+    // Format-checked keys are validated in full; never truncate them into a valid value.
+    const formatChecked =
+      key === 'locale' || key === 'market' || FOR_BUSINESS_CTA_ONLY_KEYS.has(key);
+    const cleaned = cleanForBusinessString(
+      metadata[key],
+      formatChecked ? 64 : max
+    );
+    if (!cleaned || (formatChecked && cleaned.length > max)) continue;
+    if (key === 'locale') {
+      const locale = cleaned.toLowerCase().replace('_', '-');
+      if (FOR_BUSINESS_LOCALE.test(locale)) {
+        out.locale = locale.slice(0, 2);
+      }
+      continue;
+    }
+    if (key === 'market') {
+      const market = cleaned.toUpperCase();
+      if (/^[A-Z]{2}$/.test(market)) out.market = market;
+      continue;
+    }
+    if (FOR_BUSINESS_CTA_ONLY_KEYS.has(key)) {
+      const token = cleaned.toLowerCase();
+      if (FOR_BUSINESS_TOKEN.test(token)) out[key] = token;
+      continue;
+    }
+    if (looksLikeEmail(cleaned)) continue;
+    // Pure phone-like values (digits and phone punctuation, 7+ digits) are dropped.
+    if (/^[+\d\s().-]+$/.test(cleaned) && looksLikePhone(cleaned)) continue;
+    out[key] = cleaned;
+  }
+  return out;
+}
+
 export function normalizeSiteEventMetadata(
   eventType: string,
   metadata: Record<string, unknown> | undefined,
   viewerType: string
 ): Record<string, unknown> {
   if (!metadata || typeof metadata !== 'object') return {};
+  if (isForBusinessSiteEventType(eventType)) {
+    // Allowlisted + validated above; fbclid / UTM campaign ids legitimately
+    // contain 7+ digits, so the generic phone heuristic is not applied.
+    return filterForBusinessEventMetadata(eventType, metadata);
+  }
   if (eventType === 'store.page_viewed') {
     return stripPiiFromMetadata(
       filterStorePageViewMetadata(metadata),

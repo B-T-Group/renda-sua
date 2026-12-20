@@ -180,8 +180,13 @@ export function useBoostCatalogPreview(enabled: boolean, businessId?: string | n
  * A superuser boosting another business: that business's name and active stores, from
  * GET /business-boosts/target (business-items/locations only works for the business owner).
  */
-export function useBoostTarget(businessId: string | null | undefined, enabled = true) {
-  const on = enabled && !!(businessId ?? '').trim();
+export function useBoostTarget(
+  businessId: string | null | undefined,
+  enabled = true,
+  /** Also load the caller's own business (no businessId): the boost create screen needs the inventory flags. */
+  includeOwn = false
+) {
+  const on = enabled && (includeOwn || !!(businessId ?? '').trim());
   return useCached<BoostTarget>(on ? boostKeys.targetFor(businessId) : null, on ? () => businessBoostsApi.target(businessId) : null, 5 * 60_000);
 }
 
@@ -196,6 +201,9 @@ export function boostTargetLocations(target: BoostTarget | null | undefined): Bu
           name: l.name,
           is_active: l.is_active !== false,
           is_primary: l.is_primary === true,
+      ...(typeof l.has_active_inventory === 'boolean'
+        ? { has_active_inventory: l.has_active_inventory, active_inventory_count: l.active_inventory_count }
+        : {}),
           location_type: l.location_type ?? 'store',
           address: l.address
             ? { ...l.address, city: l.address.city ?? l.city ?? '', latitude: l.address.latitude ?? l.latitude, longitude: l.address.longitude ?? l.longitude }

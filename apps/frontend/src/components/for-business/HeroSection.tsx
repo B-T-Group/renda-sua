@@ -1,20 +1,17 @@
-import { ArrowForward } from '@mui/icons-material';
+import { ArrowForward, CheckCircle } from '@mui/icons-material';
 import { Box, Button, Container, Grid, Stack, Typography } from '@mui/material';
 import { motion, useReducedMotion } from 'framer-motion';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
+import { useForBusinessTracking } from '../../hooks/useForBusinessTracking';
 import MockScreenCard from './MockScreenCard';
-import {
-  FB_ACCENT,
-  FB_HERO_GRADIENT,
-  SIGNUP_RENT,
-  SIGNUP_SELL,
-} from './forBusinessTheme';
+import { FB_ACCENT, FB_HERO_GRADIENT } from './forBusinessTheme';
 
 const HeroSection: React.FC = () => {
   const { t } = useTranslation();
   const shouldReduce = useReducedMotion();
+  const { signupHref, trackCtaClick } = useForBusinessTracking();
 
   return (
     <Box
@@ -23,7 +20,7 @@ const HeroSection: React.FC = () => {
         background: FB_HERO_GRADIENT,
         position: 'relative',
         overflow: 'hidden',
-        py: { xs: 8, md: 12 },
+        py: { xs: 6, md: 12 },
         '&::before': {
           content: '""',
           position: 'absolute',
@@ -57,7 +54,7 @@ const HeroSection: React.FC = () => {
               <Typography
                 component="h1"
                 sx={{
-                  fontSize: { xs: '2.25rem', md: '3.25rem' },
+                  fontSize: { xs: '2.1rem', md: '3.25rem' },
                   fontWeight: 800,
                   letterSpacing: '-0.03em',
                   lineHeight: 1.08,
@@ -76,7 +73,7 @@ const HeroSection: React.FC = () => {
                 sx={{
                   color: 'rgba(255,255,255,0.85)',
                   fontWeight: 400,
-                  mb: 2,
+                  mb: 3,
                   lineHeight: 1.65,
                   fontSize: { xs: '1rem', md: '1.15rem' },
                 }}
@@ -87,81 +84,54 @@ const HeroSection: React.FC = () => {
                 )}
               </Typography>
               <Stack
-                direction="row"
-                flexWrap="wrap"
-                useFlexGap
-                spacing={1}
-                sx={{ mb: 3.5 }}
+                direction={{ xs: 'column', sm: 'row' }}
+                spacing={1.5}
+                alignItems={{ xs: 'stretch', sm: 'center' }}
               >
-                {[
-                  t('forBusiness.hero.pill1', 'No website required'),
-                  t('forBusiness.hero.pill2', 'Delivery handled'),
-                  t('forBusiness.hero.pill3', 'Secure payments'),
-                  t('forBusiness.hero.pill4', 'AI listings'),
-                ].map((pill) => (
-                  <Box
-                    key={pill}
-                    sx={{
-                      px: 1.25,
-                      py: 0.5,
-                      borderRadius: 999,
-                      bgcolor: 'rgba(255,255,255,0.12)',
-                      color: '#fff',
-                      fontSize: 12,
-                      fontWeight: 600,
-                    }}
-                  >
-                    {pill}
-                  </Box>
-                ))}
-              </Stack>
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
                 <Button
                   component={RouterLink}
-                  to={SIGNUP_SELL}
+                  to={signupHref()}
+                  onClick={() => trackCtaClick('hero')}
                   variant="contained"
                   size="large"
                   endIcon={<ArrowForward />}
+                  data-testid="for-business-hero-cta"
                   sx={{
                     bgcolor: 'white',
                     color: FB_ACCENT,
                     fontWeight: 700,
                     px: 3.5,
+                    py: 1.4,
+                    fontSize: '1.05rem',
                     '&:hover': { bgcolor: 'grey.50' },
                   }}
                 >
-                  {t(
-                    'forBusiness.cta.primary',
-                    'Create my store for free'
-                  )}
+                  {t('forBusiness.cta.primary', 'Create my store for free')}
                 </Button>
-                <Button
-                  component={RouterLink}
-                  to={SIGNUP_RENT}
-                  variant="outlined"
-                  size="large"
-                  sx={{
-                    borderColor: 'rgba(255,255,255,0.5)',
-                    color: '#fff',
-                    fontWeight: 600,
-                    borderWidth: 2,
-                    '&:hover': { borderColor: '#fff', borderWidth: 2 },
-                  }}
-                >
-                  {t('forBusiness.hero.rentalCta', 'Open Rental Account')}
-                </Button>
-                <Button
-                  href="#dashboard-showcase"
-                  variant="text"
-                  size="large"
-                  sx={{ color: 'rgba(255,255,255,0.9)', fontWeight: 600 }}
-                >
-                  {t('forBusiness.hero.demoCta', 'See a demo')}
-                </Button>
+              </Stack>
+              <Stack
+                direction="row"
+                flexWrap="wrap"
+                useFlexGap
+                spacing={2}
+                sx={{ mt: 2 }}
+              >
+                {[
+                  t('forBusiness.hero.trust1', 'Free to join'),
+                  t('forBusiness.hero.trust2', 'No subscription'),
+                  t('forBusiness.hero.trust3', 'Ready in under 5 minutes'),
+                ].map((item) => (
+                  <Stack key={item} direction="row" spacing={0.5} alignItems="center">
+                    <CheckCircle sx={{ fontSize: 16, color: 'rgba(255,255,255,0.85)' }} />
+                    <Typography sx={{ color: 'rgba(255,255,255,0.9)', fontSize: 13, fontWeight: 600 }}>
+                      {item}
+                    </Typography>
+                  </Stack>
+                ))}
               </Stack>
             </motion.div>
           </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
+          <Grid size={{ xs: 12, md: 6 }} sx={{ display: { xs: 'none', md: 'block' } }}>
             <motion.div
               initial={{ opacity: 0, scale: shouldReduce ? 1 : 0.96 }}
               animate={{ opacity: 1, scale: 1 }}

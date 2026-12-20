@@ -27,18 +27,18 @@ describe('attachClientPrices (inventory-items API)', () => {
     expect(stats).toEqual({ priced: 1, missingRate: 0 });
     expect(row.selling_price).toBe(88);
     expect(row.discounted_price).toBe(44);
-    expect(row.client_price).toBe(100);
-    expect(row.client_original_price).toBe(100);
-    expect(row.client_discounted_price).toBe(50);
-    expect(row.variant_price_overrides[0].client_price).toBe(10);
-    expect(row.item.item_variants[0].client_price).toBe(5);
+    expect(row.client_price).toBe(98.56);
+    expect(row.client_original_price).toBe(98.56);
+    expect(row.client_discounted_price).toBe(49.28);
+    expect(row.variant_price_overrides[0].client_price).toBe(9.86);
+    expect(row.item.item_variants[0].client_price).toBe(4.93);
     expect(body.total).toBe(1);
   });
 
   it('rounds XAF to whole units', () => {
     const row: any = { selling_price: 2325, commission_bps: 700, item: { currency: 'XAF' } };
     attachClientPrices(row);
-    expect(row.client_price).toBe(2500);
+    expect(row.client_price).toBe(2488);
   });
 
   it('counts rows whose rate is missing and leaves them unpriced', () => {
@@ -69,9 +69,9 @@ describe('attachClientPrices (inventory-items API)', () => {
       item: { currency: 'CAD' },
     };
     attachClientPrices(row);
-    expect(row.client_price).toBe(100);
+    expect(row.client_price).toBe(98.56);
     expect(row.client_original_price).toBe(clientUnitPrice(87.99, 1200, 'CAD'));
-    expect(row.client_original_price).not.toBe(100);
+    expect(row.client_original_price).not.toBe(98.56);
   });
 
   it('clamps a deal that would show a negative buyer price to zero', () => {
@@ -112,7 +112,7 @@ describe('ClientPriceInterceptor', () => {
       interceptor.intercept({} as any, { handle: () => of(body) })
     );
     expect(result.items[0].selling_price).toBe(88);
-    expect(result.items[0].client_price).toBe(100);
+    expect(result.items[0].client_price).toBe(98.56);
   });
 
   it('still returns the body when pricing throws', async () => {

@@ -27,6 +27,7 @@ import {
   BoostStatsHero,
   BoostStatsSkeleton,
   BoostStoreViewsCard,
+  BoostTopViewedItemsCard,
   BoostSyncNote,
   BoostChoiceCard,
   BoostDailyBars,
@@ -396,6 +397,7 @@ export default function BusinessBoostDetailScreen() {
     ) : (
       <>
         <BoostStoreViewsCard appViews={appViews} totalViews={totalViews} language={lang} />
+        <BoostTopViewedItemsCard items={stats?.top_viewed_items} language={lang} />
         <View style={styles.tiles}>
           <BoostKpiCard testID="boost-stat-reach" icon="account-multiple-outline" value={n(totals.reach)} label={t('business.boosts.stats.reach', 'Reach')} />
           <BoostKpiCard icon="eye-outline" value={n(totals.impressions)} label={t('business.boosts.stats.impressions', 'Impressions')} />

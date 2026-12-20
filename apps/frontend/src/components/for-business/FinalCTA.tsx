@@ -32,6 +32,7 @@ const FinalCTA: React.FC = () => {
             )}
           </Typography>
           <SectionCTA
+            ctaLocation="final"
             primaryLabel={t(
               'forBusiness.cta.primary',
               'Create my store for free'

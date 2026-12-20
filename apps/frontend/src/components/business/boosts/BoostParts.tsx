@@ -6,12 +6,14 @@ import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import AdsClickIcon from '@mui/icons-material/AdsClick';
 import PercentIcon from '@mui/icons-material/Percent';
 import ScheduleIcon from '@mui/icons-material/Schedule';
+import EmojiEventsOutlinedIcon from '@mui/icons-material/EmojiEventsOutlined';
+import ImageOutlinedIcon from '@mui/icons-material/ImageOutlined';
 import { buildBoostChartSlots, formatBoostChartDay, type BoostChartMetric } from '../../../utils/boostStatsView';
 import { alpha, useTheme } from '@mui/material/styles';
 import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { BoostAdPreviewLink, BoostDailyStat, BoostPreviewProduct } from '../../../hooks/useBusinessBoosts';
+import type { BoostAdPreviewLink, BoostDailyStat, BoostPreviewProduct, BoostTopViewedItem } from '../../../hooks/useBusinessBoosts';
 import { isSafeMetaPreviewUrl } from '../../../utils/metaAdPreview';
 import { BoostMetaAdPreviewDialog } from './BoostMetaAdPreviewDialog';
 import {
@@ -298,6 +300,55 @@ export function BoostStoreViewsCard({ appViews, totalViews, language }: { appVie
           {webViews > 0 ? ' · ' + t('business.boosts.stats.totalOnRendasua', '{{count}} total on Rendasua', { count: Math.round(totalViews) }) : ''}
         </Typography>
       </Box>
+    </Paper>
+  );
+}
+
+/** Items of the list that are worth showing: valid rows with views > 0, at most 5. */
+export function visibleTopViewedItems(items: BoostTopViewedItem[] | null | undefined): BoostTopViewedItem[] {
+  if (!Array.isArray(items)) return [];
+  return items
+    .filter((it) => it && typeof it.inventory_item_id === 'string' && Number(it.views_since_start) > 0)
+    .slice(0, 5);
+}
+
+/**
+ * "Most viewed items" since the boost started (rank, thumbnail, name, views).
+ * Renders nothing when the list is missing or empty, so a new boost or an older backend stays clean.
+ */
+export function BoostTopViewedItemsCard({ items, language }: { items: BoostTopViewedItem[] | null | undefined; language: string }) {
+  const { t } = useTranslation();
+  const rows = visibleTopViewedItems(items);
+  if (rows.length === 0) return null;
+  return (
+    <Paper variant="outlined" data-testid="boost-top-viewed-items" sx={{ p: 2, borderRadius: 3, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+      <Stack direction="row" alignItems="center" spacing={1}>
+        <EmojiEventsOutlinedIcon sx={{ fontSize: 19, color: 'primary.main' }} />
+        <Typography sx={{ fontWeight: 600 }}>{t('business.boosts.stats.topViewedTitle', 'Most viewed items')}</Typography>
+      </Stack>
+      <Stack component="ol" spacing={1.25} sx={{ listStyle: 'none', m: 0, p: 0 }}>
+        {rows.map((it, i) => {
+          const views = Math.round(Number(it.views_since_start));
+          const url = (it.image_url ?? '').trim();
+          return (
+            <Stack component="li" key={it.inventory_item_id} data-testid={`boost-top-viewed-${i + 1}`} direction="row" alignItems="center" spacing={1.25}>
+              <Typography variant="body2" color="text.secondary" sx={{ width: 16, textAlign: 'center', fontWeight: 600, ...tabular }}>{i + 1}</Typography>
+              {url ? (
+                <Box component="img" src={url} alt="" loading="lazy" sx={{ width: 44, height: 44, borderRadius: 1.5, objectFit: 'cover', flexShrink: 0 }} />
+              ) : (
+                <Box data-testid={`boost-top-viewed-fallback-${i + 1}`} sx={{ width: 44, height: 44, borderRadius: 1.5, display: 'grid', placeItems: 'center', flexShrink: 0, bgcolor: (th) => alpha(th.palette.primary.main, 0.08), color: 'primary.main' }}>
+                  <ImageOutlinedIcon sx={{ fontSize: 20 }} />
+                </Box>
+              )}
+              <Typography sx={{ flex: 1, minWidth: 0, fontSize: 14, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{it.name}</Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600, whiteSpace: 'nowrap', ...tabular }}>
+                {views.toLocaleString(language)}{' '}
+                {views === 1 ? t('business.boosts.stats.topViewedView', 'view') : t('business.boosts.stats.topViewedViews', 'views')}
+              </Typography>
+            </Stack>
+          );
+        })}
+      </Stack>
     </Paper>
   );
 }

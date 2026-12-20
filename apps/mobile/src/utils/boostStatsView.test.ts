@@ -88,6 +88,13 @@ describe('decideStorePageView', () => {
     expect(
       decideStorePageView({ ...base, isAuthenticated: true, profile: { business: null, delegations: [{ businessId: 'biz1' }] } })
     ).toBe('skip');
+    expect(
+      decideStorePageView({
+        ...base,
+        isAuthenticated: true,
+        profile: { business: null, delegations: [{ locationId: LOC }] },
+      })
+    ).toBe('skip');
     expect(decideStorePageView({ ...base, isAuthenticated: true, profile: { business: { id: 'other' } } })).toBe('track');
   });
 });

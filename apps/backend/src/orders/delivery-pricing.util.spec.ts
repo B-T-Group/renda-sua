@@ -4,6 +4,7 @@ import {
   isBeyondFeeRange,
   maxClientDistanceKm,
   normalizeDeliveryCountryCode,
+  platformCommissionFromBuyerSubtotal,
   shouldWaiveDeliveryFee,
   waivedCustomerDeliveryFee,
 } from './delivery-pricing.util';
@@ -132,6 +133,19 @@ describe('delivery pricing', () => {
         maxPerKmFee: 1500,
       })
     ).toEqual({ baseFee: 500, perKmFee: 0, totalFee: 500 });
+  });
+
+  it('reads flat-markup commission from the buyer subtotal, not r% of it', () => {
+    expect(platformCommissionFromBuyerSubtotal(150000, 7, 'flat')).toBeCloseTo(
+      9813.084,
+      3
+    );
+    expect(platformCommissionFromBuyerSubtotal(160000, 7, 'flat')).toBeCloseTo(
+      10467.29,
+      2
+    );
+    expect(platformCommissionFromBuyerSubtotal(150000, 7, 'gross_up')).toBe(10500);
+    expect(platformCommissionFromBuyerSubtotal(0, 7, 'flat')).toBe(0);
   });
 
   it('waives only inside the deduced distance at the commission threshold', () => {

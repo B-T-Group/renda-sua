@@ -110,6 +110,16 @@ export type BoostStats = {
   store_views_until?: string | null;
   store_views_daily?: BoostStoreViewsDaily[];
   store_views_daily_truncated?: boolean;
+  /** Most viewed items of the business since the boost started (up to 5, views DESC). Absent on older backends. */
+  top_viewed_items?: BoostTopViewedItem[] | null;
+};
+
+export type BoostTopViewedItem = {
+  inventory_item_id: string;
+  item_id: string | null;
+  name: string;
+  image_url: string | null;
+  views_since_start: number | string;
 };
 
 export type BoostStoreViewsDaily = {
@@ -125,12 +135,21 @@ export type BoostTargetLocation = {
   is_active: boolean;
   is_primary: boolean;
   location_type: string | null;
+  /** Active, sellable items at this location (backend #1317). Absent on older backends. */
+  active_inventory_count?: number;
+  has_active_inventory?: boolean;
   city: string | null;
   latitude: number | null;
   longitude: number | null;
   address: { city: string | null; state: string | null; country: string | null; latitude: number | null; longitude: number | null } | null;
 };
-export type BoostTarget = { id: string; name: string; locations: BoostTargetLocation[] };
+export type BoostTarget = {
+  id: string;
+  name: string;
+  /** Location a new boost should default to: primary if it has active items, else the first that has some, else null. */
+  default_location_id?: string | null;
+  locations: BoostTargetLocation[];
+};
 
 export type CreateBoostInput = {
   /** Superuser only: boost this business instead of the caller's own. */

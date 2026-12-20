@@ -14,6 +14,7 @@ import { nationalDigitsToE164, seedPhoneInputFromE164 } from '../../utils/phoneL
 import { pickMobileMoneyDefaultCountry } from '../../utils/placeOrderPhoneValidation';
 import type { BusinessRootStackParamList } from '../../navigation/types';
 import { businessBoostsApi } from '../../services/businessBoostsApi';
+import { boostLocationIsEmpty, resolveBoostLocationSelection } from '../../utils/boostLocationChoice';
 import {
   boostTargetLocations,
   invalidateBoost,
@@ -21,7 +22,6 @@ import {
   storeBoost,
   useBoost,
   useBoostCatalogPreview,
-  useBoostLocations,
   useBoostPackages,
   useBoostTarget,
 } from '../../hooks/business/useBusinessBoosts';
@@ -61,13 +61,26 @@ function errorText(e: unknown, fallback: string): string {
   return e instanceof Error && e.message ? e.message : fallback;
 }
 
-function Chip({ label, selected, onPress, testID }: { label: string; selected: boolean; onPress: () => void; testID?: string }) {
+function Chip({
+  label,
+  selected,
+  onPress,
+  testID,
+  disabled = false,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  testID?: string;
+  disabled?: boolean;
+}) {
   const { colors } = useTheme();
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={[
         styles.chip,
@@ -75,10 +88,11 @@ function Chip({ label, selected, onPress, testID }: { label: string; selected: b
           borderColor: selected ? colors.primary.main : colors.divider,
           backgroundColor: selected ? colors.primaryTint : colors.surface,
           borderWidth: selected ? 2 : 1,
+          opacity: disabled ? 0.55 : 1,
         },
       ]}
     >
-      <Text style={{ color: selected ? colors.primary.main : colors.text.primary, fontFamily: selected ? fontFamily.semibold : fontFamily.regular }}>
+      <Text style={{ color: disabled ? colors.text.secondary : selected ? colors.primary.main : colors.text.primary, fontFamily: selected ? fontFamily.semibold : fontFamily.regular }}>
         {label}
       </Text>
     </Pressable>
@@ -116,9 +130,9 @@ export default function BusinessBoostCreateScreen() {
   const onBehalf = !!forBusinessId;
   const scopeParams = forBusinessId ? { businessId: forBusinessId, businessName: routeBusinessName } : {};
   const packages = useBoostPackages(scopeKnown, forBusinessId);
-  // Own business: its locations. Another business (superuser): its name and active stores from /target.
-  const ownLocations = useBoostLocations(scopeKnown && !onBehalf);
-  const target = useBoostTarget(forBusinessId);
+  // Stores to promote, for the own business and for another business (superuser), from
+  // GET /business-boosts/target: one request that also says which stores have active items.
+  const target = useBoostTarget(forBusinessId, scopeKnown, true);
   const previewQ = useBoostCatalogPreview(step === 'preview' && scopeKnown, forBusinessId);
 
   const [locationId, setLocationId] = useState<string | null>(route.params?.locationId ?? null);
@@ -148,13 +162,28 @@ export default function BusinessBoostCreateScreen() {
     setMomoDigits(seeded.nationalDigits);
   }, [me?.phone_number, me?.country, momoDigits]);
 
-  const targetRows = useMemo(() => boostTargetLocations(target.data), [target.data]);
-  const rows = onBehalf ? targetRows : ownLocations.data ?? [];
-  const locationsLoading = onBehalf ? target.loading : ownLocations.loading;
-  const location = rows.find((l) => l.id === (boost?.business_location_id ?? locationId)) ?? (rows.length === 1 ? rows[0] : null);
+  const rows = useMemo(() => boostTargetLocations(target.data), [target.data]);
+  const locationsLoading = target.loading;
+  const selection = useMemo(
+    () => resolveBoostLocationSelection(rows, target.data ? target.data.default_location_id : undefined),
+    [rows, target.data]
+  );
+  const noneAdvertisable = selection.noneAdvertisable;
+  const location =
+    rows.find((l) => l.id === (boost?.business_location_id ?? locationId)) ??
+    rows.find((l) => l.id === selection.defaultId) ??
+    (rows.length === 1 ? rows[0] : null);
   useEffect(() => {
-    if (!locationId && rows.length > 0) setLocationId((rows.find((l) => l.is_primary) ?? rows[0]).id);
-  }, [locationId, rows]);
+    if (!locationId && selection.defaultId) setLocationId(selection.defaultId);
+  }, [locationId, selection.defaultId]);
+  // A route param or a resumed draft can point at a store with no active items: fall back to the default.
+  useEffect(() => {
+    if (resumeId || !locationId || !selection.defaultId) return;
+    const chosen = rows.find((l) => l.id === locationId);
+    if (!chosen || boostLocationIsEmpty(chosen)) setLocationId(selection.defaultId);
+  }, [resumeId, locationId, rows, selection.defaultId]);
+  const locationEmpty = !resumeId && boostLocationIsEmpty(location);
+  const noActiveItemsLabel = t('business.boosts.create.noActiveItems', 'No active items');
 
   const pkgs = packages.data ?? [];
   useEffect(() => {
@@ -382,10 +411,36 @@ export default function BusinessBoostCreateScreen() {
           <View style={{ gap: spacing.xs }}>
             <Text style={[styles.label, { color: colors.text.secondary }]}>{t('business.boosts.create.store', 'Store to promote')}</Text>
             <View style={styles.chips}>
-              {rows.map((l) => (
-                <Chip key={l.id} testID={'boost-store-' + l.id} label={l.name} selected={l.id === location?.id} onPress={() => setLocationId(l.id)} />
-              ))}
+              {rows.map((l) => {
+                const empty = boostLocationIsEmpty(l);
+                return (
+                  <Chip
+                    key={l.id}
+                    testID={'boost-store-' + l.id}
+                    label={empty ? l.name + ' · ' + noActiveItemsLabel : l.name}
+                    selected={!empty && l.id === location?.id}
+                    disabled={empty}
+                    onPress={() => setLocationId(l.id)}
+                  />
+                );
+              })}
             </View>
+            {rows.some((l) => boostLocationIsEmpty(l)) && !noneAdvertisable ? (
+              <Text testID="boost-store-empty-hint" style={[styles.label, { color: colors.text.secondary }]}>
+                {t('business.boosts.create.storeEmptyHint', 'A store with no active items can’t be boosted. Add items to it first.')}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+        {noneAdvertisable ? (
+          <View testID="boost-no-active-items" style={[styles.box, { borderColor: colors.divider, backgroundColor: colors.surface, borderRadius: borderRadius.lg, gap: 4 }]}>
+            <Text style={{ color: colors.text.primary, fontWeight: '600' }}>
+              {t('business.boosts.create.noActiveItemsTitle', 'Add active items to boost your store')}
+            </Text>
+            <Text style={{ color: colors.text.secondary }}>
+              {t('business.boosts.create.noActiveItemsBody',
+                'None of your stores has active items right now. Add items or restock them, then come back to create your ad.')}
+            </Text>
           </View>
         ) : null}
         {pkgs.map((p) => (
@@ -400,7 +455,7 @@ export default function BusinessBoostCreateScreen() {
         ))}
       </>
     );
-    primary = { label: t('business.boosts.create.continue', 'Continue'), onPress: () => setStep('area'), disabled: !packageId || !location, testID: 'boost-next' };
+    primary = { label: t('business.boosts.create.continue', 'Continue'), onPress: () => setStep('area'), disabled: !packageId || !location || locationEmpty || noneAdvertisable, testID: 'boost-next' };
   } else if (step === 'area') {
     const canContinueArea = targetMode === 'city' ? !!merchantCountry && !!selectedCity : canBoostLocation;
     body = (
@@ -431,7 +486,7 @@ export default function BusinessBoostCreateScreen() {
     primary = {
       label: t('business.boosts.create.seeAd', 'See my ad'),
       onPress: () => void createDraft(),
-      disabled: !canContinueArea || !!busy,
+      disabled: !canContinueArea || !!busy || locationEmpty || noneAdvertisable,
       testID: 'boost-create-ad',
     };
   } else if (step === 'preview') {
