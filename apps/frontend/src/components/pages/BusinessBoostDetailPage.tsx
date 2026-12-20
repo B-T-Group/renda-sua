@@ -25,6 +25,7 @@ import {
   BoostStatsHero,
   BoostStatsSkeleton,
   BoostStoreViewsCard,
+  BoostTopViewedItemsCard,
   BoostSyncNote,
   BoostChoiceCard,
   BoostOnBehalfBanner,
@@ -361,6 +362,7 @@ const BusinessBoostDetailPage: React.FC = () => {
         ) : (
           <>
             <BoostStoreViewsCard appViews={num(statsQ.data?.store_app_views_since_start)} totalViews={num(statsQ.data?.store_views_since_start)} language={lang} />
+            <BoostTopViewedItemsCard items={statsQ.data?.top_viewed_items} language={lang} />
             <Stack direction="row" spacing={1.25}>
               <BoostKpiCard testId="boost-stat-reach" icon="reach" value={n(totals.reach)} label={t('business.boosts.stats.reach', 'Reach')} />
               <BoostKpiCard icon="impressions" value={n(totals.impressions)} label={t('business.boosts.stats.impressions', 'Impressions')} />
