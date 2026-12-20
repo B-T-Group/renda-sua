@@ -168,6 +168,7 @@ import {
   clientUnitPrice,
   businessNetTotal,
   clientChargedTotal,
+  COMMISSION_FORMULA,
   PRICING_VERSION_NET,
 } from '../order-pricing/order-pricing.util';
 import { StripeTaxCalculationService } from '../stripe-tax/stripe-tax-calculation.service';
@@ -220,6 +221,7 @@ import {
   isoCountryCode,
   maxClientDistanceKm,
   normalizeDeliveryCountryCode,
+  platformCommissionFromBuyerSubtotal,
   shouldWaiveDeliveryFee,
   waivedCustomerDeliveryFee,
 } from './delivery-pricing.util';
@@ -21131,7 +21133,12 @@ export class OrdersService {
       isRestaurant,
       fulfillment: 'delivery',
     });
-    return (subtotal * percent) / 100;
+    // Buyer subtotal already includes flat-markup commission; do not take r% of it.
+    return platformCommissionFromBuyerSubtotal(
+      subtotal,
+      percent,
+      COMMISSION_FORMULA
+    );
   }
 
   private async calculateTieredDeliveryFee(

@@ -46,6 +46,23 @@ export function shouldWaiveDeliveryFee(params: {
   return params.commissionAmount >= params.threshold;
 }
 
+/**
+ * Platform item commission implied by a buyer item subtotal.
+ * Flat markup: buyer = merchant × (1 + r), so commission = buyer × r / (100 + r).
+ * Gross-up: commission was r% of the buyer subtotal.
+ */
+export function platformCommissionFromBuyerSubtotal(
+  buyerSubtotal: number,
+  percent: number,
+  formula: 'gross_up' | 'flat' = 'flat'
+): number {
+  const subtotal = Number(buyerSubtotal) || 0;
+  const rate = Number(percent) || 0;
+  if (!(subtotal > 0) || !(rate > 0)) return 0;
+  if (formula === 'flat') return (subtotal * rate) / (100 + rate);
+  return (subtotal * rate) / 100;
+}
+
 /** Trim the per-km slice first so base + per-km still equals the capped total. */
 export function capDeliveryFee(input: CapDeliveryFeeInput): CappedDeliveryFee {
   const distanceKm = Math.max(0, input.distanceKm);

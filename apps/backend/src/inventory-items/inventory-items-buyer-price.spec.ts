@@ -75,15 +75,15 @@ describe('browse price filter and sort use the buyer price', () => {
     expect(src).toContain('parseCatalogPriceBound(query.max_price)');
   });
 
-  it('a 1000 XAF business price at 12% passes a max of 1136 and fails 1135 (stored buyer_price = 1136)', () => {
+  it('a 1000 XAF business price at 12% passes a max of 1120 and fails 1119 (stored buyer_price = 1120)', () => {
     const stored = listingBuyerPrice({
       selling_price: 1000,
       commission_bps: 1200,
       item: { currency: 'XAF' },
     });
-    expect(stored).toBe(1136);
-    expect((stored as number) <= 1136).toBe(true);
-    expect((stored as number) <= 1135).toBe(false);
+    expect(stored).toBe(1120);
+    expect((stored as number) <= 1120).toBe(true);
+    expect((stored as number) <= 1119).toBe(false);
   });
 
   it('sort=cheapest orders by the buyer price, deals included', async () => {
@@ -103,18 +103,18 @@ describe('browse price filter and sort use the buyer price', () => {
           }
         : {}),
     });
-    // Net order a < b < c, but buyer order is b (1000 @7% = 1075) < a (1000 @20% = 1250)
+    // Net order a < b < c, but buyer order is b (1000 @7% = 1070) < a (1000 @20% = 1200)
     // and c has the lowest net yet the highest buyer price once its rate is 20%.
-    const a = row('a', 1000, 2000); // 1250
-    const b = row('b', 1000, 700); // 1075
-    const c = row('c', 1100, 700, 200); // buyer list 1183 - 200 = 983
+    const a = row('a', 1000, 2000); // 1200
+    const b = row('b', 1000, 700); // 1070
+    const c = row('c', 1100, 700, 200); // buyer list 1177 - 200 = 977
     const sorted = await (createService() as any).applySortByMode(
       [a, b, c] as any,
       'cheapest',
       null
     );
     expect(sorted.map((i: any) => i.id)).toEqual(['c', 'b', 'a']);
-    expect(buyerSortPrice(b)).toBe(1075);
+    expect(buyerSortPrice(b)).toBe(1070);
   });
 
   it('migration keeps the stored column in sync, with an index and a working down', () => {

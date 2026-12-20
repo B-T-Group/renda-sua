@@ -352,6 +352,7 @@ describe('GraphMetaMarketingClient.getAdPreviewIframe', () => {
       'https://evil.example.com/preview',
       'https://facebook.com.evil.example/preview',
       'https://notfacebook.com/preview',
+      'https://business.facebook.com@evil.example.com/preview',
       'javascript:alert(1)',
       'not a url',
     ]) {
