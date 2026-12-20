@@ -27,6 +27,13 @@ import {
 } from './business-boost-pricing';
 import { BusinessBoostsSettingsService } from './business-boosts-settings.service';
 import type { CreateBusinessBoostDto } from './dto/create-business-boost.dto';
+import {
+  activeInventoryCount,
+  BOOST_ACTIVE_INVENTORY_WHERE,
+  BOOST_BUSINESS_NO_ACTIVE_ITEMS,
+  BOOST_LOCATION_NO_ACTIVE_ITEMS,
+  pickDefaultBoostLocation,
+} from './boost-location-inventory.util';
 
 /** Columns the business may read (matches the Hasura business select permission). */
 export const BUSINESS_BOOST_PUBLIC_FIELDS = `
@@ -42,6 +49,21 @@ const LOCATION_GQL = `
     business_locations_by_pk(id: $id) {
       id business_id name is_active
       address { city state country latitude longitude }
+    }
+  }
+`;
+
+// Active locations of the business (idx_business_locations_business), each with its active inventory
+// count through business_locations.business_inventory (idx_business_inventory_location).
+const BUSINESS_LOCATIONS_WITH_INVENTORY_GQL = `
+  query BoostBusinessLocationsWithInventory($businessId: uuid!, $activeWhere: business_inventory_bool_exp!) {
+    business_locations(
+      where: { business_id: { _eq: $businessId }, is_active: { _eq: true } }
+      order_by: [{ is_primary: desc }, { name: asc }]
+    ) {
+      id business_id name is_active is_primary
+      address { city state country latitude longitude }
+      active_inventory: business_inventory_aggregate(where: $activeWhere) { aggregate { count } }
     }
   }
 `;
@@ -80,6 +102,16 @@ const TRANSITION_GQL = `
 
 export const MAX_BOOST_LIST = 50;
 
+interface BoostLocationRow {
+  id: string;
+  business_id: string;
+  name: string;
+  is_active: boolean | null;
+  is_primary?: boolean | null;
+  address: { city?: string | null; state?: string | null; country?: string | null; latitude?: number | null; longitude?: number | null } | null;
+  active_inventory?: { aggregate?: { count?: number | null } | null } | null;
+}
+
 @Injectable()
 export class BusinessBoostsService {
   private readonly logger = new Logger(BusinessBoostsService.name);
@@ -112,14 +144,12 @@ export class BusinessBoostsService {
 
   async createDraft(params: { businessId: string; userId: string; dto: CreateBusinessBoostDto }) {
     const { businessId, userId, dto } = params;
-    if (!isUuid(dto.businessLocationId)) throw new BadRequestException('Invalid location');
-    const [location, pkg, { currency, country }] = await Promise.all([
-      this.loadLocation(dto.businessLocationId),
+    // A boost links to /store/<locationId>: only a location with active items can be boosted.
+    const location = await this.resolveBoostLocation(businessId, dto.businessLocationId);
+    const [pkg, { currency, country }] = await Promise.all([
       this.settings.getActivePackage(dto.packageId),
       this.resolveBusinessCurrency(businessId),
     ]);
-    if (!location || location.business_id !== businessId) throw new NotFoundException('Location not found');
-    if (location.is_active === false) throw new BadRequestException('This location is not active');
     const addr = location.address ?? {};
     const targetMode = dto.targetMode ?? 'area';
     let targetCity: string | null = null;
@@ -233,6 +263,39 @@ export class BusinessBoostsService {
     if (!isUuid(boostId)) return null;
     const res = await this.hasura.executeQuery<{ business_boosts_by_pk: Record<string, unknown> | null }>(GET_GQL, { id: boostId });
     return res?.business_boosts_by_pk ?? null;
+  }
+
+  /**
+   * The location a new boost promotes. Explicit businessLocationId: must belong to the business, be
+   * active, and have at least one active sellable inventory row (else 400). Omitted: the primary
+   * location when it has active inventory, else the first active location that has some (else 400).
+   */
+  private async resolveBoostLocation(businessId: string, requestedId?: string | null): Promise<BoostLocationRow> {
+    const requested = (requestedId ?? '').trim();
+    if (requested && !isUuid(requested)) throw new BadRequestException('Invalid location');
+    const res = await this.hasura.executeQuery<{ business_locations: BoostLocationRow[] }>(
+      BUSINESS_LOCATIONS_WITH_INVENTORY_GQL,
+      { businessId, activeWhere: BOOST_ACTIVE_INVENTORY_WHERE }
+    );
+    const locations = res?.business_locations ?? [];
+    if (requested) {
+      const location = locations.find((l) => l.id.toLowerCase() === requested.toLowerCase()) ?? null;
+      if (!location) {
+        // Not an active location of this business: keep the existing 404 / inactive responses.
+        const existing = await this.loadLocation(requested);
+        if (!existing || existing.business_id !== businessId) throw new NotFoundException('Location not found');
+        if (existing.is_active === false) throw new BadRequestException('This location is not active');
+        throw new NotFoundException('Location not found');
+      }
+      if (location.business_id !== businessId) throw new NotFoundException('Location not found');
+      if (activeInventoryCount(location) === 0) throw new BadRequestException(BOOST_LOCATION_NO_ACTIVE_ITEMS);
+      return location;
+    }
+    const picked = pickDefaultBoostLocation(locations);
+    if (!picked) {
+      throw new BadRequestException(locations.length === 0 ? 'No active location to boost' : BOOST_BUSINESS_NO_ACTIVE_ITEMS);
+    }
+    return picked;
   }
 
   private async loadLocation(id: string) {

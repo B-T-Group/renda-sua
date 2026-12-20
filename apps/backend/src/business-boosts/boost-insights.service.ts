@@ -83,12 +83,15 @@ const STATS_GQL = `
 `;
 
 /**
- * Store views for the boosted location = accumulated item views (item_view_events) across every
- * inventory row of that location inside the boost window (Samuel, 2026-12-19). item_view_events keeps
+ * Store views = accumulated item views (item_view_events) across every inventory row of the whole
+ * business (all of its locations) inside the boost window (Samuel, 2026-12-19; business-wide since
+ * 2026-12-20, because a multi-location business can be boosted on a location that holds no inventory,
+ * e.g. Blasong - Joliette whose books live under CoachBlaise - Joliette). item_view_events keeps
  * one row per item + viewer and moves last_viewed_at forward on repeat views, so a count is
  * "distinct viewer-item views whose latest view falls in the window".
  *
- * Read from business_inventory by business_location_id (idx_business_inventory_location) and, per
+ * Reads the business's locations (idx_business_locations_business) with their business_inventory
+ * rows (idx_business_inventory_location) and, per
  * inventory row, through the item_view_events array relationship, which Postgres serves with an
  * Index Only Scan on item_view_events_inventory_item_id_last_viewed_at_idx (inventory_item_id,
  * last_viewed_at). The flat item_view_events_aggregate filtered through business_inventory instead
@@ -98,17 +101,20 @@ const STATS_GQL = `
  * matching the Meta daily snapshots.
  */
 const STORE_VIEWS_GQL = `
-  query BoostStoreViews($locationId: uuid!, $since: timestamptz!, $until: timestamptz!, $limit: Int!) {
-    business_inventory(where: { business_location_id: { _eq: $locationId } }) {
+  query BoostStoreViews($businessId: uuid!, $since: timestamptz!, $until: timestamptz!, $limit: Int!) {
+    business_locations(where: { business_id: { _eq: $businessId } }) {
       id
-      views: item_view_events_aggregate(
-        where: { last_viewed_at: { _gte: $since, _lte: $until } }
-      ) { aggregate { count } }
-      item_view_events(
-        where: { last_viewed_at: { _gte: $since, _lte: $until } }
-        order_by: [{ last_viewed_at: asc }]
-        limit: $limit
-      ) { last_viewed_at }
+      business_inventory {
+        id
+        views: item_view_events_aggregate(
+          where: { last_viewed_at: { _gte: $since, _lte: $until } }
+        ) { aggregate { count } }
+        item_view_events(
+          where: { last_viewed_at: { _gte: $since, _lte: $until } }
+          order_by: [{ last_viewed_at: asc }]
+          limit: $limit
+        ) { last_viewed_at }
+      }
     }
   }
 `;
@@ -260,20 +266,20 @@ export class BoostInsightsService {
   }
 
   /**
-   * Store views (accumulated item views) of the boosted location from the boost start (activated_at, else starts_at, else
+   * Store views (accumulated item views) of the whole business, all locations, from the boost start (activated_at, else starts_at, else
    * created_at) until completed_at, or now while it runs. Best-effort: a failure returns zeros so
    * the Meta stats still load.
    */
   private async getStoreViews(b: {
-    business_location_id?: string | null;
+    business_id?: string | null;
     activated_at?: string | null;
     starts_at?: string | null;
     created_at?: string | null;
     completed_at?: string | null;
   }): Promise<BoostStoreViews> {
-    const locationId = b.business_location_id;
+    const businessId = b.business_id;
     const since = b.activated_at || b.starts_at || b.created_at || null;
-    if (!locationId || !isUuid(locationId) || !since || !Number.isFinite(new Date(since).getTime())) {
+    if (!businessId || !isUuid(businessId) || !since || !Number.isFinite(new Date(since).getTime())) {
       return { ...EMPTY_STORE_VIEWS };
     }
     const sinceIso = new Date(since).toISOString();
@@ -282,19 +288,20 @@ export class BoostInsightsService {
         ? new Date(b.completed_at).toISOString()
         : new Date().toISOString();
     try {
+      type InventoryViews = {
+        id: string;
+        views?: { aggregate?: { count?: number | null } | null } | null;
+        item_view_events?: Array<{ last_viewed_at: string }> | null;
+      };
       const res = await this.hasura.executeQuery<{
-        business_inventory?: Array<{
-          id: string;
-          views?: { aggregate?: { count?: number | null } | null } | null;
-          item_view_events?: Array<{ last_viewed_at: string }> | null;
-        }> | null;
+        business_locations?: Array<{ id: string; business_inventory?: InventoryViews[] | null }> | null;
       }>(STORE_VIEWS_GQL, {
-        locationId,
+        businessId,
         since: sinceIso,
         until: untilIso,
         limit: STORE_VIEWS_DAILY_ROW_LIMIT,
       });
-      const inventory = res?.business_inventory ?? [];
+      const inventory = (res?.business_locations ?? []).flatMap((l) => l?.business_inventory ?? []);
       let total = 0;
       let truncated = false;
       const stamps: string[] = [];
@@ -329,7 +336,7 @@ export class BoostInsightsService {
       };
     } catch (error) {
       this.logger.warn(
-        'Boost store views lookup failed for location ' + locationId + ': ' + ((error as Error)?.message ?? String(error))
+        'Boost store views lookup failed for business ' + businessId + ': ' + ((error as Error)?.message ?? String(error))
       );
       return { ...EMPTY_STORE_VIEWS, store_views_since: sinceIso };
     }

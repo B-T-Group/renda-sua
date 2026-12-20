@@ -167,7 +167,7 @@ describe('BusinessBoostsController (superuser on behalf of a business)', () => {
       expect(boosts.listPackagesForBusiness).toHaveBeenCalledWith(OTHER);
       expect(catalog.previewForBusiness).toHaveBeenCalledWith(OTHER);
       expect(boosts.listForBusiness).toHaveBeenCalledWith(OTHER, 20, 0);
-      expect(target).toEqual({ success: true, data: { id: OTHER, name: 'Blasong', locations: [] } });
+      expect(target).toEqual({ success: true, data: { id: OTHER, name: 'Blasong', default_location_id: null, locations: [] } });
     });
 
     it('create stores the target business and records the superuser as created_by_user_id', async () => {

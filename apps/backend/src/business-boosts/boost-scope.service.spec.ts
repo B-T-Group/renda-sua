@@ -40,8 +40,8 @@ describe('BoostScopeService', () => {
       if (q.includes('BoostTargetLocations')) {
         return {
           business_locations: [
-            { id: LOC, name: 'Main', is_active: true, is_primary: true, location_type: 'store', address: { city: 'Yaoundé', state: 'Centre', country: 'CM', latitude: '3.86', longitude: '11.52' } },
-            { id: 'l2', name: 'No address', is_active: true, is_primary: false, location_type: 'store', address: null },
+            { id: LOC, name: 'Main', is_active: true, is_primary: true, location_type: 'store', address: { city: 'Yaoundé', state: 'Centre', country: 'CM', latitude: '3.86', longitude: '11.52' }, active_inventory: { aggregate: { count: 0 } } },
+            { id: 'l2', name: 'No address', is_active: true, is_primary: false, location_type: 'store', address: null, active_inventory: { aggregate: { count: 4 } } },
           ],
         };
       }
@@ -131,14 +131,18 @@ describe('BoostScopeService', () => {
       await expect(svc.getTarget(OTHER)).resolves.toEqual({
         id: OTHER,
         name: 'Blasong',
+        // Primary is empty, so the default is the other location that has active items.
+        default_location_id: 'l2',
         locations: [
           {
             id: LOC, name: 'Main', is_active: true, is_primary: true, location_type: 'store',
+            active_inventory_count: 0, has_active_inventory: false,
             city: 'Yaoundé', latitude: 3.86, longitude: 11.52,
             address: { city: 'Yaoundé', state: 'Centre', country: 'CM', latitude: 3.86, longitude: 11.52 },
           },
           {
             id: 'l2', name: 'No address', is_active: true, is_primary: false, location_type: 'store',
+            active_inventory_count: 4, has_active_inventory: true,
             city: null, latitude: null, longitude: null, address: null,
           },
         ],
@@ -168,6 +172,7 @@ describe('BoostScopeService', () => {
       expect(out.locations).toEqual([
         {
           id: LOC, name: 'Bad pin', is_active: false, is_primary: false, location_type: null,
+          active_inventory_count: 0, has_active_inventory: false,
           city: 'Douala', latitude: null, longitude: null,
           address: { city: 'Douala', state: null, country: 'CM', latitude: null, longitude: null },
         },
