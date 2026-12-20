@@ -4,7 +4,6 @@ import {
   Button,
   Card,
   CardContent,
-  Chip,
   Grid,
   Skeleton,
   Stack,
@@ -12,25 +11,33 @@ import {
 } from '@mui/material';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
-import { useMarket } from '../../hooks/useMarket';
+import { Link as RouterLink } from 'react-router-dom';
+import {
+  useForBusinessMarket,
+  useForBusinessTracking,
+} from '../../hooks/useForBusinessTracking';
 import { usePublicBusinessPricing } from '../../hooks/usePublicBusinessPricing';
 import SectionShell from './SectionShell';
 
 const PricingSection: React.FC = () => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const { selectedMarket, hydrated } = useMarket();
-  const { pricing, loading } = usePublicBusinessPricing(
-    hydrated ? selectedMarket?.countryCode ?? null : null
-  );
+
+  const { signupHref, trackCtaClick } = useForBusinessTracking();
+  const { market: selectedMarket, countryCode, resolved } = useForBusinessMarket();
+  const { pricing: fetchedPricing, loading: pricingLoading } =
+    usePublicBusinessPricing(countryCode, {
+    enabled: resolved,
+  });
+  // Never show a rate for a market that is not confirmed yet (CM default flash).
+  const pricing = resolved ? fetchedPricing : null;
+  const loading = !resolved || pricingLoading;
 
   const marketLabel = selectedMarket?.name || selectedMarket?.countryCode || '';
   const itemPercent =
     pricing?.itemCommissionPercent ??
     pricing?.plans.find((p) => p.id === 'STANDARD')?.commissionPercent ??
     null;
-  const restaurantPercent = pricing?.restaurantCommissionPercent ?? 5;
+  const restaurantPercent = pricing?.restaurantCommissionPercent ?? null;
 
   const cards = [
     {
@@ -46,7 +53,7 @@ const PricingSection: React.FC = () => {
       bullets: [
         t('forBusiness.plans.items.bullet1', 'No monthly subscription or setup fees'),
         t('forBusiness.plans.items.bullet2', 'You keep 100% of your listed business price'),
-        t('forBusiness.plans.items.bullet3', 'Every business starts on Standard and grows automatically with sales'),
+        t('forBusiness.plans.items.bullet3', 'The customer sees your price plus this commission'),
       ],
     },
     {
@@ -75,12 +82,12 @@ const PricingSection: React.FC = () => {
         marketLabel
           ? t(
               'forBusiness.plans.subtitleForMarket',
-              'Rates for {{market}}. Every business starts on Standard for free and grows automatically based on sales — no paid tiers or subscriptions.',
+              'Rates for {{market}}. You set your price. Rendasua adds a flat commission on top, so you keep 100% of your price. Free to join, no subscription.',
               { market: marketLabel }
             )
           : t(
               'forBusiness.plans.subtitle',
-              'Every business starts on Standard for free and grows automatically based on sales — no paid tiers or subscriptions.'
+              'You set your price. Rendasua adds a flat commission on top, so you keep 100% of your price. Free to join, no subscription.'
             )
       }
       maxWidth="md"
@@ -107,17 +114,17 @@ const PricingSection: React.FC = () => {
                       {card.title}
                     </Typography>
                   </Box>
-                  <Chip
-                    size="small"
-                    label={t('forBusiness.plans.standardBadge', 'Standard')}
-                    color="primary"
-                    variant="outlined"
-                  />
                 </Stack>
 
                 <Box>
-                  {loading && card.rate == null ? (
-                    <Skeleton width={120} height={48} />
+                  {card.rate == null ? (
+                    loading ? (
+                      <Skeleton width={120} height={48} />
+                    ) : (
+                      <Typography variant="h5" fontWeight={700} sx={{ color: card.accent }}>
+                        {t('forBusiness.plans.rateUnavailable', 'Shown when you sign up')}
+                      </Typography>
+                    )
                   ) : (
                     <Stack direction="row" alignItems="baseline" spacing={1}>
                       <Typography variant="h3" fontWeight={800} sx={{ color: card.accent }}>
@@ -152,7 +159,9 @@ const PricingSection: React.FC = () => {
         <Button
           variant="contained"
           size="large"
-          onClick={() => navigate('/signup?persona=business')}
+          component={RouterLink}
+          to={signupHref()}
+          onClick={() => trackCtaClick('pricing')}
           sx={{ fontWeight: 700, px: 4 }}
         >
           {t('forBusiness.plans.cta', 'Create your store for free')}

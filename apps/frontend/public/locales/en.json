@@ -10745,7 +10745,7 @@
   "forBusiness": {
     "seo": {
       "title": "Sell on Rendasua — Open a Business Account",
-      "description": "Sell to more local customers without a website. Storefront, payments, AI listings, and delivery — ready in under 5 minutes.",
+      "description": "Sell to more local customers without a website. Storefront, payments, AI listings, delivery, and promotion on Facebook and Instagram — ready in under 5 minutes.",
       "keywords": "sell online, business account, local storefront, inventory management, online orders, Rendasua business"
     },
     "hero": {
@@ -10757,7 +10757,10 @@
       "pill3": "Secure payments",
       "pill4": "AI listings",
       "rentalCta": "Open Rental Account",
-      "demoCta": "See a demo"
+      "demoCta": "See a demo",
+      "trust1": "Free to join",
+      "trust2": "No subscription",
+      "trust3": "Ready in under 5 minutes"
     },
     "cta": {
       "primary": "Create my store for free",
@@ -10932,7 +10935,7 @@
         "desc": "Payouts and payments that match how you already sell."
       },
       "language": {
-        "title": "French support",
+        "title": "French or English",
         "desc": "Sell and manage your store in French or English."
       },
       "local": {
@@ -10942,8 +10945,8 @@
     },
     "plans": {
       "title": "Simple, transparent commission",
-      "subtitle": "Every business starts on Standard for free and grows automatically based on sales — no paid tiers or subscriptions.",
-      "subtitleForMarket": "Rates for {{market}}. Every business starts on Standard for free and grows automatically based on sales — no paid tiers or subscriptions.",
+      "subtitle": "You set your price. Rendasua adds a flat commission on top, so you keep 100% of your price. Free to join, no subscription.",
+      "subtitleForMarket": "Rates for {{market}}. You set your price. Rendasua adds a flat commission on top, so you keep 100% of your price. Free to join, no subscription.",
       "standardBadge": "Standard",
       "perSale": "commission per sale",
       "cta": "Create your store for free",
@@ -10952,7 +10955,7 @@
         "description": "Flat commission added to your listed item price across delivery, pickup, and in-store orders.",
         "bullet1": "No monthly subscription or setup fees",
         "bullet2": "You keep 100% of your listed business price",
-        "bullet3": "Every business starts on Standard and grows automatically with sales"
+        "bullet3": "The customer sees your price plus this commission"
       },
       "restaurants": {
         "title": "Restaurants & Food",
@@ -10960,7 +10963,8 @@
         "bullet1": "Applies to all menu items including drinks and sides",
         "bullet2": "Same rate for delivery, pickup, and table orders",
         "bullet3": "Automatic payouts and instant order notifications"
-      }
+      },
+      "rateUnavailable": "Shown when you sign up"
     },
     "security": {
       "title": "Security & trust",
@@ -10991,12 +10995,12 @@
       "subtitle": "Straight answers before you create your store.",
       "cost": {
         "q": "How much does it cost?",
-        "a": "There is no subscription and no paid tiers. Every business starts free on Standard and only pays a commission when a sale is made.",
-        "aWithRates": "There is no subscription and no paid tiers. Every business starts free on Standard and only pays a commission on sales: {{itemPercent}}% on item sales in {{market}} and {{restaurantPercent}}% for restaurants across delivery, pickup, and eat-in."
+        "a": "There is no subscription. Every business joins for free and only pays a commission when a sale is made.",
+        "aWithRates": "There is no subscription. Every business joins for free and only pays a commission on sales: {{itemPercent}}% on item sales in {{market}} and {{restaurantPercent}}% for restaurants, across delivery, pickup, and eat-in."
       },
       "payouts": {
         "q": "How do I receive payments?",
-        "a": "Customer payments are processed securely and settled to you according to your payout method and plan."
+        "a": "Customer payments are processed securely and paid out to you by Mobile Money or, in Canada, through Stripe."
       },
       "momo": {
         "q": "Can I use Mobile Money?",
@@ -11016,7 +11020,7 @@
       },
       "employees": {
         "q": "Can multiple employees use the account?",
-        "a": "You can collaborate from a shared business account. Ask support about team access options for your plan."
+        "a": "You can collaborate from a shared business account and add team members to help manage your locations."
       },
       "ai": {
         "q": "How does AI help me?",
@@ -11026,6 +11030,41 @@
     "final": {
       "title": "Ready to grow your business?",
       "subtitle": "Join Rendasua today. Create your store for free in under 5 minutes."
+    },
+    "highlights": {
+      "free": {
+        "title": "Free to join",
+        "desc": "No setup fee and no monthly subscription."
+      },
+      "price": {
+        "title": "You set your price",
+        "desc": "You keep 100% of the price you enter. Our commission is added on top for the customer."
+      },
+      "setup": {
+        "title": "Online in minutes",
+        "desc": "Add a photo, let AI write the listing, and publish."
+      },
+      "promote": {
+        "title": "Promote on Facebook & Instagram",
+        "desc": "Boost your store right from Rendasua."
+      }
+    },
+    "promote": {
+      "badge": "Built-in advertising",
+      "title": "Promote your business",
+      "subtitle": "Advertise your store on Facebook and Instagram directly from Rendasua — no ads manager needed.",
+      "reach": {
+        "title": "Get more eyes on your listings",
+        "desc": "Reach local shoppers on Facebook and Instagram with ads that lead straight to your store."
+      },
+      "sales": {
+        "title": "Bring in more customers and more sales",
+        "desc": "Put your best products in front of new people near you, and turn that attention into orders."
+      },
+      "insights": {
+        "title": "See which items attract customers most",
+        "desc": "Boost insights show your views and your most-viewed items, so you know what to promote next."
+      }
     }
   },
   "notifications": {

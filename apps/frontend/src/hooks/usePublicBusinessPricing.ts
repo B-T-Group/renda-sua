@@ -84,7 +84,11 @@ async function requestPricing(
   return promise;
 }
 
-export function usePublicBusinessPricing(countryCode?: string | null) {
+export function usePublicBusinessPricing(
+  countryCode?: string | null,
+  options: { enabled?: boolean } = {}
+) {
+  const enabled = options.enabled ?? true;
   const api = useApiClient();
   const key = cacheKey(countryCode);
   const [pricing, setPricing] = useState<PublicBusinessPricing | null>(() =>
@@ -115,12 +119,17 @@ export function usePublicBusinessPricing(countryCode?: string | null) {
   }, [api, countryCode]);
 
   useEffect(() => {
+    if (!enabled) {
+      // Caller is still resolving which market to price; do not fetch a default.
+      setLoading(true);
+      return;
+    }
     const cached = readFreshCache(countryCode);
     setPricing(cached);
     setLoading(!cached);
     setError(null);
     void fetchPricing();
-  }, [fetchPricing, key, countryCode]);
+  }, [fetchPricing, key, countryCode, enabled]);
 
   return { pricing, loading, error, refetch: fetchPricing };
 }

@@ -132,6 +132,7 @@ const ComparisonTable: React.FC = () => {
       </Box>
 
       <SectionCTA
+        ctaLocation="comparison"
         primaryLabel={t('forBusiness.cta.sellOn', 'Sell on Rendasua')}
       />
     </SectionShell>
