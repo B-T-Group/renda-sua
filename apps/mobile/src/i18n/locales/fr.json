@@ -2260,7 +2260,11 @@
           "summaryCity": "{{package}} · Toute la ville ({{city}})"
         },
         "seeAd": "Voir ma publicité",
-        "preparing": "Préparation de votre publicité…"
+        "preparing": "Préparation de votre publicité…",
+        "noActiveItems": "Aucun article actif",
+        "storeEmptyHint": "Une boutique sans article actif ne peut pas être promue. Ajoutez-y des articles d’abord.",
+        "noActiveItemsTitle": "Ajoutez des articles actifs pour promouvoir votre boutique",
+        "noActiveItemsBody": "Aucune de vos boutiques n’a d’articles actifs pour le moment. Ajoutez ou réapprovisionnez des articles, puis revenez créer votre publicité."
       },
       "detail": {
         "package": "Formule",
