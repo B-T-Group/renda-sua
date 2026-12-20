@@ -1,5 +1,6 @@
 import type { PersonaSlug } from '../types/persona';
 import { restockPathToTarget } from './restockDeepLink';
+import { boostIdFromDeepLinkSegments } from './boostNotification';
 
 /** Public item share links: /items/:id and /items/:id/seo (not place_order etc.). */
 const PUBLIC_ITEM_PATH = /^\/items\/([^/]+)(?:\/seo)?\/?$/;
@@ -27,6 +28,10 @@ function rawAppPath(parsed: URL): string | null {
   if (parsed.protocol === 'rendasua:') return pathFromScheme(parsed);
   if (parsed.pathname.startsWith('/app/')) {
     return parsed.pathname.replace(/^\/app\//, '').replace(/\/$/, '');
+  }
+  // Web boost detail links: https://rendasua.com/business/boosts/<boostId>
+  if (boostIdFromDeepLinkSegments(parsed.pathname.split('/').filter(Boolean))) {
+    return parsed.pathname.replace(/^\//, '').replace(/\/$/, '');
   }
   if (/^\/store\/[^/]+\/?$/.test(parsed.pathname)) {
     return parsed.pathname.replace(/^\//, '').replace(/\/$/, '');
@@ -65,6 +70,7 @@ export function targetPersonaForDeepLinkPath(path: string): PersonaSlug | null {
   }
   const head = segments[0];
   if (head === 'admin' || head === 'items') return 'business';
+  if (boostIdFromDeepLinkSegments(segments)) return 'business';
   if (head === 'rentals' && segments[1] === 'listings' && segments[2]) return 'client';
   if (head === 'rentals' && segments[1] === 'requests') return 'business';
   if (head === 'deliveries') return 'agent';
@@ -92,6 +98,7 @@ export type DeepLinkTarget =
   | { type: 'restockLikes'; filter: 'all' | 'back_in_stock' }
   | { type: 'dedicatedAgents'; locationId: string }
   | { type: 'dedicatedApplicants'; locationId: string; postingId: string }
+  | { type: 'businessBoost'; id: string }
   | { type: 'dashboard' };
 
 export function resolveDeepLinkTarget(path: string): DeepLinkTarget {
@@ -145,6 +152,8 @@ function matchDeepLinkRest(
   if (head === 'rentals' && id) return { type: 'rental', id };
   if (head === 'foods') return { type: 'food', id };
   if (head === 'store' && id) return { type: 'store', id };
+  const boostId = head === 'business' ? boostIdFromDeepLinkSegments(segments) : null;
+  if (boostId) return { type: 'businessBoost', id: boostId };
   if (head === 'business' && segments[1] === 'locations' && segments[3] === 'dedicated-agents') {
     const locationId = segments[2];
     if (segments[4] === 'postings' && segments[5]) {

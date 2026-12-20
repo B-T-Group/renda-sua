@@ -11,6 +11,7 @@ import type { UserMessage } from '../types/messages';
 import { useStore } from '../stores/RootStore';
 import type { BroadcastActionType } from '../types/adminBroadcast';
 import type { PersonaSlug } from '../types/persona';
+import { boostIdFromNotificationPayload } from '../utils/boostNotification';
 
 export interface NotificationNavTarget {
   /** Call this to navigate to the entity detail screen. */
@@ -285,6 +286,16 @@ export function useNotificationNavigation(): (msg: UserMessage) => NotificationN
 
         case 'business': {
           if (!enrolled.includes('business')) return null;
+          // Boost approved / boost gifted by Rendasua: open that boost, not the dashboard.
+          const boostId = boostIdFromNotificationPayload(msg.message_payload);
+          if (boostId) {
+            return {
+              label: 'boostDetail',
+              navigate: withPersona('business', () =>
+                navigation.navigate('BusinessBoostDetail', { boostId })
+              ),
+            };
+          }
           return {
             label: 'businessDashboard',
             navigate: withPersona('business', () =>

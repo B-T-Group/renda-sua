@@ -7303,7 +7303,8 @@
     "send": "Send",
     "sending": "Sending...",
     "title": "Messages",
-    "viewAll": "View All Messages"
+    "viewAll": "View All Messages",
+    "viewBoost": "View boost"
   },
   "nav": {
     "rentals": "Rentals",

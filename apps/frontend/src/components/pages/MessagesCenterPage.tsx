@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Accordion,
   AccordionDetails,
@@ -21,10 +23,13 @@ import {
   Message,
   Reply,
   Send,
+  Campaign,
 } from '@mui/icons-material';
+import { Button } from '@mui/material';
 import { useUserMessages, UserMessage } from '../../hooks/useUserMessages';
 import { MessageDetailDialog } from '../common/MessageDetailDialog';
 import { RichTextEditor } from '../common/RichTextEditor';
+import { boostNotificationPath } from '../../utils/boostNotificationLink';
 
 interface TabPanelProps {
   children?: React.ReactNode;
@@ -145,11 +150,22 @@ export const MessagesCenterPage: React.FC = () => {
     setSelectedTab(newValue);
   }, []);
 
+  const navigate = useNavigate();
+  const { t } = useTranslation();
+
   const handleViewMessage = useCallback((message: UserMessage) => {
     setSelectedMessage(message);
     setDetailDialogOpen(true);
     setReplyContent('');
   }, []);
+
+  const openBoost = useCallback((message: UserMessage) => {
+    // Boost approved / gifted by Rendasua: go straight to that boost (internal path only).
+    const boostPath = boostNotificationPath(message);
+    if (!boostPath) return;
+    setDetailDialogOpen(false);
+    navigate(boostPath);
+  }, [navigate]);
 
   const handleReply = useCallback(async () => {
     if (!selectedMessage || !replyContent.trim()) return;
@@ -312,7 +328,16 @@ export const MessagesCenterPage: React.FC = () => {
                             <Grid container spacing={2}>
                               {messages.map((message) => (
                                 <Grid size={{ xs: 12, md: 6, lg: 4 }} key={message.id}>
-                                  <Card variant="outlined" sx={{ height: '100%', transition: 'all 0.2s', '&:hover': { boxShadow: 2 } }}>
+                                  <Card
+                                    variant="outlined"
+                                    onClick={boostNotificationPath(message) ? () => openBoost(message) : undefined}
+                                    sx={{
+                                      height: '100%',
+                                      transition: 'all 0.2s',
+                                      '&:hover': { boxShadow: 2 },
+                                      ...(boostNotificationPath(message) ? { cursor: 'pointer' } : {}),
+                                    }}
+                                  >
                                     <CardContent>
                                       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
                                         <Box>
@@ -347,6 +372,21 @@ export const MessagesCenterPage: React.FC = () => {
                                         {message.message}
                                       </Typography>
 
+                                      {boostNotificationPath(message) && (
+                                        <Button
+                                          size="small"
+                                          variant="outlined"
+                                          startIcon={<Campaign />}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            openBoost(message);
+                                          }}
+                                          sx={{ mb: 1 }}
+                                        >
+                                          {t('messages.viewBoost', 'View boost')}
+                                        </Button>
+                                      )}
+
                                       <Stack direction="row" spacing={1} flexWrap="wrap" gap={1}>
                                         <Chip
                                           label={message.user?.email}
@@ -378,6 +418,8 @@ export const MessagesCenterPage: React.FC = () => {
           replyContent={replyContent}
           onReplyContentChange={setReplyContent}
           onReply={handleReply}
+          boostPath={boostNotificationPath(selectedMessage)}
+          onViewBoost={selectedMessage ? () => openBoost(selectedMessage) : undefined}
         />
       </Box>
     </Container>
