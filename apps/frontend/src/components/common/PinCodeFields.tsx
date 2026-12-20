@@ -15,6 +15,11 @@ export interface PinCodeFieldsProps {
   focusFirstToken?: number;
   /** Box height in px (default 56). */
   boxHeight?: number;
+  /**
+   * Sharp, square corners instead of the rounded text-field corners.
+   * Opt-in so the other code/PIN screens keep their current look.
+   */
+  square?: boolean;
 }
 
 function clampDigits(value: string, length: number): string {
@@ -36,6 +41,7 @@ export const PinCodeFields: React.FC<PinCodeFieldsProps> = ({
   error = false,
   focusFirstToken,
   boxHeight = 56,
+  square = false,
 }) => {
   const { t } = useTranslation();
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -105,7 +111,12 @@ export const PinCodeFields: React.FC<PinCodeFieldsProps> = ({
 
   return (
     <Box
-      sx={{ display: 'flex', gap: 1, justifyContent: 'center', mb: 2 }}
+      sx={{
+        display: 'flex',
+        gap: square ? { xs: 1.25, sm: 1.5 } : 1,
+        justifyContent: 'center',
+        mb: square ? 0 : 2,
+      }}
       onPaste={handlePaste}
     >
       {Array.from({ length }, (_, i) => (
@@ -130,12 +141,35 @@ export const PinCodeFields: React.FC<PinCodeFieldsProps> = ({
             'aria-invalid': error || undefined,
           }}
           sx={{
-            width: 56,
-            '& .MuiOutlinedInput-root': { height: boxHeight, borderRadius: 2 },
+            width: square ? { xs: 56, sm: 64 } : 56,
+            '& .MuiOutlinedInput-root': {
+              height: boxHeight,
+              // sx borderRadius is multiplied by theme.shape (12px), so 2 = 24px pills.
+              borderRadius: square ? 0 : 2,
+              ...(square && {
+                bgcolor: digits[i] ? 'action.hover' : 'background.paper',
+                transition: 'background-color 0.15s ease',
+                // !important beats the OutlinedInput root's own 12px radius.
+                borderRadius: '0px !important',
+                '& .MuiOutlinedInput-notchedOutline': {
+                  borderRadius: '0px !important',
+                  ...(digits[i] && !error && { borderColor: 'text.secondary' }),
+                },
+                '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+                  borderWidth: '2px',
+                },
+              }),
+            },
             '& .MuiInputBase-input': {
               textAlign: 'center',
-              fontSize: '1.25rem',
+              fontSize: square ? '1.5rem' : '1.25rem',
               fontWeight: 700,
+              ...(square && {
+                p: 0,
+                height: '100%',
+                fontVariantNumeric: 'tabular-nums',
+                caretColor: 'primary.main',
+              }),
             },
           }}
         />
