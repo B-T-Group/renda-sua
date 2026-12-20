@@ -134,6 +134,19 @@ describe('BoostInsightsService store views', () => {
     });
   });
 
+  it('returns 0 without querying when the location id or start timestamp is invalid', async () => {
+    mockQueries(boostRow({ business_location_id: 'not-a-uuid' }));
+    let stats = await service.getStatsForBusiness('biz1', BOOST);
+    expect(hasura.executeQuery.mock.calls.some((c) => String(c[0]).includes('BoostStoreViews'))).toBe(false);
+    expect(stats.store_views_since_start).toBe(0);
+
+    hasura.executeQuery.mockClear();
+    mockQueries(boostRow({ activated_at: 'nope', starts_at: null, created_at: null }));
+    stats = await service.getStatsForBusiness('biz1', BOOST);
+    expect(hasura.executeQuery.mock.calls.some((c) => String(c[0]).includes('BoostStoreViews'))).toBe(false);
+    expect(stats.store_views_since_start).toBe(0);
+  });
+
   it('still returns Meta stats when the store views lookup fails', async () => {
     hasura.executeQuery.mockImplementation(async (q: string) => {
       if (q.includes('BoostStoreViews')) throw new Error('db down');

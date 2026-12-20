@@ -432,6 +432,25 @@ describe('BoostPaymentService (money)', () => {
       expect(boosts.transition).toHaveBeenCalledWith('b1', 'refunded', { refund_amount: 12000 }, 'rejected');
     });
 
+    it('refund and unapplied credits look up the personal wallet, not location earnings', async () => {
+      row = { ...base, status: 'rejected', payment_reference: 'RBO-1' };
+      await service.refundRejected('b1', 'biz1');
+      const refundQ = String(hasura.executeQuery.mock.calls.find(([q]) => String(q).includes('BoostWallet'))?.[0]);
+      expect(refundQ).toContain('business_location_id: { _is_null: true }');
+      expect(refundQ).toContain('is_active: { _eq: true }');
+
+      hasura.executeQuery.mockClear();
+      row = { ...base, status: 'cancelled', payment_rail: 'mobile_money', payment_reference: 'RBO-1' };
+      await service.processPaymentSuccess({
+        id: 'tx1', entity_id: 'b1', reference: 'RBO-1', amount: 12000, currency: 'XAF',
+      });
+      const creditQ = String(hasura.executeQuery.mock.calls.find(([q]) => String(q).includes('BoostWallet'))?.[0]);
+      expect(creditQ).toContain('business_location_id: { _is_null: true }');
+      expect(accounts.registerDepositIfNotExists).toHaveBeenCalledWith(
+        expect.objectContaining({ accountId: 'acc1', idempotencyKey: 'boost-unapplied:tx1' })
+      );
+    });
+
     it('only rejected boosts get the full refund', async () => {
       row = { ...base, status: 'active' };
       await expect(service.refundRejected('b1', 'biz1')).rejects.toBeInstanceOf(BadRequestException);

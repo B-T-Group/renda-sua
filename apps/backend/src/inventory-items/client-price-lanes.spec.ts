@@ -4,7 +4,7 @@ import { ItemLikesController } from '../item-likes/item-likes.controller';
 import { lastValueFrom, of } from 'rxjs';
 import { ClientPriceInterceptor } from './client-price.interceptor';
 
-/** 1000 XAF net at 12% commission costs the client 1136 XAF (gross-up). */
+/** 1000 XAF net at 12% flat markup costs the client 1120 XAF. */
 const listing = (id: string) => ({
   id,
   selling_price: 1000,
@@ -44,7 +44,7 @@ describe('home lanes carry the buyer price', () => {
     });
     for (const module of body.data.modules.slice(1)) {
       expect(module.products[0].selling_price).toBe(1000);
-      expect(module.products[0].client_price).toBe(1136);
+      expect(module.products[0].client_price).toBe(1120);
     }
   });
 
@@ -56,6 +56,6 @@ describe('home lanes carry the buyer price', () => {
       success: true,
       data: { items: [{ ...listing('a'), liked: true }], total: 1, page: 1, limit: 20, totalPages: 1 },
     });
-    expect(body.data.items[0].client_price).toBe(1136);
+    expect(body.data.items[0].client_price).toBe(1120);
   });
 });
