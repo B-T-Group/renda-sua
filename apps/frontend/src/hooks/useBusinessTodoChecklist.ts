@@ -259,7 +259,7 @@ export function useBusinessTodoChecklist(input: BusinessTodoChecklistInput): Bus
   ];
   const progress = todoProgress(
     [verificationRow == null, setupMode || hasAnyItem],
-    (promoRow ? 1 : 0) + workRows.length + (aiReadyOpen ? 1 : 0)
+    workRows.length + (aiReadyOpen ? 1 : 0)
   );
 
   const resolved = setupMode
