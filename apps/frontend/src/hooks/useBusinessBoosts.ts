@@ -113,6 +113,16 @@ export type BoostStats = {
   store_views_until?: string | null;
   store_views_daily?: BoostStoreViewsDaily[];
   store_views_daily_truncated?: boolean;
+  /** Most viewed items of the business since the boost started (up to 5, views DESC). Absent on older backends. */
+  top_viewed_items?: BoostTopViewedItem[] | null;
+};
+
+export type BoostTopViewedItem = {
+  inventory_item_id: string;
+  item_id: string | null;
+  name: string;
+  image_url: string | null;
+  views_since_start: number | string;
 };
 
 export type BoostStoreViewsDaily = {
