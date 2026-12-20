@@ -91,6 +91,7 @@ const AIWorkflow: React.FC = () => {
         ))}
       </Box>
       <SectionCTA
+        ctaLocation="ai_workflow"
         primaryLabel={t('forBusiness.cta.startToday', 'Start selling today')}
       />
     </SectionShell>
