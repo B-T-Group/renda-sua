@@ -4,7 +4,7 @@ import { StoreBrowseContextService } from './store-browse-context.service';
 import { listingBuyerPrice } from '../order-pricing/order-pricing.util';
 import { buildFacebookCatalogRowsFromInventories } from '../facebook-catalog-feed/facebook-catalog-csv.util';
 
-/** A 1000 XAF net listing at 12% commission costs a client 1136 XAF (gross-up). */
+/** A 1000 XAF net listing at 12% flat markup costs a client 1120 XAF. */
 const NET_ROW = {
   selling_price: 1000,
   commission_bps: 1200,
@@ -14,7 +14,7 @@ const NET_ROW = {
 
 describe('client sees the buyer price on every browse surface', () => {
   it('listingBuyerPrice adds the commission, anchors migrated rows and falls back without a rate', () => {
-    expect(listingBuyerPrice({ ...NET_ROW, item: { currency: 'XAF' } })).toBe(1136);
+    expect(listingBuyerPrice({ ...NET_ROW, item: { currency: 'XAF' } })).toBe(1120);
     expect(
       listingBuyerPrice({
         selling_price: 1000,
@@ -23,7 +23,7 @@ describe('client sees the buyer price on every browse surface', () => {
         legacy_commission_bps: 1200,
         item: { currency: 'XAF' },
       })
-    ).toBe(1137);
+    ).toBe(1120);
     expect(listingBuyerPrice({ selling_price: 1000, item: { currency: 'XAF' } })).toBe(1000);
     expect(listingBuyerPrice(null)).toBeNull();
   });
@@ -65,10 +65,10 @@ describe('client sees the buyer price on every browse surface', () => {
     attachClientPrices(context); // what ClientPriceInterceptor does on the response
     const deal: any = context?.deals[0];
     expect(deal.selling_price).toBe(1000); // merchant price is untouched
-    expect(deal.client_price).toBe(1136);
-    expect(deal.client_original_price).toBe(1136);
-    expect(deal.client_discounted_price).toBe(1036);
-    expect(deal.variant_price_overrides[0].client_price).toBe(2273);
+    expect(deal.client_price).toBe(1120);
+    expect(deal.client_original_price).toBe(1120);
+    expect(deal.client_discounted_price).toBe(1020);
+    expect(deal.variant_price_overrides[0].client_price).toBe(2240);
   });
 
   it('share page previews show the buyer price', () => {
@@ -77,7 +77,7 @@ describe('client sees the buyer price on every browse surface', () => {
       ...NET_ROW,
       item: { id: 'i1', name: 'Rice', currency: 'XAF', description: '', item_images: [] },
     } as any);
-    expect(html).toContain('1136');
+    expect(html).toContain('1120');
     expect(html).not.toContain('content="1000"');
   });
 
@@ -94,6 +94,6 @@ describe('client sees the buyer price on every browse surface', () => {
       ],
       webOrigin: 'https://rendasua.com',
     });
-    expect(rows[0].price).toBe('1136 XAF');
+    expect(rows[0].price).toBe('1120 XAF');
   });
 });

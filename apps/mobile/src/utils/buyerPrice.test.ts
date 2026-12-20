@@ -22,5 +22,12 @@ describe('buyerPriceFromMerchant (flat markup, same as checkout)', () => {
     expect(buyerPriceFromMerchant(-5, 12, 'CAD')).toBeNull();
     expect(buyerPriceFromMerchant(100, null, 'CAD')).toBeNull();
     expect(buyerPriceFromMerchant(Number.NaN, 12, 'CAD')).toBeNull();
+    expect(buyerPriceFromMerchant(100, Number.NaN, 'CAD')).toBeNull();
+  });
+
+  it('treats a negative commission as 0% and caps a rate above 99.99%', () => {
+    expect(buyerPriceFromMerchant(100, -4, 'CAD')).toBe(100);
+    expect(buyerPriceFromMerchant(100, 150, 'CAD')).toBe(199.99);
+    expect(buyerPriceFromMerchant(1000, 12, ' xaf ')).toBe(1120);
   });
 });

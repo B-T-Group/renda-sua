@@ -107,7 +107,7 @@ describe('InventoryItemsService.getInventorySearchSuggestions', () => {
     );
   });
 
-  it('shows the buyer price on product suggestions (1000 XAF net at 12% is 1136)', async () => {
+  it('shows the buyer price on product suggestions (1000 XAF net at 12% is 1120)', async () => {
     const { service, executeQuery } = createService();
     executeQuery.mockImplementation(async (query: string) => {
       if (query.includes('ValidateLocationSupport')) {
@@ -131,7 +131,7 @@ describe('InventoryItemsService.getInventorySearchSuggestions', () => {
     });
     const suggestions = await service.getInventorySearchSuggestions({ q: 'phone', country_code: 'CM' });
     expect(suggestions).toEqual(
-      expect.arrayContaining([expect.objectContaining({ kind: 'product', price: 1136 })])
+      expect.arrayContaining([expect.objectContaining({ kind: 'product', price: 1120 })])
     );
   });
 
