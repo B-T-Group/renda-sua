@@ -1,5 +1,7 @@
-import { ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
+import type { Configuration } from '../config/configuration';
 import { isUuid } from '../common/uuid.util';
 import { HasuraSystemService } from '../hasura/hasura-system.service';
 import { META_MARKETING_CLIENT, type MetaMarketingClient } from '../meta-marketing/meta-marketing.types';
@@ -12,6 +14,7 @@ import {
   insightsRange,
   mapInsightsRow,
 } from './boost-insights.util';
+import { absoluteImageUrl } from './boost-catalog.util';
 
 interface SyncRow {
   id: string;
@@ -122,6 +125,29 @@ const STORE_VIEWS_GQL = `
 /** Upper bound on rows read for the daily store-view breakdown; totals stay exact from aggregates. */
 export const STORE_VIEWS_DAILY_ROW_LIMIT = 5000;
 
+/** How many items the boost details "Most viewed items" list shows. */
+export const TOP_VIEWED_ITEMS_LIMIT = 5;
+
+/**
+ * Name + primary photo (lowest display_order, thumbnail when ready) for the top viewed inventory rows
+ * only. Reads business_inventory by primary key (at most TOP_VIEWED_ITEMS_LIMIT ids) and item_images
+ * through idx_item_images_item_id; scoped to the boost's business as a safety net.
+ */
+const TOP_VIEWED_ITEMS_GQL = `
+  query BoostTopViewedItems($ids: [uuid!]!, $businessId: uuid!) {
+    business_inventory(
+      where: { id: { _in: $ids }, business_location: { business_id: { _eq: $businessId } } }
+    ) {
+      id
+      item_id
+      item {
+        name
+        item_images(order_by: [{ display_order: asc }], limit: 1) { image_url display_url }
+      }
+    }
+  }
+`;
+
 const DOUALA_OFFSET_MS = 60 * 60 * 1000;
 
 /** Douala (UTC+1, no DST) calendar day of a timestamp, same day convention as Meta snapshots. */
@@ -144,6 +170,16 @@ export interface BoostStoreViews {
   store_views_until: string | null;
   store_views_daily: BoostStoreViewsDaily[];
   store_views_daily_truncated: boolean;
+  /** Up to TOP_VIEWED_ITEMS_LIMIT inventory rows with the most views in the boost window. */
+  top_viewed_items: BoostTopViewedItem[];
+}
+
+export interface BoostTopViewedItem {
+  inventory_item_id: string;
+  item_id: string | null;
+  name: string;
+  image_url: string | null;
+  views_since_start: number;
 }
 
 const EMPTY_STORE_VIEWS: BoostStoreViews = {
@@ -153,6 +189,7 @@ const EMPTY_STORE_VIEWS: BoostStoreViews = {
   store_views_until: null,
   store_views_daily: [],
   store_views_daily_truncated: false,
+  top_viewed_items: [],
 };
 
 /**
@@ -171,7 +208,8 @@ export class BoostInsightsService {
     @Inject(META_MARKETING_CLIENT) private readonly meta: MetaMarketingClient,
     private readonly hasura: HasuraSystemService,
     private readonly boosts: BusinessBoostsService,
-    private readonly boostMeta: BoostMetaService
+    private readonly boostMeta: BoostMetaService,
+    @Optional() private readonly config?: ConfigService<Configuration>
   ) {}
 
   /** Every 2 hours. No-op with the stub client. */
@@ -302,6 +340,9 @@ export class BoostInsightsService {
         limit: STORE_VIEWS_DAILY_ROW_LIMIT,
       });
       const inventory = (res?.business_locations ?? []).flatMap((l) => l?.business_inventory ?? []);
+      const topViewed = rankTopViewedInventory(inventory);
+      const topViewedItems =
+        topViewed.length > 0 ? await this.loadTopViewedItems(businessId, topViewed) : [];
       let total = 0;
       let truncated = false;
       const stamps: string[] = [];
@@ -333,12 +374,58 @@ export class BoostInsightsService {
         store_views_until: b.completed_at ? untilIso : null,
         store_views_daily: [...byDay.values()].sort((x, y) => x.date.localeCompare(y.date)),
         store_views_daily_truncated: truncated,
+        top_viewed_items: topViewedItems,
       };
     } catch (error) {
       this.logger.warn(
         'Boost store views lookup failed for business ' + businessId + ': ' + ((error as Error)?.message ?? String(error))
       );
       return { ...EMPTY_STORE_VIEWS, store_views_since: sinceIso };
+    }
+  }
+
+  /**
+   * Loads name + primary image only for the (at most 5) ranked inventory rows, which all have views > 0.
+   * Best-effort: a failure returns [] so the rest of the stats still load.
+   */
+  private async loadTopViewedItems(
+    businessId: string,
+    ranked: Array<{ id: string; views: number }>
+  ): Promise<BoostTopViewedItem[]> {
+    try {
+      type Row = {
+        id: string;
+        item_id?: string | null;
+        item?: {
+          name?: string | null;
+          item_images?: Array<{ image_url?: string | null; display_url?: string | null }> | null;
+        } | null;
+      };
+      const res = await this.hasura.executeQuery<{ business_inventory?: Row[] | null }>(TOP_VIEWED_ITEMS_GQL, {
+        ids: ranked.map((r) => r.id),
+        businessId,
+      });
+      const byId = new Map((res?.business_inventory ?? []).map((row) => [row.id, row]));
+      const origin = this.config?.get('publicWebAppUrl', { infer: true }) || 'https://rendasua.com';
+      const out: BoostTopViewedItem[] = [];
+      for (const r of ranked) {
+        const row = byId.get(r.id);
+        if (!row) continue;
+        const img = row.item?.item_images?.[0];
+        out.push({
+          inventory_item_id: row.id,
+          item_id: row.item_id ?? null,
+          name: (row.item?.name ?? '').trim(),
+          image_url: absoluteImageUrl(img?.display_url || img?.image_url, origin),
+          views_since_start: r.views,
+        });
+      }
+      return out;
+    } catch (error) {
+      this.logger.warn(
+        'Boost top viewed items lookup failed for business ' + businessId + ': ' + ((error as Error)?.message ?? String(error))
+      );
+      return [];
     }
   }
 
@@ -385,4 +472,20 @@ export class BoostInsightsService {
       ...storeViews,
     };
   }
+}
+
+/**
+ * Ranks inventory rows by views in the boost window: only rows with views > 0, most views first,
+ * ties broken by inventory id ascending (deterministic), at most TOP_VIEWED_ITEMS_LIMIT.
+ */
+export function rankTopViewedInventory(
+  inventory: Array<{ id: string; views?: { aggregate?: { count?: number | null } | null } | null }>,
+  limit = TOP_VIEWED_ITEMS_LIMIT
+): Array<{ id: string; views: number }> {
+  return inventory
+    .filter((inv) => typeof inv?.id === 'string' && inv.id.length > 0)
+    .map((inv) => ({ id: inv.id, views: Number(inv.views?.aggregate?.count ?? 0) || 0 }))
+    .filter((x) => x.views > 0)
+    .sort((a, b) => b.views - a.views || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .slice(0, limit);
 }

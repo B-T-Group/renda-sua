@@ -2294,7 +2294,11 @@
           "summaryCity": "{{package}} · Whole city ({{city}})"
         },
         "seeAd": "See my ad",
-        "preparing": "Preparing your ad…"
+        "preparing": "Preparing your ad…",
+        "noActiveItems": "No active items",
+        "storeEmptyHint": "A store with no active items can’t be boosted. Add items to it first.",
+        "noActiveItemsTitle": "Add active items to boost your store",
+        "noActiveItemsBody": "None of your stores has active items right now. Add items or restock them, then come back to create your ad."
       },
       "detail": {
         "package": "Package",
