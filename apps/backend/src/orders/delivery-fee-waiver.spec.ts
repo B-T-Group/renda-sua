@@ -76,7 +76,7 @@ describe('applyDeliveryWaiver', () => {
     const result = await service.applyDeliveryWaiver(
       feeInfo({ country: 'Gabon' }),
       'biz-1',
-      150000
+      160000
     );
 
     expect(deliveryConfigService.getMaxDeliveryFee).toHaveBeenCalledWith('GA');
@@ -92,6 +92,20 @@ describe('applyDeliveryWaiver', () => {
       firstOrderBaseDeliveryDiscountAmount: 0,
       deliveryFeeWaived: true,
     });
+  });
+
+  it('keeps the fee when flat-markup commission is still below the threshold', async () => {
+    const { service } = createHarness(false);
+    // 150000 XAF at 7% flat markup earns ~9813 XAF, not 10500. Gross-up math
+    // used to waive delivery here even though commission was under 10000.
+    const result = await service.applyDeliveryWaiver(
+      feeInfo({ country: 'Gabon' }),
+      'biz-1',
+      150000
+    );
+
+    expect(result.deliveryFeeWaived).toBe(false);
+    expect(result.deliveryFee).toBe(800);
   });
 
   it('keeps the fee when a lower plan misses the threshold', async () => {
