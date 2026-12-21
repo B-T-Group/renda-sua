@@ -68,7 +68,7 @@ export class AdminOrderContactService {
       params.order.id,
       text
     );
-    await this.insertRecipient(created.id, recipientUserId, params.recipientType);
+    await this.insertRecipient(created.id, recipientUserId);
     await this.notifyRecipient(params.order, sender, recipientUserId, created.id);
     return created;
   }
@@ -115,17 +115,21 @@ export class AdminOrderContactService {
     return result.insert_user_messages_one;
   }
 
+  /**
+   * `message_recipients.chk_recipient_type` allows only `mentioned` |
+   * `default_route`. Admin contact explicitly picks the participant, so
+   * store `mentioned`. The API `recipientType` only selects which user.
+   */
   private async insertRecipient(
     messageId: string,
-    recipientUserId: string,
-    recipientType: OrderContactRecipientType
+    recipientUserId: string
   ): Promise<void> {
     await this.hasuraSystemService.executeMutation(INSERT_ADMIN_ORDER_RECIPIENT, {
       objects: [
         {
           message_id: messageId,
           recipient_user_id: recipientUserId,
-          recipient_type: recipientType,
+          recipient_type: 'mentioned',
         },
       ],
     });
