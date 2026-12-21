@@ -3,8 +3,10 @@ import {
   HttpStatus,
   Injectable,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { ItemRejectionsService } from '../item-appeals/item-rejections.service';
+import { MobilePaymentPhonesService } from '../mobile-payment-phones/mobile-payment-phones.service';
 import { BusinessImagesService } from '../business-images/business-images.service';
 import { AiService } from '../ai/ai.service';
 import { CreateItemDto } from '../items/dto/create-item.dto';
@@ -998,7 +1000,9 @@ export class BusinessItemsService {
     private readonly categoriesService: CategoriesService,
     private readonly collectionAutoAssignService: CollectionAutoAssignService,
     private readonly catalogCacheService: CatalogCacheService,
-    private readonly itemRejections: ItemRejectionsService
+    private readonly itemRejections: ItemRejectionsService,
+    @Optional()
+    private readonly mobilePaymentPhonesService?: MobilePaymentPhonesService
   ) {}
 
   private async invalidateCatalogCache(): Promise<void> {
@@ -1407,6 +1411,10 @@ export class BusinessItemsService {
       setInput.phone = phoneFields.phone;
       setInput.mobile_payment_phone_id = phoneFields.mobilePaymentPhoneId;
     }
+    const linkedPhoneId =
+      typeof setInput.mobile_payment_phone_id === 'string'
+        ? setInput.mobile_payment_phone_id
+        : null;
 
     const updateMutation = `
       mutation UpdateBusinessLocation($id: uuid!, $data: business_locations_set_input!) {
@@ -1454,7 +1462,40 @@ export class BusinessItemsService {
       // part of cached catalog payloads.
       void this.invalidateCatalogCache();
     }
+    this.queueHeldPayoutRelease(businessId, linkedPhoneId);
     return result?.update_business_locations_by_pk ?? null;
+  }
+
+  private queueHeldPayoutRelease(
+    businessId: string,
+    phoneId: string | null
+  ): void {
+    if (!phoneId || !this.mobilePaymentPhonesService) return;
+    void this.releaseHeldPayoutsForLinkedPhone(businessId, phoneId);
+  }
+
+  private async releaseHeldPayoutsForLinkedPhone(
+    businessId: string,
+    phoneId: string
+  ): Promise<void> {
+    try {
+      const bizUser = await this.hasuraSystemService.executeQuery(
+        `query BizUser($businessId: uuid!) {
+          businesses_by_pk(id: $businessId) { user_id }
+        }`,
+        { businessId }
+      );
+      const userId = bizUser.businesses_by_pk?.user_id;
+      if (!userId || !this.mobilePaymentPhonesService) return;
+      await this.mobilePaymentPhonesService.releaseHeldPayoutsForLinkedPhone(
+        userId,
+        phoneId
+      );
+    } catch (error: any) {
+      this.logger.warn(
+        `releaseHeldPayoutsForLinkedPhone: ${error?.message ?? String(error)}`
+      );
+    }
   }
 
   private async resolveLocationPhoneFields(

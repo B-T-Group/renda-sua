@@ -131,6 +131,96 @@ describe('MobilePaymentPhonesService confirmVerification + held payout release',
     expect(giveChangePayoutService.executeGiveChangePayout).not.toHaveBeenCalled();
   });
 
+  it('links an already-verified phone to the location and releases held wallet balance', async () => {
+    hasuraSystemService.executeQuery.mockImplementation(async (q: string) => {
+      if (q.includes('application_configurations')) {
+        return { application_configurations: [{ string_value: 'question' }] };
+      }
+      if (q.includes('user_mobile_payment_phones')) {
+        return {
+          user_mobile_payment_phones: [{ ...phoneRow, is_verified: true }],
+        };
+      }
+      if (q.includes('AssertLocOwner')) {
+        return { business_locations_by_pk: { id: 'loc-1', business_id: 'biz-1' } };
+      }
+      if (q.includes('VerifiedPhoneLocations')) {
+        return {
+          business_locations: [{ id: 'loc-1', auto_withdraw_commissions: true }],
+        };
+      }
+      if (q.includes('HeldLocationAccounts')) {
+        return {
+          accounts: [
+            {
+              id: 'acct-1',
+              currency: 'XAF',
+              available_balance: 12500,
+              business_location_id: 'loc-1',
+            },
+          ],
+        };
+      }
+      return {};
+    });
+
+    const res = await service.confirmVerification('user-1', 'phone-1', 'loc-1');
+    expect(res.is_verified).toBe(true);
+    expect(hasuraSystemService.executeMutation).not.toHaveBeenCalled();
+    expect(mobilePaymentPhoneSeedService.linkPhoneToLocation).toHaveBeenCalledWith(
+      'loc-1',
+      expect.objectContaining({ id: 'phone-1', is_verified: true })
+    );
+    expect(giveChangePayoutService.executeGiveChangePayout).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: 12500,
+        currency: 'XAF',
+        customerPhone: '+237677123456',
+        accountId: 'acct-1',
+      }),
+      { throwOnWithdrawalFailure: false }
+    );
+  });
+
+  it('releases held wallets when a verified phone is linked after confirm', async () => {
+    hasuraSystemService.executeQuery.mockImplementation(async (q: string) => {
+      if (q.includes('VerifiedPhoneLocations')) {
+        return {
+          business_locations: [{ id: 'loc-1', auto_withdraw_commissions: true }],
+        };
+      }
+      if (q.includes('HeldLocationAccounts')) {
+        return {
+          accounts: [
+            {
+              id: 'acct-1',
+              currency: 'XAF',
+              available_balance: 12500,
+              business_location_id: 'loc-1',
+            },
+          ],
+        };
+      }
+      return {
+        user_mobile_payment_phones: [{ ...phoneRow, is_verified: true }],
+      };
+    });
+
+    await service.releaseHeldPayoutsForLinkedPhone('user-1', 'phone-1');
+    expect(giveChangePayoutService.executeGiveChangePayout).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 12500, accountId: 'acct-1' }),
+      { throwOnWithdrawalFailure: false }
+    );
+  });
+
+  it('does not release when the linked phone is still unverified', async () => {
+    hasuraSystemService.executeQuery.mockResolvedValue({
+      user_mobile_payment_phones: [phoneRow],
+    });
+    await service.releaseHeldPayoutsForLinkedPhone('user-1', 'phone-1');
+    expect(giveChangePayoutService.executeGiveChangePayout).not.toHaveBeenCalled();
+  });
+
   it('does not release payout when auto_withdraw_commissions is false', async () => {
     let verified = false;
     hasuraSystemService.executeMutation.mockImplementation(async (q: string) => {

@@ -175,10 +175,14 @@ export class MobilePaymentPhonesController {
       'Confirm a mobile money number by attestation (question method only)',
   })
   @ApiParam({ name: 'id', type: String })
-  @ApiResponse({ status: 200, description: 'Phone marked verified' })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Phone marked verified (or already verified); linked location wallets released',
+  })
   @ApiResponse({
     status: 400,
-    description: 'Question method disabled or phone already verified',
+    description: 'Question method disabled',
   })
   async confirm(
     @ReqContext() ctx: RequestContext,

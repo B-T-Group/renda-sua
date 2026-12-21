@@ -109,14 +109,45 @@ export class MobilePaymentPhonesService {
       );
     }
     const phone = await this.getByIdForUser(userId, phoneId);
-    if (phone.is_verified) {
-      throw new BadRequestException('Phone number is already verified');
-    }
     await this.assertMobileMoneyRail(userId);
     if (businessLocationId) {
       await this.assertBusinessLocationOwnership(userId, businessLocationId);
     }
-    await this.markVerified(phoneId, null);
+    if (!phone.is_verified) {
+      await this.markVerified(phoneId, null);
+    }
+    return this.finishVerifiedPhoneLinkAndRelease(
+      userId,
+      phone,
+      businessLocationId
+    );
+  }
+
+  /**
+   * After a verified registry phone is attached to a location (Getting Paid
+   * PATCH, second store, already-verified confirm), pay out any earnings that
+   * were held while the location had no confirmed payout number.
+   */
+  async releaseHeldPayoutsForLinkedPhone(
+    userId: string,
+    phoneId: string
+  ): Promise<void> {
+    const phone = await this.fetchPhoneForUser(userId, phoneId);
+    if (!phone?.is_verified) return;
+    try {
+      await this.releaseHeldLocationPayoutsForUser(userId, phone);
+    } catch (error: any) {
+      this.logger.error(
+        `releaseHeldPayoutsForLinkedPhone: ${error?.message ?? String(error)}`
+      );
+    }
+  }
+
+  private async finishVerifiedPhoneLinkAndRelease(
+    userId: string,
+    phone: UserMobilePaymentPhoneRow,
+    businessLocationId?: string
+  ): Promise<UserMobilePaymentPhoneRow> {
     const verifiedPhone: UserMobilePaymentPhoneRow = {
       ...phone,
       is_verified: true,
@@ -125,14 +156,16 @@ export class MobilePaymentPhonesService {
       await this.linkPhoneToLocation(businessLocationId, verifiedPhone);
     }
     try {
-      await this.activateAfterVerification(userId);
+      if (!phone.is_verified) {
+        await this.activateAfterVerification(userId);
+      }
       await this.releaseHeldLocationPayoutsForUser(userId, verifiedPhone);
     } catch (error: any) {
       this.logger.error(
         `confirmVerification activateAfterVerification: ${error?.message ?? String(error)}`
       );
     }
-    return this.getByIdForUser(userId, phoneId);
+    return this.getByIdForUser(userId, phone.id);
   }
 
   async getByIdForUser(
