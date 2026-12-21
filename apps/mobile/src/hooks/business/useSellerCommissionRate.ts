@@ -14,7 +14,11 @@ export function useSellerCommissionRate(): number | null {
  * null until known.
  */
 export function useSellerPickupCommissionRate(): number | null {
-  return usePickupCommissionPercent() ?? useCommissionPercent();
+  // Both hooks must run on every render: `a ?? useB()` would skip useB() once `a`
+  // is known, which crashes with "Rendered fewer hooks than expected".
+  const pickup = usePickupCommissionPercent();
+  const delivery = useCommissionPercent();
+  return pickup ?? delivery;
 }
 
 /** Parses a typed amount ("17,60", "1 200") into a number, or null when empty or invalid. */
