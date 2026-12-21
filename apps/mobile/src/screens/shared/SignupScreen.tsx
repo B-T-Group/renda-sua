@@ -36,6 +36,8 @@ import type { PickerRow } from '../../components/forms/SearchablePickerModal';
 import { useTheme } from '../../contexts/ThemeContext';
 import { ConfirmActionDialog } from '../../components/dialogs/ConfirmActionDialog';
 import { useSignupEmailAvailability, isValidEmailFormat } from '../../hooks/useSignupEmailAvailability';
+import { useSignupPhoneAvailability } from '../../hooks/useSignupPhoneAvailability';
+import { authStoreErrorText } from '../../utils/authStoreErrorText';
 import { useSignupExistingAccountLogin } from '../../hooks/useSignupExistingAccountLogin';
 import { useAgentReferralLookup } from '../../hooks/useAgentReferralLookup';
 import type { AgentReferralLookupResult } from '../../hooks/useAgentReferralLookup';
@@ -163,6 +165,12 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     setRestoredStepId(null);
   }, [restoredStepId, steps, setStepIndex]);
 
+  // Stale errors left by SavedAccountsScreen / LoginScreen (e.g. the
+  // savedAccounts.errors.signInRequired key) must not leak onto signup.
+  useEffect(() => {
+    auth.clearError();
+  }, []);
+
   const bootstrapReady = draftReady && !countriesLoading;
   useSignupDraft(values, activeStepId, bootstrapReady);
 
@@ -250,6 +258,11 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
 
   const phoneValid = Boolean(phoneE164 && isValidPhoneNumber(phoneE164));
   const phoneEntered = values.contact.phoneNationalDigits.trim().length > 0;
+  // Only check availability once the number is a valid E.164 (null otherwise,
+  // which also covers an empty optional phone in Stripe countries).
+  const { phoneTaken, checkingPhone } = useSignupPhoneAvailability(
+    phoneValid ? phoneE164 : null
+  );
   const phoneOkOnContact = supportsStripe ? !phoneEntered || phoneValid : phoneValid;
 
   const canAdvanceFromCountry = useMemo(() => {
@@ -262,8 +275,17 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     if (!canAdvanceFromCountry) return false;
     if (!values.contact.firstName.trim() || !values.contact.lastName.trim()) return false;
     if (!isValidEmailFormat(values.contact.email) || emailTaken || checkingEmail) return false;
+    if (phoneTaken || checkingPhone) return false;
     return phoneOkOnContact;
-  }, [canAdvanceFromCountry, values.contact, emailTaken, checkingEmail, phoneOkOnContact]);
+  }, [
+    canAdvanceFromCountry,
+    values.contact,
+    emailTaken,
+    checkingEmail,
+    phoneTaken,
+    checkingPhone,
+    phoneOkOnContact,
+  ]);
 
   const canAdvanceFromPersonas = useMemo(() => {
     if (values.personas.length === 0) return false;
@@ -296,6 +318,10 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     setLocalError(null);
     goBack();
   }, [goBack]);
+
+  const handlePhoneLoginInstead = useCallback(() => {
+    if (phoneE164) existingAccountLogin.offerPhoneLogin(phoneE164);
+  }, [existingAccountLogin.offerPhoneLogin, phoneE164]);
 
   const handleLoginInstead = useCallback(() => {
     void existingAccountLogin.loginWithTakenEmail().then((err) => {
@@ -502,6 +528,8 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
     (activeStepId === 'agentFocus' && !canAdvanceFromAgentFocus) ||
     (activeStepId === 'storeLocation' && !canAdvanceFromStore);
 
+  const authStoreError = authStoreErrorText(auth.error, t);
+
   const footerPad = Math.max(insets.bottom, spacing.sm) + spacing.xs;
 
   const goHome = useCallback(() => {
@@ -609,6 +637,9 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
                   phoneNationalDigits={values.contact.phoneNationalDigits}
                   emailTaken={emailTaken}
                   checkingEmail={checkingEmail}
+                  phoneTaken={phoneTaken}
+                  checkingPhone={checkingPhone}
+                  onPhoneLoginInstead={handlePhoneLoginInstead}
                   disabled={submitting}
                   phoneOptional={supportsStripe}
                   disableCountryPicker
@@ -664,8 +695,8 @@ function SignupScreen({ navigation, route }: SignupScreenProps) {
               {localError ? (
                 <Text style={[styles.err, { color: colors.error.main }]}>{localError}</Text>
               ) : null}
-              {auth.error ? (
-                <Text style={[styles.err, { color: colors.error.main }]}>{auth.error}</Text>
+              {authStoreError ? (
+                <Text style={[styles.err, { color: colors.error.main }]}>{authStoreError}</Text>
               ) : null}
             </>
           )}

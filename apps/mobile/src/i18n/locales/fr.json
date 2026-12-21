@@ -6521,6 +6521,7 @@
       "subReview": "Vérifiez les informations, puis créez votre compte.",
       "emailTaken": "Cette adresse e-mail est déjà utilisée.",
       "checkingEmail": "Vérification de la disponibilité de l’e-mail…",
+      "checkingPhone": "Vérification de la disponibilité du numéro de téléphone…",
       "phoneTaken": "Ce numéro de téléphone est déjà enregistré.",
       "logInInstead": "Se connecter à la place",
       "loginInsteadTitle": "Se connecter à la place ?",

@@ -2930,6 +2930,7 @@
     "emailTaken": "This email is already in use.",
     "logInInstead": "Log in instead",
     "checkingEmail": "Checking email availability...",
+    "checkingPhone": "Checking phone number availability...",
     "phoneNumber": "Phone number",
     "phoneHelper": "Use the mobile number linked to your payment account.",
     "goalSectionTitle": "Choose what you want to do",
@@ -2986,6 +2987,8 @@
     "storeLocationHint": "This becomes your first business location. You can add more locations later.",
     "personasRequired": "Select at least one persona.",
     "emailTakenLogin": "This email is already registered. Log in instead.",
+    "phoneTaken": "This phone number is already registered.",
+    "phoneTakenLogin": "This phone number is already registered. Log in instead.",
     "logIn": "Log in",
     "personas": {
       "client": {
