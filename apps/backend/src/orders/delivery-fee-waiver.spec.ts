@@ -16,6 +16,7 @@ type FeeInfo = {
   firstOrderBaseDeliveryDiscountAmount: number;
   baseDeliveryFeeBeforeDiscount: number;
   distance?: number;
+  businessLocationId?: string;
 };
 
 function feeInfo(overrides: Partial<FeeInfo> = {}): FeeInfo {
@@ -31,13 +32,16 @@ function feeInfo(overrides: Partial<FeeInfo> = {}): FeeInfo {
     firstOrderBaseDeliveryDiscountAmount: 100,
     baseDeliveryFeeBeforeDiscount: 500,
     distance: 4,
+    businessLocationId: 'loc-1',
     ...overrides,
   };
 }
 
 function createHarness(isRestaurant = false) {
-  const executeQuery = jest.fn().mockResolvedValue({
-    businesses_by_pk: { business_locations: [{ is_restaurant: isRestaurant }] },
+  const executeQuery = jest.fn();
+  const resolveCheckoutCommission = jest.fn().mockResolvedValue({
+    commissionRateBps: isRestaurant ? 500 : 700,
+    promoApplied: false,
   });
   const deliveryConfigService = {
     getFreeDeliveryCommissionThreshold: jest.fn().mockResolvedValue(10000),
@@ -50,10 +54,11 @@ function createHarness(isRestaurant = false) {
   const service = Object.create(OrdersService.prototype) as OrdersService;
   Object.assign(service, {
     hasuraSystemService: { executeQuery },
+    commissionsService: { resolveCheckoutCommission },
     deliveryConfigService,
     logger: { error: jest.fn(), warn: jest.fn(), log: jest.fn() },
   });
-  return { service, executeQuery, deliveryConfigService };
+  return { service, executeQuery, resolveCheckoutCommission, deliveryConfigService };
 }
 
 describe('applyDeliveryWaiver', () => {
@@ -72,7 +77,8 @@ describe('applyDeliveryWaiver', () => {
   });
 
   it('charges 0 inside the range when commission meets the threshold', async () => {
-    const { service, executeQuery, deliveryConfigService } = createHarness(false);
+    const { service, resolveCheckoutCommission, deliveryConfigService } =
+      createHarness(false);
     const result = await service.applyDeliveryWaiver(
       feeInfo({ country: 'Gabon' }),
       'biz-1',
@@ -80,10 +86,11 @@ describe('applyDeliveryWaiver', () => {
     );
 
     expect(deliveryConfigService.getMaxDeliveryFee).toHaveBeenCalledWith('GA');
-    expect(executeQuery).toHaveBeenCalledWith(
-      expect.stringContaining('BusinessPrimaryLocationRestaurant'),
-      { id: 'biz-1' }
-    );
+    expect(resolveCheckoutCommission).toHaveBeenCalledWith({
+      businessLocationId: 'loc-1',
+      businessId: 'biz-1',
+      fulfillment: 'delivery',
+    });
     expect(result).toMatchObject({
       deliveryFee: 0,
       deliveryFeeBeforeWaiver: 800,
@@ -117,6 +124,37 @@ describe('applyDeliveryWaiver', () => {
     expect(result.firstOrderDeliveryFeePromo).toBe(true);
   });
 
+  it('uses the ordered location restaurant rate, not the primary shop rate', async () => {
+    const { service, resolveCheckoutCommission } = createHarness(true);
+    // 200000 XAF at the 5% restaurant rate earns ~9524, below 10000.
+    // The primary shop rate (7%) would count ~13084 and waive the fee.
+    const result = await service.applyDeliveryWaiver(
+      feeInfo({ country: 'GA', businessLocationId: 'restaurant-loc' }),
+      'biz-1',
+      200000
+    );
+
+    expect(resolveCheckoutCommission).toHaveBeenCalledWith({
+      businessLocationId: 'restaurant-loc',
+      businessId: 'biz-1',
+      fulfillment: 'delivery',
+    });
+    expect(result.deliveryFeeWaived).toBe(false);
+    expect(result.deliveryFee).toBe(800);
+  });
+
+  it('waives a restaurant order once its own 5% commission meets the threshold', async () => {
+    const { service } = createHarness(true);
+    const result = await service.applyDeliveryWaiver(
+      feeInfo({ country: 'GA', businessLocationId: 'restaurant-loc' }),
+      'biz-1',
+      210000
+    );
+
+    expect(result.deliveryFeeWaived).toBe(true);
+    expect(result.deliveryFee).toBe(0);
+  });
+
   it('keeps the fee beyond the deduced distance even when commission is high', async () => {
     const { service } = createHarness(false);
     const result = await service.applyDeliveryWaiver(
@@ -130,13 +168,13 @@ describe('applyDeliveryWaiver', () => {
   });
 
   it('does not look up a business when the subtotal cannot earn commission', async () => {
-    const { service, executeQuery } = createHarness();
+    const { service, resolveCheckoutCommission } = createHarness();
     const missingBusiness = await service.applyDeliveryWaiver(feeInfo(), undefined, 80000);
     const zeroSubtotal = await service.applyDeliveryWaiver(feeInfo(), 'biz-1', 0);
 
     expect(missingBusiness.deliveryFeeWaived).toBe(false);
     expect(zeroSubtotal.deliveryFeeWaived).toBe(false);
-    expect(executeQuery).not.toHaveBeenCalled();
+    expect(resolveCheckoutCommission).not.toHaveBeenCalled();
   });
 });
 
@@ -151,7 +189,7 @@ describe('calculateTieredDeliveryFee', () => {
   });
 
   it('uses the fast base and still will not exceed the total cap', async () => {
-    const { service } = createHarness();
+    const { service, deliveryConfigService } = createHarness();
     const fee = await (service as any).calculateTieredDeliveryFee(8, 'CM', true);
 
     expect(fee).toEqual({ baseFee: 1000, perKmFee: 0, totalFee: 1000 });
@@ -259,7 +297,7 @@ describe('calculateItemDeliveryFee flat fallback (distance lookup failed): fast 
     jest.spyOn(service as never, 'getItemDetails').mockResolvedValue({
       selling_price: 10,
       item: { currency: 'CAD' },
-      business_location: { address_id: 'biz-addr', business_id: 'biz-1' },
+      business_location: { id: 'loc-1', address_id: 'biz-addr', business_id: 'biz-1' },
     } as never);
     return service;
   }

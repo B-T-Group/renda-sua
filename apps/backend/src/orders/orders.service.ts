@@ -208,7 +208,6 @@ import {
   sumStockUnitsByInventory,
 } from '../item-variants/variant-pricing.util';
 import { calculateDeliveryFeeFallback } from './delivery-fee-fallback';
-import { getItemCommissionPercent } from '../commissions/business-account-type';
 import { OrderTaxLifecycleService } from '../stripe-tax/order-tax-lifecycle.service';
 import {
   computePickupSwitchRepricing,
@@ -509,6 +508,7 @@ type OrderDeliveryFeeInfo = {
   deliveryFeeBeforeWaiver?: number;
   itemSubtotal?: number;
   businessId?: string;
+  businessLocationId?: string;
 };
 
 // Custom interface for complex order data with all relationships
@@ -16812,7 +16812,12 @@ export class OrdersService {
       const sellerBusinessId =
         businessInventories[0]?.business_location?.business_id;
       deliveryFeeInfo = await this.applyDeliveryWaiver(
-        deliveryFeeInfo,
+        {
+          ...deliveryFeeInfo,
+          businessLocationId:
+            deliveryFeeInfo.businessLocationId ??
+            businessInventories[0]?.business_location_id,
+        },
         sellerBusinessId,
         totalAmount
       );
@@ -20802,6 +20807,7 @@ export class OrdersService {
             baseDeliveryFeeBeforeDiscount: promo.baseDeliveryFeeBeforeDiscount,
             itemSubtotal: Number(item.selling_price) || 0,
             businessId: item.business_location?.business_id,
+            businessLocationId: item.business_location?.id,
           };
         }
       } catch (distanceError) {
@@ -20851,6 +20857,7 @@ export class OrdersService {
         baseDeliveryFeeBeforeDiscount: promo.baseDeliveryFeeBeforeDiscount,
         itemSubtotal: Number(item.selling_price) || 0,
         businessId: item.business_location?.business_id,
+        businessLocationId: item.business_location?.id,
       };
     } catch (error: any) {
       if (error instanceof HttpException) {
@@ -21070,7 +21077,8 @@ export class OrdersService {
       info.country,
       info.distance,
       businessId,
-      subtotal
+      subtotal,
+      info.businessLocationId
     );
     if (!waived) return { ...info, deliveryFeeWaived: false };
     return {
@@ -21084,7 +21092,8 @@ export class OrdersService {
     countryCode: string,
     distanceKm: number,
     businessId: string | undefined,
-    subtotal: number
+    subtotal: number,
+    businessLocationId?: string
   ): Promise<boolean> {
     const country = normalizeDeliveryCountryCode(countryCode);
     const [threshold, normalBase, perKm, maxFee] = await Promise.all([
@@ -21095,7 +21104,7 @@ export class OrdersService {
     ]);
     const commission = await this.platformCommissionAmount(
       businessId,
-      country,
+      businessLocationId,
       subtotal
     );
     return shouldWaiveDeliveryFee({
@@ -21108,31 +21117,19 @@ export class OrdersService {
 
   private async platformCommissionAmount(
     businessId: string | undefined,
-    countryCode: string,
+    businessLocationId: string | undefined,
     subtotal: number
   ): Promise<number> {
     if (!businessId || subtotal <= 0) return 0;
-    const result = await this.hasuraSystemService.executeQuery(
-      `query BusinessPrimaryLocationRestaurant($id: uuid!) {
-        businesses_by_pk(id: $id) {
-          business_locations(
-            where: { is_active: { _eq: true } }
-            order_by: { is_primary: desc }
-            limit: 1
-          ) {
-            is_restaurant
-          }
-        }
-      }`,
-      { id: businessId }
-    );
-    const isRestaurant =
-      result?.businesses_by_pk?.business_locations?.[0]?.is_restaurant === true;
-    const percent = getItemCommissionPercent({
-      country: countryCode,
-      isRestaurant,
+    // Same location-aware rate checkout snapshots on the order (restaurant vs shop).
+    const checkout = await this.commissionsService.resolveCheckoutCommission({
+      businessLocationId: businessLocationId ?? null,
+      businessId,
       fulfillment: 'delivery',
     });
+    const percent = checkout.promoApplied
+      ? 0
+      : checkout.commissionRateBps / 100;
     // Buyer subtotal already includes flat-markup commission; do not take r% of it.
     return platformCommissionFromBuyerSubtotal(
       subtotal,
@@ -21262,6 +21259,7 @@ export class OrdersService {
             }
           }
           business_location {
+            id
             address_id
             business_id
             business {
