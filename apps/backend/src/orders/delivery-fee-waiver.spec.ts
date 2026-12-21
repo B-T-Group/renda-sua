@@ -35,7 +35,7 @@ function feeInfo(overrides: Partial<FeeInfo> = {}): FeeInfo {
   };
 }
 
-function createHarness(isRestaurant = false) {
+function createHarness(isRestaurant: boolean | null = false) {
   const executeQuery = jest.fn().mockResolvedValue({
     businesses_by_pk: { business_locations: [{ is_restaurant: isRestaurant }] },
   });
@@ -137,6 +137,59 @@ describe('applyDeliveryWaiver', () => {
     expect(missingBusiness.deliveryFeeWaived).toBe(false);
     expect(zeroSubtotal.deliveryFeeWaived).toBe(false);
     expect(executeQuery).not.toHaveBeenCalled();
+  });
+
+  it('waives a 100000 Canada shop cart at 12% and keeps the fee for the same Africa cart at 7%', async () => {
+    const canada = createHarness(false);
+    const waived = await canada.service.applyDeliveryWaiver(
+      feeInfo({ country: 'Canada' }),
+      'biz-1',
+      100000
+    );
+    expect(canada.deliveryConfigService.getMaxDeliveryFee).toHaveBeenCalledWith('CA');
+    expect(waived.deliveryFeeWaived).toBe(true);
+    expect(waived.deliveryFee).toBe(0);
+
+    const africa = createHarness(false);
+    const kept = await africa.service.applyDeliveryWaiver(
+      feeInfo({ country: 'Cameroon' }),
+      'biz-1',
+      100000
+    );
+    expect(africa.deliveryConfigService.getMaxDeliveryFee).toHaveBeenCalledWith('CM');
+    expect(kept.deliveryFeeWaived).toBe(false);
+    expect(kept.deliveryFee).toBe(800);
+  });
+
+  it('treats a null restaurant flag as a shop rate', async () => {
+    const { service } = createHarness(null);
+    const result = await service.applyDeliveryWaiver(
+      feeInfo({ country: 'Gabon' }),
+      'biz-1',
+      160000
+    );
+    expect(result.deliveryFeeWaived).toBe(true);
+    expect(result.deliveryFee).toBe(0);
+  });
+
+  it('waives a restaurant cart only once the 5% flat commission meets the threshold', async () => {
+    const below = createHarness(true);
+    const kept = await below.service.applyDeliveryWaiver(
+      feeInfo({ country: 'Gabon' }),
+      'biz-1',
+      209999
+    );
+    expect(kept.deliveryFeeWaived).toBe(false);
+    expect(kept.deliveryFee).toBe(800);
+
+    const above = createHarness(true);
+    const waived = await above.service.applyDeliveryWaiver(
+      feeInfo({ country: 'Gabon' }),
+      'biz-1',
+      210000
+    );
+    expect(waived.deliveryFeeWaived).toBe(true);
+    expect(waived.deliveryFee).toBe(0);
   });
 });
 

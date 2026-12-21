@@ -100,6 +100,13 @@ describe('BoostMerchantNotifyService', () => {
       await service.notifyApproved(BOOST);
       expect(hasura.executeMutation).not.toHaveBeenCalled();
     });
+
+    it('skips a missing boost without writing a notice', async () => {
+      hasura.executeQuery.mockResolvedValue({ business_boosts_by_pk: null });
+      await service.notifyApproved(BOOST);
+      expect(hasura.executeMutation).not.toHaveBeenCalled();
+      expect(notifications.sendBoostMerchantPush).not.toHaveBeenCalled();
+    });
   });
 
   describe('gifted by a superuser', () => {

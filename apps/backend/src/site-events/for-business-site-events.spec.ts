@@ -168,6 +168,16 @@ describe('/for-business site events', () => {
       ).toEqual({});
     });
 
+    it('normalizes an underscore locale and strips control characters from UTM values', () => {
+      expect(
+        normalizeSiteEventMetadata(
+          'for_business.page_viewed',
+          { locale: 'FR_ca', utm_source: 'face\u0000book', market: ' ca ' },
+          'anon'
+        )
+      ).toEqual({ locale: 'fr', utm_source: 'face book', market: 'CA' });
+    });
+
     it('does not change metadata handling for other events', () => {
       expect(
         normalizeSiteEventMetadata('ftue.onboarding.started', { utm_source: 'facebook', step: 1 }, 'anon')

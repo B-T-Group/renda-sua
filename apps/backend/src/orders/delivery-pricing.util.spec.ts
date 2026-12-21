@@ -148,6 +148,22 @@ describe('delivery pricing', () => {
     expect(platformCommissionFromBuyerSubtotal(0, 7, 'flat')).toBe(0);
   });
 
+  it('defaults to flat markup and treats a missing rate or subtotal as zero commission', () => {
+    expect(platformCommissionFromBuyerSubtotal(1120, 12)).toBeCloseTo(120, 5);
+    expect(platformCommissionFromBuyerSubtotal(100000, 12, 'flat')).toBeCloseTo(
+      10714.2857,
+      3
+    );
+    expect(platformCommissionFromBuyerSubtotal(100000, 5, 'flat')).toBeCloseTo(
+      4761.9048,
+      3
+    );
+    expect(platformCommissionFromBuyerSubtotal(-10, 7, 'flat')).toBe(0);
+    expect(platformCommissionFromBuyerSubtotal(150000, 0, 'flat')).toBe(0);
+    expect(platformCommissionFromBuyerSubtotal(150000, -7, 'flat')).toBe(0);
+    expect(platformCommissionFromBuyerSubtotal(Number.NaN, 7, 'flat')).toBe(0);
+  });
+
   it('waives only inside the deduced distance at the commission threshold', () => {
     expect(
       shouldWaiveDeliveryFee({
