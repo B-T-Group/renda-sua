@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RentalSlotPicker } from '../../components/rentals/RentalSlotPicker';
+import { CardWindowNotice } from '../../components/rentals/request/CardWindowNotice';
 import { RentalModifyBlockedSheet } from '../../components/rentals/RentalModifySheets';
 import { RentalDayHoursSheet } from '../../components/rentals/dayHours/RentalDayHoursSheet';
 import { useDayHoursPicker } from '../../components/rentals/dayHours/useDayHoursPicker';
@@ -96,6 +97,8 @@ export default function ModifyRentalRequestScreen() {
         savedSelections={selections}
         openedRange={exclusiveRange(request.rental_selection_windows)}
         blocked={blocked}
+        availabilityError={availabilityError}
+        onRetryAvailability={() => void refetch()}
         onClearBlocked={() => setBlocked(null)}
         onSave={onSave}
       />
@@ -120,6 +123,8 @@ function ModifyRequestForm({
   savedSelections,
   openedRange,
   blocked,
+  availabilityError,
+  onRetryAvailability,
   onClearBlocked,
   onSave,
 }: {
@@ -129,6 +134,8 @@ function ModifyRequestForm({
   savedSelections: SelectionRange[];
   openedRange: { startDate: string; endDate: string } | null;
   blocked: string | null;
+  availabilityError: boolean;
+  onRetryAvailability: () => void;
   onClearBlocked: () => void;
   onSave: (body: {
     rentalLocationListingId: string;
@@ -195,6 +202,19 @@ function ModifyRequestForm({
           }}
           onEditDates={openDates}
           onServerRuleError={picker.reopenWithError}
+          notice={
+            availabilityError ? (
+              <CardWindowNotice
+                tone="warn"
+                body={t(
+                  'rentals.availabilityUnknown',
+                  'Availability is unknown right now. Retry before requesting dates.'
+                )}
+                action={t('common.retry', 'Retry')}
+                onAction={onRetryAvailability}
+              />
+            ) : undefined
+          }
           onModifySave={onSave}
         />
       </KeyboardAvoidingView>
