@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { ActivityIndicator, Text, TextInput } from 'react-native-paper';
+import { SignupTextField } from '../signup/SignupTextField';
 import { useTheme } from '../../contexts/ThemeContext';
 import {
   fetchPlaceDetails,
@@ -23,6 +24,11 @@ export interface AddressAutocompleteInputProps {
   /** Fired when the user picks a prediction and details resolve. */
   onSelectPlace: (result: GeocodeApiResult) => void;
   theme?: object;
+  /**
+   * 'signup' renders the field with the signup form style (label above, matching
+   * the phone input). Defaults to the outlined Paper input used elsewhere.
+   */
+  appearance?: 'default' | 'signup';
 }
 
 /**
@@ -38,6 +44,7 @@ export function AddressAutocompleteInput({
   onChangeText,
   onSelectPlace,
   theme,
+  appearance = 'default',
 }: AddressAutocompleteInputProps) {
   const { t } = useTranslation();
   const { colors, borderRadius } = useTheme();
@@ -104,22 +111,36 @@ export function AddressAutocompleteInput({
     [onChangeText, onSelectPlace]
   );
 
+  const busy = loading || resolving;
   return (
     <View style={styles.wrap}>
-      <TextInput
-        mode="outlined"
-        label={label}
-        value={value}
-        onChangeText={onChangeText}
-        disabled={disabled}
-        theme={theme}
-        autoCorrect={false}
-        right={
-          loading || resolving ? (
-            <TextInput.Icon icon={() => <ActivityIndicator size={18} color={colors.primary.main} />} />
-          ) : undefined
-        }
-      />
+      {appearance === 'signup' ? (
+        <SignupTextField
+          label={label}
+          value={value}
+          onChangeText={onChangeText}
+          disabled={disabled}
+          autoCorrect={false}
+          right={
+            busy ? <ActivityIndicator size={18} color={colors.primary.main} /> : undefined
+          }
+        />
+      ) : (
+        <TextInput
+          mode="outlined"
+          label={label}
+          value={value}
+          onChangeText={onChangeText}
+          disabled={disabled}
+          theme={theme}
+          autoCorrect={false}
+          right={
+            busy ? (
+              <TextInput.Icon icon={() => <ActivityIndicator size={18} color={colors.primary.main} />} />
+            ) : undefined
+          }
+        />
+      )}
       {open && predictions.length > 0 ? (
         <View
           style={[

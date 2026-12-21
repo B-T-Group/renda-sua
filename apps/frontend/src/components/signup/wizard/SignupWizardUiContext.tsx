@@ -10,6 +10,10 @@ export interface SignupWizardUiContextValue {
   emailTaken: boolean;
   setEmailTaken: (taken: boolean) => void;
   ownSignupEmail: string | null;
+  phoneTaken: boolean;
+  setPhoneTaken: (taken: boolean) => void;
+  checkingPhone: boolean;
+  setCheckingPhone: (checking: boolean) => void;
 }
 
 const SignupWizardUiContext = createContext<SignupWizardUiContextValue>({
@@ -21,6 +25,10 @@ const SignupWizardUiContext = createContext<SignupWizardUiContextValue>({
   emailTaken: false,
   setEmailTaken: () => undefined,
   ownSignupEmail: null,
+  phoneTaken: false,
+  setPhoneTaken: () => undefined,
+  checkingPhone: false,
+  setCheckingPhone: () => undefined,
 });
 
 export const SignupWizardUiProvider: React.FC<{

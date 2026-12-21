@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Button, Text, TextInput } from 'react-native-paper';
+import { ActivityIndicator, Button, Text } from 'react-native-paper';
+import { SignupTextField } from '../SignupTextField';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { isAfricanMarketCountry } from '../../../constants/marketCountries';
 import { useAddressFromCurrentLocation } from '../../../hooks/useAddressFromCurrentLocation';
@@ -134,9 +135,6 @@ export function StoreLocationStep({
     );
   }, [detect, onChange, t]);
 
-  const inputTheme = {
-    colors: { onSurfaceVariant: colors.text.secondary, background: colors.surface },
-  };
 
   return (
     <View style={styles.wrap}>
@@ -147,7 +145,7 @@ export function StoreLocationStep({
         disabled={disabled}
         onChangeText={(v) => patch({ address_line_1: v })}
         onSelectPlace={onAutocompletePlace}
-        theme={inputTheme}
+        appearance="signup"
       />
 
       <Button
@@ -249,9 +247,7 @@ export function StoreLocationStep({
           )}
 
           {!hidePostal ? (
-            <TextInput
-              mode="outlined"
-              dense
+            <SignupTextField
               label={
                 postalCodeRequired
                   ? t('addresses.postalCode', 'Postal code')
@@ -260,21 +256,21 @@ export function StoreLocationStep({
               value={value.postal_code}
               onChangeText={(v) => patch({ postal_code: v })}
               disabled={disabled}
-              theme={inputTheme}
+              autoCapitalize="characters"
+              autoComplete="postal-code"
             />
           ) : null}
         </View>
       ) : null}
 
       {postalCodeRequired && hasFilledAddress && !value.postal_code.trim() && !manualMode ? (
-        <TextInput
-          mode="outlined"
-          dense
+        <SignupTextField
           label={t('addresses.postalCode', 'Postal code')}
           value={value.postal_code}
           onChangeText={(v) => patch({ postal_code: v })}
           disabled={disabled}
-          theme={inputTheme}
+          autoCapitalize="characters"
+          autoComplete="postal-code"
         />
       ) : null}
 
