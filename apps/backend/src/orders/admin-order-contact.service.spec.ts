@@ -75,7 +75,7 @@ describe('AdminOrderContactService', () => {
         {
           message_id: 'msg-1',
           recipient_user_id: 'client-user',
-          recipient_type: 'client',
+          recipient_type: 'mentioned',
         },
       ],
     });
@@ -100,6 +100,30 @@ describe('AdminOrderContactService', () => {
     );
     expect(executeMutation).not.toHaveBeenCalled();
   });
+
+  it.each(['client', 'business', 'agent'] as const)(
+    'stores message_recipients.recipient_type as mentioned for %s contact',
+    async (recipientType) => {
+      const { service, executeMutation } = buildService();
+      await service.sendInAppMessage({
+        order,
+        message: 'Hello',
+        recipientType,
+      });
+      const recipientInsert = executeMutation.mock.calls.find((call) =>
+        String(call[0]).includes('InsertAdminOrderContactRecipient')
+      );
+      expect(recipientInsert?.[1]).toEqual({
+        objects: [
+          {
+            message_id: 'msg-1',
+            recipient_user_id: `${recipientType}-user`,
+            recipient_type: 'mentioned',
+          },
+        ],
+      });
+    }
+  );
 
   it('rejects a missing agent recipient', async () => {
     const { service, executeMutation } = buildService();
