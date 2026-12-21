@@ -504,9 +504,13 @@ export class StripeService {
   }
 
   async retrievePaymentIntent(
-    paymentIntentId: string
+    paymentIntentId: string,
+    expand?: string[]
   ): Promise<Stripe.PaymentIntent> {
-    return this.getClient().paymentIntents.retrieve(paymentIntentId);
+    return this.getClient().paymentIntents.retrieve(
+      paymentIntentId,
+      expand?.length ? { expand } : undefined
+    );
   }
 
   async expireCheckoutSession(

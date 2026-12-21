@@ -7,6 +7,7 @@ import { toImageUrlBundle } from '../image-thumbnails/image-thumbnail.mapper';
 import { ImageThumbnailsService } from '../image-thumbnails/image-thumbnails.service';
 import type { ImageUrlBundle } from '../image-thumbnails/image-thumbnails.types';
 import { CreateRentalFromImageDto } from './dto/create-rental-from-image.dto';
+import { takeHomeNeedsAck } from '../rentals/rental-v1-pilot.policy';
 
 export interface RentalFromImageSuggestionsResponse {
   name?: string;
@@ -25,6 +26,7 @@ interface RentalCreateFields {
   is_active: boolean;
   tags: string[];
   operation_mode: 'business_operated' | 'take_home';
+  take_home_acknowledged: boolean;
 }
 
 export interface RentalItemImage {
@@ -479,6 +481,12 @@ export class RentalItemImagesService {
         : this.buildCreateFieldsManual(dto, image);
     fields.currency =
       await this.hasuraSystemService.resolveBusinessCurrency(businessId);
+    if (takeHomeNeedsAck(fields.operation_mode, fields.take_home_acknowledged)) {
+      throw new HttpException(
+        { success: false, error: 'Confirm the take-home disclaimer before listing this item' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
     return this.persistRentalItemFromImage(businessId, image, fields);
   }
 
@@ -523,6 +531,7 @@ export class RentalItemImagesService {
       is_active: dto.is_active ?? false,
       tags: this.normalizeRentalTags(dto.tags),
       operation_mode: dto.operation_mode ?? 'business_operated',
+      take_home_acknowledged: dto.take_home_acknowledged === true,
     };
   }
 
@@ -572,6 +581,7 @@ export class RentalItemImagesService {
       is_active: dto.is_active ?? false,
       tags,
       operation_mode: dto.operation_mode ?? 'business_operated',
+      take_home_acknowledged: dto.take_home_acknowledged === true,
     };
   }
 
@@ -592,6 +602,7 @@ export class RentalItemImagesService {
         is_active: fields.is_active,
         tags: fields.tags,
         operation_mode: fields.operation_mode,
+        take_home_acknowledged: fields.take_home_acknowledged,
       },
     });
     const item = insertResult.insert_rental_items_one;

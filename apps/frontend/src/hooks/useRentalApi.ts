@@ -58,6 +58,8 @@ export interface BusinessRentalItemRow {
   rental_category_id: string;
   is_active?: boolean;
   deleted_at?: string | null;
+  operation_mode?: string;
+  take_home_acknowledged?: boolean;
   rental_item_images?: BusinessRentalItemImageRow[];
   rental_location_listings: {
     id: string;
@@ -108,6 +110,7 @@ export interface BusinessRentalItemDetail {
   is_active: boolean;
   deleted_at?: string | null;
   operation_mode?: string;
+  take_home_acknowledged?: boolean;
   rental_item_images: BusinessRentalItemImageRow[];
   rental_location_listings: BusinessRentalListingDetail[];
 }
@@ -142,6 +145,8 @@ export interface UpdateBusinessRentalItemBody {
   tags?: string[];
   currency?: string;
   is_active?: boolean;
+  operation_mode?: 'business_operated' | 'take_home';
+  take_home_acknowledged?: boolean;
 }
 
 export interface UpdateBusinessRentalListingBody {
@@ -182,8 +187,6 @@ export interface ListingBookedAvailability {
   /** Null when the listing has none. */
   buffers: ListingBuffers | null;
 }
-
-const EMPTY_AVAILABILITY: ListingBookedAvailability = { windows: [], buffers: null };
 
 export interface RespondRentalRequestBody {
   status: 'available' | 'unavailable';
@@ -640,11 +643,11 @@ export function useRentalApi() {
           success: boolean;
           data: { windows: BookedWindowRow[]; buffers?: ListingBuffers | null };
         }>(`/rentals/listings/${listingId}/booked-windows`, { params: rentalCatalogGeo });
-        if (!data.success) return EMPTY_AVAILABILITY;
+        if (!data.success) throw new Error('Availability unavailable');
         const buffers = data.data?.buffers ?? null;
         return { windows: availabilityWindows(data.data?.windows ?? [], buffers), buffers };
-      } catch {
-        return EMPTY_AVAILABILITY;
+      } catch (error) {
+        throw error instanceof Error ? error : new Error('Availability unavailable');
       }
     },
     [api, rentalCatalogGeo]
@@ -797,11 +800,13 @@ export function useRentalApi() {
   );
 
   const publishBusinessRentalListing = useCallback(
-    async (listingId: string) => {
+    async (listingId: string, takeHomeAcknowledged?: boolean) => {
       const { data } = await api.post<{
         success: boolean;
         data: { listing: { id: string; moderation_status: string } };
-      }>(`/rentals/business/listings/${listingId}/publish`, {});
+      }>(`/rentals/business/listings/${listingId}/publish`, {
+        take_home_acknowledged: takeHomeAcknowledged === true,
+      });
       return data as {
         success: boolean;
         data: { listing: { id: string; moderation_status: string } };

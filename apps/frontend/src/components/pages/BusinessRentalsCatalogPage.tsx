@@ -36,6 +36,8 @@ import LoadingPage from '../common/LoadingPage';
 import { depositInputError, showsListingDeposit } from '../../utils/rentals/cardDeposit';
 import { createListingPrices } from '../../utils/rentals/createListingPrices';
 import { RentalModeSwitches, type RentalModes } from '../rentals/RentalModeSwitches';
+import { TakeHomePublishDialog } from '../rentals/TakeHomePublishDialog';
+import { useClientFlags } from '../../hooks/useClientFlags';
 import { RentalBufferSettingsCard } from '../rentals/RentalBufferSettingsCard';
 
 const BusinessRentalsCatalogPage: React.FC = () => {
@@ -44,6 +46,8 @@ const BusinessRentalsCatalogPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const moderationFilter = searchParams.get('moderation');
   const { profile } = useUserProfileContext();
+  const { flags } = useClientFlags();
+  const pilotOn = flags.rentals_v1_pilot_enabled;
   const businessId = profile?.business?.id;
   const { locations } = useBusinessLocations(businessId);
   const {
@@ -57,6 +61,7 @@ const BusinessRentalsCatalogPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [savingListing, setSavingListing] = useState(false);
   const [listOpen, setListOpen] = useState(false);
+  const [takeHomePublishOpen, setTakeHomePublishOpen] = useState(false);
   const [selItem, setSelItem] = useState('');
   const [selLoc, setSelLoc] = useState('');
   const [price, setPrice] = useState('');
@@ -133,7 +138,7 @@ const BusinessRentalsCatalogPage: React.FC = () => {
             : {}),
           min_rental_hours: Number(minD) || 1,
           max_rental_hours: maxD ? Number(maxD) : null,
-          units_available: unitsNum,
+          units_available: pilotOn ? 1 : unitsNum,
           weekly_availability: weeklyAvailability,
         });
         listingId = created?.data?.id;
@@ -146,7 +151,11 @@ const BusinessRentalsCatalogPage: React.FC = () => {
       if (!listingId) {
         throw new Error('Failed to create listing');
       }
-      const published = await publishBusinessRentalListing(listingId);
+      const selected = items.find((it) => it.id === selItem);
+      const published = await publishBusinessRentalListing(
+        listingId,
+        selected?.operation_mode === 'take_home'
+      );
       if (!published?.success) {
         throw new Error('Failed to publish listing');
       }
@@ -427,7 +436,7 @@ const BusinessRentalsCatalogPage: React.FC = () => {
               inputProps={{ 'data-testid': 'add-listing-price-day' }}
             />
           ) : null}
-          {showsListingDeposit(items.find((it) => it.id === selItem)?.currency) ? (
+          {!pilotOn && showsListingDeposit(items.find((it) => it.id === selItem)?.currency) ? (
             <TextField
               label={t('business.rentals.securityDeposit', 'Security deposit')}
               value={deposit}
@@ -453,7 +462,8 @@ const BusinessRentalsCatalogPage: React.FC = () => {
           <TextField label={t('rentals.maxHours', 'Max hours')} value={maxD} onChange={(e) => setMaxD(e.target.value)} />
           <TextField
             label={t('business.rentals.units', 'Units available')}
-            value={units}
+            value={pilotOn ? '1' : units}
+            disabled={pilotOn}
             onChange={(e) => setUnits(e.target.value)}
             type="number"
             inputProps={{ min: 1, step: 1 }}
@@ -535,12 +545,27 @@ const BusinessRentalsCatalogPage: React.FC = () => {
             variant="contained"
             disabled={savingListing || !selItem || !selLoc || !prices.ok}
             data-testid="add-listing-publish"
-            onClick={() => void saveListing()}
+            onClick={() => {
+              const selected = items.find((it) => it.id === selItem);
+              if (selected?.operation_mode === 'take_home') {
+                setTakeHomePublishOpen(true);
+                return;
+              }
+              void saveListing();
+            }}
           >
             {t('business.rentals.publishListing', 'Publish listing')}
           </Button>
         </DialogActions>
       </Dialog>
+      <TakeHomePublishDialog
+        open={takeHomePublishOpen}
+        onClose={() => setTakeHomePublishOpen(false)}
+        onConfirm={() => {
+          setTakeHomePublishOpen(false);
+          void saveListing();
+        }}
+      />
     </>
   );
 };

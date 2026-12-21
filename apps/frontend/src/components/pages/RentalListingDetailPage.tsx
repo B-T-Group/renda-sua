@@ -799,10 +799,15 @@ const RentalListingDetailPage: React.FC = () => {
                     '& .MuiAlert-message': { overflowWrap: 'anywhere' },
                   }}
                 >
-                  {t(
-                    'rentals.businessOperatedNotice',
-                    'Business-operated rental: you rent the item and an operator who runs it for you, like a car with a driver.'
-                  )}
+                  {row.rental_item.operation_mode === 'take_home'
+                    ? t(
+                        'rentals.takeHomeNotice',
+                        'Take-home rental: pick up this item, use it off-site, and return it by the booked end time.'
+                      )
+                    : t(
+                        'rentals.businessOperatedNotice',
+                        'With an operator: you rent the item and an operator who runs it for you, like a car with a driver.'
+                      )}
                 </Alert>
               </Stack>
             </Grid>

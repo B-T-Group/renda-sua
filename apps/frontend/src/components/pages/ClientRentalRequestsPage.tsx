@@ -460,11 +460,11 @@ const ClientRentalRequestsPage: React.FC = () => {
             : isStripeRail
             ? t(
                 'rentals.clientRequests.bookConfirmMessageStripe',
-                'By continuing, you will be redirected to a secure Stripe Checkout page. The rental total plus the security deposit is held on your card — nothing is charged until the item is returned, and the final charge is at least the rental total. Free cancellation before the rental starts.'
+                'By continuing, you authorize a card hold. The card is charged after the rental ends. Review the amount kept or refunded before you cancel.'
               )
             : t(
                 'rentals.clientRequests.bookConfirmMessage',
-                'By continuing, your reservation is held for free — no payment now. You pay the rental total at pickup (wallet or mobile money). Free cancellation before the rental starts.'
+                'By continuing, your reservation is held for free — no payment now. You pay the rental total at pickup (wallet or mobile money). Review the amount kept or refunded before you cancel.'
               )
         }
         additionalContent={

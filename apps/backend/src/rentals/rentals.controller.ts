@@ -29,6 +29,7 @@ import { Throttle } from '@nestjs/throttler';
 import { Public } from '../auth/public.decorator';
 import { CreateBusinessRentalItemDto } from './dto/create-business-rental-item.dto';
 import { CreateBusinessRentalListingDto } from './dto/create-business-rental-listing.dto';
+import { PublishBusinessRentalListingDto } from './dto/publish-business-rental-listing.dto';
 import { CreateRentalCategoryDto } from './dto/create-rental-category.dto';
 import { PresignBaselinePhotoDto, SetInspectionOptInDto, UpdateBusinessRentalItemDto } from './dto/update-business-rental-item.dto';
 import { InspectionOptInService } from './inspection/inspection-optin.service';
@@ -444,6 +445,7 @@ export class RentalsController {
 
   @Post('business/listings/:listingId/publish')
   @HttpCode(HttpStatus.OK)
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   @ApiOperation({
     summary:
       'Publish a draft rental listing (submits for AI/manual moderation)',
@@ -452,9 +454,14 @@ export class RentalsController {
   @ApiResponse({ status: 200, description: 'Listing submitted for review' })
   @ApiResponse({ status: 400, description: 'Listing is not a draft' })
   @ApiResponse({ status: 404, description: 'Listing not found' })
-  async publishBusinessListing(@Param('listingId') listingId: string) {
-    const listing =
-      await this.rentalsService.publishBusinessRentalListing(listingId);
+  async publishBusinessListing(
+    @Param('listingId') listingId: string,
+    @Body() body: PublishBusinessRentalListingDto
+  ) {
+    const listing = await this.rentalsService.publishBusinessRentalListing(
+      listingId,
+      body?.take_home_acknowledged
+    );
     return { success: true, data: { listing } };
   }
 

@@ -31,7 +31,8 @@ export default function ModifyRentalRequestScreen() {
   const [blocked, setBlocked] = useState<string | null>(null);
   const [race, setRace] = useState(false);
   const listingId = request?.rental_location_listing?.id;
-  const { listing, bookedWindows, loading } = useRentalListingDetail(listingId);
+  const { listing, bookedWindows, loading, availabilityError, refetch } =
+    useRentalListingDetail(listingId);
   const selections = useMemo(() => windowsToSelections(request?.rental_selection_windows), [request]);
 
   useEffect(() => {
@@ -186,7 +187,7 @@ function ModifyRequestForm({
           itemName={item?.name}
           itemMeta={itemMeta(request, dayRate, i18n.language, t, listing ?? request.rental_location_listing)}
           imageUrl={image?.display_url || image?.image_url || null}
-          requestBlocked={Boolean(blocked)}
+          requestBlocked={Boolean(blocked) || availabilityError}
           unavailableLabel={blocked ?? undefined}
           onSeeDates={() => {
             onClearBlocked();

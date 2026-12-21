@@ -307,6 +307,10 @@ export function RentalInspectionPanel({
       const result = await acceptAndStart(bookingId, view.versionId);
       setConfirmOpen(false);
       if (result.paymentPending) {
+        if (result.checkout_url) {
+          window.location.href = result.checkout_url;
+          return;
+        }
         setStartRail(result.payment_rail ?? 'mobile_money');
         setMomoPhase('waiting');
         return;

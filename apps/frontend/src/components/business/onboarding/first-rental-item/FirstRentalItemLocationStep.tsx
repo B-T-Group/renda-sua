@@ -28,6 +28,7 @@ import {
   type WeeklyAvailabilitySlot,
 } from '../../../rentals/businessRentalsShared';
 import type { CreatedRentalItemSummary } from './FirstRentalItemCreateStep';
+import { TakeHomePublishDialog } from '../../../rentals/TakeHomePublishDialog';
 
 interface FirstRentalItemLocationStepProps {
   item: CreatedRentalItemSummary;
@@ -71,6 +72,7 @@ const FirstRentalItemLocationStep: React.FC<
   const [modalOpen, setModalOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [takeHomePublishOpen, setTakeHomePublishOpen] = useState(false);
   const [listingIdsByLocation, setListingIdsByLocation] = useState<
     Record<string, string>
   >({});
@@ -187,7 +189,10 @@ const FirstRentalItemLocationStep: React.FC<
     try {
       const listingId = await ensureListingId(locationId, prices);
       if (publish) {
-        const pub = await publishBusinessRentalListing(listingId);
+        const pub = await publishBusinessRentalListing(
+          listingId,
+          item.operation_mode === 'take_home'
+        );
         if (!pub?.success) {
           throw new Error('Publish failed');
         }
@@ -325,7 +330,13 @@ const FirstRentalItemLocationStep: React.FC<
         </Button>
         <Button
           variant="contained"
-          onClick={() => void finish(true)}
+          onClick={() => {
+            if (item.operation_mode === 'take_home') {
+              setTakeHomePublishOpen(true);
+              return;
+            }
+            void finish(true);
+          }}
           disabled={busy || !locationId}
         >
           {t(
@@ -350,6 +361,22 @@ const FirstRentalItemLocationStep: React.FC<
         onSave={saveLocation}
         businessPrimaryCountry={primaryAddressCountry}
         loading={locLoading}
+      />
+      {item.operation_mode === 'take_home' ? (
+        <Alert severity="warning">
+          {t(
+            'business.rentals.takeHomeDisclaimer',
+            'Only list items you’re comfortable letting someone take away and use without you. Choose safe, working items that are easy to replace. If the item needs a trained operator, choose “With an operator.” Payment does not guarantee compensation for loss or damage.'
+          )}
+        </Alert>
+      ) : null}
+      <TakeHomePublishDialog
+        open={takeHomePublishOpen}
+        onClose={() => setTakeHomePublishOpen(false)}
+        onConfirm={() => {
+          setTakeHomePublishOpen(false);
+          void finish(true);
+        }}
       />
       <ListingPreviewDialog
         open={previewOpen}

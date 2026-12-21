@@ -47,6 +47,7 @@ export type AddRentalDetailsForm = {
   currency?: string;
   tags?: string[];
   operation_mode: RentalOperationMode;
+  take_home_acknowledged?: boolean;
 };
 
 export type AddRentalLocationForm = {
@@ -297,6 +298,7 @@ export function useBusinessAddRentalFromImage() {
           tags: form.tags?.length ? form.tags : undefined,
           is_active: false,
           operation_mode: form.operation_mode,
+          take_home_acknowledged: form.take_home_acknowledged === true,
         });
         const itemId = res.data?.item?.id;
         if (!res.success || !itemId) {
@@ -304,6 +306,7 @@ export function useBusinessAddRentalFromImage() {
         }
         await rentalsApi.updateBusinessItem(itemId, {
           operation_mode: form.operation_mode,
+          take_home_acknowledged: form.take_home_acknowledged === true,
         });
         const extraIds = imageIds.slice(1);
         for (let i = 0; i < extraIds.length; i++) {
@@ -367,7 +370,12 @@ export function useBusinessAddRentalFromImage() {
             t('business.rentals.wizard.listingFailed', 'Could not create listing')
           );
         }
-        if (publish) await rentalsApi.publishBusinessListing(listingId);
+        if (publish) {
+          await rentalsApi.publishBusinessListing(
+            listingId,
+            createdItem.operation_mode === 'take_home'
+          );
+        }
         await rentalsApi.updateBusinessItem(createdItem.id, { is_active: true });
         setLocationName(form.locationName);
         setSavedAsDraft(!publish);

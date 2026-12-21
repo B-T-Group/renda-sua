@@ -11,6 +11,8 @@ export interface CreateRentalFromImagePayload {
   currency?: string;
   is_active?: boolean;
   tags?: string[];
+  operation_mode?: 'business_operated' | 'take_home';
+  take_home_acknowledged?: boolean;
 }
 
 export const useCreateRentalFromImage = () => {

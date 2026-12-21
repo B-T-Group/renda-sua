@@ -714,4 +714,62 @@ describe('StripeCaptureService', () => {
       expect(orderTaxLifecycle.voidForOrder).not.toHaveBeenCalled();
     });
   });
+
+  describe('rental booking capture', () => {
+    it('credits only after the captured amount matches the settlement', async () => {
+      databaseService.getTransactionByEntityId.mockResolvedValue(
+        makeTransaction({ payment_entity: 'rental_booking', entity_id: 'RB-1', reference: 'RB-1' })
+      );
+      stripeService.retrievePaymentIntent.mockResolvedValue({ status: 'requires_capture' });
+      stripeService.capturePaymentIntent.mockResolvedValue({
+        status: 'succeeded',
+        amount_received: 4800,
+      });
+      await expect(
+        service.captureRentalBookingPaymentIntent({
+          bookingId: 'b1',
+          bookingNumber: 'RB-1',
+          amountToCapture: 48,
+        })
+      ).resolves.toEqual({ success: true, captured: true, capturedAmount: 48 });
+    });
+
+    it('refuses settlement when Stripe captured a different amount', async () => {
+      databaseService.getTransactionByEntityId.mockResolvedValue(
+        makeTransaction({
+          payment_entity: 'rental_booking',
+          entity_id: 'RB-1',
+          status: 'success',
+        })
+      );
+      stripeService.retrievePaymentIntent.mockResolvedValue({
+        status: 'succeeded',
+        amount_received: 6000,
+      });
+      await expect(
+        service.captureRentalBookingPaymentIntent({
+          bookingId: 'b1',
+          bookingNumber: 'RB-1',
+          amountToCapture: 48,
+        })
+      ).resolves.toMatchObject({ success: false, captured: false });
+    });
+
+    it('recovers a capture that succeeded on Stripe after a local failure', async () => {
+      databaseService.getTransactionByEntityId.mockResolvedValue(
+        makeTransaction({ payment_entity: 'rental_booking', entity_id: 'RB-1' })
+      );
+      stripeService.retrievePaymentIntent
+        .mockResolvedValueOnce({ status: 'requires_capture' })
+        .mockResolvedValueOnce({ status: 'succeeded', amount_received: 4800 });
+      stripeService.capturePaymentIntent.mockRejectedValue(new Error('timeout'));
+      await expect(
+        service.captureRentalBookingPaymentIntent({
+          bookingId: 'b1',
+          bookingNumber: 'RB-1',
+          amountToCapture: 48,
+        })
+      ).resolves.toMatchObject({ success: true, captured: true, capturedAmount: 48 });
+    });
+  });
 });

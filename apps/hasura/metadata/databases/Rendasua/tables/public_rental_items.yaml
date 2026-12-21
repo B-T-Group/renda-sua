@@ -46,6 +46,7 @@ insert_permissions:
         - tags
         - currency
         - operation_mode
+        - take_home_acknowledged
         - is_active
 select_permissions:
   - role: anonymous
@@ -83,6 +84,7 @@ select_permissions:
         - tags
         - currency
         - operation_mode
+        - take_home_acknowledged
         - is_active
         - inspection_opt_in
         - inspection_opted_in_at
@@ -128,6 +130,7 @@ update_permissions:
         - tags
         - currency
         - operation_mode
+        - take_home_acknowledged
         - is_active
         - deleted_at
       filter:

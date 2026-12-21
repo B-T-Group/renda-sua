@@ -20,6 +20,7 @@ import { useCreateRentalFromImage } from '../../../../hooks/useCreateRentalFromI
 import { useRentalFromImageSuggestions } from '../../../../hooks/useRentalFromImageSuggestions';
 import { useRentalItemImages } from '../../../../hooks/useRentalItemImages';
 import RentalCategoryAutocomplete from '../../RentalCategoryAutocomplete';
+import { RentalOperationModeFields, type RentalOperationMode } from '../../../rentals/RentalOperationModeFields';
 import type { FirstRentalUploadResult } from './firstRentalUploadTypes';
 
 function rentalFieldsFilled(
@@ -39,6 +40,8 @@ function rentalFieldsFilled(
 export interface CreatedRentalItemSummary {
   id: string;
   name: string;
+  operation_mode: RentalOperationMode;
+  take_home_acknowledged: boolean;
 }
 
 interface FirstRentalItemCreateStepProps {
@@ -93,6 +96,9 @@ const FirstRentalItemCreateStep: React.FC<FirstRentalItemCreateStepProps> = ({
   const [aiSuggestedTags, setAiSuggestedTags] = useState<string[]>([]);
   const [aiCategoryHint, setAiCategoryHint] = useState<string | null>(null);
   const [aiFilled, setAiFilled] = useState(false);
+  const [operationMode, setOperationMode] =
+    useState<RentalOperationMode>('business_operated');
+  const [takeHomeAck, setTakeHomeAck] = useState(false);
   const autoStartedKey = useRef<string | null>(null);
   const overwriteNextSuggestions = useRef(false);
   const fieldsRef = useRef({
@@ -213,6 +219,16 @@ const FirstRentalItemCreateStep: React.FC<FirstRentalItemCreateStepProps> = ({
       );
       return;
     }
+    if (operationMode === 'take_home' && !takeHomeAck) {
+      enqueueSnackbar(
+        t(
+          'business.rentals.takeHomeConfirmRequired',
+          'Confirm the take-home disclaimer before continuing.'
+        ),
+        { variant: 'warning' }
+      );
+      return;
+    }
     const res = await createRentalFromImage({
       mode: 'manual',
       imageId: sourceId,
@@ -222,6 +238,8 @@ const FirstRentalItemCreateStep: React.FC<FirstRentalItemCreateStepProps> = ({
       currency: lockedCurrency,
       is_active: false,
       tags: aiSuggestedTags.length ? aiSuggestedTags : undefined,
+      operation_mode: operationMode,
+      take_home_acknowledged: operationMode === 'take_home' && takeHomeAck,
     });
     const rid = res?.item?.id;
     const rname = res?.item?.name;
@@ -240,7 +258,12 @@ const FirstRentalItemCreateStep: React.FC<FirstRentalItemCreateStepProps> = ({
       ),
       { variant: 'success' }
     );
-    onComplete({ id: rid, name: rname });
+    onComplete({
+      id: rid,
+      name: rname,
+      operation_mode: operationMode,
+      take_home_acknowledged: operationMode === 'take_home' && takeHomeAck,
+    });
   };
 
   const formDisabled = createLoading;
@@ -457,6 +480,16 @@ const FirstRentalItemCreateStep: React.FC<FirstRentalItemCreateStepProps> = ({
           ))}
         </Stack>
       )}
+      <RentalOperationModeFields
+        mode={operationMode}
+        acknowledged={takeHomeAck}
+        disabled={formDisabled}
+        onModeChange={(mode) => {
+          setOperationMode(mode);
+          if (mode !== 'take_home') setTakeHomeAck(false);
+        }}
+        onAcknowledgedChange={setTakeHomeAck}
+      />
       <Button
         variant="contained"
         onClick={() => void submit()}

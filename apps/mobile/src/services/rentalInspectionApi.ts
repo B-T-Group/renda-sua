@@ -76,6 +76,16 @@ export async function acknowledgeInspection(
   });
 }
 
+export async function declineCondition(
+  bookingId: string,
+  body: { versionId: string; reason: string; text?: string; photos?: string[] }
+): Promise<Record<string, unknown>> {
+  return apiRequest(`/rentals/bookings/${encodeURIComponent(bookingId)}/decline-condition`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
 export async function recordHandback(bookingId: string): Promise<{ handedBack: boolean; serverAt: string }> {
   return apiRequest(`${root(bookingId)}/return/handback`, { method: 'POST' });
 }

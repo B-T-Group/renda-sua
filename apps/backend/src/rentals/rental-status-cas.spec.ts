@@ -74,6 +74,7 @@ describe('rental completion compare-and-set', () => {
       executeQuery: jest.fn().mockResolvedValue({
         rental_bookings_by_pk: { inspection_policy_version: null },
       }),
+      executeMutation: jest.fn().mockResolvedValue({ update_rental_bookings: { affected_rows: 1 } }),
     };
   });
 
@@ -641,7 +642,7 @@ describe('wallet confirm and hold', () => {
       .mockResolvedValue(booking({ status: 'cancelled', booking_number: 'RB1' }));
     svc.cancelStripeAuthorizationIfAny = jest.fn();
     svc.patchBooking = jest.fn();
-    await svc.processRentalBookingAuthorization({ entity_id: 'RB1', amount: 50 });
+    await svc.processRentalBookingAuthorization({ entity_id: 'RB1', amount: 160 });
     expect(svc.patchBooking).not.toHaveBeenCalled();
     expect(svc.placeHoldForBooking).not.toHaveBeenCalled();
     expect(svc.casBooking).toHaveBeenCalledWith(
@@ -649,7 +650,7 @@ describe('wallet confirm and hold', () => {
       ['proposed'],
       expect.objectContaining({
         payment_status: 'authorized',
-        authorized_amount: 50,
+        authorized_amount: 160,
         payment_timing: 'pay_now',
       })
     );
@@ -673,7 +674,7 @@ describe('wallet confirm and hold', () => {
       .fn()
       .mockResolvedValue(booking({ status: 'cancelled', booking_number: 'RB1' }));
     svc.cancelStripeAuthorizationIfAny = jest.fn();
-    await svc.processRentalBookingAuthorization({ entity_id: 'RB1', amount: 50 });
+    await svc.processRentalBookingAuthorization({ entity_id: 'RB1', amount: 160 });
     expect(svc.cancelStripeAuthorizationIfAny).toHaveBeenCalled();
     expect(svc.casBooking).toHaveBeenCalledWith(
       'b1',
@@ -695,7 +696,7 @@ describe('wallet confirm and hold', () => {
     svc.casBooking = jest.fn().mockResolvedValue(true);
     svc.fetchBooking = jest.fn().mockResolvedValue(booking({ status: 'confirmed' }));
     svc.cancelStripeAuthorizationIfAny = jest.fn();
-    await svc.processRentalBookingAuthorization({ entity_id: 'RB1', amount: 50 });
+    await svc.processRentalBookingAuthorization({ entity_id: 'RB1', amount: 160 });
     expect(svc.cancelStripeAuthorizationIfAny).not.toHaveBeenCalled();
   });
 });

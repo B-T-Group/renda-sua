@@ -47,7 +47,7 @@ import { RentalStartPanel } from '../rentals/RentalStartPanel';
 import { STICKY_ACTION_CLEARANCE, StickyActionCard } from '../common/StickyActionCard';
 import { PayAtPickupPanel } from '../rentals/PayAtPickupPanel';
 import { CancelBookingDialog } from '../rentals/CancelBookingDialog';
-import { cancelFeeResult, dueAtPickup, reservationFee, showsPayAtPickupCard } from '../../utils/rentals/reservationFee';
+import { cancelFeeResult, cardDueAtPickup, dueAtPickup, reservationFee, showsPayAtPickupCard } from '../../utils/rentals/reservationFee';
 import { BusinessPhotoRequest } from '../rentals/BusinessPhotoRequest';
 import { MobileMoneyConfirmIllustration } from '../illustrations/MobileMoneyConfirmIllustration';
 import { ReportSentConfirmation } from '../rentals/ReportSentConfirmation';
@@ -358,6 +358,17 @@ const RentalBookingDetailPage: React.FC = () => {
   }, [booking?.actual_start_at, booking?.status, bookingId, fetchBookingDetail, momoWaiting]);
 
   useEffect(() => {
+    if (!bookingId || booking?.status !== 'reserved' || !cardDueAtPickup(booking)) return undefined;
+    if (booking.actual_start_at) return undefined;
+    const timer = setInterval(() => {
+      void fetchBookingDetail(bookingId).then((next) => {
+        if (next) setBooking(next);
+      }).catch(() => undefined);
+    }, PAYMENT_POLL_MS);
+    return () => clearInterval(timer);
+  }, [booking, bookingId, fetchBookingDetail]);
+
+  useEffect(() => {
     if (!bookingId || booking?.status !== 'proposed') return;
     const timer = setInterval(() => {
       void (async () => {
@@ -436,7 +447,8 @@ const RentalBookingDetailPage: React.FC = () => {
   const paymentRail = paymentStatus?.payment_rail;
   const isStripePending =
     paymentRail === 'stripe' || (paymentRail == null && isStripeRail);
-  const showPaymentPending = isClient && booking?.status === 'proposed';
+  const showPaymentPending =
+    isClient && booking?.status === 'proposed' && paymentStatus?.paymentPending === true;
   const hasStickyAction = showPaymentPending || showCollect || showReturnPicker || (isClient && showStartPanel);
 
   if (!isAuthenticated) {
@@ -1241,8 +1253,8 @@ const RentalBookingDetailPage: React.FC = () => {
                     {cancellableBeforeStart ? (
                       <Typography variant="body2" color="text.secondary">
                         {t(
-                          'rentals.clientRequests.freeCancelBeforeStart',
-                          'Free cancellation any time before the rental starts.'
+                          'rentals.clientRequests.cancelTermsBeforeConfirm',
+                          'Cancellation terms depend on this booking. Review the amount kept or refunded before you cancel.'
                         )}
                       </Typography>
                     ) : null}
@@ -1303,7 +1315,7 @@ const RentalBookingDetailPage: React.FC = () => {
                     color="error"
                     variant="outlined"
                     startIcon={<Cancel />}
-                    onClick={() => void handleCancelBooking()}
+                    onClick={() => setCancelConfirm(true)}
                   >
                     {t('rentals.cancelBooking', 'Cancel booking')}
                   </Button>

@@ -22,6 +22,7 @@ export function useBusinessRentalAddListing() {
 
   const [itemName, setItemName] = useState('');
   const [itemCurrency, setItemCurrency] = useState('');
+  const [itemMode, setItemMode] = useState<string>('business_operated');
   const [locations, setLocations] = useState<BusinessLocation[]>([]);
   const [listedIds, setListedIds] = useState<Set<string>>(() => new Set());
   const [locationId, setLocationId] = useState('');
@@ -61,6 +62,7 @@ export function useBusinessRentalAddListing() {
     (item: BusinessRentalItemDetail | null) => {
       setItemName(item?.name ?? '');
       setItemCurrency(item?.currency ?? '');
+      setItemMode(item?.operation_mode === 'take_home' ? 'take_home' : 'business_operated');
       const listed = new Set(
         (item?.rental_location_listings ?? [])
           .filter((l) => !l.deleted_at)
@@ -135,7 +137,7 @@ export function useBusinessRentalAddListing() {
       );
     }
     return listingId;
-  }, [dailyNum, depositNum, dropoff, hourlyNum, itemId, locationId, pickup, t, unitsNum]);
+  }, [dailyNum, depositNum, dropoff, hourlyNum, itemId, itemMode, locationId, pickup, t, unitsNum]);
 
   const submit = useCallback(
     async (publish: boolean) => {
@@ -143,7 +145,9 @@ export function useBusinessRentalAddListing() {
       setBusy(true);
       try {
         const listingId = await createListing();
-        if (publish) await rentalsApi.publishBusinessListing(listingId);
+        if (publish) {
+          await rentalsApi.publishBusinessListing(listingId, itemMode === 'take_home');
+        }
         navigation.goBack();
       } catch (e: unknown) {
         setSnack(
@@ -161,6 +165,7 @@ export function useBusinessRentalAddListing() {
   return {
     itemName,
     itemCurrency,
+    itemMode,
     availableLocations,
     locationId,
     setLocationId,

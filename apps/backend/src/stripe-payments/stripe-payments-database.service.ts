@@ -279,12 +279,13 @@ export class StripePaymentsDatabaseService {
   async getPendingRentalBookingPayment(
     bookingNumber: string
   ): Promise<StripePaymentTransaction | null> {
+    const entityIds = [bookingNumber, `fee:${bookingNumber}`];
     const query = `
-      query GetPendingStripeRentalBookingPayment($bookingNumber: String!) {
+      query GetPendingStripeRentalBookingPayment($entityIds: [String!]!) {
         stripe_payment_transactions(
           where: {
             payment_entity: { _eq: "rental_booking" }
-            entity_id: { _eq: $bookingNumber }
+            entity_id: { _in: $entityIds }
             status: { _in: ["pending", "authorized", "capture_pending"] }
           }
           order_by: { created_at: desc }
@@ -293,7 +294,7 @@ export class StripePaymentsDatabaseService {
       }
     `;
     const response = await this.hasuraService.executeQuery(query, {
-      bookingNumber,
+      entityIds,
     });
     return (response.stripe_payment_transactions || [])[0] || null;
   }

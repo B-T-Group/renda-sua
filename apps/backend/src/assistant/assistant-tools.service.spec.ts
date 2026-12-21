@@ -408,7 +408,7 @@ describe('AssistantToolsService', () => {
       locale: 'en',
     });
     expect(rentals.content).toMatch(/How renting works/);
-    expect(rentals.content).toMatch(/Start rental/);
+    expect(rentals.content).toMatch(/Rental started/);
     expect(shoppingFood.content).toMatch(/Shop \/ Items/);
     expect(shoppingFood.content).toMatch(/Food/);
   });

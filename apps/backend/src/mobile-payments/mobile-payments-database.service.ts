@@ -794,27 +794,34 @@ export class MobilePaymentsDatabaseService {
     bookingNumber: string
   ): Promise<boolean> {
     try {
+      const entityIds = [bookingNumber, `fee:${bookingNumber}`];
       const query = `
-        query HasPendingRentalBookingPayment($bookingNumber: String!) {
+        query HasPendingRentalBookingPayment($entityIds: [String!]!) {
           mobile_payment_transactions(
             where: {
               payment_entity: { _eq: rental_booking }
               status: { _eq: "pending" }
-              entity_id: { _eq: $bookingNumber }
+              entity_id: { _in: $entityIds }
             }
-            limit: 1
+            order_by: { created_at: desc }
+            limit: 4
           ) {
             id
+            created_at
           }
         }
       `;
 
       const response = await this.hasuraService.executeQuery<{
-        mobile_payment_transactions: Array<{ id: string }>;
-      }>(query, { bookingNumber });
+        mobile_payment_transactions: Array<{ id: string; created_at?: string | null }>;
+      }>(query, { entityIds });
 
       const rows = response.mobile_payment_transactions ?? [];
-      return rows.length > 0;
+      const cutoff = Date.now() - 5 * 60 * 1000;
+      return rows.some((row) => {
+        const created = row.created_at ? new Date(row.created_at).getTime() : Date.now();
+        return !Number.isFinite(created) || created >= cutoff;
+      });
     } catch (error) {
       this.logger.error(
         'Failed to check pending rental booking payment:',

@@ -76,4 +76,9 @@ export class CreateRentalFromImageDto {
   @IsOptional()
   @IsIn(RENTAL_OPERATION_MODES)
   operation_mode?: (typeof RENTAL_OPERATION_MODES)[number];
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsBoolean()
+  take_home_acknowledged?: boolean;
 }

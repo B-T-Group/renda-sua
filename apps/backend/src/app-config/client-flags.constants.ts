@@ -29,6 +29,8 @@ export const CLIENT_FLAG_KEYS = [
   'rentals_default_list_enabled',
   'rentals_dashboard_requests_enabled',
   'ai_background_removal_enabled',
+  'rentals_v1_pilot_enabled',
+  'rentals_stripe_v1_enabled',
 ] as const;
 
 export type ClientFlagKey = (typeof CLIENT_FLAG_KEYS)[number];
@@ -95,4 +97,8 @@ export const DEFAULT_CLIENT_FLAGS: ClientFlags = {
   rentals_dashboard_requests_enabled: false,
   /** Photo background removal. Off until the global row is turned on by hand. No NODE_ENV override. */
   ai_background_removal_enabled: false,
+  /** Rentals v1 pilot limits. Seeded true. Missing row stays off. No NODE_ENV override. */
+  rentals_v1_pilot_enabled: false,
+  /** New Stripe rental requests. Seeded false. Missing row stays off. No NODE_ENV override. */
+  rentals_stripe_v1_enabled: false,
 };

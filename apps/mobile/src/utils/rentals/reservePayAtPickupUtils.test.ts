@@ -35,7 +35,8 @@ describe('reserve summary (01a/01b)', () => {
     expect(s.rows.some((r) => /window/i.test(r.label))).toBe(false);
     expect(s.box.kind).toBe('fee');
     expect(s.box.lines.map((l) => l.text).join(' | ')).toMatch(/Refunded if you cancel before Sat 28 Nov/);
-    expect(s.cancelLine).toBe('Free cancellation until Fri 27 Nov · 23:59');
+    expect(s.cancelLine).toMatch(/Cancel before Fri 27 Nov: the 150/);
+    expect(s.cancelLine).toMatch(/keeps the 150/);
     expect(s.detailsLine).toBe(s.cancelLine);
     expect(s.footer.pickup.sub).toBe('After you check the item');
     expect(s.rows.some((r) => r.key === 'cancel')).toBe(false);

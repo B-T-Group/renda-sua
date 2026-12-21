@@ -152,6 +152,8 @@ export function RentalStartPanel(props: Props) {
               ? t('rentals.start.pickupExpired', 'Pickup window ended')
               : locked
               ? t('rentals.start.pickupOpens', 'Pickup opens {{day}}', { day: when })
+              : card
+                ? t('rentals.payAtPickup.authorizeAndStart', 'Authorize a hold · {{amount}}', { amount: props.money })
               : pays
                 ? t('rentals.payAtPickup.payAndStart', 'Pay & start · {{amount}}', { amount: props.money })
                 : t('rentals.start.button', 'Start rental{{amount}}', { amount: '' })
@@ -171,10 +173,10 @@ export function RentalStartPanel(props: Props) {
             <Box data-testid="rental-start-sheet-hero" sx={{ width: 56, height: 56, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1) }}>
               {card ? <CreditCard color="primary" /> : momo ? <PhoneIphone color="primary" /> : <Storefront color="primary" />}
             </Box>
-            <Typography variant="h6">{pays ? t('rentals.payAtPickup.payTitle', 'Pay and start') : t('rentals.start.confirmTitle', 'Start rental?')}</Typography>
+            <Typography variant="h6">{card ? t('rentals.payAtPickup.authorizeTitle', 'Authorize a hold and start') : pays ? t('rentals.payAtPickup.payTitle', 'Pay and start') : t('rentals.start.confirmTitle', 'Start rental?')}</Typography>
             <Typography variant="body2" color="text.secondary" textAlign="center">
               {card
-                ? t('rentals.payAtPickup.payBodyWeb', 'Pay now on a secure Stripe page and the business hands you the item. The rental starts when the payment goes through.')
+                ? t('rentals.payAtPickup.authorizeBodyWeb', 'Authorize a hold on a secure Stripe page. The rental is charged after the rental ends. The business waits for Rental started before handing over the item.')
                 : momo
                 ? t('rentals.payAtPickup.payBody', 'Pay now and the business hands you the item. The rental starts when the payment goes through.')
                 : t('rentals.start.confirmBody', 'Only start once you are with the business. The business will hand over the item once you start.')}
@@ -202,6 +204,8 @@ export function RentalStartPanel(props: Props) {
           <Button fullWidth variant="contained" sx={{ whiteSpace: 'nowrap' }} startIcon={card ? <LockOutlined /> : momo ? <PhoneIphone /> : <PlayArrow />} disabled={props.starting} onClick={() => { setOpen(false); props.onConfirm(); }}>
             {pays && momo
               ? t('rentals.payAtPickup.payButtonMomo', 'Pay {{amount}} & start', { amount: props.money })
+              : card
+              ? t('rentals.payAtPickup.authorizeButton', 'Authorize {{amount}} · start rental', { amount: props.money })
               : pays
               ? t('rentals.payAtPickup.payButton', 'Pay {{amount}} · start rental', { amount: props.money })
               : t('rentals.actions.startRental', 'Start rental')}
@@ -257,7 +261,8 @@ function bodyText(phase: string, role: string, momo: boolean, t: (key: string, f
     return t('rentals.business.waitingBody', 'Hand over the item only after you get “Rental started”. No PIN needed.');
   }
   if (phase === 'before') return t('rentals.start.beforeBody', 'You can start the rental on the pickup day, once you are at the business.');
-  if (card || momo) return t('rentals.payAtPickup.cardBody', 'At the business, check the item, then tap Pay & start. They hand over the item once the payment goes through.');
+  if (card) return t('rentals.payAtPickup.authorizeCardBody', 'At the business, check the item, then authorize a hold. They hand over the item once you see Rental started.');
+  if (momo) return t('rentals.payAtPickup.cardBody', 'At the business, check the item, then tap Pay & start. They hand over the item once the payment goes through.');
   if (momo) return t('rentals.start.momoBody', 'At the business, tap Start rental. You pay then, and they hand over the item once the payment goes through.');
   return t('rentals.start.todayBody', 'At the business, tap Start rental. They hand over the item once you start.');
 }

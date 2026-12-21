@@ -18,10 +18,12 @@ import type { ClientRootStackParamList, GuestRootStackParamList, RentalRequestPa
 import { useStore } from '../../stores/RootStore';
 import {
   cardEndMisses,
+  cardSpanTooLong,
   cardWindowSendReason,
   cardWindowWarning,
   effectiveCardEnd,
   formatCardCutoff,
+  listingStripeRequestsClosed,
 } from '../../utils/rentals/cardWindow';
 import { requestWindowIso } from '../../utils/rentals/rentalSearchPreset';
 import { formatRequestAmount } from '../../utils/rentals/rentalRequestFormat';
@@ -41,7 +43,8 @@ export default function RentalRequestScreen() {
   const { auth } = useStore();
   const { flags } = useClientFlags();
   const listingId = route.params?.listingId;
-  const { listing, bookedWindows, buffers, loading, error, refetch } = useRentalListingDetail(listingId);
+  const { listing, bookedWindows, buffers, loading, error, availabilityError, refetch } =
+    useRentalListingDetail(listingId);
   const dates = useRentalRequestDates(
     listing,
     route.params?.startDate,
@@ -58,9 +61,12 @@ export default function RentalRequestScreen() {
   });
   const guardOn = flags.rentals_card_window_guard_enabled;
   const cardOn = listing?.payment_rail === 'stripe';
+  const stripeClosed = listingStripeRequestsClosed(cardOn, listing, flags);
   const latest = guardOn ? bufferedCardEnd(effectiveCardEnd(listing, cardOn), buffers) : null;
-  const endIso = selectionEndIso(picker.rows ?? dates.presetSelections);
-  const unfit = cardEndMisses(endIso, latest);
+  const rows = picker.rows ?? dates.presetSelections;
+  const endIso = selectionEndIso(rows);
+  const startIso = selectionStartIso(rows);
+  const unfit = cardEndMisses(endIso, latest) || (cardOn && cardSpanTooLong(startIso, endIso, listing?.card_max_span_days));
   const zone = listing?.timezone || dates.timeZone || 'Africa/Douala';
   const cutoff = latest ? formatCardCutoff(latest, zone, i18n.language) : '';
   const openDates = useCallback(() => {
@@ -131,10 +137,30 @@ export default function RentalRequestScreen() {
           dateLine={picked ? picker.dateLine : dates.dateLine}
           onEditDates={openDates}
           onServerRuleError={picker.reopenWithError}
+          hideQuantity={flags.rentals_v1_pilot_enabled}
+          requestBlocked={availabilityError || stripeClosed}
           cardSendDisabled={unfit}
           blockedReason={unfit ? t('rentals.cardWindow.sendReason', cardWindowSendReason(i18n.language)) : undefined}
           notice={
-            unfit ? (
+            availabilityError ? (
+              <CardWindowNotice
+                tone="warn"
+                body={t(
+                  'rentals.availabilityUnknown',
+                  'Availability is unknown right now. Retry before requesting dates.'
+                )}
+                action={t('common.retry', 'Retry')}
+                onAction={() => void refetch()}
+              />
+            ) : stripeClosed ? (
+              <CardWindowNotice
+                tone="info"
+                body={t(
+                  'rentals.stripePilotClosed',
+                  'Card rentals are not open for new bookings yet. Mobile Money markets can request dates now.'
+                )}
+              />
+            ) : unfit ? (
               <CardWindowNotice
                 tone="warn"
                 body={cardWindowWarning(cutoff, i18n.language)}
@@ -193,6 +219,13 @@ function selectionEndIso(rows: Array<{ startMs: number; endMs: number; billing?:
   return Number.isFinite(latest) ? new Date(latest).toISOString() : null;
 }
 
+function selectionStartIso(rows: Array<{ startMs: number; endMs: number; billing?: string; calendarDate?: string }>): string | null {
+  if (!rows.length) return null;
+  const starts = rows.map((row) => Date.parse(requestWindowIso(row as never).start));
+  const earliest = Math.min(...starts);
+  return Number.isFinite(earliest) ? new Date(earliest).toISOString() : null;
+}
+
 function toNumber(value: string | number): number {
   const parsed = typeof value === 'string' ? parseFloat(value) : value;
   return Number.isFinite(parsed) ? parsed : 0;
@@ -234,7 +267,7 @@ export function RequestAppBar({
       </Pressable>
       <View style={styles.titles}>
         <Text style={[styles.title, { color: colors.text.primary }]}>
-          {heading ?? t('rentals.requestRental', 'Request this rental')}
+          {heading ?? t('rentals.requestRental', 'Request dates')}
         </Text>
         <Text numberOfLines={1} style={{ color: colors.text.secondary, fontSize: 12 }}>{title}</Text>
       </View>

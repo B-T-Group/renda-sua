@@ -112,7 +112,7 @@ function service(booking: Record<string, unknown>) {
   svc.logHistory = jest.fn();
   svc.deliveryPinService = { clearPinForOrder: jest.fn() };
   svc.stripeCaptureService = {
-    captureRentalBookingPaymentIntent: jest.fn().mockResolvedValue({ success: true }),
+    captureRentalBookingPaymentIntent: jest.fn().mockResolvedValue({ success: true, captured: true }),
   };
   svc.creditClientWalletForStripeCapture = jest.fn();
   svc.registerRentalProceedsLedger = jest.fn();

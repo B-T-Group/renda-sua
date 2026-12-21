@@ -24,6 +24,7 @@ export const GET_LISTING_FOR_REQUEST = `
         name
         business_id
         currency
+        operation_mode
         is_active
         deleted_at
         business { id user_id is_verified can_accept_orders is_storefront_visible }
@@ -774,6 +775,12 @@ export const GET_RENTAL_BOOKING_FULL_BY_BOOKING_NUMBER = `
       rental_start_overwrite_code_hash
       rental_start_overwrite_code_used_at
       period_ended_notified_at
+      commission_status
+      commission_campaign_code
+      commission_rate_bps
+      commission_base_amount
+      commission_amount
+      merchant_payout_amount
       client { id user_id }
       business { id user_id name }
       rental_location_listing {
@@ -941,6 +948,9 @@ export const RESERVE_PROPOSED_RENTAL_BOOKING = `
     $windows: jsonb!
     $now: timestamptz!
     $policyVersion: Int
+    $cardPayAtPickup: Boolean
+    $reservationFeeAmount: numeric
+    $reservationFeeRef: uuid
   ) {
     reserve_proposed_rental_booking(
       args: {
@@ -960,6 +970,9 @@ export const RESERVE_PROPOSED_RENTAL_BOOKING = `
         p_windows: $windows
         p_now: $now
         p_policy_version: $policyVersion
+        p_card_pay_at_pickup: $cardPayAtPickup
+        p_reservation_fee_amount: $reservationFeeAmount
+        p_reservation_fee_ref: $reservationFeeRef
       }
     ) {
       id
@@ -1131,6 +1144,7 @@ export const GET_BUSINESS_RENTAL_ITEMS = `
       is_active
       deleted_at
       operation_mode
+      take_home_acknowledged
       rental_item_images(order_by: { display_order: asc }) {
         id
         display_url
@@ -1169,6 +1183,7 @@ export const GET_BUSINESS_RENTAL_ITEM_DETAIL = `
       is_active
       deleted_at
       operation_mode
+      take_home_acknowledged
       rental_item_images(order_by: { display_order: asc }) {
         id
         display_url
@@ -1251,8 +1266,14 @@ export const GET_RENTAL_LISTING_BUSINESS_CHECK = `
       deleted_at
       moderation_status
       rental_item {
+        id
         business_id
         deleted_at
+        operation_mode
+        take_home_acknowledged
+      }
+      business_location {
+        address { country }
       }
     }
   }
@@ -1897,6 +1918,7 @@ export const GET_BUSINESS_LOCATION_OWNER = `
     business_locations_by_pk(id: $id) {
       id
       business_id
+      address { country }
     }
   }
 `;

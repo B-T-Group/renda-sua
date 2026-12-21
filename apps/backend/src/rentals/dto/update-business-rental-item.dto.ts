@@ -52,6 +52,11 @@ export class UpdateBusinessRentalItemDto {
   @ApiProperty({ required: false })
   @IsOptional()
   @IsBoolean()
+  take_home_acknowledged?: boolean;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsBoolean()
   is_active?: boolean;
 }
 

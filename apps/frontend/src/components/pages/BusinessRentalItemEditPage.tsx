@@ -19,6 +19,9 @@ import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { InspectionOptInCard } from '../rentals/InspectionOptInCard';
 import { RentalModeSwitches } from '../rentals/RentalModeSwitches';
+import { RentalOperationModeFields, type RentalOperationMode } from '../rentals/RentalOperationModeFields';
+import { TakeHomePublishDialog } from '../rentals/TakeHomePublishDialog';
+import { useClientFlags } from '../../hooks/useClientFlags';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { useBusinessLockedCurrency } from '../../hooks/useBusinessLockedCurrency';
 import {
@@ -105,7 +108,9 @@ function buildItemUpdateBody(
   cat: string,
   tags: string[],
   currency: string,
-  itemActive: boolean
+  itemActive: boolean,
+  operationMode: RentalOperationMode,
+  takeHomeAck: boolean
 ): UpdateBusinessRentalItemBody {
   return {
     name: name.trim(),
@@ -114,6 +119,8 @@ function buildItemUpdateBody(
     tags,
     currency: currency.trim() || 'XAF',
     is_active: itemActive,
+    operation_mode: operationMode,
+    take_home_acknowledged: operationMode === 'take_home' && takeHomeAck,
   };
 }
 
@@ -185,6 +192,8 @@ const BusinessRentalItemEditPage: React.FC = () => {
   const { profile } = useUserProfileContext();
   const businessId = profile?.business?.id;
   const { lockedCurrency } = useBusinessLockedCurrency(businessId);
+  const { flags } = useClientFlags();
+  const pilotOn = flags.rentals_v1_pilot_enabled;
   const {
     fetchBusinessRentalItem,
     updateBusinessRentalItem,
@@ -201,6 +210,10 @@ const BusinessRentalItemEditPage: React.FC = () => {
   const [cat, setCat] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [itemActive, setItemActive] = useState(true);
+  const [operationMode, setOperationMode] =
+    useState<RentalOperationMode>('business_operated');
+  const [takeHomeAck, setTakeHomeAck] = useState(false);
+  const [publishTakeHomeId, setPublishTakeHomeId] = useState<string | null>(null);
   const [listingForms, setListingForms] = useState<Record<string, ListingFormState>>(
     {}
   );
@@ -223,6 +236,10 @@ const BusinessRentalItemEditPage: React.FC = () => {
       setCat(next.rental_category_id);
       setTags(next.tags ?? []);
       setItemActive(next.is_active);
+      setOperationMode(
+        next.operation_mode === 'take_home' ? 'take_home' : 'business_operated'
+      );
+      setTakeHomeAck(next.take_home_acknowledged === true);
       setListingForms(listingFormsFromDetail(next));
     }
   }, [fetchBusinessRentalItem, itemId]);
@@ -253,6 +270,16 @@ const BusinessRentalItemEditPage: React.FC = () => {
       });
       return;
     }
+    if (operationMode === 'take_home' && !takeHomeAck) {
+      enqueueSnackbar(
+        t(
+          'business.rentals.takeHomeConfirmRequired',
+          'Confirm the take-home disclaimer before continuing.'
+        ),
+        { variant: 'warning' }
+      );
+      return;
+    }
     setSavingItem(true);
     try {
       const body = buildItemUpdateBody(
@@ -261,7 +288,9 @@ const BusinessRentalItemEditPage: React.FC = () => {
         cat,
         tags,
         lockedCurrency,
-        itemActive
+        itemActive,
+        operationMode,
+        takeHomeAck
       );
       await updateBusinessRentalItem(itemId, body);
       enqueueSnackbar(t('business.rentals.itemSaved', 'Rental item saved'), {
@@ -284,8 +313,10 @@ const BusinessRentalItemEditPage: React.FC = () => {
     itemActive,
     itemId,
     name,
+    operationMode,
     reload,
     tags,
+    takeHomeAck,
     t,
     updateBusinessRentalItem,
   ]);
@@ -304,7 +335,10 @@ const BusinessRentalItemEditPage: React.FC = () => {
       }
       setSavingListingId(listingId);
       try {
-        await updateBusinessRentalListing(listingId, body);
+        await updateBusinessRentalListing(
+          listingId,
+          pilotOn ? { ...body, units_available: 1, reservation_fee_enabled: false, security_deposit_amount: 0 } : body
+        );
         enqueueSnackbar(t('business.rentals.listingSaved', 'Listing saved'), {
           variant: 'success',
         });
@@ -318,14 +352,21 @@ const BusinessRentalItemEditPage: React.FC = () => {
         setSavingListingId(null);
       }
     },
-    [enqueueSnackbar, item?.currency, listingForms, lockedCurrency, reload, t, updateBusinessRentalListing]
+    [enqueueSnackbar, item?.currency, listingForms, lockedCurrency, pilotOn, reload, t, updateBusinessRentalListing]
   );
 
   const publishListing = useCallback(
-    async (listingId: string) => {
+    async (listingId: string, takeHomeAcknowledged?: boolean) => {
+      if (operationMode === 'take_home' && takeHomeAcknowledged !== true) {
+        setPublishTakeHomeId(listingId);
+        return;
+      }
       setPublishingListingId(listingId);
       try {
-        const res = await publishBusinessRentalListing(listingId);
+        const res = await publishBusinessRentalListing(
+          listingId,
+          takeHomeAcknowledged === true
+        );
         if (!res?.success) throw new Error('Publish failed');
         enqueueSnackbar(
           t(
@@ -348,7 +389,7 @@ const BusinessRentalItemEditPage: React.FC = () => {
         setPublishingListingId(null);
       }
     },
-    [enqueueSnackbar, publishBusinessRentalListing, reload, t]
+    [enqueueSnackbar, operationMode, publishBusinessRentalListing, reload, t]
   );
 
   const confirmDeleteListing = useCallback(async () => {
@@ -555,6 +596,15 @@ const BusinessRentalItemEditPage: React.FC = () => {
               )}
               fullWidth
             />
+            <RentalOperationModeFields
+              mode={operationMode}
+              acknowledged={takeHomeAck}
+              onModeChange={(mode) => {
+                setOperationMode(mode);
+                if (mode !== 'take_home') setTakeHomeAck(false);
+              }}
+              onAcknowledgedChange={setTakeHomeAck}
+            />
             <FormControlLabel
               control={
                 <Switch
@@ -564,7 +614,7 @@ const BusinessRentalItemEditPage: React.FC = () => {
               }
               label={t('business.rentals.itemActive', 'Active in catalog')}
             />
-            {itemId ? <InspectionOptInCard itemId={itemId} itemName={name} /> : null}
+            {itemId && !pilotOn ? <InspectionOptInCard itemId={itemId} itemName={name} /> : null}
             <Button
               variant="contained"
               onClick={() => void saveItem()}
@@ -702,7 +752,7 @@ const BusinessRentalItemEditPage: React.FC = () => {
                     fullWidth
                   />
                 ) : null}
-                {showsCardDeposit(item?.currency || lockedCurrency) ? (
+                {!pilotOn && showsCardDeposit(item?.currency || lockedCurrency) ? (
                   <TextField
                     label={t('business.rentals.securityDeposit', 'Security deposit')}
                     value={f.security_deposit_amount}
@@ -747,7 +797,8 @@ const BusinessRentalItemEditPage: React.FC = () => {
                 />
                 <TextField
                   label={t('business.rentals.units', 'Units available')}
-                  value={f.units_available}
+                  value={pilotOn ? '1' : f.units_available}
+                  disabled={pilotOn}
                   onChange={(e) =>
                     patchListingForm(l.id, { units_available: e.target.value })
                   }
@@ -846,6 +897,7 @@ const BusinessRentalItemEditPage: React.FC = () => {
                     </Button>
                   </Box>
                 ))}
+                {!pilotOn ? (
                 <FormControlLabel
                   data-testid={`reservation-fee-${l.id}`}
                   control={
@@ -869,6 +921,7 @@ const BusinessRentalItemEditPage: React.FC = () => {
                     </Box>
                   }
                 />
+                ) : null}
                 <FormControlLabel
                   control={
                     <Switch
@@ -943,6 +996,15 @@ const BusinessRentalItemEditPage: React.FC = () => {
         loading={deleteLoading}
         onCancel={() => setItemDeleteOpen(false)}
         onConfirm={() => void confirmDeleteItem()}
+      />
+      <TakeHomePublishDialog
+        open={!!publishTakeHomeId}
+        onClose={() => setPublishTakeHomeId(null)}
+        onConfirm={() => {
+          const id = publishTakeHomeId;
+          setPublishTakeHomeId(null);
+          if (id) void publishListing(id, true);
+        }}
       />
     </>
   );

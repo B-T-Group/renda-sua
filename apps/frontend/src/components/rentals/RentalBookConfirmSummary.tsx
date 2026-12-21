@@ -219,22 +219,27 @@ export const RentalBookConfirmSummary: React.FC<RentalBookConfirmSummaryProps> =
       ) : null}
       <Divider sx={{ my: 1.5 }} />
       <Stack spacing={0.75}>
-        {isStripeRail && quote?.securityDeposit ? (
+        {isStripeRail ? (
           <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
-            {t(
-              row.rental_booking?.inspection_policy_version != null
-                ? 'rentals.clientRequests.paymentTermsCardInspected'
-                : 'rentals.clientRequests.paymentTermsCard',
-              row.rental_booking?.inspection_policy_version != null
-                ? 'Card payments: {{authorized}} is held on your card (rental + deposit). The rental is charged at return. The deposit is released unless there\'s damage or a late return. Booking must end within 6 days.'
-                : 'Card payments: {{authorized}} is held on your card (rental + deposit). The deposit only covers extra hours past your booked end time — the final charge at return is at least the rental total. Booking must end within 6 days.',
-              {
-                authorized: formatRentalMoney(
-                  (quote?.total ?? 0) + (quote?.securityDeposit ?? 0),
-                  quote?.currency ?? 'XAF'
-                ),
-              }
-            )}
+            {mode !== 'card_upfront'
+              ? t(
+                  'rentals.clientRequests.paymentTermsCardPickup',
+                  'Card: authorize a hold at pickup after you check the item. The card is charged after the rental ends. Pickup shifts the authorization window; it does not change its length.'
+                )
+              : t(
+                  row.rental_booking?.inspection_policy_version != null
+                    ? 'rentals.clientRequests.paymentTermsCardInspected'
+                    : 'rentals.clientRequests.paymentTermsCard',
+                  row.rental_booking?.inspection_policy_version != null
+                    ? 'Card payments: {{authorized}} is held on your card (rental + deposit). The rental is charged at return. The deposit is released unless there\'s damage or a late return. Booking must end within 6 days.'
+                    : 'Card payments: {{authorized}} is held on your card (rental + deposit). The deposit only covers extra hours past your booked end time — the final charge at return is at least the rental total. Booking must end within 6 days.',
+                  {
+                    authorized: formatRentalMoney(
+                      (quote?.total ?? 0) + (quote?.securityDeposit ?? 0),
+                      quote?.currency ?? 'XAF'
+                    ),
+                  }
+                )}
           </Typography>
         ) : null}
         {!isStripeRail ? (
@@ -247,8 +252,8 @@ export const RentalBookConfirmSummary: React.FC<RentalBookConfirmSummaryProps> =
         ) : null}
         <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
           {t(
-            'rentals.clientRequests.freeCancelBeforeStart',
-            'Free cancellation any time before the rental starts.'
+            'rentals.clientRequests.cancelTermsBeforeConfirm',
+            'Cancellation terms depend on this booking. Review the amount kept or refunded before you cancel.'
           )}
         </Typography>
       </Stack>

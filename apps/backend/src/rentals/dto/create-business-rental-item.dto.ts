@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
   IsArray,
+  IsBoolean,
   IsIn,
   IsNotEmpty,
   IsOptional,
@@ -52,4 +53,12 @@ export class CreateBusinessRentalItemDto {
   @IsOptional()
   @IsIn(RENTAL_OPERATION_MODES)
   operation_mode?: (typeof RENTAL_OPERATION_MODES)[number];
+
+  @ApiProperty({
+    required: false,
+    description: 'Required before publishing a take-home listing',
+  })
+  @IsOptional()
+  @IsBoolean()
+  take_home_acknowledged?: boolean;
 }

@@ -28,6 +28,7 @@ export interface RentalRequestScreenFormProps extends RentalRequestScheduleCardP
   legal?: string;
   notice?: ReactNode;
   blockedReason?: string;
+  hideQuantity?: boolean;
 }
 
 export function RentalRequestScreenForm(props: RentalRequestScreenFormProps) {
@@ -51,7 +52,7 @@ export function RentalRequestScreenForm(props: RentalRequestScreenFormProps) {
       >
         <RentalRequestScheduleCard {...props} />
         {props.notice}
-        <QuantityBlock {...props} blockStyle={block} />
+        {props.hideQuantity ? null : <QuantityBlock {...props} blockStyle={block} />}
         <TextInput
           testID="rental-request-notes"
           mode="flat"

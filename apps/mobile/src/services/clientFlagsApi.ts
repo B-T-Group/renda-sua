@@ -27,7 +27,9 @@ export type ClientFlagKey =
   | 'rentals_pickup_decline_enabled'
   | 'rentals_default_list_enabled'
   | 'rentals_dashboard_requests_enabled'
-  | 'ai_background_removal_enabled';
+  | 'ai_background_removal_enabled'
+  | 'rentals_v1_pilot_enabled'
+  | 'rentals_stripe_v1_enabled';
 
 export type ClientFlags = Record<ClientFlagKey, boolean>;
 
@@ -77,6 +79,10 @@ export const DEFAULT_CLIENT_FLAGS: ClientFlags = {
   rentals_dashboard_requests_enabled: false,
   /** Photo background removal. Off until the global config row is turned on by hand. */
   ai_background_removal_enabled: false,
+  /** Rentals v1 pilot. Off until the config row is loaded. */
+  rentals_v1_pilot_enabled: false,
+  /** New Stripe rental requests. Off until capture and payout are proven. */
+  rentals_stripe_v1_enabled: false,
 };
 
 type ClientFlagsResponse = {

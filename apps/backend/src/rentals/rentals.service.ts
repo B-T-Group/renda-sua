@@ -65,6 +65,12 @@ import {
 import { buildRentalRequestQuote } from './rental-request-quote';
 import { paymentBlockedUntilPriceSeen, quoteWithTotalOverride, shouldNotifyPriceChange } from './rental-price-change';
 import { resolveCardPaymentPolicy } from './rental-card-window';
+import {
+  pilotPeriodIsContinuous,
+  pilotUnitsAllowed,
+  stripePilotClosed,
+  takeHomeNeedsAck,
+} from './rental-v1-pilot.policy';
 import { marketTimeZone } from '../common/market-timezones';
 import { cappedContractExpiry, computeRespondBy, earliestRequestStartIso, effectiveRespondBy } from './rental-respond-by';
 import { listingDashboardFlag, type DashboardRequestFlagRow } from './rental-dashboard-flag';
@@ -159,7 +165,6 @@ import {
   feePaidAmount,
   pickupAuthFits,
   reservationFeeEntityId,
-  reservationFeeFor,
   type FeeCancelReason,
 } from './reservation-fee/reservation-fee.policy';
 import {
@@ -167,6 +172,15 @@ import {
   rentalLedgerKey,
   rentalProceedsLeg,
 } from './rental-ledger';
+import { reservePathTerms } from './rental-reserve-path';
+import {
+  capturableCardStatus,
+  captureBeforeCoversEnd,
+  cardCurrencyMatches,
+  cardHoldMatches,
+  chargeCaptureBefore,
+  expectedCardHold,
+} from './rental-card-auth';
 
 const DECLINE_REFUND_DEBIT = `
   query DeclineRefundDebit($key: String!) {
@@ -461,6 +475,8 @@ export interface PublicRentalListingRow {
   card_auth_window_days?: number;
   stripe_review_hours?: number;
   timezone?: string;
+  stripe_requests_open?: boolean;
+  card_max_span_days?: number | null;
 }
 
 /** Client “my requests” row (Hasura RLS scopes to current user). */
@@ -982,9 +998,14 @@ export class RentalsService {
       rental_item?: { id?: string | null } | null;
       business_location?: { address?: { country?: string | null } | null } | null;
     },
-    endIso: string
+    endIso: string,
+    startIso?: string
   ): Promise<void> {
     const country = resolveItemCountry(listing?.business_location?.address?.country);
+    if (await this.pilotOn(country)) {
+      await this.rejectUnfitPilotCardSpan(country, startIso, endIso);
+      return;
+    }
     if (!this.inspectionFlags?.cardWindowGuardEnabled) return;
     if (!(await this.inspectionFlags.cardWindowGuardEnabled(country))) return;
     const inspected = (await this.optInFlag(country))
@@ -993,6 +1014,29 @@ export class RentalsService {
     const bufferMs = candidateBufferMs(await this.bufferContext(listing?.id));
     const heldUntil = new Date(Date.parse(endIso) + bufferMs).toISOString();
     this.throwIfCardEndMisses(heldUntil, await this.stripeWindowFields(country, inspected));
+  }
+
+  /** Pickup authorization shifts the window to the rental span. Duration stays about 6 days. */
+  private async rejectUnfitPilotCardSpan(
+    country: string | null,
+    startIso: string | undefined,
+    endIso: string
+  ): Promise<void> {
+    if (!country || !startIso) return;
+    const rail = await this.paymentRoutingService.resolveRailForCountry(country);
+    if (rail !== 'stripe') return;
+    const fits = pickupAuthFits({
+      startAt: new Date(startIso),
+      endAt: new Date(endIso),
+      authWindowDays: STRIPE_AUTH_WINDOW_DAYS,
+      reviewHours: 0,
+    });
+    if (fits) return;
+    throw cardWindowRejected(
+      'RENTAL_STRIPE_BOOKING_WINDOW_EXCEEDED',
+      `Card payments support rentals up to ${STRIPE_AUTH_WINDOW_DAYS} days`,
+      await this.stripeWindowFields(country, false)
+    );
   }
 
   private throwIfCardEndMisses(endIso: string, fields: ListingCardWindow): void {
@@ -1115,8 +1159,10 @@ export class RentalsService {
       );
     }
     const plan = this.buildCreateRentalRequestPlan(dto);
+    await this.assertPilotRequest(listing, unitsRequested, plan);
+    await this.assertPilotStripeOpen(listing);
     await this.validateRentalRequestWindowsPlan(plan, listing, unitsRequested);
-    await this.rejectUnfitCardRequest(listing, plan.envelopeEndIso);
+    await this.rejectUnfitCardRequest(listing, plan.envelopeEndIso, plan.envelopeStartIso);
     const note = dto.clientRequestNote?.trim();
     const inspectionPolicyVersion = await this.requestPolicyVersion(listing);
     const quote = buildRentalRequestQuote({
@@ -1125,7 +1171,7 @@ export class RentalsService {
       hourRate: Number(listing.base_price_per_hour),
       units: unitsRequested,
       currency: listing.rental_item?.currency || 'XAF',
-      securityDepositPerUnit: Number(listing.security_deposit_amount) || 0,
+      securityDepositPerUnit: await this.pilotDeposit(listing),
       computedAt: new Date().toISOString(),
     });
     const row = await this.hasuraSystemService.executeMutation<{
@@ -1164,7 +1210,300 @@ export class RentalsService {
 
   private async requestPolicyVersion(listing: any): Promise<number | null> {
     const country = listing?.business_location?.address?.country ?? null;
+    if (await this.pilotOn(country)) return null;
     return this.listingInspectionPolicy(country, listing?.rental_item?.id);
+  }
+
+  private async pilotOn(country?: string | null): Promise<boolean> {
+    if (!this.inspectionFlags?.v1PilotEnabled) return false;
+    return this.inspectionFlags.v1PilotEnabled(resolveItemCountry(country));
+  }
+
+  private async pilotDeposit(listing: any): Promise<number> {
+    const country = listing?.business_location?.address?.country;
+    if (await this.pilotOn(country)) return 0;
+    return Number(listing.security_deposit_amount) || 0;
+  }
+
+  private async assertPilotRequest(listing: any, units: number, plan: { windows: Array<{ start: Date; end: Date }> }): Promise<void> {
+    const country = listing?.business_location?.address?.country;
+    if (!(await this.pilotOn(country))) return;
+    if (!pilotUnitsAllowed(units)) {
+      throw new HttpException('Pilot rentals allow one unit per booking', HttpStatus.BAD_REQUEST);
+    }
+    if (!pilotPeriodIsContinuous(plan.windows ?? [])) {
+      throw new HttpException('Pilot rentals allow one continuous period', HttpStatus.BAD_REQUEST);
+    }
+  }
+
+  /** New card bookings follow the listing country, including duration. Existing agreements do not. */
+  private async assertNewCardBooking(req: any): Promise<void> {
+    const listing = req?.rental_location_listing;
+    if (!listing) return;
+    await this.assertPilotStripeOpen(listing);
+    const envelope = this.requestWindowEnvelope(req);
+    await this.rejectUnfitCardRequest(listing, envelope.endAt, envelope.startAt);
+  }
+
+  private async assertPilotStripeOpen(listing: any): Promise<void> {
+    const country = resolveItemCountry(listing?.business_location?.address?.country);
+    if (!(await this.pilotOn(country))) return;
+    const stripeOpen = this.inspectionFlags?.stripeV1Enabled
+      ? await this.inspectionFlags.stripeV1Enabled(country)
+      : false;
+    const rail = country ? await this.paymentRoutingService.resolveRailForCountry(country) : 'mobile_money';
+    if (!stripePilotClosed(true, stripeOpen, rail)) return;
+    throw new HttpException('Card rentals are not open for new bookings yet', HttpStatus.BAD_REQUEST);
+  }
+
+  private async assertTakeHomePublish(
+    listing: { rental_item?: { id?: string; operation_mode?: string; take_home_acknowledged?: boolean } | null },
+    acknowledged?: boolean
+  ): Promise<void> {
+    const item = listing.rental_item;
+    const already = item?.take_home_acknowledged === true || acknowledged === true;
+    if (!takeHomeNeedsAck(item?.operation_mode, already)) return;
+    if (acknowledged !== true || !item?.id) {
+      throw new HttpException(
+        'Confirm the take-home disclaimer before publishing',
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    await this.hasuraSystemService.executeMutation(Q.UPDATE_BUSINESS_RENTAL_ITEM, {
+      id: item.id,
+      _set: { take_home_acknowledged: true },
+    });
+  }
+
+  private async restampRetryPath(booking: any, total: number): Promise<void> {
+    if (booking.card_pay_at_pickup === true) return;
+    if (booking.payment_timing === 'pay_at_pickup') return;
+    if (Number(booking.reservation_fee_amount) > 0) return;
+    const req = await this.fetchRequest(booking.rental_request_id);
+    if (!req) return;
+    await this.stampReservePath(booking.id, req, total);
+  }
+
+  private async retryStampedReserve(
+    booking: any,
+    user: { id: string; email?: string | null },
+    options?: RetryRentalBookingPaymentDto
+  ): Promise<RentalBookingActionResult | null> {
+    const feeOpen = Number(booking.reservation_fee_amount) > 0 && booking.reservation_fee_status !== 'paid';
+    const reservePath = booking.card_pay_at_pickup === true || booking.payment_timing === 'pay_at_pickup';
+    if (!feeOpen && !reservePath) return null;
+    const req = await this.fetchRequest(booking.rental_request_id);
+    return this.acceptProposedBookingByRail({
+      bookingId: booking.id,
+      bookingNumber: booking.booking_number,
+      requestId: booking.rental_request_id,
+      req,
+      userId: user.id,
+      email: user.email,
+      stripePaymentMethod: options?.stripe_payment_method,
+    });
+  }
+
+  private async resumeCompletedSettlement(booking: any, fields: SettlementGateBooking): Promise<void> {
+    const endedAt = (booking.actual_end_at as string | null) || fields.returnHandedBackAt;
+    if (!endedAt) return;
+    const settlement = this.returnSettlement(booking, endedAt);
+    if (booking.payment_status === 'authorized') {
+      await this.settleStripeAuthorizedBooking(booking, settlement);
+    } else if ((await this.getHold(booking.id))?.status === 'active') {
+      await this.settleWalletHeldBooking(booking, settlement);
+    }
+    const fresh = await this.fetchBooking(booking.id);
+    const hold = fresh ? await this.getHold(fresh.id) : null;
+    if (fresh?.payment_status === 'paid' && hold?.status !== 'active') {
+      await this.stampSettlementCompleted(booking.id);
+    }
+  }
+
+  /** Resume completed bookings whose settlement never finished. */
+  async recoverInterruptedSettlements(): Promise<number> {
+    const rows = await this.interruptedSettlementRows();
+    let recovered = 0;
+    for (const row of rows) {
+      try {
+        const booking = await this.fetchBooking(row.id);
+        if (!booking) continue;
+        await this.resumeCompletedSettlement(booking, this.openSettlementFields(booking));
+        recovered += 1;
+      } catch (error: any) {
+        this.logger?.warn(`interrupted settlement ${row.id}: ${error?.message ?? error}`);
+      }
+    }
+    return recovered;
+  }
+
+  private openSettlementFields(booking: any): SettlementGateBooking {
+    return {
+      inspectionPolicyVersion: booking.inspection_policy_version ?? null,
+      returnHandedBackAt: booking.return_handed_back_at ?? booking.actual_end_at ?? null,
+      returnResolution: null,
+      settlementClaimedAt: null,
+      settlementCompletedAt: null,
+      openDispute: false,
+      status: booking.status,
+    };
+  }
+
+  private async interruptedSettlementRows(): Promise<Array<{ id: string }>> {
+    const result = await this.hasuraSystemService.executeQuery<{
+      rental_bookings: Array<{ id: string }>;
+    }>(
+      `query InterruptedRentalSettlements {
+        rental_bookings(where: {
+          status: { _eq: completed }
+          settlement_completed_at: { _is_null: true }
+          actual_end_at: { _is_null: false }
+        }, limit: 25) { id }
+      }`,
+      {}
+    );
+    return result.rental_bookings ?? [];
+  }
+
+  /** Confirm bookings whose card authorization webhook never arrived. */
+  async recoverMissedRentalAuthorizations(): Promise<number> {
+    const rows = await this.missedRentalAuthorizationRows();
+    let recovered = 0;
+    for (const row of rows) {
+      if (!row.entity_id) continue;
+      try {
+        await this.processRentalBookingAuthorization(row);
+        recovered += 1;
+      } catch (error: any) {
+        this.logger?.warn(`missed rental authorization ${row.entity_id}: ${error?.message ?? error}`);
+      }
+    }
+    return recovered;
+  }
+
+  private async missedRentalAuthorizationRows(): Promise<
+    Array<{ entity_id?: string | null; amount?: number | null }>
+  > {
+    const result = await this.hasuraSystemService.executeQuery<{
+      stripe_payment_transactions: Array<{ entity_id?: string | null; amount?: number | null }>;
+    }>(
+      `query MissedRentalAuthorizations($since: timestamptz!) {
+        stripe_payment_transactions(
+          where: {
+            payment_entity: { _eq: "rental_booking" }
+            status: { _eq: "authorized" }
+            entity_id: { _nlike: "fee:%" }
+            created_at: { _gte: $since }
+          }
+          order_by: { created_at: desc }
+          limit: 25
+        ) { entity_id amount }
+      }`,
+      { since: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString() }
+    );
+    return result.stripe_payment_transactions ?? [];
+  }
+
+  /** Recover pending rental PaymentIntents whose authorization webhook never arrived. */
+  async recoverPendingRentalAuthorizations(): Promise<number> {
+    const rows = await this.pendingRentalAuthorizationRows();
+    let recovered = 0;
+    for (const row of rows) {
+      recovered += await this.recoverOnePendingRentalAuth(row);
+    }
+    return recovered;
+  }
+
+  private async recoverOnePendingRentalAuth(row: {
+    entity_id?: string | null;
+    amount?: number | null;
+    currency?: string | null;
+    stripe_payment_intent_id?: string | null;
+  }): Promise<number> {
+    if (!row.entity_id || !row.stripe_payment_intent_id) return 0;
+    try {
+      const pi = await this.stripeService.retrievePaymentIntent(row.stripe_payment_intent_id, ['latest_charge']);
+      if (pi.status !== 'requires_capture') return 0;
+      await this.processRentalBookingAuthorization({
+        entity_id: row.entity_id,
+        amount: row.amount,
+        currency: row.currency,
+        stripe_payment_intent_id: row.stripe_payment_intent_id,
+      });
+      return 1;
+    } catch (error: any) {
+      this.logger?.warn(`pending rental authorization ${row.entity_id}: ${error?.message ?? error}`);
+      return 0;
+    }
+  }
+
+  private async pendingRentalAuthorizationRows(): Promise<
+    Array<{ entity_id?: string | null; amount?: number | null; currency?: string | null; stripe_payment_intent_id?: string | null }>
+  > {
+    const result = await this.hasuraSystemService.executeQuery<{
+      stripe_payment_transactions: Array<{
+        entity_id?: string | null;
+        amount?: number | null;
+        currency?: string | null;
+        stripe_payment_intent_id?: string | null;
+      }>;
+    }>(
+      `query PendingRentalAuthorizations($since: timestamptz!) {
+        stripe_payment_transactions(
+          where: {
+            payment_entity: { _eq: "rental_booking" }
+            status: { _eq: "pending" }
+            capture_method: { _eq: "manual" }
+            entity_id: { _nlike: "fee:%" }
+            created_at: { _gte: $since }
+            stripe_payment_intent_id: { _is_null: false }
+          }
+          order_by: { created_at: asc }
+          limit: 25
+        ) { entity_id amount currency stripe_payment_intent_id }
+      }`,
+      { since: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString() }
+    );
+    return result.stripe_payment_transactions ?? [];
+  }
+
+  /** Resume completed Stripe settlements whose capture landed after a local interruption. */
+  async recoverMissedRentalCaptures(): Promise<number> {
+    const rows = await this.missedRentalCaptureRows();
+    let recovered = 0;
+    for (const row of rows) {
+      if (!row.entity_id) continue;
+      try {
+        const booking = await this.fetchBookingByBookingNumber(row.entity_id);
+        if (!booking || booking.status !== 'completed') continue;
+        await this.resumeCompletedSettlement(booking, this.openSettlementFields(booking));
+        recovered += 1;
+      } catch (error: any) {
+        this.logger?.warn(`missed rental capture ${row.entity_id}: ${error?.message ?? error}`);
+      }
+    }
+    return recovered;
+  }
+
+  private async missedRentalCaptureRows(): Promise<Array<{ entity_id?: string | null }>> {
+    const result = await this.hasuraSystemService.executeQuery<{
+      stripe_payment_transactions: Array<{ entity_id?: string | null }>;
+    }>(
+      `query MissedRentalCaptures($since: timestamptz!) {
+        stripe_payment_transactions(
+          where: {
+            payment_entity: { _eq: "rental_booking" }
+            status: { _eq: "capture_pending" }
+            entity_id: { _nlike: "fee:%" }
+            created_at: { _gte: $since }
+          }
+          order_by: { created_at: asc }
+          limit: 25
+        ) { entity_id }
+      }`,
+      { since: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString() }
+    );
+    return result.stripe_payment_transactions ?? [];
   }
 
   private assertModifyVersion(
@@ -1213,8 +1552,10 @@ export class RentalsService {
     const plan = this.buildCreateRentalRequestPlan(edit as unknown as CreateRentalRequestDto);
     const units = this.normalizeUnitsRequested(dto.unitsRequested ?? req.units_requested);
     this.assertModifyStillOpen(req, user.clientId, dto.expectedVersion, plan.envelopeStartIso);
+    await this.assertPilotRequest(req.rental_location_listing, units, plan);
+    await this.assertPilotStripeOpen(req.rental_location_listing);
     await this.validateRentalRequestWindowsPlan(plan, req.rental_location_listing, units);
-    await this.rejectUnfitCardRequest(req.rental_location_listing, plan.envelopeEndIso);
+    await this.rejectUnfitCardRequest(req.rental_location_listing, plan.envelopeEndIso, plan.envelopeStartIso);
     return this.commitRentalRequestEdit(requestId, user, req, edit, plan, units);
   }
 
@@ -1595,6 +1936,7 @@ export class RentalsService {
       req,
       unitsRequested
     );
+    await this.assertNewCardBooking(req);
     const snap = await this.acceptedSnapshot(req, dto, computedSnapshot);
     const total = Number(snap.total);
     const clientId = req.client_id;
@@ -2419,6 +2761,10 @@ export class RentalsService {
     const rail = listingCountry
       ? await this.paymentRoutingService.resolveRailForCountry(listingCountry)
       : await this.paymentRoutingService.resolveRailForUser(user.id);
+    await this.restampRetryPath(booking, total);
+    const stamped = (await this.fetchBooking(bookingId)) ?? booking;
+    const resumed = await this.retryStampedReserve(stamped, user, options);
+    if (resumed) return resumed;
     if (rail === 'stripe') {
       const fields = await this.stripeWindowFields(listingCountry, await this.knownInspected(listingCountry, booking));
       this.assertStripeRentalEndWithinAuthWindow(booking.end_at as string, fields);
@@ -2541,6 +2887,7 @@ export class RentalsService {
 
   async createBusinessRentalItem(dto: CreateBusinessRentalItemDto): Promise<string> {
     const businessId = await this.requireBusinessId();
+    this.assertTakeHomeCreate(dto.operation_mode, dto.take_home_acknowledged);
     const currency =
       await this.hasuraSystemService.resolveBusinessCurrency(businessId);
     const row = await this.hasuraUserService.executeMutation<{
@@ -2554,6 +2901,7 @@ export class RentalsService {
         tags: dto.tags ?? [],
         currency,
         operation_mode: dto.operation_mode ?? 'business_operated',
+        take_home_acknowledged: dto.take_home_acknowledged === true,
         is_active: true,
       },
     });
@@ -2572,7 +2920,11 @@ export class RentalsService {
   ): Promise<string> {
     const businessId = await this.requireBusinessId();
     const currency = await this.assertRentalItemForBusiness(dto.rental_item_id, businessId);
-    await this.assertLocationForBusiness(dto.business_location_id, businessId);
+    const locationCountry = await this.assertLocationForBusiness(dto.business_location_id, businessId);
+    const pilot = await this.pilotOn(locationCountry);
+    if (pilot && Number(dto.units_available) > 1) {
+      throw new HttpException('Pilot listings allow one unit', HttpStatus.BAD_REQUEST);
+    }
     const minHours = dto.min_rental_hours ?? 1;
     const maxHours =
       dto.max_rental_hours === undefined ? null : dto.max_rental_hours;
@@ -2591,11 +2943,13 @@ export class RentalsService {
       throw new HttpException('Invalid base_price_per_day', HttpStatus.BAD_REQUEST);
     }
     const modes = this.createListingModes(dto, price, dayPrice);
-    const securityDeposit = this.resolveListingSecurityDeposit(
-      dto.security_deposit_amount,
-      depositHourRate({ hourPrice: price, dayPrice, offersHourly: dto.offers_hourly }),
-      currency
-    );
+    const securityDeposit = pilot
+      ? 0
+      : this.resolveListingSecurityDeposit(
+          dto.security_deposit_amount,
+          depositHourRate({ hourPrice: price, dayPrice, offersHourly: dto.offers_hourly }),
+          currency
+        );
     const availability = this.normalizeWeeklyAvailability(dto.weekly_availability);
     const row = await this.hasuraUserService.executeMutation<{
       insert_rental_location_listings_one: { id: string } | null;
@@ -2609,7 +2963,7 @@ export class RentalsService {
         base_price_per_day: dayPrice,
         ...modes,
         security_deposit_amount: securityDeposit,
-        reservation_fee_enabled: dto.reservation_fee_enabled === true,
+        reservation_fee_enabled: pilot ? false : dto.reservation_fee_enabled === true,
         min_rental_hours: minHours,
         max_rental_hours: maxHours,
         units_available: dto.units_available,
@@ -2629,7 +2983,10 @@ export class RentalsService {
     return id;
   }
 
-  async publishBusinessRentalListing(listingId: string): Promise<{
+  async publishBusinessRentalListing(
+    listingId: string,
+    takeHomeAcknowledged?: boolean
+  ): Promise<{
     id: string;
     moderation_status: string;
   }> {
@@ -2644,6 +3001,7 @@ export class RentalsService {
         HttpStatus.BAD_REQUEST
       );
     }
+    await this.assertTakeHomePublish(listing, takeHomeAcknowledged);
     const result = await this.hasuraSystemService.executeMutation<{
       update_rental_location_listings: {
         affected_rows: number;
@@ -2681,6 +3039,9 @@ export class RentalsService {
   ): Promise<void> {
     const businessId = await this.requireBusinessId();
     await this.assertRentalItemForBusiness(itemId, businessId);
+    if (dto.operation_mode === 'take_home') {
+      this.assertTakeHomeCreate(dto.operation_mode, dto.take_home_acknowledged);
+    }
     const changes = this.buildRentalItemUpdateSet(dto);
     if (dto.currency !== undefined || changes.currency !== undefined) {
       changes.currency =
@@ -2735,6 +3096,10 @@ export class RentalsService {
     );
     const wasRejected = listingRow.moderation_status === 'rejected';
     const changes = this.buildListingUpdateSet(dto);
+    await this.applyPilotListingPatch(
+      changes,
+      listingRow.business_location?.address?.country
+    );
     if (!Object.keys(changes).length) {
       const availabilityOnly = dto.weekly_availability !== undefined;
       if (!availabilityOnly) return;
@@ -2788,6 +3153,12 @@ export class RentalsService {
     }
     if (dto.operation_mode !== undefined) {
       out.operation_mode = dto.operation_mode;
+    }
+    if (dto.take_home_acknowledged !== undefined) {
+      out.take_home_acknowledged = dto.take_home_acknowledged === true;
+    }
+    if (dto.operation_mode === 'take_home' && dto.take_home_acknowledged !== true) {
+      out.take_home_acknowledged = false;
     }
     if (dto.is_active !== undefined) {
       out.is_active = dto.is_active;
@@ -2901,6 +3272,26 @@ export class RentalsService {
     return { ...out, ...this.listingBufferSet(dto) };
   }
 
+  private assertTakeHomeCreate(mode?: string, acknowledged?: boolean): void {
+    if (!takeHomeNeedsAck(mode, acknowledged === true)) return;
+    throw new HttpException(
+      'Confirm the take-home disclaimer before listing this item',
+      HttpStatus.BAD_REQUEST
+    );
+  }
+
+  private async applyPilotListingPatch(
+    changes: Record<string, unknown>,
+    country?: string | null
+  ): Promise<void> {
+    if (!(await this.pilotOn(country))) return;
+    if (changes.units_available !== undefined && Number(changes.units_available) > 1) {
+      throw new HttpException('Pilot listings allow one unit', HttpStatus.BAD_REQUEST);
+    }
+    if (changes.security_deposit_amount !== undefined) changes.security_deposit_amount = 0;
+    if (changes.reservation_fee_enabled !== undefined) changes.reservation_fee_enabled = false;
+  }
+
   /** Listing pickup window / return buffer overrides; null clears back to the location default. */
   private listingBufferSet(dto: ListingBufferFields): ListingBufferFields {
     const set = listingBufferFields(dto);
@@ -2970,13 +3361,27 @@ export class RentalsService {
   ): Promise<{
     deleted_at: string | null;
     moderation_status: string;
-    rental_item: { business_id: string; deleted_at: string | null };
+    rental_item: {
+      id: string;
+      business_id: string;
+      deleted_at: string | null;
+      operation_mode?: string;
+      take_home_acknowledged?: boolean;
+    };
+    business_location?: { address?: { country?: string | null } | null } | null;
   }> {
     const r = await this.hasuraSystemService.executeQuery<{
       rental_location_listings_by_pk: {
         deleted_at: string | null;
         moderation_status: string;
-        rental_item: { business_id: string; deleted_at: string | null };
+        rental_item: {
+          id: string;
+          business_id: string;
+          deleted_at: string | null;
+          operation_mode?: string;
+          take_home_acknowledged?: boolean;
+        };
+        business_location?: { address?: { country?: string | null } | null } | null;
       } | null;
     }>(Q.GET_RENTAL_LISTING_BUSINESS_CHECK, { id: listingId });
     const row = r.rental_location_listings_by_pk;
@@ -3088,14 +3493,18 @@ export class RentalsService {
   private async assertLocationForBusiness(
     locationId: string,
     businessId: string
-  ): Promise<void> {
+  ): Promise<string | null> {
     const r = await this.hasuraSystemService.executeQuery<{
-      business_locations_by_pk: { business_id: string } | null;
+      business_locations_by_pk: {
+        business_id: string;
+        address?: { country?: string | null } | null;
+      } | null;
     }>(Q.GET_BUSINESS_LOCATION_OWNER, { id: locationId });
     const row = r.business_locations_by_pk;
     if (!row || row.business_id !== businessId) {
       throw new HttpException('Location not found', HttpStatus.NOT_FOUND);
     }
+    return row.address?.country ?? null;
   }
 
   private async rentalListingIsAlreadySoftDeleted(
@@ -3524,6 +3933,34 @@ export class RentalsService {
     return this.reserveRentalBookingForPickup(booking.id, booking.rental_request_id, userId, rail);
   }
 
+  private async assertPickupCardWindow(booking: any): Promise<void> {
+    const country = resolveItemCountry(booking.rental_location_listing?.business_location?.address?.country);
+    const inspected = booking?.inspection_policy_version != null;
+    const reviewHours = inspected ? await this.stripeReviewHours(country) : 0;
+    const fits = pickupAuthFits({
+      startAt: new Date(booking.start_at),
+      endAt: new Date(booking.end_at),
+      authWindowDays: STRIPE_AUTH_WINDOW_DAYS,
+      reviewHours,
+    });
+    if (!fits) {
+      throw cardWindowRejected(
+        'RENTAL_STRIPE_BOOKING_WINDOW_EXCEEDED',
+        `Card payments support rentals up to ${STRIPE_AUTH_WINDOW_DAYS} days`,
+        await this.stripeWindowFields(country, inspected)
+      );
+    }
+    await this.assertCaptureBeforeCovers(booking);
+  }
+
+  private async assertCaptureBeforeCovers(booking: any): Promise<void> {
+    const pending = await this.stripePaymentsDatabaseService.getPendingRentalBookingPayment(booking.booking_number);
+    if (!pending?.stripe_payment_intent_id || typeof this.stripeService?.retrievePaymentIntent !== 'function') return;
+    const pi = await this.stripeService.retrievePaymentIntent(pending.stripe_payment_intent_id, ['latest_charge']);
+    if (captureBeforeCoversEnd(chargeCaptureBefore(pi), new Date(booking.end_at))) return;
+    throw new HttpException('This card hold cannot cover the rental end. Use another card.', HttpStatus.CONFLICT);
+  }
+
   /** Card pay at pickup keeps the ~6-day card limit, now counted from pickup. */
   private async assertPickupAuthFits(req: any, country: string | null, booking: any): Promise<void> {
     const envelope = this.requestWindowEnvelope(req);
@@ -3545,24 +3982,29 @@ export class RentalsService {
 
   /** Card pay-at-pickup and the reservation fee are decided once, when the booking is created. */
   private async stampReservePath(bookingId: string, req: any, total: number): Promise<void> {
-    try {
-      const listing = req.rental_location_listing ?? {};
-      const country = resolveItemCountry(listing.business_location?.address?.country);
-      const rail = country ? await this.paymentRoutingService.resolveRailForCountry(country) : 'mobile_money';
-      const cardPath = rail === 'stripe' && (await this.inspectionFlags.cardChargeAtPickupEnabled(country));
-      const feeApplies = rail !== 'stripe' || cardPath;
-      const fee = feeApplies
-        ? reservationFeeFor({ enabled: listing.reservation_fee_enabled, total, rail })
-        : 0;
-      if (!cardPath && fee <= 0) return;
-      await this.patchBooking(bookingId, {
-        card_pay_at_pickup: cardPath,
-        reservation_fee_amount: fee,
-        ...(fee > 0 ? { reservation_fee_ref: crypto.randomUUID() } : {}),
-      });
-    } catch (error: any) {
-      this.logger?.warn(`stampReservePath ${bookingId}: ${error?.message ?? error}`);
-    }
+    const terms = await this.resolveReserveTerms(req, total);
+    if (!terms.cardPath && terms.fee <= 0) return;
+    await this.patchBooking(bookingId, {
+      card_pay_at_pickup: terms.cardPath,
+      reservation_fee_amount: terms.fee,
+      ...(terms.feeRef ? { reservation_fee_ref: terms.feeRef } : {}),
+    });
+  }
+
+  private async resolveReserveTerms(req: any, total: number) {
+    const listing = req.rental_location_listing ?? {};
+    const country = resolveItemCountry(listing.business_location?.address?.country);
+    const rail = country ? await this.paymentRoutingService.resolveRailForCountry(country) : 'mobile_money';
+    const chargeAtPickup = this.inspectionFlags?.cardChargeAtPickupEnabled
+      ? await this.inspectionFlags.cardChargeAtPickupEnabled(country)
+      : false;
+    return reservePathTerms({
+      rail,
+      pilot: await this.pilotOn(country),
+      chargeAtPickup,
+      feeEnabled: listing.reservation_fee_enabled,
+      total,
+    });
   }
 
   private get feeLedger(): ReservationFeeLedger {
@@ -3706,6 +4148,7 @@ export class RentalsService {
     if (!contractExpiresAt) {
       throw new HttpException('Missing contract_expires_at', HttpStatus.BAD_REQUEST);
     }
+    await this.assertNewCardBooking(req);
     const bookingRow = await this.insertProposedBookingRow(
       req,
       clientId,
@@ -4310,9 +4753,13 @@ export class RentalsService {
   async processRentalBookingAuthorization(transaction: any): Promise<void> {
     const booking = await this.bookingAwaitingCardAuth(transaction);
     if (!booking) return;
+    if (!(await this.cardAuthFitsBooking(booking, transaction))) {
+      await this.cancelStripeAuthorizationIfAny(booking);
+      return;
+    }
     const stamped = await this.stampCardAuthorized(
       booking,
-      Number(transaction.amount)
+      Number(transaction.amount) || expectedCardHold(booking)
     );
     if (!stamped) {
       await this.voidCardAuthIfCancelled(booking);
@@ -4341,6 +4788,10 @@ export class RentalsService {
     }
     const booking = await this.fetchBookingByBookingNumber(bookingNumber);
     if (!booking) return null;
+    if (booking.status === 'cancelled') {
+      await this.cancelStripeAuthorizationIfAny(booking);
+      return null;
+    }
     const pickupCard = booking.status === 'reserved' && booking.card_pay_at_pickup === true;
     if (booking.status !== 'proposed' && !pickupCard) return null;
     if (!booking.client?.user_id) {
@@ -4350,6 +4801,25 @@ export class RentalsService {
       return null;
     }
     return booking;
+  }
+
+  private async cardAuthFitsBooking(booking: any, transaction: any): Promise<boolean> {
+    if (!cardHoldMatches(expectedCardHold(booking), Number(transaction?.amount))) return false;
+    if (!cardCurrencyMatches(booking.currency, transaction?.currency)) return false;
+    return this.cardAuthCapturable(booking, transaction);
+  }
+
+  private async cardAuthCapturable(booking: any, transaction: any): Promise<boolean> {
+    const piId = transaction?.stripe_payment_intent_id;
+    if (!piId || typeof this.stripeService?.retrievePaymentIntent !== 'function') return true;
+    try {
+      const pi = await this.stripeService.retrievePaymentIntent(piId, ['latest_charge']);
+      if (!capturableCardStatus(pi.status)) return false;
+      return captureBeforeCoversEnd(chargeCaptureBefore(pi), new Date(booking.end_at));
+    } catch (error: any) {
+      this.logger?.warn(`cardAuthCapturable ${booking.booking_number}: ${error?.message ?? error}`);
+      return false;
+    }
   }
 
   private async stampCardAuthorized(booking: any, amount: number): Promise<boolean> {
@@ -4901,6 +5371,7 @@ export class RentalsService {
    * A decline leaves it `reserved` and retryable with another card.
    */
   private async cardPickupAuthorize(booking: any, stripePaymentMethod?: 'payment_sheet'): Promise<AcceptAndStartResult> {
+    await this.assertPickupCardWindow(booking);
     const due = this.amountDueAtPickup(booking);
     const deposit = Math.max(0, Number(booking.security_deposit_amount) || 0);
     const amount = Number((due + deposit).toFixed(2));
@@ -5266,6 +5737,7 @@ export class RentalsService {
         () => this.settleStripeAuthorizedBooking(booking, settlement),
         notes
       );
+      if (won) await this.stampSettlementCompleted(booking.id);
       return this.completionResult(won, settlement.overtimeAmount);
     }
     if (await this.overtimeNeedsMobileMoney(booking, settlement.overtimeAmount)) {
@@ -5279,6 +5751,7 @@ export class RentalsService {
       () => this.settleWalletHeldBooking(booking, settlement),
       notes
     );
+    if (won) await this.stampSettlementCompleted(booking.id);
     return this.completionResult(won, settlement.overtimeAmount);
   }
 
@@ -5405,17 +5878,23 @@ export class RentalsService {
       bookingNumber: booking.booking_number,
       amountToCapture: charge,
     });
-    if (!capture.success) {
+    if (!capture.success || capture.captured !== true) {
       throw new HttpException(
         capture.message || 'Stripe capture failed',
         HttpStatus.BAD_GATEWAY
       );
     }
-    await this.creditClientWalletForStripeCapture(booking, charge);
-    await this.registerRentalProceedsLedger(booking, charge, 'Stripe capture', this.commission.commissionFor(booking, charge));
+    const captured = Number(capture.capturedAmount ?? charge);
+    if (Math.abs(captured - charge) > 0.009) {
+      throw new HttpException('Captured amount does not match the rental settlement', HttpStatus.BAD_GATEWAY);
+    }
+    await this.creditClientWalletForStripeCapture(booking, captured);
+    await this.registerRentalProceedsLedger(booking, captured, 'Stripe capture', this.commission.commissionFor(booking, captured));
+    const locId = booking.rental_location_listing?.business_location_id;
+    this.logger?.log(`rental_stripe_wallet_credit booking=${booking.id} location=${locId} amount=${captured}`);
     await this.feeLedger.apply(booking, true);
     await this.patchBooking(booking.id, {
-      captured_amount: charge,
+      captured_amount: captured,
       overtime_amount: Number(
         Math.min(settlement.overtimeAmount, settlement.deposit).toFixed(2)
       ),
@@ -6489,9 +6968,25 @@ export class RentalsService {
     const policyVersion = await this.inspectionPolicyForInsert(req);
     const object = this.proposedBookingInsert(req, clientId, snap, total, contractExpiresAt, envelope, unitsBooked);
     if (policyVersion != null) object.inspection_policy_version = policyVersion;
+    const terms = await this.resolveReserveTerms(req, total);
+    object.card_pay_at_pickup = terms.cardPath;
+    object.reservation_fee_amount = terms.fee;
+    if (terms.feeRef) object.reservation_fee_ref = terms.feeRef;
     const row = await this.reserveProposedBooking(object);
-    await this.stampReservePath(row.insert_rental_bookings_one.id, req, total);
+    await this.confirmReservePath(row.insert_rental_bookings_one.id, terms);
     return row;
+  }
+
+  private async confirmReservePath(
+    bookingId: string,
+    terms: { cardPath: boolean; fee: number; feeRef: string | null }
+  ): Promise<void> {
+    if (!terms.cardPath && terms.fee <= 0) return;
+    await this.patchBooking(bookingId, {
+      card_pay_at_pickup: terms.cardPath,
+      reservation_fee_amount: terms.fee,
+      ...(terms.feeRef ? { reservation_fee_ref: terms.feeRef } : {}),
+    });
   }
 
   private async reserveProposedBooking(object: Record<string, unknown>) {
@@ -6522,6 +7017,9 @@ export class RentalsService {
       windows: windows?.data ?? [],
       now: new Date().toISOString(),
       policyVersion: object.inspection_policy_version ?? null,
+      cardPayAtPickup: object.card_pay_at_pickup === true,
+      reservationFeeAmount: object.reservation_fee_amount ?? 0,
+      reservationFeeRef: object.reservation_fee_ref ?? null,
     };
   }
 
@@ -6594,6 +7092,7 @@ export class RentalsService {
     const country = resolveItemCountry(
       req.rental_location_listing?.business_location?.address?.country
     );
+    if (await this.pilotOn(country)) return null;
     if (await this.optInFlag(country)) {
       if (req.inspection_policy_version == null) return null;
       return this.enrolOrReject(req, country);
@@ -6617,6 +7116,7 @@ export class RentalsService {
 
   /** 1 when a new booking in this country would be inspected. Does not reject the listing. */
   async listingInspectionPolicy(country?: string | null, itemId?: string | null): Promise<number | null> {
+    if (await this.pilotOn(country)) return null;
     if (await this.optInFlag(country)) {
       return (await this.inspectionOptIn.stampsNewBooking(itemId)) ? 1 : null;
     }
@@ -6625,20 +7125,14 @@ export class RentalsService {
   }
 
   async cardWindowFieldsFor(country?: string | null, latest?: string | null, inspected?: boolean) {
-    const code = (country || '').trim();
-    const rail = code ? await this.paymentRoutingService.resolveRailForCountry(code) : 'mobile_money';
-    const reviewHours = await this.stripeReviewHours(code || null);
-    const chargeAtPickupEnabled = await this.inspectionFlags.chargeAtPickupEnabled(code);
-    const willInspect = inspected ?? (await this.inspectionFlags.isEnabled(code));
-    return resolveCardPaymentPolicy({
-      now: new Date(),
-      rail: rail === 'stripe' ? 'stripe' : 'mobile_money',
-      timezone: marketTimeZone(code) ?? 'Africa/Douala',
-      latestCardEndAt: latest,
-      reviewHours,
-      chargeAtPickupEnabled,
-      inspected: willInspect,
-    });
+    const fields = await this.stripeWindowFields((country || '').trim() || null, inspected);
+    return this.withProvidedLatest(fields, latest);
+  }
+
+  private withProvidedLatest(fields: ListingCardWindow, latest?: string | null): ListingCardWindow {
+    if (!latest || fields.latest_card_end_at || fields.mode !== 'authorize_upfront') return fields;
+    if (fields.payment_rail !== 'stripe') return fields;
+    return { ...fields, latest_card_end_at: latest };
   }
 
   private async enrolmentInput(req: any, country: string | null) {
@@ -6894,7 +7388,7 @@ export class RentalsService {
     const fresh = await this.fetchBooking(booking.id);
     if (!fresh) return;
     if (fresh.status === 'completed') {
-      await this.stampSettlementCompleted(fresh.id);
+      await this.resumeCompletedSettlement(fresh, fields);
       return;
     }
     if (fresh.status !== 'active' && fresh.status !== 'awaiting_return') return;
@@ -7901,7 +8395,13 @@ function emptyStripeFields(): ListingCardWindow {
     reviewHours: DEFAULT_STRIPE_REVIEW_HOURS,
     inspected: true,
   });
-  return { ...policy, inspection_enabled: true, card_auth_window_days: STRIPE_AUTH_WINDOW_DAYS };
+  return {
+    ...policy,
+    inspection_enabled: true,
+    card_auth_window_days: STRIPE_AUTH_WINDOW_DAYS,
+    stripe_requests_open: false,
+    card_max_span_days: null,
+  };
 }
 
 export function readCardWindowFields(row: PublicRentalListingRow): ListingCardWindow | null {
@@ -7915,6 +8415,8 @@ export function readCardWindowFields(row: PublicRentalListingRow): ListingCardWi
     card_auth_window_days: row.card_auth_window_days ?? STRIPE_AUTH_WINDOW_DAYS,
     stripe_review_hours: row.stripe_review_hours ?? DEFAULT_STRIPE_REVIEW_HOURS,
     timezone: row.timezone,
+    stripe_requests_open: row.stripe_requests_open === true,
+    card_max_span_days: row.card_max_span_days ?? null,
   };
 }
 

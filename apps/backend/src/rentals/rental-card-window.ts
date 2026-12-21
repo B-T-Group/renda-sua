@@ -25,6 +25,10 @@ export type CardWindowFields = CardPaymentPolicy;
 export interface ListingCardWindow extends CardPaymentPolicy {
   inspection_enabled: boolean;
   card_auth_window_days: number;
+  /** Listing-country Stripe requests. False when the pilot is on and Stripe v1 is off. */
+  stripe_requests_open: boolean;
+  /** Pickup-auth duration limit. Null when the upfront end cutoff applies. */
+  card_max_span_days: number | null;
 }
 
 export interface CardWindowOffer {
@@ -55,10 +59,14 @@ export function resolveCardPaymentPolicy(input: {
   chargeAtPickupEnabled?: boolean;
   /** True when this booking is on the inspection policy, or a new one would be. */
   inspected?: boolean;
+  /** V1 pilot: Stripe bookings authorize at pickup even without an inspection. */
+  pilotPickupAuth?: boolean;
 }): CardPaymentPolicy {
   const reviewHours = input.reviewHours ?? DEFAULT_STRIPE_REVIEW_HOURS;
   const chargeAtPickup =
-    input.chargeAtPickupEnabled === true && input.inspected === true && input.rail === 'stripe';
+    input.rail === 'stripe' &&
+    (input.pilotPickupAuth === true ||
+      (input.chargeAtPickupEnabled === true && input.inspected === true));
   const mode: CardPaymentMode = chargeAtPickup ? 'charge_at_pickup' : 'authorize_upfront';
   return {
     mode,
@@ -79,6 +87,7 @@ export function cardWindowFields(input: {
   latestCardEndAt?: string | null;
   chargeAtPickupEnabled?: boolean;
   inspected?: boolean;
+  pilotPickupAuth?: boolean;
 }): CardPaymentPolicy {
   return resolveCardPaymentPolicy(input);
 }

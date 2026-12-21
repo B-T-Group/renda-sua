@@ -177,7 +177,9 @@ export function RentalStartAction(props: RentalStartCardProps) {
   const card = isCardDue(props.booking);
   const label = locked
     ? t('rentals.start.pickupOpens', 'Pickup opens {{day}}', { day })
-    : card || momo
+    : card
+      ? t('rentals.payAtPickup.authorizeAndStart', 'Authorize a hold · {{amount}}', { amount: props.money })
+    : momo
       ? t('rentals.payAtPickup.payAndStart', 'Pay & start · {{amount}}', { amount: props.money })
       : t('rentals.start.button', 'Start rental{{amount}}', { amount: '' });
   return (
@@ -222,7 +224,7 @@ function SheetRow({ icon, label }: { icon: React.ComponentProps<typeof MaterialC
 
 /** The sheet's one pay label (the card uses "Pay & start · …"). */
 function confirmLabel(props: RentalStartCardProps, t: (key: string, fallback: string, vars?: Record<string, string>) => string): string {
-  if (isCardDue(props.booking)) return t('rentals.payAtPickup.payButton', 'Pay {{amount}} · start rental', { amount: props.money });
+  if (isCardDue(props.booking)) return t('rentals.payAtPickup.authorizeButton', 'Authorize {{amount}} · start rental', { amount: props.money });
   // MoMo: the short label fits one line in FR too (P&UX R2-2).
   if (isMomoDue(props.booking)) return t('rentals.payAtPickup.payButtonMomo', 'Pay {{amount}} & start', { amount: props.money });
   return t('rentals.actions.startRental', 'Start rental');
@@ -284,9 +286,11 @@ function ConfirmSheet(props: RentalStartCardProps) {
           <View testID="rental-start-sheet-hero" style={[styles.hero, { backgroundColor: colors.primaryTint }]}>
             <MaterialCommunityIcons name={hero} size={28} color={colors.primary.main} />
           </View>
-          <Text style={[typography.h5, { color: colors.text.primary, textAlign: 'center', marginTop: 8 }]}>{pays ? t('rentals.payAtPickup.payTitle', 'Pay and start') : t('rentals.start.confirmTitle', 'Start rental?')}</Text>
+          <Text style={[typography.h5, { color: colors.text.primary, textAlign: 'center', marginTop: 8 }]}>{card ? t('rentals.payAtPickup.authorizeTitle', 'Authorize a hold and start') : pays ? t('rentals.payAtPickup.payTitle', 'Pay and start') : t('rentals.start.confirmTitle', 'Start rental?')}</Text>
           <Text style={[typography.body2, { color: colors.text.secondary, textAlign: 'center', marginTop: 8 }]}>
-            {pays
+            {card
+              ? t('rentals.payAtPickup.authorizeBody', 'Authorize a hold. The card is charged after the rental ends. The business waits for Rental started before handing over the item.')
+              : pays
               ? t('rentals.payAtPickup.payBody', 'Pay now and the business hands you the item. The rental starts when the payment goes through.')
               : t('rentals.start.confirmBody', 'Only start once you are with the business. The business will hand over the item once you start.')}
           </Text>
@@ -340,7 +344,8 @@ function bodyFor(props: RentalStartCardProps & { phase: PickupPhase }, momo: boo
   }
   if (props.phase === 'started') return '';
   if (props.phase === 'before') return t('rentals.start.beforeBody', 'You can start the rental on the pickup day, once you are at the business.');
-  if (card || momo) return t('rentals.payAtPickup.cardBody', 'At the business, check the item, then tap Pay & start. They hand over the item once the payment goes through.');
+  if (card) return t('rentals.payAtPickup.authorizeCardBody', 'At the business, check the item, then authorize a hold. They hand over the item once you see Rental started.');
+  if (momo) return t('rentals.payAtPickup.cardBody', 'At the business, check the item, then tap Pay & start. They hand over the item once the payment goes through.');
   if (momo) return t('rentals.start.momoBody', 'At the business, tap Start rental. You pay then, and they hand over the item once the payment goes through.');
   return t('rentals.start.todayBody', 'At the business, tap Start rental. They hand over the item once you start.');
 }

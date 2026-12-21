@@ -113,7 +113,26 @@ export default function BusinessAddRentalFromImageScreen() {
           item={wizard.createdItem}
           busy={wizard.busy}
           previewImageUri={wizard.assets[0]?.uri}
-          onFinish={(form, publish) => void wizard.finishWithLocation(form, publish)}
+          onFinish={(form, publish) => {
+            if (publish && wizard.createdItem?.operation_mode === 'take_home') {
+              Alert.alert(
+                t('business.rentals.takeHomePublishTitle', 'Publish this take-home listing?'),
+                t(
+                  'business.rentals.takeHomeDisclaimer',
+                  'Only list items you’re comfortable letting someone take away and use without you. Choose safe, working items that are easy to replace. If the item needs a trained operator, choose “With an operator.” Payment does not guarantee compensation for loss or damage.'
+                ),
+                [
+                  { text: t('common.cancel', 'Cancel'), style: 'cancel' },
+                  {
+                    text: t('business.rentals.takeHomeConfirm', 'I understand and want to list this item as take-home.'),
+                    onPress: () => void wizard.finishWithLocation(form, true),
+                  },
+                ]
+              );
+              return;
+            }
+            void wizard.finishWithLocation(form, publish);
+          }}
         />
       ) : null}
 

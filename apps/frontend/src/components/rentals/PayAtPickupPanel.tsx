@@ -10,7 +10,7 @@ import {
   reservationFee,
   type PayAtPickupFields,
 } from '../../utils/rentals/reservationFee';
-import { dayEndDeadline } from '../../utils/rentals/reserveSummary';
+import { pickupDeadlineLabel } from '../../utils/rentals/pickupDeadlineLabel';
 
 interface Props {
   booking: PayAtPickupFields;
@@ -30,6 +30,7 @@ export function PayAtPickupPanel({ booking, format, itemCheck, pickupDay, timeZo
   const outcome = feeOutcome(booking);
   const feePaid = outcome === 'paid' || outcome === 'applied';
   const deposit = cardDueAtPickup(booking) ? pickupDepositHold(booking) : 0;
+  const deadline = pickupDeadlineLabel(booking.pickup_deadline_at, i18n.language, timeZone);
   return (
     <Paper variant="outlined" sx={{ p: 2, mb: 2, borderRadius: 2 }} data-testid="pay-at-pickup-panel">
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
@@ -66,14 +67,14 @@ export function PayAtPickupPanel({ booking, format, itemCheck, pickupDay, timeZo
           icon={<AccessTime fontSize="small" />}
           text={
             fee > 0
-              ? oneDot(t('rentals.payAtPickup.comeByFee', 'Come by {{deadline}} on {{day}}. If you don’t, the reservation is cancelled and the business keeps the fee.', { day: pickupDay, deadline: dayEndDeadline(i18n.language, timeZone) }))
-              : oneDot(t('rentals.payAtPickup.comeBy', 'Come by {{deadline}} on {{day}}. If you don’t, the reservation is cancelled.', { day: pickupDay, deadline: dayEndDeadline(i18n.language, timeZone) }))
+              ? oneDot(t('rentals.payAtPickup.comeByFee', 'Come by {{deadline}} on {{day}}. If you don’t, the reservation is cancelled and the business keeps the fee.', { day: pickupDay, deadline }))
+              : oneDot(t('rentals.payAtPickup.comeBy', 'Come by {{deadline}} on {{day}}. If you don’t, the reservation is cancelled.', { day: pickupDay, deadline }))
           }
         />
       ) : null}
       {fee > 0 ? (
         <Box sx={{ mt: 1 }}>
-          <Line icon={<CurrencyExchange fontSize="small" />} text={t('rentals.payAtPickup.feeRefunded', 'Fee refunded if you cancel before {{day}}, if the business cancels, or if the item doesn’t match.', { day: pickupDay, deadline: dayEndDeadline(i18n.language, timeZone) })} />
+          <Line icon={<CurrencyExchange fontSize="small" />} text={t('rentals.payAtPickup.feeRefunded', 'Fee refunded if you cancel before {{day}}, if the business cancels, or if the item doesn’t match.', { day: pickupDay, deadline })} />
           <Line icon={<ErrorOutline fontSize="small" />} text={t('rentals.payAtPickup.feeKept', 'Fee kept if you cancel on the pickup day or don’t come.')} />
         </Box>
       ) : null}

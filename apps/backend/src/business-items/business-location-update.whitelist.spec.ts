@@ -127,6 +127,52 @@ describe('BusinessItemsService.updateBusinessLocation allow-list (UAT S-9)', () 
     return { service, hasuraUserService, hasuraSystemService, catalogCache };
   }
 
+  function setupWithPayoutRelease() {
+    const releaseHeldPayoutsForLinkedPhone = jest.fn().mockResolvedValue(undefined);
+    const hasuraUserService = {
+      executeQuery: jest.fn().mockResolvedValue({
+        business_locations_by_pk: { id: LOCATION_ID, business_id: BUSINESS_ID },
+      }),
+      executeMutation: jest.fn(),
+    };
+    const hasuraSystemService = {
+      executeMutation: jest.fn().mockResolvedValue({
+        update_business_locations_by_pk: { id: LOCATION_ID },
+      }),
+      executeQuery: jest.fn().mockImplementation(async (q: string) => {
+        if (q.includes('BizUser')) {
+          return { businesses_by_pk: { user_id: 'user-1' } };
+        }
+        if (q.includes('RegPhone')) {
+          return {
+            user_mobile_payment_phones: [
+              { id: 'phone-1', phone_e164: '+237677123456' },
+            ],
+          };
+        }
+        return {};
+      }),
+    };
+    const service = new BusinessItemsService(
+      hasuraUserService as any,
+      hasuraSystemService as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      { recompute: jest.fn() } as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      { incrementGeneration: jest.fn() } as any,
+      { assertResubmitAllowed: jest.fn(), noteResubmitted: jest.fn(), noteDeleted: jest.fn().mockResolvedValue(undefined) } as any,
+      { releaseHeldPayoutsForLinkedPhone } as any
+    );
+    return { service, hasuraSystemService, releaseHeldPayoutsForLinkedPhone };
+  }
+
   it('never forwards business_id / address_id / id even if the caller passes them (defence in depth)', async () => {
     const { service, hasuraSystemService } = setup();
     await service.updateBusinessLocation(BUSINESS_ID, LOCATION_ID, {
@@ -227,6 +273,28 @@ describe('BusinessItemsService.updateBusinessLocation allow-list (UAT S-9)', () 
       service.updateBusinessLocation(BUSINESS_ID, LOCATION_ID, { name: 'x' })
     ).rejects.toBeInstanceOf(HttpException);
     expect(hasuraSystemService.executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('releases held MoMo payouts after a verified phone is linked', async () => {
+    const { service, releaseHeldPayoutsForLinkedPhone } = setupWithPayoutRelease();
+    await service.updateBusinessLocation(BUSINESS_ID, LOCATION_ID, {
+      mobile_payment_phone_id: 'phone-1',
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(releaseHeldPayoutsForLinkedPhone).toHaveBeenCalledWith(
+      'user-1',
+      'phone-1'
+    );
+  });
+
+  it('does not release payouts when the location phone is cleared', async () => {
+    const { service, releaseHeldPayoutsForLinkedPhone } = setupWithPayoutRelease();
+    await service.updateBusinessLocation(BUSINESS_ID, LOCATION_ID, {
+      mobile_payment_phone_id: null,
+    });
+    await Promise.resolve();
+    expect(releaseHeldPayoutsForLinkedPhone).not.toHaveBeenCalled();
   });
 });
 

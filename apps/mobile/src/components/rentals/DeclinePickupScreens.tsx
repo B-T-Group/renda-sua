@@ -93,12 +93,16 @@ export interface DeclineShot {
 export function DeclineConditionSheet({
   money,
   onClose,
+  onDecline,
+  busy = false,
   initialReason = 'damaged',
   initialText = '',
   initialPhotos = [],
 }: {
   money: DeclineMoney;
   onClose: () => void;
+  onDecline?: (reason: DeclineReason, text: string) => void;
+  busy?: boolean;
   initialReason?: DeclineReason;
   initialText?: string;
   initialPhotos?: DeclineShot[];
@@ -121,7 +125,15 @@ export function DeclineConditionSheet({
       <PhotoButtons />
       <ShotRow shots={shots} onRemove={(id) => setShots((rows) => rows.filter((row) => row.id !== id))} />
       <Text>{moneyLine(money, amount, t)}</Text>
-      <Button mode="contained" buttonColor={colors.error.main} disabled={otherBlocked}>{t('pickupDecline.confirm', 'Decline')}</Button>
+      <Button
+        mode="contained"
+        buttonColor={colors.error.main}
+        disabled={otherBlocked || busy || !onDecline}
+        loading={busy}
+        onPress={() => onDecline?.(reason, text)}
+      >
+        {t('pickupDecline.confirm', 'Decline')}
+      </Button>
       <Button textColor={colors.primary.main} onPress={onClose}>{t('pickupDecline.keep', 'Keep reviewing')}</Button>
     </ScrollView>
   );

@@ -115,8 +115,8 @@ export function buildRentalRequestAcceptedPush(params: {
   return {
     title: fr ? 'Offre de location prête' : 'Rental offer ready',
     body: fr
-      ? `Votre demande pour ${params.rentalItemName} a été acceptée. Confirmez et payez avant expiration.`
-      : `Your request for ${params.rentalItemName} was accepted. Confirm and pay before it expires.`,
+      ? `Votre demande pour ${params.rentalItemName} a été acceptée. Réservez avant expiration.`
+      : `Your request for ${params.rentalItemName} was accepted. Reserve before it expires.`,
   };
 }
 

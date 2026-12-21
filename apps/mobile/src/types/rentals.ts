@@ -166,6 +166,8 @@ export interface RentalListingRow {
   card_auth_window_days?: number;
   stripe_review_hours?: number;
   timezone?: string;
+  stripe_requests_open?: boolean;
+  card_max_span_days?: number | null;
 }
 
 export interface ClientRentalRequestRow {
@@ -474,6 +476,7 @@ export interface BusinessRentalItemDetail {
   is_active: boolean;
   deleted_at?: string | null;
   operation_mode?: RentalOperationMode | string;
+  take_home_acknowledged?: boolean;
   rental_item_images: BusinessRentalItemImageRow[];
   rental_location_listings: BusinessRentalListingDetail[];
 }
@@ -485,6 +488,7 @@ export interface CreateBusinessRentalItemBody {
   tags?: string[];
   currency?: string;
   operation_mode?: RentalOperationMode;
+  take_home_acknowledged?: boolean;
 }
 
 export interface UpdateBusinessRentalItemBody {
@@ -495,6 +499,7 @@ export interface UpdateBusinessRentalItemBody {
   currency?: string;
   is_active?: boolean;
   operation_mode?: RentalOperationMode;
+  take_home_acknowledged?: boolean;
 }
 
 export interface CreateBusinessRentalListingBody {
@@ -760,6 +765,7 @@ export interface CreateRentalFromImagePayload {
   is_active?: boolean;
   tags?: string[];
   operation_mode?: RentalOperationMode;
+  take_home_acknowledged?: boolean;
 }
 
 export interface RentalFromImageSuggestionData {

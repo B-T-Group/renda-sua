@@ -30,6 +30,7 @@ export interface ReserveSummaryInput {
     /** Frozen at accept; null on legacy bookings. */
     pickup_window_hours?: number | null;
     return_buffer_hours?: number | null;
+    pickup_deadline_at?: string | null;
   } | null;
   listingZone?: string | null;
   country?: string | null;
@@ -236,9 +237,9 @@ export function buildReserveSummary(input: ReserveSummaryInput): ReserveSummary 
     ? {
         icon: 'card' as const,
         text: t(
-          'rentals.reserve.cardNothingHeld',
-          'Nothing is held on your card today. At pickup, after you check the item, we charge {{due}} and hold a {{deposit}} deposit. Booking must end within 6 days.',
-          { due: money(due), deposit: money(deposit) }
+          'rentals.reserve.cardAuthorizeHold',
+          'Nothing is held on your card today. At pickup, authorize a hold of {{due}}. The card is charged after the rental ends. Pickup shifts the authorization window; it does not change its length.',
+          { due: money(due) }
         ),
       }
     : null;
@@ -262,9 +263,22 @@ export function buildReserveSummary(input: ReserveSummaryInput): ReserveSummary 
             ...freePickupLine(input),
           ],
         };
+  const cancelDeadline = input.booking?.pickup_deadline_at
+    ? clockTime(input.booking.pickup_deadline_at, language, zone, zone)
+    : '';
   const cancelLine =
     input.mode === 'fee' && first
-      ? t('rentals.reserve.freeCancelUntil', 'Free cancellation until {{day}} · {{deadline}}', { day: dayBefore(first.start_at, language), deadline: dayEndDeadline(language, zone) })
+      ? t(
+          'rentals.reserve.feeCancelAmounts',
+          'Cancel before {{day}}: the {{fee}} reservation fee is refunded. On the pickup day, the business keeps the {{fee}} fee.{{deadline}}',
+          {
+            day: dayBefore(first.start_at, language),
+            fee: money(fee),
+            deadline: cancelDeadline
+              ? ` ${t('rentals.reserve.pickupBy', 'Pick up by {{deadline}}.', { deadline: cancelDeadline })}`
+              : '',
+          }
+        )
       : '';
   const rail = card ? t('rentals.reserve.railCard', 'Card') : t('rentals.reserve.railMomo', 'Mobile Money');
   return {
@@ -279,7 +293,9 @@ export function buildReserveSummary(input: ReserveSummaryInput): ReserveSummary 
         amount: money(fee),
       },
       pickup: {
-        title: t('rentals.reserve.payAtPickup', 'Pay at pickup'),
+        title: card
+          ? t('rentals.reserve.authorizeAtPickup', 'Authorize a hold at pickup')
+          : t('rentals.reserve.payAtPickup', 'Pay at pickup'),
         sub: pickupSub({ deposit, money, t }),
         amount: money(due),
       },
@@ -287,7 +303,9 @@ export function buildReserveSummary(input: ReserveSummaryInput): ReserveSummary 
     button:
       input.mode === 'fee'
         ? t('rentals.payAtPickup.reserveFeeButton', 'Pay {{fee}} & reserve', { fee: money(fee) })
-        : t('rentals.payAtPickup.reserveFreeButton', 'Reserve · pay at pickup'),
+        : card
+          ? t('rentals.payAtPickup.reserveFreeCardButton', 'Reserve for $0')
+          : t('rentals.payAtPickup.reserveFreeButton', 'Reserve · pay at pickup'),
   };
 }
 

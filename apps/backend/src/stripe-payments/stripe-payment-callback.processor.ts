@@ -423,6 +423,12 @@ export class StripePaymentCallbackProcessor {
     }
   }
 
+  /** Contract captures are credited by rental settlement. The reservation fee still credits here. */
+  private rentalContractCapture(tx: StripePaymentTransaction): boolean {
+    if (tx.payment_entity !== 'rental_booking') return false;
+    return !String(tx.entity_id ?? '').startsWith('fee:');
+  }
+
   private async creditWalletIfNeeded(
     tx: StripePaymentTransaction
   ): Promise<void> {
@@ -431,7 +437,8 @@ export class StripePaymentCallbackProcessor {
       tx.transaction_type !== 'PAYMENT' ||
       tx.payment_entity === 'token' ||
       tx.payment_entity === 'reel_ai_token' ||
-      tx.payment_entity === 'business_boost'
+      tx.payment_entity === 'business_boost' ||
+      this.rentalContractCapture(tx)
     ) {
       return;
     }
@@ -472,6 +479,7 @@ export class StripePaymentCallbackProcessor {
           error?.message || error
         )}`
       );
+      if (tx.payment_entity === 'rental_booking') throw error;
     }
   }
 
@@ -490,7 +498,7 @@ export class StripePaymentCallbackProcessor {
           error?.message || error
         )}`
       );
-      if (tx.payment_entity === 'claim_order') throw error;
+      if (tx.payment_entity === 'claim_order' || tx.payment_entity === 'rental_booking') throw error;
     }
   }
 

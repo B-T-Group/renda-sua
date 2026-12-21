@@ -75,7 +75,7 @@ describe('Reserve now, pay at pickup', () => {
     await renderSheet(offer('XAF', 12000, { id: 'b1', status: 'proposed', reservation_fee_amount: 150 }), false);
     expect(screen.getByText('Pay 150\u00a0FCFA & reserve')).toBeTruthy();
     expect(screen.getByText('After you check the item')).toBeTruthy();
-    expect(screen.getByText('Free cancellation until Fri 27 Nov · 23:59')).toBeTruthy();
+    expect(screen.getByText(/Cancel before Fri 27 Nov: the 150/)).toBeTruthy();
     expect(screen.queryByTestId('book-confirm-fee-rules')).toBeNull();
     expect(screen.queryByText(/Refunded if you cancel before/)).toBeNull();
     expect(screen.queryByText(/Window 1/i)).toBeNull();
@@ -153,12 +153,12 @@ describe('Reserve now, pay at pickup', () => {
         <RentalStartAction {...startProps} />
       </ThemeProvider>
     );
-    expect(screen.getAllByText('Pay & start · $59.00').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Authorize a hold · $59.00').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Reservation fee paid')).toBeTruthy();
     expect(screen.getByText('−$1.00')).toBeTruthy();
     expect(screen.getByText('Charged now')).toBeTruthy();
     expect(screen.getAllByText('$59.00').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Pay $59.00 · start rental')).toBeTruthy();
+    expect(screen.getByText('Authorize $59.00 · start rental')).toBeTruthy();
     expect(screen.getByText('$239.00 on your card today · $180.00 of it is a hold')).toBeTruthy();
     expect(screen.getByText('Pick up your item · 2:00 PM')).toBeTruthy();
     expect(screen.queryByText(/held on your card/)).toBeNull();

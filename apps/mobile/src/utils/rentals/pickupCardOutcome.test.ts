@@ -15,6 +15,6 @@ describe('pickupCardOutcomeMessage', () => {
   it('maps cancelled, failed and paid outcomes', () => {
     expect(pickupCardOutcomeMessage('cancelled', false, t)).toMatch(/Payment cancelled/);
     expect(pickupCardOutcomeMessage('failed', false, t)).toMatch(/didn’t go through/);
-    expect(pickupCardOutcomeMessage('authorized', false, t)).toMatch(/Payment received/);
+    expect(pickupCardOutcomeMessage('authorized', false, t)).toMatch(/Waiting for Rental started/);
   });
 });

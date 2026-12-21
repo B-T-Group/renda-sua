@@ -59,6 +59,8 @@ describe('public catalog card windows', () => {
       'rental_inspection_stripe_review_hours',
       'timezone',
       'rentals_card_charge_at_pickup_enabled',
+      'rentals_v1_pilot_enabled',
+      'rentals_stripe_v1_enabled',
     ]);
     expect(attached).toHaveLength(50);
     expect(attached[0].payment_rail).toBe('mobile_money');
@@ -76,7 +78,7 @@ describe('public catalog card windows', () => {
     expect(routing.resolveRailForCountry).toHaveBeenCalledTimes(2);
     expect(queries.filter((key) => key === 'rentals_inspection_optin_enabled')).toHaveLength(1);
     expect(queries.filter((key) => key === 'stamps')).toHaveLength(1);
-    expect(queries.length).toBeLessThanOrEqual(12);
+    expect(queries.length).toBeLessThanOrEqual(13);
   });
 
   it('attaches card windows to the page, not the whole catalog', async () => {

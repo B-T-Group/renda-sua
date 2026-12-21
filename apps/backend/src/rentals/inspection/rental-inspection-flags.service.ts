@@ -10,6 +10,8 @@ export const PICKUP_PHOTO_RULES_KEY = 'rentals_pickup_photo_rules_enabled';
 export const CARD_CHARGE_AT_PICKUP_KEY = 'rentals_card_charge_at_pickup_enabled';
 export const INSPECTION_CONFIRMATIONS_KEY = 'rentals_inspection_confirmations_enabled';
 export const INSPECTION_OPTIN_KEY = 'rentals_inspection_optin_enabled';
+export const RENTALS_V1_PILOT_KEY = 'rentals_v1_pilot_enabled';
+export const RENTALS_STRIPE_V1_KEY = 'rentals_stripe_v1_enabled';
 
 /**
  * Country row wins over the global row. Missing or unreadable config stays off.
@@ -80,6 +82,16 @@ export class RentalInspectionFlags {
   /** Confirmation screens and the three new notices. Seeded false. No NODE_ENV override. */
   async confirmationsEnabled(countryCode?: string | null): Promise<boolean> {
     return this.booleanConfig(INSPECTION_CONFIRMATIONS_KEY, countryCode, false);
+  }
+
+  /** Pilot limits for new listings and bookings. Seeded true. Missing row stays off. */
+  async v1PilotEnabled(countryCode?: string | null): Promise<boolean> {
+    return this.booleanConfig(RENTALS_V1_PILOT_KEY, countryCode, false);
+  }
+
+  /** New Stripe rental requests. Seeded false until capture and payout pass. */
+  async stripeV1Enabled(countryCode?: string | null): Promise<boolean> {
+    return this.booleanConfig(RENTALS_STRIPE_V1_KEY, countryCode, false);
   }
 
   async numberConfig(key: string, countryCode: string | null | undefined, fallback: number): Promise<number> {

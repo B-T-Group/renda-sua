@@ -160,7 +160,10 @@ export default function BusinessRentalItemDetailScreen() {
       void (async () => {
         setBusy(true);
         try {
-          await rentalsApi.publishBusinessListing(listingId);
+          await rentalsApi.publishBusinessListing(
+            listingId,
+            item?.operation_mode === 'take_home'
+          );
           setSnack(
             t(
               'business.rentals.moderation.publishSuccess',
@@ -453,7 +456,26 @@ export default function BusinessRentalItemDetailScreen() {
                 style={{ marginTop: 8 }}
                 disabled={busy}
                 loading={busy}
-                onPress={() => publishListing(listing.id)}
+                onPress={() => {
+                  if (item?.operation_mode === 'take_home') {
+                    Alert.alert(
+                      t('business.rentals.takeHomePublishTitle', 'Publish this take-home listing?'),
+                      t(
+                        'business.rentals.takeHomeDisclaimer',
+                        'Only list items you’re comfortable letting someone take away and use without you. Choose safe, working items that are easy to replace. If the item needs a trained operator, choose “With an operator.” Payment does not guarantee compensation for loss or damage.'
+                      ),
+                      [
+                        { text: t('common.cancel', 'Cancel'), style: 'cancel' },
+                        {
+                          text: t('business.rentals.takeHomeConfirm', 'I understand and want to list this item as take-home.'),
+                          onPress: () => publishListing(listing.id),
+                        },
+                      ]
+                    );
+                    return;
+                  }
+                  publishListing(listing.id);
+                }}
               >
                 {t('business.rentals.moderation.publish', 'Publish')}
               </Button>
