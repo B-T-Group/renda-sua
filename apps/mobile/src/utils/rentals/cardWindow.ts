@@ -11,6 +11,8 @@ export interface CardWindowFields {
   card_auth_window_days?: number;
   stripe_review_hours?: number;
   timezone?: string;
+  stripe_requests_open?: boolean;
+  card_max_span_days?: number | null;
 }
 
 const CODES = new Set(['RENTAL_INSPECTION_STRIPE_WINDOW', 'RENTAL_STRIPE_BOOKING_WINDOW_EXCEEDED']);
@@ -32,6 +34,28 @@ export function effectiveCardEnd(
   const days = fields.card_auth_window_days ?? 6;
   const hours = fields.stripe_review_hours ?? 72;
   return new Date(now.getTime() + days * 86400000 - hours * 3600000).toISOString();
+}
+
+/** Pickup-auth rentals are limited by duration, not by time until pickup. */
+export function cardSpanTooLong(
+  startIso: string | null,
+  endIso: string | null,
+  maxDays?: number | null
+): boolean {
+  if (!maxDays || !startIso || !endIso) return false;
+  const span = Date.parse(endIso) - Date.parse(startIso);
+  return Number.isFinite(span) && span > maxDays * 86_400_000;
+}
+
+export function listingStripeRequestsClosed(
+  cardOn: boolean,
+  fields: CardWindowFields | null | undefined,
+  flags: { rentals_v1_pilot_enabled?: boolean; rentals_stripe_v1_enabled?: boolean }
+): boolean {
+  if (!cardOn) return false;
+  if (fields?.stripe_requests_open === false) return true;
+  if (fields?.stripe_requests_open === true) return false;
+  return flags.rentals_v1_pilot_enabled === true && flags.rentals_stripe_v1_enabled !== true;
 }
 
 /** A day is blocked when its local midnight is after the cutoff. The cutoff day stays open. */

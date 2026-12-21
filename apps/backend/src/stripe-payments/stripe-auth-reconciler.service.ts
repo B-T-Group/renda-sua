@@ -42,14 +42,17 @@ export class StripeAuthReconcilerService {
   }
 
   private async reconcilePendingTransactions(): Promise<void> {
+    const since = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString();
     const query = `
-      query StaleStripeTxs {
+      query StaleStripeTxs($since: timestamptz!) {
         stripe_payment_transactions(
           where: {
             capture_method: { _eq: "manual" }
             status: { _in: ["pending", "authorized", "capture_pending"] }
             payment_entity: { _in: ["order", "rental_booking"] }
+            created_at: { _gte: $since }
           }
+          order_by: { created_at: asc }
           limit: 50
         ) {
           id
@@ -62,7 +65,7 @@ export class StripeAuthReconcilerService {
       }
     `;
     try {
-      const response = await this.hasuraSystemService.executeQuery(query, {});
+      const response = await this.hasuraSystemService.executeQuery(query, { since });
       const rows = response.stripe_payment_transactions ?? [];
       for (const row of rows) {
         if (!row.stripe_payment_intent_id) continue;
@@ -90,6 +93,10 @@ export class StripeAuthReconcilerService {
         await this.markStripeTxAuthorized(txId);
         return;
       }
+      if (pi.status === 'succeeded') {
+        await this.flagSucceededCapturePending(txId, paymentEntity);
+        return;
+      }
       if (pi.status !== 'canceled') return;
       await this.handleCanceledStripeAuthorization(txId, entityId, paymentEntity);
     } catch (error: any) {
@@ -97,6 +104,14 @@ export class StripeAuthReconcilerService {
         `Could not sync PI ${paymentIntentId}: ${error?.message}`
       );
     }
+  }
+
+  private async flagSucceededCapturePending(txId: string, paymentEntity?: string): Promise<void> {
+    const tx = await this.databaseService.getTransactionById(txId);
+    if (tx?.status !== 'capture_pending') return;
+    this.logger.warn(
+      `stripe_capture_needs_review entity=${paymentEntity ?? tx.payment_entity} tx=${txId}`
+    );
   }
 
   private async markStripeTxAuthorized(txId: string): Promise<void> {

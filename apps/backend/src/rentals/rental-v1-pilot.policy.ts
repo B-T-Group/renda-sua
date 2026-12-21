@@ -29,6 +29,12 @@ export function stripePilotClosed(pilotOn: boolean, stripeOpen: boolean, rail: s
   return pilotOn && rail === 'stripe' && stripeOpen !== true;
 }
 
+/** Listing-country Stripe requests: open unless the pilot is on and Stripe v1 is off. */
+export function stripeRequestsOpen(pilotOn: boolean, stripeOpen: boolean, rail: string): boolean {
+  if (rail !== 'stripe') return false;
+  return !stripePilotClosed(pilotOn, stripeOpen, rail);
+}
+
 export function feeEntityId(bookingNumber: string): string {
   return `fee:${bookingNumber}`;
 }

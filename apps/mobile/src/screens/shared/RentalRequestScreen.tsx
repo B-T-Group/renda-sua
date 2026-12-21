@@ -18,10 +18,12 @@ import type { ClientRootStackParamList, GuestRootStackParamList, RentalRequestPa
 import { useStore } from '../../stores/RootStore';
 import {
   cardEndMisses,
+  cardSpanTooLong,
   cardWindowSendReason,
   cardWindowWarning,
   effectiveCardEnd,
   formatCardCutoff,
+  listingStripeRequestsClosed,
 } from '../../utils/rentals/cardWindow';
 import { requestWindowIso } from '../../utils/rentals/rentalSearchPreset';
 import { formatRequestAmount } from '../../utils/rentals/rentalRequestFormat';
@@ -59,9 +61,12 @@ export default function RentalRequestScreen() {
   });
   const guardOn = flags.rentals_card_window_guard_enabled;
   const cardOn = listing?.payment_rail === 'stripe';
+  const stripeClosed = listingStripeRequestsClosed(cardOn, listing, flags);
   const latest = guardOn ? bufferedCardEnd(effectiveCardEnd(listing, cardOn), buffers) : null;
-  const endIso = selectionEndIso(picker.rows ?? dates.presetSelections);
-  const unfit = cardEndMisses(endIso, latest);
+  const rows = picker.rows ?? dates.presetSelections;
+  const endIso = selectionEndIso(rows);
+  const startIso = selectionStartIso(rows);
+  const unfit = cardEndMisses(endIso, latest) || (cardOn && cardSpanTooLong(startIso, endIso, listing?.card_max_span_days));
   const zone = listing?.timezone || dates.timeZone || 'Africa/Douala';
   const cutoff = latest ? formatCardCutoff(latest, zone, i18n.language) : '';
   const openDates = useCallback(() => {
@@ -133,7 +138,7 @@ export default function RentalRequestScreen() {
           onEditDates={openDates}
           onServerRuleError={picker.reopenWithError}
           hideQuantity={flags.rentals_v1_pilot_enabled}
-          requestBlocked={availabilityError || (cardOn && flags.rentals_v1_pilot_enabled && !flags.rentals_stripe_v1_enabled)}
+          requestBlocked={availabilityError || stripeClosed}
           cardSendDisabled={unfit}
           blockedReason={unfit ? t('rentals.cardWindow.sendReason', cardWindowSendReason(i18n.language)) : undefined}
           notice={
@@ -147,7 +152,7 @@ export default function RentalRequestScreen() {
                 action={t('common.retry', 'Retry')}
                 onAction={() => void refetch()}
               />
-            ) : cardOn && flags.rentals_v1_pilot_enabled && !flags.rentals_stripe_v1_enabled ? (
+            ) : stripeClosed ? (
               <CardWindowNotice
                 tone="info"
                 body={t(
@@ -212,6 +217,13 @@ function selectionEndIso(rows: Array<{ startMs: number; endMs: number; billing?:
   const ends = rows.map((row) => Date.parse(requestWindowIso(row as never).end));
   const latest = Math.max(...ends);
   return Number.isFinite(latest) ? new Date(latest).toISOString() : null;
+}
+
+function selectionStartIso(rows: Array<{ startMs: number; endMs: number; billing?: string; calendarDate?: string }>): string | null {
+  if (!rows.length) return null;
+  const starts = rows.map((row) => Date.parse(requestWindowIso(row as never).start));
+  const earliest = Math.min(...starts);
+  return Number.isFinite(earliest) ? new Date(earliest).toISOString() : null;
 }
 
 function toNumber(value: string | number): number {

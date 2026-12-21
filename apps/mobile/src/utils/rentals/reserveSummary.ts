@@ -293,7 +293,9 @@ export function buildReserveSummary(input: ReserveSummaryInput): ReserveSummary 
         amount: money(fee),
       },
       pickup: {
-        title: t('rentals.reserve.payAtPickup', 'Pay at pickup'),
+        title: card
+          ? t('rentals.reserve.authorizeAtPickup', 'Authorize a hold at pickup')
+          : t('rentals.reserve.payAtPickup', 'Pay at pickup'),
         sub: pickupSub({ deposit, money, t }),
         amount: money(due),
       },
@@ -301,7 +303,9 @@ export function buildReserveSummary(input: ReserveSummaryInput): ReserveSummary 
     button:
       input.mode === 'fee'
         ? t('rentals.payAtPickup.reserveFeeButton', 'Pay {{fee}} & reserve', { fee: money(fee) })
-        : t('rentals.payAtPickup.reserveFreeButton', 'Reserve · pay at pickup'),
+        : card
+          ? t('rentals.payAtPickup.reserveFreeCardButton', 'Reserve for $0')
+          : t('rentals.payAtPickup.reserveFreeButton', 'Reserve · pay at pickup'),
   };
 }
 

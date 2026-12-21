@@ -13,5 +13,5 @@ export function pickupCardOutcomeMessage(outcome: RentalStripeFlowResult, starte
   if (outcome === 'none') {
     return started ? null : t('rentals.payAtPickup.cardUnavailable', 'We couldn’t open the card payment. Nothing was charged. Try again.');
   }
-  return t('rentals.payAtPickup.cardConfirming', 'Payment received. Starting your rental…');
+  return t('rentals.payAtPickup.cardConfirming', 'Hold received. Waiting for Rental started…');
 }

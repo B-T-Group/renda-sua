@@ -5,6 +5,7 @@ import {
   pilotUnitsAllowed,
   rentalContractNeedsWalletCredit,
   stripePilotClosed,
+  stripeRequestsOpen,
   takeHomeNeedsAck,
 } from './rental-v1-pilot.policy';
 
@@ -26,6 +27,13 @@ describe('rental v1 pilot policy', () => {
     expect(stripePilotClosed(true, false, 'stripe')).toBe(true);
     expect(stripePilotClosed(true, true, 'stripe')).toBe(false);
     expect(stripePilotClosed(true, false, 'mobile_money')).toBe(false);
+  });
+
+  it('opens Stripe requests from the listing rail and the country Stripe v1 flag', () => {
+    expect(stripeRequestsOpen(true, false, 'stripe')).toBe(false);
+    expect(stripeRequestsOpen(true, true, 'stripe')).toBe(true);
+    expect(stripeRequestsOpen(false, false, 'stripe')).toBe(true);
+    expect(stripeRequestsOpen(true, true, 'mobile_money')).toBe(false);
   });
 
   it('requires acknowledgement only for take-home', () => {

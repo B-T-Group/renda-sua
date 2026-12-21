@@ -135,6 +135,7 @@ describe('rental crons on the listing clock', () => {
     const reserved = booking({ status: 'reserved', actual_start_at: null, inspection_policy_version: null });
     const cron = cronWith(reserved);
     const svc: any = Object.create(RentalsService.prototype);
+    svc.releaseFreeCancelFunds = jest.fn().mockResolvedValue(undefined);
     cron.rentalsService = svc;
     cron.notifyReservationExpired = jest.fn();
     jest.useFakeTimers().setSystemTime(new Date('2026-11-27T00:00:00.000Z'));

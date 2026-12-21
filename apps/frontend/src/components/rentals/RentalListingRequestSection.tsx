@@ -29,11 +29,13 @@ import { useClientFlags } from '../../hooks/useClientFlags';
 import { CardWindowBanner, CardWindowCalendar } from './CardWindowCalendar';
 import {
   cardEndMisses,
+  cardSpanTooLong,
   cardWindowErrorMessage,
   cardWindowSendReason,
   cardWindowWarning,
   effectiveCardEnd,
   formatCardCutoff,
+  listingStripeRequestsClosed,
   type CardWindowFields,
 } from '../../utils/rentals/cardWindow';
 import { localPickerInstantToRequestParts, requestedSlotUtcIso } from '../../utils/rentalRequestUtc';
@@ -115,6 +117,7 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
   const [payingByCard, setPayingByCard] = useState<boolean | null>(null);
   const [cardFallback, setCardFallback] = useState<string | null>(null);
   const cardOn = payingByCard ?? cardWindow?.payment_rail === 'stripe';
+  const stripeClosed = listingStripeRequestsClosed(cardOn, cardWindow, flags);
   const [buffers, setBuffers] = useState<ListingBuffers | null>(null);
   const latest = guardOn ? bufferedCardEnd(effectiveCardEnd(cardWindow, cardOn), buffers) : null;
   const navigate = useNavigate();
@@ -221,7 +224,15 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
   const cutoff = latest && cardWindow?.timezone
     ? formatCardCutoff(latest, cardWindow.timezone, i18n.language)
     : '';
-  const cardUnfit = cardEndMisses(selectionEnd, latest);
+  const selectionStart = useMemo(() => {
+    if (!selections.length) return null;
+    const starts = selections.map((row) => {
+      const start = localPickerInstantToRequestParts(row.startMs);
+      return Date.parse(requestedSlotUtcIso(start.dateKey, start.hour, start.minute));
+    });
+    return new Date(Math.min(...starts)).toISOString();
+  }, [selections]);
+  const cardUnfit = cardEndMisses(selectionEnd, latest) || (cardOn && cardSpanTooLong(selectionStart, selectionEnd, cardWindow?.card_max_span_days));
 
   const validateBeforeSubmit = useCallback((): string | null => {
     if (cardUnfit) return t('rentals.cardWindow.sendReason', cardWindowSendReason(i18n.language));
@@ -414,7 +425,7 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
                     )}
                   </Alert>
                 ) : null}
-                {cardOn && flags.rentals_v1_pilot_enabled && !flags.rentals_stripe_v1_enabled ? (
+                {stripeClosed ? (
                   <Alert severity="info">
                     {t(
                       'rentals.stripePilotClosed',
@@ -570,7 +581,7 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
                       cardUnfit ||
                       Boolean(cardFallback) ||
                       availabilityError ||
-                      (cardOn && flags.rentals_v1_pilot_enabled && !flags.rentals_stripe_v1_enabled)
+                      stripeClosed
                     }
                     sx={{
                       minHeight: 48,

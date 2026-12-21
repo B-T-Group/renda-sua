@@ -254,9 +254,11 @@ export class RentalsCronService {
       const reviewed = await this.inspections.remindAndEscalate();
       const settled = await this.rentalsService.sweepEnrolledSettlements();
       const recovered = await this.rentalsService.recoverMissedRentalAuthorizations();
+      const pendingAuth = await this.rentalsService.recoverPendingRentalAuthorizations();
+      const captures = await this.rentalsService.recoverMissedRentalCaptures();
       const interrupted = await this.rentalsService.recoverInterruptedSettlements();
-      if (reviewed + settled + recovered + interrupted > 0) {
-        this.logger.log(`Inspection reviews ${reviewed}, settlement sweep ${settled}, card recoveries ${recovered}, interrupted settlements ${interrupted}`);
+      if (reviewed + settled + recovered + pendingAuth + captures + interrupted > 0) {
+        this.logger.log(`Inspection reviews ${reviewed}, settlement sweep ${settled}, card recoveries ${recovered}, pending auths ${pendingAuth}, captures ${captures}, interrupted settlements ${interrupted}`);
       }
     } catch (error: any) {
       this.logger.error(error?.message ?? String(error));
@@ -319,6 +321,12 @@ export class RentalsCronService {
       }
     );
     if (!won) return false;
+    try {
+      await this.releaseExpiredRentalHold(booking);
+    } catch (error) {
+      await this.restoreReserved(booking);
+      throw error;
+    }
     const fee = await this.settleExpiredFee(booking, itemNotReturned);
     if (itemNotReturned) {
       await this.logHistory(
@@ -335,6 +343,18 @@ export class RentalsCronService {
     await this.logHistory(bookingId, 'cancelled', 'reserved', null, 'system', reservedExpiryNote(booking, fee, flagged));
     await this.notifyReservationExpired(booking, fee === 'forfeit', !flagged && !!booking.pickup_deadline_at);
     return true;
+  }
+
+  private async releaseExpiredRentalHold(booking: any): Promise<void> {
+    if (typeof this.rentalsService?.releaseFreeCancelFunds !== 'function') return;
+    await this.rentalsService.releaseFreeCancelFunds(booking);
+  }
+
+  private async restoreReserved(booking: any): Promise<void> {
+    await casUpdateRentalBooking(this.hasuraSystemService, booking.id, ['cancelled'], {
+      status: 'reserved',
+      payment_status: booking.payment_status ?? 'pending',
+    });
   }
 
   /** Unpaid by the end of the start day: the fee is kept, unless a flag was left unresolved. */

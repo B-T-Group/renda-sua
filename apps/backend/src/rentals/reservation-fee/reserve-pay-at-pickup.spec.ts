@@ -690,6 +690,13 @@ describe('the path is decided once, at booking creation', () => {
     expect(svc.hasuraSystemService.executeMutation).not.toHaveBeenCalled();
   });
 
+  it('pilot card booking stamps a free pickup path even when the listing fee is on', async () => {
+    const { svc, row } = harness(cardBooking({ status: 'proposed', card_pay_at_pickup: false }));
+    svc.inspectionFlags.v1PilotEnabled = jest.fn().mockResolvedValue(true);
+    await svc.stampReservePath('b1', req('CA', true), 60);
+    expect(row).toMatchObject({ card_pay_at_pickup: true, reservation_fee_amount: 0 });
+  });
+
   it('Mobile Money market: fee only when the listing turned it on', async () => {
     const on = harness(momoBooking({ status: 'proposed' }));
     await on.svc.stampReservePath('b1', req('CM', true), 12000);
@@ -720,5 +727,44 @@ describe('the path is decided once, at booking creation', () => {
     await expect(
       svc.acceptProposedBookingByRail({ bookingId: 'b1', bookingNumber: 'RB-1', requestId: 'req-1', req: CA_REQ, userId: 'client-user' })
     ).rejects.toBeInstanceOf(HttpException);
+  });
+
+  it('rechecks the six-day rental span at pickup before authorizing a hold', async () => {
+    const { svc } = harness(cardBooking({
+      start_at: '2026-11-27T09:00:00.000Z',
+      end_at: '2026-12-05T09:00:00.000Z',
+    }));
+    await expect(svc.startRental('b1', 'payment_sheet')).rejects.toBeInstanceOf(HttpException);
+    expect(svc.stripeCheckoutService.createPaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it('releases a pickup hold whose amount does not match the booking', async () => {
+    const { svc, row } = harness(cardBooking());
+    await svc.processRentalBookingAuthorization(authorizedWebhook(100));
+    expect(row.status).toBe('reserved');
+    expect(svc.stripeCaptureService.cancelOrderPaymentIntent).toHaveBeenCalled();
+  });
+
+  it('does not start a rental from a declined authorization', async () => {
+    const { svc, row } = harness(cardBooking());
+    svc.stripeService.retrievePaymentIntent.mockResolvedValue({ status: 'requires_payment_method' });
+    await svc.processRentalBookingAuthorization({
+      entity_id: 'RB-1',
+      amount: 240,
+      currency: 'CAD',
+      stripe_payment_intent_id: 'pi_declined',
+    });
+    expect(row.status).toBe('reserved');
+    expect(row.actual_start_at).toBeNull();
+  });
+
+  it('releases a leftover card hold when a reserved pickup booking expires', async () => {
+    jest.setSystemTime(new Date('2026-11-28T06:00:00.000Z'));
+    const h = harness(cardBooking());
+    h.svc.bufferContext = jest.fn().mockResolvedValue(null);
+    const { cron } = cronOver(h);
+    await expect(cron.expireReservedRentalBookings()).resolves.toBe(1);
+    expect(h.row.status).toBe('cancelled');
+    expect(h.svc.stripeCaptureService.cancelOrderPaymentIntent).toHaveBeenCalled();
   });
 });

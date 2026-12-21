@@ -15,6 +15,7 @@ function service(opts: {
     numberConfig: jest.fn().mockResolvedValue(opts.hours ?? 72),
     cardChargeAtPickupEnabled: jest.fn().mockResolvedValue(opts.chargeAtPickup === true),
     v1PilotEnabled: jest.fn().mockResolvedValue(false),
+    stripeV1Enabled: jest.fn().mockResolvedValue(false),
   };
   const hasura = {
     executeQuery: jest.fn().mockResolvedValue({
@@ -41,6 +42,32 @@ describe('RentalCardWindowService', () => {
     expect(fields.inspection_enabled).toBe(true);
     expect(fields.stripe_review_hours).toBe(72);
     expect(fields.card_auth_window_days).toBe(6);
+    expect(fields.stripe_requests_open).toBe(true);
+    expect(fields.card_max_span_days).toBeNull();
+  });
+
+  it('closes listing Stripe requests when the pilot is on and Stripe v1 is off', async () => {
+    const { svc, flags } = service({ rail: 'stripe', timezone: 'America/Toronto' });
+    flags.v1PilotEnabled.mockResolvedValue(true);
+    flags.stripeV1Enabled.mockResolvedValue(false);
+    const fields = await svc.forCountry('CA', NOW);
+    expect(fields.stripe_requests_open).toBe(false);
+    expect(fields.mode).toBe('charge_at_pickup');
+    expect(fields.card_max_span_days).toBe(6);
+    expect(fields.latest_card_end_at).toBeNull();
+  });
+
+  it('opens listing Stripe requests from the listing country, not a closed viewer market', async () => {
+    const { svc, flags, routing } = service({ rail: 'stripe', timezone: 'America/Toronto' });
+    flags.v1PilotEnabled.mockResolvedValue(true);
+    flags.stripeV1Enabled.mockImplementation(async (code: string | null) => code === 'CA');
+    const canada = await svc.forCountry('CA', NOW);
+    routing.resolveRailForCountry.mockResolvedValue('mobile_money');
+    flags.stripeV1Enabled.mockResolvedValue(false);
+    const cameroon = await svc.forCountry('CM', NOW);
+    expect(canada.stripe_requests_open).toBe(true);
+    expect(cameroon.payment_rail).toBe('mobile_money');
+    expect(cameroon.stripe_requests_open).toBe(false);
   });
 
   it('keeps latest_card_end_at null when the listing country is not Stripe-rail', async () => {

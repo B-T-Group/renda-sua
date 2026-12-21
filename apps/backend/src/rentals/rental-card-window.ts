@@ -25,6 +25,10 @@ export type CardWindowFields = CardPaymentPolicy;
 export interface ListingCardWindow extends CardPaymentPolicy {
   inspection_enabled: boolean;
   card_auth_window_days: number;
+  /** Listing-country Stripe requests. False when the pilot is on and Stripe v1 is off. */
+  stripe_requests_open: boolean;
+  /** Pickup-auth duration limit. Null when the upfront end cutoff applies. */
+  card_max_span_days: number | null;
 }
 
 export interface CardWindowOffer {

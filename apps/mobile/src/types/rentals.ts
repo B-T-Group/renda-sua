@@ -166,6 +166,8 @@ export interface RentalListingRow {
   card_auth_window_days?: number;
   stripe_review_hours?: number;
   timezone?: string;
+  stripe_requests_open?: boolean;
+  card_max_span_days?: number | null;
 }
 
 export interface ClientRentalRequestRow {

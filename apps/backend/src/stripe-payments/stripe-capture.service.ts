@@ -321,53 +321,89 @@ export class StripeCaptureService {
     bookingId: string;
     bookingNumber: string;
     amountToCapture: number;
-  }): Promise<{ success: boolean; message?: string; captured?: boolean }> {
+  }): Promise<{ success: boolean; message?: string; captured?: boolean; capturedAmount?: number }> {
     const tx = await this.databaseService.getTransactionByEntityId(
       params.bookingNumber
     );
     if (!tx?.stripe_payment_intent_id) {
       return { success: false, message: 'No Stripe payment found for booking' };
     }
-    if (tx.status === 'success') {
-      return { success: true, message: 'Already captured', captured: true };
+    const existing = await this.tryRetrievePaymentIntent(
+      tx.stripe_payment_intent_id,
+      params.bookingNumber
+    );
+    if (existing?.status === 'succeeded') {
+      return this.finishVerifiedRentalCapture(tx, existing, params.amountToCapture, 'Already captured');
     }
-    if (tx.status !== 'authorized' && tx.status !== 'capture_pending') {
+    if (tx.status !== 'authorized' && tx.status !== 'capture_pending' && tx.status !== 'success') {
       return {
         success: false,
         message: `Cannot capture transaction in status ${tx.status}`,
       };
     }
-    await this.databaseService.updateTransaction(tx.id, {
-      status: 'capture_pending',
-    });
+    return this.captureAuthorizedRental(tx, params);
+  }
+
+  private async captureAuthorizedRental(
+    tx: StripePaymentTransaction,
+    params: { bookingId: string; bookingNumber: string; amountToCapture: number }
+  ): Promise<{ success: boolean; message?: string; captured?: boolean; capturedAmount?: number }> {
+    await this.databaseService.updateTransaction(tx.id, { status: 'capture_pending' });
     try {
       const pi = await this.stripeService.capturePaymentIntent(
-        tx.stripe_payment_intent_id,
+        tx.stripe_payment_intent_id as string,
         `capture_rental_${params.bookingId}`,
         { amount: params.amountToCapture, currency: tx.currency }
       );
       if (pi.status !== 'succeeded') {
         return { success: true, message: 'Capture initiated', captured: false };
       }
-      await this.databaseService.updateTransaction(tx.id, {
-        status: 'success',
-        captured_at: new Date().toISOString(),
-        amount: params.amountToCapture,
-      });
-      this.logger.log(
-        `stripe_capture_success rental=${params.bookingNumber} tx=${tx.id} amount=${params.amountToCapture}`
-      );
-      return { success: true, captured: true };
+      return this.finishVerifiedRentalCapture(tx, pi, params.amountToCapture);
     } catch (error: any) {
-      await this.databaseService.updateTransaction(tx.id, {
-        status: 'authorized',
-        error_message: error?.message || 'Capture failed',
-      });
-      this.logger.error(
-        `Capture failed for rental ${params.bookingNumber}: ${error?.message}`
-      );
-      return { success: false, message: error?.message || 'Capture failed' };
+      return this.recoverFailedRentalCapture(tx, params, error);
     }
+  }
+
+  private async recoverFailedRentalCapture(
+    tx: StripePaymentTransaction,
+    params: { bookingNumber: string; amountToCapture: number },
+    error: any
+  ): Promise<{ success: boolean; message?: string; captured?: boolean; capturedAmount?: number }> {
+    const existing = await this.tryRetrievePaymentIntent(
+      tx.stripe_payment_intent_id as string,
+      params.bookingNumber
+    );
+    if (existing?.status === 'succeeded') {
+      return this.finishVerifiedRentalCapture(tx, existing, params.amountToCapture, 'Already captured');
+    }
+    await this.databaseService.updateTransaction(tx.id, {
+      status: 'authorized',
+      error_message: error?.message || 'Capture failed',
+    });
+    this.logger.error(`Capture failed for rental ${params.bookingNumber}: ${error?.message}`);
+    return { success: false, message: error?.message || 'Capture failed' };
+  }
+
+  private async finishVerifiedRentalCapture(
+    tx: StripePaymentTransaction,
+    pi: { amount_received?: number | null },
+    amountToCapture: number,
+    message?: string
+  ): Promise<{ success: boolean; message?: string; captured?: boolean; capturedAmount?: number }> {
+    const capturedAmount = this.fromStripeMinorUnits(Number(pi.amount_received) || 0, tx.currency);
+    if (!(capturedAmount > 0) || Math.abs(capturedAmount - amountToCapture) > 0.009) {
+      this.logger.error(
+        `stripe_capture_amount_mismatch rental=${tx.entity_id} expected=${amountToCapture} captured=${capturedAmount}`
+      );
+      return { success: false, message: 'Captured amount does not match the rental settlement', captured: false };
+    }
+    await this.databaseService.updateTransaction(tx.id, {
+      status: 'success',
+      captured_at: new Date().toISOString(),
+      amount: capturedAmount,
+    });
+    this.logger.log(`stripe_capture_success rental=${tx.entity_id} tx=${tx.id} amount=${capturedAmount}`);
+    return { success: true, captured: true, capturedAmount, ...(message ? { message } : {}) };
   }
 
   private toStripeMinorUnits(amount: number, currency?: string | null): number {

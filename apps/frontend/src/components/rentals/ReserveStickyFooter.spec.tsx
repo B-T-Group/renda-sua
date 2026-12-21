@@ -23,7 +23,7 @@ describe('ReserveStickyFooter', () => {
     render(<ReserveStickyFooter summary={feeSummary()} />);
     expect(screen.getByText('Pay today')).toBeTruthy();
     expect(screen.getByText('$1.00')).toBeTruthy();
-    expect(screen.getByText('Pay at pickup')).toBeTruthy();
+    expect(screen.getByText('Authorize a hold at pickup')).toBeTruthy();
     expect(screen.getByText('$39.00')).toBeTruthy();
     expect(
       screen.getByText(

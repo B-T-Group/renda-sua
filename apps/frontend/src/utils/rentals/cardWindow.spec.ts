@@ -1,11 +1,13 @@
 import {
   cardDayBlocked,
   cardEndMisses,
+  cardSpanTooLong,
   cardWindowErrorMessage,
   cardWindowNote,
   cardWindowSendReason,
   effectiveCardEnd,
   formatCardCutoff,
+  listingStripeRequestsClosed,
 } from './cardWindow';
 
 const NOW = new Date('2026-11-12T19:00:00.000Z');
@@ -39,6 +41,13 @@ describe('card window client', () => {
     };
     expect(effectiveCardEnd(momo, false, NOW)).toBeNull();
     expect(effectiveCardEnd(momo, true, NOW)).toBe(LATEST);
+  });
+
+  it('limits pickup-auth rentals by duration and uses listing-country Stripe eligibility', () => {
+    expect(cardSpanTooLong('2026-12-21T09:00:00.000Z', '2026-12-27T09:00:00.000Z', 6)).toBe(false);
+    expect(cardSpanTooLong('2026-12-21T09:00:00.000Z', '2026-12-28T09:00:00.000Z', 6)).toBe(true);
+    expect(listingStripeRequestsClosed(true, { stripe_requests_open: false }, { rentals_v1_pilot_enabled: true, rentals_stripe_v1_enabled: true })).toBe(true);
+    expect(listingStripeRequestsClosed(true, { stripe_requests_open: true }, { rentals_v1_pilot_enabled: true, rentals_stripe_v1_enabled: false })).toBe(false);
   });
 
   it('maps both rejection codes and never returns the raw sentence', () => {

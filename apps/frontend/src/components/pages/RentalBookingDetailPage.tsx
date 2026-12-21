@@ -47,7 +47,7 @@ import { RentalStartPanel } from '../rentals/RentalStartPanel';
 import { STICKY_ACTION_CLEARANCE, StickyActionCard } from '../common/StickyActionCard';
 import { PayAtPickupPanel } from '../rentals/PayAtPickupPanel';
 import { CancelBookingDialog } from '../rentals/CancelBookingDialog';
-import { cancelFeeResult, dueAtPickup, reservationFee, showsPayAtPickupCard } from '../../utils/rentals/reservationFee';
+import { cancelFeeResult, cardDueAtPickup, dueAtPickup, reservationFee, showsPayAtPickupCard } from '../../utils/rentals/reservationFee';
 import { BusinessPhotoRequest } from '../rentals/BusinessPhotoRequest';
 import { MobileMoneyConfirmIllustration } from '../illustrations/MobileMoneyConfirmIllustration';
 import { ReportSentConfirmation } from '../rentals/ReportSentConfirmation';
@@ -356,6 +356,17 @@ const RentalBookingDetailPage: React.FC = () => {
     }, PAYMENT_POLL_MS);
     return () => clearInterval(timer);
   }, [booking?.actual_start_at, booking?.status, bookingId, fetchBookingDetail, momoWaiting]);
+
+  useEffect(() => {
+    if (!bookingId || booking?.status !== 'reserved' || !cardDueAtPickup(booking)) return undefined;
+    if (booking.actual_start_at) return undefined;
+    const timer = setInterval(() => {
+      void fetchBookingDetail(bookingId).then((next) => {
+        if (next) setBooking(next);
+      }).catch(() => undefined);
+    }, PAYMENT_POLL_MS);
+    return () => clearInterval(timer);
+  }, [booking, bookingId, fetchBookingDetail]);
 
   useEffect(() => {
     if (!bookingId || booking?.status !== 'proposed') return;

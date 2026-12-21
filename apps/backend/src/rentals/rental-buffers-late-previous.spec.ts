@@ -93,6 +93,7 @@ describe('late previous renter (unit still out)', () => {
       unpaidReservationDue: jest.fn().mockReturnValue(true),
       unitHold: jest.fn().mockResolvedValue('wait'),
       notifyItemNotReturned: jest.fn(),
+      releaseFreeCancelFunds: jest.fn(),
     };
     expect(await cron.expireOneReservedBooking('b1')).toBe(false);
     expect(cron.settleExpiredFee).not.toHaveBeenCalled();

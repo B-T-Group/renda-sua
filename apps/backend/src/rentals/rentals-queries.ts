@@ -948,6 +948,9 @@ export const RESERVE_PROPOSED_RENTAL_BOOKING = `
     $windows: jsonb!
     $now: timestamptz!
     $policyVersion: Int
+    $cardPayAtPickup: Boolean
+    $reservationFeeAmount: numeric
+    $reservationFeeRef: uuid
   ) {
     reserve_proposed_rental_booking(
       args: {
@@ -967,6 +970,9 @@ export const RESERVE_PROPOSED_RENTAL_BOOKING = `
         p_windows: $windows
         p_now: $now
         p_policy_version: $policyVersion
+        p_card_pay_at_pickup: $cardPayAtPickup
+        p_reservation_fee_amount: $reservationFeeAmount
+        p_reservation_fee_ref: $reservationFeeRef
       }
     ) {
       id

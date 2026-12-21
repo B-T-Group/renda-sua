@@ -180,6 +180,7 @@ export default function RentalBookingDetailScreen() {
 
   const [startOpen, setStartOpen] = useState(false);
   const [momoWaiting, setMomoWaiting] = useState(false);
+  const [cardWaiting, setCardWaiting] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [snack, setSnack] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -400,7 +401,10 @@ export default function RentalBookingDetailScreen() {
       await sheetGone;
       const outcome = await settlePickupCardPayment(res, payWithSheet);
       setSnack(pickupCardOutcomeMessage(outcome, res.started, t));
-      if (outcome !== 'cancelled' && outcome !== 'failed') void refetch();
+      if (outcome !== 'cancelled' && outcome !== 'failed') {
+        setCardWaiting(true);
+        void refetch();
+      }
     } catch (e: unknown) {
       setStartOpen(false);
       setSnack(startErrorMessage(e, t) ?? (e instanceof Error ? e.message : t('rentals.requestFailed', 'Request failed')));
@@ -507,6 +511,16 @@ export default function RentalBookingDetailScreen() {
     const timer = setInterval(() => void refetch(), 4000);
     return () => clearInterval(timer);
   }, [booking?.actual_start_at, booking?.status, momoWaiting, refetch]);
+
+  useEffect(() => {
+    if (!cardWaiting && !(booking?.status === 'reserved' && cardDueAtPickup(booking))) return undefined;
+    if (booking?.status === 'active' || booking?.actual_start_at) {
+      setCardWaiting(false);
+      return undefined;
+    }
+    const timer = setInterval(() => void refetch(), 4000);
+    return () => clearInterval(timer);
+  }, [booking, cardWaiting, refetch]);
 
   if (momoWaiting) {
     return (
