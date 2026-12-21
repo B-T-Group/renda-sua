@@ -82,26 +82,44 @@ const FirstSaleItemUploadStep: React.FC<FirstSaleItemUploadStepProps> = ({
   const tokenCost = files.length;
   const canAfford = aiTokensRemaining >= tokenCost;
 
+  // Read through refs so the effect below does not re-run (and re-fetch) when
+  // these callbacks change identity. `updateBusinessAiTokens` comes from an
+  // unmemoized context value, and writing the token balance re-renders the
+  // provider, which used to re-run this effect and re-fetch in a loop.
+  const getPreferenceRef = useRef(getPreference);
+  getPreferenceRef.current = getPreference;
+  const updateBusinessAiTokensRef = useRef(updateBusinessAiTokens);
+  updateBusinessAiTokensRef.current = updateBusinessAiTokens;
+  const aiTokensRemainingRef = useRef(aiTokensRemaining);
+  aiTokensRemainingRef.current = aiTokensRemaining;
+
   useEffect(() => {
     if (!cleanupEnabled) return;
     let cancelled = false;
     setPreferenceLoading(true);
-    void getPreference()
+    // One fresh read per visit to this step; re-renders reuse nothing and
+    // trigger nothing, and concurrent callers share the in-flight request.
+    void getPreferenceRef.current({ refresh: true })
       .then((pref) => {
         if (cancelled) return;
         // Session opt-in for enqueue only; do not mirror auto_enhance_enabled
         // (that preference controls auto-apply after a job, not create-time enqueue).
-        if (typeof pref.ai_tokens === 'number') {
-          updateBusinessAiTokens(pref.ai_tokens);
+        if (
+          typeof pref.ai_tokens === 'number' &&
+          pref.ai_tokens !== aiTokensRemainingRef.current
+        ) {
+          updateBusinessAiTokensRef.current(pref.ai_tokens);
         }
       })
+      .catch(() => undefined)
       .finally(() => {
         if (!cancelled) setPreferenceLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [cleanupEnabled, getPreference, updateBusinessAiTokens]);
+    // Re-read only when cleanup becomes available or the account/business changes.
+  }, [cleanupEnabled, profile?.id, profile?.business?.id]);
 
   const objectUrls = useMemo(
     () => files.map((f) => URL.createObjectURL(f)),
