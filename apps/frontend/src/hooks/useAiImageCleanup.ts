@@ -1,4 +1,14 @@
 import { useCallback } from 'react';
+import { useOptionalUserProfileContext } from '../contexts/UserProfileContext';
+import {
+  readAiImageCleanupPreference,
+  shareAiImageCleanupPreferenceRequest,
+  updateCachedAiImageCleanupPreference,
+} from '../utils/aiImageCleanupPreferenceCache';
+import {
+  activeDelegationHeaderForUser,
+  activePersonaHeaderForUser,
+} from '../utils/activePersonaStorage';
 import type { ReviewQueueResponse } from '../utils/reviewQueue';
 import { useApiClient } from './useApiClient';
 
@@ -74,6 +84,9 @@ export interface AiImageCleanupPreference {
 
 export function useAiImageCleanup() {
   const apiClient = useApiClient();
+  const profileContext = useOptionalUserProfileContext();
+  const profileUserId = profileContext?.profile?.id;
+  const profileBusinessId = profileContext?.profile?.business?.id;
 
   const requestCleanup = useCallback(
     async (itemId: string, imageIds?: string[]) => {
@@ -190,18 +203,44 @@ export function useAiImageCleanup() {
     return res.data?.data ?? { results: [] };
   }, [apiClient]);
 
-  const getPreference = useCallback(async (): Promise<AiImageCleanupPreference> => {
-    const res = await apiClient.get<{
-      success: boolean;
-      data?: AiImageCleanupPreference;
-    }>('/business-items/ai-image-cleanup/preference');
-    return (
-      res.data?.data ?? {
-        auto_enhance_enabled: true,
-        ai_tokens: 0,
+  /** Cache key: signed-in user + business (or active delegation), matching the request headers. */
+  const preferenceCacheKey = [
+    profileUserId ?? 'anonymous',
+    profileBusinessId ?? '',
+    profileUserId
+      ? activeDelegationHeaderForUser(profileUserId) ??
+        activePersonaHeaderForUser(profileUserId) ??
+        ''
+      : '',
+  ].join('|');
+
+  /**
+   * Reads the AI cleanup preference. Served from the shared cache unless
+   * `refresh` is set; concurrent callers share one in-flight request.
+   */
+  const getPreference = useCallback(
+    async (
+      options: { refresh?: boolean } = {}
+    ): Promise<AiImageCleanupPreference> => {
+      if (!options.refresh) {
+        const cached = readAiImageCleanupPreference(preferenceCacheKey);
+        if (cached) return cached;
       }
-    );
-  }, [apiClient]);
+      return shareAiImageCleanupPreferenceRequest(preferenceCacheKey, async () => {
+        const res = await apiClient.get<{
+          success: boolean;
+          data?: AiImageCleanupPreference;
+        }>('/business-items/ai-image-cleanup/preference');
+        return (
+          res.data?.data ?? {
+            auto_enhance_enabled: true,
+            ai_tokens: 0,
+          }
+        );
+      });
+    },
+    [apiClient, preferenceCacheKey]
+  );
 
   const setPreference = useCallback(
     async (autoEnhanceEnabled: boolean) => {
@@ -211,9 +250,16 @@ export function useAiImageCleanup() {
       }>('/business-items/ai-image-cleanup/preference', {
         auto_enhance_enabled: autoEnhanceEnabled,
       });
+      if (res.data?.success !== false) {
+        // Keep the shared cache in sync with what was saved.
+        updateCachedAiImageCleanupPreference(preferenceCacheKey, {
+          auto_enhance_enabled:
+            res.data?.data?.auto_enhance_enabled ?? autoEnhanceEnabled,
+        });
+      }
       return res.data;
     },
-    [apiClient]
+    [apiClient, preferenceCacheKey]
   );
 
   const getJob = useCallback(
