@@ -3,6 +3,9 @@ jest.mock('../notifications/notifications.service', () => ({
 }));
 
 import { OrdersService } from './orders.service';
+import { CommissionConfigService } from '../commissions/commission-config.service';
+import { CommissionsService } from '../commissions/commissions.service';
+
 
 type FeeInfo = {
   deliveryFee: number;
@@ -37,12 +40,91 @@ function feeInfo(overrides: Partial<FeeInfo> = {}): FeeInfo {
   };
 }
 
-function createHarness(isRestaurant = false) {
-  const executeQuery = jest.fn();
-  const resolveCheckoutCommission = jest.fn().mockResolvedValue({
-    commissionRateBps: isRestaurant ? 500 : 700,
-    promoApplied: false,
+type LocationRow = { is_restaurant: boolean | null; country: string | null };
+type RateRow = {
+  config_key: string;
+  country_code: string | null;
+  number_value: number;
+};
+
+/**
+ * Real CommissionsService + CommissionConfigService over a fake Hasura, so the
+ * waiver exercises actual location, market and DB-override rate resolution.
+ */
+function createHarness(
+  isRestaurant: boolean | null = false,
+  options: {
+    /** Country of the default ordered location `loc-1`. */
+    locationCountry?: string | null;
+    locations?: Record<string, LocationRow>;
+    rates?: RateRow[];
+    /** Restaurant flag of the business primary active location (null-location fallback). */
+    primaryRestaurant?: boolean | null;
+  } = {}
+) {
+  const locations: Record<string, LocationRow> = {
+    'loc-1': {
+      is_restaurant: isRestaurant,
+      country: options.locationCountry === undefined ? 'GA' : options.locationCountry,
+    },
+    'restaurant-loc': { is_restaurant: true, country: 'GA' },
+    'shop-loc': { is_restaurant: false, country: 'GA' },
+    'canada-shop-loc': { is_restaurant: false, country: 'CA' },
+    ...options.locations,
+  };
+  const executeQuery = jest.fn(async (query: string, vars?: any) => {
+    if (query.includes('GetCommissionRateConfigs')) {
+      return { application_configurations: options.rates ?? [] };
+    }
+    if (query.includes('GetBusinessLocationCommissionContext')) {
+      const loc = locations[vars?.id];
+      return {
+        business_locations_by_pk: loc
+          ? {
+              is_restaurant: loc.is_restaurant,
+              address: { country: loc.country },
+              business: {
+                id: 'biz-1',
+                business_locations: [],
+                business_addresses: [],
+              },
+            }
+          : null,
+      };
+    }
+    if (query.includes('BusinessPrimaryLocationRestaurant')) {
+      return {
+        businesses_by_pk: {
+          business_locations: [
+            {
+              is_restaurant:
+                options.primaryRestaurant === undefined
+                  ? isRestaurant
+                  : options.primaryRestaurant,
+            },
+          ],
+        },
+      };
+    }
+    return { application_configurations: [] };
   });
+  const commissionConfig = new CommissionConfigService({ executeQuery } as never);
+  const commissions = new CommissionsService(
+    {} as never,
+    { executeQuery } as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    undefined,
+    undefined,
+    commissionConfig
+  );
+  const resolveDeliveryWaiverCommission = jest.spyOn(
+    commissions,
+    'resolveDeliveryWaiverCommission'
+  );
   const deliveryConfigService = {
     getFreeDeliveryCommissionThreshold: jest.fn().mockResolvedValue(10000),
     getNormalDeliveryBaseFee: jest.fn().mockResolvedValue(500),
@@ -54,11 +136,16 @@ function createHarness(isRestaurant = false) {
   const service = Object.create(OrdersService.prototype) as OrdersService;
   Object.assign(service, {
     hasuraSystemService: { executeQuery },
-    commissionsService: { resolveCheckoutCommission },
+    commissionsService: commissions,
     deliveryConfigService,
     logger: { error: jest.fn(), warn: jest.fn(), log: jest.fn() },
   });
-  return { service, executeQuery, resolveCheckoutCommission, deliveryConfigService };
+  return {
+    service,
+    executeQuery,
+    resolveDeliveryWaiverCommission,
+    deliveryConfigService,
+  };
 }
 
 describe('applyDeliveryWaiver', () => {
@@ -77,7 +164,7 @@ describe('applyDeliveryWaiver', () => {
   });
 
   it('charges 0 inside the range when commission meets the threshold', async () => {
-    const { service, resolveCheckoutCommission, deliveryConfigService } =
+    const { service, resolveDeliveryWaiverCommission, deliveryConfigService } =
       createHarness(false);
     const result = await service.applyDeliveryWaiver(
       feeInfo({ country: 'Gabon' }),
@@ -86,11 +173,9 @@ describe('applyDeliveryWaiver', () => {
     );
 
     expect(deliveryConfigService.getMaxDeliveryFee).toHaveBeenCalledWith('GA');
-    expect(resolveCheckoutCommission).toHaveBeenCalledWith({
-      businessLocationId: 'loc-1',
-      businessId: 'biz-1',
-      fulfillment: 'delivery',
-    });
+    expect(resolveDeliveryWaiverCommission).toHaveBeenCalledWith(
+      expect.objectContaining({ businessLocationId: 'loc-1', businessId: 'biz-1' })
+    );
     expect(result).toMatchObject({
       deliveryFee: 0,
       deliveryFeeBeforeWaiver: 800,
@@ -124,8 +209,11 @@ describe('applyDeliveryWaiver', () => {
     expect(result.firstOrderDeliveryFeePromo).toBe(true);
   });
 
-  it('uses the ordered location restaurant rate, not the primary shop rate', async () => {
-    const { service, resolveCheckoutCommission } = createHarness(true);
+  it('resolves the ordered restaurant location rate, not the primary shop rate', async () => {
+    // Primary location is a shop; the ordered location is a restaurant.
+    const { service, executeQuery } = createHarness(false, {
+      primaryRestaurant: false,
+    });
     // 200000 XAF at the 5% restaurant rate earns ~9524, below 10000.
     // The primary shop rate (7%) would count ~13084 and waive the fee.
     const result = await service.applyDeliveryWaiver(
@@ -134,17 +222,29 @@ describe('applyDeliveryWaiver', () => {
       200000
     );
 
-    expect(resolveCheckoutCommission).toHaveBeenCalledWith({
-      businessLocationId: 'restaurant-loc',
-      businessId: 'biz-1',
-      fulfillment: 'delivery',
-    });
+    expect(executeQuery).toHaveBeenCalledWith(
+      expect.stringContaining('GetBusinessLocationCommissionContext'),
+      { id: 'restaurant-loc' }
+    );
     expect(result.deliveryFeeWaived).toBe(false);
     expect(result.deliveryFee).toBe(800);
   });
 
+  it('resolves the ordered shop location rate, not a restaurant primary location', async () => {
+    const { service } = createHarness(true, { primaryRestaurant: true });
+    // 200000 XAF at the 7% shop rate earns ~13084, above 10000.
+    const result = await service.applyDeliveryWaiver(
+      feeInfo({ country: 'GA', businessLocationId: 'shop-loc' }),
+      'biz-1',
+      200000
+    );
+
+    expect(result.deliveryFeeWaived).toBe(true);
+    expect(result.deliveryFee).toBe(0);
+  });
+
   it('waives a restaurant order once its own 5% commission meets the threshold', async () => {
-    const { service } = createHarness(true);
+    const { service } = createHarness(false);
     const result = await service.applyDeliveryWaiver(
       feeInfo({ country: 'GA', businessLocationId: 'restaurant-loc' }),
       'biz-1',
@@ -153,6 +253,134 @@ describe('applyDeliveryWaiver', () => {
 
     expect(result.deliveryFeeWaived).toBe(true);
     expect(result.deliveryFee).toBe(0);
+  });
+
+  it('respects DB-configured overrides for the ordered location', async () => {
+    // DB sets the Gabon shop rate to 3%: 200000 earns ~5825, below 10000,
+    // where the 7% default (~13084) would waive the fee.
+    const lowShop = createHarness(false, {
+      rates: [
+        { config_key: 'item_commission_percentage', country_code: 'GA', number_value: 3 },
+      ],
+    });
+    const kept = await lowShop.service.applyDeliveryWaiver(
+      feeInfo({ country: 'GA', businessLocationId: 'shop-loc' }),
+      'biz-1',
+      200000
+    );
+    expect(kept.deliveryFeeWaived).toBe(false);
+    expect(kept.deliveryFee).toBe(800);
+
+    // DB sets the restaurant rate to 8%: 150000 earns ~11111, above 10000,
+    // where the 5% default (~7143) would keep the fee.
+    const highRestaurant = createHarness(false, {
+      rates: [
+        { config_key: 'restaurant_commission_percentage', country_code: null, number_value: 8 },
+      ],
+    });
+    const waived = await highRestaurant.service.applyDeliveryWaiver(
+      feeInfo({ country: 'GA', businessLocationId: 'restaurant-loc' }),
+      'biz-1',
+      150000
+    );
+    expect(waived.deliveryFeeWaived).toBe(true);
+    expect(waived.deliveryFee).toBe(0);
+  });
+
+  it('does not query the unused agent delivery-commission configs', async () => {
+    const { service, executeQuery } = createHarness(false);
+    await service.applyDeliveryWaiver(
+      feeInfo({ country: 'GA' }),
+      'biz-1',
+      160000
+    );
+
+    const queries = executeQuery.mock.calls.map(([q]) => String(q));
+    expect(queries.some((q) => q.includes('GetBusinessLocationCommissionContext'))).toBe(true);
+    expect(queries.some((q) => q.includes('GetDeliveryCommissionConfigs'))).toBe(false);
+  });
+
+  it('reuses the checkout commission resolved for the same location', async () => {
+    const { service, executeQuery, resolveDeliveryWaiverCommission } =
+      createHarness(false);
+    // Checkout snapshotted 12% for loc-1: 100000 earns ~10714, above 10000,
+    // while the location's current 7% (~6542) would keep the fee.
+    const result = await service.applyDeliveryWaiver(
+      feeInfo({ country: 'GA', businessLocationId: 'loc-1' }),
+      'biz-1',
+      100000,
+      { commissionRateBps: 1200, promoApplied: false }
+    );
+
+    expect(resolveDeliveryWaiverCommission).toHaveBeenCalledWith(
+      expect.objectContaining({
+        businessLocationId: 'loc-1',
+        resolvedCheckoutCommission: { commissionRateBps: 1200, promoApplied: false },
+      })
+    );
+    const queries = executeQuery.mock.calls.map(([q]) => String(q));
+    expect(queries.some((q) => q.includes('GetBusinessLocationCommissionContext'))).toBe(false);
+    expect(result.deliveryFeeWaived).toBe(true);
+    expect(result.deliveryFee).toBe(0);
+  });
+
+  describe('missing ordered location falls back to the market rate', () => {
+    it('keeps the Africa shop rate (7%), not the 12% null-country default', async () => {
+      const { service, executeQuery } = createHarness(false, {
+        primaryRestaurant: false,
+      });
+      // 100000 XAF at 7% earns ~6542 (fee kept); at 12% ~10714 (fee waived).
+      const result = await service.applyDeliveryWaiver(
+        feeInfo({ country: 'Cameroon', businessLocationId: undefined }),
+        'biz-1',
+        100000
+      );
+
+      expect(executeQuery).toHaveBeenCalledWith(
+        expect.stringContaining('BusinessPrimaryLocationRestaurant'),
+        { id: 'biz-1' }
+      );
+      expect(result.deliveryFeeWaived).toBe(false);
+      expect(result.deliveryFee).toBe(800);
+    });
+
+    it('uses the Canada shop rate (12%) for a Canada delivery', async () => {
+      const { service } = createHarness(false, { primaryRestaurant: false });
+      const result = await service.applyDeliveryWaiver(
+        feeInfo({ country: 'Canada', businessLocationId: undefined }),
+        'biz-1',
+        100000
+      );
+
+      expect(result.deliveryFeeWaived).toBe(true);
+      expect(result.deliveryFee).toBe(0);
+    });
+
+    it('uses the 5% restaurant rate when the primary location is a restaurant', async () => {
+      const { service } = createHarness(false, { primaryRestaurant: true });
+      // 160000 XAF at 5% earns ~7619 (fee kept); at the 7% shop rate ~10467 (waived).
+      const result = await service.applyDeliveryWaiver(
+        feeInfo({ country: 'Gabon', businessLocationId: undefined }),
+        'biz-1',
+        160000
+      );
+
+      expect(result.deliveryFeeWaived).toBe(false);
+      expect(result.deliveryFee).toBe(800);
+    });
+
+    it('ignores a checkout commission that was not resolved for a known location', async () => {
+      const { service } = createHarness(false, { primaryRestaurant: false });
+      const result = await service.applyDeliveryWaiver(
+        feeInfo({ country: 'Cameroon', businessLocationId: undefined }),
+        'biz-1',
+        100000,
+        { commissionRateBps: 1200, promoApplied: false }
+      );
+
+      expect(result.deliveryFeeWaived).toBe(false);
+      expect(result.deliveryFee).toBe(800);
+    });
   });
 
   it('keeps the fee beyond the deduced distance even when commission is high', async () => {
@@ -168,13 +396,66 @@ describe('applyDeliveryWaiver', () => {
   });
 
   it('does not look up a business when the subtotal cannot earn commission', async () => {
-    const { service, resolveCheckoutCommission } = createHarness();
+    const { service, resolveDeliveryWaiverCommission } = createHarness();
     const missingBusiness = await service.applyDeliveryWaiver(feeInfo(), undefined, 80000);
     const zeroSubtotal = await service.applyDeliveryWaiver(feeInfo(), 'biz-1', 0);
 
     expect(missingBusiness.deliveryFeeWaived).toBe(false);
     expect(zeroSubtotal.deliveryFeeWaived).toBe(false);
-    expect(resolveCheckoutCommission).not.toHaveBeenCalled();
+    expect(resolveDeliveryWaiverCommission).not.toHaveBeenCalled();
+  });
+
+  it('waives a 100000 Canada shop cart at 12% and keeps the fee for the same Africa cart at 7%', async () => {
+    const canada = createHarness(false, { locationCountry: 'CA' });
+    const waived = await canada.service.applyDeliveryWaiver(
+      feeInfo({ country: 'Canada', businessLocationId: 'canada-shop-loc' }),
+      'biz-1',
+      100000
+    );
+    expect(canada.deliveryConfigService.getMaxDeliveryFee).toHaveBeenCalledWith('CA');
+    expect(waived.deliveryFeeWaived).toBe(true);
+    expect(waived.deliveryFee).toBe(0);
+
+    const africa = createHarness(false);
+    const kept = await africa.service.applyDeliveryWaiver(
+      feeInfo({ country: 'Cameroon' }),
+      'biz-1',
+      100000
+    );
+    expect(africa.deliveryConfigService.getMaxDeliveryFee).toHaveBeenCalledWith('CM');
+    expect(kept.deliveryFeeWaived).toBe(false);
+    expect(kept.deliveryFee).toBe(800);
+  });
+
+  it('treats a null restaurant flag as a shop rate', async () => {
+    const { service } = createHarness(null);
+    const result = await service.applyDeliveryWaiver(
+      feeInfo({ country: 'Gabon' }),
+      'biz-1',
+      160000
+    );
+    expect(result.deliveryFeeWaived).toBe(true);
+    expect(result.deliveryFee).toBe(0);
+  });
+
+  it('waives a restaurant cart only once the 5% flat commission meets the threshold', async () => {
+    const below = createHarness(true);
+    const kept = await below.service.applyDeliveryWaiver(
+      feeInfo({ country: 'Gabon' }),
+      'biz-1',
+      209999
+    );
+    expect(kept.deliveryFeeWaived).toBe(false);
+    expect(kept.deliveryFee).toBe(800);
+
+    const above = createHarness(true);
+    const waived = await above.service.applyDeliveryWaiver(
+      feeInfo({ country: 'Gabon' }),
+      'biz-1',
+      210000
+    );
+    expect(waived.deliveryFeeWaived).toBe(true);
+    expect(waived.deliveryFee).toBe(0);
   });
 });
 
