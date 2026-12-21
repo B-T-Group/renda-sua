@@ -16,6 +16,7 @@ type FeeInfo = {
   firstOrderBaseDeliveryDiscountAmount: number;
   baseDeliveryFeeBeforeDiscount: number;
   distance?: number;
+  isRestaurant?: boolean;
 };
 
 function feeInfo(overrides: Partial<FeeInfo> = {}): FeeInfo {
@@ -115,6 +116,32 @@ describe('applyDeliveryWaiver', () => {
     expect(result.deliveryFeeWaived).toBe(false);
     expect(result.deliveryFee).toBe(800);
     expect(result.firstOrderDeliveryFeePromo).toBe(true);
+  });
+
+  it('uses the selling location restaurant rate, not the primary shop', async () => {
+    const { service, executeQuery } = createHarness(false);
+    const result = await service.applyDeliveryWaiver(
+      feeInfo({ country: 'Gabon', isRestaurant: true }),
+      'biz-1',
+      160000
+    );
+
+    expect(executeQuery).not.toHaveBeenCalled();
+    expect(result.deliveryFeeWaived).toBe(false);
+    expect(result.deliveryFee).toBe(800);
+  });
+
+  it('waives shop carts even when the primary location is a restaurant', async () => {
+    const { service, executeQuery } = createHarness(true);
+    const result = await service.applyDeliveryWaiver(
+      feeInfo({ country: 'Gabon', isRestaurant: false }),
+      'biz-1',
+      160000
+    );
+
+    expect(executeQuery).not.toHaveBeenCalled();
+    expect(result.deliveryFeeWaived).toBe(true);
+    expect(result.deliveryFee).toBe(0);
   });
 
   it('keeps the fee beyond the deduced distance even when commission is high', async () => {

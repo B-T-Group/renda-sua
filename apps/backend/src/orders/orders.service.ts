@@ -509,6 +509,8 @@ type OrderDeliveryFeeInfo = {
   deliveryFeeBeforeWaiver?: number;
   itemSubtotal?: number;
   businessId?: string;
+  /** Selling location's restaurant flag; waiver must not use the primary location. */
+  isRestaurant?: boolean;
 };
 
 // Custom interface for complex order data with all relationships
@@ -20802,6 +20804,7 @@ export class OrdersService {
             baseDeliveryFeeBeforeDiscount: promo.baseDeliveryFeeBeforeDiscount,
             itemSubtotal: Number(item.selling_price) || 0,
             businessId: item.business_location?.business_id,
+            isRestaurant: this.sellingLocationIsRestaurant(item.business_location),
           };
         }
       } catch (distanceError) {
@@ -20851,6 +20854,7 @@ export class OrdersService {
         baseDeliveryFeeBeforeDiscount: promo.baseDeliveryFeeBeforeDiscount,
         itemSubtotal: Number(item.selling_price) || 0,
         businessId: item.business_location?.business_id,
+        isRestaurant: this.sellingLocationIsRestaurant(item.business_location),
       };
     } catch (error: any) {
       if (error instanceof HttpException) {
@@ -21070,7 +21074,8 @@ export class OrdersService {
       info.country,
       info.distance,
       businessId,
-      subtotal
+      subtotal,
+      info.isRestaurant
     );
     if (!waived) return { ...info, deliveryFeeWaived: false };
     return {
@@ -21084,7 +21089,8 @@ export class OrdersService {
     countryCode: string,
     distanceKm: number,
     businessId: string | undefined,
-    subtotal: number
+    subtotal: number,
+    isRestaurant?: boolean
   ): Promise<boolean> {
     const country = normalizeDeliveryCountryCode(countryCode);
     const [threshold, normalBase, perKm, maxFee] = await Promise.all([
@@ -21096,7 +21102,8 @@ export class OrdersService {
     const commission = await this.platformCommissionAmount(
       businessId,
       country,
-      subtotal
+      subtotal,
+      isRestaurant
     );
     return shouldWaiveDeliveryFee({
       distanceKm,
@@ -21109,9 +21116,33 @@ export class OrdersService {
   private async platformCommissionAmount(
     businessId: string | undefined,
     countryCode: string,
-    subtotal: number
+    subtotal: number,
+    isRestaurant?: boolean
   ): Promise<number> {
     if (!businessId || subtotal <= 0) return 0;
+    const restaurant =
+      isRestaurant ?? (await this.primaryLocationIsRestaurant(businessId));
+    const percent = getItemCommissionPercent({
+      country: countryCode,
+      isRestaurant: restaurant,
+      fulfillment: 'delivery',
+    });
+    // Buyer subtotal already includes flat-markup commission; do not take r% of it.
+    return platformCommissionFromBuyerSubtotal(
+      subtotal,
+      percent,
+      COMMISSION_FORMULA
+    );
+  }
+
+  private sellingLocationIsRestaurant(location: unknown): boolean {
+    return (
+      (location as { is_restaurant?: boolean | null } | null)?.is_restaurant ===
+      true
+    );
+  }
+
+  private async primaryLocationIsRestaurant(businessId: string): Promise<boolean> {
     const result = await this.hasuraSystemService.executeQuery(
       `query BusinessPrimaryLocationRestaurant($id: uuid!) {
         businesses_by_pk(id: $id) {
@@ -21126,19 +21157,7 @@ export class OrdersService {
       }`,
       { id: businessId }
     );
-    const isRestaurant =
-      result?.businesses_by_pk?.business_locations?.[0]?.is_restaurant === true;
-    const percent = getItemCommissionPercent({
-      country: countryCode,
-      isRestaurant,
-      fulfillment: 'delivery',
-    });
-    // Buyer subtotal already includes flat-markup commission; do not take r% of it.
-    return platformCommissionFromBuyerSubtotal(
-      subtotal,
-      percent,
-      COMMISSION_FORMULA
-    );
+    return result?.businesses_by_pk?.business_locations?.[0]?.is_restaurant === true;
   }
 
   private async calculateTieredDeliveryFee(
@@ -21264,6 +21283,7 @@ export class OrdersService {
           business_location {
             address_id
             business_id
+            is_restaurant
             business {
               account_type
             }
