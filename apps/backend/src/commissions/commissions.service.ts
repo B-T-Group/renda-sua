@@ -268,12 +268,12 @@ export class CommissionsService {
     /** 'pickup' (incl. eat-in) pays the pickup rate; delivery / shipping the plan rate. */
     fulfillment?: string | null;
   }): Promise<{ commissionRateBps: number; promoApplied: boolean }> {
-    const config = await this.getCommissionConfigs(
-      params.businessLocationId,
-      params.fulfillment ?? 'delivery'
-    );
+    // Item rate only: skips the agent delivery-commission lookup in getCommissionConfigs.
     const commissionRateBps = commissionPercentToBps(
-      config.rendasuaItemCommissionPercentage
+      await this.resolveItemCommissionPercent(
+        params.businessLocationId,
+        params.fulfillment ?? 'delivery'
+      )
     );
     // 0% launch promo ended for all businesses (Samuel, 2026-12-19).
     return { commissionRateBps, promoApplied: false };
@@ -934,6 +934,141 @@ export class CommissionsService {
   }
 
   /**
+   * Item commission rate for the free-delivery waiver.
+   * With the ordered location, this is the same location-aware rate checkout snapshots.
+   * Without it, fall back to the business primary active location's restaurant flag and
+   * the delivery country, so an Africa shop keeps its market rate (7%) instead of the
+   * null-country default (12%). DB-configured overrides still apply.
+   */
+  async resolveDeliveryWaiverCommission(params: {
+    businessLocationId?: string | null;
+    businessId?: string | null;
+    countryCode?: string | null;
+    /** Rate already resolved at checkout for the same location; reused as is. */
+    resolvedCheckoutCommission?: {
+      commissionRateBps: number;
+      promoApplied: boolean;
+    } | null;
+  }): Promise<{ commissionRateBps: number; promoApplied: boolean }> {
+    if (params.businessLocationId) {
+      if (params.resolvedCheckoutCommission) {
+        return params.resolvedCheckoutCommission;
+      }
+      return this.resolveCheckoutCommission({
+        businessLocationId: params.businessLocationId,
+        businessId: params.businessId ?? null,
+        fulfillment: 'delivery',
+      });
+    }
+
+    let isRestaurant = false;
+    if (params.businessId) {
+      const result = await this.hasuraSystemService.executeQuery(
+        `query BusinessPrimaryLocationRestaurant($id: uuid!) {
+          businesses_by_pk(id: $id) {
+            business_locations(
+              where: { is_active: { _eq: true } }
+              order_by: { is_primary: desc }
+              limit: 1
+            ) {
+              is_restaurant
+            }
+          }
+        }`,
+        { id: params.businessId }
+      );
+      isRestaurant =
+        result?.businesses_by_pk?.business_locations?.[0]?.is_restaurant ===
+        true;
+    }
+    const countryCode = params.countryCode ?? null;
+    const percent = this.commissionConfigService
+      ? await this.commissionConfigService.getCommissionPercentForLocation({
+          countryCode,
+          isRestaurant,
+        })
+      : getItemCommissionPercent({
+          country: countryCode,
+          isRestaurant,
+          fulfillment: 'delivery',
+        });
+    // 0% launch promo ended for all businesses (Samuel, 2026-12-19).
+    return { commissionRateBps: commissionPercentToBps(percent), promoApplied: false };
+  }
+
+  /**
+   * Configurable item commission percent (restaurant vs shop, by country) for a location.
+   * One location query; does not read the agent delivery-commission configs.
+   * A missing location keeps the previous null-country, non-restaurant default.
+   */
+  private async resolveItemCommissionPercent(
+    businessLocationId: string | null | undefined,
+    fulfillment: string | null
+  ): Promise<number> {
+    if (!businessLocationId) {
+      return this.commissionConfigService
+        ? await this.commissionConfigService.getCommissionPercentForLocation({
+            countryCode: null,
+            isRestaurant: false,
+          })
+        : getItemCommissionPercent({ fulfillment });
+    }
+    const locQuery = `
+      query GetBusinessLocationCommissionContext($id: uuid!) {
+        business_locations_by_pk(id: $id) {
+          is_restaurant
+          address { country }
+          business {
+            id
+            business_locations(
+              where: { is_active: { _eq: true } }
+              order_by: { is_primary: desc }
+            ) {
+              address { country }
+            }
+            business_addresses {
+              address { country }
+            }
+          }
+        }
+      }
+    `;
+    const locResponse = await this.hasuraSystemService.executeQuery(locQuery, {
+      id: businessLocationId,
+    });
+    const location = locResponse.business_locations_by_pk;
+    const isRestaurant = location?.is_restaurant === true;
+    const business = location?.business;
+    let countryCode: string | null = location?.address?.country ?? null;
+    if (!countryCode) {
+      for (const loc of business?.business_locations ?? []) {
+        if (loc?.address?.country) {
+          countryCode = loc.address.country;
+          break;
+        }
+      }
+    }
+    if (!countryCode) {
+      for (const row of business?.business_addresses ?? []) {
+        if (row?.address?.country) {
+          countryCode = row.address.country;
+          break;
+        }
+      }
+    }
+    return this.commissionConfigService
+      ? await this.commissionConfigService.getCommissionPercentForLocation({
+          countryCode,
+          isRestaurant,
+        })
+      : getItemCommissionPercent({
+          country: countryCode,
+          isRestaurant,
+          fulfillment,
+        });
+  }
+
+  /**
    * Get commission configurations.
    * Item commission is derived from businesses.account_type via the centralized helper.
    * Delivery-fee commissions continue to come from application_configurations.
@@ -968,70 +1103,8 @@ export class CommissionsService {
       return acc;
     }, {});
 
-    // Resolve configurable commission from location restaurant flag + country
-    // (all fulfillment types share the same item or restaurant rate).
-    let rendasuaItemCommissionPercentage = this.commissionConfigService
-      ? await this.commissionConfigService.getCommissionPercentForLocation({
-          countryCode: null,
-          isRestaurant: false,
-        })
-      : getItemCommissionPercent({ fulfillment });
-
-    if (businessLocationId) {
-      const locQuery = `
-        query GetBusinessLocationCommissionContext($id: uuid!) {
-          business_locations_by_pk(id: $id) {
-            is_restaurant
-            address { country }
-            business {
-              id
-              business_locations(
-                where: { is_active: { _eq: true } }
-                order_by: { is_primary: desc }
-              ) {
-                address { country }
-              }
-              business_addresses {
-                address { country }
-              }
-            }
-          }
-        }
-      `;
-      const locResponse = await this.hasuraSystemService.executeQuery(locQuery, {
-        id: businessLocationId,
-      });
-      const location = locResponse.business_locations_by_pk;
-      const isRestaurant = location?.is_restaurant === true;
-      const business = location?.business;
-      let countryCode: string | null = location?.address?.country ?? null;
-      if (!countryCode) {
-        for (const loc of business?.business_locations ?? []) {
-          if (loc?.address?.country) {
-            countryCode = loc.address.country;
-            break;
-          }
-        }
-      }
-      if (!countryCode) {
-        for (const row of business?.business_addresses ?? []) {
-          if (row?.address?.country) {
-            countryCode = row.address.country;
-            break;
-          }
-        }
-      }
-      rendasuaItemCommissionPercentage = this.commissionConfigService
-        ? await this.commissionConfigService.getCommissionPercentForLocation({
-            countryCode,
-            isRestaurant,
-          })
-        : getItemCommissionPercent({
-            country: countryCode,
-            isRestaurant,
-            fulfillment,
-          });
-    }
+    const rendasuaItemCommissionPercentage =
+      await this.resolveItemCommissionPercent(businessLocationId, fulfillment);
 
     return {
       rendasuaItemCommissionPercentage,
