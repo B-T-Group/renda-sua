@@ -7,7 +7,7 @@ import {
 } from '@mui/material';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMarket } from '../../hooks/useMarket';
+import { useForBusinessMarket } from '../../hooks/useForBusinessTracking';
 import { usePublicBusinessPricing } from '../../hooks/usePublicBusinessPricing';
 import SectionShell from './SectionShell';
 
@@ -25,7 +25,7 @@ const FAQ_KEYS = [
 const FAQ_DEFAULTS: Record<(typeof FAQ_KEYS)[number], { q: string; a: string }> = {
   cost: {
     q: 'How much does it cost?',
-    a: 'There is no subscription and no paid tiers. Every business starts free on Standard and only pays a commission when a sale is made.',
+    a: 'There is no subscription. Every business joins for free and only pays a commission when a sale is made.',
   },
   payouts: {
     q: 'How do I receive payments?',
@@ -60,10 +60,11 @@ const FAQ_DEFAULTS: Record<(typeof FAQ_KEYS)[number], { q: string; a: string }> 
 const FAQ: React.FC = () => {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState<string | false>(false);
-  const { selectedMarket, hydrated } = useMarket();
-  const { pricing } = usePublicBusinessPricing(
-    hydrated ? selectedMarket?.countryCode ?? null : null
-  );
+  const { market: selectedMarket, countryCode, resolved } = useForBusinessMarket();
+  const { pricing: fetchedPricing } = usePublicBusinessPricing(countryCode, {
+    enabled: resolved,
+  });
+  const pricing = resolved ? fetchedPricing : null;
 
   const itemPercent =
     pricing?.itemCommissionPercent ??
@@ -75,7 +76,7 @@ const FAQ: React.FC = () => {
     itemPercent != null
       ? t(
           'forBusiness.faq.cost.aWithRates',
-          'There is no subscription and no paid tiers. Every business starts free on Standard and only pays a commission on sales: {{itemPercent}}% on item sales in {{market}} and {{restaurantPercent}}% for restaurants across delivery, pickup, and eat-in.',
+          'There is no subscription. Every business joins for free and only pays a commission on sales: {{itemPercent}}% on item sales in {{market}} and {{restaurantPercent}}% for restaurants across delivery, pickup, and eat-in.',
           {
             itemPercent,
             restaurantPercent,

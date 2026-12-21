@@ -123,6 +123,8 @@ export const SignupWizard: React.FC = () => {
   const [loginDialogOpen, setLoginDialogOpen] = useState(false);
   const [emailTakenConflict, setEmailTakenConflict] = useState(false);
   const [emailTaken, setEmailTaken] = useState(false);
+  const [phoneTaken, setPhoneTaken] = useState(false);
+  const [checkingPhone, setCheckingPhone] = useState(false);
 
   const referralCode = wizard.form.watch('business.referralAgentCode') || '';
   const {
@@ -134,9 +136,12 @@ export const SignupWizard: React.FC = () => {
   const contactEmail =
     (wizard.form.watch('contact.email') || '').trim().toLowerCase();
   const contactEmailTaken = wizard.activeStepId === 'contact' && emailTaken;
+  const contactPhoneBlocked =
+    wizard.activeStepId === 'contact' && (phoneTaken || checkingPhone);
 
   const handleWizardNext = async () => {
-    if (wizard.activeStepId === 'contact' && emailTaken) return;
+    if (wizard.activeStepId === 'contact' && (emailTaken || phoneTaken || checkingPhone))
+      return;
     await wizard.goNext();
   };
 
@@ -246,10 +251,20 @@ export const SignupWizard: React.FC = () => {
           'signupPage.createAccountError',
           'Unable to start verification at this time.'
         );
-      if (
-        resp?.status === 409 ||
-        String(apiError).toLowerCase().includes('already taken')
-      ) {
+      const apiErrorLower = String(apiError).toLowerCase();
+      const isConflict =
+        resp?.status === 409 || apiErrorLower.includes('already taken');
+      // The API returns 409 "Email is already taken" or "Phone number is already taken".
+      const isPhoneConflict = isConflict && apiErrorLower.includes('phone');
+      if (isPhoneConflict) {
+        setEmailTakenConflict(true);
+        setError(
+          t(
+            'signupPage.phoneTakenLogin',
+            'This phone number is already registered. Log in instead.'
+          )
+        );
+      } else if (isConflict) {
         setEmailTakenConflict(true);
         setError(
           t(
@@ -325,6 +340,10 @@ export const SignupWizard: React.FC = () => {
                 emailTaken,
                 setEmailTaken,
                 ownSignupEmail: contactEmail || null,
+                phoneTaken,
+                setPhoneTaken,
+                checkingPhone,
+                setCheckingPhone,
               }}
             >
               <FormProvider {...wizard.form}>
@@ -334,7 +353,7 @@ export const SignupWizard: React.FC = () => {
                   isFirst={wizard.isFirst}
                   isLast={wizard.isLast}
                   saving={saving}
-                  nextDisabled={contactEmailTaken}
+                  nextDisabled={contactEmailTaken || contactPhoneBlocked}
                   onBack={wizard.goBack}
                   onNext={() => void handleWizardNext()}
                   onCreate={() => void handleCreate()}

@@ -2260,7 +2260,11 @@
           "summaryCity": "{{package}} · Toute la ville ({{city}})"
         },
         "seeAd": "Voir ma publicité",
-        "preparing": "Préparation de votre publicité…"
+        "preparing": "Préparation de votre publicité…",
+        "noActiveItems": "Aucun article actif",
+        "storeEmptyHint": "Une boutique sans article actif ne peut pas être promue. Ajoutez-y des articles d’abord.",
+        "noActiveItemsTitle": "Ajoutez des articles actifs pour promouvoir votre boutique",
+        "noActiveItemsBody": "Aucune de vos boutiques n’a d’articles actifs pour le moment. Ajoutez ou réapprovisionnez des articles, puis revenez créer votre publicité."
       },
       "detail": {
         "package": "Formule",
@@ -2293,6 +2297,9 @@
         "noData": "Les chiffres apparaissent quelques heures après la mise en ligne de votre publicité.",
         "storeAppViews": "Vues de votre boutique dans l’app",
         "sinceStart": "Depuis le début du boost",
+        "topViewedTitle": "Articles les plus consultés",
+        "topViewedView": "vue",
+        "topViewedViews": "vues",
         "totalOnRendasua": "{{count}} au total sur Rendasua",
         "remaining": "{{amount}} restants",
         "runsUntilSpent": "Tourne jusqu’à épuisement du budget",
@@ -6514,6 +6521,7 @@
       "subReview": "Vérifiez les informations, puis créez votre compte.",
       "emailTaken": "Cette adresse e-mail est déjà utilisée.",
       "checkingEmail": "Vérification de la disponibilité de l’e-mail…",
+      "checkingPhone": "Vérification de la disponibilité du numéro de téléphone…",
       "phoneTaken": "Ce numéro de téléphone est déjà enregistré.",
       "logInInstead": "Se connecter à la place",
       "loginInsteadTitle": "Se connecter à la place ?",

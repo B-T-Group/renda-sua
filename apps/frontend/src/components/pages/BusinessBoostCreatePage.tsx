@@ -29,6 +29,7 @@ import {
   BoostOnBehalfBanner,
   BoostTotalRow,
 } from '../business/boosts/BoostParts';
+import { boostLocationIsEmpty, resolveBoostLocationSelection } from '../../utils/boostLocationChoice';
 import {
   boostErrorMessage,
   boostErrorStatus,
@@ -39,7 +40,6 @@ import {
   useBoost,
   useBoostApi,
   useBoostCatalogPreview,
-  useBoostLocations,
   useBoostPackages,
   useBoostTarget,
 } from '../../hooks/useBusinessBoosts';
@@ -91,9 +91,9 @@ const BusinessBoostCreatePage: React.FC = () => {
   const forBusinessId = routeBusinessId ?? (scopeKnown && resumeId ? boostOnBehalfBusinessId(null, boost?.business_id, profile?.business?.id) : null);
   const onBehalf = !!forBusinessId;
   const packages = useBoostPackages(scopeKnown, forBusinessId);
-  // Own business: its locations. Another business (superuser): its name and active stores from /target.
-  const ownLocations = useBoostLocations(scopeKnown && !onBehalf);
-  const target = useBoostTarget(forBusinessId);
+  // Stores to promote, for the own business and for another business (superuser), from
+  // GET /business-boosts/target: one request that also says which stores have active items.
+  const target = useBoostTarget(forBusinessId, scopeKnown, true);
   const previewQ = useBoostCatalogPreview(step === 'preview' && scopeKnown, forBusinessId);
 
   const [locationId, setLocationId] = useState<string | null>(params.get('location'));
@@ -111,14 +111,28 @@ const BusinessBoostCreatePage: React.FC = () => {
   const [cancelling, setCancelling] = useState(false);
   const [momoPhone, setMomoPhone] = useState(profile?.phone_number || '');
 
-  const targetRows = useMemo(() => boostTargetLocations(target.data), [target.data]);
-  const ownRows = ownLocations.data;
-  const rows = useMemo(() => (onBehalf ? targetRows : ownRows ?? []), [onBehalf, targetRows, ownRows]);
-  const locationsLoading = onBehalf ? target.loading : ownLocations.loading;
-  const location = rows.find((l) => l.id === (boost?.business_location_id ?? locationId)) ?? (rows.length === 1 ? rows[0] : null);
+  const rows = useMemo(() => boostTargetLocations(target.data), [target.data]);
+  const locationsLoading = target.loading;
+  const selection = useMemo(
+    () => resolveBoostLocationSelection(rows, target.data ? target.data.default_location_id : undefined),
+    [rows, target.data]
+  );
+  const noneAdvertisable = selection.noneAdvertisable;
+  const location =
+    rows.find((l) => l.id === (boost?.business_location_id ?? locationId)) ??
+    rows.find((l) => l.id === selection.defaultId) ??
+    (rows.length === 1 ? rows[0] : null);
   useEffect(() => {
-    if (!locationId && rows.length > 0) setLocationId((rows.find((l) => l.is_primary) ?? rows[0]).id);
-  }, [locationId, rows]);
+    if (!locationId && selection.defaultId) setLocationId(selection.defaultId);
+  }, [locationId, selection.defaultId]);
+  // A route param or a resumed draft can point at a store with no active items: fall back to the default.
+  useEffect(() => {
+    if (resumeId || !locationId || !selection.defaultId) return;
+    const chosen = rows.find((l) => l.id === locationId);
+    if (!chosen || boostLocationIsEmpty(chosen)) setLocationId(selection.defaultId);
+  }, [resumeId, locationId, rows, selection.defaultId]);
+  const locationEmpty = !resumeId && boostLocationIsEmpty(location);
+  const noActiveItemsLabel = t('business.boosts.create.noActiveItems', 'No active items');
   const pkgs = useMemo(() => packages.data ?? [], [packages.data]);
   useEffect(() => {
     if (!packageId && pkgs.length > 0) setPackageId((pkgs.find((p) => p.package_id === 'boost_7d') ?? pkgs[0]).package_id);
@@ -298,18 +312,41 @@ const BusinessBoostCreatePage: React.FC = () => {
           <Box>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 0.75 }}>{t('business.boosts.create.store', 'Store to promote')}</Typography>
             <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-              {rows.map((l) => (
-                <Chip key={l.id} data-testid={'boost-store-' + l.id} label={l.name} color={l.id === location?.id ? 'primary' : 'default'} variant={l.id === location?.id ? 'filled' : 'outlined'} onClick={() => setLocationId(l.id)} />
-              ))}
+              {rows.map((l) => {
+                const empty = boostLocationIsEmpty(l);
+                const selected = !empty && l.id === location?.id;
+                return (
+                  <Chip
+                    key={l.id}
+                    data-testid={'boost-store-' + l.id}
+                    label={empty ? l.name + ' · ' + noActiveItemsLabel : l.name}
+                    disabled={empty}
+                    color={selected ? 'primary' : 'default'}
+                    variant={selected ? 'filled' : 'outlined'}
+                    onClick={() => setLocationId(l.id)}
+                  />
+                );
+              })}
             </Stack>
+            {rows.some((l) => boostLocationIsEmpty(l)) && !noneAdvertisable ? (
+              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }} data-testid="boost-store-empty-hint">
+                {t('business.boosts.create.storeEmptyHint', 'A store with no active items can’t be boosted. Add items to it first.')}
+              </Typography>
+            ) : null}
           </Box>
+        ) : null}
+        {noneAdvertisable ? (
+          <Alert severity="info" data-testid="boost-no-active-items">
+            <Typography fontWeight={600}>{t('business.boosts.create.noActiveItemsTitle', 'Add active items to boost your store')}</Typography>
+            {t('business.boosts.create.noActiveItemsBody', 'None of your stores has active items right now. Add items or restock them, then come back to create your ad.')}
+          </Alert>
         ) : null}
         {pkgs.map((p) => (
           <BoostChoiceCard key={p.package_id} testId={'boost-package-' + p.package_id} selected={p.package_id === packageId} title={pkgName(p) + ' · ' + money(p.total_amount)} hint={t('business.boosts.create.package.paceHint', 'Est. {{count}} days · Runs until budget is spent', { count: p.duration_days })} onSelect={() => setPackageId(p.package_id)} />
         ))}
       </>
     );
-    primary = { label: t('business.boosts.create.continue', 'Continue'), onClick: () => setStep('area'), disabled: !packageId || !location, testId: 'boost-next' };
+    primary = { label: t('business.boosts.create.continue', 'Continue'), onClick: () => setStep('area'), disabled: !packageId || !location || locationEmpty || noneAdvertisable, testId: 'boost-next' };
   } else if (step === 'area') {
     const canContinueArea = targetMode === 'city' ? !!merchantCountry && !!selectedCity : canBoostLocation;
     body = (
@@ -337,7 +374,7 @@ const BusinessBoostCreatePage: React.FC = () => {
         ) : null}
       </>
     );
-    primary = { label: t('business.boosts.create.seeAd', 'See my ad'), onClick: () => void createDraft(), disabled: !canContinueArea || !!busy, testId: 'boost-create-ad' };
+    primary = { label: t('business.boosts.create.seeAd', 'See my ad'), onClick: () => void createDraft(), disabled: !canContinueArea || !!busy || locationEmpty || noneAdvertisable, testId: 'boost-create-ad' };
   } else if (step === 'preview') {
     const empty = !previewQ.loading && !previewQ.error && products.length === 0;
     body = (

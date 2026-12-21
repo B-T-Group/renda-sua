@@ -13,3 +13,5 @@ export { default as PricingSection } from './PricingSection';
 export { default as SecuritySection } from './SecuritySection';
 export { default as FAQ } from './FAQ';
 export { default as FinalCTA } from './FinalCTA';
+export { default as PromoteSection } from './PromoteSection';
+export { default as StickyMobileCTA } from './StickyMobileCTA';

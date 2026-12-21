@@ -7,21 +7,20 @@ import {
   AIWorkflow,
   BenefitsGrid,
   ComparisonTable,
-  DashboardShowcase,
   FAQ,
   FinalCTA,
   HeroSection,
-  LocalContext,
   MerchantJourney,
-  MerchantLogos,
   PricingSection,
-  SecuritySection,
-  SuccessStory,
+  PromoteSection,
+  StickyMobileCTA,
   TrustMetrics,
 } from '../for-business';
+import { useForBusinessPageView } from '../../hooks/useForBusinessTracking';
 
 const ForBusinessPage: React.FC = () => {
   const { t } = useTranslation();
+  useForBusinessPageView();
 
   const seoConfig = useSEO({
     title: t('forBusiness.seo.title', 'Sell on Rendasua — Open a Business Account'),
@@ -42,18 +41,15 @@ const ForBusinessPage: React.FC = () => {
       <SEOHead {...seoConfig} />
       <HeroSection />
       <TrustMetrics />
-      <DashboardShowcase />
-      <AIWorkflow />
       <BenefitsGrid />
+      <PromoteSection />
       <ComparisonTable />
-      <MerchantJourney />
-      <MerchantLogos />
-      <SuccessStory />
-      <LocalContext />
       <PricingSection />
-      <SecuritySection />
+      <MerchantJourney />
+      <AIWorkflow />
       <FAQ />
       <FinalCTA />
+      <StickyMobileCTA />
     </Box>
   );
 };

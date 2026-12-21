@@ -63,23 +63,20 @@ function SignupSuccessScreen() {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
   const insets = useSafeAreaInsets();
-  const { authStore, userStore } = useStore();
+  const { auth } = useStore();
 
   const persona: WelcomePersona = useMemo(() => {
-    const chosen = authStore.signupWelcomePersona;
+    const chosen = auth.signupWelcomePersona;
     if (chosen === 'client' || chosen === 'agent' || chosen === 'business') return chosen;
-    const raw = userStore.user?.user_type_id;
-    if (raw === 'agent') return 'agent';
-    if (raw === 'business') return 'business';
     return 'client';
-  }, [authStore.signupWelcomePersona, userStore.user?.user_type_id]);
+  }, [auth.signupWelcomePersona]);
 
   const title = t('auth.signupWelcome.title', "You're in!");
   const body = personaBody(persona, t);
   const steps = useMemo(() => nextStepsFor(persona, t), [persona, t]);
 
   const handleContinue = () => {
-    authStore.dismissSignupWelcome();
+    auth.dismissSignupWelcome();
     if (persona === 'agent') {
       openAgentDashboard();
     }

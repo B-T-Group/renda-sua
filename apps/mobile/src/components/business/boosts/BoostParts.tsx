@@ -12,7 +12,7 @@ import {
 } from '../../../utils/boostStatsView';
 import { useTheme } from '../../../contexts/ThemeContext';
 import { fontFamily } from '../../../theme/fonts';
-import type { BoostAdPreviewLink, BoostDailyStat, BoostPreviewProduct } from '../../../services/businessBoostsApi';
+import type { BoostAdPreviewLink, BoostDailyStat, BoostPreviewProduct, BoostTopViewedItem } from '../../../services/businessBoostsApi';
 import { isSafeMetaPreviewUrl } from '../../../utils/metaAdPreview';
 import { BoostMetaAdPreviewModal } from './BoostMetaAdPreviewModal';
 import {
@@ -409,6 +409,72 @@ export function BoostStoreViewsCard({
   );
 }
 
+/** Items of the list that are worth showing: valid rows with views > 0, at most 5. */
+export function visibleTopViewedItems(items: BoostTopViewedItem[] | null | undefined): BoostTopViewedItem[] {
+  if (!Array.isArray(items)) return [];
+  return items
+    .filter((it) => it && typeof it.inventory_item_id === 'string' && Number(it.views_since_start) > 0)
+    .slice(0, 5);
+}
+
+/**
+ * "Most viewed items" since the boost started (rank, thumbnail, name, views).
+ * Renders nothing when the list is missing or empty, so a new boost or an older backend stays clean.
+ */
+export function BoostTopViewedItemsCard({
+  items,
+  language,
+}: {
+  items: BoostTopViewedItem[] | null | undefined;
+  language: string;
+}) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const rows = visibleTopViewedItems(items);
+  if (rows.length === 0) return null;
+  return (
+    <View
+      testID="boost-top-viewed-items"
+      style={[statsStyles.topCard, { backgroundColor: colors.surface, borderColor: colors.divider }]}
+    >
+      <View style={statsStyles.topHeader}>
+        <MaterialCommunityIcons name="trophy-outline" size={18} color={colors.primary.main} />
+        <Text style={[statsStyles.topTitle, { color: colors.text.primary }]}>
+          {t('business.boosts.stats.topViewedTitle', 'Most viewed items')}
+        </Text>
+      </View>
+      {rows.map((it, i) => {
+        const views = Math.round(Number(it.views_since_start));
+        const url = (it.image_url ?? '').trim();
+        return (
+          <View key={it.inventory_item_id} testID={`boost-top-viewed-${i + 1}`} style={statsStyles.topRow}>
+            <Text style={[statsStyles.topRank, { color: colors.text.secondary }]}>{i + 1}</Text>
+            {url ? (
+              <Image source={{ uri: url }} style={statsStyles.topThumb} resizeMode="cover" />
+            ) : (
+              <View
+                testID={`boost-top-viewed-fallback-${i + 1}`}
+                style={[statsStyles.topThumb, statsStyles.topThumbFallback, { backgroundColor: colors.primaryTint }]}
+              >
+                <MaterialCommunityIcons name="image-outline" size={20} color={colors.primary.main} />
+              </View>
+            )}
+            <Text style={[statsStyles.topName, { color: colors.text.primary }]} numberOfLines={2}>
+              {it.name}
+            </Text>
+            <Text style={[statsStyles.topViews, { color: colors.text.secondary }]}>
+              {views.toLocaleString(language)}{' '}
+              {views === 1
+                ? t('business.boosts.stats.topViewedView', 'view')
+                : t('business.boosts.stats.topViewedViews', 'views')}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 /** KPI card: tinted icon chip, bold figure, muted label. */
@@ -680,6 +746,15 @@ const statsStyles = StyleSheet.create({
   labels: { flexDirection: 'row', gap: 4, marginTop: 4 },
   barLabel: { fontSize: 10 },
   syncNote: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
+  topCard: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 18, padding: 16, gap: 12 },
+  topHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  topTitle: { fontFamily: fontFamily.semibold, fontSize: 15 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  topRank: { width: 16, textAlign: 'center', fontFamily: fontFamily.semibold, fontSize: 13, fontVariant: ['tabular-nums'] },
+  topThumb: { width: 44, height: 44, borderRadius: 10 },
+  topThumbFallback: { alignItems: 'center', justifyContent: 'center' },
+  topName: { flex: 1, minWidth: 0, fontSize: 14 },
+  topViews: { fontFamily: fontFamily.semibold, fontSize: 13, fontVariant: ['tabular-nums'] },
 });
 
 /**

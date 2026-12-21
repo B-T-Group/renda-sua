@@ -16,6 +16,8 @@ import {
   Close,
   Send,
 } from '@mui/icons-material';
+import { useTranslation } from 'react-i18next';
+import { Campaign } from '@mui/icons-material';
 import { UserMessage } from '../../hooks/useUserMessages';
 import { RichTextEditor } from './RichTextEditor';
 
@@ -26,6 +28,9 @@ interface MessageDetailDialogProps {
   replyContent: string;
   onReplyContentChange: (content: string) => void;
   onReply: () => void;
+  /** Internal boost detail path when the message is a boost notice. */
+  boostPath?: string | null;
+  onViewBoost?: () => void;
 }
 
 export const MessageDetailDialog: React.FC<MessageDetailDialogProps> = ({
@@ -35,7 +40,10 @@ export const MessageDetailDialog: React.FC<MessageDetailDialogProps> = ({
   replyContent,
   onReplyContentChange,
   onReply,
+  boostPath,
+  onViewBoost,
 }) => {
+  const { t } = useTranslation();
   if (!message) return null;
 
   return (
@@ -130,6 +138,11 @@ export const MessageDetailDialog: React.FC<MessageDetailDialogProps> = ({
       </DialogContent>
 
       <DialogActions sx={{ p: 2 }}>
+        {boostPath && onViewBoost && (
+          <Button variant="contained" startIcon={<Campaign />} onClick={onViewBoost} sx={{ mr: 'auto' }}>
+            {t('messages.viewBoost', 'View boost')}
+          </Button>
+        )}
         <Button onClick={onClose} startIcon={<Close />}>
           Cancel
         </Button>

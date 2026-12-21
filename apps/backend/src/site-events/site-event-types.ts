@@ -203,6 +203,9 @@ export const SITE_EVENT_TYPES_V1 = [
   ...EXPORT_SELLER_SITE_EVENT_TYPES,
   // Store page views (mobile app + web), counted for boost stats
   'store.page_viewed',
+  // Public /for-business merchant landing page (web), anonymous ad visitors included
+  'for_business.page_viewed',
+  'for_business.cta_clicked',
 ] as const;
 
 // Server-only events (Phase 0 #453) - not allowed in public /track-site-event
@@ -288,3 +291,7 @@ export type ServerSiteEventType = (typeof SERVER_SITE_EVENT_TYPES)[number];
 export const SITE_EVENT_SUBJECT_INVENTORY_ITEM = 'inventory_item';
 export const SITE_EVENT_SUBJECT_BUSINESS_LOCATION = 'business_location';
 export const SITE_EVENT_STORE_PAGE_VIEWED = 'store.page_viewed';
+
+/** /for-business landing page views and join-CTA clicks (client-emitted, public). */
+export const SITE_EVENT_FOR_BUSINESS_PAGE_VIEWED = 'for_business.page_viewed';
+export const SITE_EVENT_FOR_BUSINESS_CTA_CLICKED = 'for_business.cta_clicked';

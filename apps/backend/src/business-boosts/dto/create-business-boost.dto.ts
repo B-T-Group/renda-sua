@@ -21,9 +21,13 @@ export class CreateBusinessBoostDto {
   @IsUUID()
   businessId?: string;
 
-  @ApiProperty({ description: 'Store location to promote' })
+  @ApiPropertyOptional({
+    description:
+      'Store location to promote. Must have active items (400 otherwise). Omitted: the primary location if it has active items, else the first location that has some.',
+  })
+  @IsOptional()
   @IsUUID()
-  businessLocationId!: string;
+  businessLocationId?: string;
 
   @ApiProperty({ example: 'boost_7d' })
   @IsString()

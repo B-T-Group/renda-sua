@@ -144,9 +144,7 @@ export function useBusinessVerification(enabled = true) {
       // (possibly older) answer and fetch again.
       if (getVerificationStatusEpoch() !== epoch) {
         superseded = true;
-        return;
-      }
-      if (res.data.success) {
+      } else if (res.data.success) {
         writeDashboardCache(key, res.data.data, gen);
         setStatus(res.data.data);
       }
@@ -179,6 +177,16 @@ export function useBusinessVerification(enabled = true) {
     isVerificationStatusOutdated,
     isVerificationStatusOutdated
   );
+
+  // The status can be marked outdated while no request is in flight (e.g. the
+  // dashboard mounted and reused a still-fresh cache, then the agreement page
+  // marked it on unmount). Refetch once so the setup card skeleton never stays
+  // up. Concurrent callers share one request.
+  useEffect(() => {
+    if (apiClient && enabled && outdated) {
+      void load();
+    }
+  }, [apiClient, enabled, outdated, load]);
 
   return { status, loading, loaded, error, refresh: load, outdated };
 }

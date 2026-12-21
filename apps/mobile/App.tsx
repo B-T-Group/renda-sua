@@ -27,6 +27,7 @@ import { useNotificationOpenedRentalNavigation } from './src/hooks/useNotificati
 import { useNotificationOpenedLocationTransferNavigation } from './src/hooks/useNotificationOpenedLocationTransferNavigation';
 import { useNotificationOpenedAiImageCleanupNavigation } from './src/hooks/useNotificationOpenedAiImageCleanupNavigation';
 import { useNotificationOpenedMerchantEngagementNavigation } from './src/hooks/useNotificationOpenedMerchantEngagementNavigation';
+import { useNotificationOpenedBoostNavigation } from './src/hooks/useNotificationOpenedBoostNavigation';
 import { useNotificationOpenedAiProposalNavigation } from './src/hooks/useNotificationOpenedAiProposalNavigation';
 import { useNotificationOpenedIdDocumentNavigation } from './src/hooks/useNotificationOpenedIdDocumentNavigation';
 import { useNotificationOpenedStockAvailabilityResultNavigation } from './src/hooks/useNotificationOpenedStockAvailabilityResultNavigation';
@@ -86,6 +87,7 @@ function AppContentBase() {
   useNotificationOpenedLocationTransferNavigation(navReady);
   useNotificationOpenedAiImageCleanupNavigation(navReady);
   useNotificationOpenedMerchantEngagementNavigation(navReady);
+  useNotificationOpenedBoostNavigation(navReady);
   useNotificationOpenedAiProposalNavigation(navReady);
   useNotificationOpenedIdDocumentNavigation(navReady);
   useNotificationOpenedStockAvailabilityResultNavigation(navReady);

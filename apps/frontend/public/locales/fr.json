@@ -2658,6 +2658,7 @@
     "emailTaken": "Cette adresse e-mail est déjà utilisée.",
     "logInInstead": "Se connecter à la place",
     "checkingEmail": "Vérification de la disponibilité de l’e-mail...",
+    "checkingPhone": "Vérification de la disponibilité du numéro de téléphone...",
     "phoneNumber": "Numéro de téléphone",
     "phoneHelper": "Utilisez le numéro associé à votre compte de paiement mobile.",
     "goalSectionTitle": "Que souhaitez-vous faire ?",
@@ -2714,6 +2715,8 @@
     "storeLocationHint": "Ceci devient votre premier emplacement commercial. Vous pourrez en ajouter d’autres plus tard.",
     "personasRequired": "Sélectionnez au moins une persona.",
     "emailTakenLogin": "Cet e-mail est déjà enregistré. Connectez-vous plutôt.",
+    "phoneTaken": "Ce numéro de téléphone est déjà enregistré.",
+    "phoneTakenLogin": "Ce numéro de téléphone est déjà enregistré. Connectez-vous plutôt.",
     "logIn": "Se connecter",
     "personas": {
       "client": {
@@ -3016,7 +3019,11 @@
           "summaryCity": "{{package}} · Toute la ville ({{city}})"
         },
         "seeAd": "Voir ma publicité",
-        "preparing": "Préparation de votre publicité…"
+        "preparing": "Préparation de votre publicité…",
+        "noActiveItems": "Aucun article actif",
+        "storeEmptyHint": "Une boutique sans article actif ne peut pas être promue. Ajoutez-y des articles d’abord.",
+        "noActiveItemsTitle": "Ajoutez des articles actifs pour promouvoir votre boutique",
+        "noActiveItemsBody": "Aucune de vos boutiques n’a d’articles actifs pour le moment. Ajoutez ou réapprovisionnez des articles, puis revenez créer votre publicité."
       },
       "detail": {
         "package": "Formule",
@@ -3049,6 +3056,9 @@
         "noData": "Les chiffres apparaissent quelques heures après la mise en ligne de votre publicité.",
         "storeAppViews": "Vues de votre boutique dans l’app",
         "sinceStart": "Depuis le début du boost",
+        "topViewedTitle": "Articles les plus consultés",
+        "topViewedView": "vue",
+        "topViewedViews": "vues",
         "totalOnRendasua": "{{count}} au total sur Rendasua",
         "remaining": "{{amount}} restants",
         "runsUntilSpent": "Tourne jusqu’à épuisement du budget",
@@ -6970,7 +6980,8 @@
     "send": "Envoyer",
     "sending": "Envoi en cours...",
     "title": "Messages",
-    "viewAll": "Voir Tous les Messages"
+    "viewAll": "Voir Tous les Messages",
+    "viewBoost": "Voir le boost"
   },
   "nav": {
     "rentals": "Locations",
@@ -10642,7 +10653,10 @@
       "pill3": "Paiements sécurisés",
       "pill4": "Fiches par IA",
       "rentalCta": "Ouvrir un compte de location",
-      "demoCta": "Voir une démonstration"
+      "demoCta": "Voir une démonstration",
+      "trust1": "Inscription gratuite",
+      "trust2": "Sans abonnement",
+      "trust3": "Prêt en moins de 5 minutes"
     },
     "cta": {
       "primary": "Créer ma boutique gratuitement",
@@ -10686,7 +10700,7 @@
     },
     "ai": {
       "title": "Une IA qui transforme une photo en fiche produit",
-      "subtitle": "Gagnez des heures de rédaction. Téléchargez une photo et mettez en ligne plus vite.",
+      "subtitle": "Gagnez des heures de rédaction. Ajoutez une photo et mettez en ligne plus vite.",
       "steps": {
         "upload": "Téléverser une photo",
         "clean": "L’IA nettoie l’image",
@@ -10720,7 +10734,7 @@
       },
       "payments": {
         "title": "Paiements sécurisés",
-        "desc": "Recevez Mobile Money ou cartes."
+        "desc": "Soyez payé par Mobile Money ou par carte."
       },
       "inventory": {
         "title": "Contrôle des stocks",
@@ -10817,7 +10831,7 @@
         "desc": "Paiements et encaissements comme vous vendez déjà."
       },
       "language": {
-        "title": "Support en français",
+        "title": "En français ou en anglais",
         "desc": "Vendez et gérez votre boutique en français ou en anglais."
       },
       "local": {
@@ -10827,8 +10841,8 @@
     },
     "plans": {
       "title": "Une commission simple et transparente",
-      "subtitle": "Chaque entreprise démarre gratuitement en Standard et évolue automatiquement selon ses ventes — sans forfait payant ni abonnement.",
-      "subtitleForMarket": "Tarifs pour {{market}}. Chaque entreprise démarre gratuitement en Standard et évolue automatiquement selon ses ventes — sans forfait payant ni abonnement.",
+      "subtitle": "Vous fixez votre prix. Rendasua ajoute une commission fixe par-dessus, et vous gardez 100 % de votre prix. Inscription gratuite, sans abonnement.",
+      "subtitleForMarket": "Tarifs pour {{market}}. Vous fixez votre prix. Rendasua ajoute une commission fixe par-dessus, et vous gardez 100 % de votre prix. Inscription gratuite, sans abonnement.",
       "standardBadge": "Standard",
       "perSale": "de commission par vente",
       "cta": "Créer votre boutique gratuitement",
@@ -10837,15 +10851,16 @@
         "description": "Commission fixe ajoutée à votre prix affiché, que ce soit en livraison, en retrait ou sur place.",
         "bullet1": "Aucun abonnement mensuel ni frais de mise en service",
         "bullet2": "Vous conservez 100 % de votre prix marchand",
-        "bullet3": "Chaque entreprise démarre en Standard et progresse automatiquement avec ses ventes"
+        "bullet3": "Le client voit votre prix plus cette commission"
       },
       "restaurants": {
         "title": "Restaurants & Restauration",
         "description": "Un taux fixe réduit sur chaque article vendu depuis un restaurant — livraison, retrait ou sur place.",
-        "bullet1": "S'applique à toute la carte, boissons et accompagnements inclus",
+        "bullet1": "S’applique à toute la carte, boissons et accompagnements inclus",
         "bullet2": "Même taux pour la livraison, le retrait et les commandes à table",
         "bullet3": "Versements automatiques et notifications de commande instantanées"
-      }
+      },
+      "rateUnavailable": "Affiché lors de votre inscription"
     },
     "security": {
       "title": "Sécurité et confiance",
@@ -10876,12 +10891,12 @@
       "subtitle": "Des réponses claires avant de créer votre boutique.",
       "cost": {
         "q": "Combien ça coûte ?",
-        "a": "Il n'y a ni abonnement ni forfait payant. Chaque entreprise démarre gratuitement en Standard et ne paie une commission que lorsqu'elle réalise une vente.",
-        "aWithRates": "Il n'y a ni abonnement ni forfait payant. Chaque entreprise démarre gratuitement en Standard et paie uniquement une commission sur ses ventes : {{itemPercent}} % sur les articles ({{market}}) et {{restaurantPercent}} % pour les restaurants, en livraison, en retrait ou sur place."
+        "a": "Il n’y a pas d’abonnement. Chaque entreprise s’inscrit gratuitement et ne paie une commission que lorsqu’une vente est réalisée.",
+        "aWithRates": "Il n’y a pas d’abonnement. Chaque entreprise s’inscrit gratuitement et paie uniquement une commission sur ses ventes : {{itemPercent}} % sur les articles ({{market}}) et {{restaurantPercent}} % pour les restaurants, en livraison, en retrait ou sur place."
       },
       "payouts": {
         "q": "Comment je reçois les paiements ?",
-        "a": "Les paiements clients sont traités de façon sécurisée et vous sont versés selon votre méthode d’encaissement et votre forfait."
+        "a": "Les paiements des clients sont traités de façon sécurisée et vous sont versés par Mobile Money ou, au Canada, par Stripe."
       },
       "momo": {
         "q": "Puis-je utiliser le Mobile Money ?",
@@ -10901,7 +10916,7 @@
       },
       "employees": {
         "q": "Plusieurs employés peuvent-ils utiliser le compte ?",
-        "a": "Vous pouvez collaborer depuis un compte professionnel partagé. Contactez le support pour les options d’accès équipe selon votre forfait."
+        "a": "Vous pouvez collaborer depuis un compte professionnel partagé et ajouter des membres d’équipe pour gérer vos emplacements."
       },
       "ai": {
         "q": "Comment l’IA m’aide-t-elle ?",
@@ -10911,6 +10926,41 @@
     "final": {
       "title": "Prêt à développer votre activité ?",
       "subtitle": "Rejoignez Rendasua dès aujourd’hui. Créez votre boutique gratuitement en moins de 5 minutes."
+    },
+    "highlights": {
+      "free": {
+        "title": "Inscription gratuite",
+        "desc": "Aucuns frais de mise en service ni abonnement mensuel."
+      },
+      "price": {
+        "title": "Vous fixez votre prix",
+        "desc": "Vous gardez 100 % du prix que vous saisissez. Notre commission est ajoutée par-dessus pour le client."
+      },
+      "setup": {
+        "title": "En ligne en quelques minutes",
+        "desc": "Ajoutez une photo, laissez l’IA rédiger la fiche et publiez."
+      },
+      "promote": {
+        "title": "Promotion sur Facebook et Instagram",
+        "desc": "Boostez votre boutique directement depuis Rendasua."
+      }
+    },
+    "promote": {
+      "badge": "Publicité intégrée",
+      "title": "Faites la promotion de votre entreprise",
+      "subtitle": "Annoncez votre boutique sur Facebook et Instagram directement depuis Rendasua — sans gestionnaire de publicités.",
+      "reach": {
+        "title": "Donnez plus de visibilité à vos articles",
+        "desc": "Touchez les acheteurs locaux sur Facebook et Instagram grâce à des publicités qui mènent directement à votre boutique."
+      },
+      "sales": {
+        "title": "Attirez plus de clients et vendez plus",
+        "desc": "Mettez vos meilleurs produits sous les yeux de nouvelles personnes près de chez vous et transformez cette attention en commandes."
+      },
+      "insights": {
+        "title": "Voyez quels articles attirent le plus les clients",
+        "desc": "Les statistiques de vos boosts montrent vos vues et vos articles les plus consultés, pour savoir quoi promouvoir ensuite."
+      }
     }
   },
   "becomeAgent": {

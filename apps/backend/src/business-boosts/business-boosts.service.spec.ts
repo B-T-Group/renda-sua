@@ -1,9 +1,14 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { pickFeePercent } from './business-boosts-settings.service';
+import {
+  BOOST_BUSINESS_NO_ACTIVE_ITEMS,
+  BOOST_LOCATION_NO_ACTIVE_ITEMS,
+} from './boost-location-inventory.util';
 import { BusinessBoostsService, normalizeLanguages, normalizeWebsite } from './business-boosts.service';
 
 const LOC = '11111111-1111-4111-8111-111111111111';
 const BIZ = '22222222-2222-4222-8222-222222222222';
+const LOC2 = '33333333-3333-4333-8333-333333333333';
 
 describe('BusinessBoostsService', () => {
   const hasura = { executeQuery: jest.fn(), executeMutation: jest.fn() };
@@ -22,6 +27,13 @@ describe('BusinessBoostsService', () => {
     settings.getFeePercent.mockResolvedValue(20);
     hasura.executeQuery.mockImplementation(async (q: string) => {
       if (q.includes('country_currencies') || q.includes('currency')) return { countries: [{ currency_code: 'XAF' }] };
+      if (q.includes('BoostBusinessLocationsWithInventory')) {
+        return {
+          business_locations: [
+            { id: LOC, business_id: BIZ, name: 'Chez X', is_active: true, is_primary: true, address: { city: 'Douala', latitude: 4.05, longitude: 9.7 }, active_inventory: { aggregate: { count: 3 } } },
+          ],
+        };
+      }
       if (q.includes('BoostLocation')) {
         return { business_locations_by_pk: { id: LOC, business_id: BIZ, name: 'Chez X', is_active: true, address: { city: 'Douala', latitude: 4.05, longitude: 9.7 } } };
       }
@@ -78,6 +90,88 @@ describe('BusinessBoostsService', () => {
     await expect(
       service.createDraft({ businessId: BIZ, userId: 'u1', dto: { businessLocationId: LOC, packageId: 'nope_x' } })
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+
+  describe('boost location must have active items', () => {
+    const addr = { city: 'Joliette', latitude: 46.02, longitude: -73.45 };
+    const loc = (id: string, name: string, primary: boolean, count: number) => ({
+      id, business_id: BIZ, name, is_active: true, is_primary: primary, address: addr,
+      active_inventory: { aggregate: { count } },
+    });
+    function withLocations(locations: unknown[], byPk: Record<string, unknown> | null = null) {
+      jest.spyOn(service, 'resolveBusinessCurrency').mockResolvedValue({ currency: 'CAD', country: 'CA' });
+      hasura.executeQuery.mockImplementation(async (q: string) => {
+        if (q.includes('BoostBusinessLocationsWithInventory')) return { business_locations: locations };
+        if (q.includes('BoostLocation')) return { business_locations_by_pk: byPk };
+        return {};
+      });
+    }
+    const insertedLocation = () =>
+      (hasura.executeMutation.mock.calls.find((c) => String(c[0]).includes('InsertBusinessBoost'))?.[1] as any)?.object
+        ?.business_location_id;
+
+    it('rejects an explicitly requested location with 0 active inventory rows (400)', async () => {
+      // Blasong - Joliette (primary, empty) while CoachBlaise - Joliette holds the books.
+      withLocations([loc(LOC, 'Blasong - Joliette', true, 0), loc(LOC2, 'CoachBlaise - Joliette', false, 3)]);
+      await expect(
+        service.createDraft({ businessId: BIZ, userId: 'u1', dto: { businessLocationId: LOC, packageId: 'boost_3d' } })
+      ).rejects.toMatchObject({ message: BOOST_LOCATION_NO_ACTIVE_ITEMS });
+      await expect(
+        service.createDraft({ businessId: BIZ, userId: 'u1', dto: { businessLocationId: LOC, packageId: 'boost_3d' } })
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(hasura.executeMutation).not.toHaveBeenCalled();
+    });
+
+    it('rejects with 400 when no location of the business has active items', async () => {
+      withLocations([loc(LOC, 'Empty', true, 0)]);
+      await expect(
+        service.createDraft({ businessId: BIZ, userId: 'u1', dto: { businessLocationId: LOC, packageId: 'boost_3d' } })
+      ).rejects.toMatchObject({ message: BOOST_LOCATION_NO_ACTIVE_ITEMS });
+      await expect(
+        service.createDraft({ businessId: BIZ, userId: 'u1', dto: { packageId: 'boost_3d' } })
+      ).rejects.toMatchObject({ message: BOOST_BUSINESS_NO_ACTIVE_ITEMS });
+    });
+
+    it('defaults to the other location with active items when the primary is empty and none is passed', async () => {
+      withLocations([loc(LOC, 'Blasong - Joliette', true, 0), loc(LOC2, 'CoachBlaise - Joliette', false, 3)]);
+      const row: any = await service.createDraft({ businessId: BIZ, userId: 'u1', dto: { packageId: 'boost_3d' } });
+      expect(row.business_location_id).toBe(LOC2);
+      expect(insertedLocation()).toBe(LOC2);
+    });
+
+    it('defaults to the primary location when it has active items', async () => {
+      withLocations([loc(LOC, 'Main', true, 2), loc(LOC2, 'Second', false, 5)]);
+      const row: any = await service.createDraft({ businessId: BIZ, userId: 'u1', dto: { packageId: 'boost_3d' } });
+      expect(row.business_location_id).toBe(LOC);
+    });
+
+    it('accepts an explicitly requested non-primary location that has active items', async () => {
+      withLocations([loc(LOC, 'Blasong - Joliette', true, 0), loc(LOC2, 'CoachBlaise - Joliette', false, 3)]);
+      const row: any = await service.createDraft({ businessId: BIZ, userId: 'u1', dto: { businessLocationId: LOC2, packageId: 'boost_3d' } });
+      expect(row.business_location_id).toBe(LOC2);
+    });
+
+    it('keeps 404 for another business location and 400 for an inactive own location', async () => {
+      withLocations([loc(LOC, 'Main', true, 2)], { id: LOC2, business_id: 'other', is_active: true });
+      await expect(
+        service.createDraft({ businessId: BIZ, userId: 'u1', dto: { businessLocationId: LOC2, packageId: 'boost_3d' } })
+      ).rejects.toBeInstanceOf(NotFoundException);
+      withLocations([loc(LOC, 'Main', true, 2)], { id: LOC2, business_id: BIZ, is_active: false });
+      await expect(
+        service.createDraft({ businessId: BIZ, userId: 'u1', dto: { businessLocationId: LOC2, packageId: 'boost_3d' } })
+      ).rejects.toMatchObject({ message: 'This location is not active' });
+    });
+
+    it('counts only storefront-visible inventory as active', async () => {
+      withLocations([loc(LOC, 'Main', true, 2)]);
+      await service.createDraft({ businessId: BIZ, userId: 'u1', dto: { businessLocationId: LOC, packageId: 'boost_3d' } });
+      const call = hasura.executeQuery.mock.calls.find((c) => String(c[0]).includes('BoostBusinessLocationsWithInventory'));
+      expect((call?.[1] as any).activeWhere).toMatchObject({
+        is_active: { _eq: true },
+        item: { is_active: { _eq: true }, moderation_status: { _eq: 'approved' } },
+      });
+    });
   });
 
   it('lists packages without fee % or Meta spend', async () => {
