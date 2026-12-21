@@ -2658,6 +2658,7 @@
     "emailTaken": "Cette adresse e-mail est déjà utilisée.",
     "logInInstead": "Se connecter à la place",
     "checkingEmail": "Vérification de la disponibilité de l’e-mail...",
+    "checkingPhone": "Vérification de la disponibilité du numéro de téléphone...",
     "phoneNumber": "Numéro de téléphone",
     "phoneHelper": "Utilisez le numéro associé à votre compte de paiement mobile.",
     "goalSectionTitle": "Que souhaitez-vous faire ?",
@@ -2714,6 +2715,8 @@
     "storeLocationHint": "Ceci devient votre premier emplacement commercial. Vous pourrez en ajouter d’autres plus tard.",
     "personasRequired": "Sélectionnez au moins une persona.",
     "emailTakenLogin": "Cet e-mail est déjà enregistré. Connectez-vous plutôt.",
+    "phoneTaken": "Ce numéro de téléphone est déjà enregistré.",
+    "phoneTakenLogin": "Ce numéro de téléphone est déjà enregistré. Connectez-vous plutôt.",
     "logIn": "Se connecter",
     "personas": {
       "client": {

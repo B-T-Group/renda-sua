@@ -22,6 +22,7 @@ import PhoneNumberInput from '../PhoneNumberInput';
 import { getDeviceDefaultCountryCode } from '../../utils/deviceDefaultCountry';
 import { getCountryDisplayName } from '../../utils/phoneCountryOptions';
 import { nationalDigitsToE164 } from '../../utils/phoneLoginUsername';
+import { authStoreErrorText } from '../../utils/authStoreErrorText';
 import {
   getEmailAvailability,
   getPhoneAvailability,
@@ -411,7 +412,10 @@ function PublicItemCheckoutSheetComponent({
       }
       const sent = await auth.requestPasswordlessSms(phoneE164);
       if (!sent) {
-        setError(auth.error || t('auth.errors.generic', 'Something went wrong.'));
+        setError(
+          authStoreErrorText(auth.error, t) ||
+          t('auth.errors.generic', 'Something went wrong.')
+      );
         return;
       }
       await auth.setPostAuthResumeForInventoryItem(inventoryItemId, quantity);
@@ -435,7 +439,10 @@ function PublicItemCheckoutSheetComponent({
     }
     const sent = await auth.requestPasswordlessEmailOtp(emailNormalized);
     if (!sent) {
-      setError(auth.error || t('auth.errors.generic', 'Something went wrong.'));
+      setError(
+        authStoreErrorText(auth.error, t) ||
+          t('auth.errors.generic', 'Something went wrong.')
+      );
       return;
     }
     await auth.setPostAuthResumeForInventoryItem(inventoryItemId, quantity);

@@ -1,10 +1,11 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Button, Text, TextInput } from 'react-native-paper';
+import { Button, Text } from 'react-native-paper';
 import type { CountryCode } from 'libphonenumber-js';
 import { isValidPhoneNumber } from 'libphonenumber-js';
 import PhoneNumberInput from '../../PhoneNumberInput';
+import { SignupTextField } from '../SignupTextField';
 import {
   SearchablePickerModal,
   type PickerRow,
@@ -29,6 +30,8 @@ export interface ContactStepProps {
   phoneNationalDigits: string;
   emailTaken: boolean;
   checkingEmail: boolean;
+  phoneTaken?: boolean;
+  checkingPhone?: boolean;
   disabled?: boolean;
   /** When market country is known, Stripe countries make phone optional. */
   phoneOptional?: boolean;
@@ -41,6 +44,8 @@ export interface ContactStepProps {
   onChangePhoneNationalDigits: (v: string) => void;
   onLoginInstead?: () => void;
   loginInsteadBusy?: boolean;
+  /** Opens the "log in with this phone" handoff for a taken phone number. */
+  onPhoneLoginInstead?: () => void;
 }
 
 export function ContactStep({
@@ -58,6 +63,8 @@ export function ContactStep({
   phoneNationalDigits,
   emailTaken,
   checkingEmail,
+  phoneTaken = false,
+  checkingPhone = false,
   disabled,
   phoneOptional = true,
   disableCountryPicker = false,
@@ -68,6 +75,7 @@ export function ContactStep({
   onChangePhoneNationalDigits,
   onLoginInstead,
   loginInsteadBusy = false,
+  onPhoneLoginInstead,
 }: ContactStepProps) {
   const { t } = useTranslation();
   const { colors, borderRadius } = useTheme();
@@ -111,37 +119,37 @@ export function ContactStep({
       </Pressable>
 
       <View style={styles.nameRow}>
-        <TextInput
-          mode="outlined"
-          dense
+        <SignupTextField
           label={t('auth.firstName', 'First name')}
           value={firstName}
           onChangeText={onChangeFirstName}
           disabled={disabled}
-          style={styles.nameField}
+          autoCapitalize="words"
+          textContentType="givenName"
+          autoComplete="given-name"
         />
-        <TextInput
-          mode="outlined"
-          dense
+        <SignupTextField
           label={t('auth.lastName', 'Last name')}
           value={lastName}
           onChangeText={onChangeLastName}
           disabled={disabled}
-          style={styles.nameField}
+          autoCapitalize="words"
+          textContentType="familyName"
+          autoComplete="family-name"
         />
       </View>
 
-      <TextInput
-        mode="outlined"
-        dense
+      <SignupTextField
         label={t('auth.email', 'Email')}
         value={email}
         onChangeText={onChangeEmail}
         autoCapitalize="none"
+        autoCorrect={false}
         keyboardType="email-address"
+        textContentType="emailAddress"
+        autoComplete="email"
         disabled={disabled}
-        error={emailTaken}
-        style={styles.field}
+        hasError={emailTaken}
       />
 
       {emailTaken ? (
@@ -191,8 +199,34 @@ export function ContactStep({
           onNationalDigitsChange={onChangePhoneNationalDigits}
           disabled={disabled}
           disableCountryPicker={disableCountryPicker}
-          hasError={phoneEntered && !phoneValid}
+          hasError={(phoneEntered && !phoneValid) || phoneTaken}
         />
+        {phoneTaken ? (
+          <View style={styles.emailTakenRow}>
+            <Text
+              variant="bodySmall"
+              style={[styles.emailTakenText, { color: colors.error.main }]}
+            >
+              {t('auth.signupFlow.phoneTaken', 'This phone number is already registered.')}
+            </Text>
+            {onPhoneLoginInstead ? (
+              <Button
+                mode="text"
+                compact
+                onPress={onPhoneLoginInstead}
+                disabled={disabled}
+                style={styles.loginInsteadBtn}
+              >
+                {t('auth.signupFlow.logInInstead', 'Log in instead')}
+              </Button>
+            ) : null}
+          </View>
+        ) : null}
+        {checkingPhone && !phoneTaken ? (
+          <Text variant="bodySmall" style={{ color: colors.text.secondary }}>
+            {t('auth.signupFlow.checkingPhone', 'Checking phone number availability…')}
+          </Text>
+        ) : null}
         <Text
           variant="bodySmall"
           style={[styles.phoneHint, { color: colors.text.secondary }]}
@@ -243,10 +277,6 @@ const styles = StyleSheet.create({
   nameRow: {
     gap: 10,
   },
-  nameField: {
-    width: '100%',
-  },
-  field: { marginBottom: 0 },
   phoneSection: { gap: 4 },
   phoneLabelRow: {
     flexDirection: 'row',

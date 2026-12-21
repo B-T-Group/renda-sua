@@ -14,6 +14,7 @@ import {
   Typography,
 } from '@mui/material';
 import React, { useEffect, useRef, useState } from 'react';
+import { isValidPhoneNumber } from 'libphonenumber-js';
 import { Controller, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../../hooks/useApiClient';
@@ -30,6 +31,36 @@ function isValidEmailFormat(email: string): boolean {
 function isOwnSignupEmail(email: string, ownSignupEmail: string | null): boolean {
   if (!ownSignupEmail) return false;
   return email.trim().toLowerCase() === ownSignupEmail.trim().toLowerCase();
+}
+
+function PhoneTakenHelper({ onLoginInstead }: { onLoginInstead: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Box
+      component="span"
+      sx={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 0.5,
+      }}
+    >
+      <Box component="span">
+        {t(
+          'signupPage.phoneTaken',
+          'This phone number is already registered.'
+        )}
+      </Box>
+      <Button
+        type="button"
+        size="small"
+        onClick={onLoginInstead}
+        sx={{ minHeight: 28, py: 0, px: 0.5, textTransform: 'none', fontWeight: 700 }}
+      >
+        {t('signupPage.logInInstead', 'Log in instead')}
+      </Button>
+    </Box>
+  );
 }
 
 function EmailTakenHelper({ onLoginInstead }: { onLoginInstead: () => void }) {
@@ -69,6 +100,10 @@ export const ContactStep: React.FC = () => {
     emailTaken,
     setEmailTaken,
     ownSignupEmail,
+    phoneTaken,
+    setPhoneTaken,
+    checkingPhone,
+    setCheckingPhone,
   } = useSignupWizardUi();
   const {
     control,
@@ -80,9 +115,43 @@ export const ContactStep: React.FC = () => {
   } = useFormContext<SignupFormValues>();
 
   const email = watch('contact.email');
+  const phone = (watch('contact.phone') || '').trim();
   const selectedCountry = (watch('country') || 'US').toUpperCase();
   const prevCountry = useRef(selectedCountry);
   const [editingCountry, setEditingCountry] = useState(false);
+
+  // Debounced "is this phone already registered?" check (500ms, abortable).
+  // Fails open on network errors / 429 and skips empty or invalid numbers, so
+  // the user is never blocked by the check itself.
+  useEffect(() => {
+    if (!phone || !isValidPhoneNumber(phone)) {
+      setPhoneTaken(false);
+      setCheckingPhone(false);
+      return;
+    }
+    const controller = new AbortController();
+    setPhoneTaken(false);
+    const timeout = setTimeout(async () => {
+      setCheckingPhone(true);
+      try {
+        const { data } = await apiClient.get<{ taken: boolean }>(
+          '/auth/phone-availability',
+          { params: { phone_number: phone }, signal: controller.signal }
+        );
+        if (controller.signal.aborted) return;
+        setPhoneTaken(Boolean(data?.taken));
+      } catch {
+        if (!controller.signal.aborted) setPhoneTaken(false);
+      } finally {
+        if (!controller.signal.aborted) setCheckingPhone(false);
+      }
+    }, 500);
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+      setCheckingPhone(false);
+    };
+  }, [apiClient, phone, setCheckingPhone, setPhoneTaken]);
 
   const signupCountries = countries.filter((c) => c.signupEnabled);
   const countryMatch = signupCountries.find(
@@ -294,13 +363,20 @@ export const ContactStep: React.FC = () => {
             size="small"
             label={t('signupPage.phoneNumber', 'Phone number')}
             helperText={
-              errors.contact?.phone?.message ||
-              t(
-                'signupPage.phoneHelperShort',
-                'Used for verification and order updates.'
+              checkingPhone && !phoneTaken ? (
+                t(
+                  'signupPage.checkingPhone',
+                  'Checking phone number availability...'
+                )
+              ) : (
+                errors.contact?.phone?.message ||
+                t(
+                  'signupPage.phoneHelperShort',
+                  'Used for verification and order updates.'
+                )
               )
             }
-            error={Boolean(errors.contact?.phone)}
+            error={phoneTaken || Boolean(errors.contact?.phone)}
             required
             useDevPhoneDropdown
             defaultCountry={selectedCountry}
@@ -314,6 +390,12 @@ export const ContactStep: React.FC = () => {
           />
         )}
       />
+
+      {phoneTaken ? (
+        <Typography variant="body2" component="div" sx={{ mt: -1 }}>
+          <PhoneTakenHelper onLoginInstead={onLoginInstead} />
+        </Typography>
+      ) : null}
     </Stack>
   );
 };

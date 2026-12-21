@@ -6555,6 +6555,7 @@
       "subReview": "Check everything looks correct, then create your account.",
       "emailTaken": "This email is already in use.",
       "checkingEmail": "Checking email availability…",
+      "checkingPhone": "Checking phone number availability…",
       "phoneTaken": "This phone number is already registered.",
       "logInInstead": "Log in instead",
       "loginInsteadTitle": "Log in instead?",
