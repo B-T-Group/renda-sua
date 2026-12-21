@@ -24,6 +24,7 @@ describe('boostIdFromNotificationPayload', () => {
     expect(boostIdFromNotificationPayload({ type: 'order_offer', boostId: BOOST })).toBeNull();
     expect(boostIdFromNotificationPayload({ type: 'boost_gifted', boostId: 'new' })).toBeNull();
     expect(boostIdFromNotificationPayload({ type: 'boost_gifted' })).toBeNull();
+    expect(boostIdFromNotificationPayload({ type: 'boost_gifted', boostId: '../../admin' })).toBeNull();
     expect(boostIdFromNotificationPayload(undefined)).toBeNull();
   });
 });

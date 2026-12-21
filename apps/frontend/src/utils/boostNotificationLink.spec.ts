@@ -10,6 +10,12 @@ describe('boostNotificationPath', () => {
 
   it('falls back to an internal path when boostId is missing', () => {
     expect(boostNotificationPath({ message_payload: { type: 'boost_gifted', path: '/business/boosts/' + BOOST } })).toBe('/business/boosts/' + BOOST);
+    expect(boostNotificationPath({ message_payload: { type: 'boost_gifted', url: '/business/boosts/' + BOOST + '/' } })).toBe('/business/boosts/' + BOOST);
+  });
+
+  it('normalizes an uppercase boost id and accepts the detail screen marker', () => {
+    expect(boostNotificationPath({ message_payload: { type: 'boost_approved', boostId: BOOST.toUpperCase() } })).toBe('/business/boosts/' + BOOST);
+    expect(boostNotificationPath({ message_payload: { screen: 'BusinessBoostDetail', boostId: BOOST } })).toBe('/business/boosts/' + BOOST);
   });
 
   it('never returns an external or unrelated target', () => {
