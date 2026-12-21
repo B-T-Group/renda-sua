@@ -9,7 +9,7 @@ import { PayWaitingPanel } from '../../components/rentals/inspection/PayWaitingP
 import { payBreakdown } from '../../utils/rentals/payBreakdown';
 import { InspectionBanner, UnitTabs } from '../../components/rentals/inspection/InspectionChrome';
 import { InspectionPhotoSlots } from '../../components/rentals/inspection/InspectionPhotoSlots';
-import { DeclineConditionSheet } from '../../components/rentals/DeclinePickupScreens';
+import { DeclineConditionSheet, type DeclineReason } from '../../components/rentals/DeclinePickupScreens';
 import { PickupStartFlow } from '../../components/rentals/inspection/PickupStartFlow';
 import { RentalStartedConfirmation } from '../../components/rentals/inspection/RentalStartedConfirmation';
 import { useClientFlags } from '../../contexts/ClientFlagsContext';
@@ -18,6 +18,7 @@ import { useClientInspection } from '../../hooks/useClientInspection';
 import type { ClientRootStackParamList } from '../../navigation/types';
 import { trackSiteEvent } from '../../services/analytics/AppEventsService';
 import { getBooking, getPaymentStatus, startRental } from '../../services/rentalsApi';
+import { declineCondition } from '../../services/rentalInspectionApi';
 import { settlePickupCardPayment, useRentalStripePayment } from '../../hooks/useRentalStripePayment';
 import { createModalDismissWaiter } from '../../utils/modalDismissWaiter';
 import { BOOKING_CLOCK, formatZonedWhen } from '../../utils/rentals/rentalStartWindow';
@@ -54,6 +55,7 @@ export default function ClientInspectionScreen() {
   const [panel, setPanel] = useState<'review' | 'correction' | 'dispute'>('review');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [declineOpen, setDeclineOpen] = useState(false);
+  const [declining, setDeclining] = useState(false);
   const [starting, setStarting] = useState(false);
   const [momoPhase, setMomoPhase] = useState<'waiting' | 'failed' | 'stalled' | null>(null);
   const [notice, setNotice] = useState<'conflict' | 'update_required' | 'unavailable' | null>(null);
@@ -80,6 +82,21 @@ export default function ClientInspectionScreen() {
   const money = model.booking ? startMoney(model.booking) : null;
   const cardAtPickup = money?.kind === 'card_due';
   const payAtStep = money?.kind === 'card_due' || money?.kind === 'momo_due' || money?.kind === 'wallet_due';
+  const submitDecline = (reason: DeclineReason, text: string) => {
+    const versionId = model.view?.versionId;
+    if (!versionId) return;
+    setDeclining(true);
+    void declineCondition(bookingId, {
+      versionId,
+      reason,
+      text: text.trim() || undefined,
+    })
+      .then(() => {
+        setDeclineOpen(false);
+        navigation.goBack();
+      })
+      .finally(() => setDeclining(false));
+  };
   const moneyLines = model.booking && money
     ? startMoneyLines(
         money,
@@ -290,7 +307,12 @@ export default function ClientInspectionScreen() {
           onReport={() => navigation.navigate('SupportTickets')}
         />
         {declineOpen && model.booking ? (
-          <DeclineConditionSheet money={declinePreview(model.booking)} onClose={() => setDeclineOpen(false)} />
+          <DeclineConditionSheet
+            money={declinePreview(model.booking)}
+            busy={declining}
+            onClose={() => setDeclineOpen(false)}
+            onDecline={submitDecline}
+          />
         ) : null}
       </View>
     );
@@ -466,7 +488,9 @@ export default function ClientInspectionScreen() {
       {declineOpen && model.booking ? (
         <DeclineConditionSheet
           money={declinePreview(model.booking)}
+          busy={declining}
           onClose={() => setDeclineOpen(false)}
+          onDecline={submitDecline}
         />
       ) : null}
       <Modal visible={confirmOpen} transparent animationType="none" onRequestClose={() => setConfirmOpen(false)} onDismiss={confirmDismiss.onDismiss}>

@@ -59,6 +59,7 @@ describe('public catalog card windows', () => {
       'rental_inspection_stripe_review_hours',
       'timezone',
       'rentals_card_charge_at_pickup_enabled',
+      'rentals_v1_pilot_enabled',
     ]);
     expect(attached).toHaveLength(50);
     expect(attached[0].payment_rail).toBe('mobile_money');

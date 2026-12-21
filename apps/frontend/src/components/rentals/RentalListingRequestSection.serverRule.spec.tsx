@@ -63,9 +63,9 @@ function renderSection() {
 }
 
 async function submitThroughConfirm() {
-  fireEvent.click(screen.getByRole('button', { name: 'Submit request' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Request dates' }));
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Send request' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Request dates' }));
   });
 }
 
@@ -93,7 +93,7 @@ describe('RentalListingRequestSection: server refuses a day-and-hours rule on su
     expect(within(screen.getByTestId('day-hours-sheet')).getByTestId('day-hours-server-error')).toBe(alert);
     // The only alert is the one inside the picker: nothing is left on the page behind it.
     expect(screen.getAllByRole('alert')).toEqual([alert]);
-    expect(screen.queryByRole('button', { name: 'Send request' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Request dates' })).toBeNull();
   });
 
   it('clears the red alert on the first change to the picked days (R4)', async () => {
@@ -112,9 +112,9 @@ describe('RentalListingRequestSection: server refuses a day-and-hours rule on su
     mockCreateRequest.mockRejectedValue({ response: { status: 400, data: { code: 'RENTAL_LEAD_TIME' } } });
     renderSection();
     await act(async () => undefined);
-    fireEvent.click(screen.getByRole('button', { name: 'Submit request' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Request dates' }));
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Send request' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Request dates' }));
     });
     expect(screen.getByTestId('day-hours-server-error').textContent).toBe(LEAD_FR);
   });

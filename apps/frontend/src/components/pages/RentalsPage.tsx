@@ -491,8 +491,8 @@ function CatalogNotice() {
     >
       <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.65 }}>
         {t(
-          'rentals.businessOperatedNotice',
-          'Business-operated rental: you rent the item and an operator who runs it for you, like a car with a driver.'
+          'rentals.catalogModeNotice',
+          'Each listing says whether it is take-home or with an operator.'
         )}
       </Typography>
     </Paper>

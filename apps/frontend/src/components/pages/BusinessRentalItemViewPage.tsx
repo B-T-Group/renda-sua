@@ -23,6 +23,7 @@ import { renderRichTextToHtml } from '../../utils/richText';
 import LoadingPage from '../common/LoadingPage';
 import { RentalItemActivityStatsStrip } from '../rentals/RentalItemActivityStatsStrip';
 import RentalListingModerationStatusChip from '../rentals/RentalListingModerationStatusChip';
+import { TakeHomePublishDialog } from '../rentals/TakeHomePublishDialog';
 import SEOHead from '../seo/SEOHead';
 
 const BusinessRentalItemViewPage: React.FC = () => {
@@ -38,6 +39,7 @@ const BusinessRentalItemViewPage: React.FC = () => {
   const [stats, setStats] = useState<BusinessRentalItemActivityStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [publishingId, setPublishingId] = useState<string | null>(null);
+  const [publishTakeHomeId, setPublishTakeHomeId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!itemId) return;
@@ -59,10 +61,17 @@ const BusinessRentalItemViewPage: React.FC = () => {
   }, [businessId, itemId, load]);
 
   const publishListing = useCallback(
-    async (listingId: string) => {
+    async (listingId: string, takeHomeAcknowledged?: boolean) => {
+      if (item?.operation_mode === 'take_home' && takeHomeAcknowledged !== true) {
+        setPublishTakeHomeId(listingId);
+        return;
+      }
       setPublishingId(listingId);
       try {
-        const res = await publishBusinessRentalListing(listingId);
+        const res = await publishBusinessRentalListing(
+          listingId,
+          takeHomeAcknowledged === true
+        );
         if (!res?.success) {
           throw new Error('Publish failed');
         }
@@ -87,7 +96,7 @@ const BusinessRentalItemViewPage: React.FC = () => {
         setPublishingId(null);
       }
     },
-    [enqueueSnackbar, load, publishBusinessRentalListing, t]
+    [enqueueSnackbar, item?.operation_mode, load, publishBusinessRentalListing, t]
   );
 
   const coverImage = item?.rental_item_images?.[0]?.image_url ?? '';
@@ -218,6 +227,14 @@ const BusinessRentalItemViewPage: React.FC = () => {
                 color={item.is_active ? 'success' : 'default'}
               />
             </Stack>
+            {item.operation_mode === 'take_home' ? (
+              <Alert severity="warning" sx={{ mb: 2 }}>
+                {t(
+                  'business.rentals.takeHomeDisclaimer',
+                  'Only list items you’re comfortable letting someone take away and use without you. Choose safe, working items that are easy to replace. If the item needs a trained operator, choose “With an operator.” Payment does not guarantee compensation for loss or damage.'
+                )}
+              </Alert>
+            ) : null}
 
             {stats ? (
               <Box sx={{ mb: 2 }}>
@@ -320,6 +337,15 @@ const BusinessRentalItemViewPage: React.FC = () => {
           </Box>
         </Paper>
       </Box>
+      <TakeHomePublishDialog
+        open={!!publishTakeHomeId}
+        onClose={() => setPublishTakeHomeId(null)}
+        onConfirm={() => {
+          const id = publishTakeHomeId;
+          setPublishTakeHomeId(null);
+          if (id) void publishListing(id, true);
+        }}
+      />
     </>
   );
 };

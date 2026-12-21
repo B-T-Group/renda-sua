@@ -74,6 +74,7 @@ describe('rental completion compare-and-set', () => {
       executeQuery: jest.fn().mockResolvedValue({
         rental_bookings_by_pk: { inspection_policy_version: null },
       }),
+      executeMutation: jest.fn().mockResolvedValue({ update_rental_bookings: { affected_rows: 1 } }),
     };
   });
 

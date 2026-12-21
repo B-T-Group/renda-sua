@@ -5,7 +5,7 @@ import type { RentalListingRow, RentalTakenWindow } from '../types/rentals';
 import type { ListingBuffers } from '../utils/rentals/rentalBuffers';
 import { useRentalCatalogGeoParams } from './useRentalCatalogGeoParams';
 
-export function useRentalListingDetail(listingId: string | undefined) {
+export function useRentalListingDetail(listingId: string | undefined, loadAvailabilityOnOpen = true) {
   const { auth } = useStore();
   const geo = useRentalCatalogGeoParams();
   const [listing, setListing] = useState<RentalListingRow | null>(null);
@@ -13,6 +13,7 @@ export function useRentalListingDetail(listingId: string | undefined) {
   const [buffers, setBuffers] = useState<ListingBuffers | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [availabilityError, setAvailabilityError] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   const load = useCallback(
@@ -32,15 +33,11 @@ export function useRentalListingDetail(listingId: string | undefined) {
           ...(geo.country_code ? { country_code: geo.country_code } : {}),
           ...(geo.state ? { state: geo.state } : {}),
         };
-        const [row, availability] = await Promise.all([
-          getListing(id, geoParams, opts),
-          getBookedWindows(id, geoParams, opts),
-        ]);
+        const row = await getListing(id, geoParams, opts);
         if (controller.signal.aborted) return;
         setListing(row);
-        setBookedWindows(availability.windows);
-        setBuffers(availability.buffers);
         setError(row ? null : 'Listing not found');
+        if (loadAvailabilityOnOpen) await loadAvailability(id, geoParams, opts, controller);
       } catch (e: unknown) {
         if (controller.signal.aborted) return;
         if (e instanceof Error && e.name === 'AbortError') return;
@@ -51,8 +48,29 @@ export function useRentalListingDetail(listingId: string | undefined) {
         if (!controller.signal.aborted) setLoading(false);
       }
     },
-    [auth.isAuthenticated, geo.ready, geo.country_code, geo.state]
+    [auth.isAuthenticated, geo.ready, geo.country_code, geo.state, loadAvailabilityOnOpen]
   );
+
+  const loadAvailability = async (
+    id: string,
+    geoParams: { country_code?: string; state?: string },
+    opts: { withAuth: boolean; signal: AbortSignal },
+    controller: AbortController
+  ) => {
+    try {
+      const availability = await getBookedWindows(id, geoParams, opts);
+      if (controller.signal.aborted) return;
+      setBookedWindows(availability.windows);
+      setBuffers(availability.buffers);
+      setAvailabilityError(false);
+    } catch (e: unknown) {
+      if (controller.signal.aborted) return;
+      if (e instanceof Error && e.name === 'AbortError') return;
+      setBookedWindows([]);
+      setBuffers(null);
+      setAvailabilityError(true);
+    }
+  };
 
   useEffect(() => {
     if (!listingId?.trim()) {
@@ -76,5 +94,5 @@ export function useRentalListingDetail(listingId: string | undefined) {
     if (listingId?.trim()) await load(listingId.trim());
   }, [listingId, load]);
 
-  return { listing, bookedWindows, buffers, loading, error, refetch };
+  return { listing, bookedWindows, buffers, loading, error, availabilityError, refetch };
 }

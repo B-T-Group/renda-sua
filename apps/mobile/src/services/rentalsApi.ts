@@ -202,8 +202,6 @@ type BookedWindowsResponse = {
   data: { windows: BookedWindowRow[]; buffers?: ListingBuffers | null };
 };
 
-const EMPTY_AVAILABILITY: ListingBookedAvailability = { windows: [], buffers: null };
-
 /** Windows come back widened for the return buffer and ongoing units (see availabilityWindows). */
 export async function getBookedWindows(
   listingId: string,
@@ -215,11 +213,11 @@ export async function getBookedWindows(
     const res = options?.withAuth
       ? await apiRequest<BookedWindowsResponse>(path, { method: 'GET', signal: options?.signal })
       : await publicApiGet<BookedWindowsResponse>(path, undefined, { signal: options?.signal });
-    if (!res.success) return EMPTY_AVAILABILITY;
+    if (!res.success) throw new Error('Availability unavailable');
     const buffers = res.data?.buffers ?? null;
     return { windows: availabilityWindows(res.data?.windows ?? [], buffers), buffers };
-  } catch {
-    return EMPTY_AVAILABILITY;
+  } catch (error) {
+    throw error instanceof Error ? error : new Error('Availability unavailable');
   }
 }
 
@@ -512,14 +510,18 @@ export async function createBusinessListing(
 }
 
 export async function publishBusinessListing(
-  listingId: string
+  listingId: string,
+  takeHomeAcknowledged?: boolean
 ): Promise<{
   success: boolean;
   data: { listing: { id: string; moderation_status: string } };
 }> {
   return apiRequest(
     `/rentals/business/listings/${encodeURIComponent(listingId)}/publish`,
-    { method: 'POST', body: JSON.stringify({}) }
+    {
+      method: 'POST',
+      body: JSON.stringify({ take_home_acknowledged: takeHomeAcknowledged === true }),
+    }
   );
 }
 

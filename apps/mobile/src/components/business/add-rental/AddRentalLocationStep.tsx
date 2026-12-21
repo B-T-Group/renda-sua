@@ -1,8 +1,8 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Alert, StyleSheet, View } from 'react-native';
 import { Button, Menu, Text, TextInput } from 'react-native-paper';
 import { KeyboardAwareScrollView } from '../../layout/KeyboardAwareScrollView';
 import { businessApi } from '../../../services/businessApi';
@@ -15,6 +15,7 @@ import { ListingPreviewSheet } from '../ListingPreviewSheet';
 import { RentalWeeklyHoursSummary } from './RentalWeeklyHoursSummary';
 import { depositInputError, showsListingDeposit } from '../../../utils/rentals/cardDeposit';
 import { RentalModeSwitches, type RentalModes } from '../rentals/RentalModeSwitches';
+import { useClientFlags } from '../../../contexts/ClientFlagsContext';
 
 type Nav = NativeStackNavigationProp<BusinessRootStackParamList>;
 
@@ -33,6 +34,8 @@ export function AddRentalLocationStep({
 }: AddRentalLocationStepProps) {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
+  const { flags } = useClientFlags();
+  const pilotOn = flags.rentals_v1_pilot_enabled;
   const navigation = useNavigation<Nav>();
   const [locations, setLocations] = useState<BusinessLocation[]>([]);
   const [locationId, setLocationId] = useState('');
@@ -96,8 +99,8 @@ export function AddRentalLocationStep({
     base_price_per_day: Number.isFinite(dailyNum) ? dailyNum : hourlyNum * 12,
     offers_daily: modes.offersDaily,
     offers_hourly: modes.offersHourly,
-    security_deposit_amount: depositNum,
-    units_available: unitsNum,
+    security_deposit_amount: pilotOn ? 0 : depositNum,
+    units_available: pilotOn ? 1 : unitsNum,
     pickup_instructions: pickup,
     dropoff_instructions: dropoff,
   });
@@ -123,7 +126,7 @@ export function AddRentalLocationStep({
       metaLines: [
         item.operation_mode === 'take_home'
           ? t('business.rentals.modes.takeHomeTitle', 'Take-home')
-          : t('business.rentals.modes.operatedTitle', 'Operated at your location'),
+          : t('business.rentals.modes.operatedTitle', 'With an operator'),
         t('business.listingPreview.defaultHours', 'Mon–Sat 08:00–20:00'),
       ],
     };
@@ -243,7 +246,7 @@ export function AddRentalLocationStep({
           style={styles.field}
         />
       )}
-      {showsListingDeposit(item.currency) ? (
+      {!pilotOn && showsListingDeposit(item.currency) ? (
         <>
           <TextInput
             label={t(
@@ -278,11 +281,11 @@ export function AddRentalLocationStep({
       ) : null}
       <TextInput
         label={t('business.rentals.units', 'Units available')}
-        value={units}
+        value={pilotOn ? '1' : units}
         onChangeText={setUnits}
         keyboardType="number-pad"
         mode="outlined"
-        disabled={busy}
+        disabled={busy || pilotOn}
         style={styles.field}
       />
       <Text
@@ -316,6 +319,14 @@ export function AddRentalLocationStep({
       <RentalWeeklyHoursSummary />
 
       <View style={{ marginTop: spacing.md, gap: 10 }}>
+        {item.operation_mode === 'take_home' ? (
+          <Text style={{ color: colors.text.secondary }}>
+            {t(
+              'business.rentals.takeHomeDisclaimer',
+              'Only list items you’re comfortable letting someone take away and use without you. Choose safe, working items that are easy to replace. If the item needs a trained operator, choose “With an operator.” Payment does not guarantee compensation for loss or damage.'
+            )}
+          </Text>
+        ) : null}
         <Button
           mode="outlined"
           icon="eye-outline"
@@ -328,7 +339,26 @@ export function AddRentalLocationStep({
           mode="contained"
           loading={busy}
           disabled={!canSubmit}
-          onPress={() => onFinish(buildForm(), true)}
+          onPress={() => {
+            if (item.operation_mode === 'take_home') {
+              Alert.alert(
+                t('business.rentals.takeHomePublishTitle', 'Publish this take-home listing?'),
+                t(
+                  'business.rentals.takeHomeDisclaimer',
+                  'Only list items you’re comfortable letting someone take away and use without you. Choose safe, working items that are easy to replace. If the item needs a trained operator, choose “With an operator.” Payment does not guarantee compensation for loss or damage.'
+                ),
+                [
+                  { text: t('common.cancel', 'Cancel'), style: 'cancel' },
+                  {
+                    text: t('business.rentals.takeHomeConfirm', 'I understand and want to list this item as take-home.'),
+                    onPress: () => onFinish(buildForm(), true),
+                  },
+                ]
+              );
+              return;
+            }
+            onFinish(buildForm(), true);
+          }}
         >
           {t('business.rentals.wizard.location.publish', 'Publish rental')}
         </Button>

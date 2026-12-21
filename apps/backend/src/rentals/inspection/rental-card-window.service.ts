@@ -30,12 +30,13 @@ export class RentalCardWindowService {
     inspected?: boolean
   ): Promise<ListingCardWindow> {
     const code = country?.trim().toUpperCase() || null;
-    const [rail, inspectionEnabled, reviewHours, timezone, chargeAtPickupEnabled] = await Promise.all([
+    const [rail, inspectionEnabled, reviewHours, timezone, chargeAtPickupEnabled, pilotPickupAuth] = await Promise.all([
       this.rail(code),
       inspected === undefined ? this.flags.isEnabled(code) : Promise.resolve(inspected),
       this.flags.numberConfig(REVIEW_HOURS_KEY, code, DEFAULT_STRIPE_REVIEW_HOURS),
       this.timezone(code),
       this.chargeAtPickup(code),
+      this.flags.v1PilotEnabled(code),
     ]);
     const policy = resolveCardPaymentPolicy({
       rail,
@@ -44,6 +45,7 @@ export class RentalCardWindowService {
       reviewHours,
       chargeAtPickupEnabled,
       inspected: inspectionEnabled,
+      pilotPickupAuth,
     });
     return { ...policy, inspection_enabled: inspectionEnabled, card_auth_window_days: STRIPE_AUTH_WINDOW_DAYS };
   }

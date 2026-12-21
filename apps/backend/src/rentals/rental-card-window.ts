@@ -55,10 +55,14 @@ export function resolveCardPaymentPolicy(input: {
   chargeAtPickupEnabled?: boolean;
   /** True when this booking is on the inspection policy, or a new one would be. */
   inspected?: boolean;
+  /** V1 pilot: Stripe bookings authorize at pickup even without an inspection. */
+  pilotPickupAuth?: boolean;
 }): CardPaymentPolicy {
   const reviewHours = input.reviewHours ?? DEFAULT_STRIPE_REVIEW_HOURS;
   const chargeAtPickup =
-    input.chargeAtPickupEnabled === true && input.inspected === true && input.rail === 'stripe';
+    input.rail === 'stripe' &&
+    (input.pilotPickupAuth === true ||
+      (input.chargeAtPickupEnabled === true && input.inspected === true));
   const mode: CardPaymentMode = chargeAtPickup ? 'charge_at_pickup' : 'authorize_upfront';
   return {
     mode,
@@ -79,6 +83,7 @@ export function cardWindowFields(input: {
   latestCardEndAt?: string | null;
   chargeAtPickupEnabled?: boolean;
   inspected?: boolean;
+  pilotPickupAuth?: boolean;
 }): CardPaymentPolicy {
   return resolveCardPaymentPolicy(input);
 }

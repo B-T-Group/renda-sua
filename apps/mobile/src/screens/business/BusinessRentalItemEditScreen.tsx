@@ -40,6 +40,8 @@ import { defaultWeeklyAvailability } from '../../utils/rentals';
 import { depositInputError, depositOnSave, showsCardDeposit } from '../../utils/rentals/cardDeposit';
 import { bufferHoursText, parseBufferHours } from '../../utils/rentals/rentalBufferInputs';
 import { ListingBufferOverrideFields } from '../../components/business/rentals/ListingBufferOverrideFields';
+import { TakeHomeDisclaimer } from '../../components/rentals/TakeHomeDisclaimer';
+import { useClientFlags } from '../../contexts/ClientFlagsContext';
 
 type Route = RouteProp<BusinessRootStackParamList, 'BusinessRentalItemEdit'>;
 
@@ -61,6 +63,8 @@ export default function BusinessRentalItemEditScreen() {
   const itemId = route.params.itemId;
   const { categories, createCategory } = useRentalCategories();
   const { defaultCurrency } = useSupportedCurrencies();
+  const { flags } = useClientFlags();
+  const pilotOn = flags.rentals_v1_pilot_enabled;
 
   const [item, setItem] = useState<BusinessRentalItemDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -73,6 +77,7 @@ export default function BusinessRentalItemEditScreen() {
   const [isActive, setIsActive] = useState(false);
   const [operationMode, setOperationMode] =
     useState<RentalOperationMode>('business_operated');
+  const [takeHomeAck, setTakeHomeAck] = useState(false);
   const [categoryPicker, setCategoryPicker] = useState(false);
   const [listingEdits, setListingEdits] = useState<
     Record<
@@ -109,6 +114,7 @@ export default function BusinessRentalItemEditScreen() {
         setOperationMode(
           data.operation_mode === 'take_home' ? 'take_home' : 'business_operated'
         );
+        setTakeHomeAck(data.take_home_acknowledged === true);
         const edits: typeof listingEdits = {};
         for (const l of data.rental_location_listings.filter((x) => !x.deleted_at)) {
           edits[l.id] = {
@@ -169,6 +175,10 @@ export default function BusinessRentalItemEditScreen() {
       setSnack(t('business.rentals.buffers.invalid', 'Pickup window is 1–24 hours and return grace is 0–24 hours.'));
       return;
     }
+    if (operationMode === 'take_home' && !takeHomeAck) {
+      setSnack(t('business.rentals.takeHomeConfirmRequired', 'Confirm the take-home disclaimer before continuing.'));
+      return;
+    }
     setBusy(true);
     try {
       await rentalsApi.updateBusinessItem(itemId, {
@@ -179,6 +189,7 @@ export default function BusinessRentalItemEditScreen() {
         tags,
         is_active: isActive,
         operation_mode: operationMode,
+        take_home_acknowledged: operationMode === 'take_home' && takeHomeAck,
       });
       for (const [listingId, edit] of Object.entries(listingEdits)) {
         const hourly = parseFloat(edit.hourly);
@@ -196,8 +207,8 @@ export default function BusinessRentalItemEditScreen() {
           offers_daily: edit.offersDaily,
           offers_hourly: edit.offersHourly,
           ...(depositToSave !== undefined ? { security_deposit_amount: depositToSave } : {}),
-          reservation_fee_enabled: edit.reservationFee,
-          units_available: Number.isInteger(units) && units >= 1 ? units : undefined,
+          reservation_fee_enabled: pilotOn ? false : edit.reservationFee,
+          units_available: pilotOn ? 1 : Number.isInteger(units) && units >= 1 ? units : undefined,
           pickup_instructions: edit.pickup.trim() || undefined,
           dropoff_instructions: edit.dropoff.trim() || undefined,
           is_active: edit.active,
@@ -291,7 +302,7 @@ export default function BusinessRentalItemEditScreen() {
           onPress={() => setOperationMode('business_operated')}
           compact
         >
-          {t('business.rentals.modes.operatedShort', 'Operated')}
+          {t('business.rentals.modes.operatedShort', 'With an operator')}
         </Button>
         <Button
           mode={operationMode === 'take_home' ? 'contained' : 'outlined'}
@@ -301,6 +312,9 @@ export default function BusinessRentalItemEditScreen() {
           {t('business.rentals.modes.takeHomeShort', 'Take-home')}
         </Button>
       </View>
+      {operationMode === 'take_home' ? (
+        <TakeHomeDisclaimer acknowledged={takeHomeAck} onChange={setTakeHomeAck} />
+      ) : null}
       <TextInput
         label={t('business.rentals.wizard.details.description', 'Description')}
         value={description}
@@ -333,7 +347,7 @@ export default function BusinessRentalItemEditScreen() {
         </Text>
         <Switch value={isActive} onValueChange={setIsActive} />
       </View>
-      <InspectionOptInCard itemId={itemId} itemName={name} />
+      {!pilotOn ? <InspectionOptInCard itemId={itemId} itemName={name} /> : null}
 
       <Text style={{ color: colors.text.primary, fontWeight: '600', marginTop: 16, marginBottom: 8 }}>
         {t('business.rentals.listings', 'Listings')}
@@ -395,7 +409,7 @@ export default function BusinessRentalItemEditScreen() {
               style={styles.field}
             />
             ) : null}
-            {showsCardDeposit(item.currency) ? (
+            {!pilotOn && showsCardDeposit(item.currency) ? (
               <>
                 <TextInput
                   label={t(
@@ -437,7 +451,8 @@ export default function BusinessRentalItemEditScreen() {
             ) : null}
             <TextInput
               label={t('business.rentals.units', 'Units available')}
-              value={edit.units}
+              value={pilotOn ? '1' : edit.units}
+              disabled={pilotOn}
               onChangeText={(v) =>
                 setListingEdits((prev) => ({
                   ...prev,
@@ -483,6 +498,7 @@ export default function BusinessRentalItemEditScreen() {
               mode="outlined"
               style={styles.field}
             />
+            {!pilotOn ? (
             <ReservationFeeToggle
               listingId={listingId}
               currency={item.currency}
@@ -494,6 +510,7 @@ export default function BusinessRentalItemEditScreen() {
                 }))
               }
             />
+            ) : null}
             <View style={styles.switchRow}>
               <Text>{t('business.rentals.listingActive', 'Listing active')}</Text>
               <Switch

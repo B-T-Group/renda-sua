@@ -129,7 +129,7 @@ export default function RentalListingDetailScreen() {
   const route = useRoute<RouteProp<DetailParams, 'RentalListingDetail'>>();
   const navigation = useNavigation();
   const listingId = route.params?.listingId;
-  const { listing, loading, error, refetch } = useRentalListingDetail(listingId);
+  const { listing, loading, error, refetch } = useRentalListingDetail(listingId, false);
   const { auth, persona } = useStore();
   const trackEntryTap = useAssistantEntryTap();
   const viewer = assistantViewer(auth.isAuthenticated, persona.activePersona);
@@ -434,7 +434,7 @@ export default function RentalListingDetailScreen() {
                 )
               : t(
                   'rentals.businessOperatedNotice',
-                  'Business-operated rental: you rent the item and an operator who runs it for you, like a car with a driver.'
+                  'With an operator: you rent the item and an operator who runs it for you, like a car with a driver.'
                 )}
           </Text>
         </View>
@@ -683,7 +683,7 @@ export default function RentalListingDetailScreen() {
         labelStyle={styles.ctaBtnLabel}
         accessibilityLabel={
           acceptsOrders
-            ? t('rentals.requestRental', 'Request this rental')
+            ? t('rentals.requestRental', 'Request dates')
             : t(
                 'checkout.merchantNotAcceptingOrders',
                 'This merchant is not yet accepting orders.'
@@ -691,7 +691,7 @@ export default function RentalListingDetailScreen() {
         }
       >
         {acceptsOrders
-          ? t('rentals.requestRental', 'Request this rental')
+          ? t('rentals.requestRental', 'Request dates')
           : t('business.lifecycle.openingSoonBadge', 'Opening Soon')}
       </Button>
     </View>

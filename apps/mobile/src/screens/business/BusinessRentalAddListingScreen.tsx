@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -240,7 +240,26 @@ export default function BusinessRentalAddListingScreen() {
           mode="contained"
           loading={busy}
           disabled={!canSubmit || allLocationsListed}
-          onPress={() => void submit(true)}
+          onPress={() => {
+            if (props.itemMode === 'take_home') {
+              Alert.alert(
+                t('business.rentals.takeHomePublishTitle', 'Publish this take-home listing?'),
+                t(
+                  'business.rentals.takeHomeDisclaimer',
+                  'Only list items you’re comfortable letting someone take away and use without you. Choose safe, working items that are easy to replace. If the item needs a trained operator, choose “With an operator.” Payment does not guarantee compensation for loss or damage.'
+                ),
+                [
+                  { text: t('common.cancel', 'Cancel'), style: 'cancel' },
+                  {
+                    text: t('business.rentals.takeHomeConfirm', 'I understand and want to list this item as take-home.'),
+                    onPress: () => void submit(true),
+                  },
+                ]
+              );
+              return;
+            }
+            void submit(true);
+          }}
         >
           {t('business.rentals.addListingPublish', 'Add & publish')}
         </Button>

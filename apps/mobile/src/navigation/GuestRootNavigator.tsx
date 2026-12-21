@@ -335,7 +335,7 @@ export function GuestRootNavigator({
         <GuestRootStack.Screen
           name="RentalRequest"
           component={RentalRequestScreen}
-          options={{ headerShown: false, title: t('rentals.requestRental', 'Request this rental') }}
+          options={{ headerShown: false, title: t('rentals.requestRental', 'Request dates') }}
         />
         <GuestRootStack.Screen
           name="Cart"

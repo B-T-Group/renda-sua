@@ -287,7 +287,9 @@ export default function ClientMyRentalsScreen({
         );
       } else if (stripeOutcome === 'failed') {
         setSnack(t('client.rentals.paymentFailed', 'Payment failed. You can retry from the booking.'));
-      } else if (res.reservation_fee && (stripeOutcome === 'success' || stripeOutcome === 'pending')) {
+      } else if (res.reservation_fee && stripeOutcome === 'pending') {
+        setSnack(t('rentals.payAtPickup.feeWaitingSnack', 'Reservation fee is still waiting for payment.'));
+      } else if (res.reservation_fee && stripeOutcome === 'success') {
         setSnack(t('rentals.payAtPickup.feePaidSnack', 'Fee paid. Reserved · pay the rest at pickup.'));
       } else if (stripeOutcome === 'success' || stripeOutcome === 'authorized') {
         setSnack(t('client.rentals.paymentConfirmed', 'Payment confirmed'));

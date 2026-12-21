@@ -294,7 +294,7 @@ export const RentalItemCard: React.FC<RentalItemCardProps> = ({
             }}
             sx={{ minHeight: 44, fontWeight: 700, borderRadius: 2 }}
           >
-            {t('rentals.catalog.requestRentalCta', 'Request rental')}
+            {t('rentals.catalog.requestRentalCta', 'Request dates')}
           </Button>
           <Button
             variant="outlined"

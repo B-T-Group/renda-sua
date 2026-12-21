@@ -377,8 +377,7 @@ export default function RentalBookingDetailScreen() {
     : undefined;
   const isPayAtPickup = booking?.payment_timing === 'pay_at_pickup';
   const paymentPending =
-    booking?.status === 'proposed' &&
-    (paymentStatus?.paymentPending ?? true);
+    booking?.status === 'proposed' && paymentStatus?.paymentPending === true;
   const isStripePending =
     paymentStatus?.payment_rail === 'stripe' ||
     (paymentStatus?.payment_rail == null && isStripeRail);
@@ -1000,8 +999,8 @@ export default function RentalBookingDetailScreen() {
           {canCancel ? (
             <Text style={[typography.caption, { color: colors.success.main, marginTop: spacing.xs }]}>
               {t(
-                'rentals.clientRequests.freeCancelBeforeStart',
-                'Free cancellation any time before the rental starts.'
+                'rentals.clientRequests.cancelTermsBeforeConfirm',
+                'Cancellation terms depend on this booking. Review the amount kept or refunded before you cancel.'
               )}
             </Text>
           ) : null}

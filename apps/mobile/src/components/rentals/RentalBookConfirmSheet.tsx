@@ -135,7 +135,7 @@ export function RentalBookConfirmSheet({
               {mode === 'free'
                 ? t(
                     'rentals.payAtPickup.reserveFreeBody',
-                    'Nothing to pay today. At pickup, the business shows you the item, you check it, then you pay and take it. Free cancellation before the rental starts.'
+                    'Nothing to pay today. At pickup, the business shows you the item, you check it, then you pay and take it. Review the amount kept or refunded before you cancel.'
                   )
                 : mode === 'fee'
                   ? t(
@@ -146,11 +146,11 @@ export function RentalBookConfirmSheet({
                   : isStripeRail
                 ? t(
                     'rentals.clientRequests.bookConfirmMessageStripe',
-                    'By continuing, the rental total plus the security deposit is held on your card — nothing is charged until the item is returned, and the final charge is at least the rental total. Free cancellation before the rental starts.'
+                    'By continuing, you authorize a card hold. The card is charged after the rental ends. Review the amount kept or refunded before you cancel.'
                   )
                 : t(
                     'rentals.clientRequests.bookConfirmMessage',
-                    'By continuing, your reservation is held for free — no payment now. You pay the rental total at pickup (wallet or mobile money). Free cancellation before the rental starts.'
+                    'By continuing, your reservation is held for free — no payment now. You pay the rental total at pickup (wallet or mobile money). Review the amount kept or refunded before you cancel.'
                   )}
             </Text>
             <Text

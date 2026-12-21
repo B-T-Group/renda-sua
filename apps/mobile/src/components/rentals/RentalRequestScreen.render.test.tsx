@@ -93,7 +93,7 @@ describe('rental request screen', () => {
     expect(view.getByText('2 jours × 380\u00A0FCFA\u00A0/\u00A0jour')).toBeTruthy();
     expect(view.getByText('1 sur 1 disponible pour vos dates')).toBeTruthy();
     expect(view.getByPlaceholderText('Notes facultatives pour l’entreprise')).toBeTruthy();
-    expect(view.getByText('Envoyer la demande')).toBeTruthy();
+    expect(view.getByText('Demander ces dates')).toBeTruthy();
     expect(view.getByText('Rien n’est débité tant que l’entreprise n’a pas accepté.')).toBeTruthy();
     expect(view.queryByText(/2026-11-11/)).toBeNull();
     expect(view.queryByText(/heures facturables/i)).toBeNull();

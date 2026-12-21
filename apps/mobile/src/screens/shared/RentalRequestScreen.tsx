@@ -41,7 +41,8 @@ export default function RentalRequestScreen() {
   const { auth } = useStore();
   const { flags } = useClientFlags();
   const listingId = route.params?.listingId;
-  const { listing, bookedWindows, buffers, loading, error, refetch } = useRentalListingDetail(listingId);
+  const { listing, bookedWindows, buffers, loading, error, availabilityError, refetch } =
+    useRentalListingDetail(listingId);
   const dates = useRentalRequestDates(
     listing,
     route.params?.startDate,
@@ -131,10 +132,30 @@ export default function RentalRequestScreen() {
           dateLine={picked ? picker.dateLine : dates.dateLine}
           onEditDates={openDates}
           onServerRuleError={picker.reopenWithError}
+          hideQuantity={flags.rentals_v1_pilot_enabled}
+          requestBlocked={availabilityError || (cardOn && flags.rentals_v1_pilot_enabled && !flags.rentals_stripe_v1_enabled)}
           cardSendDisabled={unfit}
           blockedReason={unfit ? t('rentals.cardWindow.sendReason', cardWindowSendReason(i18n.language)) : undefined}
           notice={
-            unfit ? (
+            availabilityError ? (
+              <CardWindowNotice
+                tone="warn"
+                body={t(
+                  'rentals.availabilityUnknown',
+                  'Availability is unknown right now. Retry before requesting dates.'
+                )}
+                action={t('common.retry', 'Retry')}
+                onAction={() => void refetch()}
+              />
+            ) : cardOn && flags.rentals_v1_pilot_enabled && !flags.rentals_stripe_v1_enabled ? (
+              <CardWindowNotice
+                tone="info"
+                body={t(
+                  'rentals.stripePilotClosed',
+                  'Card rentals are not open for new bookings yet. Mobile Money markets can request dates now.'
+                )}
+              />
+            ) : unfit ? (
               <CardWindowNotice
                 tone="warn"
                 body={cardWindowWarning(cutoff, i18n.language)}
@@ -234,7 +255,7 @@ export function RequestAppBar({
       </Pressable>
       <View style={styles.titles}>
         <Text style={[styles.title, { color: colors.text.primary }]}>
-          {heading ?? t('rentals.requestRental', 'Request this rental')}
+          {heading ?? t('rentals.requestRental', 'Request dates')}
         </Text>
         <Text numberOfLines={1} style={{ color: colors.text.secondary, fontSize: 12 }}>{title}</Text>
       </View>

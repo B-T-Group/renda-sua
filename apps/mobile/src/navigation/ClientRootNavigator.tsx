@@ -521,7 +521,7 @@ export function ClientRootNavigator() {
         <ClientRootStack.Screen
           name="RentalRequest"
           component={RentalRequestScreen}
-          options={{ headerShown: false, title: t('rentals.requestRental', 'Request this rental') }}
+          options={{ headerShown: false, title: t('rentals.requestRental', 'Request dates') }}
         />
         <ClientRootStack.Screen
           name="ModifyRentalRequest"

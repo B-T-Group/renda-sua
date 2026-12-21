@@ -19,6 +19,7 @@ export interface PayAtPickupFields {
   card_pay_at_pickup?: boolean | null;
   reservation_fee_amount?: number | string | null;
   reservation_fee_status?: string | null;
+  pickup_deadline_at?: string | null;
 }
 
 export type ReserveMode =

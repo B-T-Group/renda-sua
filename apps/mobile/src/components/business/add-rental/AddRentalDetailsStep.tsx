@@ -18,6 +18,7 @@ import {
   type FormOption,
 } from '../item-form/ItemFormOptionDialog';
 import type { AddRentalDetailsForm } from '../../../hooks/business/useBusinessAddRentalFromImage';
+import { TakeHomeDisclaimer } from '../../rentals/TakeHomeDisclaimer';
 
 function rentalFormHasValues(
   name: string,
@@ -58,6 +59,7 @@ export function AddRentalDetailsStep({
   const [tags, setTags] = useState<string[]>([]);
   const [operationMode, setOperationMode] =
     useState<RentalOperationMode>('business_operated');
+  const [takeHomeAck, setTakeHomeAck] = useState(false);
   const [picker, setPicker] = useState<PickerKind>(null);
   const [sugLoading, setSugLoading] = useState(false);
   const [sugError, setSugError] = useState<string | null>(null);
@@ -170,7 +172,11 @@ export function AddRentalDetailsStep({
   }));
   const selectedCategory = categories.find((c) => c.id === categoryId);
 
-  const canSubmit = !!name.trim() && !!categoryId && !busy;
+  const canSubmit =
+    !!name.trim() &&
+    !!categoryId &&
+    !busy &&
+    (operationMode !== 'take_home' || takeHomeAck);
 
   const modes: Array<{
     id: RentalOperationMode;
@@ -181,7 +187,7 @@ export function AddRentalDetailsStep({
       id: 'business_operated',
       title: t(
         'business.rentals.modes.operatedTitle',
-        'Operated at your location'
+        'With an operator'
       ),
       body: t(
         'business.rentals.modes.operatedBody',
@@ -326,6 +332,13 @@ export function AddRentalDetailsStep({
           </Pressable>
         );
       })}
+      {operationMode === 'take_home' ? (
+        <TakeHomeDisclaimer
+          acknowledged={takeHomeAck}
+          onChange={setTakeHomeAck}
+          disabled={busy}
+        />
+      ) : null}
 
       <TextInput
         label={t('business.rentals.wizard.details.description', 'Description')}
@@ -370,6 +383,7 @@ export function AddRentalDetailsStep({
             currency: currency || defaultCurrency || undefined,
             tags,
             operation_mode: operationMode,
+            take_home_acknowledged: operationMode === 'take_home' && takeHomeAck,
           })
         }
         style={{ marginTop: spacing.md }}

@@ -121,6 +121,7 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
   const { createRequest, fetchListingBookedWindows } = useRentalApi();
   const { trackSiteEvent } = useTrackSiteEvent();
   const [booked, setBooked] = useState<RentalTakenWindow[]>([]);
+  const [availabilityError, setAvailabilityError] = useState(false);
   const [selections, setSelections] = useState<SelectionRange[]>([]);
   const [unitsRequested, setUnitsRequested] = useState(1);
   const [notes, setNotes] = useState('');
@@ -171,9 +172,11 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
       const availability = await fetchListingBookedWindows(listingId);
       setBooked(availability.windows);
       setBuffers(availability.buffers);
+      setAvailabilityError(false);
     } catch {
       setBooked([]);
       setBuffers(null);
+      setAvailabilityError(true);
     }
   }, [fetchListingBookedWindows, listingId]);
 
@@ -390,12 +393,35 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
               <Stack spacing={2.5} sx={{ width: '100%', maxWidth: '100%' }}>
                 <Box>
                   <Typography variant="h6" fontWeight={700}>
-                    {t('rentals.requestRental', 'Request this rental')}
+                    {t('rentals.requestRental', 'Request dates')}
                   </Typography>
                   <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                     {t('rentals.dayHours.sectionSubtitle', 'Pick the days you need: a full day or just a few hours.')}
                   </Typography>
                 </Box>
+                {availabilityError ? (
+                  <Alert
+                    severity="warning"
+                    action={
+                      <Button color="inherit" size="small" onClick={() => void loadBooked()}>
+                        {t('common.retry', 'Retry')}
+                      </Button>
+                    }
+                  >
+                    {t(
+                      'rentals.availabilityUnknown',
+                      'Availability is unknown right now. Retry before requesting dates.'
+                    )}
+                  </Alert>
+                ) : null}
+                {cardOn && flags.rentals_v1_pilot_enabled && !flags.rentals_stripe_v1_enabled ? (
+                  <Alert severity="info">
+                    {t(
+                      'rentals.stripePilotClosed',
+                      'Card rentals are not open for new bookings yet. Mobile Money markets can request dates now.'
+                    )}
+                  </Alert>
+                ) : null}
                 {guardOn && cardWindow ? (
                   <CardWindowCalendar
                     fields={{ ...cardWindow, latest_card_end_at: latest }}
@@ -482,6 +508,7 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
                         </ListItem>
                       ))}
                     </List>
+                    {!flags.rentals_v1_pilot_enabled ? (
                     <TextField
                       label={t('rentals.requestForm.units', 'Quantity')}
                       type="number"
@@ -500,6 +527,7 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
                       )}
                       sx={{ maxWidth: 280 }}
                     />
+                    ) : null}
                     <Typography variant="body2" color="text.secondary">
                       {t('rentals.requestForm.runningTotal', 'Estimated total')}:{' '}
                       <strong>{formatCatalogMoney(estimatedTotal, currency, i18n.language)}</strong>
@@ -537,7 +565,13 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
                     variant="contained"
                     size="large"
                     onClick={() => openConfirm()}
-                    disabled={selections.length === 0 || cardUnfit || Boolean(cardFallback)}
+                    disabled={
+                      selections.length === 0 ||
+                      cardUnfit ||
+                      Boolean(cardFallback) ||
+                      availabilityError ||
+                      (cardOn && flags.rentals_v1_pilot_enabled && !flags.rentals_stripe_v1_enabled)
+                    }
                     sx={{
                       minHeight: 48,
                       fontWeight: 700,
@@ -545,7 +579,7 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
                       px: 4,
                     }}
                   >
-                    {t('rentals.submitRequest', 'Submit request')}
+                    {t('rentals.submitRequest', 'Request dates')}
                   </Button>
                   <Button variant="text" onClick={() => navigate('/rentals/requests')} sx={{ minHeight: 44 }}>
                     {t('rentals.myRequests', 'My rental requests')}
@@ -561,7 +595,7 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
             ) : (
               <Stack spacing={2} alignItems={{ xs: 'stretch', sm: 'flex-start' }}>
                 <Typography variant="h6" fontWeight={700}>
-                  {t('rentals.requestRental', 'Request this rental')}
+                  {t('rentals.requestRental', 'Request dates')}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
                   {t('rentals.loginToRequest', 'Log in to request')}
@@ -676,7 +710,7 @@ export const RentalListingRequestSection: React.FC<RentalListingRequestSectionPr
             </Typography>
           ) : null}
           <Button variant="contained" onClick={() => void submitRequest()} disabled={submitting || cardUnfit || Boolean(cardFallback)}>
-            {submitting ? t('common.loading', 'Loading...') : t('rentals.requestForm.confirmSend', 'Send request')}
+            {submitting ? t('common.loading', 'Loading...') : t('rentals.requestForm.confirmSend', 'Request dates')}
           </Button>
         </DialogActions>
       </Dialog>

@@ -14,6 +14,7 @@ function service(opts: {
     isEnabled: jest.fn().mockResolvedValue(opts.inspection !== false),
     numberConfig: jest.fn().mockResolvedValue(opts.hours ?? 72),
     cardChargeAtPickupEnabled: jest.fn().mockResolvedValue(opts.chargeAtPickup === true),
+    v1PilotEnabled: jest.fn().mockResolvedValue(false),
   };
   const hasura = {
     executeQuery: jest.fn().mockResolvedValue({

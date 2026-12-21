@@ -219,11 +219,11 @@ describe('assistant intents', () => {
     const en = getKnowledgeSection({ topic: 'rentals', locale: 'en' });
     const fr = getKnowledgeSection({ topic: 'rentals', locale: 'fr' });
     expect(en).toMatch(/How renting works/);
-    expect(en).toMatch(/Start rental/);
+    expect(en).toMatch(/Rental started/);
     expect(en).toMatch(/WhatsApp cannot search/);
     expect(en).toMatch(/not Shop cart checkout/);
     expect(fr).toMatch(/Comment fonctionne la location/);
-    expect(fr).toMatch(/Démarrer la location/);
+    expect(fr).toMatch(/Location commencée/);
     expect(fr).toMatch(/WhatsApp ne peut ni chercher/);
     expect(fr).not.toEqual(en);
   });

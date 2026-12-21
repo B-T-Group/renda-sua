@@ -81,6 +81,7 @@ export interface RentalSlotPickerProps {
   unavailableLabel?: string;
   notice?: ReactNode;
   blockedReason?: string;
+  hideQuantity?: boolean;
   cardSendDisabled?: boolean;
   /** Renter edit of a Requested rental. Save stays disabled until something changes. */
   submitMode?: 'create' | 'modify';
@@ -135,6 +136,7 @@ export function RentalSlotPicker({
   unavailableLabel,
   notice,
   blockedReason,
+  hideQuantity = false,
   cardSendDisabled = false,
   submitMode = 'create',
   initialUnits = 1,
@@ -406,12 +408,13 @@ export function RentalSlotPicker({
             : undefined
         }
         blockedReason={blockedReason}
+        hideQuantity={hideQuantity}
         message={msg}
         sendLabel={
           modifying
             ? t('rentals.modify.save', 'Save changes')
             : isAuthenticated || requestBlocked
-              ? t('rentals.requestForm.confirmSend', 'Send request')
+              ? t('rentals.requestForm.confirmSend', 'Request dates')
               : t('rentals.searchFirst.signInToRequest', 'Sign in to request a rental')
         }
         sendIcon={modifying ? 'check' : isAuthenticated || requestBlocked ? 'send' : 'login'}

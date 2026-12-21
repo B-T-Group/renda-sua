@@ -253,8 +253,10 @@ export class RentalsCronService {
     try {
       const reviewed = await this.inspections.remindAndEscalate();
       const settled = await this.rentalsService.sweepEnrolledSettlements();
-      if (reviewed + settled > 0) {
-        this.logger.log(`Inspection reviews ${reviewed}, settlement sweep ${settled}`);
+      const recovered = await this.rentalsService.recoverMissedRentalAuthorizations();
+      const interrupted = await this.rentalsService.recoverInterruptedSettlements();
+      if (reviewed + settled + recovered + interrupted > 0) {
+        this.logger.log(`Inspection reviews ${reviewed}, settlement sweep ${settled}, card recoveries ${recovered}, interrupted settlements ${interrupted}`);
       }
     } catch (error: any) {
       this.logger.error(error?.message ?? String(error));

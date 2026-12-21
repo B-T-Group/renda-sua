@@ -25,12 +25,16 @@ describe('ReserveStickyFooter', () => {
     expect(screen.getByText('$1.00')).toBeTruthy();
     expect(screen.getByText('Pay at pickup')).toBeTruthy();
     expect(screen.getByText('$39.00')).toBeTruthy();
-    expect(screen.getByText('Free cancellation until Fri 27 Nov · 11:59 PM')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Cancel before Fri 27 Nov: the $1.00 reservation fee is refunded. On the pickup day, the business keeps the $1.00 fee.'
+      )
+    ).toBeTruthy();
     expect(screen.queryByTestId('reserve-details-sheet')).toBeNull();
     fireEvent.click(screen.getByTestId('reserve-details-open'));
     expect(screen.getByTestId('reserve-details-sheet')).toBeTruthy();
     expect(screen.getByText(/Refunded if you cancel before Sat 28 Nov/)).toBeTruthy();
     expect(screen.getByText(/Kept by the business if you don’t come to pick up/)).toBeTruthy();
-    expect(screen.getByText(/hold a \$20.00 deposit/)).toBeTruthy();
+    expect(screen.getByText(/authorize a hold of \$39.00/)).toBeTruthy();
   });
 });

@@ -436,7 +436,8 @@ const RentalBookingDetailPage: React.FC = () => {
   const paymentRail = paymentStatus?.payment_rail;
   const isStripePending =
     paymentRail === 'stripe' || (paymentRail == null && isStripeRail);
-  const showPaymentPending = isClient && booking?.status === 'proposed';
+  const showPaymentPending =
+    isClient && booking?.status === 'proposed' && paymentStatus?.paymentPending === true;
   const hasStickyAction = showPaymentPending || showCollect || showReturnPicker || (isClient && showStartPanel);
 
   if (!isAuthenticated) {
@@ -1241,8 +1242,8 @@ const RentalBookingDetailPage: React.FC = () => {
                     {cancellableBeforeStart ? (
                       <Typography variant="body2" color="text.secondary">
                         {t(
-                          'rentals.clientRequests.freeCancelBeforeStart',
-                          'Free cancellation any time before the rental starts.'
+                          'rentals.clientRequests.cancelTermsBeforeConfirm',
+                          'Cancellation terms depend on this booking. Review the amount kept or refunded before you cancel.'
                         )}
                       </Typography>
                     ) : null}
@@ -1303,7 +1304,7 @@ const RentalBookingDetailPage: React.FC = () => {
                     color="error"
                     variant="outlined"
                     startIcon={<Cancel />}
-                    onClick={() => void handleCancelBooking()}
+                    onClick={() => setCancelConfirm(true)}
                   >
                     {t('rentals.cancelBooking', 'Cancel booking')}
                   </Button>
