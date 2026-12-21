@@ -363,9 +363,7 @@ export const ContactStep: React.FC = () => {
             size="small"
             label={t('signupPage.phoneNumber', 'Phone number')}
             helperText={
-              phoneTaken ? (
-                <PhoneTakenHelper onLoginInstead={onLoginInstead} />
-              ) : checkingPhone ? (
+              checkingPhone && !phoneTaken ? (
                 t(
                   'signupPage.checkingPhone',
                   'Checking phone number availability...'
@@ -392,6 +390,12 @@ export const ContactStep: React.FC = () => {
           />
         )}
       />
+
+      {phoneTaken ? (
+        <Typography variant="body2" component="div" sx={{ mt: -1 }}>
+          <PhoneTakenHelper onLoginInstead={onLoginInstead} />
+        </Typography>
+      ) : null}
     </Stack>
   );
 };
