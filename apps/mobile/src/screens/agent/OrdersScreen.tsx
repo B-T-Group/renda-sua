@@ -20,6 +20,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useAgentHomeFocus } from '../../contexts/AgentHomeFocusContext';
 import { useAgentOrders } from '../../hooks/useAgentOrders';
+import { useMyOrdersLive } from '../../hooks/useMyOrdersLive';
 import { useActiveDeliveryPinForComplete } from '../../hooks/useActiveDeliveryPinForComplete';
 import { useFailedDeliveryReasons } from '../../hooks/useFailedDeliveryReasons';
 import { useMainTabContentBottomPadding } from '../../hooks/useMainTabContentBottomPadding';
@@ -124,6 +125,13 @@ export default function OrdersScreen({ navigation, route }: { navigation: Nav; r
     initiatePayAtDeliveryPayment,
     markPaidInCashException,
   } = useAgentOrders();
+  // Live updates for the agent's assigned orders while this tab is focused.
+  useMyOrdersLive({
+    onChange: () => {
+      void refetch();
+      void refetchSummary();
+    },
+  });
 
   const [actionBusyOrderId, setActionBusyOrderId] = useState<string | null>(null);
   const [filter, setFilter] = useState<AgentOrdersFilter>(() => normalizeAgentOrdersFilter(route.params?.filter));

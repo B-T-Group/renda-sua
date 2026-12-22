@@ -12,6 +12,7 @@ import {
   TextInput,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { useMyOrdersLive } from '../../../hooks/useMyOrdersLive';
 import { AppModal } from '../../../components/common/AppModal';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '../../../contexts/ThemeContext';
@@ -138,6 +139,13 @@ export default function OrderDetailAgentView({ route, navigation }: Props) {
   const { colors, typography, borderRadius } = theme;
   const { order, earnings, loading, error, refetch: refetchOrder, applyOrderFromActionResponse } =
     useOrderDetail(orderId);
+  // Live updates for this delivery (status, payment, customer arrival) while focused.
+  useMyOrdersLive({
+    orderId: orderId ?? null,
+    onChange: () => {
+      void refetchOrder();
+    },
+  });
   const {
     pickUp,
     outForDelivery,

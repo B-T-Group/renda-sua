@@ -28,6 +28,7 @@ import { AssistantIconButton } from '../../../components/common/AssistantIconBut
 import { useAssistantEntryTap } from '../../../components/assistant/launcher/useAssistantEntryTap';
 import { RateOrderModal, type RateOrderMode } from '../../../components/dialogs/RateOrderModal';
 import { shouldPollOrderStatus, useOrderStatusPolling } from '../../../hooks/useOrderStatusPolling';
+import { useMyOrdersLive } from '../../../hooks/useMyOrdersLive';
 import { clientOrderEndNote } from '../../../utils/clientOrderEndNote';
 import { OrderPhaseBanner } from '../../../components/orders/OrderPhaseBanner';
 import { DeliveryOverdueNotice } from '../../../components/failedReturn/DeliveryOverdueNotice';
@@ -277,6 +278,13 @@ export default function OrderDetailClientView({ route, navigation }: Props) {
   });
   // The buyer sees the store accept, the courier assign and so on without leaving the screen.
   useOrderStatusPolling(shouldPollOrderStatus(order?.current_status), refreshQuietly);
+  // Push-speed updates between polls; same quiet refresh, only while focused.
+  useMyOrdersLive({
+    orderId: orderId ?? null,
+    onChange: () => {
+      void refreshQuietly();
+    },
+  });
 
   const openAssistant = useCallback(() => {
     trackEntryTap('header_icon', 'header_icon');
