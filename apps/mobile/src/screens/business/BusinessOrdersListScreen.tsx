@@ -723,7 +723,9 @@ export default function BusinessOrdersListScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  search: { margin: 12 },
+  // SearchInput is width: '100%', so side margins would push it past the right edge;
+  // let it stretch between 12pt insets instead, matching the switch and summary card.
+  search: { marginHorizontal: 12, marginVertical: 12, width: 'auto', alignSelf: 'stretch' },
   locationFilter: {
     flexDirection: 'row',
     alignItems: 'center',
