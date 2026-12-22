@@ -470,8 +470,35 @@ export class MessagingService {
     orderId: string,
     lastReadMessageId: string
   ): Promise<void> {
-    const lastId = requireUuid(lastReadMessageId, 'lastReadMessageId');
+    requireUuid(lastReadMessageId, 'lastReadMessageId');
     const user = await this.hasuraUserService.getUser();
+    await this.markMessagesReadForViewer(orderId, lastReadMessageId, user);
+  }
+
+  async markMessagesReadForActor(
+    orderId: string,
+    lastReadMessageId: string,
+    actor: AuthorizedBusinessActor
+  ): Promise<void> {
+    requireUuid(lastReadMessageId, 'lastReadMessageId');
+    await this.markMessagesReadForViewer(
+      orderId,
+      lastReadMessageId,
+      this.actorAsBusinessUser(actor)
+    );
+  }
+
+  private async markMessagesReadForViewer(
+    orderId: string,
+    lastReadMessageId: string,
+    user: {
+      id: string;
+      business?: { id?: string } | null;
+      agent?: { id?: string } | null;
+      active_persona?: PersonaId | null;
+    }
+  ): Promise<void> {
+    const lastId = requireUuid(lastReadMessageId, 'lastReadMessageId');
     const order = await this.loadOrderForMessaging(orderId);
     await this.assertMessagingAccess(user, order);
     const upTo = await this.fetchLastMessageCreatedAt(lastId);

@@ -14,6 +14,10 @@ import {
 import { useSnackbar } from 'notistack';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  useOrdersApiPrefix,
+  withOrdersApiPrefix,
+} from '../../contexts/OrdersApiPrefixContext';
 import { useApiClient } from '../../hooks/useApiClient';
 import type { OrderData } from '../../hooks/useOrderById';
 
@@ -44,6 +48,7 @@ const FailPickupDialog: React.FC<FailPickupDialogProps> = ({
   const { t, i18n } = useTranslation();
   const { enqueueSnackbar } = useSnackbar();
   const apiClient = useApiClient();
+  const ordersPrefix = useOrdersApiPrefix();
   const [reasons, setReasons] = useState<PickupFailureReason[]>([]);
   const [loadingReasons, setLoadingReasons] = useState(false);
   const [selectedReasonId, setSelectedReasonId] = useState('');
@@ -62,7 +67,9 @@ const FailPickupDialog: React.FC<FailPickupDialogProps> = ({
     let cancelled = false;
     setWindowLoading(true);
     apiClient
-      .get<NoshowWindow>(`/orders/${order.id}/pickup-noshow`)
+      .get<NoshowWindow>(
+        withOrdersApiPrefix(ordersPrefix, `/orders/${order.id}/pickup-noshow`)
+      )
       .then((res) => {
         if (!cancelled) setNoshowWindow(res.data);
       })
@@ -79,7 +86,7 @@ const FailPickupDialog: React.FC<FailPickupDialogProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [open, order.id, apiClient, enqueueSnackbar, t]);
+  }, [open, order.id, apiClient, ordersPrefix, enqueueSnackbar, t]);
 
   useEffect(() => {
     if (!open) {
@@ -133,10 +140,13 @@ const FailPickupDialog: React.FC<FailPickupDialogProps> = ({
     lockRef.current = true;
     setSubmitting(true);
     try {
-      await apiClient.post(`/orders/${order.id}/fail-pickup`, {
-        failure_reason_id: selectedReasonId,
-        notes: notes.trim() || undefined,
-      });
+      await apiClient.post(
+        withOrdersApiPrefix(ordersPrefix, `/orders/${order.id}/fail-pickup`),
+        {
+          failure_reason_id: selectedReasonId,
+          notes: notes.trim() || undefined,
+        }
+      );
       enqueueSnackbar(
         t('orders.failPickup.success', 'Pickup marked as failed'),
         { variant: 'success' }

@@ -361,6 +361,15 @@ function StoreDetailScreen({ route, navigation }: Props) {
         </View>
       ) : null}
 
+      {store?.orders_paused ? (
+        <Banner visible icon="pause-circle-outline" style={{ marginHorizontal: spacing.md, marginBottom: spacing.sm }}>
+          {t(
+            'stores.pausedNow',
+            'This store is temporarily not accepting orders. You can still browse.'
+          )}
+        </Banner>
+      ) : null}
+
       <StoreHeaderCard
         store={store}
         name={name}

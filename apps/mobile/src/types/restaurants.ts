@@ -45,6 +45,7 @@ export interface RestaurantRow {
   distance_meters: number | null;
   is_verified: boolean;
   can_accept_orders: boolean;
+  orders_paused?: boolean;
   is_open_now: boolean | null;
   next_change: StoreNextChange | null;
   timezone: string | null;

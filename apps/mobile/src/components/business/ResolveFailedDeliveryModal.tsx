@@ -23,7 +23,9 @@ import {
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useOrderMessages } from '../../hooks/useOrderMessages';
+import { useOrdersApi } from '../../contexts/OrdersApiContext';
 import { businessApi } from '../../services/businessApi';
+import { delegateApi } from '../../services/delegateApi';
 import type {
   FailedDelivery,
   FailedDeliveryResolutionType,
@@ -57,6 +59,11 @@ export function ResolveFailedDeliveryModal({
 }: Props) {
   const { t, i18n } = useTranslation();
   const { colors, spacing, borderRadius, shadows, typography } = useTheme();
+  const ordersApi = useOrdersApi();
+  const failedDeliveriesApi =
+    ordersApi.mode === 'delegate'
+      ? delegateApi.failedDeliveries
+      : businessApi.failedDeliveries;
   const insets = useSafeAreaInsets();
   const { height: screenHeight } = useWindowDimensions();
   // Empty while closed so useOrderMessages clears any prior thread.
@@ -131,7 +138,7 @@ export function ResolveFailedDeliveryModal({
     resetForm();
     let cancelled = false;
     setLoadingDetail(true);
-    void businessApi.failedDeliveries
+    void failedDeliveriesApi
       .get(orderId)
       .then((res) => {
         if (!cancelled && res.success) setDetail(res.failed_delivery);
@@ -152,7 +159,7 @@ export function ResolveFailedDeliveryModal({
     return () => {
       cancelled = true;
     };
-  }, [visible, orderId, resetForm]);
+  }, [visible, orderId, resetForm, failedDeliveriesApi]);
 
   const submit = useCallback(async () => {
     if (!orderId || !outcome.trim()) {
@@ -166,7 +173,7 @@ export function ResolveFailedDeliveryModal({
     }
     setSubmitting(true);
     try {
-      await businessApi.failedDeliveries.resolve(orderId, {
+      await failedDeliveriesApi.resolve(orderId, {
         resolution_type: resolutionType,
         outcome: outcome.trim(),
         restore_inventory:

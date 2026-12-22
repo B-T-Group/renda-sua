@@ -12,6 +12,7 @@ import {
 } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useOrdersApi } from '../../contexts/OrdersApiContext';
 import { businessApi } from '../../services/businessApi';
 import type { BusinessOrder } from '../../types/business/orders';
 
@@ -36,6 +37,7 @@ export function FailPickupSheet({
 }: Props) {
   const { t, i18n } = useTranslation();
   const { colors, spacing, borderRadius } = useTheme();
+  const ordersApi = useOrdersApi();
   const insets = useSafeAreaInsets();
   const [reasons, setReasons] = useState<PickupFailureReason[]>([]);
   const [loading, setLoading] = useState(false);
@@ -67,7 +69,10 @@ export function FailPickupSheet({
 
   const loadWindow = useCallback(async () => {
     try {
-      const preview = await businessApi.pickupNoshow.preview(order.id);
+      const preview = (await ordersApi.pickupNoshowPreview(order.id)) as {
+        canCancel: boolean;
+        hours: number;
+      };
       setNoshowWindow({ canCancel: preview.canCancel, hours: preview.hours });
     } catch (e: any) {
       setNoshowWindow(null);
@@ -76,7 +81,7 @@ export function FailPickupSheet({
           t('orders.pickupNoshow.loadError', 'Could not load pickup options')
       );
     }
-  }, [order.id, t]);
+  }, [order.id, t, ordersApi]);
 
   useEffect(() => {
     if (!visible) {
@@ -103,7 +108,7 @@ export function FailPickupSheet({
     setSubmitting(true);
     setError(null);
     try {
-      await businessApi.failedPickups.fail(order.id, selectedId, notes.trim() || undefined);
+      await ordersApi.failPickup(order.id, selectedId, notes.trim() || undefined);
       onSuccess();
     } catch (e: any) {
       setError(

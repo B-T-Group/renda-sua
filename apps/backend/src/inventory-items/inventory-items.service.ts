@@ -53,6 +53,7 @@ import {
   storeFulfillmentSummary,
   type StoreFulfillmentSummary,
 } from '../orders/fulfillment-eligibility.util';
+import { pauseSwitchBlocks } from '../orders/location-pause.util';
 
 /** Market flag read by checkout preflight for MoMo pay-now on delivery. */
 const MOMO_PAY_NOW_DELIVERY_FLAG_KEY = 'momo_pay_now_delivery_enabled';
@@ -394,6 +395,7 @@ export interface TopInventoryStoreRow {
   item_count: number;
   is_verified: boolean;
   can_accept_orders: boolean;
+  orders_paused?: boolean;
   is_storefront_visible: boolean;
   /** True when the business is an active Rendasua payment-program partner. */
   is_partner?: boolean;
@@ -1606,6 +1608,7 @@ export class InventoryItemsService {
         city: string | null;
         is_verified: boolean;
         can_accept_orders: boolean;
+        orders_paused: boolean;
         is_active: boolean;
         is_storefront_visible: boolean;
         logo_url: string | null;
@@ -1627,12 +1630,15 @@ export class InventoryItemsService {
           name
           is_active
           logo_url
+          accepting_orders
+          paused_until
           business {
             name
             is_verified
             can_accept_orders
             is_storefront_visible
             accepting_orders
+            paused_until
             reliability_tier
           }
           address {
@@ -1654,12 +1660,15 @@ export class InventoryItemsService {
       name: string;
       is_active?: boolean;
       logo_url?: string | null;
+      accepting_orders?: boolean | null;
+      paused_until?: string | null;
       business?: {
         name?: string | null;
         is_verified?: boolean;
         can_accept_orders?: boolean;
         is_storefront_visible?: boolean;
         accepting_orders?: boolean;
+        paused_until?: string | null;
         reliability_tier?: string;
       } | null;
       address?: {
@@ -1682,6 +1691,9 @@ export class InventoryItemsService {
           is_active: loc.is_active === true,
           is_verified: loc.business?.is_verified === true,
           can_accept_orders: loc.business?.can_accept_orders === true,
+          orders_paused:
+            pauseSwitchBlocks(loc.business?.accepting_orders, loc.business?.paused_until) ||
+            pauseSwitchBlocks(loc.accepting_orders, loc.paused_until),
           is_storefront_visible: loc.business?.is_storefront_visible === true,
           reliability_tier: loc.business?.reliability_tier || 'ok',
           logo_url: loc.logo_url ?? null,
@@ -2155,6 +2167,7 @@ export class InventoryItemsService {
       item_count,
       is_verified: loc.is_verified,
       can_accept_orders: loc.can_accept_orders,
+      orders_paused: loc.orders_paused === true,
       is_storefront_visible: loc.is_storefront_visible,
       is_partner: (await this.activePartnerBusinessIds()).has(loc.business_id),
       distance_meters: origin ? distance_meters : null,
@@ -2221,6 +2234,9 @@ export class InventoryItemsService {
           operating_hours
           pay_at_confirm
           is_restaurant
+          accepting_orders
+          paused_until
+          business { accepting_orders paused_until }
           address {
             address_line_1
             city
@@ -2327,6 +2343,9 @@ export class InventoryItemsService {
         phone: loc.phone?.trim() || null,
         email: loc.email?.trim() || null,
         operating_hours: loc.operating_hours ?? null,
+        orders_paused:
+          pauseSwitchBlocks(loc.business?.accepting_orders, loc.business?.paused_until) ||
+          pauseSwitchBlocks(loc.accepting_orders, loc.paused_until),
         is_open_now: opening.is_open_now,
         next_change: opening.next_change,
         timezone: opening.timezone,

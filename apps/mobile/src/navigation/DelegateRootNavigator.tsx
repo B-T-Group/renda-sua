@@ -15,6 +15,8 @@ import { DelegateOrdersApiProvider } from '@/contexts/OrdersApiContext';
 import { BusinessOrdersListView } from '@/screens/business/BusinessOrdersListScreen';
 import OrderDetailBusinessView from '@/screens/business/OrderDetailBusinessView';
 import UserOrderMessagesScreen from '@/screens/shared/UserOrderMessagesScreen';
+import BusinessFailedDeliveriesListScreen from '@/screens/business/BusinessFailedDeliveriesListScreen';
+import BusinessFailedPickupsListScreen from '@/screens/business/BusinessFailedPickupsListScreen';
 import BusinessLocationDedicatedAgentsScreen from '@/screens/business/BusinessLocationDedicatedAgentsScreen';
 import DedicatedPostingFormScreen from '@/screens/business/DedicatedPostingFormScreen';
 import DedicatedApplicantsScreen from '@/screens/business/DedicatedApplicantsScreen';
@@ -44,8 +46,12 @@ export type { DelegateAppNavScreen, DelegateMainTabParamList, DelegateRootStackP
 function DelegateOrdersListScreen({
   navigation,
 }: NativeStackScreenProps<DelegateRootStackParamList, 'DelegateOrdersList'>) {
+  const { persona } = useStore();
+  const grant = persona.activeDelegation;
   return (
     <BusinessOrdersListView
+      locationId={grant?.locationId}
+      locationName={grant?.locationName}
       onOpenOrder={(orderId) => navigation.navigate('DelegateOrderDetail', { orderId })}
     />
   );
@@ -103,9 +109,13 @@ function DelegateOrdersTabScreen({
 }) {
   const parent = navigation.getParent();
   const tabPad = useMainTabContentBottomPadding(24);
+  const { persona } = useStore();
+  const grant = persona.activeDelegation;
   return (
     <View style={{ flex: 1, paddingBottom: tabPad }}>
       <BusinessOrdersListView
+        locationId={grant?.locationId}
+        locationName={grant?.locationName}
         onOpenOrder={(orderId) =>
           parent?.navigate('DelegateOrderDetail', { orderId })
         }
@@ -285,6 +295,22 @@ function DelegateRootNavigatorInner() {
         options={{
           title: t('dedicatedAgents.applicant.title', 'Applicants'),
           headerBackTitle: t('dedicatedAgents.section.title', 'Dedicated agents'),
+        }}
+      />
+      <RootStack.Screen
+        name="DelegateFailedDeliveries"
+        component={BusinessFailedDeliveriesListScreen}
+        options={{
+          title: t('business.failedDeliveries.title', 'Failed deliveries'),
+          headerBackTitle: t('business.orders.title', 'Orders'),
+        }}
+      />
+      <RootStack.Screen
+        name="DelegateFailedPickups"
+        component={BusinessFailedPickupsListScreen}
+        options={{
+          title: t('business.failedPickups.title', 'Failed pickups'),
+          headerBackTitle: t('business.orders.title', 'Orders'),
         }}
       />
     </RootStack.Navigator>

@@ -1287,15 +1287,21 @@ export default observer(function CartCheckoutScreen() {
         void refetchPreflight();
       }
       if (
+        outcome.code === 'MERCHANT_PAUSED' ||
         outcome.code === 'MERCHANT_CLOSED' ||
         /merchant is (currently )?closed/i.test(outcome.message || '')
       ) {
         setSnack(
           outcome.message ||
-            t(
-              'client.placeOrder.merchantClosed',
-              'This merchant is closed right now. Choose a delivery or pickup time when they are open.'
-            )
+            (outcome.code === 'MERCHANT_PAUSED'
+              ? t(
+                  'client.placeOrder.merchantPaused',
+                  'This merchant is temporarily not accepting orders. Please try again later.'
+                )
+              : t(
+                  'client.placeOrder.merchantClosed',
+                  'This merchant is closed right now. Choose a delivery or pickup time when they are open.'
+                ))
         );
         return;
       }

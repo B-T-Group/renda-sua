@@ -322,6 +322,12 @@ export const DelegateOrdersPage = lazy(() =>
 export const DelegateManageOrderPage = lazy(() =>
   import('../components/pages/DelegateManageOrderPage')
 );
+export const DelegateFailedDeliveriesPage = lazy(() =>
+  import('../components/pages/DelegateFailedDeliveriesPage')
+);
+export const DelegateFailedPickupsPage = lazy(() =>
+  import('../components/pages/DelegateFailedPickupsPage')
+);
 export const DocumentManagementPage = lazy(() =>
   import('../components/pages/DocumentManagementPage').then((m) => ({
     default: m.DocumentManagementPage,

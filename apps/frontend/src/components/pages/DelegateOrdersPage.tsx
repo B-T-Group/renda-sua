@@ -10,12 +10,15 @@ import {
   Typography,
 } from '@mui/material';
 import { Refresh as RefreshIcon } from '@mui/icons-material';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate } from 'react-router-dom';
 import { useUserProfileContext } from '../../contexts/UserProfileContext';
 import { OrdersApiPrefixProvider } from '../../contexts/OrdersApiPrefixContext';
-import { useDelegateOrders } from '../../hooks/useDelegateOrders';
+import {
+  DELEGATE_ACTIVE_FILTER,
+  useDelegateOrders,
+} from '../../hooks/useDelegateOrders';
 import {
   BUSINESS_ORDER_QUEUE_FILTERS,
   matchesBusinessOrderQueue,
@@ -30,6 +33,7 @@ import { useBusinessOrderSales } from '../../hooks/useBusinessOrderSales';
 import BusinessSalesControls from '../business/orders/BusinessSalesControls';
 import BusinessSalesResults from '../business/orders/BusinessSalesResults';
 import { useBusinessSalesPageState } from '../business/orders/useBusinessSalesPageState';
+import LocationPauseBar from '../business/location-settings/LocationPauseBar';
 
 const QUEUE_LABELS: Record<BusinessOrderQueue, [string, string]> = {
   confirm: ['orders.queue.confirm', 'Confirm'],
@@ -48,9 +52,11 @@ const DelegateOrdersPageInner: React.FC = () => {
   const canReadOrders =
     !!activeDelegation?.permissions?.includes(DELEGATION_PERMISSIONS.ORDERS_READ);
   // A bounded period loads GET /delegate/orders/sales only, never the full list.
-  const { orders, loading, error, refreshOrders } = useDelegateOrders({
-    enabled: isDelegationContext && canReadOrders && !salesBounded,
-  });
+  const listEnabled = isDelegationContext && canReadOrders && !salesBounded;
+  const { orders, loading, error, refreshOrders, fetchOrders, loadMore, hasMore } =
+    useDelegateOrders({
+      enabled: listEnabled,
+    });
   const salesData = useBusinessOrderSales({
     enabled: isDelegationContext && canReadOrders && salesBounded,
     delegate: true,
@@ -63,6 +69,45 @@ const DelegateOrdersPageInner: React.FC = () => {
   const canRead = activeDelegation?.permissions?.includes(
     DELEGATION_PERMISSIONS.ORDERS_READ
   );
+  const canManage = activeDelegation?.permissions?.includes(
+    DELEGATION_PERMISSIONS.ORDERS_MANAGE
+  );
+
+  useEffect(() => {
+    if (!listEnabled) return;
+    const term = search.trim();
+    if (term && queue === 'all') {
+      void fetchOrders({ search: term }, true);
+      return;
+    }
+    if (term) {
+      void fetchOrders({ ...DELEGATE_ACTIVE_FILTER, search: term }, false);
+      return;
+    }
+    if (queue === 'all') {
+      void fetchOrders({}, true);
+      return;
+    }
+    void fetchOrders(DELEGATE_ACTIVE_FILTER, false);
+  }, [queue, search, fetchOrders, listEnabled]);
+
+  useEffect(() => {
+    if (!listEnabled) return;
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void refreshOrders();
+    };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.orderId) void refreshOrders();
+    };
+    navigator.serviceWorker?.addEventListener('message', onMessage);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+      navigator.serviceWorker?.removeEventListener('message', onMessage);
+    };
+  }, [refreshOrders, listEnabled]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -141,6 +186,14 @@ const DelegateOrdersPageInner: React.FC = () => {
         </Button>
       </Stack>
 
+      {activeDelegation ? (
+        <LocationPauseBar
+          locationId={activeDelegation.locationId}
+          locationName={activeDelegation.locationName}
+          canManage={Boolean(canManage)}
+        />
+      ) : null}
+
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
           {error}
@@ -196,6 +249,17 @@ const DelegateOrdersPageInner: React.FC = () => {
         ))}
       </Tabs>
 
+      {queue === 'issues' && canManage ? (
+        <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
+          <Button href="/delegate/failed-deliveries">
+            {t('business.failedDeliveries.title', 'Failed deliveries')}
+          </Button>
+          <Button href="/delegate/failed-pickups">
+            {t('business.failedPickups.title', 'Failed pickups')}
+          </Button>
+        </Stack>
+      ) : null}
+
       {filtered.length === 0 ? (
         <Alert severity="info">
           {t('delegation.orders.empty', 'No orders in this queue')}
@@ -213,6 +277,11 @@ const DelegateOrdersPageInner: React.FC = () => {
           ))}
         </Stack>
       )}
+      {hasMore ? (
+        <Button sx={{ mt: 2 }} onClick={() => void loadMore()}>
+          {t('common.loadMore', 'Load more')}
+        </Button>
+      ) : null}
         </>
       )}
     </Container>

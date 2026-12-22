@@ -563,6 +563,8 @@ export type DelegateRootStackParamList = {
   BusinessLocationDedicatedAgents: { locationId: string };
   DedicatedPostingForm: { locationId: string; slotKey?: SlotKey };
   DedicatedApplicants: { locationId: string; postingId: string };
+  DelegateFailedDeliveries: undefined;
+  DelegateFailedPickups: undefined;
 };
 
 export type DelegateAppNavScreen =

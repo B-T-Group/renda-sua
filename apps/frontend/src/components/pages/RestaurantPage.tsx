@@ -193,7 +193,8 @@ const RestaurantPage: React.FC<Props> = ({ initialMenu }) => {
   const sections = menu.sections.filter((s) => s.dishes.length > 0);
   const currency =
     locationLines[0]?.itemData.currency || sections[0]?.dishes[0]?.currency || 'XAF';
-  const canOrder = restaurant.can_accept_orders !== false;
+  const canOrder =
+    restaurant.can_accept_orders !== false && restaurant.orders_paused !== true;
 
   const modeText = (m: RestaurantOrderMode) =>
     m === 'pickup'
@@ -282,7 +283,14 @@ const RestaurantPage: React.FC<Props> = ({ initialMenu }) => {
           ) : null}
         </Box>
 
-        {restaurant.is_open_now === false ? (
+        {restaurant.orders_paused ? (
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            {t(
+              'restaurants.pausedNow',
+              'Temporarily not accepting orders. You can still browse the menu.'
+            )}
+          </Alert>
+        ) : restaurant.is_open_now === false ? (
           <Alert severity="info" sx={{ mb: 2 }}>
             {openLabel?.detail
               ? t('restaurants.closedNowDetail', 'Closed now. {{detail}}. You can still browse the menu.', { detail: openLabel.detail })

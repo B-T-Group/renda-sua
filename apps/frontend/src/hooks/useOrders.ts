@@ -94,6 +94,9 @@ export interface Order {
   preferred_delivery_time?: string;
   requires_fast_delivery: boolean;
   payment_status?: string;
+  client_arrived_at?: string | null;
+  table_label?: string | null;
+  eat_in?: boolean | null;
   payment_timing?: string | null;
   payment_method?: string | null;
   fulfillment_method?: string | null;

@@ -122,7 +122,7 @@ export function useBusinessOrdersScreen(options: {
 
   const search = useMemo(
     () =>
-      cashMode || !owner
+      cashMode
         ? null
         : new OrdersServerSearch({
             search: async (term, signal) =>
@@ -133,7 +133,7 @@ export function useBusinessOrdersScreen(options: {
                 )
               ).orders,
           }),
-    [cashMode, owner, ordersApi, scope]
+    [cashMode, ordersApi, scope]
   );
   useEffect(() => () => search?.dispose(), [search]);
 

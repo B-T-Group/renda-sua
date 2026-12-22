@@ -16,6 +16,10 @@ Delivery: Rendasua has internal couriers, not yet enough to cover a whole city, 
 
 Orders: the customer chooses dishes in the app, orders, and pays by Mobile Money. You get a notification in the app, you prepare, then they pick up or receive a delivery. Use the app, not the website, so order notifications reach you.
 
+Pause this store: on Orders, tap Pause store for this location only. Choose 15 minutes, 1 hour, until tomorrow, or until you resume. Customers cannot place new orders at that store while it is paused. Other stores stay open. Existing orders can still be prepared and handed over. Resume starts new orders again. If the owner pauses all stores, a single store cannot reopen until that all-store pause ends. A location manager with order rights can pause and resume the assigned store.
+
+Location managers: the owner can invite a separate account to manage orders at one store. That manager sees only that store's orders, can confirm, prepare, chat, handle pickup no-shows and failed deliveries, and pause that store. Payouts, refunds the business chooses, cash reconciliation and team settings stay with the owner.
+
 Rendasua sells meals and other goods (clothes, phones, cosmetics, and more). Restaurants: https://www.rendasua.com/foods. Items: https://www.rendasua.com/items. More than 4,000 items are already listed. Rendasua started in Gabon and is growing in Cameroon. The live catalog is the public proof.
 
 How to start: download the Rendasua app, create your account, sign the contract in the app, then add your first products. The app guides each step. The team can check your account, walk you through setup, and run a test sale. Representatives in Douala and Yaoundé: +237 6 94 48 79 00. WhatsApp used in presentations: +1 514 706 7120. Email: tech@rendasua.com. App Store: https://apps.apple.com/ca/app/rendasua/id6760085423. Google Play: https://play.google.com/store/apps/details?id=com.rendasua.agent.
@@ -41,6 +45,10 @@ Ce que vous y gagnez : votre menu ou votre catalogue est visible par les clients
 Livraison : Rendasua a des livreurs internes, pas encore assez nombreux pour couvrir toute la ville, et des livreurs indépendants. Un livreur indépendant dépose une caution, rendue une fois la livraison faite. Au moment de commander, le client choisit livraison, retrait au restaurant ou manger sur place, et vous voyez ce choix dès la confirmation. Les repas faits maison et les formules de la semaine conviennent : publiez vos plats et les jours où chacun est disponible. Si beaucoup de livraisons partent à la même heure de retrait, Rendasua peut attribuer un livreur dédié.
 
 Commandes : le client choisit ses plats dans l'application, commande et paie par Mobile Money. Vous recevez une notification dans l'application, vous préparez, puis il retire ou se fait livrer. Utilisez l'application, et non le site, pour recevoir les notifications de commandes.
+
+Mettre ce magasin en pause : dans Commandes, touchez Mettre le magasin en pause pour cet emplacement seulement. Choisissez 15 minutes, 1 heure, jusqu'à demain, ou jusqu'à ce que vous repreniez. Les clients ne peuvent pas passer de nouvelle commande dans ce magasin tant qu'il est en pause. Les autres magasins restent ouverts. Les commandes déjà passées peuvent encore être préparées et remises. Reprendre relance les nouvelles commandes. Si le propriétaire met tous les magasins en pause, un seul magasin ne peut pas rouvrir avant la fin de cette pause générale. Un responsable d'emplacement avec les droits commandes peut mettre en pause et reprendre le magasin qui lui est assigné.
+
+Responsables d'emplacement : le propriétaire peut inviter un compte distinct pour gérer les commandes d'un magasin. Ce responsable voit seulement les commandes de ce magasin, peut confirmer, préparer, discuter, gérer les retraits non récupérés et les livraisons échouées, et mettre ce magasin en pause. Les paiements, les remboursements choisis par le commerce, le rapprochement d'espèces et les réglages d'équipe restent au propriétaire.
 
 Rendasua vend des repas et aussi d'autres articles (vêtements, téléphones, cosmétiques, etc.). Restaurants : https://www.rendasua.com/foods. Articles : https://www.rendasua.com/items. Plus de 4 000 articles sont déjà en ligne. Rendasua a commencé au Gabon et se développe au Cameroun. Le catalogue en ligne est la preuve publique.
 

@@ -24,6 +24,7 @@ import type {
   OrderMessage,
   QuickMessageTemplate,
 } from './agentApi';
+import type { FailedDelivery } from '../types/business/failedDeliveries';
 
 function assertActionSuccess<T extends { success?: boolean; message?: string; error?: string }>(
   res: T,
@@ -174,17 +175,60 @@ export const delegateApi = {
       );
       if (!res?.success) throw new Error('Failed to send quick message');
     },
+
+    markMessagesRead: (orderId: string, lastReadMessageId: string) =>
+      api.post<{ success: boolean }>(`/delegate/orders/${orderId}/messages/read`, {
+        lastReadMessageId,
+      }),
+
+    pickupNoshowPreview: (orderId: string) =>
+      api.get(`/delegate/orders/${orderId}/pickup-noshow`),
+
+    pickupReminder: (orderId: string) =>
+      api.post(`/delegate/orders/${orderId}/pickup-reminder`),
+
+    cancelUncollectedPickup: (
+      orderId: string,
+      failure_reason_id: string,
+      notes?: string
+    ) =>
+      api.post(`/delegate/orders/${orderId}/cancel-uncollected-pickup`, {
+        failure_reason_id,
+        notes,
+      }),
+
+    failPickup: (orderId: string, failure_reason_id: string, notes?: string) =>
+      api.post(`/delegate/orders/${orderId}/fail-pickup`, {
+        failure_reason_id,
+        notes,
+      }),
   },
 
   failedDeliveries: {
-    list: (params?: { status?: string; resolution_type?: string }) => {
+    list: (
+      params?: { status?: string; resolution_type?: string }
+    ): Promise<{ success: boolean; failed_deliveries: FailedDelivery[] }> => {
       const q = new URLSearchParams();
       if (params?.status) q.set('status', params.status);
       if (params?.resolution_type) q.set('resolution_type', params.resolution_type);
       const qs = q.toString();
       return api.get(`/delegate/failed-deliveries${qs ? `?${qs}` : ''}`);
     },
-    resolve: (orderId: string, body: unknown) =>
+    get: (
+      orderId: string
+    ): Promise<{ success: boolean; failed_delivery: FailedDelivery }> =>
+      api.get(`/delegate/failed-deliveries/${orderId}`),
+    resolve: (
+      orderId: string,
+      body: unknown
+    ): Promise<{ success: boolean; message?: string }> =>
       api.post(`/delegate/failed-deliveries/${orderId}/resolve`, body),
+  },
+
+  failedPickups: {
+    list: (status?: 'pending' | 'completed') => {
+      const q = status ? `?status=${status}` : '';
+      return api.get(`/delegate/failed-pickups${q}`);
+    },
   },
 };

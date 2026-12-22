@@ -430,6 +430,8 @@ describe('OrdersService', () => {
             markAccepted: jest.fn(),
             startAcceptanceSla: jest.fn(),
             isBusinessAcceptingOrders: jest.fn().mockResolvedValue(true),
+            isLocationAcceptingOrders: jest.fn().mockResolvedValue(true),
+            isLocationAcceptingOrders: jest.fn().mockResolvedValue(true),
             isWithinOperatingHours: jest.fn().mockReturnValue(true),
             isSlotWithinOperatingHours: jest.fn().mockReturnValue(true),
             fetchDeliverySlotTimes: jest.fn().mockResolvedValue({

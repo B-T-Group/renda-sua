@@ -216,6 +216,23 @@ export const businessApi = {
       orders_merchant_cancelled_count: number;
     }> => api.get('/business/reliability'),
 
+    getLocationAvailability: (locationId: string) =>
+      api.get<{
+        success: boolean;
+        accepting_orders: boolean;
+        paused_until: string | null;
+        business_accepting_orders: boolean;
+        business_paused_until: string | null;
+        effective_accepting: boolean;
+      }>(`/business-locations/${locationId}/availability`),
+    pauseLocationAvailability: (
+      locationId: string,
+      duration: '15m' | '1h' | 'until_tomorrow' | 'indefinite'
+    ) =>
+      api.post(`/business-locations/${locationId}/availability/pause`, { duration }),
+    resumeLocationAvailability: (locationId: string) =>
+      api.post(`/business-locations/${locationId}/availability/resume`, {}),
+
     pauseAvailability: async (
       duration: '15m' | '1h' | 'until_tomorrow' | 'indefinite'
     ): Promise<{ success: boolean }> => {

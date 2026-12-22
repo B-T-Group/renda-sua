@@ -21,7 +21,7 @@ import { useOrderViewModelContext } from '../model/useOrderViewModelContext';
 import { Countdown, MoneyDisplay, StatusBadge } from '../shared';
 import BusinessOrderActions from './BusinessOrderActions';
 import { FoodServiceStyleLabel } from '../FoodServiceStyleLabel';
-import { OrderArrivedBadge } from '../OrderArrivalSection';
+import { OrderGlanceChips } from '../OrderGlanceChips';
 
 export interface BusinessOrderCardProps {
   order: OrderData | Record<string, unknown>;
@@ -114,7 +114,7 @@ export const BusinessOrderCard: React.FC<BusinessOrderCardProps> = ({
               <StatusBadge status={vm.status} label={vm.statusMessage} />
             </Stack>
             <FoodServiceStyleLabel order={order as OrderData} />
-            <OrderArrivedBadge order={order as OrderData} />
+            <OrderGlanceChips order={order as OrderData} />
 
             <Typography variant="h6" fontWeight={800} color="warning.dark">
               {vm.requiredAction}

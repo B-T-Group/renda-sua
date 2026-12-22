@@ -77,6 +77,22 @@ export type OrdersApi = {
   ) => Promise<{ success: boolean; participants: MentionableParticipant[] }>;
   getQuickMessageTemplates: (orderId: string) => Promise<QuickMessageTemplate[]>;
   sendQuickMessage: (orderId: string, templateId: string) => Promise<void>;
+  markMessagesRead: (
+    orderId: string,
+    lastReadMessageId: string
+  ) => Promise<{ success: boolean }>;
+  pickupNoshowPreview: (orderId: string) => Promise<unknown>;
+  pickupReminder: (orderId: string) => Promise<unknown>;
+  cancelUncollectedPickup: (
+    orderId: string,
+    failureReasonId: string,
+    notes?: string
+  ) => Promise<unknown>;
+  failPickup: (
+    orderId: string,
+    failureReasonId: string,
+    notes?: string
+  ) => Promise<unknown>;
 };
 
 function buildOwnerOrdersApi(): OrdersApi {
@@ -108,6 +124,14 @@ function buildOwnerOrdersApi(): OrdersApi {
     getQuickMessageTemplates: (id) => agentApi.orders.getQuickMessageTemplates(id),
     sendQuickMessage: (id, templateId) =>
       agentApi.orders.sendQuickMessage(id, templateId),
+    markMessagesRead: (id, lastReadMessageId) =>
+      agentApi.orders.markMessagesRead(id, lastReadMessageId),
+    pickupNoshowPreview: (id) => businessApi.pickupNoshow.preview(id),
+    pickupReminder: (id) => businessApi.pickupNoshow.remind(id),
+    cancelUncollectedPickup: (id, reasonId, notes) =>
+      businessApi.pickupNoshow.cancel(id, reasonId, notes),
+    failPickup: (id, reasonId, notes) =>
+      businessApi.failedPickups.fail(id, reasonId, notes),
   };
 }
 
@@ -136,6 +160,14 @@ function buildDelegateOrdersApi(): OrdersApi {
       delegateApi.orders.getQuickMessageTemplates(id),
     sendQuickMessage: (id, templateId) =>
       delegateApi.orders.sendQuickMessage(id, templateId),
+    markMessagesRead: (id, lastReadMessageId) =>
+      delegateApi.orders.markMessagesRead(id, lastReadMessageId),
+    pickupNoshowPreview: (id) => delegateApi.orders.pickupNoshowPreview(id),
+    pickupReminder: (id) => delegateApi.orders.pickupReminder(id),
+    cancelUncollectedPickup: (id, reasonId, notes) =>
+      delegateApi.orders.cancelUncollectedPickup(id, reasonId, notes),
+    failPickup: (id, reasonId, notes) =>
+      delegateApi.orders.failPickup(id, reasonId, notes),
   };
 }
 

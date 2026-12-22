@@ -6572,7 +6572,8 @@
     "completenessStock": "Certains produits sont en rupture de stock",
     "completenessHidden": "Votre vitrine n’est pas encore visible pour les clients",
     "seoTitle": "{{name}} | Rendasua",
-    "seoDescription": "Achetez les produits de {{name}} sur Rendasua."
+    "seoDescription": "Achetez les produits de {{name}} sur Rendasua.",
+    "pausedNow": "Ce magasin n’accepte temporairement pas de commandes. Vous pouvez encore parcourir."
   },
   "common": {
     "downloadOnAppStore": "Télécharger sur l’App Store",
@@ -8470,7 +8471,17 @@
         "noTable": "Le restaurant n’a pas de table pour cette commande, il n’y a donc rien à signaler.",
         "closed": "Cette commande n’est plus ouverte, l’arrivée ne peut plus être signalée.",
         "generic": "Impossible de joindre le restaurant. Vérifiez votre connexion et réessayez."
-      }
+      },
+      "notCheckedIn": "Pas encore arrivé"
+    },
+    "pause": {
+      "store": "Mettre le magasin en pause",
+      "allStoresPaused": "Tous les magasins sont en pause"
+    },
+    "glance": {
+      "paid": "Payé",
+      "unpaid": "Impayé",
+      "table": "Table {{table}}"
     }
   },
   "items": {
@@ -10263,7 +10274,8 @@
     },
     "linkMoMoRequired": "Liez un numéro Mobile Money pour continuer.",
     "selectedForPayment": "Sélectionné pour le paiement",
-    "useSavedPhone": "Utiliser {{phone}}"
+    "useSavedPhone": "Utiliser {{phone}}",
+    "merchantPaused": "Ce marchand n’accepte temporairement pas de commandes. Réessayez plus tard."
   },
   "recipients": {
     "title": "Destinataires Enregistrés",
@@ -12814,6 +12826,7 @@
     "viewOrder": "Voir votre commande",
     "hours": "Horaires",
     "loadError": "Impossible de charger ce restaurant. Veuillez réessayer.",
-    "notFound": "Ce restaurant n’est pas disponible pour le moment."
+    "notFound": "Ce restaurant n’est pas disponible pour le moment.",
+    "pausedNow": "N’accepte temporairement pas de commandes. Vous pouvez encore parcourir le menu."
   }
 }

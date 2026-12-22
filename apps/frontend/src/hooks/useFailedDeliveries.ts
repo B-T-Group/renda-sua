@@ -1,4 +1,8 @@
 import { useCallback, useState } from 'react';
+import {
+  useOrdersApiPrefix,
+  withOrdersApiPrefix,
+} from '../contexts/OrdersApiPrefixContext';
 import { useApiClient } from './useApiClient';
 
 export interface FailureReason {
@@ -89,6 +93,7 @@ export const useFailedDeliveries = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const apiClient = useApiClient();
+  const ordersPrefix = useOrdersApiPrefix();
 
   const getFailureReasons = useCallback(
     async (language: 'en' | 'fr' = 'fr'): Promise<FailureReason[]> => {
@@ -134,9 +139,10 @@ export const useFailedDeliveries = () => {
         }
 
         const queryString = params.toString();
-        const url = `/failed-deliveries${
-          queryString ? `?${queryString}` : ''
-        }`;
+        const url = withOrdersApiPrefix(
+          ordersPrefix,
+          `/failed-deliveries${queryString ? `?${queryString}` : ''}`
+        );
 
         const response = await apiClient.get<{
           success: boolean;
@@ -158,7 +164,7 @@ export const useFailedDeliveries = () => {
         setLoading(false);
       }
     },
-    [apiClient]
+    [apiClient, ordersPrefix]
   );
 
   const getFailedDelivery = useCallback(
@@ -169,7 +175,9 @@ export const useFailedDeliveries = () => {
         const response = await apiClient.get<{
           success: boolean;
           failed_delivery: FailedDelivery;
-        }>(`/failed-deliveries/${orderId}`);
+        }>(
+          withOrdersApiPrefix(ordersPrefix, `/failed-deliveries/${orderId}`)
+        );
 
         if (response.data.success) {
           return response.data.failed_delivery;
@@ -186,7 +194,7 @@ export const useFailedDeliveries = () => {
         setLoading(false);
       }
     },
-    [apiClient]
+    [apiClient, ordersPrefix]
   );
 
   const resolveFailedDelivery = useCallback(
@@ -200,7 +208,13 @@ export const useFailedDeliveries = () => {
         const response = await apiClient.post<{
           success: boolean;
           message: string;
-        }>(`/failed-deliveries/${orderId}/resolve`, resolution);
+        }>(
+          withOrdersApiPrefix(
+            ordersPrefix,
+            `/failed-deliveries/${orderId}/resolve`
+          ),
+          resolution
+        );
 
         if (!response.data.success) {
           throw new Error(response.data.message || 'Failed to resolve delivery');
@@ -216,7 +230,7 @@ export const useFailedDeliveries = () => {
         setLoading(false);
       }
     },
-    [apiClient]
+    [apiClient, ordersPrefix]
   );
 
   return {

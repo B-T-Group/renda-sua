@@ -42,7 +42,7 @@ const FailedDeliveriesPage: React.FC = () => {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const { enqueueSnackbar } = useSnackbar();
-  const { profile } = useUserProfileContext();
+  const { profile, isDelegationContext } = useUserProfileContext();
   const {
     loading,
     error,
@@ -75,10 +75,10 @@ const FailedDeliveriesPage: React.FC = () => {
   };
 
   useEffect(() => {
-    if (profile?.business?.id) {
+    if (profile?.business?.id || isDelegationContext) {
       fetchFailedDeliveries();
     }
-  }, [profile?.business?.id, filters]);
+  }, [profile?.business?.id, isDelegationContext, filters]);
 
   const handleResolve = async (
     orderId: string,

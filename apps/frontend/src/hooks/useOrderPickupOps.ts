@@ -1,4 +1,8 @@
 import { useCallback, useState } from 'react';
+import {
+  useOrdersApiPrefix,
+  withOrdersApiPrefix,
+} from '../contexts/OrdersApiPrefixContext';
 import { useApiClient } from './useApiClient';
 
 export interface OrderEventRow {
@@ -13,6 +17,7 @@ export interface OrderEventRow {
 
 export function useOrderPickupOps() {
   const apiClient = useApiClient();
+  const ordersPrefix = useOrdersApiPrefix();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -21,9 +26,10 @@ export function useOrderPickupOps() {
       setLoading(true);
       setError(null);
       try {
-        return await apiClient.post(`/orders/${orderId}/pickup-not-ready`, {
-          extraMinutes,
-        });
+        return await apiClient.post(
+          withOrdersApiPrefix(ordersPrefix, `/orders/${orderId}/pickup-not-ready`),
+          { extraMinutes }
+        );
       } catch (err: any) {
         setError(err?.message || 'Failed to pause pickup monitoring');
         throw err;
@@ -31,7 +37,7 @@ export function useOrderPickupOps() {
         setLoading(false);
       }
     },
-    [apiClient]
+    [apiClient, ordersPrefix]
   );
 
   const resumePickupMonitoring = useCallback(
@@ -39,7 +45,9 @@ export function useOrderPickupOps() {
       setLoading(true);
       setError(null);
       try {
-        return await apiClient.post(`/orders/${orderId}/pickup-resume`);
+        return await apiClient.post(
+          withOrdersApiPrefix(ordersPrefix, `/orders/${orderId}/pickup-resume`)
+        );
       } catch (err: any) {
         setError(err?.message || 'Failed to resume pickup monitoring');
         throw err;
@@ -47,7 +55,7 @@ export function useOrderPickupOps() {
         setLoading(false);
       }
     },
-    [apiClient]
+    [apiClient, ordersPrefix]
   );
 
   const fetchOrderEvents = useCallback(
@@ -58,7 +66,7 @@ export function useOrderPickupOps() {
         const res = await apiClient.get<{
           success: boolean;
           events: OrderEventRow[];
-        }>(`/orders/${orderId}/events`);
+        }>(withOrdersApiPrefix(ordersPrefix, `/orders/${orderId}/events`));
         return res.data?.events || [];
       } catch (err: any) {
         setError(err?.message || 'Failed to load order events');
@@ -67,7 +75,7 @@ export function useOrderPickupOps() {
         setLoading(false);
       }
     },
-    [apiClient]
+    [apiClient, ordersPrefix]
   );
 
   return {

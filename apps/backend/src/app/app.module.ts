@@ -101,6 +101,7 @@ import { LaunchPromoModule } from '../launch-promo/launch-promo.module';
 import { BusinessesModule } from '../businesses/businesses.module';
 import { DelegationsModule } from '../delegations/delegations.module';
 import { LocationTablesModule } from '../location-tables/location-tables.module';
+import { LocationAvailabilityModule } from '../location-availability/location-availability.module';
 import { RestaurantsModule } from '../restaurants/restaurants.module';
 import { CatalogArtworkModule } from '../catalog-artwork/catalog-artwork.module';
 import { CatalogExperienceModule } from '../catalog-experience/catalog-experience.module';
@@ -254,6 +255,7 @@ import { AppService } from './app.service';
     BusinessesModule,
     DelegationsModule,
     LocationTablesModule,
+    LocationAvailabilityModule,
     RestaurantsModule,
     CatalogArtworkModule,
     CatalogExperienceModule,

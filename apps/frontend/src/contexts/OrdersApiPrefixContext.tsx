@@ -12,10 +12,16 @@ export function useOrdersApiPrefix(): string {
   return useContext(OrdersApiPrefixContext);
 }
 
-/** Join API prefix with an `/orders…` path. */
+/** Join API prefix with an `/orders…` or location-scoped issues path. */
 export function withOrdersApiPrefix(prefix: string, path: string): string {
   if (!prefix) return path;
-  if (path.startsWith('/orders')) {
+  if (path.startsWith('/failed-deliveries/reasons')) return path;
+  if (path.startsWith('/failed-pickups/reasons')) return path;
+  if (
+    path.startsWith('/orders') ||
+    path.startsWith('/failed-deliveries') ||
+    path.startsWith('/failed-pickups')
+  ) {
     return `${prefix}${path}`;
   }
   return path;

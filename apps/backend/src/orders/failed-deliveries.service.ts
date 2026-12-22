@@ -399,6 +399,31 @@ export class FailedDeliveriesService {
     return failedDelivery;
   }
 
+  async getFailedDeliveryForActor(
+    orderId: string,
+    actor: AuthorizedBusinessActor
+  ) {
+    const failedDelivery = await this.getFailedDelivery(orderId, {
+      skipAuth: true,
+    });
+    if (failedDelivery.order?.business_id !== actor.businessId) {
+      throw new HttpException(
+        'Access denied. You can only view failed deliveries for your own business.',
+        HttpStatus.FORBIDDEN
+      );
+    }
+    if (
+      actor.locationId &&
+      failedDelivery.order?.business_location_id !== actor.locationId
+    ) {
+      throw new HttpException(
+        'Access denied. You can only view failed deliveries for your assigned location.',
+        HttpStatus.FORBIDDEN
+      );
+    }
+    return failedDelivery;
+  }
+
   /**
    * Resolve a failed delivery
    */

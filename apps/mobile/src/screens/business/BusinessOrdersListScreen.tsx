@@ -46,6 +46,9 @@ import { ClosedOrdersMore, OrdersClosedSections } from '@/components/orders/Orde
 import { useMainTabContentBottomPadding } from '@/hooks/useMainTabContentBottomPadding';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandHero } from '@/components/common/BrandHero';
+import { LocationOrdersAvailability } from '@/components/business/locations/LocationOrdersAvailability';
+import { useOrdersApi } from '@/contexts/OrdersApiContext';
+import { useStore } from '@/stores/RootStore';
 import type { BusinessOrder } from '@/types/business/orders';
 import { CLOSED_ORDER_GROUPS } from '@/utils/orderListGrouping';
 import { businessOrderItemTitle } from '@/utils/businessOrderListDisplay';
@@ -111,6 +114,17 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
 }: BusinessOrdersListViewProps) {
   const { t } = useTranslation();
   const { colors, spacing } = useTheme();
+  const ordersApi = useOrdersApi();
+  const { persona } = useStore();
+  const pauseLocationId =
+    locationId ||
+    (ordersApi.mode === 'delegate' ? persona.activeDelegation?.locationId : undefined);
+  const pauseLocationName =
+    locationName ||
+    (ordersApi.mode === 'delegate' ? persona.activeDelegation?.locationName : undefined);
+  const canManagePause =
+    ordersApi.mode !== 'delegate' ||
+    !!persona.activeDelegation?.permissions?.includes('delegation.orders.manage');
   const route = useRoute();
   const insets = useSafeAreaInsets();
   // Slim rows on phones, a table on wider windows (iPad, rotation, split view).
@@ -242,6 +256,20 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
         onClear={() => onSearch('')}
         containerStyle={styles.search}
       />
+      {!cashMode && pauseLocationId ? (
+        <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>
+          <LocationOrdersAvailability
+            allLocations={false}
+            locationId={pauseLocationId}
+            locationName={pauseLocationName}
+            canManage={canManagePause}
+          />
+        </View>
+      ) : !cashMode && ordersApi.mode === 'owner' ? (
+        <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>
+          <LocationOrdersAvailability allLocations />
+        </View>
+      ) : null}
       {!cashMode ? (
         <ScrollView
           horizontal
@@ -376,6 +404,9 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
               {issuesSelected && sections ? (
                 <ClosedOrdersMore section={sections.failed} testID="orders-issues-failed-more" />
               ) : null}
+              {issuesSelected ? (
+                <IssuesFollowUpLinks />
+              ) : null}
             </>
           }
           refreshControl={
@@ -395,6 +426,36 @@ const BusinessOrdersAllList = observer(function BusinessOrdersAllList({
     </View>
   );
 });
+
+function IssuesFollowUpLinks() {
+  const { t } = useTranslation();
+  const navigation = useNavigation<NativeStackNavigationProp<BusinessRootStackParamList>>();
+  const ordersApi = useOrdersApi();
+  const deliveries =
+    ordersApi.mode === 'delegate'
+      ? 'DelegateFailedDeliveries'
+      : 'BusinessFailedDeliveriesList';
+  const pickups =
+    ordersApi.mode === 'delegate' ? 'DelegateFailedPickups' : 'BusinessFailedPickupsList';
+  return (
+    <View style={{ gap: 8, marginTop: 8 }}>
+      <Pressable
+        onPress={() => navigation.navigate(deliveries as never)}
+        accessibilityRole="button"
+      >
+        <Text>
+          {t('business.failedDeliveries.title', 'Failed deliveries')}
+        </Text>
+      </Pressable>
+      <Pressable
+        onPress={() => navigation.navigate(pickups as never)}
+        accessibilityRole="button"
+      >
+        <Text>{t('business.failedPickups.title', 'Failed pickups')}</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 type OrdersRouteParams = SalesNavParams & {
   cashReconciliation?: boolean;
@@ -429,6 +490,17 @@ const BusinessOrdersSalesScreen = observer(function BusinessOrdersSalesScreen(
   const listBottomPadding =
     route.name === 'BusinessOrders' ? tabListBottomPadding : 24 + insets.bottom;
 
+  const ordersApi = useOrdersApi();
+  const { persona } = useStore();
+  const pauseLocationId =
+    props.locationId ||
+    (ordersApi.mode === 'delegate' ? persona.activeDelegation?.locationId : undefined);
+  const pauseLocationName =
+    props.locationName ||
+    (ordersApi.mode === 'delegate' ? persona.activeDelegation?.locationName : undefined);
+  const canManagePause =
+    ordersApi.mode !== 'delegate' ||
+    !!persona.activeDelegation?.permissions?.includes('delegation.orders.manage');
   const [state, setState] = useState<SalesScreenState>({ period: 'all', view: 'orders' });
   const params = route.params as SalesNavParams | undefined;
   const navKey = params
@@ -515,6 +587,20 @@ const BusinessOrdersSalesScreen = observer(function BusinessOrdersSalesScreen(
   return (
     <View style={[styles.container, { backgroundColor: colors.pageBackground }]}>
       {controls}
+      {pauseLocationId ? (
+        <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>
+          <LocationOrdersAvailability
+            allLocations={false}
+            locationId={pauseLocationId}
+            locationName={pauseLocationName}
+            canManage={canManagePause}
+          />
+        </View>
+      ) : ordersApi.mode === 'owner' ? (
+        <View style={{ paddingHorizontal: spacing.md, paddingTop: spacing.sm }}>
+          <LocationOrdersAvailability allLocations />
+        </View>
+      ) : null}
       {status ??
         (state.view === 'orders' ? (
           <>

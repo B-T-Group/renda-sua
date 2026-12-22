@@ -3,13 +3,16 @@ import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Button, Text } from 'react-native-paper';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useOrdersApi } from '../../contexts/OrdersApiContext';
 import { businessApi } from '../../services/businessApi';
+import { delegateApi } from '../../services/delegateApi';
 import type { FailedPickup } from '../../types/business/failedPickups';
 import { formatMoney } from '../../utils/money';
 
 export default function BusinessFailedPickupsListScreen() {
   const { t, i18n } = useTranslation();
   const { colors, spacing } = useTheme();
+  const ordersApi = useOrdersApi();
   const [items, setItems] = useState<FailedPickup[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -19,7 +22,13 @@ export default function BusinessFailedPickupsListScreen() {
     setLoading(true);
     setError(null);
     try {
-      const res = await businessApi.failedPickups.list();
+      const res =
+        ordersApi.mode === 'delegate'
+          ? ((await delegateApi.failedPickups.list()) as {
+              success: boolean;
+              failed_pickups: FailedPickup[];
+            })
+          : await businessApi.failedPickups.list();
       if (res.success) setItems(res.failed_pickups ?? []);
       else {
         setError(
@@ -41,7 +50,7 @@ export default function BusinessFailedPickupsListScreen() {
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, ordersApi.mode]);
 
   useEffect(() => {
     void load();

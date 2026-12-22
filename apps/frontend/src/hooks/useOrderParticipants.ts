@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { MentionableParticipant } from './useOrderMessages';
+import {
+  useOrdersApiPrefix,
+  withOrdersApiPrefix,
+} from '../contexts/OrdersApiPrefixContext';
 import { useApiClient } from './useApiClient';
 
 interface MentionableParticipantsResponse {
@@ -19,6 +23,7 @@ export const useOrderParticipants = (
   orderId: string | null | undefined
 ): UseOrderParticipantsReturn => {
   const apiClient = useApiClient();
+  const ordersPrefix = useOrdersApiPrefix();
   const [participants, setParticipants] = useState<MentionableParticipant[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +36,10 @@ export const useOrderParticipants = (
 
     try {
       const response = await apiClient.get<MentionableParticipantsResponse>(
-        `/orders/${orderId}/mentionable-participants`
+        withOrdersApiPrefix(
+          ordersPrefix,
+          `/orders/${orderId}/mentionable-participants`
+        )
       );
       if (response.data.success) {
         setParticipants(response.data.participants ?? []);
@@ -43,7 +51,7 @@ export const useOrderParticipants = (
     } finally {
       setLoading(false);
     }
-  }, [apiClient, orderId]);
+  }, [apiClient, orderId, ordersPrefix]);
 
   useEffect(() => {
     fetch();
