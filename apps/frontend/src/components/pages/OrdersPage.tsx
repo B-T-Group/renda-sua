@@ -208,7 +208,7 @@ const OrdersPage: React.FC = () => {
     locationId: salesLocationId,
     liveRevision,
   });
-  const loading = salesBounded ? salesData.loading : listLoading || !profile;
+  const loading = salesBounded ? salesData.loading : listLoading;
 
   // Deep link from the pay-after confirm dialog: /orders?queue=prep
   const queueParam = searchParams.get('queue');
