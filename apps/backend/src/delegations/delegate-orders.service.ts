@@ -21,6 +21,7 @@ import {
 } from '../orders/orders-list-page.util';
 import type { OrdersPageRequest } from '../orders/orders-list-page.util';
 import type { DelegationAccessContext } from './delegation.types';
+import { BusinessOrderSalesService } from '../orders/business-order-sales.service';
 
 @Injectable()
 export class DelegateOrdersService {
@@ -31,7 +32,8 @@ export class DelegateOrdersService {
     private readonly failedDeliveries: FailedDeliveriesService,
     private readonly messaging: MessagingService,
     private readonly quickMessage: QuickMessageService,
-    private readonly acceptance: OrderAcceptanceService
+    private readonly acceptance: OrderAcceptanceService,
+    private readonly salesService: BusinessOrderSalesService
   ) {}
 
   actor(ctx: DelegationAccessContext): AuthorizedBusinessActor {
@@ -104,6 +106,18 @@ export class DelegateOrdersService {
   async summary(ctx: DelegationAccessContext) {
     await this.assertLocation(ctx);
     return this.orders.queryOrdersSummary(this.locationScope(ctx));
+  }
+
+  /** Same as GET /orders/sales, always limited to the delegation location, in the owner's timezone. */
+  async sales(
+    ctx: DelegationAccessContext,
+    query: { period?: string; status?: string }
+  ) {
+    await this.assertLocation(ctx);
+    return this.salesService.getSales(
+      { businessId: ctx.businessId, locationId: ctx.locationId },
+      { period: query.period, status: query.status }
+    );
   }
 
   private locationScope(ctx: DelegationAccessContext) {

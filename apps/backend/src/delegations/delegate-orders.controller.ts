@@ -113,6 +113,22 @@ export class DelegateOrdersController {
     return { success: true, summary: await this.service.summary(req.delegation) };
   }
 
+  // Registered before 'orders/:id'.
+  @Get('orders/sales')
+  @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_READ)
+  @ApiOperation({
+    summary: "Sales for a period at the active delegation location: summary, orders and sales by item",
+  })
+  @ApiQuery({ name: 'period', required: false, enum: ['today', 'yesterday', '7d', '30d'] })
+  @ApiQuery({ name: 'status', required: false, enum: ['all', 'active', 'completed'] })
+  async sales(
+    @Req() req: { delegation: DelegationAccessContext },
+    @Query('period') period?: string,
+    @Query('status') status?: string
+  ) {
+    return this.service.sales(req.delegation, { period, status });
+  }
+
   @Get('orders/:id/cancellation-preview')
   @RequireDelegationPermissions(DELEGATION_PERMISSIONS.ORDERS_MANAGE)
   @ApiOperation({ summary: 'Cancellation preview for a location order' })

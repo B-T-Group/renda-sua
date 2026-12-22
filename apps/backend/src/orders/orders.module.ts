@@ -79,6 +79,7 @@ import { AdminOrderContactService } from './admin-order-contact.service';
 import { OrdersController } from './orders.controller';
 import { OrderReorderService } from './order-reorder.service';
 import { OrdersService } from './orders.service';
+import { BusinessOrderSalesService } from './business-order-sales.service';
 import { OrderRiskService } from './order-risk.service';
 import { OrderRiskAlertService } from './order-risk-alert.service';
 import { OrderRiskConfigService } from './order-risk-config.service';
@@ -159,6 +160,7 @@ import { DeliveryConfirmNotifier } from '../client-confirm-delivery/delivery-con
   ],
   providers: [
     OrdersService,
+    BusinessOrderSalesService,
     OrderReorderService,
     OrderStatusService,
     OrderRiskService,
@@ -220,6 +222,7 @@ import { DeliveryConfirmNotifier } from '../client-confirm-delivery/delivery-con
   ],
   exports: [
     OrdersService,
+    BusinessOrderSalesService,
     OrderStatusService,
     OrderPaymentCallbackHandler,
     CancellationPolicyService,

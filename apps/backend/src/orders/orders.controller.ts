@@ -57,6 +57,7 @@ import type {
 } from './orders.service';
 import { toCreateOrderHttpException } from './create-order-http-error';
 import { OrdersService } from './orders.service';
+import { BusinessOrderSalesService } from './business-order-sales.service';
 import { ClientConfirmDeliveryService } from '../client-confirm-delivery/client-confirm-delivery.service';
 import {
   ClientCouldNotConfirmDto,
@@ -95,7 +96,8 @@ export class OrdersController {
     private readonly messagingService: MessagingService,
     private readonly deliveryPinShareService: DeliveryPinShareService,
     private readonly quickMessageService: QuickMessageService,
-    private readonly clientConfirmDelivery: ClientConfirmDeliveryService
+    private readonly clientConfirmDelivery: ClientConfirmDeliveryService,
+    private readonly businessOrderSalesService: BusinessOrderSalesService
   ) {}
 
   // -------------------------------------------------------------------------
@@ -1250,6 +1252,32 @@ export class OrdersController {
         HttpStatus.INTERNAL_SERVER_ERROR
       );
     }
+  }
+
+  // Registered before the parametric ':id' route.
+  @Get('sales')
+  @ApiOperation({
+    summary: "Business sales for a period: summary, the period's orders and sales by item",
+    description:
+      'Business only. period = today (default) | yesterday | 7d | 30d in the owner timezone (same "today" as GET /dashboard/aggregates). Optional location filter (location, businessLocationId or business_location_id) and status = all (default) | active | completed. Amounts are the business own item prices and item tax only.',
+  })
+  @ApiQuery({ name: 'period', required: false, enum: ['today', 'yesterday', '7d', '30d'] })
+  @ApiQuery({ name: 'location', required: false, type: String })
+  @ApiQuery({ name: 'status', required: false, enum: ['all', 'active', 'completed'] })
+  async getOrdersSales(
+    @Query('period') period?: string,
+    @Query('location') location?: string,
+    @Query('businessLocationId') businessLocationId?: string,
+    @Query('business_location_id') business_location_id?: string,
+    @Query('status') status?: string
+  ) {
+    return this.businessOrderSalesService.getForBusinessOwner({
+      period,
+      location,
+      businessLocationId,
+      business_location_id,
+      status,
+    });
   }
 
   // Registered before the parametric ':id' route.
