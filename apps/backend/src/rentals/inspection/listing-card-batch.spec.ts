@@ -132,4 +132,29 @@ describe('shown security deposit', () => {
     expect(snap.securityDeposit).toBe(0);
     expect(snap.total).toBe(20);
   });
+
+  it('keeps a CAD listing deposit unless the pilot override zeros it', () => {
+    const svc = Object.create(RentalsService.prototype) as {
+      computePricingSnapshotForRequest(
+        req: unknown,
+        depositPerUnitOverride?: number
+      ): { securityDeposit: number; total: number };
+    };
+    const req = {
+      units_requested: 1,
+      rental_selection_windows: [{
+        start_at: '2026-07-17T08:00:00.000Z',
+        end_at: '2026-07-17T10:00:00.000Z',
+        billing: 'hourly',
+      }],
+      rental_location_listing: {
+        base_price_per_hour: 40,
+        base_price_per_day: 300,
+        security_deposit_amount: 320,
+        rental_item: { currency: 'CAD' },
+      },
+    };
+    expect(svc.computePricingSnapshotForRequest(req).securityDeposit).toBe(320);
+    expect(svc.computePricingSnapshotForRequest(req, 0).securityDeposit).toBe(0);
+  });
 });

@@ -419,6 +419,8 @@ export type BusinessRootStackParamList = {
   BusinessReviewQueue: { focusJobId?: string } | undefined;
   BusinessReviewItem: { itemIds: string[]; index: number };
   BusinessStockAvailabilityConfirm: { messageId: string };
+  /** In-app store poster; params come from BusinessStoreQrCard so the screen needs no request. */
+  BusinessStorePoster: { locationId: string; locationName: string; storeUrl: string; posterUrl: string };
   BusinessRentalsStudio:
     | {
         tab?: 'catalog' | 'requests' | 'schedule';

@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, Share, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import * as WebBrowser from 'expo-web-browser';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { BusinessRootStackParamList } from '../../../navigation/types';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Menu, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +28,7 @@ export function BusinessStoreQrCard() {
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const navigation = useNavigation<NativeStackNavigationProp<BusinessRootStackParamList>>();
 
   useEffect(() => {
     let alive = true;
@@ -61,10 +64,16 @@ export function BusinessStoreQrCard() {
   const onShare = useCallback(() => {
     void Share.share({ message, url: link });
   }, [link, message]);
+  // Opens the native in-app poster screen with everything it needs (no extra request there).
   const onPoster = useCallback(() => {
     if (!location) return;
-    void WebBrowser.openBrowserAsync(storePosterWebUrl(location.id, apiUrl));
-  }, [apiUrl, location]);
+    navigation.navigate('BusinessStorePoster', {
+      locationId: location.id,
+      locationName: location.name,
+      storeUrl: link,
+      posterUrl: storePosterWebUrl(location.id, apiUrl),
+    });
+  }, [apiUrl, link, location, navigation]);
 
   if (locations !== null && !location) return null;
 

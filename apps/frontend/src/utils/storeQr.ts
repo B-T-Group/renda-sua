@@ -24,6 +24,15 @@ export function storePosterPath(locationId: string): string {
   return `/store-poster/${encodeURIComponent(locationId)}`;
 }
 
+/**
+ * True on the printable poster route (/store-poster/<locationId>). The poster is a
+ * standalone print page, so the app shell hides its header, bottom navs, footer and
+ * floating widgets there (they would otherwise overlap the QR on a phone).
+ */
+export function isStorePosterRoute(pathname: string): boolean {
+  return /^\/store-poster\/[^/]+\/?$/.test(pathname);
+}
+
 /** wa.me opens WhatsApp when installed and WhatsApp Web otherwise. */
 export function whatsappShareUrl(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;

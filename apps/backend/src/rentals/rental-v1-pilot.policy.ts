@@ -25,6 +25,12 @@ export function takeHomeNeedsAck(mode: string | null | undefined, acknowledged: 
   return mode === 'take_home' && acknowledged !== true;
 }
 
+/** Pilot bookings never carry a security deposit, even if the listing still stores one. */
+export function pilotSecurityDeposit(pilotOn: boolean, deposit: number): number {
+  if (pilotOn) return 0;
+  return Number.isFinite(deposit) && deposit > 0 ? deposit : 0;
+}
+
 export function stripePilotClosed(pilotOn: boolean, stripeOpen: boolean, rail: string): boolean {
   return pilotOn && rail === 'stripe' && stripeOpen !== true;
 }

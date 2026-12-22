@@ -226,3 +226,153 @@ describe('RentalsService.createRentalRequest', () => {
     expect(service.inspectionFlags.cardWindowGuardEnabled).toHaveBeenCalled();
   });
 });
+
+function pilotCreateHarness(opts: {
+  country: string;
+  rail: 'stripe' | 'mobile_money';
+  stripeOpen?: boolean;
+  unitsAvailable?: number;
+  deposit?: number;
+}) {
+  const executeMutation = jest.fn().mockResolvedValue({
+    insert_rental_requests_one: { id: 'request-pilot' },
+  });
+  const service = Object.create(RentalsService.prototype) as RentalsServiceHarness & {
+    inspectionFlags: {
+      v1PilotEnabled: jest.Mock;
+      stripeV1Enabled: jest.Mock;
+      isEnabled: jest.Mock;
+      optInEnabled: jest.Mock;
+    };
+    paymentRoutingService: { resolveRailForCountry: jest.Mock };
+  };
+  service.hasuraUserService = {
+    getUser: jest.fn().mockResolvedValue({
+      user_type_id: 'client',
+      active_persona: 'client',
+      client: { id: 'client-1' },
+    }),
+  };
+  service.hasuraSystemService = { executeMutation };
+  service.fetchListing = jest.fn().mockResolvedValue({
+    id: 'listing-1',
+    units_available: opts.unitsAvailable ?? 2,
+    base_price_per_day: 40,
+    base_price_per_hour: 10,
+    security_deposit_amount: opts.deposit ?? 80,
+    rental_item: { currency: opts.rail === 'stripe' ? 'CAD' : 'XAF' },
+    business_location: { address: { country: opts.country } },
+  });
+  service.assertListingBookable = jest.fn();
+  service.validateRentalRequestWindowsPlan = jest.fn();
+  service.emailBusinessNewRentalRequest = jest.fn();
+  service.inspectionFlags = {
+    v1PilotEnabled: jest.fn().mockResolvedValue(true),
+    stripeV1Enabled: jest.fn().mockResolvedValue(opts.stripeOpen === true),
+    isEnabled: jest.fn().mockResolvedValue(false),
+    optInEnabled: jest.fn().mockResolvedValue(false),
+  };
+  service.paymentRoutingService = {
+    resolveRailForCountry: jest.fn().mockResolvedValue(opts.rail),
+  };
+  return { service, executeMutation };
+}
+
+describe('RentalsService.createRentalRequest v1 pilot gates', () => {
+  const oneDay = {
+    rentalLocationListingId: 'listing-1',
+    requestedStartAt: '2026-12-21T10:00:00.000Z',
+    requestedEndAt: '2026-12-22T10:00:00.000Z',
+  };
+
+  it('rejects a second unit while the listing country is in the pilot', async () => {
+    const { service, executeMutation } = pilotCreateHarness({
+      country: 'CM',
+      rail: 'mobile_money',
+    });
+    await expect(
+      service.createRentalRequest({ ...oneDay, unitsRequested: 2 })
+    ).rejects.toMatchObject({
+      status: 400,
+      message: 'Pilot rentals allow one unit per booking',
+    });
+    expect(executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('rejects a gapped multi-window stay while the pilot is on', async () => {
+    const { service, executeMutation } = pilotCreateHarness({
+      country: 'CM',
+      rail: 'mobile_money',
+    });
+    await expect(
+      service.createRentalRequest({
+        rentalLocationListingId: 'listing-1',
+        windows: [
+          {
+            requestedStartAt: '2026-12-21T10:00:00.000Z',
+            requestedEndAt: '2026-12-21T12:00:00.000Z',
+            billing: 'hourly',
+          },
+          {
+            requestedStartAt: '2026-12-21T15:00:00.000Z',
+            requestedEndAt: '2026-12-21T18:00:00.000Z',
+            billing: 'hourly',
+          },
+        ],
+      })
+    ).rejects.toMatchObject({
+      status: 400,
+      message: 'Pilot rentals allow one continuous period',
+    });
+    expect(executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('closes new Stripe requests while the pilot is on and Stripe v1 is off', async () => {
+    const { service, executeMutation } = pilotCreateHarness({
+      country: 'CA',
+      rail: 'stripe',
+      stripeOpen: false,
+    });
+    await expect(service.createRentalRequest(oneDay)).rejects.toMatchObject({
+      status: 400,
+      message: 'Card rentals are not open for new bookings yet',
+    });
+    expect(executeMutation).not.toHaveBeenCalled();
+  });
+
+  it('still accepts a Mobile Money request and stores a zero deposit', async () => {
+    const { service, executeMutation } = pilotCreateHarness({
+      country: 'CM',
+      rail: 'mobile_money',
+      stripeOpen: false,
+      deposit: 80,
+    });
+    const result = await service.createRentalRequest(oneDay);
+    expect(result.requestId).toBe('request-pilot');
+    expect(executeMutation.mock.calls[0][1].object.rental_pricing_snapshot).toEqual(
+      expect.objectContaining({ securityDeposit: 0 })
+    );
+    expect(executeMutation.mock.calls[0][1].object.inspection_policy_version).toBeNull();
+  });
+
+  it('rejects a Stripe pilot rental longer than the six-day pickup hold', async () => {
+    const { service, executeMutation } = pilotCreateHarness({
+      country: 'CA',
+      rail: 'stripe',
+      stripeOpen: true,
+    });
+    await expect(
+      service.createRentalRequest({
+        rentalLocationListingId: 'listing-1',
+        requestedStartAt: '2026-12-21T10:00:00.000Z',
+        requestedEndAt: '2026-12-28T10:00:00.000Z',
+      })
+    ).rejects.toMatchObject({
+      status: 400,
+      response: expect.objectContaining({
+        code: 'RENTAL_STRIPE_BOOKING_WINDOW_EXCEEDED',
+      }),
+    });
+    expect(executeMutation).not.toHaveBeenCalled();
+  });
+});

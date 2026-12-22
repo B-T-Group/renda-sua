@@ -67,6 +67,7 @@ import { paymentBlockedUntilPriceSeen, quoteWithTotalOverride, shouldNotifyPrice
 import { resolveCardPaymentPolicy } from './rental-card-window';
 import {
   pilotPeriodIsContinuous,
+  pilotSecurityDeposit,
   pilotUnitsAllowed,
   stripePilotClosed,
   takeHomeNeedsAck,
@@ -193,6 +194,7 @@ import {
   rentalMomoIdempotencyKey,
   newRentalMomoReference,
 } from './rental-momo-idempotency';
+import { SUPERSEDED_BY_RETRY } from '../orders/pay-after-retry.util';
 import {
   formatDistanceMeters,
   haversineMeters,
@@ -215,6 +217,31 @@ const RENTAL_DISTANCE_CACHE_TTL = 7776000;
 
 export const RENTAL_OVERWRITE_BUSINESS_FORBIDDEN =
   "A rental can only be started with the client's PIN. Contact support if the client cannot share it.";
+
+type RentalMomoRow = {
+  id: string;
+  reference: string;
+  status: string;
+  transaction_id?: string | null;
+  created_at?: string | null;
+  provider?: string | null;
+};
+
+type RentalMomoOpenData = {
+  entity_id: string;
+  idempotency_key: string;
+  reference: string;
+  amount: number;
+  currency: string;
+  description: string;
+  provider: string;
+  payment_method: string;
+  customer_phone: string;
+  customer_email?: string;
+  account_id: string;
+  transaction_type: 'PAYMENT';
+  payment_entity: 'rental_booking';
+};
 
 /** Default security deposit = 8x the listing hourly rate, or 8x (day price / 12) without one (depositHourRate). */
 const RENTAL_SECURITY_DEPOSIT_HOURLY_MULTIPLIER = 8;
@@ -1556,7 +1583,9 @@ export class RentalsService {
     await this.assertPilotStripeOpen(req.rental_location_listing);
     await this.validateRentalRequestWindowsPlan(plan, req.rental_location_listing, units);
     await this.rejectUnfitCardRequest(req.rental_location_listing, plan.envelopeEndIso, plan.envelopeStartIso);
-    return this.commitRentalRequestEdit(requestId, user, req, edit, plan, units);
+    const saved = await this.commitRentalRequestEdit(requestId, user, req, edit, plan, units);
+    await this.clearPilotRequestDeposit(requestId, req);
+    return saved;
   }
 
   private async applyRentalRequestEdit(
@@ -1919,7 +1948,7 @@ export class RentalsService {
     if (dto.contractExpiryHours == null) {
       throw new HttpException('contractExpiryHours is required when available', HttpStatus.BAD_REQUEST);
     }
-    const computedSnapshot = this.computePricingSnapshotForRequest(req);
+    const computedSnapshot = await this.pricingSnapshotForRequest(req);
     this.assertSnapshotCurrency(computedSnapshot, req);
     const now = new Date();
     const contractExpiresAt = this.contractExpiryIso(req, dto.contractExpiryHours, now);
@@ -1937,7 +1966,10 @@ export class RentalsService {
       unitsRequested
     );
     await this.assertNewCardBooking(req);
-    const snap = await this.acceptedSnapshot(req, dto, computedSnapshot);
+    const snap = await this.stampPilotBookingSnapshot(
+      req,
+      await this.acceptedSnapshot(req, dto, computedSnapshot)
+    );
     const total = Number(snap.total);
     const clientId = req.client_id;
     const quote = await this.commission.quote(this.commission.quoteInputFromRequest(req, total, snap.currency));
@@ -6690,7 +6722,40 @@ export class RentalsService {
     }
   }
 
-  private computePricingSnapshotForRequest(req: any): RentalPricingSnapshotDto {
+  private async pricingSnapshotForRequest(req: any): Promise<RentalPricingSnapshotDto> {
+    const country = req?.rental_location_listing?.business_location?.address?.country;
+    const deposit = (await this.pilotOn(country)) ? 0 : undefined;
+    return this.computePricingSnapshotForRequest(req, deposit);
+  }
+
+  private async stampPilotBookingSnapshot(
+    req: any,
+    snap: RentalPricingSnapshotDto
+  ): Promise<RentalPricingSnapshotDto> {
+    const country = req?.rental_location_listing?.business_location?.address?.country;
+    const deposit = pilotSecurityDeposit(await this.pilotOn(country), Number(snap.securityDeposit) || 0);
+    if (deposit === (Number(snap.securityDeposit) || 0)) return snap;
+    return { ...snap, securityDeposit: deposit };
+  }
+
+  private async clearPilotRequestDeposit(requestId: string, req: any): Promise<void> {
+    const country = req?.rental_location_listing?.business_location?.address?.country;
+    if (!(await this.pilotOn(country))) return;
+    const fresh = await this.fetchRequest(requestId);
+    const snap = fresh?.rental_pricing_snapshot as RentalPricingSnapshotDto | null;
+    if (!snap || !(Number(snap.securityDeposit) > 0)) return;
+    await this.hasuraSystemService.executeMutation(
+      `mutation ClearPilotRequestDeposit($id: uuid!, $snapshot: jsonb!) {
+        update_rental_requests_by_pk(pk_columns: { id: $id }, _set: { rental_pricing_snapshot: $snapshot }) { id }
+      }`,
+      { id: requestId, snapshot: { ...snap, securityDeposit: 0 } }
+    );
+  }
+
+  private computePricingSnapshotForRequest(
+    req: any,
+    depositPerUnitOverride?: number
+  ): RentalPricingSnapshotDto {
     const parts = this.parseRentalSelectionWindows(req);
     const listing = req.rental_location_listing;
     const ratePerHour = Number(listing.base_price_per_hour);
@@ -6726,10 +6791,12 @@ export class RentalsService {
         });
       }
     }
-    const depositPerUnit = shownSecurityDeposit(
+    const listedDeposit = shownSecurityDeposit(
       listing.rental_item?.currency,
       listing.security_deposit_amount
     );
+    const depositPerUnit =
+      depositPerUnitOverride == null ? listedDeposit : Math.max(0, depositPerUnitOverride);
     return {
       version: 4,
       currency: listing.rental_item.currency,
@@ -6892,49 +6959,101 @@ export class RentalsService {
     }
   }
 
-  private async resumeRentalMomoTransaction(data: {
-    entity_id: string;
-    idempotency_key: string;
-    reference: string;
-    amount: number;
-    currency: string;
-    description: string;
-    provider: string;
-    payment_method: string;
-    customer_phone: string;
-    customer_email?: string;
-    account_id: string;
-    transaction_type: 'PAYMENT';
-    payment_entity: 'rental_booking';
-  }): Promise<{ tx: { id: string; reference: string; transaction_id?: string | null }; send: boolean }> {
+  private async resumeRentalMomoTransaction(
+    data: RentalMomoOpenData
+  ): Promise<{ tx: { id: string; reference: string; transaction_id?: string | null }; send: boolean }> {
     const existing = await this.findRentalMomoByKey(
       data.entity_id,
       data.idempotency_key
     );
     const decision = decideRentalMomoRetry(existing);
-    if (!existing || decision === 'replace') {
-      if (existing) await this.clearRentalMomoKey(existing.id);
-      const tx = await this.mobilePaymentsDatabaseService.createTransaction(data);
-      return { tx, send: true };
+    if (existing && (decision === 'skip' || decision === 'send')) {
+      return { tx: existing, send: decision === 'send' };
     }
-    return { tx: existing, send: decision === 'send' };
+    if (existing) {
+      const blocked = await this.releaseStaleRentalMomo(existing, data);
+      if (blocked) return blocked;
+    }
+    const tx = await this.mobilePaymentsDatabaseService.createTransaction(data);
+    return { tx, send: true };
+  }
+
+  private async releaseStaleRentalMomo(
+    existing: RentalMomoRow,
+    data: RentalMomoOpenData
+  ): Promise<{ tx: RentalMomoRow; send: boolean } | null> {
+    const live = existing.status === 'pending' || existing.status === 'processing';
+    if (!live) {
+      await this.clearRentalMomoKey(existing.id);
+      return null;
+    }
+    if (await this.supersedeStaleRentalMomo(existing)) return null;
+    return this.resumeRentalMomoAfterLostCas(data);
+  }
+
+  private async resumeRentalMomoAfterLostCas(
+    data: RentalMomoOpenData
+  ): Promise<{ tx: RentalMomoRow; send: boolean }> {
+    const latest = await this.findRentalMomoByKey(
+      data.entity_id,
+      data.idempotency_key
+    );
+    const decision = decideRentalMomoRetry(latest);
+    if (latest && decision !== 'replace') {
+      return { tx: latest, send: decision === 'send' };
+    }
+    if (latest) {
+      const live = latest.status === 'pending' || latest.status === 'processing';
+      if (!live) {
+        await this.clearRentalMomoKey(latest.id);
+      } else if (!(await this.supersedeStaleRentalMomo(latest))) {
+        return { tx: latest, send: false };
+      }
+    }
+    const tx = await this.mobilePaymentsDatabaseService.createTransaction(data);
+    return { tx, send: true };
+  }
+
+  private async supersedeStaleRentalMomo(existing: RentalMomoRow): Promise<boolean> {
+    const payload = {
+      status: 'cancelled' as const,
+      error_code: SUPERSEDED_BY_RETRY,
+      error_message: 'Superseded by rental payment retry',
+      superseded_reason: 'resend_after_min_age',
+      superseded_at: new Date().toISOString(),
+      idempotency_key: null,
+    };
+    const moved =
+      (await this.mobilePaymentsDatabaseService.updateTransactionIfStatus(
+        existing.id,
+        'pending',
+        payload
+      )) ||
+      (await this.mobilePaymentsDatabaseService.updateTransactionIfStatus(
+        existing.id,
+        'processing',
+        payload
+      ));
+    if (moved) this.cancelSupersededRentalMomo(existing);
+    return moved;
+  }
+
+  private cancelSupersededRentalMomo(existing: RentalMomoRow): void {
+    if (!existing.transaction_id) return;
+    void this.mobilePaymentsService
+      .cancelTransaction(existing.transaction_id, existing.provider ?? undefined)
+      .catch(() => undefined);
   }
 
   private async findRentalMomoByKey(entityId: string, key: string) {
     const result = await this.hasuraSystemService.executeQuery<{
-      mobile_payment_transactions: Array<{
-        id: string;
-        reference: string;
-        status: string;
-        transaction_id?: string | null;
-        created_at?: string | null;
-      }>;
+      mobile_payment_transactions: RentalMomoRow[];
     }>(
       `query RentalMomoByKey($entityId: String!, $key: String!) {
         mobile_payment_transactions(
           where: { entity_id: { _eq: $entityId }, idempotency_key: { _eq: $key } }
           limit: 1
-        ) { id reference status transaction_id created_at }
+        ) { id reference status transaction_id created_at provider }
       }`,
       { entityId, key }
     );
@@ -6966,15 +7085,26 @@ export class RentalsService {
     const envelope = this.requestWindowEnvelope(req);
     const unitsBooked = this.normalizeUnitsRequested(req.units_requested);
     const policyVersion = await this.inspectionPolicyForInsert(req);
-    const object = this.proposedBookingInsert(req, clientId, snap, total, contractExpiresAt, envelope, unitsBooked);
+    const stamped = await this.stampPilotBookingSnapshot(req, snap);
+    const object = this.proposedBookingInsert(req, clientId, stamped, total, contractExpiresAt, envelope, unitsBooked);
+    const terms = await this.applyProposedInsertTerms(object, req, total, policyVersion);
+    const row = await this.reserveProposedBooking(object);
+    await this.confirmReservePath(row.insert_rental_bookings_one.id, terms);
+    return row;
+  }
+
+  private async applyProposedInsertTerms(
+    object: Record<string, unknown>,
+    req: any,
+    total: number,
+    policyVersion: number | null
+  ): Promise<{ cardPath: boolean; fee: number; feeRef: string | null }> {
     if (policyVersion != null) object.inspection_policy_version = policyVersion;
     const terms = await this.resolveReserveTerms(req, total);
     object.card_pay_at_pickup = terms.cardPath;
     object.reservation_fee_amount = terms.fee;
     if (terms.feeRef) object.reservation_fee_ref = terms.feeRef;
-    const row = await this.reserveProposedBooking(object);
-    await this.confirmReservePath(row.insert_rental_bookings_one.id, terms);
-    return row;
+    return terms;
   }
 
   private async confirmReservePath(
