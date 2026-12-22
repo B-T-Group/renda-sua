@@ -29,7 +29,9 @@ import { OrderGlanceChips } from './OrderGlanceChips';
 /**
  * Column widths shared by the table rows and the table header, so they always line up.
  * table (iPad portrait): Order + client | Items + status | When | Your price | main action.
- * wide (iPad landscape): Order | Client | Items | When | Your price | Status | Decline + main action.
+ * wide (iPad landscape): Order | Client | Items | When (+ arrived / check-in chips) | Your price | Status | Decline + main action.
+ * The wide Order column is only 96pt, too narrow for the "Arrived · 2:16 PM" pill, which used to
+ * wrap and spill into the Client column; on wide the glance chips sit under When instead.
  */
 const COLS = {
   table: { order: 176, when: 128, amount: 100, actions: 150 },
@@ -260,11 +262,10 @@ export function BusinessOrderCompactRow({
         'order-row-open-' + order.id,
         styles.tableInfo,
         <>
-          <View style={{ width: c.order }}>
+          <View style={{ width: c.order }} testID={'order-row-order-' + order.id}>
             <Text variant="titleSmall" style={{ color: colors.primary.main, fontWeight: '700' }} numberOfLines={1}>
               {'#' + order.order_number}
             </Text>
-            <OrderGlanceChips order={order} />
           </View>
           <View style={{ flex: 1.2, minWidth: 0 }}>
             <Text variant="bodyMedium" style={{ color: colors.text.primary, fontWeight: '600' }} numberOfLines={1}>
@@ -277,7 +278,10 @@ export function BusinessOrderCompactRow({
               {itemLine}
             </Text>
           </View>
-          <View style={{ width: c.when }}>{whenBlock}</View>
+          <View style={{ width: c.when, alignItems: 'flex-start' }} testID={'order-row-when-' + order.id}>
+            {whenBlock}
+            <OrderGlanceChips order={order} />
+          </View>
           {amountBlock(c.amount)}
           <View style={{ width: c.status, alignItems: 'flex-start' }}>{chip}</View>
         </>

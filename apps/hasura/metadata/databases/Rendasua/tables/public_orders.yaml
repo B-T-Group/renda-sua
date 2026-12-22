@@ -555,6 +555,34 @@ select_permissions:
           user:
             id:
               _eq: X-Hasura-User-Id
+  - role: user
+    permission:
+      columns:
+        - id
+        - business_location_id
+        - current_status
+        - payment_status
+        - updated_at
+      filter:
+        business_location:
+          location_delegations:
+            user_id:
+              _eq: X-Hasura-User-Id
+            status:
+              _eq: active
+            role:
+              role_permissions:
+                permission:
+                  key:
+                    _in:
+                      - delegation.orders.read
+                      - delegation.orders.manage
+      comment: >-
+        Location delegates (live order updates). Change signals only: five
+        non-sensitive columns, limited to orders at a location where the caller
+        holds an active delegation whose role grants delegation.orders.read or
+        delegation.orders.manage. Order contents still come from the delegate
+        REST endpoints.
 update_permissions:
   - role: agent
     permission:

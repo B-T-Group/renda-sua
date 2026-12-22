@@ -12,8 +12,14 @@ import { createClient, type Client } from 'graphql-ws';
 import { useEffect, useState } from 'react';
 import { environment } from '../config/environment';
 import { useSessionAuth } from '../contexts/SessionAuthContext';
-import { readStoredActivePersonaSlug } from '../utils/activePersonaStorage';
-import { businessHasuraRoleHeaders } from '../utils/jwtHasura';
+import {
+  readStoredActiveContext,
+  readStoredActivePersonaSlug,
+} from '../utils/activePersonaStorage';
+import {
+  businessHasuraRoleHeaders,
+  delegateHasuraRoleHeaders,
+} from '../utils/jwtHasura';
 
 let hasuraWsClient: Client | null = null;
 
@@ -32,6 +38,10 @@ async function websocketConnectionParams(
       headers: {
         Authorization: `Bearer ${token}`,
         ...businessHasuraRoleHeaders(token, persona),
+        ...delegateHasuraRoleHeaders(
+          token,
+          readStoredActiveContext()?.kind === 'delegation'
+        ),
       },
     };
   } catch (error) {

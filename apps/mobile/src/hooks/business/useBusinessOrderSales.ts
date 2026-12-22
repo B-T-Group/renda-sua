@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
+import { reaction } from 'mobx';
 import { useOrdersApi } from '../../contexts/OrdersApiContext';
+import { useStore } from '../../stores/RootStore';
 import type {
   BusinessSalesQuery,
   BusinessSalesResponse,
@@ -35,6 +37,7 @@ export function useBusinessOrderSales(options: {
   const [, bump] = useState(0);
   const rerender = useCallback(() => bump((n) => n + 1), []);
   const isFocused = useIsFocused();
+  const { incomingOrder } = useStore();
 
   const load = useCallback(
     (cacheKey: string, force: boolean): Promise<void> => {
@@ -84,6 +87,20 @@ export function useBusinessOrderSales(options: {
     });
     return () => sub.remove();
   }, [enabled, isFocused, key, load]);
+
+  // Live order events (owner or delegate orders subscription, foreground new-order
+  // push): refresh the shown period once per coalesced event, only while this
+  // period view is on screen. A load already running is shared, not repeated.
+  useEffect(() => {
+    if (!enabled || !isFocused) return undefined;
+    const refreshShown = () => void load(key, true);
+    const a = reaction(() => incomingOrder.liveRevision, refreshShown);
+    const b = reaction(() => incomingOrder.ordersRefreshEpoch, refreshShown);
+    return () => {
+      a();
+      b();
+    };
+  }, [enabled, isFocused, key, load, incomingOrder]);
 
   const refresh = useCallback(() => load(key, true), [key, load]);
 
