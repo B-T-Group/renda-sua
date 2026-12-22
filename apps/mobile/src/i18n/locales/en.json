@@ -286,7 +286,8 @@
     "previewCtaButton": "Preview store",
     "completenessPhotos": "Some products are missing photos",
     "completenessStock": "Some products are out of stock",
-    "completenessHidden": "Your storefront is not visible to customers yet"
+    "completenessHidden": "Your storefront is not visible to customers yet",
+    "shareMessage": "Check out {{name}} on Rendasua: {{url}}"
   },
   "maintenance": {
     "title": "Services unavailable",

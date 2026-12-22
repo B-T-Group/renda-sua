@@ -65,8 +65,7 @@ describe('BusinessStorePosterScreen (EN)', () => {
     expect(share).toHaveBeenCalledTimes(1);
     const arg = share.mock.calls[0][0] as { message: string; url: string };
     expect(arg.url).toBe('https://dev.rendasua.com/store/loc-1');
-    expect(arg.message).toContain('Morrey Market');
-    expect(arg.message).toContain('https://dev.rendasua.com/store/loc-1');
+    expect(arg.message).toBe('Check out Morrey Market on Rendasua: https://dev.rendasua.com/store/loc-1');
   });
 });
 
