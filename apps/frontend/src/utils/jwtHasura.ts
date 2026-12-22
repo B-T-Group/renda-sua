@@ -61,3 +61,13 @@ export function businessHasuraRoleHeaders(
   if (!tokenAllowsHasuraRole(token, 'business')) return {};
   return { 'x-hasura-role': 'business' };
 }
+
+/** Role header for a location delegate's live-orders socket. Empty when it must not be sent. */
+export function delegateHasuraRoleHeaders(
+  token: string | null | undefined,
+  inDelegationContext: boolean
+): Record<string, string> {
+  if (!token || !inDelegationContext) return {};
+  if (!tokenAllowsHasuraRole(token, 'user')) return {};
+  return { 'x-hasura-role': 'user' };
+}
